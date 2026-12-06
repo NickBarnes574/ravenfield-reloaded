@@ -1,0 +1,139 @@
+// Optional War Thunder-style land vehicle controls:
+//  - Camera: free orbit around the vehicle that stays put when the hull turns (right stick).
+//  - Aiming: the turret and gun turn toward where the camera looks, at a limited traverse speed.
+//    The centre dot is where you aim; the gun ring shows where the gun points right now.
+//  - Driving: throttle and steering ramp in and out for a heavier feel.
+using HarmonyLib;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    internal static class TankControls
+    {
+        static Camera cam;
+        static float yaw, pitch, dist, height, baseFov = -1f, zoom;
+        public static Vector3 AimPoint;
+        static float aimTime = -10f;
+        public static bool AimValid => Time.time - aimTime < 0.25f;
+        public static bool CameraActive => cam != null && Time.time - aimTime < 0.25f;
+
+        public static bool WantsCamera(bool air) => !air && (Plugin.Instance.TankCamera || Plugin.Instance.TankAiming);
+
+        public static void Reset()
+        {
+            if (cam != null && baseFov > 0f) cam.fieldOfView = baseFov;
+            cam = null; baseFov = -1f; zoom = 0f;
+        }
+
+        // Called just before the land vehicle's third-person camera renders, with the game's pose.
+        public static void Apply(Camera c, Seat seat, Vector3 pos0, Quaternion rot0)
+        {
+            var veh = seat.vehicle;
+            Vector3 pivot = veh.rigidbody != null ? veh.rigidbody.worldCenterOfMass : veh.transform.position;
+            if (c != cam)
+            {
+                Reset();
+                cam = c; baseFov = c.fieldOfView;
+                Vector3 off = pos0 - pivot;
+                dist = Mathf.Max(3f, new Vector2(off.x, off.z).magnitude);
+                height = off.y;
+                Vector3 f = rot0 * Vector3.forward;
+                yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
+                pitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg, -30f, 50f);
+            }
+
+            float dt = Time.deltaTime;
+            Vector2 look = MenuNav.MenuMode ? Vector2.zero : Plugin.LookDegrees;
+            yaw = Mathf.Repeat(yaw + look.x * dt, 360f);
+            pitch = Mathf.Clamp(pitch - look.y * dt, -30f, 50f);
+
+            Quaternion q = Quaternion.Euler(pitch, yaw, 0f);
+            Vector3 fwd = q * Vector3.forward;
+            Vector3 pos = pivot + Vector3.up * height - fwd * dist;
+
+            // Keep the camera out of terrain and buildings.
+            Vector3 from = pivot + Vector3.up * Mathf.Max(1f, height * 0.5f);
+            Vector3 dir = pos - from; float len = dir.magnitude;
+            if (len > 0.1f)
+            {
+                float nearest = len;
+                foreach (var h in Physics.RaycastAll(from, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (h.collider.transform.IsChildOf(veh.transform)) continue;
+                    if (h.distance < nearest) nearest = h.distance;
+                }
+                if (nearest < len) pos = from + dir / len * Mathf.Max(0.5f, nearest - 0.4f);
+            }
+
+            // LT zooms the camera (like War Thunder's zoom), keeping the orbit.
+            zoom = Mathf.MoveTowards(zoom, Plugin.AimHeld ? 1f : 0f, dt * 5f);
+            if (baseFov > 0f) c.fieldOfView = Mathf.Lerp(baseFov, baseFov * 0.45f, zoom);
+
+            c.transform.SetPositionAndRotation(pos, q);
+
+            // Aim point: what's under the centre of the screen.
+            float best = 1500f; Vector3 p = pos + fwd * 1000f;
+            foreach (var h in Physics.RaycastAll(pos, fwd, 1500f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider.transform.IsChildOf(veh.transform)) continue;
+                if (h.distance < best) { best = h.distance; p = h.point; }
+            }
+            AimPoint = p;
+            aimTime = Time.time;
+        }
+
+        // Replaces TankTurret's player input: turn toward the aim point at the configured speeds.
+        public static bool TurretInput(TankTurret t, ref Vector2 result)
+        {
+            if (!Plugin.Instance.TankAiming || !AimValid || t.user == null || t.user != LocalPlayer.actor) return false;
+            Transform m = t.CurrentMuzzle();
+            if (m == null) return false;
+            Vector3 local = m.InverseTransformDirection(AimPoint - m.position);
+            float yawErr = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
+            float pitchErr = Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg;
+            float dt = Time.deltaTime;
+            float yr = Plugin.Instance.TurretTraverse * dt, pr = Plugin.Instance.TurretElevation * dt;
+            result = new Vector2(Mathf.Clamp(yawErr * 6f * dt, -yr, yr), Mathf.Clamp(pitchErr * 6f * dt, -pr, pr));
+            return true;
+        }
+
+        public static void DrawAimDot()
+        {
+            if (!CameraActive || !Plugin.Instance.TankAiming) return;
+            float s = Screen.height / 1080f;
+            var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
+            var old = GUI.color;
+            GUI.color = new Color(0, 0, 0, 0.6f);
+            GUI.DrawTexture(new Rect(c.x - 4 * s, c.y - 4 * s, 8 * s, 8 * s), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, 0.6f), 0, 4 * s);
+            GUI.DrawTexture(new Rect(c.x - 3 * s, c.y - 3 * s, 6 * s, 6 * s), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(1f, 0.85f, 0.3f, 0.95f), 0, 3 * s);
+            GUI.color = old;
+        }
+
+        // ---- driving ----
+        static float throttle, steer;
+        public static Vector2 ShapeDriving(Vector2 raw, float dt)
+        {
+            var a = LocalPlayer.actor;
+            Vehicle v = a != null && a.IsSeated() ? a.seat.vehicle : null;
+            float speed = v != null && v.rigidbody != null ? v.rigidbody.velocity.magnitude : 0f;
+            // Throttle: builds up slowly, lets off a bit quicker; reversing direction passes through zero.
+            float tRate = Mathf.Abs(raw.y) > Mathf.Abs(throttle) && Mathf.Sign(raw.y) == Mathf.Sign(throttle) || throttle == 0f ? 1.1f : 2.2f;
+            throttle = Mathf.MoveTowards(throttle, raw.y, tRate * dt);
+            // Steering: eases in, and is gentler at speed.
+            float sTarget = raw.x * Mathf.Lerp(1f, 0.55f, Mathf.Clamp01(speed / 18f));
+            steer = Mathf.MoveTowards(steer, sTarget, 2.5f * dt);
+            return new Vector2(steer, throttle);
+        }
+        public static void ResetDriving() { throttle = 0f; steer = 0f; }
+    }
+
+    [HarmonyPatch(typeof(TankTurret), "GetInput")]
+    internal static class TankTurretInputPatch
+    {
+        static bool Prefix(TankTurret __instance, ref Vector2 __result)
+        {
+            try { return !TankControls.TurretInput(__instance, ref __result); }
+            catch { return true; }
+        }
+    }
+}

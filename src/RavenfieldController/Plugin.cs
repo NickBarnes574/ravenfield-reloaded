@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.13.0";
+        public const string Version = "0.14.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -53,6 +53,13 @@ namespace RavenfieldController
         public float ChaseDistance => Extras.InAircraft() ? aircraftChase.Value : landDist.Value;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
+        internal static Vector2 LookDegrees; // right stick as degrees/second (yaw right +, pitch up +)
+        ConfigEntry<bool> tankCam, tankAim, tankDrive;
+        ConfigEntry<float> turretTraverse, turretElevation;
+        public bool TankCamera => tankCam.Value;
+        public bool TankAiming => tankAim.Value;
+        public float TurretTraverse => turretTraverse.Value;
+        public float TurretElevation => turretElevation.Value;
         ConfigEntry<bool> planeFovOn;
         ConfigEntry<float> planeFov, planeZoomFov;
         // Helicopter settings use the original Aircraft* entries; planes have their own.
@@ -115,6 +122,11 @@ namespace RavenfieldController
             landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("How far the land vehicle chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("Third-person car and tank camera distance. 1 = normal.", new AcceptableValueRange<float>(0.5f, 3f)));
             chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
+            tankCam = Config.Bind("Vehicles", "LandWarThunderCamera", false, "War Thunder-style camera for cars and tanks: the right stick orbits freely and the camera stays put when the hull turns. LT zooms.");
+            tankAim = Config.Bind("Vehicles", "LandWarThunderAiming", false, "War Thunder-style tank aiming (third person): the turret turns toward where the camera looks, at the speeds below. The dot is your aim, the ring is where the gun points.");
+            tankDrive = Config.Bind("Vehicles", "LandWarThunderDriving", false, "Heavier driving for cars and tanks: throttle and steering build up gradually, and steering is gentler at speed.");
+            turretTraverse = Config.Bind("Vehicles", "LandTurretTraverseSpeed", 40f, new ConfigDescription("How fast the turret turns sideways with War Thunder aiming, in degrees per second.", new AcceptableValueRange<float>(10f, 120f)));
+            turretElevation = Config.Bind("Vehicles", "LandTurretElevationSpeed", 20f, new ConfigDescription("How fast the gun moves up and down with War Thunder aiming, in degrees per second.", new AcceptableValueRange<float>(5f, 60f)));
             tpCrosshair = Config.Bind("Vehicles", "ThirdPersonCrosshair", true, "Show a crosshair where your vehicle's weapon is pointing in third-person view.");
             aimMode = Config.Bind("Controls", "AimButton", PressMode.Hold, "LT: hold to aim, or press to toggle. Only applies while Ravenfield's own Toggle Aim option is off.");
             crouchMode = Config.Bind("Controls", "CrouchButton", PressMode.Hold, "B: hold to crouch, or press to toggle. Only applies while Ravenfield's own Toggle Crouch option is off.");
@@ -214,8 +226,19 @@ namespace RavenfieldController
             Set(KB.AimY, (invertLookY.Value ? -1f : 1f) * look.y * pitchSpeed.Value * ads * dt / gameMult);
 
             // Ground vehicles: left stick drives, right stick aims turrets.
-            Set(KB.CarSteer, -ls.x);
-            Set(KB.CarThrottle, ls.y);
+            LookDegrees = new Vector2(look.x * yawSpeed.Value * boost * ads, (invertLookY.Value ? -1f : 1f) * look.y * pitchSpeed.Value * ads);
+            if (tankDrive.Value && LocalPlayer.actor != null && LocalPlayer.actor.IsSeated() && !Extras.InAircraft())
+            {
+                var d = TankControls.ShapeDriving(new Vector2(ls.x, ls.y), dt);
+                Set(KB.CarSteer, -d.x);
+                Set(KB.CarThrottle, d.y);
+            }
+            else
+            {
+                TankControls.ResetDriving();
+                Set(KB.CarSteer, -ls.x);
+                Set(KB.CarThrottle, ls.y);
+            }
 
             // Aircraft: left stick = throttle + yaw, right stick = pitch + roll.
             // Added straight to the game's helicopter/plane input vector (yaw, throttle, roll, pitch)
@@ -291,7 +314,7 @@ namespace RavenfieldController
                 }
             }
             UpdateWheels(dt);
-            if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); }
+            if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); LookDegrees = Vector2.zero; }
             SetB(KB.Kick, Pad.Held(Btn.RStick));
             SetB(KB.ThirdPersonToggle, Pad.Held(Btn.RStick));
             if (seated)
@@ -447,6 +470,7 @@ namespace RavenfieldController
                 Markers.Draw(markerDistance.Value);
                 if (tpCrosshair.Value) Extras.DrawVehicleCrosshair();
                 Toast.Draw();
+                TankControls.DrawAimDot();
             }
             if (settingsUi.IsOpen) settingsUi.Draw(); else menuNav.Draw();
             if (!showOverlay.Value) return;

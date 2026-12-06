@@ -87,10 +87,10 @@ namespace RavenfieldController
                     if (tpRotOrigins.TryGetValue(kv.Key, out var r)) kv.Key.transform.localRotation = r;
                 }
 
-            if (cam == null || !seated) { lastCam = null; smCam = null; return; }
+            if (cam == null || !seated) { lastCam = null; smCam = null; TankControls.Reset(); return; }
             var seat = actor.seat;
 
-            if (cam != seat.thirdPersonCamera) smCam = null;
+            if (cam != seat.thirdPersonCamera) { smCam = null; TankControls.Reset(); }
             if (!air) { lastCam = null; return; }
 
             float fov = Plugin.Instance.AircraftFov;        // 0 = custom FOV off
@@ -151,7 +151,8 @@ namespace RavenfieldController
                 Quaternion rot = cam.transform.rotation;
                 pos = parPos + (pos - parPos) * Plugin.Instance.ChaseDistance;
 
-                if (Plugin.Instance.SmoothChaseCamera) SmoothChase(cam, seat, air, scripted, par, pos, rot);
+                if (TankControls.WantsCamera(air)) TankControls.Apply(cam, seat, pos, rot);
+                else if (Plugin.Instance.SmoothChaseCamera) SmoothChase(cam, seat, air, scripted, par, pos, rot);
                 else { smCam = null; cam.transform.position = pos; }
             }
             catch (System.Exception e) { if (!chaseErrLogged) { chaseErrLogged = true; Plugin.Log.LogWarning("Chase camera error: " + e); } }
