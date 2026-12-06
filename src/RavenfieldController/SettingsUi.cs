@@ -27,6 +27,7 @@ namespace RavenfieldController
             ("BUTTONS", "pad", new[] { "Controls" }),
             ("AIMING", "crosshair", new[] { "Look", "Sticks" }),
             ("VEHICLES", "tank", new[] { "Vehicles", "Markers" }),
+            ("RETICLES", "reticle", new[] { "Reticles" }),
             ("FEEDBACK", "rumble", new[] { "Rumble" }),
         };
 
@@ -82,11 +83,12 @@ namespace RavenfieldController
                 case "Vehicles":
                     if (k.StartsWith("Helicopter") || k.StartsWith("CustomHelicopter")) return ("Helicopters", "heli");
                     if (k.StartsWith("Plane") || k.StartsWith("CustomPlane")) return ("Planes", "plane");
-                    if (k.StartsWith("Land") || k.StartsWith("SmoothLand")) return ("Cars and tanks", "tank");
+                    if (k.StartsWith("Land")) return ("Cars and tanks", "tank");
                     if (k.StartsWith("Aircraft") || k.StartsWith("SmoothAircraft")) return ("Aircraft camera", "plane");
                     return ("General", "camera");
                 case "Markers": return ("Aircraft markers", "marker");
                 case "Rumble": return ("Vibration", "rumble");
+                case "Reticles": return k.EndsWith("Reticle") ? ("Reticle style", "reticle") : ("Appearance", "crosshair");
             }
             return (e.Definition.Section, "pad");
         }
@@ -233,6 +235,21 @@ namespace RavenfieldController
 
             // Content
             var view = new Rect(panel.x + 24, tabsY + 68, panel.width - 48, panel.height - (tabsY + 68 - panel.y) - 112);
+            if (Tabs[tab].name == "RETICLES")
+            {
+                // Live preview on the right.
+                var pv = new Rect(view.xMax - 300, view.y, 300, Mathf.Min(320, view.height));
+                view.width -= 318;
+                Round(pv, CardBg, 14);
+                Round(new Rect(pv.x, pv.y + 14, 4, 18), Accent, 2);
+                GUI.Label(new Rect(pv.x + 20, pv.y + 8, 260, 30), "PREVIEW", labelBold);
+                var scene = new Rect(pv.x + 14, pv.y + 46, pv.width - 28, pv.height - 60);
+                Round(scene, new Color(0.42f, 0.55f, 0.66f), 10);
+                var ground = new Rect(scene.x, scene.y + scene.height * 0.62f, scene.width, scene.height * 0.38f);
+                Round(ground, new Color(0.33f, 0.38f, 0.26f), 10);
+                Fill(new Rect(ground.x, ground.y, ground.width, 12), new Color(0.33f, 0.38f, 0.26f));
+                Reticles.DrawPreview(scene);
+            }
             float contentH = groups.Sum(g => CardHead + g.Entries.Count * RowH + CardPad + CardGap);
             float selY = RowY(index);
             if (selY - CardHead < scroll.y) scroll.y = Mathf.Max(0, selY - CardHead - 10);
@@ -315,7 +332,7 @@ namespace RavenfieldController
                 if (values.Length <= 3)
                 {
                     // Segmented control showing every option.
-                    float segW = 110f, total = segW * values.Length;
+                    float segW = 120f, total = segW * values.Length;
                     var box = new Rect(ctl.xMax - total - 6, ctl.y + 8, total, ctl.height - 16);
                     Round(box, Track, 10);
                     for (int v = 0; v < values.Length; v++)
@@ -469,6 +486,11 @@ namespace RavenfieldController
                 "....##.####.....", "...##..####.##..", "......#####.....", "......##.##.....",
                 ".....##...##....", "....##.....##...", "...##.......#...", "..##.............",
                 "................", "................", "................", "................" },
+            ["reticle"] = new[] {
+                ".......##.......", ".....######.....", "...##..##..##...", "..#....##....#..",
+                "..#..........#..", ".#............#.", ".#.....##.....#.", "####..####..####",
+                ".#.....##.....#.", ".#............#.", "..#..........#..", "..#....##....#..",
+                "...##..##..##...", ".....######.....", ".......##.......", "................" },
             ["gear"] = new[] {
                 ".......##.......", "...#..####..#...", "..###.####.###..", "...##########...",
                 "....###..###....", "..###......###..", "####........####", "####........####",

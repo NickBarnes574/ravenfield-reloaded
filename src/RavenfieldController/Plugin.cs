@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.14.8";
+        public const string Version = "0.15.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -26,6 +26,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
+        public enum LandMode { Off, Smooth, WarThunder }
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
         ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
@@ -42,23 +43,22 @@ namespace RavenfieldController
         ConfigEntry<bool> aircraftFovOn, southpaw, autoSprint, holdCrouchProne, markersOn, markerDistance;
         ConfigEntry<PressMode> aimMode, crouchMode;
         ConfigEntry<int> maxMarkers;
-        ConfigEntry<bool> markVehicles, smoothChase, tpCrosshair;
+        ConfigEntry<bool> markVehicles, smoothChase;
         ConfigEntry<float> markerLifetime, chaseLag, chaseRecenter;
         public bool MarkVehicles => markVehicles.Value;
         public float MarkerLifetime => markerLifetime.Value;
-        ConfigEntry<bool> smoothLand;
+        ConfigEntry<LandMode> landMode;
         ConfigEntry<float> landLag, landDist;
-        public bool SmoothChaseCamera => Extras.InAircraft() ? smoothChase.Value : smoothLand.Value;
+        public bool SmoothChaseCamera => Extras.InAircraft() ? smoothChase.Value : landMode.Value == LandMode.Smooth;
         public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
         public float ChaseDistance => Extras.InAircraft() ? aircraftChase.Value : landDist.Value;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
         internal static Vector2 LookDegrees;
         internal static bool SuppressLook; // set while a turret the mod is steering runs its Update
-        ConfigEntry<bool> tankCam, tankAim, tankDrive;
         ConfigEntry<float> turretTraverse, turretElevation;
-        public bool TankCamera => tankCam.Value;
-        public bool TankAiming => tankAim.Value;
+        public bool TankCamera => landMode.Value == LandMode.WarThunder;
+        public bool TankAiming => landMode.Value == LandMode.WarThunder;
         public float TurretTraverse => turretTraverse.Value;
         public float TurretElevation => turretElevation.Value;
         ConfigEntry<bool> planeFovOn;
@@ -119,22 +119,19 @@ namespace RavenfieldController
             markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
             smoothChase = Config.Bind("Vehicles", "SmoothAircraftCamera", true, "Fluid third-person aircraft camera: trails gently behind turns and keeps the horizon level. Hold RB and use the right stick to orbit.");
             chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
-            smoothLand = Config.Bind("Vehicles", "SmoothLandCamera", true, "Fluid third-person camera for cars and tanks: trails gently behind turns and keeps the horizon level. The right stick orbits it in seats without a gun. Not used while War Thunder Camera is on (that camera has its own smoothing).");
-            landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("How far the land vehicle chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
+            landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.WarThunder, "Cars and tanks. Off: the game's own camera. Smooth: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). War Thunder: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
+            landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("Smooth mode only: how far the chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("Third-person car and tank camera distance. 1 = normal.", new AcceptableValueRange<float>(0.5f, 3f)));
             chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
-            tankCam = Config.Bind("Vehicles", "LandWarThunderCamera", false, "War Thunder-style camera for cars and tanks: the right stick orbits freely and the camera stays put when the hull turns. LT zooms.");
-            tankAim = Config.Bind("Vehicles", "LandWarThunderAiming", false, "War Thunder-style tank aiming (third person): the turret turns toward where the camera looks, at the speeds below. The dot is your aim, the ring is where the gun points.");
-            tankDrive = Config.Bind("Vehicles", "LandWarThunderDriving", false, "Heavier driving for cars and tanks: throttle and steering build up gradually, and steering is gentler at speed.");
-            turretTraverse = Config.Bind("Vehicles", "LandTurretTraverseSpeed", 40f, new ConfigDescription("How fast the turret turns sideways with War Thunder aiming, in degrees per second.", new AcceptableValueRange<float>(10f, 120f)));
-            turretElevation = Config.Bind("Vehicles", "LandTurretElevationSpeed", 20f, new ConfigDescription("How fast the gun moves up and down with War Thunder aiming, in degrees per second.", new AcceptableValueRange<float>(5f, 60f)));
-            tpCrosshair = Config.Bind("Vehicles", "ThirdPersonCrosshair", true, "Show a crosshair where your vehicle's weapon is pointing in third-person view.");
+            turretTraverse = Config.Bind("Vehicles", "LandTurretTraverseSpeed", 40f, new ConfigDescription("War Thunder mode: how fast the turret turns sideways, in degrees per second.", new AcceptableValueRange<float>(10f, 120f)));
+            turretElevation = Config.Bind("Vehicles", "LandTurretElevationSpeed", 20f, new ConfigDescription("War Thunder mode: how fast the gun moves up and down, in degrees per second.", new AcceptableValueRange<float>(5f, 60f)));
             aimMode = Config.Bind("Controls", "AimButton", PressMode.Hold, "LT: hold to aim, or press to toggle. Only applies while Ravenfield's own Toggle Aim option is off.");
             crouchMode = Config.Bind("Controls", "CrouchButton", PressMode.Hold, "B: hold to crouch, or press to toggle. Only applies while Ravenfield's own Toggle Crouch option is off.");
             holdCrouchProne = Config.Bind("Controls", "HoldCrouchForProne", true, "Hold B for half a second to go prone.");
             autoSprint = Config.Bind("Controls", "AutoSprint", false, "Sprint automatically when the left stick is pushed fully forward.");
             southpaw = Config.Bind("Sticks", "SwapSticks", false, "Swap the left and right sticks (southpaw).");
             aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
+            Reticles.Bind(Config);
             settingsUi = new SettingsUi(Config);
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
@@ -232,7 +229,7 @@ namespace RavenfieldController
 
             // Ground vehicles: left stick drives, right stick aims turrets.
             LookDegrees = new Vector2(look.x * yawSpeed.Value * boost * ads, (invertLookY.Value ? -1f : 1f) * look.y * pitchSpeed.Value * ads);
-            if (tankDrive.Value && LocalPlayer.actor != null && LocalPlayer.actor.IsSeated() && !Extras.InAircraft())
+            if (landMode.Value == LandMode.WarThunder && LocalPlayer.actor != null && LocalPlayer.actor.IsSeated() && !Extras.InAircraft())
             {
                 var d = TankControls.ShapeDriving(new Vector2(ls.x, ls.y), dt);
                 Set(KB.CarSteer, -d.x);
@@ -478,7 +475,7 @@ namespace RavenfieldController
             if (!MenuNav.MenuMode)
             {
                 Markers.Draw(markerDistance.Value);
-                if (tpCrosshair.Value) Extras.DrawVehicleCrosshair();
+                if (Reticles.GunEnabled) Extras.DrawVehicleCrosshair();
                 Toast.Draw();
                 TankControls.DrawAimDot();
             }

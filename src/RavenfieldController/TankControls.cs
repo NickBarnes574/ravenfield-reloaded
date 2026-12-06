@@ -14,7 +14,7 @@ namespace RavenfieldController
         static Vector3 smoothPivot, pivotVel;
 
         // The turret can be its own rigidbody joined to the hull, so check more than the hierarchy.
-        static bool IsOwn(Collider c, Vehicle veh)
+        internal static bool IsOwn(Collider c, Vehicle veh)
         {
             if (c.transform.IsChildOf(veh.transform)) return true;
             if (c.GetComponentInParent<Vehicle>() == veh) return true;
@@ -25,6 +25,7 @@ namespace RavenfieldController
         }
         static float yaw, pitch, dist, height, baseFov = -1f, zoom;
         public static Vector3 AimPoint;
+        public static float AimDistance;
         static float aimTime = -10f;
         public static bool AimValid => Time.time - aimTime < 0.25f;
         public static bool CameraActive => cam != null && Time.time - aimTime < 0.25f;
@@ -106,6 +107,7 @@ namespace RavenfieldController
                 if (h.distance < best) { best = h.distance; p = h.point; }
             }
             AimPoint = p;
+            AimDistance = best < 1500f ? (p - pivot).magnitude : 0f;
             aimTime = Time.time;
             LogPeriodically();
         }
@@ -197,21 +199,7 @@ namespace RavenfieldController
         public static void DrawAimDot()
         {
             if (!CameraActive || !Plugin.Instance.TankAiming || !DrivingTurret) return;
-            float s = Screen.height / 1080f;
-            var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
-            var old = GUI.color;
-            var tex = Texture2D.whiteTexture;
-            // Aim marker: a dot with four short ticks, so it reads as "aim here" and not the gun.
-            float r = 5f * s;
-            GUI.DrawTexture(new Rect(c.x - r - 1.5f * s, c.y - r - 1.5f * s, 2 * r + 3 * s, 2 * r + 3 * s), tex, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, 0.65f), 0, r + 1.5f * s);
-            GUI.DrawTexture(new Rect(c.x - r, c.y - r, 2 * r, 2 * r), tex, ScaleMode.StretchToFill, true, 0, new Color(1f, 0.85f, 0.3f, 1f), 0, r);
-            var tick = new Color(1f, 0.85f, 0.3f, 0.9f);
-            float g = 12f * s, L = 10f * s, w = 3f * s;
-            GUI.DrawTexture(new Rect(c.x - w / 2, c.y - g - L, w, L), tex, ScaleMode.StretchToFill, true, 0, tick, 0, 0);
-            GUI.DrawTexture(new Rect(c.x - w / 2, c.y + g, w, L), tex, ScaleMode.StretchToFill, true, 0, tick, 0, 0);
-            GUI.DrawTexture(new Rect(c.x - g - L, c.y - w / 2, L, w), tex, ScaleMode.StretchToFill, true, 0, tick, 0, 0);
-            GUI.DrawTexture(new Rect(c.x + g, c.y - w / 2, L, w), tex, ScaleMode.StretchToFill, true, 0, tick, 0, 0);
-            GUI.color = old;
+            Reticles.DrawAim(new Vector2(Screen.width / 2f, Screen.height / 2f), Screen.height / 1080f, AimDistance);
         }
 
         // ---- driving ----

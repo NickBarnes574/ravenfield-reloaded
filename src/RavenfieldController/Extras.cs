@@ -225,8 +225,6 @@ namespace RavenfieldController
         }
 
         // ---------- Third-person vehicle crosshair ----------
-        static Texture2D ring;
-
         public static void DrawVehicleCrosshair()
         {
             var a = LocalPlayer.actor;
@@ -246,38 +244,12 @@ namespace RavenfieldController
             float nearest = 2000f;
             foreach (var h in Physics.RaycastAll(ray, 2000f, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (h.collider.transform.IsChildOf(seat.vehicle.transform)) continue;
+                if (TankControls.IsOwn(h.collider, seat.vehicle)) continue;
                 if (h.distance < nearest) { nearest = h.distance; point = h.point; }
             }
             Vector3 sp = cam.WorldToScreenPoint(point);
             if (sp.z <= 0f) return;
-            if (ring == null) ring = MakeRing();
-            float scale = Screen.height / 1080f, size = 46f * scale;
-            var p = new Vector2(sp.x, Screen.height - sp.y);
-            var old = GUI.color;
-            GUI.color = new Color(0, 0, 0, 0.6f);
-            GUI.DrawTexture(new Rect(p.x - size / 2 + 1, p.y - size / 2 + 1, size, size), ring);
-            GUI.color = new Color(1f, 1f, 1f, 0.9f);
-            GUI.DrawTexture(new Rect(p.x - size / 2, p.y - size / 2, size, size), ring);
-            GUI.color = old;
-        }
-
-        static Texture2D MakeRing()
-        {
-            const int n = 64;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            float c = (n - 1) / 2f;
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
-                    float ringA = Mathf.Clamp01(1.5f - Mathf.Abs(d - 26f));   // circle
-                    float dotA = Mathf.Clamp01(4f - d);                         // centre dot
-                    float tick = (Mathf.Abs(x - c) < 1.5f || Mathf.Abs(y - c) < 1.5f) && d > 16f && d < 24f ? 1f : 0f;
-                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Max(ringA, Mathf.Max(dotA, tick))));
-                }
-            t.Apply();
-            return t;
+            Reticles.DrawGun(new Vector2(sp.x, Screen.height - sp.y), Screen.height / 1080f, Reticles.ReadyFraction(w));
         }
 
         static readonly FieldInfo mwAimField = AccessTools.Field(typeof(MountedWeapon), "aim");
