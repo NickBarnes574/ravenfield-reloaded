@@ -47,12 +47,14 @@ namespace RavenfieldController
                 smoothPivot = rawPivot; pivotVel = Vector3.zero;
                 Reset();
                 cam = c; baseFov = c.fieldOfView;
-                Vector3 off = pos0 - rawPivot;
-                dist = Mathf.Max(3f, new Vector2(off.x, off.z).magnitude);
-                height = off.y;
+                // The game's chase camera hangs off the gun, so its pose depends on where the gun last pointed.
+                // Use only its distance, and start level-ish looking the way the camera faced.
+                float R = Mathf.Max(4f, (pos0 - rawPivot).magnitude);
+                dist = R * 0.94f;
+                height = Mathf.Clamp(R * 0.32f, 1.5f, 5f);
                 Vector3 f = rot0 * Vector3.forward;
                 yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-                pitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg, -30f, 50f);
+                pitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg, -5f, 15f);
             }
 
             float dt = Time.deltaTime;
@@ -142,7 +144,7 @@ namespace RavenfieldController
                        $"Camera: {camKind}  WT cam: {(CameraActive ? "active" : "off")}  orbit yaw {yaw:0} pitch {pitch:0}";
             if (Time.time - dbgTime < 0.3f)
                 s += $"\nWT aim ({dbgTurret}): yaw error {dbgYawErr:0.0}°  pitch error {dbgPitchErr:0.0}°  input {dbgInput.x:0.00},{dbgInput.y:0.00}";
-            else if (Plugin.Instance.TankAiming) s += "\nWT aim: not driving this weapon";
+            else if (Plugin.Instance.TankAiming) s += "\nWT aim: not driving this weapon (" + NotDrivingReason + ")";
             return s;
         }
 
@@ -154,11 +156,16 @@ namespace RavenfieldController
         // Stabilized turrets (vanilla tanks and APCs) keep a world-space "look direction" and swing the
         // turret and gun to match it every frame (with their own limits). Instead of faking stick input,
         // steer that look direction toward the aim point at the traverse/elevation speeds, and give zero input.
-        public static bool StabilizedInput(MountedStabilizedTurret t, ref Vector2 result)
+        public static string NotDrivingReason = "";
+        // Steering a stabilized turret: called before its Update. Returns true when the mod is aiming it
+        // (the plugin then zeroes the look input the turret would otherwise add on top).
+        public static bool SteerStabilized(MountedStabilizedTurret t)
         {
-            if (!Plugin.Instance.TankAiming || !AimValid || t.user == null || t.user != LocalPlayer.actor) return false;
-            if (t.pitchTransform == null || lookDirField == null) return false;
-            Quaternion cur = (Quaternion)lookDirField.GetValue(t);
+            if (!Plugin.Instance.TankAiming) { NotDrivingReason = "aiming setting off"; return false; }
+            if (t.user == null || t.user != LocalPlayer.actor) { NotDrivingReason = "not your turret"; return false; }
+            if (!AimValid) { NotDrivingReason = "no aim point (War Thunder camera not active)"; return false; }
+            if (t.pitchTransform == null || lookDirField == null) { NotDrivingReason = "turret has no pitch part"; return false; }
+            Quaternion cur = t.pitchTransform.rotation; // the game resets its look direction to this every frame
             Vector3 f0 = cur * Vector3.forward;
             Vector3 f1 = (AimPoint - t.pitchTransform.position).normalized;
             float yaw0 = Mathf.Atan2(f0.x, f0.z) * Mathf.Rad2Deg, yaw1 = Mathf.Atan2(f1.x, f1.z) * Mathf.Rad2Deg;
@@ -166,14 +173,13 @@ namespace RavenfieldController
             float yawErr = Mathf.DeltaAngle(yaw0, yaw1), pitchErr = pit1 - pit0;
             float dt = Time.deltaTime;
             float yr = Plugin.Instance.TurretTraverse * dt, pr = Plugin.Instance.TurretElevation * dt;
-            float ease = Mathf.Min(1f, 12f * dt); // slow down over the last few degrees
-            float dy = Mathf.Clamp(yawErr * Mathf.Max(ease, Mathf.Min(1f, yr / Mathf.Max(0.001f, Mathf.Abs(yawErr)))), -yr, yr);
-            float dp = Mathf.Clamp(pitchErr * Mathf.Max(ease, Mathf.Min(1f, pr / Mathf.Max(0.001f, Mathf.Abs(pitchErr)))), -pr, pr);
-            float yaw = yaw0 + dy, pit = Mathf.Clamp(pit0 + dp, -85f, 85f);
-            Vector3 dir = Quaternion.Euler(-pit, yaw, 0f) * Vector3.forward;
+            float k = Mathf.Min(1f, 12f * dt); // ease over the last few degrees
+            float dy = Mathf.Clamp(Mathf.Abs(yawErr) * k > yr ? yawErr : yawErr * Mathf.Max(k, Mathf.Min(1f, yr / Mathf.Max(0.001f, Mathf.Abs(yawErr)))), -yr, yr);
+            float dp = Mathf.Clamp(Mathf.Abs(pitchErr) * k > pr ? pitchErr : pitchErr * Mathf.Max(k, Mathf.Min(1f, pr / Mathf.Max(0.001f, Mathf.Abs(pitchErr)))), -pr, pr);
+            Vector3 dir = Quaternion.Euler(-Mathf.Clamp(pit0 + dp, -85f, 85f), yaw0 + dy, 0f) * Vector3.forward;
             lookDirField.SetValue(t, Quaternion.LookRotation(dir, Vector3.up));
-            result = Vector2.zero;
             dbgYawErr = yawErr; dbgPitchErr = pitchErr; dbgTurret = "stabilized turret"; dbgTime = Time.time; dbgInput = new Vector2(dy, dp);
+            NotDrivingReason = "";
             LogPeriodically();
             return true;
         }
@@ -226,14 +232,17 @@ namespace RavenfieldController
         public static void ResetDriving() { throttle = 0f; steer = 0f; }
     }
 
-    [HarmonyPatch(typeof(MountedStabilizedTurret), "GetInput")]
-    internal static class StabilizedTurretInputPatch
+    [HarmonyPatch(typeof(MountedStabilizedTurret), "Update")]
+    internal static class StabilizedTurretUpdatePatch
     {
-        static bool Prefix(MountedStabilizedTurret __instance, ref Vector2 __result)
+        static void Prefix(MountedStabilizedTurret __instance)
         {
-            try { return !TankControls.StabilizedInput(__instance, ref __result); }
-            catch { return true; }
+            bool steering = false;
+            try { steering = TankControls.SteerStabilized(__instance); }
+            catch (System.Exception e) { TankControls.NotDrivingReason = "error: " + e.Message; }
+            Plugin.SuppressLook = steering;
         }
+        static void Postfix() { Plugin.SuppressLook = false; }
     }
 
     [HarmonyPatch(typeof(TankTurret), "GetInput")]

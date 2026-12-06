@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.14.6";
+        public const string Version = "0.14.7";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -53,7 +53,8 @@ namespace RavenfieldController
         public float ChaseDistance => Extras.InAircraft() ? aircraftChase.Value : landDist.Value;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
-        internal static Vector2 LookDegrees; // right stick as degrees/second (yaw right +, pitch up +)
+        internal static Vector2 LookDegrees;
+        internal static bool SuppressLook; // set while a turret the mod is steering runs its Update
         ConfigEntry<bool> tankCam, tankAim, tankDrive;
         ConfigEntry<float> turretTraverse, turretElevation;
         public bool TankCamera => tankCam.Value;
@@ -539,6 +540,7 @@ namespace RavenfieldController
         static void GetAxis(KB input, ref float __result)
         {
             Plugin.EnsurePolled();
+            if (Plugin.SuppressLook && (input == KB.AimX || input == KB.AimY)) { __result = 0f; return; }
             __result += Plugin.Values[(int)input];
         }
 
