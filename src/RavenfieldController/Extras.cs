@@ -149,7 +149,7 @@ namespace RavenfieldController
                 Vector3 parPos = par.position;
                 Vector3 pos = cam.transform.position;
                 Quaternion rot = cam.transform.rotation;
-                if (air) pos = parPos + (pos - parPos) * Plugin.Instance.AircraftChaseDistance;
+                pos = parPos + (pos - parPos) * Plugin.Instance.ChaseDistance;
 
                 if (Plugin.Instance.SmoothChaseCamera) SmoothChase(cam, seat, air, scripted, par, pos, rot);
                 else { smCam = null; cam.transform.position = pos; }
@@ -160,9 +160,10 @@ namespace RavenfieldController
         static void SmoothChase(Camera cam, Seat seat, bool air, bool scripted, Transform par, Vector3 pos0, Quaternion rot0)
         {
             var veh = seat.vehicle;
-            Vector3 parPos = par.position;
-            // Basis frame: the vehicle part the camera hangs off, or (for look-driven cameras) the camera itself.
-            Quaternion basis = scripted ? rot0 : par.rotation;
+            // Basis frame: the vehicle body (its forward is reliable, unlike the part the camera hangs
+            // off), or for look-driven cameras the camera itself. Turrets keep turning the camera instantly.
+            Vector3 parPos = scripted ? par.position : veh.transform.position;
+            Quaternion basis = scripted ? rot0 : veh.transform.rotation;
             Quaternion inv = Quaternion.Inverse(basis);
             Vector3 offset = inv * (pos0 - parPos);
             Quaternion relRot = inv * rot0;

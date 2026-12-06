@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.11.0";
+        public const string Version = "0.12.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -46,8 +46,11 @@ namespace RavenfieldController
         ConfigEntry<float> markerLifetime, chaseLag, chaseRecenter;
         public bool MarkVehicles => markVehicles.Value;
         public float MarkerLifetime => markerLifetime.Value;
-        public bool SmoothChaseCamera => smoothChase.Value;
-        public float ChaseLag => chaseLag.Value;
+        ConfigEntry<bool> smoothLand;
+        ConfigEntry<float> landLag, landDist;
+        public bool SmoothChaseCamera => Extras.InAircraft() ? smoothChase.Value : smoothLand.Value;
+        public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
+        public float ChaseDistance => Extras.InAircraft() ? aircraftChase.Value : landDist.Value;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
         ConfigEntry<bool> planeFovOn;
@@ -63,6 +66,7 @@ namespace RavenfieldController
         internal static bool AimHeld;
         bool ltWasHeld;
         Btn wheelButton;
+        float xHeldFor = -1f, dUpHeldFor = -1f;
         float weaponHeldFor = -1f, squadHeldFor = -1f, seatHeldFor = -1f;
         internal static bool FreeLookActive;
         internal static Vector4 Flight;
@@ -88,7 +92,7 @@ namespace RavenfieldController
             sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Ignored if Ravenfield's own Toggle Sprint option is on.");
             mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Map on the View button: hold to show, or press to toggle.");
             leanMode = Config.Bind("Controls", "LeanButtons", PressMode.Hold, "Lean on d-pad left/right: hold, or press to toggle.");
-            wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold RB or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
+            wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
             showOverlay = Config.Bind("Debug", "ShowOverlay", false, "Show controller debug info on screen.");
             overlayKey = Config.Bind("Debug", "OverlayKey", KeyCode.F8, "Key that toggles the debug overlay.");
 
@@ -105,8 +109,11 @@ namespace RavenfieldController
             markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
             markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
-            smoothChase = Config.Bind("Vehicles", "SmoothChaseCamera", true, "Fluid third-person vehicle camera: lags gently behind turns, keeps the horizon level, and the right stick orbits it (hold RB in aircraft). It swings back behind you after a moment.");
-            chaseLag = Config.Bind("Vehicles", "ChaseCameraLag", 0.35f, new ConfigDescription("How far the smooth chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
+            smoothChase = Config.Bind("Vehicles", "SmoothAircraftCamera", true, "Fluid third-person aircraft camera: trails gently behind turns and keeps the horizon level. Hold RB and use the right stick to orbit.");
+            chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
+            smoothLand = Config.Bind("Vehicles", "SmoothLandCamera", true, "Fluid third-person camera for cars and tanks: trails gently behind turns and keeps the horizon level. The right stick orbits it in seats without a gun.");
+            landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("How far the land vehicle chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
+            landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("Third-person car and tank camera distance. 1 = normal.", new AcceptableValueRange<float>(0.5f, 3f)));
             chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
             tpCrosshair = Config.Bind("Vehicles", "ThirdPersonCrosshair", true, "Show a crosshair where your vehicle's weapon is pointing in third-person view.");
             aimMode = Config.Bind("Controls", "AimButton", PressMode.Hold, "LT: hold to aim, or press to toggle. Only applies while Ravenfield's own Toggle Aim option is off.");
@@ -263,8 +270,28 @@ namespace RavenfieldController
             SetB(KB.Countermeasures, Pad.Held(Btn.B));
             // In aircraft X places markers; elsewhere it reloads.
             if (seated && Extras.InAircraft() && markersOn.Value) HandleMarkers(dt);
-            else { SetB(KB.Reload, Pad.Held(Btn.X)); markerHeldFor = -1f; }
-            SetB(KB.Use, Pad.Held(Btn.Y));
+            else if (seated) { SetB(KB.Reload, Pad.Held(Btn.X)); markerHeldFor = -1f; }
+            else
+            {
+                // On foot (Battlefield-style): X tap = reload, X hold = use / interact.
+                markerHeldFor = -1f;
+                if (Pad.Pressed(Btn.X)) xHeldFor = 0f;
+                if (xHeldFor >= 0f)
+                {
+                    if (Pad.Held(Btn.X)) { xHeldFor += dt; if (xHeldFor > 0.3f) SetB(KB.Use, true); }
+                    else { if (xHeldFor <= 0.3f) pulses.Add(KB.Reload); xHeldFor = -1f; }
+                }
+                // RB = quick grenade.
+                QuickGrenade.Update(Pad.Pressed(Btn.RB), Pad.Held(Btn.RB), dt, k => pulses.Add(k), k => SetB(k, true));
+                // D-pad up: tap = semi/full auto, hold = loadout.
+                if (Pad.Pressed(Btn.DUp)) dUpHeldFor = 0f;
+                if (dUpHeldFor >= 0f)
+                {
+                    if (Pad.Held(Btn.DUp)) { dUpHeldFor += dt; if (dUpHeldFor > 0.35f) { pulses.Add(KB.OpenLoadout); dUpHeldFor = -1f; } }
+                    else { FireMode.Toggle(); dUpHeldFor = -1f; }
+                }
+            }
+            if (seated) SetB(KB.Use, Pad.Held(Btn.Y));
             UpdateWheels(dt);
             if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); }
             SetB(KB.Kick, Pad.Held(Btn.RStick));
@@ -279,7 +306,6 @@ namespace RavenfieldController
             else
             {
                 SetB(KB.Prone, Pad.Held(Btn.DDown));
-                SetB(KB.OpenLoadout, Pad.Held(Btn.DUp));
             }
             SetB(KB.Map, Latch(mapMode.Value, Btn.Back, ref mapLatched));
             SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
@@ -302,7 +328,7 @@ namespace RavenfieldController
             else autoSprintTime = 0f;
         }
 
-        // On foot, RB: tap = next weapon, hold = weapon wheel.
+        // On foot, Y: tap = next weapon, hold = weapon wheel (RB is the quick grenade).
         // LB: tap = the game's quick squad call, hold = squad order wheel.
         void UpdateWheels(float dt)
         {
@@ -323,7 +349,7 @@ namespace RavenfieldController
             else
             {
                 seatHeldFor = -1f;
-                HandleWheelButton(Btn.RB, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel));
+                HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel));
             }
             HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel));
 
@@ -414,6 +440,7 @@ namespace RavenfieldController
             {
                 Markers.Draw(markerDistance.Value);
                 if (tpCrosshair.Value) Extras.DrawVehicleCrosshair();
+                Toast.Draw();
             }
             if (settingsUi.IsOpen) settingsUi.Draw(); else menuNav.Draw();
             if (!showOverlay.Value) return;
