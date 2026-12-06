@@ -9,7 +9,7 @@ Works on Windows, macOS (Intel and Apple Silicon) and Linux. Tested with an Xbox
 controller on Ubuntu 26.04.
 
 ## Easy install
-Download the zip for your OS from Releases, extract it into the Ravenfield game folder and follow
+Download the zip for your OS, extract it into the Ravenfield game folder and follow
 the included `INSTALL-RavenfieldController.txt`. Each zip contains BepInEx 5, the mod and SDL2.
 
 To make the zips yourself: `./package.sh /path/to/Ravenfield` (needs mono-mcs, curl, unzip, zip, 7z, python3).
