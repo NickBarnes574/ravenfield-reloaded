@@ -1,0 +1,14 @@
+Ravenfield Sounds - install
+===========================
+Needs BepInEx 5 (already installed if you use the Ravenfield Controller mod; otherwise install a
+RavenfieldController zip first, or plain BepInEx 5 for your OS).
+
+1. Unzip this into your Ravenfield game folder (the one with the game executable), so that you get
+   BepInEx/plugins/RavenfieldSounds/RavenfieldSounds.dll
+2. Start the game.
+
+Test version 0.1: it only lists the game's sounds. Start a match, wait about 5 seconds (or press F9),
+then send BepInEx/plugins/RavenfieldSounds/sound-dump.txt to Claude.
+
+Keys: F9 = write sound-dump.txt, Shift+F9 = reload the sounds folder.
+Settings: BepInEx/config/nick.ravenfield.sounds.cfg (or F1 in game with ConfigurationManager).

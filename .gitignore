@@ -4,3 +4,4 @@ dist/
 .stage/
 *.dll
 *.log
+.stage-sounds/
