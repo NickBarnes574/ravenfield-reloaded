@@ -151,9 +151,11 @@ namespace RavenfieldController
         {
             if (!Plugin.Instance.TankAiming || !AimValid || t.user == null || t.user != LocalPlayer.actor) return false;
             var cam = LocalPlayer.controller != null ? LocalPlayer.controller.GetActiveCamera() : null;
-            if (cam == null || t.pitchTransform == null) return false;
-            Vector3 d0 = cam.transform.InverseTransformDirection(t.pitchTransform.forward);
-            Vector3 d1 = cam.transform.InverseTransformDirection(AimPoint - t.pitchTransform.position);
+            // Use the muzzle, not the pitch bone: bone axes are arbitrary on some models.
+            Transform m = t.CurrentMuzzle();
+            if (cam == null || m == null) return false;
+            Vector3 d0 = cam.transform.InverseTransformDirection(m.forward);
+            Vector3 d1 = cam.transform.InverseTransformDirection(AimPoint - m.position);
             float yawErr = Mathf.DeltaAngle(Mathf.Atan2(d0.x, d0.z) * Mathf.Rad2Deg, Mathf.Atan2(d1.x, d1.z) * Mathf.Rad2Deg);
             float pitchErr = Mathf.Atan2(d1.y, new Vector2(d1.x, d1.z).magnitude) * Mathf.Rad2Deg
                            - Mathf.Atan2(d0.y, new Vector2(d0.x, d0.z).magnitude) * Mathf.Rad2Deg;
@@ -174,9 +176,17 @@ namespace RavenfieldController
             float s = Screen.height / 1080f;
             var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
             var old = GUI.color;
-            GUI.color = new Color(0, 0, 0, 0.6f);
-            GUI.DrawTexture(new Rect(c.x - 4 * s, c.y - 4 * s, 8 * s, 8 * s), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, 0.6f), 0, 4 * s);
-            GUI.DrawTexture(new Rect(c.x - 3 * s, c.y - 3 * s, 6 * s, 6 * s), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(1f, 0.85f, 0.3f, 0.95f), 0, 3 * s);
+            var tex = Texture2D.whiteTexture;
+            // Aim marker: a dot with four short ticks, so it reads as "aim here" and not the gun.
+            float r = 5f * s;
+            GUI.DrawTexture(new Rect(c.x - r - 1.5f * s, c.y - r - 1.5f * s, 2 * r + 3 * s, 2 * r + 3 * s), tex, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, 0.65f), 0, r + 1.5f * s);
+            GUI.DrawTexture(new Rect(c.x - r, c.y - r, 2 * r, 2 * r), tex, ScaleMode.StretchToFill, true, 0, new Color(1f, 0.85f, 0.3f, 1f), 0, r);
+            var tick = new Color(1f, 0.85f, 0.3f, 0.9f);
+            float g = 12f * s, L = 10f * s, w = 3f * s;
+            GUI.DrawTexture(new Rect(c.x - w / 2, c.y - g - L, w, L), tex, ScaleMode.StretchToFill, true, 0, tick, 0, 0);
+            GUI.DrawTexture(new Rect(c.x - w / 2, c.y + g, w, L), tex, ScaleMode.StretchToFill, true, 0, tick, 0, 0);
+            GUI.DrawTexture(new Rect(c.x - g - L, c.y - w / 2, L, w), tex, ScaleMode.StretchToFill, true, 0, tick, 0, 0);
+            GUI.DrawTexture(new Rect(c.x + g, c.y - w / 2, L, w), tex, ScaleMode.StretchToFill, true, 0, tick, 0, 0);
             GUI.color = old;
         }
 

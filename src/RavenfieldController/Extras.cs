@@ -252,7 +252,7 @@ namespace RavenfieldController
             Vector3 sp = cam.WorldToScreenPoint(point);
             if (sp.z <= 0f) return;
             if (ring == null) ring = MakeRing();
-            float scale = Screen.height / 1080f, size = 34f * scale;
+            float scale = Screen.height / 1080f, size = 46f * scale;
             var p = new Vector2(sp.x, Screen.height - sp.y);
             var old = GUI.color;
             GUI.color = new Color(0, 0, 0, 0.6f);
