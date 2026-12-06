@@ -44,7 +44,49 @@ namespace RavenfieldController
         static GUIStyle label, labelBold, valueStyle, title, subtitle, small, tabStyle, glyph;
         static readonly Dictionary<string, Texture2D> icons = new Dictionary<string, Texture2D>();
 
-        public SettingsUi(ConfigFile config) { this.config = config; }
+        readonly ConfigEntry<bool> showAdvanced;
+        float resetHold, notifyUntil, confirmResetUntil;
+        string notify;
+
+        // Fine-tuning settings, hidden unless Advanced options is on.
+        static readonly HashSet<string> Advanced = new HashSet<string>
+        {
+            "Look.ResponseCurve", "Look.AimDownSightsMultiplier", "Look.TurnBoost", "Look.TurnBoostDelay", "Look.TurnBoostRampTime",
+            "Sticks.Deadzone", "Sticks.OuterDeadzone",
+            "Controls.SprintAutoHold", "Controls.WheelHoldTime",
+            "Vehicles.HelicopterZoomFOV", "Vehicles.PlaneZoomFOV", "Vehicles.AircraftCameraLag", "Vehicles.LandCameraLag",
+            "Vehicles.LandCameraHeight", "Vehicles.ChaseCameraRecenterDelay", "Vehicles.LandTurretTraverseSpeed",
+            "Vehicles.LandTurretElevationSpeed", "Vehicles.PlaneAssistStrength",
+            "Markers.MaxMarkers", "Markers.MarkerLifetime",
+            "Reticles.ReticleOpacity", "Reticles.ShowReloadProgress",
+        };
+        static bool IsAdvanced(ConfigEntryBase e) => Advanced.Contains(e.Definition.Section + "." + e.Definition.Key);
+        static bool IsDefault(ConfigEntryBase e) => Equals(e.BoxedValue, e.DefaultValue);
+
+        public SettingsUi(ConfigFile config)
+        {
+            this.config = config;
+            showAdvanced = config.Bind("Settings", "ShowAdvanced", false, "Show fine-tuning settings in the Mod Settings panel.");
+        }
+
+        void Notify(string text) { notify = text; notifyUntil = Time.unscaledTime + 2f; }
+
+        void ToggleAdvanced()
+        {
+            var cur = entries.Count > 0 ? entries[index] : null;
+            showAdvanced.Value = !showAdvanced.Value;
+            LoadTab(tab);
+            if (cur != null && entries.Contains(cur)) index = entries.IndexOf(cur);
+            Notify(showAdvanced.Value ? "Advanced options shown" : "Advanced options hidden");
+        }
+
+        void ResetTab()
+        {
+            var sections = Tabs[tab].sections;
+            foreach (var e in config.Keys.Select(k => config[k]).Where(e => sections.Contains(e.Definition.Section)))
+                e.BoxedValue = e.DefaultValue;
+            Notify(Tabs[tab].name + " reset to defaults");
+        }
 
         public void Open() { IsOpen = true; LoadTab(tab); }
         public void Close() { IsOpen = false; config.Save(); }
@@ -55,7 +97,7 @@ namespace RavenfieldController
             var sections = Tabs[tab].sections.ToList();
             groups = new List<Group>();
             foreach (var e in config.Keys.Select(k => config[k])
-                         .Where(e => sections.Contains(e.Definition.Section))
+                         .Where(e => sections.Contains(e.Definition.Section) && (showAdvanced.Value || !IsAdvanced(e)))
                          .OrderBy(e => sections.IndexOf(e.Definition.Section)))
             {
                 var (gt, gi) = GroupOf(e);
@@ -83,8 +125,8 @@ namespace RavenfieldController
                 case "Vehicles":
                     if (k.StartsWith("Helicopter") || k.StartsWith("CustomHelicopter")) return ("Helicopters", "heli");
                     if (k.StartsWith("Plane") || k.StartsWith("CustomPlane")) return ("Planes", "plane");
-                    if (k.StartsWith("Land")) return ("Cars and tanks", "tank");
-                    if (k.StartsWith("Aircraft") || k.StartsWith("SmoothAircraft")) return ("Aircraft camera", "plane");
+                    if (k.StartsWith("Land")) return ("Ground vehicles and boats", "tank");
+                    if (k.StartsWith("Aircraft") || k.StartsWith("SmoothAircraft")) return ("Aircraft", "plane");
                     return ("General", "camera");
                 case "Markers": return ("Aircraft markers", "marker");
                 case "Rumble": return ("Vibration", "rumble");
@@ -100,6 +142,22 @@ namespace RavenfieldController
             if (pad.Pressed(Btn.B) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.Back)) { Close(); return; }
             if (pad.Pressed(Btn.LB)) LoadTab(tab - 1);
             if (pad.Pressed(Btn.RB)) LoadTab(tab + 1);
+            if (pad.Pressed(Btn.Y)) ToggleAdvanced();
+            // X: reset the selected setting. Hold X: reset the whole tab.
+            if (pad.Held(Btn.X))
+            {
+                if (resetHold >= 0f) resetHold += Time.unscaledDeltaTime;
+                if (resetHold > 1f) { ResetTab(); resetHold = -1f; }
+            }
+            else
+            {
+                if (resetHold > 0f && resetHold < 0.4f && entries.Count > 0)
+                {
+                    var e = entries[index];
+                    if (!IsDefault(e)) { e.BoxedValue = e.DefaultValue; Notify(Pretty(e.Definition.Key) + " reset"); }
+                }
+                resetHold = 0f;
+            }
             if (entries.Count == 0) return;
 
             int v = 0;
@@ -161,9 +219,10 @@ namespace RavenfieldController
             return 0.01f;
         }
 
-        static string Show(ConfigEntryBase e)
+        static string Show(ConfigEntryBase e) => ShowValue(e, e.BoxedValue);
+
+        static string ShowValue(ConfigEntryBase e, object o)
         {
-            var o = e.BoxedValue;
             string k = e.Definition.Key;
             if (o is bool b) return b ? "On" : "Off";
             if (o is float f)
@@ -177,6 +236,7 @@ namespace RavenfieldController
                 if (k.Contains("Speed") && f >= 20f) return f.ToString("0") + "°/s";
                 return f >= 20f ? f.ToString("0") : f.ToString("0.00");
             }
+            if (o != null && o.GetType().IsEnum) return Pretty(o.ToString());
             return o.ToString();
         }
 
@@ -213,6 +273,25 @@ namespace RavenfieldController
             GUI.DrawTexture(new Rect(panel.x + 28, panel.y + 24, 40, 40), gear, ScaleMode.ScaleToFit, true, 0, Accent, 0, 0);
             GUI.Label(new Rect(panel.x + 82, panel.y + 18, 600, 34), "MOD SETTINGS", title);
             GUI.Label(new Rect(panel.x + 84, panel.y + 52, 600, 22), "Ravenfield Controller " + Plugin.Version + "  ·  changes apply instantly", subtitle);
+
+            // Header buttons: Advanced options and Reset tab.
+            var advR = new Rect(panel.xMax - 470, panel.y + 30, 230, 40);
+            Round(advR, showAdvanced.Value ? new Color(On.r, On.g, On.b, 0.9f) : new Color(1, 1, 1, advR.Contains(Event.current.mousePosition) ? 0.14f : 0.07f), 12);
+            Glyph(new Rect(advR.x + 8, advR.y + 7, 30, 26), "Y");
+            valueStyle.alignment = TextAnchor.MiddleLeft; valueStyle.normal.textColor = Color.white;
+            GUI.Label(new Rect(advR.x + 46, advR.y, advR.width - 50, advR.height), showAdvanced.Value ? "Advanced: On" : "Advanced: Off", valueStyle);
+            if (GUI.Button(advR, GUIContent.none, GUIStyle.none)) ToggleAdvanced();
+            var rstR = new Rect(panel.xMax - 228, panel.y + 30, 200, 40);
+            bool confirming = Time.unscaledTime < confirmResetUntil;
+            float fill = resetHold > 0f ? Mathf.Clamp01(resetHold) : 0f;
+            Round(rstR, confirming ? new Color(0.8f, 0.28f, 0.25f, 0.9f) : new Color(1, 1, 1, rstR.Contains(Event.current.mousePosition) ? 0.14f : 0.07f), 12);
+            if (fill > 0.4f) Round(new Rect(rstR.x, rstR.y, rstR.width * fill, rstR.height), new Color(0.8f, 0.28f, 0.25f, 0.85f), 12);
+            Glyph(new Rect(rstR.x + 8, rstR.y + 7, 30, 26), "X");
+            GUI.Label(new Rect(rstR.x + 46, rstR.y, rstR.width - 50, rstR.height), confirming ? "Click to confirm" : "Reset tab", valueStyle);
+            if (GUI.Button(rstR, GUIContent.none, GUIStyle.none))
+            {
+                if (confirming) { ResetTab(); confirmResetUntil = 0f; } else confirmResetUntil = Time.unscaledTime + 3f;
+            }
 
             // Tabs
             float tabsY = panel.y + 92, tabW = (panel.width - 56 - 120) / Tabs.Length;
@@ -281,10 +360,14 @@ namespace RavenfieldController
             var foot = new Rect(panel.x + 24, panel.yMax - 100, panel.width - 48, 80);
             Round(foot, new Color(1, 1, 1, 0.04f), 12);
             string desc = entries.Count > 0 ? entries[index].Description.Description : "";
+            if (entries.Count > 0 && !IsDefault(entries[index])) desc += "  (Default: " + ShowValue(entries[index], entries[index].DefaultValue) + ")";
+            if (notify != null && Time.unscaledTime < notifyUntil) desc = notify;
             GUI.Label(new Rect(foot.x + 18, foot.y + 8, foot.width - 36, 40), desc, small);
             float gx = foot.x + 18, gy = foot.y + 48;
             gx = Hint(gx, gy, "✥", "Choose / change", new Color(0.35f, 0.38f, 0.44f));
             gx = Hint(gx, gy, "A", "Toggle", new Color(0.30f, 0.70f, 0.30f));
+            gx = Hint(gx, gy, "X", "Reset (hold: tab)", new Color(0.25f, 0.45f, 0.85f));
+            gx = Hint(gx, gy, "Y", "Advanced", new Color(0.85f, 0.65f, 0.15f));
             gx = Hint(gx, gy, "B", "Close", new Color(0.80f, 0.28f, 0.25f));
             Hint(gx, gy, "LB RB", "Tabs", new Color(0.35f, 0.38f, 0.44f));
 
@@ -298,6 +381,16 @@ namespace RavenfieldController
             if (sel) { Round(r, RowSel, 10); Round(new Rect(r.x, r.y + 8, 4, r.height - 16), Accent, 2); }
             else if (hover) Round(r, new Color(1, 1, 1, 0.04f), 10);
             GUI.Label(new Rect(r.x + 20, r.y, 520, r.height), Pretty(e.Definition.Key), sel ? labelBold : label);
+            if (!IsDefault(e))
+            {
+                // Changed from default: small reset button left of the control.
+                var rb = new Rect(r.xMax - 424, r.y + 10, 34, r.height - 20);
+                bool h2 = rb.Contains(Event.current.mousePosition);
+                Round(rb, new Color(Accent.r, Accent.g, Accent.b, h2 ? 0.5f : 0.22f), 8);
+                valueStyle.alignment = TextAnchor.MiddleCenter; valueStyle.normal.textColor = Color.white;
+                GUI.Label(rb, "↺", valueStyle);
+                if (GUI.Button(rb, GUIContent.none, GUIStyle.none)) { index = i; e.BoxedValue = e.DefaultValue; }
+            }
 
             var t = e.SettingType;
             var ctl = new Rect(r.xMax - 380, r.y, 370, r.height);

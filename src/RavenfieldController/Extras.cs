@@ -151,7 +151,8 @@ namespace RavenfieldController
                 Quaternion rot = cam.transform.rotation;
                 pos = parPos + (pos - parPos) * Plugin.Instance.ChaseDistance;
 
-                if (TankControls.WantsCamera(air)) TankControls.Apply(cam, seat, pos, rot);
+                if (ModernFlight.Active) ModernFlight.ApplyCamera(cam, seat);
+                else if (TankControls.WantsCamera(air)) TankControls.Apply(cam, seat, pos, rot);
                 else if (Plugin.Instance.SmoothChaseCamera) SmoothChase(cam, seat, air, scripted, par, pos, rot);
                 else { smCam = null; cam.transform.position = pos; }
             }

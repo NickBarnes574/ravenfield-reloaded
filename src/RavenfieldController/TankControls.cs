@@ -30,7 +30,10 @@ namespace RavenfieldController
         public static bool AimValid => Time.time - aimTime < 0.25f;
         public static bool CameraActive => cam != null && Time.time - aimTime < 0.25f;
 
-        public static bool WantsCamera(bool air) => !air && (Plugin.Instance.TankCamera || Plugin.Instance.TankAiming);
+        // Modern camera + aiming: land vehicles, boats and emplacements in Modern land mode; aircraft gunner
+        // seats in Modern aircraft mode (plane pilots have their own flight camera).
+        public static bool WantsCamera(bool air) => air ? Plugin.Instance.AircraftModern && !ModernFlight.Active : Plugin.Instance.LandModern;
+        static bool ModernHere => WantsCamera(Extras.InAircraft());
 
         // World-space box around the vehicle's solid colliders (turret included).
         static Bounds VehicleBounds(Vehicle veh, Vector3 centre)
@@ -84,6 +87,7 @@ namespace RavenfieldController
             {
                 Vector3 flat = Vector3.SmoothDamp(new Vector3(smoothPivot.x, 0, smoothPivot.z), new Vector3(rawPivot.x, 0, rawPivot.z), ref pivotVel, 0.04f, Mathf.Infinity, dt);
                 float y = Mathf.Lerp(smoothPivot.y, rawPivot.y, 1f - Mathf.Exp(-dt / 0.35f));
+                if (Extras.InAircraft()) { flat = new Vector3(rawPivot.x, 0, rawPivot.z); y = rawPivot.y; } // aircraft move too fast to lag
                 smoothPivot = new Vector3(flat.x, y, flat.z);
                 // Never fall too far behind (teleports, very fast vehicles).
                 if ((smoothPivot - rawPivot).sqrMagnitude > 25f) smoothPivot = rawPivot;
@@ -137,7 +141,7 @@ namespace RavenfieldController
         // Replaces TankTurret's player input: turn toward the aim point at the configured speeds.
         public static bool TurretInput(TankTurret t, ref Vector2 result)
         {
-            if (!Plugin.Instance.TankAiming || !AimValid || t.user == null || t.user != LocalPlayer.actor) return false;
+            if (!ModernHere || !AimValid || t.user == null || t.user != LocalPlayer.actor) return false;
             Transform m = t.CurrentMuzzle();
             if (m == null) return false;
             Vector3 local = m.InverseTransformDirection(AimPoint - m.position);
@@ -149,6 +153,27 @@ namespace RavenfieldController
             result = new Vector2(Mathf.Clamp(yawErr * 4f * dt, -yr, yr), Mathf.Clamp(pitchErr * 4f * dt, -pr, pr));
             dbgInput = result;
             LogPeriodically();
+            return true;
+        }
+
+        // Plain mounted turrets (boat guns, emplacements, door guns) add the input to their bearing (yaw)
+        // and pitch joints in degrees per frame: turn toward the aim point at a fast but limited rate.
+        public static bool MountedInput(MountedTurret t, ref Vector2 result)
+        {
+            if (!ModernHere || !AimValid || t.user == null || t.user != LocalPlayer.actor) return false;
+            if (t.bearingTransform == null || t.pitchTransform == null) return false;
+            Transform m = t.CurrentMuzzle();
+            if (m == null) return false;
+            Vector3 to = AimPoint - m.position, f = m.forward;
+            Vector3 up = t.bearingTransform.up, right = t.pitchTransform.right;
+            float yawErr = Vector3.SignedAngle(Vector3.ProjectOnPlane(f, up), Vector3.ProjectOnPlane(to, up), up);
+            float pitchErr = Vector3.SignedAngle(Vector3.ProjectOnPlane(f, right), Vector3.ProjectOnPlane(to, right), -right);
+            float dt = Time.deltaTime;
+            float yr = Mathf.Max(Plugin.Instance.TurretTraverse, 120f) * dt, pr = Mathf.Max(Plugin.Instance.TurretElevation, 80f) * dt;
+            float k = Mathf.Min(1f, 15f * dt);
+            result = new Vector2(Mathf.Clamp(Mathf.Abs(yawErr) * k > yr ? yawErr : yawErr * k, -yr, yr), Mathf.Clamp(Mathf.Abs(pitchErr) * k > pr ? pitchErr : pitchErr * k, -pr, pr));
+            dbgYawErr = yawErr; dbgPitchErr = pitchErr; dbgTurret = "mounted turret"; dbgTime = Time.time; dbgInput = result;
+            NotDrivingReason = "";
             return true;
         }
 
@@ -168,7 +193,7 @@ namespace RavenfieldController
                        $"Camera: {camKind}  WT cam: {(CameraActive ? "active" : "off")}  orbit yaw {yaw:0} pitch {pitch:0}";
             if (Time.time - dbgTime < 0.3f)
                 s += $"\nWT aim ({dbgTurret}): yaw error {dbgYawErr:0.0}°  pitch error {dbgPitchErr:0.0}°  input {dbgInput.x:0.00},{dbgInput.y:0.00}";
-            else if (Plugin.Instance.TankAiming) s += "\nWT aim: not driving this weapon (" + NotDrivingReason + ")";
+            else if (ModernHere) s += "\nWT aim: not driving this weapon (" + NotDrivingReason + ")";
             return s;
         }
 
@@ -185,9 +210,9 @@ namespace RavenfieldController
         // (the plugin then zeroes the look input the turret would otherwise add on top).
         public static bool SteerStabilized(MountedStabilizedTurret t)
         {
-            if (!Plugin.Instance.TankAiming) { NotDrivingReason = "aiming setting off"; return false; }
+            if (!ModernHere) { NotDrivingReason = "aiming setting off"; return false; }
             if (t.user == null || t.user != LocalPlayer.actor) { NotDrivingReason = "not your turret"; return false; }
-            if (!AimValid) { NotDrivingReason = "no aim point (War Thunder camera not active)"; return false; }
+            if (!AimValid) { NotDrivingReason = "no aim point (Modern camera not active)"; return false; }
             if (t.pitchTransform == null || lookDirField == null) { NotDrivingReason = "turret has no pitch part"; return false; }
             Quaternion cur = t.pitchTransform.rotation; // the game resets its look direction to this every frame
             Vector3 f0 = cur * Vector3.forward;
@@ -220,7 +245,7 @@ namespace RavenfieldController
 
         public static void DrawAimDot()
         {
-            if (!CameraActive || !Plugin.Instance.TankAiming || !DrivingTurret) return;
+            if (!CameraActive || !ModernHere || !DrivingTurret) return;
             Reticles.DrawAim(new Vector2(Screen.width / 2f, Screen.height / 2f), Screen.height / 1080f, AimDistance);
         }
 
@@ -253,6 +278,16 @@ namespace RavenfieldController
             Plugin.SuppressLook = steering;
         }
         static void Postfix() { Plugin.SuppressLook = false; }
+    }
+
+    [HarmonyPatch(typeof(MountedTurret), "GetInput")]
+    internal static class MountedTurretInputPatch
+    {
+        static bool Prefix(MountedTurret __instance, ref Vector2 __result)
+        {
+            try { return !TankControls.MountedInput(__instance, ref __result); }
+            catch { return true; }
+        }
     }
 
     [HarmonyPatch(typeof(TankTurret), "GetInput")]

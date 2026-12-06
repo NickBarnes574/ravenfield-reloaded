@@ -1,5 +1,5 @@
-// Vehicle reticles (IMGUI). Two markers, War Thunder style by default:
-//  - Aim reticle: where the camera is aiming (War Thunder controls). The turret turns toward it.
+// Vehicle reticles (IMGUI). Two markers, Modern (War Thunder-like) style by default:
+//  - Aim reticle: where the camera is aiming (Modern controls). The turret turns toward it.
 //  - Gun reticle: where the gun is pointing right now. Its ring fills up while the gun reloads.
 // Shapes are baked once into textures from simple lines/circles, with a dark outline for contrast.
 using System;
@@ -9,8 +9,8 @@ using UnityEngine;
 
 namespace RavenfieldController
 {
-    public enum AimReticleStyle { WarThunder, Cross, Dot, Circle, Chevron, None }
-    public enum GunReticleStyle { WarThunder, Ring, RingDot, Cross, Dot, None }
+    public enum AimReticleStyle { Modern, Cross, Dot, Circle, Chevron, None }
+    public enum GunReticleStyle { Modern, Ring, RingDot, Cross, Dot, None }
     public enum ReticleColour { White, Green, Yellow, Orange, Red, Cyan, Magenta }
 
     internal static class Reticles
@@ -23,8 +23,8 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            aimStyle = c.Bind("Reticles", "AimReticle", AimReticleStyle.WarThunder, "Marks where the camera is aiming with War Thunder controls. The turret turns toward it.");
-            gunStyle = c.Bind("Reticles", "GunReticle", GunReticleStyle.WarThunder, "Marks where your vehicle's gun is pointing in third person (all vehicles). None hides it.");
+            aimStyle = c.Bind("Reticles", "AimReticle", AimReticleStyle.Modern, "Marks where the camera is aiming with Modern controls. The turret turns toward it.");
+            gunStyle = c.Bind("Reticles", "GunReticle", GunReticleStyle.Modern, "Marks where your vehicle's gun is pointing in third person (all vehicles). None hides it.");
             colour = c.Bind("Reticles", "ReticleColor", ReticleColour.White, "Colour of both reticles.");
             size = c.Bind("Reticles", "ReticleSize", 1f, new ConfigDescription("Size of both reticles.", new AcceptableValueRange<float>(0.5f, 2f)));
             opacity = c.Bind("Reticles", "ReticleOpacity", 0.9f, new ConfigDescription("How solid the reticles are.", new AcceptableValueRange<float>(0.2f, 1f)));
@@ -72,7 +72,7 @@ namespace RavenfieldController
         {
             switch (s)
             {
-                case AimReticleStyle.WarThunder: return new Shape().Ticks(0.16f, 0.42f).Disc(0.035f);
+                case AimReticleStyle.Modern: return new Shape().Ticks(0.16f, 0.42f).Disc(0.035f);
                 case AimReticleStyle.Cross: return new Shape().Ticks(0.08f, 0.55f);
                 case AimReticleStyle.Dot: return new Shape().Disc(0.08f);
                 case AimReticleStyle.Circle: return new Shape().Ring(0.3f).Disc(0.04f);
@@ -85,7 +85,7 @@ namespace RavenfieldController
         {
             switch (s)
             {
-                case GunReticleStyle.WarThunder:
+                case GunReticleStyle.Modern:
                     return new Shape().Ring(0.62f).Seg(0, 0.62f, 0, 0.44f).Seg(0, -0.62f, 0, -0.44f).Seg(0.62f, 0, 0.44f, 0).Seg(-0.62f, 0, -0.44f, 0).Disc(0.035f);
                 case GunReticleStyle.Ring: return new Shape().Ring(0.5f);
                 case GunReticleStyle.RingDot: return new Shape().Ring(0.5f).Disc(0.06f);

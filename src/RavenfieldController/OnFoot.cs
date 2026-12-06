@@ -82,7 +82,13 @@ namespace RavenfieldController
         enum State { Idle, Equipping, Throwing, Returning }
         static State state;
         static int prevSlot, grenadeSlot;
-        static float timer, fireUntil;
+        static float timer, fireUntil, thrownAt;
+        static bool started;
+        static readonly System.Reflection.FieldInfo preparingField = HarmonyLib.AccessTools.Field(typeof(ThrowableWeapon), "isPreparingToThrowProjectile");
+        static bool Preparing(Weapon g)
+        {
+            try { return preparingField != null && g is ThrowableWeapon && (bool)preparingField.GetValue(g); } catch { return false; }
+        }
 
         public static bool Busy => state != State.Idle;
 
@@ -115,12 +121,20 @@ namespace RavenfieldController
                     // Throw once it's ready and the button is released (hold to aim the throw).
                     if (a.activeWeapon == g && g.unholstered && g.CanFire() && !held)
                     {
-                        state = State.Throwing; timer = 0f; fireUntil = 0.15f;
+                        state = State.Throwing; timer = 0f; fireUntil = 0.15f; started = false; thrownAt = -1f;
                     }
                     break;
                 case State.Throwing:
-                    if (timer < fireUntil) hold(SteelInput.KeyBinds.Fire);
-                    else if (timer > 0.9f) Return(pulse);
+                    {
+                        // The throw is an animation: the grenade only leaves the hand at its "spawn" event.
+                        // Switching weapons before that cancels it, so wait for the throw to really happen.
+                        bool preparing = Preparing(g);
+                        if (preparing) started = true;
+                        if (timer < fireUntil) hold(SteelInput.KeyBinds.Fire);
+                        else if (!started && timer > fireUntil + 0.1f && timer < 1f && g.CanFire()) { fireUntil = timer + 0.15f; } // press didn't register: press again
+                        if (started && !preparing && thrownAt < 0f) thrownAt = timer;
+                        if ((thrownAt >= 0f && timer - thrownAt > 0.35f) || timer > 4f || (!started && timer > 1.2f)) Return(pulse);
+                    }
                     break;
                 case State.Returning:
                     if (timer > 0.5f) state = State.Idle;
