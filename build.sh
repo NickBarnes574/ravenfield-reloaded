@@ -1,0 +1,24 @@
+#!/bin/sh
+# Build the plugin and preloader patcher with Mono's mcs (apt install mono-mcs).
+# Usage: ./build.sh /path/to/Ravenfield
+#   Needs the game's ravenfield_Data/Managed DLLs and BepInEx/core (BepInEx.dll, 0Harmony.dll, Mono.Cecil.dll).
+set -e
+GAME="${1:?usage: ./build.sh /path/to/Ravenfield}"
+M="$GAME/ravenfield_Data/Managed"
+B="$GAME/BepInEx/core"
+OUT="$(dirname "$0")/build"
+mkdir -p "$OUT"
+REFS=""
+for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule \
+         UnityEngine.InputLegacyModule UnityEngine.TextRenderingModule UnityEngine.UI UnityEngine.UIModule \
+         Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule; do
+    REFS="$REFS -r:$M/$d.dll"
+done
+mcs -langversion:latest -nostdlib -target:library -nowarn:414 -out:"$OUT/RavenfieldController.dll" \
+    $REFS -r:"$B/BepInEx.dll" -r:"$B/0Harmony.dll" src/RavenfieldController/*.cs
+mcs -langversion:latest -nostdlib -target:library -out:"$OUT/RavenfieldController.Patcher.dll" \
+    -r:"$M/mscorlib.dll" -r:"$M/netstandard.dll" -r:"$M/System.dll" -r:"$M/System.Core.dll" \
+    -r:"$B/BepInEx.dll" -r:"$B/Mono.Cecil.dll" src/Patcher/*.cs
+echo "Built into $OUT"
+echo "Install: copy RavenfieldController.dll to BepInEx/plugins/RavenfieldController/"
+echo "         copy RavenfieldController.Patcher.dll to BepInEx/patchers/RavenfieldController/"

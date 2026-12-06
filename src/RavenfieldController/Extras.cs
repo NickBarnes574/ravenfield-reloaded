@@ -1,0 +1,337 @@
+// Rumble, aircraft FOV, and the pause-menu "MOD SETTINGS" button.
+using System.Reflection;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    internal static class Extras
+    {
+        // ---------- Pause menu button ----------
+        static GameObject injected;
+
+        public static void EnsurePauseButton(System.Action open)
+        {
+            if (injected != null || IngameMenuUi.instance == null || IngameMenuUi.instance.pauseMenuContainer == null) return;
+            var container = IngameMenuUi.instance.pauseMenuContainer.transform;
+            Button options = null;
+            foreach (var b in container.GetComponentsInChildren<Button>(true))
+                if (Label(b.gameObject).Trim().ToUpperInvariant() == "OPTIONS") { options = b; break; }
+            if (options == null) return;
+
+            var copy = Object.Instantiate(options.gameObject, options.transform.parent);
+            copy.name = "Mod Settings Button";
+            copy.transform.SetSiblingIndex(options.transform.GetSiblingIndex() + 1);
+            SetLabel(copy, "MOD SETTINGS");
+            var btn = copy.GetComponent<Button>();
+            btn.onClick = new Button.ButtonClickedEvent(); // drop the Options listeners
+            btn.onClick.AddListener(() => open());
+            injected = copy;
+        }
+
+        static string Label(GameObject go)
+        {
+            var t = go.GetComponentInChildren<TMP_Text>(true);
+            if (t != null) return t.text;
+            var u = go.GetComponentInChildren<Text>(true);
+            return u != null ? u.text : "";
+        }
+
+        static void SetLabel(GameObject go, string text)
+        {
+            foreach (var t in go.GetComponentsInChildren<TMP_Text>(true)) t.text = text;
+            foreach (var u in go.GetComponentsInChildren<Text>(true)) u.text = text;
+        }
+
+        // ---------- Aircraft FOV ----------
+        static readonly FieldInfo fpCameraField = AccessTools.Field(typeof(PlayerFpParent), "fpCamera");
+        static readonly FieldInfo zoomFovField = AccessTools.Field(typeof(PlayerFpParent), "zoomFov");
+        static readonly FieldInfo fovRatioField = AccessTools.Field(typeof(PlayerFpParent), "fovRatio");
+
+        public static bool InPlane()
+        {
+            var a = LocalPlayer.actor;
+            return a != null && a.IsSeated() && a.seat.vehicle is Airplane;
+        }
+
+        public static bool InAircraft()
+        {
+            var a = LocalPlayer.actor;
+            if (a == null || !a.IsSeated() || a.seat.vehicle == null) return false;
+            return a.seat.vehicle is Airplane || a.seat.vehicle is Helicopter;
+        }
+
+        // Aircraft mostly use their seat's own first/third-person cameras, not the player camera.
+        // Override their FOV (keeping weapon zoom proportional) and push the chase camera back.
+        static Camera lastCam;
+        static float baseFov, written = -1f;
+        static readonly System.Collections.Generic.Dictionary<Camera, Vector3> tpOrigins = new System.Collections.Generic.Dictionary<Camera, Vector3>();
+
+        static readonly System.Collections.Generic.Dictionary<Camera, Quaternion> tpRotOrigins = new System.Collections.Generic.Dictionary<Camera, Quaternion>();
+
+        public static void UpdateVehicleCamera()
+        {
+            var ctrl = LocalPlayer.controller;
+            Camera cam = ctrl != null ? ctrl.GetActiveCamera() : null;
+            bool air = InAircraft();
+            var actor = LocalPlayer.actor;
+            bool seated = actor != null && actor.IsSeated() && actor.seat.vehicle != null;
+
+            // Restore chase cameras we moved when they're no longer in use.
+            foreach (var kv in tpOrigins)
+                if (kv.Key != null && (kv.Key != cam || !seated))
+                {
+                    kv.Key.transform.localPosition = kv.Value;
+                    if (tpRotOrigins.TryGetValue(kv.Key, out var r)) kv.Key.transform.localRotation = r;
+                }
+
+            if (cam == null || !seated) { lastCam = null; smCam = null; return; }
+            var seat = actor.seat;
+
+            if (cam != seat.thirdPersonCamera) smCam = null;
+            if (!air) { lastCam = null; return; }
+
+            float fov = Plugin.Instance.AircraftFov;        // 0 = custom FOV off
+            float zoomOverride = Plugin.Instance.AircraftZoomFov; // 0 = weapon's own zoom
+            if (fov <= 0f && zoomOverride <= 0f) { lastCam = null; return; }
+
+            var mw = seat.activeWeapon;
+            if (mw != null && mw.aimCamera == cam)
+            {
+                // Mounted weapon zoom: redo the game's Lerp(baseFov, aimFov, aim) with our values.
+                float aim = (float)mwAimField.GetValue(mw);
+                float normal = fov > 0f ? fov : (float)mwBaseFovField.GetValue(mw);
+                float zoom = zoomOverride > 0f ? zoomOverride : mw.GetAimFov();
+                cam.fieldOfView = Mathf.Lerp(normal, zoom, aim);
+                lastCam = cam;
+                return;
+            }
+            if (fov <= 0f) return;
+            if (cam != lastCam) { lastCam = cam; baseFov = cam.fieldOfView; written = -1f; }
+            else if (!Mathf.Approximately(cam.fieldOfView, written)) baseFov = cam.fieldOfView;
+            written = fov;
+            cam.fieldOfView = written;
+        }
+
+        // ---------- Smooth chase camera ----------
+        static Camera smCam;
+        static Quaternion smRot;
+        static Vector2 orbit;          // yaw, pitch in degrees
+        static float lastOrbitInput;
+
+        // Runs just before a camera renders, i.e. after every LateUpdate, including the game's own
+        // ThirdPersonCameraLook which rewrites many chase cameras each frame.
+        static bool chaseErrLogged;
+        public static void OnPreCull(Camera cam)
+        {
+            try
+            {
+                var actor = LocalPlayer.actor;
+                var ctrl = LocalPlayer.controller;
+                if (actor == null || ctrl == null || !actor.IsSeated() || actor.seat.vehicle == null) return;
+                var seat = actor.seat;
+                if (cam != seat.thirdPersonCamera || ctrl.GetActiveCamera() != cam) return;
+                bool air = InAircraft();
+                var look = cam.GetComponent<ThirdPersonCameraLook>();
+                bool scripted = look != null && look.enabled;
+
+                // Rigid cameras: undo last frame's change so we start from the game's pose.
+                if (!scripted)
+                {
+                    if (!tpOrigins.ContainsKey(cam)) { tpOrigins[cam] = cam.transform.localPosition; tpRotOrigins[cam] = cam.transform.localRotation; }
+                    cam.transform.localPosition = tpOrigins[cam];
+                    cam.transform.localRotation = tpRotOrigins[cam];
+                }
+
+                Transform par = cam.transform.parent != null ? cam.transform.parent : seat.vehicle.transform;
+                Vector3 parPos = par.position;
+                Vector3 pos = cam.transform.position;
+                Quaternion rot = cam.transform.rotation;
+                if (air) pos = parPos + (pos - parPos) * Plugin.Instance.AircraftChaseDistance;
+
+                if (Plugin.Instance.SmoothChaseCamera) SmoothChase(cam, seat, air, scripted, par, pos, rot);
+                else { smCam = null; cam.transform.position = pos; }
+            }
+            catch (System.Exception e) { if (!chaseErrLogged) { chaseErrLogged = true; Plugin.Log.LogWarning("Chase camera error: " + e); } }
+        }
+
+        static void SmoothChase(Camera cam, Seat seat, bool air, bool scripted, Transform par, Vector3 pos0, Quaternion rot0)
+        {
+            var veh = seat.vehicle;
+            Vector3 parPos = par.position;
+            // Basis frame: the vehicle part the camera hangs off, or (for look-driven cameras) the camera itself.
+            Quaternion basis = scripted ? rot0 : par.rotation;
+            Quaternion inv = Quaternion.Inverse(basis);
+            Vector3 offset = inv * (pos0 - parPos);
+            Quaternion relRot = inv * rot0;
+
+            // Target frame: follow the basis but keep the horizon (mostly) level.
+            Vector3 fwd = basis * Vector3.forward;
+            Quaternion target;
+            if (scripted) target = basis;
+            else if (air)
+            {
+                Vector3 up = Vector3.Slerp(basis * Vector3.up, Vector3.up, 0.75f);
+                target = Mathf.Abs(Vector3.Dot(fwd, Vector3.up)) > 0.97f ? basis : Quaternion.LookRotation(fwd, up);
+            }
+            else
+            {
+                Vector3 flat = Vector3.ProjectOnPlane(fwd, Vector3.up);
+                if (flat.sqrMagnitude < 0.01f) flat = smRot * Vector3.forward;
+                Vector3 f = Vector3.Lerp(flat.normalized, fwd, 0.35f);
+                target = Quaternion.LookRotation(f, Vector3.up);
+            }
+
+            float dt = Time.deltaTime;
+            float lag = Plugin.Instance.ChaseLag * (seat.activeWeapon != null && !air ? 0.5f : 1f); // turrets stay tighter
+            if (cam != smCam || dt <= 0f) { smCam = cam; smRot = target; orbit = Vector2.zero; }
+            else smRot = Quaternion.Slerp(smRot, target, 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, lag)));
+
+            // Orbit with the right stick (look-driven cameras already orbit with the game's own look).
+            Vector2 stick = MenuNav.MenuMode || scripted ? Vector2.zero : Plugin.OrbitStick;
+            if (stick.sqrMagnitude > 0.01f)
+            {
+                lastOrbitInput = Time.time;
+                orbit.x += stick.x * 140f * dt;
+                orbit.y = Mathf.Clamp(orbit.y - stick.y * 90f * dt, -25f, 45f);
+                orbit.x = Mathf.Repeat(orbit.x + 180f, 360f) - 180f;
+            }
+            else if (Time.time - lastOrbitInput > Plugin.Instance.ChaseRecenterDelay)
+                orbit = Vector2.Lerp(orbit, Vector2.zero, 1f - Mathf.Exp(-dt * 3f));
+
+            Quaternion frame = smRot * Quaternion.Euler(orbit.y, orbit.x, 0f);
+            Vector3 pos = parPos + frame * offset;
+
+            // Keep the camera out of terrain and buildings.
+            Vector3 from = (veh.rigidbody != null ? veh.rigidbody.worldCenterOfMass : veh.transform.position) + Vector3.up * 1.0f;
+            Vector3 dir = pos - from;
+            float len = dir.magnitude;
+            if (len > 0.1f)
+            {
+                float nearest = len;
+                foreach (var h in Physics.RaycastAll(from, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
+                {
+                    if (h.collider.transform.IsChildOf(veh.transform)) continue;
+                    if (h.collider.attachedRigidbody != null && h.collider.attachedRigidbody.GetComponent<Actor>() != null) continue;
+                    if (h.distance < nearest) nearest = h.distance;
+                }
+                if (nearest < len) pos = from + dir / len * Mathf.Max(0.5f, nearest - 0.4f);
+            }
+            cam.transform.SetPositionAndRotation(pos, frame * relRot);
+        }
+
+        // ---------- Third-person vehicle crosshair ----------
+        static Texture2D ring;
+
+        public static void DrawVehicleCrosshair()
+        {
+            var a = LocalPlayer.actor;
+            var ctrl = LocalPlayer.controller;
+            if (a == null || a.dead || !a.IsSeated() || ctrl == null) return;
+            var seat = a.seat;
+            var cam = ctrl.GetActiveCamera();
+            if (cam == null || cam != seat.thirdPersonCamera || seat.activeWeapon == null) return;
+            var w = seat.activeWeapon;
+            Transform muzzle = null;
+            try { muzzle = w.CurrentMuzzle(); } catch { }
+            if (muzzle == null) muzzle = w.transform;
+
+            var ray = new Ray(muzzle.position, muzzle.forward);
+            float range = InAircraft() ? 800f : 400f;
+            Vector3 point = ray.GetPoint(range);
+            float nearest = 2000f;
+            foreach (var h in Physics.RaycastAll(ray, 2000f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                if (h.collider.transform.IsChildOf(seat.vehicle.transform)) continue;
+                if (h.distance < nearest) { nearest = h.distance; point = h.point; }
+            }
+            Vector3 sp = cam.WorldToScreenPoint(point);
+            if (sp.z <= 0f) return;
+            if (ring == null) ring = MakeRing();
+            float scale = Screen.height / 1080f, size = 34f * scale;
+            var p = new Vector2(sp.x, Screen.height - sp.y);
+            var old = GUI.color;
+            GUI.color = new Color(0, 0, 0, 0.6f);
+            GUI.DrawTexture(new Rect(p.x - size / 2 + 1, p.y - size / 2 + 1, size, size), ring);
+            GUI.color = new Color(1f, 1f, 1f, 0.9f);
+            GUI.DrawTexture(new Rect(p.x - size / 2, p.y - size / 2, size, size), ring);
+            GUI.color = old;
+        }
+
+        static Texture2D MakeRing()
+        {
+            const int n = 64;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+            float c = (n - 1) / 2f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                    float ringA = Mathf.Clamp01(1.5f - Mathf.Abs(d - 26f));   // circle
+                    float dotA = Mathf.Clamp01(4f - d);                         // centre dot
+                    float tick = (Mathf.Abs(x - c) < 1.5f || Mathf.Abs(y - c) < 1.5f) && d > 16f && d < 24f ? 1f : 0f;
+                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Max(ringA, Mathf.Max(dotA, tick))));
+                }
+            t.Apply();
+            return t;
+        }
+
+        static readonly FieldInfo mwAimField = AccessTools.Field(typeof(MountedWeapon), "aim");
+        static readonly FieldInfo mwBaseFovField = AccessTools.Field(typeof(MountedWeapon), "baseFov");
+        static readonly FieldInfo normalFovField = AccessTools.Field(typeof(PlayerFpParent), "normalFov");
+
+        // Player camera in aircraft (seats without their own camera).
+        public static void ApplyAircraftFov(PlayerFpParent p)
+        {
+            float fov = Plugin.Instance.AircraftFov;
+            float zoomOverride = Plugin.Instance.AircraftZoomFov;
+            if ((fov <= 0f && zoomOverride <= 0f) || !InAircraft()) return;
+            var cam = (Camera)fpCameraField.GetValue(p);
+            if (cam == null) return;
+            float normal = fov > 0f ? fov : (float)normalFovField.GetValue(p);
+            float zoom = zoomOverride > 0f ? zoomOverride : (float)zoomFovField.GetValue(p);
+            cam.fieldOfView = Mathf.Lerp(normal, zoom, (float)fovRatioField.GetValue(p));
+        }
+    }
+
+    [HarmonyPatch]
+    internal static class ExtraPatches
+    {
+        [HarmonyPatch(typeof(PlayerFpParent), "FixedUpdate")]
+        [HarmonyPostfix]
+        static void Fov(PlayerFpParent __instance) => Extras.ApplyAircraftFov(__instance);
+
+        [HarmonyPatch(typeof(Weapon), nameof(Weapon.Fire))]
+        [HarmonyPostfix]
+        static void Fired(Weapon __instance, bool __result)
+        {
+            if (!__result || __instance.user == null || __instance.user != LocalPlayer.actor) return;
+            var c = __instance.configuration;
+            // Heavier, slower weapons kick harder.
+            float weight = Mathf.Clamp01(0.25f + c.kickback * 0.08f + c.cooldown * 0.5f + (c.projectilesPerShot > 1 ? 0.25f : 0f));
+            uint ms = (uint)Mathf.Clamp(40f + c.cooldown * 200f, 45f, 180f);
+            Plugin.Rumble(weight * 0.6f, weight, ms);
+        }
+
+        [HarmonyPatch(typeof(Actor), nameof(Actor.Damage))]
+        [HarmonyPostfix]
+        static void Hurt(Actor __instance, DamageInfo info, bool __result)
+        {
+            if (!__result || __instance != LocalPlayer.actor || info.healthDamage <= 0f) return;
+            float k = Mathf.Clamp01(info.healthDamage / 60f);
+            Plugin.Rumble(0.4f + 0.6f * k, 0.3f + 0.5f * k, (uint)(120 + 200 * k));
+        }
+
+        [HarmonyPatch(typeof(Vehicle), nameof(Vehicle.Damage))]
+        [HarmonyPostfix]
+        static void VehicleHit(Vehicle __instance, DamageInfo info)
+        {
+            var a = LocalPlayer.actor;
+            if (a == null || !a.IsSeated() || a.seat.vehicle != __instance || info.healthDamage <= 0f) return;
+            float k = Mathf.Clamp01(info.healthDamage / 300f);
+            Plugin.Rumble(0.3f + 0.7f * k, 0.2f + 0.4f * k, (uint)(100 + 250 * k));
+        }
+    }
+}

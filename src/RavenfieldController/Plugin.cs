@@ -1,0 +1,504 @@
+// Ravenfield Controller: native gamepad gameplay for Ravenfield via SDL2 + Harmony.
+// Gamepad values are added on top of the game's own keyboard/mouse input inside SteelInput,
+// so everything that reads SteelInput (on foot, vehicles, turrets, aircraft) sees the controller.
+using System;
+using System.Collections.Generic;
+using BepInEx;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
+using KB = SteelInput.KeyBinds;
+
+namespace RavenfieldController
+{
+    [BepInPlugin(Guid, "Ravenfield Controller", Version)]
+    public class Plugin : BaseUnityPlugin
+    {
+        public const string Guid = "nick.ravenfield.controller";
+        public const string Version = "0.10.1";
+
+        internal static Plugin Instance;
+        internal static BepInEx.Logging.ManualLogSource Log;
+        internal static Gamepad Pad;
+        internal static readonly float[] Values = new float[Enum.GetValues(typeof(KB)).Length];
+        internal static readonly bool[] Held = new bool[Values.Length];
+        internal static readonly bool[] WasHeld = new bool[Values.Length];
+        static int polledFrame = -1;
+
+        public enum PressMode { Hold, Toggle }
+
+        ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
+        ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
+        ConfigEntry<PressMode> mapMode, leanMode;
+        ConfigEntry<float> wheelHoldTime;
+        ConfigEntry<KeyCode> overlayKey;
+
+        bool sprintLatched, mapLatched;
+        readonly Wheel wheel = new Wheel();
+        readonly MenuNav menuNav = new MenuNav();
+        SettingsUi settingsUi;
+        ConfigEntry<bool> rumbleOn;
+        ConfigEntry<float> rumbleStrength, aircraftFov, aircraftZoomFov, aircraftChase;
+        ConfigEntry<bool> aircraftFovOn, southpaw, autoSprint, holdCrouchProne, markersOn, markerDistance;
+        ConfigEntry<PressMode> aimMode, crouchMode;
+        ConfigEntry<int> maxMarkers;
+        ConfigEntry<bool> markVehicles, smoothChase, tpCrosshair;
+        ConfigEntry<float> markerLifetime, chaseLag, chaseRecenter;
+        public bool MarkVehicles => markVehicles.Value;
+        public float MarkerLifetime => markerLifetime.Value;
+        public bool SmoothChaseCamera => smoothChase.Value;
+        public float ChaseLag => chaseLag.Value;
+        public float ChaseRecenterDelay => chaseRecenter.Value;
+        internal static Vector2 OrbitStick;
+        ConfigEntry<bool> planeFovOn;
+        ConfigEntry<float> planeFov, planeZoomFov;
+        // Helicopter settings use the original Aircraft* entries; planes have their own.
+        public float AircraftFov => Extras.InPlane() ? (planeFovOn.Value ? planeFov.Value : 0f) : (aircraftFovOn.Value ? aircraftFov.Value : 0f);
+        public float AircraftZoomFov => Extras.InPlane() ? planeZoomFov.Value : aircraftZoomFov.Value;
+        public float AircraftChaseDistance => aircraftChase.Value;
+        public int MaxMarkers => maxMarkers.Value;
+        public bool ShowMarkerDistance => markerDistance.Value;
+        bool aimLatched, crouchLatched, proneFired, wasSeated;
+        float crouchHeldFor, autoSprintTime, markerHeldFor = -1f;
+        internal static bool AimHeld;
+        bool ltWasHeld;
+        Btn wheelButton;
+        float weaponHeldFor = -1f, squadHeldFor = -1f, seatHeldFor = -1f;
+        internal static bool FreeLookActive;
+        internal static Vector4 Flight;
+        readonly List<KB> pulses = new List<KB>();
+        float leanLatched;
+        float fullYawTime;
+
+        void Awake()
+        {
+            Instance = this;
+            Log = Logger;
+            yawSpeed = Config.Bind("Look", "YawSpeed", 200f, new ConfigDescription("Hip-fire turn speed in degrees per second with the right stick fully pushed sideways.", new AcceptableValueRange<float>(30f, 600f)));
+            pitchSpeed = Config.Bind("Look", "PitchSpeed", 130f, new ConfigDescription("Hip-fire up/down speed in degrees per second at full stick.", new AcceptableValueRange<float>(30f, 600f)));
+            lookCurve = Config.Bind("Look", "ResponseCurve", 2.2f, new ConfigDescription("1 = linear. Higher = slower and finer near the centre, like Battlefield's default curve.", new AcceptableValueRange<float>(1f, 4f)));
+            aimSpeedMult = Config.Bind("Look", "AimDownSightsMultiplier", 1.0f, new ConfigDescription("Extra multiplier while aiming. The game already slows aim to match the zoom.", new AcceptableValueRange<float>(0.2f, 2f)));
+            turnBoost = Config.Bind("Look", "TurnBoost", 0.6f, new ConfigDescription("Extra turn speed (0.6 = +60%) after holding the stick fully sideways, for fast 180s.", new AcceptableValueRange<float>(0f, 2f)));
+            turnBoostDelay = Config.Bind("Look", "TurnBoostDelay", 0.15f, new ConfigDescription("Seconds at full sideways stick before the boost starts.", new AcceptableValueRange<float>(0f, 1f)));
+            turnBoostRamp = Config.Bind("Look", "TurnBoostRampTime", 0.4f, new ConfigDescription("Seconds for the boost to reach full strength.", new AcceptableValueRange<float>(0.05f, 2f)));
+            invertLookY = Config.Bind("Look", "InvertY", false, "Invert vertical look.");
+            deadzone = Config.Bind("Sticks", "Deadzone", 0.10f, new ConfigDescription("Inner deadzone for both sticks.", new AcceptableValueRange<float>(0f, 0.5f)));
+            outerDeadzone = Config.Bind("Sticks", "OuterDeadzone", 0.95f, new ConfigDescription("Stick deflection that counts as fully pushed.", new AcceptableValueRange<float>(0.6f, 1f)));
+            invertFlightPitch = Config.Bind("Vehicles", "InvertFlightPitch", false, "Invert pitch for helicopters and planes.");
+            sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Ignored if Ravenfield's own Toggle Sprint option is on.");
+            mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Map on the View button: hold to show, or press to toggle.");
+            leanMode = Config.Bind("Controls", "LeanButtons", PressMode.Hold, "Lean on d-pad left/right: hold, or press to toggle.");
+            wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold RB or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
+            showOverlay = Config.Bind("Debug", "ShowOverlay", false, "Show controller debug info on screen.");
+            overlayKey = Config.Bind("Debug", "OverlayKey", KeyCode.F8, "Key that toggles the debug overlay.");
+
+            rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
+            rumbleStrength = Config.Bind("Rumble", "Strength", 0.8f, new ConfigDescription("Overall vibration strength.", new AcceptableValueRange<float>(0f, 1f)));
+            aircraftFovOn = Config.Bind("Vehicles", "CustomHelicopterFOV", false, "Use your own field of view in helicopters.");
+            aircraftFov = Config.Bind("Vehicles", "HelicopterFOV", 90f, new ConfigDescription("Field of view in helicopters when Custom Helicopter FOV is on.", new AcceptableValueRange<float>(40f, 120f)));
+            aircraftZoomFov = Config.Bind("Vehicles", "HelicopterZoomFOV", 0f, new ConfigDescription("Field of view when zoomed with LT in helicopters. 0 = the game's normal zoom.", new AcceptableValueRange<float>(0f, 80f)));
+            planeFovOn = Config.Bind("Vehicles", "CustomPlaneFOV", false, "Use your own field of view in planes.");
+            planeFov = Config.Bind("Vehicles", "PlaneFOV", 90f, new ConfigDescription("Field of view in planes when Custom Plane FOV is on.", new AcceptableValueRange<float>(40f, 120f)));
+            planeZoomFov = Config.Bind("Vehicles", "PlaneZoomFOV", 0f, new ConfigDescription("Field of view when zoomed with LT in planes. 0 = the game's normal zoom.", new AcceptableValueRange<float>(0f, 80f)));
+            markersOn = Config.Bind("Markers", "Enabled", true, "In aircraft, tap X to place a marker where you're aiming (tap again on a marker to remove it). Hold X to clear all.");
+            maxMarkers = Config.Bind("Markers", "MaxMarkers", 3, new ConfigDescription("Most markers at once. Placing another removes the oldest.", new AcceptableValueRange<int>(1, 10)));
+            markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
+            markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
+            markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
+            smoothChase = Config.Bind("Vehicles", "SmoothChaseCamera", true, "Fluid third-person vehicle camera: lags gently behind turns, keeps the horizon level, and the right stick orbits it (hold RB in aircraft). It swings back behind you after a moment.");
+            chaseLag = Config.Bind("Vehicles", "ChaseCameraLag", 0.35f, new ConfigDescription("How far the smooth chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
+            chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
+            tpCrosshair = Config.Bind("Vehicles", "ThirdPersonCrosshair", true, "Show a crosshair where your vehicle's weapon is pointing in third-person view.");
+            aimMode = Config.Bind("Controls", "AimButton", PressMode.Hold, "LT: hold to aim, or press to toggle. Only applies while Ravenfield's own Toggle Aim option is off.");
+            crouchMode = Config.Bind("Controls", "CrouchButton", PressMode.Hold, "B: hold to crouch, or press to toggle. Only applies while Ravenfield's own Toggle Crouch option is off.");
+            holdCrouchProne = Config.Bind("Controls", "HoldCrouchForProne", true, "Hold B for half a second to go prone.");
+            autoSprint = Config.Bind("Controls", "AutoSprint", false, "Sprint automatically when the left stick is pushed fully forward.");
+            southpaw = Config.Bind("Sticks", "SwapSticks", false, "Swap the left and right sticks (southpaw).");
+            aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
+            settingsUi = new SettingsUi(Config);
+            Pad = new Gamepad(Logger);
+            var harmony = new Harmony(Guid);
+            harmony.PatchAll(typeof(Patches));
+            harmony.PatchAll(typeof(ExtraPatches));
+            Logger.LogInfo("Ravenfield Controller " + Version + " loaded");
+        }
+
+        void Update()
+        {
+            if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;
+            EnsurePolled();
+            try
+            {
+                Extras.EnsurePauseButton(() => settingsUi.Open());
+                if (settingsUi.IsOpen) settingsUi.Update(Pad);
+                else
+                {
+                    // View in the pause menu also opens controller settings.
+                    if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && Pad.Pressed(Btn.Back)) settingsUi.Open();
+                    else menuNav.Update(Pad, Time.unscaledDeltaTime);
+                }
+            }
+            catch (Exception e) { Logger.LogWarning("Menu navigation error: " + e); }
+        }
+
+        // Called from patches too, so values are fresh whichever runs first in a frame.
+        internal static void EnsurePolled()
+        {
+            if (polledFrame == Time.frameCount) return;
+            polledFrame = Time.frameCount;
+            Instance.PollAndMap();
+        }
+
+        void PollAndMap()
+        {
+            Pad.StickDeadzone = deadzone.Value;
+            Pad.StickOuter = outerDeadzone.Value;
+            Pad.Poll();
+            Array.Copy(Held, WasHeld, Held.Length);
+            Array.Clear(Values, 0, Values.Length);
+            Flight = Vector4.zero;
+            Map();
+            for (int i = 0; i < Values.Length; i++) Held[i] = Values[i] > 0.5f;
+        }
+
+        void Map()
+        {
+            if (!Pad.Connected) return;
+            if (MenuNav.MenuMode || settingsUi.IsOpen)
+            {
+                if (settingsUi.IsOpen) return;
+                // Menus are driven by MenuNav; only Start passes through (to close the pause menu).
+                if (wheel.IsOpen) wheel.Close();
+                // Start closes the pause menu; on other screens it jumps to the main button (MenuNav).
+                if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
+                return;
+            }
+
+            Vector2 ls = Pad.LeftStick, rs = Pad.RightStick;
+            if (southpaw.Value) { var t = ls; ls = rs; rs = t; }
+
+            // Aim (LT): hold, or toggle (when the game's own toggle is off).
+            var meA = LocalPlayer.actor;
+            bool seatedNow = meA != null && meA.IsSeated();
+            if (meA == null || meA.dead || seatedNow != wasSeated) { aimLatched = false; crouchLatched = false; }
+            wasSeated = seatedNow;
+            if (aimMode.Value == PressMode.Toggle && !Options.GetToggle(OptionToggle.Id.ToggleAim))
+            {
+                if (Pad.LTHeld && !ltWasHeld) aimLatched = !aimLatched;
+                AimHeld = aimLatched;
+            }
+            else AimHeld = Pad.LTHeld;
+            ltWasHeld = Pad.LTHeld;
+            float dt = Time.unscaledDeltaTime;
+
+            // Movement (game convention: X axes are negative to the right).
+            Set(KB.Horizontal, -ls.x);
+            Set(KB.Vertical, ls.y);
+
+            // Look: convert stick to degrees per frame, then divide out the game's mouse
+            // multiplier (4 x slider^2) so speeds are true degrees/second. The game still applies
+            // its own zoom scaling while aiming down sights.
+            Vector2 look = Curve(rs, lookCurve.Value);
+            if (Mathf.Abs(rs.x) > 0.9f) fullYawTime += dt; else fullYawTime = 0f;
+            float boost = 1f + turnBoost.Value * Mathf.Clamp01((fullYawTime - turnBoostDelay.Value) / turnBoostRamp.Value);
+            float ads = AimHeld ? aimSpeedMult.Value : 1f;
+            float gameMult = 4f * Mathf.Max(0.01f, Options.GetScaledMouseSensitivity(OptionSlider.Id.MouseSensitivity));
+            Set(KB.AimX, -look.x * yawSpeed.Value * boost * ads * dt / gameMult);
+            Set(KB.AimY, (invertLookY.Value ? -1f : 1f) * look.y * pitchSpeed.Value * ads * dt / gameMult);
+
+            // Ground vehicles: left stick drives, right stick aims turrets.
+            Set(KB.CarSteer, -ls.x);
+            Set(KB.CarThrottle, ls.y);
+
+            // Aircraft: left stick = throttle + yaw, right stick = pitch + roll.
+            // Added straight to the game's helicopter/plane input vector (yaw, throttle, roll, pitch)
+            // rather than through key binds, so mouse-bound flight axes and zoom don't scale it to zero.
+            float pitch = (invertFlightPitch.Value ? -1f : 1f) * rs.y;
+            Flight = new Vector4(ls.x, ls.y, rs.x, pitch);
+
+            // Free-look in vehicles: hold RB. The camera is freed (no zoom) and snaps back on
+            // release; the right stick then moves only the camera, not the aircraft.
+            var me = LocalPlayer.actor;
+            bool seated = me != null && me.IsSeated();
+            FreeLookActive = seated && Pad.Held(Btn.RB) && !wheel.IsOpen;
+            if (FreeLookActive) ZeroFlightStick();
+            // Right stick orbits the smooth chase camera: always in seats without a weapon (car drivers),
+            // otherwise only while free-look (RB) is held.
+            bool orbitFree = seated && !Extras.InAircraft() && me.seat.activeWeapon == null;
+            OrbitStick = seated && !wheel.IsOpen && (FreeLookActive || orbitFree) ? rs : Vector2.zero;
+
+            // Lean on the d-pad (left = positive in the game's convention). In vehicles the d-pad picks seats.
+            if (seated) { }
+            else if (leanMode.Value == PressMode.Toggle)
+            {
+                if (Pad.Pressed(Btn.DLeft)) leanLatched = leanLatched > 0f ? 0f : 1f;
+                if (Pad.Pressed(Btn.DRight)) leanLatched = leanLatched < 0f ? 0f : -1f;
+                if (ls.magnitude > 0.9f && sprintLatched) leanLatched = 0f;
+                Set(KB.Lean, leanLatched);
+            }
+            else Set(KB.Lean, (Pad.Held(Btn.DLeft) ? 1f : 0f) - (Pad.Held(Btn.DRight) ? 1f : 0f));
+
+            // Triggers and buttons.
+            SetB(KB.Fire, Pad.RTHeld);
+            SetB(KB.Aim, AimHeld);
+            SetB(KB.Jump, Pad.Held(Btn.A));
+
+            // Crouch (B): hold or toggle; holding it a moment goes prone.
+            if (Pad.Pressed(Btn.A)) crouchLatched = false;
+            bool crouch;
+            if (crouchMode.Value == PressMode.Toggle && !Options.GetToggle(OptionToggle.Id.ToggleCrouch))
+            {
+                if (Pad.Pressed(Btn.B)) crouchLatched = !crouchLatched;
+                crouch = crouchLatched;
+            }
+            else crouch = Pad.Held(Btn.B);
+            if (Pad.Held(Btn.B)) crouchHeldFor += dt; else { crouchHeldFor = 0f; proneFired = false; }
+            if (!seated && holdCrouchProne.Value && crouchHeldFor > 0.5f && !proneFired)
+            {
+                proneFired = true;
+                crouchLatched = false;
+                SetB(KB.Prone, true);
+            }
+            SetB(KB.Crouch, crouch);
+            SetB(KB.Countermeasures, Pad.Held(Btn.B));
+            // In aircraft X places markers; elsewhere it reloads.
+            if (seated && Extras.InAircraft() && markersOn.Value) HandleMarkers(dt);
+            else { SetB(KB.Reload, Pad.Held(Btn.X)); markerHeldFor = -1f; }
+            SetB(KB.Use, Pad.Held(Btn.Y));
+            UpdateWheels(dt);
+            if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); }
+            SetB(KB.Kick, Pad.Held(Btn.RStick));
+            SetB(KB.ThirdPersonToggle, Pad.Held(Btn.RStick));
+            if (seated)
+            {
+                // Tap a direction for seats 1-4 (up, right, down, left); hold up for the full seat wheel.
+                if (Pad.Pressed(Btn.DRight)) SetB(KB.Seat2, true);
+                if (Pad.Pressed(Btn.DDown)) SetB(KB.Seat3, true);
+                if (Pad.Pressed(Btn.DLeft)) SetB(KB.Seat4, true);
+            }
+            else
+            {
+                SetB(KB.Prone, Pad.Held(Btn.DDown));
+                SetB(KB.OpenLoadout, Pad.Held(Btn.DUp));
+            }
+            SetB(KB.Map, Latch(mapMode.Value, Btn.Back, ref mapLatched));
+            SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
+
+            // Sprint: click to latch, released when the stick returns to centre or you aim.
+            if (sprintToggle.Value && !Options.GetToggle(OptionToggle.Id.ToggleSprint))
+            {
+                if (Pad.Pressed(Btn.LStick)) sprintLatched = !sprintLatched;
+                if (ls.magnitude < 0.3f || AimHeld) sprintLatched = false;
+                SetB(KB.Sprint, sprintLatched);
+            }
+            else SetB(KB.Sprint, Pad.Held(Btn.LStick));
+            if (sprintLatched || Pad.Held(Btn.LStick)) aimLatched = false;
+
+            if (autoSprint.Value && ls.y > 0.85f && ls.magnitude > 0.95f && !AimHeld)
+            {
+                autoSprintTime += dt;
+                if (autoSprintTime > 0.25f) SetB(KB.Sprint, true);
+            }
+            else autoSprintTime = 0f;
+        }
+
+        // On foot, RB: tap = next weapon, hold = weapon wheel.
+        // LB: tap = the game's quick squad call, hold = squad order wheel.
+        void UpdateWheels(float dt)
+        {
+            foreach (var k in pulses) SetB(k, true);
+            pulses.Clear();
+
+            bool canWheel = Wheels.CanOpen();
+            var me = LocalPlayer.actor;
+            bool seated = me != null && me.IsSeated();
+            if (seated)
+            {
+                // RB is free-look in vehicles (tap still cycles the seat's weapons). D-pad up: tap = seat 1, hold = seat wheel.
+                // A quick RB press without moving the right stick still counts as a tap.
+                if (weaponHeldFor >= 0f && Pad.RightStick.magnitude > 0.3f) weaponHeldFor = 999f;
+                HandleWheelButton(Btn.RB, ref weaponHeldFor, dt, false, KB.NextWeapon, null);
+                HandleWheelButton(Btn.DUp, ref seatHeldFor, dt, canWheel, KB.Seat1, () => Wheels.BuildWeaponWheel(wheel));
+            }
+            else
+            {
+                seatHeldFor = -1f;
+                HandleWheelButton(Btn.RB, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel));
+            }
+            HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel));
+
+            if (wheel.IsOpen)
+            {
+                if (!canWheel) wheel.Close();
+                else if (wheel.UpdateSelection(Pad.RightStick)) Pad.Rumble(0.15f, 0.05f, 25);
+            }
+        }
+
+        void HandleWheelButton(Btn b, ref float heldFor, float dt, bool canWheel, KB tapBind, Action open)
+        {
+            if (Pad.Pressed(b)) heldFor = 0f;
+            if (heldFor < 0f) return;
+            if (Pad.Held(b))
+            {
+                heldFor += dt;
+                if (!wheel.IsOpen && canWheel && open != null && heldFor >= wheelHoldTime.Value)
+                {
+                    wheelButton = b;
+                    open();
+                    if (wheel.IsOpen) Pad.Rumble(0.2f, 0.1f, 40);
+                }
+                return;
+            }
+            // Released.
+            if (wheel.IsOpen && wheelButton == b) wheel.Confirm();
+            else if (heldFor < wheelHoldTime.Value) { SetB(tapBind, true); }
+            heldFor = -1f;
+        }
+
+        void HandleMarkers(float dt)
+        {
+            if (Pad.Pressed(Btn.X)) markerHeldFor = 0f;
+            if (markerHeldFor < 0f) return;
+            if (Pad.Held(Btn.X))
+            {
+                markerHeldFor += dt;
+                if (markerHeldFor > 0.5f) { Markers.Clear(); Pad.Rumble(0.3f, 0.3f, 120); markerHeldFor = -1f; }
+                return;
+            }
+            Markers.ToggleAtAim(maxMarkers.Value);
+            markerHeldFor = -1f;
+        }
+
+        static void ZeroFlightStick()
+        {
+            Flight.z = 0f; Flight.w = 0f;
+        }
+
+        bool Latch(PressMode mode, Btn b, ref bool latched)
+        {
+            if (mode == PressMode.Hold) { latched = false; return Pad.Held(b); }
+            if (Pad.Pressed(b)) latched = !latched;
+            return latched;
+        }
+
+        internal static void Rumble(float lo, float hi, uint ms)
+        {
+            if (Instance == null || !Instance.rumbleOn.Value || MenuNav.MenuMode) return;
+            float k = Instance.rumbleStrength.Value;
+            Pad.Rumble(lo * k, hi * k, ms);
+        }
+
+        static Vector2 Curve(Vector2 v, float exponent)
+        {
+            float m = v.magnitude;
+            if (m <= 0f) return Vector2.zero;
+            return v / m * Mathf.Pow(Mathf.Clamp01(m), Mathf.Max(0.1f, exponent));
+        }
+
+        static void Set(KB bind, float value) => Values[(int)bind] = value;
+        static void SetB(KB bind, bool held) { if (held) Values[(int)bind] = 1f; }
+
+        bool preCullHooked;
+
+        void LateUpdate()
+        {
+            if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; preCullHooked = true; }
+            try { Extras.UpdateVehicleCamera(); }
+            catch (Exception e) { Logger.LogWarning("Vehicle camera error: " + e.Message); }
+        }
+
+        void OnGUI()
+        {
+            wheel.Draw();
+            if (!MenuNav.MenuMode)
+            {
+                Markers.Draw(markerDistance.Value);
+                if (tpCrosshair.Value) Extras.DrawVehicleCrosshair();
+            }
+            if (settingsUi.IsOpen) settingsUi.Draw(); else menuNav.Draw();
+            if (!showOverlay.Value) return;
+            string text = $"Ravenfield Controller {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +
+                (Pad.Connected
+                    ? $"{Pad.Name} [{Pad.TypeName}]\nLS {Pad.LeftStick}  RS {Pad.RightStick}  LT {Pad.LeftTrigger:0.00}  RT {Pad.RightTrigger:0.00}\nSprint latched: {sprintLatched}"
+                    : "No controller connected");
+            GUI.Box(new Rect(10, 10, 620, 100), "");
+            GUI.Label(new Rect(20, 15, 600, 95), text);
+        }
+
+        void OnDestroy()
+        {
+            if (preCullHooked) Camera.onPreCull -= Extras.OnPreCull;
+            Pad?.Close();
+        }
+    }
+
+    internal static class Patches
+    {
+        // Allow camera free-look in locked vehicle seats while the free-look button is held,
+        // without needing to aim (which would zoom).
+        [HarmonyPatch(typeof(FpsActorController), "IsMouseLookEnabled")]
+        [HarmonyPostfix]
+        static void FreeLook(FpsActorController __instance, ref bool __result)
+        {
+            if (Plugin.FreeLookActive) { __result = true; return; }
+            // Zooming with LT in a pilot/driver seat keeps the camera pointing forward, so the right
+            // stick keeps flying the aircraft for precise aiming. Hold RB as well to look around.
+            bool locked = (bool)MouseViewLocked.GetValue(__instance);
+            if (Plugin.AimHeld && locked) __result = false;
+        }
+
+        [HarmonyPatch(typeof(FpsActorController), nameof(FpsActorController.HelicopterInput))]
+        [HarmonyPostfix]
+        static void Heli(ref Vector4 __result) => AddFlight(ref __result);
+
+        [HarmonyPatch(typeof(FpsActorController), nameof(FpsActorController.AirplaneInput))]
+        [HarmonyPostfix]
+        static void Plane(ref Vector4 __result) => AddFlight(ref __result);
+
+        static void AddFlight(ref Vector4 result)
+        {
+            Plugin.EnsurePolled();
+            if (GameManager.gameOver || LoadoutUi.IsOpen() || IngameMenuUi.IsOpen() || StrategyUi.IsOpen()) return;
+            result += Plugin.Flight;
+        }
+
+        static readonly System.Reflection.FieldInfo MouseViewLocked =
+            AccessTools.Field(typeof(FpsActorController), "mouseViewLocked");
+
+        // SteelInput's static accessors are marked NoInlining by the preloader patcher,
+        // so these hooks see every read the game makes.
+        [HarmonyPatch(typeof(SteelInput), nameof(SteelInput.GetAxis))]
+        [HarmonyPostfix]
+        static void GetAxis(KB input, ref float __result)
+        {
+            Plugin.EnsurePolled();
+            __result += Plugin.Values[(int)input];
+        }
+
+        [HarmonyPatch(typeof(SteelInput), nameof(SteelInput.GetButton))]
+        [HarmonyPostfix]
+        static void GetButton(KB input, ref bool __result)
+        {
+            Plugin.EnsurePolled();
+            __result |= Plugin.Held[(int)input];
+        }
+
+        [HarmonyPatch(typeof(SteelInput), nameof(SteelInput.GetButtonDown))]
+        [HarmonyPostfix]
+        static void GetButtonDown(KB input, ref bool __result)
+        {
+            Plugin.EnsurePolled();
+            int i = (int)input;
+            __result |= Plugin.Held[i] && !Plugin.WasHeld[i];
+        }
+
+        [HarmonyPatch(typeof(SteelInput), nameof(SteelInput.GetButtonUp))]
+        [HarmonyPostfix]
+        static void GetButtonUp(KB input, ref bool __result)
+        {
+            Plugin.EnsurePolled();
+            int i = (int)input;
+            __result |= !Plugin.Held[i] && Plugin.WasHeld[i];
+        }
+    }
+}

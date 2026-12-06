@@ -1,0 +1,519 @@
+// Controller navigation for Ravenfield's mouse-driven menus (uGUI).
+// When the cursor is free, the d-pad / left stick moves a highlight between visible clickable
+// elements by screen position, A clicks, B goes back, right stick scrolls, and sliders adjust
+// with left/right.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    public class MenuNav
+    {
+        public static bool MenuMode => Cursor.visible || Cursor.lockState != CursorLockMode.Locked;
+
+        GameObject focus;
+        Vector3 lastMouse;
+        int tabIndex;
+        int tabCount = -1;
+        float numericHeldTime;
+        bool editing; // A on a number box or slider enters edit mode; left/right then change it
+
+        public bool IsEditing => editing;
+        Vector2 heldDir;
+        float repeatAt;
+        float validateAt;
+        readonly List<RaycastResult> hits = new List<RaycastResult>();
+        static Texture2D white;
+
+        public void Update(Gamepad pad, float dt)
+        {
+            lastMouseInit();
+            if (!MenuMode || EventSystem.current == null) { SetFocus(null); return; }
+
+            if (MainMenuPage(out var menu, out int page) && page == 0)
+            {
+                if (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start)) menu.OpenPageIndex(1);
+                return;
+            }
+
+            if (Time.unscaledTime >= validateAt || focus == null)
+            {
+                validateAt = Time.unscaledTime + 0.25f;
+                modal = ModalRoot();
+                if (!IsUsable(focus)) SetFocus(PickDefault());
+            }
+
+            // Direction with key-repeat.
+            Vector2 dir = Vector2.zero;
+            if (pad.Held(Btn.DUp)) dir = Vector2.up;
+            else if (pad.Held(Btn.DDown)) dir = Vector2.down;
+            else if (pad.Held(Btn.DLeft)) dir = Vector2.left;
+            else if (pad.Held(Btn.DRight)) dir = Vector2.right;
+            else if (pad.LeftStick.magnitude > 0.5f)
+                dir = Mathf.Abs(pad.LeftStick.x) > Mathf.Abs(pad.LeftStick.y)
+                    ? new Vector2(Mathf.Sign(pad.LeftStick.x), 0f) : new Vector2(0f, Mathf.Sign(pad.LeftStick.y));
+
+            bool fire = false;
+            if (dir == Vector2.zero) heldDir = Vector2.zero;
+            else if (dir != heldDir) { heldDir = dir; fire = true; repeatAt = Time.unscaledTime + 0.4f; }
+            else if (Time.unscaledTime >= repeatAt) { fire = true; repeatAt = Time.unscaledTime + 0.11f; }
+
+            FollowMouse();
+
+            bool valueField = focus != null && (IsNumericField(focus) || IsSlider(focus));
+            if (!valueField) editing = false;
+
+            if (editing)
+            {
+                if (dir.x != 0f) numericHeldTime += dt; else numericHeldTime = 0f;
+                if (fire && dir.x != 0f)
+                {
+                    if (IsSlider(focus)) AdjustSlider(focus, (int)dir.x);
+                    else AdjustNumber(focus, (int)dir.x);
+                }
+                if (fire && dir.y != 0f) { editing = false; Move(dir); }
+                if (pad.Pressed(Btn.A) || pad.Pressed(Btn.B)) editing = false;
+                return;
+            }
+
+            if (fire) Move(dir);
+
+            if (pad.Pressed(Btn.LB)) SwitchTab(-1);
+            if (pad.Pressed(Btn.RB)) SwitchTab(1);
+            if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
+
+            if (pad.Pressed(Btn.A) && focus != null)
+            {
+                if (valueField) editing = true;
+                else if (!IsTextField(focus)) Click(focus);
+            }
+            if (pad.Pressed(Btn.B)) Back();
+
+            // Right stick scrolls whatever list the highlight is in (or under the screen centre).
+            if (Mathf.Abs(pad.RightStick.y) > 0.05f) Scroll(pad.RightStick.y * 1500f * dt);
+        }
+
+        void Move(Vector2 dir)
+        {
+            if (focus == null) { SetFocus(PickDefault()); return; }
+
+            Rect from = ScreenRect(focus);
+            GameObject best = null;
+            float bestScore = float.MaxValue;
+            foreach (var go in Candidates())
+            {
+                if (go == focus) continue;
+                Rect r = ScreenRect(go);
+                Vector2 v = r.center - from.center;
+                float along = Vector2.Dot(v, dir);
+                if (along <= 1f) continue;
+                float across = Mathf.Abs(Vector2.Dot(v, new Vector2(-dir.y, dir.x)));
+                // Prefer items roughly in line; edges overlap counts as in line.
+                bool overlaps = dir.x != 0f
+                    ? r.yMax > from.yMin && r.yMin < from.yMax
+                    : r.xMax > from.xMin && r.xMin < from.xMax;
+                // Items in the same row/column always win over diagonal ones.
+                float score = overlaps ? along : 100000f + along + across * 3f;
+                if (score < bestScore) { bestScore = score; best = go; }
+            }
+            if (best != null)
+            {
+                SetFocus(best);
+                ScrollIntoView(best);
+            }
+        }
+
+        // When a dropdown list or the Options screen is open, only elements inside it count.
+        Transform ModalRoot()
+        {
+            foreach (var s in Selectable.allSelectablesArray)
+            {
+                if (s is TMP_Dropdown td && td.IsExpanded) { var l = td.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l; }
+                if (s is Dropdown d && d.isActiveAndEnabled) { var l = d.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l; }
+            }
+            if (Options.instance != null && Options.IsOpen()) return Options.instance.transform;
+            return null;
+        }
+
+        IEnumerable<GameObject> Candidates()
+        {
+            var seen = new HashSet<GameObject>();
+            modal = ModalRoot();
+            foreach (var s in Selectable.allSelectablesArray)
+                if (s != null && seen.Add(s.gameObject) && IsUsable(s.gameObject)) yield return s.gameObject;
+            foreach (var p in UnityEngine.Object.FindObjectsOfType<PickerEntryObject>())
+                if (p != null && seen.Add(p.gameObject) && IsUsable(p.gameObject)) yield return p.gameObject;
+            foreach (var t in UnityEngine.Object.FindObjectsOfType<EventTrigger>())
+                if (t != null && seen.Add(t.gameObject) && IsUsable(t.gameObject)) yield return t.gameObject;
+        }
+
+        GameObject PickDefault()
+        {
+            GameObject best = null;
+            float bestScore = float.MaxValue;
+            foreach (var go in Candidates())
+            {
+                Rect r = ScreenRect(go);
+                // Top-most, then left-most.
+                float score = (Screen.height - r.yMax) * 4f + r.xMin;
+                if (score < bestScore) { bestScore = score; best = go; }
+            }
+            return best;
+        }
+
+        Transform modal;
+
+        bool IsUsable(GameObject go)
+        {
+            if (go == null || !go.activeInHierarchy) return false;
+            if (modal != null && !go.transform.IsChildOf(modal)) return false;
+            var sel = go.GetComponent<Selectable>();
+            if (sel != null && (!sel.IsInteractable() || !sel.isActiveAndEnabled)) return false;
+            if (sel is Scrollbar) return false;
+            foreach (var g in go.GetComponentsInParent<CanvasGroup>())
+            {
+                if (g.alpha < 0.05f || !g.interactable || !g.blocksRaycasts) return false;
+                if (g.ignoreParentGroups) break;
+            }
+            if (go.GetComponent<RectTransform>() == null) return false;
+            Rect r = ScreenRect(go);
+            if (r.width < 2f || r.height < 2f) return false;
+
+            // Inside a scroll list: judge visibility by the list's viewport so off-screen rows stay reachable.
+            var scroll = go.GetComponentInParent<ScrollRect>();
+            if (scroll != null && scroll.viewport != null)
+            {
+                Rect vp = ScreenRect(scroll.viewport.gameObject);
+                return OnScreen(vp) && TopHitIsUnder(vp.center, scroll.gameObject);
+            }
+            return OnScreen(r) && TopHitIsUnder(r.center, go);
+        }
+
+        static bool OnScreen(Rect r) => r.xMax > 0 && r.yMax > 0 && r.xMin < Screen.width && r.yMin < Screen.height;
+
+        bool TopHitIsUnder(Vector2 point, GameObject root)
+        {
+            var ped = new PointerEventData(EventSystem.current) { position = point };
+            hits.Clear();
+            EventSystem.current.RaycastAll(ped, hits);
+            if (hits.Count == 0) return false;
+            var top = hits[0].gameObject.transform;
+            return top == root.transform || top.IsChildOf(root.transform);
+        }
+
+        static Rect ScreenRect(GameObject go)
+        {
+            var rt = go.GetComponent<RectTransform>();
+            if (rt == null) return new Rect();
+            var canvas = go.GetComponentInParent<Canvas>();
+            Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.rootCanvas.worldCamera : null;
+            var corners = new Vector3[4];
+            rt.GetWorldCorners(corners);
+            Vector2 min = new Vector2(float.MaxValue, float.MaxValue), max = new Vector2(float.MinValue, float.MinValue);
+            foreach (var c in corners)
+            {
+                Vector2 p = RectTransformUtility.WorldToScreenPoint(cam, c);
+                min = Vector2.Min(min, p); max = Vector2.Max(max, p);
+            }
+            return Rect.MinMaxRect(min.x, min.y, max.x, max.y);
+        }
+
+        PointerEventData Ped(GameObject go)
+        {
+            var ped = new PointerEventData(EventSystem.current)
+            {
+                position = ScreenRect(go).center,
+                button = PointerEventData.InputButton.Left,
+                clickCount = 1,
+                eligibleForClick = true,
+                pointerEnter = go,
+            };
+            ped.pointerCurrentRaycast = new RaycastResult { gameObject = go };
+            return ped;
+        }
+
+        void SetFocus(GameObject go)
+        {
+            if (go == focus) return;
+            if (focus != null) ExecuteEvents.ExecuteHierarchy(focus, Ped(focus), ExecuteEvents.pointerExitHandler);
+            focus = go;
+            if (focus != null)
+            {
+                ExecuteEvents.ExecuteHierarchy(focus, Ped(focus), ExecuteEvents.pointerEnterHandler);
+                if (focus.GetComponent<Selectable>() != null && !(focus.GetComponent<InputField>() || focus.GetComponent<TMP_InputField>()))
+                    EventSystem.current.SetSelectedGameObject(focus);
+            }
+        }
+
+        void Click(GameObject go)
+        {
+            var ped = Ped(go);
+            var down = ExecuteEvents.ExecuteHierarchy(go, ped, ExecuteEvents.pointerDownHandler);
+            ped.pointerPress = down ?? go;
+            ped.rawPointerPress = go;
+            ExecuteEvents.ExecuteHierarchy(go, ped, ExecuteEvents.pointerUpHandler);
+            var clicked = ExecuteEvents.ExecuteHierarchy(go, ped, ExecuteEvents.pointerClickHandler);
+            if (clicked == null) ExecuteEvents.ExecuteHierarchy(go, new BaseEventData(EventSystem.current), ExecuteEvents.submitHandler);
+            validateAt = 0f; // menus often change after a click
+        }
+
+        void Back()
+        {
+            // Close an open dropdown first.
+            foreach (var s in Selectable.allSelectablesArray)
+            {
+                if (s is Dropdown d && d.isActiveAndEnabled && d.transform.Find("Dropdown List") != null) { d.Hide(); return; }
+                if (s is TMP_Dropdown td && td.isActiveAndEnabled && td.IsExpanded) { td.Hide(); return; }
+            }
+            if (Options.IsOpen()) { Options.SaveAndClose(); return; }
+            if (StrategyUi.IsOpen()) { StrategyUi.Hide(); return; }
+            if (IngameMenuUi.IsOpen()) { IngameMenuUi.Hide(); return; }
+            if (LoadoutUi.IsOpen() && LocalPlayer.actor != null && !LocalPlayer.actor.dead) { LoadoutUi.Hide(); return; }
+            if (MainMenuPage(out var menu, out int page) && page != 0 && page != 5) { menu.GoBack(); return; }
+
+            // Fallback: click a visible Back / Close / Cancel button.
+            foreach (var go in Candidates())
+            {
+                string n = go.name.ToLowerInvariant();
+                string label = "";
+                var tmp = go.GetComponentInChildren<TMP_Text>();
+                if (tmp != null) label = tmp.text.ToLowerInvariant();
+                var txt = go.GetComponentInChildren<Text>();
+                if (txt != null) label += " " + txt.text.ToLowerInvariant();
+                if (Matches(n) || Matches(label)) { Click(go); return; }
+            }
+        }
+
+        static bool Matches(string s) => s.Contains("back") || s.Contains("close") || s.Contains("cancel") || s.Contains("return");
+
+        void Scroll(float amount)
+        {
+            ScrollRect sr = focus != null ? focus.GetComponentInParent<ScrollRect>() : null;
+            if (sr == null)
+            {
+                var ped = new PointerEventData(EventSystem.current) { position = new Vector2(Screen.width / 2f, Screen.height / 2f) };
+                hits.Clear();
+                EventSystem.current.RaycastAll(ped, hits);
+                if (hits.Count > 0) sr = hits[0].gameObject.GetComponentInParent<ScrollRect>();
+            }
+            if (sr == null || sr.content == null || !sr.vertical) return;
+            var vpRect = (sr.viewport != null ? sr.viewport : (RectTransform)sr.transform).rect;
+            float overflow = sr.content.rect.height - vpRect.height;
+            if (overflow <= 1f) return; // nothing to scroll
+            sr.verticalNormalizedPosition = Mathf.Clamp01(sr.verticalNormalizedPosition + amount / overflow);
+            sr.velocity = Vector2.zero;
+        }
+
+        void ScrollIntoView(GameObject go)
+        {
+            var sr = go.GetComponentInParent<ScrollRect>();
+            if (sr == null || sr.viewport == null || sr.content == null) return;
+            Rect vp = ScreenRect(sr.viewport.gameObject), r = ScreenRect(go);
+            float shift = 0f;
+            if (r.yMax > vp.yMax) shift = r.yMax - vp.yMax + 8f;
+            else if (r.yMin < vp.yMin) shift = r.yMin - vp.yMin - 8f;
+            if (shift == 0f) return;
+            var canvas = go.GetComponentInParent<Canvas>();
+            float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
+            var vpRect = sr.viewport.rect;
+            float overflow = sr.content.rect.height - vpRect.height;
+            if (overflow <= 1f) return;
+            sr.verticalNormalizedPosition = Mathf.Clamp01(sr.verticalNormalizedPosition + (shift / Mathf.Max(0.01f, scale)) / overflow);
+            sr.velocity = Vector2.zero;
+        }
+
+        bool mouseInit;
+        void lastMouseInit() { if (!mouseInit) { lastMouse = Input.mousePosition; mouseInit = true; } }
+
+        static bool IsSlider(GameObject go) => go.GetComponent<Slider>() is Slider sl && sl.interactable;
+
+        void AdjustSlider(GameObject go, int dir)
+        {
+            var slider = go.GetComponent<Slider>();
+            float step = slider.wholeNumbers ? 1f : (slider.maxValue - slider.minValue) * 0.05f;
+            if (slider.direction == Slider.Direction.RightToLeft || slider.direction == Slider.Direction.TopToBottom) dir = -dir;
+            slider.value = Mathf.Clamp(slider.value + dir * step, slider.minValue, slider.maxValue);
+        }
+
+        static readonly string[] PrimaryLabels = { "play", "deploy", "continue", "next", "start", "apply", "confirm", "done", "ok" };
+
+        // Start: jump to the screen's main action button; press again to activate it.
+        void JumpToPrimary()
+        {
+            GameObject best = null;
+            int bestRank = int.MaxValue;
+            foreach (var go in Candidates())
+            {
+                string label = LabelOf(go).Trim().ToLowerInvariant();
+                for (int i = 0; i < PrimaryLabels.Length && i < bestRank; i++)
+                    if (label == PrimaryLabels[i] || label.StartsWith(PrimaryLabels[i] + " ")) { best = go; bestRank = i; break; }
+            }
+            if (best == null) return;
+            if (best == focus) Click(best);
+            else { SetFocus(best); ScrollIntoView(best); }
+        }
+
+        static string LabelOf(GameObject go)
+        {
+            var tmp = go.GetComponentInChildren<TMP_Text>();
+            if (tmp != null) return tmp.text;
+            var txt = go.GetComponentInChildren<Text>();
+            return txt != null ? txt.text : go.name;
+        }
+
+        static bool IsTextField(GameObject go) => go.GetComponent<InputField>() != null || go.GetComponent<TMP_InputField>() != null;
+
+        static bool IsNumericField(GameObject go)
+        {
+            var f = go.GetComponent<InputField>();
+            if (f != null) return float.TryParse(f.text, out _) || f.contentType == InputField.ContentType.IntegerNumber || f.contentType == InputField.ContentType.DecimalNumber;
+            var t = go.GetComponent<TMP_InputField>();
+            if (t != null) return float.TryParse(t.text, out _) || t.contentType == TMP_InputField.ContentType.IntegerNumber || t.contentType == TMP_InputField.ContentType.DecimalNumber;
+            return false;
+        }
+
+        // Left/right on a number box changes it; holding speeds up.
+        void AdjustNumber(GameObject go, int dir)
+        {
+            int step = numericHeldTime > 2f ? 10 : numericHeldTime > 1f ? 5 : 1;
+            var f = go.GetComponent<InputField>();
+            if (f != null)
+            {
+                float.TryParse(f.text, out float v);
+                f.text = Format(v + dir * step, f.text);
+                f.onEndEdit.Invoke(f.text);
+                return;
+            }
+            var t = go.GetComponent<TMP_InputField>();
+            if (t != null)
+            {
+                float.TryParse(t.text, out float v);
+                t.text = Format(v + dir * step, t.text);
+                t.onEndEdit.Invoke(t.text);
+            }
+        }
+
+        static string Format(float v, string old)
+        {
+            v = Mathf.Max(0f, v);
+            return old.Contains(".") ? v.ToString("0.##") : Mathf.RoundToInt(v).ToString();
+        }
+
+        // LB/RB: switch tabs. Uses the Options screen's own tabs, otherwise a row of buttons near the top.
+        void SwitchTab(int dir)
+        {
+            if (Options.instance != null && Options.IsOpen())
+            {
+                var canvases = (Canvas[])AccessTools.Field(typeof(Options), "tabCanvases").GetValue(Options.instance);
+                int cur = Array.FindIndex(canvases, c => c != null && ((Behaviour)c).enabled);
+                int next = Mathf.Clamp(cur + dir, 0, canvases.Length - 1);
+                if (next != cur) { Options.instance.OpenTab(next); validateAt = 0f; SetFocus(null); }
+                return;
+            }
+            if (MainMenuPage(out _, out int page) && page == 3 && InstantActionConfigMenu.instance != null)
+            {
+                if (dir > 0) InstantActionConfigMenu.instance.DisplayAdvConfig();
+                else InstantActionConfigMenu.instance.DisplayMainConfig();
+                validateAt = 0f; SetFocus(null);
+                return;
+            }
+            var row = TabRow();
+            if (row.Count < 2) return;
+            if (row.Count != tabCount) { tabCount = row.Count; tabIndex = 0; }
+            int i = row.IndexOf(focus);
+            if (i >= 0) tabIndex = i;
+            tabIndex = Mathf.Clamp(tabIndex + dir, 0, row.Count - 1);
+            Click(row[tabIndex]);
+            validateAt = 0f;
+        }
+
+        List<GameObject> TabRow()
+        {
+            var tops = new List<KeyValuePair<GameObject, Rect>>();
+            foreach (var go in Candidates())
+            {
+                Rect r = ScreenRect(go);
+                if (r.center.y > Screen.height * 0.72f && r.height < Screen.height * 0.12f && go.GetComponent<Selectable>() is Selectable s && (s is Button || s is Toggle))
+                    tops.Add(new KeyValuePair<GameObject, Rect>(go, r));
+            }
+            // Largest group sharing a row.
+            List<GameObject> best = new List<GameObject>();
+            foreach (var a in tops)
+            {
+                var group = tops.Where(b => Mathf.Abs(b.Value.center.y - a.Value.center.y) < 15f).OrderBy(b => b.Value.center.x).Select(b => b.Key).ToList();
+                if (group.Count > best.Count) best = group;
+            }
+            return best;
+        }
+
+        // Moving or clicking the real mouse moves the highlight to what's under it.
+        void FollowMouse()
+        {
+            var m = Input.mousePosition;
+            bool moved = (m - lastMouse).sqrMagnitude > 9f || Input.GetMouseButtonDown(0);
+            lastMouse = m;
+            if (!moved) return;
+            var ped = new PointerEventData(EventSystem.current) { position = m };
+            hits.Clear();
+            EventSystem.current.RaycastAll(ped, hits);
+            foreach (var h in hits)
+            {
+                for (var t = h.gameObject.transform; t != null; t = t.parent)
+                {
+                    var go = t.gameObject;
+                    if (go.GetComponent<Selectable>() != null || go.GetComponent<PickerEntryObject>() != null || go.GetComponent<EventTrigger>() != null)
+                    {
+                        if (go.GetComponent<Scrollbar>() != null) break;
+                        focus = go; // the real mouse already sends hover events
+                        return;
+                    }
+                }
+                return;
+            }
+        }
+
+        static bool MainMenuPage(out MainMenu menu, out int page)
+        {
+            menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
+            page = -1;
+            if (menu == null) return false;
+            page = (int)AccessTools.Field(typeof(MainMenu), "page").GetValue(menu);
+            return true;
+        }
+
+        public void Draw()
+        {
+            if (!MenuMode || focus == null) return;
+            if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
+            Rect r = ScreenRect(focus);
+            // IMGUI's y axis is top-down.
+            var g = new Rect(r.xMin - 4, Screen.height - r.yMax - 4, r.width + 8, r.height + 8);
+            var old = GUI.color;
+            Color c = editing ? new Color(0.3f, 0.85f, 0.4f) : new Color(1f, 0.65f, 0.15f);
+            GUI.color = new Color(c.r, c.g, c.b, 0.18f);
+            GUI.DrawTexture(g, white);
+            GUI.color = c;
+            const float t = 3f;
+            GUI.DrawTexture(new Rect(g.xMin, g.yMin, g.width, t), white);
+            GUI.DrawTexture(new Rect(g.xMin, g.yMax - t, g.width, t), white);
+            GUI.DrawTexture(new Rect(g.xMin, g.yMin, t, g.height), white);
+            GUI.DrawTexture(new Rect(g.xMax - t, g.yMin, t, g.height), white);
+            GUI.color = old;
+        }
+    }
+
+    internal static class TransformExt
+    {
+        public static Transform FirstOrDefaultNamed(this Transform[] list, string name)
+        {
+            foreach (var t in list) if (t.name == name && t.gameObject.activeInHierarchy) return t;
+            return null;
+        }
+    }
+}

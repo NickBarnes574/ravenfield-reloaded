@@ -1,0 +1,137 @@
+// Polls one SDL gamecontroller per frame and exposes normalized sticks, triggers and buttons.
+using System;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    public enum Btn { A, B, X, Y, Back, Guide, Start, LStick, RStick, LB, RB, DUp, DDown, DLeft, DRight, Count }
+
+    public class Gamepad
+    {
+        public bool Available { get; private set; }
+        public bool Connected => pad != IntPtr.Zero;
+        public string Name { get; private set; } = "";
+        public string TypeName { get; private set; } = "";
+        public string Status { get; private set; } = "";
+
+        public Vector2 LeftStick, RightStick;
+        public float LeftTrigger, RightTrigger;
+
+        readonly bool[] cur = new bool[(int)Btn.Count];
+        readonly bool[] prev = new bool[(int)Btn.Count];
+
+        IntPtr pad = IntPtr.Zero;
+        float nextScan;
+        readonly BepInEx.Logging.ManualLogSource log;
+
+        public float StickDeadzone = 0.12f, StickOuter = 0.95f, TriggerThreshold = 0.25f;
+
+        public Gamepad(BepInEx.Logging.ManualLogSource log)
+        {
+            this.log = log;
+            try
+            {
+                SDL.SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
+                if (SDL.SDL_InitSubSystem(SDL.INIT_JOYSTICK | SDL.INIT_GAMECONTROLLER) != 0)
+                    Status = "SDL init failed: " + SDL.Str(SDL.SDL_GetError());
+                else
+                {
+                    SDL.SDL_GetVersion(out var v);
+                    Available = true;
+                    Status = $"SDL {v.major}.{v.minor}.{v.patch}";
+                }
+            }
+            catch (Exception e)
+            {
+                Status = "Could not load SDL2: " + e.Message;
+            }
+            log.LogInfo(Status);
+        }
+
+        public void Poll()
+        {
+            Array.Copy(cur, prev, cur.Length);
+            if (!Available) return;
+
+            SDL.SDL_PumpEvents();
+            SDL.SDL_GameControllerUpdate();
+
+            if (pad != IntPtr.Zero && SDL.SDL_GameControllerGetAttached(pad) == 0)
+            {
+                log.LogInfo("Controller disconnected: " + Name);
+                SDL.SDL_GameControllerClose(pad);
+                pad = IntPtr.Zero;
+            }
+            if (pad == IntPtr.Zero)
+            {
+                Clear();
+                if (Time.unscaledTime >= nextScan) { nextScan = Time.unscaledTime + 1f; TryOpen(); }
+                if (pad == IntPtr.Zero) return;
+            }
+
+            for (int b = 0; b < (int)Btn.Count; b++)
+                cur[b] = SDL.SDL_GameControllerGetButton(pad, b) != 0;
+
+            LeftStick = Stick(Axis(0), Axis(1));
+            RightStick = Stick(Axis(2), Axis(3));
+            LeftTrigger = Mathf.Clamp01(Axis(4));
+            RightTrigger = Mathf.Clamp01(Axis(5));
+        }
+
+        void TryOpen()
+        {
+            int n = SDL.SDL_NumJoysticks();
+            for (int i = 0; i < n; i++)
+            {
+                if (SDL.SDL_IsGameController(i) == 0) continue;
+                pad = SDL.SDL_GameControllerOpen(i);
+                if (pad == IntPtr.Zero) continue;
+                Name = SDL.Str(SDL.SDL_GameControllerName(pad));
+                int t = SDL.SDL_GameControllerGetType(pad);
+                TypeName = t >= 0 && t < SDL.Types.Length ? SDL.Types[t] : "Type " + t;
+                log.LogInfo($"Controller connected: {Name} [{TypeName}]");
+                Rumble(0.4f, 0.4f, 200);
+                return;
+            }
+        }
+
+        void Clear()
+        {
+            Array.Clear(cur, 0, cur.Length);
+            LeftStick = RightStick = Vector2.zero;
+            LeftTrigger = RightTrigger = 0f;
+        }
+
+        float Axis(int a) => SDL.SDL_GameControllerGetAxis(pad, a) / 32767f;
+
+        // Radial deadzone with rescaling so movement starts smoothly at the deadzone edge.
+        // Y is flipped so up is positive.
+        Vector2 Stick(float x, float y)
+        {
+            var v = new Vector2(x, -y);
+            float m = v.magnitude;
+            if (m < StickDeadzone) return Vector2.zero;
+            float scaled = Mathf.Clamp01((m - StickDeadzone) / (StickOuter - StickDeadzone));
+            return v / m * scaled;
+        }
+
+        public bool Held(Btn b) => cur[(int)b];
+        public bool Pressed(Btn b) => cur[(int)b] && !prev[(int)b];
+        public bool Released(Btn b) => !cur[(int)b] && prev[(int)b];
+        public bool LTHeld => LeftTrigger > TriggerThreshold;
+        public bool RTHeld => RightTrigger > TriggerThreshold;
+        public bool AnyInput => LeftStick != Vector2.zero || RightStick != Vector2.zero || LTHeld || RTHeld || Array.IndexOf(cur, true) >= 0;
+
+        public void Rumble(float lo, float hi, uint ms)
+        {
+            if (pad != IntPtr.Zero)
+                SDL.SDL_GameControllerRumble(pad, (ushort)(Mathf.Clamp01(lo) * 65535), (ushort)(Mathf.Clamp01(hi) * 65535), ms);
+        }
+
+        public void Close()
+        {
+            if (pad != IntPtr.Zero) SDL.SDL_GameControllerClose(pad);
+            pad = IntPtr.Zero;
+        }
+    }
+}
