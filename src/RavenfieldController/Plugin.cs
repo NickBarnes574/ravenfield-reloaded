@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.14.7";
+        public const string Version = "0.14.8";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -140,6 +140,8 @@ namespace RavenfieldController
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
             harmony.PatchAll(typeof(ExtraPatches));
+            harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
+            harmony.PatchAll(typeof(TankTurretInputPatch));
             Logger.LogInfo("Ravenfield Controller " + Version + " loaded");
         }
 
