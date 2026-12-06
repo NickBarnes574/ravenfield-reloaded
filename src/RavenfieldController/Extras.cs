@@ -308,7 +308,9 @@ namespace RavenfieldController
         [HarmonyPostfix]
         static void Fired(Weapon __instance, bool __result)
         {
-            if (!__result || __instance.user == null || __instance.user != LocalPlayer.actor) return;
+            if (!__result || __instance.user == null) return;
+            FireMode.AfterShot(__instance);
+            if (__instance.user != LocalPlayer.actor) return;
             var c = __instance.configuration;
             // Heavier, slower weapons kick harder.
             float weight = Mathf.Clamp01(0.25f + c.kickback * 0.08f + c.cooldown * 0.5f + (c.projectilesPerShot > 1 ? 0.25f : 0f));

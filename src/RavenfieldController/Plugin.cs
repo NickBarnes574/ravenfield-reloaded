@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.12.0";
+        public const string Version = "0.12.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -104,7 +104,7 @@ namespace RavenfieldController
             planeFovOn = Config.Bind("Vehicles", "CustomPlaneFOV", false, "Use your own field of view in planes.");
             planeFov = Config.Bind("Vehicles", "PlaneFOV", 90f, new ConfigDescription("Field of view in planes when Custom Plane FOV is on.", new AcceptableValueRange<float>(40f, 120f)));
             planeZoomFov = Config.Bind("Vehicles", "PlaneZoomFOV", 0f, new ConfigDescription("Field of view when zoomed with LT in planes. 0 = the game's normal zoom.", new AcceptableValueRange<float>(0f, 80f)));
-            markersOn = Config.Bind("Markers", "Enabled", true, "In aircraft, tap X to place a marker where you're aiming (tap again on a marker to remove it). Hold X to clear all.");
+            markersOn = Config.Bind("Markers", "Enabled", true, "In aircraft, tap X to place a marker where you're aiming (tap again on a marker to remove it). Double-tap X to clear all.");
             maxMarkers = Config.Bind("Markers", "MaxMarkers", 3, new ConfigDescription("Most markers at once. Placing another removes the oldest.", new AcceptableValueRange<int>(1, 10)));
             markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
@@ -269,8 +269,7 @@ namespace RavenfieldController
             SetB(KB.Crouch, crouch);
             SetB(KB.Countermeasures, Pad.Held(Btn.B));
             // In aircraft X places markers; elsewhere it reloads.
-            if (seated && Extras.InAircraft() && markersOn.Value) HandleMarkers(dt);
-            else if (seated) { SetB(KB.Reload, Pad.Held(Btn.X)); markerHeldFor = -1f; }
+            if (seated) HandleSeatedX(dt);
             else
             {
                 // On foot (Battlefield-style): X tap = reload, X hold = use / interact.
@@ -291,7 +290,6 @@ namespace RavenfieldController
                     else { FireMode.Toggle(); dUpHeldFor = -1f; }
                 }
             }
-            if (seated) SetB(KB.Use, Pad.Held(Btn.Y));
             UpdateWheels(dt);
             if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); }
             SetB(KB.Kick, Pad.Held(Btn.RStick));
@@ -344,6 +342,7 @@ namespace RavenfieldController
                 // A quick RB press without moving the right stick still counts as a tap.
                 if (weaponHeldFor >= 0f && Pad.RightStick.magnitude > 0.3f) weaponHeldFor = 999f;
                 HandleWheelButton(Btn.RB, ref weaponHeldFor, dt, false, KB.NextWeapon, null);
+                if (Pad.Pressed(Btn.Y)) pulses.Add(KB.NextWeapon);
                 HandleWheelButton(Btn.DUp, ref seatHeldFor, dt, canWheel, KB.Seat1, () => Wheels.BuildWeaponWheel(wheel));
             }
             else
@@ -381,18 +380,25 @@ namespace RavenfieldController
             heldFor = -1f;
         }
 
-        void HandleMarkers(float dt)
+        // In vehicles, X: tap = reload (aircraft: place/remove marker, double-tap clears all), hold = exit.
+        float lastMarkerTap = -10f;
+        void HandleSeatedX(float dt)
         {
             if (Pad.Pressed(Btn.X)) markerHeldFor = 0f;
             if (markerHeldFor < 0f) return;
             if (Pad.Held(Btn.X))
             {
                 markerHeldFor += dt;
-                if (markerHeldFor > 0.5f) { Markers.Clear(); Pad.Rumble(0.3f, 0.3f, 120); markerHeldFor = -1f; }
+                if (markerHeldFor > 0.45f) { pulses.Add(KB.Use); markerHeldFor = -1f; }
                 return;
             }
-            Markers.ToggleAtAim(maxMarkers.Value);
             markerHeldFor = -1f;
+            if (Extras.InAircraft() && markersOn.Value)
+            {
+                if (Time.time - lastMarkerTap < 0.35f) { Markers.Clear(); Pad.Rumble(0.3f, 0.3f, 120); lastMarkerTap = -10f; }
+                else { Markers.ToggleAtAim(maxMarkers.Value); lastMarkerTap = Time.time; }
+            }
+            else pulses.Add(KB.Reload);
         }
 
         static void ZeroFlightStick()

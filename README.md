@@ -38,7 +38,7 @@ Game and BepInEx DLLs are referenced from the game folder and are not part of th
 | Left / right stick | Move / look (deg/s with response curve) |
 | RT / LT | Fire / aim |
 | A / B | Jump / crouch (hold = prone) |
-| X | Tap: reload. Hold: use / interact |
+| X | Tap: reload. Hold: use / interact (in vehicles: hold to exit) |
 | Y | Tap: next weapon. Hold: weapon wheel |
 | RB | Quick grenade (hold to aim, release to throw) |
 | LB | Tap: squad call. Hold: squad wheel |
@@ -47,7 +47,7 @@ Game and BepInEx DLLs are referenced from the game folder and are not part of th
 | View / Start | Map / pause |
 
 In vehicles: LS drives (aircraft: throttle + yaw), RS turret (aircraft: pitch + roll), LT zoom,
-Y use/exit, hold RB free-look, D-pad switches seats, X in aircraft places markers (hold clears).
+Y next weapon, hold X exit, hold RB free-look, D-pad switches seats, X tap in aircraft places markers (double-tap clears).
 
 In menus: D-pad/LS navigate, A select, B back, LB/RB tabs, RS scroll, Start jumps to Play/Continue.
 

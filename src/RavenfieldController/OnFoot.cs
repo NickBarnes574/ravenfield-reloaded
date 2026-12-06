@@ -8,6 +8,24 @@ namespace RavenfieldController
     {
         // Each weapon's original mode, so semi-only guns can't be made automatic.
         static readonly Dictionary<int, bool> originalAuto = new Dictionary<int, bool>();
+        static readonly System.Reflection.FieldInfo loopPlaying = HarmonyLib.AccessTools.Field(typeof(Weapon), "fireLoopPlaying");
+        static readonly System.Reflection.FieldInfo stopLoop = HarmonyLib.AccessTools.Field(typeof(Weapon), "stopFireLoop");
+
+        // An automatic gun switched to semi still plays its looping full-auto clip in full for every shot.
+        // After each shot, start the game's own short fade-out so you hear a single report instead.
+        public static void AfterShot(Weapon w)
+        {
+            if (w.configuration.auto || w.audioMode != Weapon.AudioMode.Looped) return;
+            if (!originalAuto.TryGetValue(w.GetInstanceID(), out bool orig) || !orig) return;
+            try
+            {
+                var t = (TimedAction)stopLoop.GetValue(w); // struct: modify a copy, then store it back
+                t.Start();
+                stopLoop.SetValue(w, t);
+                loopPlaying.SetValue(w, false);
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Semi-auto sound fix failed: " + e.Message); }
+        }
 
         public static void Toggle()
         {
