@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.14.0";
+        public const string Version = "0.14.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -111,14 +111,14 @@ namespace RavenfieldController
             planeFovOn = Config.Bind("Vehicles", "CustomPlaneFOV", false, "Use your own field of view in planes.");
             planeFov = Config.Bind("Vehicles", "PlaneFOV", 90f, new ConfigDescription("Field of view in planes when Custom Plane FOV is on.", new AcceptableValueRange<float>(40f, 120f)));
             planeZoomFov = Config.Bind("Vehicles", "PlaneZoomFOV", 0f, new ConfigDescription("Field of view when zoomed with LT in planes. 0 = the game's normal zoom.", new AcceptableValueRange<float>(0f, 80f)));
-            markersOn = Config.Bind("Markers", "Enabled", true, "In aircraft, tap X to place a marker where you're aiming (tap again on a marker to remove it). Double-tap X to clear all.");
+            markersOn = Config.Bind("Markers", "Enabled", true, "In aircraft, tap LB to place a marker where you're aiming (tap again on a marker to remove it). Double-tap LB to clear all.");
             maxMarkers = Config.Bind("Markers", "MaxMarkers", 3, new ConfigDescription("Most markers at once. Placing another removes the oldest.", new AcceptableValueRange<int>(1, 10)));
             markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
             markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
             smoothChase = Config.Bind("Vehicles", "SmoothAircraftCamera", true, "Fluid third-person aircraft camera: trails gently behind turns and keeps the horizon level. Hold RB and use the right stick to orbit.");
             chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
-            smoothLand = Config.Bind("Vehicles", "SmoothLandCamera", true, "Fluid third-person camera for cars and tanks: trails gently behind turns and keeps the horizon level. The right stick orbits it in seats without a gun.");
+            smoothLand = Config.Bind("Vehicles", "SmoothLandCamera", true, "Fluid third-person camera for cars and tanks: trails gently behind turns and keeps the horizon level. The right stick orbits it in seats without a gun. Not used while War Thunder Camera is on (that camera has its own smoothing).");
             landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("How far the land vehicle chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("Third-person car and tank camera distance. 1 = normal.", new AcceptableValueRange<float>(0.5f, 3f)));
             chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
@@ -177,6 +177,8 @@ namespace RavenfieldController
             Array.Clear(Values, 0, Values.Length);
             Flight = Vector4.zero;
             Map();
+            // Binds held for a short time (some game checks don't run every frame).
+            for (int i = 0; i < holdUntil.Length; i++) if (holdUntil[i] > Time.unscaledTime) Values[i] = Mathf.Max(Values[i], 1f);
             for (int i = 0; i < Values.Length; i++) Held[i] = Values[i] > 0.5f;
         }
 
@@ -301,7 +303,7 @@ namespace RavenfieldController
                 if (xHeldFor >= 0f)
                 {
                     if (Pad.Held(Btn.X)) { xHeldFor += dt; if (xHeldFor > 0.3f) SetB(KB.Use, true); }
-                    else { if (xHeldFor <= 0.3f) pulses.Add(KB.Reload); xHeldFor = -1f; }
+                    else { if (xHeldFor <= 0.3f) HoldFor(KB.Reload, 0.2f); xHeldFor = -1f; }
                 }
                 // RB = quick grenade.
                 QuickGrenade.Update(Pad.Pressed(Btn.RB), Pad.Held(Btn.RB), dt, k => pulses.Add(k), k => SetB(k, true));
@@ -373,7 +375,9 @@ namespace RavenfieldController
                 seatHeldFor = -1f;
                 HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel));
             }
-            HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel));
+            // In aircraft, tapping LB spots: place/remove a marker (double-tap clears all). Hold still opens the squad wheel.
+            Action lbTap = seated && Extras.InAircraft() && markersOn.Value ? (Action)MarkerTap : null;
+            HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel), lbTap);
 
             if (wheel.IsOpen)
             {
@@ -382,7 +386,7 @@ namespace RavenfieldController
             }
         }
 
-        void HandleWheelButton(Btn b, ref float heldFor, float dt, bool canWheel, KB tapBind, Action open)
+        void HandleWheelButton(Btn b, ref float heldFor, float dt, bool canWheel, KB tapBind, Action open, Action tapAction = null)
         {
             if (Pad.Pressed(b)) heldFor = 0f;
             if (heldFor < 0f) return;
@@ -399,11 +403,11 @@ namespace RavenfieldController
             }
             // Released.
             if (wheel.IsOpen && wheelButton == b) wheel.Confirm();
-            else if (heldFor < wheelHoldTime.Value) { SetB(tapBind, true); }
+            else if (heldFor < wheelHoldTime.Value) { if (tapAction != null) tapAction(); else SetB(tapBind, true); }
             heldFor = -1f;
         }
 
-        // In vehicles, X: tap = reload (aircraft: place/remove marker, double-tap clears all), hold = exit.
+        // In vehicles, X: tap = reload, hold = exit.
         float lastMarkerTap = -10f;
         void HandleSeatedX(float dt)
         {
@@ -416,12 +420,13 @@ namespace RavenfieldController
                 return;
             }
             markerHeldFor = -1f;
-            if (Extras.InAircraft() && markersOn.Value)
-            {
-                if (Time.time - lastMarkerTap < 0.35f) { Markers.Clear(); Pad.Rumble(0.3f, 0.3f, 120); lastMarkerTap = -10f; }
-                else { Markers.ToggleAtAim(maxMarkers.Value); lastMarkerTap = Time.time; }
-            }
-            else pulses.Add(KB.Reload);
+            HoldFor(KB.Reload, 0.2f);
+        }
+
+        void MarkerTap()
+        {
+            if (Time.time - lastMarkerTap < 0.35f) { Markers.Clear(); Pad.Rumble(0.3f, 0.3f, 120); lastMarkerTap = -10f; }
+            else { Markers.ToggleAtAim(maxMarkers.Value); lastMarkerTap = Time.time; }
         }
 
         static void ZeroFlightStick()
@@ -451,6 +456,8 @@ namespace RavenfieldController
         }
 
         static void Set(KB bind, float value) => Values[(int)bind] = value;
+        static readonly float[] holdUntil = new float[Enum.GetValues(typeof(KB)).Length + 8];
+        static void HoldFor(KB bind, float seconds) => holdUntil[(int)bind] = Time.unscaledTime + seconds;
         static void SetB(KB bind, bool held) { if (held) Values[(int)bind] = 1f; }
 
         bool preCullHooked;

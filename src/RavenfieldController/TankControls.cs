@@ -11,6 +11,18 @@ namespace RavenfieldController
     internal static class TankControls
     {
         static Camera cam;
+        static Vector3 smoothPivot, pivotVel;
+
+        // The turret can be its own rigidbody joined to the hull, so check more than the hierarchy.
+        static bool IsOwn(Collider c, Vehicle veh)
+        {
+            if (c.transform.IsChildOf(veh.transform)) return true;
+            if (c.GetComponentInParent<Vehicle>() == veh) return true;
+            var rb = c.attachedRigidbody;
+            if (rb != null && (rb == veh.rigidbody || rb.GetComponentInParent<Vehicle>() == veh)) return true;
+            var a = LocalPlayer.actor;
+            return a != null && c.transform.IsChildOf(a.transform);
+        }
         static float yaw, pitch, dist, height, baseFov = -1f, zoom;
         public static Vector3 AimPoint;
         static float aimTime = -10f;
@@ -29,12 +41,13 @@ namespace RavenfieldController
         public static void Apply(Camera c, Seat seat, Vector3 pos0, Quaternion rot0)
         {
             var veh = seat.vehicle;
-            Vector3 pivot = veh.rigidbody != null ? veh.rigidbody.worldCenterOfMass : veh.transform.position;
+            Vector3 rawPivot = veh.rigidbody != null ? veh.rigidbody.worldCenterOfMass : veh.transform.position;
             if (c != cam)
             {
+                smoothPivot = rawPivot; pivotVel = Vector3.zero;
                 Reset();
                 cam = c; baseFov = c.fieldOfView;
-                Vector3 off = pos0 - pivot;
+                Vector3 off = pos0 - rawPivot;
                 dist = Mathf.Max(3f, new Vector2(off.x, off.z).magnitude);
                 height = off.y;
                 Vector3 f = rot0 * Vector3.forward;
@@ -43,6 +56,16 @@ namespace RavenfieldController
             }
 
             float dt = Time.deltaTime;
+            // Follow the hull softly so bumps and jumps don't bounce the camera: tight sideways, loose vertically.
+            if (dt > 0f)
+            {
+                Vector3 flat = Vector3.SmoothDamp(new Vector3(smoothPivot.x, 0, smoothPivot.z), new Vector3(rawPivot.x, 0, rawPivot.z), ref pivotVel, 0.04f, Mathf.Infinity, dt);
+                float y = Mathf.Lerp(smoothPivot.y, rawPivot.y, 1f - Mathf.Exp(-dt / 0.35f));
+                smoothPivot = new Vector3(flat.x, y, flat.z);
+                // Never fall too far behind (teleports, very fast vehicles).
+                if ((smoothPivot - rawPivot).sqrMagnitude > 25f) smoothPivot = rawPivot;
+            }
+            Vector3 pivot = smoothPivot;
             Vector2 look = MenuNav.MenuMode ? Vector2.zero : Plugin.LookDegrees;
             yaw = Mathf.Repeat(yaw + look.x * dt, 360f);
             pitch = Mathf.Clamp(pitch - look.y * dt, -30f, 50f);
@@ -59,7 +82,7 @@ namespace RavenfieldController
                 float nearest = len;
                 foreach (var h in Physics.RaycastAll(from, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    if (h.collider.transform.IsChildOf(veh.transform)) continue;
+                    if (IsOwn(h.collider, veh)) continue;
                     if (h.distance < nearest) nearest = h.distance;
                 }
                 if (nearest < len) pos = from + dir / len * Mathf.Max(0.5f, nearest - 0.4f);
@@ -71,11 +94,13 @@ namespace RavenfieldController
 
             c.transform.SetPositionAndRotation(pos, q);
 
-            // Aim point: what's under the centre of the screen.
+            // Aim point: what's under the centre of the screen, ignoring our own vehicle and anything
+            // between the camera and the vehicle.
             float best = 1500f; Vector3 p = pos + fwd * 1000f;
+            float minDist = Vector3.Dot(pivot - pos, fwd);
             foreach (var h in Physics.RaycastAll(pos, fwd, 1500f, ~0, QueryTriggerInteraction.Ignore))
             {
-                if (h.collider.transform.IsChildOf(veh.transform)) continue;
+                if (IsOwn(h.collider, veh) || h.distance < minDist) continue;
                 if (h.distance < best) { best = h.distance; p = h.point; }
             }
             AimPoint = p;
@@ -93,7 +118,7 @@ namespace RavenfieldController
             float pitchErr = Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg;
             float dt = Time.deltaTime;
             float yr = Plugin.Instance.TurretTraverse * dt, pr = Plugin.Instance.TurretElevation * dt;
-            result = new Vector2(Mathf.Clamp(yawErr * 6f * dt, -yr, yr), Mathf.Clamp(pitchErr * 6f * dt, -pr, pr));
+            result = new Vector2(Mathf.Clamp(yawErr * 4f * dt, -yr, yr), Mathf.Clamp(pitchErr * 4f * dt, -pr, pr));
             return true;
         }
 

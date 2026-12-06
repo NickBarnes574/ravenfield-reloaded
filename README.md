@@ -47,7 +47,7 @@ Game and BepInEx DLLs are referenced from the game folder and are not part of th
 | View / Start | Map / pause |
 
 In vehicles: LS drives (aircraft: throttle + yaw), RS turret (aircraft: pitch + roll), LT zoom,
-Y next weapon, hold X exit, hold RB free-look, D-pad switches seats, X tap in aircraft places markers (double-tap clears).
+Y next weapon, hold X exit, hold RB free-look, D-pad switches seats, LB tap in aircraft places markers (double-tap clears), X tap reloads.
 
 In menus: D-pad/LS navigate, A select, B back, LB/RB tabs, RS scroll, Start jumps to Play/Continue.
 
