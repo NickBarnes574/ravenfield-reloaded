@@ -284,7 +284,8 @@ namespace RavenfieldController
             var gear = Icon("gear");
             GUI.DrawTexture(new Rect(panel.x + 28, panel.y + 24, 40, 40), gear, ScaleMode.ScaleToFit, true, 0, Accent, 0, 0);
             GUI.Label(new Rect(panel.x + 82, panel.y + 18, 600, 34), "MOD SETTINGS", title);
-            GUI.Label(new Rect(panel.x + 84, panel.y + 52, 600, 22), "Ravenfield Controller " + Plugin.Version + "  ·  changes apply instantly" + (Profiles.Active != null ? "  ·  profile: " + Profiles.Active : ""), subtitle);
+            string subText = "v" + Plugin.Version + (Profiles.Active != null ? "  ·  " + Profiles.Active : "  ·  changes apply instantly");
+            FitLabel(new Rect(panel.x + 84, panel.y + 52, 470, 22), subText, subtitle, 16, 12);
 
             // Header buttons: Advanced options and Reset tab.
             var advR = new Rect(panel.xMax - 470, panel.y + 30, 230, 40);
@@ -347,7 +348,7 @@ namespace RavenfieldController
                 if (GUI.Button(new Rect(view.x, view.y, view.width / 2, 40), GUIContent.none, GUIStyle.none)) layoutCtx = (layoutCtx + Layouts.CtxNames.Length - 1) % Layouts.CtxNames.Length;
                 if (GUI.Button(new Rect(view.center.x, view.y, view.width / 2, 40), GUIContent.none, GUIStyle.none)) layoutCtx = (layoutCtx + 1) % Layouts.CtxNames.Length;
                 Layouts.DrawPage(view, layoutCtx);
-                DrawFooter(panel, "What each button does. Left / right: on foot, vehicles, menus. Follows your current settings.   Button art: Arks @ScissorMarks (arks.itch.io)");
+                DrawFooter(panel, "Left / right: switch between on foot, vehicles and menus.  ·  Button art: Arks @ScissorMarks (arks.itch.io)");
                 GUI.matrix = old;
                 return;
             }
@@ -388,7 +389,11 @@ namespace RavenfieldController
             var foot = new Rect(panel.x + 24, panel.yMax - 100, panel.width - 48, 80);
             Round(foot, new Color(1, 1, 1, 0.04f), 12);
             if (notify != null && Time.unscaledTime < notifyUntil) desc = notify;
-            GUI.Label(new Rect(foot.x + 18, foot.y + 8, foot.width - 36, 40), desc, small);
+            var descR = new Rect(foot.x + 18, foot.y + 6, foot.width - 36, 40);
+            small.fontSize = 16;
+            while (small.fontSize > 13 && small.CalcHeight(new GUIContent(desc), descR.width) > descR.height) small.fontSize--;
+            GUI.Label(descR, desc, small);
+            small.fontSize = 16;
             float gx = foot.x + 18, gy = foot.y + 48;
             gx = Hint(gx, gy, "✥", "Choose / change", new Color(0.35f, 0.38f, 0.44f));
             gx = Hint(gx, gy, "A", "Toggle", new Color(0.30f, 0.70f, 0.30f));
@@ -483,6 +488,16 @@ namespace RavenfieldController
             if (hover && Event.current.type == EventType.MouseDown && Event.current.button == 0) index = i;
         }
 
+        // Draws text on one line, shrinking the font (down to minSize) until it fits the rect.
+        internal static void FitLabel(Rect r, string text, GUIStyle style, int size, int minSize)
+        {
+            var c = new GUIContent(text);
+            style.fontSize = size;
+            while (style.fontSize > minSize && style.CalcSize(c).x > r.width) style.fontSize--;
+            GUI.Label(r, c, style);
+            style.fontSize = size;
+        }
+
         static void Arrow(Rect r, string s, Action onClick)
         {
             bool hover = r.Contains(Event.current.mousePosition);
@@ -555,7 +570,7 @@ namespace RavenfieldController
             valueStyle = new GUIStyle(label) { fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, fontSize = 19 };
             title = new GUIStyle(label) { fontSize = 32, fontStyle = FontStyle.Bold };
             title.normal.textColor = Color.white;
-            subtitle = new GUIStyle(label) { fontSize = 16 };
+            subtitle = new GUIStyle(label) { fontSize = 16, wordWrap = false, clipping = TextClipping.Clip };
             subtitle.normal.textColor = Muted;
             small = new GUIStyle(label) { fontSize = 16, wordWrap = true, alignment = TextAnchor.UpperLeft };
             small.normal.textColor = new Color(0.78f, 0.8f, 0.84f);

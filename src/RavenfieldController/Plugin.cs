@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.18.0";
+        public const string Version = "0.18.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;

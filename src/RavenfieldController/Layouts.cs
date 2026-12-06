@@ -233,7 +233,7 @@ namespace RavenfieldController
             // Controller art.
             var art = Glyphs.PadArt();
             float top = selR.yMax + 30, avail = area.yMax - top - 6;
-            float imgW = Mathf.Min(450f, area.width - 2 * 290f);
+            float imgW = Mathf.Min(400f, area.width - 2 * 320f);
             float imgH = art != null ? imgW * art.height / art.width : imgW * 0.68f;
             var imgR = new Rect(area.center.x - imgW / 2, top + (avail - imgH) / 2, imgW, imgH);
             if (art != null) GUI.DrawTexture(imgR, art, ScaleMode.StretchToFill, true, 0, new Color(1, 1, 1, 0.9f), 0, 0);
@@ -287,7 +287,7 @@ namespace RavenfieldController
                 lbl.normal.textColor = new Color(0.95f, 0.96f, 0.97f);
                 lbl.alignment = left ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
                 var tr = left ? new Rect(card.x + 12, card.y, card.width - gw - 30, cardH) : new Rect(gr.xMax + 12, card.y, card.width - gw - 30, cardH);
-                GUI.Label(tr, d[k], lbl);
+                SettingsUi.FitLabel(tr, d[k], lbl, 17, 12);
                 // Leader line from the card to the button.
                 var from = new Vector2(left ? card.xMax : card.x, card.center.y);
                 var to = anchors[k];
