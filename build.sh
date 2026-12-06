@@ -11,7 +11,7 @@ mkdir -p "$OUT"
 REFS=""
 for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule \
          UnityEngine.InputLegacyModule UnityEngine.TextRenderingModule UnityEngine.UI UnityEngine.UIModule \
-         Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule; do
+         Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule UnityEngine.AudioModule; do
     REFS="$REFS -r:$M/$d.dll"
 done
 mcs -langversion:latest -nostdlib -target:library -nowarn:414 -out:"$OUT/RavenfieldController.dll" \

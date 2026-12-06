@@ -11,6 +11,29 @@ namespace RavenfieldController
         static readonly System.Reflection.FieldInfo loopPlaying = HarmonyLib.AccessTools.Field(typeof(Weapon), "fireLoopPlaying");
         static readonly System.Reflection.FieldInfo stopLoop = HarmonyLib.AccessTools.Field(typeof(Weapon), "stopFireLoop");
 
+        static readonly System.Reflection.FieldInfo volField = HarmonyLib.AccessTools.Field(typeof(Weapon), "weaponVolume");
+        static readonly System.Reflection.FieldInfo audioField = HarmonyLib.AccessTools.Field(typeof(Weapon), "audio");
+        static System.Reflection.MethodInfo getSingleShot;
+        static bool lookedUp;
+
+        static AudioClip SingleShot(Weapon w)
+        {
+            if (!lookedUp)
+            {
+                lookedUp = true;
+                foreach (var asm in System.AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    var type = asm.GetType("RavenfieldSounds.Plugin", false);
+                    if (type == null) continue;
+                    getSingleShot = type.GetMethod("GetSingleShot", new[] { typeof(Weapon) });
+                    if (getSingleShot != null) { Plugin.Log.LogInfo("Using RavenfieldSounds single shots for semi-auto"); break; }
+                }
+            }
+            if (getSingleShot == null) return null;
+            try { return getSingleShot.Invoke(null, new object[] { w }) as AudioClip; }
+            catch { return null; }
+        }
+
         // An automatic gun switched to semi still plays its looping full-auto clip in full for every shot.
         // After each shot, start the game's own short fade-out so you hear a single report instead.
         public static void AfterShot(Weapon w)
@@ -19,6 +42,13 @@ namespace RavenfieldController
             if (!originalAuto.TryGetValue(w.GetInstanceID(), out bool orig) || !orig) return;
             try
             {
+                // If the RavenfieldSounds plugin has a recorded single shot for this gun, play that instead.
+                var single = SingleShot(w);
+                if (single != null)
+                {
+                    var src = (AudioSource)audioField.GetValue(w);
+                    if (src != null) { src.Stop(); src.volume = (float)volField.GetValue(w); src.PlayOneShot(single); return; }
+                }
                 var t = (TimedAction)stopLoop.GetValue(w); // struct: modify a copy, then store it back
                 t.Start();
                 stopLoop.SetValue(w, t);
