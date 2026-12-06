@@ -1,0 +1,4 @@
+All recordings in this folder are CC0 1.0 (public domain): https://creativecommons.org/publicdomain/zero/1.0/
+
+Gunshots (bank/*): The Free Firearm Sound Library, https://opengameart.org/content/the-free-firearm-sound-library (CC0)
+Vehicles, explosions, tank cannon, autocannon: freesound.org, see LICENSES-vehicles.txt (each file CC0)

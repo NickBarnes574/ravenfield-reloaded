@@ -1,0 +1,8 @@
+# Per-weapon gun sound overrides. One line per weapon, using the name shown in sound-dump.txt:
+#   <weapon name> = <bank>             e.g.  AK = rifle_762x39
+#   <weapon name> = <bank>:<semitones> pitch shift, e.g.  MG24 = rifle_762x54:-2
+#   <weapon name> = original           keep the game's own sound
+# Banks: pistol_9mm pistol_45 pistol_380 pistol_22 revolver_38 smg_9mm smg_762t rifle_556
+#        rifle_762x39 carbine_762x39 rifle_300blk rifle_3006 rifle_3006b rifle_762x54 rifle_arisaka
+#        lever_3030 lever_32 shotgun_nova shotgun_m12 shotgun_cd shotgun_mossberg autocannon tank_cannon
+# Shift+F9 in game reloads this file.

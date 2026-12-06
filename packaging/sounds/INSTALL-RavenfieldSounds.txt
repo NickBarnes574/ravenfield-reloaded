@@ -7,8 +7,11 @@ RavenfieldController zip first, or plain BepInEx 5 for your OS).
    BepInEx/plugins/RavenfieldSounds/RavenfieldSounds.dll
 2. Start the game.
 
-Test version 0.1: it only lists the game's sounds. Start a match, wait about 5 seconds (or press F9),
-then send BepInEx/plugins/RavenfieldSounds/sound-dump.txt to Claude.
+Version 0.2: real recorded gunshots for most guns (fire loops are built at each gun's real fire rate),
+new engine sounds for tanks, APCs, jeeps, helicopters, planes and boats, and new explosions.
+Suppressed guns, rocket launchers and melee weapons keep the game's sounds.
+sound-dump.txt (written a few seconds into a match, or F9) shows which recording each gun got.
+Change a gun's recording in sounds/guns.txt. All recordings are CC0, see sounds/LICENSES.txt.
 
 Keys: F9 = write sound-dump.txt, Shift+F9 = reload the sounds folder.
 Settings: BepInEx/config/nick.ravenfield.sounds.cfg (or F1 in game with ConfigurationManager).

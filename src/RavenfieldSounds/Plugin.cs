@@ -29,12 +29,14 @@ namespace RavenfieldSounds
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.sounds";
-        public const string Version = "0.1.1";
+        public const string Version = "0.2.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
 
-        ConfigEntry<bool> replaceSounds, autoDump;
+        ConfigEntry<bool> replaceSounds, autoDump, gunSounds;
+        ConfigEntry<float> gunVolume;
+        internal readonly Guns guns = new Guns();
         ConfigEntry<KeyboardShortcut> dumpKey, reloadKey;
 
         string pluginDir, soundsDir;
@@ -55,6 +57,9 @@ namespace RavenfieldSounds
             Directory.CreateDirectory(soundsDir);
 
             replaceSounds = Config.Bind("General", "Enabled", true, "Replace sounds with files from the sounds folder.");
+            gunSounds = Config.Bind("General", "RealGunSounds", true,
+                "Give guns real recorded gunshots (picked per weapon from its type and stats, loops built at its fire rate). sounds/guns.txt overrides the pick.");
+            gunVolume = Config.Bind("General", "GunVolume", 1f, new ConfigDescription("Volume of the real gunshots.", new AcceptableValueRange<float>(0.2f, 2f)));
             autoDump = Config.Bind("General", "AutoDump", true,
                 "Write sound-dump.txt (every weapon and vehicle sound in the game) once per session, a few seconds after a match starts.");
             dumpKey = Config.Bind("General", "DumpKey", new KeyboardShortcut(KeyCode.F9), "Write sound-dump.txt now.");
@@ -95,7 +100,9 @@ namespace RavenfieldSounds
             loaded = false;
             // Old clips are kept alive (not destroyed) so anything still pointing at them stays valid;
             // ApplyAll below restores originals for files that were removed.
-            ours.Clear(); global.Clear(); perObject.Clear();
+            ours.Clear(); global.Clear(); perObject.Clear(); guns.Clear();
+            guns.Volume = gunVolume.Value;
+            guns.LoadOverrides(Path.Combine(soundsDir, "guns.txt"));
             var files = Directory.GetFiles(soundsDir, "*.*", SearchOption.AllDirectories)
                 .Where(f => Exts.Contains(Path.GetExtension(f).ToLowerInvariant())).ToList();
             int ok = 0;
@@ -114,6 +121,8 @@ namespace RavenfieldSounds
                     ours.Add(clip);
                     string rel = f.Substring(soundsDir.Length).TrimStart('/', '\\');
                     string dir = Path.GetDirectoryName(rel);
+                    var parts = rel.Split('/', '\\');
+                    if (parts.Length == 3 && parts[0] == "bank") { guns.AddBankClip(parts[1], clip); ok++; continue; }
                     // sounds/<anything>/<clip>.ogg is global unless the folder is named @<ObjectName>
                     string folder = string.IsNullOrEmpty(dir) ? "" : Path.GetFileName(dir);
                     if (folder.StartsWith("@"))
@@ -127,7 +136,7 @@ namespace RavenfieldSounds
                 }
             }
             loaded = true;
-            Log.LogInfo($"Loaded {ok}/{files.Count} replacement sounds ({global.Count} global, {perObject.Count} object folders)");
+            Log.LogInfo($"Loaded {ok}/{files.Count} sounds ({global.Count} global, {perObject.Count} object folders, {guns.BankCount} gun banks)");
             ApplyAll();
         }
 
@@ -139,14 +148,13 @@ namespace RavenfieldSounds
         AudioClip Lookup(string objName, AudioClip clip)
         {
             if (clip == null) return null;
-            var orig = originalOf.TryGetValue(clip, out var o) ? o : clip;
-            string name = orig.name;
+            var orig = Orig(clip);
             AudioClip rep = null;
-            if (objName != null && perObject.TryGetValue(objName, out var map)) map.TryGetValue(name, out rep);
-            if (rep == null) global.TryGetValue(name, out rep);
-            if (rep == null) rep = orig;           // no replacement (or it was removed): restore
-            if (rep != orig) originalOf[rep] = orig;
-            return rep == clip ? null : rep;
+            if (objName != null && perObject.TryGetValue(objName, out var map)) map.TryGetValue(orig.name, out rep);
+            if (rep == null) global.TryGetValue(orig.name, out rep);
+            if (rep == null || rep == clip) return null;
+            originalOf[rep] = orig;
+            return rep;
         }
 
         internal void ApplyAll()
@@ -163,6 +171,8 @@ namespace RavenfieldSounds
         {
             if (!loaded || !replaceSounds.Value || root == null) return;
             string obj = ObjectName(root);
+            if (gunSounds.Value && root is Weapon w)
+                swaps += guns.Apply(w, DisplayName(root), Orig, (gen, o) => originalOf[gen] = o);
             Walk(root, 0, (holder, field, clip, setter) =>
             {
                 var rep = Lookup(obj, clip);
@@ -176,6 +186,12 @@ namespace RavenfieldSounds
                 src.clip = rep; swaps++;
                 if (playing) src.Play();
             }
+        }
+
+        static string DisplayName(Component c)
+        {
+            string obj = ObjectName(c);
+            return obj != c.gameObject.name ? obj + " > " + c.gameObject.name : obj;
         }
 
         static string ObjectName(Component c)
@@ -266,7 +282,9 @@ namespace RavenfieldSounds
                         if (!seenSrc.Contains(src) && src.clip != null)
                             lines.Add($"    (AudioSource on {RelPath(c.transform, src.transform)}) = {Describe(src.clip)}{(src.loop ? " loop" : "")}");
                     if (lines.Count == 0) continue;
-                    sb.AppendLine($"[{c.GetType().Name}] {obj}{(obj != c.gameObject.name ? " > " + c.gameObject.name : "")}{Extra(c)}");
+                    string disp = DisplayName(c);
+                    string gun = guns.assigned.TryGetValue(disp, out var g) ? "  GUN SOUND: " + g : "";
+                    sb.AppendLine($"[{c.GetType().Name}] {disp}{Extra(c)}{gun}");
                     foreach (var l in lines) sb.AppendLine(l);
                 }
             }
