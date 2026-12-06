@@ -29,7 +29,7 @@ namespace RavenfieldSounds
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.sounds";
-        public const string Version = "0.2.0";
+        public const string Version = "0.2.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -70,6 +70,14 @@ namespace RavenfieldSounds
             SceneManager.sceneLoaded += (s, m) => StartCoroutine(AfterSceneLoad(s));
             StartCoroutine(LoadAll());
             Log.LogInfo($"Ravenfield Sounds {Version}: sounds folder {soundsDir}");
+        }
+
+        /// For other mods (the controller mod's semi-auto mode): a single recorded shot for this weapon,
+        /// or null when the weapon keeps the game's own sound.
+        public static AudioClip GetSingleShot(Weapon weapon)
+        {
+            if (Instance == null || weapon == null || !Instance.gunSounds.Value) return null;
+            return Instance.guns.singleFor.TryGetValue(DisplayName(weapon), out var c) ? c : null;
         }
 
         void Update()

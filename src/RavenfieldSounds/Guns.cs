@@ -20,10 +20,11 @@ namespace RavenfieldSounds
         readonly Dictionary<string, string> overrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         internal readonly Dictionary<string, string> assigned = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         internal float Volume = 1f;
+        internal readonly Dictionary<string, AudioClip> singleFor = new Dictionary<string, AudioClip>(StringComparer.OrdinalIgnoreCase);
 
         public int BankCount => bank.Count;
 
-        public void Clear() { bank.Clear(); pcm.Clear(); made.Clear(); overrides.Clear(); assigned.Clear(); }
+        public void Clear() { bank.Clear(); pcm.Clear(); made.Clear(); overrides.Clear(); assigned.Clear(); singleFor.Clear(); }
 
         public void AddBankClip(string id, AudioClip c)
         {
@@ -165,6 +166,7 @@ namespace RavenfieldSounds
                 remember(c, orig(root.clip));
                 root.clip = c; changed++;
             }
+            singleFor[objName] = Single(id, shots, 0, semis);
             assigned[objName] = $"{id}{(semis != 0 ? $" ({semis:+0;-0} st)" : "")}{(s.auto && s.mode == "Looped" ? $" loop @ {rpm:0} rpm" : "")}";
             return changed;
         }
