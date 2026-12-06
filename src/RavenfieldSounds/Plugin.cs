@@ -29,7 +29,7 @@ namespace RavenfieldSounds
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.sounds";
-        public const string Version = "0.1.0";
+        public const string Version = "0.1.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -293,7 +293,19 @@ namespace RavenfieldSounds
             if (GameTypes.Weapon == null || !GameTypes.Weapon.IsInstanceOfType(c)) return "";
             object mode = AccessTools.Field(GameTypes.Weapon, "audioMode")?.GetValue(c);
             object refl = AccessTools.Field(GameTypes.Weapon, "reflectionSound")?.GetValue(c);
-            return $"  [audioMode={mode}, reflection={refl}]";
+            string fire = "";
+            var conf = AccessTools.Field(GameTypes.Weapon, "configuration")?.GetValue(c);
+            if (conf != null)
+            {
+                var ct = conf.GetType();
+                object auto = AccessTools.Field(ct, "auto")?.GetValue(conf);
+                object cd = AccessTools.Field(ct, "cooldown")?.GetValue(conf);
+                object ammo = AccessTools.Field(ct, "ammo")?.GetValue(conf);
+                object pps = AccessTools.Field(ct, "projectilesPerShot")?.GetValue(conf);
+                float cdf = cd is float f ? f : 0f;
+                fire = $", auto={auto}, cooldown={cdf:0.000}s (~{(cdf > 0 ? 60f / cdf : 0):0} rpm), ammo={ammo}, pellets={pps}";
+            }
+            return $"  [audioMode={mode}, reflection={refl}{fire}]";
         }
 
         static string RelPath(Transform root, Transform t)
