@@ -19,7 +19,7 @@ namespace RavenfieldController
         static ConfigEntry<GunReticleStyle> gunStyle;
         static ConfigEntry<ReticleColour> colour;
         static ConfigEntry<float> size, opacity;
-        static ConfigEntry<bool> reload, range;
+        static ConfigEntry<bool> reload, range, status;
 
         public static void Bind(ConfigFile c)
         {
@@ -29,6 +29,7 @@ namespace RavenfieldController
             size = c.Bind("Reticles", "ReticleSize", 1f, new ConfigDescription("Size of both reticles.", new AcceptableValueRange<float>(0.5f, 2f)));
             opacity = c.Bind("Reticles", "ReticleOpacity", 0.9f, new ConfigDescription("How solid the reticles are.", new AcceptableValueRange<float>(0.2f, 1f)));
             reload = c.Bind("Reticles", "ShowReloadProgress", true, "The gun reticle dims and fills back up while the gun reloads.");
+            status = c.Bind("Reticles", "ShowVehicleStatus", true, "Show your vehicle's health and the weapon's ammo next to the gun reticle.");
             range = c.Bind("Reticles", "ShowRange", true, "Show the distance to where you're aiming next to the aim reticle.");
         }
 
@@ -194,6 +195,37 @@ namespace RavenfieldController
                 GUI.DrawTexture(new Rect(p.x - dot / 2 - 1, p.y - dot / 2 - 1, dot + 2, dot + 2), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, 0.5f * tint.a), 0, dot / 2 + 1);
                 GUI.DrawTexture(new Rect(p.x - dot / 2, p.y - dot / 2, dot, dot), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, tint, 0, dot / 2);
             }
+        }
+
+        // Vehicle health bar and ammo count beside the gun reticle.
+        public static void DrawStatus(Vector2 c, float scale, Vehicle v, Weapon w)
+        {
+            if (status == null || !status.Value || v == null) return;
+            Styles(scale);
+            float px = BaseSize * size.Value * scale;
+            var tint = Tint();
+            float x = c.x + px * 0.42f, y = c.y + px * 0.08f;
+            float frac = v.maxHealth > 0f ? Mathf.Clamp01(v.health / v.maxHealth) : 1f;
+            float bw = 64f * scale, bh = 5f * scale;
+            var hc = Color.Lerp(new Color(1f, 0.3f, 0.25f), new Color(0.45f, 1f, 0.45f), Mathf.InverseLerp(0.25f, 0.75f, frac));
+            hc.a = tint.a;
+            GUI.DrawTexture(new Rect(x - 1, y - 1, bw + 2, bh + 2), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, 0.55f * tint.a), 0, 2);
+            GUI.DrawTexture(new Rect(x, y, bw * frac, bh), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, hc, 0, 2);
+            if (w == null) return;
+            string ammo = null;
+            try
+            {
+                var sw = w.GetActiveSubWeapon() ?? w;
+                if (sw.configuration.ammo > 0)
+                    ammo = sw.configuration.spareAmmo >= 0 ? sw.ammo + " | " + sw.spareAmmo : sw.ammo.ToString();
+            }
+            catch { }
+            if (ammo == null) return;
+            var r = new Rect(x, y + bh + 3f * scale, 160 * scale, 24 * scale);
+            rangeStyle.normal.textColor = new Color(0, 0, 0, 0.7f * tint.a);
+            GUI.Label(new Rect(r.x + 1.5f * scale, r.y + 1.5f * scale, r.width, r.height), ammo, rangeStyle);
+            rangeStyle.normal.textColor = tint;
+            GUI.Label(r, ammo, rangeStyle);
         }
 
         // Reload state of a vehicle weapon: 1 = ready, otherwise 0..1 progress.

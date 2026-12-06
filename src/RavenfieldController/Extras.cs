@@ -250,7 +250,9 @@ namespace RavenfieldController
             }
             Vector3 sp = cam.WorldToScreenPoint(point);
             if (sp.z <= 0f) return;
-            Reticles.DrawGun(new Vector2(sp.x, Screen.height - sp.y), Screen.height / 1080f, Reticles.ReadyFraction(w));
+            var gp = new Vector2(sp.x, Screen.height - sp.y);
+            Reticles.DrawGun(gp, Screen.height / 1080f, Reticles.ReadyFraction(w));
+            Reticles.DrawStatus(gp, Screen.height / 1080f, seat.vehicle, w);
         }
 
         static readonly FieldInfo mwAimField = AccessTools.Field(typeof(MountedWeapon), "aim");

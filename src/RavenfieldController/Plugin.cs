@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.16.1";
+        public const string Version = "0.17.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -121,7 +121,7 @@ namespace RavenfieldController
             markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
             markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
-            aircraftMode = Config.Bind("Vehicles", "AircraftControls", LandMode.Smooth, "Helicopters and planes. Off: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: planes fly toward where you look (right stick moves the aim, left stick up/down throttle and left/right manual roll, LT zooms for finer aim, hold RB to look around), and gunner seats aim where the camera looks. Helicopter pilots use Smooth.");
+            aircraftMode = Config.Bind("Vehicles", "AircraftControls", LandMode.Smooth, "Helicopters and planes. Off: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: planes fly toward where you look (right stick moves the aim, left stick up/down throttle and left/right manual roll, LT zooms for finer aim, hold RB to look around), and gunner seats aim where the camera looks. Helicopters: the nose follows your aim, left stick up flies toward it, down backs off, centred hovers, left/right strafes, LT points the guns at the aim.");
             flightAssist = Config.Bind("Vehicles", "PlaneAssistStrength", 5f, new ConfigDescription("Modern plane controls: how hard the plane steers toward your aim. Lower = gentler, higher = snappier.", new AcceptableValueRange<float>(1f, 12f)));
             chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.Modern, "Cars, tanks, boats and emplacements. Off: the game's own camera. Smooth: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). Modern: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
@@ -138,6 +138,9 @@ namespace RavenfieldController
             southpaw = Config.Bind("Sticks", "SwapSticks", false, "Swap the left and right sticks (southpaw).");
             aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
             Reticles.Bind(Config);
+            Layouts.Bind(Config);
+            AimAssist.Bind(Config);
+            Profiles.Bind(Config);
             settingsUi = new SettingsUi(Config);
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
@@ -180,6 +183,7 @@ namespace RavenfieldController
             Pad.StickDeadzone = deadzone.Value;
             Pad.StickOuter = outerDeadzone.Value;
             Pad.Poll();
+            Profiles.Tick(Pad);
             Array.Copy(Held, WasHeld, Held.Length);
             Array.Clear(Values, 0, Values.Length);
             Flight = Vector4.zero;
@@ -227,6 +231,7 @@ namespace RavenfieldController
             // multiplier (4 x slider^2) so speeds are true degrees/second. The game still applies
             // its own zoom scaling while aiming down sights.
             Vector2 look = Curve(rs, lookCurve.Value);
+            if (!seatedNow && !MenuNav.MenuMode) look *= AimAssist.Factor(AimHeld, dt);
             if (Mathf.Abs(rs.x) > 0.9f) fullYawTime += dt; else fullYawTime = 0f;
             float boost = 1f + turnBoost.Value * Mathf.Clamp01((fullYawTime - turnBoostDelay.Value) / turnBoostRamp.Value);
             float ads = AimHeld ? aimSpeedMult.Value : 1f;
@@ -255,7 +260,13 @@ namespace RavenfieldController
             float pitch = (invertFlightPitch.Value ? -1f : 1f) * rs.y;
             Flight = new Vector4(ls.x, ls.y, rs.x, pitch);
             ModernFlight.Update(dt);
-            if (ModernFlight.Active) { ModernFlight.ManualRoll = ls.x; Flight = new Vector4(0f, ls.y, ls.x, 0f); } // left stick: throttle + manual roll; right stick moves the aim
+            if (ModernFlight.Active)
+            {
+                // Right stick moves the aim. Planes: left stick = throttle + manual roll. Helicopters: the autopilot
+                // does everything from the left stick (forward/back toward the aim, strafe).
+                if (ModernFlight.IsHeli) { ModernFlight.HeliStick = new Vector2(ls.x, ls.y); Flight = Vector4.zero; }
+                else { ModernFlight.ManualRoll = ls.x; Flight = new Vector4(0f, ls.y, ls.x, 0f); }
+            }
 
             // Free-look in vehicles: hold RB. The camera is freed (no zoom) and snaps back on
             // release; the right stick then moves only the camera, not the aircraft.
@@ -484,7 +495,8 @@ namespace RavenfieldController
             if (!MenuNav.MenuMode)
             {
                 Markers.Draw(markerDistance.Value);
-                if (Reticles.GunEnabled) Extras.DrawVehicleCrosshair();
+                Extras.DrawVehicleCrosshair();
+                Layouts.DrawHints();
                 Toast.Draw();
                 TankControls.DrawAimDot();
                 ModernFlight.DrawReticle();
@@ -504,6 +516,7 @@ namespace RavenfieldController
 
         void OnDestroy()
         {
+            Profiles.SaveActive();
             if (preCullHooked) Camera.onPreCull -= Extras.OnPreCull;
             Pad?.Close();
         }
@@ -526,7 +539,12 @@ namespace RavenfieldController
 
         [HarmonyPatch(typeof(FpsActorController), nameof(FpsActorController.HelicopterInput))]
         [HarmonyPostfix]
-        static void Heli(ref Vector4 __result) => AddFlight(ref __result);
+        static void Heli(ref Vector4 __result)
+        {
+            AddFlight(ref __result);
+            if (ModernFlight.Active && !(GameManager.gameOver || LoadoutUi.IsOpen() || IngameMenuUi.IsOpen() || StrategyUi.IsOpen()))
+                __result += ModernFlight.Autopilot();
+        }
 
         [HarmonyPatch(typeof(FpsActorController), nameof(FpsActorController.AirplaneInput))]
         [HarmonyPostfix]

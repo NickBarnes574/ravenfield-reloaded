@@ -17,7 +17,7 @@ namespace RavenfieldController
 
         List<Group> groups = new List<Group>();
         List<ConfigEntryBase> entries = new List<ConfigEntryBase>(); // flat, in display order
-        int index, tab, heldDir;
+        int index, tab, heldDir, layoutCtx;
         float repeatAt;
         Vector2 scroll;
 
@@ -29,6 +29,7 @@ namespace RavenfieldController
             ("VEHICLES", "tank", new[] { "Vehicles", "Markers" }),
             ("RETICLES", "reticle", new[] { "Reticles" }),
             ("FEEDBACK", "rumble", new[] { "Rumble" }),
+            ("LAYOUT", "pad", new string[0]),
         };
 
         // Colours
@@ -89,7 +90,7 @@ namespace RavenfieldController
         }
 
         public void Open() { IsOpen = true; LoadTab(tab); }
-        public void Close() { IsOpen = false; config.Save(); }
+        public void Close() { IsOpen = false; config.Save(); Profiles.SaveActive(); }
 
         void LoadTab(int t)
         {
@@ -118,9 +119,10 @@ namespace RavenfieldController
             {
                 case "Controls":
                     if (k.Contains("Wheel")) return ("Wheels", "wheel");
+                    if (k.Contains("Profile") || k.Contains("Hints")) return ("Controller", "pad");
                     if (k.Contains("Sprint") || k.Contains("Crouch") || k.Contains("Prone")) return ("Movement", "run");
                     return ("Buttons", "pad");
-                case "Look": return ("Look speed", "crosshair");
+                case "Look": return k.StartsWith("AimAssist") ? ("Aim assist", "crosshair") : ("Look speed", "crosshair");
                 case "Sticks": return ("Sticks", "stick");
                 case "Vehicles":
                     if (k.StartsWith("Helicopter") || k.StartsWith("CustomHelicopter")) return ("Helicopters", "heli");
@@ -157,6 +159,14 @@ namespace RavenfieldController
                     if (!IsDefault(e)) { e.BoxedValue = e.DefaultValue; Notify(Pretty(e.Definition.Key) + " reset"); }
                 }
                 resetHold = 0f;
+            }
+            bool layoutTab = Tabs[tab].name == "LAYOUT";
+            if (layoutTab)
+            {
+                int hh = (pad.Pressed(Btn.DLeft) || (pad.LeftStick.x < -0.5f && heldDir != -1)) ? -1 : (pad.Pressed(Btn.DRight) || (pad.LeftStick.x > 0.5f && heldDir != 1)) ? 1 : 0;
+                heldDir = pad.LeftStick.x < -0.5f ? -1 : pad.LeftStick.x > 0.5f ? 1 : 0;
+                if (hh != 0) layoutCtx = (layoutCtx + hh + Layouts.CtxNames.Length) % Layouts.CtxNames.Length;
+                return;
             }
             if (entries.Count == 0) return;
 
@@ -272,7 +282,7 @@ namespace RavenfieldController
             var gear = Icon("gear");
             GUI.DrawTexture(new Rect(panel.x + 28, panel.y + 24, 40, 40), gear, ScaleMode.ScaleToFit, true, 0, Accent, 0, 0);
             GUI.Label(new Rect(panel.x + 82, panel.y + 18, 600, 34), "MOD SETTINGS", title);
-            GUI.Label(new Rect(panel.x + 84, panel.y + 52, 600, 22), "Ravenfield Controller " + Plugin.Version + "  ·  changes apply instantly", subtitle);
+            GUI.Label(new Rect(panel.x + 84, panel.y + 52, 600, 22), "Ravenfield Controller " + Plugin.Version + "  ·  changes apply instantly" + (Profiles.Active != null ? "  ·  profile: " + Profiles.Active : ""), subtitle);
 
             // Header buttons: Advanced options and Reset tab.
             var advR = new Rect(panel.xMax - 470, panel.y + 30, 230, 40);
@@ -330,6 +340,15 @@ namespace RavenfieldController
                 Fill(new Rect(ground.x, ground.y, ground.width, 12), new Color(0.33f, 0.38f, 0.26f));
                 Reticles.DrawPreview(scene);
             }
+            if (Tabs[tab].name == "LAYOUT")
+            {
+                if (GUI.Button(new Rect(view.x, view.y, view.width / 2, 40), GUIContent.none, GUIStyle.none)) layoutCtx = (layoutCtx + Layouts.CtxNames.Length - 1) % Layouts.CtxNames.Length;
+                if (GUI.Button(new Rect(view.center.x, view.y, view.width / 2, 40), GUIContent.none, GUIStyle.none)) layoutCtx = (layoutCtx + 1) % Layouts.CtxNames.Length;
+                Layouts.DrawPage(view, layoutCtx);
+                DrawFooter(panel, "What each button does. Left / right: switch between on foot, vehicles and menus. It follows your current settings (Modern or Smooth).");
+                GUI.matrix = old;
+                return;
+            }
             float contentH = groups.Sum(g => CardHead + g.Entries.Count * RowH + CardPad + CardGap);
             float selY = RowY(index);
             if (selY - CardHead < scroll.y) scroll.y = Mathf.Max(0, selY - CardHead - 10);
@@ -356,11 +375,16 @@ namespace RavenfieldController
             }
             GUI.EndScrollView();
 
-            // Footer: description + controls
-            var foot = new Rect(panel.x + 24, panel.yMax - 100, panel.width - 48, 80);
-            Round(foot, new Color(1, 1, 1, 0.04f), 12);
             string desc = entries.Count > 0 ? entries[index].Description.Description : "";
             if (entries.Count > 0 && !IsDefault(entries[index])) desc += "  (Default: " + ShowValue(entries[index], entries[index].DefaultValue) + ")";
+            DrawFooter(panel, desc);
+            GUI.matrix = old;
+        }
+
+        void DrawFooter(Rect panel, string desc)
+        {
+            var foot = new Rect(panel.x + 24, panel.yMax - 100, panel.width - 48, 80);
+            Round(foot, new Color(1, 1, 1, 0.04f), 12);
             if (notify != null && Time.unscaledTime < notifyUntil) desc = notify;
             GUI.Label(new Rect(foot.x + 18, foot.y + 8, foot.width - 36, 40), desc, small);
             float gx = foot.x + 18, gy = foot.y + 48;
@@ -370,8 +394,6 @@ namespace RavenfieldController
             gx = Hint(gx, gy, "Y", "Advanced", new Color(0.85f, 0.65f, 0.15f));
             gx = Hint(gx, gy, "B", "Close", new Color(0.80f, 0.28f, 0.25f));
             Hint(gx, gy, "LB RB", "Tabs", new Color(0.35f, 0.38f, 0.44f));
-
-            GUI.matrix = old;
         }
 
         void DrawRow(ConfigEntryBase e, Rect r, int i)

@@ -8,7 +8,9 @@ namespace RavenfieldController
 {
     internal static class ModernFlight
     {
-        static Airplane plane;
+        static Vehicle plane;   // the piloted aircraft (Airplane or Helicopter)
+        public static bool IsHeli => plane is Helicopter;
+        public static Vector2 HeliStick; // left stick while flying a helicopter
         static float aimYaw, aimPitch;      // world aim direction (pitch positive = down, like the camera)
         static float lookYaw, lookPitch;    // free-look camera direction while RB is held
         static bool wasFreeLook;
@@ -20,12 +22,13 @@ namespace RavenfieldController
         public static bool SuppressLook => Active && !Plugin.FreeLookActive;
         public static Vector3 AimDir => Quaternion.Euler(aimPitch, aimYaw, 0f) * Vector3.forward;
 
-        static Airplane PilotedPlane()
+        static Vehicle PilotedPlane()
         {
             var a = LocalPlayer.actor;
             if (a == null || a.dead || !a.IsSeated() || a.seat.vehicle == null) return null;
-            var p = a.seat.vehicle as Airplane;
-            return p != null && p.Driver() == a ? p : null;
+            var v = a.seat.vehicle;
+            if (!(v is Airplane) && !(v is Helicopter)) return null;
+            return v.Driver() == a ? v : null;
         }
 
         // Every frame, from the plugin's input update.
@@ -64,6 +67,7 @@ namespace RavenfieldController
         public static Vector4 Autopilot()
         {
             if (plane == null) return Vector4.zero;
+            if (IsHeli) return HeliAutopilot((Helicopter)plane);
             var t = plane.transform;
             Vector3 dir = AimDir;
             Vector3 local = t.InverseTransformDirection(dir);
@@ -90,6 +94,58 @@ namespace RavenfieldController
             float vYaw = yaw * 0.6f - av.y * 0.3f;
             float vRoll = roll + av.z * 0.15f * (1f - manual);
             return new Vector4(Mathf.Clamp(vYaw, -1f, 1f), 0f, Mathf.Clamp(vRoll, -1f, 1f), Mathf.Clamp(vPitch, -1f, 1f));
+        }
+
+        // Helicopter: the nose turns to face the aim. Left stick up = fly toward the aim (climbing or
+        // diving along it), down = back off, centred = hover in place. Left stick left/right = strafe.
+        // Hold LT to point the nose at the aim for shooting. Game conventions as for planes, and
+        // throttle (collective) 0 = hover thrust.
+        static Vector4 HeliAutopilot(Helicopter h)
+        {
+            var t = h.transform;
+            var rb = h.rigidbody;
+            if (rb == null) return Vector4.zero;
+            float sens = Plugin.Instance.FlightAssist / 5f;
+            Vector3 dir = AimDir;
+            Vector3 vel = rb.velocity;
+            Vector3 av = t.InverseTransformDirection(rb.angularVelocity);
+
+            // Heading toward the aim.
+            float heading = Mathf.Atan2(t.forward.x, t.forward.z) * Mathf.Rad2Deg;
+            float yawErr = Mathf.DeltaAngle(heading, aimYaw);
+            float vYaw = Mathf.Clamp(yawErr / 25f * sens, -1f, 1f) - av.y * 0.6f;
+
+            // Wanted velocity.
+            Vector3 hf = new Vector3(t.forward.x, 0, t.forward.z).normalized, hr = new Vector3(hf.z, 0, -hf.x);
+            Vector3 flatAim = new Vector3(dir.x, 0, dir.z);
+            if (flatAim.sqrMagnitude < 0.01f) flatAim = hf; else flatAim.Normalize();
+            float fwdStick = HeliStick.y;
+            float speed = fwdStick >= 0f ? fwdStick * 65f : fwdStick * 12f;
+            Vector3 want = flatAim * speed * Mathf.Sqrt(Mathf.Max(0f, 1f - dir.y * dir.y)) + hr * HeliStick.x * 16f;
+            float wantVs = fwdStick > 0.05f ? Mathf.Clamp(dir.y * speed, -15f, 15f) : 0f;
+
+            // Lean (nose down / bank) to get there.
+            Vector3 err = want - new Vector3(vel.x, 0, vel.z);
+            float eF = Vector3.Dot(err, hf), eR = Vector3.Dot(err, hr);
+            float pitchTarget = Mathf.Clamp(eF * 1.2f, -25f, 30f);   // nose down positive
+            float rollTarget = Mathf.Clamp(eR * 1.5f, -25f, 25f);    // right positive
+            if (Plugin.AimHeld) pitchTarget = Mathf.Clamp(aimPitch, -30f, 45f); // point the guns at the aim
+            float pitchNow = Mathf.Asin(Mathf.Clamp(-t.forward.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float rollNow = Mathf.Asin(Mathf.Clamp(-t.right.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float vPitch = Mathf.Clamp((pitchTarget - pitchNow) * 0.05f * sens, -1f, 1f) - av.x * 0.5f;
+            float vRoll = Mathf.Clamp((rollTarget - rollNow) * 0.05f * sens, -1f, 1f) + av.z * 0.5f;
+
+            // Collective: hold the wanted climb rate.
+            float power = 1f;
+            try { if (h.engine != null) power = Mathf.Max(0.2f, h.engine.power); } catch { }
+            float rf = Mathf.Max(0.5f, h.rotorForce);
+            float up = Mathf.Max(0.4f, t.up.y);
+            float accel = Mathf.Clamp((wantVs - vel.y) * 1.2f, -8f, 8f);
+            float coll = ((9.81f + accel) / up - 9.31f) / rf;
+            // The game multiplies all input by engine power afterwards; undo that for the collective.
+            coll /= power;
+
+            return new Vector4(Mathf.Clamp(vYaw, -1f, 1f), Mathf.Clamp(coll, -1f, 1f), Mathf.Clamp(vRoll, -1f, 1f), Mathf.Clamp(vPitch, -1f, 1f));
         }
 
         // ---------- third-person camera ----------
@@ -143,7 +199,12 @@ namespace RavenfieldController
             if (a != null && a.seat != null && a.seat.activeWeapon == null && c == a.seat.thirdPersonCamera)
             {
                 Vector3 np = c.WorldToScreenPoint(plane.transform.position + plane.transform.forward * 1000f);
-                if (np.z > 0f) Reticles.DrawGun(new Vector2(np.x, Screen.height - np.y), Screen.height / 1080f, 1f);
+                if (np.z > 0f)
+                {
+                    var gp = new Vector2(np.x, Screen.height - np.y);
+                    Reticles.DrawGun(gp, Screen.height / 1080f, 1f);
+                    Reticles.DrawStatus(gp, Screen.height / 1080f, plane, null);
+                }
             }
         }
     }
