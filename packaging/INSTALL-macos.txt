@@ -1,0 +1,15 @@
+Ravenfield Controller - macOS install (Intel and Apple Silicon)
+===============================================================
+1. In Steam, right-click Ravenfield > Manage > Browse local files. You'll see Ravenfield.app.
+2. Extract everything in this zip into that folder, next to Ravenfield.app.
+3. macOS blocks downloaded libraries. Open Terminal and run (drag the folder in to fill the path):
+       xattr -dr com.apple.quarantine "<the Ravenfield folder>"
+4. In Steam, right-click Ravenfield > Properties > General > Launch Options and enter
+   (with the real path of the Ravenfield folder, usually as below):
+       sh "$HOME/Library/Application Support/Steam/steamapps/common/Ravenfield/run_bepinex.sh" %command%
+5. Properties > Controller > "Disable Steam Input".
+6. Start the game. On Apple Silicon it runs through Rosetta, which BepInEx needs.
+
+Settings: pause the game > MOD SETTINGS (or press View/Share in the pause menu).
+Uninstall: clear the launch option.
+Problems? Send BepInEx/LogOutput.log.

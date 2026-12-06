@@ -5,9 +5,16 @@ analog gameplay, vehicles and aircraft, radial weapon/squad wheels, controller m
 aircraft markers, a smooth chase camera and an in-game settings panel. It reads the pad directly
 through SDL2, so **turn Steam Input off** for Ravenfield.
 
-Tested with an Xbox Series X controller on Ubuntu 26.04.
+Works on Windows, macOS (Intel and Apple Silicon) and Linux. Tested with an Xbox Series X
+controller on Ubuntu 26.04.
 
-## Install (Linux, Steam)
+## Easy install
+Download the zip for your OS from Releases, extract it into the Ravenfield game folder and follow
+the included `INSTALL-RavenfieldController.txt`. Each zip contains BepInEx 5, the mod and SDL2.
+
+To make the zips yourself: `./package.sh /path/to/Ravenfield` (needs mono-mcs, curl, unzip, zip, 7z, python3).
+
+## Manual install (Linux, Steam)
 1. Copy BepInEx 5.4.23.3 (linux_x64) into the game folder.
 2. Copy `launcher/bepinex_steam.sh` into the game folder and set the Steam launch option to
    `sh ./bepinex_steam.sh %command%`. The stock `run_bepinex.sh` doesn't work inside the

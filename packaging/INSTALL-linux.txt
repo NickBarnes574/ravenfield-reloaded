@@ -1,0 +1,15 @@
+Ravenfield Controller - Linux install (native Linux build, Steam)
+=================================================================
+1. In Steam, right-click Ravenfield > Manage > Browse local files.
+2. Extract everything in this zip into that folder (next to ravenfield.x86_64).
+3. Properties > General > Launch Options:
+       sh ./bepinex_steam.sh %command%
+4. Properties > Controller > "Disable Steam Input".
+5. Start the game.
+
+If you play the Windows version through Proton instead, use the Windows zip and set the launch option
+       WINEDLLOVERRIDES="winhttp=n,b" %command%
+
+Settings: pause the game > MOD SETTINGS (or press View/Share in the pause menu).
+Uninstall: clear the launch option.
+Problems? Send BepInEx/LogOutput.log.

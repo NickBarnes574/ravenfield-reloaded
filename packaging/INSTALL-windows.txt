@@ -1,0 +1,11 @@
+Ravenfield Controller - Windows install
+=======================================
+1. In Steam, right-click Ravenfield > Manage > Browse local files.
+2. Extract everything in this zip into that folder (winhttp.dll should sit next to ravenfield.exe).
+3. Turn Steam Input off for Ravenfield: right-click Ravenfield > Properties > Controller >
+   "Disable Steam Input".
+4. Start the game normally. Plug in your controller (Xbox, PlayStation, 8BitDo, Switch Pro...).
+
+Settings: pause the game > MOD SETTINGS (or press View/Share in the pause menu).
+Uninstall: delete winhttp.dll (or the whole BepInEx folder).
+Problems? Send BepInEx\LogOutput.log.

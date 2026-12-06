@@ -29,6 +29,9 @@ namespace RavenfieldController
         public Gamepad(BepInEx.Logging.ManualLogSource log)
         {
             this.log = log;
+            string dir = System.IO.Path.GetDirectoryName(typeof(SDL).Assembly.Location);
+            if (!SDL.Load(dir)) { Status = SDL.LoadError; log.LogError(Status); return; }
+            log.LogInfo("SDL2 loaded from " + SDL.LoadedFrom);
             try
             {
                 SDL.SDL_SetHint("SDL_JOYSTICK_ALLOW_BACKGROUND_EVENTS", "1");
