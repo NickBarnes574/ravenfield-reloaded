@@ -105,6 +105,7 @@ namespace RavenfieldController
             }
             AimPoint = p;
             aimTime = Time.time;
+            LogPeriodically();
         }
 
         // Replaces TankTurret's player input: turn toward the aim point at the configured speeds.
@@ -121,6 +122,7 @@ namespace RavenfieldController
             float yr = Plugin.Instance.TurretTraverse * dt, pr = Plugin.Instance.TurretElevation * dt;
             result = new Vector2(Mathf.Clamp(yawErr * 4f * dt, -yr, yr), Mathf.Clamp(pitchErr * 4f * dt, -pr, pr));
             dbgInput = result;
+            LogPeriodically();
             return true;
         }
 
@@ -147,25 +149,41 @@ namespace RavenfieldController
         // Stabilized turrets (most vanilla tanks and APCs) rotate their aim around the active camera's
         // up/right axes by the input (in degrees). Feed them the angle from where the gun points now to the
         // aim point, limited to the traverse speeds. Measured from the real gun each frame, so no drift.
+        static readonly System.Reflection.FieldInfo lookDirField = AccessTools.Field(typeof(MountedStabilizedTurret), "lookDirection");
+
+        // Stabilized turrets (vanilla tanks and APCs) keep a world-space "look direction" and swing the
+        // turret and gun to match it every frame (with their own limits). Instead of faking stick input,
+        // steer that look direction toward the aim point at the traverse/elevation speeds, and give zero input.
         public static bool StabilizedInput(MountedStabilizedTurret t, ref Vector2 result)
         {
             if (!Plugin.Instance.TankAiming || !AimValid || t.user == null || t.user != LocalPlayer.actor) return false;
-            var cam = LocalPlayer.controller != null ? LocalPlayer.controller.GetActiveCamera() : null;
-            // Use the muzzle, not the pitch bone: bone axes are arbitrary on some models.
-            Transform m = t.CurrentMuzzle();
-            if (cam == null || m == null) return false;
-            Vector3 d0 = cam.transform.InverseTransformDirection(m.forward);
-            Vector3 d1 = cam.transform.InverseTransformDirection(AimPoint - m.position);
-            float yawErr = Mathf.DeltaAngle(Mathf.Atan2(d0.x, d0.z) * Mathf.Rad2Deg, Mathf.Atan2(d1.x, d1.z) * Mathf.Rad2Deg);
-            float pitchErr = Mathf.Atan2(d1.y, new Vector2(d1.x, d1.z).magnitude) * Mathf.Rad2Deg
-                           - Mathf.Atan2(d0.y, new Vector2(d0.x, d0.z).magnitude) * Mathf.Rad2Deg;
-            dbgYawErr = yawErr; dbgPitchErr = pitchErr; dbgTurret = "stabilized turret"; dbgTime = Time.time;
+            if (t.pitchTransform == null || lookDirField == null) return false;
+            Quaternion cur = (Quaternion)lookDirField.GetValue(t);
+            Vector3 f0 = cur * Vector3.forward;
+            Vector3 f1 = (AimPoint - t.pitchTransform.position).normalized;
+            float yaw0 = Mathf.Atan2(f0.x, f0.z) * Mathf.Rad2Deg, yaw1 = Mathf.Atan2(f1.x, f1.z) * Mathf.Rad2Deg;
+            float pit0 = Mathf.Asin(Mathf.Clamp(f0.y, -1f, 1f)) * Mathf.Rad2Deg, pit1 = Mathf.Asin(Mathf.Clamp(f1.y, -1f, 1f)) * Mathf.Rad2Deg;
+            float yawErr = Mathf.DeltaAngle(yaw0, yaw1), pitchErr = pit1 - pit0;
             float dt = Time.deltaTime;
             float yr = Plugin.Instance.TurretTraverse * dt, pr = Plugin.Instance.TurretElevation * dt;
-            // Ease in over the last few degrees so it settles without overshoot.
-            result = new Vector2(Mathf.Clamp(yawErr * Mathf.Min(1f, 10f * dt), -yr, yr), Mathf.Clamp(pitchErr * Mathf.Min(1f, 10f * dt), -pr, pr));
-            dbgInput = result;
+            float ease = Mathf.Min(1f, 12f * dt); // slow down over the last few degrees
+            float dy = Mathf.Clamp(yawErr * Mathf.Max(ease, Mathf.Min(1f, yr / Mathf.Max(0.001f, Mathf.Abs(yawErr)))), -yr, yr);
+            float dp = Mathf.Clamp(pitchErr * Mathf.Max(ease, Mathf.Min(1f, pr / Mathf.Max(0.001f, Mathf.Abs(pitchErr)))), -pr, pr);
+            float yaw = yaw0 + dy, pit = Mathf.Clamp(pit0 + dp, -85f, 85f);
+            Vector3 dir = Quaternion.Euler(-pit, yaw, 0f) * Vector3.forward;
+            lookDirField.SetValue(t, Quaternion.LookRotation(dir, Vector3.up));
+            result = Vector2.zero;
+            dbgYawErr = yawErr; dbgPitchErr = pitchErr; dbgTurret = "stabilized turret"; dbgTime = Time.time; dbgInput = new Vector2(dy, dp);
+            LogPeriodically();
             return true;
+        }
+
+        static float nextLog;
+        static void LogPeriodically()
+        {
+            if (Time.unscaledTime < nextLog) return;
+            nextLog = Time.unscaledTime + 1f;
+            Plugin.Log.LogInfo("[WT] " + DebugText().Replace("\n", " | "));
         }
 
         public static bool DrivingTurret => Time.time - dbgTime < 0.3f;
