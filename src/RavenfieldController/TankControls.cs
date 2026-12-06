@@ -144,9 +144,33 @@ namespace RavenfieldController
             return s;
         }
 
+        // Stabilized turrets (most vanilla tanks and APCs) rotate their aim around the active camera's
+        // up/right axes by the input (in degrees). Feed them the angle from where the gun points now to the
+        // aim point, limited to the traverse speeds. Measured from the real gun each frame, so no drift.
+        public static bool StabilizedInput(MountedStabilizedTurret t, ref Vector2 result)
+        {
+            if (!Plugin.Instance.TankAiming || !AimValid || t.user == null || t.user != LocalPlayer.actor) return false;
+            var cam = LocalPlayer.controller != null ? LocalPlayer.controller.GetActiveCamera() : null;
+            if (cam == null || t.pitchTransform == null) return false;
+            Vector3 d0 = cam.transform.InverseTransformDirection(t.pitchTransform.forward);
+            Vector3 d1 = cam.transform.InverseTransformDirection(AimPoint - t.pitchTransform.position);
+            float yawErr = Mathf.DeltaAngle(Mathf.Atan2(d0.x, d0.z) * Mathf.Rad2Deg, Mathf.Atan2(d1.x, d1.z) * Mathf.Rad2Deg);
+            float pitchErr = Mathf.Atan2(d1.y, new Vector2(d1.x, d1.z).magnitude) * Mathf.Rad2Deg
+                           - Mathf.Atan2(d0.y, new Vector2(d0.x, d0.z).magnitude) * Mathf.Rad2Deg;
+            dbgYawErr = yawErr; dbgPitchErr = pitchErr; dbgTurret = "stabilized turret"; dbgTime = Time.time;
+            float dt = Time.deltaTime;
+            float yr = Plugin.Instance.TurretTraverse * dt, pr = Plugin.Instance.TurretElevation * dt;
+            // Ease in over the last few degrees so it settles without overshoot.
+            result = new Vector2(Mathf.Clamp(yawErr * Mathf.Min(1f, 10f * dt), -yr, yr), Mathf.Clamp(pitchErr * Mathf.Min(1f, 10f * dt), -pr, pr));
+            dbgInput = result;
+            return true;
+        }
+
+        public static bool DrivingTurret => Time.time - dbgTime < 0.3f;
+
         public static void DrawAimDot()
         {
-            if (!CameraActive || !Plugin.Instance.TankAiming) return;
+            if (!CameraActive || !Plugin.Instance.TankAiming || !DrivingTurret) return;
             float s = Screen.height / 1080f;
             var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
             var old = GUI.color;
@@ -172,6 +196,16 @@ namespace RavenfieldController
             return new Vector2(steer, throttle);
         }
         public static void ResetDriving() { throttle = 0f; steer = 0f; }
+    }
+
+    [HarmonyPatch(typeof(MountedStabilizedTurret), "GetInput")]
+    internal static class StabilizedTurretInputPatch
+    {
+        static bool Prefix(MountedStabilizedTurret __instance, ref Vector2 __result)
+        {
+            try { return !TankControls.StabilizedInput(__instance, ref __result); }
+            catch { return true; }
+        }
     }
 
     [HarmonyPatch(typeof(TankTurret), "GetInput")]
