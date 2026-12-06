@@ -16,6 +16,7 @@ namespace RavenfieldController
         static float baseFov = -1f, zoom, dist, height;
 
         public static bool Active { get; private set; }
+        public static float ManualRoll; // left stick x: overrides the autopilot's roll while held
         public static bool SuppressLook => Active && !Plugin.FreeLookActive;
         public static Vector3 AimDir => Quaternion.Euler(aimPitch, aimYaw, 0f) * Vector3.forward;
 
@@ -52,7 +53,7 @@ namespace RavenfieldController
             }
             else
             {
-                const float aimSpeed = 0.75f; // a bit calmer than on-foot look speed
+                float aimSpeed = Plugin.AimHeld ? 0.35f : 0.75f; // calmer than on-foot look; much finer while zoomed
                 aimYaw = Mathf.Repeat(aimYaw + look.x * aimSpeed * dt, 360f);
                 aimPitch = Mathf.Clamp(aimPitch - look.y * aimSpeed * dt, -85f, 85f);
             }
@@ -79,12 +80,15 @@ namespace RavenfieldController
             float aggressiveRoll = Mathf.Clamp(local.x * sens, -1f, 1f);
             float levelRoll = Mathf.Clamp(t.right.y * 2f, -1f, 1f); // right wing up -> roll right
             float roll = Mathf.Lerp(levelRoll, aggressiveRoll, Mathf.InverseLerp(0f, 10f, off));
+            // Manual roll on the left stick takes over from the autopilot (pitch still follows the aim).
+            float manual = Mathf.Clamp01((Mathf.Abs(ManualRoll) - 0.1f) / 0.4f);
+            roll *= 1f - manual;
 
             // Damping from the current rotation speed, so it settles instead of wobbling.
             Vector3 av = plane.rigidbody != null ? t.InverseTransformDirection(plane.rigidbody.angularVelocity) : Vector3.zero;
             float vPitch = -pitchUp - av.x * 0.3f;
             float vYaw = yaw * 0.6f - av.y * 0.3f;
-            float vRoll = roll + av.z * 0.15f;
+            float vRoll = roll + av.z * 0.15f * (1f - manual);
             return new Vector4(Mathf.Clamp(vYaw, -1f, 1f), 0f, Mathf.Clamp(vRoll, -1f, 1f), Mathf.Clamp(vPitch, -1f, 1f));
         }
 

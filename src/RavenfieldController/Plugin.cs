@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.16.0";
+        public const string Version = "0.16.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -121,7 +121,7 @@ namespace RavenfieldController
             markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
             markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
-            aircraftMode = Config.Bind("Vehicles", "AircraftControls", LandMode.Smooth, "Helicopters and planes. Off: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: planes fly toward where you look (right stick moves the aim, left stick throttle and rudder, hold RB to look around), and gunner seats aim where the camera looks. Helicopter pilots use Smooth.");
+            aircraftMode = Config.Bind("Vehicles", "AircraftControls", LandMode.Smooth, "Helicopters and planes. Off: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: planes fly toward where you look (right stick moves the aim, left stick up/down throttle and left/right manual roll, LT zooms for finer aim, hold RB to look around), and gunner seats aim where the camera looks. Helicopter pilots use Smooth.");
             flightAssist = Config.Bind("Vehicles", "PlaneAssistStrength", 5f, new ConfigDescription("Modern plane controls: how hard the plane steers toward your aim. Lower = gentler, higher = snappier.", new AcceptableValueRange<float>(1f, 12f)));
             chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.Modern, "Cars, tanks, boats and emplacements. Off: the game's own camera. Smooth: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). Modern: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
@@ -255,7 +255,7 @@ namespace RavenfieldController
             float pitch = (invertFlightPitch.Value ? -1f : 1f) * rs.y;
             Flight = new Vector4(ls.x, ls.y, rs.x, pitch);
             ModernFlight.Update(dt);
-            if (ModernFlight.Active) Flight = new Vector4(ls.x, ls.y, 0f, 0f); // the right stick moves the aim instead
+            if (ModernFlight.Active) { ModernFlight.ManualRoll = ls.x; Flight = new Vector4(0f, ls.y, ls.x, 0f); } // left stick: throttle + manual roll; right stick moves the aim
 
             // Free-look in vehicles: hold RB. The camera is freed (no zoom) and snaps back on
             // release; the right stick then moves only the camera, not the aircraft.
