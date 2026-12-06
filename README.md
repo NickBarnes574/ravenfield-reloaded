@@ -59,3 +59,8 @@ All settings are in **Pause > MOD SETTINGS** (or View in the pause menu), saved 
   (SDL2 interop), `MenuNav.cs`, `Wheel.cs`/`Wheels.cs`, `SettingsUi.cs`, `Markers.cs`, `Extras.cs`
   (cameras, FOV, rumble, pause button).
 - `src/Patcher/` preloader patcher that stops Mono inlining the `SteelInput` accessors so they can be hooked.
+
+## Credits
+
+- Button prompt graphics: "UI Elements" by Mikkel Julian 'Arks' Petersen (Arks @ScissorMarks), https://arks.itch.io
+- Controller line art: Gamepad Line Art Pack (CC0). See `assets/CREDITS.txt`.

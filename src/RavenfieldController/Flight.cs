@@ -34,7 +34,8 @@ namespace RavenfieldController
         // Every frame, from the plugin's input update.
         public static void Update(float dt)
         {
-            var p = Plugin.Instance.AircraftModern ? PilotedPlane() : null;
+            var p = PilotedPlane();
+            if (p != null && !(p is Helicopter ? Plugin.Instance.HeliModern : Plugin.Instance.PlaneModern)) p = null;
             if (p == null) { Active = false; plane = null; ResetCamera(); return; }
             if (p != plane)
             {

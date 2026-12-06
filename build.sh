@@ -14,8 +14,14 @@ for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreMod
          Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule UnityEngine.AudioModule; do
     REFS="$REFS -r:$M/$d.dll"
 done
+# Button/controller art is embedded (resource names like glyphs.xbox.A.png, pads.ps5.png).
+RES=""
+ROOT="$(cd "$(dirname "$0")" && pwd)"
+for f in $(cd "$ROOT/assets" && find glyphs pads -name '*.png'); do
+    RES="$RES -resource:$ROOT/assets/$f,$(echo "$f" | tr '/' '.')"
+done
 mcs -langversion:latest -nostdlib -target:library -nowarn:414 -out:"$OUT/RavenfieldController.dll" \
-    $REFS -r:"$B/BepInEx.dll" -r:"$B/0Harmony.dll" src/RavenfieldController/*.cs
+    $REFS -r:"$B/BepInEx.dll" -r:"$B/0Harmony.dll" $RES src/RavenfieldController/*.cs
 mcs -langversion:latest -nostdlib -target:library -out:"$OUT/RavenfieldController.Patcher.dll" \
     -r:"$M/mscorlib.dll" -r:"$M/netstandard.dll" -r:"$M/System.dll" -r:"$M/System.Core.dll" \
     -r:"$B/BepInEx.dll" -r:"$B/Mono.Cecil.dll" src/Patcher/*.cs

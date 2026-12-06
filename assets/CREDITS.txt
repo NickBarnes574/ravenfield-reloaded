@@ -1,0 +1,5 @@
+Button prompt graphics: "UI Elements" by Mikkel Julian 'Arks' Petersen (Arks @ScissorMarks)
+  https://arks.itch.io  -  https://arks.itch.io/xbox-buttons  -  https://arks.itch.io/ps4-buttons
+  Twitter: @ScissorMarks
+Controller line art: Gamepad Line Art Pack (CC0 1.0), see pads/LICENSE.txt
+Xbox, PlayStation and DualSense are trademarks of their respective owners. This mod is not affiliated with them.

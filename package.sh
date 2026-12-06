@@ -33,7 +33,7 @@ for os in windows macos linux; do
     unzip -q "$CACHE/BepInEx_$b.zip" -d "$STAGE"
     rm -f "$STAGE/changelog.txt"
     P="$STAGE/BepInEx/plugins/RavenfieldController"; mkdir -p "$P" "$STAGE/BepInEx/patchers/RavenfieldController"
-    cp "$ROOT/build/RavenfieldController.dll" "$P/"
+    cp "$ROOT/build/RavenfieldController.dll" "$P/"; cp "$ROOT/assets/CREDITS.txt" "$P/CREDITS.txt"
     cp "$ROOT/build/RavenfieldController.Patcher.dll" "$STAGE/BepInEx/patchers/RavenfieldController/"
     case $os in
         windows) cp "$CACHE/SDL2.dll" "$P/"; cp "$CACHE/SDL2-License.txt" "$P/" 2>/dev/null || true ;;

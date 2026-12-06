@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.17.0";
+        public const string Version = "0.18.0";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -26,7 +26,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        public enum LandMode { Off, Smooth, Modern }
+        public enum LandMode { Legacy, Smooth, Modern }
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
         ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
@@ -44,9 +44,13 @@ namespace RavenfieldController
         ConfigEntry<PressMode> aimMode, crouchMode;
         ConfigEntry<int> maxMarkers;
         ConfigEntry<bool> markVehicles;
-        ConfigEntry<LandMode> aircraftMode;
+        ConfigEntry<LandMode> planeMode, heliMode;
         ConfigEntry<float> flightAssist;
-        public bool AircraftModern => aircraftMode.Value == LandMode.Modern;
+        public bool PlaneModern => planeMode.Value == LandMode.Modern;
+        public bool HeliModern => heliMode.Value == LandMode.Modern;
+        // Style for the aircraft the player is in now.
+        LandMode AirMode => Extras.InPlane() ? planeMode.Value : heliMode.Value;
+        public bool AircraftModern => AirMode == LandMode.Modern;
         public float FlightAssist => flightAssist.Value;
         ConfigEntry<float> markerLifetime, chaseLag, chaseRecenter;
         public bool MarkVehicles => markVehicles.Value;
@@ -54,7 +58,7 @@ namespace RavenfieldController
         ConfigEntry<LandMode> landMode;
         ConfigEntry<float> landLag, landDist, landCamHeight;
         public float LandCameraHeight => landCamHeight.Value;
-        public bool SmoothChaseCamera => Extras.InAircraft() ? (aircraftMode.Value == LandMode.Smooth || (aircraftMode.Value == LandMode.Modern && !ModernFlight.Active)) : landMode.Value == LandMode.Smooth;
+        public bool SmoothChaseCamera => Extras.InAircraft() ? (AirMode == LandMode.Smooth || (AirMode == LandMode.Modern && !ModernFlight.Active)) : landMode.Value == LandMode.Smooth;
         public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
         public float ChaseDistance => Extras.InAircraft() ? aircraftChase.Value : landDist.Value;
         public float ChaseRecenterDelay => chaseRecenter.Value;
@@ -121,10 +125,11 @@ namespace RavenfieldController
             markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
             markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
-            aircraftMode = Config.Bind("Vehicles", "AircraftControls", LandMode.Smooth, "Helicopters and planes. Off: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: planes fly toward where you look (right stick moves the aim, left stick up/down throttle and left/right manual roll, LT zooms for finer aim, hold RB to look around), and gunner seats aim where the camera looks. Helicopters: the nose follows your aim, left stick up flies toward it, down backs off, centred hovers, left/right strafes, LT points the guns at the aim.");
+            planeMode = Config.Bind("Vehicles", "PlaneControls", LandMode.Modern, "Planes. Legacy: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: the plane flies toward where you look. Right stick moves the aim, left stick up/down is throttle and left/right rolls by hand, LT zooms for finer aim, hold RB to look around. Gunner seats aim where the camera looks.");
+            heliMode = Config.Bind("Vehicles", "HelicopterControls", LandMode.Modern, "Helicopters. Legacy: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: the nose follows your aim (right stick). Left stick up flies toward it, down backs off, centred hovers, left/right strafes. LT points the guns at the aim. Gunner seats aim where the camera looks.");
             flightAssist = Config.Bind("Vehicles", "PlaneAssistStrength", 5f, new ConfigDescription("Modern plane controls: how hard the plane steers toward your aim. Lower = gentler, higher = snappier.", new AcceptableValueRange<float>(1f, 12f)));
             chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
-            landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.Modern, "Cars, tanks, boats and emplacements. Off: the game's own camera. Smooth: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). Modern: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
+            landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.Modern, "Cars, tanks, boats and emplacements. Legacy: the game's own camera. Smooth: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). Modern: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
             landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("Smooth mode only: how far the chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("How far the car and tank camera sits from the vehicle. 1 = normal, lower = closer. Applies instantly.", new AcceptableValueRange<float>(0.5f, 3f)));
             landCamHeight = Config.Bind("Vehicles", "LandCameraHeight", 1.2f, new ConfigDescription("Modern mode: how high above the vehicle's roof the camera aims, in metres. Higher keeps the vehicle further below the reticle.", new AcceptableValueRange<float>(0f, 4f)));

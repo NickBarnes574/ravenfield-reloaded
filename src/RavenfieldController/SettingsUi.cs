@@ -106,6 +106,8 @@ namespace RavenfieldController
                 if (g == null) { g = new Group { Title = gt, Icon = Icon(gi) }; groups.Add(g); }
                 g.Entries.Add(e);
             }
+            // The main "...Controls" choice leads its group.
+            foreach (var g in groups) g.Entries = g.Entries.OrderBy(e => e.Definition.Key.EndsWith("Controls") ? 0 : 1).ToList();
             entries = groups.SelectMany(g => g.Entries).ToList();
             index = 0;
             scroll = Vector2.zero;
@@ -345,7 +347,7 @@ namespace RavenfieldController
                 if (GUI.Button(new Rect(view.x, view.y, view.width / 2, 40), GUIContent.none, GUIStyle.none)) layoutCtx = (layoutCtx + Layouts.CtxNames.Length - 1) % Layouts.CtxNames.Length;
                 if (GUI.Button(new Rect(view.center.x, view.y, view.width / 2, 40), GUIContent.none, GUIStyle.none)) layoutCtx = (layoutCtx + 1) % Layouts.CtxNames.Length;
                 Layouts.DrawPage(view, layoutCtx);
-                DrawFooter(panel, "What each button does. Left / right: switch between on foot, vehicles and menus. It follows your current settings (Modern or Smooth).");
+                DrawFooter(panel, "What each button does. Left / right: on foot, vehicles, menus. Follows your current settings.   Button art: Arks @ScissorMarks (arks.itch.io)");
                 GUI.matrix = old;
                 return;
             }
@@ -493,6 +495,8 @@ namespace RavenfieldController
 
         static void Glyph(Rect r, string s)
         {
+            float gw = Glyphs.Width(s, r.height);
+            if (Glyphs.Draw(new Rect(r.center.x - gw / 2, r.y, gw, r.height), s)) return;
             Round(r, new Color(1, 1, 1, 0.12f), r.height / 2);
             glyph.normal.textColor = Color.white;
             GUI.Label(r, s, glyph);
@@ -500,6 +504,21 @@ namespace RavenfieldController
 
         static float Hint(float x, float y, string g, string text, Color c)
         {
+            // Real button art where we have it.
+            string[] keys = g == "✥" ? new[] { "DAll" } : g.Split(' ');
+            if (Glyphs.Get(keys[0]) != null)
+            {
+                float gx = x;
+                foreach (var k in keys)
+                {
+                    float w = Mathf.Min(48f, Glyphs.Width(k, 28));
+                    Glyphs.Draw(new Rect(gx, y - 2, w, 28), k);
+                    gx += w + 4;
+                }
+                float tw0 = small.CalcSize(new GUIContent(text)).x;
+                GUI.Label(new Rect(gx + 4, y, tw0 + 4, 24), text, small);
+                return gx + 4 + tw0 + 26;
+            }
             float gw = Mathf.Max(28, glyph.CalcSize(new GUIContent(g)).x + 16);
             var r = new Rect(x, y, gw, 24);
             Round(r, c, 12);
