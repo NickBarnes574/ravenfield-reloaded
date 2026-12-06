@@ -23,7 +23,7 @@ namespace RavenfieldController
             var a = LocalPlayer.actor;
             return a != null && c.transform.IsChildOf(a.transform);
         }
-        static float roofHeight, yaw, pitch, dist, height, baseFov = -1f, zoom;
+        static float roofHeight, baseDist, yaw, pitch, dist, height, baseFov = -1f, zoom;
         public static Vector3 AimPoint;
         public static float AimDistance;
         static float aimTime = -10f;
@@ -65,14 +65,13 @@ namespace RavenfieldController
                 cam = c; baseFov = c.fieldOfView;
                 // The game's chase camera hangs off the gun, so its pose depends on where the gun last pointed.
                 // Use only its distance, and start level-ish looking the way the camera faced.
-                float R = Mathf.Max(4f, (pos0 - rawPivot).magnitude);
                 // Size the orbit from the vehicle itself so the aim line passes over the roof, like War Thunder:
                 // the vehicle sits below the reticle instead of under it.
                 Bounds bb = VehicleBounds(veh, rawPivot);
                 float roof = Mathf.Max(0.8f, bb.max.y - rawPivot.y);
                 float radius = Mathf.Max(1.5f, new Vector2(bb.extents.x, bb.extents.z).magnitude);
                 roofHeight = roof;
-                dist = Mathf.Max(R * 0.94f, (radius * 2.6f + 2f) * Plugin.Instance.ChaseDistance);
+                baseDist = radius * 2.3f + 1.5f;
                 height = roof;
                 Vector3 f = rot0 * Vector3.forward;
                 yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
@@ -97,6 +96,7 @@ namespace RavenfieldController
             Quaternion q = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 fwd = q * Vector3.forward;
             height = roofHeight + Plugin.Instance.LandCameraHeight;
+            dist = baseDist * Plugin.Instance.ChaseDistance; // live, so the setting applies straight away
             Vector3 pos = pivot + Vector3.up * height - fwd * dist;
 
             // Keep the camera out of terrain and buildings.
