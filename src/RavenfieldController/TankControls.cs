@@ -23,7 +23,7 @@ namespace RavenfieldController
             var a = LocalPlayer.actor;
             return a != null && c.transform.IsChildOf(a.transform);
         }
-        static float yaw, pitch, dist, height, baseFov = -1f, zoom;
+        static float roofHeight, yaw, pitch, dist, height, baseFov = -1f, zoom;
         public static Vector3 AimPoint;
         public static float AimDistance;
         static float aimTime = -10f;
@@ -31,6 +31,21 @@ namespace RavenfieldController
         public static bool CameraActive => cam != null && Time.time - aimTime < 0.25f;
 
         public static bool WantsCamera(bool air) => !air && (Plugin.Instance.TankCamera || Plugin.Instance.TankAiming);
+
+        // World-space box around the vehicle's solid colliders (turret included).
+        static Bounds VehicleBounds(Vehicle veh, Vector3 centre)
+        {
+            var b = new Bounds(centre, Vector3.one);
+            bool any = false;
+            foreach (var c in veh.GetComponentsInChildren<Collider>())
+            {
+                if (c.isTrigger || !c.enabled) continue;
+                if (!any) { b = c.bounds; any = true; } else b.Encapsulate(c.bounds);
+            }
+            // Ignore stray far-away colliders (antennas, attachments) by capping the size.
+            if (b.extents.magnitude > 12f) b = new Bounds(centre, new Vector3(6f, 4f, 9f));
+            return b;
+        }
 
         public static void Reset()
         {
@@ -51,11 +66,17 @@ namespace RavenfieldController
                 // The game's chase camera hangs off the gun, so its pose depends on where the gun last pointed.
                 // Use only its distance, and start level-ish looking the way the camera faced.
                 float R = Mathf.Max(4f, (pos0 - rawPivot).magnitude);
-                dist = R * 0.94f;
-                height = Mathf.Clamp(R * 0.32f, 1.5f, 5f);
+                // Size the orbit from the vehicle itself so the aim line passes over the roof, like War Thunder:
+                // the vehicle sits below the reticle instead of under it.
+                Bounds bb = VehicleBounds(veh, rawPivot);
+                float roof = Mathf.Max(0.8f, bb.max.y - rawPivot.y);
+                float radius = Mathf.Max(1.5f, new Vector2(bb.extents.x, bb.extents.z).magnitude);
+                roofHeight = roof;
+                dist = Mathf.Max(R * 0.94f, (radius * 2.6f + 2f) * Plugin.Instance.ChaseDistance);
+                height = roof;
                 Vector3 f = rot0 * Vector3.forward;
                 yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
-                pitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg, -5f, 15f);
+                pitch = Mathf.Clamp(Mathf.Asin(Mathf.Clamp(-f.y, -1f, 1f)) * Mathf.Rad2Deg, 2f, 12f);
             }
 
             float dt = Time.deltaTime;
@@ -75,6 +96,7 @@ namespace RavenfieldController
 
             Quaternion q = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 fwd = q * Vector3.forward;
+            height = roofHeight + Plugin.Instance.LandCameraHeight;
             Vector3 pos = pivot + Vector3.up * height - fwd * dist;
 
             // Keep the camera out of terrain and buildings.

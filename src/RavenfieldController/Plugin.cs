@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.15.0";
+        public const string Version = "0.15.1";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -48,7 +48,8 @@ namespace RavenfieldController
         public bool MarkVehicles => markVehicles.Value;
         public float MarkerLifetime => markerLifetime.Value;
         ConfigEntry<LandMode> landMode;
-        ConfigEntry<float> landLag, landDist;
+        ConfigEntry<float> landLag, landDist, landCamHeight;
+        public float LandCameraHeight => landCamHeight.Value;
         public bool SmoothChaseCamera => Extras.InAircraft() ? smoothChase.Value : landMode.Value == LandMode.Smooth;
         public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
         public float ChaseDistance => Extras.InAircraft() ? aircraftChase.Value : landDist.Value;
@@ -122,6 +123,7 @@ namespace RavenfieldController
             landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.WarThunder, "Cars and tanks. Off: the game's own camera. Smooth: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). War Thunder: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
             landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("Smooth mode only: how far the chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("Third-person car and tank camera distance. 1 = normal.", new AcceptableValueRange<float>(0.5f, 3f)));
+            landCamHeight = Config.Bind("Vehicles", "LandCameraHeight", 1.2f, new ConfigDescription("War Thunder mode: how high above the vehicle's roof the camera aims, in metres. Higher keeps the vehicle further below the reticle.", new AcceptableValueRange<float>(0f, 4f)));
             chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
             turretTraverse = Config.Bind("Vehicles", "LandTurretTraverseSpeed", 40f, new ConfigDescription("War Thunder mode: how fast the turret turns sideways, in degrees per second.", new AcceptableValueRange<float>(10f, 120f)));
             turretElevation = Config.Bind("Vehicles", "LandTurretElevationSpeed", 20f, new ConfigDescription("War Thunder mode: how fast the gun moves up and down, in degrees per second.", new AcceptableValueRange<float>(5f, 60f)));

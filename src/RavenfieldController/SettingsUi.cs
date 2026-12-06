@@ -171,6 +171,7 @@ namespace RavenfieldController
                 if (f == 0f && k.EndsWith("ZoomFOV")) return "Game default";
                 if (k == "MarkerLifetime") return f == 0f ? "Never" : f.ToString("0") + " s";
                 if (k.EndsWith("FOV")) return f.ToString("0") + "°";
+                if (k == "LandCameraHeight") return f.ToString("0.0") + " m";
                 if (k.Contains("Distance") && !k.Contains("Show")) return f.ToString("0.0") + "×";
                 if (k.EndsWith("Delay") || k.EndsWith("Lag") || k.EndsWith("Time") || k.EndsWith("Ramp")) return f.ToString("0.00") + " s";
                 if (k.Contains("Speed") && f >= 20f) return f.ToString("0") + "°/s";
