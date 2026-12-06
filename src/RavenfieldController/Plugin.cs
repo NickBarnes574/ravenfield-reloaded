@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.18.1";
+        public const string Version = "0.18.2";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -146,6 +146,7 @@ namespace RavenfieldController
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
             Profiles.Bind(Config);
+            UiDump.Bind(Config);
             settingsUi = new SettingsUi(Config);
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
@@ -159,6 +160,7 @@ namespace RavenfieldController
 
         void Update()
         {
+            UiDump.Tick();
             if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;
             EnsurePolled();
             try
