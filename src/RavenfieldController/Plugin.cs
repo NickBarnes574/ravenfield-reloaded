@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.14.1";
+        public const string Version = "0.14.2";
 
         internal static Plugin Instance;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -485,8 +485,11 @@ namespace RavenfieldController
                 (Pad.Connected
                     ? $"{Pad.Name} [{Pad.TypeName}]\nLS {Pad.LeftStick}  RS {Pad.RightStick}  LT {Pad.LeftTrigger:0.00}  RT {Pad.RightTrigger:0.00}\nSprint latched: {sprintLatched}"
                     : "No controller connected");
-            GUI.Box(new Rect(10, 10, 620, 100), "");
-            GUI.Label(new Rect(20, 15, 600, 95), text);
+            string veh = TankControls.DebugText();
+            if (veh.Length > 0) text += "\n" + veh;
+            float hgt = 100 + (veh.Length > 0 ? 18 * (veh.Split('\n').Length) : 0);
+            GUI.Box(new Rect(10, 10, 720, hgt), "");
+            GUI.Label(new Rect(20, 15, 700, hgt - 5), text);
         }
 
         void OnDestroy()

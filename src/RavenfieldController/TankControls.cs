@@ -116,10 +116,32 @@ namespace RavenfieldController
             Vector3 local = m.InverseTransformDirection(AimPoint - m.position);
             float yawErr = Mathf.Atan2(local.x, local.z) * Mathf.Rad2Deg;
             float pitchErr = Mathf.Atan2(local.y, new Vector2(local.x, local.z).magnitude) * Mathf.Rad2Deg;
+            dbgYawErr = yawErr; dbgPitchErr = pitchErr; dbgTurret = t.GetType().Name; dbgTime = Time.time;
             float dt = Time.deltaTime;
             float yr = Plugin.Instance.TurretTraverse * dt, pr = Plugin.Instance.TurretElevation * dt;
             result = new Vector2(Mathf.Clamp(yawErr * 4f * dt, -yr, yr), Mathf.Clamp(pitchErr * 4f * dt, -pr, pr));
+            dbgInput = result;
             return true;
+        }
+
+        static float dbgYawErr, dbgPitchErr, dbgTime = -10f;
+        static Vector2 dbgInput;
+        static string dbgTurret = "";
+
+        public static string DebugText()
+        {
+            var a = LocalPlayer.actor;
+            if (a == null || !a.IsSeated() || a.seat.vehicle == null) return "";
+            var seat = a.seat; var v = seat.vehicle;
+            var c = LocalPlayer.controller != null ? LocalPlayer.controller.GetActiveCamera() : null;
+            string camKind = c == null ? "none" : c == seat.thirdPersonCamera ? (c.GetComponent<ThirdPersonCameraLook>() != null ? "3rd (game look script)" : "3rd (fixed)") : "1st/other";
+            float speed = v.rigidbody != null ? v.rigidbody.velocity.magnitude * 3.6f : 0f;
+            string s = $"Vehicle: {v.gameObject.name.Replace("(Clone)", "")} [{v.GetType().Name}]  seat weapon: {(seat.activeWeapon != null ? seat.activeWeapon.GetType().Name : "none")}  {speed:0} km/h\n" +
+                       $"Camera: {camKind}  WT cam: {(CameraActive ? "active" : "off")}  orbit yaw {yaw:0} pitch {pitch:0}";
+            if (Time.time - dbgTime < 0.3f)
+                s += $"\nWT aim ({dbgTurret}): yaw error {dbgYawErr:0.0}°  pitch error {dbgPitchErr:0.0}°  input {dbgInput.x:0.00},{dbgInput.y:0.00}";
+            else if (Plugin.Instance.TankAiming) s += "\nWT aim: not driving this weapon";
+            return s;
         }
 
         public static void DrawAimDot()
