@@ -51,7 +51,7 @@ namespace RavenfieldController
             behs.Clear(); fits.Clear(); scaled.Clear(); DeployReset();
             if (vlg != null) { vlg.childControlWidth = vlgCW; vlg.childControlHeight = vlgCH; vlg.childForceExpandWidth = vlgFW; vlg.childForceExpandHeight = vlgFH; vlg.spacing = vlgSpacing; vlg.padding = vlgPad; }
             created.Clear(); added.Clear(); texts.Clear(); rts.Clear(); gfx.Clear(); sels.Clear();
-            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; loadoutCanvas = null; optionsBg = null;
+            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; infoValues = infoLabels = null; loadoutCanvas = null; optionsBg = null;
             layoutTicks = 0;
         }
 
@@ -165,6 +165,7 @@ namespace RavenfieldController
                 var credit = Make("Footer", side.transform, false);
                 Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(64, 40), new Vector2(PanelW - 96, 24));
                 AddText(credit, font, "Ravenfield Controller " + Plugin.Version, 16, FontStyle.Normal, new Color(1, 1, 1, 0.35f), TextAnchor.LowerLeft);
+                BuildPauseInfo(side.transform, font);
 
                 // The game's own container: moved into the panel, buttons enlarged with icons.
                 SaveRt(container);
@@ -198,6 +199,7 @@ namespace RavenfieldController
                     if (label != null)
                     {
                         SaveText(label);
+                        if (label.text.Trim().ToUpperInvariant() == "SHUTDOWN") label.text = "QUIT GAME";
                         label.alignment = TextAnchor.MiddleLeft;
                         label.resizeTextForBestFit = false;
                         label.fontSize = 24;
@@ -227,6 +229,7 @@ namespace RavenfieldController
             if (layoutTicks++ == 30 && NeedsRestyle(container)) { RestoreAll(); return; }
 
             if (pauseSub != null && pauseSub.text.Length == 0) pauseSub.text = MatchInfo();
+            if (IngameMenuUi.IsOpen()) UpdatePauseInfo(); else infoAt = 0f;
 
             // Hide behind Options / Mod Settings so they don't show through.
             bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen;
@@ -268,7 +271,7 @@ namespace RavenfieldController
                 var p = GameManager.GameParameters();
                 string mode = p != null && p.gameMode != null ? p.gameMode.name : "";
                 string map = GameManager.instance != null && GameManager.instance.lastMapEntry != null
-                    ? Path.GetFileNameWithoutExtension(GameManager.instance.lastMapEntry.sceneName) : "";
+                    ? Lookup.MapName(GameManager.instance.lastMapEntry) : "";
                 string pl = MapLists.Running ? "  ·  " + MapLists.Status() : "";
                 if (mode.Length > 0 && map.Length > 0) return (mode + "  ·  " + map).ToUpperInvariant() + pl;
                 return (mode + map).ToUpperInvariant() + pl;

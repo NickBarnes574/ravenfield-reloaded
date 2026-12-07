@@ -55,7 +55,7 @@ Rules:
 
 - Reloaded screens are separate canvases above the game's. The game's screens keep running underneath, so their input must be blocked while ours are open:
   - The main menu's own Esc handling is off while a Reloaded screen is open (`UiInputPatches.MainMenuUpdate`).
-  - The pause menu can't be closed (Esc, Start) while Settings is open over it, or in the frame Settings closes (`UiInputPatches.KeepPauseUnderSettings`).
+  - The pause menu can't be closed (Esc, Start) while any Reloaded screen is open over it (Settings, a confirmation), or in the frame one closes (`UiInputPatches.KeepPauseUnderScreens`).
   - The game's sub-canvases that draw on top (for example the main menu BACK button) are switched off while a Reloaded screen is open (`Kit.HideGameOverlays`).
   - The game's weapon pickers stay at alpha 0 under ours. MenuNav only targets items that are visible and on top (a raycast check), so hidden game buttons can't be reached.
 - Kit screens survive scene loads. They are closed when the main menu gives way to a level. Screens opened during a match, such as Settings from the pause menu, are left alone (the v0.38.1 fix).
@@ -83,4 +83,5 @@ The screens below were walked against this spec for v0.39. Where a screen deviat
 | Pickers (map, mode, action menu) | B = Cancel/Back. In the map browser, X = random map |
 | Text entry (on-screen keyboard) | X delete, Y space, L3 shift: a modal with no tab row, so these follow the console keyboard convention |
 | Weapon picker (not a Kit screen yet) | Has its own CANCEL button and Backspace, because Esc belongs to the game's pause menu. It moves onto KitScreen in v0.43 |
+| Pause menu (game screen, restyled) | Resume, Settings, Restart, Quit to menu, Quit game. Restart and both quits ask first ("Keep playing" is the default). B resumes |
 | Deploy / loadout (game screen, restyled) | X = loadout, Y = spawn list, Start = Deploy |

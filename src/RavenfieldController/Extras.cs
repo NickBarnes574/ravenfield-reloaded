@@ -28,7 +28,11 @@ namespace RavenfieldController
                 vanillaOptions = options;
                 var copy = Object.Instantiate(options.gameObject, options.transform.parent);
                 copy.name = "Settings Button";
-                copy.transform.SetSiblingIndex(options.transform.GetSiblingIndex() + 1);
+                // Order: Resume, Settings, Restart, ... (Settings straight after Resume).
+                int at = options.transform.GetSiblingIndex() + 1;
+                foreach (var b in container.GetComponentsInChildren<Button>(true))
+                    if (b.transform.parent == options.transform.parent && Label(b.gameObject).Trim().ToUpperInvariant() == "RESUME") { at = b.transform.GetSiblingIndex() + 1; break; }
+                copy.transform.SetSiblingIndex(at);
                 SetLabel(copy, "SETTINGS");
                 var btn = copy.GetComponent<Button>();
                 btn.onClick = new Button.ButtonClickedEvent(); // drop the Options listeners
