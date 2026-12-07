@@ -1,0 +1,54 @@
+# Regression tests
+
+Run `./tests/run.sh` (pure logic, mono) on every change. Run the manual checklist below before every release: with the pad first, then the starred items with mouse and keyboard. Afterwards search `BepInEx/LogOutput.log` for `MISMATCH`; any hit is a failure.
+
+Verification labels: Implemented, Built, Manually verified in game, Automated-test verified, Untested. Compiling, or a screen that looks right, is not verification.
+
+## Loadout and weapon selection
+
+For each slot: open the picker, check which card is focused and marked EQUIPPED, change the weapon, cancel once, and deploy.
+
+- [ ] Primary: the picker opens on the equipped weapon's category; that card is focused and green EQUIPPED
+- [ ] Primary: after changing it, reopening shows the new weapon as EQUIPPED
+- [ ] Secondary, gear 3, 4 and 5: EQUIPPED is the real item, not NOTHING
+- [ ] Details pane shows the image and name on the first open of a second match
+- [ ] Moving the highlight over many cards, then B, leaves the loadout unchanged
+- [ ] After each pick and each cancel, the highlight is back on the slot you opened
+- [ ] Large gear from gear 4, 3 and 5, and back to a small item: the column and focus are correct
+- [ ] Category LB/RB, weapon pack Y, favorite R3; an empty pack shows the message
+- [ ] Grenade and binocular slots list only their kind; NOTHING empties them in game
+- [ ] Deploy: the weapons in hand match every row on the deploy screen
+- [ ] Change the loadout while alive, then RESPAWN: the new loadout spawns
+- [ ] Restricted team weapons are not listed, including in extra slots
+- [ ] * Mouse: click to pick, CANCEL button, right-click favorite, wheel scroll; Backspace cancels
+
+## Frontend and navigation
+
+- [ ] Home, Play, Content and Settings tabs with LB/RB; B on Home asks to quit
+- [ ] Quick Play, Edit match and Map list shortcuts land on the right screen and back
+- [ ] Content: map library categories, play now, set up, add to map list, favorite
+- [ ] * Mouse hover and click everywhere above; no flash of stock menus between screens
+
+## Settings
+
+- [ ] Every category opens; values change only in edit mode or on left/right rows; reset restores the default
+- [ ] Values persist after a game restart
+- [ ] In game: pause, Settings, back returns to the pause menu with focus on the same entry
+
+## Match configuration and map lists
+
+- [ ] MATCH tab: change every row; start a match; settings are remembered next launch
+- [ ] Armies & mutators: team editor tabs, presets save and load
+- [ ] Map list: create, rename, add, reorder, remove, per-map overrides, list defaults
+- [ ] Changing the MATCH tab does not change a saved list
+- [ ] Run a list: match end, countdown, auto-advance, skip, end early, repeat, shuffle, return to frontend
+
+## Deploy, gameplay and pause
+
+- [ ] Spawn list and map markers; X jumps to the loadout, Y to the spawn points; deploy at the chosen point
+- [ ] On foot: move, look, fire, aim, grenade, binoculars, weapon wheel, squad wheel
+- [ ] Vehicles: ground, helicopter, plane, boat; seats; free-look
+- [ ] Pause: resume, settings, restart, quit to menu (each confirms); B resumes; THIS MATCH info is right
+- [ ] * Keyboard and mouse play a full match with no controller connected
+
+New releases add their own section here (v0.44 adds the deploy screen checks).
