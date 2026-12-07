@@ -141,3 +141,4 @@ New releases add their own section here.
 - [ ] Details pane: image, pack, stat bars, "not listed" for missing stats, compare line against the equipped weapon, large gear effect line.
 - [ ] Recent tab lists the last picks, newest first.
 - [ ] Mouse: header Search / Pack / Sort controls click; wheel scrolls the grid.
+- [ ] v0.49.1 team editor WEAPONS: same browser; on = green + check with rarity on the card; A on/off, X / right-click rarity; LT/RT (Q/E) categories ALL, ON, PRIMARY, SECONDARY, GEAR; View menu: search, pack, sort, bulk on/off/common, reset, copy; Y switches team and keeps the category; mouse toolbar works.

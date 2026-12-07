@@ -1,6 +1,7 @@
 // Team editor (opened from ARMIES & MUTATORS). Replaces the game's team, skin, weapon and vehicle
 // screens with one controller-first screen. LB/RB = IDENTITY / WEAPONS / VEHICLES, Y = other team.
 // Weapons and vehicles: A turns an item on or off, X changes how common it is. View = bulk actions.
+// The WEAPONS page is the shared equipment browser (EquipmentView) in team mode.
 // Everything writes straight into GameManager.instance.gameInfo.team[...], like the stock screens.
 using System;
 using System.Collections.Generic;
@@ -29,11 +30,11 @@ namespace RavenfieldController
         readonly List<ActorSkin> skinOrder = new List<ActorSkin>();
 
         // ---------- weapons ----------
-        static readonly string[] WeaponCats = { "ALL", "ON", "PRIMARY", "SECONDARY", "GEAR" };
-        int weaponCat;
-        RectTransform weaponChips, weaponGrid; ScrollRect weaponScroll;
-        readonly Dictionary<GameObject, WeaponManager.WeaponEntry> weaponCards = new Dictionary<GameObject, WeaponManager.WeaponEntry>();
-        Image wImage; Text wName, wMeta, wTier, wStats;
+        // The shared equipment browser in team mode (v0.49.1): A turns a weapon on or off, X / right-click
+        // changes how common it is, LT/RT (Q/E) categories, View = bulk actions plus search, pack and sort.
+        static readonly List<string> WeaponCats = new List<string> { "ON", "PRIMARY", "SECONDARY", "GEAR" };
+        EquipmentView weaponView;
+        bool ltWas, rtWas;
 
         // ---------- vehicles ----------
         struct Slot { public bool turret; public VehicleSpawner.VehicleSpawnType v; public TurretSpawner.TurretSpawnType t; public string name; }
@@ -101,28 +102,17 @@ namespace RavenfieldController
 
         void BuildWeapons(Transform p)
         {
-            var left = Kit.Child("Grid", p);
-            Kit.Fill(left, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-600, 0));
-            var chips = Kit.Child("Chips", left.transform);
-            Kit.Fill(chips, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -50), Vector2.zero);
-            var hl = chips.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 10; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
-            weaponChips = (RectTransform)chips.transform;
-            weaponGrid = Kit.VScroll(left.transform, "Cards", out weaponScroll);
-            Kit.Fill(weaponScroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -62));
-            Kit.Grid(weaponGrid, new Vector2(250, 168), 12);
-
-            var d = Kit.Child("Details", p);
-            Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-570, 0), Vector2.zero);
-            Kit.Img(d, Kit.CardHi, true);
-            var im = Kit.Child("Image", d.transform);
-            Kit.Fill(im, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -250), new Vector2(-30, -24));
-            wImage = Kit.Img(im, Color.white, false); wImage.preserveAspect = true;
-            wName = Kit.Label(d.transform, "", 36, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -320), new Vector2(-30, -268));
-            wMeta = Kit.Label(d.transform, "", 19, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -356), new Vector2(-30, -322));
-            wTier = Kit.Label(d.transform, "", 21, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -440), new Vector2(-30, -372));
-            wTier.supportRichText = true; wTier.lineSpacing = 1.25f;
-            wStats = Kit.Label(d.transform, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 24), new Vector2(-30, -456));
-            wStats.supportRichText = true; wStats.lineSpacing = 1.4f;
+            var bar = Kit.Child("Toolbar", p);
+            Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -52), Vector2.zero);
+            var hl = bar.AddComponent<HorizontalLayoutGroup>();
+            hl.childAlignment = TextAnchor.MiddleRight; hl.spacing = 6; hl.childControlWidth = true; hl.childControlHeight = true;
+            hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
+            var body = Kit.Child("Browser", p);
+            Kit.Fill(body, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -(52 + Tokens.Space.M)));
+            weaponView = new EquipmentView(this, body.transform, (RectTransform)bar.transform) { TeamMode = true };
+            weaponView.OnPick = it => ToggleWeapon(it);
+            weaponView.OnSecondary = it => CycleWeapon(it);
+            weaponView.DetailNote = it => TierLine(it.Ref as WeaponManager.WeaponEntry);
         }
 
         void BuildVehicles(Transform p)
@@ -350,114 +340,74 @@ namespace RavenfieldController
         IEnumerable<WeaponManager.WeaponEntry> AllWeapons()
         {
             if (WeaponManager.instance == null) return Enumerable.Empty<WeaponManager.WeaponEntry>();
-            return WeaponManager.instance.allWeapons.Where(w => w != null && !w.hidden)
-                .OrderBy(w => (int)w.slot).ThenBy(w => w.sortPriority).ThenBy(w => w.name);
+            return WeaponManager.instance.allWeapons.Where(w => w != null && !w.hidden);
         }
+
+        static string SlotCat(WeaponManager.WeaponEntry w) =>
+            w.slot == WeaponManager.WeaponSlot.Primary ? "PRIMARY" : w.slot == WeaponManager.WeaponSlot.Secondary ? "SECONDARY" : "GEAR";
 
         void ShowWeapons()
         {
-            Kit.Clear(weaponChips);
-            for (int i = 0; i < WeaponCats.Length; i++)
-            {
-                int idx = i;
-                var b = Kit.Button(weaponChips, WeaponCats[i], i == weaponCat ? Kit.Style.Primary : Kit.Style.Ghost, () => { weaponCat = idx; ShowWeapons(); }, 120);
-                b.gameObject.name = "RF Chip " + WeaponCats[i];
-            }
-            Kit.Clear(weaponGrid); weaponCards.Clear();
-            GameObject first = null;
+            var items = new List<EquipItem>();
             foreach (var w in AllWeapons())
             {
-                if (!WeaponShown(w)) continue;
-                var e = w;
-                var go = Kit.Child("RF Weapon", weaponGrid);
-                Kit.MakeCard(go, Kit.Card).onClick.AddListener(() => ToggleWeapon(e));
-                go.AddComponent<KitRightClick>().action = () => CycleWeapon(e);
-                var im = Kit.Child("Image", go.transform);
-                Kit.Fill(im, Vector2.zero, Vector2.one, new Vector2(14, 48), new Vector2(-14, -12));
-                var img = Kit.Img(im, Color.white, false); img.preserveAspect = true; img.sprite = w.uiSprite; img.enabled = w.uiSprite != null;
-                var t = Kit.Label(go.transform, w.name.ToUpperInvariant(), 17, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 4), new Vector2(-104, 44));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 11; t.resizeTextMaxSize = 17;
-                var pill = Kit.Child("Pill", go.transform);
-                Kit.Fill(pill, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-100, 10), new Vector2(-10, 38));
-                Kit.Img(pill, Color.white, true);
-                Kit.Label(pill.transform, "", 13, FontStyle.Bold, Kit.Dark, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).name = "T";
-                weaponCards[go] = w;
-                BindWeapon(go, w);
-                if (first == null) first = go;
+                var it = WeaponPicker.ToItem(w, items.Count);
+                Bind(it);
+                items.Add(it);
             }
-            weaponScroll.verticalNormalizedPosition = 1f;
-            shownWeapon = null;
-            if (first != null) MenuNav.RequestFocus(first); else MenuNav.RequestFocus(weaponChips.GetChild(weaponCat).gameObject);
+            weaponView.BaseContext = GameManager.instance.GetTeamName(team).ToUpperInvariant();
+            weaponView.Load(items, WeaponCats, weaponView.Items.Count > 0 ? weaponView.Tab : null);
         }
 
-        bool WeaponShown(WeaponManager.WeaponEntry w)
+        // On for the team = the Selected state; the card's state line says how common it is.
+        void Bind(EquipItem it)
         {
-            switch (weaponCat)
-            {
-                case 1: return Cur.IsWeaponEntryAvailable(w);
-                case 2: return w.slot == WeaponManager.WeaponSlot.Primary;
-                case 3: return w.slot == WeaponManager.WeaponSlot.Secondary;
-                case 4: return w.slot == WeaponManager.WeaponSlot.Gear || w.slot == WeaponManager.WeaponSlot.LargeGear;
-            }
-            return true;
-        }
-
-        void BindWeapon(GameObject go, WeaponManager.WeaponEntry w)
-        {
+            var w = (WeaponManager.WeaponEntry)it.Ref;
             bool on = Cur.availableWeapons.IsAvailable(w, out var tier);
-            var pill = go.transform.Find("Pill");
-            pill.GetComponent<Image>().color = on ? TierColors[(int)tier] : Theme.Thumbnail;
-            var t = pill.Find("T").GetComponent<Text>();
-            t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Kit.Dark : Kit.Muted;
-            go.transform.Find("Image").GetComponent<Image>().color = on ? Theme.White() : Theme.White(0.3f);
-            Selection.Mark(go, on, Kit.Card);   // enabled for the team = selected
+            it.Equipped = on;
+            it.Note = on ? TierNames[(int)tier] : "Off";
+            it.Tags.Clear();
+            if (on) it.Tags.Add("ON");
+            it.Tags.Add(SlotCat(w));
         }
 
-        void RefreshWeapon(WeaponManager.WeaponEntry w)
-        {
-            foreach (var kv in weaponCards) if (kv.Value == w) BindWeapon(kv.Key, w);
-            shownWeapon = null;
-        }
+        void RebindAll() { foreach (var it in weaponView.Items) Bind(it); weaponView.Refresh(null); }
 
-        void ToggleWeapon(WeaponManager.WeaponEntry w)
+        void ToggleWeapon(EquipItem it)
         {
+            var w = (WeaponManager.WeaponEntry)it.Ref;
             if (Cur.IsWeaponEntryAvailable(w)) Cur.RemoveWeaponEntry(w); else Cur.AddWeaponEntry(w);
-            Dirty(); RefreshWeapon(w);
+            Dirty(); Bind(it); weaponView.Refresh(it);
         }
 
-        void CycleWeapon(WeaponManager.WeaponEntry w)
+        void CycleWeapon(EquipItem it)
         {
+            var w = (WeaponManager.WeaponEntry)it.Ref;
             if (!Cur.availableWeapons.IsAvailable(w, out var tier)) Cur.AddWeaponEntry(w, RarityTier.Common);
             else Cur.AddWeaponEntry(w, (RarityTier)(((int)tier + 1) % 3));
-            Dirty(); RefreshWeapon(w);
+            Dirty(); Bind(it); weaponView.Refresh(it);
         }
 
-        WeaponManager.WeaponEntry shownWeapon;
-        void UpdateWeaponDetails(GameObject focus)
+        string TierLine(WeaponManager.WeaponEntry w)
         {
-            WeaponManager.WeaponEntry w = null;
-            if (focus != null) weaponCards.TryGetValue(focus, out w);
-            if (w == null || w == shownWeapon) return;
-            shownWeapon = w;
-            wImage.sprite = w.uiSprite; wImage.enabled = w.uiSprite != null;
-            wName.text = w.name.ToUpperInvariant();
-            wMeta.text = WeaponPicker.SlotName(w.slot) + "  ·  " + WeaponPicker.SourceName(w) + (w.tags != null && w.tags.Length > 0 ? "  ·  " + string.Join(", ", w.tags.Take(3).ToArray()) : "");
+            if (w == null) return "";
             bool on = Cur.availableWeapons.IsAvailable(w, out var tier);
-            wTier.text = !on ? "<color=#9aa0aa>OFF</color>  ·  " + GameManager.instance.GetTeamName(team) + " won't use it"
-                : "<color=#" + ColorUtility.ToHtmlStringRGB(TierColors[(int)tier]) + ">" + TierNames[(int)tier] + "</color>  ·  "
-                  + (tier == RarityTier.Common ? "carried normally" : tier == RarityTier.Uncommon ? "fewer soldiers carry it" : "only a few soldiers carry it");
-            wStats.text = WeaponPicker.Stats(w);
+            return !on ? "Off: " + GameManager.instance.GetTeamName(team) + " won't use it"
+                : TierNames[(int)tier] + ": " + (tier == RarityTier.Common ? "carried normally" : tier == RarityTier.Uncommon ? "fewer soldiers carry it" : "only a few soldiers carry it");
         }
 
         void WeaponBulk()
         {
-            var shown = weaponCards.Values.ToList();
+            var shown = weaponView.Shown.Select(i => (WeaponManager.WeaponEntry)i.Ref).ToList();
             var items = new List<KeyValuePair<string, Action>>
             {
-                new KeyValuePair<string, Action>("Turn on every weapon shown", () => { foreach (var w in shown) if (!Cur.IsWeaponEntryAvailable(w)) Cur.AddWeaponEntry(w); Dirty(); ShowWeapons(); }),
-                new KeyValuePair<string, Action>("Turn off every weapon shown", () => { foreach (var w in shown) Cur.RemoveWeaponEntry(w); Dirty(); ShowWeapons(); }),
-                new KeyValuePair<string, Action>("Make every weapon shown common", () => { foreach (var w in shown) if (Cur.IsWeaponEntryAvailable(w)) Cur.AddWeaponEntry(w, RarityTier.Common); Dirty(); ShowWeapons(); }),
-                new KeyValuePair<string, Action>("Reset to the default weapons", () => { Cur.ClearWeaponEntries(); Cur.AddDefaultWeapons(); Dirty(); ShowWeapons(); }),
+                new KeyValuePair<string, Action>("Search weapons...", () => weaponView.OpenSearch()),
+                new KeyValuePair<string, Action>("Next weapon pack", () => weaponView.CyclePack()),
+                new KeyValuePair<string, Action>("Sort: " + EquipmentQuery.SortName(EquipmentQuery.NextSort(weaponView.Sort)), () => weaponView.CycleSort()),
+                new KeyValuePair<string, Action>("Turn on every weapon shown", () => { foreach (var w in shown) if (!Cur.IsWeaponEntryAvailable(w)) Cur.AddWeaponEntry(w); Dirty(); RebindAll(); }),
+                new KeyValuePair<string, Action>("Turn off every weapon shown", () => { foreach (var w in shown) Cur.RemoveWeaponEntry(w); Dirty(); RebindAll(); }),
+                new KeyValuePair<string, Action>("Make every weapon shown common", () => { foreach (var w in shown) if (Cur.IsWeaponEntryAvailable(w)) Cur.AddWeaponEntry(w, RarityTier.Common); Dirty(); RebindAll(); }),
+                new KeyValuePair<string, Action>("Reset to the default weapons", () => { Cur.ClearWeaponEntries(); Cur.AddDefaultWeapons(); Dirty(); RebindAll(); }),
                 new KeyValuePair<string, Action>("Copy weapons from " + GameManager.instance.GetTeamName(1 - team), () => CopyFromOther(true, false, false)),
             };
             ActionMenu.Show("Weapons  ·  " + GameManager.instance.GetTeamName(team), items);
@@ -630,7 +580,12 @@ namespace RavenfieldController
             if (pad.Pressed(Btn.Y)) { SwitchTeam(); return false; }
             if (tab == 1)
             {
-                if (focus != null && weaponCards.TryGetValue(focus, out var w) && pad.Pressed(Btn.X)) CycleWeapon(w);
+                bool lt = pad.LTHeld, rt = pad.RTHeld;
+                if (lt && !ltWas) weaponView.CycleTab(-1);
+                if (rt && !rtWas) weaponView.CycleTab(1);
+                ltWas = lt; rtWas = rt;
+                var it = weaponView.Focused();
+                if (it != null && pad.Pressed(Btn.X)) CycleWeapon(it);
                 if (pad.Pressed(Btn.Back)) WeaponBulk();
             }
             else if (tab == 2)
@@ -644,7 +599,12 @@ namespace RavenfieldController
         public override void Tick()
         {
             var f = MenuNav.CurrentFocus;
-            if (tab == 1) UpdateWeaponDetails(f);
+            if (tab == 1)
+            {
+                weaponView.Tick();
+                if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.Q)) weaponView.CycleTab(-1);
+                else if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.E)) weaponView.CycleTab(1);
+            }
             if (tab == 0 && skinQueue.Count > 0)
             {
                 var kv = skinQueue.Dequeue();
@@ -696,10 +656,15 @@ namespace RavenfieldController
                 if (def != null && def.Change != null) p.Add(new KeyValuePair<string, string>("DLR", "Change"));
                 else p.Add(new KeyValuePair<string, string>("A", focus != null && skinCards.ContainsKey(focus) ? "Use skin" : "Select"));
             }
-            else if (tab == 1 && focus != null && weaponCards.ContainsKey(focus))
+            else if (tab == 1)
             {
-                p.Add(new KeyValuePair<string, string>("A", "On/off"));
-                p.Add(new KeyValuePair<string, string>("X", "How common"));
+                if (weaponView.Focused() != null)
+                {
+                    p.Add(new KeyValuePair<string, string>("A", "On/off"));
+                    p.Add(new KeyValuePair<string, string>("X", "How common"));
+                }
+                else p.Add(new KeyValuePair<string, string>("A", "Select"));
+                p.Add(new KeyValuePair<string, string>("LT RT", "Category"));
             }
             else if (tab == 2 && focus != null && vehicleCards.ContainsKey(focus))
             {
@@ -707,7 +672,7 @@ namespace RavenfieldController
                 p.Add(new KeyValuePair<string, string>("X", "How common"));
             }
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
-            if (tab != 0) p.Add(new KeyValuePair<string, string>("View", "All at once"));
+            if (tab != 0) p.Add(new KeyValuePair<string, string>("View", tab == 1 ? "Search, sort, all at once" : "All at once"));
             p.Add(new KeyValuePair<string, string>("Y", "Switch team"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             p.Add(new KeyValuePair<string, string>("B", "Done"));
