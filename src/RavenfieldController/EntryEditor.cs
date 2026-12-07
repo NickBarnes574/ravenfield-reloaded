@@ -1,6 +1,6 @@
 // Map list editor for one map's settings, or for the list's defaults. Settings come in layers:
-// MATCH tab settings -> list defaults -> this map. Rows show the inherited value unless this layer
-// sets one (accent dot + accent value); X puts a row back to the inherited value. LB/RB step through
+// list defaults (the list's own complete settings, see MapListModel.cs) -> this map. A map's rows show
+// the list's value unless the map sets one (accent dot + accent value); X puts a row back. LB/RB step through
 // the list's maps without leaving. Every change saves straight away.
 using System;
 using System.Collections.Generic;
@@ -65,14 +65,9 @@ namespace RavenfieldController
 
         MatchSettings Layer => entry != null ? entry.Over : list.Defaults;
 
-        internal static MatchSettings Root()
-        {
-            if (MatchScreen.Enabled) { MatchScreen.EnsureLoaded(); if (MatchScreen.Current != null) return MatchScreen.Current; }
-            var ia = InstantActionConfigMenu.instance;
-            return ia != null ? MatchSettings.FromInstantAction(ia) : new MatchSettings();
-        }
-
-        MatchSettings Inherited => entry != null ? MatchSettings.Merge(Root(), list.Defaults) : Root();
+        // A map's changes sit on the list defaults. The list defaults are complete settings of their own
+        // (nothing under them since v0.41), so that editor shows plain values with no inherited layer.
+        MatchSettings Inherited => entry != null ? list.Defaults : null;
 
         MapEntryData Map => entry != null ? Lookup.Map(entry.Map) : list.Entries.Select(x => Lookup.Map(x.Map)).FirstOrDefault(m => m != null && !m.metaData.hasBuiltInGameMode);
 
@@ -97,7 +92,7 @@ namespace RavenfieldController
                 mapName.text = Lookup.MapName(entry.Map).ToUpperInvariant();
                 cardHint.text = "A  Change map";
                 info.text = m != null ? Lookup.MapInfo(m) : "<color=#FF8070>This map isn't installed.</color>";
-                layers.text = "<color=#FA9E21>●</color> Set for this map.  Everything else comes from the list defaults,\nwhich come from your MATCH settings.  X on a row puts it back.";
+                layers.text = "<color=#FA9E21>●</color> Set for this map.  Everything else comes from the list defaults.\nX on a row puts it back.";
             }
             else
             {
@@ -106,7 +101,7 @@ namespace RavenfieldController
                 cardHint.text = list.Entries.Count + (list.Entries.Count == 1 ? " map" : " maps");
                 info.text = "Changes here apply to every map in <b>" + list.Name + "</b>, unless a map sets its own value.\n\n"
                           + "Order: <b>" + (list.Shuffle ? "Shuffled" : "In order") + "</b>   ·   Repeat: <b>" + (list.Repeat ? "On" : "Off") + "</b>\n(View for shuffle and repeat)";
-                layers.text = "<color=#FA9E21>●</color> Set for this list.  Everything else comes from your MATCH settings.\nX on a row puts it back.";
+                layers.text = "These belong to this list: changing the MATCH tab doesn't change them.\nView  ·  Copy the current MATCH settings here.";
             }
             Rebuild();
         }
@@ -132,11 +127,19 @@ namespace RavenfieldController
             });
         }
 
+        // A map: drop its changes. The list defaults: back to the game's own defaults.
         void ResetAll()
         {
             Layer.Clear();
             Changed(); Rebuild();
-            Toast.Show(entry != null ? "Using the list defaults" : "Using your MATCH settings");
+            Toast.Show(entry != null ? "Using the list defaults" : "Using the game's default settings");
+        }
+
+        void ImportMatch()
+        {
+            list.Defaults.CopyFrom(MapLists.CurrentMatch());
+            Changed(); Rebuild();
+            Toast.Show("Copied your MATCH settings into " + list.Name);
         }
 
         // ---------- input ----------
@@ -206,8 +209,9 @@ namespace RavenfieldController
             {
                 items.Add(new KeyValuePair<string, Action>(list.Shuffle ? "Order: shuffled (play in order)" : "Order: in order (shuffle)", () => { list.Shuffle = !list.Shuffle; Changed(); ShowCurrent(); }));
                 items.Add(new KeyValuePair<string, Action>(list.Repeat ? "Repeat: on (turn off)" : "Repeat: off (turn on)", () => { list.Repeat = !list.Repeat; Changed(); ShowCurrent(); }));
+                items.Add(new KeyValuePair<string, Action>("Copy the current MATCH settings here", ImportMatch));
                 items.Add(new KeyValuePair<string, Action>("Use a match preset's settings", () => UsePreset()));
-                if (list.Defaults.OverrideCount > 0) items.Add(new KeyValuePair<string, Action>("Reset list defaults", ResetAll));
+                items.Add(new KeyValuePair<string, Action>("Reset to the game's defaults", ResetAll));
                 if (list.Entries.Any(x => x.Over.OverrideCount > 0))
                     items.Add(new KeyValuePair<string, Action>("Clear changes on every map", () =>
                     {
@@ -228,7 +232,8 @@ namespace RavenfieldController
             {
                 if (!MatchPresets.Load(n, out var p, out _)) return;
                 p.Preset = null;
-                Layer.CopyFrom(MatchSettings.Diff(Inherited, MatchSettings.Merge(Inherited, p)));
+                if (entry == null) list.Defaults.CopyFrom(MatchSettings.Merge(list.Defaults, p));   // complete settings: take the preset's values
+                else Layer.CopyFrom(MatchSettings.Diff(Inherited, MatchSettings.Merge(Inherited, p)));
                 Changed(); Rebuild();
                 Toast.Show("Using " + n);
             })).ToList());
@@ -242,7 +247,8 @@ namespace RavenfieldController
             {
                 if (def.Change != null) p.Add(new KeyValuePair<string, string>("DLR", "Change"));
                 if (def.Activate != null) p.Add(new KeyValuePair<string, string>("A", "Choose"));
-                if (def.Overridden) p.Add(new KeyValuePair<string, string>("X", entry != null ? "Use list default" : "Use MATCH setting"));
+                if (entry != null && def.Overridden) p.Add(new KeyValuePair<string, string>("X", "Use list default"));
+                else if (entry == null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset"));
             }
             p.Add(new KeyValuePair<string, string>("Y", def != null ? "Map" : "Settings"));
             p.Add(new KeyValuePair<string, string>("View", "More"));
