@@ -1,0 +1,72 @@
+{
+  "revision": "0.1",
+  "status": "proposed",
+  "colorSpace": "sRGB",
+  "referenceCanvas": {
+    "width": 1920,
+    "height": 1080
+  },
+  "colors": {
+    "Background": "#161A1E",
+    "Surface": "#21242C",
+    "Interactive": "#2E343D",
+    "InteractiveSelected": "#393E4A",
+    "InteractiveDisabled": "#232830",
+    "Thumbnail": "#464E59",
+    "Divider": "#343B45",
+    "TextPrimary": "#F2F3F5",
+    "TextSecondary": "#A1A8B3",
+    "TextDisabled": "#686E78",
+    "Accent": "#FFAA2F",
+    "OnAccent": "#171A1F",
+    "Success": "#4BDA80",
+    "Warning": "#E6B76A",
+    "Danger": "#E45454",
+    "TeamEagle": "#5B9AF5",
+    "TeamRaven": "#E45454",
+    "TeamNeutral": "#A1A8B3",
+    "OnMarker": "#171A1F"
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    24,
+    32,
+    48
+  ],
+  "metrics": {
+    "pageInset": 52,
+    "columnGap": 24,
+    "cardPadding": 16,
+    "cardGap": 8,
+    "panelRadius": 10,
+    "smallRadius": 8,
+    "focusOutline": 3,
+    "footerHeight": 80,
+    "settingsRowHeight": 60,
+    "loadoutCardHeight": 84,
+    "primaryButtonHeight": 66,
+    "glyphVisibleHeight": 30,
+    "mapMarkerDiameter": 42
+  },
+  "typography": {
+    "family": "Roboto",
+    "display": 44,
+    "heading": 30,
+    "itemTitle": 22,
+    "body": 20,
+    "secondary": 17,
+    "sectionLabel": 16,
+    "smallStatus": 16
+  },
+  "opacity": {
+    "modalScrim": 0.72,
+    "pauseScrim": 0.45,
+    "hudBacking": 0.85
+  },
+  "motion": {
+    "transitionMs": 140
+  }
+}

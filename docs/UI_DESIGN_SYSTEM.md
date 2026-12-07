@@ -1,55 +1,223 @@
-# UI design system
+# Ravenfield: Reloaded — UI Design System
 
-Source of truth for colors is `src/RavenfieldController/Theme.cs`. Menu components live in `Kit.cs`; the in-game HUD kit arrives in v0.47 (see [ARCHITECTURE.md](ARCHITECTURE.md)).
+**Revision:** 0.1 · 7 December 2026  
+**Status:** Proposed baseline for owner approval; not a claim about the current implementation.  
+**Audience:** Reloaded developers, UI designers and AI coding agents.
 
-## Color tokens
+## 1. Purpose and authority
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| Background | #101319 | Screen background |
-| Surface | #1B2028 | Panels |
-| Interactive | #2A2F3A | Cards, rows, buttons |
-| InteractiveHi | #363C49 | Focused or hovered fill |
-| Accent | #FFAA2B | Controller focus, primary action |
-| Success | #4BDA80 | Equipped, OK |
-| Destructive | #E55353 | Delete, missing |
-| Text | #F2F3F5 | Main text |
-| TextSecondary | #A1A8B3 | Secondary text |
-| TextDim | #8B929E | Hints |
-| Disabled | #454C59 | Disabled |
+Reloaded should feel like a cohesive, modern, controller-first edition of Ravenfield. The target is a restrained tactical interface: flat charcoal surfaces, muted team colors, readable typography, restrained amber accents, and real game artwork where it helps the player make a decision. It should be comfortable on a television as well as a desktop monitor.
 
-Planned in v0.44 to v0.48: a type scale, spacing steps, status tokens (good, warning, critical), team colors, one shared icon set, UI scale and safe area.
+The design system is the source of truth for visual implementation. The preferred deploy wireframe (`image(20261207-190907).webp`, 1286 × 727) is the initial visual reference. The actual deploy screenshot (`image(20261207-190859).webp`) is a comparison, not a target. The v0.35 screenshot archives establish existing patterns to preserve, not a requirement to reproduce old inconsistencies. The loadout preset wireframe (`image(20261207-175605).webp`) is the reference for two-column preset dialogs.
 
-## In-match tokens (Theme.Tactical)
+When an approved mockup and this specification differ, flag the discrepancy and ask the owner to decide; do not invent a third style. Once approved, change tokens centrally, not independently per screen. Separate visual changes from changes in game behavior. No new screen-specific colors, fonts or interaction patterns without documenting a reason.
 
-In-match screens use a flatter, more muted palette from Nick's v0.44 wireframe spec. The deploy screen uses it first; the HUD, tactical map and match screens will follow. Menu screens keep the palette above.
+### 1.1 Historical observations
 
-| Token | Hex | Use |
-| --- | --- | --- |
-| Screen | #161A1E | Flat screen background |
-| Panel | #21242C | Map panel, selected-location panel, match status |
-| Card | #2E343D | Loadout cards, available deployment points |
-| CardUnavailable | #232830 | Deployment points you can't use |
-| CardSelected | #393E4A | Selected point (thin #FFAA2F outline), hover |
-| Thumb | #464E59 | Weapon thumbnail boxes |
-| Text / TextSecondary / TextDisabled | #F2F3F5 / #A1A8B3 / #686E78 | |
-| Eagle / Raven / Neutral | #5B9AF5 / #E45454 / #A1A8B3 | Objective markers. Custom team colors are shown as chosen. |
-| Accent | #FFAA2F | Deploy button, selected ring |
-| OnColor | #171A1F | Letters on markers, text on the accent button |
+The 26 screenshots in the three v0.35 archives show a coherent dark frontend, horizontal navigation tabs, persistent footer prompts, map imagery, settings rows and a useful map/mode detail pane. Preserve those structures. The historical in-game screenshots show legacy Options, IMGUI settings, pause, vanilla HUD and death presentation with different density, opacity and styling. Those are candidates for convergence, not current bug claims. The later deploy comparison shows why shared tokens matter: blue gradient, saturated team markers, oversized primary action and a distant location-details panel depart from the preferred wireframe. This review is visual; the six archived recordings and current source code were not audited for this revision.
 
-Objective marker: a flat disc in the owner color with a dark letter. The selected marker gets an orange outer ring and keeps its owner color. The same marker is used on the map and in the match status pill.
+## 2. Visual principles
 
-Controller glyphs: gray face buttons (no colored letters) from the same Arks pack, for Xbox and PlayStation.
+1. **Flat, not flashy:** opaque charcoal for full-screen menus; no gradients, bevels, neon glows, ornamental textures or colored full-screen team washes.
+2. **Content first:** map art, weapons, skins and vehicles provide visual identity. Chrome should stay quiet.
+3. **Amber means action/focus:** never flood large cards with orange; reserve solid amber for primary actions and narrow indicators.
+4. **Readable at distance:** concise copy, consistent type hierarchy, large enough controls, no low-contrast essential information.
+5. **Controller first, not controller only:** every workflow must work with pad, keyboard and mouse, with context-aware prompts.
+6. **One visual language, many contexts:** menus, deploy, pause, HUD, tactical maps and overlays share tokens even when rendering technologies differ.
+7. **Honest game state:** never invent metadata, statistics, compatible equipment, loading percentages or actionable states.
 
-## Rules
+## 3. Color tokens
 
-- Orange outline = controller focus; green = equipped or OK. They are never interchangeable.
-- State is shown with an icon and a word, never color alone.
-- Glyphs come from `Glyphs.cs` (Xbox / PlayStation art by Arks, credit in CREDITS.txt); key names when the last input was the keyboard.
-- Bright fills don't brighten on hover (`Theme.Block`).
+All colors below are sRGB HEX. Opaque unless explicitly stated. The first surface tokens are directly supported by dominant flat pixel values in the preferred deploy reference; other colors are normalized design choices (not exact pixel measurements). The older v0.35 theme is superseded only after owner approval and a coordinated migration. Do not treat its #101319 background or previous brown focus fills as additional defaults.
 
-## Wireframes
+| Token | HEX | Usage |
+|---|---|---|
+| Background | `#161A1E` | Full-screen menus, deploy, solid backdrops |
+| Surface | `#21242C` | Details panels, modal body, map frame |
+| Interactive | `#2E343D` | Standard cards, settings rows, available locations |
+| InteractiveSelected | `#393E4A` | Selected/focused/raised neutral surface |
+| InteractiveDisabled | `#232830` | Unavailable locations and disabled rows |
+| Thumbnail | `#464E59` | Neutral equipment image backing, placeholder |
+| Divider | `#343B45` | Separators, subtle panel borders |
+| TextPrimary | `#F2F3F5` | Titles, names, main values |
+| TextSecondary | `#A1A8B3` | Labels, metadata, help |
+| TextDisabled | `#686E78` | Disabled/non-actionable text only |
+| Accent | `#FFAA2F` | Primary button, focus outline, active tab underline |
+| OnAccent | `#171A1F` | Primary button text, marker letters |
+| Success | `#4BDA80` | Enabled, equipped, successful status |
+| Warning | `#E6B76A` | Restricted, contested, requires attention |
+| Danger | `#E45454` | Destructive actions and errors |
+| TeamEagle | `#5B9AF5` | Default Eagle ownership |
+| TeamRaven | `#E45454` | Default Raven ownership |
+| TeamNeutral | `#A1A8B3` | Neutral ownership |
+| OnMarker | `#171A1F` | Objective letters on default team markers |
 
-- Frontend (v0.30 to v0.34): https://claude.ai/artifact/Fw2dyWCLXKAKW3fAFhRRsf
-- Instant Action hub (v0.25 to v0.29): https://claude.ai/artifact/Ge8rSCuLu5Bta1aYEuM7u3
-- In-game, v0.44 to v0.48 (deploy, equipment browser, saved loadouts, HUD, HUD settings): https://claude.ai/artifact/9GLaDg36RXBAgr3FhX1zbp
+Semantic tokens remain distinct even when values coincide (Danger and TeamRaven, TextSecondary and TeamNeutral). Custom faction colors should be resolved from game configuration where reliable, with contrast-aware marker lettering and a neutral outline when needed. Do not conflate friendly with Eagle: friendliness depends on the player's team. Use text, shapes or icons alongside color for ownership, restrictions and focus.
+
+### 3.1 Compositing
+
+- Full-screen menus: opaque Background, no scene visible underneath.
+- Modal scrim: Background at approximately 72% opacity, over the active screen; modal itself opaque Surface.
+- Pause: opaque sidebar, gameplay dimmed approximately 45% behind it; no arbitrary blue tint.
+- HUD: Surface or Background at 75–90% opacity as needed for legibility; opacity preference changes backing, not critical text by default.
+- Unity: parse sRGB tokens centrally; check project color space and actual rendered screenshots. Avoid double gamma conversion, inherited CanvasGroup alpha, unexpected material tint and button transition overrides.
+
+### 3.2 Contrast
+
+Target at least 4.5:1 for essential normal-size text, 3:1 for large text and meaningful UI outlines. TextDisabled is deliberately low emphasis and must not be the only explanation of an unavailable action; use TextSecondary for important reasons. Check custom team colors, HUD against bright sky/snow and dark terrain, and monochrome glyphs against both dark and amber surfaces. Never depend on red/green alone.
+
+## 4. Typography
+
+Keep the existing Roboto family (Unity legacy Text) unless a font migration is explicitly approved. Use regular and bold weights consistently; avoid synthetic letter spacing where the renderer makes it unreliable. The asset packs' own glyph artwork uses Open Sans Semibold; this does not require changing the UI font.
+
+Sizes are proposed logical pixels on a 1920 × 1080 reference canvas, not hardcoded physical pixels. Scale through the existing layout system.
+
+| Style | Size | Weight | Usage |
+|---|---:|---|---|
+| Display | 44 | Bold | Screen titles, major results |
+| Heading | 30 | Bold | Panel titles, map name |
+| Item title | 22 | Bold | Weapon names, route cards, important location names |
+| Body / value | 20 | Regular / bold value | Settings, labels, selectable rows |
+| Secondary | 17 | Regular | Descriptions, metadata, footer labels |
+| Section label | 16 | Bold | Short uppercase labels |
+| Small status | 16 | Regular | Pills and short secondary hints |
+| HUD critical number | 36–44 | Bold | Health/ammo/score when appropriate |
+
+Use uppercase for screen titles, short section labels, tabs and primary actions; title/sentence case for weapon names, map names, locations, descriptions and settings. Preserve content names when capitalization is meaningful. Prefer tabular figures where supported, otherwise stable value widths. Wrap descriptions; ellipsize only when full text is available in a detail view. No critical text smaller than 16 logical pixels in standard mode. Test actual readability before increasing density.
+
+## 5. Layout and sizing
+
+Use a 1920 × 1080 reference grid, responsive anchors and flexible content regions. Suggested spacing scale: 4, 8, 12, 16, 24, 32, 48. At 1080p, default page inset 48–56; column gap 24; card padding 12–16; card gap 8; panel radius 10; small controls radius 6–8; focus outline 2–3. Footer height approximately 72–84 with a consistent separator where appropriate.
+
+| Component | Reference size |
+|---|---|
+| Settings / deployment row | 58–64 high |
+| Loadout card | 80–86 high; large gear may be taller |
+| Primary action | 64–68 high; content width + 48–64 horizontal padding |
+| Standard controller glyph | 28–32 visible height |
+| Compact inline glyph | 22–26 visible height |
+| Tactical objective marker | 40–44 diameter on map; smaller in score strip |
+
+Use separate layout rules for full-screen menus and HUD. Maintain aspect ratio of thumbnails, artwork and maps; never stretch to fill. Scroll content within its region, keeping headers and footer actions visible. Make grids adapt column count to available width. Test 1280×720, 1920×1080, 2560×1440, 1280×800 and ultrawide; use safe areas, text scale and HUD scale, with reflow instead of clipping. These are test targets, not claims of supported resolutions.
+
+## 6. Components and visual states
+
+### 6.1 Buttons and cards
+
+- Primary: Accent fill, OnAccent text; one dominant primary action per context. Secondary: InteractiveSelected fill, TextPrimary. Ghost: transparent or Surface with readable label. Danger: neutral surface with Danger label/icon or explicit confirmation action, not every destructive shortcut bright red.
+- Default interactive card: Interactive. Hover: neutral InteractiveSelected. Focus: InteractiveSelected plus thin Accent outline. Selected: persistent checkmark, small accent indicator or selected label; do not confuse selected with focused. Disabled: InteractiveDisabled, no focus for non-actionable items unless focus is necessary to explain restriction. Pressed: subtle darker or lighter neutral change; no bouncy scaling.
+- Equipped/in use: small check or explicit label in Success. Warning: label and icon, not amber fill over the whole card. Missing content: explicit reason, not a blank thumbnail.
+- For a focused amber primary button, use a contrasting inner/outer ring or offset outline that remains visible against the fill.
+
+### 6.2 Tabs, settings, lists and dialogs
+
+Tabs: uppercase label, neutral active surface and thin amber underline; inactive text secondary. LB/RB glyphs bracket the row. Scroll overflow to keep active tab visible. Settings rows: left label, right value; optional secondary description. Use explicit edit mode when directional adjustment competes with spatial navigation. Mark edited/inherited/reset states with text or an icon. Toggle: neutral OFF, restrained green ON plus written state. Persistent lists restore selection by stable item ID and preserve scroll on rebuild. Modal: title, optional summary, body, footer actions; clear cancel and confirmation; isolate underlying input. Empty states must explain what happened and offer an appropriate action. No blank detail pane when data is absent.
+
+### 6.3 Footer and prompts
+
+Use one shared prompt bar, anchored at the bottom and adapted to the active screen. Render actual bindings with glyph + short verb, e.g. A Select, X Loadout, Y Spawn points, View Presets, B Back. Hide irrelevant prompts. Do not display controller prompts on noninteractive loading screens. Mouse/keyboard gets keycaps based on actual bindings. Primary button may include its glyph; don't duplicate the same action in the footer unless needed for discoverability. Footer labels use sentence case.
+
+## 7. Controller glyphs and graphics
+
+### 7.1 Supplied packs: selected baseline
+
+Both ZIPs include PNG and SVG artwork by Arks @Scissormarks. Their READMEs describe 480×480 PNG variants and matching SVGs (Xbox: 228 inputs; PS4: 113 inputs). The sampled asset contact sheets confirm monochrome variants. Use the Xbox and PS4 monochrome styles throughout, not colored ABXY or colored PlayStation symbols. Suggested initial file choices below are real archive basenames; the exact normal/pressed variant pairing is a proposed convention and should be verified in game.
+
+| Semantic input | Xbox PNG basename | PS4 PNG basename |
+|---|---|---|
+| South / confirm (default) | `button_xbox_digital_a_8.png` | `Button - PS Cross White 1.png` |
+| East / back (default) | `button_xbox_digital_b_8.png` | `Button - PS Circle White 1.png` |
+| West / secondary | `button_xbox_digital_x_8.png` | `Button - PS Square White 1.png` |
+| North / tertiary | `button_xbox_digital_y_8.png` | `Button - PS Triangle White 1.png` |
+| Menu / primary action | `button_xbox_digital_menu_1.png` | `Button - PS Options.png` |
+| View / context menu | `button_xbox_digital_view_1.png` | `Button - PS Share.png` (only if mapped to Share) |
+
+Xbox ABXY files are in `Digital Buttons/ABXY`, Menu/View in `Digital Buttons/System`; PS4 face buttons are in `Main Buttons`, Options/Share in `Other Inputs`. Use matching monochrome shoulder, trigger, stick and D-pad assets from the relevant folders. Xbox `_8` is a simple dark face with white letter and rim; PS4 `White 1` matches that visual language. Avoid Xbox legacy START/BACK artwork on an Xbox Series pad. Never substitute Share for a touchpad press unless the binding actually matches.
+
+### 7.2 Rendering and integration
+
+Keep original SVGs as source assets if the license permits; use exported PNG sprites or an existing supported SVG pipeline at runtime. Normalize visible bounds, not just transparent 480×480 canvas sizes. Preserve aspect ratio; shoulder/trigger glyphs may be wider than face buttons. Use alpha-aware import, predictable filtering and sufficient resolution for UI scale. Do not tint complete multi-tone sprites orange or black; use a separately authored high-contrast variant when needed on a primary button. The Menu icon is three horizontal lines, not the literal word START. For hold actions add a short Hold label and progress ring if useful; do not use color alone.
+
+One semantic glyph resolver maps the actual binding, controller family and input device to a sprite. All menus, HUD prompts, vehicle hints, wheels, tutorials and layout diagrams consume it. Device switching must update artwork without rebuilding or losing focus. Unknown devices use a neutral text fallback. Use existing SDL2/controller identification and verify PlayStation behavior instead of assuming it works.
+
+### 7.3 Asset recommendations
+
+| Asset family | Recommendation | Priority |
+|---|---|---|
+| UI action icons | Small original or consistently licensed 24×24 outline set: gear, back, search, filter, star, add, remove, duplicate, reorder, check, lock, warning, refresh, play, save, edit, folder | High |
+| Tactical symbols | Original filled circles with objective letters; contested ring, selected ring, spawn eligibility, squad, infantry, vehicle class silhouettes | High |
+| Equipment previews | Existing Ravenfield weapon sprites, transparent neutral backing; vehicle and skin thumbnails with consistent crop and lighting where possible | High |
+| Controller layouts | Consistent Xbox and PlayStation diagrams with callouts using the same glyph resolver; original schematic or appropriately licensed art | Medium |
+| Brand | Compact Reloaded wordmark, monochrome mark and small version label; reserve detailed splash art for startup | Medium |
+| Destination artwork | Actual game screenshots or owner-created gameplay compositions for Instant Action, Map Lists, Campaign; no generic photorealistic military stock | Medium |
+| Empty/loading graphics | Neutral image placeholder, missing-content icon, simple indeterminate loader | High |
+| Audio | Optional short soft navigation, confirm, cancel and error cues; independent volume, no audio spam on scrolling | Later |
+
+Use one outline icon family (roughly 2 px stroke on a 24 px grid, consistent caps); tactical map symbols can use solid silhouettes for distance readability. Avoid mixing emoji, font symbols, pixel art and unrelated icon packs. Keep existing game art where permitted; use original vector graphics for new symbols. Do not fetch random graphics and assume redistribution rights.
+
+### 7.4 Attribution and licensing
+
+The supplied READMEs request attribution as **UI Elements — Mikkel Julian 'Arks' Petersen (Arks @Scissormarks)** and identify `https://arks.itch.io`, `https://arks.itch.io/xbox-buttons`, `https://arks.itch.io/ps4-buttons`. Xbox and PlayStation trademark notices are included in the respective READMEs. Preserve these notices in the asset credits. The READMEs do not establish a complete redistribution license; verify the purchase/license terms before committing raw premium files to a public repository, redistributing source art or shipping a release. This document does not include copies of premium glyphs. Record source, author, version, license, modifications and attribution for each external asset.
+
+## 8. Screen patterns
+
+### 8.1 Frontend and match configuration
+
+Retain Home / Play / Content / Settings shell; direct routes reuse existing screens. Home emphasizes Quick Play, recent/favorite content and map lists; management shortcuts remain secondary. Play uses consistent route cards with meaningful game art and fallbacks. Content and map browser share filters, grids and details pane; prevent excessive gaps by adjusting columns. Instant Action uses map preview, grouped settings, contextual actions and same footer. Map Lists use persistent rows, list defaults and per-map override indicators; don't change saved defaults silently. Team editor uses team color as a small identifier, not full-page fill. Settings uses one interface from both frontend and pause; retain meaningful previews and explain unavailable settings. Legacy screens should be adapted gradually and identified as compatibility fallbacks when unavoidable.
+
+### 8.2 Deployment — initial reference implementation
+
+Three columns: approximately 25% loadout, 48% battlefield, 27% locations, excluding gutters. At 1080p use roughly 48–56 px inset and 24 px gaps. Title and match subtitle top left, mode tabs where implemented, compact match status top right. Full-screen Background with no gradients. Loadout cards: thumbnail backing, small slot label above bold weapon name, large gear occupancy stated explicitly, grenade/binocular side-by-side, presets anchored near bottom of left column. Actual map imagery remains central and aspect-correct. Map legend and objective markers share team tokens; marker letters dark on default colors; selected ring amber with ownership fill retained. Do not draw a generic grid over the actual map just because the wireframe uses a placeholder.
+
+Location rows show `B · Farm` (actual name), neutral background, short contextual pills. Selected row uses InteractiveSelected plus amber border; unavailable rows use InteractiveDisabled and muted names, with readable reason. Selected-location panel immediately follows the list (use a bounded scroll region if long), not anchored far away. Distinguish selected spawn from controller focus: both may be visible in different columns; use a thinner persistent selected ring/check versus active focus outline as needed. Show real vehicles and status only. Bottom-right primary action is compact `[Menu glyph] DEPLOY AT B`, not the full location name. Preserve voluntary respawn confirmation and game-specific restrictions. Footer uses actual control mapping. Deployment/Battle Plan tabs reuse standard tab pattern and retain functionality.
+
+### 8.3 Loadout presets and equipment pickers
+
+Use two-column list and slot-by-slot detail preview for presets. Global by default, optional army/config association if stable identity exists; compatibility is validated dynamically against team rules and installed content. Show in use, restricted and missing states distinctly. Preserve original saved preset when resolving missing items; confirm before applying incomplete presets. For equipment browsers, reuse grid, details and filtering components where practical; preview/focus must never equip an item. Distinguish equipped from highlighted. Provide meaningful missing-art placeholders. Large equipment explicitly shows occupied slots. No misleading weapon statistics.
+
+### 8.4 Pause, HUD and tactical interface
+
+Pause sidebar: dark opaque panel, restrained scene scrim, consistent icons, one Settings route. Match context and map list progress can be displayed unobtrusively. HUD should use small dark translucent panels, clear numbers, limited chrome, stable anchors and minimal animation. Health/ammo/equipment are visually prioritized; objective/score panels adapt to actual game mode. Vehicle HUD adds only reliable instrument data and falls back gracefully for custom content. Use same markers for tactical and deploy maps; radial wheels use neutral segments and amber selection, readable labels, clear cancel center. Do not force conversion from IMGUI to uGUI if the existing rendering approach performs better; share visual tokens regardless. HUD presets, opacity and scale should use unified settings. Hide irrelevant widgets on death, deploy, pause or cinematic transitions.
+
+### 8.5 Match lifecycle
+
+Loading: real map art and mode/configuration context, genuine progress or an indeterminate indicator. Death: compact reason/timer if reliable, fast access to deploy, no invented killer information. Victory/defeat: mode-aware result, reliable statistics, replay/edit/return actions and map list advancement. Maintain the same visual hierarchy and input prompts across transitions.
+
+## 9. Interaction and motion
+
+A confirm/select; B back/cancel; LB/RB major tabs; LT/RT secondary categories when used; View contextual actions; Menu screen primary action only when valid. X/Y are contextual but should be consistent within comparable screens. D-pad/left stick navigate; right stick scrolls where appropriate. Explicit edit mode separates adjustment from spatial navigation. Restore original focus on return; no input leakage into hidden vanilla canvases; auto-scroll focused item into view. Destructive actions require appropriate confirmation. Show actual bindings, not assumed labels.
+
+Use short 120–160 ms fades for screen transitions if helpful (existing v0.35 used 140 ms fade/rise). Avoid gratuitous motion, repeated pulsating widgets and delayed inputs. Reduced-motion setting disables nonessential animation. Gameplay feedback should be brief and never block aim or navigation.
+
+## 10. Implementation and migration guidance
+
+- Audit existing `Theme.cs`, KitScreen, KitList, SettingsPanel, MapGrid, glyph handling and current HUD renderers before changing code. Names come from historical documentation; verify current paths/interfaces.
+- Centralize semantic tokens and metrics. Keep game-state data/adapters separate from presentation. Shared primitives should be consumed by both Kit and legacy adapters where practical; do not create a new framework merely for visual parity.
+- Adopt deploy as pilot; compare with approved reference, then migrate menu shell, cards, buttons, settings, prompts, pickers, pause, tactical HUD and legacy adapters incrementally. Preserve user settings and functionality. Avoid sweeping recolor without checking all affected screens.
+- Proposed repository structure (adapt to existing conventions): `docs/UI_DESIGN_SYSTEM.md`, `docs/ui-design-tokens.json`, `docs/design/references/`, `docs/design/ASSET_CREDITS.md`, existing runtime theme and glyph registry. JSON is a companion design reference, not automatically a runtime dependency.
+- Add a developer-only component gallery or screenshot fixture with all states, themes, glyph families, long labels and missing art; keep off by default in releases.
+
+## 11. Acceptance and visual regression checklist
+
+Before calling a screen complete:
+
+- [ ] Compare a screenshot at matching aspect ratio with its approved reference; inspect solid interior pixels for unexpected tint or alpha.
+- [ ] All UI colors use semantic tokens; no unapproved gradients, hardcoded pure red/blue, or brown focus fills.
+- [ ] Text hierarchy, padding, card density, marker sizing and footer alignment match component rules.
+- [ ] Default, hover, focus, selected, pressed, disabled, equipped, missing and error states are visually distinct.
+- [ ] Actual game art is preserved; aspect ratios correct; missing art has fallback.
+- [ ] All controller glyphs are monochrome and correspond to real bindings; keyboard/mouse variants work.
+- [ ] Pad-only workflow, focus restore, scrolling, modal input isolation, back and primary actions work.
+- [ ] Long names, empty and large lists, missing mod content and custom team colors handled.
+- [ ] 720p/1080p, 16:10, ultrawide and larger text/HUD scale tested or explicitly marked untested.
+- [ ] HUD readable over bright and dark terrain; no redundant vanilla overlay or gameplay input blocked.
+- [ ] No regression to actual game logic, loadout rules, map lists, settings persistence or input.
+- [ ] Differences from reference documented as approved, necessary or outstanding; compile status is not in-game verification.
+
+## 12. Open design decisions
+
+Owner approval needed: final palette migration scope (deploy first recommended), glyph variant pairing for pressed/hold states, asset redistribution rights, brand wordmark, exact UI scaling range, accessibility options, and how aggressively to modernize legacy HUD/menus. All sizes and non-sampled tokens are initial design recommendations. The current source and newest runtime build were not inspected; reconcile this document against actual architecture before implementation.
+
+## 13. Handoff instruction for coding agents
+
+Read this specification and the approved reference before editing UI. Treat its tokens and component rules as constraints, not inspiration. Inspect existing shared components before adding new ones. If a reference cannot be faithfully reproduced due to Unity/game limitations, report the concrete limitation and proposed compromise. Implement in small testable steps; capture screenshots, compare against the reference, report deviations and distinguish implemented/built/tested. Do not introduce unrelated gameplay changes in a visual pass. Update this document and companion tokens only after design changes are approved.

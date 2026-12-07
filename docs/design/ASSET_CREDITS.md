@@ -1,0 +1,14 @@
+# Asset credits and redistribution
+
+| Asset | Source | License | Redistribution | Where used |
+|---|---|---|---|---|
+| Xbox button prompts ("UI Elements") | Mikkel Julian 'Arks' Petersen, https://arks.itch.io/xbox-buttons | CC BY 4.0 (store page) | Allowed with credit | assets/glyphs/xbox |
+| PlayStation button prompts | Arks, https://arks.itch.io/ps4-buttons | CC BY 4.0 (store page) | Allowed with credit | assets/glyphs/ps |
+| Controller line art | Gamepad Line Art Pack | CC0 1.0 (assets/pads/LICENSE.txt) | Allowed | Button layout page |
+| Menu icons | Minimal Game Icons Pack (free), SunGraphica, https://sungraphica.itch.io/ | Not yet verified | To verify before adding more icons | assets/icons |
+
+Rules:
+- Commit only the individual sprites the mod uses, never a whole purchased pack.
+- Every asset gets a row here and a line in `assets/CREDITS.txt` (shipped in the release zip).
+- An asset with an unverified license is not added until the license is checked.
+- Xbox, PlayStation and DualSense are trademarks of their owners; the mod is not affiliated with them.
