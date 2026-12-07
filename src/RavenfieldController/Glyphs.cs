@@ -76,7 +76,7 @@ namespace RavenfieldController
         {
             var t = Get(key);
             if (t == null) return false;
-            GUI.DrawTexture(r, t, ScaleMode.ScaleToFit, true, 0, new Color(1, 1, 1, alpha), 0, 0);
+            GUI.DrawTexture(r, t, ScaleMode.ScaleToFit, true, 0, Theme.White(alpha), 0, 0);
             return true;
         }
 

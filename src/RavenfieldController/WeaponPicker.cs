@@ -258,7 +258,7 @@ namespace RavenfieldController
 
             var bg = Child("Backdrop", root.transform);
             Fill(bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Img(bg, new Color(0.04f, 0.045f, 0.06f, 0.97f), false).raycastTarget = true;
+            Img(bg, Theme.Background, false).raycastTarget = true;
 
             var t = Child("Title", root.transform);
             Fill(t, new Vector2(0, 1), new Vector2(0.65f, 1), new Vector2(64, -96), new Vector2(0, -36));
@@ -279,7 +279,7 @@ namespace RavenfieldController
             var vp = Child("Viewport", gridPanel.transform);
             Fill(vp, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             vp.AddComponent<RectMask2D>();
-            Img(vp, new Color(0, 0, 0, 0.001f), false).raycastTarget = true;
+            Img(vp, Theme.RaycastOnly, false).raycastTarget = true;
             var content = Child("Content", vp.transform);
             gridContent = (RectTransform)content.transform;
             gridContent.anchorMin = new Vector2(0, 1); gridContent.anchorMax = new Vector2(1, 1); gridContent.pivot = new Vector2(0.5f, 1);
@@ -293,7 +293,7 @@ namespace RavenfieldController
             gridScroll.horizontal = false; gridScroll.movementType = ScrollRect.MovementType.Clamped; gridScroll.scrollSensitivity = 40f;
             var et = Child("Empty", gridPanel.transform);
             Fill(et, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -260), new Vector2(0, -200));
-            emptyText = Txt(et, "", 20, FontStyle.Normal, new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter);
+            emptyText = Txt(et, "", 20, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
 
             // Cancel for mouse users (controller: B, keyboard: Backspace). Esc is left alone: the game opens the pause menu with it.
             var cancel = Child("RF Cancel", root.transform);
@@ -308,7 +308,7 @@ namespace RavenfieldController
             // Details panel.
             var dp = Child("Details", root.transform);
             Fill(dp, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-600, 96), new Vector2(-48, -150));
-            Img(dp, new Color(Skin.Panel.r, Skin.Panel.g, Skin.Panel.b, 1f), true);
+            Img(dp, Theme.Surface, true);
             var di = Child("Image", dp.transform);
             Fill(di, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -270), new Vector2(-28, -28));
             detailImage = Img(di, Color.white, false); detailImage.preserveAspect = true;
@@ -339,7 +339,7 @@ namespace RavenfieldController
             var vp = Child("Viewport", panel.transform);
             Fill(vp, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             vp.AddComponent<RectMask2D>();
-            Img(vp, new Color(0, 0, 0, 0.001f), false).raycastTarget = true;
+            Img(vp, Theme.RaycastOnly, false).raycastTarget = true;
             var content = Child("Content", vp.transform);
             var rt = (RectTransform)content.transform;
             rt.anchorMin = new Vector2(0, 0); rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 0.5f);
@@ -406,14 +406,14 @@ namespace RavenfieldController
         {
             var go = Child("Pill", parent);
             var le = go.AddComponent<LayoutElement>();
-            var img = Img(go, tabStyle ? new Color(1, 1, 1, selected ? 0.15f : 0.045f) : (selected ? Theme.Accent : new Color(1, 1, 1, 0.1f)), true);
+            var img = Img(go, tabStyle ? (selected ? Theme.InteractiveSelected : Theme.Clear) : (selected ? Theme.Accent : Theme.Interactive), true);
             img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img;
             Theme.Apply(b, img.color);
             b.onClick.AddListener(() => click());
             var t = Child("Text", go.transform);
             Fill(t, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-18, 0));
-            var txt = Txt(t, label, size, FontStyle.Bold, tabStyle ? (selected ? Color.white : new Color(1, 1, 1, 0.5f)) : (selected ? Theme.OnAccent : new Color(1, 1, 1, 0.8f)), TextAnchor.MiddleCenter);
+            var txt = Txt(t, label, size, FontStyle.Bold, tabStyle ? (selected ? Theme.TextPrimary : Theme.TextSecondary) : (selected ? Theme.OnAccent : new Color(1, 1, 1, 0.8f)), TextAnchor.MiddleCenter);
             le.preferredWidth = Mathf.Max(tabStyle ? 140 : 90, txt.preferredWidth + 40);
             if (tabStyle)
             {
@@ -470,7 +470,7 @@ namespace RavenfieldController
                 {
                     var sg = Child("Source", go.transform);
                     Fill(sg, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(12, -24), new Vector2(0, -6));
-                    var stx = Txt(sg, src, 12, FontStyle.Normal, new Color(1, 1, 1, 0.45f), TextAnchor.UpperLeft);
+                    var stx = Txt(sg, src, 12, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
                     stx.horizontalOverflow = HorizontalWrapMode.Wrap;
                 }
                 // Favorite star: just an indicator (R3, or right-click the card, toggles it).
@@ -480,7 +480,7 @@ namespace RavenfieldController
                 var stt = Child("Star", star.transform);
                 Fill(stt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 bool fav = favSet.Contains(e.name);
-                Txt(stt, fav ? "★" : "☆", 22, FontStyle.Normal, fav ? Skin.Accent : new Color(1, 1, 1, 0.25f), TextAnchor.MiddleCenter);
+                Txt(stt, fav ? "★" : "☆", 22, FontStyle.Normal, fav ? Theme.Accent : Theme.TextDisabled, TextAnchor.MiddleCenter);
             }
             if (isEquipped)
             {
@@ -502,7 +502,7 @@ namespace RavenfieldController
         {
             int t = (int)e.modifiedTier;
             try { if (ColorScheme.rarityColors != null && t >= 0 && t < ColorScheme.rarityColors.Length) return ColorScheme.rarityColors[t]; } catch { }
-            return new Color(0.6f, 0.6f, 0.6f);
+            return Theme.TextSecondary;
         }
 
         static Sprite outline;

@@ -66,7 +66,7 @@ namespace RavenfieldController
             total += 30 - 26;
             var bar = leftAt >= 0f ? new Rect(leftAt - 15, h - fromBottom - 22, total, 44) : new Rect((w - total) / 2f, h - 62, total, 44);
             var bg = Theme.Background;
-            if (leftAt < 0f) Round(bar, new Color(bg.r, bg.g, bg.b, 0.88f), 22);
+            if (leftAt < 0f) Round(bar, Theme.HudBacking, 22);
             float x = bar.x + 15;
             foreach (var it in items) x = Hint(x, bar.y + 10, it.Key, it.Value, Theme.Accent);
             GUI.matrix = old;
@@ -77,9 +77,9 @@ namespace RavenfieldController
             if (white != null) return;
             white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
             label = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleLeft };
-            label.normal.textColor = new Color(0.9f, 0.91f, 0.93f);
+            label.normal.textColor = Theme.TextPrimary;
             small = new GUIStyle(label) { fontSize = 16, wordWrap = true, alignment = TextAnchor.UpperLeft };
-            small.normal.textColor = new Color(0.78f, 0.8f, 0.84f);
+            small.normal.textColor = Theme.TextSecondary;
             glyph = new GUIStyle(label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
         }
     }

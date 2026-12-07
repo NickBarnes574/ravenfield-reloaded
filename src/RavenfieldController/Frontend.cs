@@ -435,7 +435,7 @@ namespace RavenfieldController
         static void Empty(RectTransform row, string text)
         {
             var go = Kit.Child("Empty", row);
-            Kit.Img(go, new Color(1, 1, 1, 0.03f), true);
+            Kit.Img(go, Theme.Surface, true);
             Kit.Label(go.transform, text, 18, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(16, 0), new Vector2(-16, 0));
         }
 
@@ -560,7 +560,7 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Section " + label, parent);
             go.AddComponent<LayoutElement>().preferredHeight = 62;
-            Kit.MakeCard(go, current ? Kit.CardOn : new Color(1, 1, 1, 0.0f)).onClick.AddListener(() => click());
+            Kit.MakeCard(go, current ? Kit.CardOn : Theme.Clear).onClick.AddListener(() => click());
             if (current)
             {
                 var bar = Kit.Child("Bar", go.transform);

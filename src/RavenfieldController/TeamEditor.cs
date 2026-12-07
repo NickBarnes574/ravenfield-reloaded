@@ -14,7 +14,7 @@ namespace RavenfieldController
     {
         public static readonly TeamEditor Instance = new TeamEditor();
         static readonly string[] Tabs = { "IDENTITY", "WEAPONS", "VEHICLES" };
-        static readonly Color[] TierColors = { new Color(0.92f, 0.93f, 0.95f), new Color(0.25f, 0.78f, 0.35f), new Color(0.25f, 0.62f, 0.95f) };
+        static readonly Color[] TierColors = { Theme.TextPrimary, Theme.Success, Theme.TeamEagle };   // tier pills: Common / Uncommon / Rare
         static readonly string[] TierNames = { "COMMON", "UNCOMMON", "RARE" };
 
         int team, tab;
@@ -246,7 +246,7 @@ namespace RavenfieldController
                 Texture2D tex = null;
                 foreach (var k in known) { try { if (k != null && k.CastedEntry != null && k.CastedEntry.skin == s && k.CastedEntry.texture != null) { tex = k.CastedEntry.texture; break; } } catch { } }
                 if (tex == null) skinThumbs.TryGetValue(s ?? NullSkin, out tex);
-                if (tex != null) raw.texture = tex; else { raw.color = new Color(1, 1, 1, 0.04f); skinQueue.Enqueue(new KeyValuePair<RawImage, ActorSkin>(raw, s)); }
+                if (tex != null) raw.texture = tex; else { raw.color = Theme.Thumbnail; skinQueue.Enqueue(new KeyValuePair<RawImage, ActorSkin>(raw, s)); }
                 var t = Kit.Label(go.transform, s == null ? "DEFAULT" : s.name.ToUpperInvariant(), 18, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
                 t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 11; t.resizeTextMaxSize = 18;
                 var check = Kit.Child("Check", go.transform);
@@ -411,10 +411,10 @@ namespace RavenfieldController
         {
             bool on = Cur.availableWeapons.IsAvailable(w, out var tier);
             var pill = go.transform.Find("Pill");
-            pill.GetComponent<Image>().color = on ? TierColors[(int)tier] : new Color(1, 1, 1, 0.1f);
+            pill.GetComponent<Image>().color = on ? TierColors[(int)tier] : Theme.Thumbnail;
             var t = pill.Find("T").GetComponent<Text>();
             t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Kit.Dark : Kit.Muted;
-            go.transform.Find("Image").GetComponent<Image>().color = on ? Color.white : new Color(1, 1, 1, 0.3f);
+            go.transform.Find("Image").GetComponent<Image>().color = on ? Theme.White() : Theme.White(0.3f);
             go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
         }
 
@@ -518,7 +518,7 @@ namespace RavenfieldController
             int n = 0;
             try { var info = SlotInfo(s); foreach (RarityTier t in RarityTierUtils.AllTiers()) n += info.GetVehiclesInTier(t).Count; } catch { }
             var c = go.transform.Find("Count").GetComponent<Text>();
-            c.text = n == 0 ? "none" : n + " on"; c.color = n == 0 ? new Color(1f, 0.55f, 0.45f) : Kit.Muted;
+            c.text = n == 0 ? "none" : n + " on"; c.color = n == 0 ? Theme.Danger : Kit.Muted;
             go.transform.Find("Stripe").gameObject.SetActive(i == slot);
             go.GetComponent<Image>().color = i == slot ? Kit.CardOn : Kit.Card;
         }
@@ -538,7 +538,7 @@ namespace RavenfieldController
                 var pic = Kit.Child("Pic", go.transform);
                 Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(6, 48), new Vector2(-6, -6));
                 var raw = pic.AddComponent<RawImage>(); raw.raycastTarget = false;
-                if (thumbs.TryGetValue(v.prefab, out var tex) && tex != null) raw.texture = tex; else { raw.color = new Color(1, 1, 1, 0.03f); renderQueue.Enqueue(new KeyValuePair<RawImage, VehicleInfo>(raw, v)); }
+                if (thumbs.TryGetValue(v.prefab, out var tex) && tex != null) raw.texture = tex; else { raw.color = Theme.Thumbnail; renderQueue.Enqueue(new KeyValuePair<RawImage, VehicleInfo>(raw, v)); }
                 var t = Kit.Label(go.transform, (v.name ?? "?").ToUpperInvariant(), 17, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 4), new Vector2(-104, 44));
                 t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 11; t.resizeTextMaxSize = 17;
                 var pill = Kit.Child("Pill", go.transform);
@@ -562,11 +562,11 @@ namespace RavenfieldController
         {
             bool on = SlotInfo(Slots[slot]).IsAvailable(v, out var tier);
             var pill = go.transform.Find("Pill");
-            pill.GetComponent<Image>().color = on ? TierColors[(int)tier] : new Color(1, 1, 1, 0.1f);
+            pill.GetComponent<Image>().color = on ? TierColors[(int)tier] : Theme.Thumbnail;
             var t = pill.Find("T").GetComponent<Text>();
             t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Kit.Dark : Kit.Muted;
             var raw = go.transform.Find("Pic").GetComponent<RawImage>();
-            if (raw.texture != null) raw.color = on ? Color.white : new Color(1, 1, 1, 0.35f);
+            if (raw.texture != null) raw.color = on ? Theme.White() : Theme.White(0.35f);
             go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
         }
 

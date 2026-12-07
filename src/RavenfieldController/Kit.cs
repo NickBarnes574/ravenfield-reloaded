@@ -51,7 +51,7 @@ namespace RavenfieldController
             Canvas = Root.GetComponent<Canvas>();
             var bg = Kit.Child("Backdrop", Root.transform);
             Kit.Fill(bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Kit.Img(bg, Modal ? new Color(0.02f, 0.025f, 0.03f, 0.82f) : Kit.Bg, false).raycastTarget = true;
+            Kit.Img(bg, Modal ? Theme.ModalScrim : Theme.Background, false).raycastTarget = true;
             if (!Modal)
             {
                 Header = (RectTransform)Kit.Child("Header", Root.transform).transform;
@@ -78,7 +78,7 @@ namespace RavenfieldController
             {
                 var line = Kit.Child("Footer Line", Root.transform);
                 Kit.Fill(line, new Vector2(0, 0), new Vector2(1, 0), new Vector2(64, 114), new Vector2(-64, 116));
-                Kit.Img(line, new Color(1, 1, 1, 0.08f), false);
+                Kit.Img(line, Theme.Divider, false);
                 var pr = Kit.Child("Prompts", Root.transform);
                 Kit.Fill(pr, new Vector2(0, 0), new Vector2(1, 0), new Vector2(64, 36), new Vector2(-760, 84));
                 var phl = pr.AddComponent<HorizontalLayoutGroup>();
@@ -119,7 +119,7 @@ namespace RavenfieldController
         public static readonly Color Bg = Theme.Background;
         public static readonly Color Card = Theme.Interactive;
         public static readonly Color CardHi = Theme.Surface;
-        public static readonly Color CardOn = new Color(0.235f, 0.26f, 0.31f, 1f);   // selected/current card
+        public static readonly Color CardOn = Theme.InteractiveSelected;   // selected/current card
         public static readonly Color Muted = Theme.TextSecondary;
         public static readonly Color Dim = Theme.TextDim;
         public static readonly Color Dark = Theme.OnAccent;
@@ -192,7 +192,7 @@ namespace RavenfieldController
 
         // ---------- motion: a short fade and rise when a screen opens (Interface.MenuAnimations) ----------
         internal static bool Animations = true;
-        const float IntroTime = 0.14f, IntroRise = 14f;
+        const float IntroTime = Tokens.Motion.TransitionMs / 1000f, IntroRise = 14f;
         static readonly Dictionary<KitScreen, float> intros = new Dictionary<KitScreen, float>();
 
         static void StartIntro(KitScreen s)
@@ -328,11 +328,11 @@ namespace RavenfieldController
         {
             var go = Child("RF " + label, parent);
             var le = go.AddComponent<LayoutElement>(); le.minHeight = 60;
-            Color bg = style == Style.Primary ? Accent : style == Style.Danger ? Theme.Destructive : style == Style.Ghost ? new Color(1, 1, 1, 0.05f) : Theme.InteractiveHi;
+            Color bg = style == Style.Primary ? Accent : style == Style.Ghost ? Theme.Clear : Theme.Interactive;
             var img = Img(go, bg, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
-            var t = Label(go.transform, label, 21, FontStyle.Bold, style == Style.Primary || style == Style.Danger ? Dark : Theme.Text, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
+            var t = Label(go.transform, label, 21, FontStyle.Bold, style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
             le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56);
             return b;
         }
@@ -351,7 +351,7 @@ namespace RavenfieldController
         {
             var go = Child("RF Tab " + label, row);
             var le = go.AddComponent<LayoutElement>();
-            var img = Img(go, new Color(1, 1, 1, selected ? 0.11f : 0.0f), true); img.raycastTarget = true;
+            var img = Img(go, selected ? Theme.InteractiveSelected : Theme.Clear, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
             var t = Label(go.transform, label, 22, FontStyle.Bold, selected ? Color.white : Dim, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
@@ -373,7 +373,7 @@ namespace RavenfieldController
             }
             else
             {
-                Img(go, new Color(1, 1, 1, 0.12f), true);
+                Img(go, Theme.Thumbnail, true);
                 var t = Label(go.transform, key, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(8, 0), new Vector2(-8, 0));
                 le.preferredHeight = 30; le.preferredWidth = t.preferredWidth + 18;
             }
@@ -391,14 +391,14 @@ namespace RavenfieldController
                 if (pad) Glyph(rt, k);
             }
             if (!pad) foreach (var n in UiRules.KeyboardLabels(keys) ?? new List<string> { keys }) KeyPill(rt, n);
-            var t = Txt(Child("Label", go.transform), label, 19, FontStyle.Normal, new Color(0.85f, 0.87f, 0.9f), TextAnchor.MiddleLeft);
+            var t = Txt(Child("Label", go.transform), label, 19, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft);
             var le = t.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = t.preferredWidth; le.preferredHeight = 34;
         }
 
         static void KeyPill(RectTransform row, string s)
         {
             var go = Child("Key", row);
-            Img(go, new Color(1, 1, 1, 0.12f), true);
+            Img(go, Theme.Thumbnail, true);
             var t = Label(go.transform, s, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(8, 0), new Vector2(-8, 0));
             var le = go.AddComponent<LayoutElement>(); le.preferredHeight = 30; le.preferredWidth = t.preferredWidth + 18;
         }
@@ -418,7 +418,7 @@ namespace RavenfieldController
             var vp = Child("Viewport", panel.transform);
             Fill(vp, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             vp.AddComponent<RectMask2D>();
-            Img(vp, new Color(0, 0, 0, 0.001f), false).raycastTarget = true;
+            Img(vp, Theme.RaycastOnly, false).raycastTarget = true;
             var content = Child("Content", vp.transform);
             var rt = (RectTransform)content.transform;
             rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 1);
@@ -451,17 +451,17 @@ namespace RavenfieldController
             var box = Child("Picture", parent);
             Fill(box, aMin, aMax, offMin, offMax);
             box.AddComponent<RectMask2D>();
-            Img(box, new Color(1, 1, 1, 0.04f), false);
+            Img(box, Theme.Thumbnail, false);
             var pic = Child("Pic", box.transform);
             Fill(pic, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var img = pic.AddComponent<Image>(); img.color = new Color(1, 1, 1, 0f); img.raycastTarget = false;
+            var img = pic.AddComponent<Image>(); img.color = Theme.Clear; img.raycastTarget = false;
             var fit = pic.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent; fit.aspectRatio = 16f / 9f;
             return img;
         }
         public static void SetPicture(Image img, Sprite s)
         {
             if (img == null) return;
-            img.sprite = s; img.color = s != null ? Color.white : new Color(1, 1, 1, 0f);
+            img.sprite = s; img.color = s != null ? Theme.White() : Theme.Clear;
             var fit = img.GetComponent<AspectRatioFitter>();
             if (fit != null && s != null && s.rect.height > 0) fit.aspectRatio = s.rect.width / s.rect.height;
         }

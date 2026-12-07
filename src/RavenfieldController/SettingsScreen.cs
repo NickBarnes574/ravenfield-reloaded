@@ -117,18 +117,11 @@ namespace RavenfieldController
                 int idx = i;
                 var go = Kit.Child("RF Category " + cats[i].Name, nav.transform);
                 go.AddComponent<LayoutElement>().preferredHeight = 58;
-                Kit.MakeCard(go, new Color(1, 1, 1, 0f)).onClick.AddListener(() => { Select(idx); FocusRows(); });
+                Kit.MakeCard(go, Theme.Clear).onClick.AddListener(() => { Select(idx); FocusRows(); });
                 var bar = Kit.Child("Bar", go.transform);
                 Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
                 Kit.Img(bar, Theme.Accent, false);
-                Kit.Label(go.transform, cats[i].Name, 19, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-100, 0)).name = "Name";
-                if (cats[i].Reloaded)
-                {
-                    var tag = Kit.Child("Badge", go.transform);
-                    Kit.Fill(tag, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-96, -12), new Vector2(-10, 12));
-                    Kit.Img(tag, Theme.Alpha(Theme.Accent, 0.14f), true);
-                    Kit.Label(tag.transform, "RELOADED", 11, FontStyle.Bold, Theme.Accent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                }
+                Kit.Label(go.transform, cats[i].Name, 19, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0)).name = "Name";
                 catCards.Add(go);
             }
 
@@ -151,7 +144,7 @@ namespace RavenfieldController
             descTitle = Kit.Label(d.transform, "", 24, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -80), new Vector2(-26, -24));
             descTitle.resizeTextForBestFit = true; descTitle.resizeTextMinSize = 16; descTitle.resizeTextMaxSize = 24;
             descBody = Kit.Label(d.transform, "", 20, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 80), new Vector2(-26, -96));
-            descBody.lineSpacing = 1.3f;
+            descBody.lineSpacing = 1.3f; descBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             descFoot = Kit.Label(d.transform, "", 18, FontStyle.Normal, Kit.Dim, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 24), new Vector2(-26, 76));
             descFoot.supportRichText = true;
             // Live reticle preview (drawn with IMGUI over this box, like the old Mod Settings panel).
@@ -240,7 +233,7 @@ namespace RavenfieldController
             for (int j = 0; j < catCards.Count; j++)
             {
                 bool on = j == i;
-                catCards[j].GetComponent<Image>().color = on ? Kit.CardOn : new Color(1, 1, 1, 0f);
+                catCards[j].GetComponent<Image>().color = on ? Kit.CardOn : Theme.Clear;
                 catCards[j].transform.Find("Bar").gameObject.SetActive(on);
                 catCards[j].transform.Find("Name").GetComponent<Text>().color = on ? Theme.Text : Theme.TextSecondary;
             }
@@ -319,7 +312,7 @@ namespace RavenfieldController
             string group = null;
             foreach (var st in Plugin.Registry.All.Where(x => x.Reloaded && want(x) && (adv || !x.Advanced)).GroupBy(x => x.Group).SelectMany(g => g.OrderBy(x => x.Id.EndsWith("Controls") ? 0 : 1)))
             {
-                if (st.Group != group) { group = st.Group; list.Add(Head(group.ToUpperInvariant() + "   ·   RELOADED")); }
+                if (st.Group != group) { group = st.Group; list.Add(Head(group.ToUpperInvariant())); }
                 list.Add(Row(st));
             }
             return list;

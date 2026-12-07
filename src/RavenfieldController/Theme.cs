@@ -3,47 +3,74 @@ using UnityEngine.UI;
 
 namespace RavenfieldController
 {
-    // One palette for every Reloaded screen (Kit screens, the Skin reskin, MenuNav, Mod Settings).
+    // One palette for every Reloaded screen: menus, in-match screens, IMGUI overlays. The values come from
+    // the design system's token file (docs/ui-design-tokens.json -> Tokens.cs); change them there, never here.
     // Values are what ends up on screen: Selectable tints never multiply them (see Block).
     public static class Theme
     {
-        static Color Hex(int rgb, float a = 1f) { return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a); }
+        public static Color Hex(int rgb, float a = 1f) { return new Color(((rgb >> 16) & 255) / 255f, ((rgb >> 8) & 255) / 255f, (rgb & 255) / 255f, a); }
 
-        public static readonly Color Background = Hex(0x101319);
-        public static readonly Color Surface = Hex(0x1B2028);
-        public static readonly Color Interactive = Hex(0x2A2F3A);
-        public static readonly Color InteractiveHi = Hex(0x363C49);
-        public static readonly Color Accent = Hex(0xFFAA2B);
-        public static readonly Color Success = Hex(0x4BDA80);
-        public static readonly Color Destructive = Hex(0xE55353);
-        public static readonly Color Text = Hex(0xF2F3F5);
-        public static readonly Color TextSecondary = Hex(0xA1A8B3);
-        public static readonly Color TextDim = Hex(0x8B929E);
-        public static readonly Color Disabled = Hex(0x454C59);
-        public static readonly Color OnAccent = Background;
+        // ---- Semantic tokens (names as in docs/UI_DESIGN_SYSTEM.md) ----
+        public static readonly Color Background = Hex(Tokens.Colors.Background);
+        public static readonly Color Surface = Hex(Tokens.Colors.Surface);
+        public static readonly Color Interactive = Hex(Tokens.Colors.Interactive);
+        public static readonly Color InteractiveSelected = Hex(Tokens.Colors.InteractiveSelected);
+        public static readonly Color InteractiveDisabled = Hex(Tokens.Colors.InteractiveDisabled);
+        public static readonly Color Thumbnail = Hex(Tokens.Colors.Thumbnail);
+        public static readonly Color Divider = Hex(Tokens.Colors.Divider);
+        public static readonly Color TextPrimary = Hex(Tokens.Colors.TextPrimary);
+        public static readonly Color TextSecondary = Hex(Tokens.Colors.TextSecondary);
+        public static readonly Color TextDisabled = Hex(Tokens.Colors.TextDisabled);
+        public static readonly Color Accent = Hex(Tokens.Colors.Accent);
+        public static readonly Color OnAccent = Hex(Tokens.Colors.OnAccent);
+        public static readonly Color Success = Hex(Tokens.Colors.Success);
+        public static readonly Color Warning = Hex(Tokens.Colors.Warning);
+        public static readonly Color Danger = Hex(Tokens.Colors.Danger);
+        public static readonly Color TeamEagle = Hex(Tokens.Colors.TeamEagle);
+        public static readonly Color TeamRaven = Hex(Tokens.Colors.TeamRaven);
+        public static readonly Color TeamNeutral = Hex(Tokens.Colors.TeamNeutral);
+        public static readonly Color OnMarker = Hex(Tokens.Colors.OnMarker);
+
+        // Scrims and backings (opacity tokens over the background color).
+        public static readonly Color ModalScrim = Hex(Tokens.Colors.Background, Tokens.Opacity.ModalScrim);
+        public static readonly Color PauseScrim = Hex(Tokens.Colors.Background, Tokens.Opacity.PauseScrim);
+        public static readonly Color HudBacking = Hex(Tokens.Colors.Background, Tokens.Opacity.HudBacking);
+
+        // Technical colors, not design colors: a white tint keeps a sprite's own pixels (alpha fades it),
+        // Clear hides a graphic that must stay for raycasts, Shadow is the drop shadow under text over art.
+        public static Color White(float a = 1f) { return new Color(1f, 1f, 1f, a); }
+        public static readonly Color Clear = new Color(0f, 0f, 0f, 0f);
+        public static readonly Color RaycastOnly = new Color(0f, 0f, 0f, 0.001f);
+        public static Color Shadow(float a = 0.6f) { return new Color(0f, 0f, 0f, a); }
+
+        // ---- Legacy names (pre-v0.45 code). They now point at the spec tokens; new code uses the names above.
+        public static readonly Color InteractiveHi = InteractiveSelected;
+        public static readonly Color Destructive = Danger;
+        public static readonly Color Text = TextPrimary;
+        public static readonly Color TextDim = TextSecondary;
+        public static readonly Color Disabled = TextDisabled;
 
         public static Color Alpha(Color c, float a) { c.a = a; return c; }
 
-        // In-match screens (deploy now; HUD, tactical map and match lifecycle later): flatter and more muted
-        // than the menu palette above, from Nick's v0.44 wireframe spec. Menu screens keep the palette above.
+        // In-match names used by the deploy screen. Same palette as everything else since v0.45.
         public static class Tactical
         {
-            public static readonly Color Screen = Hex(0x161A1E);
-            public static readonly Color Panel = Hex(0x21242C);
-            public static readonly Color Card = Hex(0x2E343D);
-            public static readonly Color CardUnavailable = Hex(0x232830);
-            public static readonly Color CardSelected = Hex(0x393E4A);
-            public static readonly Color Thumb = Hex(0x464E59);
-            public static readonly Color Text = Hex(0xF2F3F5);
-            public static readonly Color TextSecondary = Hex(0xA1A8B3);
-            public static readonly Color TextDisabled = Hex(0x686E78);
-            public static readonly Color Eagle = Hex(0x5B9AF5);
-            public static readonly Color Raven = Hex(0xE45454);
-            public static readonly Color Neutral = Hex(0xA1A8B3);
-            public static readonly Color Accent = Hex(0xFFAA2F);
-            public static readonly Color OnColor = Hex(0x171A1F);   // letters on markers, text on the accent button
-            public static readonly Color Warning = Hex(0xE6B76A);  // contested points (spec: Warning)
-            public static readonly Color Destructive = Raven;
+            public static readonly Color Screen = Background;
+            public static readonly Color Panel = Surface;
+            public static readonly Color Card = Interactive;
+            public static readonly Color CardUnavailable = InteractiveDisabled;
+            public static readonly Color CardSelected = InteractiveSelected;
+            public static readonly Color Thumb = Thumbnail;
+            public static readonly Color Text = TextPrimary;
+            public static readonly Color TextSecondary = Theme.TextSecondary;
+            public static readonly Color TextDisabled = Theme.TextDisabled;
+            public static readonly Color Eagle = TeamEagle;
+            public static readonly Color Raven = TeamRaven;
+            public static readonly Color Neutral = TeamNeutral;
+            public static readonly Color Accent = Theme.Accent;
+            public static readonly Color OnColor = OnMarker;   // letters on markers, text on the accent button
+            public static readonly Color Warning = Theme.Warning;
+            public static readonly Color Destructive = Danger;
 
             // Muted team colours for the vanilla defaults; a custom team colour is shown as chosen.
             public static Color TeamColor(int team, Color gameColor, Color builtIn)
