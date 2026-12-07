@@ -115,8 +115,10 @@ namespace RavenfieldController
             if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.OnPrimary();
             else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
 
-            if (Screens.DeployActive)
+            if (Screens.DeployActive && !Kit.AnyOpen)
             {
+                // View: loadout presets (v0.50). Not while paused (View opens Settings there).
+                if (pad.Pressed(Btn.Back) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) { PresetsScreen.Show(); return; }
                 GameObject jump = pad.Pressed(Btn.X) ? Screens.DeployLoadoutFocus() : pad.Pressed(Btn.Y) ? Screens.DeploySpawnFocus() : null;
                 if (jump != null) { SetFocus(jump); ScrollIntoView(jump); }
             }
@@ -753,6 +755,7 @@ namespace RavenfieldController
                     // Deploy footer (wireframe): left-aligned under the loadout; Start is on the deploy button itself.
                     items.Add(new KeyValuePair<string, string>("X", "Loadout"));
                     items.Add(new KeyValuePair<string, string>("Y", "Spawn points"));
+                    items.Add(new KeyValuePair<string, string>("View", "Presets"));
                     if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Battle plan"));
                     var b = items[1]; items.RemoveAt(1); items.Add(b);   // B last, as on the wireframe
                     ImguiKit.HintBar(items, Screens.FooterLeft, 48f);

@@ -142,3 +142,18 @@ New releases add their own section here.
 - [ ] Recent tab lists the last picks, newest first.
 - [ ] Mouse: header Search / Pack / Sort controls click; wheel scrolls the grid.
 - [ ] v0.49.1 team editor WEAPONS: same browser; on = green + check with rarity on the card; A on/off, X / right-click rarity; LT/RT (Q/E) categories ALL, ON, PRIMARY, SECONDARY, GEAR; View menu: search, pack, sort, bulk on/off/common, reset, copy; Y switches team and keeps the category; mouse toolbar works.
+
+## v0.50 Saved loadouts
+
+- [ ] Deploy screen: View (keyboard M) or the PRESETS button in the YOUR LOADOUT caption opens LOADOUT PRESETS; the footer shows View Presets. Not while paused.
+- [ ] First open: "+ Save current loadout" and "No presets yet". A on it: name keyboard with a suggested name, Start saves, then the optional menu: all armies / only for this army / this army's default.
+- [ ] Preview pane follows the highlight: slot rows with image, name and state as icon + word (OK, Equipped, Empty, Restricted, Missing, Not saved); large gear shows as LARGE GEAR 4+5; on the save row it shows the current loadout.
+- [ ] The preset that matches the current loadout is green with a check ("In use"); focus on it shows the Accent ring, not the green one.
+- [ ] A / Start / click / APPLY on a compatible preset equips it, closes, and the deploy slots show it; Enter then deploys with it. Grenade and binoculars change too.
+- [ ] A preset with a weapon the army doesn't allow or a removed pack: summary in amber, REVIEW & APPLY; the confirm lists each slot, the reason and what it keeps; "Apply the N available items" keeps those slots; the preset file is unchanged afterwards.
+- [ ] LB/RB (Tab) filter All / Compatible / This army; empty filters explain themselves.
+- [ ] Y Edit: replace with current loadout, rename. X Delete asks first. View / right-click More: rename, duplicate, replace, association, set or clear the army default, delete.
+- [ ] Army default: start a new match with that army; the default goes on at the first deploy screen (toast), or a toast says it has unavailable items.
+- [ ] Last used: reopening the screen focuses the preset applied last for this army.
+- [ ] Files: BepInEx/Reloaded/Loadouts/<name>.txt per preset and _memory.txt; deleting a file in a session leaves the rest working.
+- [ ] Mouse and keyboard: rows click to apply, right-click opens More, Del / F / M / Tab / Enter / Esc work; B / Esc closes back to deploy without opening the pause menu.

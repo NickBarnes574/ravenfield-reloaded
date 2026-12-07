@@ -364,6 +364,13 @@ namespace RavenfieldController
 
             // Column captions: YOUR LOADOUT [X], BATTLEFIELD [LT][RT] Zoom, DEPLOYMENT POINTS [Y].
             loadoutCap = Caption(lo.minimapParent.parent, "YOUR LOADOUT", out loadoutGlyph);
+            // Loadout presets (v0.50): View on the pad, M on the keyboard, or click this.
+            var pc = Make("RF Presets", loadoutCap, false);
+            Place(pc, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-40, 0), new Vector2(128, 32));
+            Kit.MakeCard(pc, Tac.Card).onClick.AddListener(() => PresetsScreen.Show());
+            var pct = Make("Label", pc.transform, false);
+            Place(pct, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+            AddText(pct, deployFont, "PRESETS", TS.SectionLabel, FontStyle.Bold, Tac.Text, TextAnchor.MiddleCenter);
             mapCap = Caption(lo.minimapParent.parent, "BATTLEFIELD", out var noGlyph);
             if (noGlyph != null) Object.Destroy(noGlyph.gameObject);
             spawnCap = Caption(lo.minimapParent.parent, "DEPLOYMENT POINTS", out spawnGlyph);

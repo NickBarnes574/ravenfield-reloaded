@@ -50,6 +50,8 @@ namespace RavenfieldController
             lastMouse = m;
 
             if (pad != null && Kit.AnyOpen && MenuNav.MenuMode && !Typing) InjectKeys(pad);
+            // Deploy screen: M = View (loadout presets), like on Kit screens.
+            else if (pad != null && !Kit.AnyOpen && Screens.DeployActive && MenuNav.MenuMode && !Typing && Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
         }
 
         static bool KeyboardUsed()
