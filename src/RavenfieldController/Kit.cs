@@ -26,7 +26,8 @@ namespace RavenfieldController
         string promptSig = "";
 
         public bool IsOpen => Root != null && Root.activeSelf;
-        protected virtual bool Modal => false;        // dims what's behind instead of covering it
+        protected virtual bool Modal => false;
+        internal bool IsModalScreen => Modal;        // dims what's behind instead of covering it
         protected virtual bool HasFooter => true;
 
         protected abstract void Build();
@@ -173,7 +174,7 @@ namespace RavenfieldController
         // Game menu pieces with their own sorting canvas (e.g. the main menu's BACK button) would draw over
         // our screens, so they're switched off while one is open.
         static readonly List<Canvas> hiddenOverlays = new List<Canvas>();
-        static void HideGameOverlays(bool hide)
+        internal static void HideGameOverlays(bool hide)
         {
             if (!hide) { foreach (var c in hiddenOverlays) if (c != null) c.enabled = true; hiddenOverlays.Clear(); return; }
             if (hiddenOverlays.Count > 0 || MainMenu.instance == null) return;
@@ -189,11 +190,19 @@ namespace RavenfieldController
 
         static void StartIntro(KitScreen s)
         {
-            var g = s.Root.GetComponent<CanvasGroup>() ?? s.Root.AddComponent<CanvasGroup>();
+            var g = FadeGroup(s);
             if (!Animations) { g.alpha = 1f; SetRise(s, 0f); intros.Remove(s); return; }
             g.alpha = 0f;
             SetRise(s, IntroRise);
             intros[s] = Time.unscaledTime;
+        }
+
+        // Opaque screens keep their backdrop solid (fading it would show the game's menu behind);
+        // only their body fades. Modal popups fade whole, over our own screen.
+        static CanvasGroup FadeGroup(KitScreen s)
+        {
+            var go = s.IsModalScreen || s.Body == null ? s.Root : s.Body.gameObject;
+            return go.GetComponent<CanvasGroup>() ?? go.AddComponent<CanvasGroup>();
         }
 
         static readonly Dictionary<KitScreen, float> bodyY = new Dictionary<KitScreen, float>();
@@ -215,8 +224,7 @@ namespace RavenfieldController
                 float e = 1f - (1f - t) * (1f - t);
                 if (s.Root != null)
                 {
-                    var g = s.Root.GetComponent<CanvasGroup>();
-                    if (g != null) g.alpha = e;
+                    FadeGroup(s).alpha = e;
                     SetRise(s, IntroRise * (1f - e));
                 }
                 if (t >= 1f) intros.Remove(s);
@@ -227,7 +235,7 @@ namespace RavenfieldController
         {
             TickIntros();
             var top = Top;
-            HideGameOverlays(top != null);
+            HideGameOverlays(top != null || Frontend.CoverOn);
             if (top == null) return;
             foreach (var s in stack.ToArray()) if (s.IsOpen) { try { s.Tick(); } catch (Exception e) { Plugin.Log.LogWarning("Kit " + s.GetType().Name + ": " + e); } }
             top = Top;

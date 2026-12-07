@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.34.0";
+        public const string Version = "0.34.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -511,6 +511,7 @@ namespace RavenfieldController
         void LateUpdate()
         {
             if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; preCullHooked = true; }
+            try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
             try { Extras.UpdateVehicleCamera(); }
             catch (Exception e) { Logger.LogWarning("Vehicle camera error: " + e.Message); }
         }

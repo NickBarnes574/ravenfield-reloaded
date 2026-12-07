@@ -65,6 +65,48 @@ namespace RavenfieldController
                 (Last ?? HomeTab.Instance).Open();
         }
 
+        // ---------- cover: our background over the game's menu between screens ----------
+        // Routing closes our screens in one frame and the next screen opens a frame (or, for Instant
+        // Action, half a second) later; without this the game's own menu shows in between.
+        static GameObject cover;
+        static Text coverText;
+        static float hubWaitUntil;
+        internal static bool CoverOn;
+
+        public static void LateTick()
+        {
+            bool on = false;
+            string text = "";
+            var menu = MainMenu.instance;
+            if (menu != null && Enabled && menu.isActiveAndEnabled && !Plugin.SettingsOpen)
+            {
+                int page = Page(menu);
+                bool loaded = ModManager.instance != null && ModManager.instance.contentHasFinishedLoading;
+                if (!Kit.AnyOpen)
+                {
+                    if (loaded && (page == 0 || page == 1 || page == 2)) on = true;
+                    else if (page == 3 && pending != null) { on = true; text = "STARTING"; }
+                    else if (page == 3 && Time.unscaledTime < hubWaitUntil) on = true;
+                    else if (page == 5 && !Options.IsOpen()) on = true;
+                }
+            }
+            if (on && cover == null)
+            {
+                cover = Kit.MakeCanvas("RF Cover", 19);
+                var bg = Kit.Child("Backdrop", cover.transform);
+                Kit.Fill(bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                Kit.Img(bg, Kit.Bg, false).raycastTarget = true;
+                coverText = Kit.Label(cover.transform, "", 22, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            }
+            if (cover != null)
+            {
+                if (cover.activeSelf != on) cover.SetActive(on);
+                if (on) coverText.text = text;
+            }
+            if (on && !CoverOn) Kit.HideGameOverlays(true);
+            CoverOn = on;
+        }
+
         // ---------- routes ----------
         public static void Go(int page)
         {
@@ -79,6 +121,7 @@ namespace RavenfieldController
         {
             MatchScreen.ReopenTab = tab;
             MatchScreen.PendingMap = map;
+            hubWaitUntil = Time.unscaledTime + 2f;
             Go(3);
         }
 
@@ -92,7 +135,7 @@ namespace RavenfieldController
 
         public static void QuickPlay()
         {
-            if (MatchScreen.HasLast) { Kit.CloseAll(); RavenfieldController.QuickPlay.Go(); }
+            if (MatchScreen.HasLast) RunInInstantAction(() => { MatchScreen.EnsureLoaded(); MatchScreen.StartMatch(); });
             else OpenHub(null);
         }
 
