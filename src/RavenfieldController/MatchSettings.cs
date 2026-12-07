@@ -47,8 +47,67 @@ namespace RavenfieldController
             if (o.Night.HasValue) r.Night = o.Night;
             if (o.Flags.HasValue) r.Flags = o.Flags;
             if (o.Preset != null) r.Preset = o.Preset;
-            if (o.Fields.Count > 0) { r.FieldsMode = o.FieldsMode; r.Fields = new Dictionary<string, string>(o.Fields); }
+            if (o.Fields.Count > 0)
+            {
+                // Same mode: layer key by key. Different mode: the base's fields don't apply any more.
+                if (r.FieldsMode != null && string.Equals(r.FieldsMode, o.FieldsMode, StringComparison.OrdinalIgnoreCase))
+                    foreach (var kv in o.Fields) r.Fields[kv.Key] = kv.Value;
+                else { r.FieldsMode = o.FieldsMode; r.Fields = new Dictionary<string, string>(o.Fields); }
+            }
             return r;
+        }
+
+        // Only what "full" sets differently from "b" (both effective settings).
+        public static MatchSettings Diff(MatchSettings b, MatchSettings full)
+        {
+            b = b ?? new MatchSettings();
+            var d = new MatchSettings();
+            if (full.Mode != null && full.Mode != b.Mode) d.Mode = full.Mode;
+            if (full.Length.HasValue && full.Length != b.Length) d.Length = full.Length;
+            if (full.Team.HasValue && full.Team != b.Team) d.Team = full.Team;
+            if (full.Bots0.HasValue && full.Bots0 != b.Bots0) d.Bots0 = full.Bots0;
+            if (full.Bots1.HasValue && full.Bots1 != b.Bots1) d.Bots1 = full.Bots1;
+            if (full.Respawn.HasValue && full.Respawn != b.Respawn) d.Respawn = full.Respawn;
+            if (full.Night.HasValue && full.Night != b.Night) d.Night = full.Night;
+            if (full.Flags.HasValue && full.Flags != b.Flags) d.Flags = full.Flags;
+            if (full.FieldsMode != null)
+            {
+                bool same = string.Equals(full.FieldsMode, b.FieldsMode, StringComparison.OrdinalIgnoreCase);
+                foreach (var kv in full.Fields)
+                    if (!same || !b.Fields.TryGetValue(kv.Key, out var v) || v != kv.Value) d.Fields[kv.Key] = kv.Value;
+                if (d.Fields.Count > 0) d.FieldsMode = full.FieldsMode;
+            }
+            return d;
+        }
+
+        // Forget every setting (in place, so screens holding this object see it).
+        public void Clear()
+        {
+            Mode = null; Length = Team = Bots0 = Bots1 = null; Respawn = null; Night = Flags = null; Preset = null;
+            FieldsMode = null; Fields.Clear();
+        }
+
+        // Copy every setting from o (in place).
+        public void CopyFrom(MatchSettings o)
+        {
+            Mode = o.Mode; Length = o.Length; Team = o.Team; Bots0 = o.Bots0; Bots1 = o.Bots1; Respawn = o.Respawn;
+            Night = o.Night; Flags = o.Flags; Preset = o.Preset; FieldsMode = o.FieldsMode; Fields = new Dictionary<string, string>(o.Fields);
+        }
+
+        // A short line naming what this layer sets, e.g. "Battle · Night · 40/40 bots · 2 mode settings".
+        public string Summary(int max = 4)
+        {
+            var parts = new List<string>();
+            if (Mode != null) parts.Add(Mode);
+            if (Night.HasValue) parts.Add(Night.Value ? "Night" : "Day");
+            if (Bots0.HasValue || Bots1.HasValue) parts.Add((Bots0.HasValue ? Bots0.Value.ToString() : "auto") + "/" + (Bots1.HasValue ? Bots1.Value.ToString() : "auto") + " bots");
+            if (Respawn.HasValue) parts.Add(Mathf.RoundToInt(Respawn.Value) + " s respawn");
+            if (Team.HasValue) { try { parts.Add(Team.Value < 0 ? "Spectate" : GameManager.instance.GetTeamName(Team.Value)); } catch { } }
+            if (Length.HasValue) parts.Add("length set");
+            if (Flags.HasValue) parts.Add(Flags.Value ? "flags on" : "flags off");
+            if (Fields.Count > 0) parts.Add(Fields.Count + (Fields.Count == 1 ? " mode setting" : " mode settings"));
+            if (parts.Count > max) { int more = parts.Count - (max - 1); parts = parts.Take(max - 1).ToList(); parts.Add("+" + more + " more"); }
+            return string.Join("  ·  ", parts.ToArray());
         }
 
         public int OverrideCount =>

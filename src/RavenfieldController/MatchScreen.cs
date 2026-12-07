@@ -26,7 +26,8 @@ namespace RavenfieldController
         public Action<int> Change;      // left/right (and mouse clicks)
         public Action Activate;         // A (pickers); defaults to Change(+1)
         public Action Reset;            // X
-        public bool Overridden;         // drawn in accent (used by map list entries later)
+        public Func<bool> IsOverridden; // set in this layer (map list defaults / entries), not inherited
+        public bool Overridden => IsOverridden != null && IsOverridden();
     }
 
     internal class MatchScreen : KitScreen
@@ -161,7 +162,8 @@ namespace RavenfieldController
         GameObject mapCard;
         RectTransform recentRow;
         KitList rows;
-        readonly List<SettingDef> defs = new List<SettingDef>();
+        SettingsPanel panel;
+        List<SettingDef> defs => panel.Defs;
         int heldSteps; float lastChange;
 
         protected override void Build()
@@ -193,7 +195,8 @@ namespace RavenfieldController
             var rightCol = Kit.Child("Settings", Body);
             Kit.Fill(rightCol, new Vector2(0, 0), new Vector2(1, 1), new Vector2(800, 0), Vector2.zero);
             Kit.Label(rightCol.transform, "MATCH SETTINGS", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
-            rows = new KitList(rightCol.transform, "Rows", 6, CreateRow, (go, i) => BindRow(go, defs[i]));
+            panel = new SettingsPanel(rightCol.transform);
+            rows = panel.Rows;
             Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
 
             Kit.Button(ActionRow, "ADD TO MAP LIST", Kit.Style.Secondary, AddToMapList, 260);
@@ -238,48 +241,12 @@ namespace RavenfieldController
         }
 
         // ---------- rows ----------
-        GameObject CreateRow(RectTransform parent)
-        {
-            var go = Kit.Child("RF Setting", parent);
-            go.AddComponent<LayoutElement>().preferredHeight = 58;
-            var b = Kit.MakeCard(go, Kit.Card);
-            Kit.Label(go.transform, "", 21, FontStyle.Normal, new Color(0.85f, 0.87f, 0.9f), TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-380, 0)).name = "Label";
-            Kit.Label(go.transform, "", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-420, 0), new Vector2(-22, 0)).name = "Value";
-            b.onClick.AddListener(() => { var d = DefOf(go); if (d == null) return; if (d.Activate != null) d.Activate(); else if (d.Change != null) { d.Change(1); rows.Refresh(); } });
-            go.AddComponent<KitRightClick>().action = () => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(-1); rows.Refresh(); } };
-            return go;
-        }
-
         int lastRow;
-        SettingDef DefOf(GameObject go) { int i = rows.IndexOf(go); return i >= 0 ? defs[i] : null; }
-
-        void BindRow(GameObject go, SettingDef d)
-        {
-            var label = go.transform.Find("Label").GetComponent<Text>();
-            var value = go.transform.Find("Value").GetComponent<Text>();
-            var img = go.GetComponent<Image>();
-            var b = go.GetComponent<Button>();
-            go.GetComponent<LayoutElement>().preferredHeight = d.Header ? 52 : 58;
-            if (d.Header)
-            {
-                label.text = d.Label; label.fontSize = 17; label.fontStyle = FontStyle.Bold; label.color = Kit.Dim; label.alignment = TextAnchor.LowerLeft;
-                value.text = ""; img.color = new Color(0, 0, 0, 0); b.interactable = false;
-                return;
-            }
-            b.interactable = true; img.color = Kit.Card;
-            label.text = d.Label; label.fontSize = 21; label.fontStyle = FontStyle.Normal; label.color = new Color(0.85f, 0.87f, 0.9f); label.alignment = TextAnchor.MiddleLeft;
-            string v = d.Value != null ? d.Value() : "";
-            value.text = d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
-            value.color = d.Overridden ? Kit.Accent : Color.white;
-        }
+        SettingDef DefOf(GameObject go) => panel.DefOf(go);
 
         void Rebuild()
         {
-            var focusLabel = DefOf(MenuNav.CurrentFocus)?.Label;
-            defs.Clear();
-            defs.AddRange(MakeDefs(Current, () => Lookup.Map(CurrentMap), () => { rows.Refresh(); }, () => Rebuild(), "Match"));
-            rows.SetCount(defs.Count);
-            if (focusLabel != null) { int i = defs.FindIndex(d => d.Label == focusLabel); if (i >= 0) MenuNav.RequestFocus(rows.Row(i)); }
+            panel.Set(MakeDefs(Current, () => Lookup.Map(CurrentMap), () => { rows.Refresh(); }, () => Rebuild(), "Match"));
         }
 
         static string[] LengthLabels()
@@ -292,11 +259,14 @@ namespace RavenfieldController
 
         static int Wrap(int v, int n) => ((v % n) + n) % n;
 
-        // Setting rows for a MatchSettings. Reused by the map list entry editor later.
-        public static List<SettingDef> MakeDefs(MatchSettings s, Func<MapEntryData> map, Action refresh, Action rebuild, string context)
+        // Setting rows for a MatchSettings layer. b = what this layer inherits (null on the Match tab):
+        // unset values show the inherited one, set values are marked as overrides and X puts them back.
+        public static List<SettingDef> MakeDefs(MatchSettings s, Func<MapEntryData> map, Action refresh, Action rebuild, string context, MatchSettings b = null)
         {
             var list = new List<SettingDef>();
-            var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
+            var bb = b ?? new MatchSettings();
+            bool layered = b != null;
+            var mode = Lookup.Mode(s.Mode ?? bb.Mode) ?? GameManager.GetDefaultGameMode();
             var cfg = mode.configuration;
             bool scripted = map() != null && map().metaData.hasBuiltInGameMode;
 
@@ -304,38 +274,48 @@ namespace RavenfieldController
             {
                 Label = "Game mode",
                 Value = () => scripted ? "Map's own mode" : mode.name,
-                Activate = scripted ? (Action)(() => Toast.Show("This map uses its own game mode")) : () => ModePicker.Show("For: " + context, s.Mode, m =>
+                IsOverridden = () => layered && s.Mode != null && !scripted,
+                Activate = scripted ? (Action)(() => Toast.Show("This map uses its own game mode")) : () => ModePicker.Show("For: " + context, mode.name, m =>
                 {
                     s.Mode = m.name;
                     if (s.FieldsMode != null && s.FieldsMode != m.name) { s.Fields.Clear(); s.FieldsMode = null; }
                     rebuild();
                 }),
+                Reset = layered ? (Action)(() => { s.Mode = null; if (s.FieldsMode != null && s.FieldsMode != bb.Mode) { s.Fields.Clear(); s.FieldsMode = null; } rebuild(); }) : null,
             });
             if (cfg == null || cfg.showGameLengthConfig)
             {
                 var labels = LengthLabels();
-                list.Add(new SettingDef { Label = "Game length", Value = () => labels[Mathf.Clamp(s.Length ?? 1, 0, labels.Length - 1)], Change = d => s.Length = Wrap((s.Length ?? 1) + d, labels.Length), Reset = () => s.Length = null });
+                Func<int> cur = () => s.Length ?? bb.Length ?? 1;
+                list.Add(new SettingDef { Label = "Game length", Value = () => labels[Mathf.Clamp(cur(), 0, labels.Length - 1)], IsOverridden = () => layered && s.Length.HasValue, Change = d => s.Length = Wrap(cur() + d, labels.Length), Reset = () => s.Length = null });
             }
-            list.Add(new SettingDef
             {
-                Label = "Player team",
-                Value = () => { int t = s.Team ?? 0; return t < 0 ? "Spectate" : GameManager.instance.GetTeamName(t); },
-                Change = d => { int t = s.Team ?? 0; int idx = t < 0 ? 2 : t; idx = Wrap(idx + d, 3); s.Team = idx == 2 ? -1 : idx; },
-                Reset = () => s.Team = null,
-            });
+                Func<int> cur = () => s.Team ?? bb.Team ?? 0;
+                list.Add(new SettingDef
+                {
+                    Label = "Player team",
+                    Value = () => { int t = cur(); return t < 0 ? "Spectate" : GameManager.instance.GetTeamName(t); },
+                    IsOverridden = () => layered && s.Team.HasValue,
+                    Change = d => { int t = cur(); int idx = t < 0 ? 2 : t; idx = Wrap(idx + d, 3); s.Team = idx == 2 ? -1 : idx; },
+                    Reset = () => s.Team = null,
+                });
+            }
             if (cfg == null || cfg.showBotCountConfig)
             {
                 for (int team = 0; team < 2; team++)
                 {
                     int tm = team;
                     Func<int> suggested = () => map() != null ? map().metaData.suggestedBots / 2 : 15;
+                    Func<int?> own = () => tm == 0 ? s.Bots0 : s.Bots1;
+                    Func<int?> eff = () => own() ?? (tm == 0 ? bb.Bots0 : bb.Bots1);
                     list.Add(new SettingDef
                     {
                         Label = "Bots: " + GameManager.instance.GetTeamName(tm),
-                        Value = () => { int? v = tm == 0 ? s.Bots0 : s.Bots1; return v.HasValue ? v.Value.ToString() : "Auto (" + suggested() + ")"; },
+                        Value = () => { int? v = eff(); return v.HasValue ? v.Value.ToString() : "Auto (" + suggested() + ")"; },
+                        IsOverridden = () => layered && own().HasValue,
                         Change = d =>
                         {
-                            int v = (tm == 0 ? s.Bots0 : s.Bots1) ?? suggested();
+                            int v = eff() ?? suggested();
                             v = Mathf.Clamp(v + d * Instance.Step(), 0, 250);
                             if (tm == 0) s.Bots0 = v; else s.Bots1 = v;
                         },
@@ -344,11 +324,20 @@ namespace RavenfieldController
                 }
             }
             if (cfg == null || cfg.showRespawnTimeConfig)
-                list.Add(new SettingDef { Label = "Respawn time", Value = () => Mathf.RoundToInt(s.Respawn ?? 5f) + " s", Change = d => s.Respawn = Mathf.Clamp(Mathf.RoundToInt(s.Respawn ?? 5f) + d * Instance.Step(), 1, 120), Reset = () => s.Respawn = null });
+            {
+                Func<int> cur = () => Mathf.RoundToInt(s.Respawn ?? bb.Respawn ?? 5f);
+                list.Add(new SettingDef { Label = "Respawn time", Value = () => cur() + " s", IsOverridden = () => layered && s.Respawn.HasValue, Change = d => s.Respawn = Mathf.Clamp(cur() + d * Instance.Step(), 1, 120), Reset = () => s.Respawn = null });
+            }
             bool haunted = mode.name.Equals("haunted", StringComparison.InvariantCultureIgnoreCase);
-            list.Add(new SettingDef { Label = "Time of day", Value = () => haunted ? "Night (always)" : (s.Night ?? false) ? "Night" : "Day", Change = haunted ? (Action<int>)null : d => s.Night = !(s.Night ?? false), Reset = () => s.Night = null });
+            {
+                Func<bool> cur = () => s.Night ?? bb.Night ?? false;
+                list.Add(new SettingDef { Label = "Time of day", Value = () => haunted ? "Night (always)" : cur() ? "Night" : "Day", IsOverridden = () => layered && s.Night.HasValue && !haunted, Change = haunted ? (Action<int>)null : d => s.Night = !cur(), Reset = () => s.Night = null });
+            }
             if (mode.canConfigureFlags)
-                list.Add(new SettingDef { Label = "Configure flags", Value = () => (s.Flags ?? false) ? "On" : "Off", Change = d => s.Flags = !(s.Flags ?? false), Reset = () => s.Flags = null });
+            {
+                Func<bool> cur = () => s.Flags ?? bb.Flags ?? false;
+                list.Add(new SettingDef { Label = "Configure flags", Value = () => cur() ? "On" : "Off", IsOverridden = () => layered && s.Flags.HasValue, Change = d => s.Flags = !cur(), Reset = () => s.Flags = null });
+            }
             if (context == "Match")
                 list.Add(new SettingDef
                 {
@@ -370,54 +359,62 @@ namespace RavenfieldController
                 add(cfg.integers); add(cfg.floats); add(cfg.ranges); add(cfg.bools); add(cfg.dropdowns);
                 fields = fields.OrderBy(f => f.orderPriority).ToList();
                 if (fields.Count > 0) list.Add(new SettingDef { Label = mode.name.ToUpperInvariant() + " SETTINGS", Header = true });
-                foreach (var f in fields) { var d = FieldDef(s, mode, f); if (d != null) list.Add(d); }
+                foreach (var f in fields) { var d = FieldDef(s, bb, layered, mode, f); if (d != null) list.Add(d); }
             }
             return list;
         }
 
-        static SettingDef FieldDef(MatchSettings s, GameModeInfo mode, SortableConfigurationField f)
+        static SettingDef FieldDef(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, SortableConfigurationField f)
         {
-            Func<string, string> get = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
             Action<string, string> set = (key, v) =>
             {
                 if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
                 if (v == null) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
             };
+            SettingDef d = null;
+            string k = null;
             if (f is IntegerConfigurationField fi)
             {
-                string key = "i:" + f.id;
+                string key = k = "i:" + f.id;
                 Func<int> cur = () => int.TryParse(get(key), NumberStyles.Integer, Inv, out int v) ? v : fi.value;
-                return new SettingDef { Label = f.displayName, Value = () => cur().ToString(), Change = d => set(key, Mathf.Max(0, cur() + d * Instance.Step()).ToString(Inv)), Reset = () => set(key, null) };
+                d = new SettingDef { Label = f.displayName, Value = () => cur().ToString(), Change = x => set(key, Mathf.Max(0, cur() + x * Instance.Step()).ToString(Inv)) };
             }
-            if (f is FloatConfigurationField ff)
+            else if (f is FloatConfigurationField ff)
             {
-                string key = "f:" + f.id;
+                string key = k = "f:" + f.id;
                 Func<float> cur = () => float.TryParse(get(key), NumberStyles.Float, Inv, out float v) ? v : ff.value;
                 float step = Mathf.Abs(ff.value) >= 10f ? 1f : 0.1f;
-                return new SettingDef { Label = f.displayName, Value = () => cur().ToString("0.##", Inv), Change = d => set(key, Mathf.Max(0f, cur() + d * step * Instance.Step()).ToString(Inv)), Reset = () => set(key, null) };
+                d = new SettingDef { Label = f.displayName, Value = () => cur().ToString("0.##", Inv), Change = x => set(key, Mathf.Max(0f, cur() + x * step * Instance.Step()).ToString(Inv)) };
             }
-            if (f is RangeConfigurationField fr && fr.value != null)
+            else if (f is RangeConfigurationField fr && fr.value != null)
             {
-                string key = "r:" + f.id;
+                string key = k = "r:" + f.id;
                 var data = fr.value;
                 Func<float> cur = () => float.TryParse(get(key), NumberStyles.Float, Inv, out float v) ? v : data.value;
                 float step = data.wholeNumbers ? 1f : Mathf.Max(0.01f, (data.max - data.min) / 20f);
-                return new SettingDef { Label = f.displayName, Value = () => data.wholeNumbers ? Mathf.RoundToInt(cur()).ToString() : cur().ToString("0.##", Inv), Change = d => set(key, Mathf.Clamp(cur() + d * step, data.min, data.max).ToString(Inv)), Reset = () => set(key, null) };
+                d = new SettingDef { Label = f.displayName, Value = () => data.wholeNumbers ? Mathf.RoundToInt(cur()).ToString() : cur().ToString("0.##", Inv), Change = x => set(key, Mathf.Clamp(cur() + x * step, data.min, data.max).ToString(Inv)) };
             }
-            if (f is BoolConfigurationField fb)
+            else if (f is BoolConfigurationField fb)
             {
-                string key = "b:" + f.id;
+                string key = k = "b:" + f.id;
                 Func<bool> cur = () => { var v = get(key); return v != null ? v == "1" : fb.value; };
-                return new SettingDef { Label = f.displayName, Value = () => cur() ? "On" : "Off", Change = d => set(key, cur() ? "0" : "1"), Reset = () => set(key, null) };
+                d = new SettingDef { Label = f.displayName, Value = () => cur() ? "On" : "Off", Change = x => set(key, cur() ? "0" : "1") };
             }
-            if (f is DropdownConfigurationField fd && fd.value != null && fd.value.labels != null && fd.value.labels.Length > 0)
+            else if (f is DropdownConfigurationField fd && fd.value != null && fd.value.labels != null && fd.value.labels.Length > 0)
             {
-                string key = "d:" + f.id;
+                string key = k = "d:" + f.id;
                 var labels = fd.value.labels;
                 Func<int> cur = () => int.TryParse(get(key), NumberStyles.Integer, Inv, out int v) ? v : fd.value.index;
-                return new SettingDef { Label = f.displayName, Value = () => labels[Mathf.Clamp(cur(), 0, labels.Length - 1)], Change = d => set(key, Wrap(cur() + d, labels.Length).ToString(Inv)), Reset = () => set(key, null) };
+                d = new SettingDef { Label = f.displayName, Value = () => labels[Mathf.Clamp(cur(), 0, labels.Length - 1)], Change = x => set(key, Wrap(cur() + x, labels.Length).ToString(Inv)) };
             }
-            return null;
+            if (d == null) return null;
+            string kk = k;
+            d.Reset = () => set(kk, null);
+            d.IsOverridden = () => layered && own(kk) != null;
+            return d;
         }
 
         // Held direction speeds number changes up: 1, then 5, then 10 per step.
@@ -447,7 +444,10 @@ namespace RavenfieldController
             var items = new List<KeyValuePair<string, Action>>();
             Action<MapList> add = l =>
             {
-                var o = Current.Clone(); o.Preset = null;
+                // Only what differs from the list's own defaults, plus the mode, so the map keeps following
+                // the list for everything else.
+                var o = MatchSettings.Diff(MatchSettings.Merge(Current, l.Defaults), Current);
+                o.Mode = Current.Mode; o.Preset = null;
                 l.Entries.Add(new MapListEntry { Map = CurrentMap, Over = o });
                 MapLists.Save(l, lists);
                 Toast.Show("Added " + Lookup.MapName(CurrentMap) + " to " + l.Name);

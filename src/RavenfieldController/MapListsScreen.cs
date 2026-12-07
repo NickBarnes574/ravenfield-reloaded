@@ -19,6 +19,8 @@ namespace RavenfieldController
         KitList left, right;
         Text listName, listMeta, emptyHint;
         Button autoBtn;
+        GameObject defaultsRow;
+        Text defaultsSub, defaultsInfo;
         int grabbed = -1;
         MapListEntry undoEntry; int undoIndex; float undoUntil;
         readonly Queue<KeyValuePair<Image, string>> thumbs = new Queue<KeyValuePair<Image, string>>();
@@ -53,6 +55,17 @@ namespace RavenfieldController
             mb.onClick.AddListener(AddMaps);
             Kit.Label(more.transform, "+  Add maps", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             right.Trailer = more;
+            // List defaults: one row above the maps.
+            defaultsRow = Kit.Child("RF List Defaults", right.Content);
+            defaultsRow.AddComponent<LayoutElement>().preferredHeight = 74;
+            var db = Kit.MakeCard(defaultsRow, new Color(1, 1, 1, 0.06f));
+            db.onClick.AddListener(() => { if (grabbed < 0) EntryEditor.Show(cur, null, Changed); });
+            defaultsRow.AddComponent<KitRightClick>().action = () => ListActions(cur);
+            Kit.Label(defaultsRow.transform, "⚙", 26, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 0), new Vector2(60, 0));
+            Kit.Label(defaultsRow.transform, "LIST DEFAULTS", 20, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.5f, 1), new Vector2(74, 0), new Vector2(0, -6));
+            defaultsSub = Kit.Label(defaultsRow.transform, "", 17, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(74, 6), new Vector2(-24, -2));
+            defaultsInfo = Kit.Label(defaultsRow.transform, "", 17, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleRight, new Vector2(0.5f, 0.5f), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, -4));
+            right.Leader = defaultsRow;
             emptyHint = Kit.Label(rcol.transform, "This list is empty. Add some maps to get started.", 20, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleCenter,
                 new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 40), new Vector2(0, 100));
 
@@ -73,7 +86,7 @@ namespace RavenfieldController
 
         public override void OnShown()
         {
-            SubText.text = MatchScreen.Enabled ? "Maps play in order. Each map uses your MATCH settings unless you change it here." : "Maps play in order. Each map uses your Instant Action settings unless you change it here.";
+            SubText.text = MatchScreen.Enabled ? "Maps use the list defaults (which start from your MATCH settings). Open a map to change just that map." : "Maps play in order. Each map uses your Instant Action settings unless you change it here.";
             BuildTabs();
             lists = MapLists.LoadAll();
             cur = lists.FirstOrDefault(l => l.Name == MapLists.LastList) ?? lists.FirstOrDefault();
@@ -123,7 +136,7 @@ namespace RavenfieldController
             Kit.Label(go.transform, "", 23, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.6f, 1), new Vector2(214, 0), new Vector2(0, -8)).name = "Map";
             Kit.Label(go.transform, "", 18, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(0.6f, 0.5f), new Vector2(214, 8), new Vector2(0, -2)).name = "Mode";
             Kit.Label(go.transform, "", 17, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleRight, new Vector2(0.6f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, 0)).name = "Info";
-            b.onClick.AddListener(() => { int i = right.IndexOf(go); if (i < 0) return; if (grabbed >= 0) { Drop(); return; } ChangeMode(i); });
+            b.onClick.AddListener(() => { int i = right.IndexOf(go); if (i < 0) return; if (grabbed >= 0) { Drop(); return; } EntryEditor.Show(cur, cur.Entries[i], Changed); });
             go.AddComponent<KitRightClick>().action = () => { int i = right.IndexOf(go); if (i >= 0) EntryActions(i); };
             return go;
         }
@@ -137,10 +150,13 @@ namespace RavenfieldController
             name.text = Lookup.MapName(e.Map);
             name.color = map != null ? Color.white : new Color(1f, 0.5f, 0.45f);
             bool scripted = map != null && map.metaData.hasBuiltInGameMode;
-            go.transform.Find("Mode").GetComponent<Text>().text = scripted ? "Map's own mode (scripted)" : (e.Over.Mode ?? "Instant Action mode");
+            var eff = MapLists.Effective(cur, e, EntryEditor.Root());
+            var modeText = go.transform.Find("Mode").GetComponent<Text>();
+            modeText.supportRichText = true;
+            modeText.text = scripted ? "Map's own mode (scripted)" : (eff.Mode ?? (GameManager.GetDefaultGameMode()?.name ?? "")) + ((eff.Night ?? false) ? "  ·  Night" : "");
             int n = e.Over.OverrideCount;
             var info = go.transform.Find("Info").GetComponent<Text>();
-            info.text = i == grabbed ? "MOVING  ·  ↑ ↓ then A" : map == null ? "Not installed" : n == 0 ? "Uses defaults" : n == 1 && e.Over.Mode != null ? "Mode set" : n + " changes";
+            info.text = i == grabbed ? "MOVING  ·  ↑ ↓ then A" : map == null ? "Not installed" : n == 0 ? "List defaults" : "● " + e.Over.Summary(3);
             info.color = i == grabbed ? Color.white : n > 0 ? Kit.Accent : Kit.Dim;
             go.GetComponent<Image>().color = i == grabbed ? Kit.Grab : Kit.Card;
             var thumb = go.transform.Find("Thumb/Pic").GetComponent<Image>();
@@ -182,7 +198,14 @@ namespace RavenfieldController
         {
             listName.text = cur.Name;
             int n = cur.Entries.Count;
-            listMeta.text = n == 0 ? "" : n + (n == 1 ? " map" : " maps") + "  ·  auto-advance " + (MapLists.AutoAdvance ? "on" : "off");
+            listMeta.text = Meta();
+            if (defaultsSub != null)
+            {
+                int dn = cur.Defaults.OverrideCount;
+                defaultsSub.text = dn == 0 ? "Uses your MATCH settings" : "● " + cur.Defaults.Summary(4);
+                defaultsSub.color = dn == 0 ? Kit.Muted : Kit.Accent;
+                defaultsInfo.text = (cur.Shuffle ? "Shuffled" : "In order") + (cur.Repeat ? "  ·  Repeat" : "");
+            }
             emptyHint.gameObject.SetActive(n == 0);
             UpdateFooter();
         }
@@ -192,8 +215,14 @@ namespace RavenfieldController
             if (autoBtn == null) return;
             autoBtn.GetComponentInChildren<Text>().text = MapLists.AutoAdvance ? "AUTO-ADVANCE: ON" : "AUTO-ADVANCE: OFF";
             autoBtn.GetComponent<Image>().color = MapLists.AutoAdvance ? Kit.Grab : new Color(0.17f, 0.19f, 0.23f, 1f);
-            if (cur != null && cur.Entries.Count > 0)
-                listMeta.text = cur.Entries.Count + (cur.Entries.Count == 1 ? " map" : " maps") + "  ·  auto-advance " + (MapLists.AutoAdvance ? "on" : "off");
+            if (cur != null) listMeta.text = Meta();
+        }
+
+        string Meta()
+        {
+            int n = cur.Entries.Count;
+            if (n == 0) return "";
+            return n + (n == 1 ? " map" : " maps") + (cur.Shuffle ? "  ·  shuffled" : "") + (cur.Repeat ? "  ·  repeat" : "") + "  ·  auto-advance " + (MapLists.AutoAdvance ? "on" : "off");
         }
 
         void Changed()
@@ -220,8 +249,7 @@ namespace RavenfieldController
         {
             MapBrowser.Show("ADD MAPS", "To: " + cur.Name, true, maps =>
             {
-                string mode = DefaultMode();
-                foreach (var m in maps) cur.Entries.Add(new MapListEntry { Map = m.sceneName, Over = new MatchSettings { Mode = mode } });
+                foreach (var m in maps) cur.Entries.Add(new MapListEntry { Map = m.sceneName });
                 Changed();
                 right.Focus(cur.Entries.Count - 1);
                 Toast.Show(maps.Count == 1 ? "Added " + Lookup.MapName(maps[0]) : "Added " + maps.Count + " maps");
@@ -233,7 +261,7 @@ namespace RavenfieldController
             var e = cur.Entries[i];
             if (Lookup.Scripted(e.Map)) { Toast.Show(Lookup.MapName(e.Map) + " uses its own game mode"); return; }
             var row = right.Row(i);
-            ModePicker.Show("For: " + Lookup.MapName(e.Map) + "  ·  " + cur.Name, e.Over.Mode ?? DefaultMode(), mode =>
+            ModePicker.Show("For: " + Lookup.MapName(e.Map) + "  ·  " + cur.Name, MapLists.Effective(cur, e, EntryEditor.Root()).Mode ?? DefaultMode(), mode =>
             {
                 e.Over.Mode = mode.name;
                 if (e.Over.FieldsMode != null && e.Over.FieldsMode != mode.name) { e.Over.Fields.Clear(); e.Over.FieldsMode = null; }
@@ -288,12 +316,21 @@ namespace RavenfieldController
         {
             var e = cur.Entries[i];
             var items = new List<KeyValuePair<string, Action>>();
+            items.Add(new KeyValuePair<string, Action>("Edit settings", () => EntryEditor.Show(cur, e, Changed)));
             if (!Lookup.Scripted(e.Map)) items.Add(new KeyValuePair<string, Action>("Change game mode", () => ChangeMode(i)));
             items.Add(new KeyValuePair<string, Action>("Move", () => { Grab(i); right.Focus(i); }));
             if (i > 0) items.Add(new KeyValuePair<string, Action>("Move to top", () => Move(i, 0)));
             if (i < cur.Entries.Count - 1) items.Add(new KeyValuePair<string, Action>("Move to bottom", () => Move(i, cur.Entries.Count - 1)));
             items.Add(new KeyValuePair<string, Action>("Duplicate", () => Duplicate(i)));
-            if (e.Over.OverrideCount > 0) items.Add(new KeyValuePair<string, Action>("Use Instant Action settings", () => { e.Over = new MatchSettings(); Changed(); right.Focus(i); }));
+            if (e.Over.OverrideCount > 0)
+            {
+                items.Add(new KeyValuePair<string, Action>("Apply its changes to every map", () =>
+                {
+                    foreach (var o in cur.Entries) if (o != e) o.Over = MatchSettings.Merge(o.Over, e.Over);
+                    Changed(); right.Focus(i); Toast.Show("Applied to every map");
+                }));
+                items.Add(new KeyValuePair<string, Action>("Reset to list defaults", () => { e.Over.Clear(); Changed(); right.Focus(i); }));
+            }
             items.Add(new KeyValuePair<string, Action>("Remove from list", () => Remove(i)));
             ActionMenu.Show(Lookup.MapName(e.Map), items);
         }
@@ -302,6 +339,9 @@ namespace RavenfieldController
         {
             var items = new List<KeyValuePair<string, Action>>
             {
+                new KeyValuePair<string, Action>("Edit list defaults", () => { ShowList(l); EntryEditor.Show(l, null, Changed); }),
+                new KeyValuePair<string, Action>(l.Shuffle ? "Order: shuffled (play in order)" : "Order: in order (shuffle)", () => { l.Shuffle = !l.Shuffle; MapLists.Save(l, lists); if (l == cur) UpdateHeader(); }),
+                new KeyValuePair<string, Action>(l.Repeat ? "Repeat: on (turn off)" : "Repeat: off (turn on)", () => { l.Repeat = !l.Repeat; MapLists.Save(l, lists); if (l == cur) UpdateHeader(); }),
                 new KeyValuePair<string, Action>("Rename", () => RenameBox.Show("Rename map list", l.Name, s => { l.Name = s; MapLists.Save(l, lists); if (l == cur) MapLists.LastList = s; left.Refresh(); UpdateHeader(); FocusList(l); })),
                 new KeyValuePair<string, Action>("Duplicate", () =>
                 {
@@ -385,6 +425,7 @@ namespace RavenfieldController
                 else if (pad.Pressed(Btn.Back)) EntryActions(i);
             }
             else if (li >= 0 && pad.Pressed(Btn.Back)) ListActions(lists[li]);
+            else if (focus == defaultsRow && pad.Pressed(Btn.Back)) ListActions(cur);
             return false;
         }
 
@@ -426,10 +467,15 @@ namespace RavenfieldController
             }
             if (i >= 0)
             {
-                p.Add(new KeyValuePair<string, string>("A", "Game mode"));
+                p.Add(new KeyValuePair<string, string>("A", "Edit"));
                 p.Add(new KeyValuePair<string, string>("X", "Remove"));
                 p.Add(new KeyValuePair<string, string>("Y", undoEntry != null ? "Undo" : "Move"));
                 p.Add(new KeyValuePair<string, string>("View", "More"));
+            }
+            else if (focus == defaultsRow)
+            {
+                p.Add(new KeyValuePair<string, string>("A", "Edit defaults"));
+                p.Add(new KeyValuePair<string, string>("View", "Shuffle · Repeat"));
             }
             else if (left.IndexOf(focus) >= 0)
             {

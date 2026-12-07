@@ -172,11 +172,13 @@ namespace RavenfieldController
         public static void Start(MapList l)
         {
             var ia = InstantActionConfigMenu.instance;
-            int first = FirstPlayable(l, 0);
-            if (first < 0) { Toast.Show("None of these maps are installed"); return; }
+            if (FirstPlayable(l, 0) < 0) { Toast.Show("None of these maps are installed"); return; }
             running = l.Clone();
+            nextRound = null;
+            if (running.Shuffle) ShuffleRun(-1);
             if (MatchScreen.Enabled) { MatchScreen.EnsureLoaded(); runBase = MatchScreen.Current.Clone(); }
             else runBase = MatchSettings.FromInstantAction(ia);
+            int first = FirstPlayable(running, 0);
             runIndex = first;
             startingFromMenu = true;
             Kit.CloseAll();
@@ -195,6 +197,53 @@ namespace RavenfieldController
             }
         }
 
+        // Shuffle the running copy (Fisher-Yates).
+        static void ShuffleRun(int unused) { Shuffled(running.Entries, null); }
+
+        static List<MapListEntry> Shuffled(List<MapListEntry> e, string avoidFirst)
+        {
+            for (int i = e.Count - 1; i > 0; i--) { int j = UnityEngine.Random.Range(0, i + 1); var t = e[i]; e[i] = e[j]; e[j] = t; }
+            if (avoidFirst != null && e.Count > 1 && e[0].Map == avoidFirst) { var t = e[0]; e[0] = e[e.Count - 1]; e[e.Count - 1] = t; }
+            return e;
+        }
+
+        // A repeating, shuffled list gets its next round's order ready before it's needed, so the
+        // victory screen can show the real next map.
+        static List<MapListEntry> nextRound;
+
+        static List<MapListEntry> NextRound()
+        {
+            if (!running.Shuffle) return running.Entries;
+            if (nextRound == null) nextRound = Shuffled(new List<MapListEntry>(running.Entries), running.Entries[runIndex].Map);
+            return nextRound;
+        }
+
+        static int FirstPlayableIn(List<MapListEntry> e)
+        {
+            for (int i = 0; i < e.Count; i++) if (Lookup.Map(e[i].Map) != null) return i;
+            return -1;
+        }
+
+        // The map after the current one (wrapping round when the list repeats), without moving on.
+        static MapListEntry PeekNext()
+        {
+            int next = FirstPlayable(running, runIndex + 1);
+            if (next >= 0) return running.Entries[next];
+            if (!running.Repeat) return null;
+            var r = NextRound(); int i = FirstPlayableIn(r);
+            return i >= 0 ? r[i] : null;
+        }
+
+        // Moves on: returns the next index into running.Entries (switching to the new round if it wrapped).
+        static int NextIndex(bool commit)
+        {
+            int next = FirstPlayable(running, runIndex + 1);
+            if (next >= 0 || !running.Repeat) return next;
+            var r = NextRound();
+            if (commit) { running.Entries = r; nextRound = null; }
+            return FirstPlayableIn(r);
+        }
+
         static int FirstPlayable(MapList l, int from)
         {
             for (int i = from; i < l.Entries.Count; i++) if (Lookup.Map(l.Entries[i].Map) != null) return i;
@@ -205,7 +254,7 @@ namespace RavenfieldController
         static void Advance()
         {
             if (running == null) return;
-            int next = FirstPlayable(running, runIndex + 1);
+            int next = NextIndex(true);
             if (next < 0) { Plugin.Log.LogInfo("Map list finished"); running = null; GameManager.ReturnToMenu(); return; }
             var e = running.Entries[next];
             var map = Lookup.Map(e.Map);
@@ -218,7 +267,7 @@ namespace RavenfieldController
             else GameManager.StartLevel(map, p);
         }
 
-        static bool IsLast() => running != null && FirstPlayable(running, runIndex + 1) < 0;
+        static bool IsLast() => running != null && NextIndex(false) < 0;
 
         [HarmonyPatch(typeof(GameManager), nameof(GameManager.OnGameEnded))]
         static class GameEndedPatch
@@ -298,7 +347,7 @@ namespace RavenfieldController
             nextRoot.SetActive(true);
 
             bool last = IsLast();
-            int next = last ? -1 : FirstPlayable(running, runIndex + 1);
+            var nextEntry = last ? null : PeekNext();
             float left = countdown.Value - (Time.unscaledTime - endedAt);
             bool auto = autoAdvance.Value && !waiting;
             var pad = Plugin.Pad;
@@ -311,7 +360,7 @@ namespace RavenfieldController
 
             nextTitle.text = (running.Name.Length > 0 ? running.Name.ToUpperInvariant() + "  ·  " : "") + Status();
             if (last) { nextLine.text = "MAP LIST COMPLETE"; nextHint.text = ""; nextBar.fillAmount = 0f; return; }
-            var e = running.Entries[next];
+            var e = nextEntry;
             var eff = Effective(running, e, runBase);
             string modeName = Lookup.Scripted(e.Map) ? "Scripted" : eff.Mode ?? "";
             nextLine.text = "NEXT:  " + Lookup.MapName(e.Map).ToUpperInvariant() + (modeName.Length > 0 ? "  ·  " + modeName.ToUpperInvariant() : "")
