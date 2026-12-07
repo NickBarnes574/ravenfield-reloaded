@@ -79,6 +79,7 @@ namespace RavenfieldController
             var rows = Kit.Child("Rows", Body);
             Kit.Fill(rows, Vector2.zero, Vector2.one, new Vector2(330, 0), new Vector2(-470, 0));
             panel = new SettingsPanel(rows.transform);
+            Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             var d = Kit.Child("Description", Body);
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
