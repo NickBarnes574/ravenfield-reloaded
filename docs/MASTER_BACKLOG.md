@@ -114,7 +114,7 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | R03 | Bazzite desktop setup | Overview | Not started | v0.64 |  |
 | R04 | README controls table | Overview | Not started | v0.54 |  |
 | R05 | Install and recovery instructions | Proposal | Not started | v0.64 |  |
-| R06 | Keyboard prompt in the deploy button (empty glyph gap with keyboard and mouse) | Nick, v0.44.3 screenshot | Not started | v0.46 | Part of the glyph resolver |
+| R06 | Keyboard prompt in the deploy button (empty glyph gap with keyboard and mouse) | Nick, v0.44.3 screenshot | Built | v0.46 | Enter keycap + Enter deploys (untested) |
 | A01 | Wordmark and imagery | Review, Overview | Not started | v0.62 | Deferred by your choice at v0.30 |
 | A02 | Hidden game screens depend on internals | Overview | Partial | Ongoing | Shared input blocking since v0.39 |
 | A03 | IMGUI overlays use Theme tokens | Overview, Proposal | Not started | v0.50 |  |

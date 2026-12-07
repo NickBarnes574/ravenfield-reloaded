@@ -108,17 +108,8 @@ namespace RavenfieldController
             return key;
         }
 
-        public static Color GlyphColor(string key)
-        {
-            switch (key)
-            {
-                case "A": return new Color(0.30f, 0.70f, 0.30f);
-                case "B": return new Color(0.80f, 0.28f, 0.25f);
-                case "X": return new Color(0.25f, 0.45f, 0.85f);
-                case "Y": return new Color(0.85f, 0.65f, 0.15f);
-            }
-            return new Color(0.35f, 0.38f, 0.44f);
-        }
+        // Fallback chip behind a button name when its art is missing: colorless, like the glyphs.
+        public static Color GlyphColor(string key) => Theme.Thumbnail;
 
         // ---------- in-game hints ----------
         static Ctx? lastCtx;
@@ -173,7 +164,7 @@ namespace RavenfieldController
                 rows.Add(new KeyValuePair<string, string>(k, v));
             }
             var bg = new Rect(x - 10 * s, y - 10 * s, 330 * s, rows.Count * rowH + 20 * s);
-            GUI.DrawTexture(bg, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0.05f, 0.06f, 0.08f, 0.55f * alpha), 0, 12 * s);
+            GUI.DrawTexture(bg, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, Theme.Alpha(Theme.HudBacking, Theme.HudBacking.a * alpha), 0, 12 * s);
             foreach (var r in rows)
             {
                 var cr = new Rect(x, y + 2 * s, 54 * s, rowH - 4 * s);
@@ -181,12 +172,12 @@ namespace RavenfieldController
                 {
                     var c = GlyphColor(r.Key); c.a = alpha;
                     GUI.DrawTexture(cr, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, c, 0, cr.height / 2);
-                    chip.normal.textColor = new Color(1, 1, 1, alpha);
+                    chip.normal.textColor = Theme.Alpha(Theme.TextPrimary, alpha);
                     GUI.Label(cr, Glyph(r.Key), chip);
                 }
-                text.normal.textColor = new Color(0, 0, 0, 0.6f * alpha);
+                text.normal.textColor = Theme.Shadow(0.6f * alpha);
                 GUI.Label(new Rect(x + 65 * s + 1, y + 1, 270 * s, rowH), r.Value, text);
-                text.normal.textColor = new Color(1, 1, 1, alpha);
+                text.normal.textColor = Theme.Alpha(Theme.TextPrimary, alpha);
                 GUI.Label(new Rect(x + 65 * s, y, 270 * s, rowH), r.Value, text);
                 y += rowH;
             }
@@ -225,12 +216,12 @@ namespace RavenfieldController
             // Context selector: ‹ NAME › with dots.
             head.normal.textColor = Color.white;
             var selR = new Rect(area.center.x - 260, area.y, 520, 40);
-            Round(selR, new Color(1, 1, 1, 0.06f), 12);
+            Round(selR, Theme.Interactive, 12);
             GUI.Label(selR, CtxNames[ctxIndex].ToUpperInvariant(), head);
             Glyphs.Draw(new Rect(selR.x + 10, selR.y + 5, 30, 30), "DLeft");
             Glyphs.Draw(new Rect(selR.xMax - 40, selR.y + 5, 30, 30), "DRight");
             for (int i = 0; i < CtxNames.Length; i++)
-                Round(new Rect(area.center.x - CtxNames.Length * 9 + i * 18 + 4, selR.yMax + 8, 10, 10), i == ctxIndex ? Theme.Accent : new Color(1, 1, 1, 0.25f), 5);
+                Round(new Rect(area.center.x - CtxNames.Length * 9 + i * 18 + 4, selR.yMax + 8, 10, 10), i == ctxIndex ? Theme.Accent : Theme.Thumbnail, 5);
 
             // Controller art.
             var art = Glyphs.PadArt();
@@ -238,7 +229,7 @@ namespace RavenfieldController
             float imgW = Mathf.Min(400f, area.width - 2 * 320f);
             float imgH = art != null ? imgW * art.height / art.width : imgW * 0.68f;
             var imgR = new Rect(area.center.x - imgW / 2, top + (avail - imgH) / 2, imgW, imgH);
-            if (art != null) GUI.DrawTexture(imgR, art, ScaleMode.StretchToFill, true, 0, new Color(1, 1, 1, 0.9f), 0, 0);
+            if (art != null) GUI.DrawTexture(imgR, art, ScaleMode.StretchToFill, true, 0, Theme.White(0.9f), 0, 0);
             float sc = art != null ? imgW / art.width : imgW / 1024f;
             var anchors = new Dictionary<string, Vector2>();
             foreach (var kv in Glyphs.Anchors()) anchors[kv.Key] = new Vector2(imgR.x + kv.Value.x * sc, imgR.y + kv.Value.y * sc);
@@ -277,7 +268,7 @@ namespace RavenfieldController
                 string k = shown[i];
                 float y = ys[i];
                 var card = new Rect(x0, y, x1 - x0, cardH);
-                Round(card, new Color(0.13f, 0.14f, 0.17f, 0.97f), 10);
+                Round(card, Theme.Surface, 10);
                 // Glyph at the inner end (next to the controller), text toward the outside.
                 float gh = 30f, gw = Mathf.Min(64f, Glyphs.Width(k == "DLR" ? "DLR" : k, gh));
                 Rect gr = left ? new Rect(card.xMax - 8 - gw, card.y + 5, gw, gh) : new Rect(card.x + 8, card.y + 5, gw, gh);
@@ -286,14 +277,14 @@ namespace RavenfieldController
                     Round(gr, GlyphColor(k), gh / 2);
                     sub.normal.textColor = Color.white; GUI.Label(gr, Glyph(k), sub);
                 }
-                lbl.normal.textColor = new Color(0.95f, 0.96f, 0.97f);
+                lbl.normal.textColor = Theme.TextPrimary;
                 lbl.alignment = left ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
                 var tr = left ? new Rect(card.x + 12, card.y, card.width - gw - 30, cardH) : new Rect(gr.xMax + 12, card.y, card.width - gw - 30, cardH);
                 ImguiKit.FitLabel(tr, d[k], lbl, 17, 12);
                 // Leader line from the card to the button.
                 var from = new Vector2(left ? card.xMax : card.x, card.center.y);
                 var to = anchors[k];
-                Line(from, to, 2f, new Color(0, 0, 0, 0.5f));
+                Line(from, to, 2f, Theme.Shadow(0.5f));
                 Line(from, to, 1.4f, accent);
                 Round(new Rect(to.x - 4, to.y - 4, 8, 8), accent, 4);
             }

@@ -32,7 +32,19 @@ The authoritative spec is [UI_DESIGN_SYSTEM.md](../UI_DESIGN_SYSTEM.md) with tok
   component library (v0.47) and the deploy reference (v0.48).
 - Deploy metrics (page inset 52, marker 42, rows 58 to 64, deploy button 64 to 68): v0.48.
 
-## Glyphs
+## Glyphs and prompts (since v0.46)
+
+- `PromptModel.cs` (pure, tested) turns a prompt spec into parts for the current device (`Glyphs.Device`:
+  Xbox, PlayStation, or Keyboard after mouse/keyboard input). Spec: `"A"`, `"LB RB"` (side by side), `"LT+RB"`
+  (combo), `"hold:B"` (hold). On keyboard each button maps through `UiRules.Keyboard`; a prompt with no key is
+  left out. Missing art falls back to a keycap with the button's printed name (Cross, Options, L1, Menu...).
+- `PromptView` (uGUI: Kit footers, tab-row LB/RB) and `ImguiKit.HintBar` (game menus, deploy footer) both draw
+  from it: glyphs at `GlyphVisibleHeight` (30), keycaps on Thumbnail, "Hold" and "+" in secondary text.
+  PromptView redraws itself when the device or controller family changes.
+- Menu prompts use the fixed buttons of the controller spec. Gameplay prompts (HUD, v0.54) will read the
+  player's pad layout and bound keys.
+- Deploy button: Menu glyph on a controller, an "Enter" keycap on keyboard; Enter deploys (R06).
+- The button layout page's fallback chips are colorless (no green/red/blue/yellow ABXY).
 
 - Arks sprites in `assets/glyphs/{xbox,ps}` with the white outline stripped (Nick, v0.44.3). Any new glyph gets
   the same treatment. Credits in [ASSET_CREDITS.md](ASSET_CREDITS.md).

@@ -52,6 +52,24 @@ namespace RavenfieldController
         static RawImage zoomLT, zoomRT;
         static readonly List<Chip> selChipList = new List<Chip>();
         static Button deployBtn;
+        static GameObject deployKey;
+        static int deployPromptFor = -1;
+
+        // The deploy button's prompt follows the device: Menu glyph on a controller, Enter keycap on keyboard.
+        // The label starts after whichever is shown, and the button is sized to fit (R06).
+        static void DeployPrompt()
+        {
+            if (deployBtn == null || deployLbl == null || deployKey == null) return;
+            int dev = (int)Glyphs.Device;
+            if (dev == deployPromptFor) return;
+            deployPromptFor = dev;
+            bool kb = Glyphs.Device == PromptDevice.Keyboard;
+            deployKey.SetActive(kb);
+            float left = kb ? 16 + 60 + 12 : 58;
+            var lrt = (RectTransform)deployLbl.transform.parent;
+            lrt.offsetMin = new Vector2(left, lrt.offsetMin.y);
+            ((RectTransform)deployBtn.transform).sizeDelta = new Vector2(left + deployLbl.preferredWidth + 24, 56);
+        }
         static bool deployAlive, deployAliveKnown;
         static RawImage loadoutGlyph, spawnGlyph;
         static Canvas hiddenModeCanvas;
@@ -142,7 +160,7 @@ namespace RavenfieldController
             loadoutCol = mapCol = loadoutCap = mapCap = null; colAspect = -1f;
             pillLeft = pillRight = pillTime = selName = selStatus = selVehCap = zoomText = deployLbl = null;
             zoomLT = zoomRT = null; selChipList.Clear();
-            deployBtn = null; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
+            deployBtn = null; deployKey = null; deployPromptFor = -1; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
         }
 
         static Sprite ringSprite;
@@ -419,6 +437,14 @@ namespace RavenfieldController
                 var dl = Make("RF Deploy Label", deploy);
                 Stretch((RectTransform)dl.transform, Vector2.zero, Vector2.one, new Vector2(58, 0), new Vector2(-20, 0));
                 deployLbl = AddText(dl, font, "DEPLOY", 20, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleLeft);
+                // Keyboard prompt on the button: an "Enter" keycap in place of the Menu glyph.
+                deployKey = Make("RF Deploy Key", deploy);
+                Place(deployKey, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(60, Tokens.Metrics.GlyphVisibleHeight));
+                AddImage(deployKey, Theme.Alpha(Theme.OnAccent, 0.16f), true);
+                var kt = Make("Text", deployKey.transform, false);
+                Stretch((RectTransform)kt.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                AddText(kt, font, PromptModel.KeyboardLabel("Start"), Tokens.TypeScale.SmallStatus - 1, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleCenter);
+                deployKey.SetActive(false);
             }
             colAspect = -1f;
             ApplyColumns();
@@ -530,6 +556,13 @@ namespace RavenfieldController
             var mc = GameModeBase.activeGameMode != null ? GameModeBase.activeGameMode.canvas : null;
             if (open && mc != null && mc.enabled) { mc.enabled = false; hiddenModeCanvas = mc; }
             else if (!open && hiddenModeCanvas != null) { hiddenModeCanvas.enabled = true; hiddenModeCanvas = null; }
+
+            // Keyboard: Enter deploys (the controller's Start; UiRules maps Start to Enter everywhere).
+            if (open && !pickerOpen && !Kit.AnyOpen && deployBtn != null && deployBtn.interactable && deployBtn.gameObject.activeInHierarchy
+                && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())
+                && (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)))
+                deployBtn.onClick.Invoke();
+            DeployPrompt();
 
             // Hidden while a weapon picker is up (the game hides the map then).
             bool mapShown = lo.minimapContainer == null || lo.minimapContainer.localScale.x > 0.5f;
@@ -677,11 +710,7 @@ namespace RavenfieldController
             if (deployLbl != null)
             {
                 string lbl = SpawnModel.Label(sel != null && letters.TryGetValue(sel, out var l) ? l : null, deployAlive);
-                if (deployLbl.text != lbl)
-                {
-                    deployLbl.text = lbl;
-                    if (deployBtn != null) ((RectTransform)deployBtn.transform).sizeDelta = new Vector2(58 + deployLbl.preferredWidth + 24, 56);
-                }
+                if (deployLbl.text != lbl) { deployLbl.text = lbl; deployPromptFor = -1; }
             }
 
             // Selected-location panel: the highlighted point, else the one you'd deploy at.

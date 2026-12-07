@@ -8,7 +8,7 @@ namespace RavenfieldController
     internal static class ImguiKit
     {
         static Texture2D white;
-        static GUIStyle label, small, glyph;
+        static GUIStyle label, small, keycap;
 
         internal static void FitLabel(Rect r, string text, GUIStyle style, int size, int minSize)
         {
@@ -21,54 +21,67 @@ namespace RavenfieldController
 
         static void Round(Rect r, Color c, float radius) => GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 0, radius);
 
-        static float Hint(float x, float y, string g, string text, Color c)
+        const float GlyphH = Tokens.Metrics.GlyphVisibleHeight;
+
+        // Width of one prompt part at glyph height (same rules as PromptView in uGUI).
+        static float PartWidth(PromptPart p)
         {
-            string[] keys = g == "✥" ? new[] { "DAll" } : g.Split(' ');
-            if (Glyphs.Get(keys[0]) != null)
+            switch (p.Kind)
             {
-                float gx = x;
-                foreach (var k in keys)
-                {
-                    float w = Mathf.Min(48f, Glyphs.Width(k, 28));
-                    Glyphs.Draw(new Rect(gx, y - 2, w, 28), k);
-                    gx += w + 4;
-                }
-                float tw0 = small.CalcSize(new GUIContent(text)).x;
-                GUI.Label(new Rect(gx + 4, y, tw0 + 4, 24), text, small);
-                return gx + 4 + tw0 + 26;
+                case PartKind.Glyph: return Glyphs.Get(p.Button) != null ? Mathf.Min(GlyphH * 1.7f, Glyphs.Width(p.Button, GlyphH)) : KeyWidth(p.Text);
+                case PartKind.Key: return KeyWidth(p.Text);
+                default: return small.CalcSize(new GUIContent(p.Text)).x + 2;
             }
-            float gw = Mathf.Max(28, glyph.CalcSize(new GUIContent(g)).x + 16);
-            var r = new Rect(x, y, gw, 24);
-            Round(r, c, 12);
-            glyph.normal.textColor = Color.white;
-            GUI.Label(r, g, glyph);
-            float tw = small.CalcSize(new GUIContent(text)).x;
-            GUI.Label(new Rect(r.xMax + 8, y, tw + 4, 24), text, small);
-            return r.xMax + 8 + tw + 28;
+        }
+        static float KeyWidth(string t) => Mathf.Max(GlyphH, keycap.CalcSize(new GUIContent(t)).x + 18);
+
+        static float PromptWidth(List<PromptPart> parts, string text)
+        {
+            float w = 0f;
+            foreach (var p in parts) w += PartWidth(p) + 6;
+            return w + 4 + label.CalcSize(new GUIContent(text)).x;
+        }
+
+        // Draws one prompt (parts, then its label) with its left edge at x, vertically centred on cy.
+        static float Hint(float x, float cy, List<PromptPart> parts, string text)
+        {
+            foreach (var p in parts)
+            {
+                float w = PartWidth(p);
+                var r = new Rect(x, cy - GlyphH / 2f, w, GlyphH);
+                if (p.Kind == PartKind.Glyph && Glyphs.Get(p.Button) != null) Glyphs.Draw(r, p.Button);
+                else if (p.Kind == PartKind.Glyph || p.Kind == PartKind.Key) { Round(r, Theme.Thumbnail, 8); GUI.Label(r, p.Text, keycap); }
+                else GUI.Label(r, p.Text, small);
+                x += w + 6;
+            }
+            float tw = label.CalcSize(new GUIContent(text)).x;
+            GUI.Label(new Rect(x + 4, cy - 14, tw + 4, 28), text, label);
+            return x + 4 + tw;
         }
 
         // A rounded bar of button prompts centred at the bottom of the screen (used by the game menus).
         // leftAt >= 0: a footer row starting at that x (reference pixels, 1080 high), no backing pill,
         // centred `fromBottom` px above the bottom edge (the deploy screen's footer).
+        // Prompts with no input on the current device (keyboard with no key) are left out.
         internal static void HintBar(List<KeyValuePair<string, string>> items, float leftAt = -1f, float fromBottom = 40f)
         {
             Styles();
+            var dev = Glyphs.Device;
+            var shown = new List<KeyValuePair<List<PromptPart>, string>>();
+            foreach (var it in items) { var parts = PromptModel.Parts(it.Key, dev); if (parts != null) shown.Add(new KeyValuePair<List<PromptPart>, string>(parts, it.Value)); }
+            if (shown.Count == 0) return;
             float scale = Screen.height / 1080f;
             var old = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             float w = Screen.width / scale, h = Screen.height / scale;
+            const float gap = 26f, pad = 16f;
             float total = 0f;
-            foreach (var it in items)
-            {
-                foreach (var k in it.Key.Split(' ')) total += Mathf.Min(48f, Glyphs.Width(k, 28)) + 4;
-                total += 4 + small.CalcSize(new GUIContent(it.Value)).x + 26;
-            }
-            total += 30 - 26;
-            var bar = leftAt >= 0f ? new Rect(leftAt - 15, h - fromBottom - 22, total, 44) : new Rect((w - total) / 2f, h - 62, total, 44);
-            var bg = Theme.Background;
-            if (leftAt < 0f) Round(bar, Theme.HudBacking, 22);
-            float x = bar.x + 15;
-            foreach (var it in items) x = Hint(x, bar.y + 10, it.Key, it.Value, Theme.Accent);
+            foreach (var it in shown) total += PromptWidth(it.Key, it.Value) + gap;
+            total += 2 * pad - gap;
+            var bar = leftAt >= 0f ? new Rect(leftAt - pad, h - fromBottom - 23, total, 46) : new Rect((w - total) / 2f, h - 64, total, 46);
+            if (leftAt < 0f) Round(bar, Theme.HudBacking, 23);
+            float x = bar.x + pad;
+            foreach (var it in shown) x = Hint(x, bar.center.y, it.Key, it.Value) + gap;
             GUI.matrix = old;
         }
 
@@ -76,11 +89,12 @@ namespace RavenfieldController
         {
             if (white != null) return;
             white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
-            label = new GUIStyle(GUI.skin.label) { fontSize = 20, alignment = TextAnchor.MiddleLeft };
+            label = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.Body - 1, alignment = TextAnchor.MiddleLeft };
             label.normal.textColor = Theme.TextPrimary;
-            small = new GUIStyle(label) { fontSize = 16, wordWrap = true, alignment = TextAnchor.UpperLeft };
+            small = new GUIStyle(label) { fontSize = Tokens.TypeScale.Secondary, alignment = TextAnchor.MiddleCenter };
             small.normal.textColor = Theme.TextSecondary;
-            glyph = new GUIStyle(label) { fontSize = 14, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            keycap = new GUIStyle(label) { fontSize = Tokens.TypeScale.SmallStatus - 1, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            keycap.normal.textColor = Theme.TextPrimary;
         }
     }
 }
