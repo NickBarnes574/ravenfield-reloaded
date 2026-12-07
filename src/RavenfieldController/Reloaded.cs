@@ -50,12 +50,13 @@ namespace RavenfieldController
         static void Once(string what, Exception e) { if (failed.Add(what)) Plugin.Log.LogWarning("Reloaded " + what + ": " + e); }
 
         // ---------- splash ----------
-        static Splash splashSeen;
+        static GotoMenu splashSeen;
+        static bool splashDone; // only the startup intro, once per launch
         static GameObject splashCanvas;
         static RawImage splashImage;
         static float splashStart;
         static readonly MethodInfo gotoNext = AccessTools.Method(typeof(GotoMenu), "GotoNextScene");
-        static Splash splashObj; static float splashCheckAt;
+        static GotoMenu splashObj; static float splashCheckAt;
         public static bool SplashShowing => splashCanvas != null || splashObj != null;
 
         static Texture2D SplashTexture()
@@ -72,10 +73,11 @@ namespace RavenfieldController
 
         static void SplashTick()
         {
-            if (Time.unscaledTime >= splashCheckAt) { splashCheckAt = Time.unscaledTime + 0.25f; splashObj = UnityEngine.Object.FindObjectOfType<Splash>(); }
+            if (Time.unscaledTime >= splashCheckAt) { splashCheckAt = Time.unscaledTime + 0.25f; splashObj = UnityEngine.Object.FindObjectOfType<GotoMenu>(); }
             if (!splashOn.Value) return;
+            // The intro scene is the one with the game's GotoMenu timer (it shows the Early Access note).
             var splash = splashObj;
-            if (splash == null || splash == splashSeen) return;
+            if (splash == null || splash == splashSeen || (splashDone && splashCanvas == null)) return;
             if (splashCanvas == null)
             {
                 var tex = SplashTexture();
@@ -106,9 +108,8 @@ namespace RavenfieldController
             bool skip = t > 0.3f && pad != null && pad.Connected && (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.B));
             if (t >= dur || skip)
             {
-                splashSeen = splash;
-                var go = UnityEngine.Object.FindObjectOfType<GotoMenu>();
-                if (go != null && gotoNext != null) gotoNext.Invoke(go, null);
+                splashSeen = splash; splashDone = true;
+                if (gotoNext != null) gotoNext.Invoke(splash, null);
                 UnityEngine.Object.Destroy(splashCanvas);
                 splashCanvas = null;
             }
