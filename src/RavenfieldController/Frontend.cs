@@ -596,29 +596,4 @@ namespace RavenfieldController
         }
     }
 
-    // ================= SETTINGS (routes for now; one merged list comes in v0.33) =================
-    internal class SettingsTab : FrontTab
-    {
-        public static readonly SettingsTab Instance = new SettingsTab();
-        protected override string TabName => "SETTINGS";
-        GameObject first;
-
-        protected override void BuildTab()
-        {
-            var g = Kit.Child("Grid", Body);
-            Kit.Fill(g, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(0, -20));
-            var grid = g.AddComponent<GridLayoutGroup>(); grid.cellSize = new Vector2(580, 220); grid.spacing = new Vector2(24, 24);
-            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 3;
-            first = Frontend.RouteCard(g.transform, "GAME, VIDEO & AUDIO", "The game's own options: difficulty, graphics, sound, key bindings.", null, () => Frontend.Go(5)).gameObject;
-            Frontend.RouteCard(g.transform, "RELOADED", "Controller buttons, aiming, vehicles, reticles, menus.", "Same panel as Mod Settings in the pause menu", Plugin.OpenModSettings);
-        }
-
-        protected override void Shown() { MenuNav.RequestFocus(first); }
-
-        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
-        {
-            Std(p, "Open");
-            p.Add(new KeyValuePair<string, string>("B", "Home"));
-        }
-    }
 }

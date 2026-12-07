@@ -15,10 +15,12 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.32.0";
+        public const string Version = "0.33.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
+        internal static SettingsUi Settings => Instance != null ? Instance.settingsUi : null;
+        internal static ConfigFile Cfg => Instance != null ? Instance.Config : null;
         internal static void OpenModSettings() { if (Instance != null && Instance.settingsUi != null) Instance.settingsUi.Open(); }
         internal static bool SettingsOpen => Instance != null && Instance.settingsUi != null && Instance.settingsUi.IsOpen;
         internal static BepInEx.Logging.ManualLogSource Log;

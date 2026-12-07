@@ -61,8 +61,8 @@ namespace RavenfieldController
             "Markers.MaxMarkers", "Markers.MarkerLifetime",
             "Reticles.ReticleOpacity", "Reticles.ShowReloadProgress",
         };
-        static bool IsAdvanced(ConfigEntryBase e) => Advanced.Contains(e.Definition.Section + "." + e.Definition.Key);
-        static bool IsDefault(ConfigEntryBase e) => Equals(e.BoxedValue, e.DefaultValue);
+        internal static bool IsAdvanced(ConfigEntryBase e) => Advanced.Contains(e.Definition.Section + "." + e.Definition.Key);
+        internal static bool IsDefault(ConfigEntryBase e) => Equals(e.BoxedValue, e.DefaultValue);
 
         public SettingsUi(ConfigFile config)
         {
@@ -90,6 +90,8 @@ namespace RavenfieldController
         }
 
         public void Open() { IsOpen = true; LoadTab(tab); }
+        public void OpenTab(string name) { int i = Array.FindIndex(Tabs, t => t.name == name); if (i >= 0) tab = i; Open(); }
+        internal bool ShowAdvanced { get => showAdvanced.Value; set => showAdvanced.Value = value; }
         public void Close() { IsOpen = false; config.Save(); Profiles.SaveActive(); }
 
         void LoadTab(int t)
@@ -114,7 +116,7 @@ namespace RavenfieldController
         }
 
         // Splits config sections into friendlier groups.
-        static (string, string) GroupOf(ConfigEntryBase e)
+        internal static (string, string) GroupOf(ConfigEntryBase e)
         {
             string k = e.Definition.Key;
             switch (e.Definition.Section)
@@ -201,7 +203,7 @@ namespace RavenfieldController
             return false;
         }
 
-        static void Adjust(ConfigEntryBase e, int dir)
+        internal static void Adjust(ConfigEntryBase e, int dir)
         {
             var t = e.SettingType;
             if (t == typeof(bool)) e.BoxedValue = !(bool)e.BoxedValue;
@@ -233,7 +235,8 @@ namespace RavenfieldController
             return 0.01f;
         }
 
-        static string Show(ConfigEntryBase e) => ShowValue(e, e.BoxedValue);
+        internal static string Show(ConfigEntryBase e) => ShowValue(e, e.BoxedValue);
+        internal static string ShowValueOf(ConfigEntryBase e, object o) => ShowValue(e, o);
 
         static string ShowValue(ConfigEntryBase e, object o)
         {
@@ -254,7 +257,7 @@ namespace RavenfieldController
             return o.ToString();
         }
 
-        static string Pretty(string key)
+        internal static string Pretty(string key)
         {
             var sb = new System.Text.StringBuilder();
             for (int i = 0; i < key.Length; i++)

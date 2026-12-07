@@ -84,7 +84,7 @@ namespace RavenfieldController
             }
             b.interactable = true; img.color = Kit.Card;
             bool over = d.Overridden;
-            label.text = over ? "<color=#FA9E21>●</color>  " + d.Label : d.Label;
+            label.text = over ? "<color=#FFAA2B>●</color>  " + d.Label : d.Label;
             label.fontSize = 21; label.fontStyle = FontStyle.Normal; label.color = new Color(0.85f, 0.87f, 0.9f); label.alignment = TextAnchor.MiddleLeft;
             string v = d.Value != null ? d.Value() : "";
             value.text = d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
