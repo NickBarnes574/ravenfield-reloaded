@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.35.0";
+        public const string Version = "0.36.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -161,6 +161,7 @@ namespace RavenfieldController
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
+            LoadoutDiag.Bind(Config);
             settingsUi = new SettingsUi(Config);
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);

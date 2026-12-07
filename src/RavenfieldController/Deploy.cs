@@ -32,13 +32,29 @@ namespace RavenfieldController
         static Font deployFont;
         static bool deployBuilt;
         static float deployRefreshAt;
-        static List<RectTransform> slotOrder = new List<RectTransform>();
+        static List<RectTransform> slotOrder = new List<RectTransform>();   // the visible slot buttons, top to bottom
+        static List<RectTransform> allSlots = new List<RectTransform>();
+        static int slotLayoutKey = -1;
+
+        // Stacks the visible slot buttons in the left column (again whenever the set of visible ones changes).
+        static void LayoutSlots()
+        {
+            int key = 0;
+            for (int i = 0; i < allSlots.Count; i++) if (allSlots[i] != null && allSlots[i].gameObject.activeSelf) key |= 1 << i;
+            if (key == slotLayoutKey) return;
+            slotLayoutKey = key;
+            slotOrder = allSlots.Where(r => r != null && r.gameObject.activeSelf).ToList();
+            int n = slotOrder.Count;
+            for (int i = 0; i < n; i++)
+                Stretch(slotOrder[i], new Vector2(0, 1f - (i + 1f) / n), new Vector2(1, 1f - (float)i / n), new Vector2(0, 6), new Vector2(0, -6));
+            LoadoutDiag.Log("deploy column: " + string.Join(", ", slotOrder.Select(r => r.name).ToArray()));
+        }
 
         static void DeployReset()
         {
             rows.Clear(); letters.Clear(); markerLetters.Clear();
             rowsFor = null; listPanel = null; listContent = null; ring = null; deployTarget = null;
-            deployBuilt = false; slotOrder.Clear();
+            deployBuilt = false; slotOrder.Clear(); allSlots.Clear(); slotLayoutKey = -1;
         }
 
         static Sprite ringSprite;
@@ -82,17 +98,16 @@ namespace RavenfieldController
             var lfit = lo.loadoutContainer.GetComponent<AspectRatioFitter>();
             if (lfit != null) { SaveBeh(lfit); lfit.enabled = false; }
             Stretch(lo.loadoutContainer, Vector2.zero, Vector2.one, new Vector2(48, 150), new Vector2(-12, -180));
-            slotOrder = new[] { lo.primaryButton, lo.secondaryButton, lo.gear1Button, lo.gear2Button, lo.gear3Button, lo.largeGear2Button }
-                .Where(r => r != null && r.gameObject.activeSelf).ToList();
+            // All of the game's slot buttons, including the ones hidden right now: picking large gear swaps
+            // gear 4 + 5 for one big button (and back), so the column is laid out again whenever that changes.
+            allSlots = new[] { lo.primaryButton, lo.secondaryButton, lo.gear1Button, lo.gear2Button, lo.gear3Button, lo.largeGear2Button }
+                .Where(r => r != null).ToList();
             // The mod's own grenade and binoculars slots, styled like a gear slot.
-            var template = lo.gear1Button != null && lo.gear1Button.gameObject.activeSelf ? lo.gear1Button : slotOrder.LastOrDefault();
-            slotOrder.AddRange(ExtraSlots.MakeButtons(template, created));
-            int n = slotOrder.Count;
-            for (int i = 0; i < n; i++)
+            var template = lo.gear1Button != null ? lo.gear1Button : allSlots.LastOrDefault();
+            allSlots.AddRange(ExtraSlots.MakeButtons(template, created));
+            foreach (var slot in allSlots)
             {
-                var slot = slotOrder[i];
                 SaveRt(slot);
-                Stretch(slot, new Vector2(0, 1f - (i + 1f) / n), new Vector2(1, 1f - (float)i / n), new Vector2(0, 6), new Vector2(0, -6));
                 var img = slot.Find("Image") as RectTransform;
                 if (img != null)
                 {
@@ -110,6 +125,8 @@ namespace RavenfieldController
                     t.horizontalOverflow = HorizontalWrapMode.Wrap;
                 }
             }
+            slotLayoutKey = -1;
+            LayoutSlots();
 
             // Centre: the map, as big as fits.
             SaveRt(lo.minimapParent);
@@ -169,6 +186,7 @@ namespace RavenfieldController
             var dict = MinimapUi.instance.minimapSpawnPointButton;
             if (dict == null) return;
             ExtraSlots.UpdateButtons();
+            LayoutSlots();
             if (rowsFor != dict || rows.Count != dict.Count) BuildRows(dict);
             if (Time.unscaledTime < deployRefreshAt) { UpdateSelection(dict); return; }
             deployRefreshAt = Time.unscaledTime + 0.25f;
