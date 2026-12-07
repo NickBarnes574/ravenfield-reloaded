@@ -18,16 +18,16 @@ Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmap
 | D08 | Deploy layout for all aspect ratios | Proposal | Not started | v0.44 | v0.44 built: columns for 16:10, 16:9, 21:9 (untested) |
 | D09 | Remember the preferred spawn | Plan | Not started | Backlog |  |
 | E01 | Weapon picker lifecycle bugs | Review | Complete | v0.36 | Manually verified in game |
-| E02 | Weapon picker onto KitScreen | Overview | Not started | v0.49 | Last consolidation item |
-| E03 | Weapon search | Review | Not started | v0.49 | On-screen keyboard ready since v0.40 |
+| E02 | Weapon picker onto KitScreen | Overview | Partial | v0.49 | v0.49.0 built: EquipmentBrowser (KitScreen) replaces the old canvas (untested); team editor context next |
+| E03 | Weapon search | Review | Partial | v0.49 | v0.49.0 built: X / Del, live, name + pack + tags (untested) |
 | E04 | Favorite weapons | Review | Complete | v0.23 | Carried into the new browser |
-| E05 | Recent weapons | Proposal | Not started | v0.49 |  |
+| E05 | Recent weapons | Proposal | Partial | v0.49 | v0.49.0 built: Recent tab, last 10 picks (Game.RecentWeapons) (untested) |
 | E06 | Weapon pack filter | Proposal | Complete | v0.23 | Carried into the new browser |
-| E07 | Sorting | Proposal | Not started | v0.49 |  |
+| E07 | Sorting | Proposal | Partial | v0.49 | v0.49.0 built: LT / Q cycles Default, Name, Damage, Fire rate, Magazine, Reload (untested) |
 | E08 | Weapon previews (2D images) | Review | Partial | v0.49 | Details pane has the image |
 | E09 | 3D weapon previews | Proposal | Not started | Backlog | Possible with the game's preview renderer |
-| E10 | Meaningful weapon stats | Proposal | Partial | v0.49 | v0.23 has basic stats |
-| E11 | Clear states: equipped, restricted, missing | Proposal | Partial | v0.49 | Green EQUIPPED since v0.36 |
+| E10 | Meaningful weapon stats | Proposal | Partial | v0.49 | v0.49.0 built: stat bars vs the list, "not listed" for missing, compare with equipped (untested) |
+| E11 | Clear states: equipped, restricted, missing | Proposal | Partial | v0.49 | v0.49.0 built: equipped = Selected state, not-allowed weapons dimmed with reason (View) (untested); missing pack is v0.50 |
 | E12 | Bulk operations on team weapons | Proposal | Partial | v0.49 | Team editor View menu has some |
 | E13 | Vehicle assignment in the browser | Proposal | Not started | v0.63 |  |
 | E14 | Saved loadouts | Review, Proposal | Not started | v0.50 |  |

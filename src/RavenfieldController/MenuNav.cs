@@ -365,7 +365,6 @@ namespace RavenfieldController
                 if (s is TMP_Dropdown td && td.isActiveAndEnabled && td.IsExpanded) { td.Hide(); return; }
             }
             if (Kit.AnyOpen) { Kit.Top.OnBack(); return; }
-            if (WeaponPicker.Active) { WeaponPicker.Cancel(); return; }
             if (LoadoutUi.instance != null && LoadoutUi.IsOpen())
                 foreach (var w in new[] { LoadoutUi.instance.primaryWeaponSelection, LoadoutUi.instance.secondaryWeaponSelection, LoadoutUi.instance.gearWeaponSelection })
                     if (w != null && w.gameObject.activeInHierarchy) { LoadoutUi.instance.CancelWeaponSelection(); return; }
@@ -526,7 +525,6 @@ namespace RavenfieldController
         // LB/RB: switch tabs. Uses the Options screen's own tabs, otherwise a row of buttons near the top.
         void SwitchTab(int dir)
         {
-            if (WeaponPicker.Active) { WeaponPicker.CycleTab(dir); validateAt = 0f; return; }
             if (Kit.AnyOpen) { Kit.Top.OnTab(dir); validateAt = 0f; return; }
             if (Options.instance != null && Options.IsOpen())
             {
@@ -747,18 +745,9 @@ namespace RavenfieldController
             }
             else
             {
-                bool picker = WeaponPicker.Active;
-                items.Add(new KeyValuePair<string, string>("A", picker ? "Equip" : "Select"));
-                items.Add(new KeyValuePair<string, string>("B", picker ? "Cancel" : paused && !options ? "Resume" : "Back"));
-                if (picker)
-                {
-                    items.Add(new KeyValuePair<string, string>("LB RB", "Category"));
-                    items.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
-                    items.Add(new KeyValuePair<string, string>("R3", "Favorite"));
-                    items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
-                    ImguiKit.HintBar(items);
-                    return;
-                }
+                // (The equipment browser is a Kit screen with its own footer.)
+                items.Add(new KeyValuePair<string, string>("A", "Select"));
+                items.Add(new KeyValuePair<string, string>("B", paused && !options ? "Resume" : "Back"));
                 if (Screens.DeployActive && !paused)
                 {
                     // Deploy footer (wireframe): left-aligned under the loadout; Start is on the deploy button itself.
