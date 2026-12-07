@@ -29,7 +29,6 @@ namespace RavenfieldController
 
         static readonly HashSet<OptionSlider.Id> AudioSliders = new HashSet<OptionSlider.Id> { OptionSlider.Id.SfxVolume, OptionSlider.Id.MusicVolume, OptionSlider.Id.MusicStingVolume };
         static readonly HashSet<OptionDropdown.Id> AudioDropdowns = new HashSet<OptionDropdown.Id> { OptionDropdown.Id.AudioMix, OptionDropdown.Id.AudioVoiceCount };
-        static readonly string[] MusicKeys = { "CustomMenuMusic", "MenuMusicVolume" };
 
         protected override void BuildTab()
         {
@@ -37,20 +36,20 @@ namespace RavenfieldController
             {
                 new Cat { Name = "GAME", Rows = () => GameRows(0, o => !IsAudio(o)) },
                 new Cat { Name = "VIDEO", Rows = () => { var l = GameRows(1, o => true); l.Add(Route("Resolution and more (game screen)", () => OpenGameOptions(1))); return l; } },
-                new Cat { Name = "AUDIO & MUSIC", Rows = () => { var l = GameRows(0, IsAudio); l.AddRange(ModRows(e => e.Definition.Section == "Interface" && MusicKeys.Contains(e.Definition.Key))); return l; } },
+                new Cat { Name = "AUDIO & MUSIC", Rows = () => { var l = GameRows(0, IsAudio); l.AddRange(ModRows(x => x.Category == "AUDIO & MUSIC")); return l; } },
                 new Cat { Name = "CONTROLS", Rows = () =>
                     {
-                        var l = ModRows(e => e.Definition.Section == "Controls" || e.Definition.Section == "Rumble");
+                        var l = ModRows(x => x.Category == "CONTROLS");
                         l.Add(Route("Button layout (drawn controller)", () => { if (Plugin.Settings != null) Plugin.Settings.OpenTab("LAYOUT"); }));
                         l.AddRange(GameRows(2, o => true));
                         l.Add(Route("Key bindings (game screen)", () => OpenGameOptions(2)));
                         return l;
                     } },
-                new Cat { Name = "AIMING", Reloaded = true, Rows = () => ModRows(e => e.Definition.Section == "Look" || e.Definition.Section == "Sticks") },
-                new Cat { Name = "VEHICLES", Reloaded = true, Rows = () => ModRows(e => e.Definition.Section == "Vehicles" || e.Definition.Section == "Markers") },
-                new Cat { Name = "HUD & RETICLES", Reloaded = true, Rows = () => ModRows(e => e.Definition.Section == "Reticles") },
-                new Cat { Name = "INTERFACE", Reloaded = true, Rows = () => ModRows(e => e.Definition.Section == "Interface" && !MusicKeys.Contains(e.Definition.Key)) },
-                new Cat { Name = "MATCHES", Reloaded = true, Rows = () => ModRows(e => e.Definition.Section == "MapLists") },
+                new Cat { Name = "AIMING", Reloaded = true, Rows = () => ModRows(x => x.Category == "AIMING") },
+                new Cat { Name = "VEHICLES", Reloaded = true, Rows = () => ModRows(x => x.Category == "VEHICLES") },
+                new Cat { Name = "HUD & RETICLES", Reloaded = true, Rows = () => ModRows(x => x.Category == "HUD & RETICLES") },
+                new Cat { Name = "INTERFACE", Reloaded = true, Rows = () => ModRows(x => x.Category == "INTERFACE") },
+                new Cat { Name = "MATCHES", Reloaded = true, Rows = () => ModRows(x => x.Category == "MATCHES") },
             };
 
             var nav = Kit.Child("Categories", Body);
@@ -191,108 +190,52 @@ namespace RavenfieldController
             try { Options.instance.OpenTab(tab); } catch { }
         }
 
-        static string Lbl(Component o)
-        {
-            var t = o.GetComponent<Text>();
-            var s = t != null ? t.text.Replace("\n", " ").Trim() : o.name;
-            return s;
-        }
-
         List<SettingDef> GameRows(int tab, Func<Component, bool> want)
         {
             var list = new List<SettingDef>();
-            var opt = Options.instance;
-            if (opt == null) return list;
-            var canvas = tab == 0 ? opt.gameOptions : tab == 1 ? opt.videoOptions : opt.inputOptions;
-            if (canvas == null) return list;
-            var items = canvas.GetComponentsInChildren<MonoBehaviour>(true)
-                .Where(m => m is OptionToggle || m is OptionDropdown || m is OptionSlider)
-                .Where(m => want(m))
-                .OrderByDescending(m => ((RectTransform)m.transform).position.y)
-                .ToList();
-            if (tab == 2) items = items.Where(m => m is OptionSlider s && s.id != OptionSlider.Id.JoystickDeadzone).ToList();
-            if (items.Count == 0) return list;
+            var settings = GameSettings.Collect(tab, want, cats[cur].Name, () => gameDirty = true);
+            if (settings.Count == 0) return list;
             list.Add(Head(tab == 2 ? "MOUSE" : "RAVENFIELD"));
-            foreach (var m in items)
-            {
-                SettingDef d = null;
-                if (m is OptionToggle t) d = ToggleRow(t);
-                else if (m is OptionDropdown dd) d = DropdownRow(dd);
-                else if (m is OptionSlider sl) d = SliderRow(sl);
-                if (d == null) continue;
-                descs[d] = "Ravenfield's own option.";
-                list.Add(d);
-            }
+            foreach (var st in settings) list.Add(Row(st));
             return list;
         }
 
-        SettingDef ToggleRow(OptionToggle o)
-        {
-            var ui = o.GetComponentInChildren<Toggle>(true);
-            Action<bool> set = v => { o.value = v; o.valueChanged = true; if (ui != null) ui.SetIsOnWithoutNotify(v); gameDirty = true; };
-            var d = new SettingDef { Label = Lbl(o), Value = () => o.value ? "On" : "Off", Change = _ => set(!o.value), Reset = () => set(o.defaultValue), IsOverridden = () => o.value != o.defaultValue };
-            defaults[d] = o.defaultValue ? "On" : "Off";
-            return d;
-        }
-
-        SettingDef DropdownRow(OptionDropdown o)
-        {
-            var ui = o.GetComponentInChildren<Dropdown>(true);
-            if (ui == null || ui.options.Count == 0) return null;
-            Func<int, string> name = i => i >= 0 && i < ui.options.Count ? ui.options[i].text : i.ToString();
-            Action<int> set = v => { o.value = v; o.valueChanged = true; ui.SetValueWithoutNotify(v); gameDirty = true; };
-            int n = ui.options.Count;
-            var d = new SettingDef { Label = Lbl(o), Value = () => name(o.value), Change = dir => set(((o.value + dir) % n + n) % n), Reset = () => set(o.defaultValue), IsOverridden = () => o.value != o.defaultValue };
-            defaults[d] = name(o.defaultValue);
-            return d;
-        }
-
-        SettingDef SliderRow(OptionSlider o)
-        {
-            var ui = o.GetComponentInChildren<Slider>(true);
-            if (ui == null) return null;
-            float min = ui.minValue, max = ui.maxValue;
-            float step = ui.wholeNumbers ? Mathf.Max(1f, Mathf.Round((max - min) / 20f)) : (max - min) / 20f;
-            Func<float, string> show = v => ui.wholeNumbers || max > 2f ? Mathf.RoundToInt(v).ToString() : Mathf.RoundToInt((v - min) / (max - min) * 100f) + "%";
-            Action<float> set = v => { v = Mathf.Clamp(v, min, max); if (ui.wholeNumbers) v = Mathf.Round(v); o.value = v; o.valueChanged = true; ui.SetValueWithoutNotify(v); gameDirty = true; };
-            var d = new SettingDef { Label = Lbl(o), Value = () => show(o.value), Change = dir => set(o.value + dir * step), Reset = () => set(o.defaultValue), IsOverridden = () => Mathf.Abs(o.value - o.defaultValue) > step * 0.25f };
-            defaults[d] = show(o.defaultValue);
-            return d;
-        }
-
-        // ---------- Reloaded's config entries ----------
-        List<SettingDef> ModRows(Func<ConfigEntryBase, bool> want)
+        // ---------- Reloaded's config entries (from the shared registry) ----------
+        List<SettingDef> ModRows(Func<Setting, bool> want)
         {
             var list = new List<SettingDef>();
-            var cfg = Plugin.Cfg;
-            if (cfg == null) return list;
             bool adv = Plugin.Settings != null && Plugin.Settings.ShowAdvanced;
-            var entries = cfg.Keys.Select(k => cfg[k])
-                .Where(e => want(e) && (adv || !SettingsUi.IsAdvanced(e)))
-                .Where(e => e.SettingType == typeof(bool) || e.SettingType == typeof(float) || e.SettingType == typeof(int) || e.SettingType.IsEnum)
-                .ToList();
             string group = null;
-            foreach (var g in entries.GroupBy(e => SettingsUi.GroupOf(e).Item1))
+            foreach (var st in Plugin.Registry.All.Where(x => x.Reloaded && want(x) && (adv || !x.Advanced)).GroupBy(x => x.Group).SelectMany(g => g.OrderBy(x => x.Id.EndsWith("Controls") ? 0 : 1)))
             {
-                var ordered = g.OrderBy(e => e.Definition.Key.EndsWith("Controls") ? 0 : 1).ToList();
-                if (g.Key != group) { group = g.Key; list.Add(Head(g.Key.ToUpperInvariant() + "   ·   RELOADED")); }
-                foreach (var e in ordered)
-                {
-                    var entry = e;
-                    var d = new SettingDef
-                    {
-                        Label = SettingsUi.Pretty(e.Definition.Key),
-                        Value = () => SettingsUi.Show(entry),
-                        Change = dir => SettingsUi.Adjust(entry, dir),
-                        Reset = () => entry.BoxedValue = entry.DefaultValue,
-                        IsOverridden = () => !SettingsUi.IsDefault(entry),
-                    };
-                    descs[d] = e.Description.Description;
-                    defaults[d] = SettingsUi.ShowValueOf(entry, entry.DefaultValue);
-                    list.Add(d);
-                }
+                if (st.Group != group) { group = st.Group; list.Add(Head(group.ToUpperInvariant() + "   ·   RELOADED")); }
+                list.Add(Row(st));
             }
             return list;
+        }
+
+        // One row for any registry setting, whoever stores it.
+        SettingDef Row(Setting st)
+        {
+            var d = new SettingDef
+            {
+                Label = st.Label,
+                Value = () => st.Text,
+                Change = st.Kind == SettingKind.Action ? (Action<int>)null : dir => { if (!st.TryChange(dir, Plugin.SettingsContext)) Blocked(st); },
+                Activate = st.Kind == SettingKind.Action ? st.Run : null,
+                Reset = st.Kind == SettingKind.Action ? (Action)null : () => st.TryReset(Plugin.SettingsContext),
+                IsOverridden = () => !st.IsDefault,
+            };
+            string note = st.EffectNote(Plugin.SettingsContext);
+            descs[d] = (st.Help ?? "") + (note.Length > 0 ? "\n\n" + note : "");
+            if (st.Kind != SettingKind.Action) defaults[d] = st.DefaultText;
+            return d;
+        }
+
+        static void Blocked(Setting st)
+        {
+            st.CanChange(Plugin.SettingsContext, out string why);
+            if (why != null) Toast.Show(why.ToUpperInvariant());
         }
 
         // ---------- input ----------

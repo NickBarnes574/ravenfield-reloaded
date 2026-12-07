@@ -15,12 +15,29 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.36.0";
+        public const string Version = "0.37.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
         internal static SettingsUi Settings => Instance != null ? Instance.settingsUi : null;
         internal static ConfigFile Cfg => Instance != null ? Instance.Config : null;
+
+        // The shared settings registry (Reloaded's config entries; Ravenfield's options join while the Settings tab is open).
+        static SettingsRegistry registry; static int registryCount = -1;
+        internal static SettingsRegistry Registry
+        {
+            get
+            {
+                if (registry == null) registry = new SettingsRegistry();
+                var c = Cfg;
+                if (c != null && c.Count != registryCount) { ModSettings.Register(registry, c); registryCount = c.Count; }
+                return registry;
+            }
+        }
+        internal static SettingsContext SettingsContext
+        {
+            get { try { return GameManager.instance != null && GameManager.IsIngame(out bool noPlay) && !noPlay ? SettingsContext.InMatch : SettingsContext.Frontend; } catch { return SettingsContext.Frontend; } }
+        }
         internal static void OpenModSettings() { if (Instance != null && Instance.settingsUi != null) Instance.settingsUi.Open(); }
         internal static bool SettingsOpen => Instance != null && Instance.settingsUi != null && Instance.settingsUi.IsOpen;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -163,6 +180,7 @@ namespace RavenfieldController
             WeaponPicker.Bind(Config);
             LoadoutDiag.Bind(Config);
             settingsUi = new SettingsUi(Config);
+            Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
