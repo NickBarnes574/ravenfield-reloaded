@@ -13,4 +13,4 @@ No in-game screenshot yet; add `browser-16x9-v0.49.png` once Nick approves one.
 | Favorite | Amber star | Same | Matches |
 | Details stats | Damage, fire rate, magazine, reload bars, range class | Damage, fire rate, magazine, reload, zoom bars; "not listed" for missing | Technically necessary (the game has no range class; zoom is real data) |
 | Compare | "Compared with 308 Jaeger: +2.3× fire rate, −45% damage" | Same format, colorless text | Intentional (no red/green-only meaning) |
-| Team editor context | A toggles allowed, View = bulk actions | Not yet | Outstanding: v0.49.1 |
+| Team editor context | A toggles allowed, View = bulk actions | Same view in team mode (v0.49.1); LT/RT categories because LB/RB are the editor pages; X = rarity like the vehicles page; search/pack/sort in the View menu and the toolbar | Intentional (consistent with the team editor's vehicles page) |

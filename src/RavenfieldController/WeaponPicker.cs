@@ -10,18 +10,10 @@ using System.Reflection;
 using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
-using UnityEngine.EventSystems;
 using Entry = WeaponManager.WeaponEntry;
 
 namespace RavenfieldController
 {
-    // Right-click a weapon card to favorite it (a plain component, so controller navigation never stops on it).
-    internal class FavClick : MonoBehaviour, IPointerClickHandler
-    {
-        public Entry entry;
-        public void OnPointerClick(PointerEventData d) { if (d.button == PointerEventData.InputButton.Right) WeaponPicker.ToggleFavorite(entry); }
-    }
-
     internal static class WeaponPicker
     {
         static ConfigEntry<bool> on;
@@ -276,7 +268,10 @@ namespace RavenfieldController
             catch { return ""; }
         }
 
-        // Plain stats text (team editor details pane).
+        // A weapon as a browser item with its stats (team editor; no team rules applied).
+        internal static EquipItem ToItem(Entry e, int order) => Item(e, order, "", null);
+
+        // Plain stats text.
         internal static string Stats(Entry e)
         {
             if (e == null) return "";

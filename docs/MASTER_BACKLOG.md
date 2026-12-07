@@ -18,7 +18,7 @@ Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmap
 | D08 | Deploy layout for all aspect ratios | Proposal | Not started | v0.44 | v0.44 built: columns for 16:10, 16:9, 21:9 (untested) |
 | D09 | Remember the preferred spawn | Plan | Not started | Backlog |  |
 | E01 | Weapon picker lifecycle bugs | Review | Complete | v0.36 | Manually verified in game |
-| E02 | Weapon picker onto KitScreen | Overview | Partial | v0.49 | v0.49.0 built: EquipmentBrowser (KitScreen) replaces the old canvas (untested); team editor context next |
+| E02 | Weapon picker onto KitScreen | Overview | Partial | v0.49 | v0.49.0 built: EquipmentBrowser (KitScreen); v0.49.1: team editor WEAPONS page uses the same EquipmentView (untested) |
 | E03 | Weapon search | Review | Partial | v0.49 | v0.49.0 built: X / Del, live, name + pack + tags (untested) |
 | E04 | Favorite weapons | Review | Complete | v0.23 | Carried into the new browser |
 | E05 | Recent weapons | Proposal | Partial | v0.49 | v0.49.0 built: Recent tab, last 10 picks (Game.RecentWeapons) (untested) |
@@ -28,7 +28,7 @@ Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmap
 | E09 | 3D weapon previews | Proposal | Not started | Backlog | Possible with the game's preview renderer |
 | E10 | Meaningful weapon stats | Proposal | Partial | v0.49 | v0.49.0 built: stat bars vs the list, "not listed" for missing, compare with equipped (untested) |
 | E11 | Clear states: equipped, restricted, missing | Proposal | Partial | v0.49 | v0.49.0 built: equipped = Selected state, not-allowed weapons dimmed with reason (View) (untested); missing pack is v0.50 |
-| E12 | Bulk operations on team weapons | Proposal | Partial | v0.49 | Team editor View menu has some |
+| E12 | Bulk operations on team weapons | Proposal | Partial | v0.49 | v0.49.1 built: View menu on the shared browser (on/off/common for what is shown, reset, copy) (untested) |
 | E13 | Vehicle assignment in the browser | Proposal | Not started | v0.63 |  |
 | E14 | Saved loadouts | Review, Proposal | Not started | v0.50 |  |
 | E15 | Validate loadouts against team restrictions | Proposal | Not started | v0.50 |  |

@@ -23,6 +23,7 @@ namespace RavenfieldController
         public int Pellets = 1;
         public bool? Auto;
         public object Ref;                                // the game entry
+        public string Note;                               // overrides the card's state line (team mode: rarity)
         public float? ShotDamage => Damage.HasValue ? Damage * Math.Max(1, Pellets) : null;
     }
 
