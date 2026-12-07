@@ -468,13 +468,12 @@ namespace RavenfieldController
             if (li >= 0 && lists[li] != cur) ShowList(lists[li]);
             if (undoEntry != null && Time.unscaledTime > undoUntil) undoEntry = null;
 
-            // Keyboard: Delete removes, Ctrl+Up/Down moves.
+            // Keyboard: Ctrl+Up/Down moves (Delete = X, removes; see UiInput).
             int i = right.IndexOf(MenuNav.CurrentFocus);
             if (i >= 0)
             {
                 bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
-                if (Input.GetKeyDown(KeyCode.Delete)) Remove(i);
-                else if (ctrl && Input.GetKeyDown(KeyCode.UpArrow)) Move(i, i - 1);
+                if (ctrl && Input.GetKeyDown(KeyCode.UpArrow)) Move(i, i - 1);
                 else if (ctrl && Input.GetKeyDown(KeyCode.DownArrow)) Move(i, i + 1);
                 else if (ctrl && Input.GetKeyDown(KeyCode.Z)) Undo();
             }

@@ -198,6 +198,7 @@ namespace RavenfieldController
             Kit.Fill(mapCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -470), Vector2.zero);
             var b = Kit.MakeCard(mapCard, Kit.Card);
             b.onClick.AddListener(ChooseMap);
+            mapCard.AddComponent<KitRightClick>().action = () => { ToggleFavorite(CurrentMap); RefreshMap(); };   // = R3
             mapPic = Kit.Picture(mapCard.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
             var strip = Kit.Child("Strip", mapCard.transform);
             Kit.Fill(strip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 86));
@@ -206,7 +207,7 @@ namespace RavenfieldController
             var hint = Kit.Child("Hint", strip.transform);
             Kit.Fill(hint, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-250, 0), new Vector2(-16, 0));
             var hl = hint.AddComponent<HorizontalLayoutGroup>(); hl.childAlignment = TextAnchor.MiddleRight; hl.spacing = 8; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
-            Kit.Prompt((RectTransform)hint.transform, "A", "Change map", Plugin.Pad != null && Plugin.Pad.Connected);
+            Kit.Prompt((RectTransform)hint.transform, "A", "Change map", UiInput.UsingPad);
             mapInfo = Kit.Label(leftCol.transform, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -660), new Vector2(0, -490));
             mapInfo.supportRichText = true; mapInfo.lineSpacing = 1.35f;
             Kit.Label(leftCol.transform, "RECENTLY PLAYED", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 70), new Vector2(0, 100));

@@ -693,7 +693,7 @@ namespace RavenfieldController
         // Controller prompts along the bottom of every game menu.
         void DrawHintBar()
         {
-            if (focus == null || Kit.AnyOpen || Reloaded.SplashShowing || Plugin.Pad == null || !Plugin.Pad.Connected || !Skin.Enabled || !Skin.ShowMenuHints) return;
+            if (focus == null || Kit.AnyOpen || Reloaded.SplashShowing || !UiInput.UsingPad || !Skin.Enabled || !Skin.ShowMenuHints) return;
             if (MainMenuPage(out _, out int page) && page == 0) return;
             var items = new List<KeyValuePair<string, string>>();
             bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();

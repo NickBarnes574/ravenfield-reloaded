@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.38.1";
+        public const string Version = "0.39.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -188,6 +188,7 @@ namespace RavenfieldController
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
             harmony.PatchAll(typeof(ExtraPatches));
+            harmony.PatchAll(typeof(UiInputPatches));
             harmony.PatchAll(typeof(ExtraSlotPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
@@ -202,6 +203,7 @@ namespace RavenfieldController
             Skin.Tick();
             if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;
             EnsurePolled();
+            UiInput.Tick(Pad);
             try
             {
                 Extras.EnsurePauseButton(() => SettingsTab.OpenStandalone());

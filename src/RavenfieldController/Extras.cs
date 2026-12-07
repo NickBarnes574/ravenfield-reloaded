@@ -303,11 +303,6 @@ namespace RavenfieldController
     [HarmonyPatch]
     internal static class ExtraPatches
     {
-        // Settings opened from the pause menu: Esc / Start close Settings, not the pause menu under it.
-        [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Hide))]
-        [HarmonyPrefix]
-        static bool KeepPauseUnderSettings() => !SettingsTab.BlocksPauseClose;
-
         [HarmonyPatch(typeof(PlayerFpParent), "FixedUpdate")]
         [HarmonyPostfix]
         static void Fov(PlayerFpParent __instance) => Extras.ApplyAircraftFov(__instance);

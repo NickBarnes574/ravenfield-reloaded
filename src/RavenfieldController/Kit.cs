@@ -99,9 +99,11 @@ namespace RavenfieldController
         internal void UpdatePrompts()
         {
             if (PromptRow == null) return;
-            var list = new List<KeyValuePair<string, string>>();
-            Prompts(list, MenuNav.CurrentFocus);
-            bool pad = Plugin.Pad != null && Plugin.Pad.Connected;
+            var raw = new List<KeyValuePair<string, string>>();
+            Prompts(raw, MenuNav.CurrentFocus);
+            bool pad = UiInput.UsingPad;
+            // Standard order; with mouse and keyboard, only prompts that have a key (the rest are clicked).
+            var list = UiRules.Ordered(raw).Where(k => pad || UiRules.KeyboardLabels(k.Key) != null).ToList();
             string sig = (pad ? Glyphs.Family : "kb") + "|" + string.Join(";", list.Select(k => k.Key + "=" + k.Value).ToArray());
             if (sig == promptSig) return;
             promptSig = sig;
@@ -240,9 +242,7 @@ namespace RavenfieldController
             foreach (var s in stack.ToArray()) if (s.IsOpen) { try { s.Tick(); } catch (Exception e) { Plugin.Log.LogWarning("Kit " + s.GetType().Name + ": " + e); } }
             top = Top;
             if (top == null) return;
-            bool typing = EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null
-                && EventSystem.current.currentSelectedGameObject.GetComponent<InputField>() is InputField f && f.isFocused;
-            if (!typing)
+            if (!UiInput.Typing)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) top.OnBack();
                 else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) top.OnPrimary();
@@ -374,12 +374,6 @@ namespace RavenfieldController
             }
         }
 
-        static readonly Dictionary<string, string> KeyboardNames = new Dictionary<string, string>
-        {
-            { "A", "Click" }, { "B", "Esc" }, { "X", "Del" }, { "Y", "Ctrl+↑↓" }, { "View", "Right-click" }, { "Start", "Enter" },
-            { "LB", "Tab" }, { "RB", "" }, { "LT", "Q" }, { "RT", "E" }, { "DUp", "↑" }, { "DDown", "↓" }, { "R3", "Right-click" }, { "DLR", "← →" }, { "RS", "Wheel" },
-        };
-
         public static void Prompt(RectTransform row, string keys, string label, bool pad)
         {
             var go = Child("Prompt", row);
@@ -390,9 +384,8 @@ namespace RavenfieldController
             foreach (var k in keys.Split(' '))
             {
                 if (pad) Glyph(rt, k);
-                else if (KeyboardNames.TryGetValue(k, out var n)) { if (n.Length > 0) KeyPill(rt, n); }
-                else KeyPill(rt, k);
             }
+            if (!pad) foreach (var n in UiRules.KeyboardLabels(keys) ?? new List<string> { keys }) KeyPill(rt, n);
             var t = Txt(Child("Label", go.transform), label, 19, FontStyle.Normal, new Color(0.85f, 0.87f, 0.9f), TextAnchor.MiddleLeft);
             var le = t.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = t.preferredWidth; le.preferredHeight = 34;
         }

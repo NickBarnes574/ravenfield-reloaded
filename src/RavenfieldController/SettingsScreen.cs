@@ -390,7 +390,6 @@ namespace RavenfieldController
             var f = MenuNav.CurrentFocus;
             int ci = f != null ? catCards.IndexOf(f) : -1;
             if (ci >= 0 && ci != cur) Select(ci);
-            if (Kit.Top == this && Input.GetKeyDown(KeyCode.Delete)) panel.Reset(f);
             var def = panel.DefOf(f);
             if (def != null && !def.Header)
             {
