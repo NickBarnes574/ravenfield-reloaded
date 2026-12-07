@@ -289,7 +289,7 @@ namespace RavenfieldController
         {
             var def = panel.DefOf(focus);
             if (def != null && def.Change != null) p.Add(new KeyValuePair<string, string>("DLR", "Change"));
-            if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Default"));
+            if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset"));
             p.Add(new KeyValuePair<string, string>("B", "Done"));
         }
     }

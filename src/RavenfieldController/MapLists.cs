@@ -52,7 +52,7 @@ namespace RavenfieldController
             lastList = c.Bind("Game", "LastMapList", "", "Map list shown first when Map Lists opens.");
         }
 
-        public static void Patch(Harmony h) { h.PatchAll(typeof(GameEndedPatch)); h.PatchAll(typeof(MainMenuEscapePatch)); }
+        public static void Patch(Harmony h) { h.PatchAll(typeof(GameEndedPatch)); }
 
         // ================= files =================
         public static List<MapList> LoadAll()
@@ -298,13 +298,6 @@ namespace RavenfieldController
                 if (!autoAdvance.Value) waiting = true;   // stay on the victory screen; the countdown or the player moves on
                 return false;
             }
-        }
-
-        [HarmonyPatch(typeof(MainMenu), "Update")]
-        static class MainMenuEscapePatch
-        {
-            // Esc belongs to the rebuilt screens while one is open.
-            static bool Prefix() => !Kit.AnyOpen;
         }
 
         public static void Tick()

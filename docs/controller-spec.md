@@ -1,0 +1,76 @@
+# Controller interaction spec (v0.39)
+
+These are the rules every menu screen in Ravenfield: Reloaded follows. A new screen is built on `KitScreen` (Kit.cs) and gets most of this for free. Where a rule is enforced by code or tests, that is noted.
+
+## 1. Buttons
+
+| Button | Meaning | Keyboard / mouse |
+|---|---|---|
+| A | Activate the highlighted item: choose, open, toggle | Click |
+| B | Leave: close the open dropdown, list or screen. Never changes anything by itself | Esc |
+| X | The highlighted item's second action. On a setting row this is always **Reset** | Delete |
+| Y | A screen action: jump between panes, show advanced, add to a list, switch team | F |
+| View | **More**: an action menu for the highlighted item or the screen | M (right-click on list rows) |
+| Start | The screen's main action: Start match, Deploy, Save, Add | Enter |
+| LB / RB | The screen's top tab row (wraps around) | Tab / Shift+Tab |
+| LT / RT | A second tab row, only on screens that already use LB/RB (Content's map categories) | Q / E |
+| R3 | Favorite the highlighted map or weapon | Right-click |
+| D-pad / left stick | Move the highlight. On a row that shows `‹ value ›`, left/right change the value | Arrow keys |
+| Right stick | Scroll the list under the highlight | Mouse wheel |
+
+Rules:
+- Hold actions (hold X to reset a whole category) always also have a tap action on the same button, and the prompt says both, for example "Reset (hold: all)".
+- Destructive actions (remove a map from a list, delete a list) either have undo (Y, for a few seconds) or ask first in an action menu.
+- Keyboard keys are produced by `UiInput`, which turns Delete, F, M and the arrow keys into the controller buttons while a Reloaded screen is open and no text box has focus. Screens therefore handle the controller button only. A test fails if a screen reads one of those keys directly, since it would then act twice.
+
+## 2. Navigating versus editing
+
+- Moving the highlight never changes a value.
+- A Reloaded settings row that shows `‹ value ›` changes with left/right. A row that shows `value ›` opens a picker with A. A row that shows `LOCKED` can't be changed here, and A or left/right shows the reason.
+- The game's own sliders and number boxes (inside the game's Options screen) need A to start editing. They show a green outline while editing, and A, B or up/down stop editing.
+- On screens that put a big card next to a list of settings (MATCH, the map list editor), Y jumps between them. That way, reaching the card never means pressing left on a value row.
+
+## 3. Focus
+
+- **On open**, every screen chooses its first highlight in `OnShown`: the first category, the map card, the first list entry, or the item that was highlighted last time (the frontend tabs remember theirs).
+- **On close**, focus returns to what opened the screen (`Kit.Push` saves it, `Kit.Pop` restores it). The weapon picker returns to the slot button that opened it.
+- **After an edit**, the list keeps the same row object highlighted (`KitList` re-binds rows instead of rebuilding them). After a removal, the next row is highlighted, or the previous one if the last row was removed.
+- **Fallback.** If the highlighted item disappears, MenuNav waits up to 1.5 s for a requested focus. After that, it picks the top-left item. A fallback seen in practice is a bug in the screen.
+- **Auto-scroll.** Moving or requesting focus scrolls the item into view, horizontally too.
+
+## 4. Prompts
+
+- Every Reloaded screen has a footer with prompts for the highlighted item and the screen. The prompts are sorted into one standard order (`UiRules.Ordered`): A, left/right, up/down, X, Y, R3, View, LT/RT, LB/RB, Start, B.
+- Labels say what happens: "Reset", "Remove", "Add to list", not "Action". B's label names where you go when that isn't obvious ("Home", "Pause menu", "Categories"). It says "Cancel" when leaving discards a choice, and "Done" in editors that save as you go.
+- A test checks that every prompt uses a key with a keyboard equivalent.
+
+## 5. Mouse, keyboard and controller
+
+- The last device used wins (`UiInput.UsingPad`). Any pad input switches to the controller. A mouse move, click or wheel, or a key press, switches to mouse and keyboard.
+- With the controller, prompts show the pad's glyphs (Xbox or PlayStation art), and the game screens show the bottom hint bar.
+- With mouse and keyboard, prompts show key names ("Del", "Tab", "Esc"). The game-screen hint bar is hidden. Everything is clickable, and the highlight follows the mouse.
+- Mouse and keyboard keep working with no controller connected, on Linux, Windows and macOS.
+
+## 6. Screens underneath
+
+- Reloaded screens are separate canvases above the game's. The game's screens keep running underneath, so their input must be blocked while ours are open:
+  - The main menu's own Esc handling is off while a Reloaded screen is open (`UiInputPatches.MainMenuUpdate`).
+  - The pause menu can't be closed (Esc, Start) while Settings is open over it, or in the frame Settings closes (`UiInputPatches.KeepPauseUnderSettings`).
+  - The game's sub-canvases that draw on top (for example the main menu BACK button) are switched off while a Reloaded screen is open (`Kit.HideGameOverlays`).
+  - The game's weapon pickers stay at alpha 0 under ours. MenuNav only targets items that are visible and on top (a raycast check), so hidden game buttons can't be reached.
+- Kit screens survive scene loads. They are closed when the main menu gives way to a level. Screens opened during a match, such as Settings from the pause menu, are left alone (the v0.38.1 fix).
+
+## 7. Screen checklist
+
+The screens below were walked against this spec for v0.39. Where a screen deviates on purpose, the deviation is listed.
+
+| Screen | Notes |
+|---|---|
+| Frontend Home / Play / Content | B on Home asks to quit. LT/RT (Q/E) = map categories in Content |
+| Settings (frontend and pause) | X reset, hold X reset category, Y advanced. B from a row goes back to the categories |
+| MATCH / MAP LISTS / ARMIES hub | LB/RB swap hub tabs. Y = map card versus settings. X = Reset on rows |
+| Map list editor | X remove (undo with Y), Y move/grab, Ctrl+↑↓ moves with the keyboard |
+| Team editor | Y = other team. X = how common a weapon or vehicle is (its second action) |
+| Pickers (map, mode, action menu, rename) | B = Cancel/Back. In the map browser, X = random map |
+| Weapon picker (not a Kit screen yet) | Has its own CANCEL button and Backspace, because Esc belongs to the game's pause menu. It moves onto KitScreen in v0.43 |
+| Deploy / loadout (game screen, restyled) | X = loadout, Y = spawn list, Start = Deploy |

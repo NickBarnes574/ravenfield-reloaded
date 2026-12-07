@@ -371,7 +371,7 @@ namespace RavenfieldController
         static void UpdateDeployGlyph()
         {
             if (deployGlyph == null) return;
-            var t = Plugin.Pad != null && Plugin.Pad.Connected ? Glyphs.Get("Start") : null;
+            var t = UiInput.UsingPad ? Glyphs.Get("Start") : null;
             deployGlyph.texture = t;
             deployGlyph.enabled = t != null;
         }

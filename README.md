@@ -33,9 +33,12 @@ Needs Mono's compiler (`sudo apt install mono-mcs`) and a game folder with BepIn
 Game and BepInEx DLLs are referenced from the game folder and are not part of this repo.
 
 ## Tests
-Unity-free logic (loadout rules, the settings registry and its BepInEx config round-trips) has automated tests:
+Unity-free logic (loadout rules, the settings registry and its BepInEx config round-trips, the menu prompt rules) has automated tests:
 
     ./tests/run.sh /path/to/Ravenfield/BepInEx/core
+
+## Menu controls
+Every menu follows one set of rules for buttons, focus, prompts and mouse/keyboard: see [docs/controller-spec.md](docs/controller-spec.md). On Reloaded screens the keyboard mirrors the pad: Delete = X, F = Y, M = View (more), arrows = D-pad, Tab = LB/RB, Enter = Start, Esc = B.
 
 ## Default controls
 | On foot | |

@@ -54,7 +54,7 @@ namespace RavenfieldController
         public void Poll()
         {
             Array.Copy(cur, prev, cur.Length);
-            if (!Available) return;
+            if (!Available) { Array.Clear(cur, 0, cur.Length); return; }
 
             SDL.SDL_PumpEvents();
             SDL.SDL_GameControllerUpdate();
@@ -119,6 +119,8 @@ namespace RavenfieldController
         }
 
         public bool Held(Btn b) => cur[(int)b];
+        // A keyboard key standing in for a button on Reloaded screens (UiInput); lasts until the next Poll.
+        public void Inject(Btn b) => cur[(int)b] = true;
         public bool Pressed(Btn b) => cur[(int)b] && !prev[(int)b];
         public bool Released(Btn b) => !cur[(int)b] && prev[(int)b];
         public bool LTHeld => LeftTrigger > TriggerThreshold;
