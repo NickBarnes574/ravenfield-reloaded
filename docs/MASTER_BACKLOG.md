@@ -30,9 +30,9 @@ Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmap
 | E11 | Clear states: equipped, restricted, missing | Proposal | Partial | v0.49 | v0.49.0 built: equipped = Selected state, not-allowed weapons dimmed with reason (View) (untested); missing pack is v0.50 |
 | E12 | Bulk operations on team weapons | Proposal | Partial | v0.49 | v0.49.1 built: View menu on the shared browser (on/off/common for what is shown, reset, copy) (untested) |
 | E13 | Vehicle assignment in the browser | Proposal | Not started | v0.63 |  |
-| E14 | Saved loadouts | Review, Proposal | Not started | v0.50 |  |
-| E15 | Validate loadouts against team restrictions | Proposal | Not started | v0.50 |  |
-| E16 | Handle missing modded content in loadouts | Proposal | Not started | v0.50 |  |
+| E14 | Saved loadouts | Review, Proposal | Partial | v0.50 | v0.50.0 presets screen (untested in game); slot editor v0.50.1 |
+| E15 | Validate loadouts against team restrictions | Proposal | Partial | v0.50 | v0.50.0 checks team rules and slot fit per slot (untested in game) |
+| E16 | Handle missing modded content in loadouts | Proposal | Partial | v0.50 | v0.50.0 names missing items with pack and Workshop ID (untested in game) |
 | E17 | Clipboard import and export of loadout presets | Plan | Not started | Backlog |  |
 | E18 | Extra slots apply at once, main slots at next deploy: unify? | Overview | Not started | v0.50 | Open question, decided in v0.46 |
 
@@ -40,12 +40,12 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 
 | ID | Item | Source | Status | Target | Notes |
 | --- | --- | --- | --- | --- | --- |
-| E19 | Global presets with optional army association; All, Compatible and This army filters | Nick, 7 Dec | Not started | v0.50 | No permanent army ID; key is team file, then team name, then config and side |
-| E20 | Optional default loadout per army | Nick, 7 Dec | Not started | v0.50 |  |
-| E21 | Remember the last used loadout per army or config and team | Nick, 7 Dec | Not started | v0.50 |  |
-| E22 | Edit, duplicate and change the association of presets | Nick, 7 Dec | Not started | v0.50 | Rename and delete were already planned |
-| E23 | Confirm before applying a preset with unavailable equipment; never change the saved preset | Nick, 7 Dec | Not started | v0.50 |  |
-| E24 | Presets survive removed configs and Workshop content | Nick, 7 Dec | Not started | v0.50 | Items saved with pack and Workshop ID |
+| E19 | Global presets with optional army association; All, Compatible and This army filters | Nick, 7 Dec | Partial | v0.50 | No permanent army ID; key is team file, then team name, then config and side; v0.50.0; key = team file, then custom team name, then side (untested in game) |
+| E20 | Optional default loadout per army | Nick, 7 Dec | Partial | v0.50 | v0.50.0 applies at the first deploy screen when fully available (untested in game) |
+| E21 | Remember the last used loadout per army or config and team | Nick, 7 Dec | Partial | v0.50 | v0.50.0 per army; focused when the screen opens (untested in game) |
+| E22 | Edit, duplicate and change the association of presets | Nick, 7 Dec | Partial | v0.50 | Rename and delete were already planned; v0.50.0 replace with current, rename, duplicate, association; slot editor v0.50.1 |
+| E23 | Confirm before applying a preset with unavailable equipment; never change the saved preset | Nick, 7 Dec | Partial | v0.50 | v0.50.0 (untested in game) |
+| E24 | Presets survive removed configs and Workshop content | Nick, 7 Dec | Partial | v0.50 | Items saved with pack and Workshop ID; v0.50.0 (untested in game) |
 
 ## HUD and tactical
 

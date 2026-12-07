@@ -84,4 +84,4 @@ The screens below were walked against this spec for v0.39. Where a screen deviat
 | Text entry (on-screen keyboard) | X delete, Y space, L3 shift: a modal with no tab row, so these follow the console keyboard convention |
 | Weapon picker (not a Kit screen yet) | Has its own CANCEL button and Backspace, because Esc belongs to the game's pause menu. Moving it onto KitScreen is left for a later release (it overlays a live game screen, so it needs its own in-game test pass) |
 | Pause menu (game screen, restyled) | Resume, Settings, Restart, Quit to menu, Quit game. Restart and both quits ask first ("Keep playing" is the default). B resumes |
-| Deploy / loadout (game screen, restyled) | X = loadout, Y = spawn list, Start = Deploy |
+| Deploy / loadout (game screen, restyled) | X = loadout, Y = spawn list, View = loadout presets, Start = Deploy |

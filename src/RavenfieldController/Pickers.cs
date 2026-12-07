@@ -15,7 +15,7 @@ namespace RavenfieldController
     {
         public static readonly ActionMenu Instance = new ActionMenu();
         protected override bool Modal => true;
-        Text title;
+        Text title, body;
         RectTransform list;
         RectTransform panel;
 
@@ -31,17 +31,26 @@ namespace RavenfieldController
             var tgo = Kit.Child("Title", panel);
             title = Kit.Txt(tgo, "", 22, FontStyle.Bold, Kit.Muted, TextAnchor.MiddleLeft);
             tgo.AddComponent<LayoutElement>().preferredHeight = 40;
+            // Optional explanation under the heading (confirm dialogs that list what will happen).
+            var bgo = Kit.Child("Text", panel);
+            body = Kit.Txt(bgo, "", Tokens.TypeScale.Secondary, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft);
+            body.horizontalOverflow = HorizontalWrapMode.Wrap; body.verticalOverflow = VerticalWrapMode.Overflow;
             list = (RectTransform)Kit.Child("Items", panel).transform;
             var il = list.gameObject.AddComponent<VerticalLayoutGroup>();
             il.spacing = 8; il.childControlWidth = true; il.childControlHeight = true; il.childForceExpandHeight = false;
         }
 
-        public static void Show(string heading, List<KeyValuePair<string, Action>> items)
+        public static void Show(string heading, List<KeyValuePair<string, Action>> items) => Show(heading, null, items);
+
+        public static void Show(string heading, string text, List<KeyValuePair<string, Action>> items)
         {
             var m = Instance;
             m.Open();
             m.title.text = heading.ToUpperInvariant();
-            m.panel.sizeDelta = new Vector2(560, 0);
+            bool hasText = !string.IsNullOrEmpty(text);
+            m.body.text = hasText ? text : "";
+            m.body.gameObject.SetActive(hasText);
+            m.panel.sizeDelta = new Vector2(hasText ? 820 : 560, 0);
             Kit.Clear(m.list);
             GameObject first = null;
             foreach (var it in items)

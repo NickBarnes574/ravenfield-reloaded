@@ -255,8 +255,14 @@ namespace RavenfieldController
             var k = pending; pending = Kind.None;
             if (!Accepts(k, e)) { LoadoutDiag.Log("refused " + LoadoutDiag.Name(e) + " for " + Title(k)); Toast.Show(k == Kind.Grenade ? "GRENADES ONLY" : "BINOCULARS ONLY"); return; }
             LoadoutDiag.Log("picked " + LoadoutDiag.Name(e) + " for " + Title(k));
+            Set(k, e);
+        }
+
+        // Puts e in the slot (saved in the config); already deployed, it is swapped in at once
+        // (like the game does for its slots at a resupply crate). Also used by loadout presets.
+        public static void Set(Kind k, Entry e)
+        {
             Save(k, e);
-            // Already deployed: swap the item in now (like the game does for its slots at a resupply crate).
             var a = LocalPlayer.actor;
             if (a != null && !a.dead && a.weapons.Length >= Count && !a.IsSeated())
             {
