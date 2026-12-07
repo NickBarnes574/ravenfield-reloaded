@@ -90,6 +90,33 @@ namespace RavenfieldController
             descBody.lineSpacing = 1.3f;
             descFoot = Kit.Label(d.transform, "", 18, FontStyle.Normal, Kit.Dim, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 24), new Vector2(-26, 76));
             descFoot.supportRichText = true;
+            // Live reticle preview (drawn with IMGUI over this box, like the old Mod Settings panel).
+            previewBox = (RectTransform)Kit.Child("Preview", d.transform).transform;
+            Kit.Fill(previewBox.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(22, 88), new Vector2(-22, 388));
+            Kit.Img(previewBox.gameObject, new Color(0.42f, 0.55f, 0.66f), true);
+            var ground = Kit.Child("Ground", previewBox);
+            Kit.Fill(ground, Vector2.zero, new Vector2(1, 0.38f), Vector2.zero, Vector2.zero);
+            Kit.Img(ground, new Color(0.33f, 0.38f, 0.26f), true);
+            previewBox.gameObject.SetActive(false);
+        }
+
+        RectTransform previewBox;
+        bool PreviewOn => cur >= 0 && cats[cur].Name == "HUD & RETICLES";
+
+        // From Plugin.OnGUI: the animated reticles over the preview box.
+        public static void DrawPreview()
+        {
+            var s = Instance;
+            if (s.previewBox == null || Kit.Top != s || !s.previewBox.gameObject.activeInHierarchy || Plugin.SettingsOpen) return;
+            var c = new Vector3[4];
+            s.previewBox.GetWorldCorners(c);   // screen-space overlay: world = screen pixels
+            var r = new Rect(c[0].x, Screen.height - c[1].y, c[2].x - c[0].x, c[1].y - c[0].y);
+            float k = Screen.height / 1080f;
+            var old = GUI.matrix;
+            // Reticles draw at 1080p sizes; scale about the box so they match the rest of the screen.
+            GUI.matrix = Matrix4x4.TRS(new Vector3(r.center.x, r.center.y, 0), Quaternion.identity, new Vector3(k, k, 1)) * Matrix4x4.TRS(new Vector3(-r.center.x, -r.center.y, 0), Quaternion.identity, Vector3.one);
+            try { Reticles.DrawPreview(new Rect(r.center.x - r.width / (2 * k), r.center.y - r.height / (2 * k), r.width / k, r.height / k)); }
+            finally { GUI.matrix = old; }
         }
 
         protected override void Shown()
@@ -121,6 +148,8 @@ namespace RavenfieldController
             }
             Rebuild();
             panel.Rows.Scroll.verticalNormalizedPosition = 1f;
+            previewBox.gameObject.SetActive(PreviewOn);
+            descBody.rectTransform.offsetMin = new Vector2(26, PreviewOn ? 400 : 80);
         }
 
         void Rebuild()
