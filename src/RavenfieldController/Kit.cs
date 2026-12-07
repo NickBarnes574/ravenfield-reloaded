@@ -57,9 +57,9 @@ namespace RavenfieldController
                 Header = (RectTransform)Kit.Child("Header", Root.transform).transform;
                 Kit.Fill(Header.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(64, -150), new Vector2(-64, -40));
                 TitleText = Kit.Txt(Kit.Place(Kit.Child("Title", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(0, -64), new Vector2(0, 0)),
-                    "", 48, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+                    "", Tokens.TypeScale.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft);
                 SubText = Kit.Txt(Kit.Place(Kit.Child("Subtitle", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(2, -104), new Vector2(0, -70)),
-                    "", 20, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft);
+                    "", Tokens.TypeScale.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
                 var tabs = Kit.Child("Tabs", Header);
                 Kit.Fill(tabs, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-1100, -64), new Vector2(0, -6));
                 var hl = tabs.AddComponent<HorizontalLayoutGroup>();
@@ -328,11 +328,11 @@ namespace RavenfieldController
         {
             var go = Child("RF " + label, parent);
             var le = go.AddComponent<LayoutElement>(); le.minHeight = 60;
-            Color bg = style == Style.Primary ? Accent : style == Style.Ghost ? Theme.Clear : Theme.Interactive;
+            Color bg = style == Style.Primary ? Theme.Accent : style == Style.Ghost ? Theme.Clear : Theme.InteractiveSelected;   // spec 6.1: secondary/danger on InteractiveSelected
             var img = Img(go, bg, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
-            var t = Label(go.transform, label, 21, FontStyle.Bold, style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
+            var t = Label(go.transform, label, Tokens.TypeScale.Body, FontStyle.Bold, style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
             le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56);
             return b;
         }
@@ -354,7 +354,7 @@ namespace RavenfieldController
             var img = Img(go, selected ? Theme.InteractiveSelected : Theme.Clear, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
-            var t = Label(go.transform, label, 22, FontStyle.Bold, selected ? Color.white : Dim, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
+            var t = Label(go.transform, label, 22, FontStyle.Bold, selected ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
             le.preferredWidth = t.preferredWidth + 48;
             var u = Child("Selection Panel", go.transform);
             Fill(u, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));
@@ -366,6 +366,31 @@ namespace RavenfieldController
 
         // A footer prompt: glyphs or keycaps, then the label. See PromptModel for the key syntax.
         public static void Prompt(RectTransform row, string keys, string label, bool pad) => PromptView.Make(row, keys, label);
+
+        static Sprite outline;
+        // A rounded 3 px ring (9-sliced): the focus outline drawn as uGUI, for static previews (gallery).
+        public static Sprite OutlineSprite()
+        {
+            if (outline != null) return outline;
+            const int n = 64; const float r = 16f, w = 3f;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = Mathf.Max(0f, Mathf.Max(r - x - 0.5f, x + 0.5f - (n - r)));
+                    float dy = Mathf.Max(0f, Mathf.Max(r - y - 0.5f, y + 0.5f - (n - r)));
+                    float d = Mathf.Sqrt(dx * dx + dy * dy); // distance past the inner corner circle
+                    float edge = r - d;                    // >0 inside the rounded rect
+                    float a = Mathf.Clamp01(edge + 0.5f) * Mathf.Clamp01(w - edge + 0.5f);
+                    // straight edges
+                    if (dx == 0f && dy == 0f) { float e2 = Mathf.Min(Mathf.Min(x + 0.5f, n - x - 0.5f), Mathf.Min(y + 0.5f, n - y - 0.5f)); a = Mathf.Clamp01(w - e2 + 0.5f); }
+                    t.SetPixel(x, y, new Color(1, 1, 1, a));
+                }
+            t.Apply();
+            outline = UnityEngine.Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
+            return outline;
+        }
+
 
         static readonly Dictionary<Texture2D, Sprite> sprites = new Dictionary<Texture2D, Sprite>();
         public static Sprite Sprite(Texture2D t)

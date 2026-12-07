@@ -26,10 +26,34 @@ The authoritative spec is [UI_DESIGN_SYSTEM.md](../UI_DESIGN_SYSTEM.md) with tok
   fill (Selectable highlighted/selected colors). No tinted focus fill (it read as brown).
 - Kit buttons: Primary = Accent fill + OnAccent text; Danger = neutral Interactive fill + Danger text; Ghost = no fill.
 
+## Components (since v0.47)
+
+- `Theme.Block` tints are exact token ratios: hover and controller focus (EventSystem selected) turn an Interactive
+  fill into InteractiveSelected, pressed into Thumbnail, disabled into InteractiveDisabled. Bright fills (accent)
+  keep their color and show focus through the outline.
+- Kit buttons: Primary = Accent + OnAccent text; Secondary = InteractiveSelected; Danger = InteractiveSelected + Danger
+  text; Ghost = no fill. Labels use the Body size. Kit headers: Display title in TextPrimary, Body subtitle.
+- Selected chips and tabs: InteractiveSelected surface + thin accent underline. No orange fills, no accent bars
+  under titles (pause menu, weapon picker).
+- Weapon cards: no rarity strip (tier is in the details pane); equipped = "EQUIPPED" label in Success in place of the
+  pack name, no green border or fill.
+- `Kit.OutlineSprite()`: the 3 px focus ring as a 9-sliced sprite, for static state previews.
+
+## Component gallery (since v0.47)
+
+- Config `Debug.ComponentGallery` (default false). When on, F9 in any menu opens it.
+- Sections (LB/RB): Foundations (color tokens with hex, scrims, type scale, text colors, spacing, metrics), Controls
+  (live buttons and cards, static state previews for default/hover/focused/pressed/selected/disabled/equipped/
+  restricted/missing/editing, tabs, status pills, setting rows), Game (objective markers incl. selected, contested and
+  a custom team color, deployment rows, thumbnail placeholders), Glyphs (every button, prompt forms, fallbacks),
+  Dialogs (live action menu and text entry).
+- X cycles prompts Auto / Xbox / PlayStation / Keyboard (`Glyphs.ForceDevice`, cleared on close). Y toggles long text.
+- Gallery screenshots become references in `docs/design/references/gallery/` once approved.
+
 ## Not yet on tokens
 
-- Font sizes and spacing: still literals per screen. They move to the type scale and spacing scale with the
-  component library (v0.47) and the deploy reference (v0.48).
+- Font sizes and spacing inside individual screens: still literals. Kit's shared pieces use the type scale since
+  v0.47; screens move over in v0.48 (deploy) and v0.51 to v0.53 (match config, frontend, pause and settings).
 - Deploy metrics (page inset 52, marker 42, rows 58 to 64, deploy button 64 to 68): v0.48.
 
 ## Glyphs and prompts (since v0.46)

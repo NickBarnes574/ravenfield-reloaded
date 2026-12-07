@@ -263,9 +263,6 @@ namespace RavenfieldController
             var t = Child("Title", root.transform);
             Fill(t, new Vector2(0, 1), new Vector2(0.65f, 1), new Vector2(64, -96), new Vector2(0, -36));
             title = Txt(t, "", 44, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
-            var accent = Child("Accent", root.transform);
-            Fill(accent, new Vector2(0, 1), new Vector2(0, 1), new Vector2(66, -106), new Vector2(130, -101));
-            Img(accent, Skin.Accent, true);
             var st = Child("Subtitle", root.transform);
             Fill(st, new Vector2(0, 1), new Vector2(0.65f, 1), new Vector2(64, -140), new Vector2(0, -110));
             subtitle = Txt(st, "", 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
@@ -406,21 +403,21 @@ namespace RavenfieldController
         {
             var go = Child("Pill", parent);
             var le = go.AddComponent<LayoutElement>();
-            var img = Img(go, tabStyle ? (selected ? Theme.InteractiveSelected : Theme.Clear) : (selected ? Theme.Accent : Theme.Interactive), true);
+            // Selected = neutral InteractiveSelected surface + thin accent underline (spec 6.2), never an orange fill.
+            var img = Img(go, tabStyle ? (selected ? Theme.InteractiveSelected : Theme.Clear) : (selected ? Theme.InteractiveSelected : Theme.Interactive), true);
             img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img;
             Theme.Apply(b, img.color);
             b.onClick.AddListener(() => click());
             var t = Child("Text", go.transform);
             Fill(t, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-18, 0));
-            var txt = Txt(t, label, size, FontStyle.Bold, tabStyle ? (selected ? Theme.TextPrimary : Theme.TextSecondary) : (selected ? Theme.OnAccent : new Color(1, 1, 1, 0.8f)), TextAnchor.MiddleCenter);
+            var txt = Txt(t, label, size, FontStyle.Bold, tabStyle ? (selected ? Theme.TextPrimary : Theme.TextSecondary) : (selected ? Theme.TextPrimary : Theme.TextSecondary), TextAnchor.MiddleCenter);
             le.preferredWidth = Mathf.Max(tabStyle ? 140 : 90, txt.preferredWidth + 40);
-            if (tabStyle)
             {
-                // Underline named like the game's so the shared tab logic can read it.
-                var u = Child("Selection Panel", go.transform);
-                Fill(u, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 2), new Vector2(-14, 6));
-                var ui2 = Img(u, Skin.Accent, true); ui2.enabled = selected;
+                // Underline named like the game's so the shared tab logic can read it (chips get one too).
+                var u = Child(tabStyle ? "Selection Panel" : "Selected", go.transform);
+                Fill(u, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 2), new Vector2(-14, tabStyle ? 6 : 5));
+                var ui2 = Img(u, Theme.Accent, true); ui2.enabled = selected;
             }
             return go;
         }
@@ -461,12 +458,9 @@ namespace RavenfieldController
 
             if (e != null)
             {
-                // Rarity strip along the bottom.
-                var rs = Child("Rarity", go.transform);
-                Fill(rs, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 0), new Vector2(-14, 4));
-                Img(rs, RarityColour(e), true);
+                // Tier is shown in the details pane (no colored rarity strip on cards: spec, no decoration).
                 string src = SourceName(e);
-                if (src != "Vanilla")
+                if (src != "Vanilla" && !isEquipped)
                 {
                     var sg = Child("Source", go.transform);
                     Fill(sg, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(12, -24), new Vector2(0, -6));
@@ -484,48 +478,13 @@ namespace RavenfieldController
             }
             if (isEquipped)
             {
-                var border = Child("Equipped", go.transform);
-                Fill(border, Vector2.zero, Vector2.one, new Vector2(-3, -3), new Vector2(3, 3));
-                // Green, so "in this slot" never looks like the orange controller highlight.
-                var bi = Img(border, Theme.Success, false); bi.sprite = OutlineSprite(); bi.type = Image.Type.Sliced;
+                // Equipped = an explicit label in Success (spec 6.1), in place of the pack name. No border or
+                // fill, so it never competes with the controller focus outline.
                 var tag = Child("EquippedTag", go.transform);
-                Fill(tag, new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -30), new Vector2(110, -8));
-                Img(tag, Theme.Success, true);
-                var tt = Child("Text", tag.transform);
-                Fill(tt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                Txt(tt, "EQUIPPED", 12, FontStyle.Bold, Theme.OnAccent, TextAnchor.MiddleCenter);
+                Fill(tag, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(12, -26), new Vector2(0, -6));
+                Txt(tag, "EQUIPPED", 12, FontStyle.Bold, Theme.Success, TextAnchor.UpperLeft);
             }
             cardEntry[go] = e; cardSet.Add(go);
-        }
-
-        static Color RarityColour(Entry e)
-        {
-            int t = (int)e.modifiedTier;
-            try { if (ColorScheme.rarityColors != null && t >= 0 && t < ColorScheme.rarityColors.Length) return ColorScheme.rarityColors[t]; } catch { }
-            return Theme.TextSecondary;
-        }
-
-        static Sprite outline;
-        static Sprite OutlineSprite()
-        {
-            if (outline != null) return outline;
-            const int n = 64; const float r = 16f, w = 3f;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float dx = Mathf.Max(0f, Mathf.Max(r - x - 0.5f, x + 0.5f - (n - r)));
-                    float dy = Mathf.Max(0f, Mathf.Max(r - y - 0.5f, y + 0.5f - (n - r)));
-                    float d = Mathf.Sqrt(dx * dx + dy * dy); // distance past the inner corner circle
-                    float edge = r - d;                    // >0 inside the rounded rect
-                    float a = Mathf.Clamp01(edge + 0.5f) * Mathf.Clamp01(w - edge + 0.5f);
-                    // straight edges
-                    if (dx == 0f && dy == 0f) { float e2 = Mathf.Min(Mathf.Min(x + 0.5f, n - x - 0.5f), Mathf.Min(y + 0.5f, n - y - 0.5f)); a = Mathf.Clamp01(w - e2 + 0.5f); }
-                    t.SetPixel(x, y, new Color(1, 1, 1, a));
-                }
-            t.Apply();
-            outline = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
-            return outline;
         }
 
         // ---------- focus and details ----------

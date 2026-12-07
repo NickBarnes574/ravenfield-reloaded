@@ -19,7 +19,10 @@ namespace RavenfieldController
         public static bool PlayStation => Type.StartsWith("PS");
         public static string Family => PlayStation ? "ps" : "xbox";
         // What prompts show right now: keyboard keycaps after mouse/keyboard input, else the pad's family.
-        public static PromptDevice Device => !UiInput.UsingPad ? PromptDevice.Keyboard : PlayStation ? PromptDevice.PlayStation : PromptDevice.Xbox;
+        // Gallery preview override (null = follow the real device).
+        public static PromptDevice? ForceDevice;
+        public static PromptDevice Device => ForceDevice ?? AutoDevice;
+        static PromptDevice AutoDevice => !UiInput.UsingPad ? PromptDevice.Keyboard : PlayStation ? PromptDevice.PlayStation : PromptDevice.Xbox;
         public static string PadName => Type == "PS5" ? "ps5" : PlayStation ? "ps4" : "xbox";
 
         public static Texture2D FromBytes(byte[] data)

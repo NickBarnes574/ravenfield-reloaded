@@ -1,5 +1,7 @@
 # Roadmap 03: In-game and frontend modernization (v0.44 to v0.64)
 
+> **Renumbered 7 Dec 2026.** The version numbers in this file are the original ones. The design system releases now come first; see [03a_DESIGN_SYSTEM.md](03a_DESIGN_SYSTEM.md) for the new numbers.
+
 Dec 7, 2026 · @Nick
 
 ## Summary

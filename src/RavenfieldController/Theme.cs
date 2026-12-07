@@ -81,15 +81,23 @@ namespace RavenfieldController
             }
         }
 
-        // Selectable tints with multiplier 1. Dark fills brighten on hover; light/saturated fills
-        // (the accent, red) would clip toward yellow/white if brightened, so they only dim when pressed.
+        // Selectable tints with multiplier 1 (the graphic keeps its fill color; the tint multiplies it).
+        // Dark fills: hover and controller focus (selected) turn Interactive into exactly InteractiveSelected,
+        // pressed into Thumbnail, disabled into InteractiveDisabled (spec 6.1). Light/saturated fills (the
+        // accent) would clip toward yellow/white if brightened, so they keep their color and only dim when
+        // pressed; their focus shows as the outline.
+        static Color Ratio(Color from, Color to) => new Color(to.r / from.r, to.g / from.g, to.b / from.b, 1f);
+        public static readonly Color HoverTint = Ratio(Interactive, InteractiveSelected);
+        public static readonly Color PressedTint = Ratio(Interactive, Thumbnail);
+        public static readonly Color DisabledTint = Ratio(Interactive, InteractiveDisabled);
+
         public static ColorBlock Block(ColorBlock cb, bool brightFill)
         {
             cb.normalColor = Color.white;
-            cb.selectedColor = Color.white;
-            cb.highlightedColor = brightFill ? Color.white : new Color(1.35f, 1.35f, 1.35f, 1f);
-            cb.pressedColor = new Color(0.82f, 0.82f, 0.82f, 1f);
-            cb.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.5f);
+            cb.highlightedColor = brightFill ? Color.white : HoverTint;
+            cb.selectedColor = cb.highlightedColor;
+            cb.pressedColor = brightFill ? new Color(0.85f, 0.85f, 0.85f, 1f) : PressedTint;
+            cb.disabledColor = brightFill ? new Color(0.6f, 0.6f, 0.6f, 1f) : DisabledTint;
             cb.colorMultiplier = 1f;
             return cb;
         }
