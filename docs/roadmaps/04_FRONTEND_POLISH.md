@@ -1,5 +1,7 @@
 # Roadmap 04: Frontend and product polish (v0.55 to v0.62)
 
+> **Renumbered 7 Dec 2026.** The version numbers in this file are the original ones. The design system releases now come first; see [03a_DESIGN_SYSTEM.md](03a_DESIGN_SYSTEM.md) for the new numbers.
+
 Planned. Each release gets its full plan (objective, scope, risks, acceptance, tests, deferred) when it is next in line. The table is kept in step with [03_IN_GAME_MODERNIZATION.md](03_IN_GAME_MODERNIZATION.md), Phase II.
 
 | Release | Theme | Backlog items |

@@ -95,3 +95,13 @@ New releases add their own section here.
 - [ ] Game menus (pause, options, weapon picker): bottom bar glyphs are the same size (30) as in Kit footers.
 - [ ] Deploy: with keyboard the button reads "[Enter] DEPLOY AT X" with no empty gap; Enter deploys (respawn confirm still appears when alive). With a pad the Menu glyph is back.
 - [ ] Settings > Button layout: no colored ABXY chips anywhere.
+
+## v0.47 Components and gallery
+
+- [ ] Hover a card with the mouse and focus one with the pad: both turn #393E4A; focus also has the thin orange outline. No brighter-than-spec hover.
+- [ ] Secondary buttons (action menu entries, Cancel) are #393E4A; Delete/Quit entries have red text, no red fill.
+- [ ] Weapon picker: no orange underline under the title, ALL PACKS chip is gray with a thin orange underline when selected, no white bars on cards, equipped card says EQUIPPED in green text (no green border or pill).
+- [ ] Pause menu: no orange bar under PAUSED.
+- [ ] Kit screen titles slightly smaller (44) and off-white.
+- [ ] Gallery: set Debug.ComponentGallery = true, press F9 in a menu. All five sections render; X cycles Xbox/PlayStation/Keyboard prompts; Y toggles long text; B closes; the prompt override is gone after closing.
+- [ ] Gallery off by default: F9 does nothing.

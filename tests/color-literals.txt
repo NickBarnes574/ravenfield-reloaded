@@ -1,11 +1,11 @@
 # Ceiling of `new Color(` literals per file (tests/TokenTests.cs). Only ever lower these.
 # Remaining literals are texture masks (SetPixel), the reticle preview scene, and the gameplay overlays
-# (wheels, markers, reticles, button layout page) that migrate in v0.46 (glyphs) and v0.57 (wheels/markers).
+# (wheels, markers, reticles, button layout page) that migrate in v0.46 (glyphs) and v0.57 (wheels/markers). Kit.cs: the OutlineSprite mask.
 Deploy.cs 1
+Kit.cs 1
 Markers.cs 6
 OnFoot.cs 2
 Reticles.cs 15
 SettingsScreen.cs 2
 Skin.cs 3
-WeaponPicker.cs 2
 Wheel.cs 8

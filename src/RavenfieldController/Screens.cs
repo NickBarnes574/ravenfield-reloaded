@@ -161,9 +161,7 @@ namespace RavenfieldController
                 var title = Make("Title", side.transform, false);
                 Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -96), new Vector2(PanelW - 96, 70));
                 AddText(title, font, "PAUSED", 60, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
-                var bar = Make("Accent", side.transform, false);
-                Place(bar, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(66, -176), new Vector2(64, 5));
-                AddImage(bar, Skin.Accent, true);
+                // No accent bar under titles (design system: no decorative accents).
                 var sub = Make("Subtitle", side.transform, false);
                 Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -196), new Vector2(PanelW - 96, 30));
                 pauseSub = AddText(sub, font, "", 22, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);

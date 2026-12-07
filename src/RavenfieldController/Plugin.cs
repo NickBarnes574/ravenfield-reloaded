@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.46.0";
+        public const string Version = "0.47.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -59,6 +59,8 @@ namespace RavenfieldController
         ConfigEntry<PressMode> mapMode, leanMode;
         ConfigEntry<float> wheelHoldTime;
         ConfigEntry<KeyCode> overlayKey;
+        ConfigEntry<bool> componentGallery;
+        public bool ComponentGalleryOn => componentGallery != null && componentGallery.Value;
 
         bool sprintLatched, mapLatched;
         readonly Wheel wheel = new Wheel();
@@ -138,6 +140,7 @@ namespace RavenfieldController
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
             showOverlay = Config.Bind("Debug", "ShowOverlay", false, "Show controller debug info on screen.");
             overlayKey = Config.Bind("Debug", "OverlayKey", KeyCode.F8, "Key that toggles the debug overlay.");
+            componentGallery = Config.Bind("Debug", "ComponentGallery", false, "Developer only: F9 in a menu opens the UI component gallery (every component in every state).");
 
             rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
             rumbleStrength = Config.Bind("Rumble", "Strength", 0.8f, new ConfigDescription("Overall vibration strength.", new AcceptableValueRange<float>(0f, 1f)));
@@ -210,6 +213,7 @@ namespace RavenfieldController
                 Extras.EnsurePauseButton(() => SettingsTab.OpenStandalone());
                 Screens.Tick();
                 Reloaded.Tick();
+                ComponentGallery.Tick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
                 Kit.Tick();

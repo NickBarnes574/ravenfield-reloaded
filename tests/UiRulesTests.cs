@@ -36,8 +36,9 @@ static class UiRulesTests
         foreach (var file in Directory.GetFiles(src, "*.cs"))
         {
             if (file.EndsWith("Layouts.cs")) continue;   // the button-layout page lists gameplay buttons, not prompts
+            if (file.EndsWith("ComponentGallery.cs")) continue;   // shows prompt forms on purpose, incl. one with no key
             foreach (Match m in prompt.Matches(File.ReadAllText(file)))
-                foreach (var k in m.Groups[1].Value.Split(' '))
+                foreach (var k in m.Groups[1].Value.Replace("hold:", "").Split(' ', '+'))
                 {
                     prompts++;
                     run++;
