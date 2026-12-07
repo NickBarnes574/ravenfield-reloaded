@@ -127,13 +127,19 @@ namespace RavenfieldController
 
         // ---------- scanning ----------
         static float nextScan;
+        static int lastScene;
         static readonly List<Selectable> selBuf = new List<Selectable>();
         static readonly List<Image> imgBuf = new List<Image>();
         static readonly List<RawImage> rawBuf = new List<RawImage>();
         public static void Tick()
         {
-            if (!Enabled || Time.unscaledTime < nextScan) return;
-            nextScan = Time.unscaledTime + 0.4f;
+            if (!Enabled) return;
+            // A new scene restyles straight away; otherwise menus are rescanned often (screens appear as you
+            // navigate) and gameplay rarely (its menus were styled while hidden, at load or on the deploy screen).
+            int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (scene != lastScene) { lastScene = scene; nextScan = 0f; }
+            if (Time.unscaledTime < nextScan) return;
+            nextScan = Time.unscaledTime + (MenuNav.MenuMode ? 0.4f : 3f);
             try
             {
                 // Every menu canvas in the scene, hidden ones included, so screens are restyled before they first appear.

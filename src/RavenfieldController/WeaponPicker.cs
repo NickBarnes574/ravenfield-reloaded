@@ -268,7 +268,7 @@ namespace RavenfieldController
             Img(accent, Skin.Accent, true);
             var st = Child("Subtitle", root.transform);
             Fill(st, new Vector2(0, 1), new Vector2(0.65f, 1), new Vector2(64, -140), new Vector2(0, -110));
-            subtitle = Txt(st, "", 19, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+            subtitle = Txt(st, "", 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
 
             tabContent = HScroll("Tabs", new Vector2(48, -206), new Vector2(-640, -150));
             chipContent = HScroll("Packs", new Vector2(48, -254), new Vector2(-640, -214));
@@ -317,7 +317,7 @@ namespace RavenfieldController
             detailName = Txt(dn, "", 34, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
             var dm = Child("Meta", dp.transform);
             Fill(dm, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -364), new Vector2(-28, -334));
-            detailMeta = Txt(dm, "", 18, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+            detailMeta = Txt(dm, "", 18, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
             var de = Child("Effect", dp.transform);
             Fill(de, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -410), new Vector2(-28, -370));
             effectText = Txt(de, "", 17, FontStyle.Bold, Skin.Accent, TextAnchor.UpperLeft);
@@ -328,7 +328,7 @@ namespace RavenfieldController
             detailStats.lineSpacing = 1.25f; detailStats.supportRichText = true;
             var dt = Child("Tags", dp.transform);
             Fill(dt, new Vector2(0, 0), new Vector2(1, 0), new Vector2(28, 24), new Vector2(-28, 80));
-            detailTags = Txt(dt, "", 16, FontStyle.Normal, new Color(0.6f, 0.62f, 0.66f), TextAnchor.LowerLeft);
+            detailTags = Txt(dt, "", 16, FontStyle.Normal, Theme.TextDim, TextAnchor.LowerLeft);
             detailTags.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 
@@ -413,7 +413,7 @@ namespace RavenfieldController
             b.onClick.AddListener(() => click());
             var t = Child("Text", go.transform);
             Fill(t, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-18, 0));
-            var txt = Txt(t, label, size, FontStyle.Bold, tabStyle ? (selected ? Color.white : new Color(1, 1, 1, 0.5f)) : (selected ? new Color(0.07f, 0.07f, 0.08f) : new Color(1, 1, 1, 0.8f)), TextAnchor.MiddleCenter);
+            var txt = Txt(t, label, size, FontStyle.Bold, tabStyle ? (selected ? Color.white : new Color(1, 1, 1, 0.5f)) : (selected ? Theme.OnAccent : new Color(1, 1, 1, 0.8f)), TextAnchor.MiddleCenter);
             le.preferredWidth = Mathf.Max(tabStyle ? 140 : 90, txt.preferredWidth + 40);
             if (tabStyle)
             {
@@ -493,7 +493,7 @@ namespace RavenfieldController
                 Img(tag, Theme.Success, true);
                 var tt = Child("Text", tag.transform);
                 Fill(tt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                Txt(tt, "EQUIPPED", 12, FontStyle.Bold, new Color(0.07f, 0.07f, 0.08f), TextAnchor.MiddleCenter);
+                Txt(tt, "EQUIPPED", 12, FontStyle.Bold, Theme.OnAccent, TextAnchor.MiddleCenter);
             }
             cardEntry[go] = e; cardSet.Add(go);
         }
@@ -640,25 +640,10 @@ namespace RavenfieldController
             catch { return ""; }
         }
 
-        // ---------- tiny UI helpers ----------
-        static GameObject Child(string name, Transform parent)
-        {
-            var go = new GameObject(name, typeof(RectTransform));
-            go.transform.SetParent(parent, false);
-            return go;
-        }
-        static void Fill(GameObject go, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax)
-        {
-            var rt = (RectTransform)go.transform;
-            rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = new Vector2(0.5f, 0.5f); rt.offsetMin = offMin; rt.offsetMax = offMax;
-        }
-        static Image Img(GameObject go, Color c, bool rounded)
-        {
-            var i = go.AddComponent<Image>();
-            if (rounded) { i.sprite = Skin.Round(); i.type = Image.Type.Sliced; }
-            i.color = c; i.raycastTarget = false;
-            return i;
-        }
+        // ---------- UI helpers: the shared Kit ones (text keeps the game's font, like the screen it covers) ----------
+        static GameObject Child(string name, Transform parent) => Kit.Child(name, parent);
+        static void Fill(GameObject go, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax) => Kit.Fill(go, aMin, aMax, offMin, offMax);
+        static Image Img(GameObject go, Color c, bool rounded) => Kit.Img(go, c, rounded);
         static Text Txt(GameObject go, string s, int size, FontStyle style, Color c, TextAnchor a)
         {
             var t = go.AddComponent<Text>();

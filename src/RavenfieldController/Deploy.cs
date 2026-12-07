@@ -300,7 +300,7 @@ namespace RavenfieldController
                 var name = AddText(nameGo, deployFont, sp.shortName.ToUpperInvariant(), 20, FontStyle.Bold, Color.white, TextAnchor.LowerLeft);
                 var infoGo = Make("Info", go.transform, false);
                 Stretch((RectTransform)infoGo.transform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(66, 6), new Vector2(-10, 0));
-                var info = AddText(infoGo, deployFont, "", 15, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+                var info = AddText(infoGo, deployFont, "", 15, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
                 rows.Add(new SpawnRow { sp = sp, btn = btn, bg = bg, badge = badge, stripe = stripe, letter = letter, name = name, info = info });
 
                 // Letter on the map marker too, slightly bigger marker.
