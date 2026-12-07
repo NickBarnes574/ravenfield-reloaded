@@ -114,6 +114,28 @@ namespace RavenfieldController
         }
 
         public static bool HasLast => System.IO.File.Exists(File);
+        internal static string PendingMap;   // set by the frontend: open MATCH with this map
+
+        // The remembered match without needing Instant Action loaded (for the frontend's Quick Play card).
+        internal static MatchSettings PeekLast(out string map)
+        {
+            map = null;
+            if (loaded && Current != null) { map = CurrentMap; return Current; }
+            try
+            {
+                if (!System.IO.File.Exists(File)) return null;
+                var s = new MatchSettings();
+                foreach (var raw in System.IO.File.ReadAllLines(File))
+                {
+                    int eq = raw.IndexOf('=');
+                    if (eq < 0 || raw.StartsWith("#")) continue;
+                    string k = raw.Substring(0, eq).Trim(), v = raw.Substring(eq + 1).Trim();
+                    if (k == "map") map = v; else s.Read(k, v);
+                }
+                return s;
+            }
+            catch { return null; }
+        }
         public static string LastSummary()
         {
             try
@@ -231,6 +253,7 @@ namespace RavenfieldController
         public override void OnShown()
         {
             EnsureLoaded();
+            if (PendingMap != null) { if (Lookup.Map(PendingMap) != null) CurrentMap = PendingMap; PendingMap = null; }
             SubText.text = "Set up a match and play. Your settings are remembered for next time.";
             BuildHubTabs(TabRow, this);
             RefreshMap();
@@ -647,7 +670,7 @@ namespace RavenfieldController
             if (container != null && button == null) Make(container);
             if (button != null)
             {
-                bool show = container != null && container.gameObject.activeInHierarchy && MatchScreen.HasLast && !Kit.AnyOpen;
+                bool show = container != null && container.gameObject.activeInHierarchy && MatchScreen.HasLast && !Kit.AnyOpen && !Frontend.Enabled;
                 if (button.activeSelf != show) button.SetActive(show);
                 if (show) PlaceQuickPlay();
                 if (show && sub != null && Time.frameCount % 60 == 0) sub.text = MatchScreen.LastSummary();
@@ -711,7 +734,7 @@ namespace RavenfieldController
             rt.anchoredPosition = new Vector2(cx - centre.x, top - centre.y + 16f);
         }
 
-        static void Go()
+        internal static void Go()
         {
             var menu = MainMenu.instance;
             if (menu == null) return;

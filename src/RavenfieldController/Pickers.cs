@@ -46,7 +46,7 @@ namespace RavenfieldController
             foreach (var it in items)
             {
                 var act = it.Value;
-                var b = Kit.Button(m.list, it.Key, it.Key.StartsWith("Delete") || it.Key.StartsWith("Remove") ? Kit.Style.Danger : Kit.Style.Secondary,
+                var b = Kit.Button(m.list, it.Key, it.Key.StartsWith("Delete") || it.Key.StartsWith("Remove") || it.Key.StartsWith("Quit") ? Kit.Style.Danger : Kit.Style.Secondary,
                     () => { m.Close(); act?.Invoke(); });
                 b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
                 if (first == null) first = b.gameObject;

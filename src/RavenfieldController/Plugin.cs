@@ -15,10 +15,11 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.30.0";
+        public const string Version = "0.31.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
+        internal static void OpenModSettings() { if (Instance != null && Instance.settingsUi != null) Instance.settingsUi.Open(); }
         internal static bool SettingsOpen => Instance != null && Instance.settingsUi != null && Instance.settingsUi.IsOpen;
         internal static BepInEx.Logging.ManualLogSource Log;
         internal static Gamepad Pad;
@@ -153,6 +154,7 @@ namespace RavenfieldController
             Reloaded.Bind(Config);
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
+            Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
             settingsUi = new SettingsUi(Config);
             Pad = new Gamepad(Logger);
@@ -178,7 +180,7 @@ namespace RavenfieldController
                 Screens.Tick();
                 Reloaded.Tick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
-                try { MatchScreen.UpdateHub(); QuickPlay.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
+                try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
                 Kit.Tick();
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 if (settingsUi.IsOpen) settingsUi.Update(Pad);

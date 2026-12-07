@@ -1,0 +1,492 @@
+// Reloaded frontend (v0.31): replaces the game's main menu and PLAY page with four tabs switched with
+// LB/RB: HOME (Quick Play card, recent and favorite maps, shortcuts), PLAY (Instant Action, Map Lists,
+// Campaign), CONTENT and SETTINGS. The tabs only route: every card opens a screen that already exists
+// (the Instant Action hub, the game's campaign, mods and options pages), so nothing is built twice.
+// It opens whenever the game's menu sits on its MENU or PLAY page, and closes when a route leaves it.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    internal static class Frontend
+    {
+        static ConfigEntry<bool> enabled;
+        static readonly FieldInfo fPage = AccessTools.Field(typeof(MainMenu), "page");
+        internal static FrontTab Last;
+        static Action pending; static float pendingAt;
+
+        public static void Bind(ConfigFile c)
+        {
+            enabled = c.Bind("Interface", "ReloadedFrontend", true, "Replace the game's main menu with the Reloaded frontend (Home, Play, Content, Settings tabs).");
+        }
+
+        public static bool Enabled => enabled.Value && Skin.RebuiltScreens;
+        internal static FrontTab[] Tabs => new FrontTab[] { HomeTab.Instance, PlayTab.Instance, ContentTab.Instance, SettingsTab.Instance };
+        static bool AnyTabOpen => Tabs.Any(t => t.IsOpen);
+
+        static int Page(MainMenu m) { try { return (int)fPage.GetValue(m); } catch { return -1; } }
+
+        public static void Tick()
+        {
+            var menu = MainMenu.instance;
+            if (menu == null) { pending = null; if (AnyTabOpen) Kit.CloseAll(); return; }
+            if (!Enabled || Reloaded.SplashShowing || !menu.isActiveAndEnabled) return;
+            bool loaded = ModManager.instance != null && ModManager.instance.contentHasFinishedLoading;
+            int page = Page(menu);
+
+            if (pending != null)
+            {
+                var ia = InstantActionConfigMenu.instance;
+                if (Time.unscaledTime > pendingAt + 10f) pending = null;
+                else if (ia != null && ia.isActiveAndEnabled && Time.unscaledTime > pendingAt + 0.5f)
+                {
+                    var a = pending; pending = null;
+                    try { a(); } catch (Exception e) { Plugin.Log.LogWarning("Frontend: " + e); }
+                    // Nothing started (e.g. no installed maps): show the hub rather than the game's form.
+                    if (!MapLists.Running && !Kit.AnyOpen && MainMenu.instance != null) MatchScreen.Instance.Open();
+                }
+                return;
+            }
+
+            // "Press any key" is skipped: the frontend is the first thing after the splash.
+            if (page == 0 && loaded) { menu.OpenPageIndex(1); return; }
+            // Options closed (B saves and hides it but leaves the menu on its empty page): back to the tabs.
+            if (page == 5 && loaded && !Options.IsOpen()) { menu.OpenPageIndex(1); return; }
+            // MENU, or PLAY (where backing out of Instant Action or Campaign lands): the tab that routed there.
+            if ((page == 1 || page == 2) && loaded && !Kit.AnyOpen && !Plugin.SettingsOpen)
+                (Last ?? HomeTab.Instance).Open();
+        }
+
+        // ---------- routes ----------
+        public static void Go(int page)
+        {
+            var menu = MainMenu.instance;
+            if (menu == null) return;
+            Kit.CloseAll();
+            menu.OpenPageIndex(page);
+        }
+
+        // Opens the Instant Action hub on a tab (null = MATCH), optionally with a map picked.
+        public static void OpenHub(KitScreen tab, string map = null)
+        {
+            MatchScreen.ReopenTab = tab;
+            MatchScreen.PendingMap = map;
+            Go(3);
+        }
+
+        // Runs an action once Instant Action is loaded (presets, defaults), without showing its screens.
+        public static void RunInInstantAction(Action a)
+        {
+            pending = a; pendingAt = Time.unscaledTime;
+            MatchScreen.SuppressAutoOpen();
+            Go(3);
+        }
+
+        public static void QuickPlay()
+        {
+            if (MatchScreen.HasLast) { Kit.CloseAll(); RavenfieldController.QuickPlay.Go(); }
+            else OpenHub(null);
+        }
+
+        public static void PlayList(string name)
+        {
+            RunInInstantAction(() =>
+            {
+                var l = MapLists.LoadAll().FirstOrDefault(x => x.Name == name);
+                if (l != null) MapLists.Start(l); else Toast.Show("Map list not found: " + name);
+            });
+        }
+
+        public static void Quit()
+        {
+            ActionMenu.Show("Quit Ravenfield?", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Cancel", null),
+                new KeyValuePair<string, Action>("Quit game", () => { if (MainMenu.instance != null) MainMenu.instance.Shutdown(); }),
+            });
+        }
+
+        public static void Workshop()
+        {
+            var page = Resources.FindObjectsOfTypeAll<ModPage>().FirstOrDefault();
+            if (page != null) page.OpenWorkshopInSteam(); else Application.OpenURL("steam://url/SteamWorkshopPage/636480");
+        }
+
+        public static void MapEditor()
+        {
+            var menu = MainMenu.instance;
+            if (menu == null) return;
+            Kit.CloseAll();
+            menu.StartMapEditor();
+        }
+
+        // ---------- shared pieces ----------
+        // A selectable map tile: picture, name strip. click == null makes it a plain picture.
+        public static Button MapTile(Transform parent, string scene, string caption, Action click)
+        {
+            var go = Kit.Child("RF Tile " + caption, parent);
+            var b = Kit.MakeCard(go, Kit.Card);
+            if (click != null) b.onClick.AddListener(() => click());
+            var pic = Kit.Picture(go.transform, new Vector2(4, 4), new Vector2(-4, -4), Vector2.zero, Vector2.one);
+            var m = Lookup.Map(scene);
+            try { Kit.SetPicture(pic, m != null ? m.GetOrLoadImage() : null); } catch { Kit.SetPicture(pic, null); }
+            var strip = Kit.Child("Strip", go.transform);
+            Kit.Fill(strip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 4), new Vector2(-4, 44));
+            Kit.Img(strip, Theme.Alpha(Theme.Background, 0.86f), false);
+            var t = Kit.Label(strip.transform, caption, 19, FontStyle.Bold, Theme.Text, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(12, 0), new Vector2(-8, 0));
+            t.resizeTextForBestFit = true; t.resizeTextMinSize = 12; t.resizeTextMaxSize = 19;
+            return b;
+        }
+
+        // A big card with a title, a line under it and an optional detail line.
+        public static Button RouteCard(Transform parent, string title, string line, string detail, Action click, int titleSize = 30)
+        {
+            var go = Kit.Child("RF Card " + title, parent);
+            var b = Kit.MakeCard(go, Kit.Card);
+            if (click != null) b.onClick.AddListener(() => click());
+            Kit.Label(go.transform, title, titleSize, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(22, 0), new Vector2(-16, -6));
+            var l = Kit.Label(go.transform, line, 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(22, 4), new Vector2(-16, -6));
+            l.supportRichText = true;
+            if (!string.IsNullOrEmpty(detail)) l.text += "\n<color=#8B929E>" + detail + "</color>";
+            return b;
+        }
+
+        public static RectTransform Row(Transform parent, string name, float spacing)
+        {
+            var go = Kit.Child(name, parent);
+            var hl = go.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = spacing; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;
+            return (RectTransform)go.transform;
+        }
+
+        public static Text Caption(Transform parent, string text, float y)
+        {
+            return Kit.Label(parent, text, 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, y - 30), new Vector2(0, y));
+        }
+    }
+
+    // One of the four frontend tabs: wordmark header, tab row, version note; LB/RB switch tabs.
+    internal abstract class FrontTab : KitScreen
+    {
+        protected abstract string TabName { get; }
+        protected abstract void BuildTab();
+        protected virtual void Shown() { }
+
+        protected override void Build()
+        {
+            TitleText.supportRichText = true;
+            TitleText.fontSize = 40;
+            TitleText.text = "RAVENFIELD  <color=#FFAA2B>RELOADED</color>";
+            var v = Kit.Label(Root.transform, "RELOADED v" + Plugin.Version, 15, FontStyle.Bold, Theme.Disabled, TextAnchor.MiddleRight,
+                new Vector2(1, 0), new Vector2(1, 0), new Vector2(-460, 40), new Vector2(-64, 80));
+            v.raycastTarget = false;
+            BuildTab();
+        }
+
+        public override void OnShown()
+        {
+            Frontend.Last = this;
+            SubText.text = "";
+            Kit.Clear(TabRow);
+            Kit.Glyph(TabRow, "LB");
+            foreach (var t in Frontend.Tabs)
+            {
+                var target = t;
+                Kit.Tab(TabRow, t.TabName, t == this, t == this ? (Action)null : () => Kit.Swap(this, target));
+            }
+            Kit.Glyph(TabRow, "RB");
+            Shown();
+        }
+
+        public override bool OnTab(int dir)
+        {
+            var tabs = Frontend.Tabs;
+            int i = Array.IndexOf(tabs, this);
+            Kit.Swap(this, tabs[((i + dir) % tabs.Length + tabs.Length) % tabs.Length]);
+            return true;
+        }
+
+        public override bool OnBack()
+        {
+            if (Plugin.SettingsOpen) return true;
+            Kit.Swap(this, HomeTab.Instance);
+            return true;
+        }
+
+        public override bool OnPrimary() { Frontend.QuickPlay(); return true; }
+
+        protected void Std(List<KeyValuePair<string, string>> p, string a)
+        {
+            p.Add(new KeyValuePair<string, string>("A", a));
+            p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
+            if (MatchScreen.HasLast) p.Add(new KeyValuePair<string, string>("Start", "Quick Play"));
+        }
+    }
+
+    // ================= HOME =================
+    internal class HomeTab : FrontTab
+    {
+        public static readonly HomeTab Instance = new HomeTab();
+        protected override string TabName => "HOME";
+
+        Image qpPic;
+        Text qpName, qpMode, qpInfo, qpLabel;
+        Button startBtn, editBtn, listBtn;
+        Text listLine;
+        RectTransform recentRow, favRow;
+        GameObject listCard;
+
+        protected override void BuildTab()
+        {
+            var left = Kit.Child("Left", Body);
+            Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(1040, 0));
+
+            // Quick Play card (a panel; its buttons are the selectables).
+            var qp = Kit.Child("RF Quick Play Card", left.transform);
+            Kit.Fill(qp, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -600), Vector2.zero);
+            Kit.Img(qp, Kit.CardHi, true);
+            qpPic = Kit.Picture(qp.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
+            var shade = Kit.Child("Shade", qp.transform);
+            Kit.Fill(shade, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 280));
+            Kit.Img(shade, Theme.Alpha(Theme.Background, 0.88f), false);
+            var tag = Kit.Child("Tag", qp.transform);
+            Kit.Fill(tag, new Vector2(0, 1), new Vector2(0, 1), new Vector2(20, -62), new Vector2(380, -20));
+            Kit.Img(tag, Theme.Alpha(Theme.Background, 0.8f), true);
+            qpLabel = Kit.Label(tag.transform, "", 17, FontStyle.Bold, Theme.Accent, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(16, 0), new Vector2(-10, 0));
+            qpLabel.supportRichText = true;
+            qpName = Kit.Label(shade.transform, "", 48, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(0.7f, 1), new Vector2(26, -86), new Vector2(0, -14));
+            qpMode = Kit.Label(shade.transform, "", 22, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerRight, new Vector2(0.6f, 1), new Vector2(1, 1), new Vector2(0, -80), new Vector2(-26, -14));
+            qpInfo = Kit.Label(shade.transform, "", 20, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -150), new Vector2(-26, -96));
+            qpInfo.supportRichText = true;
+            var btns = Kit.Child("Buttons", shade.transform);
+            Kit.Fill(btns, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 22), new Vector2(-26, 86));
+            var bh = btns.AddComponent<HorizontalLayoutGroup>(); bh.spacing = 14; bh.childControlWidth = true; bh.childControlHeight = true; bh.childForceExpandWidth = false; bh.childForceExpandHeight = true; bh.childAlignment = TextAnchor.MiddleLeft;
+            startBtn = Kit.Button(btns.transform, "START", Kit.Style.Primary, Frontend.QuickPlay, 260);
+            editBtn = Kit.Button(btns.transform, "EDIT MATCH", Kit.Style.Secondary, () => Frontend.OpenHub(null), 240);
+
+            // Map lists strip.
+            listCard = Kit.Child("RF Map Lists Card", left.transform);
+            Kit.Fill(listCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -760), new Vector2(-300, -624));
+            Kit.MakeCard(listCard, Kit.Card).onClick.AddListener(() => Frontend.OpenHub(MapListsScreen.Instance));
+            var accent = Kit.Child("Bar", listCard.transform);
+            Kit.Fill(accent, new Vector2(0, 0), new Vector2(0, 1), new Vector2(18, 30), new Vector2(24, -30));
+            Kit.Img(accent, Theme.Success, true);
+            Kit.Label(listCard.transform, "MAP LISTS", 17, FontStyle.Bold, Kit.Dim, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(42, 2), new Vector2(-16, -10));
+            listLine = Kit.Label(listCard.transform, "", 22, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(42, 8), new Vector2(-16, -4));
+            var lb = Kit.Child("Play List", left.transform);
+            Kit.Fill(lb, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-284, -760), new Vector2(0, -624));
+            var lbv = lb.AddComponent<VerticalLayoutGroup>(); lbv.childControlWidth = true; lbv.childControlHeight = true; lbv.childForceExpandHeight = true;
+            listBtn = Kit.Button(lb.transform, "PLAY LIST", Kit.Style.Secondary, () => { if (!string.IsNullOrEmpty(MapLists.LastList)) Frontend.PlayList(MapLists.LastList); }, 200);
+
+            // Right column: recent, favorites, shortcuts.
+            var right = Kit.Child("Right", Body);
+            Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(1080, 0), Vector2.zero);
+            Frontend.Caption(right.transform, "RECENT", 0);
+            recentRow = Frontend.Row(right.transform, "Recent", 12);
+            Kit.Fill(recentRow.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -220), new Vector2(0, -40));
+            Frontend.Caption(right.transform, "★ FAVORITES", -240);
+            favRow = Frontend.Row(right.transform, "Favorites", 12);
+            Kit.Fill(favRow.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -460), new Vector2(0, -280));
+            Frontend.Caption(right.transform, "SHORTCUTS", -480);
+            var sc = Kit.Child("Shortcuts", right.transform);
+            Kit.Fill(sc, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -760), new Vector2(0, -520));
+            var g = sc.AddComponent<GridLayoutGroup>(); g.cellSize = new Vector2(400, 110); g.spacing = new Vector2(12, 12); g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 2;
+            Frontend.RouteCard(sc.transform, "Armies & mutators", "Teams, weapons, vehicles", null, () => Frontend.OpenHub(ArmiesScreen.Instance), 24);
+            Frontend.RouteCard(sc.transform, "Campaign", "Conquer a map, battle by battle", null, () => Frontend.Go(4), 24);
+            Frontend.RouteCard(sc.transform, "Mods", "Turn mods on or off", null, () => Frontend.Go(6), 24);
+            Frontend.RouteCard(sc.transform, "Reloaded settings", "Controls, aiming, vehicles", null, Plugin.OpenModSettings, 24);
+            // Shortcut cells share the column width.
+            g.cellSize = new Vector2(Mathf.Max(200f, (1920f - 128f - 1080f - 12f) / 2f), 110);
+        }
+
+        protected override void Shown()
+        {
+            string map;
+            var s = MatchScreen.PeekLast(out map);
+            var m = Lookup.Map(map);
+            try { Kit.SetPicture(qpPic, m != null ? m.GetOrLoadImage() : null); } catch { Kit.SetPicture(qpPic, null); }
+            if (s != null && m != null)
+            {
+                qpLabel.text = "QUICK PLAY  <color=#A1A8B3>·  your last match</color>";
+                qpName.text = Lookup.MapName(m).ToUpperInvariant() + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : "");
+                qpMode.text = s.Mode ?? "Default mode";
+                var parts = new List<string>();
+                parts.Add((s.Bots0.HasValue ? s.Bots0.Value.ToString() : "auto") + " vs " + (s.Bots1.HasValue ? s.Bots1.Value.ToString() : "auto") + " bots");
+                if (s.Night == true) parts.Add("Night");
+                parts.Add(string.IsNullOrEmpty(s.Preset) ? "Default armies" : s.Preset);
+                if (s.Respawn.HasValue) parts.Add(Mathf.RoundToInt(s.Respawn.Value) + " s respawn");
+                if (s.Fields.Count > 0) parts.Add(s.Fields.Count + (s.Fields.Count == 1 ? " mode setting" : " mode settings"));
+                qpInfo.text = string.Join("   ·   ", parts.ToArray());
+                startBtn.gameObject.SetActive(true);
+            }
+            else
+            {
+                qpLabel.text = "QUICK PLAY";
+                qpName.text = "NO MATCH YET";
+                qpMode.text = "";
+                qpInfo.text = "Set up a match once and it waits here for next time.";
+                startBtn.gameObject.SetActive(false);
+            }
+
+            // Map lists.
+            var lists = MapLists.LoadAll();
+            var last = lists.FirstOrDefault(l => l.Name == MapLists.LastList);
+            listLine.text = last != null ? last.Name + "  ·  " + last.Entries.Count + (last.Entries.Count == 1 ? " map" : " maps")
+                : lists.Count > 0 ? lists.Count + " saved" : "Play maps back to back";
+            listBtn.gameObject.SetActive(last != null && last.Entries.Count > 0);
+
+            // Recent and favorites (current Quick Play map left out of recent).
+            Kit.Clear(recentRow);
+            var recent = MatchScreen.Recent.Where(x => Lookup.Map(x) != null && !string.Equals(x, map, StringComparison.OrdinalIgnoreCase)).Take(3).ToList();
+            foreach (var sc in recent) { var scene = sc; Frontend.MapTile(recentRow, scene, Lookup.MapName(scene), () => Frontend.OpenHub(null, scene)); }
+            if (recent.Count == 0) Empty(recentRow, "Maps you play show up here");
+            Kit.Clear(favRow);
+            var favs = MatchScreen.Favorites.Where(x => Lookup.Map(x) != null).OrderBy(x => Lookup.MapName(x)).ToList();
+            foreach (var f in favs.Take(favs.Count > 3 ? 2 : 3)) { var scene = f; Frontend.MapTile(favRow, scene, "★ " + Lookup.MapName(scene), () => Frontend.OpenHub(null, scene)); }
+            if (favs.Count > 3) Frontend.RouteCard(favRow, "All favorites", favs.Count + " maps", null, () => ContentTab.BrowseMaps("★ FAVORITES"), 22);
+            if (favs.Count == 0) Empty(favRow, "R3 on a map adds it to your favorites");
+
+            MenuNav.RequestFocus(startBtn.gameObject.activeSelf ? startBtn.gameObject : editBtn.gameObject);
+        }
+
+        static void Empty(RectTransform row, string text)
+        {
+            var go = Kit.Child("Empty", row);
+            Kit.Img(go, new Color(1, 1, 1, 0.03f), true);
+            Kit.Label(go.transform, text, 18, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(16, 0), new Vector2(-16, 0));
+        }
+
+        public override bool OnBack() { if (!Plugin.SettingsOpen) Frontend.Quit(); return true; }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            bool tile = focus != null && focus.name.StartsWith("RF Tile");
+            Std(p, tile ? "Set up match" : "Select");
+            p.Add(new KeyValuePair<string, string>("B", "Quit"));
+        }
+    }
+
+    // ================= PLAY =================
+    internal class PlayTab : FrontTab
+    {
+        public static readonly PlayTab Instance = new PlayTab();
+        protected override string TabName => "PLAY";
+        RectTransform row;
+        GameObject first;
+
+        protected override void BuildTab()
+        {
+            row = Frontend.Row(Body, "Cards", 24);
+            Kit.Fill(row.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 40), new Vector2(0, -20));
+        }
+
+        protected override void Shown()
+        {
+            Kit.Clear(row);
+            string map; MatchScreen.PeekLast(out map);
+            var lists = MapLists.LoadAll();
+            var last = lists.FirstOrDefault(l => l.Name == MapLists.LastList);
+            first = Card("INSTANT ACTION", "Set up a single match", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
+                () => Frontend.OpenHub(null)).gameObject;
+            Card("MAP LISTS", "Play maps back to back", last != null ? last.Name + " · " + last.Entries.Count + " maps" : lists.Count + " saved",
+                last != null && last.Entries.Count > 0 ? last.Entries[0].Map : null, () => Frontend.OpenHub(MapListsScreen.Instance));
+            Card("CAMPAIGN", "Conquer a map, battle by battle", "The game's campaign screens", null, () => Frontend.Go(4));
+            MenuNav.RequestFocus(first);
+        }
+
+        Button Card(string title, string line, string detail, string scene, Action click)
+        {
+            var go = Kit.Child("RF Card " + title, row);
+            var b = Kit.MakeCard(go, Kit.Card);
+            b.onClick.AddListener(() => click());
+            if (scene != null && Lookup.Map(scene) != null)
+            {
+                var pic = Kit.Picture(go.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
+                try { Kit.SetPicture(pic, Lookup.Map(scene).GetOrLoadImage()); } catch { Kit.SetPicture(pic, null); }
+            }
+            var shade = Kit.Child("Shade", go.transform);
+            Kit.Fill(shade, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 210));
+            Kit.Img(shade, Theme.Alpha(Theme.Background, 0.9f), false);
+            Kit.Label(shade.transform, title, 40, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -84), new Vector2(-20, -16));
+            Kit.Label(shade.transform, line, 22, FontStyle.Normal, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -128), new Vector2(-20, -92));
+            Kit.Label(shade.transform, detail, 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -170), new Vector2(-20, -134));
+            return b;
+        }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            Std(p, "Open");
+            p.Add(new KeyValuePair<string, string>("B", "Home"));
+        }
+    }
+
+    // ================= CONTENT (routes for now; the map library comes in v0.32) =================
+    internal class ContentTab : FrontTab
+    {
+        public static readonly ContentTab Instance = new ContentTab();
+        protected override string TabName => "CONTENT";
+        GameObject first;
+
+        public static void BrowseMaps(string category)
+        {
+            MapBrowser.Show("Map library", "Pick a map to set up a match", false, maps =>
+            {
+                if (maps != null && maps.Count > 0) Frontend.OpenHub(null, maps[0].sceneName);
+            });
+        }
+
+        protected override void BuildTab()
+        {
+            var g = Kit.Child("Grid", Body);
+            Kit.Fill(g, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(0, -20));
+            var grid = g.AddComponent<GridLayoutGroup>(); grid.cellSize = new Vector2(580, 220); grid.spacing = new Vector2(24, 24);
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 3;
+            first = Frontend.RouteCard(g.transform, "MAP LIBRARY", "Every installed map. Favorite with R3, then set up a match.", null, () => BrowseMaps(null)).gameObject;
+            Frontend.RouteCard(g.transform, "MODS", "Turn mods on or off, reload content.", "The game's mods page", () => Frontend.Go(6));
+            Frontend.RouteCard(g.transform, "SAVED CONFIGURATIONS", "Armies & mutators presets (.rgc files).", null, () => Frontend.OpenHub(ArmiesScreen.Instance));
+            Frontend.RouteCard(g.transform, "MAP LISTS", "Create, edit, import and play map lists.", null, () => Frontend.OpenHub(MapListsScreen.Instance));
+            Frontend.RouteCard(g.transform, "MAP EDITOR", "Build your own map.", "Opens the game's editor", Frontend.MapEditor);
+            Frontend.RouteCard(g.transform, "WORKSHOP", "Find more maps, weapons and vehicles.", "Opens in Steam", Frontend.Workshop);
+        }
+
+        protected override void Shown() { MenuNav.RequestFocus(first); }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            Std(p, "Open");
+            p.Add(new KeyValuePair<string, string>("B", "Home"));
+        }
+    }
+
+    // ================= SETTINGS (routes for now; one merged list comes in v0.33) =================
+    internal class SettingsTab : FrontTab
+    {
+        public static readonly SettingsTab Instance = new SettingsTab();
+        protected override string TabName => "SETTINGS";
+        GameObject first;
+
+        protected override void BuildTab()
+        {
+            var g = Kit.Child("Grid", Body);
+            Kit.Fill(g, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(0, -20));
+            var grid = g.AddComponent<GridLayoutGroup>(); grid.cellSize = new Vector2(580, 220); grid.spacing = new Vector2(24, 24);
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 3;
+            first = Frontend.RouteCard(g.transform, "GAME, VIDEO & AUDIO", "The game's own options: difficulty, graphics, sound, key bindings.", null, () => Frontend.Go(5)).gameObject;
+            Frontend.RouteCard(g.transform, "RELOADED", "Controller buttons, aiming, vehicles, reticles, menus.", "Same panel as Mod Settings in the pause menu", Plugin.OpenModSettings);
+        }
+
+        protected override void Shown() { MenuNav.RequestFocus(first); }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            Std(p, "Open");
+            p.Add(new KeyValuePair<string, string>("B", "Home"));
+        }
+    }
+}
