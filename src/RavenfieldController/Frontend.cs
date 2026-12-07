@@ -616,7 +616,7 @@ namespace RavenfieldController
             items.Add(new KeyValuePair<string, Action>("+ New map list...", () => RenameBox.Show("New map list", "Map list", name =>
             {
                 if (string.IsNullOrEmpty(name)) return;
-                var nl = new MapList { Name = name };
+                var nl = MapLists.Create(name);
                 nl.Entries.Add(new MapListEntry { Map = m.sceneName });
                 MapLists.Save(nl, lists);
                 MapLists.LastList = nl.Name;

@@ -497,7 +497,7 @@ namespace RavenfieldController
             items.Add(new KeyValuePair<string, Action>("+ New map list", () =>
             {
                 int n = 1; while (lists.Any(x => x.Name == "Map list " + n)) n++;
-                var l = new MapList { Name = "Map list " + n }; lists.Add(l); add(l);
+                var l = MapLists.Create("Map list " + n); lists.Add(l); add(l);
             }));
             ActionMenu.Show("Add " + Lookup.MapName(CurrentMap) + " to", items);
         }

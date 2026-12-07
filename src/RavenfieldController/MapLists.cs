@@ -1,7 +1,8 @@
 // Map lists (formerly Playlists): data, files and running a list.
 // Files live in BepInEx/Reloaded/MapLists/<name>.txt. Old BepInEx/Reloaded/Playlists/*.txt files are
 // converted on first use and the originals moved to Playlists/migrated/.
-// A list has defaults (empty = the current Instant Action settings) and entries that override them.
+// A list owns its defaults (a copy of the MATCH settings when it was made; see MapListModel.cs) and
+// entries that override them.
 // Starting a list launches each map with GameManager.StartLevel; after a match the victory screen
 // shows a countdown to the next map.
 using System;
@@ -16,22 +17,6 @@ using UnityEngine.UI;
 
 namespace RavenfieldController
 {
-    internal class MapListEntry
-    {
-        public string Map;
-        public MatchSettings Over = new MatchSettings();
-        public MapListEntry Clone() => new MapListEntry { Map = Map, Over = Over.Clone() };
-    }
-
-    internal class MapList
-    {
-        public string Name = "", File;
-        public MatchSettings Defaults = new MatchSettings();
-        public List<MapListEntry> Entries = new List<MapListEntry>();
-        public bool Shuffle, Repeat;
-        public MapList Clone() => new MapList { Name = Name, File = File, Defaults = Defaults.Clone(), Entries = Entries.Select(e => e.Clone()).ToList(), Shuffle = Shuffle, Repeat = Repeat };
-    }
-
     internal static class MapLists
     {
         static ConfigEntry<bool> autoAdvance;
@@ -62,7 +47,26 @@ namespace RavenfieldController
             try
             {
                 Directory.CreateDirectory(Folder);
-                foreach (var f in Directory.GetFiles(Folder, "*.txt").OrderBy(x => x)) { var l = Load(f); if (l != null) list.Add(l); }
+                foreach (var f in Directory.GetFiles(Folder, "*.txt").OrderBy(x => x))
+                {
+                    var l = Load(f);
+                    if (l == null) continue;
+                    if (l.OwnDefaults(CurrentMatch()))
+                    {
+                        // Keep the original next to it, in case the copied MATCH settings aren't what was wanted.
+                        try
+                        {
+                            string bak = Path.Combine(Folder, "before-v0.41");
+                            Directory.CreateDirectory(bak);
+                            string to = Path.Combine(bak, Path.GetFileName(f));
+                            if (!System.IO.File.Exists(to)) System.IO.File.Copy(f, to);
+                        }
+                        catch (Exception e) { Plugin.Log.LogWarning("Map list backup: " + e.Message); }
+                        Save(l, null);
+                        Plugin.Log.LogInfo("Map list '" + l.Name + "' now keeps its own settings (copied from MATCH)");
+                    }
+                    list.Add(l);
+                }
             }
             catch (Exception e) { Plugin.Log.LogWarning("Map lists: " + e.Message); }
             return list;
@@ -70,57 +74,19 @@ namespace RavenfieldController
 
         static MapList Load(string f)
         {
-            try { return Parse(System.IO.File.ReadAllLines(f), f, Path.GetFileNameWithoutExtension(f)); }
+            try { return MapListFormat.Parse(System.IO.File.ReadAllLines(f), f, Path.GetFileNameWithoutExtension(f)); }
             catch (Exception e) { Plugin.Log.LogWarning("Map list " + f + ": " + e.Message); return null; }
         }
 
         // Sharing: the same text as the file, through the clipboard.
-        public static string ToText(MapList l) => string.Join("\n", Lines(l).ToArray());
+        public static string ToText(MapList l) => string.Join("\n", MapListFormat.Lines(l).ToArray());
         public static MapList FromText(string text)
         {
             if (string.IsNullOrEmpty(text) || (!text.Contains("entry=") && !text.Contains("map="))) return null;
-            var l = Parse(text.Replace("\r", "").Split('\n'), null, "Imported map list");
-            return l != null && l.Entries.Count > 0 ? l : null;
-        }
-
-        static MapList Parse(string[] fileLines, string f, string fallbackName)
-        {
-            {
-                var l = new MapList { File = f, Name = fallbackName };
-                MapListEntry cur = null;
-                foreach (var raw in fileLines)
-                {
-                    var line = raw.Trim();
-                    if (line.Length == 0 || line.StartsWith("#")) continue;
-                    int eq = line.IndexOf('=');
-                    if (eq < 0) continue;
-                    string k = line.Substring(0, eq).Trim(), v = line.Substring(eq + 1).Trim();
-                    if (k == "name") l.Name = v;
-                    else if (k == "shuffle") l.Shuffle = v == "1";
-                    else if (k == "repeat") l.Repeat = v == "1";
-                    else if (k == "entry") { cur = new MapListEntry { Map = v }; l.Entries.Add(cur); }
-                    else if (k == "map")   // old Playlists format: map=<scene>|<mode>
-                    {
-                        var parts = v.Split('|');
-                        cur = new MapListEntry { Map = parts[0].Trim() };
-                        if (parts.Length > 1 && parts[1].Trim().Length > 0) cur.Over.Mode = parts[1].Trim();
-                        l.Entries.Add(cur);
-                    }
-                    else if (k.StartsWith("default.")) l.Defaults.Read(k.Substring(8), v);
-                    else if (k.StartsWith("entry.") && cur != null) cur.Over.Read(k.Substring(6), v);
-                }
-                return l;
-            }
-        }
-
-        static List<string> Lines(MapList l)
-        {
-            var lines = new List<string> { "# Ravenfield: Reloaded map list", "name=" + l.Name };
-            if (l.Shuffle) lines.Add("shuffle=1");
-            if (l.Repeat) lines.Add("repeat=1");
-            l.Defaults.Write(lines, "default.");
-            foreach (var e in l.Entries) { lines.Add("entry=" + e.Map); e.Over.Write(lines, "entry."); }
-            return lines;
+            var l = MapListFormat.Parse(text.Replace("\r", "").Split('\n'), null, "Imported map list");
+            if (l == null || l.Entries.Count == 0) return null;
+            l.OwnDefaults(CurrentMatch());   // shared before v0.41: take today's MATCH settings
+            return l;
         }
 
         static void Migrate()
@@ -162,7 +128,7 @@ namespace RavenfieldController
                     while (System.IO.File.Exists(target)) target = Path.Combine(Folder, safe + " " + n++ + ".txt");
                     if (l.File != null && System.IO.File.Exists(l.File)) System.IO.File.Delete(l.File);
                 }
-                var lines = Lines(l);
+                var lines = MapListFormat.Lines(l);
                 System.IO.File.WriteAllLines(target, lines.ToArray());
                 l.File = target;
             }
@@ -177,7 +143,6 @@ namespace RavenfieldController
 
         // ================= running =================
         static MapList running;
-        static MatchSettings runBase;
         static int runIndex;
         static bool startingFromMenu, waiting;
         static float menuTime, endedAt = -1f, holdY, holdB;
@@ -186,7 +151,18 @@ namespace RavenfieldController
         public static bool Running => running != null;
         public static string Status() => running != null ? "MAP LIST " + (runIndex + 1) + "/" + running.Entries.Count : "";
 
-        public static MatchSettings Effective(MapList l, MapListEntry e, MatchSettings baseS) => MatchSettings.Merge(MatchSettings.Merge(baseS, l.Defaults), e.Over);
+        public static MatchSettings Effective(MapList l, MapListEntry e) => l.Effective(e);
+
+        // The MATCH tab's settings (or the game's Instant Action screen when the MATCH tab is off):
+        // what a new list starts from, and what old lists are migrated with.
+        public static MatchSettings CurrentMatch()
+        {
+            if (MatchScreen.Enabled) { MatchScreen.EnsureLoaded(); if (MatchScreen.Current != null) return MatchScreen.Current.Clone(); }
+            var ia = InstantActionConfigMenu.instance;
+            return ia != null ? MatchSettings.FromInstantAction(ia) : new MatchSettings();
+        }
+
+        public static MapList Create(string name) => MapList.Create(name, CurrentMatch());
 
         public static void Start(MapList l)
         {
@@ -195,8 +171,6 @@ namespace RavenfieldController
             running = l.Clone();
             nextRound = null;
             if (running.Shuffle) ShuffleRun(-1);
-            if (MatchScreen.Enabled) { MatchScreen.EnsureLoaded(); runBase = MatchScreen.Current.Clone(); }
-            else runBase = MatchSettings.FromInstantAction(ia);
             int first = FirstPlayable(running, 0);
             runIndex = first;
             startingFromMenu = true;
@@ -206,7 +180,7 @@ namespace RavenfieldController
                 var e = running.Entries[first];
                 var map = Lookup.Map(e.Map);
                 Plugin.Log.LogInfo("Map list '" + l.Name + "': starting " + Lookup.MapName(map));
-                GameManager.StartLevel(map, Effective(running, e, runBase).Build(map));
+                GameManager.StartLevel(map, Effective(running, e).Build(map));
             }
             catch (Exception ex)
             {
@@ -277,7 +251,7 @@ namespace RavenfieldController
             if (next < 0) { Plugin.Log.LogInfo("Map list finished"); running = null; GameManager.ReturnToMenu(); return; }
             var e = running.Entries[next];
             var map = Lookup.Map(e.Map);
-            var p = Effective(running, e, runBase).Build(map);
+            var p = Effective(running, e).Build(map);
             runIndex = next;
             Plugin.Log.LogInfo("Map list: next map " + Lookup.MapName(map) + " (" + p.gameMode.name + ")");
             GameManager.instance.lastMapEntry = map;
@@ -373,7 +347,7 @@ namespace RavenfieldController
             nextTitle.text = (running.Name.Length > 0 ? running.Name.ToUpperInvariant() + "  ·  " : "") + Status();
             if (last) { nextLine.text = "MAP LIST COMPLETE"; nextHint.text = ""; nextBar.fillAmount = 0f; return; }
             var e = nextEntry;
-            var eff = Effective(running, e, runBase);
+            var eff = Effective(running, e);
             string modeName = Lookup.Scripted(e.Map) ? "Scripted" : eff.Mode ?? "";
             nextLine.text = "NEXT:  " + Lookup.MapName(e.Map).ToUpperInvariant() + (modeName.Length > 0 ? "  ·  " + modeName.ToUpperInvariant() : "")
                 + (auto ? "   in " + Mathf.Max(0, Mathf.CeilToInt(left)) + " s" : "");

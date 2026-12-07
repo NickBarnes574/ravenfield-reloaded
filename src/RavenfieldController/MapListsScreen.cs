@@ -87,7 +87,7 @@ namespace RavenfieldController
 
         public override void OnShown()
         {
-            SubText.text = MatchScreen.Enabled ? "Maps use the list defaults (which start from your MATCH settings). Open a map to change just that map." : "Maps play in order. Each map uses your Instant Action settings unless you change it here.";
+            SubText.text = MatchScreen.Enabled ? "Maps use the list defaults, which belong to the list. Open a map to change just that map." : "Maps play in order. Each map uses the list defaults unless you change it here.";
             BuildTabs();
             lists = MapLists.LoadAll();
             cur = lists.FirstOrDefault(l => l.Name == MapLists.LastList) ?? lists.FirstOrDefault();
@@ -151,7 +151,7 @@ namespace RavenfieldController
             name.text = Lookup.MapName(e.Map);
             name.color = map != null ? Color.white : new Color(1f, 0.5f, 0.45f);
             bool scripted = map != null && map.metaData.hasBuiltInGameMode;
-            var eff = MapLists.Effective(cur, e, EntryEditor.Root());
+            var eff = MapLists.Effective(cur, e);
             var modeText = go.transform.Find("Mode").GetComponent<Text>();
             modeText.supportRichText = true;
             modeText.text = scripted ? "Map's own mode (scripted)" : (eff.Mode ?? (GameManager.GetDefaultGameMode()?.name ?? "")) + ((eff.Night ?? false) ? "  ·  Night" : "");
@@ -169,7 +169,7 @@ namespace RavenfieldController
         {
             int n = 1;
             while (lists.Any(x => x.Name == "Map list " + n)) n++;
-            var l = new MapList { Name = "Map list " + n };
+            var l = MapLists.Create("Map list " + n);
             lists.Add(l);
             MapLists.Save(l, lists);
             return l;
@@ -212,8 +212,8 @@ namespace RavenfieldController
             if (defaultsSub != null)
             {
                 int dn = cur.Defaults.OverrideCount;
-                defaultsSub.text = dn == 0 ? "Uses your MATCH settings" : "● " + cur.Defaults.Summary(4);
-                defaultsSub.color = dn == 0 ? Kit.Muted : Kit.Accent;
+                defaultsSub.text = dn == 0 ? "Game defaults" : cur.Defaults.Summary(4);
+                defaultsSub.color = Kit.Muted;
                 defaultsInfo.text = (cur.Shuffle ? "Shuffled" : "In order") + (cur.Repeat ? "  ·  Repeat" : "");
             }
             emptyHint.gameObject.SetActive(n == 0);
@@ -271,7 +271,7 @@ namespace RavenfieldController
             var e = cur.Entries[i];
             if (Lookup.Scripted(e.Map)) { Toast.Show(Lookup.MapName(e.Map) + " uses its own game mode"); return; }
             var row = right.Row(i);
-            ModePicker.Show("For: " + Lookup.MapName(e.Map) + "  ·  " + cur.Name, MapLists.Effective(cur, e, EntryEditor.Root()).Mode ?? DefaultMode(), mode =>
+            ModePicker.Show("For: " + Lookup.MapName(e.Map) + "  ·  " + cur.Name, MapLists.Effective(cur, e).Mode ?? DefaultMode(), mode =>
             {
                 e.Over.Mode = mode.name;
                 if (e.Over.FieldsMode != null && e.Over.FieldsMode != mode.name) { e.Over.Fields.Clear(); e.Over.FieldsMode = null; }

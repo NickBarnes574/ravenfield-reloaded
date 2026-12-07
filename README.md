@@ -33,7 +33,7 @@ Needs Mono's compiler (`sudo apt install mono-mcs`) and a game folder with BepIn
 Game and BepInEx DLLs are referenced from the game folder and are not part of this repo.
 
 ## Tests
-Unity-free logic (loadout rules, the settings registry and its BepInEx config round-trips, the menu prompt rules) has automated tests:
+Unity-free logic (loadout rules, the settings registry and its BepInEx config round-trips, the menu prompt rules, the on-screen keyboard, map list defaults and migration) has automated tests:
 
     ./tests/run.sh /path/to/Ravenfield/BepInEx/core
 
