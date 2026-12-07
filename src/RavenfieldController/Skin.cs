@@ -1,0 +1,248 @@
+// Modern menu skin: restyles the game's own uGUI menus (main menu, instant action, options,
+// loadout, deploy, pause...) in the Mod Settings look: rounded dark cards, orange accents,
+// slim sliders, round knobs and check boxes. Only looks change; every button still runs the
+// game's own code, so all features and other mods keep working. Turn off with Interface.ModernMenus
+// (the original look comes back straight away).
+using System.Collections.Generic;
+using BepInEx.Configuration;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    internal static class Skin
+    {
+        static ConfigEntry<bool> on;
+        public static bool Enabled => on != null && on.Value;
+
+        // Palette (matches the Mod Settings panel).
+        public static readonly Color Accent = new Color(0.98f, 0.62f, 0.13f);
+        public static readonly Color Panel = new Color(0.06f, 0.07f, 0.09f);
+        public static readonly Color Card = new Color(0.12f, 0.13f, 0.16f, 0.96f);
+        public static readonly Color CardHover = new Color(0.20f, 0.21f, 0.25f, 0.98f);
+        public static readonly Color Track = new Color(0.22f, 0.24f, 0.28f, 1f);
+        public static readonly Color On = new Color(0.30f, 0.78f, 0.45f);
+
+        // HUD and effect canvases are left alone; everything else is a menu.
+        static readonly HashSet<string> Skip = new HashSet<string>
+        {
+            "New Ingame UI", "Damage UI", "Detection UI", "Kill Indicator UI", "Effect UI", "Cinematic UI Canvas",
+            "Ravenfield Console", "Key Binding Glyph Canvas", "Ingame Dialog UI", "Icon UI Canvas",
+        };
+
+        public static void Bind(ConfigFile c)
+        {
+            on = c.Bind("Interface", "ModernMenus", true, "Restyle the game's menus (main menu, instant action, options, loadout, deploy, pause) in the same modern look as this panel. Off restores the original look.");
+            on.SettingChanged += (s, e) => { if (!on.Value) RestoreAll(); else nextScan = 0f; };
+        }
+
+        // ---------- generated sprites ----------
+        static Sprite round, knob, check;
+        static Sprite Round()
+        {
+            if (round != null) return round;
+            const int n = 64; const float r = 14f;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = Mathf.Max(0f, Mathf.Max(r - x - 0.5f, x + 0.5f - (n - r)));
+                    float dy = Mathf.Max(0f, Mathf.Max(r - y - 0.5f, y + 0.5f - (n - r)));
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(r - d + 0.5f)));
+                }
+            t.Apply();
+            round = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
+            round.name = "rf_round";
+            return round;
+        }
+        static Sprite Knob()
+        {
+            if (knob != null) return knob;
+            const int n = 64;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            float c = (n - 1) / 2f;
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                    float a = Mathf.Clamp01(28f - d + 0.5f);
+                    float shade = d > 22f ? 0.82f : 1f; // faint ring for depth
+                    t.SetPixel(x, y, new Color(shade, shade, shade, a));
+                }
+            t.Apply();
+            knob = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            knob.name = "rf_knob";
+            return knob;
+        }
+        static Sprite Check()
+        {
+            if (check != null) return check;
+            const int n = 64;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            Vector2 a = new Vector2(16, 33), b = new Vector2(27, 21), cc = new Vector2(49, 44);
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    var p = new Vector2(x, y);
+                    float d = Mathf.Min(Seg(p, a, b), Seg(p, b, cc));
+                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(4.5f - d)));
+                }
+            t.Apply();
+            check = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            check.name = "rf_check";
+            return check;
+        }
+        static float Seg(Vector2 p, Vector2 a, Vector2 b)
+        {
+            Vector2 ab = b - a; float h = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return (p - a - ab * h).magnitude;
+        }
+
+        // ---------- originals (to restore) ----------
+        class ImgState { public Image img; public Sprite sprite; public Image.Type type; public Color color; public bool raycast; }
+        class SelState { public Selectable sel; public ColorBlock colors; }
+        class RawState { public RawImage raw; public Color color; }
+        static readonly Dictionary<int, ImgState> imgs = new Dictionary<int, ImgState>();
+        static readonly Dictionary<int, SelState> sels = new Dictionary<int, SelState>();
+        static readonly Dictionary<int, RawState> raws = new Dictionary<int, RawState>();
+        static readonly HashSet<int> done = new HashSet<int>();
+
+        static void SaveImg(Image i) { if (!imgs.ContainsKey(i.GetInstanceID())) imgs[i.GetInstanceID()] = new ImgState { img = i, sprite = i.sprite, type = i.type, color = i.color }; }
+        static void SaveSel(Selectable s) { if (!sels.ContainsKey(s.GetInstanceID())) sels[s.GetInstanceID()] = new SelState { sel = s, colors = s.colors }; }
+
+        static void RestoreAll()
+        {
+            foreach (var st in imgs.Values) if (st.img != null) { st.img.sprite = st.sprite; st.img.type = st.type; st.img.color = st.color; }
+            foreach (var st in sels.Values) if (st.sel != null) st.sel.colors = st.colors;
+            foreach (var st in raws.Values) if (st.raw != null) st.raw.color = st.color;
+            imgs.Clear(); sels.Clear(); raws.Clear(); done.Clear();
+        }
+
+        // ---------- scanning ----------
+        static float nextScan;
+        public static void Tick()
+        {
+            if (!Enabled || Time.unscaledTime < nextScan) return;
+            nextScan = Time.unscaledTime + 0.4f;
+            try
+            {
+                foreach (var cv in Object.FindObjectsOfType<Canvas>())
+                {
+                    if (!cv.isRootCanvas || !cv.enabled || !cv.gameObject.activeInHierarchy) continue;
+                    if (cv.renderMode == RenderMode.WorldSpace || Skip.Contains(cv.name)) continue;
+                    // The top score bar shares the generic name "Canvas" with overlays: skip unnamed canvases
+                    // that hold no buttons.
+                    if (cv.name == "Canvas" && cv.GetComponentInChildren<Selectable>() == null) continue;
+                    foreach (var sel in cv.GetComponentsInChildren<Selectable>()) Style(sel);
+                    foreach (var img in cv.GetComponentsInChildren<Image>()) StylePanel(img);
+                    foreach (var raw in cv.GetComponentsInChildren<RawImage>()) StyleRaw(raw);
+                }
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning("Menu skin: " + e.Message); nextScan = Time.unscaledTime + 5f; }
+        }
+
+        static bool Stock(Sprite s) => s == null || s.name == "UISprite" || s.name == "Background" || s.name == "InputFieldBackground";
+        static bool Dark(Color c) => c.r < 0.2f && c.g < 0.2f && c.b < 0.2f;
+
+        static void Style(Selectable sel)
+        {
+            int id = sel.GetInstanceID();
+            if (done.Contains(id)) return;
+            done.Add(id);
+
+            if (sel is Slider sl) { StyleSlider(sl); return; }
+            if (sel is Scrollbar sb) { StyleScrollbar(sb); return; }
+            if (sel is Toggle tg && tg.graphic != null && tg.targetGraphic is Image tbg && tbg.rectTransform.rect.width <= 48f)
+            {
+                // A check box: rounded square with a green tick.
+                SaveImg(tbg); tbg.sprite = Round(); tbg.type = Image.Type.Sliced; tbg.color = Track;
+                if (tg.graphic is Image mark) { SaveImg(mark); mark.sprite = Check(); mark.color = On; }
+                return;
+            }
+
+            var img = sel.targetGraphic as Image;
+            if (img == null || !Stock(img.sprite) || img.GetComponent<Mask>() != null) return;
+            SaveImg(img); SaveSel(sel);
+            img.sprite = Round(); img.type = Image.Type.Sliced;
+            bool glass = img.color.a < 0.5f;
+            if (sel.transition == Selectable.Transition.ColorTint && Dark(img.color))
+            {
+                // Real colours in the colour block so hover and press show.
+                var cb = sel.colors;
+                Color baseCol = glass ? new Color(1f, 1f, 1f, 0.07f) : Card;
+                cb.normalColor = baseCol;
+                cb.highlightedColor = glass ? new Color(1f, 1f, 1f, 0.16f) : CardHover;
+                cb.selectedColor = cb.highlightedColor;
+                cb.pressedColor = new Color(Accent.r, Accent.g, Accent.b, 0.95f);
+                cb.disabledColor = new Color(baseCol.r, baseCol.g, baseCol.b, baseCol.a * 0.4f);
+                cb.colorMultiplier = 1f;
+                cb.fadeDuration = 0.08f;
+                sel.colors = cb;
+                img.color = Color.white;
+            }
+            else if (Dark(img.color)) img.color = glass ? new Color(1f, 1f, 1f, 0.07f) : Card;
+        }
+
+        static void StyleSlider(Slider sl)
+        {
+            if (sl.fillRect != null)
+            {
+                var fill = sl.fillRect.GetComponent<Image>();
+                if (fill != null) { SaveImg(fill); fill.sprite = Round(); fill.type = Image.Type.Sliced; fill.color = Accent; }
+                // The track is the slider's "Background" image.
+                var bg = sl.transform.Find("Background")?.GetComponent<Image>();
+                if (bg != null) { SaveImg(bg); bg.sprite = Round(); bg.type = Image.Type.Sliced; bg.color = Track; }
+            }
+            if (sl.handleRect != null)
+            {
+                var h = sl.handleRect.GetComponent<Image>();
+                if (h != null) { SaveImg(h); h.sprite = Knob(); h.type = Image.Type.Simple; h.color = Color.white; }
+            }
+        }
+
+        static void StyleScrollbar(Scrollbar sb)
+        {
+            var track = sb.GetComponent<Image>();
+            if (track != null && Stock(track.sprite)) { SaveImg(track); track.sprite = Round(); track.type = Image.Type.Sliced; track.color = new Color(1, 1, 1, 0.05f); }
+            if (sb.handleRect != null)
+            {
+                var h = sb.handleRect.GetComponent<Image>();
+                if (h != null && Stock(h.sprite))
+                {
+                    SaveImg(h); SaveSel(sb);
+                    h.sprite = Round(); h.type = Image.Type.Sliced; h.color = Color.white;
+                    var cb = sb.colors;
+                    cb.normalColor = new Color(1, 1, 1, 0.28f); cb.highlightedColor = new Color(1, 1, 1, 0.45f);
+                    cb.selectedColor = cb.highlightedColor; cb.pressedColor = Accent; cb.colorMultiplier = 1f;
+                    sb.colors = cb;
+                }
+            }
+        }
+
+        // Plain backgrounds (panels, dropdown lists, containers).
+        static void StylePanel(Image img)
+        {
+            int id = img.GetInstanceID();
+            if (done.Contains(id)) return;
+            done.Add(id);
+            if (imgs.ContainsKey(id) || !Stock(img.sprite) || img.GetComponent<Mask>() != null || img.GetComponent<Selectable>() != null) return;
+            var r = img.rectTransform.rect;
+            if (r.width < 120f || r.height < 60f || !Dark(img.color)) return;
+            SaveImg(img);
+            img.sprite = Round(); img.type = Image.Type.Sliced;
+            img.color = new Color(Panel.r, Panel.g, Panel.b, img.color.a < 0.5f ? img.color.a : Mathf.Max(img.color.a, 0.92f));
+        }
+
+        // Underlines that mark the selected tab: make them the accent colour.
+        static void StyleRaw(RawImage raw)
+        {
+            int id = raw.GetInstanceID();
+            if (done.Contains(id)) return;
+            done.Add(id);
+            if (raw.name != "Selection Panel") return;
+            raws[id] = new RawState { raw = raw, color = raw.color };
+            raw.color = new Color(Accent.r, Accent.g, Accent.b, raw.color.a);
+        }
+    }
+}

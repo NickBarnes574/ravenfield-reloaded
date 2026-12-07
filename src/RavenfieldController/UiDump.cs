@@ -52,9 +52,9 @@ namespace RavenfieldController
             if (seen.Contains(sig)) { pending = null; return; }
             if (sig != pending) { pending = sig; pendingSince = Time.unscaledTime; return; }
             if (Time.unscaledTime - pendingSince < 1.5f) return; // wait for the screen to settle
-            seen.Add(sig);
             pending = null;
-            try { Dump(roots, sig); } catch (System.Exception e) { Plugin.Log.LogWarning("UI dump failed: " + e.Message); }
+            seen.Add(sig);
+            try { Dump(roots, sig); } catch (System.Exception e) { Plugin.Log.LogWarning("UI dump failed: " + e); }
         }
 
         static void Dump(List<Canvas> roots, string sig)
@@ -78,6 +78,11 @@ namespace RavenfieldController
         }
 
         static string Context()
+        {
+            try { return ContextInner(); } catch { return MainMenu.instance != null ? "mainmenu" : "screen"; }
+        }
+
+        static string ContextInner()
         {
             if (Options.IsOpen()) return "options";
             if (LoadoutUi.IsOpen()) return "loadout";

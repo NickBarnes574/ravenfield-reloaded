@@ -28,7 +28,7 @@ namespace RavenfieldController
             ("AIMING", "crosshair", new[] { "Look", "Sticks" }),
             ("VEHICLES", "tank", new[] { "Vehicles", "Markers" }),
             ("RETICLES", "reticle", new[] { "Reticles" }),
-            ("FEEDBACK", "rumble", new[] { "Rumble" }),
+            ("FEEDBACK", "rumble", new[] { "Rumble", "Interface" }),
             ("LAYOUT", "pad", new string[0]),
         };
 
@@ -134,6 +134,7 @@ namespace RavenfieldController
                     return ("General", "camera");
                 case "Markers": return ("Aircraft markers", "marker");
                 case "Rumble": return ("Vibration", "rumble");
+                case "Interface": return ("Menus", "gear");
                 case "Reticles": return k.EndsWith("Reticle") ? ("Reticle style", "reticle") : ("Appearance", "crosshair");
             }
             return (e.Definition.Section, "pad");
