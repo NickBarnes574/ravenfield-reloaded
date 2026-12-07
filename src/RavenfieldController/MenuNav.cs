@@ -304,6 +304,7 @@ namespace RavenfieldController
                 if (s is TMP_Dropdown td && td.isActiveAndEnabled && td.IsExpanded) { td.Hide(); return; }
             }
             if (WeaponPicker.Active) { WeaponPicker.Cancel(); return; }
+            if (Playlists.Open) { Playlists.Close(); return; }
             if (LoadoutUi.instance != null && LoadoutUi.IsOpen())
                 foreach (var w in new[] { LoadoutUi.instance.primaryWeaponSelection, LoadoutUi.instance.secondaryWeaponSelection, LoadoutUi.instance.gearWeaponSelection })
                     if (w != null && w.gameObject.activeInHierarchy) { LoadoutUi.instance.CancelWeaponSelection(); return; }
@@ -465,6 +466,7 @@ namespace RavenfieldController
         void SwitchTab(int dir)
         {
             if (WeaponPicker.Active) { WeaponPicker.CycleTab(dir); validateAt = 0f; return; }
+            if (Playlists.Open) { Playlists.CycleTab(dir); validateAt = 0f; return; }
             if (Options.instance != null && Options.IsOpen())
             {
                 var canvases = (Canvas[])AccessTools.Field(typeof(Options), "tabCanvases").GetValue(Options.instance);
@@ -673,6 +675,14 @@ namespace RavenfieldController
                     items.Add(new KeyValuePair<string, string>("LB RB", "Category"));
                     items.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
                     items.Add(new KeyValuePair<string, string>("R3", "Favorite"));
+                    items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
+                    SettingsUi.HintBar(items);
+                    return;
+                }
+                if (Playlists.Open)
+                {
+                    items.Add(new KeyValuePair<string, string>("LB RB", "Map filter"));
+                    items.Add(new KeyValuePair<string, string>("Start", "Start playlist"));
                     items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
                     SettingsUi.HintBar(items);
                     return;
