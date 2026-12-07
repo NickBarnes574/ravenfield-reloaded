@@ -1,4 +1,4 @@
-// Automated tests for the Unity-free loadout logic (LoadoutRules.cs). Run: ./tests/run.sh
+// Automated tests for the Unity-free loadout logic (LoadoutRules.cs). Run: ./tests/run.sh (Main.cs runs every suite)
 // Cases follow the game's LoadoutUi.WeaponSelected (EA40), which LoadoutRules mirrors.
 using System;
 using System.Collections.Generic;
@@ -32,7 +32,7 @@ static class LoadoutRulesTests
         Eq(wantSaved, saved, name + " (saved slot)");
     }
 
-    static int Main()
+    public static int Run()
     {
         var std = L("RIFLE", "PISTOL", "FRAG", "SMOKE", "MEDKIT");
         var big = L("RIFLE", "PISTOL", "FRAG", "AT4", null);
@@ -62,7 +62,7 @@ static class LoadoutRulesTests
         Eq("Large: takes gear slots 4 + 5, removes FRAG, moves SMOKE to GEAR 3, removes MEDKIT", LoadoutRules.Effect(std, 2, "AT4", K, N), "effect: large from 3");
         Eq("", LoadoutRules.Effect(std, 0, "RIFLE", K, N), "effect: primary");
 
-        Console.WriteLine(failed == 0 ? "OK: " + run + " checks passed" : failed + " of " + run + " checks FAILED");
-        return failed == 0 ? 0 : 1;
+        Console.WriteLine("LoadoutRules: " + (failed == 0 ? run + " checks passed" : failed + " of " + run + " checks FAILED"));
+        return failed;
     }
 }

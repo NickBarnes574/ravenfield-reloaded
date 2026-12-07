@@ -1,0 +1,169 @@
+// Reloaded's own settings (BepInEx config entries) as registry Settings. The config file, its sections,
+// keys and saved values are unchanged: a Setting reads and writes the same ConfigEntry, so BepInEx keeps
+// saving them exactly as before. Category, group, Advanced and "takes effect" metadata live here, once,
+// for every settings screen. BepInEx only (no Unity), so tests/SettingsTests.cs can load it.
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using BepInEx.Configuration;
+
+namespace RavenfieldController
+{
+    internal static class ModSettings
+    {
+        // Settings screen categories, in order. Ravenfield's own options join GAME, VIDEO, AUDIO & MUSIC and CONTROLS.
+        public static readonly string[] Categories = { "GAME", "VIDEO", "AUDIO & MUSIC", "CONTROLS", "AIMING", "VEHICLES", "HUD & RETICLES", "INTERFACE", "MATCHES" };
+        public static readonly HashSet<string> ReloadedOnly = new HashSet<string> { "AIMING", "VEHICLES", "HUD & RETICLES", "INTERFACE", "MATCHES" };
+
+        static readonly string[] MusicKeys = { "CustomMenuMusic", "MenuMusicVolume" };
+
+        // Fine-tuning settings, hidden unless Advanced is on.
+        static readonly HashSet<string> Advanced = new HashSet<string>
+        {
+            "Look.ResponseCurve", "Look.AimDownSightsMultiplier", "Look.TurnBoost", "Look.TurnBoostDelay", "Look.TurnBoostRampTime",
+            "Sticks.Deadzone", "Sticks.OuterDeadzone",
+            "Controls.SprintAutoHold", "Controls.WheelHoldTime",
+            "Vehicles.HelicopterZoomFOV", "Vehicles.PlaneZoomFOV", "Vehicles.AircraftCameraLag", "Vehicles.LandCameraLag",
+            "Vehicles.LandCameraHeight", "Vehicles.ChaseCameraRecenterDelay", "Vehicles.LandTurretTraverseSpeed",
+            "Vehicles.LandTurretElevationSpeed", "Vehicles.PlaneAssistStrength",
+            "Markers.MaxMarkers", "Markers.MarkerLifetime",
+            "Reticles.ReticleOpacity", "Reticles.ShowReloadProgress",
+        };
+
+        // When a change applies (everything else: straight away).
+        static readonly Dictionary<string, SettingTakesEffect> Effect = new Dictionary<string, SettingTakesEffect>
+        {
+            { "Controls.GrenadeSlot", SettingTakesEffect.NextSpawn },
+            { "Controls.BinocularSlot", SettingTakesEffect.NextSpawn },
+            { "Interface.ReloadedSplash", SettingTakesEffect.NextLaunch },
+            { "Interface.SplashSeconds", SettingTakesEffect.NextLaunch },
+        };
+
+        // Settings that change the screens you're using right now, so they're main-menu only.
+        static readonly HashSet<string> MenuOnly = new HashSet<string> { "Interface.ReloadedFrontend", "Interface.ModernMatchSetup" };
+
+        public static bool IsAdvanced(ConfigEntryBase e) => Advanced.Contains(Id(e));
+        public static string Id(ConfigEntryBase e) => e.Definition.Section + "." + e.Definition.Key;
+
+        public static string CategoryOf(ConfigEntryBase e) => CategoryOf(e.Definition.Section, e.Definition.Key);
+
+        // Sections that hold stored data or keyboard keys, never shown as settings rows.
+        public static readonly HashSet<string> HiddenSections = new HashSet<string> { "Game", "Loadout", "Keyboard", "Debug", "Settings", "Profiles", "Layout" };
+
+        public static string CategoryOf(string s, string k)
+        {
+            switch (s)
+            {
+                case "Controls": case "Rumble": return "CONTROLS";
+                case "Look": case "Sticks": return "AIMING";
+                case "Vehicles": case "Markers": return "VEHICLES";
+                case "Reticles": return "HUD & RETICLES";
+                case "Interface": return MusicKeys.Contains(k) ? "AUDIO & MUSIC" : "INTERFACE";
+                case "MapLists": return "MATCHES";
+            }
+            return null; // Game, Loadout, Keyboard, Debug, Settings, Profiles...: stored data or keys, not shown
+        }
+
+        // Friendlier groups inside a category.
+        public static string GroupOf(ConfigEntryBase e)
+        {
+            string k = e.Definition.Key;
+            switch (e.Definition.Section)
+            {
+                case "Controls":
+                    if (k.Contains("Wheel")) return "Wheels";
+                    if (k.Contains("Profile") || k.Contains("Hints")) return "Controller";
+                    if (k.Contains("Sprint") || k.Contains("Crouch") || k.Contains("Prone")) return "Movement";
+                    if (k.EndsWith("Slot")) return "Extra loadout slots";
+                    return "Buttons";
+                case "Look": return k.StartsWith("AimAssist") ? "Aim assist" : "Look speed";
+                case "Sticks": return "Sticks";
+                case "Vehicles":
+                    if (k.StartsWith("Helicopter") || k.StartsWith("CustomHelicopter")) return "Helicopters";
+                    if (k.StartsWith("Plane") || k.StartsWith("CustomPlane")) return "Planes";
+                    if (k.StartsWith("Land")) return "Ground vehicles and boats";
+                    if (k.StartsWith("Aircraft") || k.StartsWith("SmoothAircraft")) return "Aircraft";
+                    return "General";
+                case "Markers": return "Markers (aircraft and binoculars)";
+                case "Rumble": return "Vibration";
+                case "Interface": return MusicKeys.Contains(k) ? "Menu music" : "Menus";
+                case "MapLists": return "Map lists";
+                case "Reticles": return k.EndsWith("Reticle") ? "Reticle style" : "Appearance";
+            }
+            return e.Definition.Section;
+        }
+
+        static bool Shown(Type t) => t == typeof(bool) || t == typeof(float) || t == typeof(int) || t.IsEnum;
+
+        // Every shown config entry as a Setting (call again after more entries are bound).
+        public static void Register(SettingsRegistry reg, ConfigFile cfg)
+        {
+            reg.RemoveWhere(s => s.Reloaded);
+            foreach (var e in cfg.Keys.Select(k => cfg[k]))
+            {
+                if (!Shown(e.SettingType) || CategoryOf(e) == null) continue;
+                reg.Add(From(e));
+            }
+        }
+
+        public static Setting From(ConfigEntryBase e)
+        {
+            var id = Id(e);
+            var t = e.SettingType;
+            var s = new Setting
+            {
+                Id = id,
+                Label = Setting.Pretty(e.Definition.Key),
+                Help = e.Description != null ? e.Description.Description ?? "" : "",
+                Category = CategoryOf(e),
+                Group = GroupOf(e),
+                Reloaded = true,
+                Advanced = Advanced.Contains(id),
+                Default = e.DefaultValue,
+                Get = () => e.BoxedValue,
+                Set = v => e.BoxedValue = v,
+                TakesEffect = Effect.TryGetValue(id, out var fx) ? fx : SettingTakesEffect.Now,
+                Where = MenuOnly.Contains(id) ? SettingWhere.MenuOnly : SettingWhere.Anywhere,
+                Preview = e.Definition.Section == "Reticles" ? "reticle" : null,
+            };
+            if (t == typeof(bool)) { s.Kind = SettingKind.Toggle; s.Options = new object[] { false, true }; s.OptionNames = new[] { "Off", "On" }; }
+            else if (t.IsEnum)
+            {
+                s.Kind = SettingKind.Choice;
+                s.Options = Enum.GetValues(t).Cast<object>().ToArray();
+                s.OptionNames = s.Options.Select(o => Setting.Pretty(o.ToString())).ToArray();
+            }
+            else
+            {
+                s.Kind = SettingKind.Number;
+                s.Whole = t == typeof(int);
+                var av = e.Description != null ? e.Description.AcceptableValues : null;
+                if (av is AcceptableValueRange<float> rf) { s.Min = rf.MinValue; s.Max = rf.MaxValue; s.HasRange = true; }
+                else if (av is AcceptableValueRange<int> ri) { s.Min = ri.MinValue; s.Max = ri.MaxValue; s.HasRange = true; }
+                else if (s.Whole) { s.Min = 0; s.Max = 100; s.HasRange = true; }
+                else { s.Min = 0; s.Max = 1; s.HasRange = true; } // same as the old panels: a float with no range is 0-1
+                if (s.Whole) s.Step = 1;
+                string k = e.Definition.Key;
+                s.FormatValue = v => FormatFloat(k, v);
+            }
+            return s;
+        }
+
+        // Value text with units, as the Mod Settings panel showed it.
+        public static string FormatFloat(string k, object o)
+        {
+            if (!(o is float)) return Convert.ToString(o, CultureInfo.InvariantCulture);
+            float f = (float)o;
+            var c = CultureInfo.InvariantCulture;
+            if (f == 0f && k.EndsWith("ZoomFOV")) return "Game default";
+            if (k == "MarkerLifetime") return f == 0f ? "Never" : f.ToString("0", c) + " s";
+            if (k.EndsWith("FOV")) return f.ToString("0", c) + "°";
+            if (k == "LandCameraHeight") return f.ToString("0.0", c) + " m";
+            if (k.Contains("Distance") && !k.Contains("Show")) return f.ToString("0.0", c) + "×";
+            if (k.EndsWith("Delay") || k.EndsWith("Lag") || k.EndsWith("Time") || k.EndsWith("Ramp")) return f.ToString("0.00", c) + " s";
+            if (k.Contains("Speed") && f >= 20f) return f.ToString("0", c) + "°/s";
+            return f >= 20f ? f.ToString("0", c) : f.ToString("0.00", c);
+        }
+    }
+}

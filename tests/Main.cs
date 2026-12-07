@@ -1,0 +1,13 @@
+// Runs every test suite. ./tests/run.sh builds and runs this.
+using System;
+
+static class TestMain
+{
+    static int Main(string[] args)
+    {
+        string src = args.Length > 0 ? args[0] : "src/RavenfieldController";
+        int failed = LoadoutRulesTests.Run() + SettingsTests.Run(src);
+        Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED");
+        return failed == 0 ? 0 : 1;
+    }
+}

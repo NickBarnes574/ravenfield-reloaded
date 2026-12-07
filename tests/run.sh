@@ -1,7 +1,13 @@
 #!/bin/sh
-# Unity-free unit tests. Needs mono-mcs + mono-runtime. Usage: ./tests/run.sh
+# Unity-free unit tests (loadout rules, settings registry + BepInEx config round-trips).
+# Needs mono-mcs + mono-runtime and the BepInEx core DLLs. Usage: ./tests/run.sh [BepInEx/core dir]
 set -e
 cd "$(dirname "$0")/.."
-mkdir -p build
-mcs -langversion:latest -out:build/tests.exe tests/*.cs src/RavenfieldController/LoadoutRules.cs
-mono build/tests.exe
+CORE="${1:-${BEPINEX_CORE:-/mnt/project-files/ravenfield-mod/game-refs/BepInExCore}}"
+UNITY="$CORE/../Managed/UnityEngine.CoreModule.dll"
+mkdir -p build/tests
+cp "$CORE"/*.dll build/tests/
+[ -f "$UNITY" ] && cp "$UNITY" build/tests/
+mcs -langversion:latest -nowarn:618 -out:build/tests/tests.exe -r:build/tests/BepInEx.dll \
+    tests/*.cs src/RavenfieldController/LoadoutRules.cs src/RavenfieldController/SettingsCore.cs src/RavenfieldController/ModSettings.cs
+MONO_PATH=build/tests mono build/tests/tests.exe src/RavenfieldController

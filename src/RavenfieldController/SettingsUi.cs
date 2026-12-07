@@ -49,20 +49,10 @@ namespace RavenfieldController
         float resetHold, notifyUntil, confirmResetUntil;
         string notify;
 
-        // Fine-tuning settings, hidden unless Advanced options is on.
-        static readonly HashSet<string> Advanced = new HashSet<string>
-        {
-            "Look.ResponseCurve", "Look.AimDownSightsMultiplier", "Look.TurnBoost", "Look.TurnBoostDelay", "Look.TurnBoostRampTime",
-            "Sticks.Deadzone", "Sticks.OuterDeadzone",
-            "Controls.SprintAutoHold", "Controls.WheelHoldTime",
-            "Vehicles.HelicopterZoomFOV", "Vehicles.PlaneZoomFOV", "Vehicles.AircraftCameraLag", "Vehicles.LandCameraLag",
-            "Vehicles.LandCameraHeight", "Vehicles.ChaseCameraRecenterDelay", "Vehicles.LandTurretTraverseSpeed",
-            "Vehicles.LandTurretElevationSpeed", "Vehicles.PlaneAssistStrength",
-            "Markers.MaxMarkers", "Markers.MarkerLifetime",
-            "Reticles.ReticleOpacity", "Reticles.ShowReloadProgress",
-        };
-        internal static bool IsAdvanced(ConfigEntryBase e) => Advanced.Contains(e.Definition.Section + "." + e.Definition.Key);
-        internal static bool IsDefault(ConfigEntryBase e) => Equals(e.BoxedValue, e.DefaultValue);
+        // Metadata, steps, ranges and value text come from the shared registry (ModSettings / SettingsCore).
+        internal static Setting S(ConfigEntryBase e) => Plugin.Registry.Find(ModSettings.Id(e)) ?? ModSettings.From(e);
+        internal static bool IsAdvanced(ConfigEntryBase e) => ModSettings.IsAdvanced(e);
+        internal static bool IsDefault(ConfigEntryBase e) => S(e).IsDefault;
 
         public SettingsUi(ConfigFile config)
         {
@@ -85,7 +75,7 @@ namespace RavenfieldController
         {
             var sections = Tabs[tab].sections;
             foreach (var e in config.Keys.Select(k => config[k]).Where(e => sections.Contains(e.Definition.Section)))
-                e.BoxedValue = e.DefaultValue;
+                S(e).TryReset(Plugin.SettingsContext);
             Notify(Tabs[tab].name + " reset to defaults");
         }
 
@@ -115,33 +105,26 @@ namespace RavenfieldController
             scroll = Vector2.zero;
         }
 
-        // Splits config sections into friendlier groups.
+        // Group title from the registry; the icon is this panel's own.
         internal static (string, string) GroupOf(ConfigEntryBase e)
         {
-            string k = e.Definition.Key;
-            switch (e.Definition.Section)
+            string g = ModSettings.GroupOf(e);
+            switch (g)
             {
-                case "Controls":
-                    if (k.Contains("Wheel")) return ("Wheels", "wheel");
-                    if (k.Contains("Profile") || k.Contains("Hints")) return ("Controller", "pad");
-                    if (k.Contains("Sprint") || k.Contains("Crouch") || k.Contains("Prone")) return ("Movement", "run");
-                    if (k.EndsWith("Slot")) return ("Extra loadout slots", "pad");
-                    return ("Buttons", "pad");
-                case "Look": return k.StartsWith("AimAssist") ? ("Aim assist", "crosshair") : ("Look speed", "crosshair");
-                case "Sticks": return ("Sticks", "stick");
-                case "Vehicles":
-                    if (k.StartsWith("Helicopter") || k.StartsWith("CustomHelicopter")) return ("Helicopters", "heli");
-                    if (k.StartsWith("Plane") || k.StartsWith("CustomPlane")) return ("Planes", "plane");
-                    if (k.StartsWith("Land")) return ("Ground vehicles and boats", "tank");
-                    if (k.StartsWith("Aircraft") || k.StartsWith("SmoothAircraft")) return ("Aircraft", "plane");
-                    return ("General", "camera");
-                case "Markers": return ("Markers (aircraft and binoculars)", "marker");
-                case "Rumble": return ("Vibration", "rumble");
-                case "Interface": return ("Menus", "gear");
-                case "MapLists": return ("Map lists", "gear");
-                case "Reticles": return k.EndsWith("Reticle") ? ("Reticle style", "reticle") : ("Appearance", "crosshair");
+                case "Wheels": return (g, "wheel");
+                case "Movement": return (g, "run");
+                case "Aim assist": case "Look speed": case "Appearance": return (g, "crosshair");
+                case "Sticks": return (g, "stick");
+                case "Helicopters": return (g, "heli");
+                case "Planes": case "Aircraft": return (g, "plane");
+                case "Ground vehicles and boats": return (g, "tank");
+                case "General": return (g, "camera");
+                case "Markers (aircraft and binoculars)": return (g, "marker");
+                case "Vibration": return (g, "rumble");
+                case "Menus": case "Menu music": case "Map lists": return (g, "gear");
+                case "Reticle style": return (g, "reticle");
             }
-            return (e.Definition.Section, "pad");
+            return (g, "pad");
         }
 
         // ---------------- input ----------------
@@ -163,7 +146,7 @@ namespace RavenfieldController
                 if (resetHold > 0f && resetHold < 0.4f && entries.Count > 0)
                 {
                     var e = entries[index];
-                    if (!IsDefault(e)) { e.BoxedValue = e.DefaultValue; Notify(Pretty(e.Definition.Key) + " reset"); }
+                    if (S(e).TryReset(Plugin.SettingsContext)) Notify(Pretty(e.Definition.Key) + " reset");
                 }
                 resetHold = 0f;
             }
@@ -196,78 +179,18 @@ namespace RavenfieldController
             if (pad.Pressed(Btn.A)) Adjust(entries[index], 1);
         }
 
+        // Slider drawing only: the entry's declared range (as the panel always drew it).
         static bool Range(ConfigEntryBase e, out float min, out float max)
         {
-            min = 0; max = 1;
-            if (e.Description.AcceptableValues is AcceptableValueRange<float> rf) { min = rf.MinValue; max = rf.MaxValue; return true; }
-            if (e.Description.AcceptableValues is AcceptableValueRange<int> ri) { min = ri.MinValue; max = ri.MaxValue; return true; }
-            return false;
+            var st = S(e); min = (float)st.Min; max = (float)st.Max;
+            var av = e.Description.AcceptableValues;
+            return av is AcceptableValueRange<float> || av is AcceptableValueRange<int>;
         }
 
-        internal static void Adjust(ConfigEntryBase e, int dir)
-        {
-            var t = e.SettingType;
-            if (t == typeof(bool)) e.BoxedValue = !(bool)e.BoxedValue;
-            else if (t == typeof(float))
-            {
-                Range(e, out float min, out float max);
-                float step = StepFor(max - min);
-                float val = Mathf.Round(((float)e.BoxedValue + dir * step) / step) * step;
-                e.BoxedValue = Mathf.Clamp(val, min, max);
-            }
-            else if (t == typeof(int))
-            {
-                if (!Range(e, out float min, out float max)) { min = 0; max = 100; }
-                e.BoxedValue = Mathf.Clamp((int)e.BoxedValue + dir, (int)min, (int)max);
-            }
-            else if (t.IsEnum)
-            {
-                var values = Enum.GetValues(t);
-                int i = Array.IndexOf(values, e.BoxedValue);
-                e.BoxedValue = values.GetValue(((i + dir) % values.Length + values.Length) % values.Length);
-            }
-        }
-
-        static float StepFor(float range)
-        {
-            if (range >= 200f) return 5f;
-            if (range >= 20f) return 1f;
-            if (range >= 2f) return 0.1f;
-            return 0.01f;
-        }
-
-        internal static string Show(ConfigEntryBase e) => ShowValue(e, e.BoxedValue);
-        internal static string ShowValueOf(ConfigEntryBase e, object o) => ShowValue(e, o);
-
-        static string ShowValue(ConfigEntryBase e, object o)
-        {
-            string k = e.Definition.Key;
-            if (o is bool b) return b ? "On" : "Off";
-            if (o is float f)
-            {
-                if (f == 0f && k.EndsWith("ZoomFOV")) return "Game default";
-                if (k == "MarkerLifetime") return f == 0f ? "Never" : f.ToString("0") + " s";
-                if (k.EndsWith("FOV")) return f.ToString("0") + "°";
-                if (k == "LandCameraHeight") return f.ToString("0.0") + " m";
-                if (k.Contains("Distance") && !k.Contains("Show")) return f.ToString("0.0") + "×";
-                if (k.EndsWith("Delay") || k.EndsWith("Lag") || k.EndsWith("Time") || k.EndsWith("Ramp")) return f.ToString("0.00") + " s";
-                if (k.Contains("Speed") && f >= 20f) return f.ToString("0") + "°/s";
-                return f >= 20f ? f.ToString("0") : f.ToString("0.00");
-            }
-            if (o != null && o.GetType().IsEnum) return Pretty(o.ToString());
-            return o.ToString();
-        }
-
-        internal static string Pretty(string key)
-        {
-            var sb = new System.Text.StringBuilder();
-            for (int i = 0; i < key.Length; i++)
-            {
-                if (i > 0 && char.IsUpper(key[i]) && !char.IsUpper(key[i - 1])) sb.Append(' ');
-                sb.Append(key[i]);
-            }
-            return sb.ToString();
-        }
+        internal static void Adjust(ConfigEntryBase e, int dir) => S(e).TryChange(dir, Plugin.SettingsContext);
+        internal static string Show(ConfigEntryBase e) => S(e).Text;
+        internal static string ShowValueOf(ConfigEntryBase e, object o) => S(e).Format(o);
+        internal static string Pretty(string key) => Setting.Pretty(key);
 
         // ---------------- drawing ----------------
         const float RowH = 50f, CardHead = 46f, CardPad = 10f, CardGap = 18f;
@@ -385,7 +308,7 @@ namespace RavenfieldController
             GUI.EndScrollView();
 
             string desc = entries.Count > 0 ? entries[index].Description.Description : "";
-            if (entries.Count > 0 && !IsDefault(entries[index])) desc += "  (Default: " + ShowValue(entries[index], entries[index].DefaultValue) + ")";
+            if (entries.Count > 0 && !IsDefault(entries[index])) desc += "  (Default: " + ShowValueOf(entries[index], entries[index].DefaultValue) + ")";
             DrawFooter(panel, desc);
             GUI.matrix = old;
         }
