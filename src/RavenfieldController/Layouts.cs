@@ -36,7 +36,9 @@ namespace RavenfieldController
                     d["A"] = "Jump"; d["B"] = "Crouch (hold: prone)";
                     d["X"] = "Reload (hold: use / get in)"; d["Y"] = "Next weapon (hold: wheel)";
                     d["LB"] = "Squad order (hold: wheel)"; d["RB"] = "Throw grenade";
-                    d["DUp"] = "Fire mode (hold: loadout)"; d["DLR"] = "Lean left / right"; d["DDown"] = "Prone";
+                    d["DUp"] = "Fire mode (hold: loadout)"; d["DLR"] = "Lean left / right";
+                    d["DDown"] = ExtraSlots.BinocularsOn ? "Binoculars (hold: prone)" : "Prone";
+                    if (ExtraSlots.BinocularsUp) d["RT"] = "Tag target";
                     d["View"] = "Map"; d["Start"] = "Pause";
                     break;
                 case Ctx.Ground:

@@ -130,8 +130,9 @@ namespace RavenfieldController
             {
                 var actor = LocalPlayer.actor;
                 var ctrl = LocalPlayer.controller;
-                if (actor == null || ctrl == null || !actor.IsSeated() || actor.seat.vehicle == null) return;
+                if (actor == null || ctrl == null || !actor.IsSeated() || actor.seat.vehicle == null) { ResetZoom(); return; }
                 var seat = actor.seat;
+                if (zCam != null && zCam != seat.thirdPersonCamera) ResetZoom();
                 if (cam != seat.thirdPersonCamera || ctrl.GetActiveCamera() != cam) return;
                 bool air = InAircraft();
                 var look = cam.GetComponent<ThirdPersonCameraLook>();
@@ -153,10 +154,29 @@ namespace RavenfieldController
 
                 if (ModernFlight.Active) ModernFlight.ApplyCamera(cam, seat);
                 else if (TankControls.WantsCamera(air)) TankControls.Apply(cam, seat, pos, rot);
-                else if (Plugin.Instance.SmoothChaseCamera) SmoothChase(cam, seat, air, scripted, par, pos, rot);
+                else if (Plugin.Instance.SmoothChaseCamera) { SmoothChase(cam, seat, air, scripted, par, pos, rot); SmoothZoom(cam); }
                 else { smCam = null; cam.transform.position = pos; }
+                if (zCam == cam && !(Plugin.Instance.SmoothChaseCamera && !ModernFlight.Active && !TankControls.WantsCamera(air))) ResetZoom();
             }
             catch (System.Exception e) { if (!chaseErrLogged) { chaseErrLogged = true; Plugin.Log.LogWarning("Chase camera error: " + e); } }
+        }
+
+        // LT zoom for the Smooth chase camera (the game only zooms its first-person views).
+        static Camera zCam;
+        static float zBase = -1f, zWritten = -1f, zT;
+        static void SmoothZoom(Camera cam)
+        {
+            if (cam != zCam) { ResetZoom(); zCam = cam; zBase = cam.fieldOfView; zT = 0f; }
+            else if (!Mathf.Approximately(cam.fieldOfView, zWritten)) zBase = cam.fieldOfView; // FOV settings wrote it
+            bool aim = Plugin.AimHeld || (!MenuNav.MenuMode && SteelInput.GetButton(SteelInput.KeyBinds.Aim));
+            zT = Mathf.MoveTowards(zT, aim ? 1f : 0f, Time.deltaTime * 5f);
+            zWritten = Mathf.Lerp(zBase, zBase * 0.45f, zT);
+            cam.fieldOfView = zWritten;
+        }
+        static void ResetZoom()
+        {
+            if (zCam != null && zBase > 0f) zCam.fieldOfView = zBase;
+            zCam = null; zBase = -1f; zT = 0f;
         }
 
         static void SmoothChase(Camera cam, Seat seat, bool air, bool scripted, Transform par, Vector3 pos0, Quaternion rot0)

@@ -125,6 +125,7 @@ namespace RavenfieldController
                     if (k.Contains("Wheel")) return ("Wheels", "wheel");
                     if (k.Contains("Profile") || k.Contains("Hints")) return ("Controller", "pad");
                     if (k.Contains("Sprint") || k.Contains("Crouch") || k.Contains("Prone")) return ("Movement", "run");
+                    if (k.EndsWith("Slot")) return ("Extra loadout slots", "pad");
                     return ("Buttons", "pad");
                 case "Look": return k.StartsWith("AimAssist") ? ("Aim assist", "crosshair") : ("Look speed", "crosshair");
                 case "Sticks": return ("Sticks", "stick");
@@ -134,7 +135,7 @@ namespace RavenfieldController
                     if (k.StartsWith("Land")) return ("Ground vehicles and boats", "tank");
                     if (k.StartsWith("Aircraft") || k.StartsWith("SmoothAircraft")) return ("Aircraft", "plane");
                     return ("General", "camera");
-                case "Markers": return ("Aircraft markers", "marker");
+                case "Markers": return ("Markers (aircraft and binoculars)", "marker");
                 case "Rumble": return ("Vibration", "rumble");
                 case "Interface": return ("Menus", "gear");
                 case "MapLists": return ("Map lists", "gear");
