@@ -224,6 +224,37 @@ namespace RavenfieldController
         }
         public static bool Scripted(string scene) { var m = Map(scene); return m != null && m.metaData.hasBuiltInGameMode; }
 
+        // What each official mode is about (the game itself has no descriptions). Mod modes get a generic text.
+        public static string[] ModeAbout(GameModeInfo m)
+        {
+            string n = m != null ? m.name.ToLowerInvariant() : "";
+            bool official = m != null && m.sourceMod != null && m.sourceMod.isOfficialContent;
+            if (official)
+                switch (n)
+                {
+                    case "battle": return new[] { "WEAR DOWN THE ENEMY'S BATTALIONS",
+                        "Both teams start with battalions of reinforcements. Every soldier a team loses drains its battalion strength, so trading well matters as much as taking ground. Flags decide where the front line is and where you can spawn.",
+                        "Destroy every enemy battalion", "Yes, until your team runs out of battalions" };
+                    case "point match": return new[] { "HOLD FLAGS, RACK UP POINTS",
+                        "Kills score points for your team, and each kill is worth more the more flags you hold. Spread out, hold ground and let the score climb. Respawns never run out, so the pressure keeps up all match.",
+                        "Reach the target score first, or capture every flag", "Unlimited" };
+                    case "domination": return new[] { "FIGHT OVER THREE ACTIVE FLAGS",
+                        "Only a few flags are live at a time. Holding them fills your domination bar, and when it fills the enemy loses a battalion and new flags are picked. The fight keeps moving around the map.",
+                        "Destroy every enemy battalion", "Yes, until your team runs out of battalions" };
+                    case "skirmish": return new[] { "NO RESPAWNS, EVERY LIFE COUNTS",
+                        "There are no normal respawns. When you go down you take over a surviving teammate, and airborne reinforcements drop in once your side gets thin. Slower, more careful fights.",
+                        "Wipe out the enemy, or fill the flag score first", "Only with airborne reinforcements" };
+                    case "haunted": return new[] { "SURVIVE THE NIGHT",
+                        "You and three squadmates hold out against waves of skeletons at night. Kills push the waves forward, each one tougher than the last.",
+                        "Survive every wave", "None: if you die, it's over" };
+                    case "spec ops": return new[] { "SMALL SQUAD, STEALTH OBJECTIVES",
+                        "Lead a small squad behind enemy lines and complete every objective, such as clearing a camp or taking out the commander. Getting spotted raises the alarm and brings reinforcements.",
+                        "Complete all objectives", "None: if you die, the mission fails" };
+                }
+            return new[] { official ? "OFFICIAL MODE" : "MOD GAME MODE",
+                "A game mode" + (m != null && m.sourceMod != null && !official ? " from " + m.sourceMod.title : "") + ". Its rules come from the mode itself.", "See the mode's description", "Depends on the mode" };
+        }
+
         // Settings a mode shows (common ones it allows plus its own fields), for the mode browser.
         public static List<string> ModeSettings(GameModeInfo m)
         {

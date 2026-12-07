@@ -156,9 +156,22 @@ namespace RavenfieldController
         public static void CloseAll() { while (stack.Count > 0) Pop(stack[0]); }
 
         // Every frame (from Plugin.Update): screen ticks, keyboard shortcuts, prompts.
+        // Game menu pieces with their own sorting canvas (e.g. the main menu's BACK button) would draw over
+        // our screens, so they're switched off while one is open.
+        static readonly List<Canvas> hiddenOverlays = new List<Canvas>();
+        static void HideGameOverlays(bool hide)
+        {
+            if (!hide) { foreach (var c in hiddenOverlays) if (c != null) c.enabled = true; hiddenOverlays.Clear(); return; }
+            if (hiddenOverlays.Count > 0 || MainMenu.instance == null) return;
+            var root = MainMenu.instance.GetComponent<Canvas>();
+            foreach (var c in MainMenu.instance.GetComponentsInChildren<Canvas>(true))
+                if (c != root && c.enabled) { c.enabled = false; hiddenOverlays.Add(c); }
+        }
+
         public static void Tick()
         {
             var top = Top;
+            HideGameOverlays(top != null);
             if (top == null) return;
             foreach (var s in stack.ToArray()) if (s.IsOpen) { try { s.Tick(); } catch (Exception e) { Plugin.Log.LogWarning("Kit " + s.GetType().Name + ": " + e); } }
             top = Top;

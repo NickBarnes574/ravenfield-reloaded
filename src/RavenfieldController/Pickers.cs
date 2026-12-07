@@ -143,11 +143,11 @@ namespace RavenfieldController
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(16, 0), Vector2.zero);
             Kit.Img(right, Kit.Card, true);
-            detailImage = Kit.Picture(right.transform, new Vector2(0, -360), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
-            detailName = Kit.Label(right.transform, "", 44, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -440), new Vector2(-32, -384));
-            detailMeta = Kit.Label(right.transform, "", 18, FontStyle.Bold, Kit.Accent, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -476), new Vector2(-32, -448));
-            detailSettings = Kit.Label(right.transform, "", 21, FontStyle.Normal, new Color(0.85f, 0.87f, 0.9f), TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(32, 24), new Vector2(-32, -500));
-            detailSettings.lineSpacing = 1.3f; detailSettings.supportRichText = true;
+            detailImage = Kit.Picture(right.transform, new Vector2(0, -320), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
+            detailName = Kit.Label(right.transform, "", 44, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -400), new Vector2(-32, -344));
+            detailMeta = Kit.Label(right.transform, "", 18, FontStyle.Bold, Kit.Accent, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -436), new Vector2(-32, -408));
+            detailSettings = Kit.Label(right.transform, "", 23, FontStyle.Normal, new Color(0.85f, 0.87f, 0.9f), TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(32, 24), new Vector2(-32, -460));
+            detailSettings.lineSpacing = 1.25f; detailSettings.supportRichText = true; detailSettings.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 
         public static void Show(string context, string currentName, Action<GameModeInfo> onPick)
@@ -198,9 +198,9 @@ namespace RavenfieldController
             shown = m;
             Kit.SetPicture(detailImage, m.image);
             detailName.text = m.name.ToUpperInvariant();
-            detailMeta.text = (m.sourceMod != null && m.sourceMod.isOfficialContent ? "OFFICIAL MODE" : "MOD MODE") + (m == current ? "  ·  CURRENT" : "");
-            var s = Lookup.ModeSettings(m);
-            detailSettings.text = "<color=#9aa0aa>SETTINGS IT USES</color>\n" + (s.Count > 0 ? string.Join("\n", s.ToArray()) : "None");
+            var about = Lookup.ModeAbout(m);
+            detailMeta.text = about[0] + (m == current ? "  ·  CURRENT" : "");
+            detailSettings.text = about[1] + "\n\n<color=#9aa0aa>WIN BY</color>   " + about[2] + "\n<color=#9aa0aa>RESPAWNS</color>   " + about[3];
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
