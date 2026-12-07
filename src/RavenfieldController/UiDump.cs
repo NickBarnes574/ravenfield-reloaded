@@ -24,7 +24,9 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Debug", "UiDump", true, "Save each new menu screen's layout and a screenshot to BepInEx/ui-dump (helps develop the menu overhaul).");
+            // New key with an "off" default (v0.43): the old Debug.UiDump defaulted to on, and existing configs kept it.
+            on = c.Bind("Debug", "SaveScreenDumps", false, "Developer aid: save each new menu screen's layout and a screenshot to BepInEx/ui-dump. Off unless you're reporting a menu problem.");
+            c.Remove(new ConfigDefinition("Debug", "UiDump"));
         }
 
         static List<Canvas> RootCanvases() =>

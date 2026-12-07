@@ -82,6 +82,6 @@ The screens below were walked against this spec for v0.39. Where a screen deviat
 | Team editor | Y = other team. X = how common a weapon or vehicle is (its second action) |
 | Pickers (map, mode, action menu) | B = Cancel/Back. In the map browser, X = random map |
 | Text entry (on-screen keyboard) | X delete, Y space, L3 shift: a modal with no tab row, so these follow the console keyboard convention |
-| Weapon picker (not a Kit screen yet) | Has its own CANCEL button and Backspace, because Esc belongs to the game's pause menu. It moves onto KitScreen in v0.43 |
+| Weapon picker (not a Kit screen yet) | Has its own CANCEL button and Backspace, because Esc belongs to the game's pause menu. Moving it onto KitScreen is left for a later release (it overlays a live game screen, so it needs its own in-game test pass) |
 | Pause menu (game screen, restyled) | Resume, Settings, Restart, Quit to menu, Quit game. Restart and both quits ask first ("Keep playing" is the default). B resumes |
 | Deploy / loadout (game screen, restyled) | X = loadout, Y = spawn list, Start = Deploy |

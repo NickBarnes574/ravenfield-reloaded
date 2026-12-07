@@ -160,7 +160,7 @@ namespace RavenfieldController
                 AddImage(bar, Skin.Accent, true);
                 var sub = Make("Subtitle", side.transform, false);
                 Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -196), new Vector2(PanelW - 96, 30));
-                pauseSub = AddText(sub, font, "", 22, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+                pauseSub = AddText(sub, font, "", 22, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
 
                 var credit = Make("Footer", side.transform, false);
                 Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(64, 40), new Vector2(PanelW - 96, 24));
@@ -310,7 +310,7 @@ namespace RavenfieldController
             var sub = Make("RF Loadout Sub", cv.transform);
             Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -134), new Vector2(900, 30));
             header.Add(sub);
-            loadoutSub = AddText(sub, font, "Pick your weapons, choose a spawn point on the map, then deploy.", 20, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+            loadoutSub = AddText(sub, font, "Pick your weapons, choose a spawn point on the map, then deploy.", 20, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
 
             // Slot captions in place of the dim slot numbers.
             foreach (var slot in Slots)
@@ -341,7 +341,7 @@ namespace RavenfieldController
                 db.colors = cb;
                 if (db.targetGraphic is Image di) { SaveGfx(di); di.color = Color.white; }
                 var lbl = deploy.GetComponentInChildren<Text>(true);
-                if (lbl != null) { SaveText(lbl); lbl.color = new Color(0.07f, 0.07f, 0.08f); lbl.fontStyle = FontStyle.Bold; }
+                if (lbl != null) { SaveText(lbl); lbl.color = Theme.OnAccent; lbl.fontStyle = FontStyle.Bold; }
                 var g = Make("RF Start Glyph", deploy);
                 Place(g, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(38, 38));
                 var raw = g.AddComponent<RawImage>(); raw.raycastTarget = false;

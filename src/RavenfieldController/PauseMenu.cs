@@ -27,7 +27,7 @@ namespace RavenfieldController
             AddImage(line, new Color(1, 1, 1, 0.1f), false);
             var l = Make("Labels", box.transform, false);
             Place(l, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -40), new Vector2(110, -40));
-            infoLabels = AddText(l, font, "", 19, FontStyle.Normal, new Color(0.63f, 0.66f, 0.7f), TextAnchor.UpperLeft);
+            infoLabels = AddText(l, font, "", 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
             infoLabels.lineSpacing = 1.25f;
             var v = Make("Values", box.transform, false);
             Place(v, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 1), new Vector2(118, -40), new Vector2(-118, -40));

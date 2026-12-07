@@ -30,7 +30,7 @@ Needs Mono's compiler (`sudo apt install mono-mcs`) and a game folder with BepIn
 
     ./build.sh /path/to/Ravenfield
 
-Game and BepInEx DLLs are referenced from the game folder and are not part of this repo.
+Game and BepInEx DLLs are referenced from the game folder and are not part of this repo. `DEBUG_BUILD=1 ./build.sh ...` adds developer tracing (the `[Loadout]` lifecycle log); release builds leave it out. `[Loadout] MISMATCH` warnings are always on and only appear when something is wrong.
 
 ## Tests
 Unity-free logic (loadout rules, the settings registry and its BepInEx config round-trips, the menu prompt rules, the on-screen keyboard, map list defaults and migration) has automated tests:

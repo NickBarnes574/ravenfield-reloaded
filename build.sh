@@ -2,7 +2,10 @@
 # Build the plugin and preloader patcher with Mono's mcs (apt install mono-mcs).
 # Usage: ./build.sh /path/to/Ravenfield
 #   Needs the game's ravenfield_Data/Managed DLLs and BepInEx/core (BepInEx.dll, 0Harmony.dll, Mono.Cecil.dll).
+#   DEBUG_BUILD=1 ./build.sh ... adds developer tracing (the [Loadout] lifecycle log); release builds leave it out.
 set -e
+DEFINES=""
+[ "${DEBUG_BUILD:-0}" = "1" ] && DEFINES="-define:LOADOUT_DEBUG"
 GAME="${1:?usage: ./build.sh /path/to/Ravenfield}"
 M="$GAME/ravenfield_Data/Managed"
 B="$GAME/BepInEx/core"
@@ -21,7 +24,7 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 for f in $(cd "$ROOT/assets" && find glyphs pads icons splash -name "*.png" -o -name "*.jpg"); do
     RES="$RES -resource:$ROOT/assets/$f,$(echo "$f" | tr '/' '.')"
 done
-mcs -langversion:latest -nostdlib -target:library -nowarn:414 -out:"$OUT/RavenfieldController.dll" \
+mcs -langversion:latest -nostdlib -target:library -nowarn:414 $DEFINES -out:"$OUT/RavenfieldController.dll" \
     $REFS -r:"$B/BepInEx.dll" -r:"$B/0Harmony.dll" $RES src/RavenfieldController/*.cs
 mcs -langversion:latest -nostdlib -target:library -out:"$OUT/RavenfieldController.Patcher.dll" \
     -r:"$M/mscorlib.dll" -r:"$M/netstandard.dll" -r:"$M/System.dll" -r:"$M/System.Core.dll" \

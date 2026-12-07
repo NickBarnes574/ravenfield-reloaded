@@ -182,7 +182,6 @@ namespace RavenfieldController
 
         public static void Start(MapList l)
         {
-            var ia = InstantActionConfigMenu.instance;
             if (FirstPlayable(l, 0) < 0) { Toast.Show("None of these maps are installed"); return; }
             running = l.Clone();
             nextRound = null;
