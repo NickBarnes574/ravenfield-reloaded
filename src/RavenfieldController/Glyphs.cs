@@ -50,6 +50,7 @@ namespace RavenfieldController
 
         // key: A B X Y LB RB LT RT LS RS L3 R3 View Start DUp DDown DLeft DRight DLR DAll
         public static Texture2D Get(string key) => Load("glyphs." + Family + "." + key + ".png");
+        public static Texture2D Icon(string name) => Load("icons." + name + ".png");
         public static Texture2D PadArt() => Load("pads." + PadName + ".png");
 
         // Draws the glyph fitted in r. Returns false (draws nothing) if the art is missing.

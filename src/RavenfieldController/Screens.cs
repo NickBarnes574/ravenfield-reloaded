@@ -1,0 +1,362 @@
+// Rebuilt game screens (Interface.RebuiltScreens): the pause menu becomes a full-height side panel
+// with a title, match info and large icon buttons; the loadout/deploy screen gets slot captions,
+// a title and an accent DEPLOY button; Options gets a dark backdrop in game. The game's own
+// buttons are kept and only moved/restyled, so every click still runs the game's code (and mouse,
+// keyboard and the controller menu navigation all keep working). Turning it off restores the layout.
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    internal static class Screens
+    {
+        // ---------- saved state ----------
+        class RtState { public RectTransform rt; public Vector2 aMin, aMax, pivot, pos, size; }
+        class TextState { public Text t; public TextAnchor align; public int size; public FontStyle style; public Color color; public Vector2 offMin, offMax; public bool enabled, bestFit; }
+        class GfxState { public Graphic g; public Color color; public bool enabled; }
+        class SelState { public Selectable s; public ColorBlock colors; }
+        static readonly Dictionary<int, RtState> rts = new Dictionary<int, RtState>();
+        static readonly Dictionary<int, TextState> texts = new Dictionary<int, TextState>();
+        static readonly Dictionary<int, GfxState> gfx = new Dictionary<int, GfxState>();
+        static readonly Dictionary<int, SelState> sels = new Dictionary<int, SelState>();
+        static readonly List<GameObject> created = new List<GameObject>();
+        static readonly List<Component> added = new List<Component>();
+        static VerticalLayoutGroup vlg; static bool vlgCW, vlgCH, vlgFW, vlgFH; static float vlgSpacing; static RectOffset vlgPad;
+
+        static void SaveRt(RectTransform rt) { int id = rt.GetInstanceID(); if (!rts.ContainsKey(id)) rts[id] = new RtState { rt = rt, aMin = rt.anchorMin, aMax = rt.anchorMax, pivot = rt.pivot, pos = rt.anchoredPosition, size = rt.sizeDelta }; }
+        static void SaveText(Text t) { int id = t.GetInstanceID(); if (!texts.ContainsKey(id)) texts[id] = new TextState { t = t, align = t.alignment, size = t.fontSize, style = t.fontStyle, color = t.color, offMin = t.rectTransform.offsetMin, offMax = t.rectTransform.offsetMax, enabled = t.enabled, bestFit = t.resizeTextForBestFit }; }
+        static void SaveGfx(Graphic g) { int id = g.GetInstanceID(); if (!gfx.ContainsKey(id)) gfx[id] = new GfxState { g = g, color = g.color, enabled = g.enabled }; }
+        static void SaveSel(Selectable s) { int id = s.GetInstanceID(); if (!sels.ContainsKey(id)) sels[id] = new SelState { s = s, colors = s.colors }; }
+
+        public static void RestoreAll()
+        {
+            foreach (var go in created) if (go != null) Object.Destroy(go);
+            foreach (var c in added) if (c != null) Object.Destroy(c);
+            foreach (var st in texts.Values) if (st.t != null) { st.t.alignment = st.align; st.t.fontSize = st.size; st.t.fontStyle = st.style; st.t.color = st.color; st.t.rectTransform.offsetMin = st.offMin; st.t.rectTransform.offsetMax = st.offMax; st.t.enabled = st.enabled; st.t.resizeTextForBestFit = st.bestFit; }
+            foreach (var st in rts.Values) if (st.rt != null) { st.rt.anchorMin = st.aMin; st.rt.anchorMax = st.aMax; st.rt.pivot = st.pivot; st.rt.anchoredPosition = st.pos; st.rt.sizeDelta = st.size; }
+            foreach (var st in gfx.Values) if (st.g != null) { st.g.color = st.color; st.g.enabled = st.enabled; }
+            foreach (var st in sels.Values) if (st.s != null) st.s.colors = st.colors;
+            if (vlg != null) { vlg.childControlWidth = vlgCW; vlg.childControlHeight = vlgCH; vlg.childForceExpandWidth = vlgFW; vlg.childForceExpandHeight = vlgFH; vlg.spacing = vlgSpacing; vlg.padding = vlgPad; }
+            created.Clear(); added.Clear(); texts.Clear(); rts.Clear(); gfx.Clear(); sels.Clear();
+            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; loadoutCanvas = null; optionsBg = null;
+            layoutTicks = 0;
+        }
+
+        // ---------- helpers ----------
+        static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
+        static Sprite Icon(string name)
+        {
+            if (icons.TryGetValue(name, out var s)) return s;
+            var t = Glyphs.Icon(name);
+            s = t == null ? null : Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f);
+            icons[name] = s;
+            return s;
+        }
+
+        static GameObject Make(string name, Transform parent, bool track = true)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.layer = parent.gameObject.layer;
+            go.transform.SetParent(parent, false);
+            if (track) created.Add(go);
+            return go;
+        }
+
+        static RectTransform Place(GameObject go, Vector2 aMin, Vector2 aMax, Vector2 pivot, Vector2 pos, Vector2 size)
+        {
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = pivot; rt.anchoredPosition = pos; rt.sizeDelta = size;
+            return rt;
+        }
+
+        static Image AddImage(GameObject go, Color c, bool rounded)
+        {
+            var img = go.AddComponent<Image>();
+            if (rounded) { img.sprite = Skin.Round(); img.type = Image.Type.Sliced; }
+            img.color = c; img.raycastTarget = false;
+            return img;
+        }
+
+        static Text AddText(GameObject go, Font font, string s, int size, FontStyle style, Color c, TextAnchor align)
+        {
+            var t = go.AddComponent<Text>();
+            t.font = font; t.text = s; t.fontSize = size; t.fontStyle = style; t.color = c; t.alignment = align;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
+            t.raycastTarget = false;
+            return t;
+        }
+
+        static Font FontOf(Component root)
+        {
+            var t = root.GetComponentInChildren<Text>(true);
+            return t != null && t.font != null ? t.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
+        }
+
+        // ---------- per frame ----------
+        public static void Tick()
+        {
+            if (!Skin.RebuiltScreens) return;
+            try { Pause(); } catch (System.Exception e) { Fail("pause", e); }
+            try { Loadout(); } catch (System.Exception e) { Fail("loadout", e); }
+            try { OptionsBackdrop(); } catch (System.Exception e) { Fail("options", e); }
+        }
+
+        static readonly HashSet<string> failed = new HashSet<string>();
+        static void Fail(string what, System.Exception e)
+        {
+            if (failed.Add(what)) Plugin.Log.LogWarning("Rebuilt " + what + " screen error: " + e);
+        }
+
+        // ---------- pause ----------
+        static GameObject pauseRoot;
+        static CanvasGroup pauseGroup;
+        static Text pauseSub;
+        static int layoutTicks;
+        const float PanelW = 560f, BtnH = 62f, BtnGap = 10f;
+
+        static void Pause()
+        {
+            var ui = IngameMenuUi.instance;
+            if (ui == null || ui.canvas == null || !ui.canvas.enabled || ui.pauseMenuContainer == null) return;
+            var container = ui.pauseMenuContainer.transform as RectTransform;
+            var font = FontOf(container);
+
+            if (pauseRoot == null)
+            {
+                // Backdrop + side panel behind the buttons.
+                pauseRoot = Make("RF Pause", ui.canvas.transform);
+                pauseRoot.transform.SetAsFirstSibling();
+                Place(pauseRoot, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
+                pauseGroup = pauseRoot.AddComponent<CanvasGroup>();
+                pauseGroup.blocksRaycasts = false; pauseGroup.interactable = false;
+                AddImage(pauseRoot, new Color(0f, 0f, 0f, 0.45f), false);
+
+                var side = Make("Side Panel", pauseRoot.transform, false);
+                Place(side, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(PanelW, 0));
+                AddImage(side, new Color(Skin.Panel.r, Skin.Panel.g, Skin.Panel.b, 0.94f), false);
+                var edge = Make("Edge", side.transform, false);
+                Place(edge, new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), Vector2.zero, new Vector2(3, 0));
+                AddImage(edge, new Color(Skin.Accent.r, Skin.Accent.g, Skin.Accent.b, 0.7f), false);
+
+                var title = Make("Title", side.transform, false);
+                Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -96), new Vector2(PanelW - 96, 70));
+                AddText(title, font, "PAUSED", 60, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+                var bar = Make("Accent", side.transform, false);
+                Place(bar, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(66, -176), new Vector2(64, 5));
+                AddImage(bar, Skin.Accent, true);
+                var sub = Make("Subtitle", side.transform, false);
+                Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -196), new Vector2(PanelW - 96, 30));
+                pauseSub = AddText(sub, font, "", 22, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+
+                var credit = Make("Footer", side.transform, false);
+                Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(64, 40), new Vector2(PanelW - 96, 24));
+                AddText(credit, font, "Ravenfield Controller " + Plugin.Version, 16, FontStyle.Normal, new Color(1, 1, 1, 0.35f), TextAnchor.LowerLeft);
+
+                // The game's own container: moved into the panel, buttons enlarged with icons.
+                SaveRt(container);
+                var cimg = container.GetComponent<Image>();
+                if (cimg != null) { SaveGfx(cimg); cimg.color = new Color(0, 0, 0, 0); }
+                vlg = container.GetComponent<VerticalLayoutGroup>();
+                if (vlg != null)
+                {
+                    vlgCW = vlg.childControlWidth; vlgCH = vlg.childControlHeight; vlgFW = vlg.childForceExpandWidth; vlgFH = vlg.childForceExpandHeight;
+                    vlgSpacing = vlg.spacing; vlgPad = vlg.padding;
+                    vlg.childControlWidth = true; vlg.childControlHeight = true; vlg.childForceExpandWidth = true; vlg.childForceExpandHeight = false;
+                    vlg.spacing = BtnGap; vlg.padding = new RectOffset(0, 0, 0, 0);
+                }
+                foreach (Transform child in container)
+                {
+                    var btn = child.GetComponent<Button>();
+                    if (btn == null) continue;
+                    var le = child.gameObject.AddComponent<LayoutElement>();
+                    le.minHeight = le.preferredHeight = BtnH;
+                    added.Add(le);
+                    SaveSel(btn);
+                    var cb = btn.colors;
+                    cb.normalColor = new Color(1, 1, 1, 0.05f);
+                    cb.highlightedColor = new Color(1, 1, 1, 0.13f);
+                    cb.selectedColor = cb.highlightedColor;
+                    cb.pressedColor = new Color(Skin.Accent.r, Skin.Accent.g, Skin.Accent.b, 0.9f);
+                    cb.colorMultiplier = 1f;
+                    btn.colors = cb;
+                    if (btn.targetGraphic is Image bi) { SaveGfx(bi); bi.color = Color.white; }
+                    var label = child.GetComponentInChildren<Text>(true);
+                    if (label != null)
+                    {
+                        SaveText(label);
+                        label.alignment = TextAnchor.MiddleLeft;
+                        label.resizeTextForBestFit = false;
+                        label.fontSize = 24;
+                        label.rectTransform.offsetMin = new Vector2(74, label.rectTransform.offsetMin.y);
+                        label.rectTransform.offsetMax = new Vector2(-16, label.rectTransform.offsetMax.y);
+                    }
+                    var icon = Icon(IconFor(child.name, label != null ? label.text : ""));
+                    if (icon != null)
+                    {
+                        var ig = Make("RF Icon", child);
+                        Place(ig, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(26, 0), new Vector2(30, 30));
+                        var im = AddImage(ig, new Color(1, 1, 1, 0.92f), false);
+                        im.sprite = icon; im.preserveAspect = true;
+                    }
+                }
+                layoutTicks = 0;
+            }
+
+            // Layout every frame (the game re-enables things, the mod button is added later).
+            int n = 0;
+            foreach (Transform child in container) if (child.gameObject.activeSelf && child.GetComponent<Button>() != null) n++;
+            container.anchorMin = container.anchorMax = new Vector2(0, 1);
+            container.pivot = new Vector2(0, 1);
+            container.anchoredPosition = new Vector2(64, -268);
+            container.sizeDelta = new Vector2(PanelW - 128, n * BtnH + Mathf.Max(0, n - 1) * BtnGap);
+            // A button added after the rebuild (mod settings) gets the same treatment on the next rebuild.
+            if (layoutTicks++ == 30 && NeedsRestyle(container)) { RestoreAll(); return; }
+
+            if (pauseSub != null && pauseSub.text.Length == 0) pauseSub.text = MatchInfo();
+
+            // Hide behind Options / Mod Settings so they don't show through.
+            bool covered = (Options.instance != null && Options.IsOpen()) || Plugin.SettingsOpen;
+            pauseGroup.alpha = covered ? 0f : 1f;
+            var cg = container.GetComponent<CanvasGroup>();
+            if (cg == null) { cg = container.gameObject.AddComponent<CanvasGroup>(); added.Add(cg); }
+            cg.alpha = covered ? 0f : 1f;
+            cg.interactable = cg.blocksRaycasts = !covered;
+        }
+
+        static bool NeedsRestyle(Transform container)
+        {
+            foreach (Transform child in container)
+                if (child.GetComponent<Button>() != null && child.GetComponent<LayoutElement>() == null) return true;
+            return false;
+        }
+
+        static string IconFor(string name, string label)
+        {
+            string s = (name + " " + label).ToLowerInvariant();
+            if (s.Contains("resume")) return "resume";
+            if (s.Contains("restart")) return "restart";
+            if (s.Contains("mod settings")) return "mod";
+            if (s.Contains("option")) return "options";
+            if (s.Contains("editor")) return "editor";
+            if (s.Contains("surrender")) return "flag";
+            if (s.Contains("shutdown") || s.Contains("quit button") || s.Contains("quit game")) return "quit";
+            if (s.Contains("menu")) return "menu";
+            return "resume";
+        }
+
+        static string MatchInfo()
+        {
+            try
+            {
+                var p = GameManager.GameParameters();
+                string mode = p != null && p.gameMode != null ? p.gameMode.name : "";
+                string map = GameManager.instance != null && GameManager.instance.lastMapEntry != null
+                    ? Path.GetFileNameWithoutExtension(GameManager.instance.lastMapEntry.sceneName) : "";
+                if (mode.Length > 0 && map.Length > 0) return (mode + "  ·  " + map).ToUpperInvariant();
+                return (mode + map).ToUpperInvariant();
+            }
+            catch { return ""; }
+        }
+
+        // ---------- loadout / deploy ----------
+        static Canvas loadoutCanvas;
+        static readonly string[][] Slots =
+        {
+            new[] { "Primary Button", "PRIMARY" }, new[] { "Secondary Button", "SECONDARY" },
+            new[] { "Gear 1 Button", "GEAR" }, new[] { "Gear 2 Button", "GEAR" }, new[] { "Gear 3 Button", "GEAR" },
+            new[] { "Large Gear 1 Button", "LARGE GEAR" }, new[] { "Large Gear 2 Button", "LARGE GEAR" }, new[] { "Large Gear 3 Button", "LARGE GEAR" },
+        };
+
+        static void Loadout()
+        {
+            if (LoadoutUi.instance == null) return;
+            var cv = LoadoutUi.instance.GetComponent<Canvas>();
+            if (cv == null || !cv.enabled || !cv.gameObject.activeInHierarchy) return;
+            if (loadoutCanvas == cv) { UpdateDeployGlyph(); return; }
+            loadoutCanvas = cv;
+            var font = FontOf(cv);
+
+            // Title, top left.
+            var title = Make("RF Loadout Title", cv.transform);
+            Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -48), new Vector2(700, 64));
+            AddText(title, font, "LOADOUT", 52, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+            var bar = Make("RF Loadout Accent", cv.transform);
+            Place(bar, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(66, -118), new Vector2(64, 5));
+            AddImage(bar, Skin.Accent, true);
+            var sub = Make("RF Loadout Sub", cv.transform);
+            Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -134), new Vector2(900, 30));
+            AddText(sub, font, "Pick your weapons, choose a spawn point on the map, then deploy.", 20, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+
+            // Slot captions in place of the dim slot numbers.
+            foreach (var slot in Slots)
+            {
+                var t = FindDeep(cv.transform, slot[0]);
+                if (t == null) continue;
+                var num = t.Find("Number")?.GetComponent<Text>();
+                string key = num != null ? num.text : "";
+                if (num != null) { SaveText(num); num.enabled = false; }
+                var cap = Make("RF Caption", t);
+                Place(cap, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -12), new Vector2(260, 24));
+                AddText(cap, font, slot[1] + (key.Length > 0 ? "   " + key : ""), 17, FontStyle.Bold, Skin.Accent, TextAnchor.UpperLeft);
+                var name = t.Find("Text")?.GetComponent<Text>();
+                if (name != null) { SaveText(name); name.fontStyle = FontStyle.Bold; }
+            }
+
+            // Accent DEPLOY button with dark text.
+            var deploy = FindDeep(cv.transform, "Deploy Button");
+            if (deploy != null && deploy.GetComponent<Button>() is Button db)
+            {
+                SaveSel(db);
+                var cb = db.colors;
+                cb.normalColor = Skin.Accent;
+                cb.highlightedColor = Color.Lerp(Skin.Accent, Color.white, 0.25f);
+                cb.selectedColor = cb.highlightedColor;
+                cb.pressedColor = Color.Lerp(Skin.Accent, Color.black, 0.25f);
+                cb.colorMultiplier = 1f;
+                db.colors = cb;
+                if (db.targetGraphic is Image di) { SaveGfx(di); di.color = Color.white; }
+                var lbl = deploy.GetComponentInChildren<Text>(true);
+                if (lbl != null) { SaveText(lbl); lbl.color = new Color(0.07f, 0.07f, 0.08f); lbl.fontStyle = FontStyle.Bold; }
+                var g = Make("RF Start Glyph", deploy);
+                Place(g, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(38, 38));
+                var raw = g.AddComponent<RawImage>(); raw.raycastTarget = false;
+                deployGlyph = raw;
+                UpdateDeployGlyph();
+            }
+        }
+
+        static RawImage deployGlyph;
+        static void UpdateDeployGlyph()
+        {
+            if (deployGlyph == null) return;
+            var t = Plugin.Pad != null && Plugin.Pad.Connected ? Glyphs.Get("Start") : null;
+            deployGlyph.texture = t;
+            deployGlyph.enabled = t != null;
+        }
+
+        static Transform FindDeep(Transform root, string name)
+        {
+            foreach (var t in root.GetComponentsInChildren<Transform>(true)) if (t.name == name) return t;
+            return null;
+        }
+
+        // ---------- options ----------
+        static RawImage optionsBg;
+        static void OptionsBackdrop()
+        {
+            if (Options.instance == null || !Options.IsOpen()) return;
+            bool inGame = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
+            if (optionsBg == null)
+            {
+                var bg = Options.instance.transform.Find("Background");
+                optionsBg = bg != null ? bg.GetComponent<RawImage>() : null;
+                if (optionsBg == null) return;
+                SaveGfx(optionsBg);
+            }
+            var orig = gfx[optionsBg.GetInstanceID()].color;
+            optionsBg.color = inGame ? new Color(0.03f, 0.035f, 0.045f, Mathf.Max(orig.a, 0.9f)) : orig;
+        }
+    }
+}

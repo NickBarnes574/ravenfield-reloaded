@@ -560,6 +560,28 @@ namespace RavenfieldController
         static void Fill(Rect r, Color c) => GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 0, 0);
         static void Round(Rect r, Color c, float radius) => GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 0, radius);
 
+        // A rounded bar of button prompts centred at the bottom of the screen (used by the game menus).
+        internal static void HintBar(List<KeyValuePair<string, string>> items)
+        {
+            Styles();
+            float scale = Screen.height / 1080f;
+            var old = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale, h = Screen.height / scale;
+            float total = 0f;
+            foreach (var it in items)
+            {
+                foreach (var k in it.Key.Split(' ')) total += Mathf.Min(48f, Glyphs.Width(k, 28)) + 4;
+                total += 4 + small.CalcSize(new GUIContent(it.Value)).x + 26;
+            }
+            total += 30 - 26;
+            var bar = new Rect((w - total) / 2f, h - 62, total, 44);
+            Round(bar, new Color(PanelBg.r, PanelBg.g, PanelBg.b, 0.88f), 22);
+            float x = bar.x + 15;
+            foreach (var it in items) x = Hint(x, bar.y + 10, it.Key, it.Value, Accent);
+            GUI.matrix = old;
+        }
+
         static void Styles()
         {
             if (white != null) return;

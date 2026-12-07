@@ -12,8 +12,10 @@ namespace RavenfieldController
 {
     internal static class Skin
     {
-        static ConfigEntry<bool> on;
+        static ConfigEntry<bool> on, hints, rebuilt;
         public static bool Enabled => on != null && on.Value;
+        public static bool ShowMenuHints => hints == null || hints.Value;
+        public static bool RebuiltScreens => Enabled && (rebuilt == null || rebuilt.Value);
 
         // Palette (matches the Mod Settings panel).
         public static readonly Color Accent = new Color(0.98f, 0.62f, 0.13f);
@@ -33,12 +35,15 @@ namespace RavenfieldController
         public static void Bind(ConfigFile c)
         {
             on = c.Bind("Interface", "ModernMenus", true, "Restyle the game's menus (main menu, instant action, options, loadout, deploy, pause) in the same modern look as this panel. Off restores the original look.");
-            on.SettingChanged += (s, e) => { if (!on.Value) RestoreAll(); else nextScan = 0f; };
+            on.SettingChanged += (s, e) => { if (!on.Value) { RestoreAll(); Screens.RestoreAll(); } else nextScan = 0f; };
+            hints = c.Bind("Interface", "MenuButtonPrompts", true, "Show controller button prompts along the bottom of the game's menus.");
+            rebuilt = c.Bind("Interface", "RebuiltScreens", true, "Use the redesigned pause menu, loadout and deploy screens (needs Modern Menus). Off keeps the game's layout with the modern look.");
+            rebuilt.SettingChanged += (s, e) => { if (!rebuilt.Value) Screens.RestoreAll(); };
         }
 
         // ---------- generated sprites ----------
         static Sprite round, knob, check;
-        static Sprite Round()
+        public static Sprite Round()
         {
             if (round != null) return round;
             const int n = 64; const float r = 14f;

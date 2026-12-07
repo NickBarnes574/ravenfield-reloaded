@@ -48,6 +48,17 @@ namespace RavenfieldController
                 modal = ModalRoot();
                 if (!IsUsable(focus)) SetFocus(PickDefault());
             }
+            if (Time.unscaledTime >= hintAt)
+            {
+                hintAt = Time.unscaledTime + 0.5f;
+                try
+                {
+                    var p = FindPrimary();
+                    primaryLabel = p != null ? Title(LabelOf(p).Trim()) : null;
+                    hasTabs = (Options.instance != null && Options.IsOpen()) || (MainMenuPage(out _, out int pg) && pg == 3) || TabRow().Count >= 2;
+                }
+                catch { primaryLabel = null; hasTabs = false; }
+            }
 
             // Direction with key-repeat.
             Vector2 dir = Vector2.zero;
@@ -344,7 +355,18 @@ namespace RavenfieldController
         static readonly string[] PrimaryLabels = { "play", "deploy", "continue", "next", "start", "apply", "confirm", "done", "ok" };
 
         // Start: jump to the screen's main action button; press again to activate it.
+        float hintAt; string primaryLabel; bool hasTabs;
+        static string Title(string t) => t.Length == 0 ? t : char.ToUpperInvariant(t[0]) + t.Substring(1).ToLowerInvariant();
+
         void JumpToPrimary()
+        {
+            var best = FindPrimary();
+            if (best == null) return;
+            if (best == focus) Click(best);
+            else { SetFocus(best); ScrollIntoView(best); }
+        }
+
+        GameObject FindPrimary()
         {
             GameObject best = null;
             int bestRank = int.MaxValue;
@@ -354,9 +376,7 @@ namespace RavenfieldController
                 for (int i = 0; i < PrimaryLabels.Length && i < bestRank; i++)
                     if (label == PrimaryLabels[i] || label.StartsWith(PrimaryLabels[i] + " ")) { best = go; bestRank = i; break; }
             }
-            if (best == null) return;
-            if (best == focus) Click(best);
-            else { SetFocus(best); ScrollIntoView(best); }
+            return best;
         }
 
         static string LabelOf(GameObject go)
@@ -489,22 +509,44 @@ namespace RavenfieldController
 
         public void Draw()
         {
-            if (!MenuMode || focus == null) return;
+            if (!MenuMode) return;
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
-            Rect r = ScreenRect(focus);
-            // IMGUI's y axis is top-down.
-            var g = new Rect(r.xMin - 4, Screen.height - r.yMax - 4, r.width + 8, r.height + 8);
-            var old = GUI.color;
-            Color c = editing ? new Color(0.3f, 0.85f, 0.4f) : new Color(1f, 0.65f, 0.15f);
-            GUI.color = new Color(c.r, c.g, c.b, 0.18f);
-            GUI.DrawTexture(g, white);
-            GUI.color = c;
-            const float t = 3f;
-            GUI.DrawTexture(new Rect(g.xMin, g.yMin, g.width, t), white);
-            GUI.DrawTexture(new Rect(g.xMin, g.yMax - t, g.width, t), white);
-            GUI.DrawTexture(new Rect(g.xMin, g.yMin, t, g.height), white);
-            GUI.DrawTexture(new Rect(g.xMax - t, g.yMin, t, g.height), white);
-            GUI.color = old;
+            if (focus != null)
+            {
+                Rect r = ScreenRect(focus);
+                // IMGUI's y axis is top-down.
+                var g = new Rect(r.xMin - 4, Screen.height - r.yMax - 4, r.width + 8, r.height + 8);
+                Color c = editing ? new Color(0.3f, 0.85f, 0.4f) : new Color(1f, 0.65f, 0.15f);
+                float rad = Mathf.Min(12f, g.height / 2f);
+                GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, new Color(c.r, c.g, c.b, 0.16f), 0, rad);
+                GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, 3f, rad);
+            }
+            DrawHintBar();
+        }
+
+        // Controller prompts along the bottom of every game menu.
+        void DrawHintBar()
+        {
+            if (Plugin.Pad == null || !Plugin.Pad.Connected || !Skin.Enabled || !Skin.ShowMenuHints) return;
+            if (MainMenuPage(out _, out int page) && page == 0) return;
+            var items = new List<KeyValuePair<string, string>>();
+            bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
+            bool options = Options.instance != null && Options.IsOpen();
+            if (editing)
+            {
+                items.Add(new KeyValuePair<string, string>("DLR", "Adjust"));
+                items.Add(new KeyValuePair<string, string>("A", "Done"));
+            }
+            else
+            {
+                items.Add(new KeyValuePair<string, string>("A", "Select"));
+                items.Add(new KeyValuePair<string, string>("B", paused && !options ? "Resume" : "Back"));
+                if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
+                if (!paused && primaryLabel != null) items.Add(new KeyValuePair<string, string>("Start", primaryLabel));
+                if (paused && !options) items.Add(new KeyValuePair<string, string>("View", "Mod settings"));
+                items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
+            }
+            SettingsUi.HintBar(items);
         }
     }
 

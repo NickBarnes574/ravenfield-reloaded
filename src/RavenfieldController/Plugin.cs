@@ -15,9 +15,10 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.19.0";
+        public const string Version = "0.20.0";
 
         internal static Plugin Instance;
+        internal static bool SettingsOpen => Instance != null && Instance.settingsUi != null && Instance.settingsUi.IsOpen;
         internal static BepInEx.Logging.ManualLogSource Log;
         internal static Gamepad Pad;
         internal static readonly float[] Values = new float[Enum.GetValues(typeof(KB)).Length];
@@ -168,6 +169,7 @@ namespace RavenfieldController
             try
             {
                 Extras.EnsurePauseButton(() => settingsUi.Open());
+                Screens.Tick();
                 if (settingsUi.IsOpen) settingsUi.Update(Pad);
                 else
                 {
