@@ -191,21 +191,26 @@ namespace RavenfieldController
             CardState(row, "Hover", Theme.InteractiveSelected, Theme.TextPrimary, null, Theme.TextSecondary, false);
             CardState(row, "Focused", Theme.InteractiveSelected, Theme.TextPrimary, null, Theme.TextSecondary, true);
             CardState(row, "Pressed", Theme.Thumbnail, Theme.TextPrimary, null, Theme.TextSecondary, false);
-            CardState(row, "Selected", Theme.Interactive, Theme.TextPrimary, "Selected", Theme.Accent, false, true);
+            row = Row();
+            CardState(row, "Selected", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, false, true);
+            CardState(row, "Focused + selected", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, true, true);
+            CardState(row, "Equipped", Theme.Interactive, Theme.TextPrimary, "EQUIPPED", Theme.Success, false, true);
             row = Row();
             CardState(row, "Disabled", Theme.InteractiveDisabled, Theme.TextDisabled, null, Theme.TextDisabled, false);
-            CardState(row, "Equipped", Theme.Interactive, Theme.TextPrimary, "EQUIPPED", Theme.Success, false);
             CardState(row, "Restricted", Theme.InteractiveDisabled, Theme.TextDisabled, "Not allowed for this army", Theme.Warning, false);
             CardState(row, "Missing", Theme.InteractiveDisabled, Theme.TextDisabled, "Missing content: mod not loaded", Theme.Danger, false);
             CardState(row, "Editing", Theme.InteractiveSelected, Theme.TextPrimary, "Adjusting", Theme.Success, true, false, Theme.Success);
 
-            row = Section("CARDS (live: focus with the pad, hover with the mouse)");
+            row = Section("CARDS (live: focus with the pad, hover with the mouse, A toggles selection)");
             for (int i = 0; i < 4; i++)
             {
                 var go = Box(row, 260, Tokens.Metrics.LoadoutCardHeight, Theme.Interactive);
                 Kit.Img(go, Theme.Interactive, true);
                 var b = Kit.MakeCard(go, Theme.Interactive);
                 b.interactable = i != 3;
+                if (i == 1) Selection.Mark(go, true, Theme.Interactive);
+                var card = go;
+                if (i != 3) b.onClick.AddListener(() => Selection.Mark(card, !Selection.IsMarked(card), Theme.Interactive));
                 Caption(go.transform, L(i == 3 ? "Disabled card" : "Card " + (i + 1)), Tokens.TypeScale.ItemTitle - 2, i == 3 ? Theme.TextDisabled : Theme.TextPrimary, TextAnchor.MiddleLeft);
             }
 
@@ -227,20 +232,33 @@ namespace RavenfieldController
             SettingRow("Show control hints", "On", false, true);
         }
 
-        void CardState(RectTransform row, string name, Color fill, Color text, string note, Color noteColor, bool focused, bool selectedBar = false, Color? ring = null)
+        // Static focus ring as MenuNav draws it: 3 px right outside the card edge.
+        static void FocusRing(GameObject go, Color c)
+        {
+            float w = Tokens.Metrics.FocusOutline;
+            var o = Kit.Child("Focus", go.transform);
+            Kit.Fill(o, Vector2.zero, Vector2.one, new Vector2(-w, -w), new Vector2(w, w));
+            var oi = o.AddComponent<Image>(); oi.sprite = Kit.OutlineSprite(); oi.type = Image.Type.Sliced; oi.color = c; oi.raycastTarget = false;
+            o.AddComponent<LayoutElement>().ignoreLayout = true;
+        }
+
+        // Static Selected state; focusedToo drops the green outline (the Accent focus ring replaces it).
+        static void Selected(GameObject go, Color offFill, bool focusedToo, bool checkAtLeft = false)
+        {
+            if (checkAtLeft) Selection.Mark(go, true, offFill, new Vector2(0, 0.5f), new Vector2(14, 0));
+            else Selection.Mark(go, true, offFill);
+            if (!focusedToo) return;
+            var sm = go.GetComponent<SelectionMark>();
+            UnityEngine.Object.Destroy(sm.outline.gameObject); sm.outline = null;
+        }
+
+        void CardState(RectTransform row, string name, Color fill, Color text, string note, Color noteColor, bool focused, bool selected = false, Color? ring = null)
         {
             var go = Box(row, 230, Tokens.Metrics.LoadoutCardHeight, fill);
+            if (selected) Selected(go, fill, focused);
             if (focused)
             {
-                var o = Kit.Child("Focus", go.transform);
-                Kit.Fill(o, Vector2.zero, Vector2.one, new Vector2(-4, -4), new Vector2(4, 4));
-                var oi = o.AddComponent<Image>(); oi.sprite = Kit.OutlineSprite(); oi.type = Image.Type.Sliced; oi.color = ring ?? Theme.Accent; oi.raycastTarget = false;
-            }
-            if (selectedBar)
-            {
-                var u = Kit.Child("Selected", go.transform);
-                Kit.Fill(u, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 12), new Vector2(4, -12));
-                Kit.Img(u, Theme.Accent, false);
+                FocusRing(go, ring ?? Theme.Accent);
             }
             Caption(go.transform, L(name), Tokens.TypeScale.Body, text, TextAnchor.UpperLeft, 4);
             if (note != null) Caption(go.transform, note, Tokens.TypeScale.SmallStatus - 3, noteColor, TextAnchor.LowerLeft);
@@ -252,9 +270,7 @@ namespace RavenfieldController
             var go = Box(r, 1100, Tokens.Metrics.SettingsRowHeight, focused ? Theme.InteractiveSelected : Theme.Interactive);
             if (focused)
             {
-                var o = Kit.Child("Focus", go.transform);
-                Kit.Fill(o, Vector2.zero, Vector2.one, new Vector2(-4, -4), new Vector2(4, 4));
-                var oi = o.AddComponent<Image>(); oi.sprite = Kit.OutlineSprite(); oi.type = Image.Type.Sliced; oi.color = Theme.Accent; oi.raycastTarget = false;
+                FocusRing(go, Theme.Accent);
             }
             Kit.Label(go.transform, label, Tokens.TypeScale.Body + 1, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-300, 0));
             Kit.Label(go.transform, (overridden ? "<color=#" + Tokens.Colors.Accent.ToString("X6") + ">●</color>  " : "") + "‹  " + value + "  ›", Tokens.TypeScale.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(300, 0), new Vector2(-22, 0)).supportRichText = true;
@@ -268,13 +284,17 @@ namespace RavenfieldController
             Marker(row, "C", Theme.TeamNeutral, false, false);
             Marker(row, "D", Theme.TeamEagle, true, false);
             Marker(row, "E", Theme.TeamNeutral, false, true);
-            Marker(row, "F", new Color32(0x9B, 0x6B, 0xE0, 0xFF), false, false);   // a custom team color, as the game may supply
-            var legend = Kit.Txt(Kit.Child("Legend", row), "Eagle · Raven · Neutral · selected · contested · custom team color", Tokens.TypeScale.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            Marker(row, "F", Theme.TeamEagle, false, false, true);
+            Marker(row, "G", Theme.TeamEagle, true, false, true);
+            Marker(row, "H", new Color32(0x9B, 0x6B, 0xE0, 0xFF), false, false);   // a custom team color, as the game may supply
+            var legend = Kit.Txt(Kit.Child("Legend", row), "Eagle · Raven · Neutral · selected · contested · focused · focused + selected · custom", Tokens.TypeScale.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
             legend.gameObject.AddComponent<LayoutElement>().preferredWidth = 700;
 
             row = Section("DEPLOYMENT ROWS");
             SpawnRow(row, "A", L("Harbor"), "Safe", Theme.TextSecondary, Theme.Interactive, Theme.TextPrimary, false);
             row = Row(); SpawnRow(row, "B", "Farm", "Contested", Theme.Warning, Theme.InteractiveSelected, Theme.TextPrimary, true);
+            row = Row(); SpawnRow(row, "D", "Airstrip", "Selected", Theme.TextSecondary, Theme.Interactive, Theme.TextPrimary, false, true);
+            row = Row(); SpawnRow(row, "E", "Oasis", "Focused + selected", Theme.TextSecondary, Theme.Interactive, Theme.TextPrimary, true, true);
             row = Row(); SpawnRow(row, "C", "Red Base", "RAVEN", Theme.TextDisabled, Theme.InteractiveDisabled, Theme.TextDisabled, false);
 
             row = Section("THUMBNAILS");
@@ -284,33 +304,44 @@ namespace RavenfieldController
             Caption(pic2.transform, "Missing content: map not installed", Tokens.TypeScale.Secondary, Theme.Danger, TextAnchor.MiddleCenter);
         }
 
-        static void Marker(RectTransform row, string letter, Color c, bool selected, bool contested)
+        // selected = green check badge (ownership fill kept); focused = Accent ring as MenuNav draws it.
+        static void Marker(RectTransform row, string letter, Color c, bool selected, bool contested, bool focused = false)
         {
             float d = Tokens.Metrics.MapMarkerDiameter;
             var cell = Kit.Child("Marker " + letter, row);
             var le = cell.AddComponent<LayoutElement>(); le.preferredWidth = d + 24; le.preferredHeight = d + 24;
-            if (contested || selected)
+            if (contested || focused)
             {
+                float e = focused ? Tokens.Metrics.FocusOutline : 8f;
                 var ring = Kit.Child("Ring", cell.transform);
-                Kit.Fill(ring, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-(d / 2 + 6), -(d / 2 + 6)), new Vector2(d / 2 + 6, d / 2 + 6));
-                var ri = ring.AddComponent<Image>(); ri.sprite = Skin.Knob(); ri.color = selected ? Theme.Accent : Theme.Alpha(Theme.Warning, 0.35f); ri.raycastTarget = false;
+                Kit.Fill(ring, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-(d / 2 + e), -(d / 2 + e)), new Vector2(d / 2 + e, d / 2 + e));
+                var ri = ring.AddComponent<Image>(); ri.sprite = Skin.Knob(); ri.color = focused ? Theme.Accent : Theme.Alpha(Theme.Warning, 0.35f); ri.raycastTarget = false;
             }
             var k = Kit.Child("Knob", cell.transform);
             Kit.Fill(k, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-d / 2, -d / 2), new Vector2(d / 2, d / 2));
             var ki = k.AddComponent<Image>(); ki.sprite = Skin.Knob(); ki.color = c; ki.raycastTarget = false;
             Kit.Label(k.transform, letter, Mathf.RoundToInt(d * 0.45f), FontStyle.Bold, Theme.OnMarker, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            if (selected)
+            {
+                float bd = Tokens.Metrics.CheckIndicator + 4, off = d / 2f - 4f;
+                var badge = Kit.Child("Selected", cell.transform);
+                Kit.Fill(badge, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(off - bd / 2, off - bd / 2), new Vector2(off + bd / 2, off + bd / 2));
+                var bi = badge.AddComponent<Image>(); bi.sprite = Skin.Knob(); bi.color = Theme.Surface; bi.raycastTarget = false;
+                var ck = Kit.Child("Check", badge.transform);
+                Kit.Fill(ck, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3));
+                var ci = ck.AddComponent<Image>(); ci.sprite = Skin.Check(); ci.color = Theme.SelectedOutline; ci.raycastTarget = false;
+            }
         }
 
-        static void SpawnRow(RectTransform row, string letter, string name, string pill, Color pillText, Color fill, Color text, bool focused)
+        static void SpawnRow(RectTransform row, string letter, string name, string pill, Color pillText, Color fill, Color text, bool focused, bool selected = false)
         {
             var go = Box(row, 520, 60, fill);
+            if (selected) Selected(go, fill, focused, true);
             if (focused)
             {
-                var o = Kit.Child("Focus", go.transform);
-                Kit.Fill(o, Vector2.zero, Vector2.one, new Vector2(-4, -4), new Vector2(4, 4));
-                var oi = o.AddComponent<Image>(); oi.sprite = Kit.OutlineSprite(); oi.type = Image.Type.Sliced; oi.color = Theme.Accent; oi.raycastTarget = false;
+                FocusRing(go, Theme.Accent);
             }
-            var t = Kit.Label(go.transform, "<b>" + letter + "</b>  ·  " + name, Tokens.TypeScale.Body - 1, FontStyle.Normal, text, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(16, 0), new Vector2(-150, 0));
+            var t = Kit.Label(go.transform, "<b>" + letter + "</b>  ·  " + name, Tokens.TypeScale.Body - 1, FontStyle.Normal, text, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(24 + Tokens.Metrics.CheckIndicator, 0), new Vector2(-150, 0));
             t.supportRichText = true; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
             Kit.Label(go.transform, pill, Tokens.TypeScale.SmallStatus - 2, FontStyle.Normal, pillText, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(370, 0), new Vector2(-16, 0));
         }

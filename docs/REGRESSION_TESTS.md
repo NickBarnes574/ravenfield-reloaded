@@ -105,3 +105,24 @@ New releases add their own section here.
 - [ ] Kit screen titles slightly smaller (44) and off-white.
 - [ ] Gallery: set Debug.ComponentGallery = true, press F9 in a menu. All five sections render; X cycles Xbox/PlayStation/Keyboard prompts; Y toggles long text; B closes; the prompt override is gone after closing.
 - [ ] Gallery off by default: F9 does nothing.
+
+## v0.48 Deploy reference
+
+- [ ] Margins slightly wider (52), columns still 25/48/27, 8 px gaps between loadout cards.
+- [ ] Weapon names larger (22), slot captions readable, grenade/binocular names fit.
+- [ ] Spawn rows a little taller (60); chips readable; Title Case names.
+- [ ] Map markers bigger (42) with dark letters; amber ring on the selected one; contested points have a still amber halo and a "Contested" note.
+- [ ] Deploy button taller (66). While alive it is gray with a red RESPAWN label; the respawn confirm still appears.
+- [ ] Selected-location panel fits its text with and without vehicles.
+- [ ] Compare a 16:9 screenshot with docs/design/references/deploy/ and DEVIATIONS.md.
+- [ ] v0.48.1: score pill larger (62 high, 22 px scores, 32 px markers).
+- [ ] v0.48.1: moving the highlight over spawn rows or markers does not change the selected-location panel; pressing A on a point does.
+- [ ] v0.48.1: the focus ring hugs cards and buttons on every menu (no gap, same corner rounding); map markers get a round ring.
+- [ ] v0.48.1: keyboard mode shows the Enter keycap before "DEPLOY AT B" without overlap.
+- [ ] v0.48.2: deploy: the chosen point's row is muted green with a green outline and check; moving focus onto it swaps the green outline for the orange ring, keeps the green fill and check.
+- [ ] v0.48.2: deploy map: chosen marker keeps its team color plus a small green check badge; focused marker gets an orange ring.
+- [ ] v0.48.2: long vehicle lists in the selected-location panel wrap onto a second line.
+- [ ] v0.48.2: weapon picker: equipped card green + check (left of the star) + EQUIPPED label.
+- [ ] v0.48.2: team editor: chosen skin, enabled weapons and vehicles are green with checks; mutators screen: active mutators green with a check left of ON.
+- [ ] v0.48.2: map list map picker: picked maps green with a check.
+- [ ] v0.48.2: gallery (F9) CONTROLS: Selected / Focused + selected / Equipped previews; live card 2 starts selected, A toggles.

@@ -260,6 +260,45 @@ namespace RavenfieldController
             return top == root.transform || top.IsChildOf(root.transform);
         }
 
+        // The focused object's visible shape: the screen rect of its card image and that card's corner
+        // radius in screen pixels, so the focus ring fits it. Falls back to the object's own rect, square.
+        static Rect FocusRect(GameObject go, out float radius)
+        {
+            radius = 0f;
+            var sel = go.GetComponent<Selectable>();
+            Image img = sel != null ? sel.targetGraphic as Image : null;
+            if (!Shows(img)) img = go.GetComponent<Image>();
+            if (!Shows(img))
+            {
+                // Invisible hit area (map markers): use the largest visible rounded child, e.g. the marker disc.
+                img = null; float best = 0f;
+                foreach (var ci in go.GetComponentsInChildren<Image>())
+                {
+                    if (!Shows(ci) || ci.sprite == null || (ci.sprite.name != "rf_round" && ci.sprite.name != "rf_knob")) continue;
+                    var cr = ci.rectTransform.rect; float a = cr.width * cr.height;
+                    if (a > best) { best = a; img = ci; }
+                }
+            }
+            if (img == null) return ScreenRect(go);
+            Rect r = ScreenRect(img.gameObject);
+            if (img.sprite != null)
+            {
+                float local = img.rectTransform.rect.width;
+                float toScreen = local > 0f ? r.width / local : 1f;
+                string n = img.sprite.name;
+                if (n == "rf_knob") radius = float.MaxValue;   // a disc
+                else
+                {
+                    // Corner radius in sprite pixels: Skin.Round draws 14 (its 9-slice border is 20).
+                    float corner = n == "rf_round" ? 14f : img.type == Image.Type.Sliced ? img.sprite.border.x : 0f;
+                    radius = corner / Mathf.Max(0.01f, img.pixelsPerUnit) * toScreen;
+                }
+            }
+            radius = Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2f);
+            return r;
+        }
+        static bool Shows(Image i) => i != null && i.enabled && i.color.a > 0.05f && i.gameObject.activeInHierarchy;
+
         static Rect ScreenRect(GameObject go)
         {
             var rt = go.GetComponent<RectTransform>();
@@ -663,11 +702,13 @@ namespace RavenfieldController
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
             if (focus != null)
             {
-                Rect r = ScreenRect(focus);
+                // Hug the visible card: the ring sits right outside its edge, concentric with its corners.
+                float w = Tokens.Metrics.FocusOutline;
+                Rect r = FocusRect(focus, out float cardRad);
                 // IMGUI's y axis is top-down.
-                var g = new Rect(r.xMin - 4, Screen.height - r.yMax - 4, r.width + 8, r.height + 8);
+                var g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w);
                 Color c = editing ? Theme.Success : Theme.Accent;
-                float rad = Mathf.Min(12f, g.height / 2f);
+                float rad = cardRad > 0f ? cardRad + w : 0f;
                 // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
                 // draw over the header or footer.
                 Rect clip = new Rect(0, 0, Screen.width, Screen.height);
@@ -675,7 +716,7 @@ namespace RavenfieldController
                 {
                     if (t.GetComponent<RectMask2D>() == null && t.GetComponent<Mask>() == null) continue;
                     Rect m = ScreenRect(t.gameObject);
-                    var gm = new Rect(m.xMin - 4, Screen.height - m.yMax - 4, m.width + 8, m.height + 8);
+                    var gm = new Rect(m.xMin - w, Screen.height - m.yMax - w, m.width + 2 * w, m.height + 2 * w);
                     clip = Rect.MinMaxRect(Mathf.Max(clip.xMin, gm.xMin), Mathf.Max(clip.yMin, gm.yMin), Mathf.Min(clip.xMax, gm.xMax), Mathf.Min(clip.yMax, gm.yMax));
                 }
                 if (clip.width > 0 && clip.height > 0)

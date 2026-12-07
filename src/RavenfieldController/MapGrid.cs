@@ -72,11 +72,7 @@ namespace RavenfieldController
                 images.Enqueue(new KeyValuePair<Image, MapEntryData>(pic, m));
                 var t = Kit.Label(go.transform, Lookup.MapName(m).ToUpperInvariant(), 19, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
                 t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 12; t.resizeTextMaxSize = 19;
-                var check = Kit.Child("Check", go.transform);
-                Kit.Fill(check, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-58, -58), new Vector2(-12, -12));
-                Kit.Img(check, Kit.Accent, true);
-                Kit.Label(check.transform, "✓", 28, FontStyle.Bold, Kit.Dark, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                check.SetActive(checkedFn != null && checkedFn(m));
+                Selection.Mark(go, checkedFn != null && checkedFn(m), Kit.Card);   // picked maps: confirmed selection
                 var star = Kit.Child("Star", go.transform);
                 Kit.Fill(star, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -58), new Vector2(58, -12));
                 Kit.Img(star, Theme.HudBacking, true);
@@ -98,7 +94,7 @@ namespace RavenfieldController
 
         public GameObject Find(MapEntryData m) { foreach (var kv in Cards) if (kv.Value == m) return kv.Key; return null; }
 
-        public void SetChecked(MapEntryData m, bool on) { var go = Find(m); if (go != null) go.transform.Find("Check").gameObject.SetActive(on); }
+        public void SetChecked(MapEntryData m, bool on) { var go = Find(m); if (go != null) Selection.Mark(go, on, Kit.Card); }
 
         public bool ToggleFav(MapEntryData m)
         {

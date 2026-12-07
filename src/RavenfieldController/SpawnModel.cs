@@ -170,7 +170,7 @@ namespace RavenfieldController
 
         // Column edges as fractions of the screen width: 25% loadout, 48% map, 27% deployment points of the
         // content width (the screen less a side margin, in reference pixels on a 1080-high canvas).
-        public const float Margin = 48f, LeftShare = 0.25f, MapShare = 0.48f;
+        public const float Margin = Tokens.Metrics.PageInset, LeftShare = 0.25f, MapShare = 0.48f;
         public static void Columns(float aspect, out float left, out float right)
         {
             float w = 1080f * (aspect > 0.1f ? aspect : 16f / 9f);
@@ -184,7 +184,7 @@ namespace RavenfieldController
 
         // Loadout column, top to bottom: normal rows, a taller large-gear row (it takes gear 4 and 5), and
         // half-width cells (grenade, binoculars) paired side by side.
-        public const float RowH = 84f, LargeH = 120f, HalfH = 72f, Gap = 9f;
+        public const float RowH = Tokens.Metrics.LoadoutCardHeight, LargeH = 120f, HalfH = 72f, Gap = Tokens.Metrics.CardGap;
         public static List<SlotRect> SlotLayout(IList<Slot> slots)
         {
             var r = new List<SlotRect>();
@@ -207,6 +207,22 @@ namespace RavenfieldController
         }
 
         // ---------- zoom ----------
+
+        // Wraps chips onto lines: the line index for each chip, given their widths, the width available and the
+        // gap between chips. A chip wider than a whole line gets a line of its own.
+        public static int[] ChipLines(IList<float> widths, float avail, float gap)
+        {
+            var line = new int[widths.Count];
+            int l = 0; float x = 0f;
+            for (int i = 0; i < widths.Count; i++)
+            {
+                float need = x > 0f ? x + gap + widths[i] : widths[i];
+                if (x > 0f && avail > 0f && need > avail) { l++; x = widths[i]; }
+                else x = need;
+                line[i] = l;
+            }
+            return line;
+        }
 
         public static readonly float[] ZoomLevels = { 1f, 1.5f, 2f, 3f };
 

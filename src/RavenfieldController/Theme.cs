@@ -16,6 +16,10 @@ namespace RavenfieldController
         public static readonly Color Interactive = Hex(Tokens.Colors.Interactive);
         public static readonly Color InteractiveSelected = Hex(Tokens.Colors.InteractiveSelected);
         public static readonly Color InteractiveDisabled = Hex(Tokens.Colors.InteractiveDisabled);
+        // Confirmed selection (equipped, chosen spawn, active skin...): muted green fill, green outline, check.
+        // Independent of focus: focused + selected keeps this fill and check but shows the Accent focus ring.
+        public static readonly Color SelectedSurface = Hex(Tokens.Colors.SelectedSurface);
+        public static readonly Color SelectedOutline = Hex(Tokens.Colors.SelectedOutline);
         public static readonly Color Thumbnail = Hex(Tokens.Colors.Thumbnail);
         public static readonly Color Divider = Hex(Tokens.Colors.Divider);
         public static readonly Color TextPrimary = Hex(Tokens.Colors.TextPrimary);

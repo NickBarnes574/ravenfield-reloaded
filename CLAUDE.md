@@ -25,8 +25,9 @@ The authoritative spec is [docs/UI_DESIGN_SYSTEM.md](docs/UI_DESIGN_SYSTEM.md) w
 - Avoid hardcoded visual values (colors, sizes, spacing) unless technically necessary, and say why in a comment.
 - Do not introduce new colors, typography, icons or interaction conventions arbitrarily.
 - Preserve consistent controller navigation (A confirm, B back, LB/RB tabs, View actions, Menu primary).
-- Controller focus and selection must look different: focus = InteractiveSelected fill + accent outline,
-  selection = check or indicator.
+- Focus and confirmed selection are independent states (spec 6.1.1): focus = InteractiveSelected fill + Accent
+  ring (MenuNav); selection = SelectedSurface fill + green outline + check (`Selection.Mark`). Focused + selected
+  keeps the green fill and check with the Accent ring. Markers keep team colors: check badge + Accent ring.
 - Glyphs are monochrome and must reflect the real binding for the active device.
 - Keep presentation logic separate from game logic. Do not mix gameplay changes into a visual pass.
 - Avoid duplicating existing functionality.

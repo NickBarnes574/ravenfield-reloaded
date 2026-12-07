@@ -1,5 +1,5 @@
 {
-  "revision": "0.1",
+  "revision": "0.2",
   "status": "proposed",
   "colorSpace": "sRGB",
   "referenceCanvas": {
@@ -12,6 +12,8 @@
     "Interactive": "#2E343D",
     "InteractiveSelected": "#393E4A",
     "InteractiveDisabled": "#232830",
+    "SelectedSurface": "#243D30",
+    "SelectedOutline": "#4BDA80",
     "Thumbnail": "#464E59",
     "Divider": "#343B45",
     "TextPrimary": "#F2F3F5",
@@ -49,7 +51,9 @@
     "loadoutCardHeight": 84,
     "primaryButtonHeight": 66,
     "glyphVisibleHeight": 30,
-    "mapMarkerDiameter": 42
+    "mapMarkerDiameter": 42,
+    "selectedOutline": 2,
+    "checkIndicator": 20
   },
   "typography": {
     "family": "Roboto",

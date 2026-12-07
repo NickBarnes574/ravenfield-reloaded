@@ -368,11 +368,23 @@ namespace RavenfieldController
         public static void Prompt(RectTransform row, string keys, string label, bool pad) => PromptView.Make(row, keys, label);
 
         static Sprite outline;
+        static readonly Dictionary<float, Sprite> rings = new Dictionary<float, Sprite>();
         // A rounded 3 px ring (9-sliced): the focus outline drawn as uGUI, for static previews (gallery).
         public static Sprite OutlineSprite()
         {
-            if (outline != null) return outline;
-            const int n = 64; const float r = 16f, w = 3f;
+            if (outline == null) outline = Ring(16f, Tokens.Metrics.FocusOutline);
+            return outline;
+        }
+        // A w px ring whose outer edge matches a Skin.Round card (corner radius 14): drawn over the card's own
+        // rect it hugs the card from inside. Used for the confirmed-selection outline.
+        public static Sprite RingSprite(float w)
+        {
+            if (!rings.TryGetValue(w, out var s) || s == null) rings[w] = s = Ring(14f, w);
+            return s;
+        }
+        static Sprite Ring(float r, float w)
+        {
+            const int n = 64;
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
@@ -387,8 +399,7 @@ namespace RavenfieldController
                     t.SetPixel(x, y, new Color(1, 1, 1, a));
                 }
             t.Apply();
-            outline = UnityEngine.Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
-            return outline;
+            return UnityEngine.Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
         }
 
 

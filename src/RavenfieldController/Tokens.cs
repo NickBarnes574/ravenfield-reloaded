@@ -4,7 +4,7 @@ namespace RavenfieldController
 {
     public static class Tokens
     {
-        public const string Revision = "0.1";
+        public const string Revision = "0.2";
         public const float ReferenceWidth = 1920f, ReferenceHeight = 1080f;
 
         // sRGB hex, 0xRRGGBB.
@@ -15,6 +15,8 @@ namespace RavenfieldController
             public const int Interactive = 0x2E343D;
             public const int InteractiveSelected = 0x393E4A;
             public const int InteractiveDisabled = 0x232830;
+            public const int SelectedSurface = 0x243D30;
+            public const int SelectedOutline = 0x4BDA80;
             public const int Thumbnail = 0x464E59;
             public const int Divider = 0x343B45;
             public const int TextPrimary = 0xF2F3F5;
@@ -58,6 +60,8 @@ namespace RavenfieldController
             public const float PrimaryButtonHeight = 66;
             public const float GlyphVisibleHeight = 30;
             public const float MapMarkerDiameter = 42;
+            public const float SelectedOutline = 2;
+            public const float CheckIndicator = 20;
         }
 
         public static class TypeScale
