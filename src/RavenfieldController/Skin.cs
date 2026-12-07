@@ -137,7 +137,7 @@ namespace RavenfieldController
                 foreach (var cv in Resources.FindObjectsOfTypeAll<Canvas>())
                 {
                     if (cv == null || !cv.gameObject.scene.IsValid() || !IsRoot(cv)) continue;
-                    if (cv.renderMode == RenderMode.WorldSpace || Skip.Contains(cv.name)) continue;
+                    if (cv.renderMode == RenderMode.WorldSpace || Skip.Contains(cv.name) || cv.name.StartsWith("RF ")) continue;
                     // The top score bar shares the generic name "Canvas" with overlays: skip unnamed canvases
                     // that hold no buttons.
                     if (cv.name == "Canvas" && cv.GetComponentInChildren<Selectable>(true) == null) continue;

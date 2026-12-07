@@ -1,0 +1,438 @@
+// Map Lists screen (Instant Action hub, MAP LISTS tab). Saved lists on the left, the selected list's
+// maps on the right. Each map is one selectable row: A game mode, X remove (Y undoes), Y move
+// (up/down, A to drop), View or right-click for more. Rows are re-bound, never rebuilt, so focus and
+// scroll stay put while editing. Every change saves immediately.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    internal class MapListsScreen : KitScreen
+    {
+        public static readonly MapListsScreen Instance = new MapListsScreen();
+
+        List<MapList> lists = new List<MapList>();
+        MapList cur;
+        KitList left, right;
+        Text listName, listMeta, emptyHint;
+        Button autoBtn;
+        int grabbed = -1;
+        MapListEntry undoEntry; int undoIndex; float undoUntil;
+        readonly Queue<KeyValuePair<Image, string>> thumbs = new Queue<KeyValuePair<Image, string>>();
+
+        // ---------- build ----------
+        protected override void Build()
+        {
+            TitleText.text = "INSTANT ACTION";
+            // Left column: saved lists.
+            var lcol = Kit.Child("Saved", Body);
+            Kit.Fill(lcol, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(470, 0));
+            Kit.Label(lcol.transform, "SAVED MAP LISTS", 18, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -32), Vector2.zero);
+            left = new KitList(lcol.transform, "Lists", 10, CreateListRow, BindListRow);
+            Kit.Fill(left.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -44));
+            var add = Kit.Child("RF New List", left.Content);
+            add.AddComponent<LayoutElement>().preferredHeight = 64;
+            var ab = Kit.MakeCard(add, new Color(1, 1, 1, 0.05f));
+            ab.onClick.AddListener(NewList);
+            Kit.Label(add.transform, "+  New map list", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-12, 0));
+            left.Leader = add;
+
+            // Right column: the selected list.
+            var rcol = Kit.Child("List", Body);
+            Kit.Fill(rcol, new Vector2(0, 0), new Vector2(1, 1), new Vector2(510, 0), Vector2.zero);
+            listName = Kit.Label(rcol.transform, "", 38, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(4, -48), Vector2.zero);
+            listMeta = Kit.Label(rcol.transform, "", 19, FontStyle.Normal, Kit.Muted, TextAnchor.MiddleRight, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -44), new Vector2(-4, 0));
+            right = new KitList(rcol.transform, "Maps", 10, CreateEntryRow, BindEntryRow);
+            Kit.Fill(right.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -62));
+            var more = Kit.Child("RF Add Maps", right.Content);
+            more.AddComponent<LayoutElement>().preferredHeight = 70;
+            var mb = Kit.MakeCard(more, new Color(1, 1, 1, 0.04f));
+            mb.onClick.AddListener(AddMaps);
+            Kit.Label(more.transform, "+  Add maps", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            right.Trailer = more;
+            emptyHint = Kit.Label(rcol.transform, "This list is empty. Add some maps to get started.", 20, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleCenter,
+                new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 40), new Vector2(0, 100));
+
+            // Footer actions.
+            autoBtn = Kit.Button(ActionRow, "AUTO-ADVANCE: ON", Kit.Style.Secondary, () => { MapLists.AutoAdvance = !MapLists.AutoAdvance; UpdateFooter(); }, 290);
+            Kit.Button(ActionRow, "START MAP LIST", Kit.Style.Primary, () => OnPrimary(), 300);
+        }
+
+        void BuildTabs()
+        {
+            Kit.Clear(TabRow);
+            Kit.Glyph(TabRow, "LB");
+            Kit.Tab(TabRow, "MATCH", false, () => Close());
+            Kit.Tab(TabRow, "MAP LISTS", true, null);
+            Kit.Glyph(TabRow, "RB");
+        }
+
+        public override void OnShown()
+        {
+            SubText.text = "Maps play in order. Each map uses your Instant Action settings unless you change it here.";
+            BuildTabs();
+            lists = MapLists.LoadAll();
+            cur = lists.FirstOrDefault(l => l.Name == MapLists.LastList) ?? lists.FirstOrDefault();
+            if (cur == null) { cur = MakeList(); }
+            grabbed = -1; undoEntry = null;
+            left.SetCount(lists.Count);
+            ShowList(cur);
+            if (cur.Entries.Count > 0) right.Focus(0); else MenuNav.RequestFocus(right.Trailer);
+        }
+
+        public override void OnHidden() { thumbs.Clear(); }
+
+        // ---------- left rows ----------
+        GameObject CreateListRow(RectTransform parent)
+        {
+            var go = Kit.Child("RF Saved List", parent);
+            go.AddComponent<LayoutElement>().preferredHeight = 76;
+            var b = Kit.MakeCard(go, Kit.Card);
+            var stripe = Kit.Child("Stripe", go.transform);
+            Kit.Fill(stripe, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(6, -10));
+            Kit.Img(stripe, Kit.Accent, true);
+            Kit.Label(go.transform, "", 22, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(22, 0), new Vector2(-12, -6)).name = "Name";
+            Kit.Label(go.transform, "", 16, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.45f), new Vector2(22, 6), new Vector2(-12, -2)).name = "Meta";
+            b.onClick.AddListener(() => { int i = left.IndexOf(go); if (i >= 0) { ShowList(lists[i]); FocusEntries(); } });
+            go.AddComponent<KitRightClick>().action = () => { int i = left.IndexOf(go); if (i >= 0) ListActions(lists[i]); };
+            return go;
+        }
+
+        void BindListRow(GameObject go, int i)
+        {
+            var l = lists[i];
+            go.transform.Find("Name").GetComponent<Text>().text = l.Name;
+            go.transform.Find("Meta").GetComponent<Text>().text = l.Entries.Count + (l.Entries.Count == 1 ? " map" : " maps");
+            go.transform.Find("Stripe").gameObject.SetActive(l == cur);
+            go.GetComponent<Image>().color = l == cur ? Kit.CardHi : Kit.Card;
+        }
+
+        // ---------- right rows ----------
+        GameObject CreateEntryRow(RectTransform parent)
+        {
+            var go = Kit.Child("RF Map Entry", parent);
+            go.AddComponent<LayoutElement>().preferredHeight = 88;
+            var b = Kit.MakeCard(go, Kit.Card);
+            Kit.Label(go.transform, "", 24, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 0), new Vector2(60, 0)).name = "Num";
+            var thumb = Kit.Picture(go.transform, new Vector2(70, 10), new Vector2(194, -10), new Vector2(0, 0), new Vector2(0, 1));
+            thumb.transform.parent.name = "Thumb";
+            Kit.Label(go.transform, "", 23, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.6f, 1), new Vector2(214, 0), new Vector2(0, -8)).name = "Map";
+            Kit.Label(go.transform, "", 18, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(0.6f, 0.5f), new Vector2(214, 8), new Vector2(0, -2)).name = "Mode";
+            Kit.Label(go.transform, "", 17, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleRight, new Vector2(0.6f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, 0)).name = "Info";
+            b.onClick.AddListener(() => { int i = right.IndexOf(go); if (i < 0) return; if (grabbed >= 0) { Drop(); return; } ChangeMode(i); });
+            go.AddComponent<KitRightClick>().action = () => { int i = right.IndexOf(go); if (i >= 0) EntryActions(i); };
+            return go;
+        }
+
+        void BindEntryRow(GameObject go, int i)
+        {
+            var e = cur.Entries[i];
+            var map = Lookup.Map(e.Map);
+            go.transform.Find("Num").GetComponent<Text>().text = (i + 1).ToString();
+            var name = go.transform.Find("Map").GetComponent<Text>();
+            name.text = Lookup.MapName(e.Map);
+            name.color = map != null ? Color.white : new Color(1f, 0.5f, 0.45f);
+            bool scripted = map != null && map.metaData.hasBuiltInGameMode;
+            go.transform.Find("Mode").GetComponent<Text>().text = scripted ? "Map's own mode (scripted)" : (e.Over.Mode ?? "Instant Action mode");
+            int n = e.Over.OverrideCount;
+            var info = go.transform.Find("Info").GetComponent<Text>();
+            info.text = i == grabbed ? "MOVING  ·  ↑ ↓ then A" : map == null ? "Not installed" : n == 0 ? "Uses defaults" : n == 1 && e.Over.Mode != null ? "Mode set" : n + " changes";
+            info.color = i == grabbed ? Color.white : n > 0 ? Kit.Accent : Kit.Dim;
+            go.GetComponent<Image>().color = i == grabbed ? Kit.Grab : Kit.Card;
+            var thumb = go.transform.Find("Thumb/Pic").GetComponent<Image>();
+            thumbs.Enqueue(new KeyValuePair<Image, string>(thumb, e.Map));
+        }
+
+        // ---------- data ----------
+        MapList MakeList()
+        {
+            int n = 1;
+            while (lists.Any(x => x.Name == "Map list " + n)) n++;
+            var l = new MapList { Name = "Map list " + n };
+            lists.Add(l);
+            MapLists.Save(l, lists);
+            return l;
+        }
+
+        void NewList()
+        {
+            var l = MakeList();
+            left.SetCount(lists.Count);
+            ShowList(l);
+            MenuNav.RequestFocus(right.Trailer);
+            Toast.Show("Created " + l.Name);
+        }
+
+        void ShowList(MapList l)
+        {
+            cur = l;
+            MapLists.LastList = l.Name;
+            grabbed = -1;
+            right.SetCount(cur.Entries.Count);
+            left.Refresh();
+            UpdateHeader();
+            right.Scroll.verticalNormalizedPosition = 1f;
+        }
+
+        void UpdateHeader()
+        {
+            listName.text = cur.Name;
+            int n = cur.Entries.Count;
+            listMeta.text = n == 0 ? "" : n + (n == 1 ? " map" : " maps") + "  ·  auto-advance " + (MapLists.AutoAdvance ? "on" : "off");
+            emptyHint.gameObject.SetActive(n == 0);
+            UpdateFooter();
+        }
+
+        void UpdateFooter()
+        {
+            if (autoBtn == null) return;
+            autoBtn.GetComponentInChildren<Text>().text = MapLists.AutoAdvance ? "AUTO-ADVANCE: ON" : "AUTO-ADVANCE: OFF";
+            autoBtn.GetComponent<Image>().color = MapLists.AutoAdvance ? Kit.Grab : new Color(0.17f, 0.19f, 0.23f, 1f);
+            if (cur != null && cur.Entries.Count > 0)
+                listMeta.text = cur.Entries.Count + (cur.Entries.Count == 1 ? " map" : " maps") + "  ·  auto-advance " + (MapLists.AutoAdvance ? "on" : "off");
+        }
+
+        void Changed()
+        {
+            MapLists.Save(cur, lists);
+            right.Refresh();
+            left.Refresh();
+            UpdateHeader();
+        }
+
+        void FocusEntries()
+        {
+            if (cur.Entries.Count > 0) right.Focus(0); else MenuNav.RequestFocus(right.Trailer);
+        }
+
+        // ---------- actions ----------
+        string DefaultMode()
+        {
+            var ia = InstantActionConfigMenu.instance;
+            return ia != null && ia.selectedGameMode != null ? ia.selectedGameMode.name : null;
+        }
+
+        void AddMaps()
+        {
+            MapBrowser.Show("ADD MAPS", "To: " + cur.Name, true, maps =>
+            {
+                string mode = DefaultMode();
+                foreach (var m in maps) cur.Entries.Add(new MapListEntry { Map = m.sceneName, Over = new MatchSettings { Mode = mode } });
+                Changed();
+                right.Focus(cur.Entries.Count - 1);
+                Toast.Show(maps.Count == 1 ? "Added " + Lookup.MapName(maps[0]) : "Added " + maps.Count + " maps");
+            });
+        }
+
+        void ChangeMode(int i)
+        {
+            var e = cur.Entries[i];
+            if (Lookup.Scripted(e.Map)) { Toast.Show(Lookup.MapName(e.Map) + " uses its own game mode"); return; }
+            var row = right.Row(i);
+            ModePicker.Show("For: " + Lookup.MapName(e.Map) + "  ·  " + cur.Name, e.Over.Mode ?? DefaultMode(), mode =>
+            {
+                e.Over.Mode = mode.name;
+                if (e.Over.FieldsMode != null && e.Over.FieldsMode != mode.name) { e.Over.Fields.Clear(); e.Over.FieldsMode = null; }
+                Changed();
+                if (row != null) MenuNav.RequestFocus(row);
+            });
+        }
+
+        void Remove(int i)
+        {
+            if (i < 0 || i >= cur.Entries.Count) return;
+            undoEntry = cur.Entries[i]; undoIndex = i; undoUntil = Time.unscaledTime + 5f;
+            cur.Entries.RemoveAt(i);
+            Changed();
+            if (cur.Entries.Count > 0) right.Focus(Mathf.Min(i, cur.Entries.Count - 1)); else MenuNav.RequestFocus(right.Trailer);
+            Toast.Show("Removed " + Lookup.MapName(undoEntry.Map) + "  ·  Y to undo");
+        }
+
+        void Undo()
+        {
+            if (undoEntry == null) return;
+            int i = Mathf.Clamp(undoIndex, 0, cur.Entries.Count);
+            cur.Entries.Insert(i, undoEntry);
+            undoEntry = null;
+            Changed();
+            right.Focus(i);
+            Toast.Show("Restored");
+        }
+
+        void Move(int from, int to)
+        {
+            if (from < 0 || to < 0 || from >= cur.Entries.Count || to >= cur.Entries.Count || from == to) return;
+            var e = cur.Entries[from];
+            cur.Entries.RemoveAt(from);
+            cur.Entries.Insert(to, e);
+            if (grabbed == from) grabbed = to;
+            Changed();
+            right.Focus(to);
+        }
+
+        void Grab(int i) { grabbed = i; right.Refresh(); }
+        void Drop() { grabbed = -1; right.Refresh(); }
+
+        void Duplicate(int i)
+        {
+            cur.Entries.Insert(i + 1, cur.Entries[i].Clone());
+            Changed();
+            right.Focus(i + 1);
+        }
+
+        void EntryActions(int i)
+        {
+            var e = cur.Entries[i];
+            var items = new List<KeyValuePair<string, Action>>();
+            if (!Lookup.Scripted(e.Map)) items.Add(new KeyValuePair<string, Action>("Change game mode", () => ChangeMode(i)));
+            items.Add(new KeyValuePair<string, Action>("Move", () => { Grab(i); right.Focus(i); }));
+            if (i > 0) items.Add(new KeyValuePair<string, Action>("Move to top", () => Move(i, 0)));
+            if (i < cur.Entries.Count - 1) items.Add(new KeyValuePair<string, Action>("Move to bottom", () => Move(i, cur.Entries.Count - 1)));
+            items.Add(new KeyValuePair<string, Action>("Duplicate", () => Duplicate(i)));
+            if (e.Over.OverrideCount > 0) items.Add(new KeyValuePair<string, Action>("Use Instant Action settings", () => { e.Over = new MatchSettings(); Changed(); right.Focus(i); }));
+            items.Add(new KeyValuePair<string, Action>("Remove from list", () => Remove(i)));
+            ActionMenu.Show(Lookup.MapName(e.Map), items);
+        }
+
+        void ListActions(MapList l)
+        {
+            var items = new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Rename", () => RenameBox.Show("Rename map list", l.Name, s => { l.Name = s; MapLists.Save(l, lists); if (l == cur) MapLists.LastList = s; left.Refresh(); UpdateHeader(); FocusList(l); })),
+                new KeyValuePair<string, Action>("Duplicate", () =>
+                {
+                    var c = l.Clone(); c.File = null; c.Name = l.Name + " copy";
+                    lists.Add(c); MapLists.Save(c, lists); left.SetCount(lists.Count); ShowList(c); FocusList(c);
+                }),
+                new KeyValuePair<string, Action>("Delete " + l.Name, () => ActionMenu.Show("Delete " + l.Name + "?", new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Keep it", () => FocusList(l)),
+                    new KeyValuePair<string, Action>("Delete for good", () => DeleteList(l)),
+                })),
+            };
+            ActionMenu.Show(l.Name, items);
+        }
+
+        void DeleteList(MapList l)
+        {
+            int i = lists.IndexOf(l);
+            MapLists.Delete(l);
+            lists.Remove(l);
+            Toast.Show("Deleted " + l.Name);
+            if (lists.Count == 0) MakeList();
+            left.SetCount(lists.Count);
+            var next = lists[Mathf.Clamp(i, 0, lists.Count - 1)];
+            ShowList(next);
+            FocusList(next);
+        }
+
+        void FocusList(MapList l)
+        {
+            int i = lists.IndexOf(l);
+            var r = left.Row(i);
+            if (r != null) { MenuNav.RequestFocus(r); Kit.ScrollTo(left.Scroll, (RectTransform)r.transform); }
+        }
+
+        // ---------- input ----------
+        public override bool OnTab(int dir) { Close(); return true; }   // MATCH is the game's own screen until v0.26
+
+        public override bool OnPrimary()
+        {
+            if (cur == null || cur.Entries.Count == 0) { Toast.Show("Add some maps first"); return true; }
+            MapLists.Start(cur);
+            return true;
+        }
+
+        public override bool OnBack()
+        {
+            if (grabbed >= 0) { Drop(); return true; }
+            Close();
+            if (MapLists.MenuButton != null) MenuNav.RequestFocus(MapLists.MenuButton);
+            return true;
+        }
+
+        public override bool OnDirection(Vector2 d)
+        {
+            if (grabbed < 0 || d.y == 0f) return grabbed >= 0;   // while moving, left/right do nothing
+            Move(grabbed, grabbed + (d.y > 0 ? -1 : 1));
+            return true;
+        }
+
+        public override bool OnInput(Gamepad pad, GameObject focus)
+        {
+            int i = right.IndexOf(focus);
+            int li = left.IndexOf(focus);
+            if (grabbed >= 0)
+            {
+                if (pad.Pressed(Btn.A) || pad.Pressed(Btn.Y)) { Drop(); return true; }
+                return false;
+            }
+            if (pad.Pressed(Btn.Y) && undoEntry != null && Time.unscaledTime < undoUntil) { Undo(); return false; }
+            if (i >= 0)
+            {
+                if (pad.Pressed(Btn.X)) Remove(i);
+                else if (pad.Pressed(Btn.Y)) Grab(i);
+                else if (pad.Pressed(Btn.Back)) EntryActions(i);
+            }
+            else if (li >= 0 && pad.Pressed(Btn.Back)) ListActions(lists[li]);
+            return false;
+        }
+
+        public override void Tick()
+        {
+            // Map thumbnails load a few per frame.
+            for (int n = 0; n < 4 && thumbs.Count > 0; n++)
+            {
+                var kv = thumbs.Dequeue();
+                if (kv.Key == null) continue;
+                var m = Lookup.Map(kv.Value);
+                try { Kit.SetPicture(kv.Key, m != null ? m.GetOrLoadImage() : null); } catch { }
+            }
+            // Highlighting a saved list previews it.
+            int li = left.IndexOf(MenuNav.CurrentFocus);
+            if (li >= 0 && lists[li] != cur) ShowList(lists[li]);
+            if (undoEntry != null && Time.unscaledTime > undoUntil) undoEntry = null;
+
+            // Keyboard: Delete removes, Ctrl+Up/Down moves.
+            int i = right.IndexOf(MenuNav.CurrentFocus);
+            if (i >= 0)
+            {
+                bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+                if (Input.GetKeyDown(KeyCode.Delete)) Remove(i);
+                else if (ctrl && Input.GetKeyDown(KeyCode.UpArrow)) Move(i, i - 1);
+                else if (ctrl && Input.GetKeyDown(KeyCode.DownArrow)) Move(i, i + 1);
+                else if (ctrl && Input.GetKeyDown(KeyCode.Z)) Undo();
+            }
+        }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            int i = right.IndexOf(focus);
+            if (grabbed >= 0)
+            {
+                p.Add(new KeyValuePair<string, string>("DUp DDown", "Move"));
+                p.Add(new KeyValuePair<string, string>("A", "Drop"));
+                return;
+            }
+            if (i >= 0)
+            {
+                p.Add(new KeyValuePair<string, string>("A", "Game mode"));
+                p.Add(new KeyValuePair<string, string>("X", "Remove"));
+                p.Add(new KeyValuePair<string, string>("Y", undoEntry != null ? "Undo" : "Move"));
+                p.Add(new KeyValuePair<string, string>("View", "More"));
+            }
+            else if (left.IndexOf(focus) >= 0)
+            {
+                p.Add(new KeyValuePair<string, string>("A", "Open"));
+                p.Add(new KeyValuePair<string, string>("View", "Rename · Delete"));
+            }
+            else p.Add(new KeyValuePair<string, string>("A", "Select"));
+            if (undoEntry != null && i < 0) p.Add(new KeyValuePair<string, string>("Y", "Undo"));
+            p.Add(new KeyValuePair<string, string>("Start", "Start list"));
+            p.Add(new KeyValuePair<string, string>("B", "Back"));
+        }
+    }
+}

@@ -1,0 +1,475 @@
+// Reloaded UI kit: shared building blocks for the rebuilt menus (Instant Action hub, Map Lists, pickers).
+// - KitScreen: a full-screen (or modal) uGUI screen with the standard header, tab bar, body and footer
+//   (context prompts on the left, actions on the right). Screens stack; B / Esc closes the top one and
+//   focus returns to whatever opened it.
+// - KitList: a scroll list whose rows are kept and re-bound instead of destroyed, so focus and scroll
+//   position survive edits.
+// - Small helpers for text, images, buttons, cards and grids in one consistent style.
+// MenuNav routes controller input to Kit.Top (back, tabs, start, directions, contextual buttons).
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    internal abstract class KitScreen
+    {
+        public GameObject Root;
+        public Canvas Canvas;
+        public RectTransform Body, Header;
+        public Text TitleText, SubText;
+        public RectTransform TabRow, PromptRow, ActionRow;
+        internal GameObject returnFocus;
+        string promptSig = "";
+
+        public bool IsOpen => Root != null && Root.activeSelf;
+        protected virtual bool Modal => false;        // dims what's behind instead of covering it
+        protected virtual bool HasFooter => true;
+
+        protected abstract void Build();
+        public virtual bool OnBack() { Close(); return true; }
+        public virtual bool OnTab(int dir) => false;
+        public virtual bool OnPrimary() => false;
+        public virtual bool OnDirection(Vector2 d) => false;
+        // Contextual buttons (X, Y, View, R3...). Return true when A or B were used, so MenuNav skips them.
+        public virtual bool OnInput(Gamepad pad, GameObject focus) => false;
+        public virtual void Prompts(List<KeyValuePair<string, string>> p, GameObject focus) { }
+        public virtual void Tick() { }
+        public virtual void OnShown() { }
+        public virtual void OnHidden() { }
+
+        public void Open() => Kit.Push(this);
+        public void Close() => Kit.Pop(this);
+
+        internal void Create()
+        {
+            Root = Kit.MakeCanvas("RF " + GetType().Name, 20);
+            Canvas = Root.GetComponent<Canvas>();
+            var bg = Kit.Child("Backdrop", Root.transform);
+            Kit.Fill(bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Img(bg, Modal ? new Color(0.02f, 0.025f, 0.03f, 0.82f) : Kit.Bg, false).raycastTarget = true;
+            if (!Modal)
+            {
+                Header = (RectTransform)Kit.Child("Header", Root.transform).transform;
+                Kit.Fill(Header.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(64, -150), new Vector2(-64, -40));
+                TitleText = Kit.Txt(Kit.Place(Kit.Child("Title", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(0, -64), new Vector2(0, 0)),
+                    "", 48, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+                SubText = Kit.Txt(Kit.Place(Kit.Child("Subtitle", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(2, -104), new Vector2(0, -70)),
+                    "", 20, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft);
+                var tabs = Kit.Child("Tabs", Header);
+                Kit.Fill(tabs, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-1100, -64), new Vector2(0, -6));
+                var hl = tabs.AddComponent<HorizontalLayoutGroup>();
+                hl.childAlignment = TextAnchor.MiddleRight; hl.spacing = 6; hl.childControlWidth = true; hl.childControlHeight = true;
+                hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
+                TabRow = (RectTransform)tabs.transform;
+                Body = (RectTransform)Kit.Child("Body", Root.transform).transform;
+                Kit.Fill(Body.gameObject, Vector2.zero, Vector2.one, new Vector2(64, HasFooter ? 132 : 48), new Vector2(-64, -168));
+            }
+            else
+            {
+                Body = (RectTransform)Kit.Child("Body", Root.transform).transform;
+                Kit.Fill(Body.gameObject, Vector2.zero, Vector2.one, new Vector2(64, HasFooter ? 132 : 48), new Vector2(-64, -48));
+            }
+            if (HasFooter)
+            {
+                var line = Kit.Child("Footer Line", Root.transform);
+                Kit.Fill(line, new Vector2(0, 0), new Vector2(1, 0), new Vector2(64, 114), new Vector2(-64, 116));
+                Kit.Img(line, new Color(1, 1, 1, 0.08f), false);
+                var pr = Kit.Child("Prompts", Root.transform);
+                Kit.Fill(pr, new Vector2(0, 0), new Vector2(1, 0), new Vector2(64, 36), new Vector2(-760, 84));
+                var phl = pr.AddComponent<HorizontalLayoutGroup>();
+                phl.childAlignment = TextAnchor.MiddleLeft; phl.spacing = 26; phl.childControlWidth = true; phl.childControlHeight = true;
+                phl.childForceExpandWidth = false; phl.childForceExpandHeight = false;
+                PromptRow = (RectTransform)pr.transform;
+                var ar = Kit.Child("Actions", Root.transform);
+                Kit.Fill(ar, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-740, 30), new Vector2(-64, 94));
+                var ahl = ar.AddComponent<HorizontalLayoutGroup>();
+                ahl.childAlignment = TextAnchor.MiddleRight; ahl.spacing = 14; ahl.childControlWidth = true; ahl.childControlHeight = true;
+                ahl.childForceExpandWidth = false; ahl.childForceExpandHeight = true;
+                ActionRow = (RectTransform)ar.transform;
+            }
+            Build();
+        }
+
+        // Rebuilds the footer prompts when they change.
+        internal void UpdatePrompts()
+        {
+            if (PromptRow == null) return;
+            var list = new List<KeyValuePair<string, string>>();
+            Prompts(list, MenuNav.CurrentFocus);
+            bool pad = Plugin.Pad != null && Plugin.Pad.Connected;
+            string sig = (pad ? Glyphs.Family : "kb") + "|" + string.Join(";", list.Select(k => k.Key + "=" + k.Value).ToArray());
+            if (sig == promptSig) return;
+            promptSig = sig;
+            Kit.Clear(PromptRow);
+            foreach (var kv in list) Kit.Prompt(PromptRow, kv.Key, kv.Value, pad);
+        }
+    }
+
+    internal static class Kit
+    {
+        public static readonly Color Accent = new Color(0.98f, 0.62f, 0.13f);
+        public static readonly Color Bg = new Color(0.059f, 0.071f, 0.09f, 1f);
+        public static readonly Color Card = new Color(0.10f, 0.114f, 0.141f, 1f);
+        public static readonly Color CardHi = new Color(0.15f, 0.165f, 0.20f, 1f);
+        public static readonly Color Muted = new Color(0.66f, 0.68f, 0.72f);
+        public static readonly Color Dim = new Color(0.56f, 0.59f, 0.64f);
+        public static readonly Color Dark = new Color(0.07f, 0.075f, 0.09f);
+        public static readonly Color Grab = new Color(0.20f, 0.55f, 0.32f, 1f);
+
+        static readonly List<KitScreen> stack = new List<KitScreen>();
+        static Font font;
+
+        public static KitScreen Top { get { for (int i = stack.Count - 1; i >= 0; i--) if (stack[i].IsOpen) return stack[i]; return null; } }
+        public static bool AnyOpen => Top != null;
+
+        public static void Push(KitScreen s)
+        {
+            if (s.Root == null) s.Create();
+            stack.Remove(s);
+            s.returnFocus = MenuNav.CurrentFocus;
+            stack.Add(s);
+            s.Canvas.sortingOrder = 20 + stack.Count * 2;
+            s.Root.SetActive(true);
+            s.OnShown();
+            s.UpdatePrompts();
+        }
+
+        public static void Pop(KitScreen s)
+        {
+            int i = stack.IndexOf(s);
+            if (i < 0) { if (s.Root != null) s.Root.SetActive(false); return; }
+            // Close it and anything opened from it.
+            for (int j = stack.Count - 1; j >= i; j--)
+            {
+                var x = stack[j];
+                stack.RemoveAt(j);
+                if (x.Root != null) x.Root.SetActive(false);
+                x.OnHidden();
+            }
+            if (s.returnFocus != null && s.returnFocus.activeInHierarchy) MenuNav.RequestFocus(s.returnFocus);
+        }
+
+        public static void CloseAll() { while (stack.Count > 0) Pop(stack[0]); }
+
+        // Every frame (from Plugin.Update): screen ticks, keyboard shortcuts, prompts.
+        public static void Tick()
+        {
+            var top = Top;
+            if (top == null) return;
+            foreach (var s in stack.ToArray()) if (s.IsOpen) { try { s.Tick(); } catch (Exception e) { Plugin.Log.LogWarning("Kit " + s.GetType().Name + ": " + e); } }
+            top = Top;
+            if (top == null) return;
+            bool typing = EventSystem.current != null && EventSystem.current.currentSelectedGameObject != null
+                && EventSystem.current.currentSelectedGameObject.GetComponent<InputField>() is InputField f && f.isFocused;
+            if (!typing)
+            {
+                if (Input.GetKeyDown(KeyCode.Escape)) top.OnBack();
+                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) top.OnPrimary();
+                else if (Input.GetKeyDown(KeyCode.Tab)) top.OnTab(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? -1 : 1);
+            }
+            top = Top;
+            if (top != null) top.UpdatePrompts();
+        }
+
+        // ---------- construction helpers ----------
+        public static Font Font
+        {
+            get
+            {
+                if (font != null) return font;
+                foreach (var x in Resources.FindObjectsOfTypeAll<Text>()) if (x != null && x.font != null && x.font.name.Contains("Roboto")) { font = x.font; break; }
+                if (font == null) foreach (var x in Resources.FindObjectsOfTypeAll<Text>()) if (x != null && x.font != null) { font = x.font; break; }
+                if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
+                return font;
+            }
+        }
+
+        public static GameObject MakeCanvas(string name, int sort)
+        {
+            var root = new GameObject(name, typeof(RectTransform));
+            UnityEngine.Object.DontDestroyOnLoad(root);
+            var cv = root.AddComponent<Canvas>();
+            cv.renderMode = RenderMode.ScreenSpaceOverlay; cv.sortingOrder = sort;
+            var sc = root.AddComponent<CanvasScaler>();
+            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 1f;
+            root.AddComponent<GraphicRaycaster>();
+            return root;
+        }
+
+        public static GameObject Child(string name, Transform parent)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            return go;
+        }
+        public static void Fill(GameObject go, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax)
+        {
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = new Vector2(0.5f, 0.5f); rt.offsetMin = offMin; rt.offsetMax = offMax;
+        }
+        public static GameObject Place(GameObject go, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax) { Fill(go, aMin, aMax, offMin, offMax); return go; }
+        public static Image Img(GameObject go, Color c, bool rounded)
+        {
+            var i = go.AddComponent<Image>();
+            if (rounded) { i.sprite = Skin.Round(); i.type = Image.Type.Sliced; }
+            i.color = c; i.raycastTarget = false;
+            return i;
+        }
+        public static Text Txt(GameObject go, string s, int size, FontStyle style, Color c, TextAnchor a)
+        {
+            var t = go.AddComponent<Text>();
+            t.font = Font; t.text = s; t.fontSize = size; t.fontStyle = style; t.color = c; t.alignment = a;
+            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
+            return t;
+        }
+        public static Text Label(Transform parent, string s, int size, FontStyle style, Color c, TextAnchor a, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax)
+            => Txt(Place(Child("Text", parent), aMin, aMax, offMin, offMax), s, size, style, c, a);
+        public static void Clear(Transform t)
+        {
+            for (int i = t.childCount - 1; i >= 0; i--) { var c = t.GetChild(i).gameObject; c.SetActive(false); UnityEngine.Object.Destroy(c); }
+        }
+
+        static ColorBlock Colors(Selectable b)
+        {
+            var cb = b.colors;
+            cb.normalColor = Color.white; cb.highlightedColor = new Color(1.35f, 1.35f, 1.35f, 1f); cb.selectedColor = Color.white;
+            cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f); cb.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.5f); cb.colorMultiplier = 1.6f;
+            return cb;
+        }
+
+        public enum Style { Primary, Secondary, Danger, Ghost }
+
+        // A footer/action button. Returns the Button; its label is the child Text.
+        public static Button Button(Transform parent, string label, Style style, Action click, float minWidth = 220f)
+        {
+            var go = Child("RF " + label, parent);
+            var le = go.AddComponent<LayoutElement>(); le.minHeight = 60;
+            Color bg = style == Style.Primary ? Accent : style == Style.Danger ? new Color(0.62f, 0.2f, 0.2f, 1f) : style == Style.Ghost ? new Color(1, 1, 1, 0.03f) : new Color(0.17f, 0.19f, 0.23f, 1f);
+            var img = Img(go, bg, true); img.raycastTarget = true;
+            var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
+            if (click != null) b.onClick.AddListener(() => click());
+            var t = Label(go.transform, label, 21, FontStyle.Bold, style == Style.Primary ? Dark : Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
+            le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56);
+            return b;
+        }
+
+        // A selectable card/row background (button with no built-in label).
+        public static Button MakeCard(GameObject go, Color c)
+        {
+            var img = Img(go, c, true); img.raycastTarget = true;
+            var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
+            var nav = b.navigation; nav.mode = Navigation.Mode.None; b.navigation = nav;
+            return b;
+        }
+
+        // A header tab. selected draws the accent underline (named like the game's so shared tab logic can read it).
+        public static void Tab(RectTransform row, string label, bool selected, Action click)
+        {
+            var go = Child("RF Tab " + label, row);
+            var le = go.AddComponent<LayoutElement>();
+            var img = Img(go, new Color(1, 1, 1, selected ? 0.07f : 0.0f), true); img.raycastTarget = true;
+            var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
+            if (click != null) b.onClick.AddListener(() => click());
+            var t = Label(go.transform, label, 22, FontStyle.Bold, selected ? Color.white : Dim, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
+            le.preferredWidth = t.preferredWidth + 48;
+            var u = Child("Selection Panel", go.transform);
+            Fill(u, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));
+            Img(u, Accent, false).enabled = selected;
+        }
+
+        public static void Glyph(RectTransform row, string key)
+        {
+            var go = Child("Glyph " + key, row);
+            var le = go.AddComponent<LayoutElement>();
+            var tex = Glyphs.Get(key);
+            if (tex != null)
+            {
+                var img = go.AddComponent<Image>(); img.sprite = Sprite(tex); img.preserveAspect = true; img.raycastTarget = false;
+                le.preferredHeight = 34; le.preferredWidth = 34f * tex.width / Mathf.Max(1f, tex.height);
+            }
+            else
+            {
+                Img(go, new Color(1, 1, 1, 0.12f), true);
+                var t = Label(go.transform, key, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(8, 0), new Vector2(-8, 0));
+                le.preferredHeight = 30; le.preferredWidth = t.preferredWidth + 18;
+            }
+        }
+
+        static readonly Dictionary<string, string> KeyboardNames = new Dictionary<string, string>
+        {
+            { "A", "Click" }, { "B", "Esc" }, { "X", "Del" }, { "Y", "Ctrl+↑↓" }, { "View", "Right-click" }, { "Start", "Enter" },
+            { "LB", "Tab" }, { "RB", "" }, { "DUp", "↑" }, { "DDown", "↓" }, { "R3", "Right-click" }, { "DLR", "← →" }, { "RS", "Wheel" },
+        };
+
+        public static void Prompt(RectTransform row, string keys, string label, bool pad)
+        {
+            var go = Child("Prompt", row);
+            var hl = go.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 6; hl.childAlignment = TextAnchor.MiddleLeft; hl.childControlWidth = true; hl.childControlHeight = true;
+            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
+            var rt = (RectTransform)go.transform;
+            foreach (var k in keys.Split(' '))
+            {
+                if (pad) Glyph(rt, k);
+                else if (KeyboardNames.TryGetValue(k, out var n)) { if (n.Length > 0) KeyPill(rt, n); }
+                else KeyPill(rt, k);
+            }
+            var t = Txt(Child("Label", go.transform), label, 19, FontStyle.Normal, new Color(0.85f, 0.87f, 0.9f), TextAnchor.MiddleLeft);
+            var le = t.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = t.preferredWidth; le.preferredHeight = 34;
+        }
+
+        static void KeyPill(RectTransform row, string s)
+        {
+            var go = Child("Key", row);
+            Img(go, new Color(1, 1, 1, 0.12f), true);
+            var t = Label(go.transform, s, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(8, 0), new Vector2(-8, 0));
+            var le = go.AddComponent<LayoutElement>(); le.preferredHeight = 30; le.preferredWidth = t.preferredWidth + 18;
+        }
+
+        static readonly Dictionary<Texture2D, Sprite> sprites = new Dictionary<Texture2D, Sprite>();
+        public static Sprite Sprite(Texture2D t)
+        {
+            if (t == null) return null;
+            if (!sprites.TryGetValue(t, out var s) || s == null) sprites[t] = s = UnityEngine.Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f));
+            return s;
+        }
+
+        // A vertical scroll area. Returns its content (top-anchored, grows downward).
+        public static RectTransform VScroll(Transform parent, string name, out ScrollRect sr)
+        {
+            var panel = Child(name, parent);
+            var vp = Child("Viewport", panel.transform);
+            Fill(vp, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            vp.AddComponent<RectMask2D>();
+            Img(vp, new Color(0, 0, 0, 0.001f), false).raycastTarget = true;
+            var content = Child("Content", vp.transform);
+            var rt = (RectTransform)content.transform;
+            rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 1);
+            rt.anchoredPosition = Vector2.zero; rt.sizeDelta = Vector2.zero;
+            content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            sr = panel.AddComponent<ScrollRect>();
+            sr.viewport = (RectTransform)vp.transform; sr.content = rt; sr.horizontal = false;
+            sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40f;
+            return rt;
+        }
+
+        public static VerticalLayoutGroup VLayout(RectTransform content, float spacing, int pad = 4)
+        {
+            var vl = content.gameObject.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = spacing; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false; vl.childForceExpandWidth = true;
+            vl.padding = new RectOffset(pad, pad, pad, pad);
+            return vl;
+        }
+
+        public static GridLayoutGroup Grid(RectTransform content, Vector2 cell, float spacing)
+        {
+            var gl = content.gameObject.AddComponent<GridLayoutGroup>();
+            gl.cellSize = cell; gl.spacing = new Vector2(spacing, spacing); gl.padding = new RectOffset(4, 4, 4, 4);
+            return gl;
+        }
+
+        // A map preview image area that fills its parent, cropping to keep the aspect.
+        public static Image Picture(Transform parent, Vector2 offMin, Vector2 offMax, Vector2 aMin, Vector2 aMax)
+        {
+            var box = Child("Picture", parent);
+            Fill(box, aMin, aMax, offMin, offMax);
+            box.AddComponent<RectMask2D>();
+            Img(box, new Color(1, 1, 1, 0.04f), false);
+            var pic = Child("Pic", box.transform);
+            Fill(pic, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var img = pic.AddComponent<Image>(); img.color = new Color(1, 1, 1, 0f); img.raycastTarget = false;
+            var fit = pic.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent; fit.aspectRatio = 16f / 9f;
+            return img;
+        }
+        public static void SetPicture(Image img, Sprite s)
+        {
+            if (img == null) return;
+            img.sprite = s; img.color = s != null ? Color.white : new Color(1, 1, 1, 0f);
+            var fit = img.GetComponent<AspectRatioFitter>();
+            if (fit != null && s != null && s.rect.height > 0) fit.aspectRatio = s.rect.width / s.rect.height;
+        }
+
+        // Scrolls a list so the child is visible (also used after re-binding rows).
+        public static void ScrollTo(ScrollRect sr, RectTransform child)
+        {
+            if (sr == null || child == null) return;
+            Canvas.ForceUpdateCanvases();
+            var content = sr.content; var vp = sr.viewport;
+            float ch = content.rect.height, vh = vp.rect.height;
+            if (ch <= vh) return;
+            float top = -child.anchoredPosition.y - child.rect.height * (1 - child.pivot.y);
+            float bottom = top + child.rect.height;
+            float cur = content.anchoredPosition.y;
+            if (top < cur) cur = top - 8;
+            else if (bottom > cur + vh) cur = bottom - vh + 8;
+            content.anchoredPosition = new Vector2(content.anchoredPosition.x, Mathf.Clamp(cur, 0, ch - vh));
+        }
+    }
+
+    // Right-click on any element (mouse equivalent of the View/action button).
+    internal class KitRightClick : MonoBehaviour, IPointerClickHandler
+    {
+        public Action action;
+        public void OnPointerClick(PointerEventData d) { if (d.button == PointerEventData.InputButton.Right && action != null) action(); }
+    }
+
+    // A list whose rows persist: SetCount adds/hides rows and re-binds data, so the focused row object
+    // (and the scroll position) survive value changes, reorders and removals.
+    internal class KitList
+    {
+        public readonly ScrollRect Scroll;
+        public readonly RectTransform Content;
+        readonly Func<RectTransform, GameObject> create;
+        readonly Action<GameObject, int> bind;
+        readonly List<GameObject> rows = new List<GameObject>();
+        public int Count { get; private set; }
+        public GameObject Trailer;   // optional row kept after the data rows ("+ Add maps")
+        public GameObject Leader;    // optional row kept before them ("+ New map list")
+
+        public KitList(Transform parent, string name, float spacing, Func<RectTransform, GameObject> create, Action<GameObject, int> bind)
+        {
+            Content = Kit.VScroll(parent, name, out Scroll);
+            Kit.VLayout(Content, spacing);
+            this.create = create; this.bind = bind;
+        }
+        public RectTransform Rect => (RectTransform)Scroll.transform;
+
+        public void SetCount(int n)
+        {
+            while (rows.Count < n) { var r = create(Content); rows.Add(r); }
+            Count = n;
+            for (int i = 0; i < rows.Count; i++)
+            {
+                bool on = i < n;
+                if (rows[i].activeSelf != on) rows[i].SetActive(on);
+                if (on) bind(rows[i], i);
+            }
+            int at = 0;
+            if (Leader != null) Leader.transform.SetSiblingIndex(at++);
+            foreach (var r in rows) r.transform.SetSiblingIndex(at++);
+            if (Trailer != null) Trailer.transform.SetAsLastSibling();
+        }
+        public void Refresh() => SetCount(Count);
+        public GameObject Row(int i) => i >= 0 && i < Count ? rows[i] : null;
+        public int IndexOf(GameObject go)
+        {
+            for (var t = go != null ? go.transform : null; t != null; t = t.parent)
+            {
+                int i = rows.IndexOf(t.gameObject);
+                if (i >= 0) return i < Count ? i : -1;
+            }
+            return -1;
+        }
+        public void Focus(int i)
+        {
+            var r = Row(i);
+            if (r == null) return;
+            MenuNav.RequestFocus(r);
+            Kit.ScrollTo(Scroll, (RectTransform)r.transform);
+        }
+    }
+}

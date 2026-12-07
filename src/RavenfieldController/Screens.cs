@@ -266,7 +266,7 @@ namespace RavenfieldController
                 string mode = p != null && p.gameMode != null ? p.gameMode.name : "";
                 string map = GameManager.instance != null && GameManager.instance.lastMapEntry != null
                     ? Path.GetFileNameWithoutExtension(GameManager.instance.lastMapEntry.sceneName) : "";
-                string pl = Playlists.Running ? "  ·  " + Playlists.Status() : "";
+                string pl = MapLists.Running ? "  ·  " + MapLists.Status() : "";
                 if (mode.Length > 0 && map.Length > 0) return (mode + "  ·  " + map).ToUpperInvariant() + pl;
                 return (mode + map).ToUpperInvariant() + pl;
             }

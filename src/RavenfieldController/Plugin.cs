@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.24.0";
+        public const string Version = "0.25.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -151,7 +151,7 @@ namespace RavenfieldController
             UiDump.Bind(Config);
             Skin.Bind(Config);
             Reloaded.Bind(Config);
-            Playlists.Bind(Config);
+            MapLists.Bind(Config);
             WeaponPicker.Bind(Config);
             settingsUi = new SettingsUi(Config);
             Pad = new Gamepad(Logger);
@@ -161,7 +161,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
-            Playlists.Patch(harmony);
+            MapLists.Patch(harmony);
             Logger.LogInfo("Ravenfield Controller " + Version + " loaded");
         }
 
@@ -176,7 +176,8 @@ namespace RavenfieldController
                 Extras.EnsurePauseButton(() => settingsUi.Open());
                 Screens.Tick();
                 Reloaded.Tick();
-                try { Playlists.Tick(); } catch (Exception e) { Logger.LogWarning("Playlists: " + e); }
+                try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
+                Kit.Tick();
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 if (settingsUi.IsOpen) settingsUi.Update(Pad);
                 else

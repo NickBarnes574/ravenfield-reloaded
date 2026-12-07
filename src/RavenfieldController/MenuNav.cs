@@ -47,16 +47,17 @@ namespace RavenfieldController
                 return;
             }
 
+            // A requested focus wins (and suppresses the fallback pick while its layout settles).
+            if (pendingFocus != null)
+            {
+                if (Time.unscaledTime > pendingUntil || !pendingFocus) pendingFocus = null;
+                else if (IsUsable(pendingFocus)) { SetFocus(pendingFocus); ScrollIntoView(pendingFocus); pendingFocus = null; }
+            }
             if (Time.unscaledTime >= validateAt || focus == null)
             {
                 validateAt = Time.unscaledTime + 0.25f;
                 modal = ModalRoot();
-                if (!IsUsable(focus)) SetFocus(PickDefault());
-            }
-            if (pendingFocus != null)
-            {
-                if (Time.unscaledTime > pendingUntil) pendingFocus = null;
-                else if (IsUsable(pendingFocus)) { SetFocus(pendingFocus); ScrollIntoView(pendingFocus); pendingFocus = null; }
+                if (!IsUsable(focus) && pendingFocus == null) SetFocus(PickDefault());
             }
             if (Time.unscaledTime >= hintAt)
             {
@@ -106,11 +107,13 @@ namespace RavenfieldController
                 return;
             }
 
+            if (fire && Kit.AnyOpen && Kit.Top.OnDirection(dir)) fire = false;
             if (fire) Move(dir);
 
             if (pad.Pressed(Btn.LB)) SwitchTab(-1);
             if (pad.Pressed(Btn.RB)) SwitchTab(1);
-            if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
+            if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.OnPrimary();
+            else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
 
             if (Screens.DeployActive)
             {
@@ -118,12 +121,14 @@ namespace RavenfieldController
                 if (jump != null) { SetFocus(jump); ScrollIntoView(jump); }
             }
 
-            if (pad.Pressed(Btn.A) && focus != null)
+            bool consumed = Kit.AnyOpen && Kit.Top.OnInput(pad, focus);
+            if (!consumed && pad.Pressed(Btn.A) && focus != null)
             {
                 if (valueField) editing = true;
                 else if (!IsTextField(focus)) Click(focus);
+                else if (focus.GetComponent<InputField>() is InputField inf) inf.ActivateInputField();
             }
-            if (pad.Pressed(Btn.B)) Back();
+            if (!consumed && pad.Pressed(Btn.B)) Back();
 
             // Right stick scrolls whatever list the highlight is in (or under the screen centre).
             if (Mathf.Abs(pad.RightStick.y) > 0.05f && Mathf.Abs(pad.RightStick.y) >= Mathf.Abs(pad.RightStick.x)) Scroll(pad.RightStick.y * 1500f * dt);
@@ -303,8 +308,8 @@ namespace RavenfieldController
                 if (s is Dropdown d && d.isActiveAndEnabled && d.transform.Find("Dropdown List") != null) { d.Hide(); return; }
                 if (s is TMP_Dropdown td && td.isActiveAndEnabled && td.IsExpanded) { td.Hide(); return; }
             }
+            if (Kit.AnyOpen) { Kit.Top.OnBack(); return; }
             if (WeaponPicker.Active) { WeaponPicker.Cancel(); return; }
-            if (Playlists.Open) { Playlists.Close(); return; }
             if (LoadoutUi.instance != null && LoadoutUi.IsOpen())
                 foreach (var w in new[] { LoadoutUi.instance.primaryWeaponSelection, LoadoutUi.instance.secondaryWeaponSelection, LoadoutUi.instance.gearWeaponSelection })
                     if (w != null && w.gameObject.activeInHierarchy) { LoadoutUi.instance.CancelWeaponSelection(); return; }
@@ -466,7 +471,7 @@ namespace RavenfieldController
         void SwitchTab(int dir)
         {
             if (WeaponPicker.Active) { WeaponPicker.CycleTab(dir); validateAt = 0f; return; }
-            if (Playlists.Open) { Playlists.CycleTab(dir); validateAt = 0f; return; }
+            if (Kit.AnyOpen) { Kit.Top.OnTab(dir); validateAt = 0f; return; }
             if (Options.instance != null && Options.IsOpen())
             {
                 var canvases = (Canvas[])AccessTools.Field(typeof(Options), "tabCanvases").GetValue(Options.instance);
@@ -655,7 +660,7 @@ namespace RavenfieldController
         // Controller prompts along the bottom of every game menu.
         void DrawHintBar()
         {
-            if (focus == null || Reloaded.SplashShowing || Plugin.Pad == null || !Plugin.Pad.Connected || !Skin.Enabled || !Skin.ShowMenuHints) return;
+            if (focus == null || Kit.AnyOpen || Reloaded.SplashShowing || Plugin.Pad == null || !Plugin.Pad.Connected || !Skin.Enabled || !Skin.ShowMenuHints) return;
             if (MainMenuPage(out _, out int page) && page == 0) return;
             var items = new List<KeyValuePair<string, string>>();
             bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
@@ -675,14 +680,6 @@ namespace RavenfieldController
                     items.Add(new KeyValuePair<string, string>("LB RB", "Category"));
                     items.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
                     items.Add(new KeyValuePair<string, string>("R3", "Favorite"));
-                    items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
-                    SettingsUi.HintBar(items);
-                    return;
-                }
-                if (Playlists.Open)
-                {
-                    items.Add(new KeyValuePair<string, string>("LB RB", "Map filter"));
-                    items.Add(new KeyValuePair<string, string>("Start", "Start playlist"));
                     items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
                     SettingsUi.HintBar(items);
                     return;
