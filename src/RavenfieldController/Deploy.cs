@@ -20,7 +20,7 @@ namespace RavenfieldController
             deployLayout.SettingChanged += (s, e) => RestoreAll();
         }
 
-        class SpawnRow { public SpawnPoint sp; public Button btn; public Image bg, badge; public Text letter, name, info; }
+        class SpawnRow { public SpawnPoint sp; public Button btn; public Image bg, badge, stripe; public Text letter, name, info; }
         static readonly List<SpawnRow> rows = new List<SpawnRow>();
         static readonly Dictionary<SpawnPoint, string> letters = new Dictionary<SpawnPoint, string>();
         static readonly Dictionary<SpawnPoint, Text> markerLetters = new Dictionary<SpawnPoint, Text>();
@@ -143,7 +143,8 @@ namespace RavenfieldController
             sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 30f;
 
             // Deploy bar: which spawn you'll deploy at.
-            var deploy = lo.deployButton != null ? lo.deployButton.transform : null;
+            // (LoadoutUi.deployButton is the DEPLOYMENT tab; the real button is "Deploy Button".)
+            var deploy = FindDeep(cv.transform, "Deploy Button");
             if (deploy != null)
             {
                 var dt = Make("RF Deploy Target", deploy);
@@ -189,7 +190,8 @@ namespace RavenfieldController
             foreach (var r in rows)
             {
                 bool on = r.sp == sel;
-                r.bg.color = on ? new Color(Skin.Accent.r, Skin.Accent.g, Skin.Accent.b, 0.30f) : new Color(1, 1, 1, r.btn.interactable ? 0.06f : 0.025f);
+                r.bg.color = new Color(1, 1, 1, on ? 0.13f : r.btn.interactable ? 0.06f : 0.025f);
+                if (r.stripe.enabled != on) r.stripe.enabled = on;
                 r.name.color = on ? Skin.Accent : (r.btn.interactable ? Color.white : new Color(1, 1, 1, 0.45f));
             }
             if (ring != null)
@@ -260,6 +262,9 @@ namespace RavenfieldController
                 var target = sp;
                 btn.onClick.AddListener(() => { if (MinimapUi.instance != null && MinimapUi.instance.playerCanSelectSpawnPoint && target.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(target); });
 
+                var stripeGo = Make("Stripe", go.transform, false);
+                Place(stripeGo, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(5, -14));
+                var stripe = AddImage(stripeGo, Skin.Accent, true); stripe.enabled = false;
                 var badgeGo = Make("Badge", go.transform, false);
                 Place(badgeGo, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(40, 40));
                 var badge = AddImage(badgeGo, ColorScheme.TeamColor(sp.owner), false); badge.sprite = Skin.Knob();
@@ -274,7 +279,7 @@ namespace RavenfieldController
                 var infoGo = Make("Info", go.transform, false);
                 Stretch((RectTransform)infoGo.transform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(66, 6), new Vector2(-10, 0));
                 var info = AddText(infoGo, deployFont, "", 15, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
-                rows.Add(new SpawnRow { sp = sp, btn = btn, bg = bg, badge = badge, letter = letter, name = name, info = info });
+                rows.Add(new SpawnRow { sp = sp, btn = btn, bg = bg, badge = badge, stripe = stripe, letter = letter, name = name, info = info });
 
                 // Letter on the map marker too, slightly bigger marker.
                 var mb = dict[sp];
@@ -283,8 +288,8 @@ namespace RavenfieldController
                     mb.transform.localScale = new Vector3(1.4f, 1.4f, 1f);
                     if (!scaled.Contains(mb.transform)) scaled.Add(mb.transform);
                     var ml = Make("RF Letter", mb.transform);
-                    Place(ml, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 17), new Vector2(30, 20));
-                    var mt = AddText(ml, deployFont, letters[sp], 14, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                    Place(ml, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 19), new Vector2(30, 22));
+                    var mt = AddText(ml, deployFont, letters[sp], 17, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
                     ml.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
                     markerLetters[sp] = mt;
                 }
