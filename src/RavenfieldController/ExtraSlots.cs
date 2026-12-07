@@ -79,13 +79,37 @@ namespace RavenfieldController
             if (all == null) return null;
             if (v.Length > 0)
             {
-                var chosen = all.FirstOrDefault(x => x != null && x.prefab != null && x.name == v && Accepts(k, x));
+                // Same team rules as the game's own slots: a weapon your team can't use falls back to the default.
+                var chosen = all.FirstOrDefault(x => x != null && x.prefab != null && x.name == v && Accepts(k, x) && CanUse(x));
                 if (chosen != null) return chosen;
             }
-            var c = all.Where(x => x != null && !x.hidden && x.prefab != null && (k == Kind.Grenade ? IsGrenade(x) : IsBinoculars(x))).ToList();
+            var c = all.Where(x => x != null && !x.hidden && x.prefab != null && (k == Kind.Grenade ? IsGrenade(x) : IsBinoculars(x)) && CanUse(x)).ToList();
             if (k == Kind.Grenade)
                 return c.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("frag")) ?? c.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("grenade")) ?? c.FirstOrDefault();
             return c.FirstOrDefault();
+        }
+
+        // The game's own rule for what the player may carry (team weapon list, "player has all weapons").
+        static readonly MethodInfo canUse = AccessTools.Method(typeof(LoadoutUi), "CanUseWeaponEntry");
+        static bool CanUse(Entry e)
+        {
+            if (canUse == null || GameManager.instance == null) return true;
+            try { return (bool)canUse.Invoke(null, new object[] { e }); } catch { return true; }
+        }
+
+        // Diagnostics: the extra slots hold what the deploy screen shows.
+        public static void CheckSpawn(Actor a)
+        {
+            if (a.weapons.Length < Count) return;
+            for (int i = 0; i < 2; i++)
+            {
+                var k = i == 0 ? Kind.Grenade : Kind.Binoculars;
+                bool enabled = k == Kind.Grenade ? GrenadeOn : BinocularsOn;
+                var want = enabled ? EntryFor(k) : null;
+                var w = a.weapons[i == 0 ? GrenadeSlot : BinocularSlot];
+                var got = w != null ? w.weaponEntry : null;
+                if (want != got) LoadoutDiag.Mismatch(Title(k) + " slot: deploy screen shows " + LoadoutDiag.Name(want) + ", spawned " + LoadoutDiag.Name(got));
+            }
         }
 
         static void Save(Kind k, Entry e)
@@ -216,6 +240,7 @@ namespace RavenfieldController
             if (lo == null || lo.gearWeaponSelection == null) return;
             targetSlotField?.SetValue(lo, -1); // the game's WeaponSelected then changes none of its own slots
             pending = k;
+            LoadoutDiag.Log("open " + Title(k) + " picker, current " + LoadoutDiag.Name(EntryFor(k)));
             lo.gearWeaponSelection.Show(EntryFor(k));
             lo.SetLoadoutVisible(false);
             lo.SetMinimapVisible(false);
@@ -228,7 +253,8 @@ namespace RavenfieldController
         {
             if (pending == Kind.None) return;
             var k = pending; pending = Kind.None;
-            if (!Accepts(k, e)) { Toast.Show(k == Kind.Grenade ? "GRENADES ONLY" : "BINOCULARS ONLY"); return; }
+            if (!Accepts(k, e)) { LoadoutDiag.Log("refused " + LoadoutDiag.Name(e) + " for " + Title(k)); Toast.Show(k == Kind.Grenade ? "GRENADES ONLY" : "BINOCULARS ONLY"); return; }
+            LoadoutDiag.Log("picked " + LoadoutDiag.Name(e) + " for " + Title(k));
             Save(k, e);
             // Already deployed: swap the item in now (like the game does for its slots at a resupply crate).
             var a = LocalPlayer.actor;
@@ -240,7 +266,7 @@ namespace RavenfieldController
             }
         }
 
-        public static void Cancelled() { pending = Kind.None; }
+        public static void Cancelled() { if (pending != Kind.None) LoadoutDiag.Log("cancelled " + Title(pending) + " picker"); pending = Kind.None; }
 
         // Builds the two extra slot buttons next to the game's ones (deploy layout). Returns them in order.
         public static System.Collections.Generic.List<RectTransform> MakeButtons(RectTransform template, System.Collections.Generic.List<GameObject> created)
@@ -289,7 +315,7 @@ namespace RavenfieldController
                 var e = EntryFor(sb.kind);
                 if (sb.image != null)
                 {
-                    var spr = e != null ? e.uiSprite : LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;
+                    var spr = e != null ? WeaponPicker.SpriteOf(e) : LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;
                     if (sb.image.sprite != spr) sb.image.sprite = spr;
                     sb.image.enabled = spr != null;
                 }
@@ -307,10 +333,11 @@ namespace RavenfieldController
     {
         [HarmonyPatch(typeof(Actor), "SpawnLoadoutWeapons")]
         [HarmonyPostfix]
-        static void Spawned(Actor __instance)
+        static void Spawned(Actor __instance, WeaponManager.LoadoutSet loadout)
         {
             try { ExtraSlots.AfterLoadout(__instance); }
             catch (Exception e) { Plugin.Log.LogWarning("Extra slots: " + e); }
+            LoadoutDiag.CheckSpawn(__instance, loadout);
         }
 
         [HarmonyPatch(typeof(Actor), "Die")]

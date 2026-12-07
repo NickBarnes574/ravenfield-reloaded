@@ -52,6 +52,10 @@ namespace RavenfieldController
         static readonly List<string> sources = new List<string>();
         static int tab, source;
         static Entry equipped;
+        static int targetSlot = -1;                 // LoadoutUi slot being picked for (0-4), -1 = mod's extra slot
+        static Loadout<Entry> before;               // the loadout when the picker opened
+        static GameObject returnFocus;              // the slot button that opened the picker
+        static Text emptyText, effectText;
         static readonly Dictionary<GameObject, Entry> cardEntry = new Dictionary<GameObject, Entry>();
         static readonly HashSet<GameObject> cardSet = new HashSet<GameObject>();
         const string AllTab = "ALL", FavTab = "★ FAVORITES", AllSources = "ALL PACKS";
@@ -80,6 +84,7 @@ namespace RavenfieldController
             if (open == null) { if (Active) Close(); return; }
             if (!Active || ui != open) Open(open);
             UpdateDetails();
+            if (Input.GetKeyDown(KeyCode.Backspace)) { Cancel(); return; }
             var pad = Plugin.Pad;
             if (pad != null && pad.Connected)
             {
@@ -98,14 +103,66 @@ namespace RavenfieldController
 
         static void Close()
         {
+            bool was = Active;
             hiddenGame = null;
             if (root != null) root.SetActive(false);
             ui = null;
+            if (was) RestoreFocus();
         }
 
         public static void Cancel()
         {
+            LoadoutDiag.Log("cancel " + SlotTitle() + " (loadout unchanged: " + LoadoutDiag.Describe(LoadoutDiag.Current()) + ")");
             if (LoadoutUi.instance != null) LoadoutUi.instance.CancelWeaponSelection();
+            Close();
+        }
+
+        // Back to the slot you opened the picker from. Large gear swaps the game's gear 4/5 buttons for one
+        // big button, so fall back to whichever of those is showing now.
+        static void RestoreFocus()
+        {
+            var lo = LoadoutUi.instance;
+            GameObject go = returnFocus;
+            if ((go == null || !go.activeInHierarchy) && lo != null && targetSlot >= LoadoutRules.Gear1)
+            {
+                if (lo.largeGear2Button != null && lo.largeGear2Button.gameObject.activeInHierarchy && targetSlot != LoadoutRules.Gear1) go = lo.largeGear2Button.gameObject;
+                else if (lo.gear2Button != null && lo.gear2Button.gameObject.activeInHierarchy) go = lo.gear2Button.gameObject;
+            }
+            if (go != null) { MenuNav.RequestFocus(go); LoadoutDiag.Log("focus back to " + go.name); }
+            returnFocus = null;
+        }
+
+        static string SlotTitle()
+        {
+            if (targetSlot < 0) return ExtraSlots.pending != ExtraSlots.Kind.None ? ExtraSlots.Title(ExtraSlots.pending) : "?";
+            return LoadoutRules.SlotLabel(targetSlot);
+        }
+
+        // Picking: the only path that changes the loadout (highlighting/previewing only updates the details pane).
+        static void Confirm(Entry entry)
+        {
+            var lo = LoadoutUi.instance;
+            if (lo == null || !Active) return;
+            var extra = ExtraSlots.pending;
+            if (extra == ExtraSlots.Kind.None)
+            {
+                int slot = LoadoutDiag.TargetSlot();
+                if (slot != targetSlot) LoadoutDiag.Mismatch("picker opened for slot " + targetSlot + " but the game now targets " + slot);
+                if (entry != null && !LoadoutRules.Eligible(slot, LoadoutDiag.KindOf(entry).Value))
+                {
+                    LoadoutDiag.Mismatch("refused " + entry.name + " (" + entry.slot + ") for " + LoadoutRules.SlotLabel(slot));
+                    Toast.Show("CAN'T GO IN THIS SLOT");
+                    return;
+                }
+                var predicted = LoadoutDiag.Current();
+                if (predicted != null) LoadoutRules.Apply(predicted, slot, entry, LoadoutDiag.KindOf);
+                LoadoutDiag.Log("select " + LoadoutDiag.Name(entry) + " for " + LoadoutRules.SlotLabel(slot) + "; before " + LoadoutDiag.Describe(LoadoutDiag.Current()));
+                lo.WeaponSelected(entry);
+                var after = LoadoutDiag.Current();
+                LoadoutDiag.Log("after  " + LoadoutDiag.Describe(after));
+                if (predicted != null && !predicted.SameAs(after)) LoadoutDiag.Mismatch("expected " + LoadoutDiag.Describe(predicted));
+            }
+            else lo.WeaponSelected(entry); // ExtraSlots.Picked (prefix) logs and saves it
             Close();
         }
 
@@ -113,9 +170,17 @@ namespace RavenfieldController
         static void Open(WeaponSelectionUi w)
         {
             ui = w;
-            equipped = currentEntryField != null ? currentEntryField.GetValue(w) as Entry : null;
+            shownAny = false; // the details pane is redrawn for every opening (it may be a fresh UI after a map change)
+            returnFocus = MenuNav.CurrentFocus;
             var extra = ExtraSlots.pending; // picking for the mod's grenade / binoculars slot
-            if (extra != ExtraSlots.Kind.None) equipped = ExtraSlots.PendingEquipped;
+            targetSlot = extra != ExtraSlots.Kind.None ? -1 : LoadoutDiag.TargetSlot();
+            before = LoadoutDiag.Current();
+            // What's in the slot comes from the game's loadout. (WeaponSelectionUi.currentEntry is only
+            // ever set once, for the primary picker, at match start, so it can't be trusted.)
+            equipped = extra != ExtraSlots.Kind.None ? ExtraSlots.PendingEquipped : before != null && targetSlot >= 0 ? before.Get(targetSlot) : null;
+            var gameEntry = currentEntryField != null ? currentEntryField.GetValue(w) as Entry : null;
+            LoadoutDiag.Log("open " + SlotTitle() + " picker (" + w.name + ", slot type " + w.slot + "), in slot: " + LoadoutDiag.Name(equipped)
+                + ", game picker's entry: " + LoadoutDiag.Name(gameEntry) + ", loadout " + LoadoutDiag.Describe(before) + ", from " + (returnFocus != null ? returnFocus.name : "-"));
             tabNames.Clear(); tabEntries.Clear(); sources.Clear();
             var tagged = WeaponManager.GetWeaponTagDictionary(w.slot, w.defaultTags, out var tags, false, GameManager.AllowTaleContent());
             var all = new List<Entry>();
@@ -144,7 +209,7 @@ namespace RavenfieldController
             hiddenGame = w.GetComponent<CanvasGroup>() ?? w.gameObject.AddComponent<CanvasGroup>();
             hiddenGame.alpha = 0f; hiddenGame.blocksRaycasts = false; hiddenGame.interactable = false;
 
-            title.text = ExtraSlots.pending != ExtraSlots.Kind.None ? ExtraSlots.Title(ExtraSlots.pending) : SlotName(w.slot);
+            title.text = extra != ExtraSlots.Kind.None ? ExtraSlots.Title(extra) : targetSlot <= LoadoutRules.Secondary ? SlotName(w.slot) : "GEAR  ·  SLOT " + (targetSlot + 1);
             BuildTabs(); BuildChips(); BuildGrid();
             FocusEquipped();
         }
@@ -226,6 +291,19 @@ namespace RavenfieldController
             gridScroll = gridPanel.AddComponent<ScrollRect>();
             gridScroll.viewport = (RectTransform)vp.transform; gridScroll.content = gridContent;
             gridScroll.horizontal = false; gridScroll.movementType = ScrollRect.MovementType.Clamped; gridScroll.scrollSensitivity = 40f;
+            var et = Child("Empty", gridPanel.transform);
+            Fill(et, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -260), new Vector2(0, -200));
+            emptyText = Txt(et, "", 20, FontStyle.Normal, new Color(1, 1, 1, 0.5f), TextAnchor.MiddleCenter);
+
+            // Cancel for mouse users (controller: B, keyboard: Backspace). Esc is left alone: the game opens the pause menu with it.
+            var cancel = Child("RF Cancel", root.transform);
+            Fill(cancel, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-268, -112), new Vector2(-48, -60));
+            var cimg = Img(cancel, Theme.Interactive, true); cimg.raycastTarget = true;
+            var cb = cancel.AddComponent<Button>(); cb.targetGraphic = cimg; Theme.Apply(cb, cimg.color);
+            cb.onClick.AddListener(() => Cancel());
+            var ct = Child("Text", cancel.transform);
+            Fill(ct, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Txt(ct, "CANCEL", 18, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
 
             // Details panel.
             var dp = Child("Details", root.transform);
@@ -240,8 +318,12 @@ namespace RavenfieldController
             var dm = Child("Meta", dp.transform);
             Fill(dm, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -364), new Vector2(-28, -334));
             detailMeta = Txt(dm, "", 18, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+            var de = Child("Effect", dp.transform);
+            Fill(de, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -410), new Vector2(-28, -370));
+            effectText = Txt(de, "", 17, FontStyle.Bold, Skin.Accent, TextAnchor.UpperLeft);
+            effectText.horizontalOverflow = HorizontalWrapMode.Wrap;
             var ds = Child("Stats", dp.transform);
-            Fill(ds, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -620), new Vector2(-28, -384));
+            Fill(ds, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -650), new Vector2(-28, -420));
             detailStats = Txt(ds, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
             detailStats.lineSpacing = 1.25f; detailStats.supportRichText = true;
             var dt = Child("Tags", dp.transform);
@@ -282,7 +364,7 @@ namespace RavenfieldController
             for (int i = 0; i < tabNames.Count; i++)
             {
                 int idx = i;
-                var go = Pill(tabContent, tabNames[i], 20, i == tab, () => { tab = idx; BuildTabs(); BuildGrid(); }, true);
+                var go = Pill(tabContent, tabNames[i], 20, i == tab, () => { tab = idx; BuildTabs(); BuildGrid(); FocusTab(); }, true);
                 go.name = "RF Tab " + tabNames[i];
             }
         }
@@ -351,6 +433,7 @@ namespace RavenfieldController
             int count = 0;
             AddCard(null, favSet);
             foreach (var e in Visible()) { AddCard(e, favSet); count++; }
+            emptyText.text = count == 0 ? (source > 0 ? "No " + sources[source] + " weapons in " + tabNames[tab] + ".  Y: next weapon pack" : "No weapons here.") : "";
             subtitle.text = count + (count == 1 ? " weapon" : " weapons") + (source > 0 ? "  ·  " + sources[source] : "") + (equipped != null ? "  ·  equipped: " + equipped.name : "");
             gridScroll.verticalNormalizedPosition = 1f;
         }
@@ -363,12 +446,12 @@ namespace RavenfieldController
             var b = go.AddComponent<Button>(); b.targetGraphic = bg;
             Theme.Apply(b, bg.color);
             var entry = e;
-            b.onClick.AddListener(() => { if (LoadoutUi.instance != null) LoadoutUi.instance.WeaponSelected(entry); Close(); });
+            b.onClick.AddListener(() => Confirm(entry));
 
             var im = Child("Image", go.transform);
             Fill(im, new Vector2(0, 0.28f), new Vector2(1, 1), new Vector2(18, 0), new Vector2(-18, -26));
             var image = Img(im, Color.white, false); image.preserveAspect = true;
-            image.sprite = e != null ? e.uiSprite : LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;
+            image.sprite = e != null ? SpriteOf(e) : LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;
             if (image.sprite == null) image.enabled = false;
 
             var nm = Child("Name", go.transform);
@@ -403,10 +486,11 @@ namespace RavenfieldController
             {
                 var border = Child("Equipped", go.transform);
                 Fill(border, Vector2.zero, Vector2.one, new Vector2(-3, -3), new Vector2(3, 3));
-                var bi = Img(border, Skin.Accent, false); bi.sprite = OutlineSprite(); bi.type = Image.Type.Sliced;
+                // Green, so "in this slot" never looks like the orange controller highlight.
+                var bi = Img(border, Theme.Success, false); bi.sprite = OutlineSprite(); bi.type = Image.Type.Sliced;
                 var tag = Child("EquippedTag", go.transform);
                 Fill(tag, new Vector2(0, 1), new Vector2(0, 1), new Vector2(10, -30), new Vector2(110, -8));
-                Img(tag, Skin.Accent, true);
+                Img(tag, Theme.Success, true);
                 var tt = Child("Text", tag.transform);
                 Fill(tt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 Txt(tt, "EQUIPPED", 12, FontStyle.Bold, new Color(0.07f, 0.07f, 0.08f), TextAnchor.MiddleCenter);
@@ -496,6 +580,7 @@ namespace RavenfieldController
             }
             if (shownAny && e == shown) return;
             shown = e; shownAny = true;
+            effectText.text = EffectLine(e);
             if (e == null)
             {
                 detailImage.sprite = LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;
@@ -503,11 +588,32 @@ namespace RavenfieldController
                 detailName.text = "NOTHING"; detailMeta.text = "Leave this slot empty"; detailStats.text = ""; detailTags.text = "";
                 return;
             }
-            detailImage.sprite = e.uiSprite; detailImage.enabled = e.uiSprite != null;
+            var spr = SpriteOf(e);
+            detailImage.sprite = spr; detailImage.enabled = spr != null;
             detailName.text = e.name.ToUpperInvariant();
             detailMeta.text = e.modifiedTier + "  ·  " + SourceName(e) + (e == equipped ? "  ·  EQUIPPED" : "") + (Favs.Contains(e.name) ? "  ·  ★" : "");
             detailStats.text = Stats(e);
             detailTags.text = e.tags != null && e.tags.Length > 0 ? string.Join("  ·  ", e.tags.Select(x => x.ToUpperInvariant()).ToArray()) : "";
+        }
+
+        // A clicked tab is rebuilt, so keep the highlight on the new copy of it.
+        static void FocusTab() { if (tabContent.childCount > tab) MenuNav.RequestFocus(tabContent.GetChild(tabContent.childCount - tabNames.Count + tab).gameObject); }
+
+        // The game draws loadout buttons from the prefab's sprite; the entry's copy can be missing for mod weapons.
+        internal static Sprite SpriteOf(Entry e)
+        {
+            if (e == null) return null;
+            if (e.uiSprite != null) return e.uiSprite;
+            var w = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
+            return w != null ? w.uiSprite : null;
+        }
+
+        // What else picking this changes (large gear, moved/removed gear), from the game's own rules.
+        static string EffectLine(Entry e)
+        {
+            if (targetSlot < LoadoutRules.Gear1 || before == null || e == equipped) return "";
+            try { return LoadoutRules.Effect(before, targetSlot, e, LoadoutDiag.KindOf, x => x == null ? "NOTHING" : x.name.ToUpperInvariant()); }
+            catch { return ""; }
         }
 
         internal static string Stats(Entry e)
