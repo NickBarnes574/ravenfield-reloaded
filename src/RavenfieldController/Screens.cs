@@ -274,19 +274,23 @@ namespace RavenfieldController
             if (LoadoutUi.instance == null) return;
             var cv = LoadoutUi.instance.GetComponent<Canvas>();
             if (cv == null || !cv.enabled || !cv.gameObject.activeInHierarchy) return;
-            if (loadoutCanvas == cv) { UpdateDeployGlyph(); return; }
+            if (loadoutCanvas == cv) { UpdateDeployGlyph(); UpdateHeader(); return; }
             loadoutCanvas = cv;
+            header.Clear();
             var font = FontOf(cv);
 
             // Title, top left.
             var title = Make("RF Loadout Title", cv.transform);
             Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -48), new Vector2(700, 64));
+            header.Add(title);
             AddText(title, font, "LOADOUT", 52, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
             var bar = Make("RF Loadout Accent", cv.transform);
             Place(bar, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(66, -118), new Vector2(64, 5));
+            header.Add(bar);
             AddImage(bar, Skin.Accent, true);
             var sub = Make("RF Loadout Sub", cv.transform);
             Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -134), new Vector2(900, 30));
+            header.Add(sub);
             AddText(sub, font, "Pick your weapons, choose a spawn point on the map, then deploy.", 20, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
 
             // Slot captions in place of the dim slot numbers.
@@ -325,6 +329,24 @@ namespace RavenfieldController
                 deployGlyph = raw;
                 UpdateDeployGlyph();
             }
+        }
+
+        // The header belongs to the loadout screen only: hide it while a weapon picker covers it.
+        static readonly List<GameObject> header = new List<GameObject>();
+        static float pickerCheckAt; static bool pickerOpen;
+        static void UpdateHeader()
+        {
+            if (Time.unscaledTime >= pickerCheckAt)
+            {
+                pickerCheckAt = Time.unscaledTime + 0.2f;
+                pickerOpen = false;
+                foreach (var w in Object.FindObjectsOfType<WeaponSelectionUi>())
+                {
+                    var c = w.GetComponent<Canvas>();
+                    if (c != null && c.enabled && w.gameObject.activeInHierarchy) { pickerOpen = true; break; }
+                }
+            }
+            foreach (var go in header) if (go != null && go.activeSelf == pickerOpen) go.SetActive(!pickerOpen);
         }
 
         static RawImage deployGlyph;

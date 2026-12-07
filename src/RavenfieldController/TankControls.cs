@@ -236,7 +236,7 @@ namespace RavenfieldController
         static float nextLog;
         static void LogPeriodically()
         {
-            if (Time.unscaledTime < nextLog) return;
+            if (!Plugin.DebugOverlay || Time.unscaledTime < nextLog) return;
             nextLog = Time.unscaledTime + 1f;
             Plugin.Log.LogInfo("[WT] " + DebugText().Replace("\n", " | "));
         }

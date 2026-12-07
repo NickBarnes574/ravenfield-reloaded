@@ -283,7 +283,7 @@ namespace RavenfieldController
                 if (s is TMP_Dropdown td && td.isActiveAndEnabled && td.IsExpanded) { td.Hide(); return; }
             }
             if (Options.IsOpen()) { Options.SaveAndClose(); return; }
-            if (StrategyUi.IsOpen()) { StrategyUi.Hide(); return; }
+            if (StrategyUi.instance != null && StrategyUi.IsOpen()) { StrategyUi.Hide(); return; }
             if (IngameMenuUi.IsOpen()) { IngameMenuUi.Hide(); return; }
             if (LoadoutUi.IsOpen() && LocalPlayer.actor != null && !LocalPlayer.actor.dead) { LoadoutUi.Hide(); return; }
             if (MainMenuPage(out var menu, out int page) && page != 0 && page != 5) { menu.GoBack(); return; }
@@ -527,7 +527,7 @@ namespace RavenfieldController
         // Controller prompts along the bottom of every game menu.
         void DrawHintBar()
         {
-            if (Plugin.Pad == null || !Plugin.Pad.Connected || !Skin.Enabled || !Skin.ShowMenuHints) return;
+            if (focus == null || Plugin.Pad == null || !Plugin.Pad.Connected || !Skin.Enabled || !Skin.ShowMenuHints) return;
             if (MainMenuPage(out _, out int page) && page == 0) return;
             var items = new List<KeyValuePair<string, string>>();
             bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
