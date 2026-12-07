@@ -126,3 +126,18 @@ New releases add their own section here.
 - [ ] v0.48.2: team editor: chosen skin, enabled weapons and vehicles are green with checks; mutators screen: active mutators green with a check left of ON.
 - [ ] v0.48.2: map list map picker: picked maps green with a check.
 - [ ] v0.48.2: gallery (F9) CONTROLS: Selected / Focused + selected / Equipped previews; live card 2 starts selected, A toggles.
+
+## v0.49 Equipment browser
+
+- [ ] Opening any loadout slot (primary, secondary, gear 3-5, large gear, grenade, binoculars) shows the browser with no flash of the game's picker; title names the slot.
+- [ ] Starts on the equipped weapon's category, focused on it; equipped card is green with a check and EQUIPPED.
+- [ ] A / click equips; same results as v0.36 (large gear moves, gear 4/5 swaps); focus returns to the slot.
+- [ ] B, Esc, Backspace and the CANCEL button cancel; Esc does not also open the pause menu.
+- [ ] LB/RB (Tab) cycle categories; Favorites and Recent tabs appear when they have weapons.
+- [ ] X (Del) opens the search keyboard; results update while typing; clearing the search restores the list; focus lands on a card after closing.
+- [ ] Y (F) cycles weapon packs; LT (Q) cycles sorting (Default, Name, Damage, Fire rate, Magazine, Reload).
+- [ ] R3 / right-click toggles favorite; star and tabs update; focus stays.
+- [ ] View (M) shows / hides weapons the team doesn't allow (dimmed, "Not allowed for EAGLE"); A on one only shows the reason.
+- [ ] Details pane: image, pack, stat bars, "not listed" for missing stats, compare line against the equipped weapon, large gear effect line.
+- [ ] Recent tab lists the last picks, newest first.
+- [ ] Mouse: header Search / Pack / Sort controls click; wheel scrolls the grid.

@@ -1,0 +1,394 @@
+// Equipment browser (v0.49, wireframe "Equipment browser"): a KitScreen with category tabs (LB/RB), search
+// (X, on-screen keyboard), weapon pack filter (Y), sorting (LT / Q), favorites (R3 / right-click), recent picks,
+// an optional dimmed list of weapons the team's rules don't allow (View), and a details pane with stats.
+// Highlighting only previews; A (or a click) equips through WeaponPicker.Confirm. B / Esc / Backspace cancel.
+// The list logic is EquipmentQuery (pure, tested); this file only draws it.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using UnityEngine;
+using UnityEngine.UI;
+using Entry = WeaponManager.WeaponEntry;
+using TS = RavenfieldController.Tokens.TypeScale;
+
+namespace RavenfieldController
+{
+    internal class EquipmentBrowser : KitScreen
+    {
+        public static readonly EquipmentBrowser Instance = new EquipmentBrowser();
+
+        // Layout (reference pixels inside Body). Spec: card gap 8, column gap 24.
+        const float DetailsW = 560f, TabsH = 52f;
+        static readonly Vector2 Cell = new Vector2(294, 204);
+
+        List<EquipItem> items = new List<EquipItem>();
+        List<string> tagOrder = new List<string>(), tabs = new List<string>(), packs = new List<string>();
+        string tab = EquipmentQuery.AllTab, pack = EquipmentQuery.AllPacks, search = "";
+        EquipSort sort = EquipSort.Default;
+        bool showRestricted;
+        EquipItem equippedItem, shown; bool shownAny;
+        readonly Dictionary<GameObject, EquipItem> cards = new Dictionary<GameObject, EquipItem>();
+
+        RectTransform tabContent, gridContent;
+        ScrollRect tabScroll, gridScroll;
+        Text emptyText, searchLabel, packLabel, sortLabel;
+        Image detailImage;
+        Text detailName, detailMeta, effectText, compareText, tagsText;
+        readonly List<StatRow> stats = new List<StatRow>();
+        bool ltWas, refocus;
+
+        class StatRow { public Text label, value; public RectTransform fill; public GameObject bar; }
+
+        // ---------- building ----------
+        protected override void Build()
+        {
+            // Header controls (right): search, pack, sort. Each is clickable; the pad uses X / Y / LT.
+            searchLabel = HeaderControl("RF Search", 300, () => OpenSearch());
+            packLabel = HeaderControl("RF Pack", 260, () => CyclePack());
+            sortLabel = HeaderControl("RF Sort", 220, () => CycleSort());
+
+            // Category tabs across the grid column.
+            var tp = Kit.Child("Categories", Body);
+            Kit.Fill(tp, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -TabsH), new Vector2(-(DetailsW + Tokens.Metrics.ColumnGap), 0));
+            var vp = Kit.Child("Viewport", tp.transform);
+            Kit.Fill(vp, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            vp.AddComponent<RectMask2D>();
+            Kit.Img(vp, Theme.RaycastOnly, false).raycastTarget = true;
+            var tc = Kit.Child("Content", vp.transform);
+            tabContent = (RectTransform)tc.transform;
+            tabContent.anchorMin = new Vector2(0, 0); tabContent.anchorMax = new Vector2(0, 1); tabContent.pivot = new Vector2(0, 0.5f);
+            tabContent.anchoredPosition = Vector2.zero; tabContent.sizeDelta = Vector2.zero;
+            var hl = tc.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 6; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
+            tc.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            tabScroll = tp.AddComponent<ScrollRect>();
+            tabScroll.viewport = (RectTransform)vp.transform; tabScroll.content = tabContent; tabScroll.vertical = false; tabScroll.horizontal = true;
+            tabScroll.movementType = ScrollRect.MovementType.Clamped; tabScroll.scrollSensitivity = 40f;
+
+            // Card grid.
+            gridContent = Kit.VScroll(Body, "Grid", out gridScroll);
+            Kit.Fill(gridScroll.gameObject, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-(DetailsW + Tokens.Metrics.ColumnGap), -(TabsH + Tokens.Space.M)));
+            var gl = gridContent.gameObject.AddComponent<GridLayoutGroup>();
+            gl.cellSize = Cell; gl.spacing = new Vector2(Tokens.Metrics.CardGap, Tokens.Metrics.CardGap); gl.padding = new RectOffset(4, 4, 4, 4);
+            gl.constraint = GridLayoutGroup.Constraint.Flexible;
+            emptyText = Kit.Label(gridScroll.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -260), new Vector2(0, -180));
+            emptyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+
+            BuildDetails();
+            Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => WeaponPicker.Cancel(), 200);
+        }
+
+        Text HeaderControl(string name, float width, Action click)
+        {
+            var go = Kit.Child(name, TabRow);
+            var le = go.AddComponent<LayoutElement>(); le.preferredWidth = width; le.minWidth = width;
+            var b = Kit.MakeCard(go, Theme.Surface);
+            b.onClick.AddListener(() => click());
+            var t = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.L, 0), new Vector2(-Tokens.Space.M, 0));
+            t.supportRichText = true; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+            return t;
+        }
+
+        void BuildDetails()
+        {
+            var dp = Kit.Child("Details", Body);
+            Kit.Fill(dp, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-DetailsW, 0), Vector2.zero);
+            Kit.Img(dp, Theme.Surface, true);
+            float pad = Tokens.Space.XL;
+            var pic = Kit.Child("Image", dp.transform);
+            Kit.Fill(pic, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 230), new Vector2(-pad, -pad));
+            Kit.Img(pic, Theme.Thumbnail, true);
+            var im = Kit.Child("Sprite", pic.transform);
+            Kit.Fill(im, Vector2.zero, Vector2.one, new Vector2(24, 16), new Vector2(-24, -16));
+            detailImage = Kit.Img(im, Theme.White(), false); detailImage.preserveAspect = true;
+            float y = -pad - 230 - Tokens.Space.L;
+            detailName = Line(dp, ref y, 40, TS.Heading, FontStyle.Bold, Theme.TextPrimary);
+            detailMeta = Line(dp, ref y, 28, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
+            effectText = Line(dp, ref y, 48, TS.Secondary, FontStyle.Bold, Theme.Warning);
+            foreach (var n in new[] { "Damage", "Fire rate", "Magazine", "Reload", "Zoom" }) stats.Add(Stat(dp, ref y, n));
+            y -= Tokens.Space.S;
+            compareText = Line(dp, ref y, 52, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary);
+            compareText.supportRichText = true;
+            tagsText = Kit.Label(dp.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, pad), new Vector2(-pad, pad + 48));
+            tagsText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        }
+
+        static Text Line(GameObject dp, ref float y, float h, int size, FontStyle style, Color c)
+        {
+            float pad = Tokens.Space.XL;
+            var t = Kit.Label(dp.transform, "", size, style, c, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, y - h), new Vector2(-pad, y));
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+            y -= h;
+            return t;
+        }
+
+        static StatRow Stat(GameObject dp, ref float y, string name)
+        {
+            float pad = Tokens.Space.XL, h = 34;
+            var row = Kit.Child("Stat " + name, dp.transform);
+            Kit.Fill(row, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, y - h), new Vector2(-pad, y));
+            var s = new StatRow();
+            s.label = Kit.Label(row.transform, name, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(120, 0));
+            s.bar = Kit.Child("Bar", row.transform);
+            Kit.Fill(s.bar, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(128, -4), new Vector2(-190, 4));
+            Kit.Img(s.bar, Theme.Interactive, true);
+            var f = Kit.Child("Fill", s.bar.transform);
+            s.fill = (RectTransform)f.transform;
+            Kit.Fill(f, Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero);
+            Kit.Img(f, Theme.TextPrimary, true);
+            s.value = Kit.Label(row.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-182, 0), Vector2.zero);
+            y -= h + 4;
+            return s;
+        }
+
+        // ---------- showing ----------
+        public void Show(string title, string context, List<EquipItem> list, List<string> tagOrder)
+        {
+            items = list; this.tagOrder = tagOrder;
+            equippedItem = items.FirstOrDefault(i => i.Equipped);
+            search = ""; showRestricted = false; pack = EquipmentQuery.AllPacks;
+            packs = EquipmentQuery.Packs(items);
+            tabs = EquipmentQuery.Tabs(items, tagOrder);
+            // Start on the tab that holds what's equipped (else All).
+            tab = EquipmentQuery.AllTab;
+            if (equippedItem != null && !equippedItem.Nothing)
+                foreach (var t in tagOrder) if (equippedItem.Tags.Contains(t) && tabs.Contains(t)) { tab = t; break; }
+            if (!IsOpen) Open();
+            TitleText.text = title;
+            baseContext = context;
+            shownAny = false;
+            Rebuild(null, true);
+        }
+        string baseContext = "";
+
+        // Rebuilds tabs, header controls and cards. keep: the item to keep focused; focusEquipped on first show.
+        void Rebuild(EquipItem keep, bool focusEquipped = false)
+        {
+            float pos = gridScroll.verticalNormalizedPosition;
+            if (!tabs.Contains(tab)) tab = EquipmentQuery.AllTab;
+            BuildTabs();
+            var list = EquipmentQuery.Filter(items, tab, pack, search, sort, showRestricted);
+            int allowed = list.Count(i => !i.Nothing && !i.Restricted);
+            int restricted = EquipmentQuery.RestrictedCount(items);
+            SubText.text = baseContext + "  ·  " + EquipmentQuery.CountLine(allowed, restricted, showRestricted);
+            searchLabel.text = search.Length == 0 ? "<color=#" + Tokens.Colors.TextSecondary.ToString("X6") + ">Search weapons</color>" : "Search: " + search;
+            packLabel.text = "<color=#" + Tokens.Colors.TextSecondary.ToString("X6") + ">Pack</color>  " + Title(pack);
+            sortLabel.text = "<color=#" + Tokens.Colors.TextSecondary.ToString("X6") + ">Sort</color>  " + EquipmentQuery.SortName(sort);
+
+            Kit.Clear(gridContent); cards.Clear();
+            foreach (var it in list) AddCard(it);
+            emptyText.text = list.Count > 0 ? "" : search.Length > 0 ? "Nothing matches \"" + search + "\".  X: change the search" : pack != EquipmentQuery.AllPacks ? "No " + pack + " weapons here.  Y: next weapon pack" : "No weapons here.";
+            Canvas.ForceUpdateCanvases();
+            if (keep != null) gridScroll.verticalNormalizedPosition = pos; else gridScroll.verticalNormalizedPosition = 1f;
+            GameObject f = null;
+            if (keep != null) f = cards.FirstOrDefault(kv => kv.Value == keep).Key;
+            if (f == null && focusEquipped && equippedItem != null) f = cards.FirstOrDefault(kv => kv.Value == equippedItem).Key;
+            if (f == null) f = cards.FirstOrDefault(kv => !kv.Value.Nothing && !kv.Value.Restricted).Key ?? cards.Keys.FirstOrDefault();
+            if (f == null && tabContent.childCount > 0) f = tabContent.GetChild(Mathf.Max(0, tabs.IndexOf(tab))).gameObject;
+            shownAny = false;
+            // Live search rebuilds under the on-screen keyboard: don't take its focus; refocus once it closes.
+            if (Kit.Top != this) { refocus = true; return; }
+            refocus = false;
+            if (f != null) { MenuNav.RequestFocus(f); if (cards.ContainsKey(f)) Kit.ScrollTo(gridScroll, (RectTransform)f.transform); }
+        }
+
+        static string Title(string s) => s == EquipmentQuery.AllPacks ? "All packs" : s;
+
+        void BuildTabs()
+        {
+            Kit.Clear(tabContent);
+            foreach (var t in tabs)
+            {
+                string name = t;
+                var label = t == EquipmentQuery.AllTab ? "ALL" : t.ToUpperInvariant();
+                Kit.Tab(tabContent, label, t == tab, () => { tab = name; Rebuild(null); });
+            }
+            // Bring the active tab into view.
+            int i = tabs.IndexOf(tab);
+            Canvas.ForceUpdateCanvases();
+            if (i >= 0 && i < tabContent.childCount)
+            {
+                var tr = (RectTransform)tabContent.GetChild(i);
+                float vw = tabScroll.viewport.rect.width, cw = tabContent.rect.width;
+                if (cw > vw) tabScroll.horizontalNormalizedPosition = Mathf.Clamp01((tr.anchoredPosition.x - vw / 2f) / (cw - vw));
+            }
+        }
+
+        void AddCard(EquipItem it)
+        {
+            var e = it.Ref as Entry;
+            var go = Kit.Child(it.Nothing ? "RF Card NOTHING" : "RF Card " + it.Name, gridContent);
+            Color fill = it.Restricted ? Theme.InteractiveDisabled : Theme.Interactive;
+            var b = Kit.MakeCard(go, fill);
+            var item = it;
+            b.onClick.AddListener(() => Pick(item));
+            if (e != null) go.AddComponent<FavClick>().entry = e;
+
+            // Picture (the game's 2D weapon image), name, then one line of state: pack / EQUIPPED / why not allowed.
+            var pic = Kit.Child("Image", go.transform);
+            Kit.Fill(pic, new Vector2(0, 0.34f), new Vector2(1, 1), new Vector2(Tokens.Space.L, 0), new Vector2(-Tokens.Space.L, -30));
+            var img = Kit.Img(pic, Theme.White(it.Restricted ? 0.3f : 1f), false); img.preserveAspect = true;
+            img.sprite = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(e);
+            img.enabled = img.sprite != null;
+            var name = Kit.Label(go.transform, it.Name.ToUpperInvariant(), TS.Body - 2, FontStyle.Bold, it.Restricted ? Theme.TextDisabled : Theme.TextPrimary, TextAnchor.MiddleLeft,
+                new Vector2(0, 0), new Vector2(1, 0.34f), new Vector2(Tokens.Space.L, Tokens.Space.S), new Vector2(-Tokens.Space.L, 0));
+            name.horizontalOverflow = HorizontalWrapMode.Wrap; name.resizeTextForBestFit = true; name.resizeTextMinSize = 12; name.resizeTextMaxSize = TS.Body - 2;
+            string state = it.Restricted ? it.RestrictReason : it.Equipped ? "EQUIPPED" : it.Nothing ? "Leave empty" : it.Pack;
+            Color sc = it.Restricted ? Theme.Warning : it.Equipped ? Theme.Success : Theme.TextSecondary;
+            var st = Kit.Label(go.transform, state, TS.SmallStatus - 3, it.Equipped ? FontStyle.Bold : FontStyle.Normal, sc, TextAnchor.UpperLeft,
+                new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.M, -28), new Vector2(-72, -Tokens.Space.S));
+            st.horizontalOverflow = HorizontalWrapMode.Wrap; st.verticalOverflow = VerticalWrapMode.Truncate;
+            if (!it.Nothing)
+            {
+                var star = Kit.Label(go.transform, it.Favorite ? "★" : "☆", 22, FontStyle.Normal, it.Favorite ? Theme.Accent : Theme.TextDisabled, TextAnchor.MiddleCenter,
+                    new Vector2(1, 1), new Vector2(1, 1), new Vector2(-38, -36), new Vector2(-6, -4));
+                star.name = "Star";
+            }
+            // Equipped = the Selected state (spec 6.1.1), the check left of the star.
+            Selection.Mark(go, it.Equipped, fill, Selection.TopRight, new Vector2(-44, -10));
+            cards[go] = it;
+        }
+
+        // ---------- actions ----------
+        void Pick(EquipItem it)
+        {
+            if (it.Restricted) { Toast.Show(it.RestrictReason.ToUpperInvariant()); return; }
+            WeaponPicker.Confirm(it.Ref as Entry);
+        }
+
+        void OpenSearch()
+        {
+            RenameBox.Show("Search weapons", search, s => { search = s; Rebuild(null); }, 30, s => { search = s; Rebuild(null); });
+        }
+
+        void CyclePack()
+        {
+            if (packs.Count < 2) return;
+            pack = packs[(packs.IndexOf(pack) + 1) % packs.Count];
+            Rebuild(null);
+        }
+
+        void CycleSort() { sort = EquipmentQuery.NextSort(sort); Rebuild(Focused()); }
+
+        void ToggleRestricted()
+        {
+            if (EquipmentQuery.RestrictedCount(items) == 0) return;
+            showRestricted = !showRestricted;
+            Rebuild(Focused());
+        }
+
+        internal void SetFavorite(Entry e, bool fav)
+        {
+            var it = items.FirstOrDefault(i => i.Ref == e);
+            if (it == null) return;
+            it.Favorite = fav;
+            tabs = EquipmentQuery.Tabs(items, tagOrder);
+            Rebuild(it);
+        }
+
+        EquipItem Focused()
+        {
+            var f = MenuNav.CurrentFocus;
+            if (f == null) return null;
+            for (var t = f.transform; t != null; t = t.parent) if (cards.TryGetValue(t.gameObject, out var it)) return it;
+            return null;
+        }
+
+        // ---------- KitScreen ----------
+        public override bool OnBack() { WeaponPicker.Cancel(); return true; }
+
+        public override bool OnTab(int dir)
+        {
+            if (tabs.Count < 2) return true;
+            int i = tabs.IndexOf(tab);
+            tab = tabs[(i + dir + tabs.Count) % tabs.Count];
+            Rebuild(null);
+            return true;
+        }
+
+        // Start / Enter: equip the highlighted weapon (A and clicks do the same through the card's button).
+        public override bool OnPrimary()
+        {
+            var it = Focused();
+            if (it != null) Pick(it);
+            return true;
+        }
+
+        public override bool OnInput(Gamepad pad, GameObject focus)
+        {
+            bool lt = pad.LTHeld;
+            if (lt && !ltWas) CycleSort();
+            ltWas = lt;
+            if (pad.Pressed(Btn.X)) OpenSearch();
+            else if (pad.Pressed(Btn.Y)) CyclePack();
+            else if (pad.Pressed(Btn.Back)) ToggleRestricted();
+            else if (pad.Pressed(Btn.RStick)) { var it = Focused(); if (it != null && it.Ref is Entry e) WeaponPicker.ToggleFavorite(e); }
+            return false;
+        }
+
+        public override void Tick()
+        {
+            if (refocus && Kit.Top == this) Rebuild(Focused());
+            if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.Q)) CycleSort();
+            UpdateDetails();
+        }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            var it = Focused();
+            p.Add(new KeyValuePair<string, string>("A", it != null && it.Restricted ? "Why not" : "Equip"));
+            p.Add(new KeyValuePair<string, string>("X", "Search"));
+            if (packs.Count > 1) p.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
+            p.Add(new KeyValuePair<string, string>("LT", "Sort"));
+            if (it != null && !it.Nothing) p.Add(new KeyValuePair<string, string>("R3", it.Favorite ? "Unfavorite" : "Favorite"));
+            if (EquipmentQuery.RestrictedCount(items) > 0) p.Add(new KeyValuePair<string, string>("View", showRestricted ? "Hide not allowed" : "Show not allowed"));
+            p.Add(new KeyValuePair<string, string>("LB RB", "Category"));
+            p.Add(new KeyValuePair<string, string>("B", "Cancel"));
+        }
+
+        // ---------- details pane: the highlighted card, else what's equipped ----------
+        void UpdateDetails()
+        {
+            var it = Focused() ?? equippedItem;
+            if (shownAny && it == shown) return;
+            shown = it; shownAny = true;
+            if (it == null) return;
+            var e = it.Ref as Entry;
+            var spr = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(e);
+            detailImage.sprite = spr; detailImage.enabled = spr != null;
+            detailName.text = it.Name.ToUpperInvariant();
+            if (it.Nothing)
+            {
+                detailMeta.text = "Leave this slot empty";
+                effectText.text = WeaponPicker.EffectLine(null);
+                foreach (var s in stats) s.bar.transform.parent.gameObject.SetActive(false);
+                compareText.text = ""; tagsText.text = "";
+                return;
+            }
+            var meta = new List<string> { it.Pack };
+            if (it.Equipped) meta.Add("EQUIPPED");
+            if (it.Favorite) meta.Add("★ Favorite");
+            detailMeta.text = string.Join("  ·  ", meta.ToArray());
+            effectText.text = it.Restricted ? it.RestrictReason : WeaponPicker.EffectLine(e);
+            // Bars against the best value in the current list (so they compare what you can choose between).
+            var pool = items.Where(i => !i.Nothing).ToList();
+            float maxD = pool.Max(i => i.ShotDamage ?? 0f), maxR = pool.Max(i => i.FireRate ?? 0f), maxM = pool.Max(i => (float)(i.Magazine ?? 0)), maxL = pool.Max(i => i.Reload ?? 0f), maxZ = pool.Max(i => i.Zoom ?? 0f);
+            SetStat(stats[0], EquipmentQuery.DamageText(it), EquipmentQuery.Bar(it.ShotDamage, maxD));
+            SetStat(stats[1], EquipmentQuery.FireRateText(it), EquipmentQuery.Bar(it.FireRate, maxR));
+            SetStat(stats[2], EquipmentQuery.MagazineText(it), EquipmentQuery.Bar(it.Magazine, maxM));
+            SetStat(stats[3], EquipmentQuery.ReloadText(it), EquipmentQuery.Bar(it.Reload, maxL, true));
+            SetStat(stats[4], EquipmentQuery.ZoomText(it), EquipmentQuery.Bar(it.Zoom, maxZ));
+            compareText.text = EquipmentQuery.Compare(it, equippedItem);
+            tagsText.text = string.Join("  ·  ", it.Tags.Select(x => x.ToUpperInvariant()).ToArray());
+        }
+
+        static void SetStat(StatRow s, string value, float bar)
+        {
+            s.bar.transform.parent.gameObject.SetActive(true);
+            s.value.text = value;
+            s.value.color = value == EquipmentQuery.NotListed ? Theme.TextDisabled : Theme.TextPrimary;
+            s.fill.anchorMax = new Vector2(bar, 1f);
+            s.fill.gameObject.SetActive(bar > 0f);
+        }
+    }
+}

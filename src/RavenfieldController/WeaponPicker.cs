@@ -1,7 +1,8 @@
-// Rebuilt weapon picker (Interface.ModernWeaponPicker): a card grid with category tabs, a weapon
-// source filter and favorites, plus a details panel for the highlighted weapon. Drawn on its own
-// canvas over the game's picker (which is hidden while ours is up); picking calls the game's own
-// LoadoutUi.WeaponSelected / CancelWeaponSelection, so loadouts, team rules and mods behave as before.
+// Weapon picking glue (Interface.ModernWeaponPicker): when the game opens one of its weapon pickers on the
+// loadout screen, the Reloaded equipment browser (EquipmentBrowser, a KitScreen) opens over it instead.
+// The game's picker stays alive but invisible. Picking calls the game's own LoadoutUi.WeaponSelected /
+// CancelWeaponSelection, so loadouts, team rules and mods behave as before (and the v0.36 fixes hold).
+// This file turns game weapons into EquipItems (EquipmentQuery) and owns open/confirm/cancel/focus.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -10,7 +11,6 @@ using BepInEx.Configuration;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.UI;
 using Entry = WeaponManager.WeaponEntry;
 
 namespace RavenfieldController
@@ -25,52 +25,47 @@ namespace RavenfieldController
     internal static class WeaponPicker
     {
         static ConfigEntry<bool> on;
-        static ConfigEntry<string> favorites;
+        static ConfigEntry<string> favorites, recent;
         static readonly MethodInfo shouldRemove = AccessTools.Method(typeof(WeaponSelectionUi), "ShouldRemoveWeapon");
         static readonly FieldInfo currentEntryField = AccessTools.Field(typeof(WeaponSelectionUi), "currentEntry");
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Interface", "ModernWeaponPicker", true, "Weapon picker with a card grid, details panel, favorites and a weapon pack filter (needs Rebuilt Screens). Off keeps the game's picker.");
+            on = c.Bind("Interface", "ModernWeaponPicker", true, "Equipment browser with search, sorting, favorites, recent picks, a weapon pack filter and a details panel (needs Rebuilt Screens). Off keeps the game's picker.");
             favorites = c.Bind("Game", "FavoriteWeapons", "", "Favorite weapons (names separated by |). Toggle with R3, or right-click a card.");
+            recent = c.Bind("Game", "RecentWeapons", "", "Recently picked weapons, newest first (names separated by |). Shown in the browser's Recent tab.");
             on.SettingChanged += (s, e) => Close();
         }
 
-        public static bool Active => root != null && root.activeSelf;
+        public static bool Active => EquipmentBrowser.Instance.IsOpen;
 
         // ---------- state ----------
-        static GameObject root;
         static WeaponSelectionUi ui;
-        static CanvasGroup hiddenGame;
-        static Font font;
-        static Text title, subtitle, detailName, detailMeta, detailStats, detailTags;
-        static Image detailImage;
-        static RectTransform tabContent, chipContent, gridContent;
-        static ScrollRect gridScroll;
-        static readonly List<string> tabNames = new List<string>();
-        static readonly Dictionary<string, List<Entry>> tabEntries = new Dictionary<string, List<Entry>>();
-        static readonly List<string> sources = new List<string>();
-        static int tab, source;
         static Entry equipped;
         static int targetSlot = -1;                 // LoadoutUi slot being picked for (0-4), -1 = mod's extra slot
         static Loadout<Entry> before;               // the loadout when the picker opened
         static GameObject returnFocus;              // the slot button that opened the picker
-        static Text emptyText, effectText;
-        static readonly Dictionary<GameObject, Entry> cardEntry = new Dictionary<GameObject, Entry>();
-        static readonly HashSet<GameObject> cardSet = new HashSet<GameObject>();
-        const string AllTab = "ALL", FavTab = "★ FAVORITES", AllSources = "ALL PACKS";
+        static readonly List<CanvasGroup> hiddenAll = new List<CanvasGroup>();
 
         static HashSet<string> Favs => new HashSet<string>((favorites.Value ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries));
+        internal static bool IsFavorite(Entry e) => e != null && Favs.Contains(e.name);
         static void SetFav(Entry e, bool fav)
         {
             var f = Favs; if (fav) f.Add(e.name); else f.Remove(e.name);
             favorites.Value = string.Join("|", f.ToArray());
         }
+        internal static void ToggleFavorite(Entry e)
+        {
+            if (e == null) return;
+            bool fav = !IsFavorite(e);
+            SetFav(e, fav);
+            EquipmentBrowser.Instance.SetFavorite(e, fav);
+        }
 
         // ---------- per frame ----------
         public static void Tick()
         {
-            if (!Skin.RebuiltScreens || !on.Value) { if (root != null) Close(); RestoreGame(); return; }
+            if (!Skin.RebuiltScreens || !on.Value) { if (Active) Close(); RestoreGame(); return; }
             WeaponSelectionUi open = null;
             if (LoadoutUi.instance != null)
                 foreach (var w in new[] { LoadoutUi.instance.primaryWeaponSelection, LoadoutUi.instance.secondaryWeaponSelection, LoadoutUi.instance.gearWeaponSelection })
@@ -81,20 +76,11 @@ namespace RavenfieldController
                     if (cg.alpha != 0f) { cg.alpha = 0f; cg.blocksRaycasts = false; cg.interactable = false; if (!hiddenAll.Contains(cg)) hiddenAll.Add(cg); }
                     if (open == null && LoadoutUi.IsOpen() && w.gameObject.activeInHierarchy) open = w;
                 }
-            if (open == null) { if (Active) Close(); return; }
+            if (open == null) { if (Active || ui != null) Close(); return; }
             if (!Active || ui != open) Open(open);
-            UpdateDetails();
-            if (Input.GetKeyDown(KeyCode.Backspace)) { Cancel(); return; }
-            var pad = Plugin.Pad;
-            if (pad != null && pad.Connected)
-            {
-                if (pad.Pressed(Btn.Y)) CycleSource();
-                if (pad.Pressed(Btn.RStick) && MenuNav.CurrentFocus != null && cardEntry.TryGetValue(MenuNav.CurrentFocus, out var fe) && fe != null)
-                { SetFav(fe, !Favs.Contains(fe.name)); RebuildKeepFocus(fe); }
-            }
+            if (Kit.Top == EquipmentBrowser.Instance && !UiInput.Typing && Input.GetKeyDown(KeyCode.Backspace)) Cancel();
         }
 
-        static readonly List<CanvasGroup> hiddenAll = new List<CanvasGroup>();
         static void RestoreGame()
         {
             foreach (var cg in hiddenAll) if (cg != null) { cg.alpha = 1f; cg.blocksRaycasts = true; cg.interactable = true; }
@@ -103,10 +89,9 @@ namespace RavenfieldController
 
         static void Close()
         {
-            bool was = Active;
-            hiddenGame = null;
-            if (root != null) root.SetActive(false);
+            bool was = ui != null || Active;
             ui = null;
+            if (EquipmentBrowser.Instance.IsOpen) EquipmentBrowser.Instance.Close();
             if (was) RestoreFocus();
         }
 
@@ -128,7 +113,7 @@ namespace RavenfieldController
                 if (lo.largeGear2Button != null && lo.largeGear2Button.gameObject.activeInHierarchy && targetSlot != LoadoutRules.Gear1) go = lo.largeGear2Button.gameObject;
                 else if (lo.gear2Button != null && lo.gear2Button.gameObject.activeInHierarchy) go = lo.gear2Button.gameObject;
             }
-            if (go != null) { MenuNav.RequestFocus(go); LoadoutDiag.Log("focus back to " + go.name); }
+            if (go != null && go.activeInHierarchy) { MenuNav.RequestFocus(go); LoadoutDiag.Log("focus back to " + go.name); }
             returnFocus = null;
         }
 
@@ -139,10 +124,10 @@ namespace RavenfieldController
         }
 
         // Picking: the only path that changes the loadout (highlighting/previewing only updates the details pane).
-        static void Confirm(Entry entry)
+        internal static void Confirm(Entry entry)
         {
             var lo = LoadoutUi.instance;
-            if (lo == null || !Active) return;
+            if (lo == null || ui == null) return;
             var extra = ExtraSlots.pending;
             if (extra == ExtraSlots.Kind.None)
             {
@@ -163,15 +148,15 @@ namespace RavenfieldController
                 if (predicted != null && !predicted.SameAs(after)) LoadoutDiag.Mismatch("expected " + LoadoutDiag.Describe(predicted));
             }
             else lo.WeaponSelected(entry); // ExtraSlots.Picked (prefix) logs and saves it
+            if (entry != null) recent.Value = EquipmentQuery.AddRecent(recent.Value, entry.name);
             Close();
         }
 
-        // ---------- data ----------
+        // ---------- opening ----------
         static void Open(WeaponSelectionUi w)
         {
             ui = w;
-            shownAny = false; // the details pane is redrawn for every opening (it may be a fresh UI after a map change)
-            returnFocus = MenuNav.CurrentFocus;
+            if (!Active) returnFocus = MenuNav.CurrentFocus;
             var extra = ExtraSlots.pending; // picking for the mod's grenade / binoculars slot
             targetSlot = extra != ExtraSlots.Kind.None ? -1 : LoadoutDiag.TargetSlot();
             before = LoadoutDiag.Current();
@@ -181,37 +166,72 @@ namespace RavenfieldController
             var gameEntry = currentEntryField != null ? currentEntryField.GetValue(w) as Entry : null;
             LoadoutDiag.Log("open " + SlotTitle() + " picker (" + w.name + ", slot type " + w.slot + "), in slot: " + LoadoutDiag.Name(equipped)
                 + ", game picker's entry: " + LoadoutDiag.Name(gameEntry) + ", loadout " + LoadoutDiag.Describe(before) + ", from " + (returnFocus != null ? returnFocus.name : "-"));
-            tabNames.Clear(); tabEntries.Clear(); sources.Clear();
+
+            // Every weapon of this slot type. Hidden and tale weapons stay out; ones the team's rules remove
+            // are kept as Restricted (shown dimmed only on request).
             var tagged = WeaponManager.GetWeaponTagDictionary(w.slot, w.defaultTags, out var tags, false, GameManager.AllowTaleContent());
-            var all = new List<Entry>();
+            var items = new List<EquipItem>();
+            var byEntry = new Dictionary<Entry, EquipItem>();
+            var favSet = Favs;
+            var rec = EquipmentQuery.ParseRecent(recent.Value);
+            string team = TeamName();
+            var tagOrder = new List<string>();
             foreach (var t in tags)
             {
-                var list = tagged[t].Where(e => e != null && !Removed(w, e) && ExtraSlots.Accepts(extra, e)).ToList();
-                if (list.Count == 0) continue;
-                tabNames.Add(t); tabEntries[t] = list;
-                foreach (var e in list) if (!all.Contains(e)) all.Add(e);
+                foreach (var e in tagged[t])
+                {
+                    if (e == null || e.hidden || e.isTaleWeapon || !ExtraSlots.Accepts(extra, e)) continue;
+                    if (!byEntry.TryGetValue(e, out var it))
+                    {
+                        it = Item(e, items.Count, team, w);
+                        it.Favorite = favSet.Contains(e.name);
+                        it.RecentRank = rec.IndexOf(e.name);
+                        it.Equipped = e == equipped;
+                        byEntry[e] = it; items.Add(it);
+                    }
+                    if (!it.Tags.Contains(t)) it.Tags.Add(t);
+                    if (!tagOrder.Contains(t)) tagOrder.Add(t);
+                }
             }
-            tabNames.Insert(0, AllTab); tabEntries[AllTab] = all;
-            var favSet = Favs;
-            var favList = all.Where(e => favSet.Contains(e.name)).ToList();
-            if (favList.Count > 0) { tabNames.Insert(0, FavTab); tabEntries[FavTab] = favList; }
-            sources.Add(AllSources);
-            foreach (var e in all) { string s = SourceName(e); if (!sources.Contains(s)) sources.Add(s); }
-            source = 0;
-            tab = tabNames.IndexOf(AllTab);
-            if (equipped != null)
-                for (int i = 0; i < tabNames.Count; i++)
-                    if (tabNames[i] != AllTab && tabNames[i] != FavTab && tabEntries[tabNames[i]].Contains(equipped)) { tab = i; break; }
+            items.Insert(0, new EquipItem { Name = "NOTHING", Nothing = true, Order = -1, Equipped = equipped == null });
 
-            EnsureUi();
-            root.SetActive(true);
-            // Hide the game's picker underneath (kept alive: its code still runs).
-            hiddenGame = w.GetComponent<CanvasGroup>() ?? w.gameObject.AddComponent<CanvasGroup>();
-            hiddenGame.alpha = 0f; hiddenGame.blocksRaycasts = false; hiddenGame.interactable = false;
+            string title = extra != ExtraSlots.Kind.None ? ExtraSlots.Title(extra) : targetSlot <= LoadoutRules.Secondary ? SlotName(w.slot) : "GEAR  ·  SLOT " + (targetSlot + 1);
+            string context = (team.Length > 0 ? team + "  ·  " : "") + "equipped: " + (equipped != null ? equipped.name : "nothing");
+            EquipmentBrowser.Instance.Show(title, context, items, tagOrder);
+        }
 
-            title.text = extra != ExtraSlots.Kind.None ? ExtraSlots.Title(extra) : targetSlot <= LoadoutRules.Secondary ? SlotName(w.slot) : "GEAR  ·  SLOT " + (targetSlot + 1);
-            BuildTabs(); BuildChips(); BuildGrid();
-            FocusEquipped();
+        static string TeamName()
+        {
+            try { int t = GameManager.PlayerTeam(); if (t >= 0) return GameManager.instance.GetTeamName(t).ToUpperInvariant(); } catch { }
+            return "";
+        }
+
+        static EquipItem Item(Entry e, int order, string team, WeaponSelectionUi w)
+        {
+            var it = new EquipItem { Name = e.name, Pack = SourceName(e), Order = order, Ref = e };
+            if (Removed(w, e)) { it.Restricted = true; it.RestrictReason = team.Length > 0 ? "Not allowed for " + team : "Not allowed for this team"; }
+            try
+            {
+                var wp = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
+                var c = wp != null ? wp.configuration : null;
+                if (c != null)
+                {
+                    if (c.projectilePrefab != null)
+                    {
+                        var p = c.projectilePrefab.GetComponent<Projectile>();
+                        if (p != null && p.configuration != null && p.configuration.damage > 0f) it.Damage = p.configuration.damage;
+                    }
+                    it.Pellets = Mathf.Max(1, c.projectilesPerShot);
+                    if (c.cooldown > 0.001f) it.FireRate = 60f / c.cooldown;
+                    it.Auto = c.auto;
+                    if (c.ammo > 0) it.Magazine = c.ammo;
+                    if (c.spareAmmo > 0) it.Spare = c.spareAmmo;
+                    if (c.reloadTime > 0f) it.Reload = c.reloadTime;
+                    if (c.aimFov > 0f && c.aimFov < 45f) it.Zoom = 60f / c.aimFov;
+                }
+            }
+            catch { }
+            return it;
         }
 
         static bool Removed(WeaponSelectionUi w, Entry e)
@@ -237,328 +257,6 @@ namespace RavenfieldController
             }
         }
 
-        static IEnumerable<Entry> Visible()
-        {
-            var list = tabEntries[tabNames[tab]];
-            return source == 0 ? list : list.Where(e => SourceName(e) == sources[source]);
-        }
-
-        // ---------- building ----------
-        static void EnsureUi()
-        {
-            if (root != null) return;
-            root = new GameObject("RF Weapon Picker", typeof(RectTransform));
-            var cv = root.AddComponent<Canvas>();
-            cv.renderMode = RenderMode.ScreenSpaceOverlay; cv.sortingOrder = 12;
-            var sc = root.AddComponent<CanvasScaler>();
-            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 1f;
-            root.AddComponent<GraphicRaycaster>();
-            var anyText = LoadoutUi.instance != null ? LoadoutUi.instance.GetComponentInChildren<Text>(true) : null;
-            font = anyText != null ? anyText.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
-
-            var bg = Child("Backdrop", root.transform);
-            Fill(bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Img(bg, Theme.Background, false).raycastTarget = true;
-
-            var t = Child("Title", root.transform);
-            Fill(t, new Vector2(0, 1), new Vector2(0.65f, 1), new Vector2(64, -96), new Vector2(0, -36));
-            title = Txt(t, "", 44, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
-            var st = Child("Subtitle", root.transform);
-            Fill(st, new Vector2(0, 1), new Vector2(0.65f, 1), new Vector2(64, -140), new Vector2(0, -110));
-            subtitle = Txt(st, "", 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
-
-            tabContent = HScroll("Tabs", new Vector2(48, -206), new Vector2(-640, -150));
-            chipContent = HScroll("Packs", new Vector2(48, -254), new Vector2(-640, -214));
-
-            // Grid.
-            var gridPanel = Child("Grid", root.transform);
-            Fill(gridPanel, new Vector2(0, 0), new Vector2(1, 1), new Vector2(48, 96), new Vector2(-640, -266));
-            var vp = Child("Viewport", gridPanel.transform);
-            Fill(vp, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            vp.AddComponent<RectMask2D>();
-            Img(vp, Theme.RaycastOnly, false).raycastTarget = true;
-            var content = Child("Content", vp.transform);
-            gridContent = (RectTransform)content.transform;
-            gridContent.anchorMin = new Vector2(0, 1); gridContent.anchorMax = new Vector2(1, 1); gridContent.pivot = new Vector2(0.5f, 1);
-            gridContent.anchoredPosition = Vector2.zero; gridContent.sizeDelta = Vector2.zero;
-            var gl = content.AddComponent<GridLayoutGroup>();
-            gl.cellSize = new Vector2(236, 172); gl.spacing = new Vector2(14, 14); gl.padding = new RectOffset(4, 4, 6, 6);
-            gl.constraint = GridLayoutGroup.Constraint.Flexible;
-            content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            gridScroll = gridPanel.AddComponent<ScrollRect>();
-            gridScroll.viewport = (RectTransform)vp.transform; gridScroll.content = gridContent;
-            gridScroll.horizontal = false; gridScroll.movementType = ScrollRect.MovementType.Clamped; gridScroll.scrollSensitivity = 40f;
-            var et = Child("Empty", gridPanel.transform);
-            Fill(et, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -260), new Vector2(0, -200));
-            emptyText = Txt(et, "", 20, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
-
-            // Cancel for mouse users (controller: B, keyboard: Backspace). Esc is left alone: the game opens the pause menu with it.
-            var cancel = Child("RF Cancel", root.transform);
-            Fill(cancel, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-268, -112), new Vector2(-48, -60));
-            var cimg = Img(cancel, Theme.Interactive, true); cimg.raycastTarget = true;
-            var cb = cancel.AddComponent<Button>(); cb.targetGraphic = cimg; Theme.Apply(cb, cimg.color);
-            cb.onClick.AddListener(() => Cancel());
-            var ct = Child("Text", cancel.transform);
-            Fill(ct, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Txt(ct, "CANCEL", 18, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-
-            // Details panel.
-            var dp = Child("Details", root.transform);
-            Fill(dp, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-600, 96), new Vector2(-48, -150));
-            Img(dp, Theme.Surface, true);
-            var di = Child("Image", dp.transform);
-            Fill(di, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -270), new Vector2(-28, -28));
-            detailImage = Img(di, Color.white, false); detailImage.preserveAspect = true;
-            var dn = Child("Name", dp.transform);
-            Fill(dn, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -330), new Vector2(-28, -284));
-            detailName = Txt(dn, "", 34, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
-            var dm = Child("Meta", dp.transform);
-            Fill(dm, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -364), new Vector2(-28, -334));
-            detailMeta = Txt(dm, "", 18, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
-            var de = Child("Effect", dp.transform);
-            Fill(de, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -410), new Vector2(-28, -370));
-            effectText = Txt(de, "", 17, FontStyle.Bold, Skin.Accent, TextAnchor.UpperLeft);
-            effectText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var ds = Child("Stats", dp.transform);
-            Fill(ds, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -650), new Vector2(-28, -420));
-            detailStats = Txt(ds, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
-            detailStats.lineSpacing = 1.25f; detailStats.supportRichText = true;
-            var dt = Child("Tags", dp.transform);
-            Fill(dt, new Vector2(0, 0), new Vector2(1, 0), new Vector2(28, 24), new Vector2(-28, 80));
-            detailTags = Txt(dt, "", 16, FontStyle.Normal, Theme.TextDim, TextAnchor.LowerLeft);
-            detailTags.horizontalOverflow = HorizontalWrapMode.Wrap;
-        }
-
-        static RectTransform HScroll(string name, Vector2 offMin, Vector2 offMax)
-        {
-            var panel = Child(name, root.transform);
-            Fill(panel, new Vector2(0, 1), new Vector2(1, 1), offMin, offMax);
-            var vp = Child("Viewport", panel.transform);
-            Fill(vp, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            vp.AddComponent<RectMask2D>();
-            Img(vp, Theme.RaycastOnly, false).raycastTarget = true;
-            var content = Child("Content", vp.transform);
-            var rt = (RectTransform)content.transform;
-            rt.anchorMin = new Vector2(0, 0); rt.anchorMax = new Vector2(0, 1); rt.pivot = new Vector2(0, 0.5f);
-            rt.anchoredPosition = Vector2.zero; rt.sizeDelta = Vector2.zero;
-            var hl = content.AddComponent<HorizontalLayoutGroup>();
-            hl.spacing = 10; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
-            content.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var sr = panel.AddComponent<ScrollRect>();
-            sr.viewport = (RectTransform)vp.transform; sr.content = rt; sr.vertical = false; sr.horizontal = true;
-            sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40f;
-            return rt;
-        }
-
-        static void Clear(RectTransform rt)
-        {
-            for (int i = rt.childCount - 1; i >= 0; i--) { var c = rt.GetChild(i).gameObject; c.SetActive(false); UnityEngine.Object.Destroy(c); }
-        }
-
-        static void BuildTabs()
-        {
-            Clear(tabContent);
-            for (int i = 0; i < tabNames.Count; i++)
-            {
-                int idx = i;
-                var go = Pill(tabContent, tabNames[i], 20, i == tab, () => { tab = idx; BuildTabs(); BuildGrid(); FocusTab(); }, true);
-                go.name = "RF Tab " + tabNames[i];
-            }
-        }
-
-        static void BuildChips()
-        {
-            Clear(chipContent);
-            for (int i = 0; i < sources.Count; i++)
-            {
-                int idx = i;
-                Pill(chipContent, sources[i], 15, i == source, () => { source = idx; BuildChips(); BuildGrid(); }, false);
-            }
-        }
-
-        static void CycleSource()
-        {
-            if (sources.Count < 2) return;
-            source = (source + 1) % sources.Count;
-            BuildChips(); BuildGrid(); FocusFirst();
-        }
-
-        public static void CycleTab(int dir)
-        {
-            if (tabNames.Count < 2) return;
-            tab = (tab + dir + tabNames.Count) % tabNames.Count;
-            BuildTabs(); BuildGrid(); FocusFirst();
-            // Bring the tab into view.
-            var tr = tabContent.childCount > tab ? tabContent.GetChild(tab) as RectTransform : null;
-            var sr = tabContent.GetComponentInParent<ScrollRect>();
-            if (tr != null && sr != null)
-            {
-                Canvas.ForceUpdateCanvases();
-                float vw = sr.viewport.rect.width, cw = tabContent.rect.width;
-                if (cw > vw) sr.horizontalNormalizedPosition = Mathf.Clamp01((tr.anchoredPosition.x - vw / 2f) / (cw - vw));
-            }
-        }
-
-        static GameObject Pill(RectTransform parent, string label, int size, bool selected, Action click, bool tabStyle)
-        {
-            var go = Child("Pill", parent);
-            var le = go.AddComponent<LayoutElement>();
-            // Selected = neutral InteractiveSelected surface + thin accent underline (spec 6.2), never an orange fill.
-            var img = Img(go, tabStyle ? (selected ? Theme.InteractiveSelected : Theme.Clear) : (selected ? Theme.InteractiveSelected : Theme.Interactive), true);
-            img.raycastTarget = true;
-            var b = go.AddComponent<Button>(); b.targetGraphic = img;
-            Theme.Apply(b, img.color);
-            b.onClick.AddListener(() => click());
-            var t = Child("Text", go.transform);
-            Fill(t, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-18, 0));
-            var txt = Txt(t, label, size, FontStyle.Bold, tabStyle ? (selected ? Theme.TextPrimary : Theme.TextSecondary) : (selected ? Theme.TextPrimary : Theme.TextSecondary), TextAnchor.MiddleCenter);
-            le.preferredWidth = Mathf.Max(tabStyle ? 140 : 90, txt.preferredWidth + 40);
-            {
-                // Underline named like the game's so the shared tab logic can read it (chips get one too).
-                var u = Child(tabStyle ? "Selection Panel" : "Selected", go.transform);
-                Fill(u, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 2), new Vector2(-14, tabStyle ? 6 : 5));
-                var ui2 = Img(u, Theme.Accent, true); ui2.enabled = selected;
-            }
-            return go;
-        }
-
-        static void BuildGrid()
-        {
-            Clear(gridContent);
-            cardEntry.Clear(); cardSet.Clear();
-            var favSet = Favs;
-            int count = 0;
-            AddCard(null, favSet);
-            foreach (var e in Visible()) { AddCard(e, favSet); count++; }
-            emptyText.text = count == 0 ? (source > 0 ? "No " + sources[source] + " weapons in " + tabNames[tab] + ".  Y: next weapon pack" : "No weapons here.") : "";
-            subtitle.text = count + (count == 1 ? " weapon" : " weapons") + (source > 0 ? "  ·  " + sources[source] : "") + (equipped != null ? "  ·  equipped: " + equipped.name : "");
-            gridScroll.verticalNormalizedPosition = 1f;
-        }
-
-        static void AddCard(Entry e, HashSet<string> favSet)
-        {
-            var go = Child(e == null ? "RF Card NOTHING" : "RF Card " + e.name, gridContent);
-            bool isEquipped = e == equipped && (e != null || equipped == null);
-            var bg = Img(go, Theme.Interactive, true); bg.raycastTarget = true;
-            var b = go.AddComponent<Button>(); b.targetGraphic = bg;
-            Theme.Apply(b, bg.color);
-            var entry = e;
-            b.onClick.AddListener(() => Confirm(entry));
-
-            var im = Child("Image", go.transform);
-            Fill(im, new Vector2(0, 0.28f), new Vector2(1, 1), new Vector2(18, 0), new Vector2(-18, -26));
-            var image = Img(im, Color.white, false); image.preserveAspect = true;
-            image.sprite = e != null ? SpriteOf(e) : LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;
-            if (image.sprite == null) image.enabled = false;
-
-            var nm = Child("Name", go.transform);
-            Fill(nm, new Vector2(0, 0), new Vector2(1, 0.28f), new Vector2(14, 8), new Vector2(-14, 0));
-            var name = Txt(nm, e != null ? e.name.ToUpperInvariant() : "NOTHING", 17, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft);
-            name.horizontalOverflow = HorizontalWrapMode.Wrap; name.resizeTextForBestFit = true; name.resizeTextMinSize = 11; name.resizeTextMaxSize = 17;
-
-            if (e != null)
-            {
-                // Tier is shown in the details pane (no colored rarity strip on cards: spec, no decoration).
-                string src = SourceName(e);
-                if (src != "Vanilla" && !isEquipped)
-                {
-                    var sg = Child("Source", go.transform);
-                    Fill(sg, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(12, -24), new Vector2(0, -6));
-                    var stx = Txt(sg, src, 12, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
-                    stx.horizontalOverflow = HorizontalWrapMode.Wrap;
-                }
-                // Favorite star: just an indicator (R3, or right-click the card, toggles it).
-                var star = Child("Fav", go.transform);
-                Fill(star, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-38, -36), new Vector2(-6, -4));
-                go.AddComponent<FavClick>().entry = entry;
-                var stt = Child("Star", star.transform);
-                Fill(stt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                bool fav = favSet.Contains(e.name);
-                Txt(stt, fav ? "★" : "☆", 22, FontStyle.Normal, fav ? Theme.Accent : Theme.TextDisabled, TextAnchor.MiddleCenter);
-            }
-            // Equipped = the Selected state (spec 6.1.1: green fill, outline, check), left of the favorite star.
-            Selection.Mark(go, isEquipped, Theme.Interactive, Selection.TopRight, new Vector2(-44, -10));
-            if (isEquipped)
-            {
-                // Plus an explicit label in place of the pack name.
-                var tag = Child("EquippedTag", go.transform);
-                Fill(tag, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(12, -26), new Vector2(0, -6));
-                Txt(tag, "EQUIPPED", 12, FontStyle.Bold, Theme.Success, TextAnchor.UpperLeft);
-            }
-            cardEntry[go] = e; cardSet.Add(go);
-        }
-
-        // ---------- focus and details ----------
-        static void FocusEquipped()
-        {
-            foreach (var kv in cardEntry) if (kv.Value == equipped) { MenuNav.RequestFocus(kv.Key); return; }
-            FocusFirst();
-        }
-
-        static void FocusFirst()
-        {
-            // First real weapon (index 1 skips NOTHING) or NOTHING when the list is empty.
-            GameObject first = null;
-            for (int i = 0; i < gridContent.childCount; i++)
-            {
-                var go = gridContent.GetChild(i).gameObject;
-                if (!cardEntry.ContainsKey(go)) continue;
-                if (first == null) first = go;
-                if (cardEntry[go] != null) { first = go; break; }
-            }
-            if (first != null) MenuNav.RequestFocus(first);
-        }
-
-        internal static void ToggleFavorite(Entry e) { if (e == null) return; SetFav(e, !Favs.Contains(e.name)); RebuildKeepFocus(e); }
-
-        static void RebuildKeepFocus(Entry keep)
-        {
-            float pos = gridScroll.verticalNormalizedPosition;
-            var favSet = Favs;
-            var favList = tabEntries[AllTab].Where(e => favSet.Contains(e.name)).ToList();
-            string cur = tabNames[tab];
-            tabNames.Remove(FavTab); tabEntries.Remove(FavTab);
-            if (favList.Count > 0) { tabNames.Insert(0, FavTab); tabEntries[FavTab] = favList; }
-            tab = Mathf.Max(0, tabNames.IndexOf(cur));
-            if (tabNames.IndexOf(cur) < 0) tab = tabNames.IndexOf(AllTab);
-            BuildTabs(); BuildGrid();
-            gridScroll.verticalNormalizedPosition = pos;
-            foreach (var kv in cardEntry) if (kv.Value == keep) { MenuNav.RequestFocus(kv.Key); return; }
-            FocusFirst();
-        }
-
-        static Entry shown; static bool shownAny;
-        static void UpdateDetails()
-        {
-            Entry e = equipped;
-            var f = MenuNav.CurrentFocus;
-            if (f != null)
-            {
-                var card = f.transform;
-                while (card != null && !cardSet.Contains(card.gameObject)) card = card.parent;
-                if (card != null) e = cardEntry[card.gameObject];
-            }
-            if (shownAny && e == shown) return;
-            shown = e; shownAny = true;
-            effectText.text = EffectLine(e);
-            if (e == null)
-            {
-                detailImage.sprite = LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;
-                detailImage.enabled = detailImage.sprite != null;
-                detailName.text = "NOTHING"; detailMeta.text = "Leave this slot empty"; detailStats.text = ""; detailTags.text = "";
-                return;
-            }
-            var spr = SpriteOf(e);
-            detailImage.sprite = spr; detailImage.enabled = spr != null;
-            detailName.text = e.name.ToUpperInvariant();
-            detailMeta.text = e.modifiedTier + "  ·  " + SourceName(e) + (e == equipped ? "  ·  EQUIPPED" : "") + (Favs.Contains(e.name) ? "  ·  ★" : "");
-            detailStats.text = Stats(e);
-            detailTags.text = e.tags != null && e.tags.Length > 0 ? string.Join("  ·  ", e.tags.Select(x => x.ToUpperInvariant()).ToArray()) : "";
-        }
-
-        // A clicked tab is rebuilt, so keep the highlight on the new copy of it.
-        static void FocusTab() { if (tabContent.childCount > tab) MenuNav.RequestFocus(tabContent.GetChild(tabContent.childCount - tabNames.Count + tab).gameObject); }
-
         // The game draws loadout buttons from the prefab's sprite; the entry's copy can be missing for mod weapons.
         internal static Sprite SpriteOf(Entry e)
         {
@@ -568,48 +266,31 @@ namespace RavenfieldController
             return w != null ? w.uiSprite : null;
         }
 
+        internal static Sprite NothingSprite => LoadoutUi.instance != null ? LoadoutUi.instance.nothingSprite : null;
+
         // What else picking this changes (large gear, moved/removed gear), from the game's own rules.
-        static string EffectLine(Entry e)
+        internal static string EffectLine(Entry e)
         {
             if (targetSlot < LoadoutRules.Gear1 || before == null || e == equipped) return "";
             try { return LoadoutRules.Effect(before, targetSlot, e, LoadoutDiag.KindOf, x => x == null ? "NOTHING" : x.name.ToUpperInvariant()); }
             catch { return ""; }
         }
 
+        // Plain stats text (team editor details pane).
         internal static string Stats(Entry e)
         {
-            try
+            if (e == null) return "";
+            var it = Item(e, 0, "", null);
+            Func<string, string, string> Row = (k, v) => "<color=#" + Tokens.Colors.TextSecondary.ToString("X6") + ">" + k + "</color>   " + v;
+            var lines = new List<string>
             {
-                var w = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
-                if (w == null || w.configuration == null) return "";
-                var c = w.configuration;
-                var lines = new List<string>();
-                Func<string, string, string> Row = (k, v) => "<color=#9aa0aa>" + k + "</color>   " + v;
-                if (c.projectilePrefab != null)
-                {
-                    var p = c.projectilePrefab.GetComponent<Projectile>();
-                    if (p != null && p.configuration != null)
-                        lines.Add(Row("Damage", Mathf.RoundToInt(p.configuration.damage) + (c.projectilesPerShot > 1 ? " × " + c.projectilesPerShot : "")));
-                }
-                if (c.cooldown > 0.001f) lines.Add(Row("Fire rate", Mathf.RoundToInt(60f / c.cooldown) + " rpm  (" + (c.auto ? "auto" : "semi") + ")"));
-                lines.Add(Row("Magazine", c.ammo + (c.spareAmmo > 0 ? "  /  " + c.spareAmmo + " spare" : "")));
-                lines.Add(Row("Reload", c.reloadTime.ToString("0.0") + " s"));
-                if (c.aimFov > 0f && c.aimFov < 45f) lines.Add(Row("Zoom", (60f / c.aimFov).ToString("0.0") + "×"));
-                return string.Join("\n", lines.ToArray());
-            }
-            catch { return ""; }
-        }
-
-        // ---------- UI helpers: the shared Kit ones (text keeps the game's font, like the screen it covers) ----------
-        static GameObject Child(string name, Transform parent) => Kit.Child(name, parent);
-        static void Fill(GameObject go, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax) => Kit.Fill(go, aMin, aMax, offMin, offMax);
-        static Image Img(GameObject go, Color c, bool rounded) => Kit.Img(go, c, rounded);
-        static Text Txt(GameObject go, string s, int size, FontStyle style, Color c, TextAnchor a)
-        {
-            var t = go.AddComponent<Text>();
-            t.font = font; t.text = s; t.fontSize = size; t.fontStyle = style; t.color = c; t.alignment = a;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
-            return t;
+                Row("Damage", EquipmentQuery.DamageText(it)),
+                Row("Fire rate", EquipmentQuery.FireRateText(it)),
+                Row("Magazine", EquipmentQuery.MagazineText(it)),
+                Row("Reload", EquipmentQuery.ReloadText(it)),
+            };
+            if (it.Zoom.HasValue) lines.Add(Row("Zoom", EquipmentQuery.ZoomText(it)));
+            return string.Join("\n", lines.ToArray());
         }
     }
 }

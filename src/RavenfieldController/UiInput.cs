@@ -90,5 +90,11 @@ namespace RavenfieldController
         [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Hide))]
         [HarmonyPrefix]
         static bool KeepPauseUnderScreens() => PauseConfirmPatches.Running || !(Kit.AnyOpen || Kit.JustClosed || SettingsTab.BlocksPauseClose);
+
+        // A Reloaded screen in a match without the pause menu (the equipment browser, the respawn confirm):
+        // Esc closes that screen; the game must not open the pause menu with the same key press.
+        [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Show))]
+        [HarmonyPrefix]
+        static bool NoPauseOverScreens() => !(Kit.AnyOpen || Kit.JustClosed);
     }
 }
