@@ -23,7 +23,7 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             panel = (RectTransform)p.transform;
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f); panel.pivot = new Vector2(0.5f, 0.5f);
-            Kit.Img(p, Kit.Card, true);
+            Kit.Img(p, Kit.CardHi, true);
             var vl = p.AddComponent<VerticalLayoutGroup>();
             vl.padding = new RectOffset(24, 24, 22, 24); vl.spacing = 10; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
             var fit = p.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -75,7 +75,7 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             var rt = (RectTransform)p.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(760, 250);
-            Kit.Img(p, Kit.Card, true);
+            Kit.Img(p, Kit.CardHi, true);
             title = Kit.Label(p.transform, "", 22, FontStyle.Bold, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -60), new Vector2(-28, -24));
             var f = Kit.Child("RF Name Field", p.transform);
             Kit.Fill(f, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -140), new Vector2(-28, -72));
@@ -142,7 +142,7 @@ namespace RavenfieldController
 
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(16, 0), Vector2.zero);
-            Kit.Img(right, Kit.Card, true);
+            Kit.Img(right, Kit.CardHi, true);
             detailImage = Kit.Picture(right.transform, new Vector2(0, -320), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
             detailName = Kit.Label(right.transform, "", 44, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -400), new Vector2(-32, -344));
             detailMeta = Kit.Label(right.transform, "", 18, FontStyle.Bold, Kit.Accent, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -436), new Vector2(-32, -408));
@@ -240,7 +240,7 @@ namespace RavenfieldController
 
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-590, 0), Vector2.zero);
-            Kit.Img(right, Kit.Card, true);
+            Kit.Img(right, Kit.CardHi, true);
             detailImage = Kit.Picture(right.transform, new Vector2(0, -330), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
             detailName = Kit.Label(right.transform, "", 40, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -406), new Vector2(-30, -350));
             detailInfo = Kit.Label(right.transform, "", 21, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 24), new Vector2(-30, -424));

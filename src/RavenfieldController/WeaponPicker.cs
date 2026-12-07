@@ -322,10 +322,10 @@ namespace RavenfieldController
         {
             var go = Child("Pill", parent);
             var le = go.AddComponent<LayoutElement>();
-            var img = Img(go, tabStyle ? new Color(1, 1, 1, selected ? 0.10f : 0.03f) : (selected ? Skin.Accent : new Color(1, 1, 1, 0.07f)), true);
+            var img = Img(go, tabStyle ? new Color(1, 1, 1, selected ? 0.15f : 0.045f) : (selected ? Theme.Accent : new Color(1, 1, 1, 0.1f)), true);
             img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img;
-            var cb = b.colors; cb.highlightedColor = new Color(1.3f, 1.3f, 1.3f, 1f); cb.colorMultiplier = 1.5f; b.colors = cb;
+            Theme.Apply(b, img.color);
             b.onClick.AddListener(() => click());
             var t = Child("Text", go.transform);
             Fill(t, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-18, 0));
@@ -357,9 +357,9 @@ namespace RavenfieldController
         {
             var go = Child(e == null ? "RF Card NOTHING" : "RF Card " + e.name, gridContent);
             bool isEquipped = e == equipped && (e != null || equipped == null);
-            var bg = Img(go, Skin.Card, true); bg.raycastTarget = true;
+            var bg = Img(go, Theme.Interactive, true); bg.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = bg;
-            var cb = b.colors; cb.normalColor = Color.white; cb.highlightedColor = new Color(1.35f, 1.35f, 1.35f, 1f); cb.pressedColor = Skin.Accent; cb.colorMultiplier = 1.6f; b.colors = cb;
+            Theme.Apply(b, bg.color);
             var entry = e;
             b.onClick.AddListener(() => { if (LoadoutUi.instance != null) LoadoutUi.instance.WeaponSelected(entry); Close(); });
 

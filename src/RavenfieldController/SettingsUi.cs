@@ -33,13 +33,13 @@ namespace RavenfieldController
         };
 
         // Colours
-        static readonly Color Accent = new Color(0.98f, 0.62f, 0.13f);
-        static readonly Color PanelBg = new Color(0.06f, 0.07f, 0.09f, 0.97f);
-        static readonly Color CardBg = new Color(0.11f, 0.12f, 0.15f, 1f);
-        static readonly Color RowSel = new Color(0.98f, 0.62f, 0.13f, 0.16f);
-        static readonly Color Muted = new Color(0.62f, 0.65f, 0.7f);
-        static readonly Color On = new Color(0.30f, 0.78f, 0.45f);
-        static readonly Color Track = new Color(0.22f, 0.24f, 0.28f);
+        static readonly Color Accent = Theme.Accent;
+        static readonly Color PanelBg = Theme.Alpha(Theme.Background, 0.97f);
+        static readonly Color CardBg = Theme.Surface;
+        static readonly Color RowSel = Theme.Alpha(Theme.Accent, 0.16f);
+        static readonly Color Muted = Theme.TextSecondary;
+        static readonly Color On = Theme.Success;
+        static readonly Color Track = Theme.Interactive;
 
         static Texture2D white;
         static GUIStyle label, labelBold, valueStyle, title, subtitle, small, tabStyle, glyph;

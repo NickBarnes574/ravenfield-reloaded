@@ -342,7 +342,7 @@ namespace RavenfieldController
             rt.anchorMin = play.anchorMin; rt.anchorMax = play.anchorMax; rt.pivot = play.pivot;
             rt.sizeDelta = play.sizeDelta;
             rt.anchoredPosition = play.anchoredPosition + new Vector2(-(play.sizeDelta.x + 16f), 0f);
-            var b = Kit.MakeCard(menuButton, new Color(0.17f, 0.19f, 0.23f, 0.98f));
+            var b = Kit.MakeCard(menuButton, Theme.InteractiveHi);
             b.onClick.AddListener(() => MapListsScreen.Instance.Open());
             Kit.Label(menuButton.transform, "MAP LISTS", 26, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }

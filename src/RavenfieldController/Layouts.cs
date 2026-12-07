@@ -228,7 +228,7 @@ namespace RavenfieldController
             Glyphs.Draw(new Rect(selR.x + 10, selR.y + 5, 30, 30), "DLeft");
             Glyphs.Draw(new Rect(selR.xMax - 40, selR.y + 5, 30, 30), "DRight");
             for (int i = 0; i < CtxNames.Length; i++)
-                Round(new Rect(area.center.x - CtxNames.Length * 9 + i * 18 + 4, selR.yMax + 8, 10, 10), i == ctxIndex ? new Color(0.98f, 0.62f, 0.13f) : new Color(1, 1, 1, 0.25f), 5);
+                Round(new Rect(area.center.x - CtxNames.Length * 9 + i * 18 + 4, selR.yMax + 8, 10, 10), i == ctxIndex ? Theme.Accent : new Color(1, 1, 1, 0.25f), 5);
 
             // Controller art.
             var art = Glyphs.PadArt();
@@ -269,7 +269,7 @@ namespace RavenfieldController
             shift /= n;
             shift = Mathf.Clamp(shift, ys[n - 1] + cardH - bottom, ys[0] - top);
             for (int i = 0; i < n; i++) ys[i] -= shift;
-            var accent = new Color(0.98f, 0.62f, 0.13f, 0.85f);
+            var accent = Theme.Alpha(Theme.Accent, 0.85f);
             for (int i = 0; i < n; i++)
             {
                 string k = shown[i];

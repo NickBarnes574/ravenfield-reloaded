@@ -18,12 +18,12 @@ namespace RavenfieldController
         public static bool RebuiltScreens => Enabled && (rebuilt == null || rebuilt.Value);
 
         // Palette (matches the Mod Settings panel).
-        public static readonly Color Accent = new Color(0.98f, 0.62f, 0.13f);
-        public static readonly Color Panel = new Color(0.06f, 0.07f, 0.09f);
-        public static readonly Color Card = new Color(0.12f, 0.13f, 0.16f, 0.96f);
-        public static readonly Color CardHover = new Color(0.20f, 0.21f, 0.25f, 0.98f);
-        public static readonly Color Track = new Color(0.22f, 0.24f, 0.28f, 1f);
-        public static readonly Color On = new Color(0.30f, 0.78f, 0.45f);
+        public static readonly Color Accent = Theme.Accent;
+        public static readonly Color Panel = Theme.Background;
+        public static readonly Color Card = Theme.Interactive;
+        public static readonly Color CardHover = Theme.InteractiveHi;
+        public static readonly Color Track = Theme.Interactive;
+        public static readonly Color On = Theme.Success;
 
         // HUD and effect canvases are left alone; everything else is a menu.
         static readonly HashSet<string> Skip = new HashSet<string>
@@ -199,7 +199,15 @@ namespace RavenfieldController
                 img.color = Color.white;
             }
             else if (Dark(img.color)) img.color = glass ? new Color(1f, 1f, 1f, 0.07f) : Card;
+            else if (Yellowish(img.color))
+            {
+                // The game's yellow call-to-action buttons become the theme accent.
+                img.color = Accent;
+                if (sel.transition == Selectable.Transition.ColorTint) sel.colors = Theme.Block(sel.colors, true);
+            }
         }
+
+        static bool Yellowish(Color c) { return c.a > 0.5f && c.r > 0.75f && c.g > 0.6f && c.b < 0.45f && Mathf.Abs(c.r - Accent.r) + Mathf.Abs(c.g - Accent.g) > 0.06f; }
 
         static void StyleSlider(Slider sl)
         {

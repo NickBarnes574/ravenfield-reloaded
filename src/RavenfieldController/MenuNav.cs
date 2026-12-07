@@ -666,7 +666,7 @@ namespace RavenfieldController
                 Rect r = ScreenRect(focus);
                 // IMGUI's y axis is top-down.
                 var g = new Rect(r.xMin - 4, Screen.height - r.yMax - 4, r.width + 8, r.height + 8);
-                Color c = editing ? new Color(0.3f, 0.85f, 0.4f) : new Color(1f, 0.65f, 0.15f);
+                Color c = editing ? Theme.Success : Theme.Accent;
                 float rad = Mathf.Min(12f, g.height / 2f);
                 // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
                 // draw over the header or footer.

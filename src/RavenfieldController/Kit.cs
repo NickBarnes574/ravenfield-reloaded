@@ -111,14 +111,16 @@ namespace RavenfieldController
 
     internal static class Kit
     {
-        public static readonly Color Accent = new Color(0.98f, 0.62f, 0.13f);
-        public static readonly Color Bg = new Color(0.059f, 0.071f, 0.09f, 1f);
-        public static readonly Color Card = new Color(0.10f, 0.114f, 0.141f, 1f);
-        public static readonly Color CardHi = new Color(0.15f, 0.165f, 0.20f, 1f);
-        public static readonly Color Muted = new Color(0.66f, 0.68f, 0.72f);
-        public static readonly Color Dim = new Color(0.56f, 0.59f, 0.64f);
-        public static readonly Color Dark = new Color(0.07f, 0.075f, 0.09f);
-        public static readonly Color Grab = new Color(0.20f, 0.55f, 0.32f, 1f);
+        // Aliases of the shared Theme. Card is a selectable fill (displayed as is), CardHi a raised panel.
+        public static readonly Color Accent = Theme.Accent;
+        public static readonly Color Bg = Theme.Background;
+        public static readonly Color Card = Theme.Interactive;
+        public static readonly Color CardHi = Theme.Surface;
+        public static readonly Color CardOn = new Color(0.235f, 0.26f, 0.31f, 1f);   // selected/current card
+        public static readonly Color Muted = Theme.TextSecondary;
+        public static readonly Color Dim = Theme.TextDim;
+        public static readonly Color Dark = Theme.OnAccent;
+        public static readonly Color Grab = Theme.Alpha(Theme.Success, 0.55f);
 
         static readonly List<KitScreen> stack = new List<KitScreen>();
         static Font font;
@@ -259,10 +261,8 @@ namespace RavenfieldController
 
         static ColorBlock Colors(Selectable b)
         {
-            var cb = b.colors;
-            cb.normalColor = Color.white; cb.highlightedColor = new Color(1.35f, 1.35f, 1.35f, 1f); cb.selectedColor = Color.white;
-            cb.pressedColor = new Color(0.8f, 0.8f, 0.8f, 1f); cb.disabledColor = new Color(0.55f, 0.55f, 0.55f, 0.5f); cb.colorMultiplier = 1.6f;
-            return cb;
+            var g = b.targetGraphic;
+            return Theme.Block(b.colors, g != null && Theme.IsBright(g.color));
         }
 
         public enum Style { Primary, Secondary, Danger, Ghost }
@@ -272,11 +272,11 @@ namespace RavenfieldController
         {
             var go = Child("RF " + label, parent);
             var le = go.AddComponent<LayoutElement>(); le.minHeight = 60;
-            Color bg = style == Style.Primary ? Accent : style == Style.Danger ? new Color(0.62f, 0.2f, 0.2f, 1f) : style == Style.Ghost ? new Color(1, 1, 1, 0.03f) : new Color(0.17f, 0.19f, 0.23f, 1f);
+            Color bg = style == Style.Primary ? Accent : style == Style.Danger ? Theme.Destructive : style == Style.Ghost ? new Color(1, 1, 1, 0.05f) : Theme.InteractiveHi;
             var img = Img(go, bg, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
-            var t = Label(go.transform, label, 21, FontStyle.Bold, style == Style.Primary ? Dark : Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
+            var t = Label(go.transform, label, 21, FontStyle.Bold, style == Style.Primary || style == Style.Danger ? Dark : Theme.Text, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
             le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56);
             return b;
         }
@@ -295,7 +295,7 @@ namespace RavenfieldController
         {
             var go = Child("RF Tab " + label, row);
             var le = go.AddComponent<LayoutElement>();
-            var img = Img(go, new Color(1, 1, 1, selected ? 0.07f : 0.0f), true); img.raycastTarget = true;
+            var img = Img(go, new Color(1, 1, 1, selected ? 0.11f : 0.0f), true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
             var t = Label(go.transform, label, 22, FontStyle.Bold, selected ? Color.white : Dim, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));

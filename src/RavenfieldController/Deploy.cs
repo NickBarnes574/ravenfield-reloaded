@@ -256,9 +256,9 @@ namespace RavenfieldController
             {
                 var go = Make("RF Spawn " + letters[sp], listContent, false);
                 var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = 62;
-                var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = new Color(1, 1, 1, 0.06f);
+                var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = new Color(1, 1, 1, 0.09f);
                 var btn = go.AddComponent<Button>(); btn.targetGraphic = bg;
-                var cb = btn.colors; cb.normalColor = Color.white; cb.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f); cb.disabledColor = Color.white; cb.colorMultiplier = 1.5f; btn.colors = cb;
+                var cb = Theme.Block(btn.colors, false); cb.disabledColor = Color.white; btn.colors = cb;
                 var target = sp;
                 btn.onClick.AddListener(() => { if (MinimapUi.instance != null && MinimapUi.instance.playerCanSelectSpawnPoint && target.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(target); });
 

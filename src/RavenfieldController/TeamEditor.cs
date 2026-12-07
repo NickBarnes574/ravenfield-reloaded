@@ -113,7 +113,7 @@ namespace RavenfieldController
 
             var d = Kit.Child("Details", p);
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-570, 0), Vector2.zero);
-            Kit.Img(d, Kit.Card, true);
+            Kit.Img(d, Kit.CardHi, true);
             var im = Kit.Child("Image", d.transform);
             Kit.Fill(im, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -250), new Vector2(-30, -24));
             wImage = Kit.Img(im, Color.white, false); wImage.preserveAspect = true;
@@ -142,7 +142,7 @@ namespace RavenfieldController
 
             var d = Kit.Child("Details", p);
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-530, 0), Vector2.zero);
-            Kit.Img(d, Kit.Card, true);
+            Kit.Img(d, Kit.CardHi, true);
             var im = Kit.Child("Image", d.transform);
             Kit.Fill(im, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -380), new Vector2(-24, -24));
             vImage = im.AddComponent<RawImage>(); vImage.raycastTarget = false; vImage.enabled = false;
@@ -299,7 +299,7 @@ namespace RavenfieldController
             {
                 bool on = Cur.skin == kv.Value;
                 kv.Key.transform.Find("Check").gameObject.SetActive(on);
-                kv.Key.GetComponent<Image>().color = on ? Kit.CardHi : Kit.Card;
+                kv.Key.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
             }
         }
 
@@ -415,7 +415,7 @@ namespace RavenfieldController
             var t = pill.Find("T").GetComponent<Text>();
             t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Kit.Dark : Kit.Muted;
             go.transform.Find("Image").GetComponent<Image>().color = on ? Color.white : new Color(1, 1, 1, 0.3f);
-            go.GetComponent<Image>().color = on ? Kit.CardHi : Kit.Card;
+            go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
         }
 
         void RefreshWeapon(WeaponManager.WeaponEntry w)
@@ -520,7 +520,7 @@ namespace RavenfieldController
             var c = go.transform.Find("Count").GetComponent<Text>();
             c.text = n == 0 ? "none" : n + " on"; c.color = n == 0 ? new Color(1f, 0.55f, 0.45f) : Kit.Muted;
             go.transform.Find("Stripe").gameObject.SetActive(i == slot);
-            go.GetComponent<Image>().color = i == slot ? Kit.CardHi : Kit.Card;
+            go.GetComponent<Image>().color = i == slot ? Kit.CardOn : Kit.Card;
         }
 
         void ShowVehicles(bool focusSlots)
@@ -567,7 +567,7 @@ namespace RavenfieldController
             t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Kit.Dark : Kit.Muted;
             var raw = go.transform.Find("Pic").GetComponent<RawImage>();
             if (raw.texture != null) raw.color = on ? Color.white : new Color(1, 1, 1, 0.35f);
-            go.GetComponent<Image>().color = on ? Kit.CardHi : Kit.Card;
+            go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
         }
 
         void RefreshVehicles()

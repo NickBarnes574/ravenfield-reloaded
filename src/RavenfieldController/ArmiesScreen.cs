@@ -125,7 +125,7 @@ namespace RavenfieldController
             go.transform.Find("Sub").GetComponent<Text>().text = (m.IsOfficial() ? "Official" : m.GetModTitle()) + (cfg ? "  ·  has settings" : "");
             go.transform.Find("Pill").GetComponent<Image>().color = on ? Kit.Grab : new Color(1, 1, 1, 0.08f);
             go.transform.Find("Pill/State").GetComponent<Text>().text = on ? "ON" : "OFF";
-            go.GetComponent<Image>().color = on ? Kit.CardHi : Kit.Card;
+            go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
         }
 
         void Toggle(MutatorEntryData m)
