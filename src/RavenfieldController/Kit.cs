@@ -103,7 +103,7 @@ namespace RavenfieldController
             Prompts(raw, MenuNav.CurrentFocus);
             bool pad = UiInput.UsingPad;
             // Standard order; with mouse and keyboard, only prompts that have a key (the rest are clicked).
-            var list = UiRules.Ordered(raw).Where(k => pad || UiRules.KeyboardLabels(k.Key) != null).ToList();
+            var list = UiRules.Ordered(raw).Where(k => PromptModel.Parts(k.Key, Glyphs.Device) != null).ToList();
             string sig = (pad ? Glyphs.Family : "kb") + "|" + string.Join(";", list.Select(k => k.Key + "=" + k.Value).ToArray());
             if (sig == promptSig) return;
             promptSig = sig;
@@ -361,47 +361,11 @@ namespace RavenfieldController
             Img(u, Accent, false).enabled = selected;
         }
 
-        public static void Glyph(RectTransform row, string key)
-        {
-            var go = Child("Glyph " + key, row);
-            var le = go.AddComponent<LayoutElement>();
-            var tex = Glyphs.Get(key);
-            if (tex != null)
-            {
-                var img = go.AddComponent<Image>(); img.sprite = Sprite(tex); img.preserveAspect = true; img.raycastTarget = false;
-                le.preferredHeight = 34; le.preferredWidth = 34f * tex.width / Mathf.Max(1f, tex.height);
-            }
-            else
-            {
-                Img(go, Theme.Thumbnail, true);
-                var t = Label(go.transform, key, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(8, 0), new Vector2(-8, 0));
-                le.preferredHeight = 30; le.preferredWidth = t.preferredWidth + 18;
-            }
-        }
+        // A button prompt with no label (e.g. LB / RB beside a tab row). Redraws itself on device change.
+        public static void Glyph(RectTransform row, string key) => PromptView.Make(row, key, null);
 
-        public static void Prompt(RectTransform row, string keys, string label, bool pad)
-        {
-            var go = Child("Prompt", row);
-            var hl = go.AddComponent<HorizontalLayoutGroup>();
-            hl.spacing = 6; hl.childAlignment = TextAnchor.MiddleLeft; hl.childControlWidth = true; hl.childControlHeight = true;
-            hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
-            var rt = (RectTransform)go.transform;
-            foreach (var k in keys.Split(' '))
-            {
-                if (pad) Glyph(rt, k);
-            }
-            if (!pad) foreach (var n in UiRules.KeyboardLabels(keys) ?? new List<string> { keys }) KeyPill(rt, n);
-            var t = Txt(Child("Label", go.transform), label, 19, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft);
-            var le = t.gameObject.AddComponent<LayoutElement>(); le.preferredWidth = t.preferredWidth; le.preferredHeight = 34;
-        }
-
-        static void KeyPill(RectTransform row, string s)
-        {
-            var go = Child("Key", row);
-            Img(go, Theme.Thumbnail, true);
-            var t = Label(go.transform, s, 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(8, 0), new Vector2(-8, 0));
-            var le = go.AddComponent<LayoutElement>(); le.preferredHeight = 30; le.preferredWidth = t.preferredWidth + 18;
-        }
+        // A footer prompt: glyphs or keycaps, then the label. See PromptModel for the key syntax.
+        public static void Prompt(RectTransform row, string keys, string label, bool pad) => PromptView.Make(row, keys, label);
 
         static readonly Dictionary<Texture2D, Sprite> sprites = new Dictionary<Texture2D, Sprite>();
         public static Sprite Sprite(Texture2D t)

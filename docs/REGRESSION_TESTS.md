@@ -86,3 +86,12 @@ New releases add their own section here.
 - [ ] Game menus reskinned by Skin (Options, Instant Action): pressed buttons gray, not orange; slider tracks visible.
 - [ ] Deploy screen unchanged from v0.44.3 except hovered/focused spawn rows use #393E4A.
 - [ ] `./tests/run.sh` passes (token file and Tokens.cs agree; literal ceilings hold).
+
+## v0.46 Glyph system
+
+- [ ] Kit screens (frontend, settings, match setup): footer prompts show controller glyphs with a pad, keycaps (Click, Esc, Tab, F, Del, M, Enter) after using mouse or keyboard, and switch back when the pad is used. No restart needed.
+- [ ] Tab rows (LB / RB beside the tabs) switch to a single Tab keycap on keyboard.
+- [ ] PlayStation pad: Cross/Circle/Square/Triangle, L1/R1 glyphs everywhere, including the IMGUI bar over game menus.
+- [ ] Game menus (pause, options, weapon picker): bottom bar glyphs are the same size (30) as in Kit footers.
+- [ ] Deploy: with keyboard the button reads "[Enter] DEPLOY AT X" with no empty gap; Enter deploys (respawn confirm still appears when alive). With a pad the Menu glyph is back.
+- [ ] Settings > Button layout: no colored ABXY chips anywhere.
