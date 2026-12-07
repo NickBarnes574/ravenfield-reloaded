@@ -65,6 +65,21 @@ namespace RavenfieldController
             { "AttackBoat", "Attack boat" }, { "BomberPlane", "Bomber" }, { "TransportHelicopter", "Transport helicopter" }, { "Apc", "APC" },
         };
         // "Frag ×3": a grenade slot shows how many you carry.
+        // Map point names come in capitals ("RED BASE"); the spec shows them in title case ("Red Base").
+        // Names with any lower case are left as the map maker wrote them.
+        public static string TitleCase(string name)
+        {
+            if (string.IsNullOrEmpty(name) || name.ToUpperInvariant() != name) return name ?? "";
+            var c = name.ToLowerInvariant().ToCharArray();
+            bool start = true;
+            for (int i = 0; i < c.Length; i++)
+            {
+                if (char.IsLetter(c[i])) { if (start) c[i] = char.ToUpperInvariant(c[i]); start = false; }
+                else start = c[i] == ' ' || c[i] == '-' || c[i] == '/' || c[i] == '(';
+            }
+            return new string(c);
+        }
+
         public static string WithCount(string name, int count) => count > 1 ? name + " ×" + count : name;
 
         public static string Kind(string spawnType) => spawnType != null && kinds.TryGetValue(spawnType, out var k) ? k : (spawnType ?? "Vehicle");

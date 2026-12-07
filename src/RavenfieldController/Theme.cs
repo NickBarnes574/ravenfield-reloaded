@@ -42,6 +42,7 @@ namespace RavenfieldController
             public static readonly Color Neutral = Hex(0xA1A8B3);
             public static readonly Color Accent = Hex(0xFFAA2F);
             public static readonly Color OnColor = Hex(0x171A1F);   // letters on markers, text on the accent button
+            public static readonly Color Warning = Hex(0xE6B76A);  // contested points (spec: Warning)
             public static readonly Color Destructive = Raven;
 
             // Muted team colours for the vanilla defaults; a custom team colour is shown as chosen.

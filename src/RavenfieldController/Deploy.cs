@@ -67,6 +67,39 @@ namespace RavenfieldController
             return flatSprite;
         }
 
+        // v0.44.2 still showed a blue gradient (Nick's screenshot): the game draws full-screen images in the
+        // loadout canvas above our backdrop. Hide every full-screen graphic that isn't ours (restored on exit)
+        // and log what was hidden once, so the next screenshot can be checked against the log.
+        static void HideGameBackdrops(Canvas cv, LoadoutUi lo)
+        {
+            var root = (RectTransform)cv.transform;
+            Vector2 full = root.rect.size;
+            foreach (var g in cv.GetComponentsInChildren<Graphic>(true))
+            {
+                if (g == null || !g.enabled || Ours(g.transform, cv.transform)) continue;
+                if (lo.minimapParent != null && g.transform.IsChildOf(lo.minimapParent)) continue;
+                var rt = g.rectTransform;
+                Vector3 sc = rt.lossyScale, rs = root.lossyScale;
+                float w = rt.rect.width * sc.x / Mathf.Max(1e-5f, rs.x), h = rt.rect.height * sc.y / Mathf.Max(1e-5f, rs.y);
+                if (w < full.x * 0.8f || h < full.y * 0.8f) continue;
+                SaveBeh(g); g.enabled = false;
+                Plugin.Log.LogInfo("[Deploy] hid game backdrop " + PathOf(g.transform, cv.transform) + " (" + g.GetType().Name + ")");
+            }
+        }
+
+        static bool Ours(Transform t, Transform stop)
+        {
+            for (; t != null && t != stop; t = t.parent) if (t.name.StartsWith("RF ")) return true;
+            return false;
+        }
+
+        static string PathOf(Transform t, Transform stop)
+        {
+            string p = t.name;
+            for (t = t.parent; t != null && t != stop; t = t.parent) p = t.name + "/" + p;
+            return p;
+        }
+
         static Color Team(int owner)
         {
             Color builtIn = Color.gray;
@@ -142,7 +175,9 @@ namespace RavenfieldController
             var go = Make("Chip", parent, false);
             var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = Tac.CardSelected; bg.raycastTarget = false;
             var hl = go.AddComponent<HorizontalLayoutGroup>();
-            hl.padding = new RectOffset(10, 10, 4, 4); hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            hl.padding = new RectOffset(10, 10, 0, 0); hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
+            var cle = go.AddComponent<LayoutElement>(); cle.minHeight = cle.preferredHeight = size + 14; cle.flexibleHeight = 0;
             var tg = Make("Text", go.transform, false);
             var t = AddText(tg, deployFont, "", size, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleCenter);
             return new Chip { go = go, bg = bg, text = t };
@@ -168,7 +203,7 @@ namespace RavenfieldController
                 if (!on) continue;
                 bool hi = items[i].Value;
                 pool[i].text.text = items[i].Key;
-                pool[i].text.color = hi ? Tac.Accent : pillColor.HasValue ? Tac.TextSecondary : Tac.TextDisabled;
+                pool[i].text.color = hi ? Tac.Warning : pillColor.HasValue ? Tac.TextSecondary : Tac.TextDisabled;
                 bool pillOn = pillColor.HasValue && !hi;
                 if (pillOn) pool[i].bg.color = pillColor.Value;
                 if (pool[i].bg.enabled != pillOn) pool[i].bg.enabled = pillOn;
@@ -219,6 +254,7 @@ namespace RavenfieldController
             back.transform.SetAsFirstSibling();
             Stretch((RectTransform)back.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var bimg = back.AddComponent<Image>(); bimg.sprite = Flat(); bimg.color = Tac.Screen; bimg.raycastTarget = false;
+            HideGameBackdrops(cv, lo);
 
             // Header: DEPLOY, then the match line in secondary text. No accent bar.
             if (loadoutTitle != null)
@@ -609,7 +645,6 @@ namespace RavenfieldController
         static void UpdateSelection(Dictionary<SpawnPoint, Button> dict)
         {
             var sel = Target();
-            float t = Time.unscaledTime;
             foreach (var r in rows)
             {
                 bool on = r.sp == sel;
@@ -622,15 +657,11 @@ namespace RavenfieldController
                 if (on) foreach (var c in r.chips) if (c.bg.enabled) c.bg.color = Tac.Thumb;
                 // Markers keep their size on screen while the map is zoomed; contested ones pulse softly.
                 if (r.marker != null) { float m = 1f / Mathf.Max(1f, zoomCur); r.marker.localScale = new Vector3(m, m, 1f); }
-                if (r.contest != null && r.contest.enabled)
-                {
-                    float p = 1f + 0.12f * Mathf.Abs(Mathf.Sin(t * 2.5f));
-                    r.contest.transform.localScale = new Vector3(p, p, 1f);
-                }
                 if (r.markerNote != null)
                 {
-                    string note = on ? "SELECTED" : r.facts != null && r.facts.Contested ? "Contested" : "";
-                    if (r.markerNote.text != note) { r.markerNote.text = note; r.markerNote.color = on ? Tac.Accent : Tac.Text; r.markerNote.fontStyle = on ? FontStyle.Bold : FontStyle.Normal; }
+                    // Only contested points get a note; the orange ring already marks the selected one.
+                    string note = r.facts != null && r.facts.Contested ? "Contested" : "";
+                    if (r.markerNote.text != note) r.markerNote.text = note;
                 }
             }
             if (ring != null)
@@ -663,9 +694,9 @@ namespace RavenfieldController
             }
             else
             {
-                selName.text = letters[shown] + "  ·  " + shown.shortName;
+                selName.text = letters[shown] + "  ·  " + SpawnModel.TitleCase(shown.shortName);
                 selStatus.text = SpawnModel.Status(row.facts);
-                selStatus.color = row.facts.Contested ? Tac.Accent : Tac.TextSecondary;
+                selStatus.color = row.facts.Contested ? Tac.Warning : Tac.TextSecondary;
                 foreach (var v in SpawnModel.VehicleGroups(row.facts.Vehicles)) vehChips.Add(new KeyValuePair<string, bool>(v, false));
             }
             bool anyVeh = vehChips.Count > 0;
@@ -722,7 +753,7 @@ namespace RavenfieldController
 
                 var nameGo = Make("Name", go.transform, false);
                 Stretch((RectTransform)nameGo.transform, new Vector2(0, 0), new Vector2(0.62f, 1), new Vector2(16, 0), new Vector2(0, 0));
-                var name = AddText(nameGo, deployFont, "<b>" + letters[sp] + "</b>  ·  " + sp.shortName, 19, FontStyle.Normal, Tac.Text, TextAnchor.MiddleLeft);
+                var name = AddText(nameGo, deployFont, "<b>" + letters[sp] + "</b>  ·  " + SpawnModel.TitleCase(sp.shortName), 19, FontStyle.Normal, Tac.Text, TextAnchor.MiddleLeft);
                 name.supportRichText = true; name.horizontalOverflow = HorizontalWrapMode.Wrap; name.verticalOverflow = VerticalWrapMode.Truncate;
                 var chipRow = Row(go.transform, "Chips", TextAnchor.MiddleRight, 6);
                 Stretch(chipRow, new Vector2(0.38f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-12, 0));
@@ -743,7 +774,7 @@ namespace RavenfieldController
                     var cg = new GameObject("RF Contested", typeof(RectTransform));
                     cg.transform.SetParent(mb.transform, false);
                     ((RectTransform)cg.transform).sizeDelta = new Vector2(50, 50);
-                    row.contest = cg.AddComponent<Image>(); row.contest.sprite = Skin.Knob(); row.contest.color = Theme.Alpha(Tac.Accent, 0.28f);
+                    row.contest = cg.AddComponent<Image>(); row.contest.sprite = Skin.Knob(); row.contest.color = Theme.Alpha(Tac.Warning, 0.35f);
                     row.contest.raycastTarget = false; row.contest.enabled = false;
                     row.knob = Marker(mb.transform, 30, letters[sp], sp.owner, false);
                     var note = new GameObject("RF Note", typeof(RectTransform));

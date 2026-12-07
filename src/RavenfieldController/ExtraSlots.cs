@@ -338,9 +338,8 @@ namespace RavenfieldController
                 }
                 if (sb.caption != null)
                 {
-                    // Caption names the quick-use shortcut: RB / G for grenades, D-pad down / B for binoculars.
-                    string key = sb.kind == Kind.Grenade ? (UiInput.UsingPad ? "RB" : grenadeKey.Value.ToString()) : (UiInput.UsingPad ? "D-PAD DOWN" : binocKey.Value.ToString());
-                    string c = Title(sb.kind) + "  ·  " + key.ToUpperInvariant();
+                    // Just the slot name: the shortcut text didn't fit (Nick, v0.44.3).
+                    string c = Title(sb.kind);
                     if (sb.caption.text != c) sb.caption.text = c;
                 }
             }

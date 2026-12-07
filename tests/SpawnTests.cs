@@ -69,6 +69,10 @@ static class SpawnTests
         Eq("DEPLOY", SpawnModel.Label(null, false), "no spawn yet");
         Eq("Frag ×3", SpawnModel.WithCount("Frag", 3), "grenade count");
         Eq("Smoke", SpawnModel.WithCount("Smoke", 1), "single grenade has no count");
+        Eq("Red Base", SpawnModel.TitleCase("RED BASE"), "capital names become title case");
+        Eq("Hill-Top (North)", SpawnModel.TitleCase("HILL-TOP (NORTH)"), "title case after - and (");
+        Eq("McKinley Base", SpawnModel.TitleCase("McKinley Base"), "mixed case names kept");
+        Eq("", SpawnModel.TitleCase(null), "null name");
         var pill = new PauseFacts { Short = new[] { "312", "288" } };
         Eq("EAGLE  312", SpawnModel.PillLeft(pill), "pill left");
         Eq("288  RAVEN", SpawnModel.PillRight(pill), "pill right");
