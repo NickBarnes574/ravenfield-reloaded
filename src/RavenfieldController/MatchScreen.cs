@@ -589,6 +589,7 @@ namespace RavenfieldController
             {
                 bool show = container != null && container.gameObject.activeInHierarchy && MatchScreen.HasLast && !Kit.AnyOpen;
                 if (button.activeSelf != show) button.SetActive(show);
+                if (show) PlaceQuickPlay();
                 if (show && sub != null && Time.frameCount % 60 == 0) sub.text = MatchScreen.LastSummary();
             }
             // After opening Instant Action (so presets and defaults are loaded), start the remembered match.
@@ -614,13 +615,40 @@ namespace RavenfieldController
             button.layer = container.gameObject.layer;
             button.transform.SetParent(container.parent, false);
             var rt = (RectTransform)button.transform;
-            rt.anchorMin = crt.anchorMin; rt.anchorMax = crt.anchorMax; rt.pivot = new Vector2(0.5f, 0f);
-            rt.sizeDelta = new Vector2(Mathf.Max(437f, crt.rect.width), 110f);
-            rt.anchoredPosition = crt.anchoredPosition + new Vector2(0f, crt.rect.height * (1f - crt.pivot.y) + 18f);
+            // Fixed size, placed just above the menu buttons. Anchored to a point in the parent so the
+            // container's own (stretching) anchors can't blow it up.
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.pivot = new Vector2(0.5f, 0f);
+            float w = (play.rect.width > 10f ? play.rect.width : 437f);
+            rt.sizeDelta = new Vector2(w, 92f);
+            PlaceQuickPlay();
             var b = Kit.MakeCard(button, Kit.Accent);
             b.onClick.AddListener(Go);
-            Kit.Label(button.transform, "QUICK PLAY", 34, FontStyle.Bold, Kit.Dark, TextAnchor.LowerCenter, new Vector2(0, 0.45f), Vector2.one, Vector2.zero, new Vector2(0, -8));
+            Kit.Label(button.transform, "QUICK PLAY", 30, FontStyle.Bold, Kit.Dark, TextAnchor.LowerCenter, new Vector2(0, 0.45f), Vector2.one, Vector2.zero, new Vector2(0, -8));
             sub = Kit.Label(button.transform, MatchScreen.LastSummary(), 18, FontStyle.Bold, new Color(0.1f, 0.1f, 0.12f, 0.8f), TextAnchor.UpperCenter, Vector2.zero, new Vector2(1, 0.45f), new Vector2(10, 6), new Vector2(-10, 0));
+        }
+
+        // Above the top-most active button of the main menu container, in the parent's space.
+        static void PlaceQuickPlay()
+        {
+            var menu = MainMenu.instance;
+            var container = menu != null ? menu.transform.Find("Menu Panel/Menu Container") as RectTransform : null;
+            if (container == null || button == null) return;
+            var parent = (RectTransform)button.transform.parent;
+            float top = float.MinValue, cx = 0f;
+            var corners = new Vector3[4];
+            foreach (RectTransform c in container)
+            {
+                if (!c.gameObject.activeInHierarchy) continue;
+                c.GetWorldCorners(corners);
+                var tl = parent.InverseTransformPoint(corners[1]);
+                var br = parent.InverseTransformPoint(corners[3]);
+                if (tl.y > top) { top = tl.y; cx = (tl.x + br.x) / 2f; }
+            }
+            if (top == float.MinValue) return;
+            var rt = (RectTransform)button.transform;
+            // Parent-local point -> anchoredPosition relative to the parent's centre.
+            var centre = parent.rect.center;
+            rt.anchoredPosition = new Vector2(cx - centre.x, top - centre.y + 16f);
         }
 
         static void Go()
