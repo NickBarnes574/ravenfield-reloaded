@@ -1,4 +1,7 @@
-// Frontend SETTINGS tab (v0.33): one list for the game's own options and Reloaded's, by category.
+// The one Settings screen (v0.33, unified in v0.38): the frontend SETTINGS tab, and the same screen
+// opened on its own from the pause menu (SETTINGS / View) or from shortcuts. One list for the game's own
+// options and Reloaded's, by category, all from the shared registry (SettingsCore / ModSettings /
+// GameSettings). Settings that can't change right now (in a match) are dimmed with the reason.
 // Game options are edited through their OptionToggle/OptionDropdown/OptionSlider components (value +
 // valueChanged, then Options.Save when the tab closes), so the game applies and stores them as usual.
 // Reloaded rows are the BepInEx config entries the Mod Settings panel shows. A dot marks a value that
@@ -17,6 +20,58 @@ namespace RavenfieldController
         public static readonly SettingsTab Instance = new SettingsTab();
         protected override string TabName => "SETTINGS";
 
+        static ConfigEntry<bool> showAdvanced;
+        public static bool ShowAdvanced { get => showAdvanced != null && showAdvanced.Value; set { if (showAdvanced != null) showAdvanced.Value = value; } }
+        public static void Bind(ConfigFile c) => showAdvanced = c.Bind("Settings", "ShowAdvanced", false, "Show fine-tuning settings in Settings.");
+
+        // ---------- opening ----------
+        bool standalone;          // opened on its own (pause menu, shortcuts) rather than as a frontend tab
+        int closedFrame = -10;
+        public static bool StandaloneOpen => Instance.standalone && Instance.IsOpen;
+        // True while open from the pause menu, and for a frame after (so the same Esc doesn't also resume).
+        public static bool BlocksPauseClose => StandaloneOpen || Time.frameCount - Instance.closedFrame <= 1;
+
+        // Pause menu SETTINGS / View, or a shortcut. category: open on that one (null = where you left it).
+        public static void OpenStandalone(string category = null)
+        {
+            var s = Instance;
+            if (s.IsOpen) return;
+            s.standalone = true;
+            if (category != null) s.wantCategory = category;
+            s.Open();
+        }
+
+        // In the frontend: the SETTINGS tab itself, on a category.
+        public static void OpenInFrontend(string category)
+        {
+            var s = Instance;
+            if (category != null) s.wantCategory = category;
+            if (Kit.Top is FrontTab ft && ft != s) Kit.Swap(ft, s);
+            else if (!s.IsOpen) OpenStandalone(category);
+        }
+        string wantCategory;
+
+        public override void OnShown()
+        {
+            if (!standalone) { TitleText.text = "RAVENFIELD  <color=#FFAA2B>RELOADED</color>"; base.OnShown(); return; }
+            TitleText.supportRichText = true;
+            TitleText.text = "SETTINGS";
+            SubText.text = Plugin.SettingsContext == SettingsContext.InMatch ? "Paused  ·  " + Screens.PauseInfo() : "Ravenfield and Reloaded";
+            Kit.Clear(TabRow);
+            Shown();
+        }
+
+        public override bool OnTab(int dir)
+        {
+            if (!standalone) return base.OnTab(dir);
+            int n = cats.Count;
+            Select(((cur + dir) % n + n) % n);
+            MenuNav.RequestFocus(catCards[cur]);
+            return true;
+        }
+
+        public override bool OnPrimary() => standalone ? false : base.OnPrimary();
+
         class Cat { public string Name; public bool Reloaded; public Func<List<SettingDef>> Rows; }
         List<Cat> cats;
         readonly List<GameObject> catCards = new List<GameObject>();
@@ -32,6 +87,7 @@ namespace RavenfieldController
 
         protected override void BuildTab()
         {
+            catCards.Clear();
             cats = new List<Cat>
             {
                 new Cat { Name = "GAME", Rows = () => GameRows(0, o => !IsAudio(o)) },
@@ -40,7 +96,7 @@ namespace RavenfieldController
                 new Cat { Name = "CONTROLS", Rows = () =>
                     {
                         var l = ModRows(x => x.Category == "CONTROLS");
-                        l.Add(Route("Button layout (drawn controller)", () => { if (Plugin.Settings != null) Plugin.Settings.OpenTab("LAYOUT"); }));
+                        l.Add(Route("Button layout (drawn controller)", () => { Select(cats.FindIndex(x => x.Name == LayoutCat)); FocusRows(); }));
                         l.AddRange(GameRows(2, o => true));
                         l.Add(Route("Key bindings (game screen)", () => OpenGameOptions(2)));
                         return l;
@@ -50,6 +106,7 @@ namespace RavenfieldController
                 new Cat { Name = "HUD & RETICLES", Reloaded = true, Rows = () => ModRows(x => x.Category == "HUD & RETICLES") },
                 new Cat { Name = "INTERFACE", Reloaded = true, Rows = () => ModRows(x => x.Category == "INTERFACE") },
                 new Cat { Name = "MATCHES", Reloaded = true, Rows = () => ModRows(x => x.Category == "MATCHES") },
+                new Cat { Name = LayoutCat, Reloaded = true, Rows = LayoutRows },
             };
 
             var nav = Kit.Child("Categories", Body);
@@ -77,10 +134,18 @@ namespace RavenfieldController
 
             var rows = Kit.Child("Rows", Body);
             Kit.Fill(rows, Vector2.zero, Vector2.one, new Vector2(330, 0), new Vector2(-470, 0));
+            rowsRt = (RectTransform)rows.transform;
             panel = new SettingsPanel(rows.transform);
             Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
+            // Button layout: the drawn controller under its one row (drawn with IMGUI, from Plugin.OnGUI).
+            layoutBox = (RectTransform)Kit.Child("Layout", Body).transform;
+            Kit.Fill(layoutBox.gameObject, Vector2.zero, Vector2.one, new Vector2(330, 0), new Vector2(0, -84));
+            Kit.Img(layoutBox.gameObject, Kit.CardHi, true);
+            layoutBox.gameObject.SetActive(false);
+
             var d = Kit.Child("Description", Body);
+            descPanel = d;
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
             Kit.Img(d, Kit.CardHi, true);
             descTitle = Kit.Label(d.transform, "", 24, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -80), new Vector2(-26, -24));
@@ -99,17 +164,48 @@ namespace RavenfieldController
             previewBox.gameObject.SetActive(false);
         }
 
-        RectTransform previewBox;
+        RectTransform previewBox, layoutBox, rowsRt;
+        GameObject descPanel;
         bool PreviewOn => cur >= 0 && cats[cur].Name == "HUD & RETICLES";
+        const string LayoutCat = "BUTTON LAYOUT";
+        bool LayoutOn => cur >= 0 && cats[cur].Name == LayoutCat;
+        int layoutCtx;
+
+        List<SettingDef> LayoutRows()
+        {
+            var d = new SettingDef
+            {
+                Label = "Showing",
+                Value = () => Layouts.CtxNames[layoutCtx],
+                Change = dir => layoutCtx = ((layoutCtx + dir) % Layouts.CtxNames.Length + Layouts.CtxNames.Length) % Layouts.CtxNames.Length,
+            };
+            descs[d] = "Every button for on foot, vehicles, aircraft and menus. Button art: Arks @ScissorMarks (arks.itch.io).";
+            return new List<SettingDef> { d };
+        }
+
+        static Rect ScreenRect(RectTransform rt)
+        {
+            var c = new Vector3[4];
+            rt.GetWorldCorners(c);   // screen-space overlay: world = screen pixels
+            return new Rect(c[0].x, Screen.height - c[1].y, c[2].x - c[0].x, c[1].y - c[0].y);
+        }
 
         // From Plugin.OnGUI: the animated reticles over the preview box.
         public static void DrawPreview()
         {
             var s = Instance;
-            if (s.previewBox == null || Kit.Top != s || !s.previewBox.gameObject.activeInHierarchy || Plugin.SettingsOpen) return;
-            var c = new Vector3[4];
-            s.previewBox.GetWorldCorners(c);   // screen-space overlay: world = screen pixels
-            var r = new Rect(c[0].x, Screen.height - c[1].y, c[2].x - c[0].x, c[1].y - c[0].y);
+            if (s.layoutBox != null && Kit.Top == s && s.layoutBox.gameObject.activeInHierarchy)
+            {
+                var lr = ScreenRect(s.layoutBox);
+                float lk = Screen.height / 1080f;
+                var om = GUI.matrix;
+                GUI.matrix = Matrix4x4.Scale(new Vector3(lk, lk, 1));
+                try { Layouts.DrawPage(new Rect(lr.x / lk + 24, lr.y / lk + 20, lr.width / lk - 48, lr.height / lk - 36), s.layoutCtx); }
+                finally { GUI.matrix = om; }
+                return;
+            }
+            if (s.previewBox == null || Kit.Top != s || !s.previewBox.gameObject.activeInHierarchy) return;
+            var r = ScreenRect(s.previewBox);
             float k = Screen.height / 1080f;
             var old = GUI.matrix;
             // Reticles draw at 1080p sizes; scale about the box so they match the rest of the screen.
@@ -121,6 +217,7 @@ namespace RavenfieldController
         protected override void Shown()
         {
             int c = cur < 0 ? 0 : cur;
+            if (wantCategory != null) { int w = cats.FindIndex(x => x.Name == wantCategory); if (w >= 0) c = w; wantCategory = null; }
             cur = -1;
             Select(c);
             MenuNav.RequestFocus(catCards[c]);
@@ -132,6 +229,8 @@ namespace RavenfieldController
             if (gameDirty && Options.instance != null) { try { Options.instance.Save(); } catch (Exception e) { Plugin.Log.LogWarning("Options save: " + e.Message); } }
             gameDirty = false;
             try { Plugin.Cfg?.Save(); Profiles.SaveActive(); } catch { }
+            if (standalone) closedFrame = Time.frameCount;
+            standalone = false;
         }
 
         void Select(int i)
@@ -148,6 +247,10 @@ namespace RavenfieldController
             Rebuild();
             panel.Rows.Scroll.verticalNormalizedPosition = 1f;
             previewBox.gameObject.SetActive(PreviewOn);
+            layoutBox.gameObject.SetActive(LayoutOn);
+            descPanel.SetActive(!LayoutOn);
+            if (LayoutOn) { rowsRt.anchorMin = new Vector2(0, 1); rowsRt.offsetMin = new Vector2(330, -76); rowsRt.offsetMax = new Vector2(0, 0); }
+            else { rowsRt.anchorMin = Vector2.zero; rowsRt.offsetMin = new Vector2(330, 0); rowsRt.offsetMax = new Vector2(-470, 0); }
             descBody.rectTransform.offsetMin = new Vector2(26, PreviewOn ? 400 : 80);
         }
 
@@ -184,8 +287,16 @@ namespace RavenfieldController
             return false;
         }
 
-        static void OpenGameOptions(int tab)
+        // Fallback for what this screen doesn't cover (key bindings, resolution): Ravenfield's own Options.
+        // From the pause menu it opens over the pause menu (B returns there).
+        void OpenGameOptions(int tab)
         {
+            if (Plugin.SettingsContext == SettingsContext.InMatch || standalone)
+            {
+                Close();
+                try { Options.Show(); Options.instance.OpenTab(tab); } catch (Exception e) { Plugin.Log.LogWarning("Options: " + e.Message); }
+                return;
+            }
             Frontend.Go(5);
             try { Options.instance.OpenTab(tab); } catch { }
         }
@@ -204,7 +315,7 @@ namespace RavenfieldController
         List<SettingDef> ModRows(Func<Setting, bool> want)
         {
             var list = new List<SettingDef>();
-            bool adv = Plugin.Settings != null && Plugin.Settings.ShowAdvanced;
+            bool adv = ShowAdvanced;
             string group = null;
             foreach (var st in Plugin.Registry.All.Where(x => x.Reloaded && want(x) && (adv || !x.Advanced)).GroupBy(x => x.Group).SelectMany(g => g.OrderBy(x => x.Id.EndsWith("Controls") ? 0 : 1)))
             {
@@ -225,8 +336,11 @@ namespace RavenfieldController
                 Activate = st.Kind == SettingKind.Action ? st.Run : null,
                 Reset = st.Kind == SettingKind.Action ? (Action)null : () => st.TryReset(Plugin.SettingsContext),
                 IsOverridden = () => !st.IsDefault,
+                Locked = () => st.CanChange(Plugin.SettingsContext, out string why) ? null : why,
             };
             string note = st.EffectNote(Plugin.SettingsContext);
+            st.CanChange(Plugin.SettingsContext, out string lockWhy);
+            if (lockWhy != null) note = (note.Length > 0 ? note + " " : "") + "Locked: " + lockWhy;
             descs[d] = (st.Help ?? "") + (note.Length > 0 ? "\n\n" + note : "");
             if (st.Kind != SettingKind.Action) defaults[d] = st.DefaultText;
             return d;
@@ -243,15 +357,33 @@ namespace RavenfieldController
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
-            if (pad.Pressed(Btn.X)) panel.Reset(focus);
-            if (pad.Pressed(Btn.Y) && Plugin.Settings != null)
+            // X: reset the highlighted setting. Hold X: reset the whole category.
+            if (pad.Held(Btn.X))
             {
-                Plugin.Settings.ShowAdvanced = !Plugin.Settings.ShowAdvanced;
+                if (resetHold >= 0f) resetHold += Time.unscaledDeltaTime;
+                if (resetHold > 1f)
+                {
+                    resetHold = -1f;
+                    int n = Plugin.Registry.ResetCategory(cats[cur].Name, Plugin.SettingsContext);
+                    if (gameDirty || n > 0) Rebuild();
+                    Toast.Show(n > 0 ? cats[cur].Name + " RESET TO DEFAULTS" : "NOTHING TO RESET");
+                }
+            }
+            else
+            {
+                if (resetHold > 0f && resetHold < 0.4f) panel.Reset(focus);
+                resetHold = 0f;
+            }
+            if (pad.Pressed(Btn.Y))
+            {
+                ShowAdvanced = !ShowAdvanced;
                 Rebuild();
-                Toast.Show(Plugin.Settings.ShowAdvanced ? "Advanced options shown" : "Advanced options hidden");
+                Toast.Show(ShowAdvanced ? "Advanced options shown" : "Advanced options hidden");
             }
             return false;
         }
+
+        float resetHold;
 
         public override void Tick()
         {
@@ -279,16 +411,17 @@ namespace RavenfieldController
             var def = panel != null ? panel.DefOf(focus) : null;
             if (def != null && def.Change != null) p.Add(new KeyValuePair<string, string>("DLR", "Change"));
             if (def != null && def.Activate != null) p.Add(new KeyValuePair<string, string>("A", "Open"));
-            if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset"));
+            if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset (hold: all)"));
             if (def == null) p.Add(new KeyValuePair<string, string>("A", "Select"));
-            p.Add(new KeyValuePair<string, string>("Y", Plugin.Settings != null && Plugin.Settings.ShowAdvanced ? "Hide advanced" : "Show advanced"));
-            p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
-            p.Add(new KeyValuePair<string, string>("B", def != null ? "Categories" : "Home"));
+            p.Add(new KeyValuePair<string, string>("Y", ShowAdvanced ? "Hide advanced" : "Show advanced"));
+            p.Add(new KeyValuePair<string, string>("LB RB", standalone ? "Category" : "Tabs"));
+            p.Add(new KeyValuePair<string, string>("B", def != null ? "Categories" : standalone ? (Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back") : "Home"));
         }
 
         public override bool OnBack()
         {
             if (panel.DefOf(MenuNav.CurrentFocus) != null) { MenuNav.RequestFocus(catCards[cur]); return true; }
+            if (standalone) { Close(); return true; }
             return base.OnBack();
         }
     }

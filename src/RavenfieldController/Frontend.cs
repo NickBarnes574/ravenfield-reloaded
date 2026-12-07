@@ -33,11 +33,15 @@ namespace RavenfieldController
 
         static int Page(MainMenu m) { try { return (int)fPage.GetValue(m); } catch { return -1; } }
 
+        static bool hadMenu;
         public static void Tick()
         {
             Kit.Animations = animations.Value;
             var menu = MainMenu.instance;
-            if (menu == null) { pending = null; if (Kit.AnyOpen) Kit.CloseAll(); return; }
+            // Leaving the menu for a level: close what the menu had open (Kit canvases survive the load).
+            // Only on that change, so screens opened in a match (Settings from the pause menu) stay open.
+            if (menu == null) { pending = null; if (hadMenu && Kit.AnyOpen) Kit.CloseAll(); hadMenu = false; return; }
+            hadMenu = true;
             if (!Enabled || Reloaded.SplashShowing || !menu.isActiveAndEnabled) return;
             bool loaded = ModManager.instance != null && ModManager.instance.contentHasFinishedLoading;
             int page = Page(menu);

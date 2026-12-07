@@ -1,4 +1,4 @@
-// Rumble, aircraft FOV, and the pause-menu "MOD SETTINGS" button.
+// Rumble, aircraft FOV, and the pause menu's single SETTINGS button.
 using System.Reflection;
 using HarmonyLib;
 using TMPro;
@@ -12,23 +12,30 @@ namespace RavenfieldController
         // ---------- Pause menu button ----------
         static GameObject injected;
 
+        // One SETTINGS entry in the pause menu: the game's OPTIONS button is hidden (its screen stays
+        // reachable from Settings for key bindings and resolution) and a copy opens the Settings screen.
+        static Button vanillaOptions;
         public static void EnsurePauseButton(System.Action open)
         {
-            if (injected != null || IngameMenuUi.instance == null || IngameMenuUi.instance.pauseMenuContainer == null) return;
-            var container = IngameMenuUi.instance.pauseMenuContainer.transform;
-            Button options = null;
-            foreach (var b in container.GetComponentsInChildren<Button>(true))
-                if (Label(b.gameObject).Trim().ToUpperInvariant() == "OPTIONS") { options = b; break; }
-            if (options == null) return;
-
-            var copy = Object.Instantiate(options.gameObject, options.transform.parent);
-            copy.name = "Mod Settings Button";
-            copy.transform.SetSiblingIndex(options.transform.GetSiblingIndex() + 1);
-            SetLabel(copy, "MOD SETTINGS");
-            var btn = copy.GetComponent<Button>();
-            btn.onClick = new Button.ButtonClickedEvent(); // drop the Options listeners
-            btn.onClick.AddListener(() => open());
-            injected = copy;
+            if (IngameMenuUi.instance == null || IngameMenuUi.instance.pauseMenuContainer == null) return;
+            if (injected == null)
+            {
+                var container = IngameMenuUi.instance.pauseMenuContainer.transform;
+                Button options = null;
+                foreach (var b in container.GetComponentsInChildren<Button>(true))
+                    if (Label(b.gameObject).Trim().ToUpperInvariant() == "OPTIONS") { options = b; break; }
+                if (options == null) return;
+                vanillaOptions = options;
+                var copy = Object.Instantiate(options.gameObject, options.transform.parent);
+                copy.name = "Settings Button";
+                copy.transform.SetSiblingIndex(options.transform.GetSiblingIndex() + 1);
+                SetLabel(copy, "SETTINGS");
+                var btn = copy.GetComponent<Button>();
+                btn.onClick = new Button.ButtonClickedEvent(); // drop the Options listeners
+                btn.onClick.AddListener(() => open());
+                injected = copy;
+            }
+            if (vanillaOptions != null && vanillaOptions.gameObject.activeSelf) vanillaOptions.gameObject.SetActive(false);
         }
 
         static string Label(GameObject go)
@@ -296,6 +303,11 @@ namespace RavenfieldController
     [HarmonyPatch]
     internal static class ExtraPatches
     {
+        // Settings opened from the pause menu: Esc / Start close Settings, not the pause menu under it.
+        [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Hide))]
+        [HarmonyPrefix]
+        static bool KeepPauseUnderSettings() => !SettingsTab.BlocksPauseClose;
+
         [HarmonyPatch(typeof(PlayerFpParent), "FixedUpdate")]
         [HarmonyPostfix]
         static void Fov(PlayerFpParent __instance) => Extras.ApplyAircraftFov(__instance);

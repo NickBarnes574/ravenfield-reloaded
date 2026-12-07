@@ -35,6 +35,11 @@ namespace RavenfieldController
                 else if (m is OptionSlider sl) st = Slider(sl, dirty);
                 if (st == null) continue;
                 st.Category = category;
+                // The game itself greys these out in a match (and only applies some of them in the menu).
+                var sel = m.GetComponentInChildren<Selectable>(true);
+                if ((sel != null && opt.disableIngameSelectables != null && Array.IndexOf(opt.disableIngameSelectables, sel) >= 0)
+                    || (m is OptionToggle ft && ft.id == OptionToggle.Id.FullScreen) || (m is OptionDropdown qd && qd.id == OptionDropdown.Id.Quality))
+                    st.Where = SettingWhere.MenuOnly;
                 st.Group = tab == 2 ? "Mouse" : "Ravenfield";
                 st.Help = "Ravenfield's own option.";
                 reg.RemoveWhere(x => x.Id == st.Id);

@@ -714,12 +714,12 @@ namespace RavenfieldController
                     items.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
                     items.Add(new KeyValuePair<string, string>("R3", "Favorite"));
                     items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
-                    SettingsUi.HintBar(items);
+                    ImguiKit.HintBar(items);
                     return;
                 }
                 if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
                 if (!paused && primaryLabel != null) items.Add(new KeyValuePair<string, string>("Start", primaryLabel));
-                if (paused && !options) items.Add(new KeyValuePair<string, string>("View", "Mod settings"));
+                if (paused && !options) items.Add(new KeyValuePair<string, string>("View", "Settings"));
                 if (Screens.DeployActive)
                 {
                     items.Add(new KeyValuePair<string, string>("X", "Loadout"));
@@ -727,7 +727,7 @@ namespace RavenfieldController
                 }
                 items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
             }
-            SettingsUi.HintBar(items);
+            ImguiKit.HintBar(items);
         }
     }
 

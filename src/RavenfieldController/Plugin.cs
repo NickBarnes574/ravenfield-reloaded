@@ -15,11 +15,10 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.37.0";
+        public const string Version = "0.38.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
-        internal static SettingsUi Settings => Instance != null ? Instance.settingsUi : null;
         internal static ConfigFile Cfg => Instance != null ? Instance.Config : null;
 
         // The shared settings registry (Reloaded's config entries; Ravenfield's options join while the Settings tab is open).
@@ -38,8 +37,13 @@ namespace RavenfieldController
         {
             get { try { return GameManager.instance != null && GameManager.IsIngame(out bool noPlay) && !noPlay ? SettingsContext.InMatch : SettingsContext.Frontend; } catch { return SettingsContext.Frontend; } }
         }
-        internal static void OpenModSettings() { if (Instance != null && Instance.settingsUi != null) Instance.settingsUi.Open(); }
-        internal static bool SettingsOpen => Instance != null && Instance.settingsUi != null && Instance.settingsUi.IsOpen;
+        // Reloaded's settings: the Settings screen on its AIMING category (in the frontend: the SETTINGS tab).
+        internal static void OpenModSettings()
+        {
+            if (SettingsContext == SettingsContext.InMatch) SettingsTab.OpenStandalone("AIMING");
+            else SettingsTab.OpenInFrontend("AIMING");
+        }
+        internal static bool SettingsOpen => SettingsTab.StandaloneOpen;
         internal static BepInEx.Logging.ManualLogSource Log;
         internal static Gamepad Pad;
         internal static readonly float[] Values = new float[Enum.GetValues(typeof(KB)).Length];
@@ -59,7 +63,6 @@ namespace RavenfieldController
         bool sprintLatched, mapLatched;
         readonly Wheel wheel = new Wheel();
         readonly MenuNav menuNav = new MenuNav();
-        SettingsUi settingsUi;
         ConfigEntry<bool> rumbleOn;
         ConfigEntry<float> rumbleStrength, aircraftFov, aircraftZoomFov, aircraftChase;
         ConfigEntry<bool> aircraftFovOn, southpaw, autoSprint, holdCrouchProne, markersOn, markerDistance;
@@ -179,7 +182,7 @@ namespace RavenfieldController
             Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
             LoadoutDiag.Bind(Config);
-            settingsUi = new SettingsUi(Config);
+            SettingsTab.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
@@ -201,20 +204,16 @@ namespace RavenfieldController
             EnsurePolled();
             try
             {
-                Extras.EnsurePauseButton(() => settingsUi.Open());
+                Extras.EnsurePauseButton(() => SettingsTab.OpenStandalone());
                 Screens.Tick();
                 Reloaded.Tick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
                 Kit.Tick();
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
-                if (settingsUi.IsOpen) settingsUi.Update(Pad);
-                else
-                {
-                    // View in the pause menu also opens controller settings.
-                    if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && Pad.Pressed(Btn.Back)) settingsUi.Open();
-                    else menuNav.Update(Pad, Time.unscaledDeltaTime);
-                }
+                // View in the pause menu also opens Settings.
+                if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && !Kit.AnyOpen && Pad.Pressed(Btn.Back)) SettingsTab.OpenStandalone();
+                else menuNav.Update(Pad, Time.unscaledDeltaTime);
             }
             catch (Exception e) { Logger.LogWarning("Menu navigation error: " + e); }
         }
@@ -239,7 +238,7 @@ namespace RavenfieldController
             Map();
             // Quick grenade: RB on the pad or the keyboard key, on foot.
             {
-                bool kb = !MenuNav.MenuMode && !settingsUi.IsOpen && Application.isFocused;
+                bool kb = !MenuNav.MenuMode && Application.isFocused;
                 bool gp = grenadePad || (kb && Input.GetKeyDown(ExtraSlots.GrenadeKey));
                 bool gh = grenadePadHeld || (kb && Input.GetKey(ExtraSlots.GrenadeKey));
                 grenadePad = grenadePadHeld = false;
@@ -253,9 +252,8 @@ namespace RavenfieldController
         void Map()
         {
             if (!Pad.Connected) return;
-            if (MenuNav.MenuMode || settingsUi.IsOpen)
+            if (MenuNav.MenuMode)
             {
-                if (settingsUi.IsOpen) return;
                 // Menus are driven by MenuNav; only Start passes through (to close the pause menu).
                 if (wheel.IsOpen) wheel.Close();
                 // Start closes the pause menu; on other screens it jumps to the main button (MenuNav).
@@ -554,7 +552,7 @@ namespace RavenfieldController
         {
             if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; preCullHooked = true; }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
-            try { ExtraSlots.Tick(MenuNav.MenuMode || settingsUi.IsOpen); }
+            try { ExtraSlots.Tick(MenuNav.MenuMode); }
             catch (Exception e) { Logger.LogWarning("Extra slots: " + e.Message); }
             try { Extras.UpdateVehicleCamera(); }
             catch (Exception e) { Logger.LogWarning("Vehicle camera error: " + e.Message); }
@@ -573,7 +571,7 @@ namespace RavenfieldController
                 ModernFlight.DrawReticle();
             }
             if (MenuNav.MenuMode) SettingsTab.DrawPreview();
-            if (settingsUi.IsOpen) settingsUi.Draw(); else menuNav.Draw();
+            menuNav.Draw();
             Toast.Draw();
             if (!showOverlay.Value) return;
             string text = $"Ravenfield Controller {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +

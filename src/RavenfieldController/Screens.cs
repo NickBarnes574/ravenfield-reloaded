@@ -229,13 +229,15 @@ namespace RavenfieldController
             if (pauseSub != null && pauseSub.text.Length == 0) pauseSub.text = MatchInfo();
 
             // Hide behind Options / Mod Settings so they don't show through.
-            bool covered = (Options.instance != null && Options.IsOpen()) || Plugin.SettingsOpen;
+            bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen;
             pauseGroup.alpha = covered ? 0f : 1f;
             var cg = container.GetComponent<CanvasGroup>();
             if (cg == null) { cg = container.gameObject.AddComponent<CanvasGroup>(); added.Add(cg); }
             cg.alpha = covered ? 0f : 1f;
             cg.interactable = cg.blocksRaycasts = !covered;
         }
+
+        internal static string PauseInfo() => MatchInfo();
 
         static bool NeedsRestyle(Transform container)
         {
@@ -250,6 +252,7 @@ namespace RavenfieldController
             if (s.Contains("resume")) return "resume";
             if (s.Contains("restart")) return "restart";
             if (s.Contains("mod settings")) return "mod";
+            if (s.Contains("settings")) return "options";
             if (s.Contains("option")) return "options";
             if (s.Contains("editor")) return "editor";
             if (s.Contains("surrender")) return "flag";
