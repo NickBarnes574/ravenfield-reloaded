@@ -133,19 +133,26 @@ namespace RavenfieldController
             nextScan = Time.unscaledTime + 0.4f;
             try
             {
-                foreach (var cv in Object.FindObjectsOfType<Canvas>())
+                // Every menu canvas in the scene, hidden ones included, so screens are restyled before they first appear.
+                foreach (var cv in Resources.FindObjectsOfTypeAll<Canvas>())
                 {
-                    if (!cv.isRootCanvas || !cv.enabled || !cv.gameObject.activeInHierarchy) continue;
+                    if (cv == null || !cv.gameObject.scene.IsValid() || !IsRoot(cv)) continue;
                     if (cv.renderMode == RenderMode.WorldSpace || Skip.Contains(cv.name)) continue;
                     // The top score bar shares the generic name "Canvas" with overlays: skip unnamed canvases
                     // that hold no buttons.
-                    if (cv.name == "Canvas" && cv.GetComponentInChildren<Selectable>() == null) continue;
-                    foreach (var sel in cv.GetComponentsInChildren<Selectable>()) Style(sel);
-                    foreach (var img in cv.GetComponentsInChildren<Image>()) StylePanel(img);
-                    foreach (var raw in cv.GetComponentsInChildren<RawImage>()) StyleRaw(raw);
+                    if (cv.name == "Canvas" && cv.GetComponentInChildren<Selectable>(true) == null) continue;
+                    foreach (var sel in cv.GetComponentsInChildren<Selectable>(true)) Style(sel);
+                    foreach (var img in cv.GetComponentsInChildren<Image>(true)) StylePanel(img);
+                    foreach (var raw in cv.GetComponentsInChildren<RawImage>(true)) StyleRaw(raw);
                 }
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("Menu skin: " + e.Message); nextScan = Time.unscaledTime + 5f; }
+        }
+
+        static bool IsRoot(Canvas cv)
+        {
+            for (var t = cv.transform.parent; t != null; t = t.parent) if (t.GetComponent<Canvas>() != null) return false;
+            return true;
         }
 
         static bool Stock(Sprite s) => s == null || s.name == "UISprite" || s.name == "Background" || s.name == "InputFieldBackground";
@@ -231,9 +238,11 @@ namespace RavenfieldController
         {
             int id = img.GetInstanceID();
             if (done.Contains(id)) return;
+            var r = img.rectTransform.rect;
+            // Hidden panels may not have their real size yet: decide once they've been laid out.
+            if (!img.gameObject.activeInHierarchy && (r.width < 120f || r.height < 60f)) return;
             done.Add(id);
             if (imgs.ContainsKey(id) || !Stock(img.sprite) || img.GetComponent<Mask>() != null || img.GetComponent<Selectable>() != null) return;
-            var r = img.rectTransform.rect;
             if (r.width < 120f || r.height < 60f || !Dark(img.color)) return;
             SaveImg(img);
             img.sprite = Round(); img.type = Image.Type.Sliced;

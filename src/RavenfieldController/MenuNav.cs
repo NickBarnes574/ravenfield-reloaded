@@ -39,6 +39,7 @@ namespace RavenfieldController
         {
             lastMouseInit();
             if (!MenuMode || EventSystem.current == null) { SetFocus(null); return; }
+            WheelScroll();
 
             if (MainMenuPage(out var menu, out int page) && page == 0)
             {
@@ -534,6 +535,36 @@ namespace RavenfieldController
         }
 
         // Right stick sideways: scroll the horizontal list the highlight is in, else the tab strip.
+        // Mouse wheel: scroll the list under the pointer (Unity's own wheel scrolling moves 1 pixel per notch here).
+        void WheelScroll()
+        {
+            Vector2 d = Input.mouseScrollDelta;
+            if (d == Vector2.zero) return;
+            var ped = new PointerEventData(EventSystem.current) { position = Input.mousePosition };
+            hits.Clear();
+            EventSystem.current.RaycastAll(ped, hits);
+            if (hits.Count == 0) return;
+            for (var t = hits[0].gameObject.transform; t != null; t = t.parent)
+            {
+                var sr = t.GetComponent<ScrollRect>();
+                if (sr == null || sr.content == null || !sr.isActiveAndEnabled) continue;
+                sr.scrollSensitivity = 0f; // ours only, so it never scrolls twice
+                var vp = (sr.viewport != null ? sr.viewport : (RectTransform)sr.transform).rect;
+                float ov = sr.content.rect.height - vp.height, oh = sr.content.rect.width - vp.width;
+                if (sr.vertical && ov > 1f && d.y != 0f)
+                {
+                    sr.verticalNormalizedPosition = Mathf.Clamp01(sr.verticalNormalizedPosition + d.y * 120f / ov);
+                    sr.velocity = Vector2.zero; return;
+                }
+                if (sr.horizontal && oh > 1f)
+                {
+                    float amt = (d.x != 0f ? d.x : -d.y) * 120f;
+                    sr.horizontalNormalizedPosition = Mathf.Clamp01(sr.horizontalNormalizedPosition + amt / oh);
+                    sr.velocity = Vector2.zero; return;
+                }
+            }
+        }
+
         void ScrollSideways(float amount)
         {
             ScrollRect sr = focus != null ? focus.GetComponentInParent<ScrollRect>() : null;
@@ -641,7 +672,7 @@ namespace RavenfieldController
                 {
                     items.Add(new KeyValuePair<string, string>("LB RB", "Category"));
                     items.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
-                    items.Add(new KeyValuePair<string, string>("R3", "Favourite"));
+                    items.Add(new KeyValuePair<string, string>("R3", "Favorite"));
                     items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
                     SettingsUi.HintBar(items);
                     return;

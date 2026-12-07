@@ -130,7 +130,8 @@ namespace RavenfieldController
         static void Pause()
         {
             var ui = IngameMenuUi.instance;
-            if (ui == null || ui.canvas == null || !ui.canvas.enabled || ui.pauseMenuContainer == null) return;
+            // Built while still hidden, so the pause menu never shows in the old layout first.
+            if (ui == null || ui.canvas == null || ui.pauseMenuContainer == null) return;
             var container = ui.pauseMenuContainer.transform as RectTransform;
             var font = FontOf(container);
 
@@ -284,7 +285,7 @@ namespace RavenfieldController
         {
             if (LoadoutUi.instance == null) return;
             var cv = LoadoutUi.instance.GetComponent<Canvas>();
-            if (cv == null || !cv.enabled || !cv.gameObject.activeInHierarchy) return;
+            if (cv == null) return;
             if (loadoutCanvas == cv) { UpdateDeployGlyph(); UpdateHeader(); DeployTick(); return; }
             loadoutCanvas = cv;
             header.Clear();
@@ -381,7 +382,7 @@ namespace RavenfieldController
         static RawImage optionsBg;
         static void OptionsBackdrop()
         {
-            if (Options.instance == null || !Options.IsOpen()) return;
+            if (Options.instance == null) return;
             bool inGame = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
             if (optionsBg == null)
             {

@@ -77,12 +77,20 @@ namespace RavenfieldController
             if (!splashOn.Value) return;
             // The intro scene is the one with the game's GotoMenu timer (it shows the Early Access note).
             var splash = splashObj;
+            if (splashCanvas != null && !splashLeaving && splash == null)
+            {
+                // The game moved on by itself (its own timer or a key press).
+                splashDone = true; splashLeaving = true; leaveStart = Time.unscaledTime; fadeStart = -1f;
+            }
+            if (splashCanvas != null && splashLeaving) { SplashLeave(splash); return; }
             if (splash == null || splash == splashSeen || (splashDone && splashCanvas == null)) return;
             if (splashCanvas == null)
             {
                 var tex = SplashTexture();
                 if (tex == null) { splashSeen = splash; return; }
                 splashCanvas = new GameObject("Reloaded Splash", typeof(RectTransform));
+                // Survives the switch to the menu, so the end of the game's intro never shows.
+                UnityEngine.Object.DontDestroyOnLoad(splashCanvas);
                 var cv = splashCanvas.AddComponent<Canvas>();
                 cv.renderMode = RenderMode.ScreenSpaceOverlay;
                 cv.sortingOrder = 32000;
@@ -102,17 +110,33 @@ namespace RavenfieldController
                 splashStart = Time.unscaledTime;
             }
             float t = Time.unscaledTime - splashStart, dur = splashSeconds.Value;
-            float a = Mathf.Clamp01(t / 0.6f) * Mathf.Clamp01((dur - t) / 0.5f);
-            splashImage.color = new Color(1, 1, 1, a);
+            splashImage.color = new Color(1, 1, 1, Mathf.Clamp01(t / 0.6f));
             var pad = Plugin.Pad;
             bool skip = t > 0.3f && pad != null && pad.Connected && (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.B));
             if (t >= dur || skip)
             {
                 splashSeen = splash; splashDone = true;
+                splashLeaving = true; leaveStart = Time.unscaledTime; fadeStart = -1f;
                 if (gotoNext != null) gotoNext.Invoke(splash, null);
-                UnityEngine.Object.Destroy(splashCanvas);
-                splashCanvas = null;
             }
+        }
+
+        static bool splashLeaving;
+        static float leaveStart, fadeStart;
+
+        // Hold the picture until the intro scene is gone and the menu has had a moment to appear, then fade out.
+        static void SplashLeave(GotoMenu intro)
+        {
+            if (fadeStart < 0f)
+            {
+                bool introGone = intro == null || !intro.gameObject.scene.isLoaded;
+                if ((introGone && MainMenu.instance != null && Time.unscaledTime - leaveStart > 0.4f) || Time.unscaledTime - leaveStart > 20f)
+                    fadeStart = Time.unscaledTime + 0.25f;
+                return;
+            }
+            float a = 1f - Mathf.Clamp01((Time.unscaledTime - fadeStart) / 0.5f);
+            foreach (var g in splashCanvas.GetComponentsInChildren<Graphic>()) { var c = g.color; c.a = Mathf.Min(c.a, a); g.color = c; }
+            if (a <= 0f) { UnityEngine.Object.Destroy(splashCanvas); splashCanvas = null; splashLeaving = false; }
         }
 
         // ---------- menu music ----------

@@ -1,5 +1,5 @@
 // Rebuilt weapon picker (Interface.ModernWeaponPicker): a card grid with category tabs, a weapon
-// source filter and favourites, plus a details panel for the highlighted weapon. Drawn on its own
+// source filter and favorites, plus a details panel for the highlighted weapon. Drawn on its own
 // canvas over the game's picker (which is hidden while ours is up); picking calls the game's own
 // LoadoutUi.WeaponSelected / CancelWeaponSelection, so loadouts, team rules and mods behave as before.
 using System;
@@ -15,17 +15,24 @@ using Entry = WeaponManager.WeaponEntry;
 
 namespace RavenfieldController
 {
+    // Right-click a weapon card to favorite it (a plain component, so controller navigation never stops on it).
+    internal class FavClick : MonoBehaviour, IPointerClickHandler
+    {
+        public Entry entry;
+        public void OnPointerClick(PointerEventData d) { if (d.button == PointerEventData.InputButton.Right) WeaponPicker.ToggleFavorite(entry); }
+    }
+
     internal static class WeaponPicker
     {
         static ConfigEntry<bool> on;
-        static ConfigEntry<string> favourites;
+        static ConfigEntry<string> favorites;
         static readonly MethodInfo shouldRemove = AccessTools.Method(typeof(WeaponSelectionUi), "ShouldRemoveWeapon");
         static readonly FieldInfo currentEntryField = AccessTools.Field(typeof(WeaponSelectionUi), "currentEntry");
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Interface", "ModernWeaponPicker", true, "Weapon picker with a card grid, details panel, favourites and a weapon pack filter (needs Rebuilt Screens). Off keeps the game's picker.");
-            favourites = c.Bind("Game", "FavouriteWeapons", "", "Favourite weapons (names separated by |). Toggle with R3 or the star on a card.");
+            on = c.Bind("Interface", "ModernWeaponPicker", true, "Weapon picker with a card grid, details panel, favorites and a weapon pack filter (needs Rebuilt Screens). Off keeps the game's picker.");
+            favorites = c.Bind("Game", "FavoriteWeapons", "", "Favorite weapons (names separated by |). Toggle with R3, or right-click a card.");
             on.SettingChanged += (s, e) => Close();
         }
 
@@ -47,23 +54,29 @@ namespace RavenfieldController
         static Entry equipped;
         static readonly Dictionary<GameObject, Entry> cardEntry = new Dictionary<GameObject, Entry>();
         static readonly HashSet<GameObject> cardSet = new HashSet<GameObject>();
-        const string AllTab = "ALL", FavTab = "★ FAVOURITES", AllSources = "ALL PACKS";
+        const string AllTab = "ALL", FavTab = "★ FAVORITES", AllSources = "ALL PACKS";
 
-        static HashSet<string> Favs => new HashSet<string>((favourites.Value ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries));
+        static HashSet<string> Favs => new HashSet<string>((favorites.Value ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries));
         static void SetFav(Entry e, bool fav)
         {
             var f = Favs; if (fav) f.Add(e.name); else f.Remove(e.name);
-            favourites.Value = string.Join("|", f.ToArray());
+            favorites.Value = string.Join("|", f.ToArray());
         }
 
         // ---------- per frame ----------
         public static void Tick()
         {
-            if (!Skin.RebuiltScreens || !on.Value) { if (root != null) Close(); return; }
+            if (!Skin.RebuiltScreens || !on.Value) { if (root != null) Close(); RestoreGame(); return; }
             WeaponSelectionUi open = null;
-            if (LoadoutUi.instance != null && LoadoutUi.IsOpen())
+            if (LoadoutUi.instance != null)
                 foreach (var w in new[] { LoadoutUi.instance.primaryWeaponSelection, LoadoutUi.instance.secondaryWeaponSelection, LoadoutUi.instance.gearWeaponSelection })
-                    if (w != null && w.gameObject.activeInHierarchy) { open = w; break; }
+                {
+                    if (w == null) continue;
+                    // The game's pickers stay invisible all the time, so they never flash up before ours.
+                    var cg = w.GetComponent<CanvasGroup>() ?? w.gameObject.AddComponent<CanvasGroup>();
+                    if (cg.alpha != 0f) { cg.alpha = 0f; cg.blocksRaycasts = false; cg.interactable = false; if (!hiddenAll.Contains(cg)) hiddenAll.Add(cg); }
+                    if (open == null && LoadoutUi.IsOpen() && w.gameObject.activeInHierarchy) open = w;
+                }
             if (open == null) { if (Active) Close(); return; }
             if (!Active || ui != open) Open(open);
             UpdateDetails();
@@ -76,9 +89,15 @@ namespace RavenfieldController
             }
         }
 
+        static readonly List<CanvasGroup> hiddenAll = new List<CanvasGroup>();
+        static void RestoreGame()
+        {
+            foreach (var cg in hiddenAll) if (cg != null) { cg.alpha = 1f; cg.blocksRaycasts = true; cg.interactable = true; }
+            hiddenAll.Clear();
+        }
+
         static void Close()
         {
-            if (hiddenGame != null) { hiddenGame.alpha = 1f; hiddenGame.blocksRaycasts = true; hiddenGame.interactable = true; }
             hiddenGame = null;
             if (root != null) root.SetActive(false);
             ui = null;
@@ -369,12 +388,10 @@ namespace RavenfieldController
                     var stx = Txt(sg, src, 12, FontStyle.Normal, new Color(1, 1, 1, 0.45f), TextAnchor.UpperLeft);
                     stx.horizontalOverflow = HorizontalWrapMode.Wrap;
                 }
-                // Favourite star (click to toggle).
+                // Favorite star: just an indicator (R3, or right-click the card, toggles it).
                 var star = Child("Fav", go.transform);
                 Fill(star, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-38, -36), new Vector2(-6, -4));
-                var simg = Img(star, new Color(0, 0, 0, 0.001f), false); simg.raycastTarget = true;
-                var sb = star.AddComponent<Button>(); sb.targetGraphic = simg;
-                sb.onClick.AddListener(() => { SetFav(entry, !Favs.Contains(entry.name)); RebuildKeepFocus(entry); });
+                go.AddComponent<FavClick>().entry = entry;
                 var stt = Child("Star", star.transform);
                 Fill(stt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 bool fav = favSet.Contains(e.name);
@@ -445,6 +462,8 @@ namespace RavenfieldController
             }
             if (first != null) MenuNav.RequestFocus(first);
         }
+
+        internal static void ToggleFavorite(Entry e) { if (e == null) return; SetFav(e, !Favs.Contains(e.name)); RebuildKeepFocus(e); }
 
         static void RebuildKeepFocus(Entry keep)
         {
