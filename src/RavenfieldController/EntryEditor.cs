@@ -199,12 +199,14 @@ namespace RavenfieldController
                     Toast.Show("Duplicated  ·  RB to edit the copy");
                     ShowCurrent();
                 }));
+                items.Add(new KeyValuePair<string, Action>("Use a match preset's settings", () => UsePreset()));
                 items.Add(new KeyValuePair<string, Action>("Edit list defaults", () => { entry = null; ShowCurrent(); panel.Rows.Focus(0); }));
             }
             else
             {
                 items.Add(new KeyValuePair<string, Action>(list.Shuffle ? "Order: shuffled (play in order)" : "Order: in order (shuffle)", () => { list.Shuffle = !list.Shuffle; Changed(); ShowCurrent(); }));
                 items.Add(new KeyValuePair<string, Action>(list.Repeat ? "Repeat: on (turn off)" : "Repeat: off (turn on)", () => { list.Repeat = !list.Repeat; Changed(); ShowCurrent(); }));
+                items.Add(new KeyValuePair<string, Action>("Use a match preset's settings", () => UsePreset()));
                 if (list.Defaults.OverrideCount > 0) items.Add(new KeyValuePair<string, Action>("Reset list defaults", ResetAll));
                 if (list.Entries.Any(x => x.Over.OverrideCount > 0))
                     items.Add(new KeyValuePair<string, Action>("Clear changes on every map", () =>
@@ -215,6 +217,21 @@ namespace RavenfieldController
                     }));
             }
             ActionMenu.Show(entry != null ? Lookup.MapName(entry.Map) : list.Name + " defaults", items);
+        }
+
+        // Take a saved match preset's settings into this layer (only where they differ from what it inherits).
+        void UsePreset()
+        {
+            var names = MatchPresets.Names();
+            if (names.Count == 0) { Toast.Show("No match presets yet  ·  save one from the MATCH tab"); return; }
+            ActionMenu.Show("Use match preset", names.Select(n => new KeyValuePair<string, Action>(n, () =>
+            {
+                if (!MatchPresets.Load(n, out var p, out _)) return;
+                p.Preset = null;
+                Layer.CopyFrom(MatchSettings.Diff(Inherited, MatchSettings.Merge(Inherited, p)));
+                Changed(); Rebuild();
+                Toast.Show("Using " + n);
+            })).ToList());
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)

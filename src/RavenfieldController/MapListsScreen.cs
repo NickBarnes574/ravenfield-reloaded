@@ -39,6 +39,7 @@ namespace RavenfieldController
             add.AddComponent<LayoutElement>().preferredHeight = 64;
             var ab = Kit.MakeCard(add, new Color(1, 1, 1, 0.05f));
             ab.onClick.AddListener(NewList);
+            add.AddComponent<KitRightClick>().action = () => NewListActions();
             Kit.Label(add.transform, "+  New map list", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-12, 0));
             left.Leader = add;
 
@@ -76,7 +77,7 @@ namespace RavenfieldController
 
         void BuildTabs()
         {
-            if (MatchScreen.Enabled) { MatchScreen.BuildHubTabs(TabRow, false, () => Kit.Swap(this, MatchScreen.Instance)); return; }
+            if (MatchScreen.Enabled) { MatchScreen.BuildHubTabs(TabRow, this); return; }
             Kit.Clear(TabRow);
             Kit.Glyph(TabRow, "LB");
             Kit.Tab(TabRow, "MATCH", false, () => Close());
@@ -172,6 +173,15 @@ namespace RavenfieldController
             lists.Add(l);
             MapLists.Save(l, lists);
             return l;
+        }
+
+        void NewListActions()
+        {
+            ActionMenu.Show("New map list", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Empty map list", NewList),
+                new KeyValuePair<string, Action>("Import from the clipboard", ImportList),
+            });
         }
 
         void NewList()
@@ -342,6 +352,8 @@ namespace RavenfieldController
                 new KeyValuePair<string, Action>("Edit list defaults", () => { ShowList(l); EntryEditor.Show(l, null, Changed); }),
                 new KeyValuePair<string, Action>(l.Shuffle ? "Order: shuffled (play in order)" : "Order: in order (shuffle)", () => { l.Shuffle = !l.Shuffle; MapLists.Save(l, lists); if (l == cur) UpdateHeader(); }),
                 new KeyValuePair<string, Action>(l.Repeat ? "Repeat: on (turn off)" : "Repeat: off (turn on)", () => { l.Repeat = !l.Repeat; MapLists.Save(l, lists); if (l == cur) UpdateHeader(); }),
+                new KeyValuePair<string, Action>("Copy to clipboard (to share)", () => { GUIUtility.systemCopyBuffer = MapLists.ToText(l); Toast.Show("Copied " + l.Name + "  ·  paste it to a friend"); }),
+                new KeyValuePair<string, Action>("Import a map list from the clipboard", ImportList),
                 new KeyValuePair<string, Action>("Rename", () => RenameBox.Show("Rename map list", l.Name, s => { l.Name = s; MapLists.Save(l, lists); if (l == cur) MapLists.LastList = s; left.Refresh(); UpdateHeader(); FocusList(l); })),
                 new KeyValuePair<string, Action>("Duplicate", () =>
                 {
@@ -355,6 +367,17 @@ namespace RavenfieldController
                 })),
             };
             ActionMenu.Show(l.Name, items);
+        }
+
+        void ImportList()
+        {
+            var l = MapLists.FromText(GUIUtility.systemCopyBuffer);
+            if (l == null) { Toast.Show("The clipboard doesn't hold a map list"); return; }
+            string baseName = l.Name; int n = 2;
+            while (lists.Any(x => x.Name == l.Name)) l.Name = baseName + " " + n++;
+            int missing = l.Entries.Count(e => Lookup.Map(e.Map) == null);
+            lists.Add(l); MapLists.Save(l, lists); left.SetCount(lists.Count); ShowList(l); FocusList(l);
+            Toast.Show("Imported " + l.Name + (missing > 0 ? "  ·  " + missing + " map" + (missing == 1 ? " isn't" : "s aren't") + " installed" : ""));
         }
 
         void DeleteList(MapList l)
@@ -381,7 +404,7 @@ namespace RavenfieldController
         public override bool OnTab(int dir)
         {
             if (grabbed >= 0) return true;
-            if (MatchScreen.Enabled) Kit.Swap(this, MatchScreen.Instance); else Close();
+            if (MatchScreen.Enabled) MatchScreen.HubTab(this, dir); else Close();
             return true;
         }
 
@@ -426,6 +449,7 @@ namespace RavenfieldController
             }
             else if (li >= 0 && pad.Pressed(Btn.Back)) ListActions(lists[li]);
             else if (focus == defaultsRow && pad.Pressed(Btn.Back)) ListActions(cur);
+            else if (focus == left.Leader && pad.Pressed(Btn.Back)) NewListActions();
             return false;
         }
 
@@ -477,10 +501,15 @@ namespace RavenfieldController
                 p.Add(new KeyValuePair<string, string>("A", "Edit defaults"));
                 p.Add(new KeyValuePair<string, string>("View", "Shuffle · Repeat"));
             }
+            else if (focus == left.Leader)
+            {
+                p.Add(new KeyValuePair<string, string>("A", "New list"));
+                p.Add(new KeyValuePair<string, string>("View", "Import"));
+            }
             else if (left.IndexOf(focus) >= 0)
             {
                 p.Add(new KeyValuePair<string, string>("A", "Open"));
-                p.Add(new KeyValuePair<string, string>("View", "Rename · Delete"));
+                p.Add(new KeyValuePair<string, string>("View", "More"));
             }
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
             if (undoEntry != null && i < 0) p.Add(new KeyValuePair<string, string>("Y", "Undo"));

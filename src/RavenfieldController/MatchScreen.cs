@@ -130,17 +130,17 @@ namespace RavenfieldController
         }
 
         // ================= presets (the game's configurations) =================
-        static List<string> PresetNames()
+        internal static List<string> PresetNames()
         {
             var ia = InstantActionConfigMenu.instance;
             return ia != null && ia.loadedGameConfigsDD != null ? new List<string>(ia.loadedGameConfigsDD.options) : new List<string>();
         }
-        static string PresetLabel()
+        internal static string PresetLabel()
         {
             var ia = InstantActionConfigMenu.instance;
             return ia != null && ia.loadedGameConfigsDD != null ? ia.loadedGameConfigsDD.GetLabelText() : "";
         }
-        static void ApplyPreset(string name, bool toast)
+        internal static void ApplyPreset(string name, bool toast)
         {
             var ia = InstantActionConfigMenu.instance;
             if (ia == null) return;
@@ -203,20 +203,36 @@ namespace RavenfieldController
             Kit.Button(ActionRow, "START MATCH", Kit.Style.Primary, () => OnPrimary(), 280);
         }
 
-        public static void BuildHubTabs(RectTransform row, bool match, Action other)
+        // ---------- the Instant Action hub: MATCH / MAP LISTS / ARMIES & MUTATORS ----------
+        static KitScreen[] Hub => new KitScreen[] { Instance, MapListsScreen.Instance, ArmiesScreen.Instance };
+        static readonly string[] HubNames = { "MATCH", "MAP LISTS", "ARMIES & MUTATORS" };
+        internal static KitScreen ReopenTab;   // shown when Instant Action comes back (e.g. after the game's team editor)
+
+        public static void BuildHubTabs(RectTransform row, KitScreen self)
         {
             Kit.Clear(row);
             Kit.Glyph(row, "LB");
-            Kit.Tab(row, "MATCH", match, match ? (Action)null : other);
-            Kit.Tab(row, "MAP LISTS", !match, match ? other : null);
+            var hub = Hub;
+            for (int i = 0; i < hub.Length; i++)
+            {
+                var target = hub[i];
+                Kit.Tab(row, HubNames[i], target == self, target == self ? (Action)null : () => Kit.Swap(self, target));
+            }
             Kit.Glyph(row, "RB");
+        }
+
+        public static void HubTab(KitScreen self, int dir)
+        {
+            var hub = Hub;
+            int i = Array.IndexOf(hub, self);
+            Kit.Swap(self, hub[Wrap(i + dir, hub.Length)]);
         }
 
         public override void OnShown()
         {
             EnsureLoaded();
             SubText.text = "Set up a match and play. Your settings are remembered for next time.";
-            BuildHubTabs(TabRow, true, () => Kit.Swap(this, MapListsScreen.Instance));
+            BuildHubTabs(TabRow, this);
             RefreshMap();
             Rebuild();
             MenuNav.RequestFocus(mapCard);
@@ -461,6 +477,47 @@ namespace RavenfieldController
             ActionMenu.Show("Add " + Lookup.MapName(CurrentMap) + " to", items);
         }
 
+        void RandomMap()
+        {
+            var maps = Lookup.Maps().ToList();
+            if (maps.Count == 0) return;
+            var m = maps[UnityEngine.Random.Range(0, maps.Count)];
+            CurrentMap = m.sceneName;
+            RefreshMap(); Rebuild();
+            MenuNav.RequestFocus(mapCard);
+            Toast.Show("Random: " + Lookup.MapName(m));
+        }
+
+        void SaveMatchPreset()
+        {
+            string suggest = Lookup.MapName(CurrentMap) + " " + (Current.Mode ?? "");
+            RenameBox.Show("Name this match preset", suggest.Trim(), name =>
+            {
+                if (string.IsNullOrEmpty(name)) return;
+                Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
+                MatchPresets.Save(name, Current, CurrentMap);
+                Toast.Show("Saved match preset " + name);
+            });
+        }
+
+        void LoadMatchPreset()
+        {
+            var names = MatchPresets.Names();
+            if (names.Count == 0) { Toast.Show("No match presets yet  ·  View > Save as match preset"); return; }
+            var items = names.Select(n => new KeyValuePair<string, Action>(n, () =>
+            {
+                if (!MatchPresets.Load(n, out var s, out var map)) return;
+                Current = s;
+                if (map != null && Lookup.Map(map) != null) CurrentMap = map;
+                if (!string.IsNullOrEmpty(s.Preset)) ApplyPreset(s.Preset, true);
+                RefreshMap(); Rebuild();
+                Toast.Show("Loaded " + n);
+            })).ToList();
+            items.Add(new KeyValuePair<string, Action>("Delete a preset...", () =>
+                ActionMenu.Show("Delete which preset?", names.Select(n => new KeyValuePair<string, Action>(n, () => { MatchPresets.Delete(n); Toast.Show("Deleted " + n); })).ToList())));
+            ActionMenu.Show("Load match preset", items);
+        }
+
         static void ClassicSetup()
         {
             classic = true;
@@ -481,7 +538,7 @@ namespace RavenfieldController
         }
 
         public override bool OnPrimary() { StartMatch(); return true; }
-        public override bool OnTab(int dir) { Kit.Swap(this, MapListsScreen.Instance); return true; }
+        public override bool OnTab(int dir) { HubTab(this, dir); return true; }
         public override bool OnBack() { LeaveHub(); return true; }
 
         public static void LeaveHub()
@@ -516,6 +573,9 @@ namespace RavenfieldController
                 ActionMenu.Show("Match", new List<KeyValuePair<string, Action>>
                 {
                     new KeyValuePair<string, Action>("Add to map list", AddToMapList),
+                    new KeyValuePair<string, Action>("Random map", RandomMap),
+                    new KeyValuePair<string, Action>("Save as match preset", SaveMatchPreset),
+                    new KeyValuePair<string, Action>("Load match preset", LoadMatchPreset),
                     new KeyValuePair<string, Action>("Reset all settings", () => { var m = Current.Mode; Current = new MatchSettings { Mode = m }; Rebuild(); }),
                     new KeyValuePair<string, Action>("Edit teams and mutators (game screen)", ClassicSetup),
                 });
@@ -535,7 +595,7 @@ namespace RavenfieldController
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
             p.Add(new KeyValuePair<string, string>("Y", def != null ? "Map" : "Settings"));
             p.Add(new KeyValuePair<string, string>("View", "More"));
-            p.Add(new KeyValuePair<string, string>("LB RB", "Map Lists"));
+            p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
         }
 
@@ -555,7 +615,7 @@ namespace RavenfieldController
             if (!Enabled) return;
             EnsureModernButton(ia);
             // Open the hub when Instant Action appears (unless the player chose the game's screen).
-            if (!wasActive && !classic && !Kit.AnyOpen) { wasActive = true; Instance.Open(); }
+            if (!wasActive && !classic && !Kit.AnyOpen) { wasActive = true; (ReopenTab ?? Instance).Open(); ReopenTab = null; }
             wasActive = true;
         }
 

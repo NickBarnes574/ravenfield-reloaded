@@ -70,11 +70,25 @@ namespace RavenfieldController
 
         static MapList Load(string f)
         {
-            try
+            try { return Parse(System.IO.File.ReadAllLines(f), f, Path.GetFileNameWithoutExtension(f)); }
+            catch (Exception e) { Plugin.Log.LogWarning("Map list " + f + ": " + e.Message); return null; }
+        }
+
+        // Sharing: the same text as the file, through the clipboard.
+        public static string ToText(MapList l) => string.Join("\n", Lines(l).ToArray());
+        public static MapList FromText(string text)
+        {
+            if (string.IsNullOrEmpty(text) || (!text.Contains("entry=") && !text.Contains("map="))) return null;
+            var l = Parse(text.Replace("\r", "").Split('\n'), null, "Imported map list");
+            return l != null && l.Entries.Count > 0 ? l : null;
+        }
+
+        static MapList Parse(string[] fileLines, string f, string fallbackName)
+        {
             {
-                var l = new MapList { File = f, Name = Path.GetFileNameWithoutExtension(f) };
+                var l = new MapList { File = f, Name = fallbackName };
                 MapListEntry cur = null;
-                foreach (var raw in System.IO.File.ReadAllLines(f))
+                foreach (var raw in fileLines)
                 {
                     var line = raw.Trim();
                     if (line.Length == 0 || line.StartsWith("#")) continue;
@@ -97,7 +111,16 @@ namespace RavenfieldController
                 }
                 return l;
             }
-            catch (Exception e) { Plugin.Log.LogWarning("Map list " + f + ": " + e.Message); return null; }
+        }
+
+        static List<string> Lines(MapList l)
+        {
+            var lines = new List<string> { "# Ravenfield: Reloaded map list", "name=" + l.Name };
+            if (l.Shuffle) lines.Add("shuffle=1");
+            if (l.Repeat) lines.Add("repeat=1");
+            l.Defaults.Write(lines, "default.");
+            foreach (var e in l.Entries) { lines.Add("entry=" + e.Map); e.Over.Write(lines, "entry."); }
+            return lines;
         }
 
         static void Migrate()
@@ -139,11 +162,7 @@ namespace RavenfieldController
                     while (System.IO.File.Exists(target)) target = Path.Combine(Folder, safe + " " + n++ + ".txt");
                     if (l.File != null && System.IO.File.Exists(l.File)) System.IO.File.Delete(l.File);
                 }
-                var lines = new List<string> { "# Ravenfield: Reloaded map list", "name=" + l.Name };
-                if (l.Shuffle) lines.Add("shuffle=1");
-                if (l.Repeat) lines.Add("repeat=1");
-                l.Defaults.Write(lines, "default.");
-                foreach (var e in l.Entries) { lines.Add("entry=" + e.Map); e.Over.Write(lines, "entry."); }
+                var lines = Lines(l);
                 System.IO.File.WriteAllLines(target, lines.ToArray());
                 l.File = target;
             }
