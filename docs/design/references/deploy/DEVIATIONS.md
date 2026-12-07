@@ -21,3 +21,6 @@ replaces it once Nick approves v0.48.
 | Footer | A Select, X Loadout, Y Spawn points, View Presets, B Back | Same minus View Presets | Outstanding: arrives with presets (v0.50) |
 | Map art | Placeholder grid in wireframe | Real minimap | Intentional (spec: keep actual map imagery) |
 | Focus vs selection | Distinct | Selected row: InteractiveSelected + 1.5 px amber border; focus: 3 px outline | Matches |
+| Match status pill | Compact, top right | 62 high, scores 22 bold, markers 32, time 20 (v0.48.1, Nick asked for it a little larger) | Intentional |
+| Selected-location panel | Shows the selected spawn | Always the deploy target; moving focus no longer changes it (v0.48.1) | Matches |
+| Focus ring | Thin accent outline on the component | 3 px ring right outside the card edge, corner radius = card radius + 3 (v0.48.1, all menus) | Matches |

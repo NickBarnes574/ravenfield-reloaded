@@ -69,7 +69,7 @@ namespace RavenfieldController
             bool kb = Glyphs.Device == PromptDevice.Keyboard;
             deployKey.SetActive(kb);
             float left = kb ? 16 + 60 + 12 : 58;
-            var lrt = (RectTransform)deployLbl.transform.parent;
+            var lrt = deployLbl.rectTransform;   // the label itself (its parent is the button)
             lrt.offsetMin = new Vector2(left, lrt.offsetMin.y);
             ((RectTransform)deployBtn.transform).sizeDelta = new Vector2(left + deployLbl.preferredWidth + 32, Tokens.Metrics.PrimaryButtonHeight);
         }
@@ -293,17 +293,17 @@ namespace RavenfieldController
             // Match status, top right: EAGLE 312  (A)(B)(C)(D)(E)  288 RAVEN   12:40
             pill = Make("RF Deploy Score", cv.transform);
             header.Add(pill);
-            var prt = Place(pill, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Side, -34), new Vector2(0, 50));
+            var prt = Place(pill, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Side, -34), new Vector2(0, 62));
             AddImage(pill, Tac.Panel, true);
             var phl = pill.AddComponent<HorizontalLayoutGroup>();
-            phl.padding = new RectOffset(18, 18, 9, 9); phl.spacing = 12; phl.childAlignment = TextAnchor.MiddleCenter;
+            phl.padding = new RectOffset(24, 24, 11, 11); phl.spacing = 16;   // spec spacing scale (24 / 16) phl.childAlignment = TextAnchor.MiddleCenter;
             phl.childControlWidth = phl.childControlHeight = true; phl.childForceExpandWidth = phl.childForceExpandHeight = false;
             pill.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            pillLeft = Label(pill.transform, "Left", "", TS.Secondary, FontStyle.Bold, Team(0), TextAnchor.MiddleLeft);
-            pillDots = Row(pill.transform, "Points", TextAnchor.MiddleCenter, 6);
-            pillRight = Label(pill.transform, "Right", "", TS.Secondary, FontStyle.Bold, Team(1), TextAnchor.MiddleLeft);
-            pillTime = Label(pill.transform, "Time", "", TS.Secondary, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
-            prt.sizeDelta = new Vector2(prt.sizeDelta.x, 50);
+            pillLeft = Label(pill.transform, "Left", "", TS.ItemTitle, FontStyle.Bold, Team(0), TextAnchor.MiddleLeft);
+            pillDots = Row(pill.transform, "Points", TextAnchor.MiddleCenter, 8);
+            pillRight = Label(pill.transform, "Right", "", TS.ItemTitle, FontStyle.Bold, Team(1), TextAnchor.MiddleLeft);
+            pillTime = Label(pill.transform, "Time", "", TS.Body, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
+            prt.sizeDelta = new Vector2(prt.sizeDelta.x, 62);
 
             // The game's DEPLOYMENT / BATTLE PLAN tabs: kept (click, LB/RB), moved into the header and restyled flat.
             if (lo.tacticsButton != null && lo.deployButton != null)
@@ -727,9 +727,10 @@ namespace RavenfieldController
                 if (deployLbl.text != lbl) { deployLbl.text = lbl; deployPromptFor = -1; }
             }
 
-            // Selected-location panel: the highlighted point, else the one you'd deploy at.
+            // Selected-location panel: always the point you'd deploy at. Moving the highlight doesn't change
+            // it (focus is not selection); only choosing a point (A / click) does.
             if (selName == null) return;
-            var shown = Focused(dict) ?? sel;
+            var shown = sel;
             var row = shown != null ? rows.FirstOrDefault(r => r.sp == shown) : null;
             vehChips.Clear();
             if (row == null || row.facts == null)
@@ -805,7 +806,7 @@ namespace RavenfieldController
                 rows.Add(row);
 
                 // Match status pill: one marker per point, in letter order.
-                if (pillDots != null) row.pillDot = Marker(pillDots, 24, letters[sp], sp.owner, true);
+                if (pillDots != null) row.pillDot = Marker(pillDots, 32, letters[sp], sp.owner, true);
 
                 // Map marker: the game's sprite is made invisible (it still takes the clicks) and our flat
                 // marker is drawn on it, with a soft ring when contested and a note beside it.

@@ -115,3 +115,7 @@ New releases add their own section here.
 - [ ] Deploy button taller (66). While alive it is gray with a red RESPAWN label; the respawn confirm still appears.
 - [ ] Selected-location panel fits its text with and without vehicles.
 - [ ] Compare a 16:9 screenshot with docs/design/references/deploy/ and DEVIATIONS.md.
+- [ ] v0.48.1: score pill larger (62 high, 22 px scores, 32 px markers).
+- [ ] v0.48.1: moving the highlight over spawn rows or markers does not change the selected-location panel; pressing A on a point does.
+- [ ] v0.48.1: the focus ring hugs cards and buttons on every menu (no gap, same corner rounding); map markers get a round ring.
+- [ ] v0.48.1: keyboard mode shows the Enter keycap before "DEPLOY AT B" without overlap.
