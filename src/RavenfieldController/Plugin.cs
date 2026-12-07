@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.22.1";
+        public const string Version = "0.23.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -151,6 +151,7 @@ namespace RavenfieldController
             UiDump.Bind(Config);
             Skin.Bind(Config);
             Reloaded.Bind(Config);
+            WeaponPicker.Bind(Config);
             settingsUi = new SettingsUi(Config);
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
@@ -173,6 +174,7 @@ namespace RavenfieldController
                 Extras.EnsurePauseButton(() => settingsUi.Open());
                 Screens.Tick();
                 Reloaded.Tick();
+                try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 if (settingsUi.IsOpen) settingsUi.Update(Pad);
                 else
                 {

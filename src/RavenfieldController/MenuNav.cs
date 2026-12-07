@@ -15,6 +15,10 @@ namespace RavenfieldController
 {
     public class MenuNav
     {
+        public static GameObject CurrentFocus { get; private set; }
+        static GameObject pendingFocus; static float pendingUntil;
+        public static void RequestFocus(GameObject go) { pendingFocus = go; pendingUntil = Time.unscaledTime + 1.5f; }
+
         public static bool MenuMode => Cursor.visible || Cursor.lockState != CursorLockMode.Locked;
 
         GameObject focus;
@@ -47,6 +51,11 @@ namespace RavenfieldController
                 validateAt = Time.unscaledTime + 0.25f;
                 modal = ModalRoot();
                 if (!IsUsable(focus)) SetFocus(PickDefault());
+            }
+            if (pendingFocus != null)
+            {
+                if (Time.unscaledTime > pendingUntil) pendingFocus = null;
+                else if (IsUsable(pendingFocus)) { SetFocus(pendingFocus); ScrollIntoView(pendingFocus); pendingFocus = null; }
             }
             if (Time.unscaledTime >= hintAt)
             {
@@ -262,6 +271,7 @@ namespace RavenfieldController
         void SetFocus(GameObject go)
         {
             if (go == focus) return;
+            CurrentFocus = go;
             if (focus != null) ExecuteEvents.ExecuteHierarchy(focus, Ped(focus), ExecuteEvents.pointerExitHandler);
             focus = go;
             if (focus != null)
@@ -292,6 +302,10 @@ namespace RavenfieldController
                 if (s is Dropdown d && d.isActiveAndEnabled && d.transform.Find("Dropdown List") != null) { d.Hide(); return; }
                 if (s is TMP_Dropdown td && td.isActiveAndEnabled && td.IsExpanded) { td.Hide(); return; }
             }
+            if (WeaponPicker.Active) { WeaponPicker.Cancel(); return; }
+            if (LoadoutUi.instance != null && LoadoutUi.IsOpen())
+                foreach (var w in new[] { LoadoutUi.instance.primaryWeaponSelection, LoadoutUi.instance.secondaryWeaponSelection, LoadoutUi.instance.gearWeaponSelection })
+                    if (w != null && w.gameObject.activeInHierarchy) { LoadoutUi.instance.CancelWeaponSelection(); return; }
             if (Options.IsOpen()) { Options.SaveAndClose(); return; }
             if (StrategyUi.instance != null && StrategyUi.IsOpen()) { StrategyUi.Hide(); return; }
             if (IngameMenuUi.IsOpen()) { IngameMenuUi.Hide(); return; }
@@ -449,6 +463,7 @@ namespace RavenfieldController
         // LB/RB: switch tabs. Uses the Options screen's own tabs, otherwise a row of buttons near the top.
         void SwitchTab(int dir)
         {
+            if (WeaponPicker.Active) { WeaponPicker.CycleTab(dir); validateAt = 0f; return; }
             if (Options.instance != null && Options.IsOpen())
             {
                 var canvases = (Canvas[])AccessTools.Field(typeof(Options), "tabCanvases").GetValue(Options.instance);
@@ -619,8 +634,18 @@ namespace RavenfieldController
             }
             else
             {
-                items.Add(new KeyValuePair<string, string>("A", "Select"));
-                items.Add(new KeyValuePair<string, string>("B", paused && !options ? "Resume" : "Back"));
+                bool picker = WeaponPicker.Active;
+                items.Add(new KeyValuePair<string, string>("A", picker ? "Equip" : "Select"));
+                items.Add(new KeyValuePair<string, string>("B", picker ? "Cancel" : paused && !options ? "Resume" : "Back"));
+                if (picker)
+                {
+                    items.Add(new KeyValuePair<string, string>("LB RB", "Category"));
+                    items.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
+                    items.Add(new KeyValuePair<string, string>("R3", "Favourite"));
+                    items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
+                    SettingsUi.HintBar(items);
+                    return;
+                }
                 if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
                 if (!paused && primaryLabel != null) items.Add(new KeyValuePair<string, string>("Start", primaryLabel));
                 if (paused && !options) items.Add(new KeyValuePair<string, string>("View", "Mod settings"));
