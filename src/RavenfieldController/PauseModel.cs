@@ -12,6 +12,7 @@ namespace RavenfieldController
         public int[] Flags;                          // capture points owned per team, null = mode has none
         public int Neutral;
         public string[] Score;                       // per-team score text from the mode, null = none
+        public string[] Short;                       // per-team score as one number (tickets, points), null = none
         public string ListName;                      // map list running, null = none
         public int ListIndex, ListCount;             // 0-based position, total
         public string NextMap, NextMode;             // null = last map

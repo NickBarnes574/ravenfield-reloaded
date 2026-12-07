@@ -32,6 +32,10 @@ namespace RavenfieldController
         static readonly List<Component> added = new List<Component>();
         static VerticalLayoutGroup vlg; static bool vlgCW, vlgCH, vlgFW, vlgFH; static float vlgSpacing; static RectOffset vlgPad;
 
+        class ParentState { public Transform t, parent; public int index; }
+        static readonly List<ParentState> parents = new List<ParentState>();
+        static void SaveParent(Transform t) { foreach (var p in parents) if (p.t == t) return; parents.Add(new ParentState { t = t, parent = t.parent, index = t.GetSiblingIndex() }); }
+
         static void SaveRt(RectTransform rt) { int id = rt.GetInstanceID(); if (!rts.ContainsKey(id)) rts[id] = new RtState { rt = rt, aMin = rt.anchorMin, aMax = rt.anchorMax, pivot = rt.pivot, pos = rt.anchoredPosition, size = rt.sizeDelta }; }
         static void SaveText(Text t) { int id = t.GetInstanceID(); if (!texts.ContainsKey(id)) texts[id] = new TextState { t = t, align = t.alignment, size = t.fontSize, style = t.fontStyle, color = t.color, offMin = t.rectTransform.offsetMin, offMax = t.rectTransform.offsetMax, enabled = t.enabled, bestFit = t.resizeTextForBestFit }; }
         static void SaveGfx(Graphic g) { int id = g.GetInstanceID(); if (!gfx.ContainsKey(id)) gfx[id] = new GfxState { g = g, color = g.color, enabled = g.enabled }; }
@@ -41,6 +45,8 @@ namespace RavenfieldController
         {
             foreach (var go in created) if (go != null) Object.Destroy(go);
             foreach (var c in added) if (c != null) Object.Destroy(c);
+            for (int i = parents.Count - 1; i >= 0; i--) { var ps = parents[i]; if (ps.t != null && ps.parent != null) { ps.t.SetParent(ps.parent, false); ps.t.SetSiblingIndex(ps.index); } }
+            parents.Clear();
             foreach (var st in texts.Values) if (st.t != null) { st.t.alignment = st.align; st.t.fontSize = st.size; st.t.fontStyle = st.style; st.t.color = st.color; st.t.rectTransform.offsetMin = st.offMin; st.t.rectTransform.offsetMax = st.offMax; st.t.enabled = st.enabled; st.t.resizeTextForBestFit = st.bestFit; }
             foreach (var st in rts.Values) if (st.rt != null) { st.rt.anchorMin = st.aMin; st.rt.anchorMax = st.aMax; st.rt.pivot = st.pivot; st.rt.anchoredPosition = st.pos; st.rt.sizeDelta = st.size; }
             foreach (var st in gfx.Values) if (st.g != null) { st.g.color = st.color; st.g.enabled = st.enabled; }

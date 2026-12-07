@@ -51,4 +51,26 @@ For each slot: open the picker, check which card is focused and marked EQUIPPED,
 - [ ] Pause: resume, settings, restart, quit to menu (each confirms); B resumes; THIS MATCH info is right
 - [ ] * Keyboard and mouse play a full match with no controller connected
 
-New releases add their own section here (v0.44 adds the deploy screen checks).
+## v0.44 Deploy screen
+
+- [ ] Dying opens the new deploy screen with no flash of the stock layout; so does the first deploy at match start
+- [ ] Solid theme background (no level behind); the game mode score banner is hidden while the screen is up and back after deploying
+- [ ] Header: DEPLOY, then mode, map, night and (in a map list) "map N of M, next: X"; score pill top right: team scores, one lettered dot per point in its owner color, time
+- [ ] BATTLE PLAN / DEPLOYMENT tabs sit in the header and still switch (click and LB/RB)
+- [ ] Captions YOUR LOADOUT (X glyph with a pad), BATTLEFIELD (LT RT zoom), DEPLOYMENT POINTS (Y glyph)
+- [ ] Loadout column: thumbnail rows; picking large gear shows one taller row captioned LARGE GEAR 4 + 5; picking small gear again brings back two rows; grenade and binoculars side by side
+- [ ] Grenade and binocular rows still present and pickable
+- [ ] Spawn rows: owner dot, "A · Name", chips (Front line, N vehicles, Contested in orange, owner for other teams); enemy points dimmed and not selectable
+- [ ] Map markers are team-colored dots with the letter inside; contested ones have a pulsing orange ring; the chosen one has the accent ring; legend bottom right
+- [ ] Selected panel shows the highlighted point (row or marker) or, with nothing highlighted, the deploy point: name, status, vehicles by type
+- [ ] Deploy button bottom right, sized to its label: [Menu glyph] DEPLOY AT B; spawns there (pad Start/A and mouse)
+- [ ] While alive (open the loadout screen in a match): button reads RESPAWN in red, no target text; pressing it asks "Respawn now?", Keep playing does nothing, Respawn kills and shows deploy
+- [ ] Zoom: RT/LT, E/Q and the mouse wheel over the map step 1x, 1.5x, 2x, 3x; the view follows the highlighted point and never shows past the map edge; markers stay the same size
+- [ ] After deploying, the in-game minimap corner is normal size (no leftover zoom), and so is the strategy map
+- [ ] 16:9, 16:10 and 21:9 windows: columns don't overlap and the map stays square
+- [ ] Footer (pad): A Select, X Loadout, Y Spawn points, LB RB Battle plan, B Back, left-aligned at the bottom, level with the deploy button
+- [ ] Colors match the wireframe palette (docs/UI_DESIGN_SYSTEM.md, In-match tokens); other screens unchanged
+- [ ] Face-button glyphs are gray (no green A / red B) everywhere, Xbox and PlayStation
+- [ ] All v0.36 loadout checks above still pass
+
+New releases add their own section here.

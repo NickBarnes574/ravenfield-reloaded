@@ -682,7 +682,8 @@ namespace RavenfieldController
                 {
                     GUI.BeginClip(clip);
                     g.position -= clip.position;
-                    GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, new Color(c.r, c.g, c.b, 0.16f), 0, rad);
+                    // Outline only (design system: focus = the component's InteractiveSelected fill + accent
+                    // outline). A tinted fill over the card read as brown.
                     GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, 3f, rad);
                     GUI.EndClip();
                 }
@@ -717,14 +718,19 @@ namespace RavenfieldController
                     ImguiKit.HintBar(items);
                     return;
                 }
+                if (Screens.DeployActive && !paused)
+                {
+                    // Deploy footer (wireframe): left-aligned under the loadout; Start is on the deploy button itself.
+                    items.Add(new KeyValuePair<string, string>("X", "Loadout"));
+                    items.Add(new KeyValuePair<string, string>("Y", "Spawn points"));
+                    if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Battle plan"));
+                    var b = items[1]; items.RemoveAt(1); items.Add(b);   // B last, as on the wireframe
+                    ImguiKit.HintBar(items, Screens.FooterLeft, 48f);
+                    return;
+                }
                 if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
                 if (!paused && primaryLabel != null) items.Add(new KeyValuePair<string, string>("Start", primaryLabel));
                 if (paused && !options) items.Add(new KeyValuePair<string, string>("View", "Settings"));
-                if (Screens.DeployActive)
-                {
-                    items.Add(new KeyValuePair<string, string>("X", "Loadout"));
-                    items.Add(new KeyValuePair<string, string>("Y", "Spawn points"));
-                }
                 items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
             }
             ImguiKit.HintBar(items);
