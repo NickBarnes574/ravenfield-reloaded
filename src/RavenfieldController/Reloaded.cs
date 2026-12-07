@@ -1,0 +1,285 @@
+// Ravenfield: Reloaded extras: startup splash image, custom main menu music from a folder, and a
+// remembered default game configuration for Instant Action. None of these touch the game's files.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Reflection;
+using BepInEx;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.Networking;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    internal static class Reloaded
+    {
+        static ConfigEntry<bool> splashOn, musicOn;
+        static ConfigEntry<float> splashSeconds, musicVolume;
+        internal static ConfigEntry<string> defaultConfig;
+        public static string Folder => Path.Combine(Paths.BepInExRootPath, "Reloaded");
+        public static string MusicFolder => Path.Combine(Folder, "MenuMusic");
+
+        public static void Bind(ConfigFile c)
+        {
+            splashOn = c.Bind("Interface", "ReloadedSplash", true, "Show the Ravenfield: Reloaded splash image at startup instead of the game's intro. Put your own image at BepInEx/Reloaded/splash.png (or .jpg) to replace it.");
+            splashSeconds = c.Bind("Interface", "SplashSeconds", 4f, new ConfigDescription("How long the startup splash stays up (any key or A skips it).", new AcceptableValueRange<float>(1f, 10f)));
+            musicOn = c.Bind("Interface", "CustomMenuMusic", true, "Play your own main menu music: drop .ogg, .wav or .mp3 files into BepInEx/Reloaded/MenuMusic (they play in name order and loop). With no files the original music plays.");
+            musicVolume = c.Bind("Interface", "MenuMusicVolume", 0.8f, new ConfigDescription("Volume of custom menu music (also follows the game's music volume).", new AcceptableValueRange<float>(0f, 1f)));
+            defaultConfig = c.Bind("Game", "DefaultConfiguration", "", "Game configuration loaded automatically in Instant Action when the game starts. Empty = vanilla. Set it with the SET AS DEFAULT button next to the configuration picker.");
+            try
+            {
+                Directory.CreateDirectory(MusicFolder);
+                string readme = Path.Combine(MusicFolder, "README.txt");
+                if (!File.Exists(readme))
+                    File.WriteAllText(readme, "Drop .ogg, .wav or .mp3 files here to replace the main menu music.\nThey play in file name order and loop. Remove them to get the original music back.\nVolume: Mod Settings > Feedback > Menus > Menu Music Volume.\n");
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Could not create " + MusicFolder + ": " + e.Message); }
+        }
+
+        public static void Tick()
+        {
+            try { SplashTick(); } catch (Exception e) { Once("splash", e); }
+            try { MusicTick(); } catch (Exception e) { Once("music", e); }
+            try { DefaultConfigTick(); } catch (Exception e) { Once("config", e); }
+        }
+
+        static readonly HashSet<string> failed = new HashSet<string>();
+        static void Once(string what, Exception e) { if (failed.Add(what)) Plugin.Log.LogWarning("Reloaded " + what + ": " + e); }
+
+        // ---------- splash ----------
+        static Splash splashSeen;
+        static GameObject splashCanvas;
+        static RawImage splashImage;
+        static float splashStart;
+        static readonly MethodInfo gotoNext = AccessTools.Method(typeof(GotoMenu), "GotoNextScene");
+        static Splash splashObj; static float splashCheckAt;
+        public static bool SplashShowing => splashCanvas != null || splashObj != null;
+
+        static Texture2D SplashTexture()
+        {
+            foreach (var name in new[] { "splash.png", "splash.jpg" })
+            {
+                string p = Path.Combine(Folder, name);
+                if (!File.Exists(p)) continue;
+                var t = Glyphs.FromBytes(File.ReadAllBytes(p));
+                if (t != null) return t;
+            }
+            return Glyphs.Resource("splash.reloaded.jpg");
+        }
+
+        static void SplashTick()
+        {
+            if (Time.unscaledTime >= splashCheckAt) { splashCheckAt = Time.unscaledTime + 0.25f; splashObj = UnityEngine.Object.FindObjectOfType<Splash>(); }
+            if (!splashOn.Value) return;
+            var splash = splashObj;
+            if (splash == null || splash == splashSeen) return;
+            if (splashCanvas == null)
+            {
+                var tex = SplashTexture();
+                if (tex == null) { splashSeen = splash; return; }
+                splashCanvas = new GameObject("Reloaded Splash", typeof(RectTransform));
+                var cv = splashCanvas.AddComponent<Canvas>();
+                cv.renderMode = RenderMode.ScreenSpaceOverlay;
+                cv.sortingOrder = 32000;
+                var bg = new GameObject("Black", typeof(RectTransform));
+                bg.transform.SetParent(splashCanvas.transform, false);
+                var brt = (RectTransform)bg.transform; brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.sizeDelta = Vector2.zero;
+                bg.AddComponent<Image>().color = Color.black;
+                var img = new GameObject("Image", typeof(RectTransform));
+                img.transform.SetParent(splashCanvas.transform, false);
+                var irt = (RectTransform)img.transform; irt.anchorMin = Vector2.zero; irt.anchorMax = Vector2.one; irt.sizeDelta = Vector2.zero;
+                splashImage = img.AddComponent<RawImage>();
+                splashImage.texture = tex;
+                // Fit inside the screen, keeping the picture's shape (black bars rather than crop or stretch).
+                var fit = img.AddComponent<AspectRatioFitter>();
+                fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
+                fit.aspectRatio = tex.width / (float)Mathf.Max(1, tex.height);
+                splashStart = Time.unscaledTime;
+            }
+            float t = Time.unscaledTime - splashStart, dur = splashSeconds.Value;
+            float a = Mathf.Clamp01(t / 0.6f) * Mathf.Clamp01((dur - t) / 0.5f);
+            splashImage.color = new Color(1, 1, 1, a);
+            var pad = Plugin.Pad;
+            bool skip = t > 0.3f && pad != null && pad.Connected && (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.B));
+            if (t >= dur || skip)
+            {
+                splashSeen = splash;
+                var go = UnityEngine.Object.FindObjectOfType<GotoMenu>();
+                if (go != null && gotoNext != null) gotoNext.Invoke(go, null);
+                UnityEngine.Object.Destroy(splashCanvas);
+                splashCanvas = null;
+            }
+        }
+
+        // ---------- menu music ----------
+        static List<AudioClip> tracks;
+        static bool loading;
+        static MenuMusic swapped;
+        static AudioClip[] originalClips;
+        static float originalVolume;
+
+        static void MusicTick()
+        {
+            var menu = MainMenu.instance;
+            if (menu == null || menu.music == null) return;
+            var mm = menu.music;
+            bool want = musicOn.Value;
+            if (want && tracks == null && !loading) Plugin.Instance.StartCoroutine(LoadTracks());
+            if (want && tracks != null && tracks.Count > 0)
+            {
+                if (swapped != mm)
+                {
+                    swapped = mm;
+                    originalClips = mm.clips;
+                    originalVolume = mm.audio != null ? mm.audio.volume : 1f;
+                    // The menu may be set to ambient sound instead of music: switch to music.
+                    var sw = UnityEngine.Object.FindObjectOfType<MusicSwitch>();
+                    if (sw != null)
+                    {
+                        if (sw.backgroundMusic != null) sw.backgroundMusic.SetActive(true);
+                        if (sw.backgroundSound != null) sw.backgroundSound.SetActive(false);
+                    }
+                    for (var t = mm.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
+                    mm.clips = tracks.ToArray();
+                    if (mm.audio != null) { mm.audio.Stop(); mm.Play(); }
+                }
+                if (mm.audio != null) mm.audio.volume = originalVolume * musicVolume.Value;
+            }
+            else if (swapped == mm && mm != null)
+            {
+                // Turned off: back to the game's music.
+                mm.clips = originalClips;
+                if (mm.audio != null) { mm.audio.volume = originalVolume; mm.audio.Stop(); mm.Play(); }
+                swapped = null;
+            }
+        }
+
+        static IEnumerator LoadTracks()
+        {
+            loading = true;
+            var list = new List<AudioClip>();
+            string[] files = new string[0];
+            try { files = Directory.GetFiles(MusicFolder); Array.Sort(files, StringComparer.OrdinalIgnoreCase); }
+            catch (Exception e) { Plugin.Log.LogWarning("Menu music folder: " + e.Message); }
+            foreach (var f in files)
+            {
+                AudioType type;
+                switch (Path.GetExtension(f).ToLowerInvariant())
+                {
+                    case ".ogg": type = AudioType.OGGVORBIS; break;
+                    case ".wav": type = AudioType.WAV; break;
+                    case ".mp3": type = AudioType.MPEG; break;
+                    default: continue;
+                }
+                var req = UnityWebRequestMultimedia.GetAudioClip(new Uri(f).AbsoluteUri, type);
+                yield return req.SendWebRequest();
+                try
+                {
+                    if (req.result != UnityWebRequest.Result.Success) { Plugin.Log.LogWarning("Menu music: could not load " + Path.GetFileName(f) + ": " + req.error); continue; }
+                    var clip = DownloadHandlerAudioClip.GetContent(req);
+                    if (clip != null && clip.length > 0.5f) { clip.name = Path.GetFileNameWithoutExtension(f); list.Add(clip); }
+                    else Plugin.Log.LogWarning("Menu music: " + Path.GetFileName(f) + " is empty or unsupported");
+                }
+                finally { req.Dispose(); }
+            }
+            if (list.Count > 0) Plugin.Log.LogInfo("Menu music: " + list.Count + " custom track(s) loaded");
+            tracks = list;
+            loading = false;
+        }
+
+        // ---------- default game configuration ----------
+        static bool defaultApplied;
+        static InstantActionConfigMenu buttonFor;
+        static Text defaultLabel;
+        static Image defaultBg;
+
+        static void DefaultConfigTick()
+        {
+            var ia = InstantActionConfigMenu.instance;
+            if (ia == null || ia.loadedGameConfigsDD == null) return;
+            var dd = ia.loadedGameConfigsDD;
+            if (dd.options == null || dd.options.Count == 0) return;
+
+            // Once per session, the first time Instant Action is set up with vanilla defaults.
+            if (!defaultApplied)
+            {
+                defaultApplied = true;
+                string want = defaultConfig.Value.Trim();
+                if (want.Length > 0 && !GameManager.instance.hasNonDefaultGameModeParameters && dd.GetLabelText() == dd.options[0])
+                {
+                    int i = dd.options.IndexOf(want);
+                    if (i > 0)
+                    {
+                        try
+                        {
+                            ia.SelectGameConfiguration(want);
+                            ia.LoadGameConfiguration(i);
+                            Plugin.Log.LogInfo("Loaded default game configuration: " + want);
+                        }
+                        catch (Exception e)
+                        {
+                            Plugin.Log.LogWarning("Default configuration '" + want + "' failed, using vanilla: " + e.Message);
+                            try { ia.LoadGameConfiguration(0); } catch { }
+                        }
+                    }
+                    else Plugin.Log.LogWarning("Default configuration '" + want + "' not found, using vanilla.");
+                }
+            }
+
+            if (buttonFor != ia) MakeDefaultButton(ia);
+            if (defaultLabel != null)
+            {
+                string cur = dd.GetLabelText();
+                bool isDefault = defaultConfig.Value.Length > 0 && cur == defaultConfig.Value;
+                bool vanilla = cur == dd.options[0] || cur == "DEFAULT (MODIFIED)";
+                defaultLabel.text = isDefault ? "★ DEFAULT" : vanilla ? (defaultConfig.Value.Length > 0 ? "CLEAR DEFAULT" : "VANILLA") : "SET AS DEFAULT";
+                defaultLabel.color = isDefault ? new Color(0.07f, 0.07f, 0.08f) : Color.white;
+                defaultBg.color = isDefault ? Skin.Accent : new Color(1f, 1f, 1f, 0.08f);
+            }
+        }
+
+        static void MakeDefaultButton(InstantActionConfigMenu ia)
+        {
+            buttonFor = ia;
+            var ddRt = ia.loadedGameConfigsDD.transform as RectTransform;
+            if (ddRt == null || ddRt.parent == null) return;
+            var go = new GameObject("Reloaded Default Config Button", typeof(RectTransform));
+            go.layer = ddRt.gameObject.layer;
+            go.transform.SetParent(ddRt.parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = ddRt.anchorMin; rt.anchorMax = ddRt.anchorMax; rt.pivot = ddRt.pivot;
+            float h = Mathf.Max(30f, ddRt.rect.height);
+            rt.sizeDelta = new Vector2(190f, h);
+            // Directly below the configuration picker.
+            rt.anchoredPosition = ddRt.anchoredPosition + new Vector2(0f, -(ddRt.rect.height + 8f));
+            defaultBg = go.AddComponent<Image>();
+            defaultBg.sprite = Skin.Round(); defaultBg.type = Image.Type.Sliced;
+            var btn = go.AddComponent<Button>();
+            btn.targetGraphic = defaultBg;
+            btn.onClick.AddListener(ToggleDefault);
+            var lbl = new GameObject("Text", typeof(RectTransform));
+            lbl.transform.SetParent(go.transform, false);
+            var lrt = (RectTransform)lbl.transform; lrt.anchorMin = Vector2.zero; lrt.anchorMax = Vector2.one; lrt.sizeDelta = Vector2.zero;
+            defaultLabel = lbl.AddComponent<Text>();
+            var any = ddRt.GetComponentInChildren<Text>(true);
+            defaultLabel.font = any != null ? any.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
+            defaultLabel.fontSize = 16; defaultLabel.fontStyle = FontStyle.Bold;
+            defaultLabel.alignment = TextAnchor.MiddleCenter;
+            defaultLabel.raycastTarget = false;
+        }
+
+        static void ToggleDefault()
+        {
+            var ia = InstantActionConfigMenu.instance;
+            if (ia == null) return;
+            var dd = ia.loadedGameConfigsDD;
+            string cur = dd.GetLabelText();
+            bool vanilla = cur == dd.options[0] || cur == "DEFAULT (MODIFIED)";
+            if (vanilla || cur == defaultConfig.Value) { defaultConfig.Value = ""; Toast.Show("Default configuration cleared (vanilla)"); }
+            else { defaultConfig.Value = cur; Toast.Show("Default configuration: " + cur); }
+        }
+    }
+}

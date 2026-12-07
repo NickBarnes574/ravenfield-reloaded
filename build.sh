@@ -11,13 +11,14 @@ mkdir -p "$OUT"
 REFS=""
 for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule \
          UnityEngine.InputLegacyModule UnityEngine.TextRenderingModule UnityEngine.UI UnityEngine.UIModule \
-         Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule UnityEngine.AudioModule; do
+         Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule UnityEngine.AudioModule \
+         UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule; do
     REFS="$REFS -r:$M/$d.dll"
 done
 # Button/controller art is embedded (resource names like glyphs.xbox.A.png, pads.ps5.png).
 RES=""
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-for f in $(cd "$ROOT/assets" && find glyphs pads icons -name '*.png'); do
+for f in $(cd "$ROOT/assets" && find glyphs pads icons splash -name "*.png" -o -name "*.jpg"); do
     RES="$RES -resource:$ROOT/assets/$f,$(echo "$f" | tr '/' '.')"
 done
 mcs -langversion:latest -nostdlib -target:library -nowarn:414 -out:"$OUT/RavenfieldController.dll" \

@@ -20,6 +20,23 @@ namespace RavenfieldController
         public static string Family => PlayStation ? "ps" : "xbox";
         public static string PadName => Type == "PS5" ? "ps5" : PlayStation ? "ps4" : "xbox";
 
+        public static Texture2D FromBytes(byte[] data)
+        {
+            try
+            {
+                if (!lookedUp)
+                {
+                    lookedUp = true;
+                    var ic = System.Type.GetType("UnityEngine.ImageConversion, UnityEngine.ImageConversionModule");
+                    loadImage = ic?.GetMethod("LoadImage", new[] { typeof(Texture2D), typeof(byte[]) });
+                }
+                if (loadImage == null) return null;
+                var t = new Texture2D(2, 2, TextureFormat.RGBA32, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp };
+                return (bool)loadImage.Invoke(null, new object[] { t, data }) ? t : null;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Image load failed: " + e.Message); return null; }
+        }
+
         static Texture2D Load(string res)
         {
             if (cache.TryGetValue(res, out var t)) return t;
@@ -51,6 +68,7 @@ namespace RavenfieldController
         // key: A B X Y LB RB LT RT LS RS L3 R3 View Start DUp DDown DLeft DRight DLR DAll
         public static Texture2D Get(string key) => Load("glyphs." + Family + "." + key + ".png");
         public static Texture2D Icon(string name) => Load("icons." + name + ".png");
+        public static Texture2D Resource(string name) => Load(name);
         public static Texture2D PadArt() => Load("pads." + PadName + ".png");
 
         // Draws the glyph fitted in r. Returns false (draws nothing) if the art is missing.

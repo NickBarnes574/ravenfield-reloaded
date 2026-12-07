@@ -55,7 +55,10 @@ namespace RavenfieldController
                 {
                     var p = FindPrimary();
                     primaryLabel = p != null ? Title(LabelOf(p).Trim()) : null;
-                    hasTabs = (Options.instance != null && Options.IsOpen()) || (MainMenuPage(out _, out int pg) && pg == 3) || TabRow().Count >= 2;
+                    var tr = TabRow();
+                    hasTabs = (Options.instance != null && Options.IsOpen()) || (MainMenuPage(out _, out int pg) && pg == 3) || tr.Count >= 2;
+                    tabScroll = tr.Count >= 2 ? tr[0].GetComponentInParent<ScrollRect>() : null;
+                    if (tabScroll != null && !tabScroll.horizontal) tabScroll = null;
                 }
                 catch { primaryLabel = null; hasTabs = false; }
             }
@@ -107,7 +110,8 @@ namespace RavenfieldController
             if (pad.Pressed(Btn.B)) Back();
 
             // Right stick scrolls whatever list the highlight is in (or under the screen centre).
-            if (Mathf.Abs(pad.RightStick.y) > 0.05f) Scroll(pad.RightStick.y * 1500f * dt);
+            if (Mathf.Abs(pad.RightStick.y) > 0.05f && Mathf.Abs(pad.RightStick.y) >= Mathf.Abs(pad.RightStick.x)) Scroll(pad.RightStick.y * 1500f * dt);
+            else if (Mathf.Abs(pad.RightStick.x) > 0.2f) ScrollSideways(pad.RightStick.x * 1800f * dt);
         }
 
         void Move(Vector2 dir)
@@ -326,16 +330,27 @@ namespace RavenfieldController
             var sr = go.GetComponentInParent<ScrollRect>();
             if (sr == null || sr.viewport == null || sr.content == null) return;
             Rect vp = ScreenRect(sr.viewport.gameObject), r = ScreenRect(go);
-            float shift = 0f;
-            if (r.yMax > vp.yMax) shift = r.yMax - vp.yMax + 8f;
-            else if (r.yMin < vp.yMin) shift = r.yMin - vp.yMin - 8f;
-            if (shift == 0f) return;
             var canvas = go.GetComponentInParent<Canvas>();
-            float scale = canvas != null ? canvas.rootCanvas.scaleFactor : 1f;
+            float scale = canvas != null ? Mathf.Max(0.01f, canvas.rootCanvas.scaleFactor) : 1f;
             var vpRect = sr.viewport.rect;
-            float overflow = sr.content.rect.height - vpRect.height;
-            if (overflow <= 1f) return;
-            sr.verticalNormalizedPosition = Mathf.Clamp01(sr.verticalNormalizedPosition + (shift / Mathf.Max(0.01f, scale)) / overflow);
+            if (sr.vertical)
+            {
+                float shift = 0f;
+                if (r.yMax > vp.yMax) shift = r.yMax - vp.yMax + 8f;
+                else if (r.yMin < vp.yMin) shift = r.yMin - vp.yMin - 8f;
+                float overflow = sr.content.rect.height - vpRect.height;
+                if (shift != 0f && overflow > 1f)
+                    sr.verticalNormalizedPosition = Mathf.Clamp01(sr.verticalNormalizedPosition + (shift / scale) / overflow);
+            }
+            if (sr.horizontal)
+            {
+                float shift = 0f;
+                if (r.xMax > vp.xMax) shift = r.xMax - vp.xMax + 24f;
+                else if (r.xMin < vp.xMin) shift = r.xMin - vp.xMin - 24f;
+                float overflow = sr.content.rect.width - vpRect.width;
+                if (shift != 0f && overflow > 1f)
+                    sr.horizontalNormalizedPosition = Mathf.Clamp01(sr.horizontalNormalizedPosition + (shift / scale) / overflow);
+            }
             sr.velocity = Vector2.zero;
         }
 
@@ -445,13 +460,72 @@ namespace RavenfieldController
             }
             var row = TabRow();
             if (row.Count < 2) return;
-            if (row.Count != tabCount) { tabCount = row.Count; tabIndex = 0; }
-            int i = row.IndexOf(focus);
-            if (i >= 0) tabIndex = i;
-            tabIndex = Mathf.Clamp(tabIndex + dir, 0, row.Count - 1);
-            Click(row[tabIndex]);
+            // The current tab comes from the tabs themselves (underline / bright label / toggle state),
+            // not from where the highlight is, so repeated presses keep cycling.
+            int curTab = ActiveTab(row);
+            if (curTab < 0) curTab = row.IndexOf(focus);
+            if (curTab < 0 && row.Count == tabCount) curTab = tabIndex;
+            if (curTab < 0) curTab = 0;
+            int nextTab = (curTab + dir + row.Count) % row.Count;
+            tabCount = row.Count; tabIndex = nextTab;
+            Click(row[nextTab]);
+            ScrollIntoView(row[nextTab]);
+            if (focus != null && row.Contains(focus)) SetFocus(row[nextTab]);
             validateAt = 0f;
         }
+
+        // Which tab in a row is selected, judged by its look. -1 when it can't be told apart.
+        static int ActiveTab(List<GameObject> row)
+        {
+            int toggled = -1, toggles = 0;
+            for (int i = 0; i < row.Count; i++)
+                if (row[i].GetComponent<Toggle>() is Toggle t && t.isOn) { toggled = i; toggles++; }
+            if (toggles == 1) return toggled;
+
+            int marked = -1, marks = 0;
+            for (int i = 0; i < row.Count; i++)
+            {
+                var m = row[i].transform.Find("Selection Panel");
+                if (m == null) continue;
+                var g = m.GetComponent<Graphic>();
+                if (m.gameObject.activeInHierarchy && g != null && g.enabled && g.color.a > 0.1f) { marked = i; marks++; }
+            }
+            if (marks == 1) return marked;
+
+            // Brightest label, if clearly brighter than every other tab's.
+            float best = -1f, second = -1f; int bi = -1;
+            for (int i = 0; i < row.Count; i++)
+            {
+                float lum = LabelBrightness(row[i]);
+                if (lum > best) { second = best; best = lum; bi = i; }
+                else if (lum > second) second = lum;
+            }
+            return best - second > 0.15f ? bi : -1;
+        }
+
+        static float LabelBrightness(GameObject go)
+        {
+            Color c;
+            var tmp = go.GetComponentInChildren<TMP_Text>();
+            if (tmp != null) c = tmp.color;
+            else { var t = go.GetComponentInChildren<Text>(); if (t == null) return 0f; c = t.color; }
+            return (0.3f * c.r + 0.59f * c.g + 0.11f * c.b) * c.a;
+        }
+
+        // Right stick sideways: scroll the horizontal list the highlight is in, else the tab strip.
+        void ScrollSideways(float amount)
+        {
+            ScrollRect sr = focus != null ? focus.GetComponentInParent<ScrollRect>() : null;
+            if (sr == null || !sr.horizontal) sr = tabScroll;
+            if (sr == null || sr.content == null || !sr.horizontal) return;
+            var vpRect = (sr.viewport != null ? sr.viewport : (RectTransform)sr.transform).rect;
+            float overflow = sr.content.rect.width - vpRect.width;
+            if (overflow <= 1f) return;
+            sr.horizontalNormalizedPosition = Mathf.Clamp01(sr.horizontalNormalizedPosition + amount / overflow);
+            sr.velocity = Vector2.zero;
+        }
+
+        ScrollRect tabScroll;
 
         List<GameObject> TabRow()
         {
@@ -527,7 +601,7 @@ namespace RavenfieldController
         // Controller prompts along the bottom of every game menu.
         void DrawHintBar()
         {
-            if (focus == null || Plugin.Pad == null || !Plugin.Pad.Connected || !Skin.Enabled || !Skin.ShowMenuHints) return;
+            if (focus == null || Reloaded.SplashShowing || Plugin.Pad == null || !Plugin.Pad.Connected || !Skin.Enabled || !Skin.ShowMenuHints) return;
             if (MainMenuPage(out _, out int page) && page == 0) return;
             var items = new List<KeyValuePair<string, string>>();
             bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();

@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.20.1";
+        public const string Version = "0.21.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -150,6 +150,7 @@ namespace RavenfieldController
             Profiles.Bind(Config);
             UiDump.Bind(Config);
             Skin.Bind(Config);
+            Reloaded.Bind(Config);
             settingsUi = new SettingsUi(Config);
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
@@ -171,6 +172,7 @@ namespace RavenfieldController
             {
                 Extras.EnsurePauseButton(() => settingsUi.Open());
                 Screens.Tick();
+                Reloaded.Tick();
                 if (settingsUi.IsOpen) settingsUi.Update(Pad);
                 else
                 {
@@ -509,11 +511,11 @@ namespace RavenfieldController
                 Markers.Draw(markerDistance.Value);
                 Extras.DrawVehicleCrosshair();
                 Layouts.DrawHints();
-                Toast.Draw();
                 TankControls.DrawAimDot();
                 ModernFlight.DrawReticle();
             }
             if (settingsUi.IsOpen) settingsUi.Draw(); else menuNav.Draw();
+            Toast.Draw();
             if (!showOverlay.Value) return;
             string text = $"Ravenfield Controller {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +
                 (Pad.Connected
