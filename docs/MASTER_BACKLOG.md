@@ -6,14 +6,14 @@ The backlog holds 103 items: 12 Complete, 29 Partial, 59 Not started, 1 Infeasib
 
 | ID | Item | Source | Status | Target | Notes |
 | --- | --- | --- | --- | --- | --- |
-| D01 | Deploy screen in Reloaded styling | Proposal, Overview | Partial | v0.44 | v0.22 re-laid out the game's parts |
-| D02 | Spawn ownership, contested and front-line status | Proposal | Partial | v0.44 | v0.22 spawn list has text status |
-| D03 | Vehicle availability per spawn | Proposal | Partial | v0.44 | v0.22 shows waiting vehicles as text |
-| D04 | Explicit multi-slot (large gear) occupancy | Proposal | Partial | v0.44 | v0.36 fixed the column; no spanning row yet |
-| D05 | Deploy and Respawn made distinct | Proposal | Partial | v0.44 | Respawn is already not a Start target |
-| D06 | Map zoom and pan | Proposal | Not started | v0.44 | If the minimap texture allows |
-| D07 | Match and map list info on deploy | Proposal | Not started | v0.44 |  |
-| D08 | Deploy layout for all aspect ratios | Proposal | Not started | v0.44 |  |
+| D01 | Deploy screen in Reloaded styling | Proposal, Overview | Partial | v0.44 | v0.44 built: header, captions, score strip (untested) |
+| D02 | Spawn ownership, contested and front-line status | Proposal | Partial | v0.44 | v0.44 built: chips, red CONTESTED, marker pulse (untested) |
+| D03 | Vehicle availability per spawn | Proposal | Partial | v0.44 | v0.44 built: vehicles by type in the selected panel (untested) |
+| D04 | Explicit multi-slot (large gear) occupancy | Proposal | Partial | v0.44 | v0.44 built: double-height LARGE GEAR 4 + 5 row (untested) |
+| D05 | Deploy and Respawn made distinct | Proposal | Partial | v0.44 | v0.44 built: red RESPAWN with a confirm (untested) |
+| D06 | Map zoom and pan | Proposal | Not started | v0.44 | v0.44 built: LT/RT, Q/E, wheel; follows highlight (untested) |
+| D07 | Match and map list info on deploy | Proposal | Not started | v0.44 | v0.44 built: subtitle with map list position (untested) |
+| D08 | Deploy layout for all aspect ratios | Proposal | Not started | v0.44 | v0.44 built: columns for 16:10, 16:9, 21:9 (untested) |
 | D09 | Remember the preferred spawn | Plan | Not started | Backlog |  |
 | E01 | Weapon picker lifecycle bugs | Review | Complete | v0.36 | Manually verified in game |
 | E02 | Weapon picker onto KitScreen | Overview | Not started | v0.45 | Last consolidation item |

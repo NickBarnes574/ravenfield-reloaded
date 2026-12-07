@@ -51,4 +51,21 @@ For each slot: open the picker, check which card is focused and marked EQUIPPED,
 - [ ] Pause: resume, settings, restart, quit to menu (each confirms); B resumes; THIS MATCH info is right
 - [ ] * Keyboard and mouse play a full match with no controller connected
 
-New releases add their own section here (v0.44 adds the deploy screen checks).
+## v0.44 Deploy screen
+
+- [ ] Dying opens the new deploy screen with no flash of the stock layout; so does the first deploy at match start
+- [ ] Header: DEPLOY, then mode, map, night and (in a map list) "map N of M, next: X"; score strip on the right shows tickets or score, flags per side and time
+- [ ] Captions YOUR LOADOUT (X glyph with a pad), BATTLEFIELD (LT RT zoom), DEPLOYMENT POINTS (Y glyph)
+- [ ] Loadout column: picking large gear shows one double-height row captioned LARGE GEAR 4 + 5; picking small gear again brings back two rows
+- [ ] Grenade and binocular rows still present and pickable
+- [ ] Spawn rows: owner, "(yours)", Front line, CONTESTED in red, vehicle count; enemy points dimmed and not selectable
+- [ ] Contested markers pulse on the map; the chosen marker has the orange ring
+- [ ] Selected panel shows the highlighted point (row or marker) or, with nothing highlighted, the deploy point: name, status, vehicles by type
+- [ ] Deploy bar reads DEPLOY ... AT B · NAME and spawns there (pad A/Start and mouse)
+- [ ] While alive (open the loadout screen in a match): button reads RESPAWN in red, no target text; pressing it asks "Respawn now?", Keep playing does nothing, Respawn kills and shows deploy
+- [ ] Zoom: RT/LT, E/Q and the mouse wheel over the map step 1x, 1.5x, 2x, 3x; the view follows the highlighted point and never shows past the map edge; markers stay the same size
+- [ ] After deploying, the in-game minimap corner is normal size (no leftover zoom), and so is the strategy map
+- [ ] 16:9, 16:10 and 21:9 windows: columns don't overlap and the map stays square
+- [ ] All v0.36 loadout checks above still pass
+
+New releases add their own section here.

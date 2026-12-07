@@ -724,6 +724,7 @@ namespace RavenfieldController
                 {
                     items.Add(new KeyValuePair<string, string>("X", "Loadout"));
                     items.Add(new KeyValuePair<string, string>("Y", "Spawn points"));
+                    items.Add(new KeyValuePair<string, string>("LT RT", "Zoom"));
                 }
                 items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
             }
