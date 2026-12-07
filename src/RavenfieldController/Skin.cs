@@ -127,6 +127,9 @@ namespace RavenfieldController
 
         // ---------- scanning ----------
         static float nextScan;
+        static readonly List<Selectable> selBuf = new List<Selectable>();
+        static readonly List<Image> imgBuf = new List<Image>();
+        static readonly List<RawImage> rawBuf = new List<RawImage>();
         public static void Tick()
         {
             if (!Enabled || Time.unscaledTime < nextScan) return;
@@ -141,9 +144,10 @@ namespace RavenfieldController
                     // The top score bar shares the generic name "Canvas" with overlays: skip unnamed canvases
                     // that hold no buttons.
                     if (cv.name == "Canvas" && cv.GetComponentInChildren<Selectable>(true) == null) continue;
-                    foreach (var sel in cv.GetComponentsInChildren<Selectable>(true)) Style(sel);
-                    foreach (var img in cv.GetComponentsInChildren<Image>(true)) StylePanel(img);
-                    foreach (var raw in cv.GetComponentsInChildren<RawImage>(true)) StyleRaw(raw);
+                    // Reused lists: fresh arrays every scan fed the garbage collector.
+                    cv.GetComponentsInChildren(true, selBuf); foreach (var sel in selBuf) Style(sel);
+                    cv.GetComponentsInChildren(true, imgBuf); foreach (var img in imgBuf) StylePanel(img);
+                    cv.GetComponentsInChildren(true, rawBuf); foreach (var raw in rawBuf) StyleRaw(raw);
                 }
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("Menu skin: " + e.Message); nextScan = Time.unscaledTime + 5f; }

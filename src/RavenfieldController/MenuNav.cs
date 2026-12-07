@@ -59,7 +59,7 @@ namespace RavenfieldController
                 modal = ModalRoot();
                 if (!IsUsable(focus) && pendingFocus == null) SetFocus(PickDefault());
             }
-            if (Time.unscaledTime >= hintAt)
+            if (Time.unscaledTime >= hintAt && !Kit.AnyOpen)   // our own screens handle tabs and Start themselves
             {
                 hintAt = Time.unscaledTime + 0.5f;
                 try
@@ -177,17 +177,30 @@ namespace RavenfieldController
             return null;
         }
 
-        IEnumerable<GameObject> Candidates()
+        // Gathered at most once a frame: with big lists (map grids, weapon pickers) a full pass costs a
+        // raycast per item and showed up as a stutter every half second.
+        readonly List<GameObject> candidates = new List<GameObject>();
+        readonly HashSet<GameObject> candidateSeen = new HashSet<GameObject>();
+        int candidatesFrame = -1;
+
+        List<GameObject> Candidates()
         {
-            var seen = new HashSet<GameObject>();
+            if (candidatesFrame == Time.frameCount) return candidates;
+            candidatesFrame = Time.frameCount;
+            candidates.Clear(); candidateSeen.Clear(); scrollVisible.Clear();
             modal = ModalRoot();
             foreach (var s in Selectable.allSelectablesArray)
-                if (s != null && seen.Add(s.gameObject) && IsUsable(s.gameObject)) yield return s.gameObject;
+                if (s != null && candidateSeen.Add(s.gameObject) && IsUsable(s.gameObject)) candidates.Add(s.gameObject);
             foreach (var p in UnityEngine.Object.FindObjectsOfType<PickerEntryObject>())
-                if (p != null && seen.Add(p.gameObject) && IsUsable(p.gameObject)) yield return p.gameObject;
+                if (p != null && candidateSeen.Add(p.gameObject) && IsUsable(p.gameObject)) candidates.Add(p.gameObject);
             foreach (var t in UnityEngine.Object.FindObjectsOfType<EventTrigger>())
-                if (t != null && seen.Add(t.gameObject) && IsUsable(t.gameObject)) yield return t.gameObject;
+                if (t != null && candidateSeen.Add(t.gameObject) && IsUsable(t.gameObject)) candidates.Add(t.gameObject);
+            return candidates;
         }
+
+        // Per-frame answer to "is this scroll list's viewport visible and on top?".
+        readonly Dictionary<ScrollRect, bool> scrollVisible = new Dictionary<ScrollRect, bool>();
+        int scrollVisibleFrame = -1;
 
         GameObject PickDefault()
         {
@@ -225,8 +238,12 @@ namespace RavenfieldController
             var scroll = go.GetComponentInParent<ScrollRect>();
             if (scroll != null && scroll.viewport != null)
             {
+                if (scrollVisibleFrame != Time.frameCount) { scrollVisibleFrame = Time.frameCount; scrollVisible.Clear(); }
+                if (scrollVisible.TryGetValue(scroll, out bool vis)) return vis;
                 Rect vp = ScreenRect(scroll.viewport.gameObject);
-                return OnScreen(vp) && TopHitIsUnder(vp.center, scroll.gameObject);
+                vis = OnScreen(vp) && TopHitIsUnder(vp.center, scroll.gameObject);
+                scrollVisible[scroll] = vis;
+                return vis;
             }
             return OnScreen(r) && TopHitIsUnder(r.center, go);
         }
