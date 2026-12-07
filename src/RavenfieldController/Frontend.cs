@@ -426,40 +426,172 @@ namespace RavenfieldController
         }
     }
 
-    // ================= CONTENT (routes for now; the map library comes in v0.32) =================
+    // ================= CONTENT: sub-sections on the left, the map library inline =================
     internal class ContentTab : FrontTab
     {
         public static readonly ContentTab Instance = new ContentTab();
         protected override string TabName => "CONTENT";
-        GameObject first;
+        MapGrid grid;
+        MapDetails details;
+        RectTransform chips;
+        GameObject libraryItem;
+        bool ltWas, rtWas;
 
         public static void BrowseMaps(string category)
         {
-            MapBrowser.Show("Map library", "Pick a map to set up a match", false, maps =>
-            {
-                if (maps != null && maps.Count > 0) Frontend.OpenHub(null, maps[0].sceneName);
-            });
+            var c = Instance;
+            if (category != null) { int i = Array.IndexOf(MapGrid.Cats, category); if (i >= 0) c.pendingCat = i; }
+            Kit.Swap(Kit.Top as KitScreen ?? HomeTab.Instance, c);
         }
+        int pendingCat = -1;
 
         protected override void BuildTab()
         {
-            var g = Kit.Child("Grid", Body);
-            Kit.Fill(g, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(0, -20));
-            var grid = g.AddComponent<GridLayoutGroup>(); grid.cellSize = new Vector2(580, 220); grid.spacing = new Vector2(24, 24);
-            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 3;
-            first = Frontend.RouteCard(g.transform, "MAP LIBRARY", "Every installed map. Favorite with R3, then set up a match.", null, () => BrowseMaps(null)).gameObject;
-            Frontend.RouteCard(g.transform, "MODS", "Turn mods on or off, reload content.", "The game's mods page", () => Frontend.Go(6));
-            Frontend.RouteCard(g.transform, "SAVED CONFIGURATIONS", "Armies & mutators presets (.rgc files).", null, () => Frontend.OpenHub(ArmiesScreen.Instance));
-            Frontend.RouteCard(g.transform, "MAP LISTS", "Create, edit, import and play map lists.", null, () => Frontend.OpenHub(MapListsScreen.Instance));
-            Frontend.RouteCard(g.transform, "MAP EDITOR", "Build your own map.", "Opens the game's editor", Frontend.MapEditor);
-            Frontend.RouteCard(g.transform, "WORKSHOP", "Find more maps, weapons and vehicles.", "Opens in Steam", Frontend.Workshop);
+            // Sections.
+            var nav = Kit.Child("Sections", Body);
+            Kit.Fill(nav, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(250, 0));
+            var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = 6; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
+            libraryItem = Section(nav.transform, "MAP LIBRARY", true, () => { var f = grid.Find(grid.Cards.Values.FirstOrDefault()); if (f != null) MenuNav.RequestFocus(f); });
+            Section(nav.transform, "MODS", false, () => Frontend.Go(6));
+            Section(nav.transform, "SAVED CONFIGS", false, () => Frontend.OpenHub(ArmiesScreen.Instance));
+            Section(nav.transform, "MAP LISTS", false, () => Frontend.OpenHub(MapListsScreen.Instance));
+            Section(nav.transform, "MAP EDITOR", false, Frontend.MapEditor);
+            Section(nav.transform, "WORKSHOP  ↗", false, Frontend.Workshop);
+
+            // Library: category chips, grid, details with actions.
+            var lib = Kit.Child("Library", Body);
+            Kit.Fill(lib, new Vector2(0, 0), new Vector2(1, 1), new Vector2(280, 0), new Vector2(-470, 0));
+            var cr = Kit.Child("Chips", lib.transform);
+            Kit.Fill(cr, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -52), Vector2.zero);
+            var hl = cr.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 4; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true; hl.childAlignment = TextAnchor.MiddleLeft;
+            chips = (RectTransform)cr.transform;
+            grid = new MapGrid(lib.transform, new Vector2(236, 178), 64);
+            grid.OnClick = PlayNow;
+
+            var right = Kit.Child("Details", Body);
+            Kit.Fill(right, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
+            details = new MapDetails(right, 240, 236);
+            var acts = Kit.Child("Actions", right.transform);
+            Kit.Fill(acts, new Vector2(0, 0), new Vector2(1, 0), new Vector2(22, 22), new Vector2(-22, 222));
+            var av = acts.AddComponent<VerticalLayoutGroup>(); av.spacing = 10; av.childControlWidth = true; av.childControlHeight = true; av.childForceExpandHeight = true;
+            Kit.Button(acts.transform, "PLAY NOW", Kit.Style.Primary, () => { if (details.Shown != null) PlayNow(details.Shown); }, 200);
+            Kit.Button(acts.transform, "SET UP MATCH", Kit.Style.Secondary, () => { if (details.Shown != null) SetUp(details.Shown); }, 200);
+            Kit.Button(acts.transform, "ADD TO MAP LIST", Kit.Style.Secondary, () => { if (details.Shown != null) AddToList(details.Shown); }, 200);
         }
 
-        protected override void Shown() { MenuNav.RequestFocus(first); }
+        static GameObject Section(Transform parent, string label, bool current, Action click)
+        {
+            var go = Kit.Child("RF Section " + label, parent);
+            go.AddComponent<LayoutElement>().preferredHeight = 62;
+            Kit.MakeCard(go, current ? Kit.CardOn : new Color(1, 1, 1, 0.0f)).onClick.AddListener(() => click());
+            if (current)
+            {
+                var bar = Kit.Child("Bar", go.transform);
+                Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
+                Kit.Img(bar, Theme.Accent, false);
+            }
+            Kit.Label(go.transform, label, 19, FontStyle.Bold, current ? Theme.Text : Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-10, 0));
+            return go;
+        }
+
+        protected override void Shown()
+        {
+            if (pendingCat >= 0) { grid.Cat = pendingCat; pendingCat = -1; }
+            grid.Load();
+            Repopulate();
+        }
+
+        void Repopulate()
+        {
+            grid.BuildChips(chips, "LT", "RT", Repopulate);
+            details.Shown = null;
+            var first = grid.Populate(null);
+            int n = grid.Cards.Count;
+            grid.Count.text = n == 0 ? grid.EmptyText() : n + (n == 1 ? " map" : " maps");
+            details.Show(grid.Cards.Values.FirstOrDefault());
+            MenuNav.RequestFocus(first ?? libraryItem);
+        }
+
+        // ---------- actions ----------
+        static void PlayNow(MapEntryData m)
+        {
+            string scene = m.sceneName;
+            Frontend.RunInInstantAction(() => { MatchScreen.EnsureLoaded(); MatchScreen.CurrentMap = scene; MatchScreen.StartMatch(); });
+        }
+
+        static void SetUp(MapEntryData m) { Frontend.OpenHub(null, m.sceneName); }
+
+        static void AddToList(MapEntryData m)
+        {
+            var lists = MapLists.LoadAll();
+            var items = new List<KeyValuePair<string, Action>>();
+            foreach (var l in lists)
+            {
+                var list = l;
+                items.Add(new KeyValuePair<string, Action>(l.Name + "  (" + l.Entries.Count + ")", () =>
+                {
+                    list.Entries.Add(new MapListEntry { Map = m.sceneName });
+                    MapLists.Save(list, lists);
+                    MapLists.LastList = list.Name;
+                    Toast.Show("Added " + Lookup.MapName(m) + " to " + list.Name);
+                }));
+            }
+            items.Add(new KeyValuePair<string, Action>("+ New map list...", () => RenameBox.Show("New map list", "Map list", name =>
+            {
+                if (string.IsNullOrEmpty(name)) return;
+                var nl = new MapList { Name = name };
+                nl.Entries.Add(new MapListEntry { Map = m.sceneName });
+                MapLists.Save(nl, lists);
+                MapLists.LastList = nl.Name;
+                Toast.Show("Created " + name);
+            })));
+            ActionMenu.Show("Add " + Lookup.MapName(m) + " to", items);
+        }
+
+        public override bool OnInput(Gamepad pad, GameObject focus)
+        {
+            bool lt = pad.LTHeld, rt = pad.RTHeld;
+            if (lt && !ltWas) { grid.CycleCat(-1); Repopulate(); }
+            if (rt && !rtWas) { grid.CycleCat(1); Repopulate(); }
+            ltWas = lt; rtWas = rt;
+            var m = grid.At(focus);
+            if (m == null) return false;
+            if (pad.Pressed(Btn.X)) SetUp(m);
+            else if (pad.Pressed(Btn.Y)) AddToList(m);
+            else if (pad.Pressed(Btn.RStick)) { grid.ToggleFav(m); details.Show(m, true); }
+            else if (pad.Pressed(Btn.Back))
+                ActionMenu.Show(Lookup.MapName(m), new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Play now", () => PlayNow(m)),
+                    new KeyValuePair<string, Action>("Set up match", () => SetUp(m)),
+                    new KeyValuePair<string, Action>("Add to map list", () => AddToList(m)),
+                    new KeyValuePair<string, Action>(MatchScreen.Favorites.Contains(m.sceneName) ? "Remove from favorites" : "Add to favorites", () => { grid.ToggleFav(m); details.Shown = null; }),
+                    new KeyValuePair<string, Action>("Random map", () => { var r = grid.Random(); if (r != null) details.Show(r); }),
+                });
+            return false;
+        }
+
+        public override void Tick()
+        {
+            grid.TickImages();
+            if (Kit.Top == this && Input.GetKeyDown(KeyCode.Q)) { grid.CycleCat(-1); Repopulate(); }
+            else if (Kit.Top == this && Input.GetKeyDown(KeyCode.E)) { grid.CycleCat(1); Repopulate(); }
+            var m = grid.At(MenuNav.CurrentFocus);
+            if (m != null) details.Show(m);
+        }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            Std(p, "Open");
+            if (grid != null && grid.At(focus) != null)
+            {
+                p.Add(new KeyValuePair<string, string>("A", "Play now"));
+                p.Add(new KeyValuePair<string, string>("X", "Set up"));
+                p.Add(new KeyValuePair<string, string>("Y", "Add to list"));
+                p.Add(new KeyValuePair<string, string>("R3", "Favorite"));
+                p.Add(new KeyValuePair<string, string>("LT RT", "Category"));
+                p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
+            }
+            else Std(p, "Open");
             p.Add(new KeyValuePair<string, string>("B", "Home"));
         }
     }

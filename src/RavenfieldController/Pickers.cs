@@ -210,42 +210,26 @@ namespace RavenfieldController
         }
     }
 
-    // ---------- map browser ----------
+    // ---------- map browser (picker over other screens; grid and details from MapGrid) ----------
     internal class MapBrowser : KitScreen
     {
         public static readonly MapBrowser Instance = new MapBrowser();
-        static readonly string[] Cats = { "ALL", "★ FAVORITES", "RECENT", "OFFICIAL", "CUSTOM", "SCRIPTED" };
-        int cat;
         bool multi;
-        RectTransform grid;
-        ScrollRect gridScroll;
-        Image detailImage;
-        Text detailName, detailInfo, countText;
+        MapGrid grid;
+        MapDetails details;
         Button confirm;
-        readonly Dictionary<GameObject, MapEntryData> cards = new Dictionary<GameObject, MapEntryData>();
         readonly List<MapEntryData> selected = new List<MapEntryData>();
-        readonly Queue<KeyValuePair<Image, MapEntryData>> images = new Queue<KeyValuePair<Image, MapEntryData>>();
-        MapEntryData shown;
         Action<List<MapEntryData>> done;
-        List<MapEntryData> all;
 
         protected override void Build()
         {
             var left = Kit.Child("Grid", Body);
             Kit.Fill(left, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-620, 0));
-            countText = Kit.Label(left.transform, "", 18, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), new Vector2(0, 0));
-            grid = Kit.VScroll(left.transform, "Cards", out gridScroll);
-            Kit.Fill(gridScroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
-            Kit.Grid(grid, new Vector2(282, 206), 16);
-
+            grid = new MapGrid(left.transform, new Vector2(282, 206));
+            grid.OnClick = Pick;
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-590, 0), Vector2.zero);
-            Kit.Img(right, Kit.CardHi, true);
-            detailImage = Kit.Picture(right.transform, new Vector2(0, -330), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
-            detailName = Kit.Label(right.transform, "", 40, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -406), new Vector2(-30, -350));
-            detailInfo = Kit.Label(right.transform, "", 21, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 24), new Vector2(-30, -424));
-            detailInfo.lineSpacing = 1.4f; detailInfo.supportRichText = true;
-
+            details = new MapDetails(right, 330, 24);
             confirm = Kit.Button(ActionRow, "ADD MAPS", Kit.Style.Primary, () => OnPrimary(), 260);
         }
 
@@ -258,68 +242,21 @@ namespace RavenfieldController
             b.SubText.text = context;
             b.multi = multiSelect; b.done = onDone;
             b.selected.Clear();
-            b.all = Lookup.Maps().OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => Lookup.MapName(m)).ToList();
+            b.grid.Load();
             b.confirm.gameObject.SetActive(multiSelect);
             b.BuildTabs(); b.Populate();
         }
 
-        void BuildTabs()
-        {
-            Kit.Clear(TabRow);
-            Kit.Glyph(TabRow, "LB");
-            for (int i = 0; i < Cats.Length; i++) { int idx = i; Kit.Tab(TabRow, Cats[i], i == cat, () => { cat = idx; BuildTabs(); Populate(); }); }
-            Kit.Glyph(TabRow, "RB");
-        }
+        void BuildTabs() { grid.BuildChips(TabRow, "LB", "RB", () => { BuildTabs(); Populate(); }); }
 
-        public override bool OnTab(int dir) { cat = (cat + dir + Cats.Length) % Cats.Length; BuildTabs(); Populate(); return true; }
-
-        IEnumerable<MapEntryData> Visible()
-        {
-            switch (cat)
-            {
-                case 1: { var f = MatchScreen.Favorites; return all.Where(m => f.Contains(m.sceneName)); }
-                case 2: return MatchScreen.Recent.Select(sc => all.FirstOrDefault(m => string.Equals(m.sceneName, sc, StringComparison.OrdinalIgnoreCase))).Where(m => m != null);
-                case 3: return all.Where(m => m.IsOfficial());
-                case 4: return all.Where(m => !m.IsOfficial());
-                case 5: return all.Where(m => m.metaData.hasBuiltInGameMode);
-            }
-            return all;
-        }
+        public override bool OnTab(int dir) { grid.CycleCat(dir); BuildTabs(); Populate(); return true; }
 
         void Populate()
         {
-            Kit.Clear(grid); cards.Clear(); images.Clear(); shown = null;
-            var maps = Visible().ToList();
-            var favs = MatchScreen.Favorites;
-            GameObject first = null;
-            foreach (var m in maps)
-            {
-                var map = m;
-                var go = Kit.Child("RF Map " + Lookup.MapName(m), grid);
-                var b = Kit.MakeCard(go, Kit.Card);
-                b.onClick.AddListener(() => Pick(map));
-                go.AddComponent<KitRightClick>().action = () => ToggleFav(map);
-                var pic = Kit.Picture(go.transform, new Vector2(6, 50), new Vector2(-6, -6), Vector2.zero, Vector2.one);
-                images.Enqueue(new KeyValuePair<Image, MapEntryData>(pic, m));
-                var t = Kit.Label(go.transform, Lookup.MapName(m).ToUpperInvariant(), 19, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 12; t.resizeTextMaxSize = 19;
-                var check = Kit.Child("Check", go.transform);
-                Kit.Fill(check, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-58, -58), new Vector2(-12, -12));
-                Kit.Img(check, Kit.Accent, true);
-                Kit.Label(check.transform, "✓", 28, FontStyle.Bold, Kit.Dark, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                check.SetActive(selected.Contains(m));
-                var star = Kit.Child("Star", go.transform);
-                Kit.Fill(star, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -58), new Vector2(58, -12));
-                Kit.Img(star, new Color(0, 0, 0, 0.6f), true);
-                Kit.Label(star.transform, "★", 28, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                star.SetActive(favs.Contains(m.sceneName));
-                cards[go] = m;
-                if (first == null) first = go;
-            }
-            countText.text = maps.Count == 0 && cat == 1 ? "No favorites yet  ·  press R3 (or right-click) on a map to add it"
-                : maps.Count == 0 && cat == 2 ? "Nothing played yet"
-                : maps.Count + (maps.Count == 1 ? " map" : " maps") + (multi ? "  ·  A selects several, Start adds them" : "");
-            gridScroll.verticalNormalizedPosition = 1f;
+            details.Shown = null;
+            var first = grid.Populate(m => selected.Contains(m));
+            int n = grid.Cards.Count;
+            grid.Count.text = n == 0 ? grid.EmptyText() : n + (n == 1 ? " map" : " maps") + (multi ? "  ·  A selects several, Start adds them" : "");
             UpdateConfirm();
             if (first != null) MenuNav.RequestFocus(first);
         }
@@ -328,7 +265,7 @@ namespace RavenfieldController
         {
             if (!multi) { Close(); done?.Invoke(new List<MapEntryData> { m }); return; }
             if (selected.Contains(m)) selected.Remove(m); else selected.Add(m);
-            foreach (var kv in cards) if (kv.Value == m) kv.Key.transform.Find("Check").gameObject.SetActive(selected.Contains(m));
+            grid.SetChecked(m, selected.Contains(m));
             UpdateConfirm();
         }
 
@@ -341,11 +278,7 @@ namespace RavenfieldController
         public override bool OnPrimary()
         {
             var list = new List<MapEntryData>(selected);
-            if (list.Count == 0)
-            {
-                var f = MenuNav.CurrentFocus;
-                if (f != null && cards.TryGetValue(f, out var m)) list.Add(m);
-            }
+            if (list.Count == 0) { var m = grid.At(MenuNav.CurrentFocus); if (m != null) list.Add(m); }
             if (list.Count == 0) return true;
             Close();
             done?.Invoke(list);
@@ -355,25 +288,15 @@ namespace RavenfieldController
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
             if (pad.Pressed(Btn.X)) PickRandom();
-            if (pad.Pressed(Btn.RStick) && focus != null && cards.TryGetValue(focus, out var m)) ToggleFav(m);
+            var m = grid.At(focus);
+            if (pad.Pressed(Btn.RStick) && m != null) { grid.ToggleFav(m); details.Show(m, true); }
             return false;
-        }
-
-        void ToggleFav(MapEntryData m)
-        {
-            MatchScreen.ToggleFavorite(m.sceneName);
-            bool on = MatchScreen.Favorites.Contains(m.sceneName);
-            foreach (var kv in cards) if (kv.Value == m) kv.Key.transform.Find("Star").gameObject.SetActive(on);
-            shown = null;
-            Toast.Show(on ? "★ Added to favorites" : "Removed from favorites");
         }
 
         void PickRandom()
         {
-            var maps = Visible().ToList();
-            if (maps.Count == 0) return;
-            var m = maps[UnityEngine.Random.Range(0, maps.Count)];
-            foreach (var kv in cards) if (kv.Value == m) { MenuNav.RequestFocus(kv.Key); Kit.ScrollTo(gridScroll, (RectTransform)kv.Key.transform); }
+            var m = grid.Random();
+            if (m == null) return;
             if (multi) { if (!selected.Contains(m)) Pick(m); }
             else Pick(m);
             Toast.Show("Random: " + Lookup.MapName(m));
@@ -381,20 +304,8 @@ namespace RavenfieldController
 
         public override void Tick()
         {
-            for (int i = 0; i < 3 && images.Count > 0; i++)
-            {
-                var kv = images.Dequeue();
-                if (kv.Key == null) continue;
-                try { Kit.SetPicture(kv.Key, kv.Value.GetOrLoadImage()); } catch { }
-            }
-            var f = MenuNav.CurrentFocus;
-            MapEntryData m = null;
-            if (f != null) cards.TryGetValue(f, out m);
-            if (m == null || m == shown) return;
-            shown = m;
-            try { Kit.SetPicture(detailImage, m.GetOrLoadImage()); } catch { Kit.SetPicture(detailImage, null); }
-            detailName.text = Lookup.MapName(m).ToUpperInvariant() + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : "");
-            detailInfo.text = Lookup.MapInfo(m);
+            grid.TickImages();
+            details.Show(grid.At(MenuNav.CurrentFocus));
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)

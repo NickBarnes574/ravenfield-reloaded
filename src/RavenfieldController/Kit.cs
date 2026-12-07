@@ -326,7 +326,7 @@ namespace RavenfieldController
         static readonly Dictionary<string, string> KeyboardNames = new Dictionary<string, string>
         {
             { "A", "Click" }, { "B", "Esc" }, { "X", "Del" }, { "Y", "Ctrl+↑↓" }, { "View", "Right-click" }, { "Start", "Enter" },
-            { "LB", "Tab" }, { "RB", "" }, { "DUp", "↑" }, { "DDown", "↓" }, { "R3", "Right-click" }, { "DLR", "← →" }, { "RS", "Wheel" },
+            { "LB", "Tab" }, { "RB", "" }, { "LT", "Q" }, { "RT", "E" }, { "DUp", "↑" }, { "DDown", "↓" }, { "R3", "Right-click" }, { "DLR", "← →" }, { "RS", "Wheel" },
         };
 
         public static void Prompt(RectTransform row, string keys, string label, bool pad)
