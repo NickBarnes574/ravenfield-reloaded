@@ -56,7 +56,7 @@ namespace RavenfieldController
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -590), new Vector2(0, -510));
             note.lineSpacing = 1.3f;
             detailName = Kit.Label(leftCol.transform, "", 24, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 180), new Vector2(0, 220));
-            detailText = Kit.Label(leftCol.transform, "", 18, FontStyle.Normal, new Color(0.8f, 0.82f, 0.86f), TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 176));
+            detailText = Kit.Label(leftCol.transform, "", 18, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 176));
             detailText.lineSpacing = 1.3f;
 
             var rightCol = Kit.Child("Mutators", Body);
@@ -123,7 +123,7 @@ namespace RavenfieldController
             go.transform.Find("Name").GetComponent<Text>().text = m.name;
             bool cfg = m.configuration != null && m.configuration.HasAnyFields();
             go.transform.Find("Sub").GetComponent<Text>().text = (m.IsOfficial() ? "Official" : m.GetModTitle()) + (cfg ? "  ·  has settings" : "");
-            go.transform.Find("Pill").GetComponent<Image>().color = on ? Kit.Grab : new Color(1, 1, 1, 0.08f);
+            go.transform.Find("Pill").GetComponent<Image>().color = on ? Kit.Grab : Theme.Thumbnail;
             go.transform.Find("Pill/State").GetComponent<Text>().text = on ? "ON" : "OFF";
             go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
         }

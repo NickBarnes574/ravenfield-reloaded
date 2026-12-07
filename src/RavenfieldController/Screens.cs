@@ -149,14 +149,14 @@ namespace RavenfieldController
                 Place(pauseRoot, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 pauseGroup = pauseRoot.AddComponent<CanvasGroup>();
                 pauseGroup.blocksRaycasts = false; pauseGroup.interactable = false;
-                AddImage(pauseRoot, new Color(0f, 0f, 0f, 0.45f), false);
+                AddImage(pauseRoot, Theme.PauseScrim, false);
 
                 var side = Make("Side Panel", pauseRoot.transform, false);
                 Place(side, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(PanelW, 0));
-                AddImage(side, new Color(Skin.Panel.r, Skin.Panel.g, Skin.Panel.b, 0.94f), false);
+                AddImage(side, Theme.Surface, false);
                 var edge = Make("Edge", side.transform, false);
                 Place(edge, new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), Vector2.zero, new Vector2(3, 0));
-                AddImage(edge, new Color(Skin.Accent.r, Skin.Accent.g, Skin.Accent.b, 0.7f), false);
+                AddImage(edge, Theme.Divider, false);
 
                 var title = Make("Title", side.transform, false);
                 Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -96), new Vector2(PanelW - 96, 70));
@@ -170,13 +170,13 @@ namespace RavenfieldController
 
                 var credit = Make("Footer", side.transform, false);
                 Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(64, 40), new Vector2(PanelW - 96, 24));
-                AddText(credit, font, "Ravenfield Controller " + Plugin.Version, 16, FontStyle.Normal, new Color(1, 1, 1, 0.35f), TextAnchor.LowerLeft);
+                AddText(credit, font, "Ravenfield Controller " + Plugin.Version, 16, FontStyle.Normal, Theme.TextDisabled, TextAnchor.LowerLeft);
                 BuildPauseInfo(side.transform, font);
 
                 // The game's own container: moved into the panel, buttons enlarged with icons.
                 SaveRt(container);
                 var cimg = container.GetComponent<Image>();
-                if (cimg != null) { SaveGfx(cimg); cimg.color = new Color(0, 0, 0, 0); }
+                if (cimg != null) { SaveGfx(cimg); cimg.color = Theme.Clear; }
                 vlg = container.GetComponent<VerticalLayoutGroup>();
                 if (vlg != null)
                 {
@@ -194,10 +194,10 @@ namespace RavenfieldController
                     added.Add(le);
                     SaveSel(btn);
                     var cb = btn.colors;
-                    cb.normalColor = new Color(1, 1, 1, 0.05f);
-                    cb.highlightedColor = new Color(1, 1, 1, 0.13f);
+                    cb.normalColor = Theme.Interactive;
+                    cb.highlightedColor = Theme.InteractiveSelected;
                     cb.selectedColor = cb.highlightedColor;
-                    cb.pressedColor = new Color(Skin.Accent.r, Skin.Accent.g, Skin.Accent.b, 0.9f);
+                    cb.pressedColor = Theme.Thumbnail;
                     cb.colorMultiplier = 1f;
                     btn.colors = cb;
                     if (btn.targetGraphic is Image bi) { SaveGfx(bi); bi.color = Color.white; }
@@ -217,7 +217,7 @@ namespace RavenfieldController
                     {
                         var ig = Make("RF Icon", child);
                         Place(ig, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(26, 0), new Vector2(30, 30));
-                        var im = AddImage(ig, new Color(1, 1, 1, 0.92f), false);
+                        var im = AddImage(ig, Theme.TextPrimary, false);
                         im.sprite = icon; im.preserveAspect = true;
                     }
                 }
@@ -405,7 +405,7 @@ namespace RavenfieldController
                 SaveGfx(optionsBg);
             }
             var orig = gfx[optionsBg.GetInstanceID()].color;
-            optionsBg.color = inGame ? new Color(0.03f, 0.035f, 0.045f, Mathf.Max(orig.a, 0.9f)) : orig;
+            optionsBg.color = inGame ? Theme.Background : orig;
         }
     }
 }

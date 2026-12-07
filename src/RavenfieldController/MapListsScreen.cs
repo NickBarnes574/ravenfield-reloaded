@@ -37,7 +37,7 @@ namespace RavenfieldController
             Kit.Fill(left.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -44));
             var add = Kit.Child("RF New List", left.Content);
             add.AddComponent<LayoutElement>().preferredHeight = 64;
-            var ab = Kit.MakeCard(add, new Color(1, 1, 1, 0.08f));
+            var ab = Kit.MakeCard(add, Theme.Interactive);
             ab.onClick.AddListener(NewList);
             add.AddComponent<KitRightClick>().action = () => NewListActions();
             Kit.Label(add.transform, "+  New map list", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-12, 0));
@@ -52,14 +52,14 @@ namespace RavenfieldController
             Kit.Fill(right.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -62));
             var more = Kit.Child("RF Add Maps", right.Content);
             more.AddComponent<LayoutElement>().preferredHeight = 70;
-            var mb = Kit.MakeCard(more, new Color(1, 1, 1, 0.065f));
+            var mb = Kit.MakeCard(more, Theme.Interactive);
             mb.onClick.AddListener(AddMaps);
             Kit.Label(more.transform, "+  Add maps", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             right.Trailer = more;
             // List defaults: one row above the maps.
             defaultsRow = Kit.Child("RF List Defaults", right.Content);
             defaultsRow.AddComponent<LayoutElement>().preferredHeight = 74;
-            var db = Kit.MakeCard(defaultsRow, new Color(1, 1, 1, 0.1f));
+            var db = Kit.MakeCard(defaultsRow, Theme.Interactive);
             db.onClick.AddListener(() => { if (grabbed < 0) EntryEditor.Show(cur, null, Changed); });
             defaultsRow.AddComponent<KitRightClick>().action = () => ListActions(cur);
             Kit.Label(defaultsRow.transform, "⚙", 26, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 0), new Vector2(60, 0));
@@ -149,7 +149,7 @@ namespace RavenfieldController
             go.transform.Find("Num").GetComponent<Text>().text = (i + 1).ToString();
             var name = go.transform.Find("Map").GetComponent<Text>();
             name.text = Lookup.MapName(e.Map);
-            name.color = map != null ? Color.white : new Color(1f, 0.5f, 0.45f);
+            name.color = map != null ? Theme.TextPrimary : Theme.Danger;
             bool scripted = map != null && map.metaData.hasBuiltInGameMode;
             var eff = MapLists.Effective(cur, e);
             var modeText = go.transform.Find("Mode").GetComponent<Text>();
@@ -224,7 +224,7 @@ namespace RavenfieldController
         {
             if (autoBtn == null) return;
             autoBtn.GetComponentInChildren<Text>().text = MapLists.AutoAdvance ? "AUTO-ADVANCE: ON" : "AUTO-ADVANCE: OFF";
-            autoBtn.GetComponent<Image>().color = MapLists.AutoAdvance ? Kit.Grab : new Color(0.17f, 0.19f, 0.23f, 1f);
+            autoBtn.GetComponent<Image>().color = MapLists.AutoAdvance ? Kit.Grab : Theme.Interactive;
             if (cur != null) listMeta.text = Meta();
         }
 

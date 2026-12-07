@@ -373,7 +373,7 @@ namespace RavenfieldController
             var vrt = (RectTransform)vp.transform;
             Stretch(vrt, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             vp.AddComponent<RectMask2D>();
-            var vimg = vp.AddComponent<Image>(); vimg.sprite = Flat(); vimg.color = new Color(0, 0, 0, 0.001f); // catches the scroll wheel
+            var vimg = vp.AddComponent<Image>(); vimg.sprite = Flat(); vimg.color = Theme.RaycastOnly; // catches the scroll wheel
             var content = Make("Content", vp.transform, false);
             listContent = (RectTransform)content.transform;
             listContent.anchorMin = new Vector2(0, 1); listContent.anchorMax = new Vector2(1, 1); listContent.pivot = new Vector2(0.5f, 1);
@@ -645,11 +645,12 @@ namespace RavenfieldController
         static void UpdateSelection(Dictionary<SpawnPoint, Button> dict)
         {
             var sel = Target();
+            var foc = Focused(dict);
             foreach (var r in rows)
             {
                 bool on = r.sp == sel;
                 bool can = r.btn.interactable;
-                Color bg = on ? Tac.CardSelected : can ? Tac.Card : Tac.CardUnavailable;
+                Color bg = on || (r.sp == foc && can) ? Tac.CardSelected : can ? Tac.Card : Tac.CardUnavailable;
                 if (r.bg.color != bg) r.bg.color = bg;
                 if (r.outline.enabled != on) r.outline.enabled = on;
                 Color nc = can || on ? Tac.Text : Tac.TextDisabled;
@@ -746,8 +747,8 @@ namespace RavenfieldController
                 var outline = go.AddComponent<Outline>(); outline.effectColor = Tac.Accent; outline.effectDistance = new Vector2(1.5f, -1.5f); outline.enabled = false;
                 var btn = go.AddComponent<Button>(); btn.targetGraphic = bg;
                 var cb = btn.colors;
-                cb.normalColor = Color.white; cb.selectedColor = Color.white; cb.highlightedColor = new Color(1.12f, 1.12f, 1.12f, 1f);
-                cb.pressedColor = new Color(0.9f, 0.9f, 0.9f, 1f); cb.disabledColor = Color.white; cb.colorMultiplier = 1f; btn.colors = cb;
+                cb.normalColor = Color.white; cb.selectedColor = Color.white; cb.highlightedColor = Color.white;   // hover/focus = InteractiveSelected, set each tick
+                cb.pressedColor = Color.white; cb.disabledColor = Color.white; cb.colorMultiplier = 1f; btn.colors = cb;
                 var target = sp;
                 btn.onClick.AddListener(() => { if (MinimapUi.instance != null && MinimapUi.instance.playerCanSelectSpawnPoint && target.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(target); });
 
@@ -770,7 +771,7 @@ namespace RavenfieldController
                 {
                     row.marker = mb.transform;
                     if (!scaled.Contains(mb.transform)) scaled.Add(mb.transform);
-                    if (mb.image != null) { SaveGfx(mb.image); mb.image.color = new Color(1, 1, 1, 0f); }
+                    if (mb.image != null) { SaveGfx(mb.image); mb.image.color = Theme.Clear; }
                     var cg = new GameObject("RF Contested", typeof(RectTransform));
                     cg.transform.SetParent(mb.transform, false);
                     ((RectTransform)cg.transform).sizeDelta = new Vector2(50, 50);
@@ -783,7 +784,7 @@ namespace RavenfieldController
                     nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0.5f); nrt.pivot = new Vector2(0, 0.5f);
                     nrt.anchoredPosition = new Vector2(26, 0); nrt.sizeDelta = new Vector2(120, 20);
                     row.markerNote = AddText(note, deployFont, "", 13, FontStyle.Normal, Tac.Text, TextAnchor.MiddleLeft);
-                    note.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.6f);
+                    note.AddComponent<Shadow>().effectColor = Theme.Shadow();
                 }
             }
 

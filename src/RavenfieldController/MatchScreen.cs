@@ -202,7 +202,7 @@ namespace RavenfieldController
             mapPic = Kit.Picture(mapCard.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
             var strip = Kit.Child("Strip", mapCard.transform);
             Kit.Fill(strip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 86));
-            Kit.Img(strip, new Color(0.04f, 0.045f, 0.06f, 0.88f), false);
+            Kit.Img(strip, Theme.Surface, false);
             mapName = Kit.Label(strip.transform, "", 36, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-260, 0));
             var hint = Kit.Child("Hint", strip.transform);
             Kit.Fill(hint, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-250, 0), new Vector2(-16, 0));
@@ -710,7 +710,7 @@ namespace RavenfieldController
             var b = Kit.MakeCard(button, Kit.Accent);
             b.onClick.AddListener(Go);
             Kit.Label(button.transform, "QUICK PLAY", 30, FontStyle.Bold, Kit.Dark, TextAnchor.LowerCenter, new Vector2(0, 0.45f), Vector2.one, Vector2.zero, new Vector2(0, -8));
-            sub = Kit.Label(button.transform, MatchScreen.LastSummary(), 18, FontStyle.Bold, new Color(0.1f, 0.1f, 0.12f, 0.8f), TextAnchor.UpperCenter, Vector2.zero, new Vector2(1, 0.45f), new Vector2(10, 6), new Vector2(-10, 0));
+            sub = Kit.Label(button.transform, MatchScreen.LastSummary(), 18, FontStyle.Bold, Theme.OnAccent, TextAnchor.UpperCenter, Vector2.zero, new Vector2(1, 0.45f), new Vector2(10, 6), new Vector2(-10, 0));
         }
 
         // Above the top-most active button of the main menu container, in the parent's space.

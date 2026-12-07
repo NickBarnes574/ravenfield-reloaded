@@ -74,3 +74,15 @@ For each slot: open the picker, check which card is focused and marked EQUIPPED,
 - [ ] All v0.36 loadout checks above still pass
 
 New releases add their own section here.
+
+## v0.45 Design tokens
+
+- [ ] Main menu, Play, Content, Settings: background is flat #161A1E (slightly lighter and grayer than before), cards #2E343D, focused card #393E4A with a thin orange outline, no brown or orange-tinted focus fill.
+- [ ] Kit buttons: primary orange with dark text; Delete/Danger buttons gray with red text (no red fill).
+- [ ] Modal dialogs (action menu, rename box) dim the screen behind them.
+- [ ] Pause menu: dim scrim over the game, side panel #21242C, no orange edge line.
+- [ ] Weapon picker: background, tabs and details pane use the same palette; favorite star orange, others gray.
+- [ ] Map lists, match setup, armies, team editor: no translucent white cards; tier pills readable.
+- [ ] Game menus reskinned by Skin (Options, Instant Action): pressed buttons gray, not orange; slider tracks visible.
+- [ ] Deploy screen unchanged from v0.44.3 except hovered/focused spawn rows use #393E4A.
+- [ ] `./tests/run.sh` passes (token file and Tokens.cs agree; literal ceilings hold).

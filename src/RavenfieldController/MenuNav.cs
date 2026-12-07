@@ -684,7 +684,7 @@ namespace RavenfieldController
                     g.position -= clip.position;
                     // Outline only (design system: focus = the component's InteractiveSelected fill + accent
                     // outline). A tinted fill over the card read as brown.
-                    GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, 3f, rad);
+                    GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, Tokens.Metrics.FocusOutline, rad);
                     GUI.EndClip();
                 }
             }

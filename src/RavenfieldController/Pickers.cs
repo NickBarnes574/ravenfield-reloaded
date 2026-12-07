@@ -91,7 +91,7 @@ namespace RavenfieldController
 
             var f = Kit.Child("RF Text", p.transform);
             Kit.Fill(f, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -150), new Vector2(-40, -76));
-            Kit.Img(f, new Color(1, 1, 1, 0.08f), true);
+            Kit.Img(f, Theme.Interactive, true);
             shown = Kit.Label(f.transform, "", 32, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-120, 0));
             shown.supportRichText = true;
             counter = Kit.Label(f.transform, "", 18, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
@@ -252,7 +252,7 @@ namespace RavenfieldController
             detailImage = Kit.Picture(right.transform, new Vector2(0, -320), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
             detailName = Kit.Label(right.transform, "", 44, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -400), new Vector2(-32, -344));
             detailMeta = Kit.Label(right.transform, "", 18, FontStyle.Bold, Kit.Accent, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -436), new Vector2(-32, -408));
-            detailSettings = Kit.Label(right.transform, "", 23, FontStyle.Normal, new Color(0.85f, 0.87f, 0.9f), TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(32, 24), new Vector2(-32, -460));
+            detailSettings = Kit.Label(right.transform, "", 23, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(32, 24), new Vector2(-32, -460));
             detailSettings.lineSpacing = 1.25f; detailSettings.supportRichText = true; detailSettings.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 
@@ -278,7 +278,7 @@ namespace RavenfieldController
                 b.onClick.AddListener(() => { Close(); picked?.Invoke(info); });
                 var pic = Kit.Picture(go.transform, new Vector2(6, 60), new Vector2(-6, -6), Vector2.zero, Vector2.one);
                 Kit.SetPicture(pic, mode.image);
-                if (pic.sprite != null) pic.color = new Color(1, 1, 1, 0.85f);
+                if (pic.sprite != null) pic.color = Theme.White(0.85f);
                 Kit.Label(go.transform, mode.name.ToUpperInvariant(), 24, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 8), new Vector2(-20, 56));
                 if (mode == current)
                 {

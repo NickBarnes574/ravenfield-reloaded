@@ -19,6 +19,8 @@ The authoritative spec is [docs/UI_DESIGN_SYSTEM.md](docs/UI_DESIGN_SYSTEM.md) w
 [docs/CONTROLLER_UX_SPEC.md](docs/CONTROLLER_UX_SPEC.md).
 
 - Consult the design system before implementing UI changes.
+- Token values live only in docs/ui-design-tokens.json; regenerate Tokens.cs with `python3 tools/gen_tokens.py`. Use the
+  spec names on `Theme` (Background, Surface, Interactive, ...). `tests/color-literals.txt` ceilings may only go down.
 - Reuse existing components (Kit, KitList, SettingsPanel, ActionMenu, RenameBox, MapGrid) and semantic tokens.
 - Avoid hardcoded visual values (colors, sizes, spacing) unless technically necessary, and say why in a comment.
 - Do not introduce new colors, typography, icons or interaction conventions arbitrarily.

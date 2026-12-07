@@ -34,7 +34,7 @@ namespace RavenfieldController
             pic = Kit.Picture(card.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
             var strip = Kit.Child("Strip", card.transform);
             Kit.Fill(strip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 86));
-            Kit.Img(strip, new Color(0.04f, 0.045f, 0.06f, 0.88f), false);
+            Kit.Img(strip, Theme.Surface, false);
             mapName = Kit.Label(strip.transform, "", 34, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-260, 0));
             cardHint = Kit.Label(strip.transform, "", 19, FontStyle.Normal, Kit.Muted, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-260, 0), new Vector2(-20, 0));
             info = Kit.Label(leftCol.transform, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -640), new Vector2(0, -424));

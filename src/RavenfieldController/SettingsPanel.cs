@@ -61,7 +61,7 @@ namespace RavenfieldController
             var go = Kit.Child("RF Setting", parent);
             go.AddComponent<LayoutElement>().preferredHeight = 58;
             var b = Kit.MakeCard(go, Kit.Card);
-            var l = Kit.Label(go.transform, "", 21, FontStyle.Normal, new Color(0.85f, 0.87f, 0.9f), TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-380, 0));
+            var l = Kit.Label(go.transform, "", 21, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-380, 0));
             l.name = "Label"; l.supportRichText = true;
             Kit.Label(go.transform, "", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-420, 0), new Vector2(-22, 0)).name = "Value";
             b.onClick.AddListener(() => { var d = DefOf(go); if (d == null) return; if (d.Activate != null) d.Activate(); else if (d.Change != null) { d.Change(1); Done(); } });
@@ -79,14 +79,14 @@ namespace RavenfieldController
             if (d.Header)
             {
                 label.text = d.Label; label.fontSize = 17; label.fontStyle = FontStyle.Bold; label.color = Kit.Dim; label.alignment = TextAnchor.LowerLeft;
-                value.text = ""; img.color = new Color(0, 0, 0, 0); b.interactable = false;
+                value.text = ""; img.color = Theme.Clear; b.interactable = false;
                 return;
             }
             b.interactable = true; img.color = Kit.Card;
             bool over = d.Overridden;
             string locked = d.Locked != null ? d.Locked() : null;
             label.text = over ? "<color=#FFAA2B>●</color>  " + d.Label : d.Label;
-            label.fontSize = 21; label.fontStyle = FontStyle.Normal; label.color = new Color(0.85f, 0.87f, 0.9f); label.alignment = TextAnchor.MiddleLeft;
+            label.fontSize = 21; label.fontStyle = FontStyle.Normal; label.color = Theme.TextPrimary; label.alignment = TextAnchor.MiddleLeft;
             string v = d.Value != null ? d.Value() : "";
             value.text = locked != null ? v + "   ·   LOCKED" : d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
             value.color = locked != null ? Theme.TextDim : over ? Kit.Accent : Color.white;

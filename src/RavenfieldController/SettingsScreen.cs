@@ -117,7 +117,7 @@ namespace RavenfieldController
                 int idx = i;
                 var go = Kit.Child("RF Category " + cats[i].Name, nav.transform);
                 go.AddComponent<LayoutElement>().preferredHeight = 58;
-                Kit.MakeCard(go, new Color(1, 1, 1, 0f)).onClick.AddListener(() => { Select(idx); FocusRows(); });
+                Kit.MakeCard(go, Theme.Clear).onClick.AddListener(() => { Select(idx); FocusRows(); });
                 var bar = Kit.Child("Bar", go.transform);
                 Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
                 Kit.Img(bar, Theme.Accent, false);
@@ -240,7 +240,7 @@ namespace RavenfieldController
             for (int j = 0; j < catCards.Count; j++)
             {
                 bool on = j == i;
-                catCards[j].GetComponent<Image>().color = on ? Kit.CardOn : new Color(1, 1, 1, 0f);
+                catCards[j].GetComponent<Image>().color = on ? Kit.CardOn : Theme.Clear;
                 catCards[j].transform.Find("Bar").gameObject.SetActive(on);
                 catCards[j].transform.Find("Name").GetComponent<Text>().color = on ? Theme.Text : Theme.TextSecondary;
             }

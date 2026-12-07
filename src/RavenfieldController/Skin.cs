@@ -193,18 +193,18 @@ namespace RavenfieldController
             {
                 // Real colours in the colour block so hover and press show.
                 var cb = sel.colors;
-                Color baseCol = glass ? new Color(1f, 1f, 1f, 0.07f) : Card;
+                Color baseCol = glass ? Theme.White(0.07f) : Card;   // glass: buttons over game art stay see-through
                 cb.normalColor = baseCol;
-                cb.highlightedColor = glass ? new Color(1f, 1f, 1f, 0.16f) : CardHover;
+                cb.highlightedColor = glass ? Theme.White(0.16f) : CardHover;
                 cb.selectedColor = cb.highlightedColor;
-                cb.pressedColor = new Color(Accent.r, Accent.g, Accent.b, 0.95f);
-                cb.disabledColor = new Color(baseCol.r, baseCol.g, baseCol.b, baseCol.a * 0.4f);
+                cb.pressedColor = glass ? Theme.White(0.24f) : Theme.Thumbnail;   // no orange fills (design system)
+                cb.disabledColor = Theme.Alpha(baseCol, baseCol.a * 0.4f);
                 cb.colorMultiplier = 1f;
                 cb.fadeDuration = 0.08f;
                 sel.colors = cb;
                 img.color = Color.white;
             }
-            else if (Dark(img.color)) img.color = glass ? new Color(1f, 1f, 1f, 0.07f) : Card;
+            else if (Dark(img.color)) img.color = glass ? Theme.White(0.07f) : Card;   // glass: buttons over game art stay see-through
             else if (Yellowish(img.color))
             {
                 // The game's yellow call-to-action buttons become the theme accent.
@@ -235,7 +235,7 @@ namespace RavenfieldController
         static void StyleScrollbar(Scrollbar sb)
         {
             var track = sb.GetComponent<Image>();
-            if (track != null && Stock(track.sprite)) { SaveImg(track); track.sprite = Round(); track.type = Image.Type.Sliced; track.color = new Color(1, 1, 1, 0.05f); }
+            if (track != null && Stock(track.sprite)) { SaveImg(track); track.sprite = Round(); track.type = Image.Type.Sliced; track.color = Theme.Interactive; }
             if (sb.handleRect != null)
             {
                 var h = sb.handleRect.GetComponent<Image>();
@@ -244,7 +244,7 @@ namespace RavenfieldController
                     SaveImg(h); SaveSel(sb);
                     h.sprite = Round(); h.type = Image.Type.Sliced; h.color = Color.white;
                     var cb = sb.colors;
-                    cb.normalColor = new Color(1, 1, 1, 0.28f); cb.highlightedColor = new Color(1, 1, 1, 0.45f);
+                    cb.normalColor = Theme.TextSecondary; cb.highlightedColor = Theme.TextPrimary;
                     cb.selectedColor = cb.highlightedColor; cb.pressedColor = Accent; cb.colorMultiplier = 1f;
                     sb.colors = cb;
                 }
@@ -264,7 +264,7 @@ namespace RavenfieldController
             if (r.width < 120f || r.height < 60f || !Dark(img.color)) return;
             SaveImg(img);
             img.sprite = Round(); img.type = Image.Type.Sliced;
-            img.color = new Color(Panel.r, Panel.g, Panel.b, img.color.a < 0.5f ? img.color.a : Mathf.Max(img.color.a, 0.92f));
+            img.color = Theme.Alpha(Panel, img.color.a < 0.5f ? img.color.a : Mathf.Max(img.color.a, 0.92f));
         }
 
         // Underlines that mark the selected tab: make them the accent colour.
@@ -275,7 +275,7 @@ namespace RavenfieldController
             done.Add(id);
             if (raw.name != "Selection Panel") return;
             raws[id] = new RawState { raw = raw, color = raw.color };
-            raw.color = new Color(Accent.r, Accent.g, Accent.b, raw.color.a);
+            raw.color = Theme.Alpha(Accent, raw.color.a);
         }
     }
 }

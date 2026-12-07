@@ -79,7 +79,7 @@ namespace RavenfieldController
                 check.SetActive(checkedFn != null && checkedFn(m));
                 var star = Kit.Child("Star", go.transform);
                 Kit.Fill(star, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -58), new Vector2(58, -12));
-                Kit.Img(star, new Color(0, 0, 0, 0.6f), true);
+                Kit.Img(star, Theme.HudBacking, true);
                 Kit.Label(star.transform, "★", 28, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 star.SetActive(favs.Contains(m.sceneName));
                 Cards[go] = m;

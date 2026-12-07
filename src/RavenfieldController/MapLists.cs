@@ -381,13 +381,13 @@ namespace RavenfieldController
             sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080); sc.matchWidthOrHeight = 1f;
             var panel = Kit.Child("Panel", nextRoot.transform);
             Kit.Fill(panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-520, 120), new Vector2(520, 290));
-            Kit.Img(panel, new Color(Kit.Bg.r, Kit.Bg.g, Kit.Bg.b, 0.95f), true);
+            Kit.Img(panel, Theme.HudBacking, true);
             nextTitle = Kit.Label(panel.transform, "", 18, FontStyle.Bold, Kit.Accent, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -50), new Vector2(-32, -18));
             nextLine = Kit.Label(panel.transform, "", 32, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -100), new Vector2(-32, -52));
             nextHint = Kit.Label(panel.transform, "", 17, FontStyle.Normal, Kit.Muted, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(32, 26), new Vector2(-32, 56));
             var track = Kit.Child("Track", panel.transform);
             Kit.Fill(track, new Vector2(0, 0), new Vector2(1, 0), new Vector2(32, 12), new Vector2(-32, 18));
-            Kit.Img(track, new Color(1, 1, 1, 0.08f), true);
+            Kit.Img(track, Theme.Interactive, true);
             var bar = Kit.Child("Bar", track.transform);
             Kit.Fill(bar, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             nextBar = bar.AddComponent<Image>();

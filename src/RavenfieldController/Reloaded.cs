@@ -110,7 +110,7 @@ namespace RavenfieldController
                 splashStart = Time.unscaledTime;
             }
             float t = Time.unscaledTime - splashStart, dur = splashSeconds.Value;
-            splashImage.color = new Color(1, 1, 1, Mathf.Clamp01(t / 0.6f));
+            splashImage.color = Theme.White(Mathf.Clamp01(t / 0.6f));
             var pad = Plugin.Pad;
             bool skip = t > 0.3f && pad != null && pad.Connected && (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.B));
             if (t >= dur || skip)
@@ -261,8 +261,8 @@ namespace RavenfieldController
                 bool isDefault = defaultConfig.Value.Length > 0 && cur == defaultConfig.Value;
                 bool vanilla = cur == dd.options[0] || cur == "DEFAULT (MODIFIED)";
                 defaultLabel.text = isDefault ? "★ DEFAULT" : vanilla ? (defaultConfig.Value.Length > 0 ? "CLEAR DEFAULT" : "VANILLA") : "SET AS DEFAULT";
-                defaultLabel.color = isDefault ? new Color(0.07f, 0.07f, 0.08f) : Color.white;
-                defaultBg.color = isDefault ? Skin.Accent : new Color(1f, 1f, 1f, 0.08f);
+                defaultLabel.color = isDefault ? Theme.OnAccent : Theme.TextPrimary;
+                defaultBg.color = isDefault ? Theme.Accent : Theme.Interactive;
             }
         }
 
