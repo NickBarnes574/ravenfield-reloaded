@@ -63,8 +63,11 @@ namespace RavenfieldController
         static void InjectKeys(Gamepad pad)
         {
             if (Input.GetKey(KeyCode.Delete)) pad.Inject(Btn.X);
-            if (Input.GetKey(KeyCode.F)) pad.Inject(Btn.Y);
-            if (Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
+            if (!RenameBox.IsTyping)   // letters type in the on-screen keyboard
+            {
+                if (Input.GetKey(KeyCode.F)) pad.Inject(Btn.Y);
+                if (Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
+            }
             // Ctrl+arrows are screen shortcuts (reorder in map lists), not navigation.
             if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)) return;
             if (Input.GetKey(KeyCode.UpArrow)) pad.Inject(Btn.DUp);

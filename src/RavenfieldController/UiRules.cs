@@ -17,7 +17,7 @@ namespace RavenfieldController
             { "A", "Click" }, { "B", "Esc" }, { "X", "Del" }, { "Y", "F" }, { "View", "M" }, { "Start", "Enter" },
             { "LB", "Tab" }, { "RB", "" }, { "LT", "Q" }, { "RT", "E" },
             { "DUp", "↑" }, { "DDown", "↓" }, { "DLeft", "←" }, { "DRight", "→" }, { "DLR", "← →" },
-            { "R3", "Right-click" }, { "RS", "Wheel" },
+            { "R3", "Right-click" }, { "L3", "Shift" }, { "RS", "Wheel" },
         };
 
         // Footer prompt order: what the highlighted item does first, then screen actions, then leaving.
