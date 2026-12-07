@@ -16,13 +16,14 @@ namespace RavenfieldController
 {
     internal static class Frontend
     {
-        static ConfigEntry<bool> enabled;
+        static ConfigEntry<bool> enabled, animations;
         static readonly FieldInfo fPage = AccessTools.Field(typeof(MainMenu), "page");
         internal static FrontTab Last;
         static Action pending; static float pendingAt;
 
         public static void Bind(ConfigFile c)
         {
+            animations = c.Bind("Interface", "MenuAnimations", true, "Short fade when Reloaded screens and tabs open.");
             enabled = c.Bind("Interface", "ReloadedFrontend", true, "Replace the game's main menu with the Reloaded frontend (Home, Play, Content, Settings tabs).");
         }
 
@@ -34,6 +35,7 @@ namespace RavenfieldController
 
         public static void Tick()
         {
+            Kit.Animations = animations.Value;
             var menu = MainMenu.instance;
             if (menu == null) { pending = null; if (AnyTabOpen) Kit.CloseAll(); return; }
             if (!Enabled || Reloaded.SplashShowing || !menu.isActiveAndEnabled) return;
@@ -202,6 +204,31 @@ namespace RavenfieldController
             }
             Kit.Glyph(TabRow, "RB");
             Shown();
+            // Back on a tab: the same item as last time, if it's still there.
+            if (lastFocus != null)
+            {
+                var t = FindActive(Root.transform, lastFocus);
+                if (t != null) MenuNav.RequestFocus(t.gameObject);
+            }
+        }
+
+        string lastFocus;
+        public override void OnHidden()
+        {
+            var f = MenuNav.CurrentFocus;
+            lastFocus = f != null && Root != null && f.transform.IsChildOf(Root.transform) && f.name.StartsWith("RF ") && f.name != "RF Setting" ? f.name : null;
+        }
+
+        static Transform FindActive(Transform t, string name)
+        {
+            foreach (Transform c in t)
+            {
+                if (!c.gameObject.activeInHierarchy) continue;
+                if (c.name == name) return c;
+                var r = FindActive(c, name);
+                if (r != null) return r;
+            }
+            return null;
         }
 
         public override bool OnTab(int dir)

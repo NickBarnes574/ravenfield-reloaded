@@ -102,6 +102,7 @@ namespace RavenfieldController
 
         public override void OnHidden()
         {
+            base.OnHidden();
             if (gameDirty && Options.instance != null) { try { Options.instance.Save(); } catch (Exception e) { Plugin.Log.LogWarning("Options save: " + e.Message); } }
             gameDirty = false;
             try { Plugin.Cfg?.Save(); Profiles.SaveActive(); } catch { }

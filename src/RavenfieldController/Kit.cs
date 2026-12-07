@@ -136,6 +136,7 @@ namespace RavenfieldController
             stack.Add(s);
             s.Canvas.sortingOrder = 20 + stack.Count * 2;
             s.Root.SetActive(true);
+            StartIntro(s);
             s.OnShown();
             s.UpdatePrompts();
         }
@@ -181,8 +182,50 @@ namespace RavenfieldController
                 if (c != root && c.enabled) { c.enabled = false; hiddenOverlays.Add(c); }
         }
 
+        // ---------- motion: a short fade and rise when a screen opens (Interface.MenuAnimations) ----------
+        internal static bool Animations = true;
+        const float IntroTime = 0.14f, IntroRise = 14f;
+        static readonly Dictionary<KitScreen, float> intros = new Dictionary<KitScreen, float>();
+
+        static void StartIntro(KitScreen s)
+        {
+            var g = s.Root.GetComponent<CanvasGroup>() ?? s.Root.AddComponent<CanvasGroup>();
+            if (!Animations) { g.alpha = 1f; SetRise(s, 0f); intros.Remove(s); return; }
+            g.alpha = 0f;
+            SetRise(s, IntroRise);
+            intros[s] = Time.unscaledTime;
+        }
+
+        static readonly Dictionary<KitScreen, float> bodyY = new Dictionary<KitScreen, float>();
+        static void SetRise(KitScreen s, float y)
+        {
+            if (s.Body == null) return;
+            float baseY;
+            if (!bodyY.TryGetValue(s, out baseY)) { baseY = s.Body.anchoredPosition.y; bodyY[s] = baseY; }
+            var p = s.Body.anchoredPosition; p.y = baseY - y; s.Body.anchoredPosition = p;
+        }
+
+        static void TickIntros()
+        {
+            if (intros.Count == 0) return;
+            foreach (var kv in intros.ToArray())
+            {
+                var s = kv.Key;
+                float t = s.Root == null ? 1f : Mathf.Clamp01((Time.unscaledTime - kv.Value) / IntroTime);
+                float e = 1f - (1f - t) * (1f - t);
+                if (s.Root != null)
+                {
+                    var g = s.Root.GetComponent<CanvasGroup>();
+                    if (g != null) g.alpha = e;
+                    SetRise(s, IntroRise * (1f - e));
+                }
+                if (t >= 1f) intros.Remove(s);
+            }
+        }
+
         public static void Tick()
         {
+            TickIntros();
             var top = Top;
             HideGameOverlays(top != null);
             if (top == null) return;
