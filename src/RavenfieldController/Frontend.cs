@@ -19,7 +19,7 @@ namespace RavenfieldController
         static ConfigEntry<bool> enabled, animations;
         static readonly FieldInfo fPage = AccessTools.Field(typeof(MainMenu), "page");
         internal static FrontTab Last;
-        static Action pending; static float pendingAt;
+        static Func<bool> pending; static float pendingAt;
 
         public static void Bind(ConfigFile c)
         {
@@ -37,7 +37,7 @@ namespace RavenfieldController
         {
             Kit.Animations = animations.Value;
             var menu = MainMenu.instance;
-            if (menu == null) { pending = null; if (AnyTabOpen) Kit.CloseAll(); return; }
+            if (menu == null) { pending = null; if (Kit.AnyOpen) Kit.CloseAll(); return; }
             if (!Enabled || Reloaded.SplashShowing || !menu.isActiveAndEnabled) return;
             bool loaded = ModManager.instance != null && ModManager.instance.contentHasFinishedLoading;
             int page = Page(menu);
@@ -49,9 +49,11 @@ namespace RavenfieldController
                 else if (ia != null && ia.isActiveAndEnabled && Time.unscaledTime > pendingAt + 0.5f)
                 {
                     var a = pending; pending = null;
-                    try { a(); } catch (Exception e) { Plugin.Log.LogWarning("Frontend: " + e); }
-                    // Nothing started (e.g. no installed maps): show the hub rather than the game's form.
-                    if (!MapLists.Running && !Kit.AnyOpen && MainMenu.instance != null) MatchScreen.Instance.Open();
+                    bool started = false;
+                    try { started = a(); } catch (Exception e) { Plugin.Log.LogWarning("Frontend: " + e); }
+                    // Nothing started (e.g. the map is gone): show the hub rather than the game's form.
+                    // (When something did start, the level is loading: opening a screen now would sit on top of it.)
+                    if (!started && !Kit.AnyOpen) MatchScreen.Instance.Open();
                 }
                 return;
             }
@@ -126,7 +128,7 @@ namespace RavenfieldController
         }
 
         // Runs an action once Instant Action is loaded (presets, defaults), without showing its screens.
-        public static void RunInInstantAction(Action a)
+        public static void RunInInstantAction(Func<bool> a)
         {
             pending = a; pendingAt = Time.unscaledTime;
             MatchScreen.SuppressAutoOpen();
@@ -135,7 +137,7 @@ namespace RavenfieldController
 
         public static void QuickPlay()
         {
-            if (MatchScreen.HasLast) RunInInstantAction(() => { MatchScreen.EnsureLoaded(); MatchScreen.StartMatch(); });
+            if (MatchScreen.HasLast) RunInInstantAction(() => { MatchScreen.EnsureLoaded(); return MatchScreen.StartMatch(); });
             else OpenHub(null);
         }
 
@@ -145,6 +147,7 @@ namespace RavenfieldController
             {
                 var l = MapLists.LoadAll().FirstOrDefault(x => x.Name == name);
                 if (l != null) MapLists.Start(l); else Toast.Show("Map list not found: " + name);
+                return MapLists.Running;
             });
         }
 
@@ -586,7 +589,7 @@ namespace RavenfieldController
         static void PlayNow(MapEntryData m)
         {
             string scene = m.sceneName;
-            Frontend.RunInInstantAction(() => { MatchScreen.EnsureLoaded(); MatchScreen.CurrentMap = scene; MatchScreen.StartMatch(); });
+            Frontend.RunInInstantAction(() => { MatchScreen.EnsureLoaded(); MatchScreen.CurrentMap = scene; return MatchScreen.StartMatch(); });
         }
 
         static void SetUp(MapEntryData m) { Frontend.OpenHub(null, m.sceneName); }

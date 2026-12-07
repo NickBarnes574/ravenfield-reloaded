@@ -548,16 +548,17 @@ namespace RavenfieldController
             Toast.Show("Game's Instant Action screen  ·  MODERN SETUP returns");
         }
 
-        public static void StartMatch()
+        public static bool StartMatch()
         {
             var map = Lookup.Map(CurrentMap);
-            if (map == null) { Toast.Show("Choose a map first"); return; }
+            if (map == null) { Toast.Show("Choose a map first"); return false; }
             Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
             SaveLast();
             PushRecent(map.sceneName);
             Kit.CloseAll();
             Plugin.Log.LogInfo("Match: " + Lookup.MapName(map) + " (" + (Current.Mode ?? "default mode") + ")");
             GameManager.StartLevel(map, Current.Build(map));
+            return true;
         }
 
         public override bool OnPrimary() { StartMatch(); return true; }
