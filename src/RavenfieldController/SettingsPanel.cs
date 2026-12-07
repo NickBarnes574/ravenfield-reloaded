@@ -84,11 +84,13 @@ namespace RavenfieldController
             }
             b.interactable = true; img.color = Kit.Card;
             bool over = d.Overridden;
+            string locked = d.Locked != null ? d.Locked() : null;
             label.text = over ? "<color=#FFAA2B>●</color>  " + d.Label : d.Label;
             label.fontSize = 21; label.fontStyle = FontStyle.Normal; label.color = new Color(0.85f, 0.87f, 0.9f); label.alignment = TextAnchor.MiddleLeft;
             string v = d.Value != null ? d.Value() : "";
-            value.text = d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
-            value.color = over ? Kit.Accent : Color.white;
+            value.text = locked != null ? v + "   ·   LOCKED" : d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
+            value.color = locked != null ? Theme.TextDim : over ? Kit.Accent : Color.white;
+            if (locked != null) label.color = Theme.TextDim;
         }
     }
 }

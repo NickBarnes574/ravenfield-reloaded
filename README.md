@@ -56,12 +56,13 @@ Y next weapon, hold X exit, hold RB free-look, D-pad switches seats, LB tap in a
 
 In menus: D-pad/LS navigate, A select, B back, LB/RB tabs, RS scroll, Start jumps to Play/Continue.
 
-All settings are in **Pause > MOD SETTINGS** (or View in the pause menu), saved to
+All settings, Ravenfield's and Reloaded's, are in one **Settings** screen: the SETTINGS tab of the
+frontend, or **Pause > SETTINGS** (or View in the pause menu). Reloaded's are saved to
 `BepInEx/config/nick.ravenfield.controller.cfg`.
 
 ## Source layout
 - `src/RavenfieldController/` plugin: `Plugin.cs` (input mapping, Harmony patches), `Gamepad.cs`/`Sdl.cs`
-  (SDL2 interop), `MenuNav.cs`, `Wheel.cs`/`Wheels.cs`, `SettingsUi.cs`, `Markers.cs`, `Extras.cs`
+  (SDL2 interop), `MenuNav.cs`, `Wheel.cs`/`Wheels.cs`, `Markers.cs`, `Extras.cs`
   (cameras, FOV, rumble, pause button).
 - `src/Patcher/` preloader patcher that stops Mono inlining the `SteelInput` accessors so they can be hooked.
 

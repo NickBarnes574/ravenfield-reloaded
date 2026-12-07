@@ -289,7 +289,7 @@ namespace RavenfieldController
                 lbl.normal.textColor = new Color(0.95f, 0.96f, 0.97f);
                 lbl.alignment = left ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
                 var tr = left ? new Rect(card.x + 12, card.y, card.width - gw - 30, cardH) : new Rect(gr.xMax + 12, card.y, card.width - gw - 30, cardH);
-                SettingsUi.FitLabel(tr, d[k], lbl, 17, 12);
+                ImguiKit.FitLabel(tr, d[k], lbl, 17, 12);
                 // Leader line from the card to the button.
                 var from = new Vector2(left ? card.xMax : card.x, card.center.y);
                 var to = anchors[k];
