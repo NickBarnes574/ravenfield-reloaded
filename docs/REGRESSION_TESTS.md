@@ -105,3 +105,13 @@ New releases add their own section here.
 - [ ] Kit screen titles slightly smaller (44) and off-white.
 - [ ] Gallery: set Debug.ComponentGallery = true, press F9 in a menu. All five sections render; X cycles Xbox/PlayStation/Keyboard prompts; Y toggles long text; B closes; the prompt override is gone after closing.
 - [ ] Gallery off by default: F9 does nothing.
+
+## v0.48 Deploy reference
+
+- [ ] Margins slightly wider (52), columns still 25/48/27, 8 px gaps between loadout cards.
+- [ ] Weapon names larger (22), slot captions readable, grenade/binocular names fit.
+- [ ] Spawn rows a little taller (60); chips readable; Title Case names.
+- [ ] Map markers bigger (42) with dark letters; amber ring on the selected one; contested points have a still amber halo and a "Contested" note.
+- [ ] Deploy button taller (66). While alive it is gray with a red RESPAWN label; the respawn confirm still appears.
+- [ ] Selected-location panel fits its text with and without vehicles.
+- [ ] Compare a 16:9 screenshot with docs/design/references/deploy/ and DEVIATIONS.md.

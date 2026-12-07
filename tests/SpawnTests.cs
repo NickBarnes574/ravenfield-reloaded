@@ -80,13 +80,15 @@ static class SpawnTests
 
         // Layout.
         SpawnModel.Columns(16f / 9f, out float a, out float b);
-        Near(48f + 0.25f * 1824f, a * 1920f, "16:9 left column is 25% of the content");
-        Near(48f + 0.73f * 1824f, b * 1920f, "16:9 map is 48% of the content");
+        float M = SpawnModel.Margin, W = 1920f - 2f * M;
+        Near(M + 0.25f * W, a * 1920f, "16:9 left column is 25% of the content");
+        Near(M + 0.73f * W, b * 1920f, "16:9 map is 48% of the content");
         SpawnModel.Columns(21f / 9f, out float a2, out float b2); Eq(true, a2 < a, "21:9 margin is a smaller fraction");
-        Near(0.48f, (b2 - a2) / (1f - 2f * 48f / (1080f * 21f / 9f)), "21:9 keeps the 48% share");
+        Near(0.48f, (b2 - a2) / (1f - 2f * M / (1080f * 21f / 9f)), "21:9 keeps the 48% share");
         var S = SpawnModel.Slot.Normal; var L = SpawnModel.Slot.Large; var H = SpawnModel.Slot.Half;
         var rows = SpawnModel.SlotLayout(new[] { S, S, S, L, H, H });
-        Near(93f, rows[1].Top, "row 2 top"); Near(SpawnModel.HalfH, rows[4].Height, "half cells are shorter"); Near(SpawnModel.LargeH, rows[3].Height, "large row taller");
+        Near(SpawnModel.RowH + SpawnModel.Gap, rows[1].Top, "row 2 top");
+        Near(52f, SpawnModel.Margin, "page inset is the token (52)"); Near(8f, SpawnModel.Gap, "card gap is the token (8)"); Near(SpawnModel.HalfH, rows[4].Height, "half cells are shorter"); Near(SpawnModel.LargeH, rows[3].Height, "large row taller");
         Near(rows[4].Top, rows[5].Top, "grenade and binoculars share a row");
         Near(0.5f, rows[4].X1, "half cell left"); Near(0.5f, rows[5].X0, "half cell right");
         rows = SpawnModel.SlotLayout(new[] { S, H });

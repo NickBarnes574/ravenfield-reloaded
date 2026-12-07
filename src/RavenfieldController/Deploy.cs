@@ -12,6 +12,7 @@ using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.UI;
 using Tac = RavenfieldController.Theme.Tactical;
+using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
@@ -53,6 +54,8 @@ namespace RavenfieldController
         static readonly List<Chip> selChipList = new List<Chip>();
         static Button deployBtn;
         static GameObject deployKey;
+        static Text deployKeyText;
+        static Image deployKeyBg;
         static int deployPromptFor = -1;
 
         // The deploy button's prompt follows the device: Menu glyph on a controller, Enter keycap on keyboard.
@@ -68,7 +71,7 @@ namespace RavenfieldController
             float left = kb ? 16 + 60 + 12 : 58;
             var lrt = (RectTransform)deployLbl.transform.parent;
             lrt.offsetMin = new Vector2(left, lrt.offsetMin.y);
-            ((RectTransform)deployBtn.transform).sizeDelta = new Vector2(left + deployLbl.preferredWidth + 24, 56);
+            ((RectTransform)deployBtn.transform).sizeDelta = new Vector2(left + deployLbl.preferredWidth + 32, Tokens.Metrics.PrimaryButtonHeight);
         }
         static bool deployAlive, deployAliveKnown;
         static RawImage loadoutGlyph, spawnGlyph;
@@ -160,7 +163,7 @@ namespace RavenfieldController
             loadoutCol = mapCol = loadoutCap = mapCap = null; colAspect = -1f;
             pillLeft = pillRight = pillTime = selName = selStatus = selVehCap = zoomText = deployLbl = null;
             zoomLT = zoomRT = null; selChipList.Clear();
-            deployBtn = null; deployKey = null; deployPromptFor = -1; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
+            deployBtn = null; deployKey = null; deployKeyText = null; deployKeyBg = null; deployPromptFor = -1; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
         }
 
         static Sprite ringSprite;
@@ -277,13 +280,13 @@ namespace RavenfieldController
             // Header: DEPLOY, then the match line in secondary text. No accent bar.
             if (loadoutTitle != null)
             {
-                loadoutTitle.text = "DEPLOY"; loadoutTitle.fontSize = 44; loadoutTitle.color = Tac.Text;
+                loadoutTitle.text = "DEPLOY"; loadoutTitle.fontSize = TS.Display; loadoutTitle.color = Tac.Text;
                 Place(loadoutTitle.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Side, -32), new Vector2(700, 56));
             }
             foreach (var h in header) if (h != null && h.name == "RF Loadout Accent") { var im = h.GetComponent<Image>(); if (im != null) im.enabled = false; }
             if (loadoutSub != null)
             {
-                loadoutSub.text = ""; loadoutSub.fontSize = 20; loadoutSub.color = Tac.TextSecondary;
+                loadoutSub.text = ""; loadoutSub.fontSize = TS.Body; loadoutSub.color = Tac.TextSecondary;
                 Place(loadoutSub.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Side, -90), new Vector2(1100, 28));
             }
 
@@ -296,10 +299,10 @@ namespace RavenfieldController
             phl.padding = new RectOffset(18, 18, 9, 9); phl.spacing = 12; phl.childAlignment = TextAnchor.MiddleCenter;
             phl.childControlWidth = phl.childControlHeight = true; phl.childForceExpandWidth = phl.childForceExpandHeight = false;
             pill.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            pillLeft = Label(pill.transform, "Left", "", 17, FontStyle.Bold, Team(0), TextAnchor.MiddleLeft);
+            pillLeft = Label(pill.transform, "Left", "", TS.Secondary, FontStyle.Bold, Team(0), TextAnchor.MiddleLeft);
             pillDots = Row(pill.transform, "Points", TextAnchor.MiddleCenter, 6);
-            pillRight = Label(pill.transform, "Right", "", 17, FontStyle.Bold, Team(1), TextAnchor.MiddleLeft);
-            pillTime = Label(pill.transform, "Time", "", 17, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
+            pillRight = Label(pill.transform, "Right", "", TS.Secondary, FontStyle.Bold, Team(1), TextAnchor.MiddleLeft);
+            pillTime = Label(pill.transform, "Time", "", TS.Secondary, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
             prt.sizeDelta = new Vector2(prt.sizeDelta.x, 50);
 
             // The game's DEPLOYMENT / BATTLE PLAN tabs: kept (click, LB/RB), moved into the header and restyled flat.
@@ -320,7 +323,7 @@ namespace RavenfieldController
                         ti.sprite = Skin.Round(); ti.type = Image.Type.Sliced; ti.color = Color.white;
                         var cb = tb.colors; cb.normalColor = Tac.Card; cb.highlightedColor = Tac.CardSelected; cb.selectedColor = Tac.CardSelected; cb.pressedColor = Tac.Thumb; cb.colorMultiplier = 1f; tb.colors = cb;
                     }
-                    foreach (var tt in t.GetComponentsInChildren<Text>(true)) { SaveText(tt); tt.fontSize = 15; tt.fontStyle = FontStyle.Bold; tt.color = Tac.Text; tt.resizeTextForBestFit = false; }
+                    foreach (var tt in t.GetComponentsInChildren<Text>(true)) { SaveText(tt); tt.fontSize = TS.SectionLabel; tt.fontStyle = FontStyle.Bold; tt.color = Tac.Text; tt.resizeTextForBestFit = false; }
                     header.Add(t.gameObject);
                 }
             }
@@ -353,7 +356,7 @@ namespace RavenfieldController
             foreach (var kv in new[] { new KeyValuePair<int, string>(0, TeamName(0)), new KeyValuePair<int, string>(-1, "Neutral"), new KeyValuePair<int, string>(1, TeamName(1)) })
             {
                 Dot(legend, 9, Team(kv.Key));
-                Label(legend, "Label", kv.Value + "  ", 14, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
+                Label(legend, "Label", kv.Value + "  ", TS.SmallStatus - 1, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
             }
             SaveRt(lo.minimapParent);
             mapCol = lo.minimapParent;
@@ -371,7 +374,7 @@ namespace RavenfieldController
             spawnCap = Caption(lo.minimapParent.parent, "DEPLOYMENT POINTS", out spawnGlyph);
             var zt = Make("Zoom", mapCap, false);
             Place(zt, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(200, 26));
-            zoomText = AddText(zt, font, "Zoom", 15, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleRight);
+            zoomText = AddText(zt, font, "Zoom", TS.SectionLabel, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleRight);
             var zr = Make("RT", mapCap, false);
             Place(zr, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-50, 0), new Vector2(24, 26));
             zoomRT = zr.AddComponent<RawImage>(); zoomRT.raycastTarget = false;
@@ -413,13 +416,13 @@ namespace RavenfieldController
                 Stretch((RectTransform)g.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -(top + h)), new Vector2(-18, -top));
                 return AddText(g, font, "", size, style, c, TextAnchor.MiddleLeft);
             };
-            line("Caption", 14, 18, 13, FontStyle.Bold, Tac.TextSecondary).text = "SELECTED LOCATION";
-            selName = line("Name", 36, 32, 24, FontStyle.Bold, Tac.Text);
-            selStatus = line("Status", 70, 22, 16, FontStyle.Normal, Tac.TextSecondary);
-            selVehCap = line("VehCaption", 102, 18, 13, FontStyle.Bold, Tac.TextSecondary);
+            line("Caption", 14, 20, TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary).text = "SELECTED LOCATION";
+            selName = line("Name", 38, 32, TS.ItemTitle + 2, FontStyle.Bold, Tac.Text);
+            selStatus = line("Status", 72, 22, TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary);
+            selVehCap = line("VehCaption", 104, 20, TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary);
             selVehCap.text = "VEHICLES WAITING";
             selChips = Row(selPanel.transform, "Vehicles", TextAnchor.MiddleLeft, 6);
-            Stretch(selChips, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -156), new Vector2(-18, -126));
+            Stretch(selChips, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -162), new Vector2(-18, -130));
 
             // Deploy button, bottom right, sized to its label: [Menu glyph] DEPLOY AT B. (LoadoutUi.deployButton is
             // the DEPLOYMENT tab; the real button is "Deploy Button".) The game's own label is hidden for ours.
@@ -429,21 +432,21 @@ namespace RavenfieldController
                 deployBtn = deploy.GetComponent<Button>();
                 SaveParent(deploy); SaveRt(deploy);
                 deploy.SetParent(cv.transform, false);
-                Place(deploy.gameObject, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-Side, 20), new Vector2(260, 56));
+                Place(deploy.gameObject, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-Side, 20), new Vector2(260, Tokens.Metrics.PrimaryButtonHeight));
                 if (deployBtn != null && deployBtn.targetGraphic is Image di) { SaveGfx(di); di.sprite = Skin.Round(); di.type = Image.Type.Sliced; di.color = Color.white; }
                 if (lo.deployText != null) { SaveText(lo.deployText); lo.deployText.enabled = false; }
                 var g = deploy.Find("RF Start Glyph") as RectTransform;
-                if (g != null) Place(g.gameObject, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(32, 32));
+                if (g != null) Place(g.gameObject, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(Tokens.Metrics.GlyphVisibleHeight, Tokens.Metrics.GlyphVisibleHeight));
                 var dl = Make("RF Deploy Label", deploy);
                 Stretch((RectTransform)dl.transform, Vector2.zero, Vector2.one, new Vector2(58, 0), new Vector2(-20, 0));
-                deployLbl = AddText(dl, font, "DEPLOY", 20, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleLeft);
+                deployLbl = AddText(dl, font, "DEPLOY", TS.Body, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleLeft);
                 // Keyboard prompt on the button: an "Enter" keycap in place of the Menu glyph.
                 deployKey = Make("RF Deploy Key", deploy);
                 Place(deployKey, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(60, Tokens.Metrics.GlyphVisibleHeight));
-                AddImage(deployKey, Theme.Alpha(Theme.OnAccent, 0.16f), true);
+                deployKeyBg = AddImage(deployKey, Theme.Alpha(Theme.OnAccent, 0.16f), true);
                 var kt = Make("Text", deployKey.transform, false);
                 Stretch((RectTransform)kt.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                AddText(kt, font, PromptModel.KeyboardLabel("Start"), Tokens.TypeScale.SmallStatus - 1, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleCenter);
+                deployKeyText = AddText(kt, font, PromptModel.KeyboardLabel("Start"), Tokens.TypeScale.SmallStatus - 1, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleCenter);
                 deployKey.SetActive(false);
             }
             colAspect = -1f;
@@ -480,7 +483,7 @@ namespace RavenfieldController
             if (ct != null)
             {
                 Stretch(cap, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(tx, 1), new Vector2(-10, large ? -18 : -10));
-                ct.alignment = TextAnchor.LowerLeft; ct.fontSize = 13; ct.fontStyle = FontStyle.Bold; ct.color = Tac.TextSecondary;
+                ct.alignment = TextAnchor.LowerLeft; ct.fontSize = TS.SectionLabel - 2; ct.fontStyle = FontStyle.Bold; ct.color = Tac.TextSecondary;
                 ct.text = ct.text.Replace("   ", " ");
                 if (large) ct.text = "LARGE GEAR 4 + 5";
             }
@@ -490,14 +493,14 @@ namespace RavenfieldController
             {
                 SaveRt(txt); SaveText(t);
                 Stretch(txt, new Vector2(0, large ? 0.3f : 0f), new Vector2(1, 0.5f), new Vector2(tx, large ? 0 : 6), new Vector2(-10, -3));
-                t.alignment = TextAnchor.UpperLeft; t.resizeTextForBestFit = false; t.fontSize = half ? 17 : 19; t.fontStyle = FontStyle.Bold;
+                t.alignment = TextAnchor.UpperLeft; t.resizeTextForBestFit = false; t.fontSize = half ? TS.Body : TS.ItemTitle; t.fontStyle = FontStyle.Bold;
                 t.color = Tac.Text; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
             }
             if (large)
             {
                 var sub = Make("RF Large Note", slot);
                 Stretch((RectTransform)sub.transform, new Vector2(0, 0), new Vector2(1, 0.3f), new Vector2(tx, 10), new Vector2(-10, 0));
-                AddText(sub, deployFont, "Takes both gear slots", 14, FontStyle.Normal, Tac.TextSecondary, TextAnchor.LowerLeft);
+                AddText(sub, deployFont, "Takes both gear slots", TS.SmallStatus - 1, FontStyle.Normal, Tac.TextSecondary, TextAnchor.LowerLeft);
                 var ol = slot.gameObject.AddComponent<Outline>(); added.Add(ol);
                 ol.effectColor = Tac.Thumb; ol.effectDistance = new Vector2(1, -1);
             }
@@ -522,7 +525,7 @@ namespace RavenfieldController
         {
             var go = Make("RF Caption " + text, parent);
             var rt = (RectTransform)go.transform;
-            AddText(go, deployFont, text, 15, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleLeft);
+            AddText(go, deployFont, text, TS.SectionLabel, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleLeft);
             var g = Make("Glyph", go.transform, false);
             Place(g, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(26, 26));
             glyph = g.AddComponent<RawImage>(); glyph.raycastTarget = false;
@@ -615,7 +618,7 @@ namespace RavenfieldController
                 if (r.knob != null) r.knob.color = Team(r.sp.owner);
                 if (r.pillDot != null) r.pillDot.color = Team(r.sp.owner);
                 if (r.contest != null && r.contest.enabled != r.facts.Contested) r.contest.enabled = r.facts.Contested;
-                SetChips(r.chips, r.chipRow, SpawnModel.RowChips(r.facts), 14, can ? (Color?)Tac.CardSelected : null);
+                SetChips(r.chips, r.chipRow, SpawnModel.RowChips(r.facts), TS.SmallStatus - 1, can ? (Color?)Tac.CardSelected : null);
             }
 
             // The list is only as tall as its rows (scrolls past what fits); the selected panel sits right under it.
@@ -637,14 +640,25 @@ namespace RavenfieldController
             deployAliveKnown = true; deployAlive = alive;
             if (deployBtn != null)
             {
-                var c = alive ? Tac.Destructive : Tac.Accent;
+                // Alive, the button respawns you (losing this life): a neutral button with a Danger label
+                // (spec 6.1), not a red fill. Otherwise the one Accent primary action.
                 var cb = deployBtn.colors;
-                cb.normalColor = c;
-                cb.highlightedColor = Color.Lerp(c, Color.white, 0.18f);
-                cb.selectedColor = cb.highlightedColor;
-                cb.pressedColor = Color.Lerp(c, Color.black, 0.2f);
+                if (alive)
+                {
+                    cb.normalColor = Theme.InteractiveSelected;
+                    cb.highlightedColor = cb.selectedColor = Theme.Thumbnail;
+                    cb.pressedColor = Theme.Interactive;
+                }
+                else
+                {
+                    cb.normalColor = cb.highlightedColor = cb.selectedColor = Tac.Accent;
+                    cb.pressedColor = Color.Lerp(Tac.Accent, Theme.OnAccent, 0.15f);
+                }
                 cb.colorMultiplier = 1f;
                 deployBtn.colors = cb;
+                if (deployLbl != null) deployLbl.color = alive ? Theme.Danger : Tac.OnColor;
+                if (deployKeyText != null) deployKeyText.color = alive ? Theme.TextPrimary : Tac.OnColor;
+                if (deployKeyBg != null) deployKeyBg.color = alive ? Theme.Thumbnail : Theme.Alpha(Theme.OnAccent, 0.16f);
             }
         }
 
@@ -731,8 +745,8 @@ namespace RavenfieldController
             }
             bool anyVeh = vehChips.Count > 0;
             if (selVehCap.gameObject.activeSelf != anyVeh) selVehCap.gameObject.SetActive(anyVeh);
-            SetChips(selChipList, selChips, vehChips, 15, Tac.Card);
-            if (selLE != null) selLE.preferredHeight = anyVeh ? 172f : 106f;
+            SetChips(selChipList, selChips, vehChips, TS.SmallStatus - 1, Tac.Card);
+            if (selLE != null) selLE.preferredHeight = anyVeh ? 178f : 112f;
         }
 
         // The spawn point the player will deploy at: the chosen one, else the game's default (a front-line point of ours).
@@ -771,7 +785,7 @@ namespace RavenfieldController
             {
                 // List row: "B · Farm" on the left, small status pills on the right.
                 var go = Make("RF Spawn " + letters[sp], listContent, false);
-                var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = 56;
+                var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = Tokens.Metrics.SettingsRowHeight;   // spec: deployment rows 58 to 64
                 var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = Tac.Card;
                 var outline = go.AddComponent<Outline>(); outline.effectColor = Tac.Accent; outline.effectDistance = new Vector2(1.5f, -1.5f); outline.enabled = false;
                 var btn = go.AddComponent<Button>(); btn.targetGraphic = bg;
@@ -783,7 +797,7 @@ namespace RavenfieldController
 
                 var nameGo = Make("Name", go.transform, false);
                 Stretch((RectTransform)nameGo.transform, new Vector2(0, 0), new Vector2(0.62f, 1), new Vector2(16, 0), new Vector2(0, 0));
-                var name = AddText(nameGo, deployFont, "<b>" + letters[sp] + "</b>  ·  " + SpawnModel.TitleCase(sp.shortName), 19, FontStyle.Normal, Tac.Text, TextAnchor.MiddleLeft);
+                var name = AddText(nameGo, deployFont, "<b>" + letters[sp] + "</b>  ·  " + SpawnModel.TitleCase(sp.shortName), TS.Body, FontStyle.Normal, Tac.Text, TextAnchor.MiddleLeft);
                 name.supportRichText = true; name.horizontalOverflow = HorizontalWrapMode.Wrap; name.verticalOverflow = VerticalWrapMode.Truncate;
                 var chipRow = Row(go.transform, "Chips", TextAnchor.MiddleRight, 6);
                 Stretch(chipRow, new Vector2(0.38f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-12, 0));
@@ -803,16 +817,16 @@ namespace RavenfieldController
                     if (mb.image != null) { SaveGfx(mb.image); mb.image.color = Theme.Clear; }
                     var cg = new GameObject("RF Contested", typeof(RectTransform));
                     cg.transform.SetParent(mb.transform, false);
-                    ((RectTransform)cg.transform).sizeDelta = new Vector2(50, 50);
+                    ((RectTransform)cg.transform).sizeDelta = new Vector2(Tokens.Metrics.MapMarkerDiameter + 16, Tokens.Metrics.MapMarkerDiameter + 16);
                     row.contest = cg.AddComponent<Image>(); row.contest.sprite = Skin.Knob(); row.contest.color = Theme.Alpha(Tac.Warning, 0.35f);
                     row.contest.raycastTarget = false; row.contest.enabled = false;
-                    row.knob = Marker(mb.transform, 30, letters[sp], sp.owner, false);
+                    row.knob = Marker(mb.transform, Tokens.Metrics.MapMarkerDiameter, letters[sp], sp.owner, false);
                     var note = new GameObject("RF Note", typeof(RectTransform));
                     note.transform.SetParent(mb.transform, false);
                     var nrt = (RectTransform)note.transform;
                     nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0.5f); nrt.pivot = new Vector2(0, 0.5f);
-                    nrt.anchoredPosition = new Vector2(26, 0); nrt.sizeDelta = new Vector2(120, 20);
-                    row.markerNote = AddText(note, deployFont, "", 13, FontStyle.Normal, Tac.Text, TextAnchor.MiddleLeft);
+                    nrt.anchoredPosition = new Vector2(Tokens.Metrics.MapMarkerDiameter / 2 + 8, 0); nrt.sizeDelta = new Vector2(140, 22);
+                    row.markerNote = AddText(note, deployFont, "", TS.SmallStatus - 1, FontStyle.Normal, Tac.Text, TextAnchor.MiddleLeft);
                     note.AddComponent<Shadow>().effectColor = Theme.Shadow();
                 }
             }
@@ -821,7 +835,7 @@ namespace RavenfieldController
             var rg = new GameObject("RF Ring", typeof(RectTransform));
             created.Add(rg);
             ring = rg.AddComponent<Image>(); ring.sprite = Ring(); ring.color = Tac.Accent; ring.raycastTarget = false;
-            ((RectTransform)rg.transform).sizeDelta = new Vector2(46, 46);
+            ((RectTransform)rg.transform).sizeDelta = new Vector2(Tokens.Metrics.MapMarkerDiameter + 12, Tokens.Metrics.MapMarkerDiameter + 12);
             rg.SetActive(false);
         }
 
