@@ -1,4 +1,4 @@
-// Shared input plumbing for menus (docs/controller-spec.md):
+// Shared input plumbing for menus (docs/CONTROLLER_UX_SPEC.md):
 // - which device the player is using right now (prompts show pad glyphs or keyboard keys to match);
 // - keyboard keys that stand in for controller buttons on Reloaded screens (Del = X, F = Y, M = View,
 //   arrows = D-pad), so every screen gets keyboard support from its controller handling;

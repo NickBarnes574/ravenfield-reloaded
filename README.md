@@ -38,7 +38,7 @@ Unity-free logic (loadout rules, the settings registry and its BepInEx config ro
     ./tests/run.sh /path/to/Ravenfield/BepInEx/core
 
 ## Menu controls
-Every menu follows one set of rules for buttons, focus, prompts and mouse/keyboard: see [docs/controller-spec.md](docs/controller-spec.md). On Reloaded screens the keyboard mirrors the pad: Delete = X, F = Y, M = View (more), arrows = D-pad, Tab = LB/RB, Enter = Start, Esc = B.
+Every menu follows one set of rules for buttons, focus, prompts and mouse/keyboard: see [docs/CONTROLLER_UX_SPEC.md](docs/CONTROLLER_UX_SPEC.md). On Reloaded screens the keyboard mirrors the pad: Delete = X, F = Y, M = View (more), arrows = D-pad, Tab = LB/RB, Enter = Start, Esc = B.
 
 ## Default controls
 | On foot | |

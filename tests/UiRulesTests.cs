@@ -1,4 +1,4 @@
-// Tests for the controller interaction rules (UiRules.cs, docs/controller-spec.md). Run: ./tests/run.sh
+// Tests for the controller interaction rules (UiRules.cs, docs/CONTROLLER_UX_SPEC.md). Run: ./tests/run.sh
 using System;
 using System.Collections.Generic;
 using System.IO;

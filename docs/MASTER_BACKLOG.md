@@ -1,0 +1,139 @@
+# Master improvement backlog
+
+The backlog holds 103 items: 12 Complete, 29 Partial, 59 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
+
+## Deploy, loadout and equipment
+
+| ID | Item | Source | Status | Target | Notes |
+| --- | --- | --- | --- | --- | --- |
+| D01 | Deploy screen in Reloaded styling | Proposal, Overview | Partial | v0.44 | v0.22 re-laid out the game's parts |
+| D02 | Spawn ownership, contested and front-line status | Proposal | Partial | v0.44 | v0.22 spawn list has text status |
+| D03 | Vehicle availability per spawn | Proposal | Partial | v0.44 | v0.22 shows waiting vehicles as text |
+| D04 | Explicit multi-slot (large gear) occupancy | Proposal | Partial | v0.44 | v0.36 fixed the column; no spanning row yet |
+| D05 | Deploy and Respawn made distinct | Proposal | Partial | v0.44 | Respawn is already not a Start target |
+| D06 | Map zoom and pan | Proposal | Not started | v0.44 | If the minimap texture allows |
+| D07 | Match and map list info on deploy | Proposal | Not started | v0.44 |  |
+| D08 | Deploy layout for all aspect ratios | Proposal | Not started | v0.44 |  |
+| D09 | Remember the preferred spawn | Plan | Not started | Backlog |  |
+| E01 | Weapon picker lifecycle bugs | Review | Complete | v0.36 | Manually verified in game |
+| E02 | Weapon picker onto KitScreen | Overview | Not started | v0.45 | Last consolidation item |
+| E03 | Weapon search | Review | Not started | v0.45 | On-screen keyboard ready since v0.40 |
+| E04 | Favorite weapons | Review | Complete | v0.23 | Carried into the new browser |
+| E05 | Recent weapons | Proposal | Not started | v0.45 |  |
+| E06 | Weapon pack filter | Proposal | Complete | v0.23 | Carried into the new browser |
+| E07 | Sorting | Proposal | Not started | v0.45 |  |
+| E08 | Weapon previews (2D images) | Review | Partial | v0.45 | Details pane has the image |
+| E09 | 3D weapon previews | Proposal | Not started | Backlog | Possible with the game's preview renderer |
+| E10 | Meaningful weapon stats | Proposal | Partial | v0.45 | v0.23 has basic stats |
+| E11 | Clear states: equipped, restricted, missing | Proposal | Partial | v0.45 | Green EQUIPPED since v0.36 |
+| E12 | Bulk operations on team weapons | Proposal | Partial | v0.45 | Team editor View menu has some |
+| E13 | Vehicle assignment in the browser | Proposal | Not started | v0.56 |  |
+| E14 | Saved loadouts | Review, Proposal | Not started | v0.46 |  |
+| E15 | Validate loadouts against team restrictions | Proposal | Not started | v0.46 |  |
+| E16 | Handle missing modded content in loadouts | Proposal | Not started | v0.46 |  |
+| E17 | Clipboard import and export of loadout presets | Plan | Not started | Backlog |  |
+| E18 | Extra slots apply at once, main slots at next deploy: unify? | Overview | Not started | v0.46 | Open question, decided in v0.46 |
+
+These rows come from Nick's 7 Dec feedback on the presets wireframe:
+
+| ID | Item | Source | Status | Target | Notes |
+| --- | --- | --- | --- | --- | --- |
+| E19 | Global presets with optional army association; All, Compatible and This army filters | Nick, 7 Dec | Not started | v0.46 | No permanent army ID; key is team file, then team name, then config and side |
+| E20 | Optional default loadout per army | Nick, 7 Dec | Not started | v0.46 |  |
+| E21 | Remember the last used loadout per army or config and team | Nick, 7 Dec | Not started | v0.46 |  |
+| E22 | Edit, duplicate and change the association of presets | Nick, 7 Dec | Not started | v0.46 | Rename and delete were already planned |
+| E23 | Confirm before applying a preset with unavailable equipment; never change the saved preset | Nick, 7 Dec | Not started | v0.46 |  |
+| E24 | Presets survive removed configs and Workshop content | Nick, 7 Dec | Not started | v0.46 | Items saved with pack and Workshop ID |
+
+## HUD and tactical
+
+| ID | Item | Source | Status | Target | Notes |
+| --- | --- | --- | --- | --- | --- |
+| H01 | Infantry HUD: health, ammo, reserve, weapon, fire mode, reload | Proposal | Not started | v0.47 |  |
+| H02 | Grenade and binocular slots on the HUD | Review, Proposal | Not started | v0.47 | Stock HUD shows only 5 slots |
+| H03 | Objectives, capture and score on the HUD | Proposal | Not started | v0.47 |  |
+| H04 | Squad status and interaction prompts | Proposal | Partial | v0.47 | Button hints overlay exists |
+| H05 | Hit feedback (hitmarker) | Proposal | Not started | v0.47 |  |
+| H06 | Kill feed and damage direction redesign | Plan | Not started | Backlog | Stock until after v0.53 |
+| H07 | HUD presets Minimal, Standard, Detailed | Proposal | Not started | v0.48 |  |
+| H08 | Per-element visibility, opacity and scale | Proposal | Not started | v0.48 |  |
+| H09 | Interactive HUD customization preview | Proposal | Not started | v0.48 |  |
+| H10 | UI scale and safe areas for HUD and menus | Proposal | Not started | v0.48 |  |
+| H11 | Keyboard keys for grenade and binoculars in Settings | Overview | Not started | v0.48 | Config file only today |
+| H12 | Ground vehicle HUD | Proposal | Partial | v0.49 | Health and ammo drawn by Reticles today |
+| H13 | Aircraft HUD: heading, speed, altitude, throttle | Proposal | Not started | v0.49 |  |
+| H14 | Boat HUD | Proposal | Not started | v0.49 |  |
+| H15 | Generic HUD fallback for modded vehicles | Proposal | Not started | v0.49 |  |
+| H16 | Throttle readout for modded vehicles | Proposal | Infeasible | None | The game has no common source for it |
+| H17 | Plane attitude ladder | Plan | Not started | Backlog |  |
+| T01 | Radial wheels as one family with Reloaded styling | Proposal | Not started | v0.50 |  |
+| T02 | Markers and objective markers with shared icons | Proposal | Partial | v0.50 | Markers exist with their own look |
+| T03 | Contextual orders | Proposal | Not started | v0.50 |  |
+| T04 | Tactical (strategy) map | Proposal, Overview | Not started | v0.51 | Stock today |
+| T05 | Squad management | Proposal | Not started | v0.51 |  |
+| T06 | One map component for deploy and tactical | Proposal | Not started | v0.44, v0.51 |  |
+| T07 | Several squads at once | Plan | Not started | Backlog |  |
+
+## Match lifecycle and frontend
+
+| ID | Item | Source | Status | Target | Notes |
+| --- | --- | --- | --- | --- | --- |
+| L01 | Match loading screen with map, mode and real progress | Review, Proposal | Not started | v0.52 | The game already measures progress |
+| L02 | Death and respawn screen | Review, Proposal | Not started | v0.52 |  |
+| L03 | Victory and defeat results | Review, Proposal | Partial | v0.53 | Map list countdown overlay since v0.24 |
+| L04 | Scoreboard and stats | Proposal, Overview | Not started | v0.53 |  |
+| L05 | Map list transitions: next, pause countdown, end session, progress | Proposal | Partial | v0.53 | Skip and end exist since v0.24 |
+| L06 | Single match end actions | Proposal | Not started | v0.53 |  |
+| L07 | Startup and content loading screen | Proposal | Partial | v0.62 | Splash since v0.21 |
+| L08 | Stats history across sessions | Plan | Not started | Backlog |  |
+| F01 | Shared search, sort, filters, metadata, thumbnail fallbacks | Proposal | Partial | v0.55 | MapGrid has categories and lazy thumbnails |
+| F02 | Team and vehicle previews | Proposal | Partial | v0.56 | Team editor has thumbnails |
+| F03 | Vehicles across slot types | Overview | Not started | v0.56 |  |
+| F04 | Team files saved and loaded in the editor | Overview | Not started | v0.56 |  |
+| F05 | Mods screen, content organization, profiles | Proposal, Overview | Not started | v0.57 | Reskinned stock today |
+| F06 | Home dashboard, favorites, artwork, recent activity | Proposal | Partial | v0.58 | Quick Play card exists |
+| F07 | Map list resume and pinned lists | Overview, Proposal | Not started | v0.59 |  |
+| F08 | Campaign screens | Proposal, Overview | Partial | v0.60 | Reskinned |
+| F09 | Key bindings screen | Proposal, Overview | Partial | v0.60 | Reskinned |
+| F10 | Save game configuration in Reloaded UI | Overview | Not started | v0.60 | Uses the game's page |
+| F11 | Map editor entry | Proposal | Partial | v0.60 | Route from Content exists |
+| F12 | Teams and mutators without the classic Instant Action screen | Overview | Partial | v0.60 | ARMIES tab covers most |
+| F13 | Readable text on the game's Options screen | Overview | Partial | v0.60 | Only reached for resolution and key bindings now |
+| F14 | Reduced motion | Proposal | Partial | v0.61 | Menu animations can be turned off |
+| F15 | Controller-only workflow audit | Proposal | Partial | v0.61 | Controller spec since v0.39 |
+| F16 | Contrast mode and color-independent status | Proposal | Not started | v0.61 |  |
+| F17 | UI sounds and transitions | Proposal | Partial | v0.62 | Screen fade-in since v0.34 |
+| F18 | Lazy loading, thumbnail cache, large libraries | Proposal | Partial | v0.63 | Map thumbnails load lazily |
+
+## Release readiness, presentation and architecture
+
+| ID | Item | Source | Status | Target | Notes |
+| --- | --- | --- | --- | --- | --- |
+| R01 | Windows and macOS validation | Overview | Not started | v0.64 | Packaged, untested |
+| R02 | PlayStation and 8BitDo pads, PS glyphs, profile switching | Overview | Not started | v0.64 |  |
+| R03 | Bazzite desktop setup | Overview | Not started | v0.64 |  |
+| R04 | README controls table | Overview | Not started | v0.54 |  |
+| R05 | Install and recovery instructions | Proposal | Not started | v0.64 |  |
+| A01 | Wordmark and imagery | Review, Overview | Not started | v0.62 | Deferred by your choice at v0.30 |
+| A02 | Hidden game screens depend on internals | Overview | Partial | Ongoing | Shared input blocking since v0.39 |
+| A03 | IMGUI overlays use Theme tokens | Overview, Proposal | Not started | v0.50 |  |
+| A04 | Repo docs: vision, backlog, architecture, design system, regression | Proposal | Partial | Docs PR | controller-spec.md exists |
+| A05 | Convert every IMGUI overlay to uGUI | Proposal | Rejected | None | Rejected: reticles and markers stay IMGUI, see Architecture |
+| A06 | Unified settings, IMGUI Mod Settings retired | Review | Complete | v0.38 | Manually verified in game |
+| A07 | Controller interaction spec | Review | Complete | v0.39 | Manually verified in game |
+| A08 | On-screen keyboard | Review | Complete | v0.40 | Manually verified in game |
+| A09 | Map lists own their defaults | Review | Complete | v0.41 | Manually verified in game |
+| A10 | Pause menu with match info and confirms | Review | Complete | v0.42 | Manually verified in game |
+| A11 | Debug aids off by default | Overview | Complete | v0.43 | Manually verified in game |
+| A12 | Skin rescans only on change | Overview | Complete | v0.43 | Manually verified in game |
+| A13 | Settings registry | Review | Complete | v0.37 | Automated-test verified |
+| A14 | Unit tests for pure logic | Review | Complete | v0.36 to v0.43 | 411 checks |
+| A15 | Two settings UIs with different categories | Overview | Superseded | v0.38 | Superseded by the unified Settings screen |
+
+
+## Rules
+
+- Every release PR updates the rows it touches and adds a row for anything raised during the release.
+- A row becomes Rejected or Superseded only with a one-line reason and Nick's OK.
+- Each milestone review re-reads every Backlog row and either targets it or leaves it, saying so.
+- Status words: Complete, Partial, Not started, Infeasible, Rejected, Superseded. Verification labels for releases: Implemented, Built, Manually verified in game, Automated-test verified, Untested.

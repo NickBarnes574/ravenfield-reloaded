@@ -1,4 +1,4 @@
-// The controller interaction rules (docs/controller-spec.md) that are pure data: which keyboard key
+// The controller interaction rules (docs/CONTROLLER_UX_SPEC.md) that are pure data: which keyboard key
 // stands for each controller button on Reloaded screens, and the order footer prompts appear in.
 // Unity-free so tests/run.sh can check it; Kit and UiInput use it.
 using System;
