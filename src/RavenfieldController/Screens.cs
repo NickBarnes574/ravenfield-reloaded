@@ -10,7 +10,7 @@ using UnityEngine.UI;
 
 namespace RavenfieldController
 {
-    internal static class Screens
+    internal static partial class Screens
     {
         // ---------- saved state ----------
         class RtState { public RectTransform rt; public Vector2 aMin, aMax, pivot, pos, size; }
@@ -21,6 +21,13 @@ namespace RavenfieldController
         static readonly Dictionary<int, TextState> texts = new Dictionary<int, TextState>();
         static readonly Dictionary<int, GfxState> gfx = new Dictionary<int, GfxState>();
         static readonly Dictionary<int, SelState> sels = new Dictionary<int, SelState>();
+        class BehState { public Behaviour b; public bool enabled; }
+        class FitState { public AspectRatioFitter f; public AspectRatioFitter.AspectMode mode; public float ratio; }
+        static readonly Dictionary<int, BehState> behs = new Dictionary<int, BehState>();
+        static readonly Dictionary<int, FitState> fits = new Dictionary<int, FitState>();
+        static readonly List<Transform> scaled = new List<Transform>();
+        static void SaveBeh(Behaviour b) { int id = b.GetInstanceID(); if (!behs.ContainsKey(id)) behs[id] = new BehState { b = b, enabled = b.enabled }; }
+        static void SaveFit(AspectRatioFitter f) { int id = f.GetInstanceID(); if (!fits.ContainsKey(id)) fits[id] = new FitState { f = f, mode = f.aspectMode, ratio = f.aspectRatio }; }
         static readonly List<GameObject> created = new List<GameObject>();
         static readonly List<Component> added = new List<Component>();
         static VerticalLayoutGroup vlg; static bool vlgCW, vlgCH, vlgFW, vlgFH; static float vlgSpacing; static RectOffset vlgPad;
@@ -38,6 +45,10 @@ namespace RavenfieldController
             foreach (var st in rts.Values) if (st.rt != null) { st.rt.anchorMin = st.aMin; st.rt.anchorMax = st.aMax; st.rt.pivot = st.pivot; st.rt.anchoredPosition = st.pos; st.rt.sizeDelta = st.size; }
             foreach (var st in gfx.Values) if (st.g != null) { st.g.color = st.color; st.g.enabled = st.enabled; }
             foreach (var st in sels.Values) if (st.s != null) st.s.colors = st.colors;
+            foreach (var st in behs.Values) if (st.b != null) st.b.enabled = st.enabled;
+            foreach (var st in fits.Values) if (st.f != null) { st.f.aspectMode = st.mode; st.f.aspectRatio = st.ratio; }
+            foreach (var t in scaled) if (t != null) t.localScale = Vector3.one;
+            behs.Clear(); fits.Clear(); scaled.Clear(); DeployReset();
             if (vlg != null) { vlg.childControlWidth = vlgCW; vlg.childControlHeight = vlgCH; vlg.childForceExpandWidth = vlgFW; vlg.childForceExpandHeight = vlgFH; vlg.spacing = vlgSpacing; vlg.padding = vlgPad; }
             created.Clear(); added.Clear(); texts.Clear(); rts.Clear(); gfx.Clear(); sels.Clear();
             vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; loadoutCanvas = null; optionsBg = null;
@@ -274,7 +285,7 @@ namespace RavenfieldController
             if (LoadoutUi.instance == null) return;
             var cv = LoadoutUi.instance.GetComponent<Canvas>();
             if (cv == null || !cv.enabled || !cv.gameObject.activeInHierarchy) return;
-            if (loadoutCanvas == cv) { UpdateDeployGlyph(); UpdateHeader(); return; }
+            if (loadoutCanvas == cv) { UpdateDeployGlyph(); UpdateHeader(); DeployTick(); return; }
             loadoutCanvas = cv;
             header.Clear();
             var font = FontOf(cv);
@@ -283,7 +294,7 @@ namespace RavenfieldController
             var title = Make("RF Loadout Title", cv.transform);
             Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -48), new Vector2(700, 64));
             header.Add(title);
-            AddText(title, font, "LOADOUT", 52, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+            loadoutTitle = AddText(title, font, "LOADOUT", 52, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
             var bar = Make("RF Loadout Accent", cv.transform);
             Place(bar, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(66, -118), new Vector2(64, 5));
             header.Add(bar);
@@ -291,7 +302,7 @@ namespace RavenfieldController
             var sub = Make("RF Loadout Sub", cv.transform);
             Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -134), new Vector2(900, 30));
             header.Add(sub);
-            AddText(sub, font, "Pick your weapons, choose a spawn point on the map, then deploy.", 20, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+            loadoutSub = AddText(sub, font, "Pick your weapons, choose a spawn point on the map, then deploy.", 20, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
 
             // Slot captions in place of the dim slot numbers.
             foreach (var slot in Slots)
@@ -329,6 +340,7 @@ namespace RavenfieldController
                 deployGlyph = raw;
                 UpdateDeployGlyph();
             }
+            if (deployLayout == null || deployLayout.Value) DeployBuild(cv, font);
         }
 
         // The header belongs to the loadout screen only: hide it while a weapon picker covers it.
@@ -349,6 +361,7 @@ namespace RavenfieldController
             foreach (var go in header) if (go != null && go.activeSelf == pickerOpen) go.SetActive(!pickerOpen);
         }
 
+        static Text loadoutTitle, loadoutSub;
         static RawImage deployGlyph;
         static void UpdateDeployGlyph()
         {

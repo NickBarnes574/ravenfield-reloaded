@@ -39,6 +39,7 @@ namespace RavenfieldController
             hints = c.Bind("Interface", "MenuButtonPrompts", true, "Show controller button prompts along the bottom of the game's menus.");
             rebuilt = c.Bind("Interface", "RebuiltScreens", true, "Use the redesigned pause menu, loadout and deploy screens (needs Modern Menus). Off keeps the game's layout with the modern look.");
             rebuilt.SettingChanged += (s, e) => { if (!rebuilt.Value) Screens.RestoreAll(); };
+            Screens.BindDeploy(c);
         }
 
         // ---------- generated sprites ----------
@@ -61,7 +62,7 @@ namespace RavenfieldController
             round.name = "rf_round";
             return round;
         }
-        static Sprite Knob()
+        public static Sprite Knob()
         {
             if (knob != null) return knob;
             const int n = 64;

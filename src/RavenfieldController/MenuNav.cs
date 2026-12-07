@@ -102,6 +102,12 @@ namespace RavenfieldController
             if (pad.Pressed(Btn.RB)) SwitchTab(1);
             if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
 
+            if (Screens.DeployActive)
+            {
+                GameObject jump = pad.Pressed(Btn.X) ? Screens.DeployLoadoutFocus() : pad.Pressed(Btn.Y) ? Screens.DeploySpawnFocus() : null;
+                if (jump != null) { SetFocus(jump); ScrollIntoView(jump); }
+            }
+
             if (pad.Pressed(Btn.A) && focus != null)
             {
                 if (valueField) editing = true;
@@ -618,6 +624,11 @@ namespace RavenfieldController
                 if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
                 if (!paused && primaryLabel != null) items.Add(new KeyValuePair<string, string>("Start", primaryLabel));
                 if (paused && !options) items.Add(new KeyValuePair<string, string>("View", "Mod settings"));
+                if (Screens.DeployActive)
+                {
+                    items.Add(new KeyValuePair<string, string>("X", "Loadout"));
+                    items.Add(new KeyValuePair<string, string>("Y", "Spawn points"));
+                }
                 items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
             }
             SettingsUi.HintBar(items);

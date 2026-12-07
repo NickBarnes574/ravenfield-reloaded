@@ -1,0 +1,325 @@
+// Rebuilt deploy screen (part of Screens): the map in the centre with lettered spawn markers, a
+// spawn point list on the right (team, front line, contested, vehicles waiting), the loadout as a
+// compact column on the left, and a DEPLOY bar that names the chosen spawn. Uses the game's own
+// objects and calls (MinimapUi.SelectSpawnPoint, the slot buttons, the Deploy button).
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx.Configuration;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace RavenfieldController
+{
+    internal static partial class Screens
+    {
+        internal static ConfigEntry<bool> deployLayout;
+
+        public static void BindDeploy(ConfigFile c)
+        {
+            deployLayout = c.Bind("Interface", "DeployMapLayout", true, "Deploy screen with a big map, lettered spawn points and a spawn list (needs Rebuilt Screens). Off keeps the game's layout.");
+            deployLayout.SettingChanged += (s, e) => RestoreAll();
+        }
+
+        class SpawnRow { public SpawnPoint sp; public Button btn; public Image bg, badge; public Text letter, name, info; }
+        static readonly List<SpawnRow> rows = new List<SpawnRow>();
+        static readonly Dictionary<SpawnPoint, string> letters = new Dictionary<SpawnPoint, string>();
+        static readonly Dictionary<SpawnPoint, Text> markerLetters = new Dictionary<SpawnPoint, Text>();
+        static Dictionary<SpawnPoint, Button> rowsFor;
+        static GameObject listPanel;
+        static RectTransform listContent;
+        static Image ring;
+        static Text deployTarget;
+        static Font deployFont;
+        static bool deployBuilt;
+        static float deployRefreshAt;
+        static List<RectTransform> slotOrder = new List<RectTransform>();
+
+        static void DeployReset()
+        {
+            rows.Clear(); letters.Clear(); markerLetters.Clear();
+            rowsFor = null; listPanel = null; listContent = null; ring = null; deployTarget = null;
+            deployBuilt = false; slotOrder.Clear();
+        }
+
+        static Sprite ringSprite;
+        static Sprite Ring()
+        {
+            if (ringSprite != null) return ringSprite;
+            const int n = 64; float c = (n - 1) / 2f;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
+                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(3.2f - Mathf.Abs(d - 27f))));
+                }
+            t.Apply();
+            ringSprite = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
+            return ringSprite;
+        }
+
+        static void Stretch(RectTransform rt, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax)
+        {
+            rt.anchorMin = aMin; rt.anchorMax = aMax; rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.offsetMin = offMin; rt.offsetMax = offMax;
+        }
+
+        static void DeployBuild(Canvas cv, Font font)
+        {
+            var lo = LoadoutUi.instance;
+            if (lo == null || lo.overrideLoadout != null || lo.overrideMinimap != null || MinimapUi.instance == null) return;
+            if (lo.loadoutParent == null || lo.minimapParent == null || lo.loadoutContainer == null) return;
+            deployFont = font;
+            deployBuilt = true;
+
+            if (loadoutTitle != null) loadoutTitle.text = "DEPLOY";
+            if (loadoutSub != null) loadoutSub.text = "Choose a spawn point, check your loadout, then deploy.";
+
+            // Left: loadout column.
+            SaveRt(lo.loadoutParent);
+            Stretch(lo.loadoutParent, new Vector2(0, 0), new Vector2(0.27f, 1), Vector2.zero, Vector2.zero);
+            SaveRt(lo.loadoutContainer);
+            var lfit = lo.loadoutContainer.GetComponent<AspectRatioFitter>();
+            if (lfit != null) { SaveBeh(lfit); lfit.enabled = false; }
+            Stretch(lo.loadoutContainer, Vector2.zero, Vector2.one, new Vector2(48, 150), new Vector2(-12, -180));
+            slotOrder = new[] { lo.primaryButton, lo.secondaryButton, lo.gear1Button, lo.gear2Button, lo.gear3Button, lo.largeGear2Button }
+                .Where(r => r != null && r.gameObject.activeSelf).ToList();
+            int n = slotOrder.Count;
+            for (int i = 0; i < n; i++)
+            {
+                var slot = slotOrder[i];
+                SaveRt(slot);
+                Stretch(slot, new Vector2(0, 1f - (i + 1f) / n), new Vector2(1, 1f - (float)i / n), new Vector2(0, 6), new Vector2(0, -6));
+                var img = slot.Find("Image") as RectTransform;
+                if (img != null)
+                {
+                    SaveRt(img);
+                    Stretch(img, new Vector2(0.4f, 0.1f), new Vector2(0.97f, 0.9f), Vector2.zero, Vector2.zero);
+                    var im = img.GetComponent<Image>(); if (im != null) im.preserveAspect = true;
+                }
+                var txt = slot.Find("Text") as RectTransform;
+                var t = txt != null ? txt.GetComponent<Text>() : null;
+                if (t != null)
+                {
+                    SaveRt(txt); SaveText(t);
+                    Stretch(txt, new Vector2(0, 0), new Vector2(0.42f, 0.55f), new Vector2(16, 8), new Vector2(0, 0));
+                    t.alignment = TextAnchor.LowerLeft; t.resizeTextForBestFit = false; t.fontSize = 22;
+                    t.horizontalOverflow = HorizontalWrapMode.Wrap;
+                }
+            }
+
+            // Centre: the map, as big as fits.
+            SaveRt(lo.minimapParent);
+            Stretch(lo.minimapParent, new Vector2(0.27f, 0), new Vector2(0.71f, 1), new Vector2(24, 200), new Vector2(-24, -150));
+            foreach (Transform ch in lo.minimapParent)
+            {
+                var f = ch.GetComponent<AspectRatioFitter>();
+                if (f == null) continue;
+                SaveFit(f); f.aspectMode = AspectRatioFitter.AspectMode.FitInParent; f.aspectRatio = 1f;
+            }
+
+            // Right: spawn list.
+            listPanel = Make("RF Spawn List", lo.minimapParent.parent);
+            var lrt = (RectTransform)listPanel.transform;
+            Stretch(lrt, new Vector2(0.71f, 0), new Vector2(1, 1), new Vector2(12, 150), new Vector2(-48, -180));
+            AddImage(listPanel, new Color(Skin.Panel.r, Skin.Panel.g, Skin.Panel.b, 0.9f), true);
+            var head = Make("Header", listPanel.transform, false);
+            Place(head, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(0, -14), new Vector2(-40, 30));
+            AddText(head, font, "SPAWN POINTS", 20, FontStyle.Bold, new Color(1, 1, 1, 0.85f), TextAnchor.UpperLeft);
+            var vp = Make("Viewport", listPanel.transform, false);
+            var vrt = (RectTransform)vp.transform;
+            Stretch(vrt, Vector2.zero, Vector2.one, new Vector2(12, 12), new Vector2(-12, -54));
+            vp.AddComponent<RectMask2D>();
+            var vimg = vp.AddComponent<Image>(); vimg.color = new Color(0, 0, 0, 0.001f); // catches the scroll wheel
+            var content = Make("Content", vp.transform, false);
+            listContent = (RectTransform)content.transform;
+            listContent.anchorMin = new Vector2(0, 1); listContent.anchorMax = new Vector2(1, 1); listContent.pivot = new Vector2(0.5f, 1);
+            listContent.anchoredPosition = Vector2.zero; listContent.sizeDelta = Vector2.zero;
+            var vl = content.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 8; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var sr = listPanel.AddComponent<ScrollRect>();
+            sr.viewport = vrt; sr.content = listContent; sr.horizontal = false; sr.vertical = true;
+            sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 30f;
+
+            // Deploy bar: which spawn you'll deploy at.
+            var deploy = lo.deployButton != null ? lo.deployButton.transform : null;
+            if (deploy != null)
+            {
+                var dt = Make("RF Deploy Target", deploy);
+                Stretch((RectTransform)dt.transform, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(-22, 0));
+                deployTarget = AddText(dt, font, "", 18, FontStyle.Bold, new Color(0.07f, 0.07f, 0.08f, 0.85f), TextAnchor.MiddleRight);
+            }
+            deployRefreshAt = 0f;
+            DeployTick();
+        }
+
+        static void DeployTick()
+        {
+            if (!deployBuilt || MinimapUi.instance == null || LoadoutUi.instance == null) return;
+            var lo = LoadoutUi.instance;
+            // Hidden while a weapon picker is up (the game hides the map then).
+            bool mapShown = lo.minimapContainer == null || lo.minimapContainer.localScale.x > 0.5f;
+            if (listPanel != null && listPanel.activeSelf != (mapShown && !pickerOpen)) listPanel.SetActive(mapShown && !pickerOpen);
+
+            var dict = MinimapUi.instance.minimapSpawnPointButton;
+            if (dict == null) return;
+            if (rowsFor != dict || rows.Count != dict.Count) BuildRows(dict);
+            if (Time.unscaledTime < deployRefreshAt) { UpdateSelection(dict); return; }
+            deployRefreshAt = Time.unscaledTime + 0.25f;
+
+            int team = GameManager.PlayerTeam();
+            bool canPick = MinimapUi.instance.playerCanSelectSpawnPoint;
+            foreach (var r in rows)
+            {
+                if (r.sp == null) continue;
+                bool active = r.sp.isActiveAndEnabled;
+                if (r.btn.gameObject.activeSelf != active) r.btn.gameObject.SetActive(active);
+                Color tc = ColorScheme.TeamColor(r.sp.owner);
+                r.badge.color = tc;
+                r.btn.interactable = canPick && r.sp.owner == team;
+                r.info.text = Info(r.sp, team);
+            }
+            UpdateSelection(dict);
+        }
+
+        static void UpdateSelection(Dictionary<SpawnPoint, Button> dict)
+        {
+            var sel = Target();
+            foreach (var r in rows)
+            {
+                bool on = r.sp == sel;
+                r.bg.color = on ? new Color(Skin.Accent.r, Skin.Accent.g, Skin.Accent.b, 0.30f) : new Color(1, 1, 1, r.btn.interactable ? 0.06f : 0.025f);
+                r.name.color = on ? Skin.Accent : (r.btn.interactable ? Color.white : new Color(1, 1, 1, 0.45f));
+            }
+            if (ring != null)
+            {
+                if (sel != null && dict.TryGetValue(sel, out var b) && b != null && b.gameObject.activeInHierarchy)
+                {
+                    if (ring.transform.parent != b.transform) { ring.transform.SetParent(b.transform, false); ring.transform.SetAsFirstSibling(); }
+                    if (!ring.gameObject.activeSelf) ring.gameObject.SetActive(true);
+                    float pulse = 1f + 0.08f * Mathf.Sin(Time.unscaledTime * 5f);
+                    ring.transform.localScale = new Vector3(pulse, pulse, 1);
+                }
+                else if (ring.gameObject.activeSelf) ring.gameObject.SetActive(false);
+            }
+            if (deployTarget != null)
+                deployTarget.text = sel != null && letters.TryGetValue(sel, out var l) ? l + "  ·  " + sel.shortName.ToUpperInvariant() : "";
+        }
+
+        // The spawn point the player will deploy at: the chosen one, else the game's default (a front-line point of ours).
+        static SpawnPoint Target()
+        {
+            var mm = MinimapUi.instance;
+            if (mm.selectedSpawnPoint != null && mm.selectedSpawnPoint.owner == GameManager.PlayerTeam()) return mm.selectedSpawnPoint;
+            if (ActorManager.instance == null || ActorManager.instance.spawnPoints == null) return null;
+            foreach (var sp in ActorManager.instance.spawnPoints)
+                if (sp != null && sp.owner == GameManager.PlayerTeam() && sp.IsFrontLine()) return sp;
+            return null;
+        }
+
+        static string Info(SpawnPoint sp, int team)
+        {
+            string owner = "Neutral";
+            try
+            {
+                if (sp.owner >= 0) owner = GameManager.instance.gameInfo.team[sp.owner].teamName;
+                if (string.IsNullOrEmpty(owner)) owner = sp.owner == 0 ? "Eagle" : "Raven";
+            }
+            catch { owner = sp.owner == 0 ? "Eagle" : sp.owner == 1 ? "Raven" : "Neutral"; }
+            var parts = new List<string> { sp.owner == team ? owner + " (yours)" : owner };
+            if (sp is CapturePoint cp && cp.isContested) parts.Add("CONTESTED");
+            else if (sp.owner == team && sp.IsFrontLine()) parts.Add("Front line");
+            int vehicles = 0;
+            if (sp.vehicleSpawners != null)
+                foreach (var vs in sp.vehicleSpawners)
+                    if (vs != null && vs.lastSpawnedVehicle != null && !vs.lastSpawnedVehicle.dead && !vs.lastSpawnedVehicleHasBeenUsed) vehicles++;
+            if (vehicles > 0) parts.Add(vehicles == 1 ? "1 vehicle" : vehicles + " vehicles");
+            return string.Join("  ·  ", parts);
+        }
+
+        static void BuildRows(Dictionary<SpawnPoint, Button> dict)
+        {
+            rowsFor = dict;
+            foreach (var r in rows) if (r.btn != null) Object.Destroy(r.btn.gameObject);
+            rows.Clear(); letters.Clear(); markerLetters.Clear();
+            if (listContent == null) return;
+
+            // Letters left to right across the map (ties: top first).
+            var cam = MinimapCameraPositions(dict);
+            var ordered = dict.Keys.Where(k => k != null).OrderBy(k => cam[k].x).ThenByDescending(k => cam[k].y).ToList();
+            for (int i = 0; i < ordered.Count; i++) letters[ordered[i]] = i < 26 ? ((char)('A' + i)).ToString() : (i + 1).ToString();
+
+            foreach (var sp in ordered)
+            {
+                var go = Make("RF Spawn " + letters[sp], listContent, false);
+                var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = 62;
+                var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = new Color(1, 1, 1, 0.06f);
+                var btn = go.AddComponent<Button>(); btn.targetGraphic = bg;
+                var cb = btn.colors; cb.normalColor = Color.white; cb.highlightedColor = new Color(1.25f, 1.25f, 1.25f, 1f); cb.disabledColor = Color.white; cb.colorMultiplier = 1.5f; btn.colors = cb;
+                var target = sp;
+                btn.onClick.AddListener(() => { if (MinimapUi.instance != null && MinimapUi.instance.playerCanSelectSpawnPoint && target.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(target); });
+
+                var badgeGo = Make("Badge", go.transform, false);
+                Place(badgeGo, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(40, 40));
+                var badge = AddImage(badgeGo, ColorScheme.TeamColor(sp.owner), false); badge.sprite = Skin.Knob();
+                var letterGo = Make("Letter", badgeGo.transform, false);
+                Stretch((RectTransform)letterGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                var letter = AddText(letterGo, deployFont, letters[sp], 22, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                letter.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.6f);
+
+                var nameGo = Make("Name", go.transform, false);
+                Stretch((RectTransform)nameGo.transform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(66, 0), new Vector2(-10, -6));
+                var name = AddText(nameGo, deployFont, sp.shortName.ToUpperInvariant(), 20, FontStyle.Bold, Color.white, TextAnchor.LowerLeft);
+                var infoGo = Make("Info", go.transform, false);
+                Stretch((RectTransform)infoGo.transform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(66, 6), new Vector2(-10, 0));
+                var info = AddText(infoGo, deployFont, "", 15, FontStyle.Normal, new Color(0.75f, 0.77f, 0.8f), TextAnchor.UpperLeft);
+                rows.Add(new SpawnRow { sp = sp, btn = btn, bg = bg, badge = badge, letter = letter, name = name, info = info });
+
+                // Letter on the map marker too, slightly bigger marker.
+                var mb = dict[sp];
+                if (mb != null)
+                {
+                    mb.transform.localScale = new Vector3(1.4f, 1.4f, 1f);
+                    if (!scaled.Contains(mb.transform)) scaled.Add(mb.transform);
+                    var ml = Make("RF Letter", mb.transform);
+                    Place(ml, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 17), new Vector2(30, 20));
+                    var mt = AddText(ml, deployFont, letters[sp], 14, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                    ml.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
+                    markerLetters[sp] = mt;
+                }
+            }
+
+            // Pulsing accent ring on the selected marker.
+            var rg = new GameObject("RF Ring", typeof(RectTransform));
+            created.Add(rg);
+            ring = rg.AddComponent<Image>(); ring.sprite = Ring(); ring.color = Skin.Accent; ring.raycastTarget = false;
+            ((RectTransform)rg.transform).sizeDelta = new Vector2(40, 40);
+            rg.SetActive(false);
+        }
+
+        static Dictionary<SpawnPoint, Vector2> MinimapCameraPositions(Dictionary<SpawnPoint, Button> dict)
+        {
+            var d = new Dictionary<SpawnPoint, Vector2>();
+            foreach (var kv in dict)
+            {
+                if (kv.Key == null) continue;
+                var rt = kv.Value != null ? kv.Value.transform as RectTransform : null;
+                d[kv.Key] = rt != null ? rt.anchorMin : new Vector2(kv.Key.transform.position.x, kv.Key.transform.position.z);
+            }
+            return d;
+        }
+
+        // Controller shortcuts on the deploy screen (X = loadout, Y = spawn list).
+        public static GameObject DeployLoadoutFocus() => deployBuilt && slotOrder.Count > 0 && slotOrder[0] != null ? slotOrder[0].gameObject : null;
+        public static GameObject DeploySpawnFocus()
+        {
+            if (!deployBuilt) return null;
+            var sel = MinimapUi.instance != null ? Target() : null;
+            foreach (var r in rows) if (r.sp == sel && r.btn.interactable) return r.btn.gameObject;
+            foreach (var r in rows) if (r.btn != null && r.btn.interactable && r.btn.gameObject.activeInHierarchy) return r.btn.gameObject;
+            return null;
+        }
+        public static bool DeployActive => deployBuilt && listPanel != null && listPanel.activeInHierarchy;
+    }
+}
