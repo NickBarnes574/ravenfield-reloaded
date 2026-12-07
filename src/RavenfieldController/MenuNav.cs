@@ -651,8 +651,24 @@ namespace RavenfieldController
                 var g = new Rect(r.xMin - 4, Screen.height - r.yMax - 4, r.width + 8, r.height + 8);
                 Color c = editing ? new Color(0.3f, 0.85f, 0.4f) : new Color(1f, 0.65f, 0.15f);
                 float rad = Mathf.Min(12f, g.height / 2f);
-                GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, new Color(c.r, c.g, c.b, 0.16f), 0, rad);
-                GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, 3f, rad);
+                // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
+                // draw over the header or footer.
+                Rect clip = new Rect(0, 0, Screen.width, Screen.height);
+                for (var t = focus.transform.parent; t != null; t = t.parent)
+                {
+                    if (t.GetComponent<RectMask2D>() == null && t.GetComponent<Mask>() == null) continue;
+                    Rect m = ScreenRect(t.gameObject);
+                    var gm = new Rect(m.xMin - 4, Screen.height - m.yMax - 4, m.width + 8, m.height + 8);
+                    clip = Rect.MinMaxRect(Mathf.Max(clip.xMin, gm.xMin), Mathf.Max(clip.yMin, gm.yMin), Mathf.Min(clip.xMax, gm.xMax), Mathf.Min(clip.yMax, gm.yMax));
+                }
+                if (clip.width > 0 && clip.height > 0)
+                {
+                    GUI.BeginClip(clip);
+                    g.position -= clip.position;
+                    GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, new Color(c.r, c.g, c.b, 0.16f), 0, rad);
+                    GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, 3f, rad);
+                    GUI.EndClip();
+                }
             }
             DrawHintBar();
         }

@@ -250,6 +250,7 @@ namespace RavenfieldController
             return go;
         }
 
+        int lastRow;
         SettingDef DefOf(GameObject go) { int i = rows.IndexOf(go); return i >= 0 ? defs[i] : null; }
 
         void BindRow(GameObject go, SettingDef d)
@@ -504,6 +505,13 @@ namespace RavenfieldController
             var def = DefOf(focus);
             if (def != null && pad.Pressed(Btn.X) && def.Reset != null) { def.Reset(); rows.Refresh(); Toast.Show(def.Label + " reset"); }
             if (focus == mapCard && pad.Pressed(Btn.RStick)) { ToggleFavorite(CurrentMap); RefreshMap(); }
+            // Y hops between the map side and the settings list, so left/right on a value row never
+            // has to double as "go to the map".
+            if (pad.Pressed(Btn.Y))
+            {
+                if (def != null) { lastRow = rows.IndexOf(focus); MenuNav.RequestFocus(mapCard); }
+                else rows.Focus(Mathf.Clamp(lastRow, 0, defs.Count - 1));
+            }
             if (pad.Pressed(Btn.Back))
                 ActionMenu.Show("Match", new List<KeyValuePair<string, Action>>
                 {
@@ -525,6 +533,7 @@ namespace RavenfieldController
                 if (def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset"));
             }
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
+            p.Add(new KeyValuePair<string, string>("Y", def != null ? "Map" : "Settings"));
             p.Add(new KeyValuePair<string, string>("View", "More"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Map Lists"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
