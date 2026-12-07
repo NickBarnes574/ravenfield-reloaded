@@ -149,6 +149,22 @@ namespace RavenfieldController
         static VictoryUi seenVictory;
 
         public static bool Running => running != null;
+
+        // For the pause menu: the running list, where it is, and what comes next (null = last map).
+        public static bool RunInfo(out string name, out int index, out int count, out string nextMap, out string nextMode)
+        {
+            name = nextMap = nextMode = null; index = count = 0;
+            if (running == null) return false;
+            name = running.Name; index = runIndex; count = running.Entries.Count;
+            var n = PeekNext();
+            if (n != null)
+            {
+                nextMap = Lookup.MapName(n.Map);
+                var m = Lookup.Scripted(n.Map) ? null : Effective(running, n).Mode;
+                nextMode = Lookup.Scripted(n.Map) ? "map's own mode" : m ?? (GameManager.GetDefaultGameMode() != null ? GameManager.GetDefaultGameMode().name : null);
+            }
+            return true;
+        }
         public static string Status() => running != null ? "MAP LIST " + (runIndex + 1) + "/" + running.Entries.Count : "";
 
         public static MatchSettings Effective(MapList l, MapListEntry e) => l.Effective(e);

@@ -144,9 +144,14 @@ namespace RavenfieldController
             s.UpdatePrompts();
         }
 
+        // The frame a screen last closed: the Esc that closed it must not also close the game menu under it.
+        public static int LastClosedFrame = -10;
+        public static bool JustClosed => Time.frameCount - LastClosedFrame <= 1;
+
         public static void Pop(KitScreen s)
         {
             int i = stack.IndexOf(s);
+            if (i >= 0) LastClosedFrame = Time.frameCount;
             if (i < 0) { if (s.Root != null) s.Root.SetActive(false); return; }
             // Close it and anything opened from it.
             for (int j = stack.Count - 1; j >= i; j--)

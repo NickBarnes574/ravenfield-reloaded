@@ -85,9 +85,10 @@ namespace RavenfieldController
         [HarmonyPrefix]
         static bool MainMenuUpdate() => !UiInput.BlocksGameMenus;
 
-        // Settings opened from the pause menu: Esc / Start close Settings, not the pause menu under it.
+        // A Reloaded screen over the pause menu (Settings, a confirmation): Esc / Start close that screen,
+        // not the pause menu under it.
         [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Hide))]
         [HarmonyPrefix]
-        static bool KeepPauseUnderSettings() => !SettingsTab.BlocksPauseClose;
+        static bool KeepPauseUnderScreens() => PauseConfirmPatches.Running || !(Kit.AnyOpen || Kit.JustClosed || SettingsTab.BlocksPauseClose);
     }
 }
