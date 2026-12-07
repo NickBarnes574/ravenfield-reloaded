@@ -35,8 +35,10 @@ All colors below are sRGB HEX. Opaque unless explicitly stated. The first surfac
 | Background | `#161A1E` | Full-screen menus, deploy, solid backdrops |
 | Surface | `#21242C` | Details panels, modal body, map frame |
 | Interactive | `#2E343D` | Standard cards, settings rows, available locations |
-| InteractiveSelected | `#393E4A` | Selected/focused/raised neutral surface |
+| InteractiveSelected | `#393E4A` | Focused/hovered/raised neutral surface (despite the name: focus, not confirmed selection) |
 | InteractiveDisabled | `#232830` | Unavailable locations and disabled rows |
+| SelectedSurface | `#243D30` | Confirmed selection fill (muted green): chosen spawn, equipped item, active skin, applied preset |
+| SelectedOutline | `#4BDA80` | Confirmed selection outline and checkmark (same value as Success, separate meaning) |
 | Thumbnail | `#464E59` | Neutral equipment image backing, placeholder |
 | Divider | `#343B45` | Separators, subtle panel borders |
 | TextPrimary | `#F2F3F5` | Titles, names, main values |
@@ -105,9 +107,24 @@ Use separate layout rules for full-screen menus and HUD. Maintain aspect ratio o
 ### 6.1 Buttons and cards
 
 - Primary: Accent fill, OnAccent text; one dominant primary action per context. Secondary: InteractiveSelected fill, TextPrimary. Ghost: transparent or Surface with readable label. Danger: neutral surface with Danger label/icon or explicit confirmation action, not every destructive shortcut bright red.
-- Default interactive card: Interactive. Hover: neutral InteractiveSelected. Focus: InteractiveSelected plus thin Accent outline. Selected: persistent checkmark, small accent indicator or selected label; do not confuse selected with focused. Disabled: InteractiveDisabled, no focus for non-actionable items unless focus is necessary to explain restriction. Pressed: subtle darker or lighter neutral change; no bouncy scaling.
-- Equipped/in use: small check or explicit label in Success. Warning: label and icon, not amber fill over the whole card. Missing content: explicit reason, not a blank thumbnail.
+- Default interactive card: Interactive. Hover: neutral InteractiveSelected. Focus and selection are independent states (see 6.1.1). Disabled: InteractiveDisabled, no focus for non-actionable items unless focus is necessary to explain restriction. Pressed: subtle darker or lighter neutral change; no bouncy scaling.
+- Equipped/in use: the Selected state below (check + optional label). Warning: label and icon, not amber fill over the whole card. Missing content: explicit reason, not a blank thumbnail.
 - For a focused amber primary button, use a contrasting inner/outer ring or offset outline that remains visible against the fill.
+
+### 6.1.1 Focus and selection states (owner decision, 2026-12-07)
+
+Focus = where the controller/keyboard highlight is now. Selection = a confirmed choice (A / click). They are independent and can coexist on the same item.
+
+| State | Fill | Outline | Indicator | Text |
+|---|---|---|---|---|
+| Default | Interactive `#2E343D` | none | none | TextPrimary |
+| Focused | InteractiveSelected `#393E4A` | Accent `#FFAA2F`, focusOutline (3) | none | TextPrimary |
+| Selected | SelectedSurface `#243D30` | SelectedOutline `#4BDA80`, selectedOutline (2) | green checkmark (checkIndicator 20) | TextPrimary (off-white kept) |
+| Focused + selected | SelectedSurface `#243D30` | Accent focus ring (replaces the green outline) | green checkmark | TextPrimary |
+
+- Use it for confirmed choices only: chosen deployment point, equipped weapons in a picker, active skin, chosen vehicle, applied loadout preset, the current option in a choice list. A slot showing what is equipped (deploy loadout cards) is not a selection and stays Default.
+- Battlefield markers keep their team ownership fill. The confirmed deployment point gets a small green check badge; navigation focus is an Accent outer ring.
+- No bright green fills, glows or animation. Green is only the muted fill, a thin outline and the check.
 
 ### 6.2 Tabs, settings, lists and dialogs
 
@@ -167,9 +184,9 @@ Retain Home / Play / Content / Settings shell; direct routes reuse existing scre
 
 ### 8.2 Deployment — initial reference implementation
 
-Three columns: approximately 25% loadout, 48% battlefield, 27% locations, excluding gutters. At 1080p use roughly 48–56 px inset and 24 px gaps. Title and match subtitle top left, mode tabs where implemented, compact match status top right. Full-screen Background with no gradients. Loadout cards: thumbnail backing, small slot label above bold weapon name, large gear occupancy stated explicitly, grenade/binocular side-by-side, presets anchored near bottom of left column. Actual map imagery remains central and aspect-correct. Map legend and objective markers share team tokens; marker letters dark on default colors; selected ring amber with ownership fill retained. Do not draw a generic grid over the actual map just because the wireframe uses a placeholder.
+Three columns: approximately 25% loadout, 48% battlefield, 27% locations, excluding gutters. At 1080p use roughly 48–56 px inset and 24 px gaps. Title and match subtitle top left, mode tabs where implemented, compact match status top right. Full-screen Background with no gradients. Loadout cards: thumbnail backing, small slot label above bold weapon name, large gear occupancy stated explicitly, grenade/binocular side-by-side, presets anchored near bottom of left column. Actual map imagery remains central and aspect-correct. Map legend and objective markers share team tokens; marker letters dark on default colors; ownership fill retained, green check badge on the confirmed point, Accent ring for focus. Do not draw a generic grid over the actual map just because the wireframe uses a placeholder.
 
-Location rows show `B · Farm` (actual name), neutral background, short contextual pills. Selected row uses InteractiveSelected plus amber border; unavailable rows use InteractiveDisabled and muted names, with readable reason. Selected-location panel immediately follows the list (use a bounded scroll region if long), not anchored far away. Distinguish selected spawn from controller focus: both may be visible in different columns; use a thinner persistent selected ring/check versus active focus outline as needed. Show real vehicles and status only. Bottom-right primary action is compact `[Menu glyph] DEPLOY AT B`, not the full location name. Preserve voluntary respawn confirmation and game-specific restrictions. Footer uses actual control mapping. Deployment/Battle Plan tabs reuse standard tab pattern and retain functionality.
+Location rows show `B · Farm` (actual name), neutral background, short contextual pills. Selected row uses the Selected state (SelectedSurface, green outline, check) and focus the Accent ring (6.1.1); unavailable rows use InteractiveDisabled and muted names, with readable reason. Selected-location panel immediately follows the list (use a bounded scroll region if long), not anchored far away. Distinguish selected spawn from controller focus per 6.1.1: both may be visible at once. Show real vehicles and status only. Bottom-right primary action is compact `[Menu glyph] DEPLOY AT B`, not the full location name. Preserve voluntary respawn confirmation and game-specific restrictions. Footer uses actual control mapping. Deployment/Battle Plan tabs reuse standard tab pattern and retain functionality.
 
 ### 8.3 Loadout presets and equipment pickers
 

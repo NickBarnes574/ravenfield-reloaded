@@ -476,10 +476,11 @@ namespace RavenfieldController
                 bool fav = favSet.Contains(e.name);
                 Txt(stt, fav ? "★" : "☆", 22, FontStyle.Normal, fav ? Theme.Accent : Theme.TextDisabled, TextAnchor.MiddleCenter);
             }
+            // Equipped = the Selected state (spec 6.1.1: green fill, outline, check), left of the favorite star.
+            Selection.Mark(go, isEquipped, Theme.Interactive, Selection.TopRight, new Vector2(-44, -10));
             if (isEquipped)
             {
-                // Equipped = an explicit label in Success (spec 6.1), in place of the pack name. No border or
-                // fill, so it never competes with the controller focus outline.
+                // Plus an explicit label in place of the pack name.
                 var tag = Child("EquippedTag", go.transform);
                 Fill(tag, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(12, -26), new Vector2(0, -6));
                 Txt(tag, "EQUIPPED", 12, FontStyle.Bold, Theme.Success, TextAnchor.UpperLeft);

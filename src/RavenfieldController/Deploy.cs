@@ -29,7 +29,7 @@ namespace RavenfieldController
         class Chip { public GameObject go; public Image bg; public Text text; }
         class SpawnRow
         {
-            public SpawnPoint sp; public Button btn; public Image bg; public Outline outline; public Text name;
+            public SpawnPoint sp; public Button btn; public Image bg; public Text name;
             public List<Chip> chips = new List<Chip>();
             public Transform marker; public Image knob, contest; public Text markerNote; public SpawnFacts facts;
             public Image pillDot; public RectTransform chipRow;
@@ -38,7 +38,7 @@ namespace RavenfieldController
         static readonly Dictionary<SpawnPoint, string> letters = new Dictionary<SpawnPoint, string>();
         static Dictionary<SpawnPoint, Button> rowsFor;
         static GameObject listPanel, selPanel, mapPanel, pill;
-        static RectTransform listContent, pillDots, selChips, spawnCap, listBox;
+        static RectTransform listContent, pillDots, selChips, selChips2, spawnCap, listBox;
         static LayoutElement listLE, selLE;
         static Image ring;
         static Font deployFont;
@@ -51,7 +51,8 @@ namespace RavenfieldController
         static float colAspect = -1f;
         static Text pillLeft, pillRight, pillTime, selName, selStatus, selVehCap, zoomText, deployLbl;
         static RawImage zoomLT, zoomRT;
-        static readonly List<Chip> selChipList = new List<Chip>();
+        static readonly List<Chip> selChipList = new List<Chip>(), selChipList2 = new List<Chip>();
+        static readonly List<KeyValuePair<string, bool>> vehChips2 = new List<KeyValuePair<string, bool>>();
         static Button deployBtn;
         static GameObject deployKey;
         static Text deployKeyText;
@@ -157,31 +158,15 @@ namespace RavenfieldController
             ZoomReset();
             if (hiddenModeCanvas != null) { hiddenModeCanvas.enabled = true; hiddenModeCanvas = null; }
             rows.Clear(); letters.Clear();
-            rowsFor = null; listPanel = selPanel = mapPanel = pill = null; listContent = pillDots = selChips = spawnCap = listBox = null; ring = null;
+            rowsFor = null; listPanel = selPanel = mapPanel = pill = null; listContent = pillDots = selChips = selChips2 = spawnCap = listBox = null; ring = null;
             listLE = selLE = null; selectedNote = null;
             deployBuilt = false; slotOrder.Clear(); allSlots.Clear(); slotLayoutKey = "";
             loadoutCol = mapCol = loadoutCap = mapCap = null; colAspect = -1f;
             pillLeft = pillRight = pillTime = selName = selStatus = selVehCap = zoomText = deployLbl = null;
-            zoomLT = zoomRT = null; selChipList.Clear();
+            zoomLT = zoomRT = null; selChipList.Clear(); selChipList2.Clear();
             deployBtn = null; deployKey = null; deployKeyText = null; deployKeyBg = null; deployPromptFor = -1; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
         }
 
-        static Sprite ringSprite;
-        static Sprite Ring()
-        {
-            if (ringSprite != null) return ringSprite;
-            const int n = 64; float c = (n - 1) / 2f;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear };
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float d = Mathf.Sqrt((x - c) * (x - c) + (y - c) * (y - c));
-                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(3.2f - Mathf.Abs(d - 27f))));
-                }
-            t.Apply();
-            ringSprite = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
-            return ringSprite;
-        }
 
         static void Stretch(RectTransform rt, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax)
         {
@@ -229,6 +214,16 @@ namespace RavenfieldController
                 if (pillOn) pool[i].bg.color = pillColor.Value;
                 if (pool[i].bg.enabled != pillOn) pool[i].bg.enabled = pillOn;
             }
+        }
+
+        // Width of a one-line label in canvas units (the deploy font, normal style).
+        static float TextWidth(Font f, int size, string s)
+        {
+            if (f == null || string.IsNullOrEmpty(s)) return 0f;
+            f.RequestCharactersInTexture(s, size, FontStyle.Normal);
+            float w = 0f;
+            foreach (char ch in s) if (f.GetCharacterInfo(ch, out CharacterInfo ci, size, FontStyle.Normal)) w += ci.advance;
+            return w;
         }
 
         static Image Dot(Transform parent, float size, Color c)
@@ -423,6 +418,9 @@ namespace RavenfieldController
             selVehCap.text = "VEHICLES WAITING";
             selChips = Row(selPanel.transform, "Vehicles", TextAnchor.MiddleLeft, 6);
             Stretch(selChips, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -162), new Vector2(-18, -130));
+            // Second line for long vehicle lists (they wrap instead of running past the panel).
+            selChips2 = Row(selPanel.transform, "Vehicles2", TextAnchor.MiddleLeft, 6);
+            Stretch(selChips2, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -200), new Vector2(-18, -168));
 
             // Deploy button, bottom right, sized to its label: [Menu glyph] DEPLOY AT B. (LoadoutUi.deployButton is
             // the DEPLOYMENT tab; the real button is "Deploy Button".) The game's own label is hidden for ours.
@@ -697,9 +695,10 @@ namespace RavenfieldController
             {
                 bool on = r.sp == sel;
                 bool can = r.btn.interactable;
-                Color bg = on || (r.sp == foc && can) ? Tac.CardSelected : can ? Tac.Card : Tac.CardUnavailable;
-                if (r.bg.color != bg) r.bg.color = bg;
-                if (r.outline.enabled != on) r.outline.enabled = on;
+                // Selected (the point you'd deploy at): green fill, outline and check (spec 6.1.1). Focused only:
+                // InteractiveSelected. Both: green fill + check, MenuNav's Accent ring.
+                Color off = r.sp == foc && can ? Tac.CardSelected : can ? Tac.Card : Tac.CardUnavailable;
+                Selection.Mark(r.btn.gameObject, on, off, new Vector2(0, 0.5f), new Vector2(14, 0));   // check before the letter
                 Color nc = can || on ? Tac.Text : Tac.TextDisabled;
                 if (r.name.color != nc) r.name.color = nc;
                 if (on) foreach (var c in r.chips) if (c.bg.enabled) c.bg.color = Tac.Thumb;
@@ -716,7 +715,7 @@ namespace RavenfieldController
             {
                 if (sel != null && dict.TryGetValue(sel, out var b) && b != null && b.gameObject.activeInHierarchy)
                 {
-                    if (ring.transform.parent != b.transform) { ring.transform.SetParent(b.transform, false); ring.transform.SetAsFirstSibling(); }
+                    if (ring.transform.parent != b.transform) { ring.transform.SetParent(b.transform, false); ring.transform.SetAsLastSibling(); }
                     if (!ring.gameObject.activeSelf) ring.gameObject.SetActive(true);
                 }
                 else if (ring.gameObject.activeSelf) ring.gameObject.SetActive(false);
@@ -746,8 +745,16 @@ namespace RavenfieldController
             }
             bool anyVeh = vehChips.Count > 0;
             if (selVehCap.gameObject.activeSelf != anyVeh) selVehCap.gameObject.SetActive(anyVeh);
-            SetChips(selChipList, selChips, vehChips, TS.SmallStatus - 1, Tac.Card);
-            if (selLE != null) selLE.preferredHeight = anyVeh ? 178f : 112f;
+            // Wrap: chip width = text + its 10 + 10 padding; anything past the first line goes on the second.
+            int csz = TS.SmallStatus - 1;
+            var widths = vehChips.Select(v => TextWidth(deployFont, csz, v.Key) + 20f).ToList();
+            var lines = SpawnModel.ChipLines(widths, selChips.rect.width, 6f);
+            vehChips2.Clear();
+            for (int i = vehChips.Count - 1; i >= 0; i--)
+                if (lines[i] > 0) { if (lines[i] == 1) vehChips2.Insert(0, vehChips[i]); vehChips.RemoveAt(i); }
+            SetChips(selChipList, selChips, vehChips, csz, Tac.Card);
+            SetChips(selChipList2, selChips2, vehChips2, csz, Tac.Card);
+            if (selLE != null) selLE.preferredHeight = !anyVeh ? 112f : vehChips2.Count > 0 ? 216f : 178f;
         }
 
         // The spawn point the player will deploy at: the chosen one, else the game's default (a front-line point of ours).
@@ -788,7 +795,6 @@ namespace RavenfieldController
                 var go = Make("RF Spawn " + letters[sp], listContent, false);
                 var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = Tokens.Metrics.SettingsRowHeight;   // spec: deployment rows 58 to 64
                 var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = Tac.Card;
-                var outline = go.AddComponent<Outline>(); outline.effectColor = Tac.Accent; outline.effectDistance = new Vector2(1.5f, -1.5f); outline.enabled = false;
                 var btn = go.AddComponent<Button>(); btn.targetGraphic = bg;
                 var cb = btn.colors;
                 cb.normalColor = Color.white; cb.selectedColor = Color.white; cb.highlightedColor = Color.white;   // hover/focus = InteractiveSelected, set each tick
@@ -797,12 +803,13 @@ namespace RavenfieldController
                 btn.onClick.AddListener(() => { if (MinimapUi.instance != null && MinimapUi.instance.playerCanSelectSpawnPoint && target.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(target); });
 
                 var nameGo = Make("Name", go.transform, false);
-                Stretch((RectTransform)nameGo.transform, new Vector2(0, 0), new Vector2(0.62f, 1), new Vector2(16, 0), new Vector2(0, 0));
+                // Names start after the check's place (14 + check + 10) so they don't move when a row is selected.
+                Stretch((RectTransform)nameGo.transform, new Vector2(0, 0), new Vector2(0.62f, 1), new Vector2(24 + Tokens.Metrics.CheckIndicator, 0), new Vector2(0, 0));
                 var name = AddText(nameGo, deployFont, "<b>" + letters[sp] + "</b>  ·  " + SpawnModel.TitleCase(sp.shortName), TS.Body, FontStyle.Normal, Tac.Text, TextAnchor.MiddleLeft);
                 name.supportRichText = true; name.horizontalOverflow = HorizontalWrapMode.Wrap; name.verticalOverflow = VerticalWrapMode.Truncate;
                 var chipRow = Row(go.transform, "Chips", TextAnchor.MiddleRight, 6);
                 Stretch(chipRow, new Vector2(0.38f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-12, 0));
-                var row = new SpawnRow { sp = sp, btn = btn, bg = bg, outline = outline, name = name, chipRow = chipRow };
+                var row = new SpawnRow { sp = sp, btn = btn, bg = bg, name = name, chipRow = chipRow };
                 rows.Add(row);
 
                 // Match status pill: one marker per point, in letter order.
@@ -832,11 +839,18 @@ namespace RavenfieldController
                 }
             }
 
-            // Orange outer ring on the selected marker (it keeps its ownership colour).
-            var rg = new GameObject("RF Ring", typeof(RectTransform));
+            // Confirmed deployment point on the map (spec 6.1.1): the marker keeps its ownership colour and gets a
+            // small green check badge at its top right. Focus is MenuNav's Accent ring around the marker.
+            var rg = new GameObject("RF Selected Badge", typeof(RectTransform));
             created.Add(rg);
-            ring = rg.AddComponent<Image>(); ring.sprite = Ring(); ring.color = Tac.Accent; ring.raycastTarget = false;
-            ((RectTransform)rg.transform).sizeDelta = new Vector2(Tokens.Metrics.MapMarkerDiameter + 12, Tokens.Metrics.MapMarkerDiameter + 12);
+            ring = rg.AddComponent<Image>(); ring.sprite = Skin.Knob(); ring.color = Theme.Surface; ring.raycastTarget = false;
+            float bd = Tokens.Metrics.CheckIndicator + 4, off = Tokens.Metrics.MapMarkerDiameter / 2f - 4f;
+            var brt = (RectTransform)rg.transform;
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 0.5f); brt.sizeDelta = new Vector2(bd, bd); brt.anchoredPosition = new Vector2(off, off);
+            var ck = new GameObject("Check", typeof(RectTransform));
+            ck.transform.SetParent(rg.transform, false);
+            ((RectTransform)ck.transform).sizeDelta = new Vector2(bd - 6, bd - 6);
+            var cki = ck.AddComponent<Image>(); cki.sprite = Skin.Check(); cki.color = Theme.SelectedOutline; cki.raycastTarget = false;
             rg.SetActive(false);
         }
 

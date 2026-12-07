@@ -94,6 +94,12 @@ static class SpawnTests
         rows = SpawnModel.SlotLayout(new[] { S, H });
         Near(1f, rows[1].X1, "a lone half cell takes the full width");
 
+        // Chip wrapping (selected-location vehicles).
+        var cl = SpawnModel.ChipLines(new float[] { 60, 150, 80, 50, 130 }, 300, 6);
+        Eq("0,0,1,1,1", string.Join(",", cl), "chips wrap onto a second line");
+        Eq("0,1", string.Join(",", SpawnModel.ChipLines(new float[] { 400, 400 }, 300, 6)), "oversized chips get their own line");
+        Eq("0,0", string.Join(",", SpawnModel.ChipLines(new float[] { 100, 100 }, 0, 6)), "unknown width keeps one line");
+
         // Zoom.
         Eq(1.5f, SpawnModel.ZoomStep(1f, 1), "zoom in");
         Eq(3f, SpawnModel.ZoomStep(3f, 1), "zoom in at max");

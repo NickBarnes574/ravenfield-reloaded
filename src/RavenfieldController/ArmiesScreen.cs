@@ -125,7 +125,8 @@ namespace RavenfieldController
             go.transform.Find("Sub").GetComponent<Text>().text = (m.IsOfficial() ? "Official" : m.GetModTitle()) + (cfg ? "  ·  has settings" : "");
             go.transform.Find("Pill").GetComponent<Image>().color = on ? Kit.Grab : Theme.Thumbnail;
             go.transform.Find("Pill/State").GetComponent<Text>().text = on ? "ON" : "OFF";
-            go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
+            // Active mutator = selected; the check sits left of the ON/OFF pill.
+            Selection.Mark(go, on, Kit.Card, new Vector2(1, 0.5f), new Vector2(-152, 0));
         }
 
         void Toggle(MutatorEntryData m)

@@ -22,8 +22,16 @@ The authoritative spec is [UI_DESIGN_SYSTEM.md](../UI_DESIGN_SYSTEM.md) with tok
 
 ## Focus and selection
 
-- MenuNav draws the focus outline only (accent, 3 px). The focused component shows its own InteractiveSelected
-  fill (Selectable highlighted/selected colors). No tinted focus fill (it read as brown).
+- MenuNav draws the focus outline only (accent, 3 px) right outside the visible card, with the card's corner
+  radius + 3 (`MenuNav.FocusRect`: Skin.Round corner 14, Knob = disc, other sliced sprites use their border).
+  The focused component shows its own InteractiveSelected fill (Selectable highlighted/selected colors).
+- Confirmed selection (v0.48.2, spec 6.1.1): `Selection.Mark(card, on, offFill[, anchor, pos])` sets the
+  SelectedSurface fill and adds a 2 px SelectedOutline ring (`Kit.RingSprite`) and a 20 px check (`Skin.Check`).
+  `SelectionMark` hides the green ring while the card has MenuNav focus, so focused + selected = green fill + check
+  + Accent ring. Used by: deploy rows (check before the letter), deploy map (check badge on the marker),
+  weapon picker equipped card, team editor skin / enabled weapons / enabled vehicles, active mutators, picked maps.
+- Not selections (stay neutral + stripe/underline): tabs, the current category in Settings, the open map list and
+  vehicle slot in master/detail screens, deploy loadout slots (they show what is equipped, not a choice).
 - Kit buttons: Primary = Accent fill + OnAccent text; Danger = neutral Interactive fill + Danger text; Ghost = no fill.
 
 ## Components (since v0.47)

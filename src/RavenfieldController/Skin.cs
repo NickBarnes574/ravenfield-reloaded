@@ -81,7 +81,7 @@ namespace RavenfieldController
             knob.name = "rf_knob";
             return knob;
         }
-        static Sprite Check()
+        public static Sprite Check()
         {
             if (check != null) return check;
             const int n = 64;

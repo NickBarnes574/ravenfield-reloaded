@@ -119,3 +119,10 @@ New releases add their own section here.
 - [ ] v0.48.1: moving the highlight over spawn rows or markers does not change the selected-location panel; pressing A on a point does.
 - [ ] v0.48.1: the focus ring hugs cards and buttons on every menu (no gap, same corner rounding); map markers get a round ring.
 - [ ] v0.48.1: keyboard mode shows the Enter keycap before "DEPLOY AT B" without overlap.
+- [ ] v0.48.2: deploy: the chosen point's row is muted green with a green outline and check; moving focus onto it swaps the green outline for the orange ring, keeps the green fill and check.
+- [ ] v0.48.2: deploy map: chosen marker keeps its team color plus a small green check badge; focused marker gets an orange ring.
+- [ ] v0.48.2: long vehicle lists in the selected-location panel wrap onto a second line.
+- [ ] v0.48.2: weapon picker: equipped card green + check (left of the star) + EQUIPPED label.
+- [ ] v0.48.2: team editor: chosen skin, enabled weapons and vehicles are green with checks; mutators screen: active mutators green with a check left of ON.
+- [ ] v0.48.2: map list map picker: picked maps green with a check.
+- [ ] v0.48.2: gallery (F9) CONTROLS: Selected / Focused + selected / Equipped previews; live card 2 starts selected, A toggles.

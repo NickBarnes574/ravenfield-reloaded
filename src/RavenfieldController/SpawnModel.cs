@@ -208,6 +208,22 @@ namespace RavenfieldController
 
         // ---------- zoom ----------
 
+        // Wraps chips onto lines: the line index for each chip, given their widths, the width available and the
+        // gap between chips. A chip wider than a whole line gets a line of its own.
+        public static int[] ChipLines(IList<float> widths, float avail, float gap)
+        {
+            var line = new int[widths.Count];
+            int l = 0; float x = 0f;
+            for (int i = 0; i < widths.Count; i++)
+            {
+                float need = x > 0f ? x + gap + widths[i] : widths[i];
+                if (x > 0f && avail > 0f && need > avail) { l++; x = widths[i]; }
+                else x = need;
+                line[i] = l;
+            }
+            return line;
+        }
+
         public static readonly float[] ZoomLevels = { 1f, 1.5f, 2f, 3f };
 
         public static float ZoomStep(float z, int dir)

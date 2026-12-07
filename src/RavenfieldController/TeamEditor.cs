@@ -249,10 +249,6 @@ namespace RavenfieldController
                 if (tex != null) raw.texture = tex; else { raw.color = Theme.Thumbnail; skinQueue.Enqueue(new KeyValuePair<RawImage, ActorSkin>(raw, s)); }
                 var t = Kit.Label(go.transform, s == null ? "DEFAULT" : s.name.ToUpperInvariant(), 18, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
                 t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 11; t.resizeTextMaxSize = 18;
-                var check = Kit.Child("Check", go.transform);
-                Kit.Fill(check, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-54, -54), new Vector2(-10, -10));
-                Kit.Img(check, Kit.Accent, true);
-                Kit.Label(check.transform, "✓", 26, FontStyle.Bold, Kit.Dark, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 skinCards[go] = s;
             }
             RefreshSkins();
@@ -298,8 +294,7 @@ namespace RavenfieldController
             foreach (var kv in skinCards)
             {
                 bool on = Cur.skin == kv.Value;
-                kv.Key.transform.Find("Check").gameObject.SetActive(on);
-                kv.Key.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
+                Selection.Mark(kv.Key, on, Kit.Card);   // the team's skin: confirmed selection (spec 6.1.1)
             }
         }
 
@@ -415,7 +410,7 @@ namespace RavenfieldController
             var t = pill.Find("T").GetComponent<Text>();
             t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Kit.Dark : Kit.Muted;
             go.transform.Find("Image").GetComponent<Image>().color = on ? Theme.White() : Theme.White(0.3f);
-            go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
+            Selection.Mark(go, on, Kit.Card);   // enabled for the team = selected
         }
 
         void RefreshWeapon(WeaponManager.WeaponEntry w)
@@ -567,7 +562,7 @@ namespace RavenfieldController
             t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Kit.Dark : Kit.Muted;
             var raw = go.transform.Find("Pic").GetComponent<RawImage>();
             if (raw.texture != null) raw.color = on ? Theme.White() : Theme.White(0.35f);
-            go.GetComponent<Image>().color = on ? Kit.CardOn : Kit.Card;
+            Selection.Mark(go, on, Kit.Card);   // enabled for the slot = selected
         }
 
         void RefreshVehicles()

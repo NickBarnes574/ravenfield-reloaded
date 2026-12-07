@@ -11,7 +11,7 @@ replaces it once Nick approves v0.48.
 | Card gap | 8 | 8 | Matches |
 | Loadout cards | 80 to 86 high | 84 (large gear 120, grenade/binoculars 72 side by side) | Matches; large and half slots intentional (spec allows taller large gear) |
 | Deployment rows | 58 to 64 | 60 | Matches |
-| Map markers | 40 to 44 | 42, dark letter, amber selected ring | Matches |
+| Map markers | 40 to 44 | 42, dark letter, ownership fill; green check badge on the selected point, Accent ring on focus (v0.48.2) | Matches |
 | Contested | Warning, no pulse | static Warning ring + "Contested" note | Matches |
 | Primary action | 64 to 68 high, compact | 66, "[Menu] DEPLOY AT B" / "[Enter] ..." | Matches |
 | Respawn while alive | Neutral surface + Danger label | InteractiveSelected fill, red RESPAWN label, confirm dialog kept | Matches |
@@ -20,7 +20,8 @@ replaces it once Nick approves v0.48.
 | Loadout presets | Anchored near the bottom of the left column | Not yet | Outstanding: saved loadouts are v0.50 |
 | Footer | A Select, X Loadout, Y Spawn points, View Presets, B Back | Same minus View Presets | Outstanding: arrives with presets (v0.50) |
 | Map art | Placeholder grid in wireframe | Real minimap | Intentional (spec: keep actual map imagery) |
-| Focus vs selection | Distinct | Selected row: InteractiveSelected + 1.5 px amber border; focus: 3 px outline | Matches |
+| Focus vs selection | Distinct (spec 6.1.1) | Selected row: SelectedSurface + 2 px green outline + check; focus: 3 px Accent ring; both: green + check + Accent ring (v0.48.2) | Matches |
 | Match status pill | Compact, top right | 62 high, scores 22 bold, markers 32, time 20 (v0.48.1, Nick asked for it a little larger) | Intentional |
 | Selected-location panel | Shows the selected spawn | Always the deploy target; moving focus no longer changes it (v0.48.1) | Matches |
 | Focus ring | Thin accent outline on the component | 3 px ring right outside the card edge, corner radius = card radius + 3 (v0.48.1, all menus) | Matches |
+| Vehicle chips | Real vehicles | Wrap onto a second line when they don't fit (v0.48.2) | Matches |
