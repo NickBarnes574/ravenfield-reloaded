@@ -717,15 +717,19 @@ namespace RavenfieldController
                     ImguiKit.HintBar(items);
                     return;
                 }
+                if (Screens.DeployActive && !paused)
+                {
+                    // Deploy footer (wireframe): left-aligned under the loadout; Start is on the deploy button itself.
+                    items.Add(new KeyValuePair<string, string>("X", "Loadout"));
+                    items.Add(new KeyValuePair<string, string>("Y", "Spawn points"));
+                    if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Battle plan"));
+                    var b = items[1]; items.RemoveAt(1); items.Add(b);   // B last, as on the wireframe
+                    ImguiKit.HintBar(items, Screens.FooterLeft, 48f);
+                    return;
+                }
                 if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
                 if (!paused && primaryLabel != null) items.Add(new KeyValuePair<string, string>("Start", primaryLabel));
                 if (paused && !options) items.Add(new KeyValuePair<string, string>("View", "Settings"));
-                if (Screens.DeployActive)
-                {
-                    items.Add(new KeyValuePair<string, string>("X", "Loadout"));
-                    items.Add(new KeyValuePair<string, string>("Y", "Spawn points"));
-                    items.Add(new KeyValuePair<string, string>("LT RT", "Zoom"));
-                }
                 items.Add(new KeyValuePair<string, string>("RS", "Scroll"));
             }
             ImguiKit.HintBar(items);

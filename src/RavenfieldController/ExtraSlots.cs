@@ -281,7 +281,7 @@ namespace RavenfieldController
         }
 
         static readonly SlotButton[] buttons = new SlotButton[2];
-        class SlotButton { public Kind kind; public Image image; public Text name; }
+        class SlotButton { public Kind kind; public Image image; public Text name, caption; }
 
         static RectTransform MakeButton(RectTransform template, Kind k, System.Collections.Generic.List<GameObject> created)
         {
@@ -302,9 +302,21 @@ namespace RavenfieldController
             var cap = go.transform.Find("RF Caption");
             var capText = cap != null ? cap.GetComponentInChildren<Text>() : null;
             if (capText != null) capText.text = Title(k) + "   " + (k == Kind.Grenade ? "6" : "7");
-            var sb = new SlotButton { kind = k, image = go.transform.Find("Image")?.GetComponent<Image>(), name = go.transform.Find("Text")?.GetComponent<Text>() };
+            var sb = new SlotButton { kind = k, caption = capText, image = go.transform.Find("Image")?.GetComponent<Image>(), name = go.transform.Find("Text")?.GetComponent<Text>() };
             buttons[k == Kind.Grenade ? 0 : 1] = sb;
             return (RectTransform)go.transform;
+        }
+
+        // How many grenades the weapon carries (loaded + spare), from its prefab.
+        static int GrenadeCount(WeaponManager.WeaponEntry e)
+        {
+            try
+            {
+                var w = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
+                if (w == null || w.configuration == null) return 1;
+                return Mathf.Max(1, w.configuration.ammo + Mathf.Max(0, w.configuration.spareAmmo));
+            }
+            catch { return 1; }
         }
 
         public static void UpdateButtons()
@@ -321,8 +333,15 @@ namespace RavenfieldController
                 }
                 if (sb.name != null)
                 {
-                    string t = e != null ? e.name.ToUpperInvariant() : "NOTHING";
+                    string t = e != null ? SpawnModel.WithCount(e.name, sb.kind == Kind.Grenade ? GrenadeCount(e) : 1) : "Nothing";
                     if (sb.name.text != t) sb.name.text = t;
+                }
+                if (sb.caption != null)
+                {
+                    // Caption names the quick-use shortcut: RB / G for grenades, D-pad down / B for binoculars.
+                    string key = sb.kind == Kind.Grenade ? (UiInput.UsingPad ? "RB" : grenadeKey.Value.ToString()) : (UiInput.UsingPad ? "D-PAD DOWN" : binocKey.Value.ToString());
+                    string c = Title(sb.kind) + "  ·  " + key.ToUpperInvariant();
+                    if (sb.caption.text != c) sb.caption.text = c;
                 }
             }
         }

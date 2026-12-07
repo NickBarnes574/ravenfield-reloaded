@@ -20,6 +20,27 @@ Source of truth for colors is `src/RavenfieldController/Theme.cs`. Menu componen
 
 Planned in v0.44 to v0.48: a type scale, spacing steps, status tokens (good, warning, critical), team colors, one shared icon set, UI scale and safe area.
 
+## In-match tokens (Theme.Tactical)
+
+In-match screens use a flatter, more muted palette from Nick's v0.44 wireframe spec. The deploy screen uses it first; the HUD, tactical map and match screens will follow. Menu screens keep the palette above.
+
+| Token | Hex | Use |
+| --- | --- | --- |
+| Screen | #161A1E | Flat screen background |
+| Panel | #21242C | Map panel, selected-location panel, match status |
+| Card | #2E343D | Loadout cards, available deployment points |
+| CardUnavailable | #232830 | Deployment points you can't use |
+| CardSelected | #393E4A | Selected point (thin #FFAA2F outline), hover |
+| Thumb | #464E59 | Weapon thumbnail boxes |
+| Text / TextSecondary / TextDisabled | #F2F3F5 / #A1A8B3 / #686E78 | |
+| Eagle / Raven / Neutral | #5B9AF5 / #E45454 / #A1A8B3 | Objective markers. Custom team colors are shown as chosen. |
+| Accent | #FFAA2F | Deploy button, selected ring |
+| OnColor | #171A1F | Letters on markers, text on the accent button |
+
+Objective marker: a flat disc in the owner color with a dark letter. The selected marker gets an orange outer ring and keeps its owner color. The same marker is used on the map and in the match status pill.
+
+Controller glyphs: gray face buttons (no colored letters) from the same Arks pack, for Xbox and PlayStation.
+
 ## Rules
 
 - Orange outline = controller focus; green = equipped or OK. They are never interchangeable.

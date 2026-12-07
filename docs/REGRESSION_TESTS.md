@@ -63,11 +63,14 @@ For each slot: open the picker, check which card is focused and marked EQUIPPED,
 - [ ] Spawn rows: owner dot, "A · Name", chips (Front line, N vehicles, Contested in orange, owner for other teams); enemy points dimmed and not selectable
 - [ ] Map markers are team-colored dots with the letter inside; contested ones have a pulsing orange ring; the chosen one has the accent ring; legend bottom right
 - [ ] Selected panel shows the highlighted point (row or marker) or, with nothing highlighted, the deploy point: name, status, vehicles by type
-- [ ] Deploy button bottom right reads DEPLOY AT B · NAME and spawns there (pad A/Start and mouse)
+- [ ] Deploy button bottom right, sized to its label: [Menu glyph] DEPLOY AT B; spawns there (pad Start/A and mouse)
 - [ ] While alive (open the loadout screen in a match): button reads RESPAWN in red, no target text; pressing it asks "Respawn now?", Keep playing does nothing, Respawn kills and shows deploy
 - [ ] Zoom: RT/LT, E/Q and the mouse wheel over the map step 1x, 1.5x, 2x, 3x; the view follows the highlighted point and never shows past the map edge; markers stay the same size
 - [ ] After deploying, the in-game minimap corner is normal size (no leftover zoom), and so is the strategy map
 - [ ] 16:9, 16:10 and 21:9 windows: columns don't overlap and the map stays square
+- [ ] Footer (pad): A Select, X Loadout, Y Spawn points, LB RB Battle plan, B Back, left-aligned at the bottom, level with the deploy button
+- [ ] Colors match the wireframe palette (docs/UI_DESIGN_SYSTEM.md, In-match tokens); other screens unchanged
+- [ ] Face-button glyphs are gray (no green A / red B) everywhere, Xbox and PlayStation
 - [ ] All v0.36 loadout checks above still pass
 
 New releases add their own section here.

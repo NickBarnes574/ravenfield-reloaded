@@ -48,7 +48,9 @@ namespace RavenfieldController
         }
 
         // A rounded bar of button prompts centred at the bottom of the screen (used by the game menus).
-        internal static void HintBar(List<KeyValuePair<string, string>> items)
+        // leftAt >= 0: a footer row starting at that x (reference pixels, 1080 high), no backing pill,
+        // centred `fromBottom` px above the bottom edge (the deploy screen's footer).
+        internal static void HintBar(List<KeyValuePair<string, string>> items, float leftAt = -1f, float fromBottom = 40f)
         {
             Styles();
             float scale = Screen.height / 1080f;
@@ -62,9 +64,9 @@ namespace RavenfieldController
                 total += 4 + small.CalcSize(new GUIContent(it.Value)).x + 26;
             }
             total += 30 - 26;
-            var bar = new Rect((w - total) / 2f, h - 62, total, 44);
+            var bar = leftAt >= 0f ? new Rect(leftAt - 15, h - fromBottom - 22, total, 44) : new Rect((w - total) / 2f, h - 62, total, 44);
             var bg = Theme.Background;
-            Round(bar, new Color(bg.r, bg.g, bg.b, 0.88f), 22);
+            if (leftAt < 0f) Round(bar, new Color(bg.r, bg.g, bg.b, 0.88f), 22);
             float x = bar.x + 15;
             foreach (var it in items) x = Hint(x, bar.y + 10, it.Key, it.Value, Theme.Accent);
             GUI.matrix = old;

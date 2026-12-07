@@ -64,6 +64,9 @@ namespace RavenfieldController
             { "AttackHelicopter", "Attack helicopter" }, { "AttackPlane", "Attack plane" }, { "Rhib", "RHIB" },
             { "AttackBoat", "Attack boat" }, { "BomberPlane", "Bomber" }, { "TransportHelicopter", "Transport helicopter" }, { "Apc", "APC" },
         };
+        // "Frag ×3": a grenade slot shows how many you carry.
+        public static string WithCount(string name, int count) => count > 1 ? name + " ×" + count : name;
+
         public static string Kind(string spawnType) => spawnType != null && kinds.TryGetValue(spawnType, out var k) ? k : (spawnType ?? "Vehicle");
 
         // "2 Tanks", "1 Jeep": grouped by type, most first, then in the order they were listed.
@@ -87,7 +90,7 @@ namespace RavenfieldController
             var c = new List<KeyValuePair<string, bool>>();
             if (f.Contested) c.Add(new KeyValuePair<string, bool>("Contested", true));
             if (f.Owner != f.PlayerTeam) { if (!f.Contested) c.Add(new KeyValuePair<string, bool>(OwnerName(f), false)); return c; }
-            if (f.FrontLine && !f.Contested) c.Add(new KeyValuePair<string, bool>("Front line", false));
+            if (!f.Contested) c.Add(new KeyValuePair<string, bool>(f.FrontLine ? "Front line" : "Safe", false));
             int n = f.Vehicles.Count;
             if (n > 0) c.Add(new KeyValuePair<string, bool>(n == 1 ? "1 vehicle" : n + " vehicles", false));
             return c;
@@ -137,12 +140,11 @@ namespace RavenfieldController
 
         // ---------- deploy bar ----------
 
-        // The button label: RESPAWN while alive (it kills you first), else DEPLOY AT <letter> · <name>.
-        public static string Label(string letter, string name, bool alive)
+        // The button label: RESPAWN while alive (it kills you first), else DEPLOY AT <letter>.
+        public static string Label(string letter, bool alive)
         {
             if (alive) return "RESPAWN";
-            if (string.IsNullOrEmpty(letter)) return "DEPLOY";
-            return "DEPLOY AT " + letter + (string.IsNullOrEmpty(name) ? "" : "  ·  " + name.ToUpperInvariant());
+            return string.IsNullOrEmpty(letter) ? "DEPLOY" : "DEPLOY AT " + letter;
         }
 
         // Score pill sides: "EAGLE 312" ... "288 RAVEN"; the number is left out when the mode has none.
@@ -151,13 +153,15 @@ namespace RavenfieldController
 
         // ---------- layout ----------
 
-        // Left (loadout) and right (spawn list) column edges as fractions of the screen width.
-        // Wide screens give the extra width to the map; narrow ones keep the side columns readable.
+        // Column edges as fractions of the screen width: 25% loadout, 48% map, 27% deployment points of the
+        // content width (the screen less a side margin, in reference pixels on a 1080-high canvas).
+        public const float Margin = 48f, LeftShare = 0.25f, MapShare = 0.48f;
         public static void Columns(float aspect, out float left, out float right)
         {
-            if (aspect >= 2.1f) { left = 0.21f; right = 0.78f; }        // 21:9 and wider
-            else if (aspect >= 1.7f) { left = 0.27f; right = 0.71f; }  // 16:9
-            else { left = 0.30f; right = 0.68f; }                      // 16:10, 4:3
+            float w = 1080f * (aspect > 0.1f ? aspect : 16f / 9f);
+            float m = Margin / w, content = 1f - 2f * m;
+            left = m + LeftShare * content;
+            right = m + (LeftShare + MapShare) * content;
         }
 
         public enum Slot { Normal, Large, Half }
@@ -165,7 +169,7 @@ namespace RavenfieldController
 
         // Loadout column, top to bottom: normal rows, a taller large-gear row (it takes gear 4 and 5), and
         // half-width cells (grenade, binoculars) paired side by side.
-        public const float RowH = 84f, LargeH = 116f, Gap = 10f;
+        public const float RowH = 84f, LargeH = 120f, HalfH = 72f, Gap = 9f;
         public static List<SlotRect> SlotLayout(IList<Slot> slots)
         {
             var r = new List<SlotRect>();
@@ -175,9 +179,9 @@ namespace RavenfieldController
                 if (slots[i] == Slot.Half)
                 {
                     bool pair = i + 1 < slots.Count && slots[i + 1] == Slot.Half;
-                    r.Add(new SlotRect { X0 = 0f, X1 = pair ? 0.5f : 1f, Top = top, Height = RowH });
-                    if (pair) { r.Add(new SlotRect { X0 = 0.5f, X1 = 1f, Top = top, Height = RowH }); i++; }
-                    top += RowH + Gap;
+                    r.Add(new SlotRect { X0 = 0f, X1 = pair ? 0.5f : 1f, Top = top, Height = HalfH });
+                    if (pair) { r.Add(new SlotRect { X0 = 0.5f, X1 = 1f, Top = top, Height = HalfH }); i++; }
+                    top += HalfH + Gap;
                     continue;
                 }
                 float h = slots[i] == Slot.Large ? LargeH : RowH;

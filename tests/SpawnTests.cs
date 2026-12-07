@@ -12,7 +12,7 @@ static class SpawnTests
         run++;
         if (!Equals(want, got)) { failed++; Console.WriteLine("FAIL " + what + ": want " + want + ", got " + got); }
     }
-    static void Near(float want, float got, string what) => Eq(true, Math.Abs(want - got) < 1e-4f, what + " (" + got + ")");
+    static void Near(float want, float got, string what) => Eq(true, Math.Abs(want - got) < 1e-4f * Math.Max(1f, Math.Abs(want)), what + " (" + got + ")");
 
     public static int Run()
     {
@@ -55,7 +55,7 @@ static class SpawnTests
         // Row chips and panel status.
         Func<SpawnFacts, string> chips = x => string.Join(",", SpawnModel.RowChips(x).Select(c => c.Key + (c.Value ? "!" : "")));
         Eq("Front line,2 vehicles", chips(new SpawnFacts { Owner = 0, PlayerTeam = 0, FrontLine = true, Vehicles = { "Jeep", "Tank" } }), "own front line chips");
-        Eq("", chips(new SpawnFacts { Owner = 0, PlayerTeam = 0 }), "quiet rear base has no chips");
+        Eq("Safe", chips(new SpawnFacts { Owner = 0, PlayerTeam = 0 }), "rear base is safe");
         Eq("Contested!", chips(new SpawnFacts { Owner = 0, PlayerTeam = 0, Contested = true, FrontLine = true }), "contested replaces front line");
         Eq("Raven", chips(new SpawnFacts { Owner = 1, PlayerTeam = 0, Vehicles = { "Tank" } }), "enemy shows owner only");
         Eq("Contested!", chips(new SpawnFacts { Owner = -1, PlayerTeam = 0, Contested = true }), "contested neutral");
@@ -64,21 +64,25 @@ static class SpawnTests
         Eq("2 Tanks|1 Jeep", string.Join("|", SpawnModel.VehicleGroups(new[] { "Tank", "Jeep", "Tank" })), "vehicle chips");
 
         // Deploy button and score pill.
-        Eq("DEPLOY AT B  ·  FARM", SpawnModel.Label("B", "Farm", false), "deploy label");
-        Eq("RESPAWN", SpawnModel.Label("B", "Farm", true), "respawn while alive");
-        Eq("DEPLOY", SpawnModel.Label(null, null, false), "no spawn yet");
+        Eq("DEPLOY AT B", SpawnModel.Label("B", false), "deploy label");
+        Eq("RESPAWN", SpawnModel.Label("B", true), "respawn while alive");
+        Eq("DEPLOY", SpawnModel.Label(null, false), "no spawn yet");
+        Eq("Frag ×3", SpawnModel.WithCount("Frag", 3), "grenade count");
+        Eq("Smoke", SpawnModel.WithCount("Smoke", 1), "single grenade has no count");
         var pill = new PauseFacts { Short = new[] { "312", "288" } };
         Eq("EAGLE  312", SpawnModel.PillLeft(pill), "pill left");
         Eq("288  RAVEN", SpawnModel.PillRight(pill), "pill right");
         Eq("RAVEN", SpawnModel.PillRight(new PauseFacts()), "pill without score");
 
         // Layout.
-        SpawnModel.Columns(16f / 9f, out float a, out float b); Eq("0.27,0.71", a + "," + b, "16:9 columns");
-        SpawnModel.Columns(21f / 9f, out a, out b); Eq(true, b - a > 0.5f, "21:9 map gets more width");
-        SpawnModel.Columns(16f / 10f, out a, out b); Eq(true, a >= 0.27f && b <= 0.71f, "16:10 side columns at least as wide");
+        SpawnModel.Columns(16f / 9f, out float a, out float b);
+        Near(48f + 0.25f * 1824f, a * 1920f, "16:9 left column is 25% of the content");
+        Near(48f + 0.73f * 1824f, b * 1920f, "16:9 map is 48% of the content");
+        SpawnModel.Columns(21f / 9f, out float a2, out float b2); Eq(true, a2 < a, "21:9 margin is a smaller fraction");
+        Near(0.48f, (b2 - a2) / (1f - 2f * 48f / (1080f * 21f / 9f)), "21:9 keeps the 48% share");
         var S = SpawnModel.Slot.Normal; var L = SpawnModel.Slot.Large; var H = SpawnModel.Slot.Half;
         var rows = SpawnModel.SlotLayout(new[] { S, S, S, L, H, H });
-        Near(94f, rows[1].Top, "row 2 top"); Near(SpawnModel.LargeH, rows[3].Height, "large row taller");
+        Near(93f, rows[1].Top, "row 2 top"); Near(SpawnModel.HalfH, rows[4].Height, "half cells are shorter"); Near(SpawnModel.LargeH, rows[3].Height, "large row taller");
         Near(rows[4].Top, rows[5].Top, "grenade and binoculars share a row");
         Near(0.5f, rows[4].X1, "half cell left"); Near(0.5f, rows[5].X0, "half cell right");
         rows = SpawnModel.SlotLayout(new[] { S, H });
