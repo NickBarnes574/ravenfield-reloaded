@@ -1,4 +1,4 @@
-# Controller interaction spec (v0.39)
+# Controller interaction spec (v0.39, keyboard v0.40)
 
 These are the rules every menu screen in Ravenfield: Reloaded follows. A new screen is built on `KitScreen` (Kit.cs) and gets most of this for free. Where a rule is enforced by code or tests, that is noted.
 
@@ -60,7 +60,16 @@ Rules:
   - The game's weapon pickers stay at alpha 0 under ours. MenuNav only targets items that are visible and on top (a raycast check), so hidden game buttons can't be reached.
 - Kit screens survive scene loads. They are closed when the main menu gives way to a level. Screens opened during a match, such as Settings from the pause menu, are left alone (the v0.38.1 fix).
 
-## 7. Screen checklist
+## 7. Text entry
+
+- Every name (map lists, match presets, team names) is typed in one screen with an on-screen keyboard (`RenameBox` in Pickers.cs; the text rules are in `KeyboardModel`, which has tests).
+- Pad: A types the highlighted key, X deletes (hold to keep deleting), Y adds a space, L3 toggles shift (it stays on until pressed again), Start finishes, B cancels.
+- Keyboard: just type. Backspace or Delete deletes, Enter finishes, Esc cancels. F and M type letters here instead of acting as Y and View. The mouse clicks keys.
+- When there's already a name (a rename or a suggested name), the highlight starts on DONE, so A accepts it. With no name, it starts on the first letter.
+- `Show(heading, value, onDone, maxLength, onChanged)`: onChanged sees every edit, so a later search box can filter as you type.
+- Rules: no leading or double spaces from the space key, a length limit (40 by default), and the result is trimmed. An empty result changes nothing.
+
+## 8. Screen checklist
 
 The screens below were walked against this spec for v0.39. Where a screen deviates on purpose, the deviation is listed.
 
@@ -71,6 +80,7 @@ The screens below were walked against this spec for v0.39. Where a screen deviat
 | MATCH / MAP LISTS / ARMIES hub | LB/RB swap hub tabs. Y = map card versus settings. X = Reset on rows |
 | Map list editor | X remove (undo with Y), Y move/grab, Ctrl+↑↓ moves with the keyboard |
 | Team editor | Y = other team. X = how common a weapon or vehicle is (its second action) |
-| Pickers (map, mode, action menu, rename) | B = Cancel/Back. In the map browser, X = random map |
+| Pickers (map, mode, action menu) | B = Cancel/Back. In the map browser, X = random map |
+| Text entry (on-screen keyboard) | X delete, Y space, L3 shift: a modal with no tab row, so these follow the console keyboard convention |
 | Weapon picker (not a Kit screen yet) | Has its own CANCEL button and Backspace, because Esc belongs to the game's pause menu. It moves onto KitScreen in v0.43 |
 | Deploy / loadout (game screen, restyled) | X = loadout, Y = spawn list, Start = Deploy |

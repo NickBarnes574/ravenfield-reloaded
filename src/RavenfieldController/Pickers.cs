@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace RavenfieldController
@@ -61,52 +62,151 @@ namespace RavenfieldController
         }
     }
 
-    // ---------- rename box ----------
+    // ---------- text entry with an on-screen keyboard (names, renames; later search) ----------
+    // Pad: A types the highlighted key, X deletes, Y space, L3 shift, Start done, B cancel.
+    // Keyboard: just type (Backspace deletes, Enter done, Esc cancel); the mouse clicks keys.
     internal class RenameBox : KitScreen
     {
         public static readonly RenameBox Instance = new RenameBox();
         protected override bool Modal => true;
-        InputField field;
-        Text title;
+        KeyboardModel model = new KeyboardModel();
+        Text title, shown, counter;
         Action<string> done;
+        Action<string> changed;
+        GameObject firstKey, doneKey;
+        Text shiftLabel;
+        readonly List<KeyValuePair<Text, char>> keyLabels = new List<KeyValuePair<Text, char>>();
+        float deleteHeld, deleteRepeat;
+        bool navEvents;
+
+        public static bool IsTyping => Instance.IsOpen && Kit.Top == Instance;
 
         protected override void Build()
         {
             var p = Kit.Child("Panel", Body);
             var rt = (RectTransform)p.transform;
-            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(760, 250);
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(1120, 680);
             Kit.Img(p, Kit.CardHi, true);
-            title = Kit.Label(p.transform, "", 22, FontStyle.Bold, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -60), new Vector2(-28, -24));
-            var f = Kit.Child("RF Name Field", p.transform);
-            Kit.Fill(f, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -140), new Vector2(-28, -72));
-            var img = Kit.Img(f, new Color(1, 1, 1, 0.08f), true); img.raycastTarget = true;
-            field = f.AddComponent<InputField>(); field.targetGraphic = img;
-            var tx = Kit.Label(f.transform, "", 30, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-18, 0));
-            tx.supportRichText = false;
-            field.textComponent = tx; field.characterLimit = 40; field.lineType = InputField.LineType.SingleLine;
-            field.onEndEdit.AddListener(s => { if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) OnPrimary(); });
-            var row = Kit.Child("Buttons", p.transform);
-            Kit.Fill(row, new Vector2(0, 0), new Vector2(1, 0), new Vector2(28, 24), new Vector2(-28, 84));
-            var hl = row.AddComponent<HorizontalLayoutGroup>();
-            hl.childAlignment = TextAnchor.MiddleRight; hl.spacing = 12; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false;
-            Kit.Button(row.transform, "CANCEL", Kit.Style.Secondary, Close, 180);
-            Kit.Button(row.transform, "SAVE", Kit.Style.Primary, () => OnPrimary(), 180);
+            title = Kit.Label(p.transform, "", 22, FontStyle.Bold, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -64), new Vector2(-40, -28));
+
+            var f = Kit.Child("RF Text", p.transform);
+            Kit.Fill(f, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -150), new Vector2(-40, -76));
+            Kit.Img(f, new Color(1, 1, 1, 0.08f), true);
+            shown = Kit.Label(f.transform, "", 32, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-120, 0));
+            shown.supportRichText = true;
+            counter = Kit.Label(f.transform, "", 18, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
+
+            var grid = Kit.Child("Keys", p.transform);
+            Kit.Fill(grid, new Vector2(0, 0), new Vector2(1, 1), new Vector2(40, 36), new Vector2(-40, -176));
+            var vl = grid.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 10; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = true;
+            foreach (var row in KeyboardModel.Rows)
+            {
+                var r = Row(grid.transform);
+                foreach (char c in row)
+                {
+                    char ch = c;
+                    var k = Key(r, ch.ToString(), 1f, () => { if (model.TypeKey(ch)) Changed(); });
+                    if (firstKey == null) firstKey = k.gameObject.transform.parent.gameObject;
+                    keyLabels.Add(new KeyValuePair<Text, char>(k, ch));
+                }
+            }
+            var last = Row(grid.transform);
+            shiftLabel = Key(last, "SHIFT", 2f, ToggleShift);
+            Key(last, "SPACE", 3f, () => { if (model.Space()) Changed(); });
+            Key(last, "DELETE", 2f, () => { if (model.Backspace()) Changed(); });
+            Key(last, "CLEAR", 1.5f, () => { model.Clear(); Changed(); });
+            var d = Key(last, "DONE", 2.5f, () => OnPrimary(), true);
+            doneKey = d.transform.parent.gameObject;
         }
 
-        public static void Show(string heading, string value, Action<string> onDone)
+        static Transform Row(Transform parent)
+        {
+            var r = Kit.Child("Row", parent);
+            var hl = r.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 10; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;
+            return r.transform;
+        }
+
+        static Text Key(Transform row, string label, float width, Action click, bool primary = false)
+        {
+            var go = Kit.Child("RF Key " + label, row);
+            var le = go.AddComponent<LayoutElement>(); le.flexibleWidth = width; le.minWidth = 40;
+            var b = Kit.MakeCard(go, primary ? Kit.Accent : Kit.Card);
+            b.onClick.AddListener(() => click());
+            return Kit.Label(go.transform, label, label.Length == 1 ? 30 : 19, FontStyle.Bold, primary ? Kit.Dark : Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+        }
+
+        // heading: what is being named. onChanged (optional) sees every edit, for live search.
+        public static void Show(string heading, string value, Action<string> onDone, int maxLength = 40, Action<string> onChanged = null)
         {
             var b = Instance;
+            b.model = new KeyboardModel(value, maxLength);
+            b.done = onDone;
+            b.changed = onChanged;
             b.Open();
             b.title.text = heading.ToUpperInvariant();
-            b.field.text = value;
-            b.done = onDone;
-            MenuNav.RequestFocus(b.field.gameObject);
-            b.field.ActivateInputField();
+            b.Refresh();
+            // A name is already there (rename, suggested name): start on DONE so A accepts it.
+            MenuNav.RequestFocus(b.model.Text.Length > 0 ? b.doneKey : b.firstKey);
+        }
+
+        void ToggleShift() { model.Shift = !model.Shift; Refresh(); }
+        void Changed() { Refresh(); changed?.Invoke(model.Text); }
+
+        bool shownShift = true;
+        void Refresh()
+        {
+            if (shownShift != model.Shift)
+            {
+                shownShift = model.Shift;
+                foreach (var kv in keyLabels) kv.Key.text = model.Shown(kv.Value).ToString();
+                shiftLabel.text = model.Shift ? "SHIFT ●" : "SHIFT";
+            }
+            string caret = Mathf.Repeat(Time.unscaledTime, 1f) < 0.55f ? "<color=#FFAA2B>|</color>" : "<color=#00000000>|</color>";
+            string t = model.Text.Length == 0 ? caret + "<color=#6B7280>  Type a name</color>" : Escape(model.Text) + caret;
+            if (shown.text != t) shown.text = t;   // only touch the canvas when something changed
+            string c = model.Text.Length + " / " + model.Max;
+            if (counter.text != c) counter.text = c;
+        }
+
+        static string Escape(string s) => s.Replace("<", "‹").Replace(">", "›");   // the box uses rich text for the caret
+
+        public override void OnShown()
+        {
+            // uGUI would also "submit" (click) the highlighted key on Space and Enter while typing.
+            if (EventSystem.current != null) { navEvents = EventSystem.current.sendNavigationEvents; EventSystem.current.sendNavigationEvents = false; }
+        }
+        public override void OnHidden()
+        {
+            if (EventSystem.current != null) EventSystem.current.sendNavigationEvents = navEvents;
+        }
+
+        public override void Tick()
+        {
+            if (Kit.Top != this) return;
+            if (model.ApplyTyped(Input.inputString)) Changed(); else Refresh();
+            // Hold X: keep deleting.
+            var pad = Plugin.Pad;
+            if (pad != null && pad.Held(Btn.X))
+            {
+                deleteHeld += Time.unscaledDeltaTime;
+                if (deleteHeld > 0.45f && Time.unscaledTime >= deleteRepeat) { deleteRepeat = Time.unscaledTime + 0.06f; if (model.Backspace()) Changed(); }
+            }
+            else deleteHeld = 0f;
+        }
+
+        public override bool OnInput(Gamepad pad, GameObject focus)
+        {
+            if (pad.Pressed(Btn.X) && model.Backspace()) Changed();
+            if (pad.Pressed(Btn.Y) && model.Space()) Changed();
+            if (pad.Pressed(Btn.LStick)) ToggleShift();
+            return false;
         }
 
         public override bool OnPrimary()
         {
-            string s = (field.text ?? "").Trim();
+            string s = model.Result;
             Close();
             if (s.Length > 0) done?.Invoke(s);
             return true;
@@ -115,7 +215,13 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             p.Add(new KeyValuePair<string, string>("A", "Type"));
-            p.Add(new KeyValuePair<string, string>("Start", "Save"));
+            p.Add(new KeyValuePair<string, string>("X", "Delete"));
+            if (UiInput.UsingPad)   // on a keyboard, F and Shift just type
+            {
+                p.Add(new KeyValuePair<string, string>("Y", "Space"));
+                p.Add(new KeyValuePair<string, string>("L3", "Shift"));
+            }
+            p.Add(new KeyValuePair<string, string>("Start", "Done"));
             p.Add(new KeyValuePair<string, string>("B", "Cancel"));
         }
     }
