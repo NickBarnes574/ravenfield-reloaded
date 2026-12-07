@@ -153,13 +153,13 @@ namespace RavenfieldController
             catch { return false; }
         }
 
-        static string SourceName(Entry e)
+        internal static string SourceName(Entry e)
         {
             if (e.sourceMod == null || e.sourceMod == ModInformation.OfficialContent) return "Vanilla";
             return string.IsNullOrEmpty(e.sourceMod.title) ? "Mod" : e.sourceMod.title;
         }
 
-        static string SlotName(WeaponManager.WeaponSlot s)
+        internal static string SlotName(WeaponManager.WeaponSlot s)
         {
             switch (s)
             {
@@ -508,7 +508,7 @@ namespace RavenfieldController
             detailTags.text = e.tags != null && e.tags.Length > 0 ? string.Join("  ·  ", e.tags.Select(x => x.ToUpperInvariant()).ToArray()) : "";
         }
 
-        static string Stats(Entry e)
+        internal static string Stats(Entry e)
         {
             try
             {

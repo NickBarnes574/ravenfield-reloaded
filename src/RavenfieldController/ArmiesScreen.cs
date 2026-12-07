@@ -52,7 +52,7 @@ namespace RavenfieldController
                 teamSub[t] = Kit.Label(c.transform, "", 18, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(28, 6), new Vector2(-24, -4));
                 teamCards[t] = c;
             }
-            var note = Kit.Label(leftCol.transform, "Weapons, vehicles, skins and colours are edited on the game's team screen.\nSave a whole setup as a preset with View.", 18, FontStyle.Normal, Kit.Dim, TextAnchor.UpperLeft,
+            var note = Kit.Label(leftCol.transform, "A on a team edits its name, color, skin, weapons and vehicles.\nSave a whole setup as a preset with View.", 18, FontStyle.Normal, Kit.Dim, TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -590), new Vector2(0, -510));
             note.lineSpacing = 1.3f;
             detailName = Kit.Label(leftCol.transform, "", 24, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 180), new Vector2(0, 220));
@@ -161,11 +161,7 @@ namespace RavenfieldController
 
         void EditTeam(int team)
         {
-            var ia = InstantActionConfigMenu.instance;
-            if (ia == null) return;
-            MatchScreen.ReopenTab = this;
-            Kit.CloseAll();
-            if (team == 0) ia.DisplayTeamConfigEagle(); else ia.DisplayTeamConfigRaven();
+            TeamEditor.Show(team, () => { RefreshLeft(); rows.Refresh(); });
         }
 
         public override bool OnTab(int dir) { MatchScreen.HubTab(this, dir); return true; }
