@@ -214,7 +214,7 @@ namespace RavenfieldController
     internal class MapBrowser : KitScreen
     {
         public static readonly MapBrowser Instance = new MapBrowser();
-        static readonly string[] Cats = { "ALL", "OFFICIAL", "CUSTOM", "SCRIPTED" };
+        static readonly string[] Cats = { "ALL", "★ FAVORITES", "RECENT", "OFFICIAL", "CUSTOM", "SCRIPTED" };
         int cat;
         bool multi;
         RectTransform grid;
@@ -277,9 +277,11 @@ namespace RavenfieldController
         {
             switch (cat)
             {
-                case 1: return all.Where(m => m.IsOfficial());
-                case 2: return all.Where(m => !m.IsOfficial());
-                case 3: return all.Where(m => m.metaData.hasBuiltInGameMode);
+                case 1: { var f = MatchScreen.Favorites; return all.Where(m => f.Contains(m.sceneName)); }
+                case 2: return MatchScreen.Recent.Select(sc => all.FirstOrDefault(m => string.Equals(m.sceneName, sc, StringComparison.OrdinalIgnoreCase))).Where(m => m != null);
+                case 3: return all.Where(m => m.IsOfficial());
+                case 4: return all.Where(m => !m.IsOfficial());
+                case 5: return all.Where(m => m.metaData.hasBuiltInGameMode);
             }
             return all;
         }
@@ -288,6 +290,7 @@ namespace RavenfieldController
         {
             Kit.Clear(grid); cards.Clear(); images.Clear(); shown = null;
             var maps = Visible().ToList();
+            var favs = MatchScreen.Favorites;
             GameObject first = null;
             foreach (var m in maps)
             {
@@ -295,7 +298,7 @@ namespace RavenfieldController
                 var go = Kit.Child("RF Map " + Lookup.MapName(m), grid);
                 var b = Kit.MakeCard(go, Kit.Card);
                 b.onClick.AddListener(() => Pick(map));
-                go.AddComponent<KitRightClick>().action = () => Pick(map);
+                go.AddComponent<KitRightClick>().action = () => ToggleFav(map);
                 var pic = Kit.Picture(go.transform, new Vector2(6, 50), new Vector2(-6, -6), Vector2.zero, Vector2.one);
                 images.Enqueue(new KeyValuePair<Image, MapEntryData>(pic, m));
                 var t = Kit.Label(go.transform, Lookup.MapName(m).ToUpperInvariant(), 19, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
@@ -305,10 +308,17 @@ namespace RavenfieldController
                 Kit.Img(check, Kit.Accent, true);
                 Kit.Label(check.transform, "✓", 28, FontStyle.Bold, Kit.Dark, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 check.SetActive(selected.Contains(m));
+                var star = Kit.Child("Star", go.transform);
+                Kit.Fill(star, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -58), new Vector2(58, -12));
+                Kit.Img(star, new Color(0, 0, 0, 0.6f), true);
+                Kit.Label(star.transform, "★", 28, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                star.SetActive(favs.Contains(m.sceneName));
                 cards[go] = m;
                 if (first == null) first = go;
             }
-            countText.text = maps.Count + (maps.Count == 1 ? " map" : " maps") + (multi ? "  ·  A selects several, Start adds them" : "");
+            countText.text = maps.Count == 0 && cat == 1 ? "No favorites yet  ·  press R3 (or right-click) on a map to add it"
+                : maps.Count == 0 && cat == 2 ? "Nothing played yet"
+                : maps.Count + (maps.Count == 1 ? " map" : " maps") + (multi ? "  ·  A selects several, Start adds them" : "");
             gridScroll.verticalNormalizedPosition = 1f;
             UpdateConfirm();
             if (first != null) MenuNav.RequestFocus(first);
@@ -345,7 +355,17 @@ namespace RavenfieldController
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
             if (pad.Pressed(Btn.X)) PickRandom();
+            if (pad.Pressed(Btn.RStick) && focus != null && cards.TryGetValue(focus, out var m)) ToggleFav(m);
             return false;
+        }
+
+        void ToggleFav(MapEntryData m)
+        {
+            MatchScreen.ToggleFavorite(m.sceneName);
+            bool on = MatchScreen.Favorites.Contains(m.sceneName);
+            foreach (var kv in cards) if (kv.Value == m) kv.Key.transform.Find("Star").gameObject.SetActive(on);
+            shown = null;
+            Toast.Show(on ? "★ Added to favorites" : "Removed from favorites");
         }
 
         void PickRandom()
@@ -373,7 +393,7 @@ namespace RavenfieldController
             if (m == null || m == shown) return;
             shown = m;
             try { Kit.SetPicture(detailImage, m.GetOrLoadImage()); } catch { Kit.SetPicture(detailImage, null); }
-            detailName.text = Lookup.MapName(m).ToUpperInvariant();
+            detailName.text = Lookup.MapName(m).ToUpperInvariant() + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : "");
             detailInfo.text = Lookup.MapInfo(m);
         }
 
@@ -382,6 +402,7 @@ namespace RavenfieldController
             p.Add(new KeyValuePair<string, string>("A", multi ? "Select" : "Choose"));
             if (multi) p.Add(new KeyValuePair<string, string>("Start", "Add"));
             p.Add(new KeyValuePair<string, string>("X", "Random"));
+            p.Add(new KeyValuePair<string, string>("R3", "Favorite"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Category"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
         }

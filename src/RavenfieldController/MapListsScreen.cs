@@ -63,6 +63,7 @@ namespace RavenfieldController
 
         void BuildTabs()
         {
+            if (MatchScreen.Enabled) { MatchScreen.BuildHubTabs(TabRow, false, () => Kit.Swap(this, MatchScreen.Instance)); return; }
             Kit.Clear(TabRow);
             Kit.Glyph(TabRow, "LB");
             Kit.Tab(TabRow, "MATCH", false, () => Close());
@@ -72,7 +73,7 @@ namespace RavenfieldController
 
         public override void OnShown()
         {
-            SubText.text = "Maps play in order. Each map uses your Instant Action settings unless you change it here.";
+            SubText.text = MatchScreen.Enabled ? "Maps play in order. Each map uses your MATCH settings unless you change it here." : "Maps play in order. Each map uses your Instant Action settings unless you change it here.";
             BuildTabs();
             lists = MapLists.LoadAll();
             cur = lists.FirstOrDefault(l => l.Name == MapLists.LastList) ?? lists.FirstOrDefault();
@@ -337,7 +338,12 @@ namespace RavenfieldController
         }
 
         // ---------- input ----------
-        public override bool OnTab(int dir) { Close(); return true; }   // MATCH is the game's own screen until v0.26
+        public override bool OnTab(int dir)
+        {
+            if (grabbed >= 0) return true;
+            if (MatchScreen.Enabled) Kit.Swap(this, MatchScreen.Instance); else Close();
+            return true;
+        }
 
         public override bool OnPrimary()
         {
@@ -349,6 +355,7 @@ namespace RavenfieldController
         public override bool OnBack()
         {
             if (grabbed >= 0) { Drop(); return true; }
+            if (MatchScreen.Enabled) { MatchScreen.LeaveHub(); return true; }
             Close();
             if (MapLists.MenuButton != null) MenuNav.RequestFocus(MapLists.MenuButton);
             return true;

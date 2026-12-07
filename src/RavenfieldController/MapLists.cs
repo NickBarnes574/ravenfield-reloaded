@@ -175,7 +175,8 @@ namespace RavenfieldController
             int first = FirstPlayable(l, 0);
             if (first < 0) { Toast.Show("None of these maps are installed"); return; }
             running = l.Clone();
-            runBase = MatchSettings.FromInstantAction(ia);
+            if (MatchScreen.Enabled) { MatchScreen.EnsureLoaded(); runBase = MatchScreen.Current.Clone(); }
+            else runBase = MatchSettings.FromInstantAction(ia);
             runIndex = first;
             startingFromMenu = true;
             Kit.CloseAll();

@@ -153,6 +153,17 @@ namespace RavenfieldController
             if (s.returnFocus != null && s.returnFocus.activeInHierarchy) MenuNav.RequestFocus(s.returnFocus);
         }
 
+        // Replace one screen with another (hub tabs): no focus restore in between, and Back from the new
+        // screen returns where the old one would have.
+        public static void Swap(KitScreen from, KitScreen to)
+        {
+            var back = from.returnFocus;
+            from.returnFocus = null;
+            Pop(from);
+            Push(to);
+            to.returnFocus = back;
+        }
+
         public static void CloseAll() { while (stack.Count > 0) Pop(stack[0]); }
 
         // Every frame (from Plugin.Update): screen ticks, keyboard shortcuts, prompts.
