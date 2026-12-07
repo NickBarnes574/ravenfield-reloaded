@@ -52,17 +52,37 @@ static class SpawnTests
         Eq(true, SpawnModel.Subtitle(p).EndsWith("last map"), "last map in list");
         Eq("", string.Join("|", SpawnModel.Score(new PauseFacts { Flags = new[] { 0, 0 } })), "nothing known, empty strip");
 
-        // Deploy bar.
-        Eq("AT  B  ·  FARM", SpawnModel.Target("B", "Farm", false), "deploy target");
-        Eq("", SpawnModel.Target("B", "Farm", true), "no target while alive (respawn)");
-        Eq("", SpawnModel.Target(null, "Farm", false), "no target without a spawn");
+        // Row chips and panel status.
+        Func<SpawnFacts, string> chips = x => string.Join(",", SpawnModel.RowChips(x).Select(c => c.Key + (c.Value ? "!" : "")));
+        Eq("Front line,2 vehicles", chips(new SpawnFacts { Owner = 0, PlayerTeam = 0, FrontLine = true, Vehicles = { "Jeep", "Tank" } }), "own front line chips");
+        Eq("", chips(new SpawnFacts { Owner = 0, PlayerTeam = 0 }), "quiet rear base has no chips");
+        Eq("Contested!", chips(new SpawnFacts { Owner = 0, PlayerTeam = 0, Contested = true, FrontLine = true }), "contested replaces front line");
+        Eq("Raven", chips(new SpawnFacts { Owner = 1, PlayerTeam = 0, Vehicles = { "Tank" } }), "enemy shows owner only");
+        Eq("Contested!", chips(new SpawnFacts { Owner = -1, PlayerTeam = 0, Contested = true }), "contested neutral");
+        Eq("Eagle owned  ·  front line", SpawnModel.Status(new SpawnFacts { Owner = 0, PlayerTeam = 0, FrontLine = true }), "panel status");
+        Eq("Neutral  ·  can't deploy here", SpawnModel.Status(new SpawnFacts { Owner = -1, PlayerTeam = 0 }), "panel status neutral");
+        Eq("2 Tanks|1 Jeep", string.Join("|", SpawnModel.VehicleGroups(new[] { "Tank", "Jeep", "Tank" })), "vehicle chips");
+
+        // Deploy button and score pill.
+        Eq("DEPLOY AT B  ·  FARM", SpawnModel.Label("B", "Farm", false), "deploy label");
+        Eq("RESPAWN", SpawnModel.Label("B", "Farm", true), "respawn while alive");
+        Eq("DEPLOY", SpawnModel.Label(null, null, false), "no spawn yet");
+        var pill = new PauseFacts { Short = new[] { "312", "288" } };
+        Eq("EAGLE  312", SpawnModel.PillLeft(pill), "pill left");
+        Eq("288  RAVEN", SpawnModel.PillRight(pill), "pill right");
+        Eq("RAVEN", SpawnModel.PillRight(new PauseFacts()), "pill without score");
 
         // Layout.
         SpawnModel.Columns(16f / 9f, out float a, out float b); Eq("0.27,0.71", a + "," + b, "16:9 columns");
         SpawnModel.Columns(21f / 9f, out a, out b); Eq(true, b - a > 0.5f, "21:9 map gets more width");
         SpawnModel.Columns(16f / 10f, out a, out b); Eq(true, a >= 0.27f && b <= 0.71f, "16:10 side columns at least as wide");
-        var rows = SpawnModel.SlotRows(new[] { false, false, false, true });
-        Near(0.2f, rows[1].Key, "row 2 top"); Near(0.6f, rows[3].Key, "large row top"); Near(1f, rows[3].Value, "large row fills to bottom");
+        var S = SpawnModel.Slot.Normal; var L = SpawnModel.Slot.Large; var H = SpawnModel.Slot.Half;
+        var rows = SpawnModel.SlotLayout(new[] { S, S, S, L, H, H });
+        Near(94f, rows[1].Top, "row 2 top"); Near(SpawnModel.LargeH, rows[3].Height, "large row taller");
+        Near(rows[4].Top, rows[5].Top, "grenade and binoculars share a row");
+        Near(0.5f, rows[4].X1, "half cell left"); Near(0.5f, rows[5].X0, "half cell right");
+        rows = SpawnModel.SlotLayout(new[] { S, H });
+        Near(1f, rows[1].X1, "a lone half cell takes the full width");
 
         // Zoom.
         Eq(1.5f, SpawnModel.ZoomStep(1f, 1), "zoom in");

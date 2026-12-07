@@ -66,14 +66,41 @@ namespace RavenfieldController
         };
         public static string Kind(string spawnType) => spawnType != null && kinds.TryGetValue(spawnType, out var k) ? k : (spawnType ?? "Vehicle");
 
-        // "2 Tanks  ·  1 Jeep": grouped by type, most first, then in the order they were listed.
+        // "2 Tanks", "1 Jeep": grouped by type, most first, then in the order they were listed.
+        public static List<string> VehicleGroups(IList<string> spawnTypes)
+        {
+            if (spawnTypes == null) return new List<string>();
+            return spawnTypes.Select((t, i) => new { k = Kind(t), i }).GroupBy(g => g.k)
+                .OrderByDescending(g => g.Count()).ThenBy(g => g.Min(e => e.i))
+                .Select(g => g.Count() + " " + (g.Count() == 1 ? g.Key : Plural(g.Key))).ToList();
+        }
+
         public static string Vehicles(IList<string> spawnTypes)
         {
-            if (spawnTypes == null || spawnTypes.Count == 0) return "No vehicles waiting";
-            var groups = spawnTypes.Select((t, i) => new { k = Kind(t), i }).GroupBy(g => g.k)
-                .OrderByDescending(g => g.Count()).ThenBy(g => g.Min(e => e.i))
-                .Select(g => g.Count() + " " + (g.Count() == 1 ? g.Key : Plural(g.Key)));
-            return string.Join("  ·  ", groups.ToArray());
+            var g = VehicleGroups(spawnTypes);
+            return g.Count == 0 ? "No vehicles waiting" : string.Join("  ·  ", g.ToArray());
+        }
+
+        // Small chips on the right of a list row (text, highlighted). Kept short: the selected panel has the rest.
+        public static List<KeyValuePair<string, bool>> RowChips(SpawnFacts f)
+        {
+            var c = new List<KeyValuePair<string, bool>>();
+            if (f.Contested) c.Add(new KeyValuePair<string, bool>("Contested", true));
+            if (f.Owner != f.PlayerTeam) { if (!f.Contested) c.Add(new KeyValuePair<string, bool>(OwnerName(f), false)); return c; }
+            if (f.FrontLine && !f.Contested) c.Add(new KeyValuePair<string, bool>("Front line", false));
+            int n = f.Vehicles.Count;
+            if (n > 0) c.Add(new KeyValuePair<string, bool>(n == 1 ? "1 vehicle" : n + " vehicles", false));
+            return c;
+        }
+
+        // Status line in the selected panel: "Eagle owned · front line", "Neutral · can't deploy here".
+        public static string Status(SpawnFacts f)
+        {
+            var p = new List<string> { f.Owner < 0 ? "Neutral" : OwnerName(f) + " owned" };
+            if (f.Contested) p.Add("contested");
+            else if (f.Owner == f.PlayerTeam && f.FrontLine) p.Add("front line");
+            if (!CanDeploy(f)) p.Add("can't deploy here");
+            return string.Join("  ·  ", p.ToArray());
         }
 
         static string Plural(string s) => s.EndsWith("s") ? s : s + "s";
@@ -110,12 +137,17 @@ namespace RavenfieldController
 
         // ---------- deploy bar ----------
 
-        // The game's own label stays the action word (DEPLOY when dead, RESPAWN while alive); this is the target on the right.
-        public static string Target(string letter, string name, bool alive)
+        // The button label: RESPAWN while alive (it kills you first), else DEPLOY AT <letter> · <name>.
+        public static string Label(string letter, string name, bool alive)
         {
-            if (alive || string.IsNullOrEmpty(letter)) return "";
-            return "AT  " + letter + "  ·  " + (name ?? "").ToUpperInvariant();
+            if (alive) return "RESPAWN";
+            if (string.IsNullOrEmpty(letter)) return "DEPLOY";
+            return "DEPLOY AT " + letter + (string.IsNullOrEmpty(name) ? "" : "  ·  " + name.ToUpperInvariant());
         }
+
+        // Score pill sides: "EAGLE 312" ... "288 RAVEN"; the number is left out when the mode has none.
+        public static string PillLeft(PauseFacts f) => f.Teams[0].ToUpperInvariant() + (f.Short != null && !string.IsNullOrEmpty(f.Short[0]) ? "  " + f.Short[0] : "");
+        public static string PillRight(PauseFacts f) => (f.Short != null && !string.IsNullOrEmpty(f.Short[1]) ? f.Short[1] + "  " : "") + f.Teams[1].ToUpperInvariant();
 
         // ---------- layout ----------
 
@@ -128,19 +160,29 @@ namespace RavenfieldController
             else { left = 0.30f; right = 0.68f; }                      // 16:10, 4:3
         }
 
-        // Slot rows top to bottom as (top, bottom) fractions of the column, measured from the top.
-        // A large gear slot spans two rows (it takes gear 4 and 5).
-        public static List<KeyValuePair<float, float>> SlotRows(IList<bool> large)
+        public enum Slot { Normal, Large, Half }
+        public struct SlotRect { public float X0, X1, Top, Height; }   // X as fractions of the column, Top/Height in pixels
+
+        // Loadout column, top to bottom: normal rows, a taller large-gear row (it takes gear 4 and 5), and
+        // half-width cells (grenade, binoculars) paired side by side.
+        public const float RowH = 84f, LargeH = 116f, Gap = 10f;
+        public static List<SlotRect> SlotLayout(IList<Slot> slots)
         {
-            float total = 0f;
-            foreach (var l in large) total += l ? 2f : 1f;
-            var r = new List<KeyValuePair<float, float>>();
-            float at = 0f;
-            foreach (var l in large)
+            var r = new List<SlotRect>();
+            float top = 0f;
+            for (int i = 0; i < slots.Count; i++)
             {
-                float h = (l ? 2f : 1f) / total;
-                r.Add(new KeyValuePair<float, float>(at, at + h));
-                at += h;
+                if (slots[i] == Slot.Half)
+                {
+                    bool pair = i + 1 < slots.Count && slots[i + 1] == Slot.Half;
+                    r.Add(new SlotRect { X0 = 0f, X1 = pair ? 0.5f : 1f, Top = top, Height = RowH });
+                    if (pair) { r.Add(new SlotRect { X0 = 0.5f, X1 = 1f, Top = top, Height = RowH }); i++; }
+                    top += RowH + Gap;
+                    continue;
+                }
+                float h = slots[i] == Slot.Large ? LargeH : RowH;
+                r.Add(new SlotRect { X0 = 0f, X1 = 1f, Top = top, Height = h });
+                top += h + Gap;
             }
             return r;
         }

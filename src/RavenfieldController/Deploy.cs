@@ -1,10 +1,11 @@
-// Rebuilt deploy screen (part of Screens): the map in the centre with lettered spawn markers (zoom
-// with LT/RT, Q/E or the mouse wheel), a deployment point list on the right with a panel for the
-// selected point, the loadout as a column on the left (large gear spans two rows), a header with the
-// mode, map, map list and score, and a DEPLOY bar that names the chosen spawn. RESPAWN (while alive)
-// is red and asks first. Uses the game's own objects and calls (MinimapUi.SelectSpawnPoint, the slot
-// buttons, the Deploy button), so team rules and the loadout fixes stay with the game.
-// Text and layout math live in SpawnModel.cs (tested).
+// Rebuilt deploy screen (part of Screens), laid out like the v0.44 wireframe: a solid theme background,
+// DEPLOY with mode/map/map list under it, a score pill top right (team scores, one dot per point in its
+// owner's colour, time), YOUR LOADOUT on the left (thumbnail rows, large gear taller, grenade and
+// binoculars side by side), the BATTLEFIELD map in the centre with themed lettered markers (zoom with
+// LT/RT, Q/E or the mouse wheel), DEPLOYMENT POINTS on the right with a selected-location panel, and a
+// DEPLOY AT <point> button bottom right. RESPAWN (while alive) is red and asks first.
+// Uses the game's own objects and calls (MinimapUi.SelectSpawnPoint, the slot buttons, the Deploy
+// button), so team rules and the loadout fixes stay with the game. Text and layout math: SpawnModel.cs.
 using System.Collections.Generic;
 using System.Linq;
 using BepInEx.Configuration;
@@ -23,54 +24,73 @@ namespace RavenfieldController
             deployLayout.SettingChanged += (s, e) => RestoreAll();
         }
 
-        class SpawnRow { public SpawnPoint sp; public Button btn; public Image bg, badge, stripe; public Text letter, name, info; public Transform marker; public SpawnFacts facts; }
+        class Chip { public GameObject go; public Image bg; public Text text; }
+        class SpawnRow
+        {
+            public SpawnPoint sp; public Button btn; public Image bg, dot; public Outline outline; public Text name;
+            public List<Chip> chips = new List<Chip>();
+            public Transform marker; public Image knob, contest; public SpawnFacts facts;
+            public Image pillDot; public RectTransform chipRow;
+        }
         static readonly List<SpawnRow> rows = new List<SpawnRow>();
         static readonly Dictionary<SpawnPoint, string> letters = new Dictionary<SpawnPoint, string>();
-        static readonly Dictionary<SpawnPoint, Text> markerLetters = new Dictionary<SpawnPoint, Text>();
         static Dictionary<SpawnPoint, Button> rowsFor;
-        static GameObject listPanel;
-        static RectTransform listContent;
+        static GameObject listPanel, selPanel, mapPanel, pill;
+        static RectTransform listContent, pillDots, selChips;
         static Image ring;
-        static Text deployTarget;
         static Font deployFont;
         static bool deployBuilt;
         static float deployRefreshAt;
         static List<RectTransform> slotOrder = new List<RectTransform>();   // the visible slot buttons, top to bottom
         static List<RectTransform> allSlots = new List<RectTransform>();
-        static int slotLayoutKey = -1;
+        static string slotLayoutKey = "";
         static RectTransform loadoutCol, mapCol, loadoutCap, mapCap;
         static float colAspect = -1f;
-        static Text scoreText, selName, selStatus, selVehicles;
-        static Button deployBtn; static Text deployLabel;
+        static Text pillLeft, pillRight, pillTime, selName, selStatus, selVehCap, zoomText, deployLbl;
+        static RawImage zoomLT, zoomRT;
+        static readonly List<Chip> selChipList = new List<Chip>();
+        static Button deployBtn;
         static bool deployAlive, deployAliveKnown;
         static RawImage loadoutGlyph, spawnGlyph;
-        static string defaultSub;
+        static Canvas hiddenModeCanvas;
 
-        // Stacks the visible slot buttons in the left column (again whenever the set of visible ones changes).
+        const float Top = 150f, Bottom = 100f, Side = 48f;   // screen margins (reference pixels)
+
+        // Lays out the visible slot buttons in the left column (again whenever the visible set or the column height changes).
         static void LayoutSlots()
         {
-            int key = 0;
-            for (int i = 0; i < allSlots.Count; i++) if (allSlots[i] != null && allSlots[i].gameObject.activeSelf) key |= 1 << i;
+            var lo = LoadoutUi.instance;
+            if (lo == null || lo.loadoutContainer == null) return;
+            float avail = lo.loadoutContainer.rect.height;
+            var vis = allSlots.Where(r => r != null && r.gameObject.activeSelf).ToList();
+            string key = string.Join(",", vis.Select(r => r.GetInstanceID().ToString()).ToArray()) + "|" + Mathf.RoundToInt(avail);
             if (key == slotLayoutKey) return;
             slotLayoutKey = key;
-            slotOrder = allSlots.Where(r => r != null && r.gameObject.activeSelf).ToList();
-            var lo = LoadoutUi.instance;
-            var large = slotOrder.Select(r => lo != null && r == lo.largeGear2Button).ToList();
-            var spans = SpawnModel.SlotRows(large);
-            for (int i = 0; i < slotOrder.Count; i++)
-                Stretch(slotOrder[i], new Vector2(0, 1f - spans[i].Value), new Vector2(1, 1f - spans[i].Key), new Vector2(0, 6), new Vector2(0, -6));
-            LoadoutDiag.Log("deploy column: " + string.Join(", ", slotOrder.Select(r => r.name).ToArray()));
+            slotOrder = vis;
+            var kinds = vis.Select(r => r == lo.largeGear2Button ? SpawnModel.Slot.Large : r.name.StartsWith("RF ") ? SpawnModel.Slot.Half : SpawnModel.Slot.Normal).ToList();
+            var rects = SpawnModel.SlotLayout(kinds);
+            float used = rects.Count > 0 ? rects.Max(r => r.Top + r.Height) : 0f;
+            float k = avail > 1f && used > avail ? avail / used : 1f;   // short screens: shrink to fit
+            for (int i = 0; i < vis.Count; i++)
+            {
+                var r = rects[i];
+                float gapL = r.X0 > 0f ? SpawnModel.Gap / 2f : 0f, gapR = r.X1 < 1f ? -SpawnModel.Gap / 2f : 0f;
+                Stretch(vis[i], new Vector2(r.X0, 1), new Vector2(r.X1, 1), new Vector2(gapL, -(r.Top + r.Height) * k), new Vector2(gapR, -r.Top * k));
+            }
+            LoadoutDiag.Log("deploy column: " + string.Join(", ", vis.Select(r => r.name).ToArray()));
         }
 
         static void DeployReset()
         {
-            rows.Clear(); letters.Clear(); markerLetters.Clear();
             ZoomReset();
-            rowsFor = null; listPanel = null; listContent = null; ring = null; deployTarget = null;
-            deployBuilt = false; slotOrder.Clear(); allSlots.Clear(); slotLayoutKey = -1;
+            if (hiddenModeCanvas != null) { hiddenModeCanvas.enabled = true; hiddenModeCanvas = null; }
+            rows.Clear(); letters.Clear();
+            rowsFor = null; listPanel = selPanel = mapPanel = pill = null; listContent = pillDots = selChips = null; ring = null;
+            deployBuilt = false; slotOrder.Clear(); allSlots.Clear(); slotLayoutKey = "";
             loadoutCol = mapCol = loadoutCap = mapCap = null; colAspect = -1f;
-            scoreText = selName = selStatus = selVehicles = null; deployBtn = null; deployLabel = null; deployAliveKnown = false;
-            loadoutGlyph = spawnGlyph = null; defaultSub = null;
+            pillLeft = pillRight = pillTime = selName = selStatus = selVehCap = zoomText = deployLbl = null;
+            zoomLT = zoomRT = null; selChipList.Clear();
+            deployBtn = null; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
         }
 
         static Sprite ringSprite;
@@ -96,6 +116,51 @@ namespace RavenfieldController
             rt.offsetMin = offMin; rt.offsetMax = offMax;
         }
 
+        static Color Team(int owner) => ColorScheme.TeamColor(owner);
+
+        // A rounded label that sizes to its text (for use inside a HorizontalLayoutGroup).
+        static Chip MakeChip(Transform parent, int size)
+        {
+            var go = Make("Chip", parent, false);
+            var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = Theme.InteractiveHi; bg.raycastTarget = false;
+            var hl = go.AddComponent<HorizontalLayoutGroup>();
+            hl.padding = new RectOffset(9, 9, 3, 3); hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            var tg = Make("Text", go.transform, false);
+            var t = AddText(tg, deployFont, "", size, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleCenter);
+            return new Chip { go = go, bg = bg, text = t };
+        }
+
+        static RectTransform Row(Transform parent, string name, TextAnchor align, float spacing)
+        {
+            var go = Make(name, parent, false);
+            var hl = go.AddComponent<HorizontalLayoutGroup>();
+            hl.childAlignment = align; hl.spacing = spacing;
+            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            return (RectTransform)go.transform;
+        }
+
+        static void SetChips(List<Chip> pool, Transform parent, IList<KeyValuePair<string, bool>> items, int size)
+        {
+            while (pool.Count < items.Count) pool.Add(MakeChip(parent, size));
+            for (int i = 0; i < pool.Count; i++)
+            {
+                bool on = i < items.Count;
+                if (pool[i].go.activeSelf != on) pool[i].go.SetActive(on);
+                if (!on) continue;
+                pool[i].text.text = items[i].Key;
+                pool[i].text.color = items[i].Value ? Skin.Accent : Theme.TextSecondary;
+                pool[i].bg.color = items[i].Value ? Theme.Alpha(Skin.Accent, 0.16f) : Theme.InteractiveHi;
+            }
+        }
+
+        static Image Dot(Transform parent, float size, Color c)
+        {
+            var go = Make("Dot", parent, false);
+            var le = go.AddComponent<LayoutElement>(); le.minWidth = le.preferredWidth = size; le.minHeight = le.preferredHeight = size;
+            var img = go.AddComponent<Image>(); img.sprite = Skin.Knob(); img.color = c; img.raycastTarget = false;
+            return img;
+        }
+
         static void DeployBuild(Canvas cv, Font font)
         {
             var lo = LoadoutUi.instance;
@@ -104,15 +169,55 @@ namespace RavenfieldController
             deployFont = font;
             deployBuilt = true;
 
-            if (loadoutTitle != null) loadoutTitle.text = "DEPLOY";
-            defaultSub = "Choose a deployment point, check your loadout, then deploy.";
-            if (loadoutSub != null) loadoutSub.text = defaultSub;
+            // Solid theme background: the level behind the screen only added noise.
+            var back = Make("RF Deploy Backdrop", cv.transform);
+            back.transform.SetAsFirstSibling();
+            Stretch((RectTransform)back.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            AddImage(back, Theme.Background, false);
 
-            // Score strip, top right (part of the header, so it hides with it under a weapon picker).
-            var score = Make("RF Deploy Score", cv.transform);
-            Place(score, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-64, -52), new Vector2(1100, 70));
-            header.Add(score);
-            scoreText = AddText(score, font, "", 20, FontStyle.Bold, Theme.Text, TextAnchor.UpperRight);
+            // Header: DEPLOY, the match line under it, no accent bar.
+            if (loadoutTitle != null)
+            {
+                loadoutTitle.text = "DEPLOY"; loadoutTitle.fontSize = 44;
+                Place(loadoutTitle.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Side, -36), new Vector2(700, 56));
+            }
+            foreach (var h in header) if (h != null && h.name == "RF Loadout Accent") { var im = h.GetComponent<Image>(); if (im != null) im.enabled = false; }
+            if (loadoutSub != null)
+            {
+                loadoutSub.text = "";
+                Place(loadoutSub.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Side, -92), new Vector2(1100, 30));
+            }
+
+            // Score pill, top right: EAGLE 312  (A)(B)(C)(D)(E)  288 RAVEN   12:40
+            pill = Make("RF Deploy Score", cv.transform);
+            header.Add(pill);
+            var prt = Place(pill, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Side, -40), new Vector2(0, 52));
+            AddImage(pill, Theme.Surface, true);
+            var phl = pill.AddComponent<HorizontalLayoutGroup>();
+            phl.padding = new RectOffset(20, 20, 10, 10); phl.spacing = 14; phl.childAlignment = TextAnchor.MiddleCenter;
+            phl.childControlWidth = phl.childControlHeight = true; phl.childForceExpandWidth = phl.childForceExpandHeight = false;
+            pill.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            pillLeft = AddText(Make("Left", pill.transform, false), font, "", 19, FontStyle.Bold, Team(0), TextAnchor.MiddleLeft);
+            pillDots = Row(pill.transform, "Points", TextAnchor.MiddleCenter, 6);
+            pillRight = AddText(Make("Right", pill.transform, false), font, "", 19, FontStyle.Bold, Team(1), TextAnchor.MiddleLeft);
+            pillTime = AddText(Make("Time", pill.transform, false), font, "", 18, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            prt.sizeDelta = new Vector2(prt.sizeDelta.x, 52);
+
+            // The game's BATTLE PLAN / DEPLOYMENT tabs: kept (LB/RB still switch), moved into the header.
+            if (lo.tacticsButton != null && lo.deployButton != null)
+            {
+                var tabs = new[] { lo.deployButton.transform as RectTransform, lo.tacticsButton.transform as RectTransform };
+                for (int i = 0; i < 2; i++)
+                {
+                    var t = tabs[i];
+                    if (t == null) continue;
+                    SaveParent(t); SaveRt(t);
+                    t.SetParent(cv.transform, false);
+                    Place(t.gameObject, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(i == 0 ? 1 : 0, 1), new Vector2(i == 0 ? -4 : 4, -44), new Vector2(200, 40));
+                    header.Add(t.gameObject);
+                }
+                LoadoutDiag.Log("deploy tabs moved from " + (tabs[0] != null ? tabs[0].name : "-"));
+            }
 
             // Left: loadout column.
             SaveRt(lo.loadoutParent);
@@ -120,7 +225,7 @@ namespace RavenfieldController
             SaveRt(lo.loadoutContainer);
             var lfit = lo.loadoutContainer.GetComponent<AspectRatioFitter>();
             if (lfit != null) { SaveBeh(lfit); lfit.enabled = false; }
-            Stretch(lo.loadoutContainer, Vector2.zero, Vector2.one, new Vector2(48, 150), new Vector2(-12, -196));
+            Stretch(lo.loadoutContainer, Vector2.zero, Vector2.one, new Vector2(Side, Bottom), new Vector2(-12, -(Top + 40)));
             // All of the game's slot buttons, including the ones hidden right now: picking large gear swaps
             // gear 4 + 5 for one big button (and back), so the column is laid out again whenever that changes.
             allSlots = new[] { lo.primaryButton, lo.secondaryButton, lo.gear1Button, lo.gear2Button, lo.gear3Button, lo.largeGear2Button }
@@ -128,36 +233,26 @@ namespace RavenfieldController
             // The mod's own grenade and binoculars slots, styled like a gear slot.
             var template = lo.gear1Button != null ? lo.gear1Button : allSlots.LastOrDefault();
             allSlots.AddRange(ExtraSlots.MakeButtons(template, created));
-            foreach (var slot in allSlots)
-            {
-                SaveRt(slot);
-                var img = slot.Find("Image") as RectTransform;
-                if (img != null)
-                {
-                    SaveRt(img);
-                    Stretch(img, new Vector2(0.4f, 0.1f), new Vector2(0.97f, 0.9f), Vector2.zero, Vector2.zero);
-                    var im = img.GetComponent<Image>(); if (im != null) im.preserveAspect = true;
-                }
-                var txt = slot.Find("Text") as RectTransform;
-                var t = txt != null ? txt.GetComponent<Text>() : null;
-                if (t != null)
-                {
-                    SaveRt(txt); SaveText(t);
-                    Stretch(txt, new Vector2(0, 0), new Vector2(0.42f, 0.55f), new Vector2(16, 8), new Vector2(0, 0));
-                    t.alignment = TextAnchor.LowerLeft; t.resizeTextForBestFit = false; t.fontSize = 22;
-                    t.horizontalOverflow = HorizontalWrapMode.Wrap;
-                }
-            }
-            // Large gear takes slots 4 and 5: say so on its caption.
+            foreach (var slot in allSlots) StyleSlot(slot);
             var bigCap = lo.largeGear2Button != null ? lo.largeGear2Button.Find("RF Caption")?.GetComponent<Text>() : null;
-            if (bigCap != null) bigCap.text = "LARGE GEAR   4 + 5";
-            slotLayoutKey = -1;
-            LayoutSlots();
+            if (bigCap != null) bigCap.text = "LARGE GEAR 4 + 5";
+            slotLayoutKey = "";
 
-            // Centre: the map, as big as fits.
+            // Centre: the map on a panel, as big as fits.
+            mapPanel = Make("RF Map Panel", lo.minimapParent.parent);
+            mapPanel.transform.SetSiblingIndex(lo.minimapParent.GetSiblingIndex());
+            AddImage(mapPanel, Theme.Surface, true);
+            var legend = Row(mapPanel.transform, "Legend", TextAnchor.MiddleRight, 6);
+            legend.anchorMin = legend.anchorMax = legend.pivot = new Vector2(1, 0);
+            legend.anchoredPosition = new Vector2(-14, 8); legend.sizeDelta = new Vector2(0, 24);
+            legend.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            foreach (var kv in new[] { new KeyValuePair<int, string>(0, TeamName(0)), new KeyValuePair<int, string>(-1, "Neutral"), new KeyValuePair<int, string>(1, TeamName(1)) })
+            {
+                Dot(legend, 10, Team(kv.Key));
+                AddText(Make("Label", legend, false), font, kv.Value + "   ", 14, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            }
             SaveRt(lo.minimapParent);
             mapCol = lo.minimapParent;
-            Stretch(lo.minimapParent, new Vector2(0.27f, 0), new Vector2(0.71f, 1), new Vector2(24, 200), new Vector2(-24, -196));
             foreach (Transform ch in lo.minimapParent)
             {
                 var f = ch.GetComponent<AspectRatioFitter>();
@@ -165,26 +260,31 @@ namespace RavenfieldController
                 SaveFit(f); f.aspectMode = AspectRatioFitter.AspectMode.FitInParent; f.aspectRatio = 1f;
             }
 
-            // Column captions: YOUR LOADOUT [X] and BATTLEFIELD.
+            // Column captions: YOUR LOADOUT [X], BATTLEFIELD with the zoom hint on the right.
             loadoutCap = Caption(lo.minimapParent.parent, "YOUR LOADOUT", out loadoutGlyph);
             mapCap = Caption(lo.minimapParent.parent, "BATTLEFIELD", out var noGlyph);
             if (noGlyph != null) Object.Destroy(noGlyph.gameObject);
-            var legend = Make("Legend", mapCap, false);
-            Stretch((RectTransform)legend.transform, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-4, 0));
-            AddText(legend, font, "LT RT  zoom", 15, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight);
+            var zt = Make("Zoom", mapCap, false);
+            Place(zt, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(160, 28));
+            zoomText = AddText(zt, font, "Zoom", 15, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight);
+            var zr = Make("RT", mapCap, false);
+            Place(zr, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-50, 0), new Vector2(28, 28));
+            zoomRT = zr.AddComponent<RawImage>(); zoomRT.raycastTarget = false;
+            var zl = Make("LT", mapCap, false);
+            Place(zl, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-82, 0), new Vector2(28, 28));
+            zoomLT = zl.AddComponent<RawImage>(); zoomLT.raycastTarget = false;
 
-            // Right: deployment point list, with the selected point's panel under it.
+            // Right: deployment point list, then the selected-location panel.
             listPanel = Make("RF Spawn List", lo.minimapParent.parent);
-            AddImage(listPanel, new Color(Skin.Panel.r, Skin.Panel.g, Skin.Panel.b, 0.9f), true);
             var head = Make("Header", listPanel.transform, false);
-            Place(head, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(-20, -14), new Vector2(-80, 30));
-            AddText(head, font, "DEPLOYMENT POINTS", 20, FontStyle.Bold, new Color(1, 1, 1, 0.85f), TextAnchor.UpperLeft);
+            Place(head, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0.5f, 1), new Vector2(-20, 0), new Vector2(-40, 34));
+            AddText(head, font, "DEPLOYMENT POINTS", 18, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
             var hg = Make("Glyph", listPanel.transform, false);
-            Place(hg, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-14, -10), new Vector2(32, 32));
+            Place(hg, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(0, -3), new Vector2(28, 28));
             spawnGlyph = hg.AddComponent<RawImage>(); spawnGlyph.raycastTarget = false;
             var vp = Make("Viewport", listPanel.transform, false);
             var vrt = (RectTransform)vp.transform;
-            Stretch(vrt, Vector2.zero, Vector2.one, new Vector2(12, 176), new Vector2(-12, -54));
+            Stretch(vrt, Vector2.zero, Vector2.one, new Vector2(0, 200), new Vector2(0, -40));
             vp.AddComponent<RectMask2D>();
             var vimg = vp.AddComponent<Image>(); vimg.color = new Color(0, 0, 0, 0.001f); // catches the scroll wheel
             var content = Make("Content", vp.transform, false);
@@ -192,39 +292,43 @@ namespace RavenfieldController
             listContent.anchorMin = new Vector2(0, 1); listContent.anchorMax = new Vector2(1, 1); listContent.pivot = new Vector2(0.5f, 1);
             listContent.anchoredPosition = Vector2.zero; listContent.sizeDelta = Vector2.zero;
             var vl = content.AddComponent<VerticalLayoutGroup>();
-            vl.spacing = 8; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            vl.spacing = 8; vl.padding = new RectOffset(2, 2, 2, 2);
+            vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
             content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var sr = listPanel.AddComponent<ScrollRect>();
             sr.viewport = vrt; sr.content = listContent; sr.horizontal = false; sr.vertical = true;
             sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 30f;
 
-            var sel = Make("Selected", listPanel.transform, false);
-            Stretch((RectTransform)sel.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 12), new Vector2(-12, 164));
-            AddImage(sel, Theme.Alpha(Theme.Interactive, 0.9f), true);
-            var cap = Make("Caption", sel.transform, false);
-            Stretch((RectTransform)cap.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -34), new Vector2(-16, -10));
-            AddText(cap, font, "SELECTED", 14, FontStyle.Bold, Skin.Accent, TextAnchor.UpperLeft);
-            var sn = Make("Name", sel.transform, false);
-            Stretch((RectTransform)sn.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -72), new Vector2(-16, -36));
-            selName = AddText(sn, font, "", 26, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft);
-            var ss = Make("Status", sel.transform, false);
-            Stretch((RectTransform)ss.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -104), new Vector2(-16, -78));
-            selStatus = AddText(ss, font, "", 17, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft);
-            var sv = Make("Vehicles", sel.transform, false);
-            Stretch((RectTransform)sv.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(16, -146), new Vector2(-16, -108));
-            selVehicles = AddText(sv, font, "", 16, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
-            selVehicles.horizontalOverflow = HorizontalWrapMode.Wrap;
+            selPanel = Make("Selected", listPanel.transform, false);
+            Stretch((RectTransform)selPanel.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 186));
+            AddImage(selPanel, Theme.Surface, true);
+            System.Func<string, float, float, int, FontStyle, Color, Text> line = (name, top, h, size, style, c) =>
+            {
+                var g = Make(name, selPanel.transform, false);
+                Stretch((RectTransform)g.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -(top + h)), new Vector2(-18, -top));
+                return AddText(g, font, "", size, style, c, TextAnchor.MiddleLeft);
+            };
+            line("Caption", 14, 20, 14, FontStyle.Bold, Theme.TextSecondary).text = "SELECTED LOCATION";
+            selName = line("Name", 38, 34, 24, FontStyle.Bold, Theme.Text);
+            selStatus = line("Status", 74, 24, 16, FontStyle.Normal, Theme.TextSecondary);
+            selVehCap = line("VehCaption", 106, 20, 14, FontStyle.Bold, Theme.TextSecondary);
+            selVehCap.text = "VEHICLES WAITING";
+            selChips = Row(selPanel.transform, "Vehicles", TextAnchor.MiddleLeft, 6);
+            Stretch(selChips, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -164), new Vector2(-18, -132));
 
-            // Deploy bar: which spawn you'll deploy at.
+            // Deploy button, bottom right: Start glyph + DEPLOY AT B · FARM (our label; the game's is hidden).
             // (LoadoutUi.deployButton is the DEPLOYMENT tab; the real button is "Deploy Button".)
-            var deploy = FindDeep(cv.transform, "Deploy Button");
+            var deploy = FindDeep(cv.transform, "Deploy Button") as RectTransform;
             if (deploy != null)
             {
                 deployBtn = deploy.GetComponent<Button>();
-                deployLabel = lo.deployText;
-                var dt = Make("RF Deploy Target", deploy);
-                Stretch((RectTransform)dt.transform, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(-22, 0));
-                deployTarget = AddText(dt, font, "", 18, FontStyle.Bold, new Color(0.07f, 0.07f, 0.08f, 0.85f), TextAnchor.MiddleRight);
+                SaveParent(deploy); SaveRt(deploy);
+                deploy.SetParent(cv.transform, false);
+                Place(deploy.gameObject, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-Side, 22), new Vector2(460, 64));
+                if (lo.deployText != null) { SaveText(lo.deployText); lo.deployText.enabled = false; }
+                var dl = Make("RF Deploy Label", deploy);
+                Stretch((RectTransform)dl.transform, Vector2.zero, Vector2.one, new Vector2(66, 0), new Vector2(-18, 0));
+                deployLbl = AddText(dl, font, "DEPLOY", 22, FontStyle.Bold, Theme.OnAccent, TextAnchor.MiddleLeft);
             }
             colAspect = -1f;
             ApplyColumns();
@@ -232,14 +336,53 @@ namespace RavenfieldController
             DeployTick();
         }
 
-        // A column caption with an optional button glyph after it.
+        static string TeamName(int t)
+        {
+            try { var n = GameManager.instance.GetTeamName(t); if (!string.IsNullOrEmpty(n)) return n; } catch { }
+            return t == 0 ? "Eagle" : "Raven";
+        }
+
+        // Slot button as a wireframe row: thumbnail box on the left, caption and weapon name on the right.
+        static void StyleSlot(RectTransform slot)
+        {
+            SaveRt(slot);
+            var thumb = Make("RF Thumb", slot, true);
+            thumb.transform.SetAsFirstSibling();
+            Stretch((RectTransform)thumb.transform, new Vector2(0, 0), new Vector2(0.36f, 1), new Vector2(10, 10), new Vector2(-4, -10));
+            AddImage(thumb, Theme.Alpha(Theme.Background, 0.7f), true);
+            var img = slot.Find("Image") as RectTransform;
+            if (img != null)
+            {
+                SaveRt(img);
+                Stretch(img, new Vector2(0, 0), new Vector2(0.36f, 1), new Vector2(18, 16), new Vector2(-12, -16));
+                var im = img.GetComponent<Image>(); if (im != null) im.preserveAspect = true;
+            }
+            var cap = slot.Find("RF Caption") as RectTransform;
+            var ct = cap != null ? cap.GetComponent<Text>() : null;
+            if (ct != null)
+            {
+                Stretch(cap, new Vector2(0.36f, 0.5f), new Vector2(1, 1), new Vector2(14, 0), new Vector2(-10, -10));
+                ct.alignment = TextAnchor.LowerLeft; ct.fontSize = 14; ct.color = Theme.TextSecondary;
+            }
+            var txt = slot.Find("Text") as RectTransform;
+            var t = txt != null ? txt.GetComponent<Text>() : null;
+            if (t != null)
+            {
+                SaveRt(txt); SaveText(t);
+                Stretch(txt, new Vector2(0.36f, 0), new Vector2(1, 0.5f), new Vector2(14, 8), new Vector2(-10, -2));
+                t.alignment = TextAnchor.UpperLeft; t.resizeTextForBestFit = false; t.fontSize = 20; t.fontStyle = FontStyle.Bold;
+                t.color = Theme.Text; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+            }
+        }
+
+        // A column caption with an optional button glyph at its right end.
         static RectTransform Caption(Transform parent, string text, out RawImage glyph)
         {
             var go = Make("RF Caption " + text, parent);
             var rt = (RectTransform)go.transform;
             AddText(go, deployFont, text, 18, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
             var g = Make("Glyph", go.transform, false);
-            Place(g, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(text.Length * 12 + 14, 0), new Vector2(28, 28));
+            Place(g, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(28, 28));
             glyph = g.AddComponent<RawImage>(); glyph.raycastTarget = false;
             return rt;
         }
@@ -251,22 +394,32 @@ namespace RavenfieldController
             if (Mathf.Abs(aspect - colAspect) < 0.01f) return;
             colAspect = aspect;
             SpawnModel.Columns(aspect, out float l, out float r);
+            const float capTop = Top, capH = 30f, body = Top + 40f;
             if (loadoutCol != null) Stretch(loadoutCol, new Vector2(0, 0), new Vector2(l, 1), Vector2.zero, Vector2.zero);
-            if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(24, 200), new Vector2(-24, -196));
-            if (listPanel != null) Stretch((RectTransform)listPanel.transform, new Vector2(r, 0), new Vector2(1, 1), new Vector2(12, 150), new Vector2(-48, -150));
-            if (loadoutCap != null) Stretch(loadoutCap, new Vector2(0, 1), new Vector2(l, 1), new Vector2(48, -186), new Vector2(-12, -152));
-            if (mapCap != null) Stretch(mapCap, new Vector2(l, 1), new Vector2(r, 1), new Vector2(24, -186), new Vector2(-24, -152));
+            if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(36, Bottom + 40), new Vector2(-36, -(body + 12)));
+            if (mapPanel != null) Stretch((RectTransform)mapPanel.transform, new Vector2(l, 0), new Vector2(r, 1), new Vector2(24, Bottom), new Vector2(-24, -body));
+            if (listPanel != null) Stretch((RectTransform)listPanel.transform, new Vector2(r, 0), new Vector2(1, 1), new Vector2(12, Bottom), new Vector2(-Side, -capTop));
+            if (loadoutCap != null) Stretch(loadoutCap, new Vector2(0, 1), new Vector2(l, 1), new Vector2(Side, -(capTop + capH)), new Vector2(-12, -capTop));
+            if (mapCap != null) Stretch(mapCap, new Vector2(l, 1), new Vector2(r, 1), new Vector2(24, -(capTop + capH)), new Vector2(-24, -capTop));
+            slotLayoutKey = "";
         }
 
         static void DeployTick()
         {
             if (!deployBuilt || MinimapUi.instance == null || LoadoutUi.instance == null) return;
             var lo = LoadoutUi.instance;
+            bool open = LoadoutUi.IsOpen();
+            // The game mode's score banner draws over everything: hide it while this screen is up.
+            var mc = GameModeBase.activeGameMode != null ? GameModeBase.activeGameMode.canvas : null;
+            if (open && mc != null && mc.enabled) { mc.enabled = false; hiddenModeCanvas = mc; }
+            else if (!open && hiddenModeCanvas != null) { hiddenModeCanvas.enabled = true; hiddenModeCanvas = null; }
+
             // Hidden while a weapon picker is up (the game hides the map then).
             bool mapShown = lo.minimapContainer == null || lo.minimapContainer.localScale.x > 0.5f;
             bool show = mapShown && !pickerOpen;
             if (listPanel != null && listPanel.activeSelf != show) listPanel.SetActive(show);
             if (mapCap != null && mapCap.gameObject.activeSelf != show) mapCap.gameObject.SetActive(show);
+            if (mapPanel != null && mapPanel.activeSelf != show) mapPanel.SetActive(show);
             if (loadoutCap != null && loadoutCap.gameObject.activeSelf != !pickerOpen) loadoutCap.gameObject.SetActive(!pickerOpen);
             ApplyColumns();
             UpdateDeployButton();
@@ -276,17 +429,25 @@ namespace RavenfieldController
             ExtraSlots.UpdateButtons();
             LayoutSlots();
             if (rowsFor != dict || rows.Count != dict.Count) BuildRows(dict);
-            ZoomTick(show && LoadoutUi.IsOpen(), dict);
+            ZoomTick(show && open, dict);
             if (Time.unscaledTime < deployRefreshAt) { UpdateSelection(dict); return; }
             deployRefreshAt = Time.unscaledTime + 0.25f;
 
-            var pad = UiInput.UsingPad;
+            bool pad = UiInput.UsingPad;
             if (loadoutGlyph != null) { loadoutGlyph.texture = pad ? Glyphs.Get("X") : null; loadoutGlyph.enabled = loadoutGlyph.texture != null; }
             if (spawnGlyph != null) { spawnGlyph.texture = pad ? Glyphs.Get("Y") : null; spawnGlyph.enabled = spawnGlyph.texture != null; }
+            if (zoomLT != null) { zoomLT.texture = pad ? Glyphs.Get("LT") : null; zoomLT.enabled = zoomLT.texture != null; }
+            if (zoomRT != null) { zoomRT.texture = pad ? Glyphs.Get("RT") : null; zoomRT.enabled = zoomRT.texture != null; }
+            if (zoomText != null) zoomText.text = pad ? "Zoom" : "Q / E or wheel   Zoom";
 
             var pf = ReadFacts();
-            if (loadoutSub != null) { var sub = SpawnModel.Subtitle(pf); loadoutSub.text = sub.Length > 0 ? sub : defaultSub; }
-            if (scoreText != null) scoreText.text = string.Join("        ", SpawnModel.Score(pf).ToArray());
+            if (loadoutSub != null) loadoutSub.text = SpawnModel.Subtitle(pf);
+            if (pillLeft != null)
+            {
+                pillLeft.text = SpawnModel.PillLeft(pf); pillLeft.color = Team(0);
+                pillRight.text = SpawnModel.PillRight(pf); pillRight.color = Team(1);
+                pillTime.text = PauseModel.Time(pf.Seconds) ?? "";
+            }
 
             int team = GameManager.PlayerTeam();
             bool canPick = MinimapUi.instance.playerCanSelectSpawnPoint;
@@ -295,11 +456,15 @@ namespace RavenfieldController
                 if (r.sp == null) continue;
                 bool active = r.sp.isActiveAndEnabled;
                 if (r.btn.gameObject.activeSelf != active) r.btn.gameObject.SetActive(active);
+                if (r.pillDot != null && r.pillDot.gameObject.activeSelf != active) r.pillDot.gameObject.SetActive(active);
                 r.facts = Facts(r.sp, team);
-                r.badge.color = ColorScheme.TeamColor(r.sp.owner);
-                r.btn.interactable = canPick && SpawnModel.CanDeploy(r.facts);
-                r.info.text = SpawnModel.Info(r.facts);
-                r.info.color = r.facts.Contested ? Theme.Destructive : Theme.TextSecondary;
+                bool can = SpawnModel.CanDeploy(r.facts);
+                r.btn.interactable = canPick && can;
+                r.dot.color = Team(r.sp.owner);
+                if (r.knob != null) r.knob.color = Team(r.sp.owner);
+                if (r.pillDot != null) r.pillDot.color = Team(r.sp.owner);
+                if (r.contest != null && r.contest.enabled != r.facts.Contested) r.contest.enabled = r.facts.Contested;
+                SetChips(r.chips, r.chipRow, SpawnModel.RowChips(r.facts), 14);
             }
             UpdateSelection(dict);
         }
@@ -321,7 +486,7 @@ namespace RavenfieldController
                 cb.pressedColor = Color.Lerp(c, Color.black, 0.25f);
                 deployBtn.colors = cb;
             }
-            if (deployLabel != null) deployLabel.color = alive ? Theme.Text : Theme.OnAccent;
+            if (deployLbl != null) deployLbl.color = alive ? Theme.Text : Theme.OnAccent;
         }
 
         internal static bool DeployConfirmRespawn => deployBuilt;
@@ -349,6 +514,7 @@ namespace RavenfieldController
             return null;
         }
 
+        static readonly List<KeyValuePair<string, bool>> vehChips = new List<KeyValuePair<string, bool>>();
         static void UpdateSelection(Dictionary<SpawnPoint, Button> dict)
         {
             var sel = Target();
@@ -356,15 +522,16 @@ namespace RavenfieldController
             foreach (var r in rows)
             {
                 bool on = r.sp == sel;
-                r.bg.color = new Color(1, 1, 1, on ? 0.13f : r.btn.interactable ? 0.06f : 0.025f);
-                if (r.stripe.enabled != on) r.stripe.enabled = on;
-                r.name.color = on ? Skin.Accent : (r.btn.interactable ? Color.white : new Color(1, 1, 1, 0.45f));
+                bool can = r.btn.interactable;
+                r.bg.color = on ? Theme.InteractiveHi : can ? Theme.Interactive : Theme.Alpha(Theme.Interactive, 0.45f);
+                if (r.outline.enabled != on) r.outline.enabled = on;
+                r.name.color = can || on ? Theme.Text : Theme.TextDim;
                 // Markers keep their size on screen while the map is zoomed; contested ones pulse.
-                if (r.marker != null)
+                if (r.marker != null) { float m = 1f / Mathf.Max(1f, zoomCur); r.marker.localScale = new Vector3(m, m, 1f); }
+                if (r.contest != null && r.contest.enabled)
                 {
-                    float m = 1.4f / Mathf.Max(1f, zoomCur);
-                    if (r.facts != null && r.facts.Contested) m *= 1f + 0.18f * Mathf.Abs(Mathf.Sin(t * 4f));
-                    r.marker.localScale = new Vector3(m, m, 1f);
+                    float p = 1f + 0.25f * Mathf.Abs(Mathf.Sin(t * 3f));
+                    r.contest.transform.localScale = new Vector3(p, p, 1f);
                 }
             }
             if (ring != null)
@@ -373,30 +540,33 @@ namespace RavenfieldController
                 {
                     if (ring.transform.parent != b.transform) { ring.transform.SetParent(b.transform, false); ring.transform.SetAsFirstSibling(); }
                     if (!ring.gameObject.activeSelf) ring.gameObject.SetActive(true);
-                    float pulse = 1f + 0.08f * Mathf.Sin(t * 5f);
+                    float pulse = 1f + 0.06f * Mathf.Sin(t * 5f);
                     ring.transform.localScale = new Vector3(pulse, pulse, 1);
                 }
                 else if (ring.gameObject.activeSelf) ring.gameObject.SetActive(false);
             }
-            if (deployTarget != null)
-                deployTarget.text = sel != null && letters.TryGetValue(sel, out var l) ? SpawnModel.Target(l, sel.shortName, deployAlive) : "";
+            if (deployLbl != null)
+                deployLbl.text = SpawnModel.Label(sel != null && letters.TryGetValue(sel, out var l) ? l : null, sel != null ? sel.shortName : null, deployAlive);
 
             // Selected-location panel: the highlighted point, else the one you'd deploy at.
             if (selName == null) return;
             var shown = Focused(dict) ?? sel;
             var row = shown != null ? rows.FirstOrDefault(r => r.sp == shown) : null;
+            vehChips.Clear();
             if (row == null || row.facts == null)
             {
-                selName.text = "No deployment point";
-                selStatus.text = ""; selVehicles.text = "";
-                return;
+                selName.text = "No deployment point"; selStatus.text = "";
             }
-            selName.text = letters[shown] + "  ·  " + shown.shortName.ToUpperInvariant();
-            var chips = SpawnModel.Chips(row.facts);
-            if (!SpawnModel.CanDeploy(row.facts)) chips.Add("can't deploy here");
-            selStatus.text = string.Join("  ·  ", chips.ToArray());
-            selStatus.color = row.facts.Contested ? Theme.Destructive : SpawnModel.CanDeploy(row.facts) ? Theme.Success : Theme.TextSecondary;
-            selVehicles.text = SpawnModel.Vehicles(row.facts.Vehicles);
+            else
+            {
+                selName.text = letters[shown] + "  ·  " + shown.shortName;
+                selStatus.text = SpawnModel.Status(row.facts);
+                selStatus.color = row.facts.Contested ? Skin.Accent : Theme.TextSecondary;
+                foreach (var v in SpawnModel.VehicleGroups(row.facts.Vehicles)) vehChips.Add(new KeyValuePair<string, bool>(v, false));
+            }
+            bool anyVeh = vehChips.Count > 0;
+            if (selVehCap.gameObject.activeSelf != anyVeh) selVehCap.gameObject.SetActive(anyVeh);
+            SetChips(selChipList, selChips, vehChips, 15);
         }
 
         // The spawn point the player will deploy at: the chosen one, else the game's default (a front-line point of ours).
@@ -408,6 +578,102 @@ namespace RavenfieldController
             foreach (var sp in ActorManager.instance.spawnPoints)
                 if (sp != null && sp.owner == GameManager.PlayerTeam() && sp.IsFrontLine()) return sp;
             return null;
+        }
+
+        static void BuildRows(Dictionary<SpawnPoint, Button> dict)
+        {
+            rowsFor = dict;
+            foreach (var r in rows)
+            {
+                if (r.btn != null) Object.Destroy(r.btn.gameObject);
+                if (r.pillDot != null) Object.Destroy(r.pillDot.gameObject);
+                if (r.knob != null) Object.Destroy(r.knob.gameObject);
+                if (r.contest != null) Object.Destroy(r.contest.gameObject);
+            }
+            rows.Clear(); letters.Clear();
+            if (listContent == null) return;
+
+            // Letters left to right across the map (ties: top first).
+            var cam = MinimapCameraPositions(dict);
+            var keys = dict.Keys.Where(k => k != null).ToList();
+            var ls = SpawnModel.Letters(keys.Select(k => cam[k].x).ToList(), keys.Select(k => cam[k].y).ToList());
+            for (int i = 0; i < keys.Count; i++) letters[keys[i]] = ls[i];
+            var ordered = keys.OrderBy(k => letters[k].Length).ThenBy(k => letters[k]).ToList();
+
+            foreach (var sp in ordered)
+            {
+                var go = Make("RF Spawn " + letters[sp], listContent, false);
+                var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = 50;
+                var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = Theme.Interactive;
+                var outline = go.AddComponent<Outline>(); outline.effectColor = Skin.Accent; outline.effectDistance = new Vector2(2, -2); outline.enabled = false;
+                var btn = go.AddComponent<Button>(); btn.targetGraphic = bg;
+                var cb = Theme.Block(btn.colors, false); cb.disabledColor = Color.white; btn.colors = cb;
+                var target = sp;
+                btn.onClick.AddListener(() => { if (MinimapUi.instance != null && MinimapUi.instance.playerCanSelectSpawnPoint && target.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(target); });
+
+                var dotGo = Make("Owner", go.transform, false);
+                Place(dotGo, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(14, 0), new Vector2(10, 10));
+                var dot = dotGo.AddComponent<Image>(); dot.sprite = Skin.Knob(); dot.raycastTarget = false; dot.color = Team(sp.owner);
+                var nameGo = Make("Name", go.transform, false);
+                Stretch((RectTransform)nameGo.transform, new Vector2(0, 0), new Vector2(0.6f, 1), new Vector2(34, 0), new Vector2(0, 0));
+                var name = AddText(nameGo, deployFont, "<b>" + letters[sp] + "</b>  ·  " + sp.shortName, 19, FontStyle.Normal, Theme.Text, TextAnchor.MiddleLeft);
+                name.supportRichText = true; name.horizontalOverflow = HorizontalWrapMode.Wrap; name.verticalOverflow = VerticalWrapMode.Truncate;
+                var chipRow = Row(go.transform, "Chips", TextAnchor.MiddleRight, 6);
+                Stretch(chipRow, new Vector2(0.35f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-10, 0));
+                var row = new SpawnRow { sp = sp, btn = btn, bg = bg, dot = dot, outline = outline, name = name, chipRow = chipRow };
+                rows.Add(row);
+
+                // Score pill dot, in letter order.
+                if (pillDots != null)
+                {
+                    var pd = Dot(pillDots, 26, Team(sp.owner));
+                    AddText(Make("Letter", pd.transform, false), deployFont, letters[sp], 13, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                    Stretch((RectTransform)pd.transform.GetChild(0), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                    row.pillDot = pd;
+                }
+
+                // Themed map marker: the game's sprite is made invisible (it still takes the clicks) and a
+                // team-coloured knob with the letter inside is drawn on it.
+                var mb = dict[sp];
+                if (mb != null)
+                {
+                    row.marker = mb.transform;
+                    if (!scaled.Contains(mb.transform)) scaled.Add(mb.transform);
+                    if (mb.image != null) { SaveGfx(mb.image); mb.image.color = new Color(1, 1, 1, 0f); }
+                    var cg = new GameObject("RF Contested", typeof(RectTransform));
+                    cg.transform.SetParent(mb.transform, false);
+                    ((RectTransform)cg.transform).sizeDelta = new Vector2(46, 46);
+                    row.contest = cg.AddComponent<Image>(); row.contest.sprite = Ring(); row.contest.color = Theme.Alpha(Skin.Accent, 0.7f);
+                    row.contest.raycastTarget = false; row.contest.enabled = false;
+                    var kg = new GameObject("RF Knob", typeof(RectTransform));
+                    kg.transform.SetParent(mb.transform, false);
+                    ((RectTransform)kg.transform).sizeDelta = new Vector2(28, 28);
+                    row.knob = kg.AddComponent<Image>(); row.knob.sprite = Skin.Knob(); row.knob.color = Team(sp.owner); row.knob.raycastTarget = false;
+                    var kl = Make("Letter", kg.transform, false);
+                    Stretch((RectTransform)kl.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                    AddText(kl, deployFont, letters[sp], 15, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
+                    kl.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.5f);
+                }
+            }
+
+            // Accent ring on the selected marker.
+            var rg = new GameObject("RF Ring", typeof(RectTransform));
+            created.Add(rg);
+            ring = rg.AddComponent<Image>(); ring.sprite = Ring(); ring.color = Skin.Accent; ring.raycastTarget = false;
+            ((RectTransform)rg.transform).sizeDelta = new Vector2(44, 44);
+            rg.SetActive(false);
+        }
+
+        static Dictionary<SpawnPoint, Vector2> MinimapCameraPositions(Dictionary<SpawnPoint, Button> dict)
+        {
+            var d = new Dictionary<SpawnPoint, Vector2>();
+            foreach (var kv in dict)
+            {
+                if (kv.Key == null) continue;
+                var rt = kv.Value != null ? kv.Value.transform as RectTransform : null;
+                d[kv.Key] = rt != null ? rt.anchorMin : new Vector2(kv.Key.transform.position.x, kv.Key.transform.position.z);
+            }
+            return d;
         }
 
         // ---------- map zoom ----------
@@ -476,86 +742,7 @@ namespace RavenfieldController
         {
             if (zoomed != null) { zoomed.localScale = Vector3.one; zoomed.anchoredPosition = zoomBase; }
             zoomed = null; zoom = zoomCur = 1f; focusCur = new Vector2(0.5f, 0.5f);
-            foreach (var r in rows) if (r.marker != null) r.marker.localScale = new Vector3(1.4f, 1.4f, 1f);
-        }
-
-        static void BuildRows(Dictionary<SpawnPoint, Button> dict)
-        {
-            rowsFor = dict;
-            foreach (var r in rows) if (r.btn != null) Object.Destroy(r.btn.gameObject);
-            rows.Clear(); letters.Clear(); markerLetters.Clear();
-            if (listContent == null) return;
-
-            // Letters left to right across the map (ties: top first).
-            var cam = MinimapCameraPositions(dict);
-            var keys = dict.Keys.Where(k => k != null).ToList();
-            var ls = SpawnModel.Letters(keys.Select(k => cam[k].x).ToList(), keys.Select(k => cam[k].y).ToList());
-            for (int i = 0; i < keys.Count; i++) letters[keys[i]] = ls[i];
-            var ordered = keys.OrderBy(k => letters[k].Length).ThenBy(k => letters[k]).ToList();
-
-            foreach (var sp in ordered)
-            {
-                var go = Make("RF Spawn " + letters[sp], listContent, false);
-                var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = 62;
-                var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = new Color(1, 1, 1, 0.09f);
-                var btn = go.AddComponent<Button>(); btn.targetGraphic = bg;
-                var cb = Theme.Block(btn.colors, false); cb.disabledColor = Color.white; btn.colors = cb;
-                var target = sp;
-                btn.onClick.AddListener(() => { if (MinimapUi.instance != null && MinimapUi.instance.playerCanSelectSpawnPoint && target.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(target); });
-
-                var stripeGo = Make("Stripe", go.transform, false);
-                Place(stripeGo, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), new Vector2(0, 0), new Vector2(5, -14));
-                var stripe = AddImage(stripeGo, Skin.Accent, true); stripe.enabled = false;
-                var badgeGo = Make("Badge", go.transform, false);
-                Place(badgeGo, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(12, 0), new Vector2(40, 40));
-                var badge = AddImage(badgeGo, ColorScheme.TeamColor(sp.owner), false); badge.sprite = Skin.Knob();
-                var letterGo = Make("Letter", badgeGo.transform, false);
-                Stretch((RectTransform)letterGo.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                var letter = AddText(letterGo, deployFont, letters[sp], 22, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-                letter.gameObject.AddComponent<Shadow>().effectColor = new Color(0, 0, 0, 0.6f);
-
-                var nameGo = Make("Name", go.transform, false);
-                Stretch((RectTransform)nameGo.transform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(66, 0), new Vector2(-10, -6));
-                var name = AddText(nameGo, deployFont, sp.shortName.ToUpperInvariant(), 20, FontStyle.Bold, Color.white, TextAnchor.LowerLeft);
-                var infoGo = Make("Info", go.transform, false);
-                Stretch((RectTransform)infoGo.transform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(66, 6), new Vector2(-10, 0));
-                var info = AddText(infoGo, deployFont, "", 15, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
-                var row = new SpawnRow { sp = sp, btn = btn, bg = bg, badge = badge, stripe = stripe, letter = letter, name = name, info = info };
-                rows.Add(row);
-
-                // Letter on the map marker too, slightly bigger marker.
-                var mb = dict[sp];
-                if (mb != null)
-                {
-                    mb.transform.localScale = new Vector3(1.4f, 1.4f, 1f);
-                    row.marker = mb.transform;
-                    if (!scaled.Contains(mb.transform)) scaled.Add(mb.transform);
-                    var ml = Make("RF Letter", mb.transform);
-                    Place(ml, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(0, 19), new Vector2(30, 22));
-                    var mt = AddText(ml, deployFont, letters[sp], 17, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter);
-                    ml.AddComponent<Outline>().effectColor = new Color(0, 0, 0, 0.85f);
-                    markerLetters[sp] = mt;
-                }
-            }
-
-            // Pulsing accent ring on the selected marker.
-            var rg = new GameObject("RF Ring", typeof(RectTransform));
-            created.Add(rg);
-            ring = rg.AddComponent<Image>(); ring.sprite = Ring(); ring.color = Skin.Accent; ring.raycastTarget = false;
-            ((RectTransform)rg.transform).sizeDelta = new Vector2(40, 40);
-            rg.SetActive(false);
-        }
-
-        static Dictionary<SpawnPoint, Vector2> MinimapCameraPositions(Dictionary<SpawnPoint, Button> dict)
-        {
-            var d = new Dictionary<SpawnPoint, Vector2>();
-            foreach (var kv in dict)
-            {
-                if (kv.Key == null) continue;
-                var rt = kv.Value != null ? kv.Value.transform as RectTransform : null;
-                d[kv.Key] = rt != null ? rt.anchorMin : new Vector2(kv.Key.transform.position.x, kv.Key.transform.position.z);
-            }
-            return d;
+            foreach (var r in rows) if (r.marker != null) r.marker.localScale = Vector3.one;
         }
 
         // Controller shortcuts on the deploy screen (X = loadout, Y = spawn list).

@@ -66,9 +66,15 @@ namespace RavenfieldController
                 if (mode != null) f.Seconds = mode.ElapsedTime();
                 if (mode is BattleMode bm && battleArmies != null && battleTickets != null
                     && battleArmies.GetValue(bm) is int[] armies && battleTickets.GetValue(bm) is int[] tickets && armies.Length == 2 && tickets.Length == 2)
+                {
                     f.Score = new[] { Plural(armies[0], "army", "armies") + ", " + tickets[0] + " tickets", Plural(armies[1], "army", "armies") + ", " + tickets[1] + " tickets" };
+                    f.Short = new[] { tickets[0].ToString(), tickets[1].ToString() };
+                }
                 else if (mode is PointMatch pm && pm.blueScoreText != null && pm.redScoreText != null)
+                {
                     f.Score = new[] { pm.blueScoreText.text, pm.redScoreText.text };
+                    f.Short = f.Score;
+                }
 
                 if (ActorManager.instance != null && ActorManager.instance.spawnPoints != null)
                 {
