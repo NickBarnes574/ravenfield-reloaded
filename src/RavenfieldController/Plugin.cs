@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.34.3";
+        public const string Version = "0.35.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -82,12 +82,14 @@ namespace RavenfieldController
         public float AircraftChaseDistance => aircraftChase.Value;
         public int MaxMarkers => maxMarkers.Value;
         public bool ShowMarkerDistance => markerDistance.Value;
+        internal static bool MarkersEnabled => Instance != null && Instance.markersOn.Value;
         bool aimLatched, crouchLatched, proneFired, wasSeated;
         float crouchHeldFor, autoSprintTime, markerHeldFor = -1f;
         internal static bool AimHeld;
         bool ltWasHeld;
         Btn wheelButton;
-        float xHeldFor = -1f, dUpHeldFor = -1f;
+        float xHeldFor = -1f, dUpHeldFor = -1f, dDownHeldFor = -1f;
+        bool grenadePad, grenadePadHeld;
         float weaponHeldFor = -1f, squadHeldFor = -1f, seatHeldFor = -1f;
         internal static bool FreeLookActive;
         internal static Vector4 Flight;
@@ -125,7 +127,7 @@ namespace RavenfieldController
             planeFovOn = Config.Bind("Vehicles", "CustomPlaneFOV", false, "Use your own field of view in planes.");
             planeFov = Config.Bind("Vehicles", "PlaneFOV", 90f, new ConfigDescription("Field of view in planes when Custom Plane FOV is on.", new AcceptableValueRange<float>(40f, 120f)));
             planeZoomFov = Config.Bind("Vehicles", "PlaneZoomFOV", 0f, new ConfigDescription("Field of view when zoomed with LT in planes. 0 = the game's normal zoom.", new AcceptableValueRange<float>(0f, 80f)));
-            markersOn = Config.Bind("Markers", "Enabled", true, "In aircraft, tap LB to place a marker where you're aiming (tap again on a marker to remove it). Double-tap LB to clear all.");
+            markersOn = Config.Bind("Markers", "Enabled", true, "In aircraft, tap LB to place a marker where you're aiming (tap again on a marker to remove it). Double-tap LB to clear all. With binoculars up, RT (or left click) tags in the same way, enemy soldiers included.");
             maxMarkers = Config.Bind("Markers", "MaxMarkers", 3, new ConfigDescription("Most markers at once. Placing another removes the oldest.", new AcceptableValueRange<int>(1, 10)));
             markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
@@ -148,6 +150,7 @@ namespace RavenfieldController
             southpaw = Config.Bind("Sticks", "SwapSticks", false, "Swap the left and right sticks (southpaw).");
             aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
             Reticles.Bind(Config);
+            ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
             Profiles.Bind(Config);
@@ -163,6 +166,7 @@ namespace RavenfieldController
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
             harmony.PatchAll(typeof(ExtraPatches));
+            harmony.PatchAll(typeof(ExtraSlotPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
@@ -214,6 +218,14 @@ namespace RavenfieldController
             Array.Clear(Values, 0, Values.Length);
             Flight = Vector4.zero;
             Map();
+            // Quick grenade: RB on the pad or the keyboard key, on foot.
+            {
+                bool kb = !MenuNav.MenuMode && !settingsUi.IsOpen && Application.isFocused;
+                bool gp = grenadePad || (kb && Input.GetKeyDown(ExtraSlots.GrenadeKey));
+                bool gh = grenadePadHeld || (kb && Input.GetKey(ExtraSlots.GrenadeKey));
+                grenadePad = grenadePadHeld = false;
+                QuickGrenade.Update(gp, gh, Time.unscaledDeltaTime, k => SetB(k, true));
+            }
             // Binds held for a short time (some game checks don't run every frame).
             for (int i = 0; i < holdUntil.Length; i++) if (holdUntil[i] > Time.unscaledTime) Values[i] = Mathf.Max(Values[i], 1f);
             for (int i = 0; i < Values.Length; i++) Held[i] = Values[i] > 0.5f;
@@ -351,8 +363,8 @@ namespace RavenfieldController
                     if (Pad.Held(Btn.X)) { xHeldFor += dt; if (xHeldFor > 0.3f) SetB(KB.Use, true); }
                     else { if (xHeldFor <= 0.3f) HoldFor(KB.Reload, 0.2f); xHeldFor = -1f; }
                 }
-                // RB = quick grenade.
-                QuickGrenade.Update(Pad.Pressed(Btn.RB), Pad.Held(Btn.RB), dt, k => pulses.Add(k), k => SetB(k, true));
+                // RB = quick grenade (run after Map, together with the keyboard key).
+                grenadePad = Pad.Pressed(Btn.RB); grenadePadHeld = Pad.Held(Btn.RB);
                 // D-pad up: tap = semi/full auto, hold = loadout.
                 if (Pad.Pressed(Btn.DUp)) dUpHeldFor = 0f;
                 if (dUpHeldFor >= 0f)
@@ -372,8 +384,19 @@ namespace RavenfieldController
                 if (Pad.Pressed(Btn.DDown)) SetB(KB.Seat3, true);
                 if (Pad.Pressed(Btn.DLeft)) SetB(KB.Seat4, true);
             }
+            else if (ExtraSlots.HasBinoculars)
+            {
+                // D-pad down: tap = binoculars up/down, hold = prone.
+                if (Pad.Pressed(Btn.DDown)) dDownHeldFor = 0f;
+                if (dDownHeldFor >= 0f)
+                {
+                    if (Pad.Held(Btn.DDown)) { dDownHeldFor += dt; if (dDownHeldFor > 0.3f) { SetB(KB.Prone, true); dDownHeldFor = -1f; } }
+                    else { ExtraSlots.ToggleBinoculars(); dDownHeldFor = -1f; }
+                }
+            }
             else
             {
+                dDownHeldFor = -1f;
                 SetB(KB.Prone, Pad.Held(Btn.DDown));
             }
             SetB(KB.Map, Latch(mapMode.Value, Btn.Back, ref mapLatched));
@@ -469,7 +492,7 @@ namespace RavenfieldController
             HoldFor(KB.Reload, 0.2f);
         }
 
-        void MarkerTap()
+        internal void MarkerTap()
         {
             if (Time.time - lastMarkerTap < 0.35f) { Markers.Clear(); Pad.Rumble(0.3f, 0.3f, 120); lastMarkerTap = -10f; }
             else { Markers.ToggleAtAim(maxMarkers.Value); lastMarkerTap = Time.time; }
@@ -512,6 +535,8 @@ namespace RavenfieldController
         {
             if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; preCullHooked = true; }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
+            try { ExtraSlots.Tick(MenuNav.MenuMode || settingsUi.IsOpen); }
+            catch (Exception e) { Logger.LogWarning("Extra slots: " + e.Message); }
             try { Extras.UpdateVehicleCamera(); }
             catch (Exception e) { Logger.LogWarning("Vehicle camera error: " + e.Message); }
         }
@@ -523,6 +548,7 @@ namespace RavenfieldController
             {
                 Markers.Draw(markerDistance.Value);
                 Extras.DrawVehicleCrosshair();
+                Reticles.DrawOnFoot();
                 Layouts.DrawHints();
                 TankControls.DrawAimDot();
                 ModernFlight.DrawReticle();
@@ -611,6 +637,7 @@ namespace RavenfieldController
         static void GetButton(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
+            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
             __result |= Plugin.Held[(int)input];
         }
 
@@ -619,6 +646,7 @@ namespace RavenfieldController
         static void GetButtonDown(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
+            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
             int i = (int)input;
             __result |= Plugin.Held[i] && !Plugin.WasHeld[i];
         }
@@ -628,6 +656,7 @@ namespace RavenfieldController
         static void GetButtonUp(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
+            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
             int i = (int)input;
             __result |= !Plugin.Held[i] && Plugin.WasHeld[i];
         }

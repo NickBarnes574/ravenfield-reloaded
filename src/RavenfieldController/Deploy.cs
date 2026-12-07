@@ -84,6 +84,9 @@ namespace RavenfieldController
             Stretch(lo.loadoutContainer, Vector2.zero, Vector2.one, new Vector2(48, 150), new Vector2(-12, -180));
             slotOrder = new[] { lo.primaryButton, lo.secondaryButton, lo.gear1Button, lo.gear2Button, lo.gear3Button, lo.largeGear2Button }
                 .Where(r => r != null && r.gameObject.activeSelf).ToList();
+            // The mod's own grenade and binoculars slots, styled like a gear slot.
+            var template = lo.gear1Button != null && lo.gear1Button.gameObject.activeSelf ? lo.gear1Button : slotOrder.LastOrDefault();
+            slotOrder.AddRange(ExtraSlots.MakeButtons(template, created));
             int n = slotOrder.Count;
             for (int i = 0; i < n; i++)
             {
@@ -165,6 +168,7 @@ namespace RavenfieldController
 
             var dict = MinimapUi.instance.minimapSpawnPointButton;
             if (dict == null) return;
+            ExtraSlots.UpdateButtons();
             if (rowsFor != dict || rows.Count != dict.Count) BuildRows(dict);
             if (Time.unscaledTime < deployRefreshAt) { UpdateSelection(dict); return; }
             deployRefreshAt = Time.unscaledTime + 0.25f;

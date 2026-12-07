@@ -20,6 +20,8 @@ namespace RavenfieldController
         static ConfigEntry<ReticleColour> colour;
         static ConfigEntry<float> size, opacity;
         static ConfigEntry<bool> reload, range, status;
+        static ConfigEntry<AimReticleStyle> footStyle;
+        static ConfigEntry<bool> footWhenAiming;
 
         public static void Bind(ConfigFile c)
         {
@@ -31,6 +33,8 @@ namespace RavenfieldController
             reload = c.Bind("Reticles", "ShowReloadProgress", true, "The gun reticle dims and fills back up while the gun reloads.");
             status = c.Bind("Reticles", "ShowVehicleStatus", true, "Show your vehicle's health and the weapon's ammo next to the gun reticle.");
             range = c.Bind("Reticles", "ShowRange", true, "Show the distance to where you're aiming next to the aim reticle.");
+            footStyle = c.Bind("Reticles", "OnFootReticle", AimReticleStyle.None, "A crosshair in the middle of the screen while on foot (hip fire). None = the game's own (no crosshair). Uses the reticle color, size and opacity.");
+            footWhenAiming = c.Bind("Reticles", "OnFootReticleWhenAiming", false, "Keep the on-foot crosshair while aiming down sights.");
         }
 
         public static bool GunEnabled => gunStyle != null && gunStyle.Value != GunReticleStyle.None;
@@ -169,6 +173,20 @@ namespace RavenfieldController
                 rangeStyle.normal.textColor = tint;
                 GUI.Label(r, s, rangeStyle);
             }
+        }
+
+        // On-foot crosshair at the centre of the screen.
+        public static void DrawOnFoot()
+        {
+            if (footStyle == null || footStyle.Value == AimReticleStyle.None) return;
+            var a = LocalPlayer.actor;
+            if (a == null || a.dead || a.IsSeated() || GameManager.gameOver) return;
+            if (LoadoutUi.IsOpen() || IngameMenuUi.IsOpen() || StrategyUi.IsOpen()) return;
+            if (!footWhenAiming.Value && (Plugin.AimHeld || a.IsAiming())) return;
+            var b = Get("aim" + footStyle.Value, () => AimShape(footStyle.Value));
+            if (b == null) return;
+            float px = BaseSize * 0.5f * size.Value * (Screen.height / 1080f);
+            DrawBaked(b, new Vector2(Screen.width / 2f, Screen.height / 2f), px, Tint());
         }
 
         // progress: 1 = ready to fire, below 1 = reloading (0..1).

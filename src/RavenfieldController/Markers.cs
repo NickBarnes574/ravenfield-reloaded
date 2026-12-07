@@ -13,9 +13,10 @@ namespace RavenfieldController
         {
             public Vector3 point;
             public Vehicle vehicle;
+            public Actor actor;
             public string name;
             public float placed;
-            public Vector3 Position => vehicle != null ? VehicleCenter(vehicle) : point;
+            public Vector3 Position => actor != null ? actor.CenterPosition() : vehicle != null ? VehicleCenter(vehicle) : point;
         }
 
         static readonly List<Marker> markers = new List<Marker>();
@@ -51,7 +52,8 @@ namespace RavenfieldController
             if (h != sceneHandle) { sceneHandle = h; markers.Clear(); }
             float life = Plugin.Instance.MarkerLifetime;
             markers.RemoveAll(m =>
-                (m.name != null && (m.vehicle == null || m.vehicle.dead)) ||
+                (m.name != null && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
+                (m.name != null && m.actor != null && m.actor.dead) ||
                 (life > 0f && Time.time - m.placed > life));
         }
 
@@ -98,7 +100,14 @@ namespace RavenfieldController
                 else target = EnemyVehicleInCone(ray, spot.HasValue ? nearest : MaxRange);
             }
 
-            if (target != null)
+            // On foot (binoculars): an enemy soldier close to the aim line is tracked too.
+            Actor soldier = target == null && OwnVehicle() == null ? EnemySoldierInCone(ray, spot.HasValue ? nearest : MaxRange) : null;
+            if (soldier != null)
+            {
+                markers.RemoveAll(m => m.actor == soldier);
+                markers.Add(new Marker { actor = soldier, name = "ENEMY", placed = Time.time });
+            }
+            else if (target != null)
             {
                 markers.RemoveAll(m => m.vehicle == target);
                 markers.Add(new Marker { vehicle = target, name = VehicleName(target), placed = Time.time });
@@ -129,10 +138,28 @@ namespace RavenfieldController
             return best;
         }
 
+        const float SoldierConeAngle = 2.5f;
+        static Actor EnemySoldierInCone(Ray ray, float maxDist)
+        {
+            var am = ActorManager.instance;
+            if (am == null || am.actors == null) return null;
+            int team = MyTeam();
+            Actor best = null; float bestAngle = SoldierConeAngle;
+            foreach (var a in am.actors)
+            {
+                if (a == null || a.dead || a == LocalPlayer.actor || a.team == team || a.team < 0) continue;
+                Vector3 to = a.CenterPosition() - ray.origin;
+                if (to.magnitude > maxDist + 5f) continue;
+                float ang = Vector3.Angle(ray.direction, to);
+                if (ang < bestAngle) { bestAngle = ang; best = a; }
+            }
+            return best;
+        }
+
         public static void Draw(bool showDistance)
         {
             Prune();
-            if (markers.Count == 0 || !Extras.InAircraft()) return;
+            if (markers.Count == 0) return;
             var cam = Cam();
             if (cam == null) return;
             Styles();
@@ -160,7 +187,7 @@ namespace RavenfieldController
                     p = c + d * Mathf.Min(kx, ky);
                 }
 
-                bool enemy = m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team;
+                bool enemy = (m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team) || m.actor != null;
                 Color col = enemy ? new Color(1f, 0.25f, 0.2f) : m.vehicle != null ? new Color(0.4f, 0.8f, 1f) : new Color(1f, 0.85f, 0.2f);
                 float alpha = off ? 0.75f : 1f;
                 if (life > 0f) alpha *= Mathf.Clamp01((life - (Time.time - m.placed)) / 3f); // fade out in the last 3 s

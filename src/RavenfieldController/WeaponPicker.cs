@@ -114,12 +114,14 @@ namespace RavenfieldController
         {
             ui = w;
             equipped = currentEntryField != null ? currentEntryField.GetValue(w) as Entry : null;
+            var extra = ExtraSlots.pending; // picking for the mod's grenade / binoculars slot
+            if (extra != ExtraSlots.Kind.None) equipped = ExtraSlots.PendingEquipped;
             tabNames.Clear(); tabEntries.Clear(); sources.Clear();
             var tagged = WeaponManager.GetWeaponTagDictionary(w.slot, w.defaultTags, out var tags, false, GameManager.AllowTaleContent());
             var all = new List<Entry>();
             foreach (var t in tags)
             {
-                var list = tagged[t].Where(e => e != null && !Removed(w, e)).ToList();
+                var list = tagged[t].Where(e => e != null && !Removed(w, e) && ExtraSlots.Accepts(extra, e)).ToList();
                 if (list.Count == 0) continue;
                 tabNames.Add(t); tabEntries[t] = list;
                 foreach (var e in list) if (!all.Contains(e)) all.Add(e);
@@ -142,7 +144,7 @@ namespace RavenfieldController
             hiddenGame = w.GetComponent<CanvasGroup>() ?? w.gameObject.AddComponent<CanvasGroup>();
             hiddenGame.alpha = 0f; hiddenGame.blocksRaycasts = false; hiddenGame.interactable = false;
 
-            title.text = SlotName(w.slot);
+            title.text = ExtraSlots.pending != ExtraSlots.Kind.None ? ExtraSlots.Title(ExtraSlots.pending) : SlotName(w.slot);
             BuildTabs(); BuildChips(); BuildGrid();
             FocusEquipped();
         }

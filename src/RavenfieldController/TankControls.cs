@@ -23,6 +23,7 @@ namespace RavenfieldController
             var a = LocalPlayer.actor;
             return a != null && c.transform.IsChildOf(a.transform);
         }
+        const float MaxLookUp = 82f, OrbitLowest = 12f;
         static float roofHeight, baseDist, yaw, pitch, dist, height, baseFov = -1f, zoom;
         public static Vector3 AimPoint;
         public static float AimDistance;
@@ -95,13 +96,18 @@ namespace RavenfieldController
             Vector3 pivot = smoothPivot;
             Vector2 look = MenuNav.MenuMode ? Vector2.zero : Plugin.LookDegrees;
             yaw = Mathf.Repeat(yaw + look.x * dt, 360f);
-            pitch = Mathf.Clamp(pitch - look.y * dt, -30f, 50f);
+            // Look almost straight up (AA guns, APC autocannons) and well down. The gun itself still stops at
+            // its own elevation limits; the gun reticle shows where it really points.
+            pitch = Mathf.Clamp(pitch - look.y * dt, -MaxLookUp, 50f);
 
             Quaternion q = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 fwd = q * Vector3.forward;
             height = roofHeight + Plugin.Instance.LandCameraHeight;
             dist = baseDist * Plugin.Instance.ChaseDistance; // live, so the setting applies straight away
-            Vector3 pos = pivot + Vector3.up * height - fwd * dist;
+            // Past a shallow upward angle the camera stops swinging down behind the vehicle (it would dig
+            // into the ground) and just tilts up from there.
+            Vector3 orbitFwd = Quaternion.Euler(Mathf.Max(pitch, -OrbitLowest), yaw, 0f) * Vector3.forward;
+            Vector3 pos = pivot + Vector3.up * height - orbitFwd * dist;
 
             // Keep the camera out of terrain and buildings.
             Vector3 from = pivot + Vector3.up * Mathf.Max(1f, height * 0.5f);

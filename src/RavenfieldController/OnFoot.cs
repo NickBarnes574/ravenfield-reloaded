@@ -92,8 +92,9 @@ namespace RavenfieldController
 
         public static bool Busy => state != State.Idle;
 
-        // Called every gameplay frame. pressed/held are the grenade button. Returns binds to pulse through the callback.
-        public static void Update(bool pressed, bool held, float dt, System.Action<SteelInput.KeyBinds> pulse, System.Action<SteelInput.KeyBinds> hold)
+        // Called every frame. pressed/held are the grenade button (pad or keyboard); hold sets a bind for this frame.
+        // Weapon switches go through ExtraSlots.RequestSwitch, since the grenade slot (6) has no key bind.
+        public static void Update(bool pressed, bool held, float dt, System.Action<SteelInput.KeyBinds> hold)
         {
             var a = LocalPlayer.actor;
             if (a == null || a.dead || a.IsSeated()) { state = State.Idle; return; }
@@ -106,7 +107,8 @@ namespace RavenfieldController
                 prevSlot = a.activeWeaponSlot;
                 timer = 0f;
                 state = State.Equipping;
-                if (prevSlot != grenadeSlot) pulse(SteelInput.KeyBinds.Weapon1 + grenadeSlot);
+                if (prevSlot >= ExtraSlots.GrenadeSlot) prevSlot = -1; // from binoculars: come back to the main weapon
+                if (a.activeWeaponSlot != grenadeSlot) ExtraSlots.RequestSwitch(grenadeSlot);
                 return;
             }
 
@@ -117,7 +119,7 @@ namespace RavenfieldController
             switch (state)
             {
                 case State.Equipping:
-                    if (timer > 3f) { Return(pulse); break; }
+                    if (timer > 3f) { Return(); break; }
                     // Throw once it's ready and the button is released (hold to aim the throw).
                     if (a.activeWeapon == g && g.unholstered && g.CanFire() && !held)
                     {
@@ -133,7 +135,7 @@ namespace RavenfieldController
                         if (timer < fireUntil) hold(SteelInput.KeyBinds.Fire);
                         else if (!started && timer > fireUntil + 0.1f && timer < 1f && g.CanFire()) { fireUntil = timer + 0.15f; } // press didn't register: press again
                         if (started && !preparing && thrownAt < 0f) thrownAt = timer;
-                        if ((thrownAt >= 0f && timer - thrownAt > 0.35f) || timer > 4f || (!started && timer > 1.2f)) Return(pulse);
+                        if ((thrownAt >= 0f && timer - thrownAt > 0.35f) || timer > 4f || (!started && timer > 1.2f)) Return();
                     }
                     break;
                 case State.Returning:
@@ -142,18 +144,23 @@ namespace RavenfieldController
             }
         }
 
-        static void Return(System.Action<SteelInput.KeyBinds> pulse)
+        static void Return()
         {
             var a = LocalPlayer.actor;
-            if (a != null && prevSlot != grenadeSlot && prevSlot >= 0 && prevSlot < 5 && a.weapons[prevSlot] != null)
-                pulse(SteelInput.KeyBinds.Weapon1 + prevSlot);
+            if (a != null && prevSlot != grenadeSlot && prevSlot >= 0 && prevSlot < a.weapons.Length && a.weapons[prevSlot] != null)
+                ExtraSlots.RequestSwitch(prevSlot);
+            else if (a != null && prevSlot < 0 && grenadeSlot >= ExtraSlots.GrenadeSlot && ExtraSlots.MainSlot(a) >= 0)
+                ExtraSlots.RequestSwitch(ExtraSlots.MainSlot(a));
             state = State.Returning; timer = 0f;
         }
 
+        // The dedicated grenade slot first, then whatever grenade is in hand or in the normal slots.
         static int FindGrenade(Actor a)
         {
+            int g = ExtraSlots.GrenadeSlot;
+            if (ExtraSlots.GrenadeOn && a.weapons.Length > g && a.weapons[g] is ThrowableWeapon && a.weapons[g].HasAnyAmmo()) return g;
             if (a.activeWeapon is ThrowableWeapon && a.activeWeapon.HasAnyAmmo()) return a.activeWeaponSlot;
-            for (int i = 0; i < a.weapons.Length && i < 5; i++)
+            for (int i = 0; i < a.weapons.Length && i < ExtraSlots.GrenadeSlot; i++)
                 if (a.weapons[i] is ThrowableWeapon && a.weapons[i].HasAnyAmmo()) return i;
             return -1;
         }
