@@ -22,7 +22,7 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Hitmarker = the game's own (timing, sound, Options toggle) with four TextPrimary ticks | Intentional | Keeps the game's behavior; kill vs hit distinction not available. |
 | Spec Ops objectives list is the game's own while the map is open | Outstanding | v0.55.5 panel replaces it elsewhere; map list in v0.58. |
 | Spec Ops icons are drawn diamonds (no type icons, check/cross) | Technically necessary | Placeholder until Nick's icon art; ObjType is already inferred for the type icons. |
-| Tracked objective changes with D-pad up/down while View is held (wireframe: focus ring on rows, A tracks) | Intentional | Gameplay keeps running while the panel is open, so no menu focus; the A-tracks list comes with the map in v0.58. Seated: list only, no cycling (D-pad up = seat wheel). |
+| Tracked objective is chosen on a pause-menu OBJECTIVES page (A tracks); holding View only looks | Intentional | Nick 2026-12-08: holding View and using the D-pad with the same hand was cumbersome. Tracked row uses the HUD's orange diamond + TRACKED, not the green selection mark. |
 | Spec Ops panel header "MISSION OBJECTIVES" without the map name | Outstanding | Map name not read yet. |
 | No objective sounds | Outstanding | Waiting for sounds (optional, plan doc). |
 | Kill feed, damage direction, vignette | Outstanding | Stock, per the wireframe notes (backlog H06). |

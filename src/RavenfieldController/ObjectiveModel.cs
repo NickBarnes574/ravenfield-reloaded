@@ -213,15 +213,14 @@ namespace RavenfieldController
             if (listChanged) SinceChange = 0f;
         }
 
-        // D-pad up/down (Up/Down arrows) while the panel is held: step through the pending objectives.
-        public void Cycle(int dir)
+        // Pause menu > OBJECTIVES: A tracks a pending objective. False when it can't be tracked.
+        public bool Track(int key)
         {
-            var pend = Items.FindAll(Pending);
-            if (pend.Count == 0) return;
-            int i = pend.FindIndex(o => o.Key == TrackedKey);
-            i = i < 0 ? (dir > 0 ? 0 : pend.Count - 1) : ((i + dir) % pend.Count + pend.Count) % pend.Count;
-            TrackedKey = pend[i].Key;
+            var o = Items.Find(x => x.Key == key);
+            if (o == null || !Pending(o)) return false;
+            TrackedKey = key;
             SinceChange = 0f;
+            return true;
         }
 
         // The match ended (VictoryUi.EndGame). Only reported for a mission that had objectives.

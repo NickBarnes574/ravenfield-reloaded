@@ -58,7 +58,7 @@ namespace RavenfieldController
             behs.Clear(); fits.Clear(); scaled.Clear(); DeployReset();
             if (vlg != null) { vlg.childControlWidth = vlgCW; vlg.childControlHeight = vlgCH; vlg.childForceExpandWidth = vlgFW; vlg.childForceExpandHeight = vlgFH; vlg.spacing = vlgSpacing; vlg.padding = vlgPad; }
             created.Clear(); added.Clear(); texts.Clear(); rts.Clear(); gfx.Clear(); sels.Clear();
-            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; infoValues = infoLabels = null; loadoutCanvas = null; optionsBg = null;
+            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; infoValues = infoLabels = null; infoRows = null; loadoutCanvas = null; optionsBg = null;
             layoutTicks = 0;
         }
 
@@ -261,6 +261,7 @@ namespace RavenfieldController
             string s = (name + " " + label).ToLowerInvariant();
             if (s.Contains("resume")) return "resume";
             if (s.Contains("restart")) return "restart";
+            if (s.Contains("objective")) return "flag";
             if (s.Contains("mod settings")) return "mod";
             if (s.Contains("settings")) return "options";
             if (s.Contains("option")) return "options";

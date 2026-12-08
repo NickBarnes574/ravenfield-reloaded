@@ -1,7 +1,7 @@
 // Spec Ops mission panel (v0.55.5): the mission's objectives top left (expanded list or one-line minimal
-// chip), objective notifications top center, and a tracked objective (Accent) you change while holding
-// View (pad, tap still opens the map) or Tab (keyboard, the game's scoreboard key) with D-pad / arrow
-// up and down. Rules (tracking, notes, what shows when) are in ObjectiveModel.cs; this file reads the
+// chip), objective notifications top center, and a tracked objective (Accent). Holding View (pad, a tap
+// still opens the map) or Tab (keyboard, the game's scoreboard key) shows the whole list; the tracked
+// objective is chosen on the pause menu's OBJECTIVES page (v0.55.6, ObjectivesScreen below). Rules (tracking, notes, what shows when) are in ObjectiveModel.cs; this file reads the
 // game's ObjectiveUi list and draws. It lives inside the Reloaded HUD canvas (safe area, HUD scale and the
 // "Objectives and score" element's size and opacity) and follows the HUD's show rules.
 //
@@ -72,8 +72,9 @@ namespace RavenfieldController
             try { return SteelInput.GetButton(SteelInput.KeyBinds.Scoreboard); } catch { return false; }
         }
 
-        // D-pad up / down (pad) while View is held; arrows while Tab is held are read here.
-        public static void Cycle(int dir) { tracker.Cycle(dir); dirty = true; }
+        internal static ObjectiveTracker Tracker => tracker;
+        // Pause menu > OBJECTIVES.
+        public static bool Track(int key) { bool ok = tracker.Track(key); dirty = true; return ok; }
 
         public static void MissionEnd(int winner)
         {
@@ -136,11 +137,6 @@ namespace RavenfieldController
             if (!hudShown || root == null) { Show(PanelView.None, false); return; }
 
             bool held = Held;
-            if (KeyHeld() && !PanelHeld)
-            {
-                if (Input.GetKeyDown(KeyCode.UpArrow)) Cycle(-1);
-                if (Input.GetKeyDown(KeyCode.DownArrow)) Cycle(1);
-            }
             var view = mapOpen ? PanelView.None : ObjectiveModel.View(panelMode != null ? panelMode.Value : ObjPanelMode.Dynamic, held, tracker.SinceChange, tracker.Items.Count > 0);
             bool note2 = tracker.Current != null && (notes == null || notes.Value || IsMissionNote(tracker.Current));
             Show(view, note2);
@@ -203,14 +199,10 @@ namespace RavenfieldController
                 r.Go.SetActive(false);
                 rows[i] = r;
             }
-            // While held: how to change the tracked objective.
+            // While held: where the tracked objective is changed (Nick 2026-12-08: no D-pad while holding View).
             footer = Kit.Child("Footer", panel.transform);
             footer.AddComponent<LayoutElement>().preferredHeight = FooterH;
-            var fl = footer.AddComponent<HorizontalLayoutGroup>(); fl.spacing = Tokens.Space.XS; fl.childAlignment = TextAnchor.MiddleLeft;
-            fl.childControlWidth = fl.childControlHeight = true; fl.childForceExpandWidth = fl.childForceExpandHeight = false;
-            PromptView.Make((RectTransform)footer.transform, "DUp|UpArrow", null, 26);
-            PromptView.Make((RectTransform)footer.transform, "DDown|DownArrow", null, 26);
-            Kit.Txt(Kit.Child("Label", footer.transform), "Change tracked objective", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            Kit.Label(footer.transform, "Track another in the pause menu  ·  OBJECTIVES", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             footer.SetActive(false);
             panel.SetActive(false);
 
@@ -271,7 +263,7 @@ namespace RavenfieldController
 
         static void Set(GameObject go, bool on) { if (go != null && go.activeSelf != on) { go.SetActive(on); dirty = true; } }
 
-        static Color StateColor(ObjState s)
+        internal static Color StateColor(ObjState s)
             => s == ObjState.Tracked ? Theme.Accent : s == ObjState.Complete ? Theme.Success : s == ObjState.Failed ? Theme.Danger : Theme.TextSecondary;
 
         static void Refresh(PanelView view, bool held)
@@ -330,6 +322,7 @@ namespace RavenfieldController
         }
 
         // Placeholder icon: a diamond, solid or 3 px outline, anti-aliased (until the final art exists).
+        internal static Texture2D DiamondTex(bool filled) => MakeDiamond(filled);
         static Texture2D MakeDiamond(bool filled)
         {
             const int N = 64; const float c = 31.5f, r = 30f, line = 7f;
@@ -345,6 +338,105 @@ namespace RavenfieldController
                 }
             tex.SetPixels32(px); tex.Apply();
             return tex;
+        }
+    }
+
+    // Pause menu > OBJECTIVES (v0.55.6, Spec Ops only): every objective, A tracks the highlighted one.
+    // Tracked = the HUD's language (orange diamond + TRACKED, an approved Accent use), not the green
+    // selection mark, so it reads the same here and on the HUD.
+    internal class ObjectivesScreen : KitScreen
+    {
+        public static readonly ObjectivesScreen Instance = new ObjectivesScreen();
+        KitList rows;
+        Text count;
+        readonly List<ObjFact> items = new List<ObjFact>();
+        float refreshAt;
+        static Sprite solid, outline;
+
+        public static void Show() { if (!Instance.IsOpen) Instance.Open(); }
+
+        protected override void Build()
+        {
+            TitleText.text = "OBJECTIVES";
+            if (solid == null) { solid = Kit.Sprite(Objectives.DiamondTex(true)); outline = Kit.Sprite(Objectives.DiamondTex(false)); }
+            var col = Kit.Child("List", Body);
+            Kit.Fill(col, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(1000, 0));   // one readable column (no wider list token)
+            count = Kit.Label(col.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            rows = new KitList(col.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
+            Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
+        }
+
+        public override void OnShown()
+        {
+            SubText.text = "Paused  ·  " + Screens.PauseInfo();
+            Kit.Clear(TabRow);
+            Reload();
+            int t = items.FindIndex(o => o.Key == Objectives.Tracker.TrackedKey);
+            rows.Focus(t >= 0 ? t : 0);
+        }
+
+        void Reload()
+        {
+            var tr = Objectives.Tracker;
+            items.Clear(); items.AddRange(tr.Items);
+            count.text = "MISSION OBJECTIVES  ·  " + ObjectiveModel.ProgressText(tr.Done, items.Count);
+            rows.SetCount(items.Count);
+        }
+
+        public override void Tick()
+        {
+            if (Time.unscaledTime < refreshAt) return;
+            refreshAt = Time.unscaledTime + 0.5f;
+            if (items.Count != Objectives.Tracker.Items.Count) Reload(); else rows.Refresh();
+        }
+
+        GameObject CreateRow(RectTransform parent)
+        {
+            var go = Kit.Child("RF Objective", parent);
+            go.AddComponent<LayoutElement>().preferredHeight = 76;
+            var b = Kit.MakeCard(go, Theme.Interactive);
+            var ic = Kit.Child("Icon", go.transform);
+            Kit.Fill(ic, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(24, -11), new Vector2(46, 11));
+            ic.AddComponent<Image>().raycastTarget = false;
+            Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(64, 0), new Vector2(-170, -6)).name = "Name";
+            Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(64, 6), new Vector2(-170, -2)).name = "Sub";
+            Kit.Label(go.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-160, 0), new Vector2(-24, 0)).name = "State";
+            b.onClick.AddListener(() => { int i = rows.IndexOf(go); if (i >= 0) TrackAt(i); });
+            return go;
+        }
+
+        void BindRow(GameObject go, int i)
+        {
+            var tr = Objectives.Tracker;
+            var o = i < tr.Items.Count ? tr.Items[i] : items[i];
+            var s = tr.StateOf(o);
+            bool open = s == ObjState.Pending || s == ObjState.Tracked;
+            var ic = go.transform.Find("Icon").GetComponent<Image>();
+            ic.sprite = s == ObjState.Pending ? outline : solid;
+            ic.color = s == ObjState.Pending ? Theme.TextPrimary : Objectives.StateColor(s);
+            var name = go.transform.Find("Name").GetComponent<Text>();
+            name.text = o.Text; name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
+            string d = open ? ObjectiveModel.DistanceText(o.Distance) : "";
+            go.transform.Find("Sub").GetComponent<Text>().text = d.Length > 0 ? d + " away" : open ? "No location" : "Done";
+            var st = go.transform.Find("State").GetComponent<Text>();
+            st.text = ObjectiveModel.StateWord(s); st.color = Objectives.StateColor(s);
+        }
+
+        void TrackAt(int i)
+        {
+            var tr = Objectives.Tracker;
+            if (i >= tr.Items.Count) return;
+            var o = tr.Items[i];
+            if (!Objectives.Track(o.Key)) { Toast.Show(o.Completed ? "Already complete" : "Failed objectives can't be tracked"); return; }
+            rows.Refresh();
+        }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            int i = rows.IndexOf(focus);
+            var tr = Objectives.Tracker;
+            if (i >= 0 && i < tr.Items.Count && tr.StateOf(tr.Items[i]) == ObjState.Pending) p.Add(new KeyValuePair<string, string>("A", "Track"));
+            p.Add(new KeyValuePair<string, string>("B", "Back"));
         }
     }
 

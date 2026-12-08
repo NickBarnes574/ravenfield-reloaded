@@ -79,10 +79,10 @@ static class ObjectiveTests
         t.Update(new List<ObjFact> { O(1, "Destroy tower", 400f), O(2, "Neutralize officer", 0f, true), O(3, "Exfiltrate", -1f, false, true), O(4, "Find intel") }, 4f);
         Eq(null, t.Current, "queue empties");
 
-        // Cycling skips finished objectives and wraps.
-        t.Cycle(1); Eq(4, t.TrackedKey, "cycle forward");
-        t.Cycle(1); Eq(1, t.TrackedKey, "cycle wraps");
-        t.Cycle(-1); Eq(4, t.TrackedKey, "cycle back");
+        // Tracking from the pause menu: only pending objectives.
+        Eq(true, t.Track(4), "track a pending objective"); Eq(4, t.TrackedKey, "tracked");
+        Eq(false, t.Track(2), "completed can't be tracked"); Eq(4, t.TrackedKey, "unchanged");
+        Eq(false, t.Track(99), "unknown key"); Eq(4, t.TrackedKey, "unchanged");
 
         // Without auto-track the finished objective is not replaced.
         t.AutoTrackNext = false;

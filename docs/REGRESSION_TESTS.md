@@ -295,8 +295,8 @@ New releases add their own section here.
 
 - [ ] Spec Ops start: no notifications for the opening objectives; the nearest objective with a location is TRACKED (orange filled diamond, Accent word); others Pending (white outline diamond) with distance.
 - [ ] Standard preset (Dynamic): the full list top left for 5 s after any change, then one line (tracked name, "450 m · 1 of 4 complete"); same width both ways, nothing resizes as distances change.
-- [ ] Pad: tap View = map toggles open/closed; hold View = full list with "Change tracked objective" prompts; D-pad up/down while holding changes the tracked objective (no fire-mode change, binoculars or prone); release View: no map.
-- [ ] Keyboard: hold Tab = full list (the game's own list stays hidden); Up/Down arrows while holding change the tracked objective. M still opens the map.
+- [ ] Pad: tap View = map toggles open/closed; hold View = full list with the hint "Track another in the pause menu · OBJECTIVES"; D-pad keeps its normal actions; release View: no map.
+- [ ] Keyboard: hold Tab = full list (the game's own list stays hidden). M still opens the map.
 - [ ] Map open: our panel steps aside and the game's list with lines to the map shows (as in v0.54.1).
 - [ ] Complete an objective: top-center "OBJECTIVE COMPLETE" (green) + name + "Next: …" when auto-track picked the next one; new/failed objectives get NEW OBJECTIVE / OBJECTIVE FAILED (red); several at once queue 4 s each.
 - [ ] Mission end: MISSION COMPLETE / MISSION FAILED note (if the HUD is still up).
@@ -304,3 +304,10 @@ New releases add their own section here.
 - [ ] HUD element "Objectives and score" off: panel and notes hidden, holding View/Tab still shows the list; its opacity/size apply to the panel.
 - [ ] Other modes (Battle, Point Match, Skirmish): View behaves as before (MapButton hold/toggle), no panel.
 - [ ] Restart the mission: the panel resets (no stale objectives, no notes for the new opening list).
+
+## v0.55.6 Objectives in the pause menu
+
+- [ ] Spec Ops pause menu: OBJECTIVES (flag icon) under SETTINGS; not shown in other modes.
+- [ ] OBJECTIVES page: every objective with diamond, distance, state word; focus starts on the tracked one; A on a pending objective tracks it (orange diamond + TRACKED), A on a complete one shows a toast; B returns to the pause menu (doesn't resume). Mouse click tracks too.
+- [ ] After resuming, the HUD panel shows the new tracked objective.
+- [ ] Pause THIS MATCH in Battle: a long Score value wraps under itself and Flags/Time stay on their own lines.

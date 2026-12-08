@@ -26,26 +26,51 @@ namespace RavenfieldController
             var line = Make("Line", box.transform, false);
             Place(line, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, -28), new Vector2(0, 1));
             AddImage(line, Theme.Divider, false);
-            var l = Make("Labels", box.transform, false);
-            Place(l, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -40), new Vector2(110, -40));
-            infoLabels = AddText(l, font, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
-            infoLabels.lineSpacing = 1.25f;
-            var v = Make("Values", box.transform, false);
-            Place(v, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 1), new Vector2(118, -40), new Vector2(-118, -40));
-            infoValues = AddText(v, font, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft);
-            infoValues.lineSpacing = 1.25f;
-            infoValues.horizontalOverflow = HorizontalWrapMode.Wrap;
+            // One row per fact (label + value side by side), so a value that wraps pushes the rows below it
+            // down instead of drifting out of line with its label (v0.55.6: Battle's long Score line).
+            var list = Make("Rows", box.transform, false);
+            Place(list, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, -40), new Vector2(0, -40));
+            var vl = list.AddComponent<VerticalLayoutGroup>(); vl.spacing = Tokens.Space.XS; vl.childAlignment = TextAnchor.UpperLeft;
+            vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            infoRows = list.transform; infoFont = font;
+            infoLabels = infoValues = null; rowLabels.Clear(); rowValues.Clear();
+        }
+
+        static Transform infoRows;
+        static Font infoFont;
+        static readonly List<Text> rowLabels = new List<Text>(), rowValues = new List<Text>();
+
+        static void InfoRow(int i, string label, string value)
+        {
+            while (rowLabels.Count <= i)
+            {
+                var row = Make("Row", infoRows, false);
+                var hl = row.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childAlignment = TextAnchor.UpperLeft;
+                hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+                var l = Make("Label", row.transform, false);
+                var lt = AddText(l, infoFont, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+                var lle = l.AddComponent<LayoutElement>(); lle.minWidth = lle.preferredWidth = 110;   // widest label ("Score") + gap
+                var v = Make("Value", row.transform, false);
+                var vt = AddText(v, infoFont, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft);
+                vt.horizontalOverflow = HorizontalWrapMode.Wrap;
+                v.AddComponent<LayoutElement>().flexibleWidth = 1;
+                rowLabels.Add(lt); rowValues.Add(vt);
+            }
+            var go = rowLabels[i].transform.parent.gameObject;
+            if (label == null) { if (go.activeSelf) go.SetActive(false); return; }
+            if (!go.activeSelf) go.SetActive(true);
+            rowLabels[i].text = label; rowValues[i].text = value;
         }
 
         // Twice a second while the pause menu is open (the score and clock move).
         static void UpdatePauseInfo()
         {
-            if (infoValues == null || Time.unscaledTime < infoAt) return;
+            if (infoRows == null || Time.unscaledTime < infoAt) return;
             infoAt = Time.unscaledTime + 0.5f;
             var rows = PauseModel.Rows(ReadFacts());
-            var ls = new System.Text.StringBuilder(); var vs = new System.Text.StringBuilder();
-            foreach (var r in rows) { ls.AppendLine(r.Key); vs.AppendLine(r.Value); }
-            infoLabels.text = ls.ToString(); infoValues.text = vs.ToString();
+            int n = 0;
+            foreach (var r in rows) InfoRow(n++, r.Key, r.Value);
+            for (int i = n; i < rowLabels.Count; i++) InfoRow(i, null, null);
         }
 
         static readonly FieldInfo battleArmies = AccessTools.Field(typeof(BattleMode), "remainingBattalions");
