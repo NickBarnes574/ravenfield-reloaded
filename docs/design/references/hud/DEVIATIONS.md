@@ -10,7 +10,9 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Low magazine Warning, empty Danger | Intentional | Wireframe had no low-ammo state; the game only plays a sound. |
 | Health number Heading (30), magazine Display (44) | Intentional | Spec "HUD critical number 36-44" applied to ammo; health keeps the wireframe hierarchy. |
 | Panel sizes 400x76 / 400x168, margin 32 | Technically necessary | No HUD size tokens yet; HUD scale/safe area come in v0.55. |
-| Objectives bar, capture, score, squad, interaction prompt, hitmarker | Outstanding | v0.54.1 (objectives/score/capture) and v0.54.2 (squad, prompts, hitmarker). |
+| Squad members as weapon icon + health (wireframe colored dots) | Intentional | Keeps the game's information (weapon or vehicle, health); green/amber dots would read as selection/focus. |
+| Objectives bar, capture, score, interaction prompt, hitmarker | Outstanding | v0.54.2 (objectives/score/capture) and v0.54.3 (prompts, hitmarker). |
+| Spec Ops objectives list is the game's own (shown with the map) | Outstanding | Restyle with the objectives bar. |
 | Kill feed, damage direction, vignette | Outstanding | Stock, per the wireframe notes (backlog H06). |
 | Vehicles | Outstanding | Stock HUD while seated until v0.56. |
 | No in-game reference screenshot yet | Outstanding | Capture after Nick's check. |

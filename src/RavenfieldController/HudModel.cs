@@ -20,11 +20,16 @@ namespace RavenfieldController
         public string Grenade;              // null = no grenade slot or nothing in it
         public int GrenadeCount;            // < 0 = infinite
         public string Binoculars;           // null = no binoculars slot or nothing in it
+        public bool MapOpen;                // the game's map slides over the right half
+        // Squad (AI members only, like the game). Order: 0 follow, 1 go to, 2 hold (IngameUI.PlayerOrderState).
+        public int SquadCount, SquadOrder;
+        public float[] SquadHealth = new float[HudModel.MaxSquadShown];
     }
 
     internal static class HudModel
     {
         public const float LowHealth = 30f;   // the game's own threshold (IngameUI.PollPlayerHealth)
+        public const int MaxSquadShown = 8;   // the game's own panel count (IngameUI.MAX_SQUADMEMBER_PANELS)
 
         // The game shows at least 1 while alive.
         public static string HealthText(float health) => (health < 1f ? 1 : (int)health).ToString();
@@ -70,6 +75,14 @@ namespace RavenfieldController
             s = s.Trim();
             return s.Length <= max ? s : s.Substring(0, max - 1).TrimEnd() + "…";
         }
+
+        public static string SquadTitle(HudFacts f)
+        {
+            string o = f.SquadOrder == 0 ? "FOLLOW" : f.SquadOrder == 1 ? "GO TO" : "HOLD";
+            return "SQUAD  ·  " + o;
+        }
+        public static int SquadShown(HudFacts f) => f.SquadCount < MaxSquadShown ? (f.SquadCount < 0 ? 0 : f.SquadCount) : MaxSquadShown;
+        public static string SquadExtra(HudFacts f) => f.SquadCount > MaxSquadShown ? "+" + (f.SquadCount - MaxSquadShown) : null;
 
         static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
     }

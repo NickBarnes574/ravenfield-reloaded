@@ -49,6 +49,14 @@ static class HudTests
         Eq("Binoculars", HudModel.BinocularsText(new HudFacts { Binoculars = " Binoculars " }), "binoculars trimmed");
         Eq("", HudModel.Short(null, 5), "null name");
 
+        Eq("SQUAD  ·  FOLLOW", HudModel.SquadTitle(new HudFacts { SquadOrder = 0 }), "squad follow");
+        Eq("SQUAD  ·  GO TO", HudModel.SquadTitle(new HudFacts { SquadOrder = 1 }), "squad go to");
+        Eq("SQUAD  ·  HOLD", HudModel.SquadTitle(new HudFacts { SquadOrder = 2 }), "squad hold");
+        Eq("3", HudModel.SquadShown(new HudFacts { SquadCount = 3 }).ToString(), "squad shown");
+        Eq("8", HudModel.SquadShown(new HudFacts { SquadCount = 11 }).ToString(), "squad capped at 8");
+        Eq("+3", HudModel.SquadExtra(new HudFacts { SquadCount = 11 }), "squad extra");
+        Eq("null", HudModel.SquadExtra(new HudFacts { SquadCount = 8 }) ?? "null", "no extra at 8");
+
         Console.WriteLine("HUD: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

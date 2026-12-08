@@ -1,11 +1,16 @@
 // Reloaded infantry HUD (v0.54.0): health (bottom left), weapon + ammo + slot strip (bottom right) and the
-// grenade / binoculars chips above it, on one uGUI canvas ("RF Hud"). On foot only: in a vehicle, dead, in
+// grenade / binoculars chips above it, and the squad panel above health (v0.54.1), on one uGUI canvas ("RF Hud"). On foot only: in a vehicle, dead, in
 // deploy, pause or a Kit screen it hides and the game's own HUD comes back. Interface: Hud.ReloadedHud.
 //
-// The game's IngameUI elements PlayerHealth and WeaponInfo are hidden with IngameUI.HideElement while ours
+// The game's IngameUI elements PlayerHealth, WeaponInfo, SquadMemberInfo and SquadOrderLabel are hidden with IngameUI.HideElement while ours
 // shows, and shown again when it doesn't. Facts are read every frame into one reused HudFacts; text is
 // only rebuilt when a value changes (no per-frame allocation while nothing moves).
+//
+// v0.54.1: Spec Ops objectives (the game's ObjectiveUi, normally only while the scoreboard key is held,
+// which has no controller button) also show while the map is open, with their lines to the map.
 using System;
+using System.Reflection;
+using HarmonyLib;
 using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.UI;
@@ -61,6 +66,31 @@ namespace RavenfieldController
             f.GrenadeCount = g == null ? 0 : g.HasInfiniteSpareAmmo() || g.ammo < 0 || g.spareAmmo < 0 ? -1 : g.ammo + g.spareAmmo;
             var b = ExtraSlots.BinocularsOn && a.weapons.Length > ExtraSlots.BinocularSlot ? a.weapons[ExtraSlots.BinocularSlot] : null;
             f.Binoculars = b != null ? b.displayName : null;
+            f.MapOpen = MapOpen();
+
+            var sq = LocalPlayer.controller != null ? LocalPlayer.squad : null;
+            f.SquadCount = sq != null && sq.aiMembers != null ? sq.aiMembers.Count : 0;
+            if (f.SquadCount > 0)
+            {
+                f.SquadOrder = (int)IngameUI.GetPlayerOrderState(sq);
+                int n = HudModel.SquadShown(f);
+                for (int i = 0; i < n; i++)
+                {
+                    var m = sq.aiMembers[i] != null ? sq.aiMembers[i].actor : null;
+                    squadActors[i] = m;
+                    f.SquadHealth[i] = m != null ? m.health : 0f;
+                }
+            }
+        }
+        static readonly Actor[] squadActors = new Actor[HudModel.MaxSquadShown];
+
+        static readonly FieldInfo opennessField = AccessTools.Field(typeof(MinimapUi), "minimapOpenness");
+        // The in-game map (View / the map key) is sliding in or open.
+        public static bool MapOpen()
+        {
+            var mm = MinimapUi.instance;
+            if (mm == null || opennessField == null) return false;
+            try { return (float)opennessField.GetValue(mm) > 0f; } catch { return false; }
         }
 
         // ---------- view ----------
@@ -71,6 +101,12 @@ namespace RavenfieldController
         static Image healthFill, reloadFill;
         static GameObject reloadBar, grenadeChip, binocChip;
         static RectTransform slotRow;
+        static GameObject weaponPanel, extrasRow, squadPanel;
+        static Text squadTitle, squadExtra;
+        static readonly SquadCell[] cells = new SquadCell[HudModel.MaxSquadShown];
+        class SquadCell { public GameObject Go; public Image Weapon; public RawImage Vehicle; public Text Health; public Weapon W; public Vehicle V; public int H = int.MinValue; }
+        static int shownSquad = -1, shownOrder = -1;
+        static bool shownMap;
 
         // Cached shown values: texts change only when these do.
         static int shownHealth = int.MinValue, shownMag = int.MinValue, shownSpare = int.MinValue, shownSlot = -2, shownGrenades = int.MinValue, shownMagSize = -1;
@@ -80,7 +116,7 @@ namespace RavenfieldController
 
         const float Inset = Tokens.Space.XXL;          // HUD margin from the screen edge (spec: stable anchors)
         const float PanelW = 400f;                     // both corner panels; fits a 14-letter slot strip
-        const float HealthH = 76f, WeaponH = 168f;     // label row + number/bar rows (wireframe proportions at 1080p)
+        const float HealthH = 76f, WeaponH = 168f, SquadH = 84f;     // label row + number/bar rows (wireframe proportions at 1080p)
         static Color Backing => Theme.Hex(Tokens.Colors.Surface, Tokens.Opacity.HudBacking);
 
         public static void Tick()
@@ -94,6 +130,11 @@ namespace RavenfieldController
         }
 
         static IngameUI stockUi;
+        static readonly IngameUI.UIElement[] Replaced =
+        {
+            IngameUI.UIElement.PlayerHealth, IngameUI.UIElement.WeaponInfo,
+            IngameUI.UIElement.SquadMemberInfo, IngameUI.UIElement.SquadOrderLabel,
+        };
 
         static void Show(bool on)
         {
@@ -107,8 +148,7 @@ namespace RavenfieldController
             if (hide != stockHidden)
             {
                 stockHidden = hide;
-                if (hide) { IngameUI.HideElement(IngameUI.UIElement.PlayerHealth); IngameUI.HideElement(IngameUI.UIElement.WeaponInfo); }
-                else { IngameUI.ShowElement(IngameUI.UIElement.PlayerHealth); IngameUI.ShowElement(IngameUI.UIElement.WeaponInfo); }
+                foreach (var e in Replaced) { if (hide) IngameUI.HideElement(e); else IngameUI.ShowElement(e); }
             }
         }
 
@@ -148,7 +188,7 @@ namespace RavenfieldController
             healthFill = Bar(hp.transform, new Vector2(pad, pad), new Vector2(-pad, pad + 6), Theme.TextPrimary);
 
             // Weapon, bottom right.
-            var wp = Panel("RF Hud Weapon", t, new Vector2(1, 0), new Vector2(-Inset, Inset), new Vector2(PanelW, WeaponH));
+            var wp = weaponPanel = Panel("RF Hud Weapon", t, new Vector2(1, 0), new Vector2(-Inset, Inset), new Vector2(PanelW, WeaponH));
             weaponName = Kit.Label(wp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -42), new Vector2(-110, -8));
             mode = Kit.Label(wp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-110, -42), new Vector2(-pad, -8));
             var ammoRow = Kit.Child("Ammo", wp.transform);
@@ -166,7 +206,7 @@ namespace RavenfieldController
             sl.childControlWidth = sl.childControlHeight = true; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
 
             // Grenade and binoculars chips, above the weapon panel.
-            var chips = Kit.Child("RF Hud Extras", t);
+            var chips = extrasRow = Kit.Child("RF Hud Extras", t);
             var crt = (RectTransform)chips.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1, 0);
             crt.anchoredPosition = new Vector2(-Inset, Inset + WeaponH + Tokens.Metrics.CardGap); crt.sizeDelta = new Vector2(PanelW, 44);
@@ -174,6 +214,36 @@ namespace RavenfieldController
             cl.childControlWidth = cl.childControlHeight = true; cl.childForceExpandWidth = cl.childForceExpandHeight = false;
             grenadeChip = Chip(chips.transform, "RB|" + ExtraSlots.GrenadeKey, out grenadeLabel);
             binocChip = Chip(chips.transform, "DDown|" + ExtraSlots.BinocularsKey, out binocLabel);
+
+            // Squad, above health: order + LB (squad call / hold = squad wheel), then one cell per AI member.
+            squadPanel = Panel("RF Hud Squad", t, new Vector2(0, 0), new Vector2(Inset, Inset + HealthH + Tokens.Metrics.CardGap), new Vector2(PanelW, SquadH));
+            squadTitle = Kit.Label(squadPanel.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -40), new Vector2(-80, -6));
+            var lb = Kit.Child("Prompt", squadPanel.transform);
+            Kit.Fill(lb, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-80, -40), new Vector2(-pad, -6));
+            var lbl = lb.AddComponent<HorizontalLayoutGroup>(); lbl.childAlignment = TextAnchor.MiddleRight;
+            lbl.childControlWidth = lbl.childControlHeight = true; lbl.childForceExpandWidth = lbl.childForceExpandHeight = false;
+            PromptView.Make((RectTransform)lb.transform, "LB|None", null, 26);   // pad only: the squad call key is the game's own bind
+            var row = Kit.Child("Members", squadPanel.transform);
+            Kit.Fill(row, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, Tokens.Space.M), new Vector2(-pad, Tokens.Space.M + 30));
+            var rl = row.AddComponent<HorizontalLayoutGroup>(); rl.spacing = Tokens.Space.M; rl.childAlignment = TextAnchor.MiddleLeft;
+            rl.childControlWidth = rl.childControlHeight = true; rl.childForceExpandWidth = rl.childForceExpandHeight = false;
+            for (int i = 0; i < cells.Length; i++)
+            {
+                var c = new SquadCell { Go = Kit.Child("Member " + (i + 1), row.transform) };
+                var cl2 = c.Go.AddComponent<HorizontalLayoutGroup>(); cl2.spacing = Tokens.Space.XS; cl2.childAlignment = TextAnchor.MiddleLeft;
+                cl2.childControlWidth = cl2.childControlHeight = true; cl2.childForceExpandWidth = cl2.childForceExpandHeight = false;
+                var wi = Kit.Child("Weapon", c.Go.transform);
+                c.Weapon = wi.AddComponent<Image>(); c.Weapon.preserveAspect = true; c.Weapon.raycastTarget = false; c.Weapon.color = Theme.TextSecondary;
+                var wle = wi.AddComponent<LayoutElement>(); wle.preferredWidth = 34; wle.preferredHeight = 18;   // the game's weapon icons are ~2:1
+                var vi = Kit.Child("Vehicle", c.Go.transform);
+                c.Vehicle = vi.AddComponent<RawImage>(); c.Vehicle.raycastTarget = false; c.Vehicle.color = Theme.TextSecondary;
+                var vle = vi.AddComponent<LayoutElement>(); vle.preferredWidth = 20; vle.preferredHeight = 20;
+                c.Health = Kit.Txt(Kit.Child("Health", c.Go.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
+                c.Go.SetActive(false);
+                cells[i] = c;
+            }
+            squadExtra = Kit.Txt(Kit.Child("Extra", row.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            squadPanel.SetActive(false);
         }
 
         static GameObject Chip(Transform parent, string prompt, out Text label)
@@ -247,9 +317,67 @@ namespace RavenfieldController
                 grenadeLabel.text = HudModel.GrenadeText(f);
                 grenadeLabel.color = f.GrenadeCount == 0 ? Theme.TextDisabled : Theme.TextPrimary;
             }
+            // The map slides over the right half: the weapon side steps aside (the game hides its own too).
+            if (f.MapOpen != shownMap) { shownMap = f.MapOpen; weaponPanel.SetActive(!f.MapOpen); extrasRow.SetActive(!f.MapOpen); }
+
+            RefreshSquad(f);
+
             bool bOn = f.Binoculars != null;
             if (bOn != shownBinocOn) { shownBinocOn = bOn; binocChip.SetActive(bOn); }
             if (bOn && !ReferenceEquals(f.Binoculars, shownBinocName)) { shownBinocName = f.Binoculars; binocLabel.text = HudModel.BinocularsText(f); }
+        }
+
+        static void RefreshSquad(HudFacts f)
+        {
+            bool any = f.SquadCount > 0;
+            if (squadPanel.activeSelf != any) squadPanel.SetActive(any);
+            if (!any) { shownSquad = -1; return; }
+            if (f.SquadOrder != shownOrder) { shownOrder = f.SquadOrder; squadTitle.text = HudModel.SquadTitle(f); }
+            int n = HudModel.SquadShown(f);
+            if (f.SquadCount != shownSquad)
+            {
+                shownSquad = f.SquadCount;
+                for (int i = 0; i < cells.Length; i++) cells[i].Go.SetActive(i < n);
+                var extra = HudModel.SquadExtra(f);
+                squadExtra.text = extra ?? "";
+                squadExtra.gameObject.SetActive(extra != null);
+            }
+            for (int i = 0; i < n; i++)
+            {
+                var c = cells[i]; var a = squadActors[i];
+                var v = a != null && a.seat != null ? a.seat.vehicle : null;
+                var w = a != null ? a.activeWeapon : null;
+                if (v != c.V || w != c.W)
+                {
+                    c.V = v; c.W = w;
+                    bool inVehicle = v != null && v.blip != null;
+                    c.Vehicle.gameObject.SetActive(inVehicle);
+                    if (inVehicle) c.Vehicle.texture = v.blip;
+                    bool icon = !inVehicle && w != null && w.uiSprite != null;
+                    c.Weapon.gameObject.SetActive(icon);
+                    if (icon) c.Weapon.sprite = w.uiSprite;
+                }
+                int h = (int)Mathf.Max(1f, f.SquadHealth[i]);
+                if (h != c.H)
+                {
+                    c.H = h;
+                    c.Health.text = HudModel.HealthText(f.SquadHealth[i]);
+                    c.Health.color = f.SquadHealth[i] < HudModel.LowHealth ? Theme.Danger : Theme.TextPrimary;
+                }
+            }
+        }
+    }
+
+    // Spec Ops objectives while the map is open (the game shows them only while the scoreboard key is held).
+    [HarmonyPatch(typeof(ObjectiveUi), "Update")]
+    internal static class ObjectiveMapPatch
+    {
+        static readonly FieldInfo canvasField = AccessTools.Field(typeof(ObjectiveUi), "canvas");
+
+        static void Postfix(ObjectiveUi __instance)
+        {
+            if (ScoreboardUi.activeScoreboardType != ScoreboardUIType.Objectives || !Hud.MapOpen()) return;
+            if (canvasField != null && canvasField.GetValue(__instance) is Canvas c && !c.enabled) c.enabled = true;
         }
     }
 }

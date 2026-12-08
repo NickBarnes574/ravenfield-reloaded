@@ -212,3 +212,11 @@ New releases add their own section here.
 - [ ] Settings > HUD & RETICLES > HUD > Reloaded HUD off: the game's HUD returns at once.
 - [ ] New match / map list next map: still correct (stock elements hidden again).
 - [ ] 16:9, 16:10, 21:9: panels stay in the corners, nothing clipped.
+
+## v0.54.1 squad panel, map, Spec Ops objectives
+
+- [ ] With AI squad members (Spec Ops, or recruit in a normal match): squad panel above health with "SQUAD · FOLLOW / GO TO / HOLD", LB glyph, one cell per member (weapon icon or vehicle blip + health, Danger under 30), "+N" past 8. The game's squad icons and label at the bottom left are gone.
+- [ ] Squad orders from the squad wheel update the title.
+- [ ] No squad: no panel. In a vehicle: the game's squad panel returns.
+- [ ] Map open (View): weapon panel and chips hide, nothing shows through the map; they return when it closes.
+- [ ] Spec Ops: with the map open the objectives list shows (with lines to the map); keyboard Tab still shows it as before.
