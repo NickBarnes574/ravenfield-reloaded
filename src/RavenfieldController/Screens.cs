@@ -239,7 +239,10 @@ namespace RavenfieldController
             if (IngameMenuUi.IsOpen()) UpdatePauseInfo(); else infoAt = 0f;
 
             // Hide behind Options / Mod Settings so they don't show through.
-            bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen;
+            // Any full-screen Reloaded screen opened from pause (Settings, Objectives) covers it; modal ones
+            // (confirmations) dim it instead. The pause canvas sorts above Kit screens, so it must hide.
+            var top = Kit.Top;
+            bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen || (top != null && !top.IsModalScreen);
             pauseGroup.alpha = covered ? 0f : 1f;
             var cg = container.GetComponent<CanvasGroup>();
             if (cg == null) { cg = container.gameObject.AddComponent<CanvasGroup>(); added.Add(cg); }
