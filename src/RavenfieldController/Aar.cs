@@ -2,7 +2,7 @@
 // The game ends every non-campaign match the same way: Win -> VictoryUi.EndGame -> victory camera ->
 // GameManager.OnGameEnded (~18.5 s later) -> menu. We copy the results at EndGame (before anything is
 // destroyed), hold OnGameEnded, and open the report ~6 s after the result. Retry is the game's own
-// RestartLevel (same map entry, GameModeParameters, armies and mutators). Campaign, spectating, neverending
+// RestartLevel (same map entry, GameModeParameters, armies and mutators); Change map (v0.62.4) is the same path on another map. Campaign, spectating, neverending
 // battles and script-consumed endings keep their own flow. Map list matches (v0.62.3, boards AAR 5-7) get the
 // report too, with Next map + countdown, the list strip, and a summary at the end of the list.
 using System;
@@ -148,6 +148,13 @@ namespace RavenfieldController
             {
                 case AarAction.PauseCountdown: TogglePause(); return;
                 case AarAction.ListSummary: ShowSummary(); return;
+                case AarAction.ChangeMap:
+                    if (Lock.Fired) return;
+                    // The game's own map grid, on top of the report; B returns to the report (decision 3).
+                    string cur = null;
+                    try { var e = GameManager.instance.lastMapEntry; if (e != null) cur = e.sceneName; } catch { }
+                    MapBrowser.Show("CHANGE MAP", "Same mode, settings, armies and mutators", false, maps => { if (maps.Count > 0) ChangeMap(maps[0]); }, cur);
+                    return;
                 case AarAction.EndList:
                     if (Lock.Fired) return;
                     Countdown.Pause();
@@ -170,8 +177,40 @@ namespace RavenfieldController
                 case AarAction.ReplayList: MapLists.Replay(); break;
                 case AarAction.EditList: MapLists.EditList(); break;
                 case AarAction.EndSession: MapLists.EndSession(); break;
+                case AarAction.EditSettings: EditSettings(); break;
                 default: GameManager.ReturnToMenu(); break;
             }
+        }
+
+        // Change map (L06): the match's own GameModeParameters on another map, through the game's restart path
+        // (the same way Retry and map lists start the next level), so armies and mutators carry over.
+        static readonly System.Reflection.FieldInfo restartArmed = AccessTools.Field(typeof(GameManager), "restartArmed");
+        static void ChangeMap(MapEntryData map)
+        {
+            if (map == null || !Lock.TryFire()) return;
+            Plugin.Log.LogInfo("[AAR] ChangeMap -> " + Lookup.MapName(map));
+            AarScreen.Instance.Close();
+            FreeCursor(false);
+            handling = false;
+            if (MatchScreen.Enabled) { MatchScreen.CurrentMap = map.sceneName; MatchScreen.PushRecent(map.sceneName); if (MatchScreen.Current != null) MatchScreen.SaveLast(); }
+            var gm = GameManager.instance;
+            var p = GameManager.GameParameters();
+            gm.lastMapEntry = map;
+            GameManager.SetGameModeParameters(p);
+            if (restartArmed != null) { restartArmed.SetValue(gm, true); GameManager.ReturnToMenu(); }
+            else GameManager.StartLevel(map, p);
+        }
+
+        // Edit match settings (L06): back to Instant Action on the MATCH tab with this match's map. The MATCH tab
+        // still holds the settings this match started with (they are saved when a match starts).
+        static void EditSettings()
+        {
+            if (MatchScreen.Enabled)
+            {
+                try { var e = GameManager.instance.lastMapEntry; if (e != null) MatchScreen.PendingMap = e.sceneName; } catch { }
+                MatchScreen.ReopenTab = MatchScreen.Instance;
+            }
+            GameManager.ReturnToMenu();
         }
 
         internal static void TogglePause()
@@ -369,7 +408,7 @@ namespace RavenfieldController
             upNext.SetActive(next);
             if (next) BindUpNext(c);
             acts.Clear();
-            acts.AddRange(c != null ? AarListModel.Actions(c) : AarModel.Actions(r, false, false));   // Change map / Edit settings: later phase
+            acts.AddRange(c != null ? AarListModel.Actions(c) : AarModel.Actions(r, true, true));
             actions.SetCount(acts.Count);
             actions.Focus(0);
             lastFocus = null; navAt = -1f;
