@@ -95,7 +95,7 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | L08 | Stats history across sessions | Plan | Not started | Backlog |  |
 | F01 | Shared search, sort, filters, metadata, thumbnail fallbacks | Proposal | Built (maps) | v0.63 | v0.63.1 maps; v0.63.2 presets, mutators, team skins |
 | F02 | Team and vehicle previews | Proposal | Partial | v0.63 | Team editor has thumbnails |
-| F03 | Vehicles across slot types | Overview | Not started | v0.64.1 |  |
+| F03 | Vehicles across slot types | Overview | Built (v0.64.1) | v0.64.1 | LT/RT ALL VEHICLES, MADE FOR tag, plain-words note |
 | F04 | Team files saved and loaded in the editor | Overview | Not started | v0.64.2 |  |
 | F05 | Mods screen, content organization, profiles | Proposal, Overview | Not started | v0.64 | Reskinned stock today |
 | F06 | Home dashboard, favorites, artwork, recent activity | Proposal | Partial | v0.65 | Quick Play card exists |

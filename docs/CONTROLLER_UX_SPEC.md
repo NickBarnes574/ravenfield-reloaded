@@ -79,7 +79,7 @@ The screens below were walked against this spec for v0.39. Where a screen deviat
 | Settings (frontend and pause) | X reset, hold X reset category, Y advanced. B from a row goes back to the categories |
 | MATCH / MAP LISTS / ARMIES hub | LB/RB swap hub tabs. Y = map card versus settings. X = Reset on rows |
 | Map list editor | X remove (undo with Y), Y move/grab, Ctrl+↑↓ moves with the keyboard |
-| Team editor | Y = other team. Weapons: X = how common. Vehicles (v0.64.0): X = search, R3 / right-click = how common |
+| Team editor | Y = other team. Weapons: X = how common. Vehicles (v0.64.0): X = search, R3 / right-click = how common, LT/RT (Q/E) = MADE FOR THIS SLOT / ALL VEHICLES (v0.64.1) |
 | Pickers (map, mode, action menu) | B = Cancel/Back. In the map browser, X = random map |
 | Text entry (on-screen keyboard) | X delete, Y space, L3 shift: a modal with no tab row, so these follow the console keyboard convention |
 | Weapon picker (not a Kit screen yet) | Has its own CANCEL button and Backspace, because Esc belongs to the game's pause menu. Moving it onto KitScreen is left for a later release (it overlays a live game screen, so it needs its own in-game test pass) |

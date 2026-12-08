@@ -620,3 +620,12 @@ Death (Hud > DeathCard on):
 - [ ] Details pane: Slot, Source, Spawns lines.
 - [ ] View: with a search the first two items say "Turn on / off the N shown" and only touch those.
 - [ ] Footer: A On/off, X Search, R3 How common on a card; A Select, X Search on a slot row.
+
+## v0.64.1 Any vehicle in any slot (board Army 2)
+
+- [ ] VEHICLES opens on MADE FOR THIS SLOT every time the team editor opens; LT/RT (pad), Q/E (keyboard) or a click on the chips switch to ALL VEHICLES and back; the view is kept while moving between slots.
+- [ ] ALL VEHICLES in a vehicle slot lists every vehicle (own type first, then the others by slot); a turret slot reads ALL TURRETS and lists only turrets. Never a turret in a vehicle slot or the other way round.
+- [ ] Vehicles from another type show a "MADE FOR: ..." pill on the card; turning one on works and the slot count updates.
+- [ ] Details: Made for row, Also in row (other slots it is on in, with how common), and the plain-words note for another type.
+- [ ] In a match: a vehicle put in another type's slot spawns at that slot's spawn points (e.g. a helicopter at a tank spawn).
+- [ ] Count line ends "· All vehicles"; View bulk items say "the N shown".
