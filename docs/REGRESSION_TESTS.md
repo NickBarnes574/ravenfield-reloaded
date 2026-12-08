@@ -268,3 +268,10 @@ New releases add their own section here.
 - [ ] Switching pad <-> keyboard redraws the glyphs. Prompt disappears when the game hides it (auto-hide 10 s).
 - [ ] Hitmarker shows four white ticks, same timing and sound; Options hitmarker toggle still works; HUD off restores the game's hitmarker.
 - [ ] Hud.ReloadedHud off: the game's own prompt panel shows again.
+
+## v0.54.9 Use context prompts
+
+- [ ] Looking at a vehicle seat within 3 m: "Drive <vehicle>" / "Gunner seat · <vehicle>" / "Passenger seat · <vehicle>" with Hold + X (keyboard: the Use key); holding it enters that seat.
+- [ ] Seat with a friendly AI: "(take over)"; locked (Spec Ops) vehicle: the game's C4 prompt instead; enemy-occupied seat: nothing.
+- [ ] Facing a ladder within 3 m: "Climb ladder"; on it: "Get off ladder".
+- [ ] No context prompt in vehicles, with the map open, or while the game shows its own prompt.

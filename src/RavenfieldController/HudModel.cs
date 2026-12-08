@@ -220,4 +220,29 @@ namespace RavenfieldController
             return pad + "|" + (string.IsNullOrEmpty(key1) ? "None" : key1);
         }
     }
+    // What the Use button would do right now, for actions the game does without a prompt of its own
+    // (FpsActorController.UseButtonHeld: the seat under the 3 m use ray, else the nearest ladder; on a ladder, get off).
+    internal class InteractFacts
+    {
+        public bool OnLadder, NearLadder;
+        public bool LookSeat, Driver, Gunner, Locked, TakenByFriend, TakenByEnemy;
+        public string Vehicle;
+    }
+
+    internal static class InteractModel
+    {
+        // null = nothing to prompt (the game's own prompts come first anyway).
+        public static string Label(InteractFacts f)
+        {
+            if (f.OnLadder) return "Get off ladder";
+            if (f.LookSeat)
+            {
+                if (f.Locked || f.TakenByEnemy) return null;
+                string v = string.IsNullOrEmpty(f.Vehicle) ? "vehicle" : HudModel.Short(f.Vehicle, 22);
+                string what = f.Driver ? "Drive " + v : f.Gunner ? "Gunner seat  ·  " + v : "Passenger seat  ·  " + v;
+                return f.TakenByFriend ? what + "  (take over)" : what;
+            }
+            return f.NearLadder ? "Climb ladder" : null;
+        }
+    }
 }

@@ -547,17 +547,97 @@ namespace RavenfieldController
 
         static int Digits(int n) => n < 10 ? 1 : n < 100 ? 2 : n < 1000 ? 3 : n < 10000 ? 4 : 5;
 
+        static string shownPromptKey;
+
+        // The game's own prompt when it shows one, else what Use would do here (seat, ladder), on foot only.
         static void RefreshPrompt()
         {
             var g = KeyboardGlyphGenerator.instance;
-            bool on = g != null && !KeyboardGlyphGenerator.IsHidden() && !string.IsNullOrEmpty(GamePromptPatches.Label);
+            string spec = null, label = null;
+            if (g != null && !KeyboardGlyphGenerator.IsHidden() && !string.IsNullOrEmpty(GamePromptPatches.Label))
+            {
+                if (GamePromptPatches.Version == shownPromptVersion && shownPromptOn) return;
+                shownPromptVersion = GamePromptPatches.Version;
+                spec = GamePrompt.Spec(GamePromptPatches.Kind, GamePromptPatches.B1.ToString(), GamePromptPatches.B2.ToString(), KeyFor(GamePromptPatches.B1));
+                label = GamePromptPatches.Label;
+            }
+            else
+            {
+                shownPromptVersion = -1;
+                if (facts.OnFoot && !facts.MapOpen)
+                {
+                    ReadInteract(interact);
+                    label = InteractModel.Label(interact);
+                    if (label != null) spec = GamePrompt.Spec(GamePromptKind.Single, "Use", null, KeyFor(SteelInput.KeyBinds.Use));
+                }
+            }
+            bool on = label != null;
             if (on != shownPromptOn) { shownPromptOn = on; promptChip.SetActive(on); }
-            if (!on || GamePromptPatches.Version == shownPromptVersion) return;
-            shownPromptVersion = GamePromptPatches.Version;
+            if (!on) { shownPromptKey = null; return; }
+            string key = spec + "\n" + label;
+            if (key == shownPromptKey) return;
+            shownPromptKey = key;
             Kit.Clear(promptRow);
-            var spec = GamePrompt.Spec(GamePromptPatches.Kind, GamePromptPatches.B1.ToString(), GamePromptPatches.B2.ToString(), KeyFor(GamePromptPatches.B1));
             PromptView.Make(promptRow, spec, null, 26);   // spec: compact inline glyph 22-26
-            promptLabel.text = GamePromptPatches.Label;
+            promptLabel.text = label;
+        }
+
+        static readonly InteractFacts interact = new InteractFacts();
+        static readonly FieldInfo hoverSeatField = AccessTools.Field(typeof(FpsActorController), "useRayHoverSeat");
+        static float ladderAt;
+        static bool nearLadder;
+
+        static void ReadInteract(InteractFacts f)
+        {
+            var a = LocalPlayer.actor; var pc = LocalPlayer.controller;
+            f.OnLadder = a != null && a.IsOnLadder();
+            Seat seat = null;
+            try { if (pc != null && hoverSeatField != null) seat = hoverSeatField.GetValue(pc) as Seat; } catch { }
+            f.LookSeat = seat != null && seat.vehicle != null && !seat.vehicle.dead && a != null && a.CanEnterSeat();
+            if (f.LookSeat)
+            {
+                f.Vehicle = seat.vehicle.name; f.Driver = seat.IsDriverSeat();
+                f.Gunner = !f.Driver && seat.weapons != null && seat.weapons.Length > 0;
+                f.Locked = seat.vehicle.isLocked;
+                var occ = seat.occupant;
+                f.TakenByFriend = occ != null && occ != a && occ.team == a.team;
+                f.TakenByEnemy = occ != null && occ.team != a.team;
+            }
+            // Ladders: the game's own test (TryGetOnLadder), ten times a second.
+            if (Time.unscaledTime >= ladderAt)
+            {
+                ladderAt = Time.unscaledTime + 0.1f;
+                nearLadder = !f.OnLadder && a != null && a.CanEnterSeat() && pc != null && pc.fpCamera != null && LadderAhead(pc.fpCamera.transform);
+            }
+            f.NearLadder = nearLadder;
+        }
+
+        // Ladder derives from an A* Pathfinding type the build doesn't reference: reached by reflection.
+        static readonly Type ladderType = AccessTools.TypeByName("Ladder");
+        static readonly FieldInfo laddersField = AccessTools.Field(typeof(ActorManager), "ladders");
+        static readonly MethodInfo closestMethod = ladderType != null ? AccessTools.Method(ladderType, "GetClosestPositionTo") : null;
+        static readonly object[] closestArgs = new object[1];
+
+        static bool LadderAhead(Transform cam)
+        {
+            var am = ActorManager.instance;
+            if (am == null || laddersField == null || closestMethod == null) return false;
+            var list = laddersField.GetValue(am) as System.Collections.IEnumerable;
+            if (list == null) return false;
+            Vector3 pos = cam.position, fwd = cam.forward;
+            foreach (var o in list)
+            {
+                var ladder = o as Component;
+                if (ladder == null) continue;
+                closestArgs[0] = pos;
+                Vector3 p = (Vector3)closestMethod.Invoke(ladder, closestArgs);
+                if (Vector3.Dot(p - pos, fwd) <= 0f || Vector3.Distance(pos, p) >= 3f) continue;
+                // PathToLadderIsClear: same line and layer mask as the game.
+                RaycastHit hit;
+                if (Physics.Linecast(pos, p - ladder.transform.forward * 0.4f, out hit, 2232321) && hit.collider.GetComponentInParent(ladderType) != ladder) continue;
+                return true;
+            }
+            return false;
         }
 
         // The player's keyboard / mouse binding for a game action, as a KeyCode name (or the game's own label).

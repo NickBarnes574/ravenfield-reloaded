@@ -101,6 +101,17 @@ static class HudTests
         Eq("Key:E", string.Join(",", PromptModel.Parts("hold:X|E", PromptDevice.Keyboard).Select(x => x.ToString()).ToArray()), "keyboard drops hold");
         Eq("Hold:Hold,Glyph:X", string.Join(",", PromptModel.Parts("hold:X|E", PromptDevice.Xbox).Select(x => x.ToString()).ToArray()), "pad keeps hold");
 
+        // Context prompts (v0.54.9).
+        Eq("Drive Skirmisher GP", InteractModel.Label(new InteractFacts { LookSeat = true, Driver = true, Vehicle = "Skirmisher GP" }), "driver seat");
+        Eq("Gunner seat  ·  Jeep", InteractModel.Label(new InteractFacts { LookSeat = true, Gunner = true, Vehicle = "Jeep" }), "gunner seat");
+        Eq("Passenger seat  ·  Jeep  (take over)", InteractModel.Label(new InteractFacts { LookSeat = true, TakenByFriend = true, Vehicle = "Jeep" }), "friend in seat");
+        Eq("null", InteractModel.Label(new InteractFacts { LookSeat = true, Locked = true, Vehicle = "Tank" }) ?? "null", "locked: no prompt");
+        Eq("null", InteractModel.Label(new InteractFacts { LookSeat = true, TakenByEnemy = true }) ?? "null", "enemy in seat");
+        Eq("Climb ladder", InteractModel.Label(new InteractFacts { NearLadder = true }), "ladder");
+        Eq("Drive Jeep", InteractModel.Label(new InteractFacts { NearLadder = true, LookSeat = true, Driver = true, Vehicle = "Jeep" }), "seat before ladder");
+        Eq("Get off ladder", InteractModel.Label(new InteractFacts { OnLadder = true }), "on ladder");
+        Eq("null", InteractModel.Label(new InteractFacts()) ?? "null", "nothing");
+
         Console.WriteLine("HUD: " + (run - failed) + "/" + run + " passed");
         return failed;
     }
