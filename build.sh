@@ -15,7 +15,7 @@ REFS=""
 for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule \
          UnityEngine.InputLegacyModule UnityEngine.TextRenderingModule UnityEngine.UI UnityEngine.UIModule \
          Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule UnityEngine.AudioModule \
-         UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule; do
+         UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule UnityEngine.JSONSerializeModule; do
     REFS="$REFS -r:$M/$d.dll"
 done
 # Button/controller art is embedded (resource names like glyphs.xbox.A.png, pads.ps5.png).

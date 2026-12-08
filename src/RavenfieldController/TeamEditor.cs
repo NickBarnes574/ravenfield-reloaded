@@ -267,10 +267,12 @@ namespace RavenfieldController
                 },
                 new SettingDef { Label = "Weapons", Value = () => Cur.availableWeapons.All().Count() + " on", Activate = () => ShowTab(1) },
                 new SettingDef { Label = "Vehicles and turrets", Value = () => (Cur.AllVehicles().Count() + Cur.AllTurrets().Count()) + " on", Activate = () => ShowTab(2) },
+                // v0.64.2 (boards Army 3 + 4): A opens TEAM FILES, View saves.
+                new SettingDef { Label = TeamFileLabel, Value = TeamFileStatus, Activate = OpenTeamFiles },
                 new SettingDef { Label = "MORE", Header = true },
                 new SettingDef { Label = "Copy everything from " + GameManager.instance.GetTeamName(1 - team), Value = () => "", Activate = () => CopyFromOther(true, true, true) },
                 new SettingDef { Label = "Reset to the official army", Value = () => "", Activate = ResetOfficial },
-                new SettingDef { Label = "Load or save a team file (game screen)", Value = () => "", Activate = GameTeamScreen },
+                new SettingDef { Label = "Save as a team file", Value = () => "", Activate = SaveTeamFile },
             };
             idRows.Set(defs);
             BuildSkins();
@@ -413,14 +415,19 @@ namespace RavenfieldController
             ShowTab(tab);
         }
 
-        void GameTeamScreen()
+        // ---------- team files (v0.64.2) ----------
+        const string TeamFileLabel = "Team file";
+
+        string TeamFileStatus()
         {
-            var ia = InstantActionConfigMenu.instance;
-            if (ia == null) return;
-            MatchScreen.ReopenTab = ArmiesScreen.Instance;
-            Kit.CloseAll();
-            if (team == 0) ia.DisplayTeamConfigEagle(); else ia.DisplayTeamConfigRaven();
+            string loaded = ""; bool dirty = false;
+            try { loaded = TeamConfigPanel.loadedConfigs[team]; dirty = InstantActionConfigMenu.isTeamDirty[team]; } catch { }
+            return TeamFiles.Status(loaded, dirty);
         }
+
+        void AfterTeamFile() { previewAt = Time.unscaledTime + 0.4f; ShowTab(tab); }
+        void OpenTeamFiles() { TeamFilesScreen.Show(team, AfterTeamFile); }
+        void SaveTeamFile() { TeamFilesScreen.Save(team, () => { UpdateSub(); if (tab == 0) idRows.Refresh(); }); }
 
         // ================= weapons =================
         IEnumerable<WeaponManager.WeaponEntry> AllWeapons()
@@ -766,6 +773,8 @@ namespace RavenfieldController
                 if (rt && !rtWas) CycleSkinChip(1);
                 ltWas = lt; rtWas = rt;
                 if (pad.Pressed(Btn.X)) { OpenSkinSearch(); return true; }
+                var fd = idRows.DefOf(focus);
+                if (fd != null && fd.Label == TeamFileLabel && pad.Pressed(Btn.Back)) { SaveTeamFile(); return true; }
             }
             if (tab == 1)
             {
@@ -859,6 +868,7 @@ namespace RavenfieldController
             {
                 var def = idRows.DefOf(focus);
                 if (def != null && def.Change != null) SettingsPanel.AddPrompt(p, def);
+                else if (def != null && def.Label == TeamFileLabel) { p.Add(new KeyValuePair<string, string>("A", "Load file")); p.Add(new KeyValuePair<string, string>("View", "Save file")); }
                 else p.Add(new KeyValuePair<string, string>("A", focus != null && skinCards.ContainsKey(focus) ? "Use skin" : "Select"));
                 p.Add(new KeyValuePair<string, string>("X", "Search"));
                 p.Add(new KeyValuePair<string, string>("LT RT", "Source"));

@@ -76,6 +76,38 @@ static class ArmyTests
         Eq(true, VehicleSlots.SortKey(1, 3, 9) < VehicleSlots.SortKey(5, 3, 0), "then by slot");
         Eq(true, VehicleSlots.SortKey(-1, 3, 0) > VehicleSlots.SortKey(13, 3, 0), "unknown last");
 
+        // v0.64.2 team files
+        var f = new[]
+        {
+            new TeamFileRow { Name = "Default Eagle", Builtin = true },
+            new TeamFileRow { Name = "Arctic Commandos", Saved = new DateTime(2026, 11, 28), Own = true },
+            new TeamFileRow { Name = "Desert Eagles", Saved = new DateTime(2026, 12, 2), Own = true },
+            new TeamFileRow { Name = "WW2 Allies", Mod = "WW2 Pack" },
+        };
+        Eq("Default Eagle,Desert Eagles,Arctic Commandos,WW2 Allies", string.Join(",", TeamFiles.Apply(f, "", true).Select(r => r.Name).ToArray()), "default pinned, newest first");
+        Eq("Default Eagle,Arctic Commandos,Desert Eagles,WW2 Allies", string.Join(",", TeamFiles.Apply(f, "", false).Select(r => r.Name).ToArray()), "by name");
+        Eq("WW2 Allies", string.Join(",", TeamFiles.Apply(f, "ww2 pack", true).Select(r => r.Name).ToArray()), "search mod");
+        Eq("Default Eagle,Desert Eagles", string.Join(",", TeamFiles.Apply(f, "eagle", true).Select(r => r.Name).ToArray()), "default searchable");
+        Eq("Saved 2 Dec 2026  ·  your file", TeamFiles.Line(f[2]), "own line");
+        Eq("From mod: WW2 Pack", TeamFiles.Line(f[3]), "mod line");
+        Eq("Official team  ·  built in", TeamFiles.Line(f[0]), "default line");
+        Eq("4 team files", TeamFiles.CountLine(4, 4, ""), "count");
+        Eq("1 of 4 team files  ·  Search: ww2", TeamFiles.CountLine(1, 4, " ww2"), "count search");
+        Eq("No team files match \"zz\"  ·  X: change the search", TeamFiles.CountLine(0, 4, "zz"), "count none");
+        Eq("Default Raven", TeamFiles.DefaultName(1), "default name");
+        Eq("Skin only", TeamFiles.PartLabel(TeamPart.Skin), "part label");
+        Eq("Load Desert Eagles into EAGLE", TeamFiles.LoadHeading("Desert Eagles", "EAGLE"), "load heading");
+        Eq("Team name  EAGLE\nSkin  Default\nWeapons  14\nVehicles  11  ·  Turrets  2", TeamFiles.Contents("EAGLE", "", 14, 11, 2), "contents");
+        Eq(null, TeamFiles.Skipped(new string[0], new string[0]), "nothing skipped");
+        Eq("2 items weren't found (mod not installed?): M4 Custom, Leopard 2", TeamFiles.Skipped(new[] { "M4 Custom" }, new[] { "Leopard 2" }), "skipped list");
+        Eq(true, TeamFiles.Skipped(Enumerable.Range(0, 8).Select(i => "W" + i).ToList(), null).EndsWith("W5 and 2 more"), "skipped capped");
+        Eq("Desert Eagles  ·  changed", TeamFiles.Status("Desert Eagles", true), "status changed");
+        Eq("None", TeamFiles.Status("", false), "status none");
+        Eq("None  ·  not saved", TeamFiles.Status(null, true), "status none changed");
+        Eq("Desert Eagles", TeamFiles.SuggestName("Desert Eagles", "EAGLE"), "suggest loaded");
+        Eq("Arctic Force", TeamFiles.SuggestName("", "ARCTIC FORCE!"), "suggest from team name");
+        Eq("My team", TeamFiles.SuggestName(null, "!!"), "suggest fallback");
+
         Console.WriteLine("ArmyTests: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

@@ -629,3 +629,14 @@ Death (Hud > DeathCard on):
 - [ ] Details: Made for row, Also in row (other slots it is on in, with how common), and the plain-words note for another type.
 - [ ] In a match: a vehicle put in another type's slot spawns at that slot's spawn points (e.g. a helicopter at a tank spawn).
 - [ ] Count line ends "· All vehicles"; View bulk items say "the N shown".
+
+## v0.64.2 Team files (board Army 3)
+
+- [ ] Team editor > IDENTITY: "Team file" row shows the file the team came from ("None" if none, "· changed" after edits). A opens TEAM FILES; View saves. MORE has "Save as a team file" (mouse).
+- [ ] TEAM FILES: Default Eagle/Raven pinned on top, then files newest first (Y: Name A–Z); rows say "Saved <date> · your file" or "From mod: ...". X searches names and mods. The file the team was loaded from is marked selected.
+- [ ] Side panel shows the file's team name, skin, weapon / vehicle / turret counts.
+- [ ] A: menu Whole team / Skin only / Weapons only / Vehicles only; each replaces only that part; whole team also takes name and color and the row now says the file name.
+- [ ] A file with weapons/vehicles from a mod that isn't installed: loads the rest, then a box lists what wasn't found.
+- [ ] Save: on-screen keyboard suggests the loaded file name or the team name; an existing name asks "Replace ...?" with Cancel first. The game's own team screen dropdown lists the new file.
+- [ ] View on your own file: Rename (keeps .workshopid), Delete (asks, Cancel first). Mod files only offer Load.
+- [ ] Mouse: click a row = load menu, right-click = more; keyboard Delete = search.
