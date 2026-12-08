@@ -114,7 +114,26 @@ namespace RavenfieldController
             if (sig == promptSig) return;
             promptSig = sig;
             Kit.Clear(PromptRow);
-            foreach (var kv in list) Kit.Prompt(PromptRow, kv.Key, kv.Value, pad);
+            // v0.58.3 (Nick: tactical map footer overlapped): the row takes the whole width when the screen has no
+            // footer actions, and prompts that don't fit are left out (from the end, keeping the last one, B)
+            // instead of being squeezed into each other by the layout group.
+            bool noActions = ActionRow == null || ActionRow.childCount == 0;
+            PromptRow.offsetMax = new Vector2(noActions ? -Tokens.Metrics.PageInset : -760f, PromptRow.offsetMax.y);
+            var made = new List<GameObject>();
+            foreach (var kv in list) made.Add(Kit.Prompt(PromptRow, kv.Key, kv.Value, pad));
+            var hl = PromptRow.GetComponent<HorizontalLayoutGroup>();
+            float avail = PromptRow.rect.width;
+            if (avail <= 0f) return;
+            while (made.Count > 2)
+            {
+                float total = 0f;
+                foreach (var g in made) { LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)g.transform); total += LayoutUtility.GetPreferredWidth((RectTransform)g.transform); }
+                total += hl.spacing * (made.Count - 1);
+                if (total <= avail) break;
+                var drop = made[made.Count - 2];
+                made.RemoveAt(made.Count - 2);
+                drop.SetActive(false); UnityEngine.Object.Destroy(drop);
+            }
         }
     }
 
@@ -382,7 +401,7 @@ namespace RavenfieldController
         public static void Glyph(RectTransform row, string key) => PromptView.Make(row, key, null);
 
         // A footer prompt: glyphs or keycaps, then the label. See PromptModel for the key syntax.
-        public static void Prompt(RectTransform row, string keys, string label, bool pad) => PromptView.Make(row, keys, label);
+        public static GameObject Prompt(RectTransform row, string keys, string label, bool pad) => PromptView.Make(row, keys, label).gameObject;
 
         static Sprite outline;
         static readonly Dictionary<float, Sprite> rings = new Dictionary<float, Sprite>();

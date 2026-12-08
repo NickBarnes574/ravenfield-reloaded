@@ -376,3 +376,15 @@ New releases add their own section here.
 - [ ] Settings > Controls > Tactical map off: no "Map" item, "Squad map" as before, View = map button.
 - [ ] Spec Ops: untracked pending objectives = larger off-white outline diamond on a dark backing, easy to see against bright rock and sky.
 
+## v0.58.3 Open-center wheels, tactical map layout
+
+- [ ] Hold LB on foot: thin ring, empty center (reticle and ground visible through it), title + description above the ring, highlighted command outlined orange (no fill), no subtitles under commands; prompt bar shows RS Pick / LB Release / center = cancel.
+- [ ] Squad wheel target: ground ring + "Go here · 85 m" (or "Capture B · 140 m") at the aim point inside the open center; walking with LS while picking doesn't move it; the squad goes to that exact point; "Squad: Go here" toast and the ring fades. Aim at the sky: dashed red ring + cross + "No valid ground", Go here dimmed. Pointing at Recruit when not possible shows "aim at a soldier" above the ring.
+- [ ] Map / Tactical map items show "Full map, keep playing" / "Objectives and squad orders (View)" when pointed at.
+- [ ] Hold Y: weapon wheel thicker ring (65%) with ammo under each name, equipped weapon checked. Hold D-pad up in a vehicle: seat wheel smaller (220), occupant info in the description.
+- [ ] Tactical map: square frame around the map with an even thin border, centered right of the list, no wide empty sides (16:9, 16:10, 21:9). Legend above the frame, left-aligned, only this tab's entries; hidden while the order wheel is open. North arrow inside the map's top-left corner. No MISSION PROGRESS top right; the list caption count updates when an objective completes.
+- [ ] Details panel directly under the list (list scrolls when long): name, state (Tracked orange / Complete green) · distance, "Progress 1 of 3" only when the objective text has a count. Squad tab: order · distance, rules of engagement, squad vehicle; hidden with no squad.
+- [ ] OBJECTIVES tab: capture areas faint, flag knobs small and dimmed, a knob under an objective diamond hidden. SQUAD tab / Battle: flags at full strength.
+- [ ] Map order wheel: small open ring (snapped target visible through the hole), title above.
+- [ ] Footer: list context = Select, Track, Order here, Map cursor, Follow me, Hold fire, RB tab, B Close; map context = Cursor, Move here, Orders, Zoom, Center on you, B Close; wheel = Pick, Release to order, Cancel. No overlap at 16:10 or Menu Scale 115 (trailing prompts drop instead). Other Kit screens' footers unchanged.
+

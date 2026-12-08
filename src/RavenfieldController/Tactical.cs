@@ -110,13 +110,15 @@ namespace RavenfieldController
         int snapped = -1;
         float lbHeld = -1f;
         bool mouseWheel;
-        readonly Wheel wheel = new Wheel { Scale = 0.55f, ShowHints = false };
+        readonly Wheel wheel = new Wheel { Outer = 105f, InnerRatio = 0.72f, ShowHints = false };   // board Tactical R3
 
         // ---------- layout ----------
         const float ListW = 500f;          // wireframe 340 of 1280
-        const float DetailH = 210f;
+        const float DetailH = 128f;        // v0.58.3: compact, right under the list (board Tactical R1)
+        const float LegendH = 34f, MapPad = 12f;   // legend row above the frame; frame padding (12 px at 1080p)
         KitList list;
-        Text caption, detailCap, detailTitle, detailLine1, detailLine2, progressText;
+        Text caption, detailTitle, detailLine1, detailLine2;
+        RectTransform frame, legendRow, leftCol;
         GameObject detailPanel, emptyPanel;
         RectTransform viewport, mapBox, marks;
 
@@ -132,6 +134,7 @@ namespace RavenfieldController
         {
             TitleText.text = "TACTICAL MAP";
             var left = Kit.Child("Left", Body);
+            leftCol = (RectTransform)left.transform;
             Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(ListW, 0));
             caption = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -32), Vector2.zero);
             list = new KitList(left.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
@@ -149,17 +152,21 @@ namespace RavenfieldController
             Kit.Fill(detailPanel, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, DetailH));
             Kit.Img(detailPanel, Theme.Surface, true);
             float pad = Tokens.Metrics.CardPadding;
-            detailCap = Kit.Label(detailPanel.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -44), new Vector2(-pad, -12));
-            detailTitle = Kit.Label(detailPanel.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -88), new Vector2(-pad, -48));
+            detailTitle = Kit.Label(detailPanel.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -50), new Vector2(-pad, -12));
             detailTitle.horizontalOverflow = HorizontalWrapMode.Wrap; detailTitle.resizeTextForBestFit = true; detailTitle.resizeTextMinSize = TS.Secondary; detailTitle.resizeTextMaxSize = TS.ItemTitle;
-            detailLine1 = Kit.Label(detailPanel.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -132), new Vector2(-pad, -96));
-            detailLine2 = Kit.Label(detailPanel.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -172), new Vector2(-pad, -136));
+            detailLine1 = Kit.Label(detailPanel.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -86), new Vector2(-pad, -54));
+            detailLine2 = Kit.Label(detailPanel.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -118), new Vector2(-pad, -86));
             detailLine1.supportRichText = detailLine2.supportRichText = true;
 
-            // Map viewport: surface backing, clipped.
-            var vp = Kit.Child("Map", Body);
-            Kit.Fill(vp, Vector2.zero, Vector2.one, new Vector2(ListW + Tokens.Metrics.ColumnGap, 0), Vector2.zero);
-            Kit.Img(vp, Theme.Surface, true).raycastTarget = true;
+            // Map frame (v0.58.3, board Tactical R1): sized to the square game minimap in Layout, uniform padding,
+            // the clipped viewport inside it and the legend row right above it.
+            var fr = Kit.Child("Map Frame", Body);
+            frame = (RectTransform)fr.transform;
+            frame.anchorMin = frame.anchorMax = new Vector2(0, 1); frame.pivot = new Vector2(0.5f, 1);
+            Kit.Img(fr, Theme.Surface, true);
+            var vp = Kit.Child("Map", frame);
+            Kit.Fill(vp, Vector2.zero, Vector2.one, new Vector2(MapPad, MapPad), new Vector2(-MapPad, -MapPad));
+            Kit.Img(vp, Theme.Background, false).raycastTarget = true;
             vp.AddComponent<RectMask2D>();
             viewport = (RectTransform)vp.transform;
             var box = Kit.Child("Minimap Box", viewport);
@@ -169,7 +176,13 @@ namespace RavenfieldController
             marks = (RectTransform)mk.transform;
             marks.anchorMin = marks.anchorMax = marks.pivot = new Vector2(0.5f, 0.5f); marks.sizeDelta = Vector2.zero;
             BuildMarks();
-            progressText = Kit.Label(Header, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperRight, new Vector2(0.6f, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -116));
+            var lr = Kit.Child("Legend", frame);
+            legendRow = (RectTransform)lr.transform;
+            legendRow.anchorMin = legendRow.anchorMax = new Vector2(0, 1); legendRow.pivot = new Vector2(0, 0);
+            legendRow.anchoredPosition = new Vector2(4, 8); legendRow.sizeDelta = new Vector2(900, 22);
+            var lhl = lr.AddComponent<HorizontalLayoutGroup>();
+            lhl.spacing = Tokens.Space.M; lhl.childAlignment = TextAnchor.MiddleLeft;
+            lhl.childControlWidth = lhl.childControlHeight = true; lhl.childForceExpandWidth = lhl.childForceExpandHeight = false;
         }
 
         // ---------- open / close ----------
@@ -361,7 +374,7 @@ namespace RavenfieldController
             if (wheel.IsOpen && mouseWheel)
             {
                 var c = WheelScreenCentre();
-                var d = new Vector2(mp.x - c.x, mp.y - c.y) / (Wheel.R * wheel.Scale * Screen.height / 1080f);
+                var d = new Vector2(mp.x - c.x, mp.y - c.y) / (wheel.Outer * Screen.height / 1080f);
                 wheel.UpdateSelection(d.magnitude > 0.35f ? d.normalized : Vector2.zero);
                 if (Input.GetMouseButtonDown(0)) { wheel.Confirm(); ctx = backCtx; mouseWheel = false; }
                 else if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape)) { wheel.Close(); ctx = backCtx; mouseWheel = false; }
@@ -399,6 +412,27 @@ namespace RavenfieldController
 
         void Layout(float dt)
         {
+            // Frame = the square map + MapPad on every side, as big as the area right of the list allows (under
+            // the legend row), centred there like the deploy map (board Tactical R1).
+            var body = Body.rect;
+            float areaX = ListW + Tokens.Metrics.ColumnGap, areaW = body.width - areaX, areaH = body.height - LegendH;
+            float fs = Mathf.Max(200f, Mathf.Min(areaW, areaH));
+            frame.sizeDelta = new Vector2(fs, fs);
+            frame.anchoredPosition = new Vector2(areaX + areaW / 2f, -LegendH);
+            // Left column: the list only as tall as its rows (scrolls past that), the details right below it.
+            float leftH = leftCol.rect.height, rowH = 72f + Tokens.Metrics.CardGap;
+            int rows = tab == TacTab.Objectives ? objs.Count : members.Count;
+            float listH = Mathf.Max(0f, Mathf.Min(rows * rowH, leftH - 40f - DetailH - Tokens.Space.M));
+            var lrt = list.Rect;
+            lrt.anchorMin = new Vector2(0, 1); lrt.anchorMax = new Vector2(1, 1);
+            lrt.offsetMin = new Vector2(0, -40f - listH); lrt.offsetMax = new Vector2(0, -40f);
+            var drt = (RectTransform)detailPanel.transform;
+            drt.anchorMin = new Vector2(0, 1); drt.anchorMax = new Vector2(1, 1);
+            float dTop = -40f - listH - (rows > 0 ? Tokens.Space.M : 0f);
+            drt.offsetMin = new Vector2(0, dTop - DetailH); drt.offsetMax = new Vector2(0, dTop);
+            bool showDetail = !(tab == TacTab.Squad && members.Count == 0);
+            if (detailPanel.activeSelf != showDetail) detailPanel.SetActive(showDetail);
+
             float side = Side * zoom;
             if (ctx == TacContext.Map)
             {
@@ -473,7 +507,6 @@ namespace RavenfieldController
             if (emptyPanel.activeSelf != empty) emptyPanel.SetActive(empty);
             if (rebuild || n != before) list.SetCount(n); else list.Refresh();
             caption.text = tab == TacTab.Objectives ? "MISSION OBJECTIVES  ·  " + ObjectiveModel.ProgressText(Objectives.Tracker.Done, objs.Count) : TacticalModel.SquadCaption(members.Count);
-            progressText.text = specOps ? "MISSION PROGRESS  " + ObjectiveModel.ProgressText(Objectives.Tracker.Done, objs.Count) : "";
         }
 
         GameObject CreateRow(RectTransform parent)
@@ -569,20 +602,22 @@ namespace RavenfieldController
         {
             if (tab == TacTab.Objectives)
             {
-                detailCap.text = "HIGHLIGHTED OBJECTIVE";
                 if (listFocus >= 0 && listFocus < objs.Count)
                 {
                     var o = objs[listFocus];
                     var s = Objectives.Tracker.StateOf(o);
                     detailTitle.text = o.Text;
                     string d = ObjectiveModel.DistanceText(o.Distance);
-                    detailLine1.text = ObjectiveModel.StateWord(s) + (d.Length > 0 && (s == ObjState.Pending || s == ObjState.Tracked) ? "  ·  " + d : "");
-                    detailLine2.text = s == ObjState.Pending ? (HasSquad ? "A tracks it. Hold LB to send your squad there." : "A tracks it.") : s == ObjState.Tracked ? "Tracked: the HUD marker points to it." : "";
+                    bool open = s == ObjState.Pending || s == ObjState.Tracked;
+                    string word = s == ObjState.Pending ? ObjectiveModel.StateWord(s) : Theme.Rich(s == ObjState.Tracked ? Tokens.Colors.Accent : s == ObjState.Complete ? Tokens.Colors.Success : Tokens.Colors.Danger) + ObjectiveModel.StateWord(s) + "</color>";
+                    detailLine1.text = word + (d.Length > 0 && open ? "  ·  " + Theme.Rich(Tokens.Colors.TextPrimary) + d + "</color>" : "");
+                    // Progress only where the game's own text carries a count ("Destroy Ammo Crates 1/3").
+                    var pm = System.Text.RegularExpressions.Regex.Match(o.Text ?? "", @"(\d+)\s*/\s*(\d+)");
+                    detailLine2.text = pm.Success ? "Progress  " + Theme.Rich(Tokens.Colors.TextPrimary) + pm.Groups[1].Value + " of " + pm.Groups[2].Value + "</color>" : "";
                 }
                 else { detailTitle.text = ""; detailLine1.text = ""; detailLine2.text = ""; }
                 return;
             }
-            detailCap.text = "SQUAD ORDER";
             int st = SquadOrders.GameState();
             if (!HasSquad) { detailTitle.text = "No squad"; detailLine1.text = ""; detailLine2.text = ""; return; }
             string title = TacticalModel.OrderTitle(SquadOrders.Kind, SquadOrders.Name, st);
@@ -678,7 +713,7 @@ namespace RavenfieldController
             // Around the target, pushed inside the map viewport.
             var r = viewport.rect;
             var p = ToView(wheelAt);
-            float rad = (Wheel.R * wheel.Scale) * (viewport.lossyScale.x > 0 ? 1080f / Screen.height / viewport.lossyScale.x : 1f);
+            float rad = wheel.Outer * (viewport.lossyScale.x > 0 ? 1080f / Screen.height / viewport.lossyScale.x : 1f);
             var placed = TacticalModel.PlaceWheel(p.x - r.xMin, p.y - r.yMin, rad + WheelPad, r.width, r.height);
             var world = viewport.TransformPoint(new Vector3(r.xMin + placed.X, r.yMin + placed.Y, 0f));
             return RectTransformUtility.WorldToScreenPoint(null, world);
@@ -743,6 +778,8 @@ namespace RavenfieldController
         }
 
         // ---------- prompts ----------
+        // Footer per context (v0.58.3, boards Tactical R1-R3): only what the current input does. View and B both
+        // close, shown once as B Close; zoom and center only in the map context.
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             bool squad = HasSquad;
@@ -756,23 +793,21 @@ namespace RavenfieldController
             if (ctx == TacContext.Map)
             {
                 p.Add(new KeyValuePair<string, string>("RS", "Cursor"));
-                if (squad) { p.Add(new KeyValuePair<string, string>("A", "Move here")); p.Add(new KeyValuePair<string, string>("LB", "Orders (hold)")); }
-                p.Add(new KeyValuePair<string, string>("DUp DDown", "List"));
+                if (squad) { p.Add(new KeyValuePair<string, string>("A", "Move here")); p.Add(new KeyValuePair<string, string>("LB", "Orders")); }
+                p.Add(new KeyValuePair<string, string>("LT RT", "Zoom"));
+                p.Add(new KeyValuePair<string, string>("R3", "Center on you"));
             }
             else
             {
                 p.Add(new KeyValuePair<string, string>("DUp DDown", "Select"));
                 if (tab == TacTab.Objectives) p.Add(new KeyValuePair<string, string>("A", "Track"));
                 else if (members.Count > 0) p.Add(new KeyValuePair<string, string>("A", "Show on map"));
-                if (squad) p.Add(new KeyValuePair<string, string>("LB", "Order here (hold)"));
+                if (squad) p.Add(new KeyValuePair<string, string>("LB", "Order here"));
                 p.Add(new KeyValuePair<string, string>("RS", "Map cursor"));
+                if (squad) { p.Add(new KeyValuePair<string, string>("Y", "Follow me")); p.Add(new KeyValuePair<string, string>("X", HoldingFire ? "Fire at will" : "Hold fire")); }
+                if (specOps) p.Add(new KeyValuePair<string, string>("RB", tab == TacTab.Objectives ? "Squad" : "Objectives"));
             }
-            if (squad) { p.Add(new KeyValuePair<string, string>("Y", "Follow me")); p.Add(new KeyValuePair<string, string>("X", HoldingFire ? "Fire at will" : "Hold fire")); }
-            p.Add(new KeyValuePair<string, string>("LT RT", "Zoom"));
-            p.Add(new KeyValuePair<string, string>("R3", "Center on you"));
-            if (specOps) p.Add(new KeyValuePair<string, string>("RB", tab == TacTab.Objectives ? "Squad" : "Objectives"));
-            p.Add(new KeyValuePair<string, string>("View", "Close map"));
-            p.Add(new KeyValuePair<string, string>("B", "Back"));
+            p.Add(new KeyValuePair<string, string>("B", "Close"));
         }
 
         bool HoldingFire { get { var sq = LocalPlayer.controller != null ? LocalPlayer.controller.playerSquad : null; return sq != null && sq.engagementRule == Squad.EngagementRule.HoldFire; } }
@@ -786,7 +821,46 @@ namespace RavenfieldController
         readonly List<Image> dashes = new List<Image>();
         Image you, north, orderRing, focusRing, cursorImg, cursorCross;
         GameObject chip; Text chipText;
-        Text legend;
+        string legendSig = "";
+        readonly List<Vector2> objPts = new List<Vector2>();
+
+        // Legend row above the frame: only what this tab shows, with the real marker sprites (board Tactical R1).
+        void UpdateLegend()
+        {
+            bool objTab = specOps && tab == TacTab.Objectives, squad = HasSquad, wheelOpen = ctx == TacContext.Wheel;
+            string sig = (objTab ? "o" : "s") + (squad ? "q" : "") + (wheelOpen ? "w" : "");
+            if (sig == legendSig) return;
+            legendSig = sig;
+            Kit.Clear(legendRow);
+            if (wheelOpen) return;
+            if (objTab)
+            {
+                LegendItem(img => Objectives.SetIcon(img, ObjState.Pending), "Objective");
+                LegendItem(img => Objectives.SetIcon(img, ObjState.Tracked), "Tracked");
+                LegendItem(img => Objectives.SetIcon(img, ObjState.Complete), "Complete");
+            }
+            LegendItem(img => { img.sprite = arrowSprite; img.color = Theme.TextPrimary; }, "You");
+            if (squad) LegendItem(img => { img.sprite = Skin.Knob(); img.color = Tactical.TeamColor(LocalPlayer.actor.team); }, "Squad");
+            if (!objTab)
+            {
+                LegendItem(img => { img.sprite = ringSprite; img.color = Theme.TextSecondary; }, "Capture area");
+                if (squad) LegendItem(img => { img.sprite = null; img.color = Theme.TextPrimary; }, "Squad order", 16f, 3f);
+            }
+        }
+
+        void LegendItem(Action<Image> icon, string text, float w = 14f, float h = 14f)
+        {
+            var go = Kit.Child("Legend " + text, legendRow);
+            var hl = go.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = 6; hl.childAlignment = TextAnchor.MiddleLeft;
+            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            var ig = Kit.Child("Icon", go.transform);
+            var le = ig.AddComponent<LayoutElement>(); le.preferredWidth = w; le.preferredHeight = h;
+            var img = ig.AddComponent<Image>(); img.raycastTarget = false; img.preserveAspect = true;
+            icon(img);
+            var t = Kit.Txt(Kit.Child("Text", go.transform), text, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            var tle = t.gameObject.AddComponent<LayoutElement>(); tle.preferredWidth = t.preferredWidth + 2; tle.preferredHeight = 22;
+        }
         int lastChildren = -1;
 
         void BuildMarks()
@@ -811,11 +885,6 @@ namespace RavenfieldController
             chipText = Kit.Label(chip.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(12, 0), new Vector2(-12, 0));
             chipText.supportRichText = true;
             chip.SetActive(false);
-            var lg = Kit.Child("Legend", viewport);
-            Kit.Fill(lg, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-560, 12), new Vector2(-12, 44));
-            Kit.Img(lg, Theme.Alpha(Theme.Background, 0.85f), true);
-            legend = Kit.Label(lg.transform, "", TS.SmallStatus - 2, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(12, 0), new Vector2(-12, 0));
-            legend.supportRichText = true;
             var nGo = Kit.Child("North", viewport);
             Kit.Fill(nGo, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -58), new Vector2(40, -14));
             north = nGo.AddComponent<Image>(); north.sprite = arrowSprite; north.color = Theme.TextPrimary; north.raycastTarget = false; north.preserveAspect = true;
@@ -843,6 +912,13 @@ namespace RavenfieldController
             float s = Side * zoom;
             CollectTargets();
 
+            // Objective positions first: on the OBJECTIVES tab the flags step back (v0.58.3, Nick): fainter areas,
+            // small dimmed knobs, and a knob under an objective diamond is hidden so the diamond wins.
+            bool objTab = specOps && tab == TacTab.Objectives;
+            objPts.Clear();
+            if (specOps)
+                foreach (var o in objs) { Vector3 ow; if (Objectives.TargetOf(o.Key, out ow)) objPts.Add(ToView(Norm(ow))); }
+
             // Flags: capture area (real capture range, faint owner fill + thin edge), then the lettered marker.
             var am = ActorManager.instance;
             if (am != null && am.spawnPoints != null)
@@ -863,12 +939,16 @@ namespace RavenfieldController
                     var edgeW = Norm(c.transform.position + new Vector3(c.captureRange, 0f, 0f));
                     float rad = Mathf.Max(8f, Mathf.Abs(edgeW.X - Norm(c.transform.position).X) * s);
                     var col = Tactical.TeamColor(c.owner);
-                    fm.Area.color = Theme.Alpha(col, 0.13f); fm.Edge.color = Theme.Alpha(col, 0.45f);
+                    fm.Area.color = Theme.Alpha(col, objTab ? 0.07f : 0.13f); fm.Edge.color = Theme.Alpha(col, objTab ? 0.25f : 0.45f);
                     ((RectTransform)fm.Area.transform).sizeDelta = ((RectTransform)fm.Edge.transform).sizeDelta = new Vector2(rad * 2, rad * 2);
-                    fm.Knob.color = col;
+                    fm.Knob.color = objTab ? Theme.Alpha(col, 0.45f) : col;
+                    fm.Letter.color = objTab ? Theme.Alpha(Theme.OnMarker, 0.6f) : Theme.OnMarker;
+                    fm.Knob.transform.localScale = Vector3.one * (objTab ? 0.65f : 1f);
+                    bool covered = false;
+                    if (objTab) foreach (var op in objPts) if ((op - p).sqrMagnitude < 24f * 24f) { covered = true; break; }
                     string letter = SquadOrders.FlagName(c);
                     if (fm.Letter.text != letter) fm.Letter.text = letter.Length <= 2 ? letter : letter.Substring(0, 1);
-                    Put(fm.Area, p, on); Put(fm.Edge, p, on); Put(fm.Knob, p, on);
+                    Put(fm.Area, p, on); Put(fm.Edge, p, on); Put(fm.Knob, p, on && !covered);
                 }
 
             // Spec Ops objectives (same icons as the HUD and pause page).
@@ -976,10 +1056,8 @@ namespace RavenfieldController
                 lastChildren = marks.childCount;
             }
 
-            string lg = specOps
-                ? "◇ Objective   " + Theme.Rich(Tokens.Colors.Accent) + "◆</color> Tracked   " + Theme.Rich(Tokens.Colors.Success) + "✓</color> Done   ▲ You   ● Squad"
-                : "▲ You   ● Squad   ◯ Capture area   - - Squad order";
-            if (legend.text != lg) legend.text = lg;
+            UpdateLegend();
+
         }
     }
 

@@ -43,6 +43,7 @@ namespace RavenfieldController
                     string detail = mine ? "You are here" : occ == null ? "Move to seat " + (i + 1) : occ.aiControlled ? "Swap with the AI" : "Taken by a player";
                     items.Add(new WheelItem(label, () => actor.SwitchSeat(idx, true), detail) { Sub = who, Current = mine, Enabled = mine || occ == null || occ.aiControlled });
                 }
+                wheel.Style(220f, 0.72f, false);   // board Wheel R3: seat wheel, occupant in the description
                 wheel.Open("Seats", items, button);
                 return;
             }
@@ -58,6 +59,7 @@ namespace RavenfieldController
                 int spare = w.HasInfiniteSpareAmmo() ? -1 : w.spareAmmo;
                 items.Add(new WheelItem(prefix + WeaponName(w), () => actor.SwitchWeapon(slot), detail) { Sub = WheelModel.AmmoLine(w.ammo, spare), Current = equipped });
             }
+            wheel.Style(260f, 0.65f, true);    // Nick 2026-12-08: thicker ring so the ammo line fits
             wheel.Open("Weapons", items, button);
         }
 
@@ -83,14 +85,19 @@ namespace RavenfieldController
                     case SquadAim.EnemyFlag: ctrl.SquadOrderAttack(flag); break;
                     case SquadAim.OwnFlag: ctrl.SquadOrderDefend(flag); break;
                     case SquadAim.Vehicle: ctrl.SquadOrderCommandeerVehicle(veh); break;
-                    default: Call(ctrl, "IssueSquadRaycastOrder"); break;
+                    default:
+                        // The point locked when the wheel opened (same ray as the game's IssueSquadRaycastOrder),
+                        // so moving while picking never changes where the squad goes.
+                        Call(ctrl, "PlayDirectAnimation"); ctrl.SquadOrderGoto(at); break;
                 }
+                Markers.PreviewOrdered();
+                Toast.Show("Squad: " + WheelModel.GoLabel(aim, name));
             }, WheelModel.GoDetail(aim, name)) { Sub = hasSquad ? WheelModel.GoSub(aim) : "no squad", Enabled = WheelModel.GoEnabled(aim, hasSquad) };
             items.Add(go);
-            if (aim != SquadAim.Nothing) Markers.Preview(aim == SquadAim.Vehicle ? Markers.VehicleCenter(veh) : flag != null ? flag.transform.position : at, aim == SquadAim.Ground ? "" : name);
+            Markers.Preview(aim == SquadAim.Vehicle ? Markers.VehicleCenter(veh) : flag != null ? flag.transform.position : at, WheelModel.GoLabel(aim, name), aim != SquadAim.Nothing);
             wheel.OnClose = Markers.ClearPreview;
 
-            items.Add(new WheelItem("Follow me", () => ctrl.SquadOrderRegroup(), "Regroup on you") { Sub = hasSquad ? "regroup" : "no squad", Enabled = hasSquad });
+            items.Add(new WheelItem("Follow me", () => { ctrl.SquadOrderRegroup(); Toast.Show("Squad: Follow me"); }, "Regroup on you") { Sub = hasSquad ? "regroup" : "no squad", Enabled = hasSquad });
             bool canRecruit = RecruitTarget(actor, ctrl) != null;
             items.Add(new WheelItem("Recruit", () =>
             {
@@ -120,9 +127,10 @@ namespace RavenfieldController
             if (Tactical.Enabled)
             {
                 bool open = Plugin.Instance.GameMapOpen;
-                items.Add(new WheelItem(open ? "Close map" : "Map", () => Plugin.Instance.ToggleGameMap(), "The game's own map") { Sub = open ? "or press View" : "full map" });
+                items.Add(new WheelItem(open ? "Close map" : "Map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing"));
             }
-            items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), "Open the strategy map") { Sub = Tactical.Enabled ? "or press View" : "strategy view" });
+            items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), Tactical.Enabled ? "Objectives and squad orders (View)" : "Open the strategy map"));
+            wheel.Style(260f, 0.72f, false);   // board Wheel R1
             wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
         }
 

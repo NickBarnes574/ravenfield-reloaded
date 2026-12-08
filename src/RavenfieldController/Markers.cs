@@ -158,12 +158,60 @@ namespace RavenfieldController
             return best;
         }
 
-        // Squad wheel aim preview (contextual orders): a neutral marker on the target while the wheel is open.
-        static bool previewOn;
+        // Squad wheel target (v0.58.3, board Wheel R1/R2): the point locked when the wheel opens, drawn as a ground
+        // ring + "<order> · distance" inside the wheel's open centre. Invalid (no ground under the aim): a dashed
+        // Danger ring with a cross at the reticle and "No valid ground". After an order it fades out briefly.
+        static bool previewOn, previewValid;
         static Vector3 previewAt;
         static string previewName;
-        public static void Preview(Vector3 at, string name) { previewOn = true; previewAt = at; previewName = name; }
-        public static void ClearPreview() { previewOn = false; }
+        static float previewFade = -1f;
+        public static void Preview(Vector3 at, string order, bool valid) { previewOn = true; previewAt = at; previewName = order; previewValid = valid; previewFade = -1f; }
+        public static void PreviewOrdered() { previewFade = Time.unscaledTime + 0.8f; }
+        public static void ClearPreview() { if (previewFade < 0f) previewOn = false; }
+        static Texture2D ringTex, dashTex, crossTex;
+
+        static void DrawPreview(Camera cam, float scale)
+        {
+            float alpha = 1f;
+            if (previewFade >= 0f)
+            {
+                alpha = Mathf.Clamp01((previewFade - Time.unscaledTime) / 0.8f);
+                if (alpha <= 0f) { previewOn = false; previewFade = -1f; return; }
+            }
+            if (ringTex == null) { ringTex = Tex.Ring(128, 5f, false); dashTex = Tex.Ring(128, 5f, true); crossTex = Tex.Plus(32); }
+            Vector2 p; float w, h;
+            if (previewValid)
+            {
+                var sp = cam.WorldToScreenPoint(previewAt);
+                if (sp.z <= 0f) return;
+                p = new Vector2(sp.x, Screen.height - sp.y);
+                // Projected ground ring: its on-screen width and tilt from two world offsets, kept readable at range.
+                float r = 3f;
+                var right = cam.transform.right; right.y = 0f; right.Normalize();
+                var fwd = Vector3.Cross(right, Vector3.up);
+                float pw = (cam.WorldToScreenPoint(previewAt + right * r) - cam.WorldToScreenPoint(previewAt - right * r)).magnitude;
+                float ph = (cam.WorldToScreenPoint(previewAt + fwd * r) - cam.WorldToScreenPoint(previewAt - fwd * r)).magnitude;
+                w = Mathf.Clamp(pw, 70f * scale, 170f * scale);
+                h = w * Mathf.Clamp(pw > 0f ? ph / pw : 0.3f, 0.22f, 1f);
+            }
+            else { p = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f); w = 110f * scale; h = w * 0.32f; }
+            var rect = new Rect(p.x - w / 2f, p.y - h / 2f, w, h);
+            var tex = previewValid ? ringTex : dashTex;
+            GUI.color = Theme.Shadow(0.5f * alpha); GUI.DrawTexture(new Rect(rect.x - 2, rect.y - 2, rect.width + 4, rect.height + 4), tex);
+            GUI.color = Theme.Alpha(previewValid ? Theme.TextPrimary : Theme.Danger, alpha); GUI.DrawTexture(rect, tex);
+            if (!previewValid)
+            {
+                var oldM = GUI.matrix; float cs = 22f * scale; var cp = new Vector2(p.x, p.y - h / 2f - cs * 0.8f);
+                GUIUtility.RotateAroundPivot(45f, cp);
+                GUI.DrawTexture(new Rect(cp.x - cs / 2f, cp.y - cs / 2f, cs, cs), crossTex);
+                GUI.matrix = oldM;
+            }
+            string text = previewValid ? WheelModel.MarkerLabel(previewName, Vector3.Distance(cam.transform.position, previewAt), true) : "No valid ground";
+            label.fontSize = Mathf.RoundToInt(Tokens.TypeScale.SmallStatus * scale);
+            var lr = new Rect(p.x - 160 * scale, p.y + h / 2f + 4 * scale, 320 * scale, 24 * scale);
+            label.normal.textColor = Theme.Shadow(0.8f * alpha); GUI.Label(new Rect(lr.x + 1, lr.y + 1, lr.width, lr.height), text, label);
+            label.normal.textColor = Theme.Alpha(previewValid ? Theme.TextPrimary : Theme.Danger, alpha); GUI.Label(lr, text, label);
+        }
 
         public static void Draw(bool showDistance)
         {
@@ -188,9 +236,7 @@ namespace RavenfieldController
                 string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);
                 DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, alpha, text, scale, true);
             }
-            if (previewOn)
-                DrawOne(cam, previewAt, WheelModel.MarkerSize(MarkerKind.Spot) * scale, Theme.TextSecondary, 1f,
-                    WheelModel.MarkerLabel(previewName, Vector3.Distance(cam.transform.position, previewAt), true), scale, false);
+            if (previewOn) DrawPreview(cam, scale);
             GUI.color = oldC;
         }
 

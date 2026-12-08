@@ -45,3 +45,7 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Tactical map: list prompt shows the D-pad, not LS | Technically necessary | Prompts must map to a keyboard key; LS has none. LS still moves the list. |
 | Tactical map: vehicles are targets only when they are ours or empty at our spawns | Intentional | Don't reveal what the stock map hides. |
 | No in-game reference screenshot of the tactical map yet | Outstanding | Capture after Nick's check. |
+| Tactical map list rows 72 px (board R1 ~64) | Intentional | Same height as before; keeps the KitList row component unchanged. |
+| Legend entry for vehicles left out | Intentional | The map's vehicle blips are the game's own; the legend only names marks Reloaded draws. |
+| Wheel descriptions above the ring use the item's existing Detail text | Intentional | No new strings per item; unusable items show their reason instead. |
+
