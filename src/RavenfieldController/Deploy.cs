@@ -760,7 +760,11 @@ namespace RavenfieldController
             vehChips.Clear();
             if (row == null || row.facts == null)
             {
-                selName.text = "No deployment point"; selStatus.text = "";
+                // Spec Ops has no deployment points: the squad inserts at the mode's insertion point (arrow blip).
+                bool specOps = GameModeBase.activeGameMode is SpecOpsMode;
+                selName.text = specOps ? "Insertion point" : "No deployment point";
+                selStatus.text = specOps ? "Your squad inserts at the arrow on the map" : "";
+                selStatus.color = Tac.TextSecondary;
             }
             else
             {

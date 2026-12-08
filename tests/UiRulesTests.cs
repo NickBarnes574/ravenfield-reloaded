@@ -38,7 +38,8 @@ static class UiRulesTests
             if (file.EndsWith("Layouts.cs")) continue;   // the button-layout page lists gameplay buttons, not prompts
             if (file.EndsWith("ComponentGallery.cs")) continue;   // shows prompt forms on purpose, incl. one with no key
             foreach (Match m in prompt.Matches(File.ReadAllText(file)))
-                foreach (var k in m.Groups[1].Value.Replace("hold:", "").Split(' ', '+'))
+                // Gameplay specs "pad|key" carry the player's own key; only the pad side is checked here.
+                foreach (var k in m.Groups[1].Value.Replace("hold:", "").Split('|')[0].Split(' ', '+'))
                 {
                     prompts++;
                     run++;

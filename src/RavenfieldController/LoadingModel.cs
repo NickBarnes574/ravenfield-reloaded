@@ -1,0 +1,135 @@
+// Loading curtain and death card rules (v0.59, L01 / L02). Pure: no Unity, tested by tests/LoadingTests.cs.
+using System;
+using System.Collections.Generic;
+
+namespace RavenfieldController
+{
+    internal enum CurtainStep { Keep, Fade, Drop }
+
+    // What the loading curtain can see this frame (filled by Loading.cs).
+    internal class CurtainFacts
+    {
+        public bool LoadingScene;      // the game's loading scene (build index 2) is active
+        public bool MainMenu;          // back in the main menu
+        public bool Restarting;        // the curtain went up for a restart (the game passes through the menu first)
+        public float SinceShown;       // seconds since the curtain went up
+        public float SinceLeftLoading; // seconds since the level scene took over; < 0 while still loading
+        public bool DeployShown;       // the Reloaded deploy screen (or the game's loadout screen) is up
+        public float AliveFor;         // seconds the player has been alive with the HUD on (0 = not alive)
+        public bool MenuOpen;          // pause menu or a Reloaded screen opened
+    }
+
+    internal static class LoadingModel
+    {
+        public const float RestartGrace = 10f;   // menu pass-through on a restart
+        public const float StartTimeout = 15f;   // modes without a deploy screen: give up after this
+        public const float AliveSettle = 0.75f;  // alive this long counts (the actor can look alive for a frame at start)
+        public const float FadeSeconds = 0.3f;
+
+        // Keep the curtain through the loading scene, the black frames, the game's scoreboard flash and the
+        // pre-deploy world; fade once there is something real to look at.
+        public static CurtainStep Next(CurtainFacts f)
+        {
+            if (f.LoadingScene) return CurtainStep.Keep;
+            if (f.MainMenu) return f.Restarting && f.SinceShown < RestartGrace ? CurtainStep.Keep : CurtainStep.Drop;
+            if (f.SinceLeftLoading < 0f) return f.SinceShown < RestartGrace ? CurtainStep.Keep : CurtainStep.Fade;
+            if (f.DeployShown || f.MenuOpen || f.AliveFor >= AliveSettle) return CurtainStep.Fade;
+            return f.SinceLeftLoading >= StartTimeout ? CurtainStep.Fade : CurtainStep.Keep;
+        }
+
+        public static int Percent(float p) => (int)Math.Round(Math.Max(0f, Math.Min(1f, p)) * 100f);
+
+        // The game's own status words; empty before it reports any.
+        public static string Status(string game, bool levelLoaded)
+        {
+            if (levelLoaded) return "Starting match";
+            return string.IsNullOrEmpty(game) ? "Loading" : game.Trim();
+        }
+
+        public static string ModeLine(string mode, bool night)
+        {
+            string m = (mode ?? "").Trim();
+            string t = night ? "Night" : "Day";
+            return m.Length > 0 ? m + "  ·  " + t : t;
+        }
+
+        public static string TeamLabel(string name, string armyFile)
+        {
+            string n = (name ?? "").Trim().ToUpperInvariant();
+            string f = (armyFile ?? "").Trim();
+            if (f.Length == 0 || string.Equals(f, n, StringComparison.OrdinalIgnoreCase)) return n;
+            return n.Length > 0 ? n + "  " + f : f;
+        }
+
+        public static string ListLine(string name, int index, int count)
+        {
+            if (count <= 0) return "";
+            string n = (name ?? "").Trim();
+            return "Map list" + (n.Length > 0 ? ": " + n : "") + "  ·  map " + (index + 1) + " of " + count;
+        }
+
+        // One controller tip per load. Specs are pad-only ("|" with no key), so they are left out on keyboard.
+        public static List<KeyValuePair<string, string>> Tips(bool specOps)
+        {
+            var l = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("hold:LB|", "Squad orders. A ring on the ground shows where they will go."),
+                new KeyValuePair<string, string>("View|", "Tactical map: objectives, your squad and orders on the map."),
+                new KeyValuePair<string, string>("hold:Y|", "Weapon wheel. Pick with the left stick, release to equip."),
+                new KeyValuePair<string, string>("hold:DUp|", "In a vehicle: seat wheel. On foot: change loadout."),
+            };
+            if (specOps) l.Add(new KeyValuePair<string, string>("hold:View|", "Shows every objective marker while held."));
+            return l;
+        }
+
+        public static int PickTip(int count, int seed) => count <= 0 ? -1 : ((seed % count) + count) % count;
+    }
+
+    // What the death card shows (filled by Death.cs from the game's own facts at the moment of death).
+    internal class DeathFacts
+    {
+        public bool HasKiller;
+        public string Killer = "", Weapon = "", Vehicle = "";
+        public float Distance = -1f;
+        public bool SpawnOnMap;      // a friendly spawn is picked on the deploy map
+        public string Spawn = "";
+        public bool Accepted;        // the player pressed Fire: ready to respawn
+        public bool ShowTime;        // the mode shows the respawn time (GameModeBase.ShowRemainingTimeToPlayerSpawn)
+        public int Seconds;
+    }
+
+    internal static class DeathModel
+    {
+        public static string Caption(DeathFacts f) => f.HasKiller ? "Killed by" : "You died";
+        public static string Title(DeathFacts f) => f.HasKiller ? f.Killer : "";
+
+        public static string Detail(DeathFacts f)
+        {
+            if (!f.HasKiller) return "No killer reported";
+            var parts = new List<string>();
+            if (!string.IsNullOrEmpty(f.Weapon) && f.Weapon != f.Vehicle) parts.Add(f.Weapon);
+            if (f.Distance >= 0f) parts.Add(Math.Round(f.Distance) + " m");
+            if (!string.IsNullOrEmpty(f.Vehicle)) parts.Add("in " + f.Vehicle);
+            return string.Join("  ·  ", parts.ToArray());
+        }
+
+        // Countdown panel: caption + value.
+        public static void Countdown(DeathFacts f, out string caption, out string value)
+        {
+            if (!f.SpawnOnMap) { caption = "No spawn chosen"; value = "Open the deploy screen"; return; }
+            caption = "Redeploy at " + f.Spawn;
+            if (!f.Accepted) value = "When you are ready";
+            else if (f.ShowTime) value = "in " + Math.Max(0, f.Seconds) + " s";
+            else value = "Waiting for respawn";
+        }
+
+        // Prompts: [spec, label] pairs; spec pad side + the player's key.
+        public static List<KeyValuePair<string, string>> Prompts(DeathFacts f, string fireKey, string loadoutKey)
+        {
+            var l = new List<KeyValuePair<string, string>>();
+            if (f.SpawnOnMap && !f.Accepted) l.Add(new KeyValuePair<string, string>("RT|" + (fireKey ?? ""), "Redeploy"));
+            l.Add(new KeyValuePair<string, string>("hold:DUp|" + (loadoutKey ?? ""), f.SpawnOnMap ? "Change loadout" : "Deploy screen"));
+            return l;
+        }
+    }
+}

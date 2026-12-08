@@ -823,7 +823,7 @@ namespace RavenfieldController
         }
 
         // The player's keyboard / mouse binding for a game action, as a KeyCode name (or the game's own label).
-        static string KeyFor(SteelInput.KeyBinds b)
+        internal static string KeyFor(SteelInput.KeyBinds b)
         {
             try
             {
