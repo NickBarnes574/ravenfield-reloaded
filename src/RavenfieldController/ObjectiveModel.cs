@@ -15,7 +15,7 @@ namespace RavenfieldController
 
     internal class ObjFact
     {
-        public int Key;                 // stable per objective (the entry's instance id)
+        public int Key;                 // stable per objective, >= 0 (-1 = none)
         public string Text = "";
         public bool Completed, Failed, HasTarget;
         public float Distance = -1f;    // metres from the player, < 0 = unknown / no target

@@ -92,6 +92,7 @@ namespace RavenfieldController
         static readonly List<ObjFact> pool = new List<ObjFact>();
         static readonly HashSet<int> seen = new HashSet<int>();
         static readonly Dictionary<int, ObjectiveEntry> entryOf = new Dictionary<int, ObjectiveEntry>();
+        static readonly Dictionary<int, int> keyOf = new Dictionary<int, int>();   // instance id -> key, per level
 
         static void Read(List<ObjFact> into)
         {
@@ -106,7 +107,10 @@ namespace RavenfieldController
             {
                 var e = o as ObjectiveEntry;
                 if (e == null) continue;                          // removed objectives are destroyed but stay in the list
-                int key = e.GetInstanceID();
+                // Keys must be >= 0 (the tracker's "none" is -1), and runtime objects have negative instance ids:
+                // number each entry in the order it first appears (v0.55.9: the marker never showed).
+                int id = e.GetInstanceID(), key;
+                if (!keyOf.TryGetValue(id, out key)) { key = keyOf.Count; keyOf[id] = key; }
                 if (!seen.Add(key)) continue;                     // targeted CreateObjective adds the entry twice
                 if (!e.gameObject.activeInHierarchy) continue;
                 if (pool.Count <= into.Count) pool.Add(new ObjFact());
@@ -125,7 +129,7 @@ namespace RavenfieldController
         public static void Tick(bool hudShown, bool mapOpen)
         {
             var ui = ObjectiveUi.instance;
-            if (ui != seenUi) { seenUi = ui; tracker.Reset(); dirty = true; }   // new level
+            if (ui != seenUi) { seenUi = ui; tracker.Reset(); keyOf.Clear(); dirty = true; }   // new level
             if (ui == null || !Hud.Enabled) { Show(PanelView.None, false); return; }
             tracker.AutoTrackNext = autoTrack == null || autoTrack.Value;
 

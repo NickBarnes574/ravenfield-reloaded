@@ -120,6 +120,12 @@ static class ObjectiveTests
         u.Update(new List<ObjFact> { O(2, "B", 20f) }, 0.1f);
         Eq(2, u.TrackedKey, "removed tracked objective -> next");
         Eq(null, u.Current, "removal is not a notification");
+        // A track chosen in the pause menu survives later updates (v0.55.9).
+        u.Update(new List<ObjFact> { O(2, "B", 20f), O(3, "C", 5f) }, 0.1f);
+        u.Track(3); u.Update(new List<ObjFact> { O(2, "B", 20f), O(3, "C", 5f) }, 0.1f);
+        Eq(3, u.TrackedKey, "manual track kept");
+        u.Track(2); u.Update(new List<ObjFact> { O(2, "B", 20f), O(3, "C", 4f) }, 0.1f);
+        Eq(2, u.TrackedKey, "farther manual track kept");
         u.Reset();
         Eq(0, u.Items.Count, "reset");
 
