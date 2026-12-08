@@ -363,3 +363,10 @@ New releases add their own section here.
 - [ ] Mouse + keyboard: hover moves the cursor, left click = Move here, right click opens the wheel (click to pick, right click/Esc cancels), scroll zooms; list rows clickable; Esc closes.
 - [ ] Edge cases: dying, match end or a flag/vehicle vanishing while open closes or refuses cleanly ("That flag is gone"); pause menu can't open on top; 16:9, 16:10, 21:9 layouts; Settings > Controls > Tactical map (TacticalMap off = stock map back; cursor speed, deadzone, snapping, snap distance take effect).
 
+## v0.58.1 View opens the tactical map
+
+- [ ] On foot and in vehicles: press View, the tactical map opens; View again closes it; B also closes it; it doesn't reopen on the same press. LB wheel > Squad map still opens it.
+- [ ] Spec Ops: tap View opens the tactical map, holding View still shows the objectives panel and does not open the map.
+- [ ] Keyboard: M closes the open tactical map. Settings > Controls > Tactical map off: View is the stock map button again (Map Button hold/toggle).
+- [ ] Deploy screen: View still opens loadout presets (not the map).
+

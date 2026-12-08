@@ -52,6 +52,15 @@ namespace RavenfieldController
             TacticalScreen.Instance.Open();
         }
 
+        // View button / M (Plugin.UpdateView). Goes through StrategyUi.Show like the game's own squad map key.
+        internal static int OpenedFrame = -1;
+        public static void Request()
+        {
+            if (TacticalScreen.Instance.IsOpen || !CanOpen() || (LoadoutUi.instance != null && LoadoutUi.IsOpen())) return;
+            OpenedFrame = Time.frameCount;
+            try { Open(); } catch (Exception e) { Plugin.Log.LogWarning("[Tactical] open: " + e); }
+        }
+
         public static void DrawGui() { if (TacticalScreen.Instance.IsOpen) TacticalScreen.Instance.DrawGui(); }
 
         internal static string VehicleName(Vehicle v)
@@ -263,6 +272,8 @@ namespace RavenfieldController
                 if (pad.Pressed(Btn.B) && !mouseWheel) { wheel.Close(); ctx = backCtx; lbHeld = -1f; }
                 return true;
             }
+            // View again closes (Nick 2026-12-08); not on the frame the same press opened it.
+            if (pad.Pressed(Btn.Back) && Time.frameCount > Tactical.OpenedFrame + 1) { Close(); return true; }
             return ctx == TacContext.Map && pad.Pressed(Btn.A);
         }
 
@@ -759,6 +770,7 @@ namespace RavenfieldController
             p.Add(new KeyValuePair<string, string>("LT RT", "Zoom"));
             p.Add(new KeyValuePair<string, string>("R3", "Center on you"));
             if (specOps) p.Add(new KeyValuePair<string, string>("RB", tab == TacTab.Objectives ? "Squad" : "Objectives"));
+            p.Add(new KeyValuePair<string, string>("View", "Close map"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
         }
 
