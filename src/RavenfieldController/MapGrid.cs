@@ -28,7 +28,8 @@ namespace RavenfieldController
             Count = Kit.Label(parent, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30 - topInset), new Vector2(0, -topInset));
             Grid = Kit.VScroll(parent, "Cards", out Scroll);
             Kit.Fill(Scroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40 - topInset));
-            Kit.Grid(Grid, cell, 16);
+            var gl = Kit.Grid(Grid, cell, Tokens.Metrics.CardGap);
+            var flex = Grid.gameObject.AddComponent<FlexGrid>(); flex.minCell = cell; flex.grid = gl;
         }
 
         public void Load() { all = Lookup.Maps().OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => Lookup.MapName(m)).ToList(); }
@@ -126,6 +127,29 @@ namespace RavenfieldController
                 if (kv.Key == null) continue;
                 try { Kit.SetPicture(kv.Key, kv.Value.GetOrLoadImage()); } catch { }
             }
+        }
+    }
+
+    // Grid cells grow to fill the row (spec 8.1: no large gaps; columns adapt to the width). Cells keep the
+    // aspect of minCell, and as many columns fit as allow at least minCell's width.
+    internal class FlexGrid : MonoBehaviour
+    {
+        public Vector2 minCell;
+        public GridLayoutGroup grid;
+        float lastW = -1f;
+
+        void LateUpdate()
+        {
+            var rt = (RectTransform)transform;
+            var vp = rt.parent as RectTransform;
+            float w = vp != null ? vp.rect.width : rt.rect.width;
+            if (grid == null || w <= 0f || Mathf.Abs(w - lastW) < 0.5f) return;
+            lastW = w;
+            float gap = grid.spacing.x, inner = w - grid.padding.left - grid.padding.right;
+            int cols = Mathf.Max(1, Mathf.FloorToInt((inner + gap) / (minCell.x + gap)));
+            float cw = Mathf.Floor((inner - gap * (cols - 1)) / cols);
+            grid.cellSize = new Vector2(cw, Mathf.Round(cw * minCell.y / minCell.x));
+            grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = cols;
         }
     }
 

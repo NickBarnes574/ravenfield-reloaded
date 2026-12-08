@@ -334,11 +334,12 @@ namespace RavenfieldController
         Button confirm;
         readonly List<MapEntryData> selected = new List<MapEntryData>();
         Action<List<MapEntryData>> done;
+        string current;
 
         protected override void Build()
         {
             var left = Kit.Child("Grid", Body);
-            Kit.Fill(left, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-620, 0));
+            Kit.Fill(left, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-(590 + Tokens.Metrics.ColumnGap), 0));
             grid = new MapGrid(left.transform, new Vector2(282, 206));
             grid.OnClick = Pick;
             var right = Kit.Child("Details", Body);
@@ -348,9 +349,11 @@ namespace RavenfieldController
         }
 
         // multiSelect: A toggles maps and Start adds them all; otherwise A picks one map.
-        public static void Show(string heading, string context, bool multiSelect, Action<List<MapEntryData>> onDone)
+        // current (single pick): the map in use now, shown as the confirmed selection (spec 6.1.1).
+        public static void Show(string heading, string context, bool multiSelect, Action<List<MapEntryData>> onDone, string current = null)
         {
             var b = Instance;
+            b.current = current;
             b.Open();
             b.TitleText.text = heading;
             b.SubText.text = context;
@@ -368,7 +371,8 @@ namespace RavenfieldController
         void Populate()
         {
             details.Shown = null;
-            var first = grid.Populate(m => selected.Contains(m));
+            var first = grid.Populate(m => multi ? selected.Contains(m) : current != null && string.Equals(m.sceneName, current, StringComparison.OrdinalIgnoreCase));
+            if (!multi && current != null) { var cur = grid.Cards.FirstOrDefault(kv => string.Equals(kv.Value.sceneName, current, StringComparison.OrdinalIgnoreCase)).Key; if (cur != null) first = cur; }
             int n = grid.Cards.Count;
             grid.Count.text = n == 0 ? grid.EmptyText() : n + (n == 1 ? " map" : " maps") + (multi ? "  ·  A selects several, Start adds them" : "");
             UpdateConfirm();

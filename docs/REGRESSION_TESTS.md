@@ -169,3 +169,4 @@ New releases add their own section here.
 - [ ] Game mode picker: the current mode is the Selected state (green fill, outline, check), not an orange CURRENT tag.
 - [ ] Map list auto-advance toggle: ON = muted green fill + "ON" text; OFF = neutral. Moving a map entry: neutral highlight + "MOVING".
 - [ ] Controller, mouse and keyboard work as before on every one of these screens.
+- [ ] v0.51.1 Choose map: cards fill the row up to the details pane (4 columns at 1080p, also at 16:10 and 21:9); the current map is green with a check and focused first; list defaults card shows the first map, "In order" centered.

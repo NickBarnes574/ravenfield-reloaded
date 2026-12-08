@@ -478,7 +478,7 @@ namespace RavenfieldController
                 CurrentMap = maps[0].sceneName;
                 RefreshMap(); Rebuild();
                 MenuNav.RequestFocus(mapCard);
-            });
+            }, CurrentMap);
         }
 
         void AddToMapList()

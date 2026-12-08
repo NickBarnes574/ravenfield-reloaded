@@ -67,7 +67,7 @@ namespace RavenfieldController
             Kit.Label(defaultsRow.transform, "⚙", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 0), new Vector2(60, 0));
             Kit.Label(defaultsRow.transform, "LIST DEFAULTS", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.5f, 1), new Vector2(74, 0), new Vector2(0, -6));
             defaultsSub = Kit.Label(defaultsRow.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(74, 6), new Vector2(-24, -2));
-            defaultsInfo = Kit.Label(defaultsRow.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.5f, 0.5f), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, -4));
+            defaultsInfo = Kit.Label(defaultsRow.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, 0));
             right.Leader = defaultsRow;
             emptyHint = Kit.Label(rcol.transform, "This list is empty. Add some maps to get started.", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter,
                 new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 40), new Vector2(0, 100));

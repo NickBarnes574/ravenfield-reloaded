@@ -98,7 +98,9 @@ namespace RavenfieldController
             }
             else
             {
-                Kit.SetPicture(pic, null);
+                // No blank picture (spec 6.2): the list's first installed map stands for "all maps".
+                var firstMap = list.Entries.Select(x => Lookup.Map(x.Map)).FirstOrDefault(x => x != null);
+                try { Kit.SetPicture(pic, firstMap != null ? firstMap.GetOrLoadImage() : null); } catch { Kit.SetPicture(pic, null); }
                 mapName.text = "ALL MAPS";
                 cardHint.text = list.Entries.Count + (list.Entries.Count == 1 ? " map" : " maps");
                 info.text = "Changes here apply to every map in <b>" + list.Name + "</b>, unless a map sets its own value.\n\n"
@@ -126,7 +128,7 @@ namespace RavenfieldController
                 e.Map = maps[0].sceneName;
                 Changed(); ShowCurrent();
                 MenuNav.RequestFocus(card);
-            });
+            }, e.Map);
         }
 
         // A map: drop its changes. The list defaults: back to the game's own defaults.
