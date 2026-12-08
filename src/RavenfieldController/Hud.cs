@@ -12,7 +12,8 @@
 // v0.54.3: objectives bar, top center (score, Battle armies left, one lettered team-colored dot per capture
 // point, letters as on the deploy screen) for Battle and Point Match, whose own score banner (the game
 // mode's canvas) hides while ours shows; other modes keep their banner. Capture progress under it replaces
-// the game's FlagCaptureProgress element in every mode. Both step aside while the map is open.
+// the game's FlagCaptureProgress element in every mode. Both step aside while the map is open, and both stay
+// up in vehicles (v0.54.6), where the rest of our HUD hides.
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -40,8 +41,9 @@ namespace RavenfieldController
         static void Read(HudFacts f)
         {
             var a = LocalPlayer.actor;
-            f.OnFoot = a != null && !a.dead && !a.IsSeated() && IngameUI.instance != null && IngameUI.IsVisible();
-            if (!f.OnFoot) return;
+            f.Alive = a != null && !a.dead && IngameUI.instance != null && IngameUI.IsVisible();
+            f.OnFoot = f.Alive && !a.IsSeated();
+            if (!f.OnFoot) { f.MapOpen = f.Alive && MapOpen(); return; }
             f.Health = a.health; f.MaxHealth = a.maxHealth > 0f ? a.maxHealth : 100f;
 
             var w = a.activeWeapon != null ? a.activeWeapon.GetActiveSubWeapon() : null;
@@ -178,7 +180,8 @@ namespace RavenfieldController
         static Image healthFill, reloadFill;
         static GameObject reloadBar, grenadeChip, binocChip;
         static RectTransform slotRow;
-        static GameObject weaponPanel, extrasRow, squadPanel;
+        static GameObject weaponPanel, extrasRow, squadPanel, healthPanel;
+        static int shownFoot = -1;
         static Text squadTitle, squadExtra;
         static readonly SquadCell[] cells = new SquadCell[HudModel.MaxSquadShown];
         class SquadCell { public GameObject Go; public Image Weapon; public RawImage Vehicle; public Text Health; public Weapon W; public Vehicle V; public int H = int.MinValue; }
@@ -214,11 +217,12 @@ namespace RavenfieldController
 
         public static void Tick()
         {
-            if (Enabled) Read(facts); else facts.OnFoot = false;
-            if (facts.OnFoot) ReadBar(bar);
-            // The mode's own score banner gives way to our bar whenever we own the on-foot HUD.
-            ModeBanner.Hide("hud", Enabled && facts.OnFoot && bar.Bar);
-            bool show = Enabled && facts.OnFoot && !Kit.AnyOpen && !LoadoutUi.IsOpen()
+            if (Enabled) Read(facts); else facts.OnFoot = facts.Alive = false;
+            if (facts.Alive) ReadBar(bar);
+            // The mode's own score banner gives way to our bar whenever the player is alive (on foot or seated:
+            // the bar and capture panel stay up in vehicles; the rest is on-foot only until the vehicle HUD).
+            ModeBanner.Hide("hud", Enabled && facts.Alive && bar.Bar);
+            bool show = Enabled && facts.Alive && !Kit.AnyOpen && !LoadoutUi.IsOpen()
                 && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
             if (show && root == null) Build();
             Show(show);
@@ -230,8 +234,8 @@ namespace RavenfieldController
         {
             IngameUI.UIElement.PlayerHealth, IngameUI.UIElement.WeaponInfo,
             IngameUI.UIElement.SquadMemberInfo, IngameUI.UIElement.SquadOrderLabel,
-            IngameUI.UIElement.FlagCaptureProgress,
         };
+        static bool captureHidden;
 
         static void Show(bool on)
         {
@@ -240,7 +244,13 @@ namespace RavenfieldController
             // menus, so they don't flash back); seated, dead or switched off, the game's come back.
             var ui = IngameUI.instance;
             if (ui == null) { stockUi = null; stockHidden = false; return; }
-            if (ui != stockUi) { stockUi = ui; stockHidden = false; }   // a new level starts with all elements shown
+            if (ui != stockUi) { stockUi = ui; stockHidden = false; captureHidden = false; }   // a new level starts with all elements shown
+            bool hideCapture = Enabled && facts.Alive;   // our capture panel works seated too
+            if (hideCapture != captureHidden)
+            {
+                captureHidden = hideCapture;
+                if (hideCapture) IngameUI.HideElement(IngameUI.UIElement.FlagCaptureProgress); else IngameUI.ShowElement(IngameUI.UIElement.FlagCaptureProgress);
+            }
             bool hide = Enabled && facts.OnFoot;
             if (hide != stockHidden)
             {
@@ -279,7 +289,7 @@ namespace RavenfieldController
             float pad = Tokens.Metrics.CardPadding;
 
             // Health, bottom left.
-            var hp = Panel("RF Hud Health", t, new Vector2(0, 0), new Vector2(Inset, Inset), new Vector2(PanelW, HealthH));
+            var hp = healthPanel = Panel("RF Hud Health", t, new Vector2(0, 0), new Vector2(Inset, Inset), new Vector2(PanelW, HealthH));
             Kit.Label(hp.transform, "HEALTH", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -44), new Vector2(-pad, -8));
             healthNum = Kit.Label(hp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -50), new Vector2(-pad, -4));
             healthFill = Bar(hp.transform, new Vector2(pad, pad), new Vector2(-pad, pad + 6), Theme.TextPrimary);
@@ -400,6 +410,18 @@ namespace RavenfieldController
 
         static void Refresh(HudFacts f)
         {
+            RefreshBar(bar, f.MapOpen);
+            // Seated: only the bar and capture panel (the game's vehicle HUD stays until v0.56).
+            int foot = f.OnFoot ? 1 : 0;
+            if (foot != shownFoot)
+            {
+                shownFoot = foot;
+                healthPanel.SetActive(f.OnFoot);
+                if (!f.OnFoot) { weaponPanel.SetActive(false); extrasRow.SetActive(false); squadPanel.SetActive(false); }
+                shownMap = !f.MapOpen;   // re-apply the map rule below
+            }
+            if (!f.OnFoot) return;
+
             int h = (int)Mathf.Max(1f, f.Health);
             bool low = HudModel.HealthLow(f);
             if (h != shownHealth || low != shownLow)
@@ -467,7 +489,6 @@ namespace RavenfieldController
             if (f.MapOpen != shownMap) { shownMap = f.MapOpen; weaponPanel.SetActive(!f.MapOpen); extrasRow.SetActive(!f.MapOpen); }
 
             RefreshSquad(f);
-            RefreshBar(bar, f.MapOpen);
 
             bool bOn = f.Binoculars != null;
             if (bOn != shownBinocOn) { shownBinocOn = bOn; binocChip.SetActive(bOn); }

@@ -17,7 +17,7 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Battle bleed arrow and Point Match "lead to win" bar not shown | Outstanding | Lost with the game banner; add to the bar if missed. |
 | Objectives bar larger than the wireframe (64 px high, 36 px dots, 30 px scores), fixed width all match | Intentional | Nick 2026-12-08 (v0.54.4). |
 | Weapon panel 320x148 (was 400x168) | Intentional | Nick 2026-12-08: unused space. |
-| Interaction prompt, hitmarker | Outstanding | v0.54.6. |
+| Interaction prompt, hitmarker | Outstanding | v0.54.7. |
 | Spec Ops objectives list is the game's own (shown with the map) | Outstanding | Restyle with the objectives bar. |
 | Kill feed, damage direction, vignette | Outstanding | Stock, per the wireframe notes (backlog H06). |
 | Vehicles | Outstanding | Stock HUD while seated until v0.56. |

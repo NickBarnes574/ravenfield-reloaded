@@ -6,6 +6,7 @@ namespace RavenfieldController
 {
     internal class HudFacts
     {
+        public bool Alive;                  // alive and the game's HUD allowed (on foot or seated)
         public bool OnFoot;                 // alive, not seated, HUD allowed by the game
         public float Health, MaxHealth = 100f;
         public string Weapon = "";

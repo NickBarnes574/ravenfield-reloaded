@@ -248,3 +248,8 @@ New releases add their own section here.
 
 - [ ] Battle and Point Match: the game's top banner is gone while on foot (faded, not disabled: GameManager re-enables the canvas every frame); it returns on the deploy screen exits, death, vehicles and with the HUD off, and F-key/photo-mode UI toggles still work.
 - [ ] Weapons whose sight mode has the weapon's own name show AUTO/SEMI instead of the name twice.
+
+## v0.54.6 objectives bar in vehicles
+
+- [ ] Getting into a car, helicopter, plane or boat keeps our objectives bar and capture panel; the game's banner stays hidden; health/weapon/squad panels hide and the game's vehicle HUD shows.
+- [ ] Getting out brings our on-foot panels back (weapon panel still hidden while the map is open).
