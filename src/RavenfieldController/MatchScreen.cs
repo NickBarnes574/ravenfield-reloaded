@@ -616,7 +616,7 @@ namespace RavenfieldController
             if (focus == mapCard) { p.Add(new KeyValuePair<string, string>("A", "Change map")); p.Add(new KeyValuePair<string, string>("R3", "Favorite")); }
             else if (def != null)
             {
-                if (def.Change != null) p.Add(new KeyValuePair<string, string>("DLR", "Change"));
+                SettingsPanel.AddPrompt(p, def);
                 if (def.Activate != null) p.Add(new KeyValuePair<string, string>("A", "Choose"));
                 if (def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset"));
             }

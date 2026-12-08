@@ -575,3 +575,11 @@ Death (Hud > DeathCard on):
 - [ ] Map list match: caption "MAP LIST: NAME · MAP 2 OF 5" above the map name.
 - [ ] Controller tip (pad only) sits under the bar with its glyph; no tip on keyboard.
 - [ ] Startup and Mods-page content reload look exactly as in v0.62.6 (band, details panel, problems).
+
+## v0.63.0 Edit mode on value rows (Nick, 8 Dec)
+
+- [ ] Settings, MATCH, map list editor, list defaults, MAP LIST SETTINGS, Armies, team editor name rows: on a `‹ value ›` row the footer says A Change; left/right moves the highlight (or does nothing), never changes the value.
+- [ ] A starts editing: green outline, footer only D-pad Adjust / A Done; left/right change the value with hold-repeat; A, B or up/down stop editing and keep the value; B does not leave the screen.
+- [ ] Rows that open a picker (`value ›`) still open with A; LOCKED rows still explain why on A.
+- [ ] Keyboard: arrow keys still change values directly; mouse click / right-click still step values.
+- [ ] The game's own Options sliders work as before.

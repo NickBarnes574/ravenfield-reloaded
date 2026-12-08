@@ -130,7 +130,7 @@ namespace RavenfieldController
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            p.Add(new KeyValuePair<string, string>("DLR", "Change"));
+            SettingsPanel.AddPrompt(p, panel.DefOf(focus));
             p.Add(new KeyValuePair<string, string>("X", "Reset"));
             p.Add(new KeyValuePair<string, string>("Start", "Done"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));

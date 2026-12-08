@@ -412,7 +412,7 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             var def = panel != null ? panel.DefOf(focus) : null;
-            if (def != null && def.Change != null) p.Add(new KeyValuePair<string, string>("DLR", "Change"));
+            SettingsPanel.AddPrompt(p, def);
             if (def != null && def.Activate != null) p.Add(new KeyValuePair<string, string>("A", "Open"));
             if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset (hold: all)"));
             if (def == null) p.Add(new KeyValuePair<string, string>("A", "Select"));

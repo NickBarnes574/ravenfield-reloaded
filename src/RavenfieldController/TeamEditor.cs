@@ -656,7 +656,7 @@ namespace RavenfieldController
             if (tab == 0)
             {
                 var def = idRows.DefOf(focus);
-                if (def != null && def.Change != null) p.Add(new KeyValuePair<string, string>("DLR", "Change"));
+                if (def != null && def.Change != null) SettingsPanel.AddPrompt(p, def);
                 else p.Add(new KeyValuePair<string, string>("A", focus != null && skinCards.ContainsKey(focus) ? "Use skin" : "Select"));
             }
             else if (tab == 1)

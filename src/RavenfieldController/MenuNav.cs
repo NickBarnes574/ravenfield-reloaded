@@ -28,9 +28,11 @@ namespace RavenfieldController
         int tabIndex;
         int tabCount = -1;
         float numericHeldTime;
-        bool editing; // A on a number box or slider enters edit mode; left/right then change it
+        // A on a number box, slider or Reloaded value row (v0.63.0) enters edit mode; left/right then change it.
+        static bool editing;
 
         public bool IsEditing => editing;
+        public static bool Editing => editing;
         Vector2 heldDir;
         float repeatAt;
         float validateAt;
@@ -107,7 +109,7 @@ namespace RavenfieldController
 
             FollowMouse();
 
-            bool valueField = focus != null && (IsNumericField(focus) || IsSlider(focus));
+            bool valueField = focus != null && (IsNumericField(focus) || IsSlider(focus) || IsValueRow(focus));
             if (!valueField) editing = false;
 
             if (editing)
@@ -116,6 +118,7 @@ namespace RavenfieldController
                 if (fire && dir.x != 0f)
                 {
                     if (IsSlider(focus)) AdjustSlider(focus, (int)dir.x);
+                    else if (focus.GetComponent<KitValueRow>() is KitValueRow vr) vr.Step((int)dir.x);
                     else AdjustNumber(focus, (int)dir.x);
                 }
                 if (fire && dir.y != 0f) { editing = false; Move(dir); }
@@ -473,6 +476,8 @@ namespace RavenfieldController
         bool mouseInit;
         void lastMouseInit() { if (!mouseInit) { lastMouse = Input.mousePosition; mouseInit = true; } }
 
+        // Reloaded settings rows that show ‹ value › (v0.63.0, Nick: left/right must never change a value by accident).
+        static bool IsValueRow(GameObject go) => go.GetComponent<KitValueRow>() is KitValueRow vr && vr.Editable != null && vr.Editable();
         static bool IsSlider(GameObject go) => go.GetComponent<Slider>() is Slider sl && sl.interactable;
 
         void AdjustSlider(GameObject go, int dir)
