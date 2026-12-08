@@ -12,6 +12,8 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal static class Frontend
@@ -102,7 +104,7 @@ namespace RavenfieldController
                 var bg = Kit.Child("Backdrop", cover.transform);
                 Kit.Fill(bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 Kit.Img(bg, Kit.Bg, false).raycastTarget = true;
-                coverText = Kit.Label(cover.transform, "", 22, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                coverText = Kit.Label(cover.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             }
             if (cover != null)
             {
@@ -183,7 +185,7 @@ namespace RavenfieldController
         public static Button MapTile(Transform parent, string scene, string caption, Action click)
         {
             var go = Kit.Child("RF Tile " + caption, parent);
-            var b = Kit.MakeCard(go, Kit.Card);
+            var b = Kit.MakeCard(go, Theme.Interactive);
             if (click != null) b.onClick.AddListener(() => click());
             var pic = Kit.Picture(go.transform, new Vector2(4, 4), new Vector2(-4, -4), Vector2.zero, Vector2.one);
             var m = Lookup.Map(scene);
@@ -191,21 +193,21 @@ namespace RavenfieldController
             var strip = Kit.Child("Strip", go.transform);
             Kit.Fill(strip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 4), new Vector2(-4, 44));
             Kit.Img(strip, Theme.Alpha(Theme.Background, 0.86f), false);
-            var t = Kit.Label(strip.transform, caption, 19, FontStyle.Bold, Theme.Text, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(12, 0), new Vector2(-8, 0));
-            t.resizeTextForBestFit = true; t.resizeTextMinSize = 12; t.resizeTextMaxSize = 19;
+            var t = Kit.Label(strip.transform, caption, TS.Body, FontStyle.Bold, Theme.Text, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(12, 0), new Vector2(-8, 0));
+            t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Body;   // spec 4: nothing critical under 16
             return b;
         }
 
         // A big card with a title, a line under it and an optional detail line.
-        public static Button RouteCard(Transform parent, string title, string line, string detail, Action click, int titleSize = 30)
+        public static Button RouteCard(Transform parent, string title, string line, string detail, Action click, int titleSize = TS.Heading)
         {
             var go = Kit.Child("RF Card " + title, parent);
-            var b = Kit.MakeCard(go, Kit.Card);
+            var b = Kit.MakeCard(go, Theme.Interactive);
             if (click != null) b.onClick.AddListener(() => click());
             Kit.Label(go.transform, title, titleSize, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(22, 0), new Vector2(-16, -6));
-            var l = Kit.Label(go.transform, line, 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(22, 4), new Vector2(-16, -6));
+            var l = Kit.Label(go.transform, line, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(22, 4), new Vector2(-16, -6));
             l.supportRichText = true;
-            if (!string.IsNullOrEmpty(detail)) l.text += "\n<color=#8B929E>" + detail + "</color>";
+            if (!string.IsNullOrEmpty(detail)) l.text += "\n" + Theme.Rich(Tokens.Colors.TextSecondary) + detail + "</color>";
             return b;
         }
 
@@ -219,7 +221,7 @@ namespace RavenfieldController
 
         public static Text Caption(Transform parent, string text, float y)
         {
-            return Kit.Label(parent, text, 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, y - 30), new Vector2(0, y));
+            return Kit.Label(parent, text, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, y - 30), new Vector2(0, y));
         }
     }
 
@@ -233,10 +235,10 @@ namespace RavenfieldController
         protected override void Build()
         {
             TitleText.supportRichText = true;
-            TitleText.fontSize = 40;
-            TitleText.text = "RAVENFIELD  <color=#FFAA2B>RELOADED</color>";
-            var v = Kit.Label(Root.transform, "RELOADED v" + Plugin.Version, 15, FontStyle.Bold, Theme.Disabled, TextAnchor.MiddleRight,
-                new Vector2(1, 0), new Vector2(1, 0), new Vector2(-460, 40), new Vector2(-64, 80));
+            TitleText.fontSize = TS.Display;
+            TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>";   // wordmark (Nick 7 Dec: plain text); Accent is the brand mark here
+            var v = Kit.Label(Root.transform, "RELOADED v" + Plugin.Version, TS.SectionLabel, FontStyle.Bold, Theme.Disabled, TextAnchor.MiddleRight,
+                new Vector2(1, 0), new Vector2(1, 0), new Vector2(-460, 40), new Vector2(-Tokens.Metrics.PageInset, 80));
             v.raycastTarget = false;
             BuildTab();
         }
@@ -327,7 +329,7 @@ namespace RavenfieldController
             // Quick Play card (a panel; its buttons are the selectables).
             var qp = Kit.Child("RF Quick Play Card", left.transform);
             Kit.Fill(qp, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -600), Vector2.zero);
-            Kit.Img(qp, Kit.CardHi, true);
+            Kit.Img(qp, Theme.Surface, true);
             qpPic = Kit.Picture(qp.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
             var shade = Kit.Child("Shade", qp.transform);
             Kit.Fill(shade, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 280));
@@ -335,11 +337,11 @@ namespace RavenfieldController
             var tag = Kit.Child("Tag", qp.transform);
             Kit.Fill(tag, new Vector2(0, 1), new Vector2(0, 1), new Vector2(20, -62), new Vector2(380, -20));
             Kit.Img(tag, Theme.Alpha(Theme.Background, 0.8f), true);
-            qpLabel = Kit.Label(tag.transform, "", 17, FontStyle.Bold, Theme.Accent, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(16, 0), new Vector2(-10, 0));
+            qpLabel = Kit.Label(tag.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(16, 0), new Vector2(-10, 0));
             qpLabel.supportRichText = true;
-            qpName = Kit.Label(shade.transform, "", 48, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(0.7f, 1), new Vector2(26, -86), new Vector2(0, -14));
-            qpMode = Kit.Label(shade.transform, "", 22, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerRight, new Vector2(0.6f, 1), new Vector2(1, 1), new Vector2(0, -80), new Vector2(-26, -14));
-            qpInfo = Kit.Label(shade.transform, "", 20, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -150), new Vector2(-26, -96));
+            qpName = Kit.Label(shade.transform, "", TS.Display, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(0.7f, 1), new Vector2(26, -86), new Vector2(0, -14));
+            qpMode = Kit.Label(shade.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerRight, new Vector2(0.6f, 1), new Vector2(1, 1), new Vector2(0, -80), new Vector2(-26, -14));
+            qpInfo = Kit.Label(shade.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -150), new Vector2(-26, -96));
             qpInfo.supportRichText = true;
             var btns = Kit.Child("Buttons", shade.transform);
             Kit.Fill(btns, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 22), new Vector2(-26, 86));
@@ -350,12 +352,12 @@ namespace RavenfieldController
             // Map lists strip.
             listCard = Kit.Child("RF Map Lists Card", left.transform);
             Kit.Fill(listCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -760), new Vector2(-300, -624));
-            Kit.MakeCard(listCard, Kit.Card).onClick.AddListener(() => Frontend.OpenHub(MapListsScreen.Instance));
+            Kit.MakeCard(listCard, Theme.Interactive).onClick.AddListener(() => Frontend.OpenHub(MapListsScreen.Instance));
             var accent = Kit.Child("Bar", listCard.transform);
             Kit.Fill(accent, new Vector2(0, 0), new Vector2(0, 1), new Vector2(18, 30), new Vector2(24, -30));
             Kit.Img(accent, Theme.Success, true);
-            Kit.Label(listCard.transform, "MAP LISTS", 17, FontStyle.Bold, Kit.Dim, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(42, 2), new Vector2(-16, -10));
-            listLine = Kit.Label(listCard.transform, "", 22, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(42, 8), new Vector2(-16, -4));
+            Kit.Label(listCard.transform, "MAP LISTS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(42, 2), new Vector2(-16, -10));
+            listLine = Kit.Label(listCard.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(42, 8), new Vector2(-16, -4));
             var lb = Kit.Child("Play List", left.transform);
             Kit.Fill(lb, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-284, -760), new Vector2(0, -624));
             var lbv = lb.AddComponent<VerticalLayoutGroup>(); lbv.childControlWidth = true; lbv.childControlHeight = true; lbv.childForceExpandHeight = true;
@@ -363,23 +365,23 @@ namespace RavenfieldController
 
             // Right column: recent, favorites, shortcuts.
             var right = Kit.Child("Right", Body);
-            Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(1080, 0), Vector2.zero);
+            Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(1040 + Tokens.Metrics.ColumnGap, 0), Vector2.zero);
             Frontend.Caption(right.transform, "RECENT", 0);
-            recentRow = Frontend.Row(right.transform, "Recent", 12);
+            recentRow = Frontend.Row(right.transform, "Recent", Tokens.Metrics.CardGap);
             Kit.Fill(recentRow.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -220), new Vector2(0, -40));
             Frontend.Caption(right.transform, "★ FAVORITES", -240);
-            favRow = Frontend.Row(right.transform, "Favorites", 12);
+            favRow = Frontend.Row(right.transform, "Favorites", Tokens.Metrics.CardGap);
             Kit.Fill(favRow.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -460), new Vector2(0, -280));
             Frontend.Caption(right.transform, "SHORTCUTS", -480);
             var sc = Kit.Child("Shortcuts", right.transform);
             Kit.Fill(sc, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -760), new Vector2(0, -520));
-            var g = sc.AddComponent<GridLayoutGroup>(); g.cellSize = new Vector2(400, 110); g.spacing = new Vector2(12, 12); g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 2;
-            Frontend.RouteCard(sc.transform, "Armies & mutators", "Teams, weapons, vehicles", null, () => Frontend.OpenHub(ArmiesScreen.Instance), 24);
-            Frontend.RouteCard(sc.transform, "Campaign", "Conquer a map, battle by battle", null, () => Frontend.Go(4), 24);
-            Frontend.RouteCard(sc.transform, "Mods", "Turn mods on or off", null, () => Frontend.Go(6), 24);
-            Frontend.RouteCard(sc.transform, "Reloaded settings", "Controls, aiming, vehicles", null, Plugin.OpenModSettings, 24);
+            var g = sc.AddComponent<GridLayoutGroup>(); g.cellSize = new Vector2(400, 110); g.spacing = new Vector2(Tokens.Metrics.CardGap, Tokens.Metrics.CardGap); g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 2;
+            Frontend.RouteCard(sc.transform, "Armies & mutators", "Teams, weapons, vehicles", null, () => Frontend.OpenHub(ArmiesScreen.Instance), TS.ItemTitle);
+            Frontend.RouteCard(sc.transform, "Campaign", "Conquer a map, battle by battle", null, () => Frontend.Go(4), TS.ItemTitle);
+            Frontend.RouteCard(sc.transform, "Mods", "Turn mods on or off", null, () => Frontend.Go(6), TS.ItemTitle);
+            Frontend.RouteCard(sc.transform, "Reloaded settings", "Controls, aiming, vehicles", null, Plugin.OpenModSettings, TS.ItemTitle);
             // Shortcut cells share the column width.
-            g.cellSize = new Vector2(Mathf.Max(200f, (1920f - 128f - 1080f - 12f) / 2f), 110);
+            g.cellSize = new Vector2(Mathf.Max(200f, (Tokens.ReferenceWidth - 2 * Tokens.Metrics.PageInset - 1040f - Tokens.Metrics.ColumnGap - Tokens.Metrics.CardGap) / 2f), 110);
         }
 
         protected override void Shown()
@@ -390,7 +392,7 @@ namespace RavenfieldController
             try { Kit.SetPicture(qpPic, m != null ? m.GetOrLoadImage() : null); } catch { Kit.SetPicture(qpPic, null); }
             if (s != null && m != null)
             {
-                qpLabel.text = "QUICK PLAY  <color=#A1A8B3>·  your last match</color>";
+                qpLabel.text = "QUICK PLAY  " + Theme.Rich(Tokens.Colors.TextSecondary) + "·  your last match</color>";
                 qpName.text = Lookup.MapName(m).ToUpperInvariant() + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : "");
                 qpMode.text = s.Mode ?? "Default mode";
                 var parts = new List<string>();
@@ -426,7 +428,7 @@ namespace RavenfieldController
             Kit.Clear(favRow);
             var favs = MatchScreen.Favorites.Where(x => Lookup.Map(x) != null).OrderBy(x => Lookup.MapName(x)).ToList();
             foreach (var f in favs.Take(favs.Count > 3 ? 2 : 3)) { var scene = f; Frontend.MapTile(favRow, scene, "★ " + Lookup.MapName(scene), () => Frontend.OpenHub(null, scene)); }
-            if (favs.Count > 3) Frontend.RouteCard(favRow, "All favorites", favs.Count + " maps", null, () => ContentTab.BrowseMaps("★ FAVORITES"), 22);
+            if (favs.Count > 3) Frontend.RouteCard(favRow, "All favorites", favs.Count + " maps", null, () => ContentTab.BrowseMaps("★ FAVORITES"), TS.ItemTitle);
             if (favs.Count == 0) Empty(favRow, "R3 on a map adds it to your favorites");
 
             MenuNav.RequestFocus(startBtn.gameObject.activeSelf ? startBtn.gameObject : editBtn.gameObject);
@@ -436,7 +438,7 @@ namespace RavenfieldController
         {
             var go = Kit.Child("Empty", row);
             Kit.Img(go, Theme.Surface, true);
-            Kit.Label(go.transform, text, 18, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(16, 0), new Vector2(-16, 0));
+            Kit.Label(go.transform, text, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(16, 0), new Vector2(-16, 0));
         }
 
         public override bool OnBack() { if (!Plugin.SettingsOpen) Frontend.Quit(); return true; }
@@ -459,7 +461,7 @@ namespace RavenfieldController
 
         protected override void BuildTab()
         {
-            row = Frontend.Row(Body, "Cards", 24);
+            row = Frontend.Row(Body, "Cards", Tokens.Metrics.ColumnGap);
             Kit.Fill(row.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 40), new Vector2(0, -20));
         }
 
@@ -480,7 +482,7 @@ namespace RavenfieldController
         Button Card(string title, string line, string detail, string scene, Action click)
         {
             var go = Kit.Child("RF Card " + title, row);
-            var b = Kit.MakeCard(go, Kit.Card);
+            var b = Kit.MakeCard(go, Theme.Interactive);
             b.onClick.AddListener(() => click());
             if (scene != null && Lookup.Map(scene) != null)
             {
@@ -490,9 +492,9 @@ namespace RavenfieldController
             var shade = Kit.Child("Shade", go.transform);
             Kit.Fill(shade, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 210));
             Kit.Img(shade, Theme.Alpha(Theme.Background, 0.9f), false);
-            Kit.Label(shade.transform, title, 40, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -84), new Vector2(-20, -16));
-            Kit.Label(shade.transform, line, 22, FontStyle.Normal, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -128), new Vector2(-20, -92));
-            Kit.Label(shade.transform, detail, 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -170), new Vector2(-20, -134));
+            Kit.Label(shade.transform, title, TS.Display, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -84), new Vector2(-20, -16));
+            Kit.Label(shade.transform, line, TS.Body, FontStyle.Normal, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -128), new Vector2(-20, -92));
+            Kit.Label(shade.transform, detail, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -170), new Vector2(-20, -134));
             return b;
         }
 
@@ -527,7 +529,7 @@ namespace RavenfieldController
             // Sections.
             var nav = Kit.Child("Sections", Body);
             Kit.Fill(nav, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(250, 0));
-            var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = 6; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
+            var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = Tokens.Metrics.CardGap; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
             libraryItem = Section(nav.transform, "MAP LIBRARY", true, () => { var f = grid.Find(grid.Cards.Values.FirstOrDefault()); if (f != null) MenuNav.RequestFocus(f); });
             Section(nav.transform, "MODS", false, () => Frontend.Go(6));
             Section(nav.transform, "SAVED CONFIGS", false, () => Frontend.OpenHub(ArmiesScreen.Instance));
@@ -537,7 +539,7 @@ namespace RavenfieldController
 
             // Library: category chips, grid, details with actions.
             var lib = Kit.Child("Library", Body);
-            Kit.Fill(lib, new Vector2(0, 0), new Vector2(1, 1), new Vector2(280, 0), new Vector2(-470, 0));
+            Kit.Fill(lib, new Vector2(0, 0), new Vector2(1, 1), new Vector2(250 + Tokens.Metrics.ColumnGap, 0), new Vector2(-(440 + Tokens.Metrics.ColumnGap), 0));
             var cr = Kit.Child("Chips", lib.transform);
             Kit.Fill(cr, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -52), Vector2.zero);
             var hl = cr.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 4; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true; hl.childAlignment = TextAnchor.MiddleLeft;
@@ -550,7 +552,7 @@ namespace RavenfieldController
             details = new MapDetails(right, 240, 236);
             var acts = Kit.Child("Actions", right.transform);
             Kit.Fill(acts, new Vector2(0, 0), new Vector2(1, 0), new Vector2(22, 22), new Vector2(-22, 222));
-            var av = acts.AddComponent<VerticalLayoutGroup>(); av.spacing = 10; av.childControlWidth = true; av.childControlHeight = true; av.childForceExpandHeight = true;
+            var av = acts.AddComponent<VerticalLayoutGroup>(); av.spacing = Tokens.Metrics.CardGap; av.childControlWidth = true; av.childControlHeight = true; av.childForceExpandHeight = true;
             Kit.Button(acts.transform, "PLAY NOW", Kit.Style.Primary, () => { if (details.Shown != null) PlayNow(details.Shown); }, 200);
             Kit.Button(acts.transform, "SET UP MATCH", Kit.Style.Secondary, () => { if (details.Shown != null) SetUp(details.Shown); }, 200);
             Kit.Button(acts.transform, "ADD TO MAP LIST", Kit.Style.Secondary, () => { if (details.Shown != null) AddToList(details.Shown); }, 200);
@@ -560,14 +562,14 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Section " + label, parent);
             go.AddComponent<LayoutElement>().preferredHeight = 62;
-            Kit.MakeCard(go, current ? Kit.CardOn : Theme.Clear).onClick.AddListener(() => click());
+            Kit.MakeCard(go, current ? Theme.InteractiveSelected : Theme.Clear).onClick.AddListener(() => click());
             if (current)
             {
                 var bar = Kit.Child("Bar", go.transform);
                 Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
-                Kit.Img(bar, Theme.Accent, false);
+                Kit.Img(bar, Theme.TextSecondary, false);   // the open section: neutral marker (focus is the Accent ring)
             }
-            Kit.Label(go.transform, label, 19, FontStyle.Bold, current ? Theme.Text : Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-10, 0));
+            Kit.Label(go.transform, label, TS.Body, FontStyle.Bold, current ? Theme.Text : Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-10, 0));
             return go;
         }
 

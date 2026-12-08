@@ -170,3 +170,12 @@ New releases add their own section here.
 - [ ] Map list auto-advance toggle: ON = muted green fill + "ON" text; OFF = neutral. Moving a map entry: neutral highlight + "MOVING".
 - [ ] Controller, mouse and keyboard work as before on every one of these screens.
 - [ ] v0.51.1 Choose map: cards fill the row up to the details pane (4 columns at 1080p, also at 16:10 and 21:9); the current map is green with a check and focused first; list defaults card shows the first map, "In order" centered.
+
+## v0.52 Frontend shell on the design system
+
+- [ ] Every Reloaded screen (frontend tabs, IA hub, pickers, browser, presets) sits 52 px from the screen edges (was 64); headers, tabs, footer prompts and action buttons line up with the content.
+- [ ] Home: Quick Play card label neutral ("QUICK PLAY · your last match"), map name 44, recent/favorite tiles and shortcuts 8 px apart, right column 24 px from the left column; tile names wrap at 16+.
+- [ ] Play: route cards 24 px apart, titles readable.
+- [ ] Content: open section has a neutral bar (no orange); 24 px between sections, grid and details; the library grid fills its column (no dead gap).
+- [ ] Wordmark "RAVENFIELD RELOADED" with RELOADED in Accent; version note bottom right.
+- [ ] Controller, mouse and keyboard as before; no flash of the stock menu.
