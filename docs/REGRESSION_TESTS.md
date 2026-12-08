@@ -608,3 +608,15 @@ Death (Hud > DeathCard on):
 - [ ] MATCH: left/right on Game length, Player team, Time of day, Configure flags, Teammates etc. never change the value; A starts editing (green outline), then left/right change it; A/B/up/down stop.
 - [ ] Same on Settings, map list editor/defaults, MAP LIST SETTINGS, mutator settings, team editor rows, Sort & filter panels.
 - [ ] LOCKED rows: left/right do nothing with the pad; A explains why.
+
+## v0.64.0 Vehicles tab on the browser layout (board Army 1)
+
+- [ ] Team editor > VEHICLES: slot list shows "N on" per slot; a slot with nothing on shows "0 on · none spawn".
+- [ ] Toolbar "X Search vehicles" above the cards; count line "TANK · 3 on · 5 vehicles".
+- [ ] X (pad), Delete (keyboard) or a click opens the on-screen keyboard; typing filters live by name and mod; count line says "2 of 5 vehicles · Search: ...".
+- [ ] Search stays while moving between slots; it is empty again the next time the team editor opens.
+- [ ] Nothing matches: panel "No vehicles in Tank match ..." with the hint; focus goes back to the slot list.
+- [ ] A turns a vehicle on/off; R3 (pad) or right-click (mouse) cycles Common / Uncommon / Rare; the pill, count line and slot count update.
+- [ ] Details pane: Slot, Source, Spawns lines.
+- [ ] View: with a search the first two items say "Turn on / off the N shown" and only touch those.
+- [ ] Footer: A On/off, X Search, R3 How common on a card; A Select, X Search on a slot row.
