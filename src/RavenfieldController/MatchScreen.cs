@@ -16,6 +16,8 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal class SettingDef
@@ -196,21 +198,21 @@ namespace RavenfieldController
             Kit.Fill(leftCol, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(760, 0));
             mapCard = Kit.Child("RF Map Card", leftCol.transform);
             Kit.Fill(mapCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -470), Vector2.zero);
-            var b = Kit.MakeCard(mapCard, Kit.Card);
+            var b = Kit.MakeCard(mapCard, Theme.Interactive);
             b.onClick.AddListener(ChooseMap);
             mapCard.AddComponent<KitRightClick>().action = () => { ToggleFavorite(CurrentMap); RefreshMap(); };   // = R3
             mapPic = Kit.Picture(mapCard.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
             var strip = Kit.Child("Strip", mapCard.transform);
             Kit.Fill(strip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 86));
             Kit.Img(strip, Theme.Surface, false);
-            mapName = Kit.Label(strip.transform, "", 36, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-260, 0));
+            mapName = Kit.Label(strip.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-260, 0));
             var hint = Kit.Child("Hint", strip.transform);
             Kit.Fill(hint, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-250, 0), new Vector2(-16, 0));
             var hl = hint.AddComponent<HorizontalLayoutGroup>(); hl.childAlignment = TextAnchor.MiddleRight; hl.spacing = 8; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
             Kit.Prompt((RectTransform)hint.transform, "A", "Change map", UiInput.UsingPad);
-            mapInfo = Kit.Label(leftCol.transform, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -660), new Vector2(0, -490));
+            mapInfo = Kit.Label(leftCol.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -660), new Vector2(0, -490));
             mapInfo.supportRichText = true; mapInfo.lineSpacing = 1.35f;
-            Kit.Label(leftCol.transform, "RECENTLY PLAYED", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 70), new Vector2(0, 100));
+            Kit.Label(leftCol.transform, "RECENTLY PLAYED", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 70), new Vector2(0, 100));
             var rr = Kit.Child("Recent", leftCol.transform);
             Kit.Fill(rr, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 62));
             var rhl = rr.AddComponent<HorizontalLayoutGroup>(); rhl.spacing = 10; rhl.childControlWidth = true; rhl.childControlHeight = true; rhl.childForceExpandWidth = true; rhl.childForceExpandHeight = true;
@@ -218,7 +220,7 @@ namespace RavenfieldController
 
             var rightCol = Kit.Child("Settings", Body);
             Kit.Fill(rightCol, new Vector2(0, 0), new Vector2(1, 1), new Vector2(800, 0), Vector2.zero);
-            Kit.Label(rightCol.transform, "MATCH SETTINGS", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            Kit.Label(rightCol.transform, "MATCH SETTINGS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             panel = new SettingsPanel(rightCol.transform);
             rows = panel.Rows;
             Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
@@ -274,10 +276,10 @@ namespace RavenfieldController
             {
                 var sc = scene;
                 var go = Kit.Child("RF Recent " + scene, recentRow);
-                var b = Kit.MakeCard(go, Kit.Card);
+                var b = Kit.MakeCard(go, Theme.Interactive);
                 b.onClick.AddListener(() => { CurrentMap = sc; RefreshMap(); Rebuild(); MenuNav.RequestFocus(mapCard); });
-                var t = Kit.Label(go.transform, Lookup.MapName(scene), 18, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-10, 0));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 12; t.resizeTextMaxSize = 18;
+                var t = Kit.Label(go.transform, Lookup.MapName(scene), TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(10, 0), new Vector2(-10, 0));
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Body;
             }
         }
 
@@ -476,7 +478,7 @@ namespace RavenfieldController
                 CurrentMap = maps[0].sceneName;
                 RefreshMap(); Rebuild();
                 MenuNav.RequestFocus(mapCard);
-            });
+            }, CurrentMap);
         }
 
         void AddToMapList()
@@ -709,8 +711,8 @@ namespace RavenfieldController
             PlaceQuickPlay();
             var b = Kit.MakeCard(button, Kit.Accent);
             b.onClick.AddListener(Go);
-            Kit.Label(button.transform, "QUICK PLAY", 30, FontStyle.Bold, Kit.Dark, TextAnchor.LowerCenter, new Vector2(0, 0.45f), Vector2.one, Vector2.zero, new Vector2(0, -8));
-            sub = Kit.Label(button.transform, MatchScreen.LastSummary(), 18, FontStyle.Bold, Theme.OnAccent, TextAnchor.UpperCenter, Vector2.zero, new Vector2(1, 0.45f), new Vector2(10, 6), new Vector2(-10, 0));
+            Kit.Label(button.transform, "QUICK PLAY", TS.Heading, FontStyle.Bold, Theme.OnAccent, TextAnchor.LowerCenter, new Vector2(0, 0.45f), Vector2.one, Vector2.zero, new Vector2(0, -8));
+            sub = Kit.Label(button.transform, MatchScreen.LastSummary(), TS.SectionLabel, FontStyle.Bold, Theme.OnAccent, TextAnchor.UpperCenter, Vector2.zero, new Vector2(1, 0.45f), new Vector2(10, 6), new Vector2(-10, 0));
         }
 
         // Above the top-most active button of the main menu container, in the parent's space.

@@ -9,13 +9,15 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal class TeamEditor : KitScreen
     {
         public static readonly TeamEditor Instance = new TeamEditor();
         static readonly string[] Tabs = { "IDENTITY", "WEAPONS", "VEHICLES" };
-        static readonly Color[] TierColors = { Theme.TextPrimary, Theme.Success, Theme.TeamEagle };   // tier pills: Common / Uncommon / Rare
+        // Tier pills are neutral; the word says the tier (team colors are for teams only, spec 3 / 8.1).
         static readonly string[] TierNames = { "COMMON", "UNCOMMON", "RARE" };
 
         int team, tab;
@@ -87,14 +89,14 @@ namespace RavenfieldController
         {
             var left = Kit.Child("Rows", p);
             Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(700, 0));
-            Kit.Label(left.transform, "TEAM", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            Kit.Label(left.transform, "TEAM", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             idRows = new SettingsPanel(left.transform);
             Kit.Fill(idRows.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
             idRows.Changed = Dirty;
 
             var right = Kit.Child("Skins", p);
             Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(740, 0), Vector2.zero);
-            Kit.Label(right.transform, "SKIN", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            Kit.Label(right.transform, "SKIN", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             skinGrid = Kit.VScroll(right.transform, "Grid", out skinScroll);
             Kit.Fill(skinScroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
             Kit.Grid(skinGrid, new Vector2(262, 220), 14);
@@ -119,25 +121,25 @@ namespace RavenfieldController
         {
             var left = Kit.Child("Slots", p);
             Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(400, 0));
-            Kit.Label(left.transform, "SLOTS", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            Kit.Label(left.transform, "SLOTS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             slotList = new KitList(left.transform, "Rows", 6, CreateSlotRow, BindSlotRow);
             Kit.Fill(slotList.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
 
             var mid = Kit.Child("Vehicles", p);
             Kit.Fill(mid, new Vector2(0, 0), new Vector2(1, 1), new Vector2(430, 0), new Vector2(-560, 0));
-            vehicleHeading = Kit.Label(mid.transform, "", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            vehicleHeading = Kit.Label(mid.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             vehicleGrid = Kit.VScroll(mid.transform, "Cards", out vehicleScroll);
             Kit.Fill(vehicleScroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
             Kit.Grid(vehicleGrid, new Vector2(282, 206), 12);
 
             var d = Kit.Child("Details", p);
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-530, 0), Vector2.zero);
-            Kit.Img(d, Kit.CardHi, true);
+            Kit.Img(d, Theme.Surface, true);
             var im = Kit.Child("Image", d.transform);
             Kit.Fill(im, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -380), new Vector2(-24, -24));
             vImage = im.AddComponent<RawImage>(); vImage.raycastTarget = false; vImage.enabled = false;
-            vName = Kit.Label(d.transform, "", 34, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -450), new Vector2(-30, -396));
-            vMeta = Kit.Label(d.transform, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 24), new Vector2(-30, -460));
+            vName = Kit.Label(d.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -450), new Vector2(-30, -396));
+            vMeta = Kit.Label(d.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 24), new Vector2(-30, -460));
             vMeta.supportRichText = true; vMeta.lineSpacing = 1.35f;
         }
 
@@ -229,7 +231,7 @@ namespace RavenfieldController
             {
                 var skin = s;
                 var go = Kit.Child("RF Skin", skinGrid);
-                Kit.MakeCard(go, Kit.Card).onClick.AddListener(() => PickSkin(skin));
+                Kit.MakeCard(go, Theme.Interactive).onClick.AddListener(() => PickSkin(skin));
                 var pic = Kit.Child("Pic", go.transform);
                 Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(6, 50), new Vector2(-6, -6));
                 var raw = pic.AddComponent<RawImage>(); raw.raycastTarget = false;
@@ -237,8 +239,8 @@ namespace RavenfieldController
                 foreach (var k in known) { try { if (k != null && k.CastedEntry != null && k.CastedEntry.skin == s && k.CastedEntry.texture != null) { tex = k.CastedEntry.texture; break; } } catch { } }
                 if (tex == null) skinThumbs.TryGetValue(s ?? NullSkin, out tex);
                 if (tex != null) raw.texture = tex; else { raw.color = Theme.Thumbnail; skinQueue.Enqueue(new KeyValuePair<RawImage, ActorSkin>(raw, s)); }
-                var t = Kit.Label(go.transform, s == null ? "DEFAULT" : s.name.ToUpperInvariant(), 18, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 11; t.resizeTextMaxSize = 18;
+                var t = Kit.Label(go.transform, s == null ? "DEFAULT" : s.name.ToUpperInvariant(), TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Body;
                 skinCards[go] = s;
             }
             RefreshSkins();
@@ -284,7 +286,7 @@ namespace RavenfieldController
             foreach (var kv in skinCards)
             {
                 bool on = Cur.skin == kv.Value;
-                Selection.Mark(kv.Key, on, Kit.Card);   // the team's skin: confirmed selection (spec 6.1.1)
+                Selection.Mark(kv.Key, on, Theme.Interactive);   // the team's skin: confirmed selection (spec 6.1.1)
             }
         }
 
@@ -446,12 +448,12 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Vehicle Slot", parent);
             go.AddComponent<LayoutElement>().preferredHeight = 62;
-            var b = Kit.MakeCard(go, Kit.Card);
+            var b = Kit.MakeCard(go, Theme.Interactive);
             var stripe = Kit.Child("Stripe", go.transform);
             Kit.Fill(stripe, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(6, -10));
-            Kit.Img(stripe, Kit.Accent, true);
-            Kit.Label(go.transform, "", 20, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-90, 0)).name = "Name";
-            Kit.Label(go.transform, "", 17, FontStyle.Normal, Kit.Muted, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(-18, 0)).name = "Count";
+            Kit.Img(stripe, Theme.TextSecondary, true);   // the open slot: a neutral marker (focus is the Accent ring)
+            Kit.Label(go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-90, 0)).name = "Name";
+            Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(-18, 0)).name = "Count";
             b.onClick.AddListener(() => { int i = slotList.IndexOf(go); if (i >= 0) { slot = i; ShowVehicles(false); FocusFirstVehicle(); } });
             return go;
         }
@@ -463,9 +465,9 @@ namespace RavenfieldController
             int n = 0;
             try { var info = SlotInfo(s); foreach (RarityTier t in RarityTierUtils.AllTiers()) n += info.GetVehiclesInTier(t).Count; } catch { }
             var c = go.transform.Find("Count").GetComponent<Text>();
-            c.text = n == 0 ? "none" : n + " on"; c.color = n == 0 ? Theme.Danger : Kit.Muted;
+            c.text = n == 0 ? "none" : n + " on"; c.color = n == 0 ? Theme.Danger : Theme.TextSecondary;
             go.transform.Find("Stripe").gameObject.SetActive(i == slot);
-            go.GetComponent<Image>().color = i == slot ? Kit.CardOn : Kit.Card;
+            go.GetComponent<Image>().color = i == slot ? Theme.InteractiveSelected : Theme.Interactive;
         }
 
         void ShowVehicles(bool focusSlots)
@@ -478,18 +480,18 @@ namespace RavenfieldController
             {
                 var veh = v;
                 var go = Kit.Child("RF Vehicle", vehicleGrid);
-                Kit.MakeCard(go, Kit.Card).onClick.AddListener(() => ToggleVehicle(veh));
+                Kit.MakeCard(go, Theme.Interactive).onClick.AddListener(() => ToggleVehicle(veh));
                 go.AddComponent<KitRightClick>().action = () => CycleVehicle(veh);
                 var pic = Kit.Child("Pic", go.transform);
                 Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(6, 48), new Vector2(-6, -6));
                 var raw = pic.AddComponent<RawImage>(); raw.raycastTarget = false;
                 if (thumbs.TryGetValue(v.prefab, out var tex) && tex != null) raw.texture = tex; else { raw.color = Theme.Thumbnail; renderQueue.Enqueue(new KeyValuePair<RawImage, VehicleInfo>(raw, v)); }
-                var t = Kit.Label(go.transform, (v.name ?? "?").ToUpperInvariant(), 17, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 4), new Vector2(-104, 44));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 11; t.resizeTextMaxSize = 17;
+                var t = Kit.Label(go.transform, (v.name ?? "?").ToUpperInvariant(), TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 4), new Vector2(-104, 44));
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.SectionLabel;
                 var pill = Kit.Child("Pill", go.transform);
                 Kit.Fill(pill, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-100, 10), new Vector2(-10, 38));
-                Kit.Img(pill, Color.white, true);
-                Kit.Label(pill.transform, "", 13, FontStyle.Bold, Kit.Dark, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).name = "T";
+                Kit.Img(pill, Theme.TextPrimary, true);
+                Kit.Label(pill.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.OnAccent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).name = "T";
                 vehicleCards[go] = v;
                 BindVehicle(go, v);
             }
@@ -507,12 +509,12 @@ namespace RavenfieldController
         {
             bool on = SlotInfo(Slots[slot]).IsAvailable(v, out var tier);
             var pill = go.transform.Find("Pill");
-            pill.GetComponent<Image>().color = on ? TierColors[(int)tier] : Theme.Thumbnail;
+            pill.GetComponent<Image>().color = Theme.Thumbnail;
             var t = pill.Find("T").GetComponent<Text>();
-            t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Kit.Dark : Kit.Muted;
+            t.text = on ? TierNames[(int)tier] : "OFF"; t.color = on ? Theme.TextPrimary : Theme.TextSecondary;
             var raw = go.transform.Find("Pic").GetComponent<RawImage>();
             if (raw.texture != null) raw.color = on ? Theme.White() : Theme.White(0.35f);
-            Selection.Mark(go, on, Kit.Card);   // enabled for the slot = selected
+            Selection.Mark(go, on, Theme.Interactive);   // enabled for the slot = selected
         }
 
         void RefreshVehicles()
@@ -549,9 +551,10 @@ namespace RavenfieldController
             vName.text = (v.name ?? "").ToUpperInvariant();
             bool on = SlotInfo(Slots[slot]).IsAvailable(v, out var tier);
             string src = v.sourceMod != null && !v.sourceMod.isOfficialContent ? v.sourceMod.title : "Official";
-            vMeta.text = "<color=#9aa0aa>Slot</color>   " + Slots[slot].name + "\n<color=#9aa0aa>Source</color>   " + src + "\n"
-                + (!on ? "<color=#9aa0aa>OFF</color>  ·  won't spawn for " + GameManager.instance.GetTeamName(team)
-                       : "<color=#" + ColorUtility.ToHtmlStringRGB(TierColors[(int)tier]) + ">" + TierNames[(int)tier] + "</color>  ·  "
+            string sec = Theme.Rich(Tokens.Colors.TextSecondary);
+            vMeta.text = sec + "Slot</color>   " + Slots[slot].name + "\n" + sec + "Source</color>   " + src + "\n"
+                + (!on ? sec + "OFF</color>  ·  won't spawn for " + GameManager.instance.GetTeamName(team)
+                       : TierNames[(int)tier] + "  ·  "
                          + (tier == RarityTier.Common ? "spawns normally" : tier == RarityTier.Uncommon ? "spawns less often" : "spawns rarely"))
                 + "\n\nIf a slot has nothing on, maps spawn nothing there for this team.";
         }
@@ -612,7 +615,7 @@ namespace RavenfieldController
                 {
                     var key = kv.Value ?? NullSkin;
                     if (!skinThumbs.TryGetValue(key, out var tex) || tex == null) { tex = RenderSkin(kv.Value); if (tex != null) skinThumbs[key] = tex; }
-                    if (tex != null && kv.Key != null) { kv.Key.texture = tex; kv.Key.color = Color.white; }
+                    if (tex != null && kv.Key != null) { kv.Key.texture = tex; kv.Key.color = Theme.TextPrimary; }
                     if (tex == null) skinQueue.Clear();
                 }
                 catch (Exception ex) { Plugin.Log.LogWarning("Skin preview: " + ex.Message); skinQueue.Clear(); }
@@ -637,7 +640,7 @@ namespace RavenfieldController
                                 GamePreview.RenderVehiclePreview(kv.Value.prefab, -1, tex);
                                 thumbs[kv.Value.prefab] = tex;
                             }
-                            kv.Key.texture = tex; kv.Key.color = Color.white;
+                            kv.Key.texture = tex; kv.Key.color = Theme.TextPrimary;
                             foreach (var c in vehicleCards) if (c.Value == kv.Value) BindVehicle(c.Key, c.Value);
                             shownVehicle = null;
                         }

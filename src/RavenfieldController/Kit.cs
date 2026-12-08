@@ -13,6 +13,8 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal abstract class KitScreen
@@ -354,7 +356,7 @@ namespace RavenfieldController
             var img = Img(go, selected ? Theme.InteractiveSelected : Theme.Clear, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
-            var t = Label(go.transform, label, 22, FontStyle.Bold, selected ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
+            var t = Label(go.transform, label, TS.ItemTitle, FontStyle.Bold, selected ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
             le.preferredWidth = t.preferredWidth + 48;
             var u = Child("Selection Panel", go.transform);
             Fill(u, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));

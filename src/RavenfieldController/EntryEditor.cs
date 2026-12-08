@@ -8,6 +8,8 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal class EntryEditor : KitScreen
@@ -29,22 +31,22 @@ namespace RavenfieldController
             Kit.Fill(leftCol, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(760, 0));
             card = Kit.Child("RF Entry Card", leftCol.transform);
             Kit.Fill(card, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -400), Vector2.zero);
-            var b = Kit.MakeCard(card, Kit.Card);
+            var b = Kit.MakeCard(card, Theme.Interactive);
             b.onClick.AddListener(CardClicked);
             pic = Kit.Picture(card.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
             var strip = Kit.Child("Strip", card.transform);
             Kit.Fill(strip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 86));
             Kit.Img(strip, Theme.Surface, false);
-            mapName = Kit.Label(strip.transform, "", 34, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-260, 0));
-            cardHint = Kit.Label(strip.transform, "", 19, FontStyle.Normal, Kit.Muted, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-260, 0), new Vector2(-20, 0));
-            info = Kit.Label(leftCol.transform, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -640), new Vector2(0, -424));
+            mapName = Kit.Label(strip.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-260, 0));
+            cardHint = Kit.Label(strip.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-260, 0), new Vector2(-20, 0));
+            info = Kit.Label(leftCol.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -640), new Vector2(0, -424));
             info.supportRichText = true; info.lineSpacing = 1.35f;
-            layers = Kit.Label(leftCol.transform, "", 19, FontStyle.Normal, Kit.Muted, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 150));
+            layers = Kit.Label(leftCol.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 150));
             layers.supportRichText = true; layers.lineSpacing = 1.3f;
 
             var rightCol = Kit.Child("Settings", Body);
             Kit.Fill(rightCol, new Vector2(0, 0), new Vector2(1, 1), new Vector2(800, 0), Vector2.zero);
-            Kit.Label(rightCol.transform, "SETTINGS", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            Kit.Label(rightCol.transform, "SETTINGS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             panel = new SettingsPanel(rightCol.transform);
             Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
             panel.Changed = Changed;
@@ -91,12 +93,14 @@ namespace RavenfieldController
                 try { Kit.SetPicture(pic, m != null ? m.GetOrLoadImage() : null); } catch { Kit.SetPicture(pic, null); }
                 mapName.text = Lookup.MapName(entry.Map).ToUpperInvariant();
                 cardHint.text = "A  Change map";
-                info.text = m != null ? Lookup.MapInfo(m) : "<color=#FF8070>This map isn't installed.</color>";
-                layers.text = "<color=#FA9E21>●</color> Set for this map.  Everything else comes from the list defaults.\nX on a row puts it back.";
+                info.text = m != null ? Lookup.MapInfo(m) : Theme.Rich(Tokens.Colors.Danger) + "This map isn't installed.</color>";
+                layers.text = "● Set for this map.  Everything else comes from the list defaults.\nX on a row puts it back.";
             }
             else
             {
-                Kit.SetPicture(pic, null);
+                // No blank picture (spec 6.2): the list's first installed map stands for "all maps".
+                var firstMap = list.Entries.Select(x => Lookup.Map(x.Map)).FirstOrDefault(x => x != null);
+                try { Kit.SetPicture(pic, firstMap != null ? firstMap.GetOrLoadImage() : null); } catch { Kit.SetPicture(pic, null); }
                 mapName.text = "ALL MAPS";
                 cardHint.text = list.Entries.Count + (list.Entries.Count == 1 ? " map" : " maps");
                 info.text = "Changes here apply to every map in <b>" + list.Name + "</b>, unless a map sets its own value.\n\n"
@@ -124,7 +128,7 @@ namespace RavenfieldController
                 e.Map = maps[0].sceneName;
                 Changed(); ShowCurrent();
                 MenuNav.RequestFocus(card);
-            });
+            }, e.Map);
         }
 
         // A map: drop its changes. The list defaults: back to the game's own defaults.

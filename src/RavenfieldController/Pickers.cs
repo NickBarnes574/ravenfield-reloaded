@@ -8,6 +8,8 @@ using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     // ---------- action menu (View button / right-click) ----------
@@ -24,12 +26,12 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             panel = (RectTransform)p.transform;
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f); panel.pivot = new Vector2(0.5f, 0.5f);
-            Kit.Img(p, Kit.CardHi, true);
+            Kit.Img(p, Theme.Surface, true);
             var vl = p.AddComponent<VerticalLayoutGroup>();
             vl.padding = new RectOffset(24, 24, 22, 24); vl.spacing = 10; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
             var fit = p.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             var tgo = Kit.Child("Title", panel);
-            title = Kit.Txt(tgo, "", 22, FontStyle.Bold, Kit.Muted, TextAnchor.MiddleLeft);
+            title = Kit.Txt(tgo, "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
             tgo.AddComponent<LayoutElement>().preferredHeight = 40;
             // Optional explanation under the heading (confirm dialogs that list what will happen).
             var bgo = Kit.Child("Text", panel);
@@ -95,15 +97,15 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             var rt = (RectTransform)p.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(1120, 680);
-            Kit.Img(p, Kit.CardHi, true);
-            title = Kit.Label(p.transform, "", 22, FontStyle.Bold, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -64), new Vector2(-40, -28));
+            Kit.Img(p, Theme.Surface, true);
+            title = Kit.Label(p.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -64), new Vector2(-40, -28));
 
             var f = Kit.Child("RF Text", p.transform);
             Kit.Fill(f, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -150), new Vector2(-40, -76));
             Kit.Img(f, Theme.Interactive, true);
-            shown = Kit.Label(f.transform, "", 32, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-120, 0));
+            shown = Kit.Label(f.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-120, 0));
             shown.supportRichText = true;
-            counter = Kit.Label(f.transform, "", 18, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
+            counter = Kit.Label(f.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
 
             var grid = Kit.Child("Keys", p.transform);
             Kit.Fill(grid, new Vector2(0, 0), new Vector2(1, 1), new Vector2(40, 36), new Vector2(-40, -176));
@@ -141,9 +143,9 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Key " + label, row);
             var le = go.AddComponent<LayoutElement>(); le.flexibleWidth = width; le.minWidth = 40;
-            var b = Kit.MakeCard(go, primary ? Kit.Accent : Kit.Card);
+            var b = Kit.MakeCard(go, primary ? Kit.Accent : Theme.Interactive);
             b.onClick.AddListener(() => click());
-            return Kit.Label(go.transform, label, label.Length == 1 ? 30 : 19, FontStyle.Bold, primary ? Kit.Dark : Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            return Kit.Label(go.transform, label, label.Length == 1 ? 30 : 19, FontStyle.Bold, primary ? Theme.OnAccent : Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
         // heading: what is being named. onChanged (optional) sees every edit, for live search.
@@ -172,8 +174,8 @@ namespace RavenfieldController
                 foreach (var kv in keyLabels) kv.Key.text = model.Shown(kv.Value).ToString();
                 shiftLabel.text = model.Shift ? "SHIFT ●" : "SHIFT";
             }
-            string caret = Mathf.Repeat(Time.unscaledTime, 1f) < 0.55f ? "<color=#FFAA2B>|</color>" : "<color=#00000000>|</color>";
-            string t = model.Text.Length == 0 ? caret + "<color=#6B7280>  Type a name</color>" : Escape(model.Text) + caret;
+            string caret = Mathf.Repeat(Time.unscaledTime, 1f) < 0.55f ? Theme.Rich(Tokens.Colors.Accent) + "|</color>" : "<color=#00000000>|</color>";
+            string t = model.Text.Length == 0 ? caret + Theme.Rich(Tokens.Colors.TextDisabled) + "  Type a name</color>" : Escape(model.Text) + caret;
             if (shown.text != t) shown.text = t;   // only touch the canvas when something changed
             string c = model.Text.Length + " / " + model.Max;
             if (counter.text != c) counter.text = c;
@@ -257,11 +259,11 @@ namespace RavenfieldController
 
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(16, 0), Vector2.zero);
-            Kit.Img(right, Kit.CardHi, true);
+            Kit.Img(right, Theme.Surface, true);
             detailImage = Kit.Picture(right.transform, new Vector2(0, -320), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
-            detailName = Kit.Label(right.transform, "", 44, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -400), new Vector2(-32, -344));
-            detailMeta = Kit.Label(right.transform, "", 18, FontStyle.Bold, Kit.Accent, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -436), new Vector2(-32, -408));
-            detailSettings = Kit.Label(right.transform, "", 23, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(32, 24), new Vector2(-32, -460));
+            detailName = Kit.Label(right.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -400), new Vector2(-32, -344));
+            detailMeta = Kit.Label(right.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -436), new Vector2(-32, -408));
+            detailSettings = Kit.Label(right.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(32, 24), new Vector2(-32, -460));
             detailSettings.lineSpacing = 1.25f; detailSettings.supportRichText = true; detailSettings.horizontalOverflow = HorizontalWrapMode.Wrap;
         }
 
@@ -283,18 +285,15 @@ namespace RavenfieldController
             {
                 var info = mode;
                 var go = Kit.Child("RF Mode " + mode.name, grid);
-                var b = Kit.MakeCard(go, Kit.Card);
+                var b = Kit.MakeCard(go, Theme.Interactive);
                 b.onClick.AddListener(() => { Close(); picked?.Invoke(info); });
                 var pic = Kit.Picture(go.transform, new Vector2(6, 60), new Vector2(-6, -6), Vector2.zero, Vector2.one);
                 Kit.SetPicture(pic, mode.image);
                 if (pic.sprite != null) pic.color = Theme.White(0.85f);
-                Kit.Label(go.transform, mode.name.ToUpperInvariant(), 24, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 8), new Vector2(-20, 56));
+                Kit.Label(go.transform, mode.name.ToUpperInvariant(), TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(20, 8), new Vector2(-20, 56));
                 if (mode == current)
                 {
-                    var tag = Kit.Child("Current", go.transform);
-                    Kit.Fill(tag, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-132, -48), new Vector2(-14, -14));
-                    Kit.Img(tag, Kit.Accent, true);
-                    Kit.Label(tag.transform, "CURRENT", 15, FontStyle.Bold, Kit.Dark, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                    Selection.Mark(go, true, Theme.Interactive);   // the current mode: confirmed selection (spec 6.1.1)
                     focus = go;
                 }
                 cards[go] = mode;
@@ -315,7 +314,7 @@ namespace RavenfieldController
             detailName.text = m.name.ToUpperInvariant();
             var about = Lookup.ModeAbout(m);
             detailMeta.text = about[0] + (m == current ? "  ·  CURRENT" : "");
-            detailSettings.text = about[1] + "\n\n<color=#9aa0aa>WIN BY</color>   " + about[2] + "\n<color=#9aa0aa>RESPAWNS</color>   " + about[3];
+            detailSettings.text = about[1] + "\n\n" + Theme.Rich(Tokens.Colors.TextSecondary) + "WIN BY</color>   " + about[2] + "\n" + Theme.Rich(Tokens.Colors.TextSecondary) + "RESPAWNS</color>   " + about[3];
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
@@ -335,11 +334,12 @@ namespace RavenfieldController
         Button confirm;
         readonly List<MapEntryData> selected = new List<MapEntryData>();
         Action<List<MapEntryData>> done;
+        string current;
 
         protected override void Build()
         {
             var left = Kit.Child("Grid", Body);
-            Kit.Fill(left, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-620, 0));
+            Kit.Fill(left, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-(590 + Tokens.Metrics.ColumnGap), 0));
             grid = new MapGrid(left.transform, new Vector2(282, 206));
             grid.OnClick = Pick;
             var right = Kit.Child("Details", Body);
@@ -349,9 +349,11 @@ namespace RavenfieldController
         }
 
         // multiSelect: A toggles maps and Start adds them all; otherwise A picks one map.
-        public static void Show(string heading, string context, bool multiSelect, Action<List<MapEntryData>> onDone)
+        // current (single pick): the map in use now, shown as the confirmed selection (spec 6.1.1).
+        public static void Show(string heading, string context, bool multiSelect, Action<List<MapEntryData>> onDone, string current = null)
         {
             var b = Instance;
+            b.current = current;
             b.Open();
             b.TitleText.text = heading;
             b.SubText.text = context;
@@ -369,7 +371,8 @@ namespace RavenfieldController
         void Populate()
         {
             details.Shown = null;
-            var first = grid.Populate(m => selected.Contains(m));
+            var first = grid.Populate(m => multi ? selected.Contains(m) : current != null && string.Equals(m.sceneName, current, StringComparison.OrdinalIgnoreCase));
+            if (!multi && current != null) { var cur = grid.Cards.FirstOrDefault(kv => string.Equals(kv.Value.sceneName, current, StringComparison.OrdinalIgnoreCase)).Key; if (cur != null) first = cur; }
             int n = grid.Cards.Count;
             grid.Count.text = n == 0 ? grid.EmptyText() : n + (n == 1 ? " map" : " maps") + (multi ? "  ·  A selects several, Start adds them" : "");
             UpdateConfirm();

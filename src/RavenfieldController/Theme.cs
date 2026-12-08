@@ -55,6 +55,8 @@ namespace RavenfieldController
         public static readonly Color Disabled = TextDisabled;
 
         public static Color Alpha(Color c, float a) { c.a = a; return c; }
+        // Opening rich-text color tag for a token, e.g. Theme.Rich(Tokens.Colors.TextSecondary) + "Slot</color>".
+        public static string Rich(int rgb) => "<color=#" + rgb.ToString("X6") + ">";
 
         // In-match names used by the deploy screen. Same palette as everything else since v0.45.
         public static class Tactical

@@ -8,6 +8,8 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal class MapListsScreen : KitScreen
@@ -32,7 +34,7 @@ namespace RavenfieldController
             // Left column: saved lists.
             var lcol = Kit.Child("Saved", Body);
             Kit.Fill(lcol, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(470, 0));
-            Kit.Label(lcol.transform, "SAVED MAP LISTS", 18, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -32), Vector2.zero);
+            Kit.Label(lcol.transform, "SAVED MAP LISTS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -32), Vector2.zero);
             left = new KitList(lcol.transform, "Lists", 10, CreateListRow, BindListRow);
             Kit.Fill(left.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -44));
             var add = Kit.Child("RF New List", left.Content);
@@ -40,21 +42,21 @@ namespace RavenfieldController
             var ab = Kit.MakeCard(add, Theme.Interactive);
             ab.onClick.AddListener(NewList);
             add.AddComponent<KitRightClick>().action = () => NewListActions();
-            Kit.Label(add.transform, "+  New map list", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-12, 0));
+            Kit.Label(add.transform, "+  New map list", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-12, 0));
             left.Leader = add;
 
             // Right column: the selected list.
             var rcol = Kit.Child("List", Body);
             Kit.Fill(rcol, new Vector2(0, 0), new Vector2(1, 1), new Vector2(510, 0), Vector2.zero);
-            listName = Kit.Label(rcol.transform, "", 38, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(4, -48), Vector2.zero);
-            listMeta = Kit.Label(rcol.transform, "", 19, FontStyle.Normal, Kit.Muted, TextAnchor.MiddleRight, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -44), new Vector2(-4, 0));
+            listName = Kit.Label(rcol.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(4, -48), Vector2.zero);
+            listMeta = Kit.Label(rcol.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -44), new Vector2(-4, 0));
             right = new KitList(rcol.transform, "Maps", 10, CreateEntryRow, BindEntryRow);
             Kit.Fill(right.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -62));
             var more = Kit.Child("RF Add Maps", right.Content);
             more.AddComponent<LayoutElement>().preferredHeight = 70;
             var mb = Kit.MakeCard(more, Theme.Interactive);
             mb.onClick.AddListener(AddMaps);
-            Kit.Label(more.transform, "+  Add maps", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Label(more.transform, "+  Add maps", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             right.Trailer = more;
             // List defaults: one row above the maps.
             defaultsRow = Kit.Child("RF List Defaults", right.Content);
@@ -62,12 +64,12 @@ namespace RavenfieldController
             var db = Kit.MakeCard(defaultsRow, Theme.Interactive);
             db.onClick.AddListener(() => { if (grabbed < 0) EntryEditor.Show(cur, null, Changed); });
             defaultsRow.AddComponent<KitRightClick>().action = () => ListActions(cur);
-            Kit.Label(defaultsRow.transform, "⚙", 26, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 0), new Vector2(60, 0));
-            Kit.Label(defaultsRow.transform, "LIST DEFAULTS", 20, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.5f, 1), new Vector2(74, 0), new Vector2(0, -6));
-            defaultsSub = Kit.Label(defaultsRow.transform, "", 17, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(74, 6), new Vector2(-24, -2));
-            defaultsInfo = Kit.Label(defaultsRow.transform, "", 17, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleRight, new Vector2(0.5f, 0.5f), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, -4));
+            Kit.Label(defaultsRow.transform, "⚙", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 0), new Vector2(60, 0));
+            Kit.Label(defaultsRow.transform, "LIST DEFAULTS", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.5f, 1), new Vector2(74, 0), new Vector2(0, -6));
+            defaultsSub = Kit.Label(defaultsRow.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(74, 6), new Vector2(-24, -2));
+            defaultsInfo = Kit.Label(defaultsRow.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, 0));
             right.Leader = defaultsRow;
-            emptyHint = Kit.Label(rcol.transform, "This list is empty. Add some maps to get started.", 20, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleCenter,
+            emptyHint = Kit.Label(rcol.transform, "This list is empty. Add some maps to get started.", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter,
                 new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, 40), new Vector2(0, 100));
 
             // Footer actions.
@@ -105,12 +107,12 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Saved List", parent);
             go.AddComponent<LayoutElement>().preferredHeight = 76;
-            var b = Kit.MakeCard(go, Kit.Card);
+            var b = Kit.MakeCard(go, Theme.Interactive);
             var stripe = Kit.Child("Stripe", go.transform);
             Kit.Fill(stripe, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(6, -10));
-            Kit.Img(stripe, Kit.Accent, true);
-            Kit.Label(go.transform, "", 22, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(22, 0), new Vector2(-12, -6)).name = "Name";
-            Kit.Label(go.transform, "", 16, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.45f), new Vector2(22, 6), new Vector2(-12, -2)).name = "Meta";
+            Kit.Img(stripe, Theme.TextSecondary, true);   // the open list: a neutral marker (focus is the Accent ring)
+            Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(22, 0), new Vector2(-12, -6)).name = "Name";
+            Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.45f), new Vector2(22, 6), new Vector2(-12, -2)).name = "Meta";
             b.onClick.AddListener(() => { int i = left.IndexOf(go); if (i >= 0) { ShowList(lists[i]); FocusEntries(); } });
             go.AddComponent<KitRightClick>().action = () => { int i = left.IndexOf(go); if (i >= 0) ListActions(lists[i]); };
             return go;
@@ -122,7 +124,7 @@ namespace RavenfieldController
             go.transform.Find("Name").GetComponent<Text>().text = l.Name;
             go.transform.Find("Meta").GetComponent<Text>().text = l.Entries.Count + (l.Entries.Count == 1 ? " map" : " maps");
             go.transform.Find("Stripe").gameObject.SetActive(l == cur);
-            go.GetComponent<Image>().color = l == cur ? Kit.CardOn : Kit.Card;
+            go.GetComponent<Image>().color = l == cur ? Theme.InteractiveSelected : Theme.Interactive;
         }
 
         // ---------- right rows ----------
@@ -130,13 +132,13 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Map Entry", parent);
             go.AddComponent<LayoutElement>().preferredHeight = 88;
-            var b = Kit.MakeCard(go, Kit.Card);
-            Kit.Label(go.transform, "", 24, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 0), new Vector2(60, 0)).name = "Num";
+            var b = Kit.MakeCard(go, Theme.Interactive);
+            Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleCenter, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 0), new Vector2(60, 0)).name = "Num";
             var thumb = Kit.Picture(go.transform, new Vector2(70, 10), new Vector2(194, -10), new Vector2(0, 0), new Vector2(0, 1));
             thumb.transform.parent.name = "Thumb";
-            Kit.Label(go.transform, "", 23, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.6f, 1), new Vector2(214, 0), new Vector2(0, -8)).name = "Map";
-            Kit.Label(go.transform, "", 18, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(0.6f, 0.5f), new Vector2(214, 8), new Vector2(0, -2)).name = "Mode";
-            Kit.Label(go.transform, "", 17, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleRight, new Vector2(0.6f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, 0)).name = "Info";
+            Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.6f, 1), new Vector2(214, 0), new Vector2(0, -8)).name = "Map";
+            Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(0.6f, 0.5f), new Vector2(214, 8), new Vector2(0, -2)).name = "Mode";
+            Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.6f, 0), new Vector2(1, 1), new Vector2(0, 0), new Vector2(-24, 0)).name = "Info";
             b.onClick.AddListener(() => { int i = right.IndexOf(go); if (i < 0) return; if (grabbed >= 0) { Drop(); return; } EntryEditor.Show(cur, cur.Entries[i], Changed); });
             go.AddComponent<KitRightClick>().action = () => { int i = right.IndexOf(go); if (i >= 0) EntryActions(i); };
             return go;
@@ -158,8 +160,8 @@ namespace RavenfieldController
             int n = e.Over.OverrideCount;
             var info = go.transform.Find("Info").GetComponent<Text>();
             info.text = i == grabbed ? "MOVING  ·  ↑ ↓ then A" : map == null ? "Not installed" : n == 0 ? "List defaults" : "● " + e.Over.Summary(3);
-            info.color = i == grabbed ? Color.white : n > 0 ? Kit.Accent : Kit.Dim;
-            go.GetComponent<Image>().color = i == grabbed ? Kit.Grab : Kit.Card;
+            info.color = i == grabbed || n > 0 ? Theme.TextPrimary : Theme.TextSecondary;   // overrides: "●" + summary
+            go.GetComponent<Image>().color = i == grabbed ? Theme.InteractiveSelected : Theme.Interactive;   // moving: neutral, says MOVING
             var thumb = go.transform.Find("Thumb/Pic").GetComponent<Image>();
             thumbs.Enqueue(new KeyValuePair<Image, string>(thumb, e.Map));
         }
@@ -213,7 +215,7 @@ namespace RavenfieldController
             {
                 int dn = cur.Defaults.OverrideCount;
                 defaultsSub.text = dn == 0 ? "Game defaults" : cur.Defaults.Summary(4);
-                defaultsSub.color = Kit.Muted;
+                defaultsSub.color = Theme.TextSecondary;
                 defaultsInfo.text = (cur.Shuffle ? "Shuffled" : "In order") + (cur.Repeat ? "  ·  Repeat" : "");
             }
             emptyHint.gameObject.SetActive(n == 0);
@@ -224,7 +226,7 @@ namespace RavenfieldController
         {
             if (autoBtn == null) return;
             autoBtn.GetComponentInChildren<Text>().text = MapLists.AutoAdvance ? "AUTO-ADVANCE: ON" : "AUTO-ADVANCE: OFF";
-            autoBtn.GetComponent<Image>().color = MapLists.AutoAdvance ? Kit.Grab : Theme.Interactive;
+            autoBtn.GetComponent<Image>().color = MapLists.AutoAdvance ? Theme.SelectedSurface : Theme.InteractiveSelected;   // toggle: restrained green ON + written state
             if (cur != null) listMeta.text = Meta();
         }
 
