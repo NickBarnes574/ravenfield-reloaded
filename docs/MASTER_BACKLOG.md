@@ -30,7 +30,7 @@ Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmap
 | E10 | Meaningful weapon stats | Proposal | Partial | v0.49 | v0.49.0 built: stat bars vs the list, "not listed" for missing, compare with equipped (untested) |
 | E11 | Clear states: equipped, restricted, missing | Proposal | Partial | v0.49 | v0.49.0 built: equipped = Selected state, not-allowed weapons dimmed with reason (View) (untested); missing pack is v0.50 |
 | E12 | Bulk operations on team weapons | Proposal | Partial | v0.49 | v0.49.1 built: View menu on the shared browser (on/off/common for what is shown, reset, copy) (untested) |
-| E13 | Vehicle assignment in the browser | Proposal | Not started | v0.63 |  |
+| E13 | Vehicle assignment in the browser | Proposal | Built (v0.64.0) | v0.64 | Browser layout, X search, slot counts, R3 how common |
 | E14 | Saved loadouts | Review, Proposal | Partial | v0.50 | v0.50.0 presets screen, v0.50.1 slot editor (untested in game) |
 | E15 | Validate loadouts against team restrictions | Proposal | Partial | v0.50 | v0.50.0 checks team rules and slot fit per slot (untested in game) |
 | E16 | Handle missing modded content in loadouts | Proposal | Partial | v0.50 | v0.50.0 names missing items with pack and Workshop ID (untested in game) |
@@ -95,8 +95,8 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | L08 | Stats history across sessions | Plan | Not started | Backlog |  |
 | F01 | Shared search, sort, filters, metadata, thumbnail fallbacks | Proposal | Built (maps) | v0.63 | v0.63.1 maps; v0.63.2 presets, mutators, team skins |
 | F02 | Team and vehicle previews | Proposal | Partial | v0.63 | Team editor has thumbnails |
-| F03 | Vehicles across slot types | Overview | Not started | v0.63 |  |
-| F04 | Team files saved and loaded in the editor | Overview | Not started | v0.63 |  |
+| F03 | Vehicles across slot types | Overview | Not started | v0.64.1 |  |
+| F04 | Team files saved and loaded in the editor | Overview | Not started | v0.64.2 |  |
 | F05 | Mods screen, content organization, profiles | Proposal, Overview | Not started | v0.64 | Reskinned stock today |
 | F06 | Home dashboard, favorites, artwork, recent activity | Proposal | Partial | v0.65 | Quick Play card exists |
 | F07 | Map list resume and pinned lists | Overview, Proposal | Not started | v0.66 |  |
