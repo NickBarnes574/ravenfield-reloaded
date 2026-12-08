@@ -577,15 +577,8 @@ namespace RavenfieldController
             if (MainMenu.instance != null) MainMenu.instance.GoBack();
         }
 
-        public override bool OnDirection(Vector2 d)
-        {
-            if (d.x == 0f) return false;
-            var def = DefOf(MenuNav.CurrentFocus);
-            if (def == null || def.Change == null) return false;
-            def.Change(d.x > 0 ? 1 : -1);
-            rows.Refresh();
-            return true;
-        }
+        // Value rows go through the shared panel (v0.63.3): with the pad, A starts editing first (Nick, 8 Dec).
+        public override bool OnDirection(Vector2 d) => panel.Direction(MenuNav.CurrentFocus, d);
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {

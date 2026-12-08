@@ -602,3 +602,9 @@ Death (Hud > DeathCard on):
 - [ ] Presets: X search, Y sort (Newest first / Name A–Z), A applies and returns to ARMIES with the teams updated; View: Apply, Rename (your files), Delete (asks first, Cancel first); Save button opens the game's save page and comes back to ARMIES.
 - [ ] Mutators: X search (name, description, mod), Y Sort & filter (Sort, Source, State, Settings; rows need A); count line "MUTATORS · 3 of 37 · ... · 1 on"; View opens a mutator's settings (X no longer does); filters remembered after restart, search empty on each visit.
 - [ ] Team editor IDENTITY: X searches skins, LT / RT (Q / E) switch ALL / OFFICIAL / MODS; cards show the mod; "Rendering preview" until the picture appears; Y still switches team.
+
+## v0.63.3 Edit mode everywhere (Nick's video, 8 Dec)
+
+- [ ] MATCH: left/right on Game length, Player team, Time of day, Configure flags, Teammates etc. never change the value; A starts editing (green outline), then left/right change it; A/B/up/down stop.
+- [ ] Same on Settings, map list editor/defaults, MAP LIST SETTINGS, mutator settings, team editor rows, Sort & filter panels.
+- [ ] LOCKED rows: left/right do nothing with the pad; A explains why.

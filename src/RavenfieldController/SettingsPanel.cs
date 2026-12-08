@@ -54,7 +54,7 @@ namespace RavenfieldController
             if (d.x == 0f) return false;
             var def = DefOf(focus);
             if (def == null || def.Change == null) return false;
-            if (UiInput.UsingPad && Editable(def)) return false;
+            if (UiInput.UsingPad) return false;   // locked rows too: A explains why (v0.63.3)
             def.Change(d.x > 0 ? 1 : -1);
             Done();
             return true;
