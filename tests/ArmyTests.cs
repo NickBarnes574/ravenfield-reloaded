@@ -48,6 +48,34 @@ static class ArmyTests
         Eq("Turn on everything in Tank", VehicleFind.BulkOn("Tank", 5, false), "bulk on");
         Eq("Turn off the 2 shown", VehicleFind.BulkOff("Tank", 2, true), "bulk off with search");
 
+        Eq("TANK  ·  4 on  ·  38 vehicles  ·  All vehicles", VehicleFind.CountLine("Tank", false, 4, 38, 38, "", true), "count line all vehicles");
+        Eq("MACHINE GUN TURRET  ·  1 on  ·  6 turrets  ·  All turrets", VehicleFind.CountLine("Machine gun turret", true, 1, 6, 6, "", true), "count line all turrets");
+
+        // v0.64.1 any vehicle in any slot
+        Eq(true, VehicleSlots.CanGo(VehKind.Ground, VehKind.Helicopter), "heli in a ground slot");
+        Eq(false, VehicleSlots.CanGo(VehKind.Ground, VehKind.Turret), "never a turret in a vehicle slot");
+        Eq(false, VehicleSlots.CanGo(VehKind.Turret, VehKind.Boat), "never a vehicle in a turret slot");
+        Eq(true, VehicleSlots.CanGo(VehKind.Turret, VehKind.Turret), "turret in another turret slot");
+        Eq("ALL TURRETS", VehicleSlots.ViewsFor(true)[1], "turret view name");
+        Eq("MADE FOR: ATTACK HELI", VehicleSlots.Tag("Attack helicopter"), "tag short");
+        Eq("MADE FOR: TANK", VehicleSlots.Tag("Tank"), "tag");
+        Eq("AA turret", VehicleSlots.Short("Anti-air turret"), "short turret");
+        Eq("an APC", VehicleSlots.A("APC"), "article keeps acronyms");
+        Eq("an attack helicopter", VehicleSlots.A("Attack helicopter"), "article an");
+        Eq("a tank", VehicleSlots.A("Tank"), "article a");
+        Eq(null, VehicleSlots.Note("Tank", VehKind.Ground, "Tank", VehKind.Ground), "own slot: no note");
+        Eq("Made for an attack helicopter. It spawns where maps place a tank. A helicopter there sits on the ground until a pilot takes it.",
+           VehicleSlots.Note("Tank", VehKind.Ground, "Attack helicopter", VehKind.Helicopter), "heli at a tank spawn");
+        Eq("Made for an APC. It spawns where maps place a tank.", VehicleSlots.Note("Tank", VehKind.Ground, "APC", VehKind.Ground), "same kind");
+        Eq(true, VehicleSlots.Note("Light vehicle", VehKind.Ground, "Small boat", VehKind.Boat).EndsWith("can't move."), "boat on land");
+        Eq(true, VehicleSlots.Note("Small boat", VehKind.Boat, "Tank", VehKind.Ground).EndsWith("may sink or get stuck."), "land on water");
+        Eq(true, VehicleSlots.Note("Anti-air turret", VehKind.Turret, "Machine gun turret", VehKind.Turret).EndsWith("Only the weapon differs."), "turret swap");
+        Eq("Attack helicopter (Common), Tank (Rare)", VehicleSlots.AlsoIn(new[] { new System.Collections.Generic.KeyValuePair<string, int>("Attack helicopter", 0), new System.Collections.Generic.KeyValuePair<string, int>("Tank", 2) }), "also in");
+        Eq("", VehicleSlots.AlsoIn(new System.Collections.Generic.KeyValuePair<string, int>[0]), "also in none");
+        Eq(true, VehicleSlots.SortKey(3, 3, 50) < VehicleSlots.SortKey(0, 3, 0), "own slot first");
+        Eq(true, VehicleSlots.SortKey(1, 3, 9) < VehicleSlots.SortKey(5, 3, 0), "then by slot");
+        Eq(true, VehicleSlots.SortKey(-1, 3, 0) > VehicleSlots.SortKey(13, 3, 0), "unknown last");
+
         Console.WriteLine("ArmyTests: " + (run - failed) + "/" + run + " passed");
         return failed;
     }
