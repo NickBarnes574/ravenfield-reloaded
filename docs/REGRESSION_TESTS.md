@@ -392,3 +392,7 @@ New releases add their own section here.
 
 - [ ] Spec Ops: untracked objective diamonds appear only while View is held (or Tab on keyboard), never with a name or distance; the tracked orange marker and its chevron stay as before.
 
+## v0.58.5 Plain full map
+
+- [ ] Spec Ops: LB wheel > Map shows only the map, no OBJECTIVES list and no lines/distance markers from the game's objective UI. With the tactical map setting off, the game's list returns over the map as before.
+
