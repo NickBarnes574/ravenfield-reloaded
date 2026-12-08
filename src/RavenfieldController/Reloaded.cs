@@ -291,7 +291,7 @@ namespace RavenfieldController
             defaultLabel = lbl.AddComponent<Text>();
             var any = ddRt.GetComponentInChildren<Text>(true);
             defaultLabel.font = any != null ? any.font : Resources.GetBuiltinResource<Font>("Arial.ttf");
-            defaultLabel.fontSize = 16; defaultLabel.fontStyle = FontStyle.Bold;
+            defaultLabel.fontSize = Tokens.TypeScale.SectionLabel; defaultLabel.fontStyle = FontStyle.Bold;
             defaultLabel.alignment = TextAnchor.MiddleCenter;
             defaultLabel.raycastTarget = false;
         }

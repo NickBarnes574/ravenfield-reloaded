@@ -24,3 +24,14 @@ v0.51.1, from Nick's v0.51.0 screenshots (8 Dec):
 | Current map in the picker | Not marked | Selected state (green, check) and focused first, for Match and a map list entry | Matches (6.1.1) |
 | List defaults card | Blank gray picture | The list's first installed map | Matches (6.2: no blank detail) |
 | List defaults row "In order" | Sat at the top | Vertically centered | Matches |
+
+## v0.52 frontend shell (Home, Play, Content) and the Kit page shell
+
+| Item | Before | v0.52.0 | Classification |
+|---|---|---|---|
+| Page inset (all Kit screens) | 64 | Tokens.Metrics.PageInset 52 | Matches (spec 5) |
+| Type sizes | 15-48 literals | Type scale only (Frontend.cs, Reloaded.cs at 0) | Matches |
+| Gaps | 4-40 px literals | CardGap 8 between cards, ColumnGap 24 between columns | Matches |
+| Quick Play tag, open section bar | Accent | Neutral | Intentional (Accent = focus and primary only) |
+| Wordmark RELOADED | Accent (old hex) | Accent token | Intentional (brand mark; Nick chose a plain-text wordmark) |
+| Card paddings, header heights | Literal offsets | Unchanged | Outstanding (low value; revisit with v0.61 integration) |

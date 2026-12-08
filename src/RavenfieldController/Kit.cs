@@ -49,6 +49,7 @@ namespace RavenfieldController
 
         internal void Create()
         {
+            // Page inset = Tokens.Metrics.PageInset (spec 5: 48-56 at 1080p).
             Root = Kit.MakeCanvas("RF " + GetType().Name, 20);
             Canvas = Root.GetComponent<Canvas>();
             var bg = Kit.Child("Backdrop", Root.transform);
@@ -57,7 +58,7 @@ namespace RavenfieldController
             if (!Modal)
             {
                 Header = (RectTransform)Kit.Child("Header", Root.transform).transform;
-                Kit.Fill(Header.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(64, -150), new Vector2(-64, -40));
+                Kit.Fill(Header.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Metrics.PageInset, -150), new Vector2(-Tokens.Metrics.PageInset, -40));
                 TitleText = Kit.Txt(Kit.Place(Kit.Child("Title", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(0, -64), new Vector2(0, 0)),
                     "", Tokens.TypeScale.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft);
                 SubText = Kit.Txt(Kit.Place(Kit.Child("Subtitle", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(2, -104), new Vector2(0, -70)),
@@ -69,26 +70,26 @@ namespace RavenfieldController
                 hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
                 TabRow = (RectTransform)tabs.transform;
                 Body = (RectTransform)Kit.Child("Body", Root.transform).transform;
-                Kit.Fill(Body.gameObject, Vector2.zero, Vector2.one, new Vector2(64, HasFooter ? 132 : 48), new Vector2(-64, -168));
+                Kit.Fill(Body.gameObject, Vector2.zero, Vector2.one, new Vector2(Tokens.Metrics.PageInset, HasFooter ? 132 : 48), new Vector2(-Tokens.Metrics.PageInset, -168));
             }
             else
             {
                 Body = (RectTransform)Kit.Child("Body", Root.transform).transform;
-                Kit.Fill(Body.gameObject, Vector2.zero, Vector2.one, new Vector2(64, HasFooter ? 132 : 48), new Vector2(-64, -48));
+                Kit.Fill(Body.gameObject, Vector2.zero, Vector2.one, new Vector2(Tokens.Metrics.PageInset, HasFooter ? 132 : 48), new Vector2(-Tokens.Metrics.PageInset, -48));
             }
             if (HasFooter)
             {
                 var line = Kit.Child("Footer Line", Root.transform);
-                Kit.Fill(line, new Vector2(0, 0), new Vector2(1, 0), new Vector2(64, 114), new Vector2(-64, 116));
+                Kit.Fill(line, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Tokens.Metrics.PageInset, 114), new Vector2(-Tokens.Metrics.PageInset, 116));
                 Kit.Img(line, Theme.Divider, false);
                 var pr = Kit.Child("Prompts", Root.transform);
-                Kit.Fill(pr, new Vector2(0, 0), new Vector2(1, 0), new Vector2(64, 36), new Vector2(-760, 84));
+                Kit.Fill(pr, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Tokens.Metrics.PageInset, 36), new Vector2(-760, 84));
                 var phl = pr.AddComponent<HorizontalLayoutGroup>();
                 phl.childAlignment = TextAnchor.MiddleLeft; phl.spacing = 26; phl.childControlWidth = true; phl.childControlHeight = true;
                 phl.childForceExpandWidth = false; phl.childForceExpandHeight = false;
                 PromptRow = (RectTransform)pr.transform;
                 var ar = Kit.Child("Actions", Root.transform);
-                Kit.Fill(ar, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-740, 30), new Vector2(-64, 94));
+                Kit.Fill(ar, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-740, 30), new Vector2(-Tokens.Metrics.PageInset, 94));
                 var ahl = ar.AddComponent<HorizontalLayoutGroup>();
                 ahl.childAlignment = TextAnchor.MiddleRight; ahl.spacing = 14; ahl.childControlWidth = true; ahl.childControlHeight = true;
                 ahl.childForceExpandWidth = false; ahl.childForceExpandHeight = true;
