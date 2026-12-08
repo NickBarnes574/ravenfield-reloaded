@@ -66,7 +66,7 @@ namespace RavenfieldController
             emptyPanel.SetActive(false);
         }
 
-        static Text ToolControl(RectTransform row, string name, string glyph, float width, Action click)
+        internal static Text ToolControl(RectTransform row, string name, string glyph, float width, Action click)
         {
             var go = Kit.Child(name, row);
             var le = go.AddComponent<LayoutElement>(); le.preferredWidth = width; le.minWidth = width;
@@ -81,7 +81,7 @@ namespace RavenfieldController
             return t;
         }
 
-        static string Dim(string s) => Theme.Rich(Tokens.Colors.TextSecondary) + s + "</color>";
+        internal static string Dim(string s) => Theme.Rich(Tokens.Colors.TextSecondary) + s + "</color>";
 
         public void Load()
         {
@@ -247,7 +247,33 @@ namespace RavenfieldController
             RenameBox.Show("Search maps", Search, s => { Search = (s ?? "").Trim(); Fire(); }, 30, s => { Search = s ?? ""; Fire(); });
         }
 
-        public void OpenFilters() { MapFilterPanel.Show(this); }
+        public void OpenFilters()
+        {
+            FilterPanel.Show(FilterDefs, () => { SaveFilter(); Fire(); }, ClearAll, () => MapQuery.CountLine(Cards.Count, Math.Max(Cards.Count, inCategory)), "Maps whose metadata doesn't say stay under Any.");
+        }
+
+        static SettingDef Header(string t) => new SettingDef { Label = t, Header = true };
+
+        List<SettingDef> FilterDefs()
+        {
+            var f = Filter;
+            var sorts = (MapSort[])Enum.GetValues(typeof(MapSort));
+            var sources = MapQuery.SourceChoices(ModTitles());
+            var biomes = new[] { "" }.Concat(MapQuery.Biomes).ToArray();
+            var terrains = new[] { "" }.Concat(MapQuery.Terrains).ToArray();
+            return new List<SettingDef>
+            {
+                Header("SORT"),
+                new SettingDef { Label = "Sort by", Value = () => MapQuery.SortName(f.Sort), Change = x => { int i = Array.IndexOf(sorts, f.Sort); f.Sort = sorts[((i + x) % sorts.Length + sorts.Length) % sorts.Length]; }, Reset = () => f.Sort = MapSort.Default, IsOverridden = () => f.Sort != MapSort.Default },
+                Header("FILTERS"),
+                new SettingDef { Label = "Source", Value = () => MapQuery.SourceName(f.Source), Change = x => f.Source = MapQuery.Step(sources, f.Source, x), Reset = () => f.Source = "", IsOverridden = () => f.Source != "" },
+                new SettingDef { Label = "Vehicles", Value = () => MapQuery.VehiclesName(f.Vehicles), Change = x => f.Vehicles = MapQuery.Step(MapQuery.VehicleChoices, f.Vehicles, x), Reset = () => f.Vehicles = "", IsOverridden = () => f.Vehicles != "" },
+                new SettingDef { Label = "Biome", Value = () => MapQuery.AnyOr(f.Biome), Change = x => f.Biome = MapQuery.Step(biomes, f.Biome, x), Reset = () => f.Biome = "", IsOverridden = () => f.Biome != "" },
+                new SettingDef { Label = "Terrain", Value = () => MapQuery.AnyOr(f.Terrain), Change = x => f.Terrain = MapQuery.Step(terrains, f.Terrain, x), Reset = () => f.Terrain = "", IsOverridden = () => f.Terrain != "" },
+                new SettingDef { Label = "Size", Value = () => MapQuery.SizeName(f.Size), Change = x => f.Size = MapQuery.Step(MapQuery.SizeChoices, f.Size, x), Reset = () => f.Size = "", IsOverridden = () => f.Size != "" },
+                new SettingDef { Label = "Game mode", Value = () => MapQuery.ModeName(f.Mode), Change = x => f.Mode = MapQuery.Step(MapQuery.ModeChoices, f.Mode, x), Reset = () => f.Mode = "", IsOverridden = () => f.Mode != "" },
+            };
+        }
 
         public void ClearAll()
         {
@@ -296,15 +322,17 @@ namespace RavenfieldController
         }
     }
 
-    // SORT & FILTER (v0.63.1, board Discover 3): a side panel over the map screen with settings rows. The grid
-    // behind updates live. X resets a row, View clears everything, Y / B close. Rows use the A-to-edit mode.
-    internal class MapFilterPanel : KitScreen
+    // SORT & FILTER (v0.63.1, board Discover 3; shared by maps and mutators since v0.63.2): a side panel over the
+    // screen with settings rows. What behind updates live. X resets a row, View clears everything, Y / B close.
+    internal class FilterPanel : KitScreen
     {
-        public static readonly MapFilterPanel Instance = new MapFilterPanel();
+        public static readonly FilterPanel Instance = new FilterPanel();
         protected override bool Modal => true;
-        MapGrid grid;
+        Func<List<SettingDef>> defs;
+        Action changed, clearAll;
+        Func<string> countText;
         SettingsPanel panel;
-        Text count;
+        Text count, note;
         const float PanelW = 640f;   // board Discover 3: 330 px at 1280 -> ~500 at 1920, widened for the value column
 
         protected override void Build()
@@ -318,44 +346,23 @@ namespace RavenfieldController
             Kit.Fill(rows, Vector2.zero, Vector2.one, new Vector2(12, 60), new Vector2(-12, -70));
             panel = new SettingsPanel(rows.transform);
             Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            panel.Changed = () => { MapGrid.SaveFilter(); grid.Fire(); UpdateCount(); };
-            Kit.Label(p.transform, "Maps whose metadata doesn't say stay under Any.", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(24, 16), new Vector2(-24, 50));
+            panel.Changed = () => { changed?.Invoke(); UpdateCount(); };
+            note = Kit.Label(p.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(24, 16), new Vector2(-24, 50));
         }
 
-        public static void Show(MapGrid g)
+        // defs: the rows (built fresh after Clear all); changed: save + rebuild what's behind; count: "6 of 118 maps".
+        public static void Show(Func<List<SettingDef>> defs, Action changed, Action clearAll, Func<string> count, string note = null)
         {
             var s = Instance;
-            s.grid = g;
+            s.defs = defs; s.changed = changed; s.clearAll = clearAll; s.countText = count;
             s.Open();
-            s.panel.Set(s.Defs());
+            s.note.text = note ?? "";
+            s.panel.Set(defs());
             s.panel.Rows.Focus(1);
             s.UpdateCount();
         }
 
-        void UpdateCount() { count.text = MapQuery.CountLine(grid.Cards.Count, Math.Max(grid.Cards.Count, grid.InCategoryCount)); }
-
-        static SettingDef Header(string t) => new SettingDef { Label = t, Header = true };
-
-        List<SettingDef> Defs()
-        {
-            var f = MapGrid.Filter;
-            var sorts = (MapSort[])Enum.GetValues(typeof(MapSort));
-            var sources = MapQuery.SourceChoices(grid.ModTitles());
-            var biomes = new[] { "" }.Concat(MapQuery.Biomes).ToArray();
-            var terrains = new[] { "" }.Concat(MapQuery.Terrains).ToArray();
-            return new List<SettingDef>
-            {
-                Header("SORT"),
-                new SettingDef { Label = "Sort by", Value = () => MapQuery.SortName(f.Sort), Change = x => { int i = Array.IndexOf(sorts, f.Sort); f.Sort = sorts[((i + x) % sorts.Length + sorts.Length) % sorts.Length]; }, Reset = () => f.Sort = MapSort.Default, IsOverridden = () => f.Sort != MapSort.Default },
-                Header("FILTERS"),
-                new SettingDef { Label = "Source", Value = () => MapQuery.SourceName(f.Source), Change = x => f.Source = MapQuery.Step(sources, f.Source, x), Reset = () => f.Source = "", IsOverridden = () => f.Source != "" },
-                new SettingDef { Label = "Vehicles", Value = () => MapQuery.VehiclesName(f.Vehicles), Change = x => f.Vehicles = MapQuery.Step(MapQuery.VehicleChoices, f.Vehicles, x), Reset = () => f.Vehicles = "", IsOverridden = () => f.Vehicles != "" },
-                new SettingDef { Label = "Biome", Value = () => MapQuery.AnyOr(f.Biome), Change = x => f.Biome = MapQuery.Step(biomes, f.Biome, x), Reset = () => f.Biome = "", IsOverridden = () => f.Biome != "" },
-                new SettingDef { Label = "Terrain", Value = () => MapQuery.AnyOr(f.Terrain), Change = x => f.Terrain = MapQuery.Step(terrains, f.Terrain, x), Reset = () => f.Terrain = "", IsOverridden = () => f.Terrain != "" },
-                new SettingDef { Label = "Size", Value = () => MapQuery.SizeName(f.Size), Change = x => f.Size = MapQuery.Step(MapQuery.SizeChoices, f.Size, x), Reset = () => f.Size = "", IsOverridden = () => f.Size != "" },
-                new SettingDef { Label = "Game mode", Value = () => MapQuery.ModeName(f.Mode), Change = x => f.Mode = MapQuery.Step(MapQuery.ModeChoices, f.Mode, x), Reset = () => f.Mode = "", IsOverridden = () => f.Mode != "" },
-            };
-        }
+        void UpdateCount() { count.text = countText != null ? countText() : ""; }
 
         public override bool OnDirection(Vector2 d) => panel.Direction(MenuNav.CurrentFocus, d);
         public override bool OnPrimary() { Close(); return true; }
@@ -364,7 +371,7 @@ namespace RavenfieldController
         {
             if (pad.Pressed(Btn.Y)) { Close(); return true; }
             if (pad.Pressed(Btn.X) && panel.DefOf(focus) != null) { panel.Reset(focus); return true; }
-            if (pad.Pressed(Btn.Back)) { grid.ClearAll(); panel.Set(Defs()); panel.Refresh(); UpdateCount(); return true; }
+            if (pad.Pressed(Btn.Back)) { clearAll?.Invoke(); panel.Set(defs()); panel.Refresh(); UpdateCount(); return true; }
             return false;
         }
 

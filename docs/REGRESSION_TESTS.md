@@ -595,3 +595,10 @@ Death (Hud > DeathCard on):
 - [ ] Nothing matches: empty panel says what hides the maps with Y / View / X prompts; View clears.
 - [ ] Sort and filters survive a restart; the search starts empty each time a map screen opens.
 - [ ] Library: A Play now, View menu still has Set up / Add to list; map browser: View = Random. Mouse + keyboard (Delete = search, F = filters) work.
+
+## v0.63.2 Search for presets, mutators and skins (boards Find 1-3)
+
+- [ ] ARMIES: A on the preset card (or Content > Saved configs) opens GAME CONFIGURATION PRESETS: Vanilla on top, one row per preset with saved date / "your file" / "From mod", the one in use marked.
+- [ ] Presets: X search, Y sort (Newest first / Name A–Z), A applies and returns to ARMIES with the teams updated; View: Apply, Rename (your files), Delete (asks first, Cancel first); Save button opens the game's save page and comes back to ARMIES.
+- [ ] Mutators: X search (name, description, mod), Y Sort & filter (Sort, Source, State, Settings; rows need A); count line "MUTATORS · 3 of 37 · ... · 1 on"; View opens a mutator's settings (X no longer does); filters remembered after restart, search empty on each visit.
+- [ ] Team editor IDENTITY: X searches skins, LT / RT (Q / E) switch ALL / OFFICIAL / MODS; cards show the mod; "Rendering preview" until the picture appears; Y still switches team.

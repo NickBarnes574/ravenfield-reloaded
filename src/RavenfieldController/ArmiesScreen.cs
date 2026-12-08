@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using BepInEx.Configuration;
 using Ravenfield.Configuration;
 using UnityEngine;
 using UnityEngine.UI;
@@ -24,7 +25,16 @@ namespace RavenfieldController
         readonly Text[] teamName = new Text[2], teamSub = new Text[2];
         readonly Image[] teamSwatch = new Image[2];
         KitList rows;
-        List<MutatorEntryData> mutators = new List<MutatorEntryData>();
+        List<MutatorEntryData> mutators = new List<MutatorEntryData>();   // the ones shown (search / filters applied)
+        List<MutatorEntryData> allMutators = new List<MutatorEntryData>();
+        Text searchLabel, filterLabel;
+        string search = "";
+        bool refocus;
+        static ConfigEntry<string> savedFilter;
+        static MutFilter filter;
+        static MutFilter Filter { get { if (filter == null) filter = MutFilter.Read(savedFilter != null ? savedFilter.Value : ""); return filter; } }
+        public static void Bind(ConfigFile c) { savedFilter = c.Bind("Game", "MutatorFilters", "", "Mutator sort and filters on the ARMIES tab (Y)."); }
+        public static bool OpenPresetsOnShow;   // Content > Saved configs: open the preset screen over this tab
         MutatorEntryData shown;
 
         protected override void Build()
@@ -54,7 +64,7 @@ namespace RavenfieldController
                 teamSub[t] = Kit.Label(c.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(28, 6), new Vector2(-24, -4));
                 teamCards[t] = c;
             }
-            var note = Kit.Label(leftCol.transform, "A on a team edits its name, color, skin, weapons and vehicles.\nSave a whole setup as a preset with View.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft,
+            var note = Kit.Label(leftCol.transform, "A on a team edits its name, color, skin, weapons and vehicles.\nA on the preset card lists, applies, renames and saves presets.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -590), new Vector2(0, -510));
             note.lineSpacing = 1.3f;
             detailName = Kit.Label(leftCol.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 180), new Vector2(0, 220));
@@ -63,9 +73,16 @@ namespace RavenfieldController
 
             var rightCol = Kit.Child("Mutators", Body);
             Kit.Fill(rightCol, new Vector2(0, 0), new Vector2(1, 1), new Vector2(660, 0), Vector2.zero);
-            mutCount = Kit.Label(rightCol.transform, "MUTATORS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            // v0.63.2 (board Find 2): X search and Y sort & filter, as in the map browsers.
+            var bar = Kit.Child("Toolbar", rightCol.transform);
+            Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48), Vector2.zero);
+            var bhl = bar.AddComponent<HorizontalLayoutGroup>(); bhl.spacing = Tokens.Space.S; bhl.childControlWidth = true; bhl.childControlHeight = true; bhl.childForceExpandWidth = false; bhl.childForceExpandHeight = true; bhl.childAlignment = TextAnchor.MiddleLeft;
+            searchLabel = MapGrid.ToolControl((RectTransform)bar.transform, "RF Mutator Search", "X", 340, OpenSearch);
+            filterLabel = MapGrid.ToolControl((RectTransform)bar.transform, "RF Mutator Filters", "Y", 440, OpenFilters);
+            mutCount = Kit.Label(rightCol.transform, "MUTATORS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -88), new Vector2(0, -56));
+            mutCount.supportRichText = true;
             rows = new KitList(rightCol.transform, "Rows", 6, CreateRow, BindRow);
-            Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
+            Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -96));
 
             Kit.Button(ActionRow, "SAVE AS PRESET", Kit.Style.Secondary, SavePreset, 260);
             Kit.Button(ActionRow, "START MATCH", Kit.Style.Primary, () => OnPrimary(), 280);
@@ -75,11 +92,66 @@ namespace RavenfieldController
         {
             SubText.text = "Who fights, with what, and the rules that change the game.";
             MatchScreen.BuildHubTabs(TabRow, this);
-            mutators = (ModManager.instance != null && ModManager.instance.loadedMutators != null ? ModManager.instance.loadedMutators : new List<MutatorEntryData>())
+            allMutators = (ModManager.instance != null && ModManager.instance.loadedMutators != null ? ModManager.instance.loadedMutators : new List<MutatorEntryData>())
                 .Where(m => m != null && m.isVisible).OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => m.name).ToList();
-            rows.SetCount(mutators.Count);
+            search = "";   // the search starts empty each time; sort and filters are kept
+            ApplyFind();
             RefreshLeft();
             MenuNav.RequestFocus(presetCard);
+            if (OpenPresetsOnShow) { OpenPresetsOnShow = false; PickPreset(); }
+        }
+
+        // ---------- mutator search and filters (v0.63.2) ----------
+        void ApplyFind()
+        {
+            var act = Active;
+            var facts = allMutators.Select((m, i) => new KeyValuePair<MutRow, MutatorEntryData>(new MutRow
+            {
+                Name = m.name ?? "", Desc = m.description ?? "", Official = m.IsOfficial(), Mod = m.IsOfficial() ? "" : (m.GetModTitle() ?? ""),
+                On = act.Contains(m), HasSettings = m.configuration != null && m.configuration.HasAnyFields(), Order = i,
+            }, m)).ToList();
+            var map = facts.ToDictionary(kv => kv.Key, kv => kv.Value);
+            mutators = MutFind.Apply(map.Keys, search, Filter).Select(r => map[r]).ToList();
+            rows.SetCount(mutators.Count);
+            UpdateFindLabels();
+            if (Kit.Top != this) refocus = true;
+        }
+
+        void UpdateFindLabels()
+        {
+            searchLabel.text = search.Length == 0 ? MapGrid.Dim("Search mutators") : "Search: " + search;
+            int n = Filter.Count;
+            filterLabel.text = MapGrid.Dim("Sort") + "  <b>" + MutFind.SortName(Filter.Sort) + "</b>  " + MapGrid.Dim("·  Filters") + (n > 0 ? "  <b>" + n + "</b>" : "");
+            string active = MutFind.ActiveLine(search, Filter);
+            mutCount.text = MutFind.CountLine(mutators.Count, allMutators.Count, Active.Count, active.Length > 0 ? Theme.Rich(Tokens.Colors.TextPrimary) + active + "</color>" : "");
+            if (mutators.Count == 0 && allMutators.Count > 0) mutCount.text += "  ·  nothing matches: X search, Y filters";
+        }
+
+        void OpenSearch() { RenameBox.Show("Search mutators", search, s => { search = (s ?? "").Trim(); ApplyFind(); }, 30, s => { search = s ?? ""; ApplyFind(); }); }
+
+        static SettingDef Header(string t) => new SettingDef { Label = t, Header = true };
+
+        void OpenFilters()
+        {
+            FilterPanel.Show(FilterDefs, () => { if (savedFilter != null) savedFilter.Value = Filter.Write(); ApplyFind(); },
+                () => { search = ""; filter = new MutFilter(); if (savedFilter != null) savedFilter.Value = ""; Toast.Show("Search and filters cleared"); ApplyFind(); },
+                () => mutators.Count == allMutators.Count ? allMutators.Count + " mutators" : mutators.Count + " of " + allMutators.Count + " mutators");
+        }
+
+        List<SettingDef> FilterDefs()
+        {
+            var f = Filter;
+            var sorts = (MutSort[])Enum.GetValues(typeof(MutSort));
+            var sources = FindText.WithMods(allMutators.Where(m => !m.IsOfficial()).Select(m => m.GetModTitle()));
+            return new List<SettingDef>
+            {
+                Header("SORT"),
+                new SettingDef { Label = "Sort by", Value = () => MutFind.SortName(f.Sort), Change = x => { int i = Array.IndexOf(sorts, f.Sort); f.Sort = sorts[((i + x) % sorts.Length + sorts.Length) % sorts.Length]; }, Reset = () => f.Sort = MutSort.Default, IsOverridden = () => f.Sort != MutSort.Default },
+                Header("FILTERS"),
+                new SettingDef { Label = "Source", Value = () => MutFind.SourceName(f.Source), Change = x => f.Source = FindText.Step(sources, f.Source, x), Reset = () => f.Source = "", IsOverridden = () => f.Source != "" },
+                new SettingDef { Label = "State", Value = () => MutFind.StateName(f.State), Change = x => f.State = FindText.Step(MutFind.States, f.State, x), Reset = () => f.State = "", IsOverridden = () => f.State != "" },
+                new SettingDef { Label = "Settings", Value = () => MutFind.SettingsName(f.Settings), Change = x => f.Settings = FindText.Step(MutFind.SettingsChoices, f.Settings, x), Reset = () => f.Settings = "", IsOverridden = () => f.Settings != "" },
+            };
         }
 
         static HashSet<MutatorEntryData> Active => GameManager.instance.gameInfo.activeMutators;
@@ -88,7 +160,7 @@ namespace RavenfieldController
         {
             var label = MatchScreen.PresetLabel();
             presetName.text = string.IsNullOrEmpty(label) || label == "DEFAULT" ? "Vanilla" : label;
-            presetSub.text = label != null && label.Contains("MODIFIED") ? "Changed since loading  ·  A to pick another" : "A to pick a preset  ·  View to save one";
+            presetSub.text = label != null && label.Contains("MODIFIED") ? "Changed since loading  ·  A to pick another" : "A for presets: apply, rename, save";
             for (int t = 0; t < 2; t++)
             {
                 var info = GameManager.instance.gameInfo.team[t];
@@ -98,8 +170,7 @@ namespace RavenfieldController
                 try { w = info.availableWeapons.All().Count(); v = info.AllVehicles().Count() + info.AllTurrets().Count(); } catch { }
                 teamSub[t].text = w + " weapons  ·  " + v + " vehicles and turrets  ·  A to edit";
             }
-            int n = Active.Count;
-            mutCount.text = "MUTATORS  ·  " + (n == 0 ? "none on" : n + " on");
+            UpdateFindLabels();
         }
 
         GameObject CreateRow(RectTransform parent)
@@ -136,7 +207,7 @@ namespace RavenfieldController
         void Toggle(MutatorEntryData m)
         {
             if (Active.Contains(m)) Active.Remove(m); else Active.Add(m);
-            rows.Refresh(); RefreshLeft();
+            rows.Refresh(); RefreshLeft();   // the row stays even if an On/Off filter no longer matches it (it would jump away)
         }
 
         void Configure(MutatorEntryData m)
@@ -146,20 +217,20 @@ namespace RavenfieldController
             MutatorSettings.Show(m, () => rows.Refresh());
         }
 
+        // v0.63.2 (board Find 1): the preset screen instead of a pop-up list.
         void PickPreset()
         {
-            var items = MatchScreen.PresetNames().Where(n => n != "DEFAULT (MODIFIED)")
-                .Select(n => new KeyValuePair<string, Action>(n == "DEFAULT" ? "Vanilla (official teams, no mutators)" : n, () => { MatchScreen.ApplyPreset(n, true); RefreshLeft(); rows.Refresh(); MenuNav.RequestFocus(presetCard); })).ToList();
-            items.Add(new KeyValuePair<string, Action>("Save the current setup as a preset", SavePreset));
-            ActionMenu.Show("Game configuration preset", items);
+            ConfigPresets.Show(() => { ApplyFind(); RefreshLeft(); MenuNav.RequestFocus(presetCard); });
         }
 
+        void SavePreset() => SaveCurrent();
+
         // Saving uses the game's own save page; the hub comes back on this tab afterwards.
-        void SavePreset()
+        internal static void SaveCurrent()
         {
             var ia = InstantActionConfigMenu.instance;
             if (ia == null) return;
-            MatchScreen.ReopenTab = this;
+            MatchScreen.ReopenTab = Instance;
             Kit.CloseAll();
             ia.SaveGameConfig();
         }
@@ -175,14 +246,18 @@ namespace RavenfieldController
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
+            // v0.63.2: X search and Y sort & filter; mutator settings are View only.
+            if (pad.Pressed(Btn.X)) { OpenSearch(); return true; }
+            if (pad.Pressed(Btn.Y)) { OpenFilters(); return true; }
             int i = rows.IndexOf(focus);
-            if (i >= 0 && (pad.Pressed(Btn.X) || pad.Pressed(Btn.Back))) Configure(mutators[i]);
+            if (i >= 0 && pad.Pressed(Btn.Back)) Configure(mutators[i]);
             else if (pad.Pressed(Btn.Back)) PickPreset();
             return false;
         }
 
         public override void Tick()
         {
+            if (refocus && Kit.Top == this) { refocus = false; MenuNav.RequestFocus(rows.Count > 0 ? rows.Row(0) : presetCard); }
             int i = rows.IndexOf(MenuNav.CurrentFocus);
             var m = i >= 0 ? mutators[i] : null;
             if (m == shown) return;
@@ -197,11 +272,13 @@ namespace RavenfieldController
             if (i >= 0)
             {
                 p.Add(new KeyValuePair<string, string>("A", Active.Contains(mutators[i]) ? "Turn off" : "Turn on"));
-                if (mutators[i].configuration != null && mutators[i].configuration.HasAnyFields()) p.Add(new KeyValuePair<string, string>("X", "Settings"));
+                if (mutators[i].configuration != null && mutators[i].configuration.HasAnyFields()) p.Add(new KeyValuePair<string, string>("View", "Settings"));
             }
             else if (focus == presetCard) { p.Add(new KeyValuePair<string, string>("A", "Pick preset")); p.Add(new KeyValuePair<string, string>("View", "Presets")); }
             else if (focus == teamCards[0] || focus == teamCards[1]) p.Add(new KeyValuePair<string, string>("A", "Edit team"));
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
+            p.Add(new KeyValuePair<string, string>("X", "Search"));
+            p.Add(new KeyValuePair<string, string>("Y", "Sort & filter"));
             p.Add(new KeyValuePair<string, string>("Start", "Start match"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));

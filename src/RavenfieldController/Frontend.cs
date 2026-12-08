@@ -543,7 +543,7 @@ namespace RavenfieldController
             var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = Tokens.Metrics.CardGap; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
             libraryItem = Section(nav.transform, "MAP LIBRARY", true, () => { var f = grid.Find(grid.Cards.Values.FirstOrDefault()); if (f != null) MenuNav.RequestFocus(f); });
             Section(nav.transform, "MODS", false, () => Frontend.Go(6));
-            Section(nav.transform, "SAVED CONFIGS", false, () => Frontend.OpenHub(ArmiesScreen.Instance));
+            Section(nav.transform, "SAVED CONFIGS", false, () => { ArmiesScreen.OpenPresetsOnShow = true; Frontend.OpenHub(ArmiesScreen.Instance); });
             Section(nav.transform, "MAP LISTS", false, () => Frontend.OpenHub(MapListsScreen.Instance));
             Section(nav.transform, "MAP EDITOR", false, Frontend.MapEditor);
             Section(nav.transform, "WORKSHOP  ↗", false, Frontend.Workshop);

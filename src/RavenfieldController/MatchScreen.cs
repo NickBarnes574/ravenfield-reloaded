@@ -51,6 +51,7 @@ namespace RavenfieldController
             favorites = c.Bind("Game", "FavoriteMaps", "", "Favorite maps (scene names separated by |). Toggle with R3 or right-click in the map browser.");
             recent = c.Bind("Game", "RecentMaps", "", "Recently played maps, newest first.");
             MapGrid.Bind(c);
+            ArmiesScreen.Bind(c);
         }
 
         public static bool Enabled => modern.Value && Skin.RebuiltScreens;
