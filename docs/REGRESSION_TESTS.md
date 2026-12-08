@@ -583,3 +583,15 @@ Death (Hud > DeathCard on):
 - [ ] Rows that open a picker (`value ›`) still open with A; LOCKED rows still explain why on A.
 - [ ] Keyboard: arrow keys still change values directly; mouse click / right-click still step values.
 - [ ] The game's own Options sliders work as before.
+
+## v0.63.1 Map discovery (boards Discover 1-4)
+
+- [ ] Content > Map library and every map browser (MATCH map, map list Add maps, AAR Change map): toolbar with X Search and Y Sort & filter above the grid; both clickable.
+- [ ] X: on-screen keyboard; the grid filters as you type (name, mod title, biome and terrain words); Done keeps it, the toolbar shows it; focus returns to the first map.
+- [ ] Y: SORT & FILTER panel on the right, grid dimmed but live behind it; rows need A to edit; X resets a row; View clears search + filters; B / Y close.
+- [ ] Count line "N of M maps" names the active search / filters; maps with unknown metadata appear only under Any.
+- [ ] Cards: metadata line (biome · terrain · bots, unknown left out) + GND / AIR / SEA tags.
+- [ ] Missing pictures: mod icon with a "Mod icon" caption, else initials + "No preview"; same in the details pane.
+- [ ] Nothing matches: empty panel says what hides the maps with Y / View / X prompts; View clears.
+- [ ] Sort and filters survive a restart; the search starts empty each time a map screen opens.
+- [ ] Library: A Play now, View menu still has Set up / Add to list; map browser: View = Random. Mouse + keyboard (Delete = search, F = filters) work.

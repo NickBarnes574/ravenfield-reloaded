@@ -93,7 +93,7 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | L06 | Single match end actions | Proposal | Partial | v0.60 | v0.60.0 built: Play again / Retry / Retry mission (game's RestartLevel, same settings) and End game, one transition per match (untested); Change map and Edit settings: v0.62.4 built (map grid over the report, same GameModeParameters via the restart path; Edit returns to MATCH with the map) (untested) |
 | L07 | Startup and content loading screen | Proposal, Nick 8 Dec | Partial | v0.61 | Splash since v0.21; v0.61.0 built: dark Reloaded startup screen over the game's content loading (real bytes/files, loader status, problems list with Continue, version line), boards Startup 1-5 (untested). Next: details panel (View/Tab + setting), random splash from Images/Splash/, content reload from the Mods page; later the match curtain onto the shared component |
 | L08 | Stats history across sessions | Plan | Not started | Backlog |  |
-| F01 | Shared search, sort, filters, metadata, thumbnail fallbacks | Proposal | Partial | v0.62 | MapGrid has categories and lazy thumbnails |
+| F01 | Shared search, sort, filters, metadata, thumbnail fallbacks | Proposal | Built (maps) | v0.63 | v0.63.1: maps (library + browser); saved configs / team pickers next |
 | F02 | Team and vehicle previews | Proposal | Partial | v0.63 | Team editor has thumbnails |
 | F03 | Vehicles across slot types | Overview | Not started | v0.63 |  |
 | F04 | Team files saved and loaded in the editor | Overview | Not started | v0.63 |  |
