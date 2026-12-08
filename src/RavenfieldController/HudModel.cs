@@ -86,4 +86,87 @@ namespace RavenfieldController
 
         static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;
     }
+    // Objectives bar (v0.54.3, top center) and capture progress, as facts read off the game (Hud.ReadBar).
+    internal class BarFacts
+    {
+        public const int MaxFlags = 16;
+        public bool Bar;                                 // the mode's score is ours to show (Battle, Point Match)
+        public int PlayerTeam;
+        public int[] Score = { -1, -1 };                 // tickets or points per team, -1 = none
+        public int[] Reserve = { -1, -1 };               // Battle: armies (battalions) left, -1 = none
+        public int MaxReserve = 3;
+        public int Flags;                                // capture points, in letter order
+        public string[] Letter = new string[MaxFlags];
+        public int[] Owner = new int[MaxFlags];
+        public bool[] Contested = new bool[MaxFlags];
+        public int Here = -1;                            // index of the flag the player stands in, -1 = none
+        // The point the player stands in (CapturePoint fields).
+        public bool InPoint, CanCapture = true, PointContested;
+        public string PointLetter, PointName;
+        public int PointOwner = -1, Pending = -1, Dominant = -1;
+        public float Control;
+    }
+
+    internal enum CaptureState { None, Idle, Capturing, Neutralizing, Holding, Contested, Losing, Locked }
+
+    internal static class BarModel
+    {
+        // What the player's presence in a point is doing, from the player's side (CapturePoint.UpdateOwner rules).
+        public static CaptureState Capture(BarFacts f)
+        {
+            if (!f.InPoint) return CaptureState.None;
+            if (!f.CanCapture) return CaptureState.Locked;
+            int p = f.PlayerTeam;
+            if (f.Dominant == p)
+            {
+                if (f.Pending != p) return CaptureState.Neutralizing;
+                return f.PointOwner == p && f.Control >= 1f ? CaptureState.Holding : CaptureState.Capturing;
+            }
+            if (f.Dominant < 0)
+            {
+                if (f.PointContested) return CaptureState.Contested;
+                return f.PointOwner == p ? CaptureState.Holding : CaptureState.Idle;
+            }
+            return CaptureState.Losing;
+        }
+
+        // "CAPTURING C  ·  Farm"; the name alone when the point has no letter.
+        public static string CaptureLabel(BarFacts f)
+        {
+            var st = Capture(f);
+            if (st == CaptureState.None) return null;
+            string verb = st == CaptureState.Capturing ? "CAPTURING" : st == CaptureState.Neutralizing ? "NEUTRALIZING"
+                : st == CaptureState.Holding ? "HOLDING" : st == CaptureState.Contested ? "CONTESTED"
+                : st == CaptureState.Losing ? "LOSING" : st == CaptureState.Locked ? "LOCKED" : null;
+            string id = string.IsNullOrEmpty(f.PointLetter) ? "" : f.PointLetter;
+            string name = SpawnModel.TitleCase(f.PointName ?? "");
+            string head = verb == null ? id : (id.Length > 0 ? verb + " " + id : verb);
+            if (name.Length == 0) return head;
+            return head.Length == 0 ? name : head + "  ·  " + name;
+        }
+
+        // Warning tone for the states that need the player's attention (spec: static Warning for contested).
+        public static bool CaptureWarn(BarFacts f)
+        {
+            var st = Capture(f);
+            return st == CaptureState.Contested || st == CaptureState.Losing;
+        }
+
+        public static float CaptureFraction(BarFacts f) => f.Control < 0f ? 0f : f.Control > 1f ? 1f : f.Control;
+
+        public static string ScoreText(BarFacts f, int team) => f.Score[team] < 0 ? "" : f.Score[team].ToString();
+
+        // Battle armies left as pips, filled ones on the outside of the bar: left "●●○", right "○●●".
+        public static string ReserveText(BarFacts f, int team)
+        {
+            int n = f.Reserve[team];
+            if (n < 0 || f.MaxReserve <= 0) return "";
+            if (n > f.MaxReserve) n = f.MaxReserve;
+            string on = new string('●', n), off = new string('○', f.MaxReserve - n);
+            return team == 0 ? on + off : off + on;
+        }
+
+        // The bar is worth showing: a score or at least one flag.
+        public static bool BarShown(BarFacts f) => f.Bar && (f.Flags > 0 || f.Score[0] >= 0 || f.Score[1] >= 0);
+    }
 }

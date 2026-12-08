@@ -11,7 +11,11 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Health number Heading (30), magazine Display (44) | Intentional | Spec "HUD critical number 36-44" applied to ammo; health keeps the wireframe hierarchy. |
 | Panel sizes 400x76 / 400x168, margin 32 | Technically necessary | No HUD size tokens yet; HUD scale/safe area come in v0.55. |
 | Squad members as weapon icon + health (wireframe colored dots) | Intentional | Keeps the game's information (weapon or vehicle, health); green/amber dots would read as selection/focus. |
-| Objectives bar, capture, score, interaction prompt, hitmarker | Outstanding | v0.54.2 (objectives/score/capture) and v0.54.3 (prompts, hitmarker). |
+| Player's current point ringed TextPrimary (wireframe Accent ring) | Intentional | Accent is focus/primary only; contested points get the static Warning ring as on the deploy map. |
+| Capture label TextPrimary, Warning for contested/losing; bar in the capturing team's color (wireframe amber) | Intentional | Same Accent rule; team color matches the game's own capture widget. |
+| Bar only in Battle and Point Match; other modes keep the game's banner | Technically necessary | Skirmish/Domination/Spec Ops/Haunted banners carry mode-specific information we don't read yet. |
+| Battle bleed arrow and Point Match "lead to win" bar not shown | Outstanding | Lost with the game banner; add to the bar if missed. |
+| Interaction prompt, hitmarker | Outstanding | v0.54.4. |
 | Spec Ops objectives list is the game's own (shown with the map) | Outstanding | Restyle with the objectives bar. |
 | Kill feed, damage direction, vignette | Outstanding | Stock, per the wireframe notes (backlog H06). |
 | Vehicles | Outstanding | Stock HUD while seated until v0.56. |

@@ -225,3 +225,15 @@ New releases add their own section here.
 
 - [ ] Weapon panel slot strip shows number keys only (1-5, empty slots left out); current slot solid white, others outlined gray.
 - [ ] Switching weapons moves the solid key; keys are crisp at 1080p and 1440p.
+
+## v0.54.3 objectives bar and capture progress
+
+- [ ] Battle: top-center bar shows tickets per team, armies left as pips (filled on the outside), one lettered dot per capture point in team colors; the game's score banner is gone while on foot.
+- [ ] Point Match: bar shows both scores and the flags; game banner hidden.
+- [ ] Letters on the bar match the deploy screen's letters.
+- [ ] Standing in a point: white ring on its dot; capture panel under the bar reads CAPTURING / NEUTRALIZING / HOLDING, bar fills in the capturing team's color; the game's own capture widget is hidden.
+- [ ] Equal numbers: CONTESTED in Warning; outnumbered on your point: LOSING in Warning; a contested point elsewhere gets a Warning ring.
+- [ ] Skirmish, Domination, Spec Ops, Haunted: game banner stays, no bar; capture panel still works where there are capture points.
+- [ ] Map open: bar and capture panel hide; closing the map brings them back.
+- [ ] Deploy screen, death, vehicles, pause, Hud.ReloadedHud off: game banner comes back (deploy keeps hiding it as before).
+- [ ] 16:9, 16:10, 21:9: bar stays centered, nothing overlaps the kill feed.
