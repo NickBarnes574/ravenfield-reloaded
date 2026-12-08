@@ -524,3 +524,17 @@ Death (Hud > DeathCard on):
 - [ ] A mod with a load error during the reload: LOADED WITH N PROBLEMS, A continues back to the page.
 - [ ] Interface > ReloadedStartup off: the game's own dialog as before.
 - [ ] A second reload in the same session works the same.
+
+## v0.62.3 After Action Report for map lists (boards AAR 5-7)
+
+- [ ] Map list of 3+ maps, first match ends (any result): the report opens like a single match, with MAP LIST · name · map 1 of N top right and the strip under the outcome (map 1 green or red, the rest grey, 1 bold). The old bottom countdown bar never shows.
+- [ ] Right column: UP NEXT card (next map picture, name, mode line, "Next map in 15 s" with a white bar). Next map is focused. When the countdown ends the next map loads once (log "Map list: next map ...").
+- [ ] D-pad / stick / arrow down to another action, or X / Delete: bar turns grey, "II Paused. The next map waits for you.", X prompt reads Resume, the Pause card reads Resume countdown. X or Resume continues from where it stopped. Mouse movement alone never pauses.
+- [ ] A on Next map before the countdown ends: one transition only (no double load).
+- [ ] Retry this map / Play this map again: same map again, the pause menu and the next report still say map 2 of N; after it the strip shows that entry's newest result.
+- [ ] End map list: confirm (Cancel first). Cancel returns to the report, still paused. End map list shows MAP LIST ENDED with "Maps played k / N", victories, defeats, session time, rows with Not played for the rest.
+- [ ] Last map of a non-repeating list: actions Finish map list and Retry this map, no countdown. Finish: MAP LIST COMPLETE, one row per entry, a retried entry says "2 attempts" and counts once in Victories / Defeats.
+- [ ] Summary actions: Replay map list (map 1 loads, new strip, attempts reset), Edit map list (Instant Action opens on Map Lists with that list selected), End session (back to Instant Action, no "Map list ended" toast). B does nothing on the report or the summary.
+- [ ] Map Lists > Auto advance off: the up next card has no bar and no Pause action or X prompt; nothing moves on until an action.
+- [ ] Interface > AfterActionReport off: the old victory bar for lists as in v0.62.2.
+- [ ] Spec Ops list entries: objectives card, then strip; mouse and keyboard work throughout.
