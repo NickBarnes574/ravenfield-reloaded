@@ -472,3 +472,10 @@ Death (Hud > DeathCard on):
 - [ ] Confirmations: "End match?" with what is lost and kept, map list version names the position; End / Quit in red, Cancel first.
 - [ ] B on deploy: before the first deploy or while dead -> pause menu; alive -> back to the game; weapon picker / presets open -> back to deploy. Escape on keyboard the same.
 - [ ] No single press acts twice (closing a dialog with A never also clicks the pause button under it).
+
+## v0.61.2 Primary button focus ring
+
+- [ ] Focus the DEPLOY button, a dialog's primary button (preset Save, AAR Retry, settings Apply), and a picker primary: orange fill and dark text unchanged, plus a charcoal gap and an off-white outer ring, corners concentric. Readable at 1080p and on a bright map background.
+- [ ] Secondary / card / row focus is still the orange ring. Editing a slider still shows the green ring.
+- [ ] Mouse hover on a primary button shows no ring (mouse mode).
+- [ ] Component gallery: "PRIMARY BUTTON FOCUS (static)" shows plain and focused primary side by side; METRICS lists primaryFocusOutline 3 and primaryFocusGap 3.

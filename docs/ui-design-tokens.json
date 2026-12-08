@@ -1,5 +1,5 @@
 {
-  "revision": "0.2",
+  "revision": "0.3",
   "status": "proposed",
   "colorSpace": "sRGB",
   "referenceCanvas": {
@@ -27,7 +27,9 @@
     "TeamEagle": "#5B9AF5",
     "TeamRaven": "#E45454",
     "TeamNeutral": "#A1A8B3",
-    "OnMarker": "#171A1F"
+    "OnMarker": "#171A1F",
+    "PrimaryFocusOutline": "#F2F3F5",
+    "PrimaryFocusGap": "#161A1E"
   },
   "spacing": [
     4,
@@ -46,6 +48,8 @@
     "panelRadius": 10,
     "smallRadius": 8,
     "focusOutline": 3,
+    "primaryFocusOutline": 3,
+    "primaryFocusGap": 3,
     "footerHeight": 80,
     "settingsRowHeight": 60,
     "loadoutCardHeight": 84,

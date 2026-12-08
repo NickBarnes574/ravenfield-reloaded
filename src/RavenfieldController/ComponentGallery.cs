@@ -185,6 +185,12 @@ namespace RavenfieldController
             foreach (Kit.Style s in Enum.GetValues(typeof(Kit.Style))) Kit.Button(row, L(s.ToString()), s, null, 200);
             row = Section("BUTTONS, DISABLED (live)");
             foreach (Kit.Style s in Enum.GetValues(typeof(Kit.Style))) Kit.Button(row, L(s.ToString()), s, null, 200).interactable = false;
+            row = Section("PRIMARY BUTTON FOCUS (static)");
+            // Static pictures, not focus targets: the Button component is switched off (keeps the normal tint).
+            Kit.Button(row, L("Primary"), Kit.Style.Primary, null, 200).enabled = false;
+            var pf = Kit.Button(row, L("Primary focused"), Kit.Style.Primary, null, 200);
+            pf.enabled = false;
+            PrimaryFocusRing(pf.gameObject);
 
             row = Section("CARD STATES (static previews)");
             CardState(row, "Default", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, false);
@@ -239,6 +245,20 @@ namespace RavenfieldController
             var o = Kit.Child("Focus", go.transform);
             Kit.Fill(o, Vector2.zero, Vector2.one, new Vector2(-w, -w), new Vector2(w, w));
             var oi = o.AddComponent<Image>(); oi.sprite = Kit.OutlineSprite(); oi.type = Image.Type.Sliced; oi.color = c; oi.raycastTarget = false;
+            o.AddComponent<LayoutElement>().ignoreLayout = true;
+        }
+
+        // Static primary focus as MenuNav draws it: a charcoal gap, then the off-white outer ring.
+        static void PrimaryFocusRing(GameObject go)
+        {
+            float gap = Tokens.Metrics.PrimaryFocusGap, w = Tokens.Metrics.PrimaryFocusOutline, e = gap + w;
+            var g = Kit.Child("Focus gap", go.transform);
+            Kit.Fill(g, Vector2.zero, Vector2.one, new Vector2(-e, -e), new Vector2(e, e));
+            var gi = g.AddComponent<Image>(); gi.sprite = Kit.RingSprite(e); gi.type = Image.Type.Sliced; gi.color = Theme.PrimaryFocusGap; gi.raycastTarget = false;
+            g.AddComponent<LayoutElement>().ignoreLayout = true;
+            var o = Kit.Child("Focus", go.transform);
+            Kit.Fill(o, Vector2.zero, Vector2.one, new Vector2(-e, -e), new Vector2(e, e));
+            var oi = o.AddComponent<Image>(); oi.sprite = Kit.RingSprite(w); oi.type = Image.Type.Sliced; oi.color = Theme.PrimaryFocusOutline; oi.raycastTarget = false;
             o.AddComponent<LayoutElement>().ignoreLayout = true;
         }
 

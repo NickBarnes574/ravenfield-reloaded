@@ -284,9 +284,10 @@ namespace RavenfieldController
 
         // The focused object's visible shape: the screen rect of its card image and that card's corner
         // radius in screen pixels, so the focus ring fits it. Falls back to the object's own rect, square.
-        static Rect FocusRect(GameObject go, out float radius)
+        static Rect FocusRect(GameObject go, out float radius) { Image card; return FocusRect(go, out radius, out card); }
+        static Rect FocusRect(GameObject go, out float radius, out Image card)
         {
-            radius = 0f;
+            radius = 0f; card = null;
             var sel = go.GetComponent<Selectable>();
             Image img = sel != null ? sel.targetGraphic as Image : null;
             if (!Shows(img)) img = go.GetComponent<Image>();
@@ -302,6 +303,7 @@ namespace RavenfieldController
                 }
             }
             if (img == null) return ScreenRect(go);
+            card = img;
             Rect r = ScreenRect(img.gameObject);
             if (img.sprite != null)
             {
@@ -319,6 +321,14 @@ namespace RavenfieldController
             radius = Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2f);
             return r;
         }
+        // A primary button: its card renders in the Accent color (image color times the Selectable tint).
+        static bool IsPrimaryCard(Image card)
+        {
+            if (card == null) return false;
+            Color c = card.color * card.canvasRenderer.GetColor();
+            return Near(c, Theme.Accent);
+        }
+        static bool Near(Color a, Color b) => Mathf.Abs(a.r - b.r) < 0.06f && Mathf.Abs(a.g - b.g) < 0.06f && Mathf.Abs(a.b - b.b) < 0.06f && a.a > 0.5f;
         static bool Shows(Image i) => i != null && i.enabled && i.color.a > 0.05f && i.gameObject.activeInHierarchy;
 
         static Rect ScreenRect(GameObject go)
@@ -725,8 +735,11 @@ namespace RavenfieldController
             if (focus != null)
             {
                 // Hug the visible card: the ring sits right outside its edge, concentric with its corners.
-                float w = Tokens.Metrics.FocusOutline;
-                Rect r = FocusRect(focus, out float cardRad);
+                Image card;
+                Rect r = FocusRect(focus, out float cardRad, out card);
+                bool primary = !editing && !Dimmed && IsPrimaryCard(card);
+                // Primary (Accent-filled) buttons: charcoal gap + off-white outer ring; the gap is part of w.
+                float w = primary ? Tokens.Metrics.PrimaryFocusGap + Tokens.Metrics.PrimaryFocusOutline : Tokens.Metrics.FocusOutline;
                 // IMGUI's y axis is top-down.
                 var g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w);
                 Color c = editing ? Theme.Success : Dimmed ? Theme.TextDisabled : Theme.Accent;
@@ -747,7 +760,12 @@ namespace RavenfieldController
                     g.position -= clip.position;
                     // Outline only (design system: focus = the component's InteractiveSelected fill + accent
                     // outline). A tinted fill over the card read as brown.
-                    GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, Tokens.Metrics.FocusOutline, rad);
+                    if (primary)
+                    {
+                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Theme.PrimaryFocusGap, w, rad);
+                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Theme.PrimaryFocusOutline, Tokens.Metrics.PrimaryFocusOutline, rad);
+                    }
+                    else GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, Tokens.Metrics.FocusOutline, rad);
                     GUI.EndClip();
                 }
             }

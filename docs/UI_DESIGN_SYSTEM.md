@@ -53,6 +53,8 @@ All colors below are sRGB HEX. Opaque unless explicitly stated. The first surfac
 | TeamRaven | `#E45454` | Default Raven ownership |
 | TeamNeutral | `#A1A8B3` | Neutral ownership |
 | OnMarker | `#171A1F` | Objective letters on default team markers |
+| PrimaryFocusOutline | `#F2F3F5` | Outer focus ring on a focused primary (Accent-filled) button only (6.1.2) |
+| PrimaryFocusGap | `#161A1E` | Charcoal gap between a primary button and its focus ring (6.1.2) |
 
 Semantic tokens remain distinct even when values coincide (Danger and TeamRaven, TextSecondary and TeamNeutral). Custom faction colors should be resolved from game configuration where reliable, with contrast-aware marker lettering and a neutral outline when needed. Do not conflate friendly with Eagle: friendliness depends on the player's team. Use text, shapes or icons alongside color for ownership, restrictions and focus.
 
@@ -109,7 +111,7 @@ Use separate layout rules for full-screen menus and HUD. Maintain aspect ratio o
 - Primary: Accent fill, OnAccent text; one dominant primary action per context. Secondary: InteractiveSelected fill, TextPrimary. Ghost: transparent or Surface with readable label. Danger: neutral surface with Danger label/icon or explicit confirmation action, not every destructive shortcut bright red.
 - Default interactive card: Interactive. Hover: neutral InteractiveSelected. Focus and selection are independent states (see 6.1.1). Disabled: InteractiveDisabled, no focus for non-actionable items unless focus is necessary to explain restriction. Pressed: subtle darker or lighter neutral change; no bouncy scaling.
 - Equipped/in use: the Selected state below (check + optional label). Warning: label and icon, not amber fill over the whole card. Missing content: explicit reason, not a blank thumbnail.
-- For a focused amber primary button, use a contrasting inner/outer ring or offset outline that remains visible against the fill.
+- For a focused amber primary button, use the primary focus ring in 6.1.2 (an Accent ring would disappear against the fill).
 
 ### 6.1.1 Focus and selection states (owner decision, 2026-12-07)
 
@@ -125,6 +127,10 @@ Focus = where the controller/keyboard highlight is now. Selection = a confirmed 
 - Use it for confirmed choices only: chosen deployment point, equipped weapons in a picker, active skin, chosen vehicle, applied loadout preset, the current option in a choice list. A slot showing what is equipped (deploy loadout cards) is not a selection and stays Default.
 - Battlefield markers keep their team ownership fill. The confirmed deployment point gets a small green check badge; navigation focus is an Accent outer ring.
 - No bright green fills, glows or animation. Green is only the muted fill, a thin outline and the check.
+
+### 6.1.2 Primary button focus (owner decision, 2026-12-08)
+
+A focused primary button keeps its Accent `#FFAA2F` fill and OnAccent `#171A1F` text. Its focus is an off-white PrimaryFocusOutline `#F2F3F5` outer ring, primaryFocusOutline (3) px, separated from the button by a charcoal PrimaryFocusGap `#161A1E` gap, primaryFocusGap (3) px, at 1080p. Corners stay concentric with the button. It applies to every Accent-filled button (deploy, dialogs, pickers, settings, AAR); MenuNav detects them by their rendered fill. Other focus states are unchanged (Accent ring, 6.1.1). Unfocused primary buttons get no ring.
 
 ### 6.2 Tabs, settings, lists and dialogs
 
