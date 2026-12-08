@@ -388,3 +388,7 @@ New releases add their own section here.
 - [ ] Map order wheel: small open ring (snapped target visible through the hole), title above.
 - [ ] Footer: list context = Select, Track, Order here, Map cursor, Follow me, Hold fire, RB tab, B Close; map context = Cursor, Move here, Orders, Zoom, Center on you, B Close; wheel = Pick, Release to order, Cancel. No overlap at 16:10 or Menu Scale 115 (trailing prompts drop instead). Other Kit screens' footers unchanged.
 
+## v0.58.4 Secondary objective markers on View
+
+- [ ] Spec Ops: untracked objective diamonds appear only while View is held (or Tab on keyboard), never with a name or distance; the tracked orange marker and its chevron stay as before.
+

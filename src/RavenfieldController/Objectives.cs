@@ -36,7 +36,7 @@ namespace RavenfieldController
             panelMode = c.Bind("Hud", "MissionPanel", ObjPanelMode.Dynamic, "Spec Ops objective panel. Hidden: only while View / Tab is held. Minimal: the tracked objective in one line. Expanded: the whole list. Dynamic: one line, the whole list for 5 seconds after a change.");
             notes = c.Bind("Hud", "MissionNotifications", true, "Spec Ops: show a notification when an objective is completed, failed or added.");
             autoTrack = c.Bind("Hud", "MissionAutoTrack", true, "Spec Ops: when the tracked objective is done, track the nearest one left.");
-            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small off-white outline diamond on the other objectives left, named when near your crosshair. Off: none.");
+            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small off-white outline diamond on the other objectives left, while View is held. Off: none.");
             marker.SettingChanged += PartChanged;
             preset.SettingChanged += PresetChanged;
             panelMode.SettingChanged += PartChanged; notes.SettingChanged += PartChanged; autoTrack.SettingChanged += PartChanged;
@@ -332,7 +332,8 @@ namespace RavenfieldController
         static void Untracked(Actor a)
         {
             int used = 0;
-            if (WheelModel.ShowUntracked(markerMode) && root.activeInHierarchy && a != null && !a.dead && LocalPlayer.controller != null)
+            // v0.58.4 (Nick 2026-12-08): only while View is held (the objectives look), never labelled (too cluttered).
+            if (WheelModel.ShowUntracked(markerMode) && Held && root.activeInHierarchy && a != null && !a.dead && LocalPlayer.controller != null)
             {
                 var cam = LocalPlayer.controller.GetActiveCamera();
                 var cv = root.GetComponentInParent<Canvas>();
@@ -354,9 +355,7 @@ namespace RavenfieldController
                         if (smalls.Count <= used) smalls.Add(NewSmall());
                         var m = smalls[used++];
                         ((RectTransform)m.Go.transform).anchoredPosition = new Vector2(x, y);
-                        float off = Vector3.Angle(cam.transform.forward, target - cam.transform.position);
-                        bool named = WheelModel.UntrackedLabel(off);
-                        string t = named ? WheelModel.MarkerLabel(f.Text, Vector3.Distance(a.Position(), target), true) : "";
+                        string t = "";
                         if (m.Label.text != t) m.Label.text = t;
                         if (!m.Go.activeSelf) m.Go.SetActive(true);
                     }
