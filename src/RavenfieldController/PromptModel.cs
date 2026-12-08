@@ -43,6 +43,7 @@ namespace RavenfieldController
                 if (device == PromptDevice.Keyboard)
                 {
                     if (key.Length == 0 || key == "None") return null;
+                    parts.Clear();   // "hold:" belongs to the pad side (the mod's hold layout); keys are pressed
                     parts.Add(new PromptPart(PartKind.Key, spec, KeyName(key)));
                     return parts;
                 }

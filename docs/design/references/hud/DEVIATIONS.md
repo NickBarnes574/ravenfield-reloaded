@@ -17,7 +17,9 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Battle bleed arrow and Point Match "lead to win" bar not shown | Outstanding | Lost with the game banner; add to the bar if missed. |
 | Objectives bar larger than the wireframe (64 px high, 36 px dots, 30 px scores), fixed width all match | Intentional | Nick 2026-12-08 (v0.54.4). |
 | Weapon panel 320x148 (was 400x168) | Intentional | Nick 2026-12-08: unused space. |
-| Interaction prompt, hitmarker | Outstanding | v0.54.8. |
+| Interaction prompt = the game's own action prompts restyled, plus Use context prompts the game lacks (Drive / Gunner seat / Passenger seat · vehicle, Climb / Get off ladder) | Intentional | Nick 2026-12-08 asked for enter-vehicle prompts (v0.54.9); same rules as the game's Use (seat under the 3 m use ray, TryGetOnLadder). |
+| Two-bind prompts on keyboard show the first key only | Outstanding | The label names both actions. |
+| Hitmarker = the game's own (timing, sound, Options toggle) with four TextPrimary ticks | Intentional | Keeps the game's behavior; kill vs hit distinction not available. |
 | Spec Ops objectives list is the game's own (shown with the map) | Outstanding | Restyle with the objectives bar. |
 | Kill feed, damage direction, vignette | Outstanding | Stock, per the wireframe notes (backlog H06). |
 | Vehicles | Outstanding | Stock HUD while seated until v0.56. |

@@ -91,6 +91,27 @@ static class HudTests
         Eq("False", BarModel.BarShown(new BarFacts { Bar = true }).ToString(), "bar with nothing");
         Eq("False", BarModel.BarShown(new BarFacts { Bar = false, Flags = 3 }).ToString(), "mode keeps its own banner");
 
+        // Game prompts (v0.54.8).
+        Eq("hold:X|E", GamePrompt.Spec(GamePromptKind.Single, "Use", null, "E"), "use = hold X");
+        Eq("DUp|V", GamePrompt.Spec(GamePromptKind.Single, "FireMode", null, "V"), "fire mode");
+        Eq("LT+RS|Mouse1", GamePrompt.Spec(GamePromptKind.Combination, "Aim", "AimX", "Mouse1"), "combination");
+        Eq("|Q", GamePrompt.Spec(GamePromptKind.Compound, "PreviousScope", "NextScope", "Q"), "no pad bind");
+        Eq("RT|None", GamePrompt.Spec(GamePromptKind.Single, "Fire", null, null), "no key");
+        Eq("null", PromptModel.Parts("|Q", PromptDevice.Xbox) == null ? "null" : "parts", "no pad prompt on pad");
+        Eq("Key:E", string.Join(",", PromptModel.Parts("hold:X|E", PromptDevice.Keyboard).Select(x => x.ToString()).ToArray()), "keyboard drops hold");
+        Eq("Hold:Hold,Glyph:X", string.Join(",", PromptModel.Parts("hold:X|E", PromptDevice.Xbox).Select(x => x.ToString()).ToArray()), "pad keeps hold");
+
+        // Context prompts (v0.54.9).
+        Eq("Drive Skirmisher GP", InteractModel.Label(new InteractFacts { LookSeat = true, Driver = true, Vehicle = "Skirmisher GP" }), "driver seat");
+        Eq("Gunner seat  ·  Jeep", InteractModel.Label(new InteractFacts { LookSeat = true, Gunner = true, Vehicle = "Jeep" }), "gunner seat");
+        Eq("Passenger seat  ·  Jeep  (take over)", InteractModel.Label(new InteractFacts { LookSeat = true, TakenByFriend = true, Vehicle = "Jeep" }), "friend in seat");
+        Eq("null", InteractModel.Label(new InteractFacts { LookSeat = true, Locked = true, Vehicle = "Tank" }) ?? "null", "locked: no prompt");
+        Eq("null", InteractModel.Label(new InteractFacts { LookSeat = true, TakenByEnemy = true }) ?? "null", "enemy in seat");
+        Eq("Climb ladder", InteractModel.Label(new InteractFacts { NearLadder = true }), "ladder");
+        Eq("Drive Jeep", InteractModel.Label(new InteractFacts { NearLadder = true, LookSeat = true, Driver = true, Vehicle = "Jeep" }), "seat before ladder");
+        Eq("Get off ladder", InteractModel.Label(new InteractFacts { OnLadder = true }), "on ladder");
+        Eq("null", InteractModel.Label(new InteractFacts()) ?? "null", "nothing");
+
         Console.WriteLine("HUD: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

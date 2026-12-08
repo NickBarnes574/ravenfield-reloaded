@@ -191,6 +191,17 @@ namespace RavenfieldController
         static int shownSquad = -1, shownOrder = -1;
         static bool shownMap;
 
+        // Game action prompt + hitmarker (v0.54.8).
+        static GameObject promptChip;
+        static RectTransform promptRow;
+        static Text promptLabel;
+        static int shownPromptVersion = -1;
+        static bool shownPromptOn;
+        public static bool OwnsPrompts => root != null && root.activeSelf;
+        static IngameUI markedUi;
+        static Texture stockHitmarker;
+        static Texture2D ticks;
+
         // Objectives bar + capture panel (v0.54.3).
         static GameObject barPanel, capturePanel;
         static Text scoreL, scoreR, reserveL, reserveR, captureLabel;
@@ -201,6 +212,7 @@ namespace RavenfieldController
         static int shownScoreL = int.MinValue, shownScoreR = int.MinValue, shownResL = int.MinValue, shownResR = int.MinValue, shownFlags = -1, shownPending = -2;
         static string shownCapture;
         static bool shownWarn, shownBarOn, shownCaptureOn;
+        const float PromptY = 300f;                    // wireframe: interaction prompt ~35% up from the bottom, below the crosshair
         const float BarH = 64f, DotSize = 36f, CaptureW = 400f, CaptureH = 48f;   // Nick 2026-12-08: larger than the wireframe's 28 px dots
         static int scoreDigits;
         static GameModeBase fitFor;
@@ -228,6 +240,7 @@ namespace RavenfieldController
             ModeBanner.Hide("hud", Enabled && facts.InMatch && bar.Bar);
             bool show = Enabled && facts.InMatch && !Kit.AnyOpen && !LoadoutUi.IsOpen()
                 && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
+            StyleHitmarker();
             if (show && root == null) Build();
             Show(show);
             if (show) Refresh(facts);
@@ -383,6 +396,22 @@ namespace RavenfieldController
             captureLabel = Kit.Label(capturePanel.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -30), new Vector2(-pad, -4));
             captureFill = Bar(capturePanel.transform, new Vector2(pad, 8), new Vector2(-pad, 13), Theme.TeamNeutral);
             capturePanel.SetActive(false);
+
+            // The game's action prompts (fire mode, C4, respawn, loadout, map triggers), lower center like the wireframe.
+            promptChip = Kit.Child("RF Hud Prompt", t);
+            var prt = (RectTransform)promptChip.transform;
+            prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 0); prt.anchoredPosition = new Vector2(0, PromptY); prt.sizeDelta = new Vector2(0, 44);
+            Kit.Img(promptChip, Backing, true);
+            var pl = promptChip.AddComponent<HorizontalLayoutGroup>(); pl.spacing = Tokens.Space.S; pl.childAlignment = TextAnchor.MiddleCenter;
+            pl.padding = new RectOffset(10, 14, 6, 6);   // same padding as the grenade / binoculars chips
+            pl.childControlWidth = pl.childControlHeight = true; pl.childForceExpandWidth = pl.childForceExpandHeight = false;
+            promptChip.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var pr = Kit.Child("Glyphs", promptChip.transform);
+            promptRow = (RectTransform)pr.transform;
+            var prl = pr.AddComponent<HorizontalLayoutGroup>(); prl.spacing = Tokens.Space.XS; prl.childAlignment = TextAnchor.MiddleCenter;
+            prl.childControlWidth = prl.childControlHeight = true; prl.childForceExpandWidth = prl.childForceExpandHeight = false;
+            promptLabel = Kit.Txt(Kit.Child("Label", promptChip.transform), "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
+            promptChip.SetActive(false);
         }
 
         // A capture point: team-colored disc with a dark letter (as on the deploy map), on a ring that shows
@@ -415,6 +444,7 @@ namespace RavenfieldController
         static void Refresh(HudFacts f)
         {
             RefreshBar(bar, f.MapOpen);
+            RefreshPrompt();
             // Seated: only the bar and capture panel (the game's vehicle HUD stays until v0.56).
             int foot = f.OnFoot ? 1 : 0;
             if (foot != shownFoot)
@@ -516,6 +546,148 @@ namespace RavenfieldController
         }
 
         static int Digits(int n) => n < 10 ? 1 : n < 100 ? 2 : n < 1000 ? 3 : n < 10000 ? 4 : 5;
+
+        static string shownPromptKey;
+
+        // The game's own prompt when it shows one, else what Use would do here (seat, ladder), on foot only.
+        static void RefreshPrompt()
+        {
+            var g = KeyboardGlyphGenerator.instance;
+            string spec = null, label = null;
+            if (g != null && !KeyboardGlyphGenerator.IsHidden() && !string.IsNullOrEmpty(GamePromptPatches.Label))
+            {
+                if (GamePromptPatches.Version == shownPromptVersion && shownPromptOn) return;
+                shownPromptVersion = GamePromptPatches.Version;
+                spec = GamePrompt.Spec(GamePromptPatches.Kind, GamePromptPatches.B1.ToString(), GamePromptPatches.B2.ToString(), KeyFor(GamePromptPatches.B1));
+                label = GamePromptPatches.Label;
+            }
+            else
+            {
+                shownPromptVersion = -1;
+                if (facts.OnFoot && !facts.MapOpen)
+                {
+                    ReadInteract(interact);
+                    label = InteractModel.Label(interact);
+                    if (label != null) spec = GamePrompt.Spec(GamePromptKind.Single, "Use", null, KeyFor(SteelInput.KeyBinds.Use));
+                }
+            }
+            bool on = label != null;
+            if (on != shownPromptOn) { shownPromptOn = on; promptChip.SetActive(on); }
+            if (!on) { shownPromptKey = null; return; }
+            string key = spec + "\n" + label;
+            if (key == shownPromptKey) return;
+            shownPromptKey = key;
+            Kit.Clear(promptRow);
+            PromptView.Make(promptRow, spec, null, 26);   // spec: compact inline glyph 22-26
+            promptLabel.text = label;
+        }
+
+        static readonly InteractFacts interact = new InteractFacts();
+        static readonly FieldInfo hoverSeatField = AccessTools.Field(typeof(FpsActorController), "useRayHoverSeat");
+        static float ladderAt;
+        static bool nearLadder;
+
+        static void ReadInteract(InteractFacts f)
+        {
+            var a = LocalPlayer.actor; var pc = LocalPlayer.controller;
+            f.OnLadder = a != null && a.IsOnLadder();
+            Seat seat = null;
+            try { if (pc != null && hoverSeatField != null) seat = hoverSeatField.GetValue(pc) as Seat; } catch { }
+            f.LookSeat = seat != null && seat.vehicle != null && !seat.vehicle.dead && a != null && a.CanEnterSeat();
+            if (f.LookSeat)
+            {
+                f.Vehicle = seat.vehicle.name; f.Driver = seat.IsDriverSeat();
+                f.Gunner = !f.Driver && seat.weapons != null && seat.weapons.Length > 0;
+                f.Locked = seat.vehicle.isLocked;
+                var occ = seat.occupant;
+                f.TakenByFriend = occ != null && occ != a && occ.team == a.team;
+                f.TakenByEnemy = occ != null && occ.team != a.team;
+            }
+            // Ladders: the game's own test (TryGetOnLadder), ten times a second.
+            if (Time.unscaledTime >= ladderAt)
+            {
+                ladderAt = Time.unscaledTime + 0.1f;
+                nearLadder = !f.OnLadder && a != null && a.CanEnterSeat() && pc != null && pc.fpCamera != null && LadderAhead(pc.fpCamera.transform);
+            }
+            f.NearLadder = nearLadder;
+        }
+
+        // Ladder derives from an A* Pathfinding type the build doesn't reference: reached by reflection.
+        static readonly Type ladderType = AccessTools.TypeByName("Ladder");
+        static readonly FieldInfo laddersField = AccessTools.Field(typeof(ActorManager), "ladders");
+        static readonly MethodInfo closestMethod = ladderType != null ? AccessTools.Method(ladderType, "GetClosestPositionTo") : null;
+        static readonly object[] closestArgs = new object[1];
+
+        static bool LadderAhead(Transform cam)
+        {
+            var am = ActorManager.instance;
+            if (am == null || laddersField == null || closestMethod == null) return false;
+            var list = laddersField.GetValue(am) as System.Collections.IEnumerable;
+            if (list == null) return false;
+            Vector3 pos = cam.position, fwd = cam.forward;
+            foreach (var o in list)
+            {
+                var ladder = o as Component;
+                if (ladder == null) continue;
+                closestArgs[0] = pos;
+                Vector3 p = (Vector3)closestMethod.Invoke(ladder, closestArgs);
+                if (Vector3.Dot(p - pos, fwd) <= 0f || Vector3.Distance(pos, p) >= 3f) continue;
+                // PathToLadderIsClear: same line and layer mask as the game.
+                RaycastHit hit;
+                if (Physics.Linecast(pos, p - ladder.transform.forward * 0.4f, out hit, 2232321) && hit.collider.GetComponentInParent(ladderType) != ladder) continue;
+                return true;
+            }
+            return false;
+        }
+
+        // The player's keyboard / mouse binding for a game action, as a KeyCode name (or the game's own label).
+        static string KeyFor(SteelInput.KeyBinds b)
+        {
+            try
+            {
+                var gd = SteelInput.GetBindingGlyph(b, false);
+                if (gd.isKeyCode) return gd.keyCode == KeyCode.None ? null : gd.keyCode.ToString();
+                return string.IsNullOrEmpty(gd.label) ? "Mouse" : gd.label;
+            }
+            catch { return null; }
+        }
+
+        // Hitmarker: the game's own (timing, sound, Options toggle) drawn as four short ticks in TextPrimary.
+        static void StyleHitmarker()
+        {
+            var ui = IngameUI.instance;
+            if (ui == null || ui.hitmarker == null) { markedUi = null; return; }
+            bool want = Enabled;
+            if (want && ui != markedUi)
+            {
+                markedUi = ui; stockHitmarker = ui.hitmarker.texture;
+                if (ticks == null) ticks = MakeTicks();
+                ui.hitmarker.texture = ticks; ui.hitmarker.color = Theme.TextPrimary;
+            }
+            else if (!want && ui == markedUi)
+            {
+                ui.hitmarker.texture = stockHitmarker; ui.hitmarker.color = Color.white;   // the game's own tint
+                markedUi = null;
+            }
+        }
+
+        // 64 px: four diagonal ticks from radius 12 to 28, 4 px wide (wireframe hitmarker), antialiased.
+        static Texture2D MakeTicks()
+        {
+            const int N = 64; const float c = 31.5f, r0 = 12f, r1 = 28f, half = 2f;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float dx = Mathf.Abs(x - c), dy = Mathf.Abs(y - c);
+                    float along = (dx + dy) * 0.70710678f, across = Mathf.Abs(dx - dy) * 0.70710678f;
+                    float a = Mathf.Clamp01(half + 0.5f - across) * Mathf.Clamp01(along - r0 + 0.5f) * Mathf.Clamp01(r1 + 0.5f - along);
+                    px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255f));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return tex;
+        }
 
         static void RefreshBar(BarFacts b, bool mapOpen)
         {
@@ -634,6 +806,44 @@ namespace RavenfieldController
                 foreach (var g in faded) if (g != null) g.alpha = 1f;
                 faded.Clear(); hiddenFor = null;
             }
+        }
+    }
+
+    // The game's action prompts (KeyboardGlyphGenerator) are recorded here and drawn by Hud with our glyphs;
+    // the game's own keyboard-glyph panel stays invisible (alpha 0 after its own Update) while our HUD shows.
+    [HarmonyPatch]
+    internal static class GamePromptPatches
+    {
+        internal static GamePromptKind Kind;
+        internal static SteelInput.KeyBinds B1, B2;
+        internal static string Label;
+        internal static int Version;
+
+        static void Set(GamePromptKind k, SteelInput.KeyBinds a, SteelInput.KeyBinds b, string d)
+        {
+            if (k == Kind && a == B1 && b == B2 && d == Label) return;
+            Kind = k; B1 = a; B2 = b; Label = d; Version++;
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(KeyboardGlyphGenerator), "ShowBind")]
+        static void ShowBind(SteelInput.KeyBinds bind, string description) => Set(GamePromptKind.Single, bind, bind, description);
+
+        [HarmonyPrefix, HarmonyPatch(typeof(KeyboardGlyphGenerator), "ShowAxisBind")]
+        static void ShowAxisBind(SteelInput.KeyBinds bind, string description) => Set(GamePromptKind.Axis, bind, bind, description);
+
+        [HarmonyPrefix, HarmonyPatch(typeof(KeyboardGlyphGenerator), "ShowCombinationBind")]
+        static void ShowCombinationBind(SteelInput.KeyBinds bind, SteelInput.KeyBinds bind2, string description) => Set(GamePromptKind.Combination, bind, bind2, description);
+
+        [HarmonyPrefix, HarmonyPatch(typeof(KeyboardGlyphGenerator), "ShowCompoundBind")]
+        static void ShowCompoundBind(SteelInput.KeyBinds bind, SteelInput.KeyBinds bind2, string description) => Set(GamePromptKind.Compound, bind, bind2, description);
+
+        static readonly FieldInfo groupField = AccessTools.Field(typeof(KeyboardGlyphGenerator), "canvasGroup");
+
+        [HarmonyPostfix, HarmonyPatch(typeof(KeyboardGlyphGenerator), "Update")]
+        static void AfterUpdate(KeyboardGlyphGenerator __instance)
+        {
+            if (!Hud.OwnsPrompts || groupField == null) return;
+            if (groupField.GetValue(__instance) is CanvasGroup cg) cg.alpha = 0f;
         }
     }
 

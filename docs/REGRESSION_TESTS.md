@@ -258,3 +258,20 @@ New releases add their own section here.
 
 - [ ] Dying: our bar stays (kill cam, "Oopsie"), the game's banner stays hidden; deploy screen as before; respawning keeps the bar.
 - [ ] Hiding the player HUD with the game's own toggle hides the bar too.
+
+## v0.54.8 action prompts and hitmarker
+
+- [ ] Weapon with fire modes picked up: "Change Fire Mode" chip lower center with the D-pad up glyph on pad, the bound key on keyboard; the game's keyboard-glyph panel is not visible.
+- [ ] Spec Ops C4 on a locked vehicle: "Plant Timed Explosive (30s)" with Hold + X on pad, the Use key on keyboard.
+- [ ] Dead: "Respawn" / "Change Loadout" prompts show with RT / Hold D-pad up.
+- [ ] Missile / scope prompts: LT + RS combination; scope change shows its label (no pad bind).
+- [ ] Switching pad <-> keyboard redraws the glyphs. Prompt disappears when the game hides it (auto-hide 10 s).
+- [ ] Hitmarker shows four white ticks, same timing and sound; Options hitmarker toggle still works; HUD off restores the game's hitmarker.
+- [ ] Hud.ReloadedHud off: the game's own prompt panel shows again.
+
+## v0.54.9 Use context prompts
+
+- [ ] Looking at a vehicle seat within 3 m: "Drive <vehicle>" / "Gunner seat · <vehicle>" / "Passenger seat · <vehicle>" with Hold + X (keyboard: the Use key); holding it enters that seat.
+- [ ] Seat with a friendly AI: "(take over)"; locked (Spec Ops) vehicle: the game's C4 prompt instead; enemy-occupied seat: nothing.
+- [ ] Facing a ladder within 3 m: "Climb ladder"; on it: "Get off ladder".
+- [ ] No context prompt in vehicles, with the map open, or while the game shows its own prompt.
