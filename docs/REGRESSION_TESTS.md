@@ -538,3 +538,12 @@ Death (Hud > DeathCard on):
 - [ ] Map Lists > Auto advance off: the up next card has no bar and no Pause action or X prompt; nothing moves on until an action.
 - [ ] Interface > AfterActionReport off: the old victory bar for lists as in v0.62.2.
 - [ ] Spec Ops list entries: objectives card, then strip; mouse and keyboard work throughout.
+
+## v0.62.4 Change map and Edit match settings on the report
+
+- [ ] Single match, victory: actions Play again, Change map, Edit match settings, End game. Defeat: Retry, Edit match settings, Change map, End game.
+- [ ] Change map: CHANGE MAP grid over the report, current map marked, LB/RB categories, X random. B returns to the report (still on its actions). Picking a map loads it once with the same mode, settings, armies and mutators (log "[AAR] ChangeMap -> ...").
+- [ ] After Change map, Instant Action's MATCH tab shows the new map, and it is first in RECENT.
+- [ ] Edit match settings: back to Instant Action on the MATCH tab with this match's map and the settings it started with.
+- [ ] Spec Ops: both actions work the same; mouse and keyboard work in the grid.
+- [ ] Map list matches: unchanged (Next map, Retry, Pause, End map list).

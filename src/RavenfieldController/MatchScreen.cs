@@ -61,7 +61,7 @@ namespace RavenfieldController
             favorites.Value = string.Join("|", f.ToArray());
         }
         public static List<string> Recent => (recent.Value ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries).ToList();
-        static void PushRecent(string scene)
+        internal static void PushRecent(string scene)
         {
             var r = Recent; r.RemoveAll(x => string.Equals(x, scene, StringComparison.OrdinalIgnoreCase)); r.Insert(0, scene);
             recent.Value = string.Join("|", r.Take(8).ToArray());
