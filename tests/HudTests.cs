@@ -91,6 +91,16 @@ static class HudTests
         Eq("False", BarModel.BarShown(new BarFacts { Bar = true }).ToString(), "bar with nothing");
         Eq("False", BarModel.BarShown(new BarFacts { Bar = false, Flags = 3 }).ToString(), "mode keeps its own banner");
 
+        // Game prompts (v0.54.8).
+        Eq("hold:X|E", GamePrompt.Spec(GamePromptKind.Single, "Use", null, "E"), "use = hold X");
+        Eq("DUp|V", GamePrompt.Spec(GamePromptKind.Single, "FireMode", null, "V"), "fire mode");
+        Eq("LT+RS|Mouse1", GamePrompt.Spec(GamePromptKind.Combination, "Aim", "AimX", "Mouse1"), "combination");
+        Eq("|Q", GamePrompt.Spec(GamePromptKind.Compound, "PreviousScope", "NextScope", "Q"), "no pad bind");
+        Eq("RT|None", GamePrompt.Spec(GamePromptKind.Single, "Fire", null, null), "no key");
+        Eq("null", PromptModel.Parts("|Q", PromptDevice.Xbox) == null ? "null" : "parts", "no pad prompt on pad");
+        Eq("Key:E", string.Join(",", PromptModel.Parts("hold:X|E", PromptDevice.Keyboard).Select(x => x.ToString()).ToArray()), "keyboard drops hold");
+        Eq("Hold:Hold,Glyph:X", string.Join(",", PromptModel.Parts("hold:X|E", PromptDevice.Xbox).Select(x => x.ToString()).ToArray()), "pad keeps hold");
+
         Console.WriteLine("HUD: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

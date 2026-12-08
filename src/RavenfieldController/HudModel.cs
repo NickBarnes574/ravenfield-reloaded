@@ -172,4 +172,52 @@ namespace RavenfieldController
         // The bar is worth showing: a score or at least one flag.
         public static bool BarShown(BarFacts f) => f.Bar && (f.Flags > 0 || f.Score[0] >= 0 || f.Score[1] >= 0);
     }
+    // The game's own action prompts (KeyboardGlyphGenerator: Change Fire Mode, Plant Timed Explosive,
+    // Respawn, Change Loadout, map-editor triggers...) as one of our prompt specs (PromptModel).
+    internal enum GamePromptKind { Single, Axis, Combination, Compound }
+
+    internal static class GamePrompt
+    {
+        // Pad button for a game bind under the mod's fixed on-foot layout (Layouts.For(OnFoot)); null = not on the pad.
+        public static string PadFor(string bind)
+        {
+            switch (bind)
+            {
+                case "Use": return "hold:X";
+                case "Fire": return "RT";
+                case "Aim": return "LT";
+                case "Reload": return "X";
+                case "FireMode": return "DUp";
+                case "OpenLoadout": return "hold:DUp";
+                case "Kick": return "R3";
+                case "Jump": return "A";
+                case "Crouch": return "B";
+                case "Prone": return "hold:B";
+                case "Sprint": return "L3";
+                case "NextWeapon": return "Y";
+                case "AimX": case "AimY": return "RS";
+                case "Horizontal": case "Vertical": return "LS";
+                case "Map": return "View";
+                case "Lean": return "DLR";
+                case "Call": return "LB";
+            }
+            return null;
+        }
+
+        static string Bare(string pad) => pad != null && pad.StartsWith("hold:") ? pad.Substring(5) : pad;
+
+        // "padSpec|KeyCode": the pad side from the layout, the keyboard side from the player's own binding
+        // (first bind only for two-bind prompts; the label says what they do).
+        public static string Spec(GamePromptKind kind, string bind1, string bind2, string key1)
+        {
+            string p1 = PadFor(bind1), p2 = PadFor(bind2), pad;
+            switch (kind)
+            {
+                case GamePromptKind.Combination: pad = p1 != null && p2 != null ? Bare(p1) + "+" + Bare(p2) : ""; break;
+                case GamePromptKind.Compound: pad = p1 != null && p2 != null ? Bare(p1) + " " + Bare(p2) : p1 ?? p2 ?? ""; break;
+                default: pad = p1 ?? ""; break;
+            }
+            return pad + "|" + (string.IsNullOrEmpty(key1) ? "None" : key1);
+        }
+    }
 }

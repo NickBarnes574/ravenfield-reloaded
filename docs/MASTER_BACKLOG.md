@@ -1,6 +1,6 @@
 # Master improvement backlog
 
-The backlog holds 107 items: 12 Complete, 31 Partial, 61 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
+The backlog holds 107 items: 12 Complete, 32 Partial, 60 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
 
 Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmaps/03a_DESIGN_SYSTEM.md](roadmaps/03a_DESIGN_SYSTEM.md)).
 
@@ -54,8 +54,8 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | H01 | Infantry HUD: health, ammo, reserve, weapon, fire mode, reload | Proposal | Partial | v0.54 | v0.54.0 on foot; vehicles keep stock until v0.56 |
 | H02 | Grenade and binocular slots on the HUD | Review, Proposal | Partial | v0.54 | v0.54.0 chips with glyphs |
 | H03 | Objectives, capture and score on the HUD | Proposal | Partial | v0.54 | v0.54.3 bar for Battle/Point Match, capture panel all modes |
-| H04 | Squad status and interaction prompts | Proposal | Partial | v0.54 | v0.54.1 squad panel; prompts later |
-| H05 | Hit feedback (hitmarker) | Proposal | Not started | v0.54 |  |
+| H04 | Squad status and interaction prompts | Proposal | Partial | v0.54 | v0.54.1 squad panel; v0.54.8 game action prompts with pad glyphs |
+| H05 | Hit feedback (hitmarker) | Proposal | Partial | v0.54 | v0.54.8 restyled game hitmarker |
 | H06 | Kill feed and damage direction redesign | Plan | Not started | Backlog | Stock until after v0.53 |
 | H07 | HUD presets Minimal, Standard, Detailed | Proposal | Not started | v0.55 |  |
 | H08 | Per-element visibility, opacity and scale | Proposal | Not started | v0.55 |  |
