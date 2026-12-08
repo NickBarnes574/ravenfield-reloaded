@@ -237,3 +237,9 @@ New releases add their own section here.
 - [ ] Map open: bar and capture panel hide; closing the map brings them back.
 - [ ] Deploy screen, death, vehicles, pause, Hud.ReloadedHud off: game banner comes back (deploy keeps hiding it as before).
 - [ ] 16:9, 16:10, 21:9: bar stays centered, nothing overlaps the kill feed.
+
+## v0.54.4 objectives bar feedback
+
+- [ ] Battle: the game's infantry/flag panel under the bar is gone while on foot, and back on the deploy screen restore paths (death, vehicle, HUD off).
+- [ ] Bar is larger (64 px, 36 px dots) and keeps the same width as tickets go from 3 to 2 to 1 digits.
+- [ ] Weapon panel is narrower (320) with no overlap between name, ammo, reload bar and slot keys; long names end in an ellipsis.
