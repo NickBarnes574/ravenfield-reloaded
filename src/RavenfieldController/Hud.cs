@@ -42,6 +42,9 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             f.Alive = a != null && !a.dead && IngameUI.instance != null && IngameUI.IsVisible();
+            // In a match with the player's HUD on (the game hides IngameUI while dead, so use its HUD toggle then).
+            f.InMatch = a != null && GameModeBase.activeGameMode != null && GameManager.instance != null && GameManager.instance.playerUIEnabled
+                && (f.Alive || a.dead);
             f.OnFoot = f.Alive && !a.IsSeated();
             if (!f.OnFoot) { f.MapOpen = f.Alive && MapOpen(); return; }
             f.Health = a.health; f.MaxHealth = a.maxHealth > 0f ? a.maxHealth : 100f;
@@ -119,7 +122,7 @@ namespace RavenfieldController
         static void ReadBar(BarFacts f)
         {
             var a = LocalPlayer.actor;
-            var cp = a != null ? a.GetCurrentCapturePoint() : null;
+            var cp = a != null && !a.dead ? a.GetCurrentCapturePoint() : null;
             f.PlayerTeam = a != null ? a.team : 0;
             f.InPoint = cp != null;
             if (cp != null)
@@ -217,12 +220,13 @@ namespace RavenfieldController
 
         public static void Tick()
         {
-            if (Enabled) Read(facts); else facts.OnFoot = facts.Alive = false;
-            if (facts.Alive) ReadBar(bar);
+            if (Enabled) Read(facts); else facts.OnFoot = facts.Alive = facts.InMatch = false;
+            if (facts.InMatch) ReadBar(bar);
             // The mode's own score banner gives way to our bar whenever the player is alive (on foot or seated:
             // the bar and capture panel stay up in vehicles; the rest is on-foot only until the vehicle HUD).
-            ModeBanner.Hide("hud", Enabled && facts.Alive && bar.Bar);
-            bool show = Enabled && facts.Alive && !Kit.AnyOpen && !LoadoutUi.IsOpen()
+            // Dead (kill cam, waiting to deploy) the bar stays too; the deploy screen hides the banner itself.
+            ModeBanner.Hide("hud", Enabled && facts.InMatch && bar.Bar);
+            bool show = Enabled && facts.InMatch && !Kit.AnyOpen && !LoadoutUi.IsOpen()
                 && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
             if (show && root == null) Build();
             Show(show);

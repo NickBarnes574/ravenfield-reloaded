@@ -253,3 +253,8 @@ New releases add their own section here.
 
 - [ ] Getting into a car, helicopter, plane or boat keeps our objectives bar and capture panel; the game's banner stays hidden; health/weapon/squad panels hide and the game's vehicle HUD shows.
 - [ ] Getting out brings our on-foot panels back (weapon panel still hidden while the map is open).
+
+## v0.54.7 objectives bar while dead
+
+- [ ] Dying: our bar stays (kill cam, "Oopsie"), the game's banner stays hidden; deploy screen as before; respawning keeps the bar.
+- [ ] Hiding the player HUD with the game's own toggle hides the bar too.
