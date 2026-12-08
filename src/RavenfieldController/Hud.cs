@@ -322,6 +322,8 @@ namespace RavenfieldController
             return lx != ly ? lx.CompareTo(ly) : string.CompareOrdinal(x.Letter, y.Letter);
         };
 
+        internal static void ReadBarNow(BarFacts f) { barReadAt = 0f; ReadBar(f); }
+
         static void ReadBar(BarFacts f)
         {
             var a = LocalPlayer.actor;

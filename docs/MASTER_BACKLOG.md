@@ -1,6 +1,6 @@
 # Master improvement backlog
 
-The backlog holds 107 items: 12 Complete, 50 Partial, 42 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
+The backlog holds 107 items: 12 Complete, 51 Partial, 41 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
 
 Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmaps/03a_DESIGN_SYSTEM.md](roadmaps/03a_DESIGN_SYSTEM.md)).
 
@@ -86,10 +86,10 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | --- | --- | --- | --- | --- | --- |
 | L01 | Match loading screen with map, mode and real progress | Review, Proposal | Partial | v0.59 | v0.59.0 built: Reloaded curtain from Start match to the deploy screen, game progress/status, map picture, teams, map list, controller tip (untested) |
 | L02 | Death and respawn screen | Review, Proposal | Partial | v0.59 | v0.59.0 built: death card (killer, weapon, distance, vehicle, kill cam picture, redeploy countdown) replaces the kill camera canvas and countdown text (untested) |
-| L03 | Victory and defeat results | Review, Proposal | Partial | v0.60 | Map list countdown overlay since v0.24 |
+| L03 | Victory and defeat results | Review, Proposal | Partial | v0.60 | Map list countdown overlay since v0.24; v0.60.0 built: After Action Report for single matches (outcome, score or Spec Ops objectives, kills/deaths/streak/vehicles/time), opens ~6 s after the result (untested) |
 | L04 | Scoreboard and stats | Proposal, Overview | Not started | v0.60 |  |
 | L05 | Map list transitions: next, pause countdown, end session, progress | Proposal | Partial | v0.60 | Skip and end exist since v0.24 |
-| L06 | Single match end actions | Proposal | Not started | v0.60 |  |
+| L06 | Single match end actions | Proposal | Partial | v0.60 | v0.60.0 built: Play again / Retry / Retry mission (game's RestartLevel, same settings) and End game, one transition per match (untested); Change map and Edit settings in v0.60.2 |
 | L07 | Startup and content loading screen | Proposal | Partial | v0.69 | Splash since v0.21 |
 | L08 | Stats history across sessions | Plan | Not started | Backlog |  |
 | F01 | Shared search, sort, filters, metadata, thumbnail fallbacks | Proposal | Partial | v0.62 | MapGrid has categories and lazy thumbnails |

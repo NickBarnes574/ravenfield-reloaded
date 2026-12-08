@@ -423,3 +423,15 @@ Death (Hud > DeathCard on):
 - [ ] Spec Ops start: no glimpse of the map/world between the loading screen and the deploy screen. Log: "curtain fades: deploy" about 1 s later than in v0.59.0.
 - [ ] Battle start: same, curtain fades straight onto the deploy screen.
 - [ ] Spec Ops deploy screen: SELECTED LOCATION reads "Insertion point" / "Your squad inserts at the arrow on the map" instead of "No deployment point". Battle with no point chosen still says "No deployment point".
+
+## v0.60.0 After Action Report (single matches)
+
+- [ ] Battle (Conquest/Point Match), win: victory camera plays, then about 6 s after the result the AFTER ACTION REPORT opens: green VICTORY, line, score card (team names in team colors, scores, "tickets left"/"points", flag dots), tiles (kills, deaths, best streak, vehicles, time). Log: "[AAR] match ended, winner N: report", "[AAR] report opened after 6.0 s".
+- [ ] Any of A, B, Start, Enter, Space, Esc or click after the first second opens it sooner.
+- [ ] The game does NOT return to the menu by itself while the report waits.
+- [ ] Loss: red DEFEAT; actions Retry, End game (Retry focused).
+- [ ] Play again / Retry restarts the same map with the same mode, armies and mutators (no menu). End game returns to the main menu. Only one action fires even when pressed twice quickly.
+- [ ] B does nothing on the report. Mouse click on an action works.
+- [ ] Spec Ops success: MISSION COMPLETE with the objective list (check / cross / pending, progress), "Retry mission" detail "Same map and settings. The mission may differ". Spec Ops death -> MISSION FAILED after the defeat sequence.
+- [ ] Map list running: old countdown bar unchanged, no report. Campaign: unchanged. Setting Interface > AfterActionReport off: vanilla flow.
+- [ ] No stray pause menu or other Reloaded screen on top of the report; restart from the report shows the Reloaded loading curtain.
