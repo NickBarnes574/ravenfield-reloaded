@@ -331,3 +331,18 @@ New releases add their own section here.
 - [ ] Reticle-side health bar / ammo next to the vehicle reticle is gone while the HUD shows; back with Reloaded HUD off.
 - [ ] Map open: weapon panel, chips and flight readouts step aside. Leaving the vehicle: infantry HUD returns, no leftovers; HUD off: game vehicle info and aircraft numbers come back.
 - [ ] HUD settings: Health element hides/scales the vehicle panel, Weapon the weapon panel + flight readouts, Extras the vehicle chips.
+
+## v0.57.0 Wheels and markers
+
+- [ ] Hold Y on foot: weapon wheel as ring segments (Surface), highlighted one Accent with dark text, equipped weapon with a green check, ammo under each name; release picks, stick back to centre + release cancels; prompt bar shows RS / Y (PlayStation glyphs on a PS pad).
+- [ ] Hold D-pad up in a vehicle: seat wheel, your seat checked, "AI · swap" / "free" / "player" under each; a seat taken by a player is dimmed and can't be highlighted.
+- [ ] Hold LB: squad wheel titled "SQUAD · n". Aim at an enemy/neutral flag: first item "Capture B" and a grey marker on the flag; release sends the squad (strategy map shows an attack marker). Own flag: "Defend B". Empty friendly vehicle: "Board <name>", squad takes it. Ground: "Go here". Sky: dimmed "Go here". Preview marker disappears when the wheel closes.
+- [ ] Recruit is dimmed ("aim at a soldier") unless you aim at a friendly soldier who can join; then it works as before.
+- [ ] Aircraft spots (tap LB / X): your spots white outline diamond + number + distance, enemy vehicles red and larger, enemy soldiers red and smaller, friendly vehicles team blue/red; off screen a chevron at the edge in the same color with the label; lifetime fade still works; double tap clears.
+- [ ] Spec Ops: tracked objective unchanged (orange diamond + distance, orange chevron). Other pending objectives with a position: small grey outline diamonds, name + distance only near the crosshair, no chevrons; completed ones vanish.
+- [ ] Settings > HUD > Spec Ops objectives: Mission Markers Off / Tracked / All; Immersive preset sets Off, Standard/Assisted set All; changing it alone shows Custom.
+
+## v0.57.1 Weapon wheel on the left stick
+
+- [ ] Hold Y on foot: the wheel is picked with the LEFT stick (prompt shows LS), you stop walking while it is open, the right stick does nothing. Walking forward while opening it does not pre-pick the top item: the stick must come back to the centre first.
+- [ ] LB squad wheel and D-pad-up seat wheel still use the right stick.

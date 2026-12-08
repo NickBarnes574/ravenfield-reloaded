@@ -1,6 +1,6 @@
 # Master improvement backlog
 
-The backlog holds 107 items: 12 Complete, 41 Partial, 51 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
+The backlog holds 107 items: 12 Complete, 44 Partial, 48 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
 
 Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmaps/03a_DESIGN_SYSTEM.md](roadmaps/03a_DESIGN_SYSTEM.md)).
 
@@ -68,15 +68,15 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | H15 | Generic HUD fallback for modded vehicles | Proposal | Partial | v0.56 | v0.56.0 built (untested): VEHICLE panel + mounted weapon |
 | H16 | Throttle readout for modded vehicles | Proposal | Infeasible | None | The game has no common source for it |
 | H17 | Plane attitude ladder | Plan | Not started | Backlog |  |
-| T01 | Radial wheels as one family with Reloaded styling | Proposal | Not started | v0.57 |  |
-| T02 | Markers and objective markers with shared icons | Proposal | Partial | v0.57 | Markers exist with their own look |
-| T03 | Contextual orders | Proposal | Not started | v0.57 |  |
+| T01 | Radial wheels as one family with Reloaded styling | Proposal | Partial | v0.57 | v0.57.0 built (untested): token ring segments, Accent highlight, green check on current, glyph prompts |
+| T02 | Markers and objective markers with shared icons | Proposal | Partial | v0.57 | v0.57.0 built (untested): one diamond + chevron family shared with Spec Ops; final icon art still placeholder |
+| T03 | Contextual orders | Proposal | Partial | v0.57 | v0.57.0 built (untested): Capture/Defend flag, Board vehicle, Go here, with aim preview; Recruit dimmed without a target |
 | T04 | Tactical (strategy) map | Proposal, Overview | Not started | v0.58 | Stock today |
 | T05 | Squad management | Proposal | Not started | v0.58 |  |
 | T06 | One map component for deploy and tactical | Proposal | Not started | v0.44, v0.58 |  |
 | T07 | Several squads at once | Plan | Not started | Backlog |  |
 | T08 | Spec Ops mission panel (Hidden/Minimal/Expanded/Dynamic), tracking, notifications, immersion presets | Nick 2026-12-08 | Partial | v0.55.5 | v0.55.5 built (untested): placeholder diamonds until the icon art; sounds not yet |
-| T09 | Spec Ops objective world markers and off-screen arrows | Nick 2026-12-08 | Partial | v0.55.8, v0.57 | v0.55.8 built (untested): tracked objective only, placeholder diamond/chevron; untracked markers with v0.57 |
+| T09 | Spec Ops objective world markers and off-screen arrows | Nick 2026-12-08 | Partial | v0.55.8, v0.57 | Tracked marker verified in game (v0.55.9); v0.57.0 built (untested): untracked grey diamonds, Hud.MissionMarkers Off/Tracked/All |
 | T10 | Spec Ops objectives on the tactical map, synced list, A tracks | Nick 2026-12-08 | Not started | v0.58 |  |
 | T11 | Spec Ops objectives reachable with a pad | Nick 2026-12-08 | Partial | v0.54, v0.55.5 | v0.54.1 shows them while the map is open; v0.55.5 hold View (untested) |
 
@@ -124,7 +124,7 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | R07 | Keyboard and mouse prompt art (keycaps, mouse buttons) to match the Arks pad glyphs; redistributable license | Nick, v0.46 | Not started | Future | Today keycaps are drawn (Thumbnail box + text). Nick has no art yet |
 | A01 | Wordmark and imagery | Review, Overview | Not started | v0.69 | Deferred by your choice at v0.30 |
 | A02 | Hidden game screens depend on internals | Overview | Partial | Ongoing | Shared input blocking since v0.39 |
-| A03 | IMGUI overlays use Theme tokens | Overview, Proposal | Not started | v0.57 |  |
+| A03 | IMGUI overlays use Theme tokens | Overview, Proposal | Partial | v0.57 | v0.57.0: wheels and markers on tokens (0 color literals); reticles and layout page still have literals |
 | A04 | Repo docs: vision, backlog, architecture, design system, regression | Proposal | Partial | Docs PR | controller-spec.md exists |
 | A05 | Convert every IMGUI overlay to uGUI | Proposal | Rejected | None | Rejected: reticles and markers stay IMGUI, see Architecture |
 | A06 | Unified settings, IMGUI Mod Settings retired | Review | Complete | v0.38 | Manually verified in game |

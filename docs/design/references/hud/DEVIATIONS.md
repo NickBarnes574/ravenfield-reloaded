@@ -34,3 +34,8 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | HUD settings as Settings rows (Show per element; opacity/size per element under Advanced) instead of the wireframe's 3-column table | Technically necessary | SettingsPanel has one value per row. |
 | Live preview is a schematic (labelled boxes), not the real HUD | Intentional | Shows placement, size, opacity and safe area while every real element would need live game state. |
 | Detailed preset = Standard for now | Outstanding | Gains elements (kill feed etc.) later. |
+| Wheel: no B cancel prompt (wireframe shows one) | Technically necessary | B is a gameplay button while the wheel is open; cancel = stick back to centre and release, shown in the wheel centre and the prompt bar. |
+| Wheel radius 300 px at 1080p (wireframe 345 equivalent) | Intentional | Keeps the HUD corners visible; same proportions. |
+| Contextual squad order adds "Defend <flag>" for your own flag | Intentional | Game-supported order (SquadOrderDefend), the same as the strategy map. |
+| Marker and chevron art are generated placeholders | Outstanding | Final icon art when Nick supplies it (see Spec Ops assets list). |
+| No in-game reference screenshot of wheels/markers yet | Outstanding | Capture after Nick's check. |

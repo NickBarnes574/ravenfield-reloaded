@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.56.0";
+        public const string Version = "0.57.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -407,6 +407,8 @@ namespace RavenfieldController
             }
             UpdateWheels(dt);
             if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); LookDegrees = Vector2.zero; }
+            // The Y wheel is picked with the left stick (Nick 2026-12-08: the right thumb is holding Y): stand still meanwhile.
+            if (wheel.IsOpen && wheel.LeftStick) { Set(KB.Horizontal, 0f); Set(KB.Vertical, 0f); Set(KB.Sprint, 0f); }
             SetB(KB.Kick, Pad.Held(Btn.RStick));
             SetB(KB.ThirdPersonToggle, Pad.Held(Btn.RStick));
             if (seated)
@@ -469,21 +471,21 @@ namespace RavenfieldController
                 if (weaponHeldFor >= 0f && Pad.RightStick.magnitude > 0.3f) weaponHeldFor = 999f;
                 HandleWheelButton(Btn.RB, ref weaponHeldFor, dt, false, KB.NextWeapon, null);
                 if (Pad.Pressed(Btn.Y)) pulses.Add(KB.NextWeapon);
-                HandleWheelButton(Btn.DUp, ref seatHeldFor, dt, canWheel, KB.Seat1, () => Wheels.BuildWeaponWheel(wheel));
+                HandleWheelButton(Btn.DUp, ref seatHeldFor, dt, canWheel, KB.Seat1, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
             }
             else
             {
                 seatHeldFor = -1f;
-                HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel));
+                HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
             }
             // In aircraft, tapping LB spots: place/remove a marker (double-tap clears all). Hold still opens the squad wheel.
             Action lbTap = seated && Extras.InAircraft() && markersOn.Value ? (Action)MarkerTap : null;
-            HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel), lbTap);
+            HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel, "LB"), lbTap);
 
             if (wheel.IsOpen)
             {
                 if (!canWheel) wheel.Close();
-                else if (wheel.UpdateSelection(Pad.RightStick)) Pad.Rumble(0.15f, 0.05f, 25);
+                else if (wheel.UpdateSelection(wheel.LeftStick ? Pad.LeftStick : Pad.RightStick)) Pad.Rumble(0.15f, 0.05f, 25);
             }
         }
 
@@ -498,6 +500,7 @@ namespace RavenfieldController
                 {
                     wheelButton = b;
                     open();
+                    wheel.LeftStick = WheelModel.PickWithLeftStick(b.ToString());
                     if (wheel.IsOpen) Pad.Rumble(0.2f, 0.1f, 40);
                 }
                 return;

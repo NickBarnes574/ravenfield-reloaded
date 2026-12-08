@@ -26,7 +26,8 @@ namespace RavenfieldController
         // ---------- settings ----------
         static ConfigEntry<MissionPreset> preset;
         static ConfigEntry<ObjPanelMode> panelMode;
-        static ConfigEntry<bool> notes, autoTrack, marker;
+        static ConfigEntry<bool> notes, autoTrack;
+        static ConfigEntry<MissionMarkers> marker;
         static bool applying;
 
         public static void Bind(ConfigFile c)
@@ -35,7 +36,7 @@ namespace RavenfieldController
             panelMode = c.Bind("Hud", "MissionPanel", ObjPanelMode.Dynamic, "Spec Ops objective panel. Hidden: only while View / Tab is held. Minimal: the tracked objective in one line. Expanded: the whole list. Dynamic: one line, the whole list for 5 seconds after a change.");
             notes = c.Bind("Hud", "MissionNotifications", true, "Spec Ops: show a notification when an objective is completed, failed or added.");
             autoTrack = c.Bind("Hud", "MissionAutoTrack", true, "Spec Ops: when the tracked objective is done, track the nearest one left.");
-            marker = c.Bind("Hud", "MissionMarker", true, "Spec Ops: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen.");
+            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small grey diamond on the other objectives left, named when near your crosshair. Off: none.");
             marker.SettingChanged += PartChanged;
             preset.SettingChanged += PresetChanged;
             panelMode.SettingChanged += PartChanged; notes.SettingChanged += PartChanged; autoTrack.SettingChanged += PartChanged;
@@ -143,7 +144,7 @@ namespace RavenfieldController
                 readDt = 0f;
                 dirty = true;                                     // distances move: redraw at the read rate (Text skips equal strings)
             }
-            markerOn = hudShown && !mapOpen && (marker == null || marker.Value);
+            markerMode = !hudShown || mapOpen ? MissionMarkers.Off : marker != null ? marker.Value : MissionMarkers.All;
             if (!hudShown || root == null) { Show(PanelView.None, false); return; }
 
             bool held = Held;
@@ -176,6 +177,7 @@ namespace RavenfieldController
         public static void Build(Transform safe, Func<GameObject, Image> backing)
         {
             root = Kit.Child("RF Hud Mission", safe);
+            smalls.Clear();
             Kit.Fill(root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             float pad = Tokens.Metrics.CardPadding;
             if (solid == null) { solid = Kit.Sprite(MakeDiamond(true)); outline = Kit.Sprite(MakeDiamond(false)); }
@@ -265,7 +267,7 @@ namespace RavenfieldController
         static GameObject worldMarker, edgeArrow;
         static Image markerDiamond;
         static Text markerDist, arrowDist;
-        static bool markerOn;
+        static MissionMarkers markerMode;
 
         public static void LateTick()
         {
@@ -273,7 +275,7 @@ namespace RavenfieldController
             bool on = false, edge = false;
             ObjectiveEntry e = null;
             var a = LocalPlayer.actor;
-            if (markerOn && root.activeInHierarchy && a != null && !a.dead && tracker.TrackedKey >= 0
+            if (WheelModel.ShowTracked(markerMode) && root.activeInHierarchy && a != null && !a.dead && tracker.TrackedKey >= 0
                 && entryOf.TryGetValue(tracker.TrackedKey, out e) && e != null && e.hasWorldTarget && LocalPlayer.controller != null)
             {
                 var cam = LocalPlayer.controller.GetActiveCamera();
@@ -315,6 +317,63 @@ namespace RavenfieldController
             }
             if (worldMarker.activeSelf != on) worldMarker.SetActive(on);
             if (edgeArrow.activeSelf != edge) { edgeArrow.SetActive(edge); arrowDist.gameObject.SetActive(edge); }
+            Untracked(a);
+        }
+
+        // ---------- untracked objectives (v0.57, wireframe Markers 2) ----------
+        // A small TextSecondary outline diamond on every other pending objective with a world target, on screen only
+        // (no chevrons: only the tracked one points the way). The name and distance show while it is near the crosshair.
+        const float SmallMarker = 16f;
+        class Small { public GameObject Go; public Text Label; }
+        static readonly List<Small> smalls = new List<Small>();
+
+        static void Untracked(Actor a)
+        {
+            int used = 0;
+            if (WheelModel.ShowUntracked(markerMode) && root.activeInHierarchy && a != null && !a.dead && LocalPlayer.controller != null)
+            {
+                var cam = LocalPlayer.controller.GetActiveCamera();
+                var cv = root.GetComponentInParent<Canvas>();
+                var canvasRt = cv != null ? (RectTransform)cv.rootCanvas.transform : (RectTransform)root.transform;
+                if (cam != null)
+                {
+                    var full = canvasRt.rect.size;
+                    var size = ((RectTransform)root.transform).rect.size;
+                    float kx = full.x / Screen.width, ky = full.y / Screen.height;
+                    foreach (var f in tracker.Items)
+                    {
+                        if (f.Key == tracker.TrackedKey || f.Completed || f.Failed || !f.HasTarget) continue;
+                        ObjectiveEntry e;
+                        if (!entryOf.TryGetValue(f.Key, out e) || e == null) continue;
+                        Vector3 target = e.GetTargetWorldPosition();
+                        var sp = cam.WorldToScreenPoint(target);
+                        float x = (sp.x - Screen.width * 0.5f) * kx, y = (sp.y - Screen.height * 0.5f) * ky;
+                        if (!ObjectiveModel.OnScreen(x, y, sp.z < 0f, size.x * 0.5f - SmallMarker, size.y * 0.5f - SmallMarker)) continue;
+                        if (smalls.Count <= used) smalls.Add(NewSmall());
+                        var m = smalls[used++];
+                        ((RectTransform)m.Go.transform).anchoredPosition = new Vector2(x, y);
+                        float off = Vector3.Angle(cam.transform.forward, target - cam.transform.position);
+                        bool named = WheelModel.UntrackedLabel(off);
+                        string t = named ? WheelModel.MarkerLabel(f.Text, Vector3.Distance(a.Position(), target), true) : "";
+                        if (m.Label.text != t) m.Label.text = t;
+                        if (!m.Go.activeSelf) m.Go.SetActive(true);
+                    }
+                }
+            }
+            for (int i = used; i < smalls.Count; i++) if (smalls[i].Go.activeSelf) smalls[i].Go.SetActive(false);
+        }
+
+        static Small NewSmall()
+        {
+            var go = Kit.Child("RF Hud Mission Marker (other)", root.transform);
+            go.transform.SetSiblingIndex(worldMarker.transform.GetSiblingIndex());   // under the tracked marker
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(SmallMarker, SmallMarker);
+            var img = go.AddComponent<Image>(); img.sprite = outline; img.color = Theme.TextSecondary; img.raycastTarget = false;
+            var label = Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-160, -24), new Vector2(160, -2));
+            var sh = label.gameObject.AddComponent<Shadow>(); sh.effectColor = Theme.Shadow(0.8f); sh.effectDistance = new Vector2(1, -1);
+            go.SetActive(false);
+            return new Small { Go = go, Label = label };
         }
 
         // Placeholder chevron (until the final art): a ^ pointing up, anti-aliased.
@@ -434,6 +493,7 @@ namespace RavenfieldController
 
         // Placeholder icon: a diamond, solid or 3 px outline, anti-aliased (until the final art exists).
         internal static Texture2D DiamondTex(bool filled) => MakeDiamond(filled);
+        internal static Texture2D ChevronTex() => MakeChevron();
         static Texture2D MakeDiamond(bool filled)
         {
             const int N = 64; const float c = 31.5f, r = 30f, line = 7f;

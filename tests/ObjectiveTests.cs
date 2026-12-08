@@ -44,10 +44,10 @@ static class ObjectiveTests
         Eq(ObjPanelMode.Hidden, ObjectiveModel.ModeOf(MissionPreset.Immersive), "immersive hides");
         Eq(false, ObjectiveModel.NotesOf(MissionPreset.Immersive), "immersive: no notifications");
         Eq(ObjPanelMode.Expanded, ObjectiveModel.ModeOf(MissionPreset.Assisted), "assisted expands");
-        Eq(MissionPreset.Standard, ObjectiveModel.Detect(MissionPreset.Custom, ObjPanelMode.Dynamic, true, true, true), "custom that matches standard");
-        Eq(MissionPreset.Custom, ObjectiveModel.Detect(MissionPreset.Standard, ObjPanelMode.Minimal, true, true, true), "edited -> custom");
-        Eq(MissionPreset.Custom, ObjectiveModel.Detect(MissionPreset.Standard, ObjPanelMode.Dynamic, true, true, false), "marker off -> custom");
-        Eq(MissionPreset.Immersive, ObjectiveModel.Detect(MissionPreset.Immersive, ObjPanelMode.Hidden, false, false, false), "immersive kept");
+        Eq(MissionPreset.Standard, ObjectiveModel.Detect(MissionPreset.Custom, ObjPanelMode.Dynamic, true, true, MissionMarkers.All), "custom that matches standard");
+        Eq(MissionPreset.Custom, ObjectiveModel.Detect(MissionPreset.Standard, ObjPanelMode.Minimal, true, true, MissionMarkers.All), "edited -> custom");
+        Eq(MissionPreset.Custom, ObjectiveModel.Detect(MissionPreset.Standard, ObjPanelMode.Dynamic, true, true, MissionMarkers.Tracked), "tracked only -> custom");
+        Eq(MissionPreset.Immersive, ObjectiveModel.Detect(MissionPreset.Immersive, ObjPanelMode.Hidden, false, false, MissionMarkers.Off), "immersive kept");
 
         // World marker edge placement.
         float ex, ey;
