@@ -90,6 +90,26 @@ static class AarTests
         l.Reset();
         Eq(true, l.TryFire(), "next match fires again");
 
+        // Detailed tabs (AAR 8).
+        var d = Battle(0);
+        d.LongRange = 9; d.Close = 5; d.Ground = 3; d.Air = 1; d.Naval = 0; d.FriendlyFire = 0; d.Kills = 48; d.Deaths = 6; d.Streak = 14;
+        d.Flags.Add(new KeyValuePair<string, int>("A", 0)); d.Flags.Add(new KeyValuePair<string, int>("B", 0)); d.Flags.Add(new KeyValuePair<string, int>("C", 1));
+        Eq("Results,Personal", string.Join(",", AarModel.Tabs(d)), "tabs without a squad");
+        d.Squad.Add(new AarSquadMember { Name = "Pvt. Hale", Kills = 7, Deaths = 2 });
+        Eq("Results,Personal,Squad", string.Join(",", AarModel.Tabs(d)), "tabs with a squad");
+        Eq(0, AarModel.Tabs(new MatchRecord()).Count, "no tracker, no squad: no tab row");
+        var ps = AarModel.Personal(d);
+        Eq("48|6|8.0|14|9|5|4|2 of 3|0", string.Join("|", ps.Select(x => x.Value).ToArray()), "personal values");
+        Eq("3 ground  ·  1 air  ·  0 naval", ps[6].Sub, "vehicles by type");
+        Eq("100 m or more", ps[4].Sub, "long-range sub");
+        Eq("3.0", AarModel.Ratio(3, 0), "no deaths: kills");
+        var raven = Battle(1); raven.PlayerTeam = 1; raven.Flags.Add(new KeyValuePair<string, int>("A", 1));
+        Eq("1 of 1", AarModel.Personal(raven).First(x => x.Label == "Flags held at the end").Value, "flags held by the player's team");
+        Eq(false, AarModel.Personal(Spec(true)).Any(x => x.Label == "Flags held at the end"), "no flags: no flag tile");
+        Eq("7 K  ·  2 D", AarModel.SquadLine(d.Squad[0]), "squad line");
+        Eq("", AarModel.SquadLine(new AarSquadMember { Name = "x" }), "no scoreboard entry: no numbers");
+        Eq("PERSONAL", AarModel.TabName(AarTab.Personal), "tab name");
+
         Console.WriteLine("Aar: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

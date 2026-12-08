@@ -76,7 +76,24 @@ namespace RavenfieldController
                 r.HasTracker = true;
                 r.Kills = tr.playerKills; r.Deaths = tr.playerDeaths; r.Streak = tr.longestKillStreak;
                 r.Vehicles = tr.groundDestroyed + tr.navalDestroyed + tr.aerialDestroyed;
+                r.LongRange = tr.longRangeKills; r.Close = tr.closeCombatKills; r.FriendlyFire = tr.friendlyFireKills;
+                r.Ground = tr.groundDestroyed; r.Air = tr.aerialDestroyed; r.Naval = tr.navalDestroyed;
             }
+            // The squad at the end (AAR 8): members who died and left it are gone, so the game can't list them.
+            try
+            {
+                var c = LocalPlayer.controller; var me = LocalPlayer.actor;
+                var sq = c != null ? c.playerSquad : null;
+                if (sq != null)
+                    foreach (var ac in sq.members)
+                    {
+                        var a = ac != null ? ac.actor : null;
+                        if (a == null || a == me) continue;
+                        var e = a.scoreboardEntry;
+                        r.Squad.Add(new AarSquadMember { Name = a.name, Kills = e != null ? e.kills : -1, Deaths = e != null ? e.deaths : -1 });
+                    }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[AAR] squad: " + e.Message); }
 
             if (!r.SpecOps)
             {
@@ -256,6 +273,12 @@ namespace RavenfieldController
         readonly List<AarAction> acts = new List<AarAction>();
         bool summary;
 
+        // Detailed tabs (AAR 8): RESULTS (the report), PERSONAL, SQUAD.
+        List<AarTab> tabs = new List<AarTab>();
+        AarTab tab;
+        RectTransform personalPanel, statGrid, squadPreview, squadPanel, squadList;
+        const float StatsW = 1170f;   // 3 stat columns as board AAR 8 (780 x 1.5)
+
         // Up next card (AAR 5/6): replaces the picture while another map follows.
         GameObject upNext;
         Image upPicture, upBar, upTrack;
@@ -309,6 +332,112 @@ namespace RavenfieldController
             summaryRows = new KitList(rows.transform, "Entries", 10, CreateRow, BindRow);
             Kit.Fill(summaryRows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             summaryCol.gameObject.SetActive(false);
+            BuildDetailPanels();
+        }
+
+        void BuildDetailPanels()
+        {
+            personalPanel = (RectTransform)Kit.Child("Personal", Body).transform;
+            Kit.Fill(personalPanel.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            statGrid = (RectTransform)Kit.Child("Stats", personalPanel).transform;
+            statGrid.anchorMin = new Vector2(0, 1); statGrid.anchorMax = new Vector2(0, 1); statGrid.pivot = new Vector2(0, 1);
+            statGrid.anchoredPosition = Vector2.zero; statGrid.sizeDelta = new Vector2(StatsW, 600);
+            var g = statGrid.gameObject.AddComponent<GridLayoutGroup>();
+            g.cellSize = new Vector2((StatsW - 2 * Tokens.Metrics.CardGap) / 3f, 120); g.spacing = new Vector2(Tokens.Metrics.CardGap, Tokens.Metrics.CardGap);
+            g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 3;
+            squadPreview = SquadColumn(personalPanel, StatsW + Gap, "SQUAD");
+            squadPanel = (RectTransform)Kit.Child("Squad", Body).transform;
+            Kit.Fill(squadPanel.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            squadList = SquadColumn(squadPanel, 0, "SQUAD AT THE END OF THE MATCH");
+            var sl = (RectTransform)squadList.parent; sl.anchorMax = new Vector2(0, 1); sl.offsetMax = new Vector2(StatsW, 0);   // same width as the stat grid
+            personalPanel.gameObject.SetActive(false); squadPanel.gameObject.SetActive(false);
+        }
+
+        // A caption and a column of member rows; returns the rows' parent.
+        static RectTransform SquadColumn(Transform parent, float left, string caption)
+        {
+            var col = Kit.Child("Squad Column", parent);
+            var rt = (RectTransform)col.transform;
+            rt.anchorMin = new Vector2(0, 0); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0, 1);
+            rt.offsetMin = new Vector2(left, 0); rt.offsetMax = Vector2.zero;
+            var vl = col.AddComponent<VerticalLayoutGroup>();
+            vl.spacing = 10; vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            Kit.Txt(Kit.Child("Caption", col.transform), caption, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft).gameObject.AddComponent<LayoutElement>().preferredHeight = 30;
+            var rows = (RectTransform)Kit.Child("Rows", col.transform).transform;
+            var rv = rows.gameObject.AddComponent<VerticalLayoutGroup>();
+            rv.spacing = 9; rv.childControlWidth = rv.childControlHeight = true; rv.childForceExpandWidth = true; rv.childForceExpandHeight = false;
+            return rows;
+        }
+
+        void FillDetails(MatchRecord r)
+        {
+            Kit.Clear(statGrid);
+            foreach (var st in AarModel.Personal(r))
+            {
+                var t = Kit.Child("Stat", statGrid);
+                Kit.Img(t, Theme.Surface, true);
+                Kit.Label(t.transform, st.Value, TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -62), new Vector2(-12, -14));
+                Kit.Label(t.transform, st.Label, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -90), new Vector2(-12, -64));
+                if (!string.IsNullOrEmpty(st.Sub))
+                    Kit.Label(t.transform, st.Sub, TS.SmallStatus - 2, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -114), new Vector2(-12, -92));
+            }
+            SquadRows(squadPreview, r, 48);
+            squadPreview.parent.gameObject.SetActive(r.Squad.Count > 0);
+            SquadRows(squadList, r, 64);
+        }
+
+        static void SquadRows(RectTransform rows, MatchRecord r, float h)
+        {
+            Kit.Clear(rows);
+            foreach (var m in r.Squad)
+            {
+                var row = Kit.Child("Member", rows);
+                Kit.Img(row, Theme.Interactive, true);
+                row.AddComponent<LayoutElement>().preferredHeight = h;
+                Kit.Label(row.transform, m.Name, TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-200, 0));
+                Kit.Label(row.transform, AarModel.SquadLine(m), TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(-200, 0), new Vector2(-18, 0));
+            }
+        }
+
+        void BuildTabs()
+        {
+            Kit.Clear(TabRow);
+            if (summary || tabs.Count == 0) return;
+            Kit.Glyph(TabRow, "LB");
+            foreach (var t in tabs)
+            {
+                var target = t;
+                Kit.Tab(TabRow, AarModel.TabName(t), t == tab, t == tab ? (Action)null : () => SetTab(target));
+            }
+            Kit.Glyph(TabRow, "RB");
+        }
+
+        void SetTab(AarTab t)
+        {
+            if (t == tab) return;
+            if (t != AarTab.Results) Aar.PauseCountdown();   // switching tabs is moving off Next map (AAR 5)
+            tab = t;
+            BuildTabs();
+            ApplyTab();
+            UpdatePrompts();
+        }
+
+        public override bool OnTab(int dir)
+        {
+            if (summary || tabs.Count == 0) return false;
+            int i = tabs.IndexOf(tab);
+            SetTab(tabs[(i + dir + tabs.Count) % tabs.Count]);
+            return true;
+        }
+
+        void ApplyTab()
+        {
+            bool results = tab == AarTab.Results;
+            leftCol.gameObject.SetActive(results && !summary);
+            rightCol.gameObject.SetActive(results || summary);
+            personalPanel.gameObject.SetActive(tab == AarTab.Personal && !summary);
+            squadPanel.gameObject.SetActive(tab == AarTab.Squad && !summary);
+            if (results) actions.Focus(0);
         }
 
         static RectTransform TileRow(Transform parent)
@@ -377,7 +506,6 @@ namespace RavenfieldController
         {
             if (group == null) group = Root.GetComponent<CanvasGroup>() ?? Root.AddComponent<CanvasGroup>();
             shownAt = Time.unscaledTime; group.alpha = 0f;
-            Kit.Clear(TabRow);
             summary = false;
             ShowReport();
         }
@@ -410,7 +538,9 @@ namespace RavenfieldController
             acts.Clear();
             acts.AddRange(c != null ? AarListModel.Actions(c) : AarModel.Actions(r, true, true));
             actions.SetCount(acts.Count);
-            actions.Focus(0);
+            tabs = AarModel.Tabs(r); tab = AarTab.Results;
+            FillDetails(r);
+            BuildTabs(); ApplyTab();
             lastFocus = null; navAt = -1f;
             UpdatePrompts();
         }
@@ -423,6 +553,7 @@ namespace RavenfieldController
             TitleText.text = AarListModel.Heading(ses);
             SubText.text = ses.Name;
             listCaption.gameObject.SetActive(false); listName.gameObject.SetActive(false);
+            tab = AarTab.Results; BuildTabs(); ApplyTab();
             leftCol.gameObject.SetActive(false); summaryCol.gameObject.SetActive(true);
             Tiles(summaryTiles, AarListModel.Tiles(ses));
             summaryRows.SetCount(ses.Rows.Count);
@@ -620,7 +751,8 @@ namespace RavenfieldController
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            p.Add(new KeyValuePair<string, string>("A", "Select"));
+            if (tab == AarTab.Results || summary) p.Add(new KeyValuePair<string, string>("A", "Select"));
+            if (!summary && tabs.Count > 0) p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             var c = Aar.List;
             if (!summary && c != null && c.Auto && !c.Last) p.Add(new KeyValuePair<string, string>("X", c.Paused ? "Resume" : "Pause"));
         }
