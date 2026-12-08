@@ -121,7 +121,7 @@ namespace RavenfieldController
             var go = Make("Objective " + i, briefRoot.transform, false);
             go.AddComponent<LayoutElement>().preferredHeight = BriefRowH;
             r.Btn = Kit.MakeCard(go, Tac.Card);
-            r.Btn.onClick.AddListener(() => { if (r.Key >= 0) Objectives.Track(r.Key); });
+            r.Btn.onClick.AddListener(() => { if (r.Key >= 0) Objectives.Toggle(r.Key); });
             var ic = Make("Icon", go.transform, false);
             Place(ic, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(28, -21), new Vector2(22, 22));
             r.Icon = ic.AddComponent<Image>(); r.Icon.raycastTarget = false;
@@ -195,12 +195,12 @@ namespace RavenfieldController
                 var s = tr.StateOf(o);
                 r.Key = o.Key;
                 string name, status;
-                BriefingModel.Split(o.Text, o.Completed, o.Failed, out name, out status);
+                BriefingModel.Split(o.Text, o.Completed, o.Failed, out name, out status, s == ObjState.Tracked);
                 if (r.Name.text != name) r.Name.text = name;
                 if (r.Status.text != status) r.Status.text = status;
                 r.Name.color = o.Completed || o.Failed ? Tac.TextSecondary : Tac.Text;
                 Objectives.SetIcon(r.Icon, s);
-                string tag = s == ObjState.Tracked ? "TRACKED" : "";
+                string tag = s == ObjState.Tracked ? ObjectiveModel.StateWord(s) : "";
                 if (r.Tag.text != tag) r.Tag.text = tag;
                 Vector3 pos;
                 float d = -1f;

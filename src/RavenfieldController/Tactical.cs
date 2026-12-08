@@ -574,7 +574,7 @@ namespace RavenfieldController
             {
                 if (i >= objs.Count) return;
                 var o = objs[i];
-                if (!Objectives.Track(o.Key)) Toast.Show(o.Completed ? "Already complete" : o.Failed ? "Failed objectives can't be tracked" : "Can't track that");
+                if (!Objectives.Toggle(o.Key)) Toast.Show(o.Completed ? "Already complete" : o.Failed ? "Failed objectives can't be tracked" : "Can't track that");
                 list.Refresh();
             }
             else if (i < members.Count && members[i].A != null)
@@ -800,7 +800,11 @@ namespace RavenfieldController
             else
             {
                 p.Add(new KeyValuePair<string, string>("DUp DDown", "Select"));
-                if (tab == TacTab.Objectives) p.Add(new KeyValuePair<string, string>("A", "Track"));
+                if (tab == TacTab.Objectives)
+                {
+                    string a = listFocus >= 0 && listFocus < objs.Count ? ObjectiveModel.TrackPrompt(Objectives.Tracker.StateOf(objs[listFocus])) : "";
+                    if (a.Length > 0) p.Add(new KeyValuePair<string, string>("A", a));
+                }
                 else if (members.Count > 0) p.Add(new KeyValuePair<string, string>("A", "Show on map"));
                 if (squad) p.Add(new KeyValuePair<string, string>("LB", "Order here"));
                 p.Add(new KeyValuePair<string, string>("RS", "Map cursor"));
@@ -835,8 +839,8 @@ namespace RavenfieldController
             if (wheelOpen) return;
             if (objTab)
             {
-                LegendItem(img => Objectives.SetIcon(img, ObjState.Pending), "Objective");
-                LegendItem(img => Objectives.SetIcon(img, ObjState.Tracked), "Tracked");
+                LegendItem(img => Objectives.SetIcon(img, ObjState.Pending), "Untracked");
+                LegendItem(img => Objectives.SetIcon(img, ObjState.Tracked), "Current");
                 LegendItem(img => Objectives.SetIcon(img, ObjState.Complete), "Complete");
             }
             LegendItem(img => { img.sprite = arrowSprite; img.color = Theme.TextPrimary; }, "You");

@@ -662,3 +662,12 @@ Death (Hud > DeathCard on):
 
 - [ ] Map list with a Battle map then a Spec Ops map: the Spec Ops deploy shows objectives, insertion line, squad and MISSION PROGRESS.
 - [ ] Spec Ops -> Battle -> Spec Ops in one list, and Restart: deploy points list and briefing both correct each time.
+
+## v0.65.2 Current objective (Nick 8 Dec: solid orange on dark, untrack, CURRENT / UNTRACKED, distances while holding View)
+
+- [ ] Spec Ops: the current objective's world marker is a solid orange diamond on a dark diamond backing, with its distance below.
+- [ ] Hold View: untracked objectives on screen show the hollow white diamond on dark with their distance below.
+- [ ] Pause > OBJECTIVES: labels read CURRENT and Untracked; A on an untracked row says "Make current" and switches (only one current); A on the current row says "Untrack" and leaves none current.
+- [ ] After untracking, completing objectives or new ones appearing doesn't pick a current one for you; picking one again brings back auto-next on completion.
+- [ ] Tactical map Objectives tab and deploy briefing: same toggle on A / click, legend says Untracked / Current.
+- [ ] Mouse: clicking rows does the same as A.

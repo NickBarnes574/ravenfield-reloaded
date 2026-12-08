@@ -9,15 +9,15 @@ namespace RavenfieldController
         static readonly Regex Count = new Regex(@"\s*\(?(\d+)\s*/\s*(\d+)\)?\s*$");
 
         // "Destroy Ammo Crates 0/3" -> name "Destroy Ammo Crates", status "0 / 3 destroyed".
-        // Without a count: Pending / Completed / Failed. Tracked is shown by the tag, not the status.
-        public static void Split(string text, bool completed, bool failed, out string name, out string status)
+        // Without a count: Current / Untracked / Completed / Failed (v0.65.2, Nick's words; was Pending).
+        public static void Split(string text, bool completed, bool failed, out string name, out string status, bool current = false)
         {
             name = (text ?? "").Trim();
             var m = Count.Match(name);
             if (completed) status = "Completed";
             else if (failed) status = "Failed";
             else if (m.Success) status = m.Groups[1].Value + " / " + m.Groups[2].Value + " " + Verb(name);
-            else status = "Pending";
+            else status = current ? "Current" : "Untracked";
             if (m.Success && m.Index > 0) name = name.Substring(0, m.Index).Trim();
         }
 
