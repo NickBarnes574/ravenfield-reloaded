@@ -92,10 +92,11 @@ namespace RavenfieldController
             if (v != seenVictory)
             {
                 // New level (or back in the menu): forget the last match.
-                seenVictory = v; handling = false; endedAt = -1f; startAt = -1f;
+                seenVictory = v; handling = false; endedAt = -1f; startAt = -1f; freed = false;
                 if (AarScreen.Instance.IsOpen) AarScreen.Instance.Close();
             }
             if (v == null) return;
+            FreeCursor(AarScreen.Instance.IsOpen);
             var a = LocalPlayer.actor;
             if (startAt < 0f && a != null && !a.dead && !GameManager.gameOver) startAt = Time.unscaledTime;   // match time = from the first spawn
             if (!handling || Lock.Fired || AarScreen.Instance.IsOpen) return;
@@ -112,12 +113,25 @@ namespace RavenfieldController
             }
         }
 
+        // The game locks the cursor during the victory camera (FpsActorController.UpdateMouseControl), which also
+        // keeps MenuNav out of menu mode, so neither pad nor mouse reached the report (v0.60.1 bug). The game's own
+        // Ravenscript override frees it while the report is open.
+        static bool freed;
+        static void FreeCursor(bool free)
+        {
+            var c = LocalPlayer.controller;
+            if (c == null || free == freed) return;
+            c.unlockCursorRavenscriptOverride = free;
+            freed = free;
+        }
+
         // ---------- actions (one per match) ----------
         internal static void Act(AarAction act)
         {
             if (!Lock.TryFire()) return;
             Plugin.Log.LogInfo("[AAR] " + act);
             AarScreen.Instance.Close();
+            FreeCursor(false);
             handling = false;
             switch (act)
             {

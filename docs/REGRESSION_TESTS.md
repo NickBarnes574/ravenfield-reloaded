@@ -440,3 +440,9 @@ Death (Hud > DeathCard on):
 
 - [ ] Battle and Spec Ops, win and loss: the victory camera plays without the big white VICTORY/DEFEAT text and line, the screen never fades to black, and the report is fully bright.
 - [ ] Map list running or Interface > AfterActionReport off: the game's VICTORY/DEFEAT text and fade still appear as before.
+
+## v0.60.2 Pad and mouse work on the report
+
+- [ ] When the report opens, the first action has the focus ring; D-pad/LS moves between Retry and End game, A activates.
+- [ ] Mouse cursor is visible; hover and click on an action work.
+- [ ] After Retry, the new match has the cursor locked again (mouse look works).

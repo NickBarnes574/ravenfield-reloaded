@@ -24,7 +24,7 @@ numbers change, as below. The master backlog's Target column uses the new number
 | v0.57 | Wheels and markers (incl. Spec Ops objective world markers) | v0.50 |
 | v0.58 | Tactical map (incl. Spec Ops objective list, A tracks). v0.58.0 built from boards Tac01-Tac12 (approved 2026-12-08) | v0.51 |
 | v0.59 | Loading and death. v0.59.0 built from boards Load1Map, Load2Custom, Death1Killer, Death2NoKiller (approved 2026-12-08); also fixes the flashes of game screens between Start match and deploy | v0.52 |
-| v0.60 | Results and map list flow. Boards AAR 1-8 approved 2026-12-08 (plan https://claude.ai/artifact/2rpP9jMej5y4imUQDrPCSr). v0.60.0 built: After Action Report for single matches; v0.60.1 hides the game's VICTORY/DEFEAT overlay and fade to black under the report; next: map lists, change map / edit / summary, list policies | v0.53 |
+| v0.60 | Results and map list flow. Boards AAR 1-8 approved 2026-12-08 (plan https://claude.ai/artifact/2rpP9jMej5y4imUQDrPCSr). v0.60.0 built: After Action Report for single matches; v0.60.1 hides the game's VICTORY/DEFEAT overlay and fade to black under the report; v0.60.2 frees the cursor so pad and mouse reach the report; next: map lists, change map / edit / summary, list policies | v0.53 |
 | v0.61 | Legacy screens + integration and regression | v0.54 |
 | v0.62 to v0.69 | Roadmap 04, frontend and product polish | v0.55 to v0.62 |
 | v0.70 to v0.71 | Roadmap 05, release readiness (beta candidate = v0.71) | v0.63 to v0.64 |
