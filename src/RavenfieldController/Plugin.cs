@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.61.0";
+        public const string Version = "0.61.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -210,6 +210,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(DeathPatches));
             harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(StartupPatches));
+            harmony.PatchAll(typeof(DeployEscapePatch));
             harmony.PatchAll(typeof(GamePromptPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));

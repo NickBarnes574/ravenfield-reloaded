@@ -49,6 +49,20 @@ namespace RavenfieldController
                 return;
             }
 
+            // The owner of input changed (a modal opened or closed): remember where the old one was, give the new one
+            // back its own last focus, and let no button act this frame, so one press never reaches two layers.
+            var scope = ModalRoot();
+            if (scope != lastScope)
+            {
+                if (focus != null) scopeFocus[ScopeKey(lastScope)] = focus;
+                lastScope = modal = scope;
+                GameObject back;
+                if (pendingFocus == null && scopeFocus.TryGetValue(ScopeKey(scope), out back) && back != null && IsUsable(back)) SetFocus(back);
+                else if (!IsUsable(focus)) SetFocus(pendingFocus == null ? PickDefault() : null);
+                validateAt = Time.unscaledTime + 0.25f;
+                return;
+            }
+
             // A requested focus wins (and suppresses the fallback pick while its layout settles).
             if (pendingFocus != null)
             {
@@ -117,7 +131,7 @@ namespace RavenfieldController
             if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.OnPrimary();
             else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
 
-            if (Screens.DeployActive && !Kit.AnyOpen)
+            if (Screens.DeployActive && InputScope.DeployOwnsInput)
             {
                 // View: loadout presets (v0.50). Not while paused (View opens Settings there).
                 if (pad.Pressed(Btn.Back) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) { PresetsScreen.Show(); return; }
@@ -170,7 +184,8 @@ namespace RavenfieldController
             }
         }
 
-        // When a dropdown list or the Options screen is open, only elements inside it count.
+        // Only the topmost interface owns navigation (v0.61.1): an open dropdown list, the Options screen, then
+        // InputScope (a modal Reloaded screen, else the pause menu). Everything else is out of reach.
         Transform ModalRoot()
         {
             foreach (var s in Selectable.allSelectablesArray)
@@ -179,7 +194,7 @@ namespace RavenfieldController
                 if (s is Dropdown d && d.isActiveAndEnabled) { var l = d.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l; }
             }
             if (Options.instance != null && Options.IsOpen()) return Options.instance.transform;
-            return null;
+            return InputScope.Root();
         }
 
         // Gathered at most once a frame: with big lists (map grids, weapon pickers) a full pass costs a
@@ -221,7 +236,9 @@ namespace RavenfieldController
             return best;
         }
 
-        Transform modal;
+        Transform modal, lastScope;
+        readonly Dictionary<int, GameObject> scopeFocus = new Dictionary<int, GameObject>();
+        static int ScopeKey(Transform t) => t == null ? 0 : t.GetInstanceID();
 
         bool IsUsable(GameObject go)
         {
@@ -377,6 +394,8 @@ namespace RavenfieldController
             if (StrategyUi.instance != null && StrategyUi.IsOpen()) { StrategyUi.Hide(); return; }
             if (IngameMenuUi.IsOpen()) { IngameMenuUi.Hide(); return; }
             if (LoadoutUi.IsOpen() && LocalPlayer.actor != null && !LocalPlayer.actor.dead) { LoadoutUi.Hide(); return; }
+            // Not deployed yet, or waiting to respawn: B opens the pause menu (never skips deploying).
+            if (LoadoutUi.IsOpen()) { IngameMenuUi.Show(); return; }
             if (MainMenuPage(out var menu, out int page) && page != 0 && page != 5) { menu.GoBack(); return; }
 
             // Fallback: click a visible Back / Close / Cancel button.

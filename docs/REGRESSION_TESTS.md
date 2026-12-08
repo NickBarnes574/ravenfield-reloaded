@@ -462,3 +462,13 @@ Death (Hud > DeathCard on):
 - [ ] Interface > ReloadedStartup off: the game's loading dialog as before.
 - [ ] 16:9, 16:10, 21:9: band and wordmark stay inside the page inset.
 - [ ] Startup time about the same as v0.60.3 ("Mod Content loaded in" line in the Unity log).
+
+## v0.61.1 Input isolation, Back on deploy, pause labels
+
+- [ ] Pause over deploy (Start): D-pad / stick only moves within the pause buttons; no ring on deploy points, loadout cards or empty spots; mouse hover and clicks on the deploy screen do nothing; LT/RT and Q/E/wheel don't zoom the map; X / Y / View do nothing.
+- [ ] Close pause (B, Start, Resume): the deploy screen gets back the element that had focus before.
+- [ ] Settings from pause, then back: pause focus returns to Settings. Confirmation from pause: only its two buttons are reachable, Cancel focused; B cancels and focus returns to the pause button.
+- [ ] Labels: from deploy RESUME DEPLOYMENT, in play RESUME GAME; RESTART MATCH / RESTART MISSION; END MATCH / END MISSION / END MAP LIST; QUIT GAME.
+- [ ] Confirmations: "End match?" with what is lost and kept, map list version names the position; End / Quit in red, Cancel first.
+- [ ] B on deploy: before the first deploy or while dead -> pause menu; alive -> back to the game; weapon picker / presets open -> back to deploy. Escape on keyboard the same.
+- [ ] No single press acts twice (closing a dialog with A never also clicks the pause button under it).

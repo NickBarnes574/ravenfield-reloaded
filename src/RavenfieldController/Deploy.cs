@@ -917,7 +917,7 @@ namespace RavenfieldController
             if (rt && !prevRT) dir = 1;
             if (lt && !prevLT) dir = -1;
             prevLT = lt; prevRT = rt;
-            if (!Kit.AnyOpen)
+            if (InputScope.DeployOwnsInput)   // not while paused or under a Reloaded screen (v0.61.1)
             {
                 if (Input.GetKeyDown(KeyCode.E)) dir = 1;
                 if (Input.GetKeyDown(KeyCode.Q)) dir = -1;

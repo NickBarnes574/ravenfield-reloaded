@@ -152,7 +152,7 @@ namespace RavenfieldController
                 Place(pauseRoot, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 pauseGroup = pauseRoot.AddComponent<CanvasGroup>();
                 pauseGroup.blocksRaycasts = false; pauseGroup.interactable = false;
-                AddImage(pauseRoot, Theme.PauseScrim, false);
+                AddImage(pauseRoot, Theme.PauseScrim, false).raycastTarget = true;   // the screen behind gets no hover or clicks (v0.61.1)
 
                 var side = Make("Side Panel", pauseRoot.transform, false);
                 Place(side, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(PanelW, 0));
@@ -235,6 +235,7 @@ namespace RavenfieldController
             // A button added after the rebuild (mod settings) gets the same treatment on the next rebuild.
             if (layoutTicks++ == 30 && NeedsRestyle(container)) { RestoreAll(); return; }
 
+            PauseLabels.Tick(container);
             if (pauseSub != null && pauseSub.text.Length == 0) pauseSub.text = MatchInfo();
             if (IngameMenuUi.IsOpen()) UpdatePauseInfo(); else infoAt = 0f;
 
@@ -244,6 +245,7 @@ namespace RavenfieldController
             var top = Kit.Top;
             bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen || (top != null && !top.IsModalScreen);
             pauseGroup.alpha = covered ? 0f : 1f;
+            pauseGroup.blocksRaycasts = IngameMenuUi.IsOpen() && !covered;
             var cg = container.GetComponent<CanvasGroup>();
             if (cg == null) { cg = container.gameObject.AddComponent<CanvasGroup>(); added.Add(cg); }
             cg.alpha = covered ? 0f : 1f;
@@ -365,6 +367,7 @@ namespace RavenfieldController
         // The header belongs to the loadout screen only: hide it while a weapon picker covers it.
         static readonly List<GameObject> header = new List<GameObject>();
         static float pickerCheckAt; static bool pickerOpen;
+        internal static bool DeployPickerOpen => pickerOpen;
         static void UpdateHeader()
         {
             if (Time.unscaledTime >= pickerCheckAt)
