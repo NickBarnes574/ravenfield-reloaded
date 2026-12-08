@@ -32,9 +32,27 @@ namespace RavenfieldController
             return r;
         }
 
+        // Optional BepInEx/Reloaded/Images/Splash/ folder (Nick 2026-12-08): one picture picked at random per launch.
+        // Returns null when the folder has no pictures (then splash.png, then the built-in art). roll = any int.
+        public static string PickSplash(IList<string> files, int roll)
+        {
+            var ok = new List<string>();
+            if (files != null)
+                foreach (var f in files)
+                {
+                    string ext = (Path.GetExtension(f) ?? "").ToLowerInvariant();
+                    if (System.Array.IndexOf(Extensions, ext) >= 0) ok.Add(f);
+                }
+            if (ok.Count == 0) return null;
+            ok.Sort(System.StringComparer.OrdinalIgnoreCase);
+            int i = roll % ok.Count; if (i < 0) i += ok.Count;
+            return ok[i];
+        }
+
         public const string Readme =
             "Put your own pictures here to replace the built-in ones (PNG or JPG):\r\n\r\n" +
             "  splash.png          startup splash screen\r\n" +
+            "  Splash/             optional folder: one of its pictures is picked at random each launch\r\n" +
             "  instant-action.png  PLAY tab, Instant Action card\r\n" +
             "  map-lists.png       PLAY tab, Map Lists card\r\n" +
             "  campaign.png        PLAY tab, Campaign card\r\n\r\n" +

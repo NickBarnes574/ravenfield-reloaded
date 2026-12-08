@@ -18,9 +18,10 @@ namespace RavenfieldController
 {
     internal static class Startup
     {
-        static ConfigEntry<bool> enabled;
+        static ConfigEntry<bool> enabled, keepDetails;
         public static void Bind(ConfigFile c)
         {
+            keepDetails = c.Bind("Interface", "StartupDetails", false, "Startup screen: keep the loading details panel (one row per content loader) open every launch. View on the pad, or M / Tab, shows and hides it.");
             enabled = c.Bind("Interface", "ReloadedStartup", true, "Reloaded startup screen: while the game loads custom content after the splash, show the dark Reloaded screen with the game's own progress instead of its loading dialog. Problems are listed and wait for Continue.");
         }
         public static bool Enabled => enabled == null || enabled.Value;
@@ -128,6 +129,11 @@ namespace RavenfieldController
             }
             Refresh(now);
             if (stage == StartupStage.Problems) ProblemInput(dlg);
+            else DetailsInput();
+            bool showDetails = detailsOpen && stage == StartupStage.Loading;
+            if (detailsBox.activeSelf != showDetails) detailsBox.SetActive(showDetails);
+            if (detailsPrompt.activeSelf != (stage == StartupStage.Loading)) detailsPrompt.SetActive(stage == StartupStage.Loading);
+            if (showDetails) RefreshDetails();
         }
 
         // After the game's coroutines (which may re-enable its dialog this frame), before drawing.
@@ -171,6 +177,73 @@ namespace RavenfieldController
                 SetBar(1f, now);
                 factsLine.text = filesTotal > 0 ? (filesTotal - skipped) + " of " + filesTotal + " files loaded" : "";
             }
+        }
+
+        // ---------- details (board Startup 3) ----------
+        static bool detailsOpen;
+        static GameObject detailsBox, detailsPrompt;
+        static Text detailsCounts, detailsRaw;
+        class WorkerRow { public GameObject Go; public Text File, Mod, State; public RectTransform Fill; }
+        static readonly List<WorkerRow> workerRows = new List<WorkerRow>();
+
+        static void DetailsInput()
+        {
+            var pad = Plugin.Pad;
+            if ((pad != null && pad.Pressed(Btn.Back)) || Input.GetKeyDown(KeyCode.Tab)) ToggleDetails();   // M arrives as View (UiInput)
+        }
+
+        static void ToggleDetails()
+        {
+            detailsOpen = !detailsOpen;
+            if (detailsPromptView != null) detailsPromptView.SetLabel(detailsOpen ? "Hide details" : "Details");
+        }
+
+        static void RefreshDetails()
+        {
+            var raw = new List<string>();
+            int shown = 0;
+            for (int i = 0; i < workers.Length; i++)
+            {
+                var w = workers[i];
+                if (w == null) continue;
+                if (shown >= workerRows.Count) workerRows.Add(WorkerRowMake());
+                var r = workerRows[shown++];
+                if (!r.Go.activeSelf) r.Go.SetActive(true);
+                string st = w.state.ToString();
+                raw.Add(st);
+                string file = string.IsNullOrEmpty(w.currentFileName) ? "—" : w.currentFileName;
+                string mod; modOfFile.TryGetValue(w.currentFileName ?? "", out mod);
+                r.File.text = file;
+                r.Mod.text = mod ?? "";
+                r.State.text = StartupModel.Friendly(st);
+                bool busy = StartupModel.Busy(st);
+                r.State.color = busy ? Theme.TextPrimary : Theme.TextSecondary;
+                float prog = 0f; try { prog = busy ? Mathf.Clamp01(w.GetProgress()) : 0f; } catch { }
+                r.Fill.anchorMax = new Vector2(prog, 1f);
+            }
+            for (int i = shown; i < workerRows.Count; i++) if (workerRows[i].Go.activeSelf) workerRows[i].Go.SetActive(false);
+            detailsCounts.text = StartupModel.DetailCounts(filesDone, filesTotal, errorLines.Count);
+            detailsRaw.text = StartupModel.RawLine(raw);
+        }
+
+        static WorkerRow WorkerRowMake()
+        {
+            var r = new WorkerRow();
+            r.Go = Kit.Child("Loader", detailsRows);
+            Kit.Img(r.Go, Theme.Interactive, true);
+            r.Go.AddComponent<LayoutElement>().preferredHeight = 64;
+            r.File = Kit.Label(r.Go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft,
+                new Vector2(0, 1), new Vector2(1, 1), new Vector2(14, -30), new Vector2(-190, -6));
+            r.State = Kit.Label(r.Go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight,
+                new Vector2(1, 1), new Vector2(1, 1), new Vector2(-180, -30), new Vector2(-14, -6));
+            r.Mod = Kit.Label(r.Go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft,
+                new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 14), new Vector2(-14, 34));
+            var track = Kit.Place(Kit.Child("Track", r.Go.transform), Vector2.zero, new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 9));
+            Kit.Img(track, Theme.Thumbnail, false);
+            var f = Kit.Place(Kit.Child("Fill", track.transform), Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero);
+            Kit.Img(f, Theme.Accent, false);
+            r.Fill = (RectTransform)f.transform;
+            return r;
         }
 
         static void SetBar(float frac, float now)
@@ -272,13 +345,15 @@ namespace RavenfieldController
             finished = true;
             stage = StartupStage.Done;
             if (root != null) { UnityEngine.Object.Destroy(root); root = null; }
+            workerRows.Clear();
         }
 
         // ---------- build ----------
         static GameObject root, problemsBox;
         static CanvasGroup group;
         static Text caption, status, percent, factsLine, problemsTitle, problemsSummary;
-        static RectTransform fill, problemsRows, promptRow;
+        static RectTransform fill, problemsRows, promptRow, detailsRows;
+        static PromptView detailsPromptView;
 
         static void SetPrompts()
         {
@@ -361,6 +436,39 @@ namespace RavenfieldController
             rv.childControlWidth = rv.childControlHeight = true; rv.childForceExpandWidth = true; rv.childForceExpandHeight = false;
             problemsRows = (RectTransform)rows.transform;
             problemsBox.SetActive(false);
+
+            // Loading details: a surface panel at the right, above the band (View / M / Tab, setting keeps it open).
+            detailsBox = Kit.Child("Details", root.transform);
+            var drt = (RectTransform)detailsBox.transform;
+            drt.anchorMin = drt.anchorMax = new Vector2(1, 0); drt.pivot = new Vector2(1, 0);
+            drt.anchoredPosition = new Vector2(-Inset, 222); drt.sizeDelta = new Vector2(660, 0);
+            Kit.Img(detailsBox, Theme.Surface, true);
+            var dv = detailsBox.AddComponent<VerticalLayoutGroup>();
+            dv.padding = new RectOffset(18, 18, 16, 16); dv.spacing = Tokens.Metrics.CardGap;
+            dv.childControlWidth = dv.childControlHeight = true; dv.childForceExpandWidth = true; dv.childForceExpandHeight = false;
+            detailsBox.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var dh = Kit.Child("Head", detailsBox.transform);
+            dh.AddComponent<LayoutElement>().preferredHeight = 26;
+            Kit.Label(dh.transform, "LOADING DETAILS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            detailsCounts = Kit.Label(dh.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var drows = Kit.Child("Rows", detailsBox.transform);
+            var drv = drows.AddComponent<VerticalLayoutGroup>(); drv.spacing = Tokens.Space.S;
+            drv.childControlWidth = drv.childControlHeight = true; drv.childForceExpandWidth = true; drv.childForceExpandHeight = false;
+            detailsRows = (RectTransform)drows.transform;
+            var rawGo = Kit.Child("Raw", detailsBox.transform);
+            rawGo.AddComponent<LayoutElement>().preferredHeight = 22;
+            detailsRaw = Kit.Label(rawGo.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextDisabled, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            detailsOpen = keepDetails != null && keepDetails.Value;
+            detailsBox.SetActive(false);
+
+            // "View  Details" at the right end of the facts line.
+            detailsPrompt = Kit.Child("DetailsPrompt", root.transform);
+            Kit.Fill(detailsPrompt, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-420, 90), new Vector2(-Inset, 126));
+            var dpl = detailsPrompt.AddComponent<HorizontalLayoutGroup>();
+            dpl.childAlignment = TextAnchor.MiddleRight; dpl.childControlWidth = dpl.childControlHeight = true; dpl.childForceExpandWidth = dpl.childForceExpandHeight = false;
+            detailsPromptView = PromptView.Make((RectTransform)detailsPrompt.transform, "View", detailsOpen ? "Hide details" : "Details");
+            ClickTo(detailsPromptView.gameObject, ToggleDetails);
+            detailsPrompt.SetActive(false);
         }
     }
 

@@ -19,7 +19,9 @@ namespace RavenfieldController
             {
                 Directory.CreateDirectory(Folder);
                 string readme = Path.Combine(Folder, "README.txt");
-                if (!File.Exists(readme)) File.WriteAllText(readme, CustomArt.Readme);
+                // Rewritten when it predates a listed name (v0.62.1 added the Splash/ folder).
+                if (!File.Exists(readme) || !File.ReadAllText(readme).Contains("Splash/")) File.WriteAllText(readme, CustomArt.Readme);
+                Directory.CreateDirectory(Path.Combine(Folder, "Splash"));
             }
             catch (Exception e) { Plugin.Log.LogWarning("Could not create " + Folder + ": " + e.Message); }
         }

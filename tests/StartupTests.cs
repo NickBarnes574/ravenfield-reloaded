@@ -71,6 +71,10 @@ static class StartupTests
         Eq("2 items skipped  ·  1 warning  ·  the rest of your content loaded", StartupModel.ProblemsSummary(2, 1), "summary");
         Eq("RAVENFIELD EA40  ·  RELOADED v0.61.0", StartupModel.VersionLine(40, false, "0.61.0"), "version line");
 
+        Eq("31 done  ·  17 waiting  ·  0 problems", StartupModel.DetailCounts(31, 48, 0), "details counts");
+        Eq("48 done  ·  0 waiting  ·  1 problem", StartupModel.DetailCounts(48, 40, 1), "never negative waiting");
+        Eq("Raw state: ReadDisk / LoadContent", StartupModel.RawLine(new List<string> { "ReadDisk", "LoadContent" }), "raw line");
+        Eq("", StartupModel.RawLine(new List<string>()), "no loaders");
         Console.WriteLine("Startup: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

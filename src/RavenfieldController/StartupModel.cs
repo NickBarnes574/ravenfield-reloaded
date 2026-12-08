@@ -98,6 +98,16 @@ namespace RavenfieldController
             }
         }
 
+        // Details panel (board Startup 3): "31 done  ·  13 waiting  ·  0 problems".
+        public static string DetailCounts(int filesDone, int filesTotal, int problems)
+        {
+            int waiting = System.Math.Max(0, filesTotal - filesDone);
+            return filesDone + " done  ·  " + waiting + " waiting  ·  " + problems + (problems == 1 ? " problem" : " problems");
+        }
+
+        // The raw state names, for troubleshooting (also in the BepInEx log).
+        public static string RawLine(IList<string> states) => states == null || states.Count == 0 ? "" : "Raw state: " + string.Join(" / ", states);
+
         public static bool Busy(string raw) => raw == "ReadDisk" || raw == "LoadContent" || raw == "AwaitLoadContent" || raw == "AwaitDisk";
 
         // One line: what the most advanced busy loader is doing, and how many run at once.

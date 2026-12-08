@@ -62,6 +62,22 @@ namespace RavenfieldController
 
         static Texture2D SplashTexture()
         {
+            // Images/Splash/ folder first: a random picture each launch (v0.62.1).
+            try
+            {
+                string dir = System.IO.Path.Combine(CustomImages.Folder, "Splash");
+                if (System.IO.Directory.Exists(dir))
+                {
+                    string pick = CustomArt.PickSplash(System.IO.Directory.GetFiles(dir), UnityEngine.Random.Range(0, int.MaxValue));
+                    if (pick != null)
+                    {
+                        var t = Glyphs.FromBytes(System.IO.File.ReadAllBytes(pick));
+                        if (t != null) { Plugin.Log.LogInfo("[Images] splash <- " + pick + " (random from Splash/)"); return t; }
+                        Plugin.Log.LogWarning("[Images] could not read " + pick + " (PNG or JPG only)");
+                    }
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[Images] Splash folder: " + e.Message); }
             var own = CustomImages.Texture(ArtSlot.Splash);
             if (own != null) return own;
             return Glyphs.Resource("splash.reloaded.jpg");

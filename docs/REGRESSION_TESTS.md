@@ -508,3 +508,11 @@ Death (Hud > DeathCard on):
 - [ ] LOADOUT PRESETS card at the bottom of the loadout column (all modes): A / click / View / M open presets; hidden while a weapon picker is open. The small PRESETS button next to YOUR LOADOUT is gone.
 - [ ] Battle / other modes: deploy screen as in v0.61.5 (BATTLEFIELD, DEPLOYMENT POINTS, flags, team pill).
 - [ ] After inserting, no objective icons left on the in-game minimap.
+
+## v0.62.1 Startup details panel, random splash folder
+
+- [ ] Launch with content mods: the band shows "View  Details" (M on keyboard) at the right of the facts line during LOADING CUSTOM CONTENT only.
+- [ ] View / M / Tab / click shows LOADING DETAILS at the right above the band: one row per game loader (file, mod, Reading from disk / Loading assets / Waiting..., its own orange bar), counts "N done · N waiting · N problems", grey raw state line. Press again hides it; label switches Details / Hide details.
+- [ ] Interface > StartupDetails on: the panel is open from the start of every launch.
+- [ ] Problems panel still replaces it when there are problems; Preparing stage shows no panel or prompt.
+- [ ] BepInEx/Reloaded/Images/Splash/ exists after a launch; README mentions it. Put 2-3 PNG/JPG files there: each launch shows one at random (log "[Images] splash <- ... (random from Splash/)"). Empty folder: Images/splash.png, else the built-in art, as before.
