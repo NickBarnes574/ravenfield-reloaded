@@ -116,7 +116,8 @@ namespace RavenfieldController
 
         const float Inset = Tokens.Space.XXL;          // HUD margin from the screen edge (spec: stable anchors)
         const float PanelW = 400f;                     // both corner panels; fits a 14-letter slot strip
-        const float HealthH = 76f, WeaponH = 168f, SquadH = 84f;     // label row + number/bar rows (wireframe proportions at 1080p)
+        const float HealthH = 76f, WeaponH = 168f, SquadH = 84f;
+        const float SlotKey = 34f;                     // slot number keys: art has an 8/64 margin, so ~26 px visible (compact glyph)     // label row + number/bar rows (wireframe proportions at 1080p)
         static Color Backing => Theme.Hex(Tokens.Colors.Surface, Tokens.Opacity.HudBacking);
 
         public static void Tick()
@@ -200,9 +201,9 @@ namespace RavenfieldController
             reloadFill = Bar(wp.transform, new Vector2(pad, 62), new Vector2(-pad, 66), Theme.TextSecondary);
             reloadBar = reloadFill.transform.parent.gameObject;
             var slots = Kit.Child("Slots", wp.transform);
-            Kit.Fill(slots, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad - 6, pad - 2), new Vector2(-pad, pad + 30));
+            Kit.Fill(slots, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad - 4, pad - 4), new Vector2(-pad, pad + 32));
             slotRow = (RectTransform)slots.transform;
-            var sl = slots.AddComponent<HorizontalLayoutGroup>(); sl.spacing = Tokens.Space.XS; sl.childAlignment = TextAnchor.MiddleLeft;
+            var sl = slots.AddComponent<HorizontalLayoutGroup>(); sl.spacing = Tokens.Space.S; sl.childAlignment = TextAnchor.MiddleLeft;
             sl.childControlWidth = sl.childControlHeight = true; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
 
             // Grenade and binoculars chips, above the weapon panel.
@@ -298,14 +299,20 @@ namespace RavenfieldController
             {
                 shownSlot = f.ActiveSlot;
                 Kit.Clear(slotRow);
-                foreach (var s in HudModel.SlotStrip(f))
+                // Number keys (Kenney, CC0): current slot solid TextPrimary, the others outlined TextSecondary.
+                for (int i = 0; i < f.Slots.Length; i++)
                 {
-                    bool on = s.Key == f.ActiveSlot;
-                    var go = Kit.Child("Slot " + (s.Key + 1), slotRow);
-                    // Current slot: a neutral chip (state, not focus: Accent stays for focus).
-                    if (on) Kit.Img(go, Theme.InteractiveSelected, true);
-                    var lbl = Kit.Label(go.transform, s.Value, TS.SmallStatus, on ? FontStyle.Bold : FontStyle.Normal, on ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                    var le = go.AddComponent<LayoutElement>(); le.preferredWidth = lbl.preferredWidth + 12; le.preferredHeight = 28;
+                    if (string.IsNullOrEmpty(f.Slots[i])) continue;
+                    bool on = i == f.ActiveSlot;
+                    var tex = Glyphs.Resource("slots.key_" + (i + 1) + (on ? "" : "_outline") + ".png");
+                    var go = Kit.Child("Slot " + (i + 1), slotRow);
+                    var le = go.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = SlotKey;
+                    if (tex != null)
+                    {
+                        var img = go.AddComponent<Image>(); img.sprite = Kit.Sprite(tex); img.preserveAspect = true; img.raycastTarget = false;
+                        img.color = on ? Theme.TextPrimary : Theme.TextSecondary;
+                    }
+                    else Kit.Label(go.transform, (i + 1).ToString(), TS.SmallStatus, FontStyle.Bold, on ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 }
             }
 

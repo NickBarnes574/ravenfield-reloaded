@@ -5,6 +5,7 @@
 | Xbox button prompts ("UI Elements") | Mikkel Julian 'Arks' Petersen, https://arks.itch.io/xbox-buttons | CC BY 4.0 (store page) | Allowed with credit | assets/glyphs/xbox |
 | PlayStation button prompts | Arks, https://arks.itch.io/ps4-buttons | CC BY 4.0 (store page) | Allowed with credit | assets/glyphs/ps |
 | Controller line art | Gamepad Line Art Pack | CC0 1.0 (assets/pads/LICENSE.txt) | Allowed | Button layout page |
+| HUD slot number keys (keyboard_N, keyboard_N_outline) | Kenney Input Prompts, https://kenney.nl/assets/input-prompts (supplied by Nick as SVG, rendered to 128 px PNG) | CC0 1.0 (Kenney asset page; identified by the pack's file names) | Allowed, credit optional | assets/slots |
 | Menu icons | Minimal Game Icons Pack (free), SunGraphica, https://sungraphica.itch.io/ | Not yet verified | To verify before adding more icons | assets/icons |
 
 Rules:
