@@ -12,6 +12,7 @@ using System.Linq;
 using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.UI;
+using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
@@ -53,7 +54,7 @@ namespace RavenfieldController
 
         public override void OnShown()
         {
-            if (!standalone) { TitleText.text = "RAVENFIELD  <color=#FFAA2B>RELOADED</color>"; base.OnShown(); return; }
+            if (!standalone) { TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>"; base.OnShown(); return; }
             TitleText.supportRichText = true;
             TitleText.text = "SETTINGS";
             SubText.text = Plugin.SettingsContext == SettingsContext.InMatch ? "Paused  ·  " + Screens.PauseInfo() : "Ravenfield and Reloaded";
@@ -111,17 +112,17 @@ namespace RavenfieldController
 
             var nav = Kit.Child("Categories", Body);
             Kit.Fill(nav, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(300, 0));
-            var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = 4; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
+            var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = Tokens.Space.XS; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
             for (int i = 0; i < cats.Count; i++)
             {
                 int idx = i;
                 var go = Kit.Child("RF Category " + cats[i].Name, nav.transform);
-                go.AddComponent<LayoutElement>().preferredHeight = 58;
+                go.AddComponent<LayoutElement>().preferredHeight = Tokens.Metrics.SettingsRowHeight;
                 Kit.MakeCard(go, Theme.Clear).onClick.AddListener(() => { Select(idx); FocusRows(); });
                 var bar = Kit.Child("Bar", go.transform);
                 Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
                 Kit.Img(bar, Theme.Accent, false);
-                Kit.Label(go.transform, cats[i].Name, 19, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0)).name = "Name";
+                Kit.Label(go.transform, cats[i].Name, TS.Body, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0)).name = "Name";
                 catCards.Add(go);
             }
 
@@ -141,11 +142,11 @@ namespace RavenfieldController
             descPanel = d;
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
             Kit.Img(d, Kit.CardHi, true);
-            descTitle = Kit.Label(d.transform, "", 24, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -80), new Vector2(-26, -24));
-            descTitle.resizeTextForBestFit = true; descTitle.resizeTextMinSize = 16; descTitle.resizeTextMaxSize = 24;
-            descBody = Kit.Label(d.transform, "", 20, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 80), new Vector2(-26, -96));
+            descTitle = Kit.Label(d.transform, "", TS.Heading, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -80), new Vector2(-26, -24));
+            descTitle.resizeTextForBestFit = true; descTitle.resizeTextMinSize = TS.ItemTitle; descTitle.resizeTextMaxSize = TS.Heading;
+            descBody = Kit.Label(d.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 80), new Vector2(-26, -96));
             descBody.lineSpacing = 1.3f; descBody.horizontalOverflow = HorizontalWrapMode.Wrap;
-            descFoot = Kit.Label(d.transform, "", 18, FontStyle.Normal, Kit.Dim, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 24), new Vector2(-26, 76));
+            descFoot = Kit.Label(d.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 24), new Vector2(-26, 76));
             descFoot.supportRichText = true;
             // Live reticle preview (drawn with IMGUI over this box, like the old Mod Settings panel).
             previewBox = (RectTransform)Kit.Child("Preview", d.transform).transform;
@@ -388,13 +389,13 @@ namespace RavenfieldController
             {
                 descTitle.text = def.Label;
                 string s; descBody.text = descs.TryGetValue(def, out s) ? s : "";
-                descFoot.text = defaults.TryGetValue(def, out s) ? "Default: <color=#F2F3F5>" + s + "</color>" : "";
+                descFoot.text = defaults.TryGetValue(def, out s) ? "Default: " + Theme.Rich(Tokens.Colors.TextPrimary) + s + "</color>" : "";
             }
             else if (ci >= 0)
             {
                 descTitle.text = cats[ci].Name;
                 descBody.text = cats[ci].Reloaded ? "Settings added by Ravenfield: Reloaded." : "Ravenfield's own options, with Reloaded's where they belong.";
-                descFoot.text = "<color=#FFAA2B>●</color> changed from default";
+                descFoot.text = "●  changed from default";   // same neutral dot as the rows (Accent is focus only)
             }
         }
 

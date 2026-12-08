@@ -61,7 +61,7 @@ namespace RavenfieldController
         GameObject Create(RectTransform parent)
         {
             var go = Kit.Child("RF Setting", parent);
-            go.AddComponent<LayoutElement>().preferredHeight = 58;
+            go.AddComponent<LayoutElement>().preferredHeight = Tokens.Metrics.SettingsRowHeight;
             var b = Kit.MakeCard(go, Theme.Interactive);
             var l = Kit.Label(go.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-380, 0));
             l.name = "Label"; l.supportRichText = true;
@@ -77,7 +77,7 @@ namespace RavenfieldController
             var value = go.transform.Find("Value").GetComponent<Text>();
             var img = go.GetComponent<Image>();
             var b = go.GetComponent<Button>();
-            go.GetComponent<LayoutElement>().preferredHeight = d.Header ? 52 : 58;
+            go.GetComponent<LayoutElement>().preferredHeight = d.Header ? 52 : Tokens.Metrics.SettingsRowHeight;   // headers stay a little shorter than rows
             if (d.Header)
             {
                 label.text = d.Label; label.fontSize = TS.SectionLabel; label.fontStyle = FontStyle.Bold; label.color = Theme.TextSecondary; label.alignment = TextAnchor.LowerLeft;
