@@ -60,6 +60,24 @@ static class ModsTests
         Eq("No mods installed", ModFind.EmptyTitle(new ModRow[0]), "empty none installed");
         Eq("No mods match", ModFind.EmptyTitle(rows), "empty no match");
 
+        // v0.65.3: changes waiting for a content reload.
+        var ch = new ModChanges();
+        ch.Toggle("maps-only", false); Eq(0, ch.Count, "maps-only mods never wait");
+        ch.Toggle("ww2", true); Eq(1, ch.Count, "game content waits"); Eq(true, ch.Has("ww2"), "has ww2"); Eq(true, ch.ShouldAsk, "ask on leave");
+        ch.Toggle("armor", true); Eq(2, ch.Count, "two changes");
+        ch.Asked = true; Eq(false, ch.ShouldAsk, "asked once");
+        ch.Toggle("armor", true); Eq(1, ch.Count, "turning back undoes"); Eq(true, ch.ShouldAsk, "new change asks again");
+        Eq(false, ch.Has(null), "null key");
+        ch.Clear(); Eq(0, ch.Count, "reload clears"); Eq(false, ch.ShouldAsk, "nothing to ask");
+        Eq("1 change needs a content reload", ModChanges.BarTitle(1), "bar one");
+        Eq("2 changes need a content reload", ModChanges.BarTitle(2), "bar two");
+        Eq(true, ModChanges.AskText(1).Contains("1 mod on or off") && ModChanges.AskText(1).Contains(" its "), "ask one");
+        Eq(true, ModChanges.AskText(3).Contains("3 mods") && ModChanges.AskText(3).Contains(" their "), "ask many");
+        var on = new ModRow { On = true, GameContent = true };
+        Eq("On  ·  loads when content reloads", ModChanges.Status(on, true), "status on changed");
+        Eq("Off  ·  still loaded until content reloads", ModChanges.Status(new ModRow { GameContent = true, Loaded = true }, true), "status off changed");
+        Eq(ModFind.Status(on), ModChanges.Status(on, false), "unchanged = normal status");
+
         Console.WriteLine("ModsTests: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

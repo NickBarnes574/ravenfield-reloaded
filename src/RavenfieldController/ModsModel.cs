@@ -15,6 +15,7 @@ namespace RavenfieldController
         public bool GameContent;         // has weapons / vehicles / skins / mutators (needs a content reload)
         public System.DateTime? Added;
         public int Order;
+        public string Key = "";          // the game's save key for on/off (v0.65.3 changes waiting for a reload)
     }
 
     public enum ModSort { Name, Newest, OnFirst }
@@ -158,5 +159,49 @@ namespace RavenfieldController
 
         // What A does on a row.
         public static string Action(ModRow r) => r.Downloading ? "Wait" : r.On ? "Turn off" : "Turn on";
+    }
+}
+
+namespace RavenfieldController
+{
+    // v0.65.3 (board Mods 2): mods turned on or off since content last loaded. Only mods with game content
+    // (weapons, vehicles, skins, mutators) count: maps-only mods apply straight away. Turning a mod back undoes
+    // its change. Kept across screens until content reloads (StartupPatches -> Clear).
+    public class ModChanges
+    {
+        readonly HashSet<string> keys = new HashSet<string>(StringComparer.Ordinal);
+        public bool Asked;            // "Reload now?" was answered for this set of changes
+
+        public int Count => keys.Count;
+        public bool Has(string key) => key != null && keys.Contains(key);
+
+        public void Toggle(string key, bool gameContent)
+        {
+            if (key == null || !gameContent) return;
+            if (!keys.Remove(key)) keys.Add(key);
+            Asked = false;
+        }
+
+        public void Clear() { keys.Clear(); Asked = false; }
+
+        // Leaving MODS asks once per set of changes; Later keeps them waiting (the game's behavior today).
+        public bool ShouldAsk => keys.Count > 0 && !Asked;
+
+        public static string BarTitle(int n) => n == 1 ? "1 change needs a content reload" : n + " changes need a content reload";
+        public const string BarHint = "Weapons, vehicles and skins change after reloading. Maps update straight away.";
+        public const string AskTitle = "Reload content now?";
+        public static string AskText(int n)
+            => n == 1 ? "You turned 1 mod on or off. Until content reloads, its weapons, vehicles and skins stay as they were."
+                      : "You turned " + n + " mods on or off. Until content reloads, their weapons, vehicles and skins stay as they were.";
+        public const string ReloadNow = "Reload now  ·  shows the loading screen, about as long as at startup";
+        public const string Later = "Later  ·  changes apply next time content reloads or the game starts";
+        public const string RowTag = "• changed";
+
+        // Details "Status" for a mod waiting on a reload.
+        public static string Status(ModRow r, bool changed)
+        {
+            if (!changed || r.Downloading || r.Error) return ModFind.Status(r);
+            return r.On ? "On  ·  loads when content reloads" : "Off  ·  still loaded until content reloads";
+        }
     }
 }
