@@ -82,6 +82,8 @@ namespace RavenfieldController
         bool gameDirty;
         readonly Dictionary<SettingDef, string> descs = new Dictionary<SettingDef, string>();
         readonly Dictionary<SettingDef, string> defaults = new Dictionary<SettingDef, string>();
+        readonly Dictionary<SettingDef, string> ids = new Dictionary<SettingDef, string>();
+        string focusedId;   // registry id of the focused row (picks the HUD or the reticle preview)
 
         static readonly HashSet<OptionSlider.Id> AudioSliders = new HashSet<OptionSlider.Id> { OptionSlider.Id.SfxVolume, OptionSlider.Id.MusicVolume, OptionSlider.Id.MusicStingVolume };
         static readonly HashSet<OptionDropdown.Id> AudioDropdowns = new HashSet<OptionDropdown.Id> { OptionDropdown.Id.AudioMix, OptionDropdown.Id.AudioVoiceCount };
@@ -204,7 +206,13 @@ namespace RavenfieldController
             var old = GUI.matrix;
             // Reticles draw at 1080p sizes; scale about the box so they match the rest of the screen.
             GUI.matrix = Matrix4x4.TRS(new Vector3(r.center.x, r.center.y, 0), Quaternion.identity, new Vector3(k, k, 1)) * Matrix4x4.TRS(new Vector3(-r.center.x, -r.center.y, 0), Quaternion.identity, Vector3.one);
-            try { Reticles.DrawPreview(new Rect(r.center.x - r.width / (2 * k), r.center.y - r.height / (2 * k), r.width / k, r.height / k)); }
+            // HUD rows (v0.55.1): a live miniature of the HUD layout instead of the reticles.
+            bool hud = s.focusedId != null && s.focusedId.StartsWith("Hud.");
+            try
+            {
+                var box = new Rect(r.center.x - r.width / (2 * k), r.center.y - r.height / (2 * k), r.width / k, r.height / k);
+                if (hud) Hud.DrawPreview(box, s.focusedId.Substring(4)); else Reticles.DrawPreview(box);
+            }
             finally { GUI.matrix = old; }
         }
 
@@ -337,6 +345,7 @@ namespace RavenfieldController
             if (lockWhy != null) note = (note.Length > 0 ? note + " " : "") + "Locked: " + lockWhy;
             descs[d] = (st.Help ?? "") + (note.Length > 0 ? "\n\n" + note : "");
             if (st.Kind != SettingKind.Action) defaults[d] = st.DefaultText;
+            ids[d] = st.Id;
             return d;
         }
 
@@ -385,6 +394,7 @@ namespace RavenfieldController
             int ci = f != null ? catCards.IndexOf(f) : -1;
             if (ci >= 0 && ci != cur) Select(ci);
             var def = panel.DefOf(f);
+            string fid; focusedId = def != null && ids.TryGetValue(def, out fid) ? fid : null;
             if (def != null && !def.Header)
             {
                 descTitle.text = def.Label;

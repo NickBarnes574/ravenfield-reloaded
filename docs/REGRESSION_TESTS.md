@@ -284,3 +284,9 @@ New releases add their own section here.
 - [ ] HUD opacity 0 and 100: panel backgrounds only (text stays solid). Safe area 5%: everything moves in from all edges.
 - [ ] Hitmarker opacity/size apply; HUD off restores the game's hitmarker size.
 - [ ] Settings persist across restarts.
+
+## v0.55.1 HUD preview and menu scale
+
+- [ ] Settings > HUD & RETICLES on a HUD row: the preview box shows a miniature 16:9 screen with every shown element in place; the focused row's element has the Accent outline; changing Show/opacity/size/HUD scale/opacity updates it live; Safe area shows a dashed box (Accent while focused). Reticle rows still show the animated reticles.
+- [ ] Hidden element being edited: dashed Accent outline where it would be. HUD off: "Reloaded HUD off".
+- [ ] Interface > Menu Scale 85 / 100 / 115: all Reloaded screens (frontend, Settings, pickers, pause screens) resize live; nothing clipped at 115% on 16:9 and 16:10; game screens unchanged.

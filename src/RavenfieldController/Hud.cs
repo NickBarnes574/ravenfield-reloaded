@@ -126,6 +126,91 @@ namespace RavenfieldController
             markedUi = null;   // re-style the hitmarker with the new opacity / scale
         }
 
+        // ---------- Settings preview (v0.55.1) ----------
+        static GUIStyle previewLabel;
+
+        // Element a HUD setting key belongs to ("ShowHealth", "HealthOpacity" -> Health), -1 = a global setting.
+        static int ElementOfKey(string key)
+        {
+            for (int i = 0; i < HudLayout.Count; i++)
+            {
+                string k = HudLayout.Keys[i];
+                if (key == "Show" + k || key == k + "Opacity" || key == k + "Scale") return i;
+            }
+            return -1;
+        }
+
+        static void PFill(Rect r, Color c) { var o = GUI.color; GUI.color = c; GUI.DrawTexture(r, Texture2D.whiteTexture); GUI.color = o; }
+        static void POutline(Rect r, Color c, float t)
+        {
+            PFill(new Rect(r.x, r.y, r.width, t), c); PFill(new Rect(r.x, r.yMax - t, r.width, t), c);
+            PFill(new Rect(r.x, r.y, t, r.height), c); PFill(new Rect(r.xMax - t, r.y, t, r.height), c);
+        }
+        static void PDashed(Rect r, Color c)
+        {
+            const float dash = 6f, gap = 4f;
+            for (float x = r.x; x < r.xMax; x += dash + gap) { float w = Mathf.Min(dash, r.xMax - x); PFill(new Rect(x, r.y, w, 1), c); PFill(new Rect(x, r.yMax - 1, w, 1), c); }
+            for (float y = r.y; y < r.yMax; y += dash + gap) { float h = Mathf.Min(dash, r.yMax - y); PFill(new Rect(r.x, y, 1, h), c); PFill(new Rect(r.xMax - 1, y, 1, h), c); }
+        }
+
+        // A live miniature of the HUD layout (positions, sizes, visibility, opacity, safe area) in the
+        // Settings description pane; the element of the focused row gets the Accent focus outline.
+        public static void DrawPreview(Rect box, string key)
+        {
+            if (previewLabel == null) previewLabel = new GUIStyle(GUI.skin.label) { fontSize = TS.SmallStatus - 4, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip };
+            const float W = 1920f, H = 1080f;
+            float pad = Tokens.Space.M, sc = Mathf.Min((box.width - 2 * pad) / W, (box.height - 2 * pad) / H);
+            var scr = new Rect(box.center.x - W * sc / 2, box.center.y - H * sc / 2, W * sc, H * sc);
+            POutline(scr, Theme.TextDisabled, 1);
+            int focus = ElementOfKey(key);
+            bool hudOn = Enabled;
+
+            int sa = safeArea != null ? safeArea.Value : 0;
+            float sx = HudLayout.SafeInset(sa, W), sy = HudLayout.SafeInset(sa, H);
+            var safeR = new Rect(sx, sy, W - 2 * sx, H - 2 * sy);
+            if (sa > 0 || key == "SafeArea") PDashed(Map(scr, sc, safeR), key == "SafeArea" ? Theme.Accent : Theme.TextSecondary);
+            if (!hudOn) { GUI.Label(scr, "Reloaded HUD off", previewLabel); return; }
+
+            float gap = Tokens.Metrics.CardGap;
+            float sH = ElementScale(HudElement.Health), sW = ElementScale(HudElement.Weapon), sO = ElementScale(HudElement.Objectives);
+            float sQ = ElementScale(HudElement.Squad), sE = ElementScale(HudElement.Extras), sP = ElementScale(HudElement.Prompts), sM = ElementScale(HudElement.Hitmarker);
+            var rects = new Rect[HudLayout.Count];
+            rects[(int)HudElement.Health] = new Rect(safeR.x + Inset, safeR.yMax - Inset - HealthH * sH, PanelW * sH, HealthH * sH);
+            rects[(int)HudElement.Squad] = new Rect(safeR.x + Inset, safeR.yMax - Inset - HealthH * sH - gap - SquadH * sQ, PanelW * sQ, SquadH * sQ);
+            rects[(int)HudElement.Weapon] = new Rect(safeR.xMax - Inset - WeaponW * sW, safeR.yMax - Inset - WeaponH * sW, WeaponW * sW, WeaponH * sW);
+            rects[(int)HudElement.Extras] = new Rect(safeR.xMax - Inset - 300f * sE, safeR.yMax - Inset - WeaponH * sW - gap - 44f * sE, 300f * sE, 44f * sE);   // typical two-chip width
+            rects[(int)HudElement.Objectives] = new Rect(W / 2 - 280f * sO, safeR.y + Tokens.Space.L, 560f * sO, (BarH + gap + CaptureH) * sO);   // bar + capture panel
+            rects[(int)HudElement.Prompts] = new Rect(W / 2 - 150f * sP, safeR.yMax - PromptY - 44f * sP, 300f * sP, 44f * sP);
+            rects[(int)HudElement.Hitmarker] = new Rect(W / 2 - 16f * sM, H / 2 - 16f * sM, 32f * sM, 32f * sM);
+
+            for (int i = 0; i < HudLayout.Count; i++)
+            {
+                bool shown = showE[i] == null || showE[i].Value;
+                var r = Map(scr, sc, rects[i]);
+                if (!shown)
+                {
+                    if (i == focus) PDashed(r, Theme.Accent);   // hidden but being edited: where it would be
+                    continue;
+                }
+                float a = HudLayout.Fraction(opacityE[i] != null ? opacityE[i].Value : 100);
+                if (i == (int)HudElement.Hitmarker)
+                {
+                    var tc = Theme.TextPrimary; tc.a = a;
+                    float c = r.width * 0.3f;
+                    PFill(new Rect(r.x, r.y, c, 2), tc); PFill(new Rect(r.xMax - c, r.y, c, 2), tc); PFill(new Rect(r.x, r.yMax - 2, c, 2), tc); PFill(new Rect(r.xMax - c, r.yMax - 2, c, 2), tc);
+                }
+                else
+                {
+                    var bc = Backing; bc.a *= a; PFill(r, bc);
+                    var lc = Theme.TextSecondary; lc.a = a;
+                    var old = GUI.color; GUI.color = lc; GUI.Label(r, HudLayout.Names[i], previewLabel); GUI.color = old;
+                }
+                if (i == focus) POutline(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), Theme.Accent, 2);
+            }
+        }
+
+        static Rect Map(Rect scr, float sc, Rect r) => new Rect(scr.x + r.x * sc, scr.y + r.y * sc, r.width * sc, r.height * sc);
+
         // ---------- facts (adapter) ----------
         static readonly HudFacts facts = new HudFacts();
 
