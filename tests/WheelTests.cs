@@ -20,6 +20,9 @@ static class WheelTests
         Eq(0, WheelModel.IndexAt(-0.1f, 1f, 6), "just left of up wraps to first");
         Eq(3, WheelModel.IndexAt(-1f, 0f, 4), "left = fourth of four");
         Eq(-1, WheelModel.IndexAt(1f, 0f, 0), "empty wheel");
+        Eq(true, WheelModel.PickWithLeftStick("Y"), "Y wheel = left stick");
+        Eq(false, WheelModel.PickWithLeftStick("LB"), "LB wheel = right stick");
+        Eq(false, WheelModel.PickWithLeftStick("DUp"), "seat wheel = right stick");
         Eq(2, WheelModel.Select(1, 2, true), "enabled hovered");
         Eq(1, WheelModel.Select(1, 2, false), "disabled hovered keeps choice");
         Eq(-1, WheelModel.Select(1, -1, true), "centre clears");

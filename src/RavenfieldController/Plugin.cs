@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.57.0";
+        public const string Version = "0.57.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -407,6 +407,8 @@ namespace RavenfieldController
             }
             UpdateWheels(dt);
             if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); LookDegrees = Vector2.zero; }
+            // The Y wheel is picked with the left stick (Nick 2026-12-08: the right thumb is holding Y): stand still meanwhile.
+            if (wheel.IsOpen && wheel.LeftStick) { Set(KB.Horizontal, 0f); Set(KB.Vertical, 0f); Set(KB.Sprint, 0f); }
             SetB(KB.Kick, Pad.Held(Btn.RStick));
             SetB(KB.ThirdPersonToggle, Pad.Held(Btn.RStick));
             if (seated)
@@ -483,7 +485,7 @@ namespace RavenfieldController
             if (wheel.IsOpen)
             {
                 if (!canWheel) wheel.Close();
-                else if (wheel.UpdateSelection(Pad.RightStick)) Pad.Rumble(0.15f, 0.05f, 25);
+                else if (wheel.UpdateSelection(wheel.LeftStick ? Pad.LeftStick : Pad.RightStick)) Pad.Rumble(0.15f, 0.05f, 25);
             }
         }
 
@@ -498,6 +500,7 @@ namespace RavenfieldController
                 {
                     wheelButton = b;
                     open();
+                    wheel.LeftStick = WheelModel.PickWithLeftStick(b.ToString());
                     if (wheel.IsOpen) Pad.Rumble(0.2f, 0.1f, 40);
                 }
                 return;

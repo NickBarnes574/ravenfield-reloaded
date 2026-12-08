@@ -341,3 +341,8 @@ New releases add their own section here.
 - [ ] Aircraft spots (tap LB / X): your spots white outline diamond + number + distance, enemy vehicles red and larger, enemy soldiers red and smaller, friendly vehicles team blue/red; off screen a chevron at the edge in the same color with the label; lifetime fade still works; double tap clears.
 - [ ] Spec Ops: tracked objective unchanged (orange diamond + distance, orange chevron). Other pending objectives with a position: small grey outline diamonds, name + distance only near the crosshair, no chevrons; completed ones vanish.
 - [ ] Settings > HUD > Spec Ops objectives: Mission Markers Off / Tracked / All; Immersive preset sets Off, Standard/Assisted set All; changing it alone shows Custom.
+
+## v0.57.1 Weapon wheel on the left stick
+
+- [ ] Hold Y on foot: the wheel is picked with the LEFT stick (prompt shows LS), you stop walking while it is open, the right stick does nothing. Walking forward while opening it does not pre-pick the top item: the stick must come back to the centre first.
+- [ ] LB squad wheel and D-pad-up seat wheel still use the right stick.

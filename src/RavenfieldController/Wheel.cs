@@ -27,7 +27,9 @@ namespace RavenfieldController
         public string Button = "";       // prompt spec of the button that is held (release = choose)
         public int Selected = -1;
         readonly List<WheelItem> items = new List<WheelItem>();
-        public Action OnClose;           // e.g. the squad wheel's aim preview
+        public Action OnClose;
+        bool armed;
+        public bool LeftStick;           // picked with the left stick (the held button is under the right thumb)           // e.g. the squad wheel's aim preview
 
         static readonly Dictionary<int, Texture2D> wedges = new Dictionary<int, Texture2D>();
         static Texture2D disc, check;
@@ -44,6 +46,7 @@ namespace RavenfieldController
             items.Clear();
             items.AddRange(newItems);
             Selected = -1;
+            armed = false;
             IsOpen = items.Count > 0;
         }
 
@@ -58,6 +61,9 @@ namespace RavenfieldController
         public bool UpdateSelection(Vector2 stick)
         {
             if (!IsOpen) return false;
+            // Left-stick wheels open while you may still be walking: wait for the stick to come back to the centre
+            // once, so releasing the button right away doesn't pick whatever you were walking toward.
+            if (LeftStick && !armed) { if (stick.magnitude < 0.5f) armed = true; else return false; }
             int hovered = WheelModel.IndexAt(stick.x, stick.y, items.Count);
             int next = WheelModel.Select(Selected, hovered, hovered >= 0 && items[hovered].Enabled);
             if (next == Selected) return false;
@@ -130,12 +136,12 @@ namespace RavenfieldController
             // Centre.
             var sel = Selected >= 0 ? items[Selected] : null;
             GUI.Label(new Rect(c.x - 100, c.y - 62, 200, 24), Title.ToUpperInvariant(), titleStyle);
-            string detail = sel != null ? (string.IsNullOrEmpty(sel.Detail) ? sel.Label : sel.Detail) : "Flick the right stick";
+            string detail = sel != null ? (string.IsNullOrEmpty(sel.Detail) ? sel.Label : sel.Detail) : LeftStick ? "Flick the left stick" : "Flick the right stick";
             GUI.Label(new Rect(c.x - 96, c.y - 34, 192, 66), detail, detailStyle);
             GUI.Label(new Rect(c.x - 96, c.y + 36, 192, 24), sel != null ? "Release to choose" : "Release here to cancel", hintStyle);
             GUI.matrix = old;
 
-            var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("RS", "Pick") };
+            var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(LeftStick ? "LS" : "RS", "Pick") };
             if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button, sel != null ? "Release to choose" : "Release to cancel"));
             ImguiKit.HintBar(hints);
         }

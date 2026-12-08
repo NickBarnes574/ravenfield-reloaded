@@ -27,6 +27,10 @@ namespace RavenfieldController
             return (int)Math.Round(a / step) % count;
         }
 
+        // Face buttons sit under the right thumb, so their wheel is picked with the left stick; LB and the D-pad leave
+        // the right thumb free (right stick).
+        public static bool PickWithLeftStick(string button) => button == "A" || button == "B" || button == "X" || button == "Y";
+
         public static int Select(int current, int hovered, bool hoveredEnabled)
         {
             if (hovered < 0) return -1;
