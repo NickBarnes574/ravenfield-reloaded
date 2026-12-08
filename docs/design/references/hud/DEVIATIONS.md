@@ -6,7 +6,7 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 |---|---|---|
 | Health bar TextPrimary, Danger under 30 (wireframe green) | Intentional | Green means confirmed selection (spec 6.1.1); red + number, not color alone. |
 | Reload bar TextSecondary (wireframe amber) | Intentional | Accent is focus/primary only. |
-| Current slot on a neutral InteractiveSelected chip (wireframe white) | Intentional | State, not focus or selection. |
+| Slot strip as number keys (Kenney, CC0): current solid TextPrimary, others outlined TextSecondary (wireframe: text chips) | Intentional | Nick's request 2026-12-08; weapon names stay in the panel title. |
 | Low magazine Warning, empty Danger | Intentional | Wireframe had no low-ammo state; the game only plays a sound. |
 | Health number Heading (30), magazine Display (44) | Intentional | Spec "HUD critical number 36-44" applied to ammo; health keeps the wireframe hierarchy. |
 | Panel sizes 400x76 / 400x168, margin 32 | Technically necessary | No HUD size tokens yet; HUD scale/safe area come in v0.55. |

@@ -220,3 +220,8 @@ New releases add their own section here.
 - [ ] No squad: no panel. In a vehicle: the game's squad panel returns.
 - [ ] Map open (View): weapon panel and chips hide, nothing shows through the map; they return when it closes.
 - [ ] Spec Ops: with the map open the objectives list shows (with lines to the map); keyboard Tab still shows it as before.
+
+## v0.54.2 slot number keys
+
+- [ ] Weapon panel slot strip shows number keys only (1-5, empty slots left out); current slot solid white, others outlined gray.
+- [ ] Switching weapons moves the solid key; keys are crisp at 1080p and 1440p.
