@@ -19,6 +19,7 @@ namespace RavenfieldController
         public bool FrontendOn = true;
         public float SinceProgress;  // seconds since any loader moved
         public float SinceContentDone = -1f;
+        public bool Reload;          // a reload from the Mods page (v0.62.2), not the launch: no Home to wait for
     }
 
     internal class StartupProblem
@@ -32,6 +33,7 @@ namespace RavenfieldController
         public const float StallSeconds = 45f;   // no loader moved for this long: give the screen back to the game
         public const float PrepareSeconds = 10f; // content done but Home never came: stop waiting
         public const float FadeSeconds = 0.3f;
+        public const float ReloadSettle = 0.3f;   // the game opens its problem dialogs just after content is done
 
         public static StartupStage Next(StartupFacts f)
         {
@@ -39,16 +41,18 @@ namespace RavenfieldController
             if (!f.MenuUp) return StartupStage.Idle;
             if (!f.ContentDone) return f.SinceProgress > StallSeconds ? StartupStage.GiveUp : StartupStage.Loading;
             if (f.ProblemsPending && !f.ProblemsAcked) return StartupStage.Problems;
+            if (f.Reload) return f.SinceContentDone >= ReloadSettle ? StartupStage.Done : StartupStage.Preparing;
             if (f.HomeOpen || !f.FrontendOn) return StartupStage.Done;
             if (f.SinceContentDone > PrepareSeconds) return StartupStage.Done;
             return StartupStage.Preparing;
         }
 
-        public static string Caption(StartupStage s)
+        public static string Caption(StartupStage s) => Caption(s, false);
+        public static string Caption(StartupStage s, bool reload)
         {
             switch (s)
             {
-                case StartupStage.Loading: return "LOADING CUSTOM CONTENT";
+                case StartupStage.Loading: return reload ? "RELOADING CUSTOM CONTENT" : "LOADING CUSTOM CONTENT";
                 case StartupStage.Preparing: return "PREPARING INTERFACE";
                 case StartupStage.Problems: return "CUSTOM CONTENT LOADED";
                 default: return "";

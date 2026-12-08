@@ -36,6 +36,7 @@ namespace RavenfieldController
 
         internal static void OnReloadContent()
         {
+            if (finished) Rearm();   // Mods page "Reload content" after the launch (v0.62.2): same screen again
             filesTotal = filesDone = 0; bytesTotal = bytesDone = 0;
             Array.Clear(workers, 0, workers.Length);
             modOfFile.Clear(); knownMods.Clear();
@@ -75,6 +76,21 @@ namespace RavenfieldController
         static bool acked, hidDialog;
         static readonly StartupFacts facts = new StartupFacts();
 
+        static bool reload;
+
+        static void Rearm()
+        {
+            finished = false; reload = true;
+            stage = StartupStage.Idle;
+            fadeAt = contentDoneAt = lastSig = -1f; moved = 0f;
+            acked = hidDialog = false;
+            errorLines.Clear(); skipped = 0; versionWarning = false;
+            Plugin.Log.LogInfo("[Startup] content reload from the Mods page");
+        }
+
+        // While a reload covers the screen, Reloaded screens and menu navigation underneath get no input.
+        public static bool BlocksInput => reload && Showing;
+
         // Home must not open over the problem list.
         public static bool HoldHome => stage == StartupStage.Problems;
         public static bool Showing => root != null && root.activeSelf;
@@ -108,6 +124,7 @@ namespace RavenfieldController
             facts.ProblemsAcked = acked;
             facts.HomeOpen = Kit.AnyOpen;
             facts.FrontendOn = Frontend.Enabled;
+            facts.Reload = reload;
 
             var next = StartupModel.Next(facts);
             if (next == StartupStage.Idle) return;
@@ -118,13 +135,13 @@ namespace RavenfieldController
                 if (next == StartupStage.Problems) ShowProblems(dlg);
                 if (stage == StartupStage.Problems) problemsBox.SetActive(false);
                 stage = next;
-                caption.text = StartupModel.Caption(stage);
+                caption.text = StartupModel.Caption(stage, reload);
                 SetPrompts();
             }
             if (stage == StartupStage.Done)
             {
                 fadeAt = now;
-                Plugin.Log.LogInfo("[Startup] into Home after " + (contentDoneAt >= 0f ? (now - contentDoneAt).ToString("0.0") + " s of preparing" : "?"));
+                if (reload) Plugin.Log.LogInfo("[Startup] reload done"); else Plugin.Log.LogInfo("[Startup] into Home after " + (contentDoneAt >= 0f ? (now - contentDoneAt).ToString("0.0") + " s of preparing" : "?"));
                 return;
             }
             Refresh(now);
@@ -166,7 +183,7 @@ namespace RavenfieldController
             }
             else if (stage == StartupStage.Preparing)
             {
-                status.text = "Building the Home screen";
+                status.text = reload ? "Finishing up" : "Building the Home screen";
                 percent.text = "";
                 SetBar(-1f, now);   // nothing measurable here: indeterminate
                 factsLine.text = filesTotal > 0 ? StartupModel.FactsLine(filesDone, filesTotal, bytesDone, bytesTotal) : "";
@@ -342,7 +359,7 @@ namespace RavenfieldController
 
         static void Finish(string why)
         {
-            finished = true;
+            finished = true; reload = false;
             stage = StartupStage.Done;
             if (root != null) { UnityEngine.Object.Destroy(root); root = null; }
             workerRows.Clear();

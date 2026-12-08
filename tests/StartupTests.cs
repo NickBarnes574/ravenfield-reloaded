@@ -75,6 +75,16 @@ static class StartupTests
         Eq("48 done  ·  0 waiting  ·  1 problem", StartupModel.DetailCounts(48, 40, 1), "never negative waiting");
         Eq("Raw state: ReadDisk / LoadContent", StartupModel.RawLine(new List<string> { "ReadDisk", "LoadContent" }), "raw line");
         Eq("", StartupModel.RawLine(new List<string>()), "no loaders");
+        var rl = new StartupFacts { MenuUp = true, Reload = true, HomeOpen = false };
+        Eq(StartupStage.Loading, StartupModel.Next(rl), "reload: loading");
+        rl.ContentDone = true; rl.SinceContentDone = 0.1f;
+        Eq(StartupStage.Preparing, StartupModel.Next(rl), "reload: settle before done");
+        rl.SinceContentDone = 0.5f;
+        Eq(StartupStage.Done, StartupModel.Next(rl), "reload: done without Home");
+        rl.ProblemsPending = true;
+        Eq(StartupStage.Problems, StartupModel.Next(rl), "reload: problems still wait");
+        Eq("RELOADING CUSTOM CONTENT", StartupModel.Caption(StartupStage.Loading, true), "reload caption");
+        Eq("LOADING CUSTOM CONTENT", StartupModel.Caption(StartupStage.Loading), "launch caption");
         Console.WriteLine("Startup: " + (run - failed) + "/" + run + " passed");
         return failed;
     }
