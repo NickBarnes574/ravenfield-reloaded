@@ -17,6 +17,7 @@ Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmap
 | D07 | Match and map list info on deploy | Proposal | Not started | v0.44 | v0.44 built: subtitle with map list position (untested) |
 | D08 | Deploy layout for all aspect ratios | Proposal | Not started | v0.44 | v0.44 built: columns for 16:10, 16:9, 21:9 (untested) |
 | D09 | Remember the preferred spawn | Plan | Not started | Backlog |  |
+| D10 | Spec Ops deploy briefing: objectives (tracked first, shared tracker), insertion point, squad, mission progress on the deploy screen | Nick 2026-12-08 | Not started | v0.62 | Wireframes for Nick before building; real game data only |
 | E01 | Weapon picker lifecycle bugs | Review | Complete | v0.36 | Manually verified in game |
 | E02 | Weapon picker onto KitScreen | Overview | Partial | v0.49 | v0.49.0 built: EquipmentBrowser (KitScreen); v0.49.1: team editor WEAPONS page uses the same EquipmentView (untested) |
 | E03 | Weapon search | Review | Partial | v0.49 | v0.49.0 built: X / Del, live, name + pack + tags (untested) |
