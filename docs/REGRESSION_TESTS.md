@@ -496,3 +496,15 @@ Death (Hud > DeathCard on):
 
 - [ ] Pause (on deploy and in play) -> Quit game / End mission / Restart: the confirmation draws above the dimmed pause menu (not dimmed itself), Cancel has the focus ring, D-pad moves to the red action, A and mouse clicks work, B cancels back to the pause button.
 - [ ] Respawn confirmation on deploy (alive, not paused) still works.
+
+## v0.62.0 Spec Ops deploy briefing
+
+- [ ] Start a Spec Ops mission: the deploy screen shows MISSION PROGRESS (0 / N, green bar) top right instead of the team names and flag dots; the clock stays.
+- [ ] Map caption AREA OF OPERATIONS; no flag markers or team legend on the map; the game's insertion arrow still shows; objectives drawn with the HUD icons (hollow diamond, orange tracked, green check, red cross), staying put and keeping their size when zooming (LT/RT, Q/E, wheel).
+- [ ] Right column MISSION OBJECTIVES: one card per objective with status line (Pending / "x / y destroyed" / Completed / Failed), TRACKED tag in orange, distance from the insertion point. Y focuses the tracked objective; the footer reads A Track; A or a click tracks it (HUD, tactical map and pause OBJECTIVES page agree). A dashed-free white ring marks the focused objective on the map.
+- [ ] INSERTION POINT card "Predetermined insertion" with the nearest objective distance; YOUR SQUAD card "3 squad members" with blue dots and Ready. Neither card takes focus.
+- [ ] Button reads INSERT (RESPAWN with the confirm when alive). Insert works as before.
+- [ ] Before any objectives exist: no rows, progress 0 / 0, nothing broken.
+- [ ] LOADOUT PRESETS card at the bottom of the loadout column (all modes): A / click / View / M open presets; hidden while a weapon picker is open. The small PRESETS button next to YOUR LOADOUT is gone.
+- [ ] Battle / other modes: deploy screen as in v0.61.5 (BATTLEFIELD, DEPLOYMENT POINTS, flags, team pill).
+- [ ] After inserting, no objective icons left on the in-game minimap.

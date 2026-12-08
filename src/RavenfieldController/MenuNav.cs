@@ -794,7 +794,8 @@ namespace RavenfieldController
                 {
                     // Deploy footer (wireframe): left-aligned under the loadout; Start is on the deploy button itself.
                     items.Add(new KeyValuePair<string, string>("X", "Loadout"));
-                    items.Add(new KeyValuePair<string, string>("Y", "Spawn points"));
+                    items.Add(new KeyValuePair<string, string>("Y", Screens.SpecOpsDeploy ? "Mission" : "Spawn points"));
+                    if (Screens.BriefRowFocused) items[0] = new KeyValuePair<string, string>("A", "Track");   // Spec Ops briefing (v0.62.0)
                     items.Add(new KeyValuePair<string, string>("View", "Presets"));
                     if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Battle plan"));
                     var b = items[1]; items.RemoveAt(1); items.Add(b);   // B last, as on the wireframe
