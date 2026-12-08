@@ -32,6 +32,9 @@ namespace RavenfieldController
 
         void Update() { if (Glyphs.Device != shown) Refresh(); }
 
+        // Changes the label (e.g. Details / Hide details) and redraws.
+        public void SetLabel(string l) { if (l == label) return; label = l; Refresh(); }
+
         void Refresh()
         {
             shown = Glyphs.Device;

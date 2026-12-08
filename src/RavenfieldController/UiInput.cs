@@ -52,6 +52,8 @@ namespace RavenfieldController
             if (pad != null && Kit.AnyOpen && MenuNav.MenuMode && !Typing) InjectKeys(pad);
             // Deploy screen: M = View (loadout presets), like on Kit screens.
             else if (pad != null && !Kit.AnyOpen && Screens.DeployActive && MenuNav.MenuMode && !Typing && Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
+            // Startup screen (v0.62.1): M = View (loading details).
+            else if (pad != null && !Kit.AnyOpen && Startup.Showing && Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
         }
 
         static bool KeyboardUsed()
