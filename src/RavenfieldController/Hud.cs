@@ -30,9 +30,100 @@ namespace RavenfieldController
         static ConfigEntry<bool> enabled;
         public static bool Enabled => enabled != null && enabled.Value;
 
+        // ---------- layout settings (v0.55) ----------
+        static ConfigEntry<HudPreset> preset;
+        static readonly ConfigEntry<bool>[] showE = new ConfigEntry<bool>[HudLayout.Count];
+        static readonly ConfigEntry<int>[] opacityE = new ConfigEntry<int>[HudLayout.Count];
+        static readonly ConfigEntry<int>[] scaleE = new ConfigEntry<int>[HudLayout.Count];
+        static ConfigEntry<int> hudScale, hudOpacity, safeArea;
+        static bool applying, layoutDirty = true;
+
         public static void Bind(ConfigFile c)
         {
             enabled = c.Bind("Hud", "ReloadedHud", true, "Show the Reloaded infantry HUD (health, weapon, ammo, grenade and binoculars) on foot. Off = the game's own HUD. Vehicles keep the game's HUD for now.");
+            preset = c.Bind("Hud", "HudPreset", HudPreset.Standard, "Which HUD elements show. Minimal: ammo only (prompts and hitmarker when needed). Standard: everything. Detailed: Standard plus more as it comes. Custom: your own choice below.");
+            hudScale = c.Bind("Hud", "HudScale", 100, new ConfigDescription("Size of the whole HUD.", new AcceptableValueRange<int>(75, 150)));
+            hudOpacity = c.Bind("Hud", "HudOpacity", 85, new ConfigDescription("How solid the HUD panel backgrounds are.", new AcceptableValueRange<int>(0, 100)));
+            safeArea = c.Bind("Hud", "SafeArea", 0, new ConfigDescription("Extra margin from the screen edges, in percent of the screen (for TVs that cut the edges off).", new AcceptableValueRange<int>(0, 10)));
+            for (int i = 0; i < HudLayout.Count; i++)
+            {
+                string k = HudLayout.Keys[i], n = HudLayout.Names[i];
+                showE[i] = c.Bind("Hud", "Show" + k, true, "Show " + n.ToLowerInvariant() + ".");
+                opacityE[i] = c.Bind("Hud", k + "Opacity", 100, new ConfigDescription(n + ": opacity.", new AcceptableValueRange<int>(20, 100)));
+                scaleE[i] = c.Bind("Hud", k + "Scale", 100, new ConfigDescription(n + ": size, on top of the HUD scale.", new AcceptableValueRange<int>(50, 150)));
+                showE[i].SettingChanged += ElementChanged; opacityE[i].SettingChanged += ElementChanged; scaleE[i].SettingChanged += ElementChanged;
+            }
+            preset.SettingChanged += PresetChanged;
+            hudScale.SettingChanged += (s, e) => layoutDirty = true;
+            hudOpacity.SettingChanged += (s, e) => layoutDirty = true;
+            safeArea.SettingChanged += (s, e) => layoutDirty = true;
+        }
+
+        static void PresetChanged(object sender, EventArgs e)
+        {
+            layoutDirty = true;
+            if (applying || preset.Value == HudPreset.Custom) return;
+            applying = true;
+            try
+            {
+                for (int i = 0; i < HudLayout.Count; i++)
+                {
+                    showE[i].Value = HudLayout.Shows(preset.Value, (HudElement)i);
+                    opacityE[i].Value = 100; scaleE[i].Value = 100;
+                }
+            }
+            finally { applying = false; }
+        }
+
+        static void ElementChanged(object sender, EventArgs e)
+        {
+            layoutDirty = true;
+            if (applying) return;
+            var show = new bool[HudLayout.Count]; var op = new int[HudLayout.Count]; var sc = new int[HudLayout.Count];
+            for (int i = 0; i < HudLayout.Count; i++) { show[i] = showE[i].Value; op[i] = opacityE[i].Value; sc[i] = scaleE[i].Value; }
+            var p = HudLayout.Detect(preset.Value, show, op, sc);
+            if (p == preset.Value) return;
+            applying = true;
+            try { preset.Value = p; } finally { applying = false; }
+        }
+
+        static bool Shown(HudElement e) => showE[(int)e] == null || showE[(int)e].Value;
+        static float ElementAlpha(HudElement e) => Shown(e) ? HudLayout.Fraction(opacityE[(int)e] != null ? opacityE[(int)e].Value : 100) : 0f;
+        static float ElementScale(HudElement e) => HudLayout.Scale(scaleE[(int)e] != null ? scaleE[(int)e].Value : 100, hudScale != null ? hudScale.Value : 100);
+
+        static void Fade(GameObject go, float alpha, float scale)
+        {
+            var cg = go.GetComponent<CanvasGroup>();
+            if (cg == null) { cg = go.AddComponent<CanvasGroup>(); cg.blocksRaycasts = false; cg.interactable = false; }
+            cg.alpha = alpha;
+            go.transform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        // Applies the layout settings to the built HUD (and the game's hitmarker). Runs when a setting changed.
+        static void ApplyLayout()
+        {
+            layoutDirty = false;
+            var size = ((RectTransform)root.transform).rect.size;
+            if (size.x < 1f) { layoutDirty = true; return; }   // canvas not laid out yet: next frame
+            int sa = safeArea != null ? safeArea.Value : 0;
+            float ix = HudLayout.SafeInset(sa, size.x), iy = HudLayout.SafeInset(sa, size.y);
+            safe.offsetMin = new Vector2(ix, iy); safe.offsetMax = new Vector2(-ix, -iy);
+            var back = Backing;
+            foreach (var b in backings) if (b != null) b.color = back;
+
+            float sH = ElementScale(HudElement.Health), sW = ElementScale(HudElement.Weapon), sO = ElementScale(HudElement.Objectives);
+            Fade(healthPanel, ElementAlpha(HudElement.Health), sH);
+            Fade(weaponPanel, ElementAlpha(HudElement.Weapon), sW);
+            Fade(barPanel, ElementAlpha(HudElement.Objectives), sO);
+            Fade(capturePanel, ElementAlpha(HudElement.Objectives), sO);
+            Fade(squadPanel, ElementAlpha(HudElement.Squad), ElementScale(HudElement.Squad));
+            Fade(extrasRow, ElementAlpha(HudElement.Extras), ElementScale(HudElement.Extras));
+            Fade(promptChip, ElementAlpha(HudElement.Prompts), ElementScale(HudElement.Prompts));
+            // Stacked panels follow the size of the one under them.
+            ((RectTransform)extrasRow.transform).anchoredPosition = new Vector2(-Inset, Inset + WeaponH * sW + Tokens.Metrics.CardGap);
+            ((RectTransform)squadPanel.transform).anchoredPosition = new Vector2(Inset, Inset + HealthH * sH + Tokens.Metrics.CardGap);
+            ((RectTransform)capturePanel.transform).anchoredPosition = new Vector2(0, -(Tokens.Space.L + BarH * sO + Tokens.Metrics.CardGap));
+            markedUi = null;   // re-style the hitmarker with the new opacity / scale
         }
 
         // ---------- facts (adapter) ----------
@@ -228,7 +319,10 @@ namespace RavenfieldController
         const float HealthH = 76f, WeaponH = 148f, SquadH = 84f;
         const float WeaponW = 320f;                    // Nick 2026-12-08: the weapon panel had unused space
         const float SlotKey = 34f;                     // slot number keys: art has an 8/64 margin, so ~26 px visible (compact glyph)     // label row + number/bar rows (wireframe proportions at 1080p)
-        static Color Backing => Theme.Hex(Tokens.Colors.Surface, Tokens.Opacity.HudBacking);
+        // Panel backing: Surface at the HUD opacity setting (default = the HudBacking token, 85%).
+        static Color Backing => Theme.Hex(Tokens.Colors.Surface, hudOpacity != null ? HudLayout.Fraction(hudOpacity.Value) : Tokens.Opacity.HudBacking);
+        static readonly System.Collections.Generic.List<Image> backings = new System.Collections.Generic.List<Image>();
+        static RectTransform safe;
 
         public static void Tick()
         {
@@ -242,6 +336,7 @@ namespace RavenfieldController
                 && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
             StyleHitmarker();
             if (show && root == null) Build();
+            if (root != null && layoutDirty) ApplyLayout();
             Show(show);
             if (show) Refresh(facts);
         }
@@ -281,7 +376,7 @@ namespace RavenfieldController
             var go = Kit.Child(name, parent);
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = anchor; rt.anchoredPosition = pos; rt.sizeDelta = size;
-            Kit.Img(go, Backing, true);
+            backings.Add(Kit.Img(go, Backing, true));
             return go;
         }
 
@@ -302,7 +397,12 @@ namespace RavenfieldController
             root = Kit.MakeCanvas("RF Hud", 5);   // under every Kit screen (20+) and the splash
             UnityEngine.Object.Destroy(root.GetComponent<GraphicRaycaster>());   // never takes clicks
             group = root.AddComponent<CanvasGroup>(); group.blocksRaycasts = false; group.interactable = false;
-            var t = root.transform;
+            backings.Clear();
+            // Everything sits in a safe-area box (inset by the SafeArea setting).
+            var safeGo = Kit.Child("Safe", root.transform);
+            Kit.Fill(safeGo, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            safe = (RectTransform)safeGo.transform;
+            var t = safe.transform;
             float pad = Tokens.Metrics.CardPadding;
 
             // Health, bottom left.
@@ -373,7 +473,7 @@ namespace RavenfieldController
             barPanel = Kit.Child("RF Hud Objectives", t);
             var brt = (RectTransform)barPanel.transform;
             brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 1); brt.anchoredPosition = new Vector2(0, -Tokens.Space.L); brt.sizeDelta = new Vector2(0, BarH);
-            Kit.Img(barPanel, Backing, true);
+            backings.Add(Kit.Img(barPanel, Backing, true));
             var bl = barPanel.AddComponent<HorizontalLayoutGroup>(); bl.spacing = Tokens.Space.M; bl.childAlignment = TextAnchor.MiddleCenter;
             bl.padding = new RectOffset((int)Tokens.Space.L, (int)Tokens.Space.L, 0, 0);
             bl.childControlWidth = bl.childControlHeight = true; bl.childForceExpandWidth = bl.childForceExpandHeight = false;
@@ -401,7 +501,7 @@ namespace RavenfieldController
             promptChip = Kit.Child("RF Hud Prompt", t);
             var prt = (RectTransform)promptChip.transform;
             prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 0); prt.anchoredPosition = new Vector2(0, PromptY); prt.sizeDelta = new Vector2(0, 44);
-            Kit.Img(promptChip, Backing, true);
+            backings.Add(Kit.Img(promptChip, Backing, true));
             var pl = promptChip.AddComponent<HorizontalLayoutGroup>(); pl.spacing = Tokens.Space.S; pl.childAlignment = TextAnchor.MiddleCenter;
             pl.padding = new RectOffset(10, 14, 6, 6);   // same padding as the grenade / binoculars chips
             pl.childControlWidth = pl.childControlHeight = true; pl.childForceExpandWidth = pl.childForceExpandHeight = false;
@@ -412,6 +512,7 @@ namespace RavenfieldController
             prl.childControlWidth = prl.childControlHeight = true; prl.childForceExpandWidth = prl.childForceExpandHeight = false;
             promptLabel = Kit.Txt(Kit.Child("Label", promptChip.transform), "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
             promptChip.SetActive(false);
+            layoutDirty = true;
         }
 
         // A capture point: team-colored disc with a dark letter (as on the deploy map), on a ring that shows
@@ -432,7 +533,7 @@ namespace RavenfieldController
         static GameObject Chip(Transform parent, string prompt, out Text label)
         {
             var go = Kit.Child("Chip", parent);
-            Kit.Img(go, Backing, true);
+            backings.Add(Kit.Img(go, Backing, true));
             var hl = go.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childAlignment = TextAnchor.MiddleLeft;
             hl.padding = new RectOffset(10, 14, 6, 6);   // chip padding: compact inline glyph (spec 22-26) + 6 px
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
@@ -660,13 +761,16 @@ namespace RavenfieldController
             bool want = Enabled;
             if (want && ui != markedUi)
             {
-                markedUi = ui; stockHitmarker = ui.hitmarker.texture;
+                markedUi = ui; if (ui.hitmarker.texture != ticks || ticks == null) stockHitmarker = ui.hitmarker.texture;
                 if (ticks == null) ticks = MakeTicks();
-                ui.hitmarker.texture = ticks; ui.hitmarker.color = Theme.TextPrimary;
+                ui.hitmarker.texture = ticks;
+                var hc = Theme.TextPrimary; hc.a = ElementAlpha(HudElement.Hitmarker); ui.hitmarker.color = hc;
+                float hs = ElementScale(HudElement.Hitmarker); ui.hitmarker.rectTransform.localScale = new Vector3(hs, hs, 1f);
             }
             else if (!want && ui == markedUi)
             {
                 ui.hitmarker.texture = stockHitmarker; ui.hitmarker.color = Color.white;   // the game's own tint
+                ui.hitmarker.rectTransform.localScale = Vector3.one;
                 markedUi = null;
             }
         }

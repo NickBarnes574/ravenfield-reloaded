@@ -112,6 +112,22 @@ static class HudTests
         Eq("Get off ladder", InteractModel.Label(new InteractFacts { OnLadder = true }), "on ladder");
         Eq("null", InteractModel.Label(new InteractFacts()) ?? "null", "nothing");
 
+        // HUD layout (v0.55).
+        var on = Enumerable.Repeat(true, HudLayout.Count).ToArray();
+        var hundred = Enumerable.Repeat(100, HudLayout.Count).ToArray();
+        Eq("Standard", HudLayout.Detect(HudPreset.Standard, on, hundred, hundred).ToString(), "defaults = Standard");
+        Eq("Detailed", HudLayout.Detect(HudPreset.Detailed, on, hundred, hundred).ToString(), "Detailed kept while it matches");
+        var minimal = Enumerable.Range(0, HudLayout.Count).Select(i => HudLayout.Shows(HudPreset.Minimal, (HudElement)i)).ToArray();
+        Eq("Minimal", HudLayout.Detect(HudPreset.Custom, minimal, hundred, hundred).ToString(), "edited into Minimal");
+        Eq("False,True,False,False,False,True,True", string.Join(",", minimal.Select(x => x.ToString()).ToArray()), "minimal shape");
+        Eq("False", minimal[(int)HudElement.Health].ToString(), "minimal hides health");
+        Eq("True", minimal[(int)HudElement.Weapon].ToString(), "minimal keeps ammo");
+        var dim = (int[])hundred.Clone(); dim[2] = 85;
+        Eq("Custom", HudLayout.Detect(HudPreset.Standard, on, dim, hundred).ToString(), "opacity edit = Custom");
+        Eq("0.75", HudLayout.Scale(150, 50).ToString(), "element x global scale");
+        Eq("57.6", HudLayout.SafeInset(3, 1920f).ToString(), "safe area 3%");
+        Eq("192", HudLayout.SafeInset(25, 1920f).ToString(), "safe area capped at 10%");
+
         Console.WriteLine("HUD: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

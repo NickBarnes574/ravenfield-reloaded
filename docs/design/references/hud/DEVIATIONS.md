@@ -24,3 +24,5 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Kill feed, damage direction, vignette | Outstanding | Stock, per the wireframe notes (backlog H06). |
 | Vehicles | Outstanding | Stock HUD while seated until v0.56. |
 | No in-game reference screenshot yet | Outstanding | Capture after Nick's check. |
+| HUD settings as Settings rows (Show per element; opacity/size per element under Advanced) instead of the wireframe's 3-column table | Technically necessary | SettingsPanel has one value per row; a table component and the live preview come in v0.55.1. |
+| Detailed preset = Standard for now | Outstanding | Gains elements (kill feed etc.) later. |
