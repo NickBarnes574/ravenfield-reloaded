@@ -44,7 +44,7 @@ All colors below are sRGB HEX. Opaque unless explicitly stated. The first surfac
 | TextPrimary | `#F2F3F5` | Titles, names, main values |
 | TextSecondary | `#A1A8B3` | Labels, metadata, help |
 | TextDisabled | `#686E78` | Disabled/non-actionable text only |
-| Accent | `#FFAA2F` | Primary button, focus outline, active tab underline |
+| Accent | `#FFAA2F` | Primary button, focus outline, active tab underline, tracked Spec Ops objective (filled diamond + TRACKED word; approved by Nick 2026-12-08) |
 | OnAccent | `#171A1F` | Primary button text, marker letters |
 | Success | `#4BDA80` | Enabled, equipped, successful status |
 | Warning | `#E6B76A` | Restricted, contested, requires attention |

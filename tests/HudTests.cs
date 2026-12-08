@@ -35,6 +35,7 @@ static class HudTests
         Eq("AUTO", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true }), "auto");
         Eq("SEMI", HudModel.ModeText(new HudFacts { MagSize = 10 }), "semi");
         Eq("", HudModel.ModeText(new HudFacts { MagSize = 1 }), "single shot: no mode");
+        Eq("AUTO", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Weapon = "RK-5C", Sight = "RK-5C" }), "sight named after the weapon is skipped");
         Eq("4X SCOPE", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Sight = "4x scope" }), "sight mode wins");
 
         var s = new HudFacts { Slots = new[] { "Rifle", null, "Medkit", "", "A very long weapon name" } };
@@ -56,6 +57,39 @@ static class HudTests
         Eq("8", HudModel.SquadShown(new HudFacts { SquadCount = 11 }).ToString(), "squad capped at 8");
         Eq("+3", HudModel.SquadExtra(new HudFacts { SquadCount = 11 }), "squad extra");
         Eq("null", HudModel.SquadExtra(new HudFacts { SquadCount = 8 }) ?? "null", "no extra at 8");
+
+        // Objectives bar and capture (v0.54.3). Player on team 0.
+        Func<int, int, int, float, bool, BarFacts> P = (owner, pending, dominant, control, contested) => new BarFacts
+            { InPoint = true, PlayerTeam = 0, PointOwner = owner, Pending = pending, Dominant = dominant, Control = control, PointContested = contested, PointLetter = "C", PointName = "FARM HOUSE" };
+        Eq("None", BarModel.Capture(new BarFacts()).ToString(), "not in a point");
+        Eq("Capturing", BarModel.Capture(P(-1, 0, 0, 0.4f, false)).ToString(), "capturing neutral");
+        Eq("Neutralizing", BarModel.Capture(P(1, 1, 0, 0.6f, true)).ToString(), "neutralizing enemy point");
+        Eq("Holding", BarModel.Capture(P(0, 0, 0, 1f, false)).ToString(), "holding own point");
+        Eq("Capturing", BarModel.Capture(P(0, 0, 0, 0.7f, false)).ToString(), "re-securing own point");
+        Eq("Contested", BarModel.Capture(P(0, 0, -1, 0.7f, true)).ToString(), "equal numbers: contested");
+        Eq("Holding", BarModel.Capture(P(0, 0, -1, 1f, false)).ToString(), "alone in own point");
+        Eq("Idle", BarModel.Capture(P(1, 1, -1, 1f, false)).ToString(), "no change on enemy point");
+        Eq("Losing", BarModel.Capture(P(0, 0, 1, 0.8f, true)).ToString(), "enemy outnumbers");
+        var locked = P(1, 1, 0, 1f, false); locked.CanCapture = false;
+        Eq("Locked", BarModel.Capture(locked).ToString(), "cannot capture");
+        Eq("CAPTURING C  ·  Farm House", BarModel.CaptureLabel(P(-1, 0, 0, 0.4f, false)), "capture label");
+        var noLetter = P(-1, 0, 0, 0.4f, false); noLetter.PointLetter = null;
+        Eq("CAPTURING  ·  Farm House", BarModel.CaptureLabel(noLetter), "label without letter");
+        Eq("null", BarModel.CaptureLabel(new BarFacts()) ?? "null", "no label outside");
+        Eq("True", BarModel.CaptureWarn(P(0, 0, 1, 0.8f, true)).ToString(), "losing warns");
+        Eq("False", BarModel.CaptureWarn(P(-1, 0, 0, 0.4f, false)).ToString(), "capturing does not warn");
+        Eq("1", BarModel.CaptureFraction(P(0, 0, 0, 1.4f, false)).ToString(), "fraction clamps");
+        var b = new BarFacts { Bar = true, Reserve = new[] { 2, 3 }, Score = new[] { 312, -1 } };
+        Eq("●●○", BarModel.ReserveText(b, 0), "left pips");
+        Eq("●●●", BarModel.ReserveText(b, 1), "right pips full");
+        b.Reserve[1] = 1;
+        Eq("○○●", BarModel.ReserveText(b, 1), "right pips filled outside");
+        Eq("", BarModel.ReserveText(new BarFacts(), 0), "no reserve");
+        Eq("312", BarModel.ScoreText(b, 0), "score");
+        Eq("", BarModel.ScoreText(b, 1), "no score");
+        Eq("True", BarModel.BarShown(b).ToString(), "bar with score");
+        Eq("False", BarModel.BarShown(new BarFacts { Bar = true }).ToString(), "bar with nothing");
+        Eq("False", BarModel.BarShown(new BarFacts { Bar = false, Flags = 3 }).ToString(), "mode keeps its own banner");
 
         Console.WriteLine("HUD: " + (run - failed) + "/" + run + " passed");
         return failed;

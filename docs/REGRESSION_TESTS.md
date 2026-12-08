@@ -225,3 +225,36 @@ New releases add their own section here.
 
 - [ ] Weapon panel slot strip shows number keys only (1-5, empty slots left out); current slot solid white, others outlined gray.
 - [ ] Switching weapons moves the solid key; keys are crisp at 1080p and 1440p.
+
+## v0.54.3 objectives bar and capture progress
+
+- [ ] Battle: top-center bar shows tickets per team, armies left as pips (filled on the outside), one lettered dot per capture point in team colors; the game's score banner is gone while on foot.
+- [ ] Point Match: bar shows both scores and the flags; game banner hidden.
+- [ ] Letters on the bar match the deploy screen's letters.
+- [ ] Standing in a point: white ring on its dot; capture panel under the bar reads CAPTURING / NEUTRALIZING / HOLDING, bar fills in the capturing team's color; the game's own capture widget is hidden.
+- [ ] Equal numbers: CONTESTED in Warning; outnumbered on your point: LOSING in Warning; a contested point elsewhere gets a Warning ring.
+- [ ] Skirmish, Domination, Spec Ops, Haunted: game banner stays, no bar; capture panel still works where there are capture points.
+- [ ] Map open: bar and capture panel hide; closing the map brings them back.
+- [ ] Deploy screen, death, vehicles, pause, Hud.ReloadedHud off: game banner comes back (deploy keeps hiding it as before).
+- [ ] 16:9, 16:10, 21:9: bar stays centered, nothing overlaps the kill feed.
+
+## v0.54.4 objectives bar feedback
+
+- [ ] Battle: the game's infantry/flag panel under the bar is gone while on foot, and back on the deploy screen restore paths (death, vehicle, HUD off).
+- [ ] Bar is larger (64 px, 36 px dots) and keeps the same width as tickets go from 3 to 2 to 1 digits.
+- [ ] Weapon panel is narrower (320) with no overlap between name, ammo, reload bar and slot keys; long names end in an ellipsis.
+
+## v0.54.5 game banner really hidden
+
+- [ ] Battle and Point Match: the game's top banner is gone while on foot (faded, not disabled: GameManager re-enables the canvas every frame); it returns on the deploy screen exits, death, vehicles and with the HUD off, and F-key/photo-mode UI toggles still work.
+- [ ] Weapons whose sight mode has the weapon's own name show AUTO/SEMI instead of the name twice.
+
+## v0.54.6 objectives bar in vehicles
+
+- [ ] Getting into a car, helicopter, plane or boat keeps our objectives bar and capture panel; the game's banner stays hidden; health/weapon/squad panels hide and the game's vehicle HUD shows.
+- [ ] Getting out brings our on-foot panels back (weapon panel still hidden while the map is open).
+
+## v0.54.7 objectives bar while dead
+
+- [ ] Dying: our bar stays (kill cam, "Oopsie"), the game's banner stays hidden; deploy screen as before; respawning keeps the bar.
+- [ ] Hiding the player HUD with the game's own toggle hides the bar too.

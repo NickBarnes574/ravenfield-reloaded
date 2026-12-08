@@ -76,7 +76,6 @@ namespace RavenfieldController
         }
         static bool deployAlive, deployAliveKnown;
         static RawImage loadoutGlyph, spawnGlyph;
-        static Canvas hiddenModeCanvas;
 
         const float Top = 150f, Bottom = 96f, Side = SpawnModel.Margin;   // screen margins (reference pixels, 1080 high)
         const float CapH = 30f, Body = Top + CapH + 10f;                    // column captions, then the columns
@@ -122,6 +121,28 @@ namespace RavenfieldController
             return p;
         }
 
+        internal static Color TeamColorOf(int owner) => Team(owner);
+
+        // Objective letters exactly as the deploy screen shows them (left to right across the minimap),
+        // for the HUD bar, which can show before the deploy screen was ever built. null = unknown.
+        static Dictionary<SpawnPoint, Button> lettersFrom;
+        static int lettersCount;
+        static readonly Dictionary<SpawnPoint, string> sharedLetters = new Dictionary<SpawnPoint, string>();
+        internal static string LetterOf(SpawnPoint sp)
+        {
+            var dict = MinimapUi.instance != null ? MinimapUi.instance.minimapSpawnPointButton : null;
+            if (dict == null || sp == null) return null;
+            if (dict != lettersFrom || dict.Count != lettersCount)
+            {
+                lettersFrom = dict; lettersCount = dict.Count; sharedLetters.Clear();
+                var cam = MinimapCameraPositions(dict);
+                var keys = dict.Keys.Where(k => k != null).ToList();
+                var ls = SpawnModel.Letters(keys.Select(k => cam[k].x).ToList(), keys.Select(k => cam[k].y).ToList());
+                for (int i = 0; i < keys.Count; i++) sharedLetters[keys[i]] = ls[i];
+            }
+            string l; return sharedLetters.TryGetValue(sp, out l) ? l : null;
+        }
+
         static Color Team(int owner)
         {
             Color builtIn = Color.gray;
@@ -156,7 +177,7 @@ namespace RavenfieldController
         static void DeployReset()
         {
             ZoomReset();
-            if (hiddenModeCanvas != null) { hiddenModeCanvas.enabled = true; hiddenModeCanvas = null; }
+            ModeBanner.Hide("deploy", false);
             rows.Clear(); letters.Clear();
             rowsFor = null; listPanel = selPanel = mapPanel = pill = null; listContent = pillDots = selChips = selChips2 = spawnCap = listBox = null; ring = null;
             listLE = selLE = null; selectedNote = null;
@@ -561,9 +582,7 @@ namespace RavenfieldController
             var lo = LoadoutUi.instance;
             bool open = LoadoutUi.IsOpen();
             // The game mode's score banner draws over everything: hide it while this screen is up.
-            var mc = GameModeBase.activeGameMode != null ? GameModeBase.activeGameMode.canvas : null;
-            if (open && mc != null && mc.enabled) { mc.enabled = false; hiddenModeCanvas = mc; }
-            else if (!open && hiddenModeCanvas != null) { hiddenModeCanvas.enabled = true; hiddenModeCanvas = null; }
+            ModeBanner.Hide("deploy", open);
 
             // Keyboard: Enter deploys (the controller's Start; UiRules maps Start to Enter everywhere).
             if (open && !pickerOpen && !Kit.AnyOpen && deployBtn != null && deployBtn.interactable && deployBtn.gameObject.activeInHierarchy

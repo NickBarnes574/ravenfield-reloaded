@@ -8,7 +8,14 @@
 //
 // v0.54.1: Spec Ops objectives (the game's ObjectiveUi, normally only while the scoreboard key is held,
 // which has no controller button) also show while the map is open, with their lines to the map.
+//
+// v0.54.3: objectives bar, top center (score, Battle armies left, one lettered team-colored dot per capture
+// point, letters as on the deploy screen) for Battle and Point Match, whose own score banner (the game
+// mode's canvas) hides while ours shows; other modes keep their banner. Capture progress under it replaces
+// the game's FlagCaptureProgress element in every mode. Both step aside while the map is open, and both stay
+// up in vehicles (v0.54.6), where the rest of our HUD hides.
 using System;
+using System.Collections.Generic;
 using System.Reflection;
 using HarmonyLib;
 using BepInEx.Configuration;
@@ -34,8 +41,12 @@ namespace RavenfieldController
         static void Read(HudFacts f)
         {
             var a = LocalPlayer.actor;
-            f.OnFoot = a != null && !a.dead && !a.IsSeated() && IngameUI.instance != null && IngameUI.IsVisible();
-            if (!f.OnFoot) return;
+            f.Alive = a != null && !a.dead && IngameUI.instance != null && IngameUI.IsVisible();
+            // In a match with the player's HUD on (the game hides IngameUI while dead, so use its HUD toggle then).
+            f.InMatch = a != null && GameModeBase.activeGameMode != null && GameManager.instance != null && GameManager.instance.playerUIEnabled
+                && (f.Alive || a.dead);
+            f.OnFoot = f.Alive && !a.IsSeated();
+            if (!f.OnFoot) { f.MapOpen = f.Alive && MapOpen(); return; }
             f.Health = a.health; f.MaxHealth = a.maxHealth > 0f ? a.maxHealth : 100f;
 
             var w = a.activeWeapon != null ? a.activeWeapon.GetActiveSubWeapon() : null;
@@ -93,6 +104,77 @@ namespace RavenfieldController
             try { return (float)opennessField.GetValue(mm) > 0f; } catch { return false; }
         }
 
+        // ---------- objectives bar facts (v0.54.3) ----------
+        static readonly BarFacts bar = new BarFacts();
+        static readonly FieldInfo battleArmies = AccessTools.Field(typeof(BattleMode), "remainingBattalions");
+        static readonly FieldInfo battleTickets = AccessTools.Field(typeof(BattleMode), "tickets");
+        static readonly FieldInfo pointBlue = AccessTools.Field(typeof(PointMatch), "blueScore");
+        static readonly FieldInfo pointRed = AccessTools.Field(typeof(PointMatch), "redScore");
+        static float barReadAt;
+        struct Flag { public string Letter; public int Owner; public bool Contested; public CapturePoint Cp; }
+        static readonly List<Flag> flagList = new List<Flag>();
+        static readonly Comparison<Flag> byLetter = (x, y) =>
+        {
+            int lx = x.Letter == null ? 99 : x.Letter.Length, ly = y.Letter == null ? 99 : y.Letter.Length;
+            return lx != ly ? lx.CompareTo(ly) : string.CompareOrdinal(x.Letter, y.Letter);
+        };
+
+        static void ReadBar(BarFacts f)
+        {
+            var a = LocalPlayer.actor;
+            var cp = a != null && !a.dead ? a.GetCurrentCapturePoint() : null;
+            f.PlayerTeam = a != null ? a.team : 0;
+            f.InPoint = cp != null;
+            if (cp != null)
+            {
+                f.CanCapture = cp.canCapture; f.PointContested = cp.isContested;
+                f.PointOwner = cp.owner; f.Pending = cp.pendingOwner; f.Dominant = cp.dominantTeam; f.Control = cp.control;
+                f.PointName = cp.shortName; f.PointLetter = Screens.LetterOf(cp);
+            }
+
+            // Score and ownership move slowly: four times a second is plenty.
+            if (Time.unscaledTime < barReadAt) { MarkHere(f, cp); return; }
+            barReadAt = Time.unscaledTime + 0.25f;
+            var mode = GameModeBase.activeGameMode;
+            f.Bar = mode is BattleMode || mode is PointMatch;
+            f.Score[0] = f.Score[1] = -1; f.Reserve[0] = f.Reserve[1] = -1;
+            try
+            {
+                if (mode is BattleMode bm)
+                {
+                    if (battleTickets != null && battleTickets.GetValue(bm) is int[] t && t.Length == 2) { f.Score[0] = t[0]; f.Score[1] = t[1]; }
+                    if (battleArmies != null && battleArmies.GetValue(bm) is int[] r && r.Length == 2) { f.Reserve[0] = r[0]; f.Reserve[1] = r[1]; }
+                }
+                else if (mode is PointMatch pm && pointBlue != null && pointRed != null)
+                {
+                    f.Score[0] = (int)pointBlue.GetValue(pm); f.Score[1] = (int)pointRed.GetValue(pm);
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogDebug("[Hud] score: " + e.Message); f.Score[0] = f.Score[1] = -1; }
+
+            flagList.Clear();
+            var am = ActorManager.instance;
+            if (f.Bar && am != null && am.spawnPoints != null)
+                foreach (var sp in am.spawnPoints)
+                {
+                    var c = sp as CapturePoint;
+                    if (c == null || !c.gameObject.activeInHierarchy) continue;
+                    flagList.Add(new Flag { Letter = Screens.LetterOf(c), Owner = c.owner, Contested = c.isContested, Cp = c });
+                    if (flagList.Count == BarFacts.MaxFlags) break;
+                }
+            flagList.Sort(byLetter);
+            f.Flags = flagList.Count;
+            for (int i = 0; i < flagList.Count; i++) { f.Letter[i] = flagList[i].Letter; f.Owner[i] = flagList[i].Owner; f.Contested[i] = flagList[i].Contested; }
+            MarkHere(f, cp);
+        }
+
+        static void MarkHere(BarFacts f, CapturePoint cp)
+        {
+            f.Here = -1;
+            if (cp == null) return;
+            for (int i = 0; i < f.Flags && i < flagList.Count; i++) if (flagList[i].Cp == cp) { f.Here = i; return; }
+        }
+
         // ---------- view ----------
         static GameObject root;
         static CanvasGroup group;
@@ -101,12 +183,27 @@ namespace RavenfieldController
         static Image healthFill, reloadFill;
         static GameObject reloadBar, grenadeChip, binocChip;
         static RectTransform slotRow;
-        static GameObject weaponPanel, extrasRow, squadPanel;
+        static GameObject weaponPanel, extrasRow, squadPanel, healthPanel;
+        static int shownFoot = -1;
         static Text squadTitle, squadExtra;
         static readonly SquadCell[] cells = new SquadCell[HudModel.MaxSquadShown];
         class SquadCell { public GameObject Go; public Image Weapon; public RawImage Vehicle; public Text Health; public Weapon W; public Vehicle V; public int H = int.MinValue; }
         static int shownSquad = -1, shownOrder = -1;
         static bool shownMap;
+
+        // Objectives bar + capture panel (v0.54.3).
+        static GameObject barPanel, capturePanel;
+        static Text scoreL, scoreR, reserveL, reserveR, captureLabel;
+        static Image captureFill;
+        static RectTransform dotRow;
+        class Dot { public GameObject Go; public Image Ring, Fill; public Text Letter; public string L; public int Owner = -2; public int Ring_ = -1; }
+        static readonly Dot[] dots = new Dot[BarFacts.MaxFlags];
+        static int shownScoreL = int.MinValue, shownScoreR = int.MinValue, shownResL = int.MinValue, shownResR = int.MinValue, shownFlags = -1, shownPending = -2;
+        static string shownCapture;
+        static bool shownWarn, shownBarOn, shownCaptureOn;
+        const float BarH = 64f, DotSize = 36f, CaptureW = 400f, CaptureH = 48f;   // Nick 2026-12-08: larger than the wireframe's 28 px dots
+        static int scoreDigits;
+        static GameModeBase fitFor;
 
         // Cached shown values: texts change only when these do.
         static int shownHealth = int.MinValue, shownMag = int.MinValue, shownSpare = int.MinValue, shownSlot = -2, shownGrenades = int.MinValue, shownMagSize = -1;
@@ -115,15 +212,21 @@ namespace RavenfieldController
         static readonly string[] shownSlots = new string[5];
 
         const float Inset = Tokens.Space.XXL;          // HUD margin from the screen edge (spec: stable anchors)
-        const float PanelW = 400f;                     // both corner panels; fits a 14-letter slot strip
-        const float HealthH = 76f, WeaponH = 168f, SquadH = 84f;
+        const float PanelW = 400f;                     // health and squad panels (squad fits 8 members)
+        const float HealthH = 76f, WeaponH = 148f, SquadH = 84f;
+        const float WeaponW = 320f;                    // Nick 2026-12-08: the weapon panel had unused space
         const float SlotKey = 34f;                     // slot number keys: art has an 8/64 margin, so ~26 px visible (compact glyph)     // label row + number/bar rows (wireframe proportions at 1080p)
         static Color Backing => Theme.Hex(Tokens.Colors.Surface, Tokens.Opacity.HudBacking);
 
         public static void Tick()
         {
-            if (Enabled) Read(facts); else facts.OnFoot = false;
-            bool show = Enabled && facts.OnFoot && !Kit.AnyOpen && !LoadoutUi.IsOpen()
+            if (Enabled) Read(facts); else facts.OnFoot = facts.Alive = facts.InMatch = false;
+            if (facts.InMatch) ReadBar(bar);
+            // The mode's own score banner gives way to our bar whenever the player is alive (on foot or seated:
+            // the bar and capture panel stay up in vehicles; the rest is on-foot only until the vehicle HUD).
+            // Dead (kill cam, waiting to deploy) the bar stays too; the deploy screen hides the banner itself.
+            ModeBanner.Hide("hud", Enabled && facts.InMatch && bar.Bar);
+            bool show = Enabled && facts.InMatch && !Kit.AnyOpen && !LoadoutUi.IsOpen()
                 && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
             if (show && root == null) Build();
             Show(show);
@@ -136,6 +239,7 @@ namespace RavenfieldController
             IngameUI.UIElement.PlayerHealth, IngameUI.UIElement.WeaponInfo,
             IngameUI.UIElement.SquadMemberInfo, IngameUI.UIElement.SquadOrderLabel,
         };
+        static bool captureHidden;
 
         static void Show(bool on)
         {
@@ -144,7 +248,13 @@ namespace RavenfieldController
             // menus, so they don't flash back); seated, dead or switched off, the game's come back.
             var ui = IngameUI.instance;
             if (ui == null) { stockUi = null; stockHidden = false; return; }
-            if (ui != stockUi) { stockUi = ui; stockHidden = false; }   // a new level starts with all elements shown
+            if (ui != stockUi) { stockUi = ui; stockHidden = false; captureHidden = false; }   // a new level starts with all elements shown
+            bool hideCapture = Enabled && facts.Alive;   // our capture panel works seated too
+            if (hideCapture != captureHidden)
+            {
+                captureHidden = hideCapture;
+                if (hideCapture) IngameUI.HideElement(IngameUI.UIElement.FlagCaptureProgress); else IngameUI.ShowElement(IngameUI.UIElement.FlagCaptureProgress);
+            }
             bool hide = Enabled && facts.OnFoot;
             if (hide != stockHidden)
             {
@@ -183,22 +293,22 @@ namespace RavenfieldController
             float pad = Tokens.Metrics.CardPadding;
 
             // Health, bottom left.
-            var hp = Panel("RF Hud Health", t, new Vector2(0, 0), new Vector2(Inset, Inset), new Vector2(PanelW, HealthH));
+            var hp = healthPanel = Panel("RF Hud Health", t, new Vector2(0, 0), new Vector2(Inset, Inset), new Vector2(PanelW, HealthH));
             Kit.Label(hp.transform, "HEALTH", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -44), new Vector2(-pad, -8));
             healthNum = Kit.Label(hp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -50), new Vector2(-pad, -4));
             healthFill = Bar(hp.transform, new Vector2(pad, pad), new Vector2(-pad, pad + 6), Theme.TextPrimary);
 
             // Weapon, bottom right.
-            var wp = weaponPanel = Panel("RF Hud Weapon", t, new Vector2(1, 0), new Vector2(-Inset, Inset), new Vector2(PanelW, WeaponH));
-            weaponName = Kit.Label(wp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -42), new Vector2(-110, -8));
-            mode = Kit.Label(wp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-110, -42), new Vector2(-pad, -8));
+            var wp = weaponPanel = Panel("RF Hud Weapon", t, new Vector2(1, 0), new Vector2(-Inset, Inset), new Vector2(WeaponW, WeaponH));
+            weaponName = Kit.Label(wp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -40), new Vector2(-100, -8));
+            mode = Kit.Label(wp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-100, -40), new Vector2(-pad, -8));
             var ammoRow = Kit.Child("Ammo", wp.transform);
-            Kit.Fill(ammoRow, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -100), new Vector2(-pad, -44));
+            Kit.Fill(ammoRow, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -94), new Vector2(-pad, -38));
             var hl = ammoRow.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childAlignment = TextAnchor.LowerLeft;
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
             mag = Kit.Txt(Kit.Child("Mag", ammoRow.transform), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft);
             spare = Kit.Txt(Kit.Child("Spare", ammoRow.transform), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
-            reloadFill = Bar(wp.transform, new Vector2(pad, 62), new Vector2(-pad, 66), Theme.TextSecondary);
+            reloadFill = Bar(wp.transform, new Vector2(pad, 48), new Vector2(-pad, 52), Theme.TextSecondary);
             reloadBar = reloadFill.transform.parent.gameObject;
             var slots = Kit.Child("Slots", wp.transform);
             Kit.Fill(slots, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad - 4, pad - 4), new Vector2(-pad, pad + 32));
@@ -245,6 +355,49 @@ namespace RavenfieldController
             }
             squadExtra = Kit.Txt(Kit.Child("Extra", row.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
             squadPanel.SetActive(false);
+
+            // Objectives bar, top center: 312 ●●○  (A)(B)(C)(D)(E)  ●●● 288
+            barPanel = Kit.Child("RF Hud Objectives", t);
+            var brt = (RectTransform)barPanel.transform;
+            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 1); brt.anchoredPosition = new Vector2(0, -Tokens.Space.L); brt.sizeDelta = new Vector2(0, BarH);
+            Kit.Img(barPanel, Backing, true);
+            var bl = barPanel.AddComponent<HorizontalLayoutGroup>(); bl.spacing = Tokens.Space.M; bl.childAlignment = TextAnchor.MiddleCenter;
+            bl.padding = new RectOffset((int)Tokens.Space.L, (int)Tokens.Space.L, 0, 0);
+            bl.childControlWidth = bl.childControlHeight = true; bl.childForceExpandWidth = bl.childForceExpandHeight = false;
+            barPanel.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            scoreL = Kit.Txt(Kit.Child("Score L", barPanel.transform), "", TS.Heading, FontStyle.Bold, Screens.TeamColorOf(0), TextAnchor.MiddleCenter);
+            reserveL = Kit.Txt(Kit.Child("Armies L", barPanel.transform), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
+            var dr = Kit.Child("Flags", barPanel.transform);
+            dotRow = (RectTransform)dr.transform;
+            var dl = dr.AddComponent<HorizontalLayoutGroup>(); dl.spacing = Tokens.Space.S; dl.childAlignment = TextAnchor.MiddleCenter;
+            dl.childControlWidth = dl.childControlHeight = true; dl.childForceExpandWidth = dl.childForceExpandHeight = false;
+            for (int i = 0; i < dots.Length; i++) dots[i] = MakeDot(dotRow);
+            reserveR = Kit.Txt(Kit.Child("Armies R", barPanel.transform), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
+            scoreR = Kit.Txt(Kit.Child("Score R", barPanel.transform), "", TS.Heading, FontStyle.Bold, Screens.TeamColorOf(1), TextAnchor.MiddleCenter);
+            scoreL.gameObject.AddComponent<LayoutElement>(); scoreR.gameObject.AddComponent<LayoutElement>();
+            scoreDigits = 0; FitScores(3);
+            barPanel.SetActive(false);
+
+            // Capture progress, under the bar: CAPTURING C · Farm, and the control bar in the capturing team's color.
+            capturePanel = Panel("RF Hud Capture", t, new Vector2(0.5f, 1), new Vector2(0, -(Tokens.Space.L + BarH + Tokens.Metrics.CardGap)), new Vector2(CaptureW, CaptureH));
+            captureLabel = Kit.Label(capturePanel.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -30), new Vector2(-pad, -4));
+            captureFill = Bar(capturePanel.transform, new Vector2(pad, 8), new Vector2(-pad, 13), Theme.TeamNeutral);
+            capturePanel.SetActive(false);
+        }
+
+        // A capture point: team-colored disc with a dark letter (as on the deploy map), on a ring that shows
+        // where the player stands (TextPrimary) or that the point is contested (Warning, static).
+        static Dot MakeDot(Transform parent)
+        {
+            var d = new Dot { Go = Kit.Child("Flag", parent) };
+            var le = d.Go.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = DotSize + 6;
+            d.Ring = d.Go.AddComponent<Image>(); d.Ring.sprite = Skin.Knob(); d.Ring.raycastTarget = false; d.Ring.enabled = false;
+            var fill = Kit.Child("Fill", d.Go.transform);
+            Kit.Fill(fill, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3));
+            d.Fill = fill.AddComponent<Image>(); d.Fill.sprite = Skin.Knob(); d.Fill.raycastTarget = false;
+            d.Letter = Kit.Label(fill.transform, "", TS.Secondary, FontStyle.Bold, Theme.OnMarker, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            d.Go.SetActive(false);
+            return d;
         }
 
         static GameObject Chip(Transform parent, string prompt, out Text label)
@@ -261,6 +414,18 @@ namespace RavenfieldController
 
         static void Refresh(HudFacts f)
         {
+            RefreshBar(bar, f.MapOpen);
+            // Seated: only the bar and capture panel (the game's vehicle HUD stays until v0.56).
+            int foot = f.OnFoot ? 1 : 0;
+            if (foot != shownFoot)
+            {
+                shownFoot = foot;
+                healthPanel.SetActive(f.OnFoot);
+                if (!f.OnFoot) { weaponPanel.SetActive(false); extrasRow.SetActive(false); squadPanel.SetActive(false); }
+                shownMap = !f.MapOpen;   // re-apply the map rule below
+            }
+            if (!f.OnFoot) return;
+
             int h = (int)Mathf.Max(1f, f.Health);
             bool low = HudModel.HealthLow(f);
             if (h != shownHealth || low != shownLow)
@@ -275,7 +440,7 @@ namespace RavenfieldController
             if (!ReferenceEquals(f.Weapon, shownWeapon) || !ReferenceEquals(f.Sight, shownSight) || f.Auto != shownAuto || f.MagSize != shownMagSize)
             {
                 shownWeapon = f.Weapon; shownSight = f.Sight; shownAuto = f.Auto; shownMagSize = f.MagSize;
-                weaponName.text = HudModel.Short(f.Weapon, 24);
+                weaponName.text = HudModel.Short(f.Weapon, 18);
                 mode.text = HudModel.ModeText(f);
                 shownMag = int.MinValue;
             }
@@ -334,6 +499,66 @@ namespace RavenfieldController
             if (bOn && !ReferenceEquals(f.Binoculars, shownBinocName)) { shownBinocName = f.Binoculars; binocLabel.text = HudModel.BinocularsText(f); }
         }
 
+        // The bar keeps one width all match: scores are sized for at least three digits (more if the match
+        // starts higher), never shrinking as tickets run down.
+        static void FitScores(int digits)
+        {
+            if (digits <= scoreDigits) return;
+            scoreDigits = digits;
+            var probe = new string('8', digits);
+            foreach (var t in new[] { scoreL, scoreR })
+            {
+                string keep = t.text; t.text = probe;
+                float w = Mathf.Ceil(t.preferredWidth) + 2f;
+                t.text = keep;
+                var le = t.GetComponent<LayoutElement>(); le.minWidth = le.preferredWidth = w;
+            }
+        }
+
+        static int Digits(int n) => n < 10 ? 1 : n < 100 ? 2 : n < 1000 ? 3 : n < 10000 ? 4 : 5;
+
+        static void RefreshBar(BarFacts b, bool mapOpen)
+        {
+            bool barOn = !mapOpen && BarModel.BarShown(b);
+            if (barOn != shownBarOn) { shownBarOn = barOn; barPanel.SetActive(barOn); }
+            if (barOn)
+            {
+                if (GameModeBase.activeGameMode != fitFor) { fitFor = GameModeBase.activeGameMode; scoreDigits = 0; FitScores(3); }
+                FitScores(Math.Max(Digits(Math.Max(b.Score[0], 0)), Digits(Math.Max(b.Score[1], 0))));
+                if (b.Score[0] != shownScoreL) { shownScoreL = b.Score[0]; scoreL.text = BarModel.ScoreText(b, 0); scoreL.gameObject.SetActive(b.Score[0] >= 0); }
+                if (b.Score[1] != shownScoreR) { shownScoreR = b.Score[1]; scoreR.text = BarModel.ScoreText(b, 1); scoreR.gameObject.SetActive(b.Score[1] >= 0); }
+                if (b.Reserve[0] != shownResL) { shownResL = b.Reserve[0]; reserveL.text = BarModel.ReserveText(b, 0); reserveL.gameObject.SetActive(b.Reserve[0] >= 0); }
+                if (b.Reserve[1] != shownResR) { shownResR = b.Reserve[1]; reserveR.text = BarModel.ReserveText(b, 1); reserveR.gameObject.SetActive(b.Reserve[1] >= 0); }
+                if (b.Flags != shownFlags) { shownFlags = b.Flags; for (int i = 0; i < dots.Length; i++) dots[i].Go.SetActive(i < b.Flags); dotRow.gameObject.SetActive(b.Flags > 0); }
+                for (int i = 0; i < b.Flags; i++)
+                {
+                    var d = dots[i];
+                    if (!ReferenceEquals(d.L, b.Letter[i])) { d.L = b.Letter[i]; d.Letter.text = b.Letter[i] ?? ""; }
+                    if (d.Owner != b.Owner[i]) { d.Owner = b.Owner[i]; d.Fill.color = Screens.TeamColorOf(b.Owner[i]); }
+                    int ring = i == b.Here ? 1 : b.Contested[i] ? 2 : 0;
+                    if (ring != d.Ring_)
+                    {
+                        d.Ring_ = ring; d.Ring.enabled = ring != 0;
+                        d.Ring.color = ring == 1 ? Theme.TextPrimary : Theme.Warning;
+                    }
+                }
+            }
+
+            string label = mapOpen ? null : BarModel.CaptureLabel(b);
+            bool capOn = label != null;
+            if (capOn != shownCaptureOn) { shownCaptureOn = capOn; capturePanel.SetActive(capOn); }
+            if (!capOn) { shownCapture = null; return; }
+            bool warn = BarModel.CaptureWarn(b);
+            if (label != shownCapture || warn != shownWarn)
+            {
+                shownCapture = label; shownWarn = warn;
+                captureLabel.text = label;
+                captureLabel.color = warn ? Theme.Warning : Theme.TextPrimary;
+            }
+            if (b.Pending != shownPending) { shownPending = b.Pending; captureFill.color = Screens.TeamColorOf(b.Pending); }
+            captureFill.fillAmount = BarModel.CaptureFraction(b);
+        }
+
         static void RefreshSquad(HudFacts f)
         {
             bool any = f.SquadCount > 0;
@@ -371,6 +596,43 @@ namespace RavenfieldController
                     c.Health.text = HudModel.HealthText(f.SquadHealth[i]);
                     c.Health.color = f.SquadHealth[i] < HudModel.LowHealth ? Theme.Danger : Theme.TextPrimary;
                 }
+            }
+        }
+    }
+
+    // The game mode's own canvases (score banner): faded out while any reason asks (the deploy screen, our
+    // HUD bar), back only when every reason is gone. GameManager.Update sets the mode canvas's enabled flag
+    // every frame (gameModeUIEnabled), so turning the Canvas off loses that race (the v0.54.3/v0.54.4 bug);
+    // a CanvasGroup's alpha is never touched by the game. A new match starts clean.
+    internal static class ModeBanner
+    {
+        static readonly HashSet<string> reasons = new HashSet<string>();
+        static readonly List<CanvasGroup> faded = new List<CanvasGroup>();
+        static GameModeBase hiddenFor;
+
+        public static void Hide(string reason, bool hide)
+        {
+            var mode = GameModeBase.activeGameMode;
+            if (hiddenFor != null && mode != hiddenFor) { reasons.Clear(); faded.Clear(); hiddenFor = null; }   // new match
+            bool changed = hide ? reasons.Add(reason) : reasons.Remove(reason);
+            if (!changed) return;
+            if (reasons.Count > 0)
+            {
+                if (mode == null || hiddenFor == mode) return;
+                hiddenFor = mode;
+                // Every canvas under the mode (GameModeBase.canvas is only the first one found).
+                foreach (var c in mode.GetComponentsInChildren<Canvas>(true))
+                {
+                    if (c == null) continue;
+                    var cg = c.GetComponent<CanvasGroup>();
+                    if (cg == null) cg = c.gameObject.AddComponent<CanvasGroup>();
+                    if (cg.alpha > 0f) { cg.alpha = 0f; faded.Add(cg); }
+                }
+            }
+            else
+            {
+                foreach (var g in faded) if (g != null) g.alpha = 1f;
+                faded.Clear(); hiddenFor = null;
             }
         }
     }
