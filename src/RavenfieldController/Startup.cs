@@ -1,0 +1,381 @@
+// Reloaded startup screen (v0.61.0, boards Startup 1-5, plan https://claude.ai/artifact/H68Fxz93NFTiG6Ljb2cgQd).
+// After the splash, the game's main menu scene loads custom content behind its own dialog (Ravenfield logo,
+// particles, blue bars). This screen covers that with the plain dark Reloaded background, the Home wordmark and
+// one band at the bottom fed by the game's own loader: bytes and files done (ModManager.OnAsyncWorkerJobDone),
+// its workers' states (LoadContentDialog.RegisterWorker) and its error lines (LoadContentDialog.AppendError).
+// The loader itself is untouched. Problems wait for Continue and then close the game's own dialogs through
+// their own buttons. If the loader stops moving for 45 s, or the setting is off, the game's dialog shows as before.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.UI;
+using TS = RavenfieldController.Tokens.TypeScale;
+
+namespace RavenfieldController
+{
+    internal static class Startup
+    {
+        static ConfigEntry<bool> enabled;
+        public static void Bind(ConfigFile c)
+        {
+            enabled = c.Bind("Interface", "ReloadedStartup", true, "Reloaded startup screen: while the game loads custom content after the splash, show the dark Reloaded screen with the game's own progress instead of its loading dialog. Problems are listed and wait for Continue.");
+        }
+        public static bool Enabled => enabled == null || enabled.Value;
+
+        // ---------- facts from the game's loader ----------
+        static int filesTotal, filesDone;
+        static long bytesTotal, bytesDone;
+        static readonly LoadModWorker[] workers = new LoadModWorker[8];
+        static readonly Dictionary<string, string> modOfFile = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        static readonly List<KeyValuePair<string, string>> knownMods = new List<KeyValuePair<string, string>>();
+        static readonly List<string> errorLines = new List<string>();
+
+        internal static void OnReloadContent()
+        {
+            filesTotal = filesDone = 0; bytesTotal = bytesDone = 0;
+            Array.Clear(workers, 0, workers.Length);
+            modOfFile.Clear(); knownMods.Clear();
+            try
+            {
+                foreach (var m in ModManager.instance.GetActiveMods())
+                {
+                    string name = StartupModel.ModName(m.title, m.ToString());
+                    knownMods.Add(new KeyValuePair<string, string>(m.ToString(), name));
+                    if (m.content == null) continue;
+                    foreach (var fi in m.content.GetGameContent())
+                    {
+                        filesTotal++; bytesTotal += fi.Length;
+                        modOfFile[fi.Name] = name;
+                    }
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[Startup] content list: " + e.Message); }
+            moved = Time.unscaledTime;
+            Plugin.Log.LogInfo("[Startup] loading " + filesTotal + " content files, " + StartupModel.Size(bytesTotal));
+        }
+
+        internal static void OnFileDone(FileInfo file)
+        {
+            filesDone++;
+            try { bytesDone += file.Length; } catch { }
+            moved = Time.unscaledTime;
+        }
+
+        internal static void OnWorker(int index, LoadModWorker w) { if (index >= 0 && index < workers.Length) workers[index] = w; }
+        internal static void OnError(string message) { if (!string.IsNullOrEmpty(message)) errorLines.Add(message); }
+
+        // ---------- state ----------
+        static bool finished;          // once per launch
+        static StartupStage stage = StartupStage.Idle;
+        static float moved, contentDoneAt = -1f, fadeAt = -1f, lastSig = -1f;
+        static bool acked, hidDialog;
+        static readonly StartupFacts facts = new StartupFacts();
+
+        // Home must not open over the problem list.
+        public static bool HoldHome => stage == StartupStage.Problems;
+        public static bool Showing => root != null && root.activeSelf;
+
+        public static void Tick()
+        {
+            if (finished) return;
+            var menu = MainMenu.instance;
+            var mm = ModManager.instance;
+            float now = Time.unscaledTime;
+            if (fadeAt >= 0f)
+            {
+                float a = 1f - (now - fadeAt) / StartupModel.FadeSeconds;
+                group.alpha = Mathf.Clamp01(a);
+                if (a <= 0f) Finish("done");
+                return;
+            }
+            facts.Enabled = Enabled;
+            facts.MenuUp = menu != null && mm != null;
+            if (!facts.MenuUp && root == null) return;
+            facts.ContentDone = mm != null && mm.contentHasFinishedLoading;
+            if (facts.ContentDone && contentDoneAt < 0f) contentDoneAt = now;
+            facts.SinceContentDone = contentDoneAt < 0f ? -1f : now - contentDoneAt;
+            float sig = bytesDone;
+            foreach (var w in workers) if (w != null) { try { sig += w.GetProgress(); } catch { } }
+            if (sig != lastSig) { lastSig = sig; moved = now; }
+            if (moved <= 0f) moved = now;
+            facts.SinceProgress = now - moved;
+            var dlg = LoadContentDialog.instance;
+            facts.ProblemsPending = dlg != null && ((dlg.errorPanel != null && dlg.errorPanel.activeSelf) || (dlg.versionPanel != null && dlg.versionPanel.activeSelf));
+            facts.ProblemsAcked = acked;
+            facts.HomeOpen = Kit.AnyOpen;
+            facts.FrontendOn = Frontend.Enabled;
+
+            var next = StartupModel.Next(facts);
+            if (next == StartupStage.Idle) return;
+            if (next == StartupStage.GiveUp) { GiveUp(); return; }
+            if (root == null) { try { Build(); } catch (Exception e) { Plugin.Log.LogWarning("[Startup] build: " + e); GiveUp(); return; } Plugin.Log.LogInfo("[Startup] screen up"); }
+            if (next != stage)
+            {
+                if (next == StartupStage.Problems) ShowProblems(dlg);
+                if (stage == StartupStage.Problems) problemsBox.SetActive(false);
+                stage = next;
+                caption.text = StartupModel.Caption(stage);
+                SetPrompts();
+            }
+            if (stage == StartupStage.Done)
+            {
+                fadeAt = now;
+                Plugin.Log.LogInfo("[Startup] into Home after " + (contentDoneAt >= 0f ? (now - contentDoneAt).ToString("0.0") + " s of preparing" : "?"));
+                return;
+            }
+            Refresh(now);
+            if (stage == StartupStage.Problems) ProblemInput(dlg);
+        }
+
+        // After the game's coroutines (which may re-enable its dialog this frame), before drawing.
+        public static void LateTick()
+        {
+            if (finished || root == null || !root.activeSelf) return;
+            var dlg = LoadContentDialog.instance;
+            if (dlg == null) return;
+            var cv = dlg.GetComponent<Canvas>();
+            if (cv != null && cv.enabled) { cv.enabled = false; hidDialog = true; }
+        }
+
+        static void Refresh(float now)
+        {
+            if (stage == StartupStage.Loading)
+            {
+                var states = new List<string>(); var mods = new List<string>();
+                foreach (var w in workers)
+                {
+                    if (w == null) continue;
+                    states.Add(w.state.ToString());
+                    string mod; modOfFile.TryGetValue(w.currentFileName ?? "", out mod);
+                    mods.Add(mod ?? w.currentFileName);
+                }
+                status.text = filesTotal > 0 ? StartupModel.Status(states, mods) : "Starting";
+                int pct = StartupModel.Percent(bytesDone, bytesTotal);
+                SetBar(pct < 0 ? -1f : pct / 100f, now);
+                percent.text = pct < 0 ? "" : pct + "%";
+                factsLine.text = StartupModel.FactsLine(filesDone, filesTotal, bytesDone, bytesTotal);
+            }
+            else if (stage == StartupStage.Preparing)
+            {
+                status.text = "Building the Home screen";
+                percent.text = "";
+                SetBar(-1f, now);   // nothing measurable here: indeterminate
+                factsLine.text = filesTotal > 0 ? StartupModel.FactsLine(filesDone, filesTotal, bytesDone, bytesTotal) : "";
+            }
+            else if (stage == StartupStage.Problems)
+            {
+                percent.text = "";
+                SetBar(1f, now);
+                factsLine.text = filesTotal > 0 ? (filesTotal - skipped) + " of " + filesTotal + " files loaded" : "";
+            }
+        }
+
+        static void SetBar(float frac, float now)
+        {
+            if (frac >= 0f) { fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(Mathf.Clamp01(frac), 1f); return; }
+            // One short segment that moves whenever a frame arrives (frames hitch while content loads, so no spinner).
+            float x = Mathf.Repeat(now * 0.35f, 1.18f) - 0.18f;
+            fill.anchorMin = new Vector2(Mathf.Clamp01(x), 0f); fill.anchorMax = new Vector2(Mathf.Clamp01(x + 0.18f), 1f);
+        }
+
+        // ---------- problems ----------
+        static int skipped;
+        static bool versionWarning;
+        const int MaxRows = 8;   // the rest are counted; every line is also in the BepInEx log
+
+        static void ShowProblems(LoadContentDialog dlg)
+        {
+            var list = new List<StartupProblem>();
+            foreach (var l in errorLines) list.Add(StartupModel.Parse(l, knownMods));
+            versionWarning = dlg != null && (dlg.showVersionWarning || (dlg.versionPanel != null && dlg.versionPanel.activeSelf));
+            if (versionWarning) list.Add(StartupModel.VersionWarning());
+            int errors = 0, warnings = 0;
+            foreach (var p in list) { if (p.Error) errors++; else warnings++; Plugin.Log.LogInfo("[Startup] problem (" + (p.Error ? "error" : "warning") + ") " + p.Mod + ": " + p.Text); }
+            skipped = errors;
+            Kit.Clear(problemsRows);
+            problemsTitle.text = StartupModel.ProblemsTitle(list.Count);
+            problemsSummary.text = StartupModel.ProblemsSummary(errors, warnings);
+            for (int i = 0; i < list.Count && i < MaxRows; i++) Row(list[i]);
+            if (list.Count > MaxRows)
+                Kit.Txt(Kit.Child("More", problemsRows), "+ " + (list.Count - MaxRows) + " more in BepInEx/LogOutput.log", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            status.text = StartupModel.ProblemsStatus(errors);
+            problemsBox.SetActive(true);
+        }
+
+        static void Row(StartupProblem p)
+        {
+            var row = Kit.Child("Problem", problemsRows);
+            Kit.Img(row, Theme.Interactive, true);
+            var hl = row.AddComponent<HorizontalLayoutGroup>();
+            hl.padding = new RectOffset(14, 14, 10, 10); hl.spacing = Tokens.Space.M; hl.childAlignment = TextAnchor.UpperLeft;
+            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            var ic = Kit.Child("Icon", row.transform);
+            Kit.Img(ic, p.Error ? Theme.Danger : Theme.Warning, true);
+            var ile = ic.AddComponent<LayoutElement>(); ile.preferredWidth = ile.preferredHeight = Tokens.Metrics.CheckIndicator;
+            Kit.Label(ic.transform, p.Error ? "✕" : "!", TS.SmallStatus, FontStyle.Bold, Theme.OnAccent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var col = Kit.Child("Text", row.transform);
+            var vl = col.AddComponent<VerticalLayoutGroup>(); vl.spacing = 2;
+            vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            col.AddComponent<LayoutElement>().flexibleWidth = 1;
+            Kit.Txt(Kit.Child("Mod", col.transform), p.Mod, TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft);
+            var t = Kit.Txt(Kit.Child("Message", col.transform), p.Text, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+        }
+
+        static void ProblemInput(LoadContentDialog dlg)
+        {
+            var pad = Plugin.Pad;
+            bool padOn = pad != null && pad.Connected;
+            if ((padOn && pad.Pressed(Btn.A)) || Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter) || Input.GetKeyDown(KeyCode.Space)) Continue(dlg);
+            else if (versionWarning && ((padOn && pad.Pressed(Btn.Y)) || Input.GetKeyDown(KeyCode.Y))) VersionGuide(dlg);
+        }
+
+        static void Continue(LoadContentDialog dlg)
+        {
+            if (acked) return;
+            acked = true;
+            Plugin.Log.LogInfo("[Startup] problems acknowledged");
+            // Through the game's own buttons, so its error flow is unchanged (the error panel opens the version panel next).
+            try
+            {
+                if (dlg != null && dlg.errorPanel != null && dlg.errorPanel.activeSelf) dlg.CloseErrorPanel();
+                if (dlg != null && dlg.versionPanel != null && dlg.versionPanel.activeSelf) dlg.CloseVersionPanel();
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[Startup] closing the game's dialog: " + e.Message); }
+        }
+
+        static void VersionGuide(LoadContentDialog dlg)
+        {
+            try { if (dlg != null) dlg.OpenVersionInfo(); } catch (Exception e) { Plugin.Log.LogWarning("[Startup] version guide: " + e.Message); }
+        }
+
+        // ---------- end ----------
+        static void GiveUp()
+        {
+            if (root != null || stage != StartupStage.Idle)
+                Plugin.Log.LogInfo("[Startup] handing back to the game's loading dialog" + (Enabled ? " (no progress for " + StartupModel.StallSeconds + " s)" : " (setting off)"));
+            var dlg = LoadContentDialog.instance;
+            if (hidDialog && dlg != null)
+            {
+                bool any = (dlg.barPanel != null && dlg.barPanel.activeSelf) || (dlg.errorPanel != null && dlg.errorPanel.activeSelf) || (dlg.versionPanel != null && dlg.versionPanel.activeSelf);
+                var cv = dlg.GetComponent<Canvas>();
+                if (cv != null && any) cv.enabled = true;
+            }
+            Finish("given up");
+        }
+
+        static void Finish(string why)
+        {
+            finished = true;
+            stage = StartupStage.Done;
+            if (root != null) { UnityEngine.Object.Destroy(root); root = null; }
+        }
+
+        // ---------- build ----------
+        static GameObject root, problemsBox;
+        static CanvasGroup group;
+        static Text caption, status, percent, factsLine, problemsTitle, problemsSummary;
+        static RectTransform fill, problemsRows, promptRow;
+
+        static void SetPrompts()
+        {
+            Kit.Clear(promptRow);
+            if (stage != StartupStage.Problems) return;
+            var c = PromptView.Make(promptRow, "A", "Continue");
+            ClickTo(c.gameObject, () => Continue(LoadContentDialog.instance));
+            if (versionWarning)
+            {
+                var v = PromptView.Make(promptRow, "Y", "Version guide");
+                ClickTo(v.gameObject, () => VersionGuide(LoadContentDialog.instance));
+            }
+        }
+
+        static void ClickTo(GameObject go, Action a)
+        {
+            var hit = go.AddComponent<Image>(); hit.color = Color.clear;   // invisible hit area for the mouse
+            go.AddComponent<Button>().onClick.AddListener(() => a());
+        }
+
+        static void Build()
+        {
+            const float Inset = Tokens.Metrics.PageInset;
+            root = Kit.MakeCanvas("RF Startup", 31500);   // above the game's menu and dialogs, below the splash (32000)
+            Kit.TrackMenuScale(root.GetComponent<CanvasScaler>());
+            group = root.AddComponent<CanvasGroup>();
+            var bg = Kit.Place(Kit.Child("Background", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Img(bg, Theme.Background, false).raycastTarget = true;   // the game's menu underneath gets no clicks
+
+            // Wordmark where Home draws it (KitScreen header: inset, 40 from the top, Display), so the hand-over doesn't move it.
+            var word = Kit.Label(root.transform, "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft,
+                new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(Inset, -104), new Vector2(0, -40));
+            word.supportRichText = true;
+
+            // Version line where Home shows its version note.
+            int build = 0; bool beta = false;
+            try { build = GameManager.instance.buildNumber; beta = GameManager.instance.isBeta; } catch { }
+            Kit.Label(root.transform, StartupModel.VersionLine(build, beta, Plugin.Version), TS.SectionLabel, FontStyle.Bold, Theme.Disabled, TextAnchor.MiddleRight,
+                new Vector2(1, 0), new Vector2(1, 0), new Vector2(-760, 40), new Vector2(-Inset, 80)).raycastTarget = false;
+
+            // Prompt row (problems only), bottom-left like a Kit footer.
+            var pr = Kit.Child("Prompts", root.transform);
+            Kit.Fill(pr, Vector2.zero, Vector2.zero, new Vector2(Inset, 36), new Vector2(Inset + 700, 84));
+            var phl = pr.AddComponent<HorizontalLayoutGroup>();
+            phl.spacing = Tokens.Space.XL; phl.childAlignment = TextAnchor.MiddleLeft;
+            phl.childControlWidth = phl.childControlHeight = true; phl.childForceExpandWidth = phl.childForceExpandHeight = false;
+            promptRow = (RectTransform)pr.transform;
+
+            // The band: caption, status and percent, 4 px Accent bar, facts line.
+            factsLine = Kit.Label(root.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft,
+                Vector2.zero, new Vector2(1, 0), new Vector2(Inset, 94), new Vector2(-Inset, 122));
+            var track = Kit.Place(Kit.Child("Track", root.transform), Vector2.zero, new Vector2(1, 0), new Vector2(Inset, 132), new Vector2(-Inset, 136));
+            Kit.Img(track, Theme.Thumbnail, false);
+            var f = Kit.Place(Kit.Child("Fill", track.transform), Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero);
+            Kit.Img(f, Theme.Accent, false);   // Accent progress bar: Nick's startup spec (#FFAA2F thin bar)
+            fill = (RectTransform)f.transform;
+            status = Kit.Label(root.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft,
+                Vector2.zero, new Vector2(1, 0), new Vector2(Inset, 146), new Vector2(-260, 172));
+            caption = Kit.Label(root.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft,
+                Vector2.zero, new Vector2(1, 0), new Vector2(Inset, 178), new Vector2(-260, 202));
+            percent = Kit.Label(root.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerRight,
+                new Vector2(1, 0), new Vector2(1, 0), new Vector2(-250, 144), new Vector2(-Inset, 190));
+
+            // Problems: one surface panel above the band.
+            problemsBox = Kit.Child("Problems", root.transform);
+            var prt = (RectTransform)problemsBox.transform;
+            prt.anchorMin = Vector2.zero; prt.anchorMax = new Vector2(1, 0); prt.pivot = new Vector2(0.5f, 0);
+            prt.offsetMin = new Vector2(Inset, 222); prt.offsetMax = new Vector2(-Inset, 222);
+            Kit.Img(problemsBox, Theme.Surface, true);
+            var pv = problemsBox.AddComponent<VerticalLayoutGroup>();
+            pv.padding = new RectOffset(18, 18, 16, 18); pv.spacing = Tokens.Metrics.CardGap;
+            pv.childControlWidth = pv.childControlHeight = true; pv.childForceExpandWidth = true; pv.childForceExpandHeight = false;
+            var pfit = problemsBox.AddComponent<ContentSizeFitter>(); pfit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var head = Kit.Child("Head", problemsBox.transform);
+            head.AddComponent<LayoutElement>().preferredHeight = 26;
+            problemsTitle = Kit.Label(head.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            problemsSummary = Kit.Label(head.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var rows = Kit.Child("Rows", problemsBox.transform);
+            var rv = rows.AddComponent<VerticalLayoutGroup>(); rv.spacing = Tokens.Space.S;
+            rv.childControlWidth = rv.childControlHeight = true; rv.childForceExpandWidth = true; rv.childForceExpandHeight = false;
+            problemsRows = (RectTransform)rows.transform;
+            problemsBox.SetActive(false);
+        }
+    }
+
+    internal static class StartupPatches
+    {
+        [HarmonyPrefix, HarmonyPatch(typeof(ModManager), nameof(ModManager.ReloadModContent))]
+        static void Reload() { try { Startup.OnReloadContent(); } catch (Exception e) { Plugin.Log.LogWarning("[Startup] " + e.Message); } }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(ModManager), nameof(ModManager.OnAsyncWorkerJobDone))]
+        static void FileDone(FileInfo file) { try { Startup.OnFileDone(file); } catch { } }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(LoadContentDialog), nameof(LoadContentDialog.RegisterWorker))]
+        static void Worker(int index, LoadModWorker worker) => Startup.OnWorker(index, worker);
+
+        [HarmonyPostfix, HarmonyPatch(typeof(LoadContentDialog), nameof(LoadContentDialog.AppendError))]
+        static void Error(string message) => Startup.OnError(message);
+    }
+}

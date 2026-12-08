@@ -451,3 +451,14 @@ Death (Hud > DeathCard on):
 
 - [ ] Without pressing anything, the victory camera plays about 10 s, then the report fades in over about 0.8 s (no cut). Log: "report opened after 10.0 s".
 - [ ] Pressing a button after the first second still opens it sooner, with the same fade.
+
+## v0.61.0 Reloaded startup screen
+
+- [ ] Launch with Workshop content: splash, then a cross-fade into the dark screen with the RAVENFIELD RELOADED wordmark top-left (same place as Home) and the version line bottom-right. No Ravenfield logo, particles or blue bars at any point.
+- [ ] Band: LOADING CUSTOM CONTENT, status "Reading/Loading <mod>  ·  N of 4 loading at once", percent, thin orange bar, "X of Y files  ·  a of b GB". Percent climbs to 100; log "[Startup] loading N content files, S".
+- [ ] Then PREPARING INTERFACE with a moving segment (no percent), then Home appears without the wordmark jumping. Log "[Startup] into Home after ...".
+- [ ] No content mods: straight to Home, no bar stage.
+- [ ] A mod with a load error (or the memory/version warnings): LOADED WITH N PROBLEMS panel, Danger rows for skipped items, Warning rows for advice; A / Enter / click Continue goes to Home; Y Version guide only with the version warning. The game's own error dialog never shows.
+- [ ] Interface > ReloadedStartup off: the game's loading dialog as before.
+- [ ] 16:9, 16:10, 21:9: band and wordmark stay inside the page inset.
+- [ ] Startup time about the same as v0.60.3 ("Mod Content loaded in" line in the Unity log).

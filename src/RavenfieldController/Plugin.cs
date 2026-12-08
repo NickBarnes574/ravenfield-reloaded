@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.60.3";
+        public const string Version = "0.61.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -187,6 +187,7 @@ namespace RavenfieldController
             Loading.Bind(Config);
             Death.Bind(Config);
             Aar.Bind(Config);
+            Startup.Bind(Config);
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
@@ -208,6 +209,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(LoadingPatches));
             harmony.PatchAll(typeof(DeathPatches));
             harmony.PatchAll(typeof(AarPatches));
+            harmony.PatchAll(typeof(StartupPatches));
             harmony.PatchAll(typeof(GamePromptPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
@@ -228,6 +230,7 @@ namespace RavenfieldController
                 Extras.EnsurePauseButton(() => SettingsTab.OpenStandalone());
                 Screens.Tick();
                 Reloaded.Tick();
+                try { Startup.Tick(); } catch (Exception e) { Logger.LogWarning("Startup: " + e); }
                 ComponentGallery.Tick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
@@ -624,6 +627,7 @@ namespace RavenfieldController
         void LateUpdate()
         {
             if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; preCullHooked = true; }
+            try { Startup.LateTick(); } catch (Exception e) { Logger.LogWarning("Startup: " + e.Message); }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
             try { ExtraSlots.Tick(MenuNav.MenuMode); }
             catch (Exception e) { Logger.LogWarning("Extra slots: " + e.Message); }
