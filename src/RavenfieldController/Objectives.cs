@@ -26,7 +26,7 @@ namespace RavenfieldController
         // ---------- settings ----------
         static ConfigEntry<MissionPreset> preset;
         static ConfigEntry<ObjPanelMode> panelMode;
-        static ConfigEntry<bool> notes, autoTrack;
+        static ConfigEntry<bool> notes, autoTrack, marker;
         static bool applying;
 
         public static void Bind(ConfigFile c)
@@ -35,6 +35,8 @@ namespace RavenfieldController
             panelMode = c.Bind("Hud", "MissionPanel", ObjPanelMode.Dynamic, "Spec Ops objective panel. Hidden: only while View / Tab is held. Minimal: the tracked objective in one line. Expanded: the whole list. Dynamic: one line, the whole list for 5 seconds after a change.");
             notes = c.Bind("Hud", "MissionNotifications", true, "Spec Ops: show a notification when an objective is completed, failed or added.");
             autoTrack = c.Bind("Hud", "MissionAutoTrack", true, "Spec Ops: when the tracked objective is done, track the nearest one left.");
+            marker = c.Bind("Hud", "MissionMarker", true, "Spec Ops: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen.");
+            marker.SettingChanged += PartChanged;
             preset.SettingChanged += PresetChanged;
             panelMode.SettingChanged += PartChanged; notes.SettingChanged += PartChanged; autoTrack.SettingChanged += PartChanged;
         }
@@ -46,6 +48,7 @@ namespace RavenfieldController
             panelMode.Value = ObjectiveModel.ModeOf(preset.Value);
             notes.Value = ObjectiveModel.NotesOf(preset.Value);
             autoTrack.Value = ObjectiveModel.AutoTrackOf(preset.Value);
+            marker.Value = ObjectiveModel.MarkerOf(preset.Value);
             applying = false;
         }
 
@@ -53,7 +56,7 @@ namespace RavenfieldController
         {
             if (applying) return;
             applying = true;
-            preset.Value = ObjectiveModel.Detect(preset.Value, panelMode.Value, notes.Value, autoTrack.Value);
+            preset.Value = ObjectiveModel.Detect(preset.Value, panelMode.Value, notes.Value, autoTrack.Value, marker.Value);
             applying = false;
         }
 
@@ -88,10 +91,11 @@ namespace RavenfieldController
         static readonly List<ObjFact> facts = new List<ObjFact>();
         static readonly List<ObjFact> pool = new List<ObjFact>();
         static readonly HashSet<int> seen = new HashSet<int>();
+        static readonly Dictionary<int, ObjectiveEntry> entryOf = new Dictionary<int, ObjectiveEntry>();
 
         static void Read(List<ObjFact> into)
         {
-            into.Clear(); seen.Clear();
+            into.Clear(); seen.Clear(); entryOf.Clear();
             var ui = ObjectiveUi.instance;
             if (ui == null || entriesField == null) return;
             var list = entriesField.GetValue(ui) as IList;
@@ -111,6 +115,7 @@ namespace RavenfieldController
                 f.Completed = e.isCompleted; f.Failed = e.isFailed; f.HasTarget = e.hasWorldTarget;
                 f.Distance = e.hasWorldTarget && alive ? Vector3.Distance(a.Position(), e.GetTargetWorldPosition()) : -1f;
                 into.Add(f);
+                entryOf[key] = e;
             }
         }
 
@@ -134,6 +139,7 @@ namespace RavenfieldController
                 readDt = 0f;
                 dirty = true;                                     // distances move: redraw at the read rate (Text skips equal strings)
             }
+            markerOn = hudShown && !mapOpen && (marker == null || marker.Value);
             if (!hudShown || root == null) { Show(PanelView.None, false); return; }
 
             bool held = Held;
@@ -229,7 +235,108 @@ namespace RavenfieldController
             noteTitle = Kit.Label(note.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -62), new Vector2(-pad, -30));
             noteNext = Kit.Label(note.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -62 - NoteNextH), new Vector2(-pad, -62));
             note.SetActive(false);
+
+            // World marker (v0.55.8, Nick 2026-12-08): orange diamond + distance on the tracked objective,
+            // an orange chevron at the screen edge pointing to it when it is off screen.
+            worldMarker = Kit.Child("RF Hud Mission Marker", root.transform);
+            var wrt = (RectTransform)worldMarker.transform;
+            wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0.5f, 0.5f); wrt.sizeDelta = new Vector2(MarkerSize, MarkerSize);
+            markerDiamond = worldMarker.AddComponent<Image>(); markerDiamond.sprite = solid; markerDiamond.color = Theme.Accent; markerDiamond.raycastTarget = false;
+            markerDist = Kit.Label(worldMarker.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-80, -26), new Vector2(80, -4));
+            var sh = markerDist.gameObject.AddComponent<Shadow>(); sh.effectColor = Theme.Shadow(0.8f); sh.effectDistance = new Vector2(1, -1);   // readable over bright sky and snow
+            worldMarker.SetActive(false);
+            edgeArrow = Kit.Child("RF Hud Mission Arrow", root.transform);
+            var art = (RectTransform)edgeArrow.transform;
+            art.anchorMin = art.anchorMax = art.pivot = new Vector2(0.5f, 0.5f); art.sizeDelta = new Vector2(ArrowSize, ArrowSize);
+            var ai = edgeArrow.AddComponent<Image>(); ai.sprite = Kit.Sprite(MakeChevron()); ai.color = Theme.Accent; ai.raycastTarget = false;
+            arrowDist = Kit.Label(root.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-80, -12), new Vector2(80, 12));
+            var sh2 = arrowDist.gameObject.AddComponent<Shadow>(); sh2.effectColor = Theme.Shadow(0.8f); sh2.effectDistance = new Vector2(1, -1);
+            edgeArrow.SetActive(false); arrowDist.gameObject.SetActive(false);
             dirty = true;
+        }
+
+        // ---------- world marker (every frame, after the cameras moved) ----------
+        const float MarkerSize = 26f, ArrowSize = 36f;
+        const float EdgeInset = 90f;        // chevron distance from the screen edge (clear of the HUD's 32 px panels' corners)
+        static GameObject worldMarker, edgeArrow;
+        static Image markerDiamond;
+        static Text markerDist, arrowDist;
+        static bool markerOn;
+
+        public static void LateTick()
+        {
+            if (root == null) return;
+            bool on = false, edge = false;
+            ObjectiveEntry e = null;
+            var a = LocalPlayer.actor;
+            if (markerOn && root.activeInHierarchy && a != null && !a.dead && tracker.TrackedKey >= 0
+                && entryOf.TryGetValue(tracker.TrackedKey, out e) && e != null && e.hasWorldTarget && LocalPlayer.controller != null)
+            {
+                var cam = LocalPlayer.controller.GetActiveCamera();
+                var cv = root.GetComponentInParent<Canvas>();
+                var canvasRt = cv != null ? (RectTransform)cv.rootCanvas.transform : (RectTransform)root.transform;
+                if (cam != null)
+                {
+                    Vector3 target = e.GetTargetWorldPosition();
+                    var sp = cam.WorldToScreenPoint(target);
+                    bool behind = sp.z < 0f;
+                    // Screen pixels -> this box's units (the canvas scales with the screen).
+                    var full = canvasRt.rect.size;
+                    var size = ((RectTransform)root.transform).rect.size;   // the safe-area box, centered on the screen
+                    float kx = full.x / Screen.width, ky = full.y / Screen.height;
+                    float x = (sp.x - Screen.width * 0.5f) * kx, y = (sp.y - Screen.height * 0.5f) * ky;
+                    string d = ObjectiveModel.DistanceText(Vector3.Distance(a.Position(), target));
+                    float hw = size.x * 0.5f - EdgeInset, hh = size.y * 0.5f - EdgeInset;
+                    if (ObjectiveModel.OnScreen(x, y, behind, size.x * 0.5f - MarkerSize, size.y * 0.5f - MarkerSize))
+                    {
+                        on = true;
+                        ((RectTransform)worldMarker.transform).anchoredPosition = new Vector2(x, y);
+                        if (markerDist.text != d) markerDist.text = d;
+                    }
+                    else
+                    {
+                        edge = true;
+                        float ex, ey;
+                        ObjectiveModel.EdgePoint(x, y, behind, hw, hh, out ex, out ey);   // flips points behind the camera
+                        var rt = (RectTransform)edgeArrow.transform;
+                        rt.anchoredPosition = new Vector2(ex, ey);
+                        rt.localEulerAngles = new Vector3(0, 0, Mathf.Atan2(ey, ex) * Mathf.Rad2Deg - 90f);   // chevron art points up
+                        // Distance just inside the chevron, toward the screen center.
+                        float len = Mathf.Sqrt(ex * ex + ey * ey);
+                        float back = ArrowSize * 0.5f + 16f;
+                        ((RectTransform)arrowDist.transform).anchoredPosition = len > 0f ? new Vector2(ex - ex / len * back, ey - ey / len * back) : Vector2.zero;
+                        if (arrowDist.text != d) arrowDist.text = d;
+                    }
+                }
+            }
+            if (worldMarker.activeSelf != on) worldMarker.SetActive(on);
+            if (edgeArrow.activeSelf != edge) { edgeArrow.SetActive(edge); arrowDist.gameObject.SetActive(edge); }
+        }
+
+        // Placeholder chevron (until the final art): a ^ pointing up, anti-aliased.
+        static Texture2D MakeChevron()
+        {
+            const int N = 64; const float half = 5f;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[N * N];
+            // Two strokes from the bottom corners (8,14) and (56,14) up to the tip (32,50).
+            Vector2 tip = new Vector2(32, 50), l = new Vector2(8, 18), r = new Vector2(56, 18);
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    var p = new Vector2(x + 0.5f, y + 0.5f);
+                    float d = Mathf.Min(SegDist(p, l, tip), SegDist(p, r, tip));
+                    float al = Mathf.Clamp01(half - d + 0.5f);
+                    px[y * N + x] = new Color32(255, 255, 255, (byte)(al * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return tex;
+        }
+
+        static float SegDist(Vector2 p, Vector2 a, Vector2 b)
+        {
+            var ab = b - a; float t = Mathf.Clamp01(Vector2.Dot(p - a, ab) / ab.sqrMagnitude);
+            return Vector2.Distance(p, a + ab * t);
         }
 
         // From Hud.ApplyLayout: the "Objectives and score" element's opacity and size.
@@ -238,7 +345,7 @@ namespace RavenfieldController
         {
             elemShown = shown; elemAlpha = alpha; elemScale = scale;
             if (root == null) return;
-            foreach (var go in new[] { panel, minimal, note }) go.transform.localScale = new Vector3(scale, scale, 1f);
+            foreach (var go in new[] { panel, minimal, note, worldMarker }) go.transform.localScale = new Vector3(scale, scale, 1f);
             appliedHeld = null;
         }
 

@@ -95,16 +95,35 @@ namespace RavenfieldController
             => p == MissionPreset.Immersive ? ObjPanelMode.Hidden : p == MissionPreset.Assisted ? ObjPanelMode.Expanded : ObjPanelMode.Dynamic;
         public static bool NotesOf(MissionPreset p) => p != MissionPreset.Immersive;
         public static bool AutoTrackOf(MissionPreset p) => p != MissionPreset.Immersive;
+        public static bool MarkerOf(MissionPreset p) => p != MissionPreset.Immersive;
 
-        public static bool Matches(MissionPreset p, ObjPanelMode mode, bool notes, bool autoTrack)
-            => p != MissionPreset.Custom && ModeOf(p) == mode && NotesOf(p) == notes && AutoTrackOf(p) == autoTrack;
+        public static bool Matches(MissionPreset p, ObjPanelMode mode, bool notes, bool autoTrack, bool marker)
+            => p != MissionPreset.Custom && ModeOf(p) == mode && NotesOf(p) == notes && AutoTrackOf(p) == autoTrack && MarkerOf(p) == marker;
 
-        public static MissionPreset Detect(MissionPreset current, ObjPanelMode mode, bool notes, bool autoTrack)
+        public static MissionPreset Detect(MissionPreset current, ObjPanelMode mode, bool notes, bool autoTrack, bool marker)
         {
-            if (Matches(current, mode, notes, autoTrack)) return current;
+            if (Matches(current, mode, notes, autoTrack, marker)) return current;
             foreach (var p in new[] { MissionPreset.Standard, MissionPreset.Immersive, MissionPreset.Assisted })
-                if (Matches(p, mode, notes, autoTrack)) return p;
+                if (Matches(p, mode, notes, autoTrack, marker)) return p;
             return MissionPreset.Custom;
+        }
+
+        // World marker (v0.55.8): x, y = the target's screen position relative to the screen center (canvas units),
+        // behind = the target is behind the camera. On screen inside the half extents: the diamond stays there.
+        // Otherwise the chevron sits where the line from the center toward the target meets the inset edge box.
+        public static bool OnScreen(float x, float y, bool behind, float halfW, float halfH)
+            => !behind && x >= -halfW && x <= halfW && y >= -halfH && y <= halfH;
+
+        public static void EdgePoint(float x, float y, bool behind, float halfW, float halfH, out float ex, out float ey)
+        {
+            if (behind) { x = -x; y = -y; }                  // projected through the camera: flip to the side it really is
+            if (behind && x == 0f && y == 0f) y = -1f;       // straight behind: point down
+            float ax = x < 0 ? -x : x, ay = y < 0 ? -y : y;
+            float s = float.MaxValue;
+            if (ax > 0f) s = halfW / ax;
+            if (ay > 0f && halfH / ay < s) s = halfH / ay;
+            if (s == float.MaxValue) s = 0f;
+            ex = x * s; ey = y * s;
         }
     }
 

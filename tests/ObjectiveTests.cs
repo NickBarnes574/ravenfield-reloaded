@@ -44,9 +44,24 @@ static class ObjectiveTests
         Eq(ObjPanelMode.Hidden, ObjectiveModel.ModeOf(MissionPreset.Immersive), "immersive hides");
         Eq(false, ObjectiveModel.NotesOf(MissionPreset.Immersive), "immersive: no notifications");
         Eq(ObjPanelMode.Expanded, ObjectiveModel.ModeOf(MissionPreset.Assisted), "assisted expands");
-        Eq(MissionPreset.Standard, ObjectiveModel.Detect(MissionPreset.Custom, ObjPanelMode.Dynamic, true, true), "custom that matches standard");
-        Eq(MissionPreset.Custom, ObjectiveModel.Detect(MissionPreset.Standard, ObjPanelMode.Minimal, true, true), "edited -> custom");
-        Eq(MissionPreset.Immersive, ObjectiveModel.Detect(MissionPreset.Immersive, ObjPanelMode.Hidden, false, false), "immersive kept");
+        Eq(MissionPreset.Standard, ObjectiveModel.Detect(MissionPreset.Custom, ObjPanelMode.Dynamic, true, true, true), "custom that matches standard");
+        Eq(MissionPreset.Custom, ObjectiveModel.Detect(MissionPreset.Standard, ObjPanelMode.Minimal, true, true, true), "edited -> custom");
+        Eq(MissionPreset.Custom, ObjectiveModel.Detect(MissionPreset.Standard, ObjPanelMode.Dynamic, true, true, false), "marker off -> custom");
+        Eq(MissionPreset.Immersive, ObjectiveModel.Detect(MissionPreset.Immersive, ObjPanelMode.Hidden, false, false, false), "immersive kept");
+
+        // World marker edge placement.
+        float ex, ey;
+        Eq(true, ObjectiveModel.OnScreen(100, -50, false, 900, 480), "on screen");
+        Eq(false, ObjectiveModel.OnScreen(100, -50, true, 900, 480), "behind is never on screen");
+        Eq(false, ObjectiveModel.OnScreen(1000, 0, false, 900, 480), "off the right");
+        ObjectiveModel.EdgePoint(1800, 0, false, 900, 480, out ex, out ey);
+        Eq("900,0", ex + "," + ey, "right edge");
+        ObjectiveModel.EdgePoint(1000, 1000, false, 900, 480, out ex, out ey);
+        Eq("480,480", ex + "," + ey, "diagonal meets the top edge first");
+        ObjectiveModel.EdgePoint(200, 100, true, 900, 480, out ex, out ey);
+        Eq("-900,-450", ex + "," + ey, "behind flips to the other side");
+        ObjectiveModel.EdgePoint(0, 0, true, 900, 480, out ex, out ey);
+        Eq("0,-480", ex + "," + ey, "straight behind points down");
 
         // Tracker: opening list gives no notifications and tracks the nearest pending objective.
         var t = new ObjectiveTracker();

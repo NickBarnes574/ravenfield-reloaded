@@ -311,3 +311,10 @@ New releases add their own section here.
 - [ ] OBJECTIVES page: every objective with diamond, distance, state word; focus starts on the tracked one; A on a pending objective tracks it (orange diamond + TRACKED), A on a complete one shows a toast; B returns to the pause menu (doesn't resume). Mouse click tracks too.
 - [ ] After resuming, the HUD panel shows the new tracked objective.
 - [ ] Pause THIS MATCH in Battle: a long Score value wraps under itself and Flags/Time stay on their own lines.
+
+## v0.55.8 Tracked objective world marker
+
+- [ ] Tracked objective with a location: orange diamond on it in the world with the distance under it ("470 m"), on foot and in vehicles; follows smoothly while turning.
+- [ ] Off screen (sides, above, below, behind): orange chevron at the screen edge pointing toward it, distance just inside; turning around moves it the right way; straight behind points down.
+- [ ] Hidden while the map is open, while dead, with Immersive preset or Settings > Spec Ops objectives > Mission Marker off (preset turns Custom); Safe area 5%: chevron stays inside.
+- [ ] Changing the tracked objective in the pause menu moves the marker.
