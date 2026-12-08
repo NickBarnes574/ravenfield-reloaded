@@ -35,6 +35,8 @@ namespace RavenfieldController
         protected abstract void Build();
         public virtual bool OnBack() { Close(); return true; }
         public virtual bool OnTab(int dir) => false;
+        // True when the screen uses the right stick itself (map cursor), so MenuNav must not scroll with it.
+        public virtual bool OwnsRightStick => false;
         public virtual bool OnPrimary() => false;
         public virtual bool OnDirection(Vector2 d) => false;
         // Contextual buttons (X, Y, View, R3...). Return true when A or B were used, so MenuNav skips them.

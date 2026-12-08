@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.57.1";
+        public const string Version = "0.58.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -58,6 +58,7 @@ namespace RavenfieldController
         ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
         ConfigEntry<PressMode> mapMode, leanMode;
         ConfigEntry<float> wheelHoldTime;
+        public float WheelHold => wheelHoldTime.Value;
         ConfigEntry<KeyCode> overlayKey;
         ConfigEntry<bool> componentGallery;
         public bool ComponentGalleryOn => componentGallery != null && componentGallery.Value;
@@ -182,6 +183,7 @@ namespace RavenfieldController
             Reloaded.Bind(Config);
             Hud.Bind(Config);
             Objectives.Bind(Config);
+            Tactical.Bind(Config);
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
@@ -198,6 +200,8 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(ExtraSlotPatches));
             harmony.PatchAll(typeof(ObjectiveMapPatch));
             harmony.PatchAll(typeof(MissionEndPatch));
+            harmony.PatchAll(typeof(TacticalPatches));
+            harmony.PatchAll(typeof(SquadOrderPatches));
             harmony.PatchAll(typeof(GamePromptPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
@@ -614,6 +618,7 @@ namespace RavenfieldController
             }
             if (MenuNav.MenuMode) SettingsTab.DrawPreview();
             menuNav.Draw();
+            Tactical.DrawGui();
             Toast.Draw();
             if (!showOverlay.Value) return;
             string text = $"Ravenfield Controller {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +

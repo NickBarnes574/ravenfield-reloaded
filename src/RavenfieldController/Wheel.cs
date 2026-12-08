@@ -29,14 +29,18 @@ namespace RavenfieldController
         readonly List<WheelItem> items = new List<WheelItem>();
         public Action OnClose;
         bool armed;
-        public bool LeftStick;           // picked with the left stick (the held button is under the right thumb)           // e.g. the squad wheel's aim preview
+        public bool LeftStick;
+        // Tactical map (v0.58): a smaller wheel around a point (reference 1080p GUI coordinates), no prompt bar.
+        public Vector2? At;
+        public float Scale = 1f;
+        public bool ShowHints = true;           // picked with the left stick (the held button is under the right thumb)           // e.g. the squad wheel's aim preview
 
         static readonly Dictionary<int, Texture2D> wedges = new Dictionary<int, Texture2D>();
         static Texture2D disc, check;
         static GUIStyle labelStyle, subStyle, titleStyle, detailStyle, hintStyle;
 
         // Reference sizes at 1080p (the wireframe's 230/92 of 720, a little smaller so the HUD corners stay visible).
-        const float R = 300f, Inner = 120f;
+        internal const float R = 300f, Inner = 120f;
         const float GapDeg = 1.2f;
 
         public void Open(string title, List<WheelItem> newItems, string button = "")
@@ -89,7 +93,8 @@ namespace RavenfieldController
             var old = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             float w = Screen.width / scale, h = Screen.height / scale;
-            var c = new Vector2(w / 2f, h / 2f);
+            var c = At ?? new Vector2(w / 2f, h / 2f);
+            float R = Wheel.R * Scale, Inner = Wheel.Inner * Scale;
             var oldColor = GUI.color;
 
             var wedge = Wedge(items.Count);
@@ -115,12 +120,14 @@ namespace RavenfieldController
                 var p = new Vector2(c.x + Mathf.Sin(a) * lr, c.y - Mathf.Cos(a) * lr);
                 Color text = i == Selected ? Theme.OnAccent : it.Enabled ? Theme.TextPrimary : Theme.TextDisabled;
                 bool hasSub = !string.IsNullOrEmpty(it.Sub);
-                var lrect = new Rect(p.x - 95, p.y - (hasSub ? 26 : 14), 190, 28);
+                float lw = 190f * Mathf.Max(Scale, 0.7f);
+                int fs = Scale < 0.8f ? TS.Secondary : TS.Body;
+                var lrect = new Rect(p.x - lw / 2f, p.y - (hasSub ? 26 : 14), lw, 28);
                 labelStyle.normal.textColor = text;
-                ImguiKit.FitLabel(lrect, it.Label, labelStyle, TS.Body, TS.SmallStatus);
+                ImguiKit.FitLabel(lrect, it.Label, labelStyle, fs, TS.SmallStatus - 2);
                 if (it.Current)
                 {
-                    float tw = Mathf.Min(labelStyle.CalcSize(new GUIContent(it.Label)).x, 190f);
+                    float tw = Mathf.Min(labelStyle.CalcSize(new GUIContent(it.Label)).x, lw);
                     var cr = new Rect(p.x + tw / 2f + 4, lrect.center.y - 9, 18, 18);
                     GUI.color = Theme.SelectedOutline; GUI.DrawTexture(cr, disc);
                     GUI.color = Theme.OnAccent; GUI.DrawTexture(cr, check);
@@ -129,17 +136,28 @@ namespace RavenfieldController
                 if (hasSub)
                 {
                     subStyle.normal.textColor = i == Selected ? Theme.OnAccent : it.Enabled ? Theme.TextSecondary : Theme.TextDisabled;
-                    GUI.Label(new Rect(p.x - 95, p.y + 2, 190, 24), it.Sub, subStyle);
+                    GUI.Label(new Rect(p.x - lw / 2f, p.y + 2, lw, 24), it.Sub, subStyle);
                 }
             }
 
             // Centre.
             var sel = Selected >= 0 ? items[Selected] : null;
-            GUI.Label(new Rect(c.x - 100, c.y - 62, 200, 24), Title.ToUpperInvariant(), titleStyle);
-            string detail = sel != null ? (string.IsNullOrEmpty(sel.Detail) ? sel.Label : sel.Detail) : LeftStick ? "Flick the left stick" : "Flick the right stick";
-            GUI.Label(new Rect(c.x - 96, c.y - 34, 192, 66), detail, detailStyle);
-            GUI.Label(new Rect(c.x - 96, c.y + 36, 192, 24), sel != null ? "Release to choose" : "Release here to cancel", hintStyle);
+            if (Scale >= 0.8f)
+            {
+                GUI.Label(new Rect(c.x - 100, c.y - 62, 200, 24), Title.ToUpperInvariant(), titleStyle);
+                string detail = sel != null ? (string.IsNullOrEmpty(sel.Detail) ? sel.Label : sel.Detail) : LeftStick ? "Flick the left stick" : "Flick the right stick";
+                GUI.Label(new Rect(c.x - 96, c.y - 34, 192, 66), detail, detailStyle);
+                GUI.Label(new Rect(c.x - 96, c.y + 36, 192, 24), sel != null ? "Release to choose" : "Release here to cancel", hintStyle);
+            }
+            else   // small map wheel: the target's name only (the footer says what to do)
+            {
+                var tr = new Rect(c.x - Inner + 6, c.y - 30, (Inner - 6) * 2, 60);
+                titleStyle.wordWrap = true;
+                ImguiKit.FitLabel(tr, Title.ToUpperInvariant(), titleStyle, TS.SmallStatus - 2, 10);
+                titleStyle.wordWrap = false;
+            }
             GUI.matrix = old;
+            if (!ShowHints) return;
 
             var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(LeftStick ? "LS" : "RS", "Pick") };
             if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button, sel != null ? "Release to choose" : "Release to cancel"));

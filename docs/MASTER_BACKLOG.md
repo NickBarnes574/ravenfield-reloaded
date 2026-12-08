@@ -1,6 +1,6 @@
 # Master improvement backlog
 
-The backlog holds 107 items: 12 Complete, 44 Partial, 48 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
+The backlog holds 107 items: 12 Complete, 48 Partial, 44 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
 
 Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmaps/03a_DESIGN_SYSTEM.md](roadmaps/03a_DESIGN_SYSTEM.md)).
 
@@ -71,13 +71,13 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | T01 | Radial wheels as one family with Reloaded styling | Proposal | Partial | v0.57 | v0.57.0 built (untested): token ring segments, Accent highlight, green check on current, glyph prompts |
 | T02 | Markers and objective markers with shared icons | Proposal | Partial | v0.57 | v0.57.0 built (untested): one diamond + chevron family shared with Spec Ops; final icon art still placeholder |
 | T03 | Contextual orders | Proposal | Partial | v0.57 | v0.57.0 built (untested): Capture/Defend flag, Board vehicle, Go here, with aim preview; Recruit dimmed without a target |
-| T04 | Tactical (strategy) map | Proposal, Overview | Not started | v0.58 | Stock today |
-| T05 | Squad management | Proposal | Not started | v0.58 |  |
-| T06 | One map component for deploy and tactical | Proposal | Not started | v0.44, v0.58 |  |
+| T04 | Tactical (strategy) map | Proposal, Overview | Partial | v0.58 | v0.58.0 built (untested): Kit screen around the game minimap, list/map contexts, cursor snapping, edge pan, cursor zoom, order wheel |
+| T05 | Squad management | Proposal | Partial | v0.58 | v0.58.0 built (untested): SQUAD list (weapon, health, state), current order + distance, rules of engagement, squad vehicle; Y follow, X hold fire; one shared order record (SquadOrders) |
+| T06 | One map component for deploy and tactical | Proposal | Partial | v0.44, v0.58 | v0.58.0 borrows the same game minimap and zoom steps (SpawnModel.ZoomStep) as deploy; not one shared class yet |
 | T07 | Several squads at once | Plan | Not started | Backlog |  |
 | T08 | Spec Ops mission panel (Hidden/Minimal/Expanded/Dynamic), tracking, notifications, immersion presets | Nick 2026-12-08 | Partial | v0.55.5 | v0.55.5 built (untested): placeholder diamonds until the icon art; sounds not yet |
 | T09 | Spec Ops objective world markers and off-screen arrows | Nick 2026-12-08 | Partial | v0.55.8, v0.57 | Tracked marker verified in game (v0.55.9); v0.57.0 built (untested): untracked grey diamonds, Hud.MissionMarkers Off/Tracked/All |
-| T10 | Spec Ops objectives on the tactical map, synced list, A tracks | Nick 2026-12-08 | Not started | v0.58 |  |
+| T10 | Spec Ops objectives on the tactical map, synced list, A tracks | Nick 2026-12-08 | Partial | v0.58 | v0.58.0 built (untested): OBJECTIVES tab first, same tracker as HUD and pause page |
 | T11 | Spec Ops objectives reachable with a pad | Nick 2026-12-08 | Partial | v0.54, v0.55.5 | v0.54.1 shows them while the map is open; v0.55.5 hold View (untested) |
 
 ## Match lifecycle and frontend

@@ -346,3 +346,20 @@ New releases add their own section here.
 
 - [ ] Hold Y on foot: the wheel is picked with the LEFT stick (prompt shows LS), you stop walking while it is open, the right stick does nothing. Walking forward while opening it does not pre-pick the top item: the stick must come back to the centre first.
 - [ ] LB squad wheel and D-pad-up seat wheel still use the right stick.
+
+## v0.58.0 Tactical map
+
+- [ ] Open the squad map (LB wheel > Squad map, or the game's squad map key): the TACTICAL MAP screen shows, no flash of the stock strategy screen; the game minimap sits on the right with flags (lettered, team colors, faint capture-area rings), you (arrow), squad dots, north arrow and legend. Closing (B, Esc or the key again) puts the minimap back in the HUD corner, unchanged.
+- [ ] Spec Ops: opens on OBJECTIVES with the tracked objective highlighted; RB switches to SQUAD and back; RB glyph next to the tabs. Battle / Point Match: no tabs, no RB prompt, squad list only.
+- [ ] Objective markers on the map = HUD icons: pending off-white outline diamond, tracked solid orange, done green check, failed red cross. A on a pending objective tracks it (HUD marker and pause page follow); A on a done/failed one shows a toast.
+- [ ] List context (LS / D-pad): dashed focus ring on the highlighted entry; the map pans only as far as needed to keep it in view; zoom and position are kept.
+- [ ] Map context (push RS): list highlight dims, cursor brackets appear; stick drift does not move it; near a flag/objective/vehicle the cursor snaps (bigger brackets + chip "Flag C  neutral · 290 m") and lets go once pushed clearly away; near the viewport edge the map pans; LT/RT zoom around the cursor; R3 centres on you. Moving LS / D-pad returns to the list with the old highlight.
+- [ ] A on the map (with a squad): "Squad: Move" toast, dashed line from you to the destination + ring; squad heads there (check the HUD squad panel). No squad: nothing happens, empty "No squad yet" panel on SQUAD.
+- [ ] Hold LB (with a squad): small wheel next to the target, kept inside the map. Enemy/neutral flag: Capture, Move here. Own flag: Defend, Move here. Vehicle: Board, Move here. Objective / ground: Move here. Flick RS + release LB orders; centre + release or B cancels; list highlight and cursor don't move while it is open; no double orders; no gameplay leaking (no firing, no jumping).
+- [ ] LB on a list entry orders at that entry (objective location / member position).
+- [ ] Y = Follow me (order line goes away, SQUAD ORDER shows "Follow me"); X toggles Hold fire / Fire at will (details line + gameplay squad wheel agree).
+- [ ] SQUAD tab rows: name, weapon, health bar (red under 30%), state (following / moving / holding / in combat / in vehicle / down); details: current order with distance, rules of engagement, squad vehicle.
+- [ ] Orders given from the gameplay squad wheel or the stock map (setting off) show the same current order on the tactical map.
+- [ ] Mouse + keyboard: hover moves the cursor, left click = Move here, right click opens the wheel (click to pick, right click/Esc cancels), scroll zooms; list rows clickable; Esc closes.
+- [ ] Edge cases: dying, match end or a flag/vehicle vanishing while open closes or refuses cleanly ("That flag is gone"); pause menu can't open on top; 16:9, 16:10, 21:9 layouts; Settings > Controls > Tactical map (TacticalMap off = stock map back; cursor speed, deadzone, snapping, snap distance take effect).
+
