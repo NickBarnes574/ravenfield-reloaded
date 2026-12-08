@@ -26,7 +26,10 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Spec Ops panel header "MISSION OBJECTIVES" without the map name | Outstanding | Map name not read yet. |
 | No objective sounds | Outstanding | Waiting for sounds (optional, plan doc). |
 | Kill feed, damage direction, vignette | Outstanding | Stock, per the wireframe notes (backlog H06). |
-| Vehicles | Outstanding | Stock HUD while seated until v0.56. |
+| Vehicles | Implemented (v0.56.0) | Vehicle panel / mounted weapon / chips / flight readouts per the VehGround/VehHeli/VehPlane/VehFallback boards. |
+| No throttle readout on planes (wireframe showed one) | Technically necessary | The game keeps no throttle value: Airplane reads the stick each frame. |
+| Vehicle panel second line shows speed only (wireframe: "Gunner: AI") | Intentional | Seat squares already show who is aboard; one fact per line. |
+| Seat squares: free = Thumbnail fill (wireframe: outline) | Technically necessary | No outline square sprite at 14 px; same meaning. |
 | No in-game reference screenshot yet | Outstanding | Capture after Nick's check. |
 | HUD settings as Settings rows (Show per element; opacity/size per element under Advanced) instead of the wireframe's 3-column table | Technically necessary | SettingsPanel has one value per row. |
 | Live preview is a schematic (labelled boxes), not the real HUD | Intentional | Shows placement, size, opacity and safe area while every real element would need live game state. |

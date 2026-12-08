@@ -318,3 +318,16 @@ New releases add their own section here.
 - [ ] Off screen (sides, above, below, behind): orange chevron at the screen edge pointing toward it, distance just inside; turning around moves it the right way; straight behind points down.
 - [ ] Hidden while the map is open, while dead, with Immersive preset or Settings > Spec Ops objectives > Mission Marker off (preset turns Custom); Safe area 5%: chevron stays inside.
 - [ ] Changing the tracked objective in the pause menu moves the marker.
+
+## v0.56.0 Vehicle HUD
+
+- [ ] Tank / car driver: vehicle panel bottom left (TANK · DRIVER, seat squares, name, health %, km/h), stock vehicle info hidden; health under 30% turns Danger; squad panel sits above it.
+- [ ] Gunner seat: weapon panel shows the mounted weapon (ammo, spare, reload bar), number strip when the seat has 2+ weapons; switching weapons updates it.
+- [ ] Unarmed seat (driver of a jeep, passenger): no weapon panel, chips drop to the bottom right. Passenger who can shoot: your own weapon and slots.
+- [ ] Countermeasures (driver of an armed vehicle/aircraft): chip "B Flares/Smoke READY" (Success), then the cooldown in seconds counting down; keyboard shows the bound key.
+- [ ] Helicopter pilot: flight readouts bottom center SPEED km/h, ALTITUDE m, CLIMB m/s; AUTO-HOVER chip when on; the game's own screen-space helicopter numbers are gone; cockpit (in-model) displays untouched.
+- [ ] Plane pilot: SPEED, ALTITUDE, HEADING (000-359°); GEAR DOWN chip while the gear is out, AIRBRAKE while braking.
+- [ ] Boat: BOAT caption + speed line. Modded/unknown vehicle: VEHICLE caption, panel + mounted weapon only. Turret: TURRET · GUNNER.
+- [ ] Reticle-side health bar / ammo next to the vehicle reticle is gone while the HUD shows; back with Reloaded HUD off.
+- [ ] Map open: weapon panel, chips and flight readouts step aside. Leaving the vehicle: infantry HUD returns, no leftovers; HUD off: game vehicle info and aircraft numbers come back.
+- [ ] HUD settings: Health element hides/scales the vehicle panel, Weapon the weapon panel + flight readouts, Extras the vehicle chips.

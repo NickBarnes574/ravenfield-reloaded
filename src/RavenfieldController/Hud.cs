@@ -25,7 +25,7 @@ using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
-    internal static class Hud
+    internal static partial class Hud
     {
         static ConfigEntry<bool> enabled;
         public static bool Enabled => enabled != null && enabled.Value;
@@ -122,7 +122,11 @@ namespace RavenfieldController
             Fade(promptChip, ElementAlpha(HudElement.Prompts), ElementScale(HudElement.Prompts));
             // Stacked panels follow the size of the one under them.
             ((RectTransform)extrasRow.transform).anchoredPosition = new Vector2(-Inset, Inset + WeaponH * sW + Tokens.Metrics.CardGap);
-            ((RectTransform)squadPanel.transform).anchoredPosition = new Vector2(Inset, Inset + HealthH * sH + Tokens.Metrics.CardGap);
+            layoutHealthScale = sH; layoutWeaponScale = sW;
+            StackSquad();
+            Fade(vehiclePanel, ElementAlpha(HudElement.Health), sH);
+            Fade(flightPanel, ElementAlpha(HudElement.Weapon), sW);
+            Fade(vehicleChips, ElementAlpha(HudElement.Extras), ElementScale(HudElement.Extras));
             ((RectTransform)capturePanel.transform).anchoredPosition = new Vector2(0, -(Tokens.Space.L + BarH * sO + Tokens.Metrics.CardGap));
             markedUi = null;   // re-style the hitmarker with the new opacity / scale
         }
@@ -231,10 +235,24 @@ namespace RavenfieldController
             f.InMatch = a != null && GameModeBase.activeGameMode != null && GameManager.instance != null && GameManager.instance.playerUIEnabled
                 && (f.Alive || a.dead);
             f.OnFoot = f.Alive && !a.IsSeated();
+            f.Seated = f.Alive && a.IsSeated();
+            if (f.Seated) { ReadSeated(f, a); ReadSquad(f); f.MapOpen = MapOpen(); return; }
             if (!f.OnFoot) { f.MapOpen = f.Alive && MapOpen(); return; }
             f.Health = a.health; f.MaxHealth = a.maxHealth > 0f ? a.maxHealth : 100f;
+            ReadWeapon(f, a.activeWeapon != null ? a.activeWeapon.GetActiveSubWeapon() : null);
+            ReadSlots(f, a);
+            var g = ExtraSlots.GrenadeOn && a.weapons.Length > ExtraSlots.GrenadeSlot ? a.weapons[ExtraSlots.GrenadeSlot] : null;
+            f.Grenade = g != null ? g.displayName : null;
+            f.GrenadeCount = g == null ? 0 : g.HasInfiniteSpareAmmo() || g.ammo < 0 || g.spareAmmo < 0 ? -1 : g.ammo + g.spareAmmo;
+            var b = ExtraSlots.BinocularsOn && a.weapons.Length > ExtraSlots.BinocularSlot ? a.weapons[ExtraSlots.BinocularSlot] : null;
+            f.Binoculars = b != null ? b.displayName : null;
+            f.MapOpen = MapOpen();
+            ReadSquad(f);
+        }
 
-            var w = a.activeWeapon != null ? a.activeWeapon.GetActiveSubWeapon() : null;
+        // The weapon panel's facts from one weapon (on foot: the active sub-weapon; seated: the seat's mounted one).
+        internal static void ReadWeapon(HudFacts f, Weapon w)
+        {
             if (w != null)
             {
                 f.Weapon = w.displayName ?? "";
@@ -247,7 +265,10 @@ namespace RavenfieldController
                 f.ReloadProgress = f.Reloading ? w.GetReloadProgress() : 0f;
             }
             else { f.Weapon = ""; f.Mag = 0; f.MagSize = 0; f.Spare = 0; f.InfiniteSpare = false; f.Sight = null; f.Reloading = false; }
+        }
 
+        static void ReadSlots(HudFacts f, Actor a)
+        {
             var root = a.activeWeapon;
             while (root != null && root.parentWeapon != null) root = root.parentWeapon;
             f.ActiveSlot = -1;
@@ -257,13 +278,10 @@ namespace RavenfieldController
                 f.Slots[i] = s != null ? s.displayName : null;
                 if (s != null && s == root) f.ActiveSlot = i;
             }
-            var g = ExtraSlots.GrenadeOn && a.weapons.Length > ExtraSlots.GrenadeSlot ? a.weapons[ExtraSlots.GrenadeSlot] : null;
-            f.Grenade = g != null ? g.displayName : null;
-            f.GrenadeCount = g == null ? 0 : g.HasInfiniteSpareAmmo() || g.ammo < 0 || g.spareAmmo < 0 ? -1 : g.ammo + g.spareAmmo;
-            var b = ExtraSlots.BinocularsOn && a.weapons.Length > ExtraSlots.BinocularSlot ? a.weapons[ExtraSlots.BinocularSlot] : null;
-            f.Binoculars = b != null ? b.displayName : null;
-            f.MapOpen = MapOpen();
+        }
 
+        static void ReadSquad(HudFacts f)
+        {
             var sq = LocalPlayer.controller != null ? LocalPlayer.squad : null;
             f.SquadCount = sq != null && sq.aiMembers != null ? sq.aiMembers.Count : 0;
             if (f.SquadCount > 0)
@@ -432,6 +450,7 @@ namespace RavenfieldController
             if (show && root == null) Build();
             if (root != null && layoutDirty) ApplyLayout();
             Show(show);
+            CockpitHud(Enabled && facts.Seated);
             if (show) Refresh(facts);
             Objectives.Tick(show, show && MapOpen());
         }
@@ -441,6 +460,7 @@ namespace RavenfieldController
         {
             IngameUI.UIElement.PlayerHealth, IngameUI.UIElement.WeaponInfo,
             IngameUI.UIElement.SquadMemberInfo, IngameUI.UIElement.SquadOrderLabel,
+            IngameUI.UIElement.VehicleInfo,   // v0.56: our vehicle panel (only ever shown seated)
         };
         static bool captureHidden;
 
@@ -458,7 +478,7 @@ namespace RavenfieldController
                 captureHidden = hideCapture;
                 if (hideCapture) IngameUI.HideElement(IngameUI.UIElement.FlagCaptureProgress); else IngameUI.ShowElement(IngameUI.UIElement.FlagCaptureProgress);
             }
-            bool hide = Enabled && facts.OnFoot;
+            bool hide = Enabled && (facts.OnFoot || facts.Seated);
             if (hide != stockHidden)
             {
                 stockHidden = hide;
@@ -608,6 +628,8 @@ namespace RavenfieldController
             promptLabel = Kit.Txt(Kit.Child("Label", promptChip.transform), "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
             promptChip.SetActive(false);
 
+            BuildVehicle(t);
+
             // Spec Ops mission panel and notifications (Objectives.cs), in the same safe-area box.
             Objectives.Build(t, go => { var img = Kit.Img(go, Backing, true); backings.Add(img); return img; });
             layoutDirty = true;
@@ -644,15 +666,19 @@ namespace RavenfieldController
         {
             RefreshBar(bar, f.MapOpen);
             RefreshPrompt();
-            // Seated: only the bar and capture panel (the game's vehicle HUD stays until v0.56).
-            int foot = f.OnFoot ? 1 : 0;
+            // On foot: health + weapon + extras. Seated (v0.56): vehicle panel + mounted weapon + vehicle chips
+            // (+ flight readouts in aircraft). Dead: only the bar and capture panel.
+            int foot = f.OnFoot ? 1 : f.Seated ? 2 : 0;
             if (foot != shownFoot)
             {
                 shownFoot = foot;
                 healthPanel.SetActive(f.OnFoot);
-                if (!f.OnFoot) { weaponPanel.SetActive(false); extrasRow.SetActive(false); squadPanel.SetActive(false); }
+                extrasRow.SetActive(false); weaponPanel.SetActive(false); squadPanel.SetActive(false);
+                SeatedMode(f.Seated);
                 shownMap = !f.MapOpen;   // re-apply the map rule below
+                shownSquad = -1; shownSlot = -2;
             }
+            if (f.Seated) { RefreshSeated(f); return; }
             if (!f.OnFoot) return;
 
             int h = (int)Mathf.Max(1f, f.Health);
@@ -665,50 +691,7 @@ namespace RavenfieldController
                 healthFill.color = low ? Theme.Danger : Theme.TextPrimary;
             }
             healthFill.fillAmount = HudModel.HealthFraction(f);
-
-            if (!ReferenceEquals(f.Weapon, shownWeapon) || !ReferenceEquals(f.Sight, shownSight) || f.Auto != shownAuto || f.MagSize != shownMagSize)
-            {
-                shownWeapon = f.Weapon; shownSight = f.Sight; shownAuto = f.Auto; shownMagSize = f.MagSize;
-                weaponName.text = HudModel.Short(f.Weapon, 18);
-                mode.text = HudModel.ModeText(f);
-                shownMag = int.MinValue;
-            }
-            if (f.Mag != shownMag)
-            {
-                shownMag = f.Mag;
-                mag.text = HudModel.MagText(f);
-                mag.color = HudModel.MagEmpty(f) ? Theme.Danger : HudModel.MagLow(f) ? Theme.Warning : Theme.TextPrimary;
-            }
-            if (f.Spare != shownSpare || f.InfiniteSpare != shownInf)
-            {
-                shownSpare = f.Spare; shownInf = f.InfiniteSpare;
-                spare.text = HudModel.SpareText(f);
-            }
-            if (reloadBar.activeSelf != f.Reloading) reloadBar.SetActive(f.Reloading);
-            if (f.Reloading) reloadFill.fillAmount = f.ReloadProgress;
-
-            bool slotsChanged = f.ActiveSlot != shownSlot;
-            for (int i = 0; i < 5; i++) if (!ReferenceEquals(f.Slots[i], shownSlots[i])) { slotsChanged = true; shownSlots[i] = f.Slots[i]; }
-            if (slotsChanged)
-            {
-                shownSlot = f.ActiveSlot;
-                Kit.Clear(slotRow);
-                // Number keys (Kenney, CC0): current slot solid TextPrimary, the others outlined TextSecondary.
-                for (int i = 0; i < f.Slots.Length; i++)
-                {
-                    if (string.IsNullOrEmpty(f.Slots[i])) continue;
-                    bool on = i == f.ActiveSlot;
-                    var tex = Glyphs.Resource("slots.key_" + (i + 1) + (on ? "" : "_outline") + ".png");
-                    var go = Kit.Child("Slot " + (i + 1), slotRow);
-                    var le = go.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = SlotKey;
-                    if (tex != null)
-                    {
-                        var img = go.AddComponent<Image>(); img.sprite = Kit.Sprite(tex); img.preserveAspect = true; img.raycastTarget = false;
-                        img.color = on ? Theme.TextPrimary : Theme.TextSecondary;
-                    }
-                    else Kit.Label(go.transform, (i + 1).ToString(), TS.SmallStatus, FontStyle.Bold, on ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                }
-            }
+            RefreshWeapon(f);
 
             bool gOn = f.Grenade != null;
             if (gOn != shownGrenadeOn) { shownGrenadeOn = gOn; grenadeChip.SetActive(gOn); }
@@ -931,6 +914,55 @@ namespace RavenfieldController
             }
             if (b.Pending != shownPending) { shownPending = b.Pending; captureFill.color = Screens.TeamColorOf(b.Pending); }
             captureFill.fillAmount = BarModel.CaptureFraction(b);
+        }
+
+        // Weapon panel contents (on foot, and the mounted weapon when seated).
+        static void RefreshWeapon(HudFacts f)
+        {
+            if (!ReferenceEquals(f.Weapon, shownWeapon) || !ReferenceEquals(f.Sight, shownSight) || f.Auto != shownAuto || f.MagSize != shownMagSize)
+            {
+                shownWeapon = f.Weapon; shownSight = f.Sight; shownAuto = f.Auto; shownMagSize = f.MagSize;
+                weaponName.text = HudModel.Short(f.Weapon, 18);
+                mode.text = HudModel.ModeText(f);
+                shownMag = int.MinValue;
+            }
+            if (f.Mag != shownMag)
+            {
+                shownMag = f.Mag;
+                mag.text = HudModel.MagText(f);
+                mag.color = HudModel.MagEmpty(f) ? Theme.Danger : HudModel.MagLow(f) ? Theme.Warning : Theme.TextPrimary;
+            }
+            if (f.Spare != shownSpare || f.InfiniteSpare != shownInf)
+            {
+                shownSpare = f.Spare; shownInf = f.InfiniteSpare;
+                spare.text = HudModel.SpareText(f);
+            }
+            if (reloadBar.activeSelf != f.Reloading) reloadBar.SetActive(f.Reloading);
+            if (f.Reloading) reloadFill.fillAmount = f.ReloadProgress;
+
+            bool slotsChanged = f.ActiveSlot != shownSlot;
+            for (int i = 0; i < 5; i++) if (!ReferenceEquals(f.Slots[i], shownSlots[i])) { slotsChanged = true; shownSlots[i] = f.Slots[i]; }
+            if (slotsChanged)
+            {
+                shownSlot = f.ActiveSlot;
+                Kit.Clear(slotRow);
+                // Number keys (Kenney, CC0): current slot solid TextPrimary, the others outlined TextSecondary.
+                for (int i = 0; i < f.Slots.Length; i++)
+                {
+                    if (string.IsNullOrEmpty(f.Slots[i])) continue;
+                    bool on = i == f.ActiveSlot;
+                    var tex = Glyphs.Resource("slots.key_" + (i + 1) + (on ? "" : "_outline") + ".png");
+                    var go = Kit.Child("Slot " + (i + 1), slotRow);
+                    var le = go.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = SlotKey;
+                    if (tex != null)
+                    {
+                        var img = go.AddComponent<Image>(); img.sprite = Kit.Sprite(tex); img.preserveAspect = true; img.raycastTarget = false;
+                        img.color = on ? Theme.TextPrimary : Theme.TextSecondary;
+                    }
+                    else Kit.Label(go.transform, (i + 1).ToString(), TS.SmallStatus, FontStyle.Bold, on ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                }
+            }
+
         }
 
         static void RefreshSquad(HudFacts f)

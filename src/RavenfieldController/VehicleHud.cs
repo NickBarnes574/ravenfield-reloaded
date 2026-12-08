@@ -1,0 +1,288 @@
+// Vehicle HUD (v0.56, wireframes VehGround/VehHeli/VehPlane/VehFallback, approved by Nick 2026-12-08).
+// Seated, the Reloaded HUD shows:
+//  - the vehicle panel bottom left, in place of Health: kind · seat role, seat squares, name, health %, speed
+//  - the weapon panel bottom right with the seat's mounted weapon (or your own as a passenger who can shoot)
+//  - vehicle chips above it: countermeasures (B), gear down, airbrake, auto-hover, seats (D-pad)
+//  - flight readouts bottom center in aircraft: speed, altitude, climb (helicopter) or heading (plane)
+// The game's VehicleInfo element is hidden (Hud.Replaced), its screen-space helicopter/plane HUD numbers are
+// faded out, and the reticle-side vehicle status (Reticles.DrawStatus) steps aside. Rules are in VehicleModel.cs.
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using TS = RavenfieldController.Tokens.TypeScale;
+
+namespace RavenfieldController
+{
+    internal static partial class Hud
+    {
+        const float VehicleH = 104f;          // caption, name + health, bar, speed line (wireframe proportions at 1080p)
+        const float FlightW = 480f, FlightH = 76f;
+        const float SeatBox = 14f;
+
+        static GameObject vehiclePanel, flightPanel, vehicleChips, cmChip, gearChip, brakeChip, hoverChip, seatsChip;
+        static Text vehCaption, vehName, vehHealth, vehSpeed, vehMore, cmLabel;
+        static Image vehFill;
+        static readonly Image[] seatBoxes = new Image[VehicleModel.MaxSeatsShown];
+        static readonly Text[] flightLabels = new Text[3], flightValues = new Text[3];
+        static readonly string[] fl = new string[3], fv = new string[3];
+        static float layoutHealthScale = 1f, layoutWeaponScale = 1f;
+        static bool seatedShown;
+
+        // True while our vehicle panel is up (Reticles skips its own health/ammo then).
+        public static bool VehicleHudShown => Enabled && root != null && root.activeSelf && facts.Seated;
+
+        // ---------- facts ----------
+        static void ReadSeated(HudFacts f, Actor a)
+        {
+            var seat = a.seat;
+            var v = seat != null ? seat.vehicle : null;
+            var vf = f.Veh;
+            if (v == null) { f.SeatWeapon = false; return; }
+            vf.Kind = KindOf(v);
+            vf.Name = v.name ?? "";
+            vf.Driver = seat.IsDriverSeat();
+            vf.Armed = seat.HasAnyMountedWeapons();
+            vf.Health = v.health; vf.MaxHealth = v.maxHealth;
+            vf.SeatCount = v.seats != null ? v.seats.Count : 0;
+            vf.MySeat = -1;
+            for (int i = 0; i < vf.SeatCount && i < VehicleModel.MaxSeatsShown; i++)
+            {
+                var s = v.seats[i];
+                vf.Taken[i] = s != null && s.IsOccupied();
+                if (s == seat) vf.MySeat = i;
+            }
+            var vel = v.Velocity();
+            vf.Climb = vel.y;
+            vf.Speed = vf.Kind == VehicleKind.Plane ? Mathf.Max(0f, v.LocalVelocity().z) : new Vector3(vel.x, 0f, vel.z).magnitude;
+            var fwd = v.transform.forward;
+            vf.Heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
+            vf.Countermeasures = v.hasCountermeasures && a.IsDriver();
+            if (vf.Countermeasures)
+            {
+                vf.CmReady = v.CountermeasuresAreReady();
+                vf.CmRatio = v.GetCountermeasureCooldownRatio();
+                vf.CmCooldown = v.countermeasuresCooldown;
+            }
+            var heli = v as Helicopter;
+            var plane = v as Airplane;
+            vf.Altitude = heli != null ? heli.altitude : plane != null ? plane.altitude : 0f;
+            vf.GearDown = plane != null && !plane.gearsRetracted;
+            vf.Airbrake = plane != null && plane.airbrake;
+            vf.AutoHover = heli != null && vf.Driver && LocalPlayer.controller != null && LocalPlayer.controller.helicopterAutoHoverEnabled;
+
+            // Weapon panel: the seat's mounted weapon, else your own (passenger seats that allow it).
+            Weapon w = null;
+            if (seat.HasAnyMountedWeapons())
+            {
+                w = seat.activeWeapon;
+                f.ActiveSlot = -1;
+                for (int i = 0; i < f.Slots.Length; i++)
+                {
+                    var m = seat.weapons != null && i < seat.weapons.Length ? seat.weapons[i] : null;
+                    f.Slots[i] = m != null ? m.displayName : null;
+                    if (m != null && m == seat.activeWeapon) f.ActiveSlot = i;
+                }
+                if (seat.weapons != null && seat.weapons.Length < 2) { for (int i = 0; i < f.Slots.Length; i++) f.Slots[i] = null; }   // one gun: no strip
+            }
+            else if (seat.CanUsePersonalWeapons() && a.activeWeapon != null)
+            {
+                w = a.activeWeapon.GetActiveSubWeapon();
+                ReadSlots(f, a);
+            }
+            f.SeatWeapon = w != null;
+            ReadWeapon(f, w);
+        }
+
+        static VehicleKind KindOf(Vehicle v)
+        {
+            if (v.isTurret) return VehicleKind.Turret;
+            if (v is Helicopter) return VehicleKind.Helicopter;
+            if (v is Airplane || v is Plane) return VehicleKind.Plane;
+            if (v is Boat) return VehicleKind.Boat;
+            if (v is Tank) return VehicleKind.Tank;
+            if (v is Car || v is ArcadeCar) return VehicleKind.Car;
+            return VehicleKind.Vehicle;   // modded or unusual vehicles: the generic panel only
+        }
+
+        // ---------- build ----------
+        static void BuildVehicle(Transform t)
+        {
+            float pad = Tokens.Metrics.CardPadding;
+            var vp = vehiclePanel = Panel("RF Hud Vehicle", t, new Vector2(0, 0), new Vector2(Inset, Inset), new Vector2(PanelW, VehicleH));
+            vehCaption = Kit.Label(vp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -32), new Vector2(-150, -8));
+            var seats = Kit.Child("Seats", vp.transform);
+            Kit.Fill(seats, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-170, -32), new Vector2(-pad, -8));
+            var sl = seats.AddComponent<HorizontalLayoutGroup>(); sl.spacing = Tokens.Space.XS; sl.childAlignment = TextAnchor.MiddleRight;
+            sl.childControlWidth = sl.childControlHeight = true; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
+            for (int i = 0; i < seatBoxes.Length; i++)
+            {
+                var b = Kit.Child("Seat " + (i + 1), seats.transform);
+                var le = b.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = SeatBox;
+                seatBoxes[i] = b.AddComponent<Image>(); seatBoxes[i].raycastTarget = false;
+                b.SetActive(false);
+            }
+            vehMore = Kit.Txt(Kit.Child("More", seats.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight);
+            vehName = Kit.Label(vp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -66), new Vector2(-110, -32));
+            vehHealth = Kit.Label(vp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-110, -68), new Vector2(-pad, -30));
+            vehFill = Bar(vp.transform, new Vector2(pad, pad + 22), new Vector2(-pad, pad + 28), Theme.TextPrimary);
+            vehSpeed = Kit.Label(vp.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, pad - 4), new Vector2(-pad, pad + 16));
+            vp.SetActive(false);
+
+            // Flight readouts, bottom center (aircraft only).
+            flightPanel = Panel("RF Hud Flight", t, new Vector2(0.5f, 0), new Vector2(0, Inset), new Vector2(FlightW, FlightH));
+            var row = Kit.Child("Readouts", flightPanel.transform);
+            Kit.Fill(row, Vector2.zero, Vector2.one, new Vector2(pad + 4, 0), new Vector2(-pad, 0));
+            var rl = row.AddComponent<HorizontalLayoutGroup>(); rl.spacing = Tokens.Space.XL; rl.childAlignment = TextAnchor.MiddleLeft;
+            rl.childControlWidth = rl.childControlHeight = true; rl.childForceExpandWidth = true; rl.childForceExpandHeight = false;
+            for (int i = 0; i < 3; i++)
+            {
+                var col = Kit.Child("Readout " + (i + 1), row.transform);
+                col.AddComponent<LayoutElement>().preferredHeight = FlightH - 16;
+                flightLabels[i] = Kit.Label(col.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0.55f), Vector2.one, Vector2.zero, Vector2.zero);
+                flightValues[i] = Kit.Label(col.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.55f), Vector2.zero, Vector2.zero);
+            }
+            flightPanel.SetActive(false);
+
+            // Vehicle chips, above the weapon panel (or at the bottom when the seat has no weapon).
+            vehicleChips = Kit.Child("RF Hud Vehicle Chips", t);
+            var crt = (RectTransform)vehicleChips.transform;
+            crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1, 0);
+            crt.anchoredPosition = new Vector2(-Inset, Inset + WeaponH + Tokens.Metrics.CardGap); crt.sizeDelta = new Vector2(PanelW * 1.5f, 44);
+            var cl = vehicleChips.AddComponent<HorizontalLayoutGroup>(); cl.spacing = Tokens.Metrics.CardGap; cl.childAlignment = TextAnchor.LowerRight;
+            cl.childControlWidth = cl.childControlHeight = true; cl.childForceExpandWidth = cl.childForceExpandHeight = false;
+            Text unused;
+            string cmKey = KeyFor(SteelInput.KeyBinds.Countermeasures);
+            cmChip = Chip(vehicleChips.transform, "B|" + (cmKey ?? "None"), out cmLabel);
+            cmLabel.supportRichText = true;
+            gearChip = Chip(vehicleChips.transform, null, out unused); unused.text = "GEAR DOWN";
+            brakeChip = Chip(vehicleChips.transform, null, out unused); unused.text = "AIRBRAKE";
+            hoverChip = Chip(vehicleChips.transform, null, out unused); unused.text = "AUTO-HOVER";
+            seatsChip = Chip(vehicleChips.transform, "DAll|None", out unused); unused.text = "Seats";   // seat keys are the game's own (F1-F6)
+            vehicleChips.SetActive(false);
+        }
+
+        // ---------- refresh ----------
+        static int shownVehHealth = -1, shownSeats = -1, shownMySeat = -2, shownSeatMask = -1;
+        static string shownCaption, shownVehName, shownSpeedLine, shownCm;
+        static VehicleKind shownKind = (VehicleKind)(-1);
+        static bool shownCmOn, shownGear, shownBrake, shownHover, shownSeatWeapon, shownChipsLow;
+        static readonly string[] shownFlight = new string[3];
+
+        static void SeatedMode(bool on)
+        {
+            seatedShown = on;
+            vehiclePanel.SetActive(on);
+            flightPanel.SetActive(false);
+            vehicleChips.SetActive(on);
+            shownKind = (VehicleKind)(-1); shownCaption = shownVehName = shownSpeedLine = shownCm = null; shownVehHealth = shownSeats = shownSeatMask = -1; shownMySeat = -2;
+            shownSeatWeapon = !on; shownChipsLow = false;
+            for (int i = 0; i < 3; i++) shownFlight[i] = null;
+            StackSquad();
+        }
+
+        // Squad panel sits on whatever is bottom left (health on foot, the taller vehicle panel seated).
+        static void StackSquad()
+        {
+            if (squadPanel == null) return;
+            float h = seatedShown ? VehicleH : HealthH;
+            ((RectTransform)squadPanel.transform).anchoredPosition = new Vector2(Inset, Inset + h * layoutHealthScale + Tokens.Metrics.CardGap);
+        }
+
+        static void RefreshSeated(HudFacts f)
+        {
+            var v = f.Veh;
+            string cap = VehicleModel.Caption(v);
+            if (cap != shownCaption) { shownCaption = cap; vehCaption.text = cap; }
+            if (!ReferenceEquals(v.Name, shownVehName)) { shownVehName = v.Name; vehName.text = HudModel.Short(v.Name, 22); }
+            int hp = VehicleModel.HealthPercent(v);
+            if (hp != shownVehHealth)
+            {
+                shownVehHealth = hp;
+                bool low = VehicleModel.HealthLow(v);
+                vehHealth.text = VehicleModel.HealthText(v);
+                vehHealth.color = low ? Theme.Danger : Theme.TextPrimary;
+                vehFill.color = low ? Theme.Danger : Theme.TextPrimary;
+                vehFill.fillAmount = VehicleModel.HealthFraction(v);
+            }
+            string sp = VehicleModel.SpeedLine(v);
+            if (sp != shownSpeedLine) { shownSpeedLine = sp; vehSpeed.text = sp; }
+
+            // Seat squares: you = TextPrimary solid, taken = TextSecondary solid, free = Thumbnail.
+            int n = VehicleModel.SeatsShown(v), mask = 0;
+            for (int i = 0; i < n; i++) if (v.Taken[i]) mask |= 1 << i;
+            if (n != shownSeats || v.MySeat != shownMySeat || mask != shownSeatMask)
+            {
+                shownSeats = n; shownMySeat = v.MySeat; shownSeatMask = mask;
+                for (int i = 0; i < seatBoxes.Length; i++)
+                {
+                    bool on = i < n && n > 1;   // one-seat vehicles: no squares
+                    if (seatBoxes[i].gameObject.activeSelf != on) seatBoxes[i].gameObject.SetActive(on);
+                    if (on) seatBoxes[i].color = i == v.MySeat ? Theme.TextPrimary : v.Taken[i] ? Theme.TextSecondary : Theme.Thumbnail;
+                }
+                vehMore.text = VehicleModel.MoreSeats(v);
+            }
+
+            // Flight readouts.
+            int count = VehicleModel.Readouts(v, fl, fv);
+            bool flightOn = count > 0 && !f.MapOpen;
+            if (flightPanel.activeSelf != flightOn) flightPanel.SetActive(flightOn);
+            if (v.Kind != shownKind) { shownKind = v.Kind; for (int i = 0; i < 3; i++) { flightLabels[i].text = i < count ? fl[i] : ""; shownFlight[i] = null; } }
+            for (int i = 0; i < count; i++) if (fv[i] != shownFlight[i]) { shownFlight[i] = fv[i]; flightValues[i].text = fv[i]; }
+
+            // Weapon panel (the map slides over the right half: weapon and chips step aside).
+            bool wOn = f.SeatWeapon && !f.MapOpen;
+            if (weaponPanel.activeSelf != wOn) weaponPanel.SetActive(wOn);
+            if (f.SeatWeapon) RefreshWeapon(f);
+            if (vehicleChips.activeSelf != !f.MapOpen) vehicleChips.SetActive(!f.MapOpen);
+            if (f.SeatWeapon != shownSeatWeapon)
+            {
+                shownSeatWeapon = f.SeatWeapon;
+                ((RectTransform)vehicleChips.transform).anchoredPosition = new Vector2(-Inset, Inset + (f.SeatWeapon ? WeaponH * layoutWeaponScale + Tokens.Metrics.CardGap : 0f));
+            }
+
+            // Chips.
+            if (v.Countermeasures != shownCmOn) { shownCmOn = v.Countermeasures; cmChip.SetActive(v.Countermeasures); shownCm = null; }
+            if (v.Countermeasures)
+            {
+                string cm = VehicleModel.CmName(v) + "  " + Theme.Rich(v.CmReady ? Tokens.Colors.Success : Tokens.Colors.TextSecondary) + VehicleModel.CmState(v) + "</color>";
+                if (cm != shownCm) { shownCm = cm; cmLabel.text = cm; }
+            }
+            if (v.GearDown != shownGear) { shownGear = v.GearDown; gearChip.SetActive(v.GearDown); }
+            if (v.Airbrake != shownBrake) { shownBrake = v.Airbrake; brakeChip.SetActive(v.Airbrake); }
+            if (v.AutoHover != shownHover) { shownHover = v.AutoHover; hoverChip.SetActive(v.AutoHover); }
+            bool seatsOn = v.SeatCount > 1;
+            if (seatsChip.activeSelf != seatsOn) seatsChip.SetActive(seatsOn);
+
+            RefreshSquad(f);
+        }
+
+        // ---------- the game's own aircraft HUD numbers ----------
+        static Vehicle cockpitFor;
+        static readonly List<CanvasGroup> cockpitFaded = new List<CanvasGroup>();
+
+        // Fades the helicopter / plane HUD numbers (HelicopterHud, PlaneHud) while our readouts show. Only
+        // screen-space ones: a HUD drawn inside the cockpit model is part of the vehicle and stays.
+        static void CockpitHud(bool hide)
+        {
+            var a = LocalPlayer.actor;
+            var v = hide && a != null && a.seat != null ? a.seat.vehicle : null;
+            if (v == cockpitFor) return;
+            foreach (var cg in cockpitFaded) if (cg != null) cg.alpha = 1f;
+            cockpitFaded.Clear();
+            cockpitFor = v;
+            if (v == null) return;
+            foreach (var h in v.GetComponentsInChildren<HelicopterHud>(true)) Fade(h.gameObject);
+            foreach (var h in v.GetComponentsInChildren<PlaneHud>(true)) Fade(h.gameObject);
+        }
+
+        static void Fade(GameObject go)
+        {
+            var cv = go.GetComponentInParent<Canvas>();
+            if (cv != null && cv.renderMode == RenderMode.WorldSpace) return;
+            var cg = go.GetComponent<CanvasGroup>();
+            if (cg == null) cg = go.AddComponent<CanvasGroup>();
+            cg.alpha = 0f;
+            cockpitFaded.Add(cg);
+        }
+    }
+}
