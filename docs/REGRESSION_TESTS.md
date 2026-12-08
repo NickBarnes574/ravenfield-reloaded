@@ -516,3 +516,11 @@ Death (Hud > DeathCard on):
 - [ ] Interface > StartupDetails on: the panel is open from the start of every launch.
 - [ ] Problems panel still replaces it when there are problems; Preparing stage shows no panel or prompt.
 - [ ] BepInEx/Reloaded/Images/Splash/ exists after a launch; README mentions it. Put 2-3 PNG/JPG files there: each launch shows one at random (log "[Images] splash <- ... (random from Splash/)"). Empty folder: Images/splash.png, else the built-in art, as before.
+
+## v0.62.2 Content reload from the Mods page
+
+- [ ] Content tab / Mods page: toggle a content mod, press Reload content: the dark Reloaded screen with RELOADING CUSTOM CONTENT, real percent and files, View/M/Tab details. The game's blue dialog never shows. Log "[Startup] content reload from the Mods page" ... "[Startup] reload done".
+- [ ] When done it fades back to the same page (no Home jump); pad and keyboard work there again. Nothing underneath reacts to presses while it loads.
+- [ ] A mod with a load error during the reload: LOADED WITH N PROBLEMS, A continues back to the page.
+- [ ] Interface > ReloadedStartup off: the game's own dialog as before.
+- [ ] A second reload in the same session works the same.
