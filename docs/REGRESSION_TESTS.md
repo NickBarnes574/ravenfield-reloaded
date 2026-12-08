@@ -547,3 +547,11 @@ Death (Hud > DeathCard on):
 - [ ] Edit match settings: back to Instant Action on the MATCH tab with this match's map and the settings it started with.
 - [ ] Spec Ops: both actions work the same; mouse and keyboard work in the grid.
 - [ ] Map list matches: unchanged (Next map, Retry, Pause, End map list).
+
+## v0.62.5 Detailed tabs on the report (board AAR 8)
+
+- [ ] Report header shows LB RESULTS PERSONAL SQUAD RB (SQUAD only when you led a squad at the end). LB/RB and clicking a tab switch; footer shows LB RB Tabs, and A Select only on RESULTS.
+- [ ] PERSONAL: 3-column stat grid (kills, deaths, kills per death, longest streak, long-range kills "100 m or more", close-combat kills "3 m or less", vehicles destroyed with ground / air / naval, flags held at the end "x of y", friendly fire kills); numbers match the game. Playing as Raven: flags count Raven's flags. Spec Ops: no flags tile. Squad preview on the right.
+- [ ] SQUAD: one row per current squad member with "K · D" from the scoreboard.
+- [ ] Back on RESULTS the actions are focused again and work.
+- [ ] Map list report: switching tabs pauses the countdown; X still resumes. Summary has no tabs.

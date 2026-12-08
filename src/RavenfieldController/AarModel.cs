@@ -14,6 +14,20 @@ namespace RavenfieldController
         public string Progress = "";   // "2 / 3" from the objective text, or ""
     }
 
+    internal class AarSquadMember
+    {
+        public string Name = "";
+        public int Kills = -1, Deaths = -1;   // < 0 = the game has no scoreboard entry for them
+    }
+
+    internal enum AarTab { Results, Personal, Squad }
+
+    internal class AarStat
+    {
+        public string Value, Label, Sub;
+        public AarStat(string v, string l, string s = null) { Value = v; Label = l; Sub = s; }
+    }
+
     // Everything the report shows, copied when the match ends (the scene and its objects go away later).
     internal class MatchRecord
     {
@@ -24,6 +38,8 @@ namespace RavenfieldController
         public float Seconds = -1f;                    // match time, < 0 = unknown
         public bool HasTracker;                        // GameResultsTracker read
         public int Kills, Deaths, Streak, Vehicles;
+        public int LongRange, Close, FriendlyFire, Ground, Air, Naval;   // GameResultsTracker (AAR 8)
+        public List<AarSquadMember> Squad = new List<AarSquadMember>();  // the player's squad at the end, without the player
         public bool HasScore;                          // Battle tickets / Point Match points
         public int[] Score = { -1, -1 };
         public string ScoreUnit = "";
@@ -158,6 +174,43 @@ namespace RavenfieldController
             }
             return "⏏";
         }
+
+        // ---------- detailed tabs (AAR 8): only where the game has real data ----------
+        public static List<AarTab> Tabs(MatchRecord r)
+        {
+            var l = new List<AarTab>();
+            if (!r.HasTracker && r.Squad.Count == 0) return l;   // nothing beyond the results: no tab row
+            l.Add(AarTab.Results);
+            if (r.HasTracker) l.Add(AarTab.Personal);
+            if (r.Squad.Count > 0) l.Add(AarTab.Squad);
+            return l;
+        }
+
+        public static string TabName(AarTab t) => t == AarTab.Personal ? "PERSONAL" : t == AarTab.Squad ? "SQUAD" : "RESULTS";
+
+        public static string Ratio(int kills, int deaths) => (deaths > 0 ? (double)kills / deaths : kills).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture);
+
+        public static List<AarStat> Personal(MatchRecord r)
+        {
+            var l = new List<AarStat>();
+            if (!r.HasTracker) return l;
+            l.Add(new AarStat(r.Kills.ToString(), "Kills"));
+            l.Add(new AarStat(r.Deaths.ToString(), "Deaths"));
+            l.Add(new AarStat(Ratio(r.Kills, r.Deaths), "Kills per death"));
+            l.Add(new AarStat(r.Streak.ToString(), "Longest streak"));
+            l.Add(new AarStat(r.LongRange.ToString(), "Long-range kills", "100 m or more"));
+            l.Add(new AarStat(r.Close.ToString(), "Close-combat kills", "3 m or less"));
+            l.Add(new AarStat((r.Ground + r.Air + r.Naval).ToString(), "Vehicles destroyed", r.Ground + " ground  ·  " + r.Air + " air  ·  " + r.Naval + " naval"));
+            if (r.Flags.Count > 0)
+            {
+                int held = 0; foreach (var f in r.Flags) if (f.Value == r.PlayerTeam) held++;
+                l.Add(new AarStat(held + " of " + r.Flags.Count, "Flags held at the end"));
+            }
+            l.Add(new AarStat(r.FriendlyFire.ToString(), "Friendly fire kills"));
+            return l;
+        }
+
+        public static string SquadLine(AarSquadMember m) => m.Kills < 0 ? "" : m.Kills + " K  ·  " + Math.Max(0, m.Deaths) + " D";
 
         // "Destroy ammo crates (2/3)" style progress, as the tactical map reads it.
         public static string Progress(string text)
