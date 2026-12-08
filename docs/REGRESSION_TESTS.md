@@ -647,3 +647,13 @@ Death (Hud > DeathCard on):
 - [ ] SUMMARY under the rows: skin, weapons on (and how many from mods), vehicles on in N of 14 slots; updates after changes and after loading a team file.
 - [ ] ARMIES team cards start with the team file name ("Desert Eagles · changed ...") when the team came from a file; no file = as before.
 - [ ] 16:9, 16:10, 21:9: preview fills its box without stretching (cropped, not squashed).
+
+## v0.65.0 MODS section (board Mods 1)
+
+- [ ] CONTENT > MODS (and Home's Mods card) open the Reloaded MODS section, never the game's mod page; MAP LIBRARY switches back. The open section has the neutral marker.
+- [ ] One row per mod the game lists: icon (or empty tile), name, "Workshop / Local mod · what it adds", ON (green outline + check) / OFF (dimmed) / PROBLEM (Warning) / DOWNLOADING.
+- [ ] A (or click) turns a mod on/off; the setting survives a restart (the game's own preference). A toast says when content must reload (View > Reload content now).
+- [ ] X search (name, description); Y Sort & filter (Sort by Name / Newest / On first, Source, Adds) with X reset row, View clear all; remembered between launches. LT/RT (Q/E) ALL / ON / OFF / PROBLEMS.
+- [ ] Count line "24 mods · 21 on · 2 off · 1 problem" and what narrows it; nothing matches = panel with what to do, View clears all.
+- [ ] Details: icon, Source, Status, Contains (only what the game knows), Added, description. Problem mods explain what to try.
+- [ ] View: Turn on/off, Open Workshop page (Workshop mods), Reload content now (RELOADING screen), Clear search and filters. Right-click = View.

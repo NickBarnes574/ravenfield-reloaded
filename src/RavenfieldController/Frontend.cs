@@ -382,7 +382,7 @@ namespace RavenfieldController
             var g = sc.AddComponent<GridLayoutGroup>(); g.cellSize = new Vector2(400, 110); g.spacing = new Vector2(Tokens.Metrics.CardGap, Tokens.Metrics.CardGap); g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 2;
             Frontend.RouteCard(sc.transform, "Armies & mutators", "Teams, weapons, vehicles", null, () => Frontend.OpenHub(ArmiesScreen.Instance), TS.ItemTitle);
             Frontend.RouteCard(sc.transform, "Campaign", "Conquer a map, battle by battle", null, () => Frontend.Go(4), TS.ItemTitle);
-            Frontend.RouteCard(sc.transform, "Mods", "Turn mods on or off", null, () => Frontend.Go(6), TS.ItemTitle);
+            Frontend.RouteCard(sc.transform, "Mods", "Turn mods on or off", null, ContentTab.OpenMods, TS.ItemTitle);
             Frontend.RouteCard(sc.transform, "Reloaded settings", "Controls, aiming, vehicles", null, Plugin.OpenModSettings, TS.ItemTitle);
             // Shortcut cells share the column width.
             g.cellSize = new Vector2(Mathf.Max(200f, (Tokens.ReferenceWidth - 2 * Tokens.Metrics.PageInset - 1040f - Tokens.Metrics.ColumnGap - Tokens.Metrics.CardGap) / 2f), 110);
@@ -524,8 +524,19 @@ namespace RavenfieldController
         MapGrid grid;
         MapDetails details;
         RectTransform chips;
-        GameObject libraryItem;
+        GameObject libraryItem, modsItem, libRoot, detailsRoot;
         bool ltWas, rtWas;
+        // v0.65.0 (board Mods 1): MODS is a section of CONTENT (0 = map library, 1 = mods).
+        ModsView modsView;
+        int section, pendingSection = -1;
+        readonly List<GameObject> sectionItems = new List<GameObject>();
+
+        public static void OpenMods()
+        {
+            var c = Instance;
+            c.pendingSection = 1;
+            Kit.Swap(Kit.Top as KitScreen ?? HomeTab.Instance, c);
+        }
 
         public static void BrowseMaps(string category)
         {
@@ -541,8 +552,9 @@ namespace RavenfieldController
             var nav = Kit.Child("Sections", Body);
             Kit.Fill(nav, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(250, 0));
             var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = Tokens.Metrics.CardGap; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
-            libraryItem = Section(nav.transform, "MAP LIBRARY", true, () => { var f = grid.Find(grid.Cards.Values.FirstOrDefault()); if (f != null) MenuNav.RequestFocus(f); });
-            Section(nav.transform, "MODS", false, () => Frontend.Go(6));
+            libraryItem = Section(nav.transform, "MAP LIBRARY", true, () => { if (section != 0) ShowSection(0); var f = grid.Find(grid.Cards.Values.FirstOrDefault()); if (f != null) MenuNav.RequestFocus(f); });
+            modsItem = Section(nav.transform, "MODS", false, () => { if (section != 1) ShowSection(1); else if (modsView.FirstRow() == null) MenuNav.RequestFocus(modsItem); });
+            sectionItems.Add(libraryItem); sectionItems.Add(modsItem);
             Section(nav.transform, "SAVED CONFIGS", false, () => { ArmiesScreen.OpenPresetsOnShow = true; Frontend.OpenHub(ArmiesScreen.Instance); });
             Section(nav.transform, "MAP LISTS", false, () => Frontend.OpenHub(MapListsScreen.Instance));
             Section(nav.transform, "MAP EDITOR", false, Frontend.MapEditor);
@@ -550,6 +562,7 @@ namespace RavenfieldController
 
             // Library: category chips, grid, details with actions.
             var lib = Kit.Child("Library", Body);
+            libRoot = lib;
             Kit.Fill(lib, new Vector2(0, 0), new Vector2(1, 1), new Vector2(250 + Tokens.Metrics.ColumnGap, 0), new Vector2(-(440 + Tokens.Metrics.ColumnGap), 0));
             var cr = Kit.Child("Chips", lib.transform);
             Kit.Fill(cr, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -52), Vector2.zero);
@@ -560,6 +573,7 @@ namespace RavenfieldController
             grid.Changed = Repopulate;
 
             var right = Kit.Child("Details", Body);
+            detailsRoot = right;
             Kit.Fill(right, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
             details = new MapDetails(right, 240, 236);
             var acts = Kit.Child("Actions", right.transform);
@@ -568,6 +582,25 @@ namespace RavenfieldController
             Kit.Button(acts.transform, "PLAY NOW", Kit.Style.Primary, () => { if (details.Shown != null) PlayNow(details.Shown); }, 200);
             Kit.Button(acts.transform, "SET UP MATCH", Kit.Style.Secondary, () => { if (details.Shown != null) SetUp(details.Shown); }, 200);
             Kit.Button(acts.transform, "ADD TO MAP LIST", Kit.Style.Secondary, () => { if (details.Shown != null) AddToList(details.Shown); }, 200);
+            modsView = new ModsView(this, Body, 250 + Tokens.Metrics.ColumnGap, 440, Tokens.Metrics.ColumnGap);
+        }
+
+        // Switch the middle and right columns between the map library and MODS; the open section gets the marker.
+        void ShowSection(int s)
+        {
+            section = s;
+            libRoot.SetActive(s == 0); detailsRoot.SetActive(s == 0);
+            modsView.SetActive(s == 1);
+            for (int i = 0; i < sectionItems.Count; i++) StyleSection(sectionItems[i], i == s);
+            if (s == 1) modsView.Load(true);
+            else { MapGrid.Search = ""; grid.Load(); Repopulate(); }
+        }
+
+        static void StyleSection(GameObject go, bool current)
+        {
+            go.GetComponent<Image>().color = current ? Theme.InteractiveSelected : Theme.Clear;
+            var bar = go.transform.Find("Bar"); if (bar != null) bar.gameObject.SetActive(current);
+            var t = go.GetComponentInChildren<Text>(); if (t != null) t.color = current ? Theme.Text : Theme.TextSecondary;
         }
 
         static GameObject Section(Transform parent, string label, bool current, Action click)
@@ -575,19 +608,18 @@ namespace RavenfieldController
             var go = Kit.Child("RF Section " + label, parent);
             go.AddComponent<LayoutElement>().preferredHeight = 62;
             Kit.MakeCard(go, current ? Theme.InteractiveSelected : Theme.Clear).onClick.AddListener(() => click());
-            if (current)
-            {
-                var bar = Kit.Child("Bar", go.transform);
-                Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
-                Kit.Img(bar, Theme.TextSecondary, false);   // the open section: neutral marker (focus is the Accent ring)
-            }
+            var bar = Kit.Child("Bar", go.transform);
+            Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
+            Kit.Img(bar, Theme.TextSecondary, false);   // the open section: neutral marker (focus is the Accent ring)
+            bar.SetActive(current);
             Kit.Label(go.transform, label, TS.Body, FontStyle.Bold, current ? Theme.Text : Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-10, 0));
             return go;
         }
 
         protected override void Shown()
         {
-            if (pendingCat >= 0) { grid.Cat = pendingCat; pendingCat = -1; }
+            if (pendingSection >= 0 || pendingCat >= 0) { int ps = pendingSection >= 0 ? pendingSection : 0; pendingSection = -1; if (pendingCat >= 0) { grid.Cat = pendingCat; pendingCat = -1; } ShowSection(ps); if (ps == 1) return; }
+            else if (section == 1) { ShowSection(1); return; }
             MapGrid.Search = "";   // the search starts empty each time; sort and filters are kept (Nick, 8 Dec)
             grid.Load();
             Repopulate();
@@ -644,6 +676,7 @@ namespace RavenfieldController
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
+            if (section == 1) return modsView.OnInput(pad, focus, ref ltWas, ref rtWas);
             bool lt = pad.LTHeld, rt = pad.RTHeld;
             if (lt && !ltWas) { grid.CycleCat(-1); Repopulate(); }
             if (rt && !rtWas) { grid.CycleCat(1); Repopulate(); }
@@ -672,6 +705,7 @@ namespace RavenfieldController
 
         public override void Tick()
         {
+            if (section == 1) { modsView.Tick(); return; }
             grid.TickImages();
             if (refocus && Kit.Top == this) { refocus = false; var f = grid.Cards.Keys.FirstOrDefault(); MenuNav.RequestFocus(f ?? libraryItem); }
             if (Kit.Top == this && Input.GetKeyDown(KeyCode.Q)) { grid.CycleCat(-1); Repopulate(); }
@@ -682,7 +716,8 @@ namespace RavenfieldController
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            if (grid != null && grid.At(focus) != null)
+            if (section == 1 && modsView != null) { modsView.Prompts(p, focus); p.Add(new KeyValuePair<string, string>("LB RB", "Tabs")); }
+            else if (grid != null && grid.At(focus) != null)
             {
                 p.Add(new KeyValuePair<string, string>("A", "Play now"));
                 p.Add(new KeyValuePair<string, string>("X", "Search"));
