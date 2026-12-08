@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.58.1";
+        public const string Version = "0.58.2";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -546,6 +546,10 @@ namespace RavenfieldController
         // the pause menu, OBJECTIVES), tap = map, toggled. Elsewhere the MapButton setting (hold or toggle) as before.
         float viewHeldFor = -1f;
         bool mapOut;
+        // The game's own big map, from the LB squad wheel (Nick 2026-12-08, v0.58.2: View is the tactical map).
+        bool wheelMap;
+        public bool GameMapOpen => wheelMap;
+        public void ToggleGameMap() { wheelMap = !wheelMap; }
         const float ViewHold = 0.35f;   // same hold time as D-pad up (loadout)
 
         void UpdateView(float dt)
@@ -556,7 +560,15 @@ namespace RavenfieldController
             if (!Objectives.Active)
             {
                 viewHeldFor = -1f; Objectives.PanelHeld = false;
-                if (tactical) { mapLatched = false; mapOut = false; if (Pad.Pressed(Btn.Back)) Tactical.Request(); return; }
+                if (tactical)
+                {
+                    mapLatched = false;
+                    // View closes the wheel-opened map first; otherwise it opens the tactical map.
+                    if (Pad.Pressed(Btn.Back)) { if (wheelMap) wheelMap = false; else Tactical.Request(); }
+                    mapOut = wheelMap;
+                    return;
+                }
+                wheelMap = false;
                 mapOut = Latch(mapMode.Value, Btn.Back, ref mapLatched);
                 return;
             }
@@ -566,12 +578,12 @@ namespace RavenfieldController
                 if (Pad.Held(Btn.Back)) { viewHeldFor += dt; if (viewHeldFor > ViewHold) Objectives.PanelHeld = true; }
                 else
                 {
-                    if (!Objectives.PanelHeld) { if (tactical) Tactical.Request(); else mapLatched = !mapLatched; }
+                    if (!Objectives.PanelHeld) { if (tactical) { if (wheelMap) wheelMap = false; else Tactical.Request(); } else mapLatched = !mapLatched; }
                     Objectives.PanelHeld = false; viewHeldFor = -1f;
                 }
             }
-            if (tactical) mapLatched = false;
-            mapOut = mapLatched;
+            if (tactical) { mapLatched = false; mapOut = wheelMap; }
+            else { wheelMap = false; mapOut = mapLatched; }
         }
 
         bool Latch(PressMode mode, Btn b, ref bool latched)

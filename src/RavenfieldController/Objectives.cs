@@ -36,7 +36,7 @@ namespace RavenfieldController
             panelMode = c.Bind("Hud", "MissionPanel", ObjPanelMode.Dynamic, "Spec Ops objective panel. Hidden: only while View / Tab is held. Minimal: the tracked objective in one line. Expanded: the whole list. Dynamic: one line, the whole list for 5 seconds after a change.");
             notes = c.Bind("Hud", "MissionNotifications", true, "Spec Ops: show a notification when an objective is completed, failed or added.");
             autoTrack = c.Bind("Hud", "MissionAutoTrack", true, "Spec Ops: when the tracked objective is done, track the nearest one left.");
-            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small grey diamond on the other objectives left, named when near your crosshair. Off: none.");
+            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small off-white outline diamond on the other objectives left, named when near your crosshair. Off: none.");
             marker.SettingChanged += PartChanged;
             preset.SettingChanged += PresetChanged;
             panelMode.SettingChanged += PartChanged; notes.SettingChanged += PartChanged; autoTrack.SettingChanged += PartChanged;
@@ -321,9 +321,11 @@ namespace RavenfieldController
         }
 
         // ---------- untracked objectives (v0.57, wireframe Markers 2) ----------
-        // A small TextSecondary outline diamond on every other pending objective with a world target, on screen only
+        // A small TextPrimary outline diamond on every other pending objective with a world target, on screen only
         // (no chevrons: only the tracked one points the way). The name and distance show while it is near the crosshair.
-        const float SmallMarker = 16f;
+        // v0.58.2 (Nick: the 16 px grey diamond was nearly invisible on rock): 22 px off-white outline on a dark backing.
+        const float SmallMarker = 22f;
+        static Sprite smallBack;
         class Small { public GameObject Go; public Text Label; }
         static readonly List<Small> smalls = new List<Small>();
 
@@ -369,7 +371,14 @@ namespace RavenfieldController
             go.transform.SetSiblingIndex(worldMarker.transform.GetSiblingIndex());   // under the tracked marker
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(SmallMarker, SmallMarker);
-            var img = go.AddComponent<Image>(); img.sprite = outline; img.color = Theme.TextSecondary; img.raycastTarget = false;
+            if (smallBack == null) smallBack = Kit.Sprite(MakeDiamond(true));
+            var back = Kit.Child("Backing", go.transform);
+            var brt = (RectTransform)back.transform;
+            brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = new Vector2(-4, -4); brt.offsetMax = new Vector2(4, 4);
+            var bimg = back.AddComponent<Image>(); bimg.sprite = smallBack; bimg.color = Theme.Shadow(0.55f); bimg.raycastTarget = false;
+            var fg = Kit.Child("Diamond", go.transform);
+            var frt = (RectTransform)fg.transform; frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one; frt.offsetMin = frt.offsetMax = Vector2.zero;
+            var img = fg.AddComponent<Image>(); img.sprite = outline; img.color = Theme.TextPrimary; img.raycastTarget = false;
             var label = Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-160, -24), new Vector2(160, -2));
             var sh = label.gameObject.AddComponent<Shadow>(); sh.effectColor = Theme.Shadow(0.8f); sh.effectDistance = new Vector2(1, -1);
             go.SetActive(false);

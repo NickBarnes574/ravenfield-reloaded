@@ -180,6 +180,7 @@ namespace RavenfieldController
         public override void OnShown()
         {
             specOps = Objectives.Active;
+            if (Plugin.Instance.GameMapOpen) Plugin.Instance.ToggleGameMap();   // one map at a time
             tab = specOps ? TacTab.Objectives : TacTab.Squad;
             ctx = TacContext.List; snapped = -1; lbHeld = -1f; wheel.Close(); mouseWheel = false;
             zoom = 1f; cx = cy = 0.5f;

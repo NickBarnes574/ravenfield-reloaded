@@ -116,7 +116,13 @@ namespace RavenfieldController
                 items.Add(new WheelItem("Get out", () => ctrl.SquadOrderExitVehicle(v), "Squad leaves its vehicle") { Sub = VehicleName(v), Enabled = hasSquad });
             }
 
-            items.Add(new WheelItem("Squad map", () => StrategyUi.Show(), "Open the strategy map") { Sub = "strategy view" });
+            // Nick 2026-12-08 (v0.58.2): View opens the tactical map, so the game's own big map lives here.
+            if (Tactical.Enabled)
+            {
+                bool open = Plugin.Instance.GameMapOpen;
+                items.Add(new WheelItem(open ? "Close map" : "Map", () => Plugin.Instance.ToggleGameMap(), "The game's own map") { Sub = open ? "or press View" : "full map" });
+            }
+            items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), "Open the strategy map") { Sub = Tactical.Enabled ? "or press View" : "strategy view" });
             wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
         }
 

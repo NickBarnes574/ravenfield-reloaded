@@ -370,3 +370,9 @@ New releases add their own section here.
 - [ ] Keyboard: M closes the open tactical map. Settings > Controls > Tactical map off: View is the stock map button again (Map Button hold/toggle).
 - [ ] Deploy screen: View still opens loadout presets (not the map).
 
+## v0.58.2 Game map on the wheel, clearer objective diamonds
+
+- [ ] Hold LB: squad wheel has "Map" (opens the game's own big map) and "Tactical map". With the big map open the item reads "Close map"; View also closes it (and does not open the tactical map on that press). Opening the tactical map closes the big map.
+- [ ] Settings > Controls > Tactical map off: no "Map" item, "Squad map" as before, View = map button.
+- [ ] Spec Ops: untracked pending objectives = larger off-white outline diamond on a dark backing, easy to see against bright rock and sky.
+
