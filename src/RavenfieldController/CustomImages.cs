@@ -1,0 +1,69 @@
+// Loads the user's own artwork from BepInEx/Reloaded/Images (see CustomArt). Reloads a file when it changes.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    internal static class CustomImages
+    {
+        class Entry { public string Path; public DateTime Stamp; public Texture2D Tex; public Sprite Sprite; }
+        static readonly Dictionary<ArtSlot, Entry> cache = new Dictionary<ArtSlot, Entry>();
+
+        public static string Folder => Path.Combine(Reloaded.Folder, "Images");
+
+        public static void EnsureFolder()
+        {
+            try
+            {
+                Directory.CreateDirectory(Folder);
+                string readme = Path.Combine(Folder, "README.txt");
+                if (!File.Exists(readme)) File.WriteAllText(readme, CustomArt.Readme);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Could not create " + Folder + ": " + e.Message); }
+        }
+
+        public static Texture2D Texture(ArtSlot s)
+        {
+            var e = Get(s);
+            return e != null ? e.Tex : null;
+        }
+
+        public static Sprite Sprite(ArtSlot s)
+        {
+            var e = Get(s);
+            if (e == null) return null;
+            if (e.Sprite == null) e.Sprite = UnityEngine.Sprite.Create(e.Tex, new Rect(0, 0, e.Tex.width, e.Tex.height), new Vector2(0.5f, 0.5f));
+            return e.Sprite;
+        }
+
+        static Entry Get(ArtSlot s)
+        {
+            string path = null;
+            foreach (var p in CustomArt.Candidates(Reloaded.Folder, s))
+                if (File.Exists(p)) { path = p; break; }
+            Entry old;
+            cache.TryGetValue(s, out old);
+            if (path == null) { Drop(s, old); return null; }
+            DateTime stamp;
+            try { stamp = File.GetLastWriteTimeUtc(path); } catch { return old; }
+            if (old != null && old.Path == path && old.Stamp == stamp) return old;
+            Drop(s, old);
+            Texture2D t = null;
+            try { t = Glyphs.FromBytes(File.ReadAllBytes(path)); } catch (Exception ex) { Plugin.Log.LogWarning("[Images] " + path + ": " + ex.Message); }
+            if (t == null) { Plugin.Log.LogWarning("[Images] could not read " + path + " (PNG or JPG only)"); return null; }
+            var e = new Entry { Path = path, Stamp = stamp, Tex = t };
+            cache[s] = e;
+            Plugin.Log.LogInfo("[Images] " + CustomArt.BaseName(s) + " <- " + path + " (" + t.width + "x" + t.height + ")");
+            return e;
+        }
+
+        static void Drop(ArtSlot s, Entry e)
+        {
+            if (e == null) return;
+            cache.Remove(s);
+            // Cards still showing the old sprite keep their reference until rebuilt, so only the cache is cleared.
+        }
+    }
+}

@@ -179,3 +179,12 @@ New releases add their own section here.
 - [ ] Content: open section has a neutral bar (no orange); 24 px between sections, grid and details; the library grid fills its column (no dead gap).
 - [ ] Wordmark "RAVENFIELD RELOADED" with RELOADED in Accent; version note bottom right.
 - [ ] Controller, mouse and keyboard as before; no flash of the stock menu.
+
+## v0.52.1 custom artwork
+
+- [ ] First start creates `BepInEx/Reloaded/Images/README.txt`.
+- [ ] `Images/splash.png` (or .jpg) replaces the startup splash; without it the built-in splash shows.
+- [ ] The old `BepInEx/Reloaded/splash.png` still works when `Images/splash.*` is absent.
+- [ ] `instant-action.png`, `map-lists.png`, `campaign.png` replace the PLAY tab card pictures; deleting a file brings the default back.
+- [ ] Replacing a file while the game runs shows the new picture the next time the PLAY tab opens.
+- [ ] An unreadable file logs `[Images] could not read` and the default stays.
