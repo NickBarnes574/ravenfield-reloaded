@@ -2,7 +2,7 @@
 // the deploy screen, opened with View (keyboard M) or the PRESETS button in the loadout caption.
 // Left: filter tabs (LB/RB: All, Compatible, This army), "+ Save current loadout", the presets. Right: the
 // highlighted preset slot by slot, each slot with its state as an icon and a word (never color alone).
-// A / Start applies (a confirm lists unavailable slots first; they keep the current item), Y edit,
+// A / Start applies (a confirm lists unavailable slots first; they keep the current item), Y edit (PresetEditor),
 // X delete, View more (rename, duplicate, association, army default). The logic is Presets (pure,
 // tested); this file reads the game (weapons, team rules, the current loadout) and draws it.
 // Files: BepInEx/Reloaded/Loadouts/<id>.txt, plus _memory.txt (army defaults, last used per army).
@@ -484,7 +484,7 @@ namespace RavenfieldController
         }
 
         // Icon + word, never color alone.
-        static void SetState(Text t, PresetSlotState s)
+        internal static void SetState(Text t, PresetSlotState s)
         {
             switch (s)
             {
@@ -545,15 +545,8 @@ namespace RavenfieldController
             }, Presets.MaxName);
         }
 
-        // Edit (Y). Changing single slots with the equipment browser follows in v0.50.1.
-        void Edit(LoadoutPreset p)
-        {
-            ActionMenu.Show("Edit \"" + p.Name + "\"", new List<KeyValuePair<string, Action>>
-            {
-                new KeyValuePair<string, Action>("Replace with current loadout", () => { PresetStore.ReplaceWithCurrent(p); Rebuild(p); Toast.Show("PRESET UPDATED"); }),
-                new KeyValuePair<string, Action>("Rename", () => Rename(p)),
-            });
-        }
+        // Edit (Y): slot by slot with the equipment browser (PresetEditor); saving returns here.
+        void Edit(LoadoutPreset p) => PresetEditor.Edit(p, saved => Rebuild(saved));
 
         void Rename(LoadoutPreset p)
         {

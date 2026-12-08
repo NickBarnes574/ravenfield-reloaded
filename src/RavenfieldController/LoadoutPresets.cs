@@ -237,6 +237,26 @@ namespace RavenfieldController
             return lines;
         }
 
+        // ---------- editing ----------
+        // Puts an item (null = NOTHING) in a preset slot. Large gear in gear 4 takes gear 5 too, like the game.
+        public static void SetSlot(LoadoutPreset p, int slot, PresetItem it, bool large)
+        {
+            p.Stored[slot] = true;
+            p.Items[slot] = it != null ? it.Clone() : null;
+            if (slot == Gear2 && large) { p.Stored[Gear3] = true; p.Items[Gear3] = null; }
+        }
+
+        // Which weapons the editor offers for a slot. Gear 5 can't be picked next to large gear in gear 4.
+        public static bool EditorAccepts(int slot, PresetWeapon w, bool gear2Large)
+        {
+            if (slot == Gear3 && gear2Large) return false;
+            if (slot == Gear3) return w.Kind == SlotKind.Gear;
+            return Fits(slot, w);
+        }
+
+        public static bool SameContent(LoadoutPreset a, LoadoutPreset b) =>
+            a != null && b != null && string.Join("\n", Lines(a).ToArray()) == string.Join("\n", Lines(b).ToArray());
+
         // ---------- names and ids ----------
         public static string CleanName(string n)
         {
