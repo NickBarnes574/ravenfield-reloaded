@@ -1,6 +1,6 @@
 # Master improvement backlog
 
-The backlog holds 107 items: 12 Complete, 38 Partial, 54 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
+The backlog holds 107 items: 12 Complete, 41 Partial, 51 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
 
 Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmaps/03a_DESIGN_SYSTEM.md](roadmaps/03a_DESIGN_SYSTEM.md)).
 
@@ -62,10 +62,10 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | H09 | Interactive HUD customization preview | Proposal | Partial | v0.55 | v0.55.1 schematic live preview in Settings |
 | H10 | UI scale and safe areas for HUD and menus | Proposal | Partial | v0.55 | v0.55.0 HUD scale + safe area; v0.55.1 menu scale (Kit screens) |
 | H11 | Keyboard keys for grenade and binoculars in Settings | Overview | Not started | v0.55 | Config file only today |
-| H12 | Ground vehicle HUD | Proposal | Partial | v0.56 | Health and ammo drawn by Reticles today |
-| H13 | Aircraft HUD: heading, speed, altitude, throttle | Proposal | Not started | v0.56 |  |
-| H14 | Boat HUD | Proposal | Not started | v0.56 |  |
-| H15 | Generic HUD fallback for modded vehicles | Proposal | Not started | v0.56 |  |
+| H12 | Ground vehicle HUD | Proposal | Partial | v0.56 | v0.56.0 built (untested): vehicle panel, mounted weapon, chips |
+| H13 | Aircraft HUD: heading, speed, altitude, throttle | Proposal | Partial | v0.56 | v0.56.0 built (untested): speed, altitude, climb/heading, gear, airbrake, auto-hover; throttle not stored by the game (input only) |
+| H14 | Boat HUD | Proposal | Partial | v0.56 | v0.56.0 built (untested): ground layout + speed |
+| H15 | Generic HUD fallback for modded vehicles | Proposal | Partial | v0.56 | v0.56.0 built (untested): VEHICLE panel + mounted weapon |
 | H16 | Throttle readout for modded vehicles | Proposal | Infeasible | None | The game has no common source for it |
 | H17 | Plane attitude ladder | Plan | Not started | Backlog |  |
 | T01 | Radial wheels as one family with Reloaded styling | Proposal | Not started | v0.57 |  |

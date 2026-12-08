@@ -218,7 +218,7 @@ namespace RavenfieldController
         // Vehicle health bar and ammo count beside the gun reticle.
         public static void DrawStatus(Vector2 c, float scale, Vehicle v, Weapon w)
         {
-            if (status == null || !status.Value || v == null) return;
+            if (status == null || !status.Value || v == null || Hud.VehicleHudShown) return;   // v0.56: the vehicle HUD shows both
             Styles(scale);
             float px = BaseSize * size.Value * scale;
             var tint = Tint();

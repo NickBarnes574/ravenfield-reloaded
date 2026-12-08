@@ -9,6 +9,9 @@ namespace RavenfieldController
         public bool InMatch;                // a match is running and the player's HUD is on (alive or dead)
         public bool Alive;                  // alive and the game's HUD allowed (on foot or seated)
         public bool OnFoot;                 // alive, not seated, HUD allowed by the game
+        public bool Seated;                 // alive in a vehicle seat, HUD allowed by the game (v0.56)
+        public bool SeatWeapon;             // seated with a weapon to show (mounted, or your own as a passenger)
+        public readonly VehicleFacts Veh = new VehicleFacts();
         public float Health, MaxHealth = 100f;
         public string Weapon = "";
         public int Mag, MagSize, Spare;     // ammo < 0 = infinite (the game's convention)
