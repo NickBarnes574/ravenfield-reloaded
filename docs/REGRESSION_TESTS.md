@@ -671,3 +671,12 @@ Death (Hud > DeathCard on):
 - [ ] After untracking, completing objectives or new ones appearing doesn't pick a current one for you; picking one again brings back auto-next on completion.
 - [ ] Tactical map Objectives tab and deploy briefing: same toggle on A / click, legend says Untracked / Current.
 - [ ] Mouse: clicking rows does the same as A.
+
+## v0.65.3 Mods: changes waiting for a content reload (board Mods 2)
+
+- [ ] Content > Mods: turning a mod with weapons/vehicles/skins/mutators on or off shows the bar "1 change needs a content reload" (Warning stripe) and "• changed" on its row; details Status says it loads / stays loaded until content reloads.
+- [ ] Turning the same mod back removes the change; with none left the bar disappears.
+- [ ] Maps-only mods never show the bar.
+- [ ] Menu (or the RELOAD CONTENT button, mouse too) runs the RELOADING screen; afterwards the bar is gone and the counts are fresh.
+- [ ] With changes waiting, leaving MODS (B, LB/RB, tab click, MAP LIBRARY section) asks once: Reload now / Later. Later keeps the bar; returning and leaving again doesn't ask again until a new change.
+- [ ] Play now from the library with changes waiting: no ask during the match start.

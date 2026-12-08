@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.65.2";
+        public const string Version = "0.65.3";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -235,7 +235,7 @@ namespace RavenfieldController
                 ComponentGallery.Tick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
-                if (!Startup.BlocksInput) Kit.Tick();   // a Mods-page content reload covers the screen (v0.62.2)
+                if (!Startup.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 try { Hud.Tick(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
                 try { Loading.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }

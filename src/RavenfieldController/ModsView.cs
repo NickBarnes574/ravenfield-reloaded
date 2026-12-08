@@ -30,6 +30,14 @@ namespace RavenfieldController
         int chip;
         bool refocus;
         ModRow shownDetail;
+        GameObject main, bar;
+        Text barTitle;
+
+        // v0.65.3 (board Mods 2): mods turned on/off since content last loaded. Static: kept between visits.
+        public static readonly ModChanges Changes = new ModChanges();
+        static int epoch, seenEpoch;
+        const float BarH = 76f;   // two text lines + the button (no bar-height token)
+        public static void ContentReloaded() { Changes.Clear(); epoch++; }
 
         static ConfigEntry<string> saved;
         static ModFilter filter;
@@ -41,20 +49,23 @@ namespace RavenfieldController
             this.owner = owner;
             Root = Kit.Child("Mods", body);
             Kit.Fill(Root, new Vector2(0, 0), new Vector2(1, 1), new Vector2(left, 0), new Vector2(-(detailsW + gap), 0));
-            var bar = Kit.Child("Toolbar", Root.transform);
+            BuildBar();
+            main = Kit.Child("Main", Root.transform);
+            Kit.Fill(main, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var bar = Kit.Child("Toolbar", main.transform);
             Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48), Vector2.zero);
             var hl = bar.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true; hl.childAlignment = TextAnchor.MiddleLeft;
             searchLabel = MapGrid.ToolControl((RectTransform)bar.transform, "RF Mod Search", "X", 320, OpenSearch);
             filterLabel = MapGrid.ToolControl((RectTransform)bar.transform, "RF Mod Filters", "Y", 400, OpenFilters);
-            var cr = Kit.Child("Chips", Root.transform);
+            var cr = Kit.Child("Chips", main.transform);
             Kit.Fill(cr, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -100), new Vector2(0, -58));
             var chl = cr.AddComponent<HorizontalLayoutGroup>(); chl.spacing = 4; chl.childControlWidth = true; chl.childControlHeight = true; chl.childForceExpandWidth = false; chl.childForceExpandHeight = true; chl.childAlignment = TextAnchor.MiddleLeft;
             chipRow = (RectTransform)cr.transform;
-            countLine = Kit.Label(Root.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -136), new Vector2(0, -106));
+            countLine = Kit.Label(main.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -136), new Vector2(0, -106));
             countLine.supportRichText = true;
-            list = new KitList(Root.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
+            list = new KitList(main.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
             Kit.Fill(list.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -144));
-            empty = Kit.Child("Empty", Root.transform);
+            empty = Kit.Child("Empty", main.transform);
             Kit.Fill(empty, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -304), new Vector2(0, -150));
             Kit.Img(empty, Theme.Surface, true);
             emptyTitle = Kit.Label(empty.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(24, 0), new Vector2(-24, -12));
@@ -82,6 +93,36 @@ namespace RavenfieldController
             SetActive(false);
         }
 
+        // "N changes need a content reload" over the list: Warning stripe (spec: Warning = needs attention),
+        // RELOAD CONTENT primary button (Menu does the same).
+        void BuildBar()
+        {
+            bar = Kit.Child("Reload Bar", Root.transform);
+            Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -BarH), Vector2.zero);
+            Kit.Img(bar, Theme.Surface, true);
+            var stripe = Kit.Child("Stripe", bar.transform);
+            Kit.Fill(stripe, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(4, 0));
+            Kit.Img(stripe, Theme.Warning, false);
+            barTitle = Kit.Label(bar.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(20, 0), new Vector2(-280, -8));
+            var hint = Kit.Label(bar.transform, ModChanges.BarHint, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(20, 8), new Vector2(-280, -2));
+            hint.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var bh = Kit.Child("Button", bar.transform);
+            Kit.Fill(bh, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-264, -24), new Vector2(-14, 24));
+            var b = Kit.Button(bh.transform, "RELOAD CONTENT", Kit.Style.Primary, ReloadContent, 240);
+            b.gameObject.name = "RF Mods Reload";
+            Kit.Fill(b.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            bar.SetActive(false);
+        }
+
+        void UpdateBar()
+        {
+            int n = Changes.Count;
+            bool on = n > 0;
+            if (bar.activeSelf != on) bar.SetActive(on);
+            barTitle.text = ModChanges.BarTitle(n);
+            ((RectTransform)main.transform).offsetMax = new Vector2(0, on ? -(BarH + Tokens.Metrics.CardGap) : 0);
+        }
+
         public void SetActive(bool on) { Root.SetActive(on); Details.SetActive(on); }
         public bool Active => Root.activeSelf;
 
@@ -89,7 +130,7 @@ namespace RavenfieldController
         public void Load(bool resetSearch)
         {
             if (resetSearch) search = "";
-            all.Clear(); mods.Clear(); shownDetail = null;
+            all.Clear(); mods.Clear(); shownDetail = null; seenEpoch = epoch;
             var mm = ModManager.instance;
             if (mm == null || mm.mods == null) { Rebuild(true); return; }
             // What each loaded mod adds, counted from the game's own content lists.
@@ -109,6 +150,7 @@ namespace RavenfieldController
                 try
                 {
                     r.Workshop = m.IsWorkshopItem();
+                    r.Key = r.Workshop ? "W" + WorkshopId(m) : "S" + m.title;   // as the game's EnableWMod_ / EnableSMod_ keys
                     r.On = m.enabled;
                     r.Error = m.contentError;
                     r.Downloading = m.IsDownloadingContent();
@@ -127,6 +169,7 @@ namespace RavenfieldController
 
         void Rebuild(bool focusFirst)
         {
+            UpdateBar();
             var keep = Focused();
             shown = ModFind.Apply(all, search, chip, Filter);
             list.SetCount(shown.Count);
@@ -182,7 +225,9 @@ namespace RavenfieldController
             var name = go.transform.Find("Name").GetComponent<Text>();
             name.text = r.Name;
             name.color = r.On || r.Error ? Theme.TextPrimary : Theme.TextSecondary;
-            go.transform.Find("Sub").GetComponent<Text>().text = ModFind.Line(r);
+            var sub = go.transform.Find("Sub").GetComponent<Text>();
+            sub.supportRichText = true;
+            sub.text = ModFind.Line(r) + (Changes.Has(r.Key) ? "   " + Theme.Rich(Tokens.Colors.Warning) + ModChanges.RowTag + "</color>" : "");
             var raw = go.transform.Find("Icon/Image").GetComponent<RawImage>();
             Texture2D tex = null; try { tex = m != null ? m.iconTexture : null; } catch { }
             raw.texture = tex; raw.color = tex == null ? Theme.White(0f) : (r.On ? Theme.White() : Theme.White(0.45f));
@@ -200,11 +245,14 @@ namespace RavenfieldController
             if (!mods.TryGetValue(r, out var m) || r.Downloading) return;
             try { m.ToggleEnabled(); } catch (Exception e) { Plugin.Log.LogWarning("Toggle mod: " + e.Message); Toast.Show("Couldn't change " + r.Name); return; }
             r.On = m.enabled;
+            // Game content (weapons, vehicles, skins, mutators) only changes when content reloads: the bar says so.
+            // Mods that aren't loaded yet but have game content also count (r.GameContent comes from their files).
+            Changes.Toggle(r.Key, r.GameContent || r.Loaded);
+            UpdateBar();
             list.Refresh();
             shownDetail = null;
             countLine.text = ModFind.CountLine(shown.Count, all, ModFind.ActiveLine(search, chip, Filter));
-            // Game content (weapons, vehicles, skins, mutators) only changes when content reloads (View).
-            Toast.Show(r.Name + (r.On ? " on" : " off") + (r.GameContent ? "  ·  View: reload content to apply" : ""));
+            Toast.Show(r.Name + (r.On ? " on" : " off"));
         }
 
         void More(ModRow r)
@@ -239,7 +287,7 @@ namespace RavenfieldController
         }
 
         // The game's ModPage.ReloadModContentButtonPressed path; Startup shows the RELOADING screen (v0.62.2).
-        static void ReloadContent()
+        public static void ReloadContent()
         {
             try { ModManager.instance.ReloadModContent(); } catch (Exception e) { Plugin.Log.LogWarning("Reload content: " + e.Message); Toast.Show("Couldn't reload content"); }
         }
@@ -289,7 +337,7 @@ namespace RavenfieldController
             string sec = Theme.Rich(Tokens.Colors.TextSecondary);
             string c = ModFind.Contents(r);
             dRows.text = sec + "Source</color>   " + (r.Workshop ? "Steam Workshop" : "Local mod") + "\n"
-                + sec + "Status</color>   " + ModFind.Status(r) + "\n"
+                + sec + "Status</color>   " + ModChanges.Status(r, Changes.Has(r.Key)) + "\n"
                 + sec + "Contains</color>   " + (c.Length > 0 ? c : r.GameContent ? "Shown after it's loaded" : "Nothing the game lists")
                 + (r.Added.HasValue ? "\n" + sec + "Added</color>   " + ModFind.Date(r.Added.Value) : "");
             dDesc.text = r.Error ? "The game couldn't load this mod's content. It may need a newer game version, or its files may be damaged. Unsubscribing and subscribing again on the Workshop re-downloads it.\n\n" + r.Desc : r.Desc;
@@ -316,6 +364,7 @@ namespace RavenfieldController
 
         public void Tick()
         {
+            if (seenEpoch != epoch && !Startup.Showing) { Load(false); return; }   // content reloaded: fresh counts, bar gone
             if (Kit.Top == owner && !UiInput.Typing && Input.GetKeyDown(KeyCode.Q)) SetChip(chip - 1);
             else if (Kit.Top == owner && !UiInput.Typing && Input.GetKeyDown(KeyCode.E)) SetChip(chip + 1);
             if (refocus && Kit.Top == owner) { refocus = false; if (shown.Count > 0) list.Focus(0); }
@@ -333,6 +382,34 @@ namespace RavenfieldController
             p.Add(new KeyValuePair<string, string>("LT RT", "Show"));
             if (r != null) p.Add(new KeyValuePair<string, string>("View", "More"));
             else if (shown.Count == 0 && all.Count > 0) p.Add(new KeyValuePair<string, string>("View", "Clear all"));
+            if (Changes.Count > 0) p.Add(new KeyValuePair<string, string>("Start", "Reload content"));
+        }
+
+        // Leaving MODS with changes waiting asks once (board Mods 2): Reload now / Later. then runs after either.
+        public static bool AskReload(Action then)
+        {
+            if (!Changes.ShouldAsk) return false;
+            Changes.Asked = true;
+            int n = Changes.Count;
+            ActionMenu.Show(ModChanges.AskTitle, ModChanges.AskText(n), new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>(ModChanges.ReloadNow, () => { if (then != null) then(); ReloadContent(); }),
+                new KeyValuePair<string, Action>(ModChanges.Later, () => { if (then != null) then(); }),
+            });
+            return true;
+        }
+
+        // ContentTab closed while MODS was open (B, LB/RB, a tab click, Home): ask over the next screen.
+        static bool askNext;
+        public static void AskAfterLeave() { if (Changes.ShouldAsk) askNext = true; }
+        public static void TickGlobal()
+        {
+            if (!askNext) return;
+            askNext = false;
+            bool ingame = false;
+            try { ingame = GameManager.instance != null && GameManager.IsIngame(out _); } catch { }
+            if (Kit.Top == null || ingame || Startup.Showing) return;   // started a match: Later (the game's behavior)
+            AskReload(null);
         }
     }
 }

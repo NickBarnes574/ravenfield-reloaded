@@ -36,6 +36,7 @@ namespace RavenfieldController
 
         internal static void OnReloadContent()
         {
+            ModsView.ContentReloaded();   // v0.65.3: nothing waits for a reload any more
             if (finished) Rearm();   // Mods page "Reload content" after the launch (v0.62.2): same screen again
             filesTotal = filesDone = 0; bytesTotal = bytesDone = 0;
             Array.Clear(workers, 0, workers.Length);

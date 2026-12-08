@@ -588,6 +588,7 @@ namespace RavenfieldController
         // Switch the middle and right columns between the map library and MODS; the open section gets the marker.
         void ShowSection(int s)
         {
+            if (section == 1 && s != 1 && ModsView.AskReload(() => ShowSection(s))) return;   // v0.65.3 ask on leave
             section = s;
             libRoot.SetActive(s == 0); detailsRoot.SetActive(s == 0);
             modsView.SetActive(s == 1);
@@ -672,6 +673,19 @@ namespace RavenfieldController
                 Toast.Show("Created " + name);
             })));
             ActionMenu.Show("Add " + Lookup.MapName(m) + " to", items);
+        }
+
+        // v0.65.3: Menu reloads content while MODS has changes waiting (board Mods 2); else Quick Play.
+        public override bool OnPrimary()
+        {
+            if (section == 1 && ModsView.Changes.Count > 0) { ModsView.ReloadContent(); return true; }
+            return base.OnPrimary();
+        }
+
+        public override void OnHidden()
+        {
+            base.OnHidden();
+            if (section == 1) ModsView.AskAfterLeave();
         }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
