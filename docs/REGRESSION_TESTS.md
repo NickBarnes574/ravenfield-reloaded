@@ -479,3 +479,11 @@ Death (Hud > DeathCard on):
 - [ ] Secondary / card / row focus is still the orange ring. Editing a slider still shows the green ring.
 - [ ] Mouse hover on a primary button shows no ring (mouse mode).
 - [ ] Component gallery: "PRIMARY BUTTON FOCUS (static)" shows plain and focused primary side by side; METRICS lists primaryFocusOutline 3 and primaryFocusGap 3.
+
+## v0.61.3 Deploy fixes
+
+- [ ] Pick a large gear item (e.g. a launcher that takes 4 + 5): the LARGE GEAR 4 + 5 card shows its name and picture; switching back to two small gear items shows both names.
+- [ ] DEPLOYMENT / BATTLE PLAN tabs: flat tabs (no grey card), selected one in off-white on a raised fill with the orange underline, the other in grey; no dimming fade. LB/RB, click and A still switch, and the Battle Plan panel still works.
+- [ ] Map frame hugs the square map with the same padding on all four sides, legend (team names) right-aligned above the frame; at 16:9, 16:10, 21:9; zoom (LT/RT, Q/E) stays inside the frame.
+- [ ] Points you can't deploy at (enemy, neutral, otherwise blocked) are never focused, neither in the list nor on the map; moving with D-pad/LS skips them. Mouse clicks on them do nothing. A point that becomes available (captured) becomes focusable within a second.
+- [ ] Weapon picker open: map frame and legend hidden as before.

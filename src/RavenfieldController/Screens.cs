@@ -347,7 +347,7 @@ namespace RavenfieldController
                 SaveSel(db);
                 var cb = db.colors;
                 cb.normalColor = Skin.Accent;
-                cb.highlightedColor = Color.Lerp(Skin.Accent, Color.white, 0.25f);
+                cb.highlightedColor = Skin.Accent;   // bright fill keeps its color; focus is the primary ring (spec 6.1.2)
                 cb.selectedColor = cb.highlightedColor;
                 cb.pressedColor = Color.Lerp(Skin.Accent, Color.black, 0.25f);
                 cb.colorMultiplier = 1f;
