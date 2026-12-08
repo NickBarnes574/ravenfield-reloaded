@@ -566,3 +566,12 @@ Death (Hud > DeathCard on):
 - [ ] Countdown 30 s on a list with global auto-advance off: the report counts 30 s. Countdown Off: always waits.
 - [ ] After the last map = Back to Instant Action: Finish map list goes to Instant Action (no summary).
 - [ ] Old list files without rules still load.
+
+## v0.62.7 Match loading on the shared band (board Startup 6)
+
+- [ ] Start a match: map picture with the scrim, map name, mode line and team chips above the band; the band shows LOADING MAP, the game's own status, a large percent and the thin Accent bar, version line bottom right (same place as the startup screen).
+- [ ] After the level loads, PREPARING BATTLEFIELD / Starting match until the deploy screen; the curtain fades as in v0.62.6 (no world or stock scoreboard flash).
+- [ ] Retry / Restart: RESTARTING briefly, then LOADING MAP.
+- [ ] Map list match: caption "MAP LIST: NAME · MAP 2 OF 5" above the map name.
+- [ ] Controller tip (pad only) sits under the bar with its glyph; no tip on keyboard.
+- [ ] Startup and Mods-page content reload look exactly as in v0.62.6 (band, details panel, problems).

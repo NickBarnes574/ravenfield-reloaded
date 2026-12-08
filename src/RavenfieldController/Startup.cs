@@ -263,13 +263,8 @@ namespace RavenfieldController
             return r;
         }
 
-        static void SetBar(float frac, float now)
-        {
-            if (frac >= 0f) { fill.anchorMin = Vector2.zero; fill.anchorMax = new Vector2(Mathf.Clamp01(frac), 1f); return; }
-            // One short segment that moves whenever a frame arrives (frames hitch while content loads, so no spinner).
-            float x = Mathf.Repeat(now * 0.35f, 1.18f) - 0.18f;
-            fill.anchorMin = new Vector2(Mathf.Clamp01(x), 0f); fill.anchorMax = new Vector2(Mathf.Clamp01(x + 0.18f), 1f);
-        }
+        static LoadingBand band;
+        static void SetBar(float frac, float now) => band.SetBar(frac, now);
 
         // ---------- problems ----------
         static int skipped;
@@ -369,7 +364,7 @@ namespace RavenfieldController
         static GameObject root, problemsBox;
         static CanvasGroup group;
         static Text caption, status, percent, factsLine, problemsTitle, problemsSummary;
-        static RectTransform fill, problemsRows, promptRow, detailsRows;
+        static RectTransform problemsRows, promptRow, detailsRows;
         static PromptView detailsPromptView;
 
         static void SetPrompts()
@@ -405,12 +400,6 @@ namespace RavenfieldController
                 new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(Inset, -104), new Vector2(0, -40));
             word.supportRichText = true;
 
-            // Version line where Home shows its version note.
-            int build = 0; bool beta = false;
-            try { build = GameManager.instance.buildNumber; beta = GameManager.instance.isBeta; } catch { }
-            Kit.Label(root.transform, StartupModel.VersionLine(build, beta, Plugin.Version), TS.SectionLabel, FontStyle.Bold, Theme.Disabled, TextAnchor.MiddleRight,
-                new Vector2(1, 0), new Vector2(1, 0), new Vector2(-760, 40), new Vector2(-Inset, 80)).raycastTarget = false;
-
             // Prompt row (problems only), bottom-left like a Kit footer.
             var pr = Kit.Child("Prompts", root.transform);
             Kit.Fill(pr, Vector2.zero, Vector2.zero, new Vector2(Inset, 36), new Vector2(Inset + 700, 84));
@@ -419,20 +408,9 @@ namespace RavenfieldController
             phl.childControlWidth = phl.childControlHeight = true; phl.childForceExpandWidth = phl.childForceExpandHeight = false;
             promptRow = (RectTransform)pr.transform;
 
-            // The band: caption, status and percent, 4 px Accent bar, facts line.
-            factsLine = Kit.Label(root.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft,
-                Vector2.zero, new Vector2(1, 0), new Vector2(Inset, 94), new Vector2(-Inset, 122));
-            var track = Kit.Place(Kit.Child("Track", root.transform), Vector2.zero, new Vector2(1, 0), new Vector2(Inset, 132), new Vector2(-Inset, 136));
-            Kit.Img(track, Theme.Thumbnail, false);
-            var f = Kit.Place(Kit.Child("Fill", track.transform), Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero);
-            Kit.Img(f, Theme.Accent, false);   // Accent progress bar: Nick's startup spec (#FFAA2F thin bar)
-            fill = (RectTransform)f.transform;
-            status = Kit.Label(root.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft,
-                Vector2.zero, new Vector2(1, 0), new Vector2(Inset, 146), new Vector2(-260, 172));
-            caption = Kit.Label(root.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft,
-                Vector2.zero, new Vector2(1, 0), new Vector2(Inset, 178), new Vector2(-260, 202));
-            percent = Kit.Label(root.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerRight,
-                new Vector2(1, 0), new Vector2(1, 0), new Vector2(-250, 144), new Vector2(-Inset, 190));
+            // The band (shared with the match loading curtain, LoadingBand) and the version line.
+            band = new LoadingBand(root.transform);
+            caption = band.Caption; status = band.Status; percent = band.Percent; factsLine = band.Facts;
 
             // Problems: one surface panel above the band.
             problemsBox = Kit.Child("Problems", root.transform);

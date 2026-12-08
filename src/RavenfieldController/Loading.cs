@@ -27,9 +27,10 @@ namespace RavenfieldController
         static GameObject root;
         static CanvasGroup group;
         static Image picture, pictureBox;
-        static Text nameText, modeText, listText, statusText, pctText, tipText;
-        static RectTransform teamsRow, barFill, tipRow;
+        static Text nameText, modeText, listText, tipText;
+        static RectTransform teamsRow, tipRow;
         static GameObject tipCard;
+        static LoadingBand band;   // shared with the startup screen (v0.62.7, board Startup 6)
         static string tipSpec;
         static PromptView tipPrompt;
 
@@ -150,7 +151,7 @@ namespace RavenfieldController
             modeText.text = LoadingModel.ModeLine(mode, night);
             Teams();
             string ln; int idx, cnt; string nm, nmo;
-            listText.text = MapLists.RunInfo(out ln, out idx, out cnt, out nm, out nmo) ? LoadingModel.ListLine(ln, idx, cnt) : "";
+            listText.text = MapLists.RunInfo(out ln, out idx, out cnt, out nm, out nmo) ? LoadingModel.ListLine(ln, idx, cnt).ToUpperInvariant() : "";
             listText.gameObject.SetActive(listText.text.Length > 0);
             SetBackground(e);
             UpdateProgress();
@@ -214,9 +215,10 @@ namespace RavenfieldController
             if (root == null) return;
             bool done = leftAt >= 0f;
             float p = done ? 1f : progress;
-            statusText.text = LoadingModel.Status(gameStatus, done);
-            pctText.text = LoadingModel.Percent(p) + "%";
-            barFill.anchorMax = new Vector2(Mathf.Clamp01(p), 1f);
+            band.Caption.text = LoadingModel.Stage(done, restarting);
+            band.Status.text = LoadingModel.Status(gameStatus, done);
+            band.Percent.text = LoadingModel.Percent(p) + "%";
+            band.SetBar(p, Time.unscaledTime);
         }
 
         static void PickTip()
@@ -262,12 +264,12 @@ namespace RavenfieldController
             var left = Kit.Child("Details", root.transform);
             var lrt = (RectTransform)left.transform;
             lrt.anchorMin = lrt.anchorMax = Vector2.zero; lrt.pivot = Vector2.zero;
-            lrt.anchoredPosition = new Vector2(Tokens.Metrics.PageInset, 150);
+            lrt.anchoredPosition = new Vector2(Tokens.Metrics.PageInset, LoadingBand.Top + 24);   // context block above the shared band
             var vl = left.AddComponent<VerticalLayoutGroup>();
             vl.spacing = 10; vl.childAlignment = TextAnchor.LowerLeft;
             vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = vl.childForceExpandHeight = false;
             var fit = left.AddComponent<ContentSizeFitter>(); fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            Kit.Txt(Kit.Child("Caption", left.transform), "LOADING", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
+            listText = Kit.Txt(Kit.Child("List", left.transform), "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);   // board Startup 6: map list caption
             nameText = Kit.Txt(Kit.Child("Map", left.transform), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft);
             modeText = Kit.Txt(Kit.Child("Mode", left.transform), "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
             var teams = Kit.Child("Teams", left.transform);
@@ -275,38 +277,16 @@ namespace RavenfieldController
             var th = teams.AddComponent<HorizontalLayoutGroup>();
             th.spacing = 10; th.childAlignment = TextAnchor.MiddleLeft;
             th.childControlWidth = th.childControlHeight = true; th.childForceExpandWidth = th.childForceExpandHeight = false;
-            listText = Kit.Txt(Kit.Child("List", left.transform), "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
 
-            // Progress, full width at the bottom: the game's status on the left, percent on the right, 6 px bar.
-            var prog = Kit.Place(Kit.Child("Progress", root.transform), Vector2.zero, new Vector2(1, 0),
-                new Vector2(Tokens.Metrics.PageInset, Tokens.Metrics.PageInset), new Vector2(-Tokens.Metrics.PageInset, Tokens.Metrics.PageInset + 34));
-            statusText = Kit.Label(prog.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), Vector2.one, new Vector2(0, -22), Vector2.zero);
-            pctText = Kit.Label(prog.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperRight, new Vector2(0, 1), Vector2.one, new Vector2(0, -22), Vector2.zero);
-            var track = Kit.Place(Kit.Child("Track", prog.transform), Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 6));
-            Kit.Img(track, Theme.Thumbnail, false);
-            var fill = Kit.Place(Kit.Child("Fill", track.transform), Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero);
-            Kit.Img(fill, Theme.TextPrimary, false);
-            barFill = (RectTransform)fill.transform;
-
-            // Tip card, bottom-right above the bar.
-            tipCard = Kit.Child("Tip", root.transform);
-            var trt = (RectTransform)tipCard.transform;
-            trt.anchorMin = trt.anchorMax = new Vector2(1, 0); trt.pivot = new Vector2(1, 0);
-            trt.anchoredPosition = new Vector2(-Tokens.Metrics.PageInset, 110); trt.sizeDelta = new Vector2(380, 80);
-            Kit.Img(tipCard, Theme.Surface, true);
-            var tv = tipCard.AddComponent<VerticalLayoutGroup>();
-            tv.padding = new RectOffset(14, 14, 12, 12); tv.spacing = 6;
-            tv.childControlWidth = tv.childControlHeight = true; tv.childForceExpandWidth = true; tv.childForceExpandHeight = false;
-            var tfit = tipCard.AddComponent<ContentSizeFitter>(); tfit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            Kit.Txt(Kit.Child("Caption", tipCard.transform), "TIP", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
-            var row = Kit.Child("Row", tipCard.transform);
-            tipRow = (RectTransform)row.transform;
-            var rh = row.AddComponent<HorizontalLayoutGroup>();
-            rh.spacing = 10; rh.childAlignment = TextAnchor.UpperLeft;
+            // Band: stage, the game's status, percent, Accent bar; the controller tip sits in its facts row.
+            band = new LoadingBand(root.transform);
+            tipCard = Kit.Child("Tip", band.FactsRow);
+            var rh = tipCard.AddComponent<HorizontalLayoutGroup>();
+            rh.spacing = 10; rh.childAlignment = TextAnchor.MiddleLeft;
             rh.childControlWidth = rh.childControlHeight = true; rh.childForceExpandWidth = rh.childForceExpandHeight = false;
-            tipText = Kit.Txt(Kit.Child("Text", row.transform), "", TS.SmallStatus, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft);
-            tipText.horizontalOverflow = HorizontalWrapMode.Wrap;
-            tipText.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            tipRow = (RectTransform)tipCard.transform;
+            tipText = Kit.Txt(Kit.Child("Text", tipCard.transform), "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            tipText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             root.SetActive(false);
         }

@@ -79,6 +79,11 @@ static class LoadingTests
         Eq("RT|Mouse0", DeathModel.Prompts(s, "Mouse0", "L")[0].Key, "redeploy prompt");
         Eq("Deploy screen", DeathModel.Prompts(n, "Mouse0", "L")[0].Value, "no spawn points to deploy");
 
+        // Shared band stage caption (v0.62.7).
+        Eq("LOADING MAP", LoadingModel.Stage(false, false), "stage while the game loads");
+        Eq("RESTARTING", LoadingModel.Stage(false, true), "stage on restart");
+        Eq("PREPARING BATTLEFIELD", LoadingModel.Stage(true, false), "stage after the level loaded");
+
         Console.WriteLine("Loading: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

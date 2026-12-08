@@ -39,6 +39,9 @@ namespace RavenfieldController
 
         public static int Percent(float p) => (int)Math.Round(Math.Max(0f, Math.Min(1f, p)) * 100f);
 
+        // Stage caption on the shared band (board Startup 6).
+        public static string Stage(bool levelLoaded, bool restarting) => levelLoaded ? "PREPARING BATTLEFIELD" : restarting ? "RESTARTING" : "LOADING MAP";
+
         // The game's own status words; empty before it reports any.
         public static string Status(string game, bool levelLoaded)
         {
