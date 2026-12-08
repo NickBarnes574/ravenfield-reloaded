@@ -4,7 +4,7 @@ namespace RavenfieldController
 {
     public static class Tokens
     {
-        public const string Revision = "0.2";
+        public const string Revision = "0.3";
         public const float ReferenceWidth = 1920f, ReferenceHeight = 1080f;
 
         // sRGB hex, 0xRRGGBB.
@@ -31,6 +31,8 @@ namespace RavenfieldController
             public const int TeamRaven = 0xE45454;
             public const int TeamNeutral = 0xA1A8B3;
             public const int OnMarker = 0x171A1F;
+            public const int PrimaryFocusOutline = 0xF2F3F5;
+            public const int PrimaryFocusGap = 0x161A1E;
         }
 
         // Spacing scale (reference pixels).
@@ -54,6 +56,8 @@ namespace RavenfieldController
             public const float PanelRadius = 10;
             public const float SmallRadius = 8;
             public const float FocusOutline = 3;
+            public const float PrimaryFocusOutline = 3;
+            public const float PrimaryFocusGap = 3;
             public const float FooterHeight = 80;
             public const float SettingsRowHeight = 60;
             public const float LoadoutCardHeight = 84;

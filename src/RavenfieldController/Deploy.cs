@@ -43,6 +43,7 @@ namespace RavenfieldController
         static Image ring;
         static Font deployFont;
         static bool deployBuilt;
+        static readonly RectTransform[] tabViews = new RectTransform[2];
         static float deployRefreshAt;
         static List<RectTransform> slotOrder = new List<RectTransform>();   // the visible slot buttons, top to bottom
         static List<RectTransform> allSlots = new List<RectTransform>();
@@ -79,6 +80,7 @@ namespace RavenfieldController
 
         const float Top = 150f, Bottom = 96f, Side = SpawnModel.Margin;   // screen margins (reference pixels, 1080 high)
         const float CapH = 30f, Body = Top + CapH + 10f;                    // column captions, then the columns
+        const float MapPad = 12f, LegendH = 34f;   // map frame padding and the legend row, as on the tactical map
 
         static Sprite flatSprite;
         static Sprite Flat()
@@ -331,15 +333,17 @@ namespace RavenfieldController
                     if (t == null) continue;
                     SaveParent(t); SaveRt(t);
                     t.SetParent(cv.transform, false);
-                    Place(t.gameObject, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(i == 0 ? 1 : 0, 1), new Vector2(i == 0 ? -3 : 3, -40), new Vector2(170, 38));
-                    var tb = t.GetComponent<Button>();
-                    if (tb != null && tb.targetGraphic is Image ti)
-                    {
-                        SaveGfx(ti); SaveSel(tb);
-                        ti.sprite = Skin.Round(); ti.type = Image.Type.Sliced; ti.color = Color.white;
-                        var cb = tb.colors; cb.normalColor = Tac.Card; cb.highlightedColor = Tac.CardSelected; cb.selectedColor = Tac.CardSelected; cb.pressedColor = Tac.Thumb; cb.colorMultiplier = 1f; tb.colors = cb;
-                    }
-                    foreach (var tt in t.GetComponentsInChildren<Text>(true)) { SaveText(tt); tt.fontSize = TS.SectionLabel; tt.fontStyle = FontStyle.Bold; tt.color = Tac.Text; tt.resizeTextForBestFit = false; }
+                    Place(t.gameObject, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(i == 0 ? 1 : 0, 1), new Vector2(i == 0 ? -4 : 4, -36), new Vector2(200, 44));
+                    // Standard tab pattern (Kit.Tab, spec 6.2): no card, TextSecondary label, selected = TextPrimary
+                    // on InteractiveSelected with the Accent underline. The game drops the buttons' targetGraphic and
+                    // dims the inactive tab with CrossFadeAlpha; TabsTick sets the look, the patch cancels the dimming.
+                    var ti = t.GetComponent<Image>();
+                    if (ti != null) { SaveGfx(ti); ti.sprite = Skin.Round(); ti.type = Image.Type.Sliced; ti.color = Theme.Clear; ti.raycastTarget = true; }
+                    foreach (var tt in t.GetComponentsInChildren<Text>(true)) { SaveText(tt); tt.fontSize = TS.ItemTitle; tt.fontStyle = FontStyle.Bold; tt.color = Theme.TextSecondary; tt.resizeTextForBestFit = false; }
+                    var u = Make("RF Tab Underline", t);
+                    Stretch((RectTransform)u.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));
+                    AddImage(u, Tac.Accent, false);
+                    tabViews[i] = t;
                     header.Add(t.gameObject);
                 }
             }
@@ -366,8 +370,9 @@ namespace RavenfieldController
             mapPanel.transform.SetSiblingIndex(lo.minimapParent.GetSiblingIndex());
             AddImage(mapPanel, Tac.Panel, true);
             var legend = Row(mapPanel.transform, "Legend", TextAnchor.MiddleRight, 6);
-            legend.anchorMin = legend.anchorMax = legend.pivot = new Vector2(1, 0);
-            legend.anchoredPosition = new Vector2(-16, 10); legend.sizeDelta = new Vector2(0, 22);
+            // Above the frame, right-aligned (like the tactical map), so the frame padding stays uniform.
+            legend.anchorMin = legend.anchorMax = new Vector2(1, 1); legend.pivot = new Vector2(1, 0);
+            legend.anchoredPosition = new Vector2(0, 6); legend.sizeDelta = new Vector2(0, 22);
             legend.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
             foreach (var kv in new[] { new KeyValuePair<int, string>(0, TeamName(0)), new KeyValuePair<int, string>(-1, "Neutral"), new KeyValuePair<int, string>(1, TeamName(1)) })
             {
@@ -508,7 +513,7 @@ namespace RavenfieldController
             var ct = cap != null ? cap.GetComponent<Text>() : null;
             if (ct != null)
             {
-                Stretch(cap, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(tx, 1), new Vector2(-10, large ? -18 : -10));
+                Stretch(cap, new Vector2(0, large ? 0.58f : 0.5f), new Vector2(1, 1), new Vector2(tx, 1), new Vector2(-10, large ? -18 : -10));
                 ct.alignment = TextAnchor.LowerLeft; ct.fontSize = TS.SectionLabel - 2; ct.fontStyle = FontStyle.Bold; ct.color = Tac.TextSecondary;
                 ct.text = ct.text.Replace("   ", " ");
                 if (large) ct.text = "LARGE GEAR 4 + 5";
@@ -518,9 +523,11 @@ namespace RavenfieldController
             if (t != null)
             {
                 SaveRt(txt); SaveText(t);
-                Stretch(txt, new Vector2(0, large ? 0.3f : 0f), new Vector2(1, 0.5f), new Vector2(tx, large ? 0 : 6), new Vector2(-10, -3));
+                // Large card: the name gets its own band (0.3 to 0.58, ~33 px at 1080p). At 0.3 to 0.5 the band was ~21 px,
+                // shorter than one ItemTitle line, so Truncate drew nothing (v0.61.4).
+                Stretch(txt, new Vector2(0, large ? 0.3f : 0f), new Vector2(1, large ? 0.58f : 0.5f), new Vector2(tx, large ? 0 : 6), new Vector2(-10, -3));
                 t.alignment = TextAnchor.UpperLeft; t.resizeTextForBestFit = false; t.fontSize = half ? TS.Body : TS.ItemTitle; t.fontStyle = FontStyle.Bold;
-                t.color = Tac.Text; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+                t.color = Tac.Text; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = large ? VerticalWrapMode.Overflow : VerticalWrapMode.Truncate;
             }
             if (large)
             {
@@ -568,7 +575,9 @@ namespace RavenfieldController
             const float g = 12f;   // half gutter
             if (loadoutCol != null) Stretch(loadoutCol, new Vector2(0, 0), new Vector2(l, 1), Vector2.zero, new Vector2(-g + 12, 0));
             if (mapPanel != null) Stretch((RectTransform)mapPanel.transform, new Vector2(l, 0), new Vector2(r, 1), new Vector2(g, Bottom), new Vector2(-g, -Body));
-            if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(g + 14, Bottom + 38), new Vector2(-g - 14, -(Body + 14)));
+            // The map's area: the column minus the legend row on top and the frame padding (v0.61.3); FitMapFrame
+            // then hugs the square map with MapPad on every side.
+            if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(g + MapPad, Bottom + MapPad), new Vector2(-g - MapPad, -(Body + LegendH + MapPad)));
             if (listPanel != null) Stretch((RectTransform)listPanel.transform, new Vector2(r, 0), new Vector2(1, 1), new Vector2(g, Bottom), new Vector2(-Side, -Body));
             if (loadoutCap != null) Stretch(loadoutCap, new Vector2(0, 1), new Vector2(l, 1), new Vector2(Side, -(Top + CapH)), new Vector2(-g, -Top));
             if (mapCap != null) Stretch(mapCap, new Vector2(l, 1), new Vector2(r, 1), new Vector2(g, -(Top + CapH)), new Vector2(-g, -Top));
@@ -576,8 +585,51 @@ namespace RavenfieldController
             slotLayoutKey = "";
         }
 
+        // Map frame = the square minimap (FitInParent in mapCol, centred) + MapPad on every side.
+        static void FitMapFrame()
+        {
+            if (mapPanel == null || mapCol == null) return;
+            var pr = mapPanel.transform.parent as RectTransform;
+            if (pr == null) return;
+            var cr = mapCol.rect;
+            float side = Mathf.Max(0f, Mathf.Min(cr.width, cr.height)) + 2f * MapPad;
+            Vector2 centre = (Vector2)mapCol.localPosition + cr.center;
+            var rt = (RectTransform)mapPanel.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.sizeDelta = new Vector2(side, side);
+            rt.anchoredPosition = centre - pr.rect.center;
+        }
+
+        // Deployment / Battle Plan tab look from the game's state (tactics panel open = Battle Plan selected).
+        internal static void TabsTick()
+        {
+            if (!deployBuilt || BattlePlanUi.instance == null || BattlePlanUi.instance.tacticsPanel == null) return;
+            bool plan = BattlePlanUi.instance.tacticsPanel.gameObject.activeSelf;
+            for (int i = 0; i < 2; i++)
+            {
+                var t = tabViews[i];
+                if (t == null) continue;
+                bool on = (i == 1) == plan;
+                var img = t.GetComponent<Image>();
+                if (img != null) img.color = on ? Theme.InteractiveSelected : Theme.Clear;
+                foreach (var tt in t.GetComponentsInChildren<Text>(true)) tt.color = on ? Theme.TextPrimary : Theme.TextSecondary;
+                var u = t.Find("RF Tab Underline");
+                if (u != null) { var ui = u.GetComponent<Image>(); if (ui != null) ui.enabled = on; }
+            }
+        }
+
+        // Cancels the game's tab dimming (CrossFadeAlpha 0.3) on the restyled tabs.
+        internal static void UndimTabs()
+        {
+            if (!deployBuilt) return;
+            foreach (var t in tabViews)
+                if (t != null) foreach (var g in t.GetComponentsInChildren<Graphic>(true)) g.CrossFadeAlpha(1f, 0f, true);
+            TabsTick();
+        }
+
         static void DeployTick()
         {
+            TabsTick();
             if (!deployBuilt || MinimapUi.instance == null || LoadoutUi.instance == null) return;
             var lo = LoadoutUi.instance;
             bool open = LoadoutUi.IsOpen();
@@ -600,6 +652,7 @@ namespace RavenfieldController
             if (mapPanel != null && mapPanel.activeSelf != show) mapPanel.SetActive(show);
             if (loadoutCap != null && loadoutCap.gameObject.activeSelf != !pickerOpen) loadoutCap.gameObject.SetActive(!pickerOpen);
             ApplyColumns();
+            FitMapFrame();
             UpdateDeployButton();
 
             var dict = MinimapUi.instance.minimapSpawnPointButton;
@@ -639,6 +692,9 @@ namespace RavenfieldController
                 r.facts = Facts(r.sp, team);
                 bool can = SpawnModel.CanDeploy(r.facts);
                 r.btn.interactable = canPick && can;
+                // The game's map marker too (it only refreshes on its own events and ignores our restrictions),
+                // so an unavailable point is never a focus target on the map either.
+                if (r.marker != null) { var mk = r.marker.GetComponent<Button>(); if (mk != null && mk.interactable != r.btn.interactable) mk.interactable = r.btn.interactable; }
                 if (r.knob != null) r.knob.color = Team(r.sp.owner);
                 if (r.pillDot != null) r.pillDot.color = Team(r.sp.owner);
                 if (r.contest != null && r.contest.enabled != r.facts.Contested) r.contest.enabled = r.facts.Contested;
@@ -917,7 +973,7 @@ namespace RavenfieldController
             if (rt && !prevRT) dir = 1;
             if (lt && !prevLT) dir = -1;
             prevLT = lt; prevRT = rt;
-            if (!Kit.AnyOpen)
+            if (InputScope.DeployOwnsInput)   // not while paused or under a Reloaded screen (v0.61.1)
             {
                 if (Input.GetKeyDown(KeyCode.E)) dir = 1;
                 if (Input.GetKeyDown(KeyCode.Q)) dir = -1;
@@ -985,6 +1041,24 @@ namespace RavenfieldController
     internal static class DeployPatches
     {
         static bool confirmed;
+
+        // The game writes the item name into the slot's first Text in hierarchy order. On the large gear 4 + 5
+        // button that is the (hidden) slot number, so the name never showed. Write it into "Text" ourselves.
+        [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.ShowDeploymentTab))]
+        [HarmonyLib.HarmonyPostfix]
+        static void DeployTab() => Screens.UndimTabs();
+
+        [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.ShowTacticsTab))]
+        [HarmonyLib.HarmonyPostfix]
+        static void PlanTab() => Screens.UndimTabs();
+
+        [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), "UpdateLoadoutButton")]
+        [HarmonyLib.HarmonyPostfix]
+        static void SlotName(RectTransform button, WeaponManager.WeaponEntry entry)
+        {
+            var t = button != null ? button.Find("Text")?.GetComponent<Text>() : null;
+            if (t != null) t.text = entry != null ? entry.name : "Nothing";
+        }
 
         [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.OnDeployClick))]
         [HarmonyLib.HarmonyPrefix]

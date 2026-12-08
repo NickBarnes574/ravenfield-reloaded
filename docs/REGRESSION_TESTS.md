@@ -451,3 +451,48 @@ Death (Hud > DeathCard on):
 
 - [ ] Without pressing anything, the victory camera plays about 10 s, then the report fades in over about 0.8 s (no cut). Log: "report opened after 10.0 s".
 - [ ] Pressing a button after the first second still opens it sooner, with the same fade.
+
+## v0.61.0 Reloaded startup screen
+
+- [ ] Launch with Workshop content: splash, then a cross-fade into the dark screen with the RAVENFIELD RELOADED wordmark top-left (same place as Home) and the version line bottom-right. No Ravenfield logo, particles or blue bars at any point.
+- [ ] Band: LOADING CUSTOM CONTENT, status "Reading/Loading <mod>  ·  N of 4 loading at once", percent, thin orange bar, "X of Y files  ·  a of b GB". Percent climbs to 100; log "[Startup] loading N content files, S".
+- [ ] Then PREPARING INTERFACE with a moving segment (no percent), then Home appears without the wordmark jumping. Log "[Startup] into Home after ...".
+- [ ] No content mods: straight to Home, no bar stage.
+- [ ] A mod with a load error (or the memory/version warnings): LOADED WITH N PROBLEMS panel, Danger rows for skipped items, Warning rows for advice; A / Enter / click Continue goes to Home; Y Version guide only with the version warning. The game's own error dialog never shows.
+- [ ] Interface > ReloadedStartup off: the game's loading dialog as before.
+- [ ] 16:9, 16:10, 21:9: band and wordmark stay inside the page inset.
+- [ ] Startup time about the same as v0.60.3 ("Mod Content loaded in" line in the Unity log).
+
+## v0.61.1 Input isolation, Back on deploy, pause labels
+
+- [ ] Pause over deploy (Start): D-pad / stick only moves within the pause buttons; no ring on deploy points, loadout cards or empty spots; mouse hover and clicks on the deploy screen do nothing; LT/RT and Q/E/wheel don't zoom the map; X / Y / View do nothing.
+- [ ] Close pause (B, Start, Resume): the deploy screen gets back the element that had focus before.
+- [ ] Settings from pause, then back: pause focus returns to Settings. Confirmation from pause: only its two buttons are reachable, Cancel focused; B cancels and focus returns to the pause button.
+- [ ] Labels: from deploy RESUME DEPLOYMENT, in play RESUME GAME; RESTART MATCH / RESTART MISSION; END MATCH / END MISSION / END MAP LIST; QUIT GAME.
+- [ ] Confirmations: "End match?" with what is lost and kept, map list version names the position; End / Quit in red, Cancel first.
+- [ ] B on deploy: before the first deploy or while dead -> pause menu; alive -> back to the game; weapon picker / presets open -> back to deploy. Escape on keyboard the same.
+- [ ] No single press acts twice (closing a dialog with A never also clicks the pause button under it).
+
+## v0.61.2 Primary button focus ring
+
+- [ ] Focus the DEPLOY button, a dialog's primary button (preset Save, AAR Retry, settings Apply), and a picker primary: orange fill and dark text unchanged, plus a charcoal gap and an off-white outer ring, corners concentric. Readable at 1080p and on a bright map background.
+- [ ] Secondary / card / row focus is still the orange ring. Editing a slider still shows the green ring.
+- [ ] Mouse hover on a primary button shows no ring (mouse mode).
+- [ ] Component gallery: "PRIMARY BUTTON FOCUS (static)" shows plain and focused primary side by side; METRICS lists primaryFocusOutline 3 and primaryFocusGap 3.
+
+## v0.61.3 Deploy fixes
+
+- [ ] Pick a large gear item (e.g. a launcher that takes 4 + 5): the LARGE GEAR 4 + 5 card shows its name and picture; switching back to two small gear items shows both names.
+- [ ] DEPLOYMENT / BATTLE PLAN tabs: flat tabs (no grey card), selected one in off-white on a raised fill with the orange underline, the other in grey; no dimming fade. LB/RB, click and A still switch, and the Battle Plan panel still works.
+- [ ] Map frame hugs the square map with the same padding on all four sides, legend (team names) right-aligned above the frame; at 16:9, 16:10, 21:9; zoom (LT/RT, Q/E) stays inside the frame.
+- [ ] Points you can't deploy at (enemy, neutral, otherwise blocked) are never focused, neither in the list nor on the map; moving with D-pad/LS skips them. Mouse clicks on them do nothing. A point that becomes available (captured) becomes focusable within a second.
+- [ ] Weapon picker open: map frame and legend hidden as before.
+
+## v0.61.4 Large gear name
+
+- [ ] LARGE GEAR 4 + 5 card shows the weapon name between the caption and "Takes both gear slots", no overlap, at 16:9 / 16:10 / 21:9.
+
+## v0.61.5 Confirmations over the pause menu
+
+- [ ] Pause (on deploy and in play) -> Quit game / End mission / Restart: the confirmation draws above the dimmed pause menu (not dimmed itself), Cancel has the focus ring, D-pad moves to the red action, A and mouse clicks work, B cancels back to the pause button.
+- [ ] Respawn confirmation on deploy (alive, not paused) still works.

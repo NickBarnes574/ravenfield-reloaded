@@ -48,7 +48,7 @@ namespace RavenfieldController
             // Only on that change, so screens opened in a match (Settings from the pause menu) stay open.
             if (menu == null) { pending = null; if (hadMenu && Kit.AnyOpen) Kit.CloseAll(); hadMenu = false; return; }
             hadMenu = true;
-            if (!Enabled || Reloaded.SplashShowing || !menu.isActiveAndEnabled) return;
+            if (!Enabled || Reloaded.SplashShowing || Startup.HoldHome || !menu.isActiveAndEnabled) return;
             bool loaded = ModManager.instance != null && ModManager.instance.contentHasFinishedLoading;
             int page = Page(menu);
 

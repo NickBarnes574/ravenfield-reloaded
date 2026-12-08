@@ -36,6 +36,22 @@ static class PauseTests
         var bare = PauseModel.Rows(new PauseFacts { Map = "Island", Flags = new[] { 0, 0 } });
         Eq("Map", string.Join(",", bare.Select(r => r.Key)), "unknown facts and empty flag counts are left out");
 
+        var c = new PauseContext { FromDeploy = true, SpecOps = true };
+        Eq("RESUME DEPLOYMENT", PauseModel.ResumeLabel(c), "resume from deploy");
+        Eq("RESTART MISSION", PauseModel.RestartLabel(c), "spec ops restart");
+        Eq("END MISSION", PauseModel.EndLabel(c), "spec ops end");
+        c = new PauseContext();
+        Eq("RESUME GAME", PauseModel.ResumeLabel(c), "resume in play");
+        Eq("END MATCH", PauseModel.EndLabel(c), "end match");
+        Eq("End match?", PauseModel.EndConfirm(c)[0], "end confirm heading");
+        Eq("Your current match progress is lost. Your match setup and saved presets are kept.", PauseModel.EndConfirm(c)[1], "end confirm text");
+        c = new PauseContext { ListRunning = true, ListIndex = 1, ListCount = 5 };
+        Eq("END MAP LIST", PauseModel.EndLabel(c), "end map list label");
+        Eq("End map list?", PauseModel.EndConfirm(c)[0], "end list heading");
+        Eq(true, PauseModel.EndConfirm(c)[1].Contains("session ends at map 2 of 5"), "end list says where");
+        Eq(true, PauseModel.RestartConfirm(c)[1].EndsWith("The map list stays on this map."), "restart keeps the list position");
+        Eq("Quit game", PauseModel.QuitConfirm(c)[2], "quit action");
+
         Console.WriteLine("Pause: " + (run - failed) + " checks passed" + (failed > 0 ? ", " + failed + " failed" : ""));
         return failed;
     }

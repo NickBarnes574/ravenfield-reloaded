@@ -19,6 +19,12 @@ namespace RavenfieldController
         public bool Night;
     }
 
+    internal class PauseContext
+    {
+        public bool FromDeploy, SpecOps, ListRunning;
+        public int ListIndex, ListCount;
+    }
+
     internal static class PauseModel
     {
         public static string Time(float s)
@@ -46,5 +52,32 @@ namespace RavenfieldController
             }
             return r;
         }
+
+        // ---------- context-aware labels and confirmations (v0.61.1, Nick 8 Dec) ----------
+        public static string ResumeLabel(PauseContext c) => c.FromDeploy ? "RESUME DEPLOYMENT" : "RESUME GAME";
+        public static string RestartLabel(PauseContext c) => c.SpecOps ? "RESTART MISSION" : "RESTART MATCH";
+        public static string EndLabel(PauseContext c) => c.ListRunning ? "END MAP LIST" : c.SpecOps ? "END MISSION" : "END MATCH";
+        public const string QuitLabel = "QUIT GAME";
+
+        // heading, explanation, confirm label. Cancel is always listed first (the focused, safe choice).
+        public static string[] RestartConfirm(PauseContext c)
+        {
+            string what = c.SpecOps ? "mission" : "match";
+            string text = "Progress in this " + what + " is lost. The map, mode, armies and mutators stay the same.";
+            if (c.ListRunning) text += " The map list stays on this map.";
+            return new[] { "Restart " + what + "?", text, "Restart " + what };
+        }
+
+        public static string[] EndConfirm(PauseContext c)
+        {
+            string what = c.SpecOps ? "mission" : "match";
+            if (c.ListRunning)
+                return new[] { "End map list?", "Your current " + what + " progress is lost and the map list session ends"
+                    + (c.ListCount > 0 ? " at map " + (c.ListIndex + 1) + " of " + c.ListCount : "") + ". Your map lists, match setup and saved presets are kept.", "End map list" };
+            return new[] { "End " + what + "?", "Your current " + what + " progress is lost. Your match setup and saved presets are kept.", "End " + what };
+        }
+
+        public static string[] QuitConfirm(PauseContext c)
+            => new[] { "Quit Ravenfield?", "Your current " + (c.SpecOps ? "mission" : "match") + " progress is lost." + (c.ListRunning ? " The map list session ends." : ""), "Quit game" };
     }
 }

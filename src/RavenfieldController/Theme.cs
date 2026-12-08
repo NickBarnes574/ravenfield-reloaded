@@ -34,6 +34,10 @@ namespace RavenfieldController
         public static readonly Color TeamRaven = Hex(Tokens.Colors.TeamRaven);
         public static readonly Color TeamNeutral = Hex(Tokens.Colors.TeamNeutral);
         public static readonly Color OnMarker = Hex(Tokens.Colors.OnMarker);
+        // Focus on an Accent-filled primary button: an Accent ring would vanish against the fill, so it gets
+        // an off-white outer ring separated from the button by a charcoal gap (spec 6.1.2).
+        public static readonly Color PrimaryFocusOutline = Hex(Tokens.Colors.PrimaryFocusOutline);
+        public static readonly Color PrimaryFocusGap = Hex(Tokens.Colors.PrimaryFocusGap);
 
         // Scrims and backings (opacity tokens over the background color).
         public static readonly Color ModalScrim = Hex(Tokens.Colors.Background, Tokens.Opacity.ModalScrim);

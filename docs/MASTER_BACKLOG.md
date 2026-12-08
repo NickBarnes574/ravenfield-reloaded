@@ -90,7 +90,7 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | L04 | Scoreboard and stats | Proposal, Overview | Not started | v0.60 |  |
 | L05 | Map list transitions: next, pause countdown, end session, progress | Proposal | Partial | v0.60 | Skip and end exist since v0.24 |
 | L06 | Single match end actions | Proposal | Partial | v0.60 | v0.60.0 built: Play again / Retry / Retry mission (game's RestartLevel, same settings) and End game, one transition per match (untested); Change map and Edit settings in v0.60.2 |
-| L07 | Startup and content loading screen | Proposal | Partial | v0.69 | Splash since v0.21 |
+| L07 | Startup and content loading screen | Proposal, Nick 8 Dec | Partial | v0.61 | Splash since v0.21; v0.61.0 built: dark Reloaded startup screen over the game's content loading (real bytes/files, loader status, problems list with Continue, version line), boards Startup 1-5 (untested). Next: details panel (View/Tab + setting), random splash from Images/Splash/, content reload from the Mods page; later the match curtain onto the shared component |
 | L08 | Stats history across sessions | Plan | Not started | Backlog |  |
 | F01 | Shared search, sort, filters, metadata, thumbnail fallbacks | Proposal | Partial | v0.62 | MapGrid has categories and lazy thumbnails |
 | F02 | Team and vehicle previews | Proposal | Partial | v0.63 | Team editor has thumbnails |

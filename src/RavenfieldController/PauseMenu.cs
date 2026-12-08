@@ -126,41 +126,105 @@ namespace RavenfieldController
         static string Plural(int n, string one, string many) => n + " " + (n == 1 ? one : many);
     }
 
-    // Restart, Quit to menu and Quit game end the match: they ask first (B or Cancel keeps playing).
+    // Restart, End and Quit game end the match: they ask first, with what is lost and kept (v0.61.1 wording).
+    // Cancel is listed first, so the highlight starts on the safe choice; B also cancels.
     [HarmonyPatch]
     internal static class PauseConfirmPatches
     {
         static bool confirmed;
         internal static bool Running;   // a confirmed action is running: let the game close its pause menu
 
-        static bool Ask(string question, string action, Action run)
+        static bool Ask(string[] q, Action run)
         {
             if (confirmed) { confirmed = false; return true; }
-            // "Keep playing" first, so the highlight starts on the safe choice.
             var items = new List<KeyValuePair<string, Action>>
             {
-                new KeyValuePair<string, Action>("Keep playing", null),
-                new KeyValuePair<string, Action>(action, () =>
+                new KeyValuePair<string, Action>("Cancel", null),
+                new KeyValuePair<string, Action>(q[2], () =>
                 {
                     confirmed = true; Running = true;
                     try { run(); } finally { confirmed = false; Running = false; }
                 }),
             };
-            ActionMenu.Show(question, items);
+            ActionMenu.Show(q[0], q[1], items);
             return false;
         }
 
         [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Restart))]
         [HarmonyPrefix]
-        static bool Restart(IngameMenuUi __instance) => Ask("Restart this match?", "Restart", () => __instance.Restart());
+        static bool Restart(IngameMenuUi __instance) => Ask(PauseModel.RestartConfirm(PauseLabels.Context()), () => __instance.Restart());
 
         [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Menu))]
         [HarmonyPrefix]
-        static bool Menu(IngameMenuUi __instance) =>
-            Ask(MapLists.Running ? "Leave this match? The map list ends too." : "Leave this match?", "Quit to menu", () => __instance.Menu());
+        static bool Menu(IngameMenuUi __instance) => Ask(PauseModel.EndConfirm(PauseLabels.Context()), () => __instance.Menu());
 
         [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Quit))]
         [HarmonyPrefix]
-        static bool Quit(IngameMenuUi __instance) => Ask("Quit Ravenfield?", "Quit game", () => __instance.Quit());
+        static bool Quit(IngameMenuUi __instance) => Ask(PauseModel.QuitConfirm(PauseLabels.Context()), () => __instance.Quit());
+    }
+
+    // Context-aware pause labels (v0.61.1): Resume says where it goes back to, session actions say what they end.
+    // Buttons are found by the game method they call, so translations or other mods' renames don't matter.
+    internal static class PauseLabels
+    {
+        static bool wasOpen, fromDeploy;
+
+        internal static PauseContext Context()
+        {
+            var c = new PauseContext { FromDeploy = fromDeploy, SpecOps = GameModeBase.activeGameMode is SpecOpsMode, ListRunning = MapLists.Running };
+            string n, nm, nmo; int idx, cnt;
+            if (MapLists.RunInfo(out n, out idx, out cnt, out nm, out nmo)) { c.ListIndex = idx; c.ListCount = cnt; }
+            return c;
+        }
+
+        // Every frame from Screens.Pause; relabels once each time the menu opens.
+        internal static void Tick(Transform container)
+        {
+            bool open = IngameMenuUi.IsOpen();
+            if (open && !wasOpen)
+            {
+                fromDeploy = LoadoutUi.instance != null && LoadoutUi.IsOpen();
+                var c = Context();
+                foreach (Transform child in container)
+                {
+                    var btn = child.GetComponent<Button>();
+                    var label = child.GetComponentInChildren<Text>(true);
+                    if (btn == null || label == null) continue;
+                    string m = Method(btn);
+                    if (m == "Resume") label.text = PauseModel.ResumeLabel(c);
+                    else if (m == "Restart") label.text = PauseModel.RestartLabel(c);
+                    else if (m == "Menu") label.text = PauseModel.EndLabel(c);
+                    else if (m == "Quit") label.text = PauseModel.QuitLabel;
+                }
+            }
+            wasOpen = open;
+        }
+
+        static string Method(Button b)
+        {
+            for (int i = 0; i < b.onClick.GetPersistentEventCount(); i++)
+            {
+                var m = b.onClick.GetPersistentMethodName(i);
+                if (!string.IsNullOrEmpty(m)) return m;
+            }
+            return "";
+        }
+    }
+
+    // Escape on the deploy screen (v0.61.1, Nick's table): a Reloaded screen or the game's weapon list on top
+    // handles it themselves; alive = back to the game; not deployed yet or dead = the pause menu (the game's own
+    // toggle). The controller's B does the same through MenuNav.Back.
+    [HarmonyPatch]
+    internal static class DeployEscapePatch
+    {
+        [HarmonyPatch(typeof(FpsActorController), nameof(FpsActorController.TogglePauseMenuInput))]
+        [HarmonyPostfix]
+        static void Toggle(ref bool __result)
+        {
+            if (!__result || InputScope.Paused || LoadoutUi.instance == null || !LoadoutUi.IsOpen()) return;
+            if (Kit.AnyOpen || Screens.DeployPickerOpen) { __result = false; return; }   // that screen's own Back handles the key
+            var a = LocalPlayer.actor;
+            if (a != null && !a.dead) { __result = false; LoadoutUi.Hide(); }
+        }
     }
 }
