@@ -1092,7 +1092,10 @@ namespace RavenfieldController
             if (canvasField == null) return;
             bool map = Hud.MapOpen();
             // Our mission panel replaces the game's list (Tab), except over the map, where the game's lines help.
-            if (!map) { if (Objectives.Active && canvasField.GetValue(__instance) is Canvas h && h.enabled) h.enabled = false; return; }
+            // v0.58.5 (Nick 2026-12-08): with the tactical map on, the full map from the wheel is just the map: the
+            // objectives live on the tactical map, so the game's list and its map lines stay hidden there too.
+            bool hide = Objectives.Active && (!map || Tactical.Enabled);
+            if (hide || !map) { if (hide && canvasField.GetValue(__instance) is Canvas h && h.enabled) h.enabled = false; return; }
             if (ScoreboardUi.activeScoreboardType != ScoreboardUIType.Objectives) return;
             if (canvasField != null && canvasField.GetValue(__instance) is Canvas c && !c.enabled) c.enabled = true;
         }

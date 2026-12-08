@@ -36,7 +36,7 @@ namespace RavenfieldController
             panelMode = c.Bind("Hud", "MissionPanel", ObjPanelMode.Dynamic, "Spec Ops objective panel. Hidden: only while View / Tab is held. Minimal: the tracked objective in one line. Expanded: the whole list. Dynamic: one line, the whole list for 5 seconds after a change.");
             notes = c.Bind("Hud", "MissionNotifications", true, "Spec Ops: show a notification when an objective is completed, failed or added.");
             autoTrack = c.Bind("Hud", "MissionAutoTrack", true, "Spec Ops: when the tracked objective is done, track the nearest one left.");
-            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small grey diamond on the other objectives left, named when near your crosshair. Off: none.");
+            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small off-white outline diamond on the other objectives left, while View is held. Off: none.");
             marker.SettingChanged += PartChanged;
             preset.SettingChanged += PresetChanged;
             panelMode.SettingChanged += PartChanged; notes.SettingChanged += PartChanged; autoTrack.SettingChanged += PartChanged;
@@ -321,16 +321,19 @@ namespace RavenfieldController
         }
 
         // ---------- untracked objectives (v0.57, wireframe Markers 2) ----------
-        // A small TextSecondary outline diamond on every other pending objective with a world target, on screen only
+        // A small TextPrimary outline diamond on every other pending objective with a world target, on screen only
         // (no chevrons: only the tracked one points the way). The name and distance show while it is near the crosshair.
-        const float SmallMarker = 16f;
+        // v0.58.2 (Nick: the 16 px grey diamond was nearly invisible on rock): 22 px off-white outline on a dark backing.
+        const float SmallMarker = 22f;
+        static Sprite smallBack;
         class Small { public GameObject Go; public Text Label; }
         static readonly List<Small> smalls = new List<Small>();
 
         static void Untracked(Actor a)
         {
             int used = 0;
-            if (WheelModel.ShowUntracked(markerMode) && root.activeInHierarchy && a != null && !a.dead && LocalPlayer.controller != null)
+            // v0.58.4 (Nick 2026-12-08): only while View is held (the objectives look), never labelled (too cluttered).
+            if (WheelModel.ShowUntracked(markerMode) && Held && root.activeInHierarchy && a != null && !a.dead && LocalPlayer.controller != null)
             {
                 var cam = LocalPlayer.controller.GetActiveCamera();
                 var cv = root.GetComponentInParent<Canvas>();
@@ -352,9 +355,7 @@ namespace RavenfieldController
                         if (smalls.Count <= used) smalls.Add(NewSmall());
                         var m = smalls[used++];
                         ((RectTransform)m.Go.transform).anchoredPosition = new Vector2(x, y);
-                        float off = Vector3.Angle(cam.transform.forward, target - cam.transform.position);
-                        bool named = WheelModel.UntrackedLabel(off);
-                        string t = named ? WheelModel.MarkerLabel(f.Text, Vector3.Distance(a.Position(), target), true) : "";
+                        string t = "";
                         if (m.Label.text != t) m.Label.text = t;
                         if (!m.Go.activeSelf) m.Go.SetActive(true);
                     }
@@ -369,7 +370,14 @@ namespace RavenfieldController
             go.transform.SetSiblingIndex(worldMarker.transform.GetSiblingIndex());   // under the tracked marker
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(SmallMarker, SmallMarker);
-            var img = go.AddComponent<Image>(); img.sprite = outline; img.color = Theme.TextSecondary; img.raycastTarget = false;
+            if (smallBack == null) smallBack = Kit.Sprite(MakeDiamond(true));
+            var back = Kit.Child("Backing", go.transform);
+            var brt = (RectTransform)back.transform;
+            brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = new Vector2(-4, -4); brt.offsetMax = new Vector2(4, 4);
+            var bimg = back.AddComponent<Image>(); bimg.sprite = smallBack; bimg.color = Theme.Shadow(0.55f); bimg.raycastTarget = false;
+            var fg = Kit.Child("Diamond", go.transform);
+            var frt = (RectTransform)fg.transform; frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one; frt.offsetMin = frt.offsetMax = Vector2.zero;
+            var img = fg.AddComponent<Image>(); img.sprite = outline; img.color = Theme.TextPrimary; img.raycastTarget = false;
             var label = Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-160, -24), new Vector2(160, -2));
             var sh = label.gameObject.AddComponent<Shadow>(); sh.effectColor = Theme.Shadow(0.8f); sh.effectDistance = new Vector2(1, -1);
             go.SetActive(false);
@@ -433,6 +441,47 @@ namespace RavenfieldController
 
         static void Set(GameObject go, bool on) { if (go != null && go.activeSelf != on) { go.SetActive(on); dirty = true; } }
 
+        // One objective icon everywhere (Nick 2026-12-08): pending = hollow off-white diamond, tracked = solid
+        // Accent diamond, complete = green check, failed = red cross. HUD panel, pause page and tactical map.
+        static Sprite iconSolid, iconOutline, iconCross;
+        internal static void SetIcon(Image img, ObjState s)
+        {
+            if (iconSolid == null) { iconSolid = Kit.Sprite(MakeDiamond(true)); iconOutline = Kit.Sprite(MakeDiamond(false)); iconCross = Kit.Sprite(MakeCross()); }
+            switch (s)
+            {
+                case ObjState.Tracked: img.sprite = iconSolid; img.color = Theme.Accent; break;
+                case ObjState.Complete: img.sprite = Skin.Check(); img.color = Theme.Success; break;
+                case ObjState.Failed: img.sprite = iconCross; img.color = Theme.Danger; break;
+                default: img.sprite = iconOutline; img.color = Theme.TextPrimary; break;
+            }
+        }
+
+        static Texture2D MakeCross()
+        {
+            const int N = 64;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float u = x + 0.5f - 32f, v = y + 0.5f - 32f;
+                    float d = Mathf.Min(Mathf.Abs(u - v), Mathf.Abs(u + v)) * 0.7071f;     // distance to either diagonal
+                    float a = Mathf.Clamp01(4.5f - d) * Mathf.Clamp01(20f - Mathf.Max(Mathf.Abs(u), Mathf.Abs(v)) + 0.5f);
+                    px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return tex;
+        }
+
+        internal static bool TargetOf(int key, out Vector3 pos)
+        {
+            pos = Vector3.zero;
+            ObjectiveEntry e;
+            if (!entryOf.TryGetValue(key, out e) || e == null || !e.hasWorldTarget) return false;
+            pos = e.GetTargetWorldPosition();
+            return true;
+        }
+
         internal static Color StateColor(ObjState s)
             => s == ObjState.Tracked ? Theme.Accent : s == ObjState.Complete ? Theme.Success : s == ObjState.Failed ? Theme.Danger : Theme.TextSecondary;
 
@@ -450,8 +499,7 @@ namespace RavenfieldController
                 var o = items[i];
                 var s = tracker.StateOf(o);
                 bool open = s == ObjState.Pending || s == ObjState.Tracked;
-                r.Icon.sprite = s == ObjState.Pending ? outline : solid;
-                r.Icon.color = s == ObjState.Pending ? Theme.TextPrimary : StateColor(s);
+                SetIcon(r.Icon, s);
                 r.Name.text = o.Text;
                 r.Name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
                 r.Name.fontStyle = s == ObjState.Tracked ? FontStyle.Bold : FontStyle.Normal;
@@ -465,7 +513,7 @@ namespace RavenfieldController
             string prog = ObjectiveModel.ProgressText(tracker.Done, items.Count);
             if (t != null)
             {
-                minDiamond.sprite = solid; minDiamond.color = Theme.Accent;
+                SetIcon(minDiamond, ObjState.Tracked);
                 minName.text = t.Text;
                 string d = ObjectiveModel.DistanceText(t.Distance);
                 minLine.text = d.Length > 0 ? d + "  ·  " + prog : prog;
@@ -473,7 +521,7 @@ namespace RavenfieldController
             else
             {
                 bool all = items.Count > 0 && tracker.Done == items.Count;
-                minDiamond.sprite = all ? solid : outline; minDiamond.color = all ? Theme.Success : Theme.TextPrimary;
+                SetIcon(minDiamond, all ? ObjState.Complete : ObjState.Pending);
                 minName.text = all ? "All objectives complete" : "No objective tracked";
                 minLine.text = prog;
             }
@@ -583,8 +631,7 @@ namespace RavenfieldController
             var s = tr.StateOf(o);
             bool open = s == ObjState.Pending || s == ObjState.Tracked;
             var ic = go.transform.Find("Icon").GetComponent<Image>();
-            ic.sprite = s == ObjState.Pending ? outline : solid;
-            ic.color = s == ObjState.Pending ? Theme.TextPrimary : Objectives.StateColor(s);
+            Objectives.SetIcon(ic, s);
             var name = go.transform.Find("Name").GetComponent<Text>();
             name.text = o.Text; name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
             string d = open ? ObjectiveModel.DistanceText(o.Distance) : "";

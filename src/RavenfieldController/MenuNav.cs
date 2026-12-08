@@ -19,6 +19,8 @@ namespace RavenfieldController
         static GameObject pendingFocus; static float pendingUntil;
         public static void RequestFocus(GameObject go) { pendingFocus = go; pendingUntil = Time.unscaledTime + 1.5f; }
 
+        // Set by screens with a second input context (tactical map): the list focus ring is drawn muted.
+        public static bool Dimmed;
         public static bool MenuMode => Cursor.visible || Cursor.lockState != CursorLockMode.Locked;
 
         GameObject focus;
@@ -132,6 +134,7 @@ namespace RavenfieldController
             }
             if (!consumed && pad.Pressed(Btn.B)) Back();
 
+            if (Kit.AnyOpen && Kit.Top.OwnsRightStick) return;
             // Right stick scrolls whatever list the highlight is in (or under the screen centre).
             if (Mathf.Abs(pad.RightStick.y) > 0.05f && Mathf.Abs(pad.RightStick.y) >= Mathf.Abs(pad.RightStick.x)) Scroll(pad.RightStick.y * 1500f * dt);
             else if (Mathf.Abs(pad.RightStick.x) > 0.2f) ScrollSideways(pad.RightStick.x * 1800f * dt);
@@ -707,7 +710,7 @@ namespace RavenfieldController
                 Rect r = FocusRect(focus, out float cardRad);
                 // IMGUI's y axis is top-down.
                 var g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w);
-                Color c = editing ? Theme.Success : Theme.Accent;
+                Color c = editing ? Theme.Success : Dimmed ? Theme.TextDisabled : Theme.Accent;
                 float rad = cardRad > 0f ? cardRad + w : 0f;
                 // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
                 // draw over the header or footer.

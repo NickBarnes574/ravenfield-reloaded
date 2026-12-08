@@ -1,7 +1,9 @@
-// Radial "hold and flick" menu drawn with IMGUI (fast for an overlay; v0.57 puts it on the design tokens).
-// One family for weapons, seats and squad (wireframes Wheel 1-3): neutral Surface segments, the highlighted one
-// Accent with OnAccent text, the current weapon or seat with the green selection check, unusable items in
-// TextDisabled with the reason under them. Centre: title, what the highlighted item does, its detail.
+// Radial "hold and flick" menu drawn with IMGUI (fast for an overlay), on the design tokens.
+// v0.58.3 (Nick 2026-12-08, boards Wheel R1-R3): an open-centre thin ring so the reticle, the battlefield and the
+// target marker stay visible. Charcoal Surface segments at ~80% opacity with a small gap, off-white labels, the
+// highlighted segment outlined in Accent (no fill), the current weapon or seat with the green selection check,
+// unusable items in TextDisabled. Title and the highlighted item's one-line description sit above the ring; the
+// instructions are in the prompt bar. One component, a style per wheel (Outer, InnerRatio, ShowSubs).
 using System;
 using System.Collections.Generic;
 using UnityEngine;
@@ -26,18 +28,27 @@ namespace RavenfieldController
         public string Title = "";
         public string Button = "";       // prompt spec of the button that is held (release = choose)
         public int Selected = -1;
+        int hovered = -1;                // where the stick points, even at an unusable item (its reason shows)
         readonly List<WheelItem> items = new List<WheelItem>();
         public Action OnClose;
         bool armed;
-        public bool LeftStick;           // picked with the left stick (the held button is under the right thumb)           // e.g. the squad wheel's aim preview
+        public bool LeftStick;           // picked with the left stick (the held button is under the right thumb)
+        public Vector2? At;              // centre in reference 1080p GUI coordinates (default: screen centre)
+        public bool ShowHints = true;    // the prompt bar (the tactical map has its own footer)
 
-        static readonly Dictionary<int, Texture2D> wedges = new Dictionary<int, Texture2D>();
-        static Texture2D disc, check;
-        static GUIStyle labelStyle, subStyle, titleStyle, detailStyle, hintStyle;
+        // Style (reference px at 1080p). Defaults = squad wheel (board Wheel R1).
+        public float Outer = 260f;
+        public float InnerRatio = 0.72f;
+        public float SegmentAlpha = 0.8f;
+        public bool ShowSubs;            // a second line under each label (the weapon wheel's ammo)
 
-        // Reference sizes at 1080p (the wireframe's 230/92 of 720, a little smaller so the HUD corners stay visible).
-        const float R = 300f, Inner = 120f;
-        const float GapDeg = 1.2f;
+        public float Inner => Outer * InnerRatio;
+        public void Style(float outer, float innerRatio, bool subs) { Outer = outer; InnerRatio = innerRatio; ShowSubs = subs; }
+
+        static readonly Dictionary<string, Texture2D> wedges = new Dictionary<string, Texture2D>();
+        static Texture2D check, disc;
+        static GUIStyle labelStyle, subStyle, titleStyle, detailStyle;
+        const float GapDeg = 1.2f, FocusWidth = 2.5f;
 
         public void Open(string title, List<WheelItem> newItems, string button = "")
         {
@@ -45,7 +56,7 @@ namespace RavenfieldController
             Button = button;
             items.Clear();
             items.AddRange(newItems);
-            Selected = -1;
+            Selected = -1; hovered = -1;
             armed = false;
             IsOpen = items.Count > 0;
         }
@@ -64,7 +75,7 @@ namespace RavenfieldController
             // Left-stick wheels open while you may still be walking: wait for the stick to come back to the centre
             // once, so releasing the button right away doesn't pick whatever you were walking toward.
             if (LeftStick && !armed) { if (stick.magnitude < 0.5f) armed = true; else return false; }
-            int hovered = WheelModel.IndexAt(stick.x, stick.y, items.Count);
+            hovered = WheelModel.IndexAt(stick.x, stick.y, items.Count);
             int next = WheelModel.Select(Selected, hovered, hovered >= 0 && items[hovered].Enabled);
             if (next == Selected) return false;
             Selected = next;
@@ -89,60 +100,75 @@ namespace RavenfieldController
             var old = GUI.matrix;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             float w = Screen.width / scale, h = Screen.height / scale;
-            var c = new Vector2(w / 2f, h / 2f);
+            var c = At ?? new Vector2(w / 2f, h / 2f);
+            float R = Outer, In = Inner;
             var oldColor = GUI.color;
 
-            var wedge = Wedge(items.Count);
+            // Segments; the highlighted one gets an Accent outline of the same shape. Centre stays empty.
+            var fill = Wedge(items.Count, InnerRatio, 0f);
+            var edge = Wedge(items.Count, InnerRatio, FocusWidth * 256f / R);
             var ring = new Rect(c.x - R, c.y - R, R * 2, R * 2);
             float step = 360f / items.Count;
             for (int i = 0; i < items.Count; i++)
             {
                 var m = GUI.matrix;
                 GUIUtility.RotateAroundPivot(i * step, c);
-                GUI.color = i == Selected ? Theme.Accent : Theme.Alpha(items[i].Enabled ? Theme.Surface : Theme.InteractiveDisabled, Tokens.Opacity.HudBacking);
-                GUI.DrawTexture(ring, wedge);
+                GUI.color = Theme.Alpha(items[i].Enabled ? Theme.Surface : Theme.InteractiveDisabled, SegmentAlpha);
+                GUI.DrawTexture(ring, fill);
+                if (i == Selected) { GUI.color = Theme.Accent; GUI.DrawTexture(ring, edge); }
                 GUI.matrix = m;
             }
-            GUI.color = Theme.Alpha(Theme.Background, 0.9f);
-            GUI.DrawTexture(new Rect(c.x - Inner + 8, c.y - Inner + 8, (Inner - 8) * 2, (Inner - 8) * 2), disc);
             GUI.color = oldColor;
 
-            float lr = (R + Inner) / 2f;
+            bool small = R < 150f;
+            int fs = small ? TS.Secondary : TS.Body;
+            float lr = (R + In) / 2f;
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
                 float a = i * Mathf.PI * 2f / items.Count;
                 var p = new Vector2(c.x + Mathf.Sin(a) * lr, c.y - Mathf.Cos(a) * lr);
-                Color text = i == Selected ? Theme.OnAccent : it.Enabled ? Theme.TextPrimary : Theme.TextDisabled;
-                bool hasSub = !string.IsNullOrEmpty(it.Sub);
-                var lrect = new Rect(p.x - 95, p.y - (hasSub ? 26 : 14), 190, 28);
-                labelStyle.normal.textColor = text;
-                ImguiKit.FitLabel(lrect, it.Label, labelStyle, TS.Body, TS.SmallStatus);
+                bool sub = ShowSubs && !string.IsNullOrEmpty(it.Sub);
+                float lw = small ? 150f : 190f;
+                var lrect = new Rect(p.x - lw / 2f, p.y - (sub ? 24 : 14), lw, 28);
+                labelStyle.normal.textColor = it.Enabled ? Theme.TextPrimary : Theme.TextDisabled;
+                ImguiKit.FitLabel(lrect, it.Label, labelStyle, fs, TS.SmallStatus - 2);
                 if (it.Current)
                 {
-                    float tw = Mathf.Min(labelStyle.CalcSize(new GUIContent(it.Label)).x, 190f);
+                    float tw = Mathf.Min(labelStyle.CalcSize(new GUIContent(it.Label)).x, lw);
                     var cr = new Rect(p.x + tw / 2f + 4, lrect.center.y - 9, 18, 18);
                     GUI.color = Theme.SelectedOutline; GUI.DrawTexture(cr, disc);
                     GUI.color = Theme.OnAccent; GUI.DrawTexture(cr, check);
                     GUI.color = oldColor;
                 }
-                if (hasSub)
+                if (sub)
                 {
-                    subStyle.normal.textColor = i == Selected ? Theme.OnAccent : it.Enabled ? Theme.TextSecondary : Theme.TextDisabled;
-                    GUI.Label(new Rect(p.x - 95, p.y + 2, 190, 24), it.Sub, subStyle);
+                    subStyle.normal.textColor = it.Enabled ? Theme.TextSecondary : Theme.TextDisabled;
+                    GUI.Label(new Rect(p.x - lw / 2f, p.y + 2, lw, 24), it.Sub, subStyle);
                 }
             }
 
-            // Centre.
-            var sel = Selected >= 0 ? items[Selected] : null;
-            GUI.Label(new Rect(c.x - 100, c.y - 62, 200, 24), Title.ToUpperInvariant(), titleStyle);
-            string detail = sel != null ? (string.IsNullOrEmpty(sel.Detail) ? sel.Label : sel.Detail) : LeftStick ? "Flick the left stick" : "Flick the right stick";
-            GUI.Label(new Rect(c.x - 96, c.y - 34, 192, 66), detail, detailStyle);
-            GUI.Label(new Rect(c.x - 96, c.y + 36, 192, 24), sel != null ? "Release to choose" : "Release here to cancel", hintStyle);
+            // Above the ring: title, then the pointed-at item's description (or why it can't be used).
+            var hov = hovered >= 0 && hovered < items.Count ? items[hovered] : Selected >= 0 ? items[Selected] : null;
+            string desc = hov == null ? "" : !hov.Enabled && !string.IsNullOrEmpty(hov.Sub) ? hov.Sub : string.IsNullOrEmpty(hov.Detail) ? "" : hov.Detail;
+            float top = c.y - R;
+            titleStyle.fontSize = small ? TS.SmallStatus - 2 : TS.SectionLabel;
+            GUI.color = Theme.Shadow(0.8f);
+            GUI.Label(new Rect(c.x - 200 + 1, top - (desc.Length > 0 && !small ? 56 : 30) + 1, 400, 24), Title.ToUpperInvariant(), titleStyle);
+            GUI.color = oldColor;
+            GUI.Label(new Rect(c.x - 200, top - (desc.Length > 0 && !small ? 56 : 30), 400, 24), Title.ToUpperInvariant(), titleStyle);
+            if (desc.Length > 0 && !small)
+            {
+                var dr = new Rect(c.x - 260, top - 32, 520, 26);
+                GUI.color = Theme.Shadow(0.8f); GUI.Label(new Rect(dr.x + 1, dr.y + 1, dr.width, dr.height), desc, detailStyle);
+                GUI.color = oldColor; GUI.Label(dr, desc, detailStyle);
+            }
             GUI.matrix = old;
+            if (!ShowHints) return;
 
             var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(LeftStick ? "LS" : "RS", "Pick") };
-            if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button, sel != null ? "Release to choose" : "Release to cancel"));
+            if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button, Selected >= 0 ? "Release to choose" : "Release to cancel"));
+            if (Selected >= 0) hints.Add(new KeyValuePair<string, string>(LeftStick ? "LS" : "RS", "Center = cancel"));
             ImguiKit.HintBar(hints);
         }
 
@@ -155,21 +181,21 @@ namespace RavenfieldController
             subStyle = new GUIStyle(labelStyle) { fontSize = TS.SmallStatus, fontStyle = FontStyle.Normal };
             titleStyle = new GUIStyle(labelStyle) { fontSize = TS.SectionLabel };
             titleStyle.normal.textColor = Theme.TextSecondary;
-            detailStyle = new GUIStyle(labelStyle) { fontSize = TS.Secondary, fontStyle = FontStyle.Normal, wordWrap = true, alignment = TextAnchor.MiddleCenter };
+            detailStyle = new GUIStyle(labelStyle) { fontSize = TS.Secondary, fontStyle = FontStyle.Normal };
             detailStyle.normal.textColor = Theme.TextPrimary;
-            hintStyle = new GUIStyle(subStyle);
-            hintStyle.normal.textColor = Theme.TextSecondary;
         }
 
-        // One ring segment pointing up (white, tinted by GUI.color, rotated per item). Anti-aliased on all four edges.
-        static Texture2D Wedge(int count)
+        // One ring segment pointing up (white, tinted by GUI.color, rotated per item), anti-aliased on all edges.
+        // outline > 0: only a band of that width (texture px, texture = 512 for the whole ring) along the edges.
+        static Texture2D Wedge(int count, float innerRatio, float outline)
         {
+            string key = count + "/" + innerRatio.ToString("0.000") + "/" + outline.ToString("0.0");
             Texture2D t;
-            if (wedges.TryGetValue(count, out t) && t != null) return t;
+            if (wedges.TryGetValue(key, out t) && t != null) return t;
             const int N = 512;
             t = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             var px = new Color32[N * N];
-            float half = N / 2f, outer = half - 1f, inner = half * Inner / R;
+            float half = N / 2f, outer = half - 1f, inner = outer * innerRatio;
             float halfAngle = (Mathf.PI / Mathf.Max(1, count)) - GapDeg * Mathf.Deg2Rad;
             for (int y = 0; y < N; y++)
                 for (int x = 0; x < N; x++)
@@ -177,13 +203,14 @@ namespace RavenfieldController
                     float dx = x + 0.5f - half, dy = y + 0.5f - half;
                     float d = Mathf.Sqrt(dx * dx + dy * dy);
                     float ang = Mathf.Abs(Mathf.Atan2(dx, dy));                      // 0 = up (texture rows go up)
-                    float edge = Mathf.Min(outer - d, d - inner);
-                    if (count > 1) edge = Mathf.Min(edge, (halfAngle - ang) * d);   // arc distance to the side edge
-                    byte a = (byte)(Mathf.Clamp01(edge + 0.5f) * 255f);
-                    px[y * N + x] = new Color32(255, 255, 255, a);
+                    float e = Mathf.Min(outer - d, d - inner);
+                    if (count > 1) e = Mathf.Min(e, (halfAngle - ang) * d);          // arc distance to the side edge
+                    float a = Mathf.Clamp01(e + 0.5f);
+                    if (outline > 0f) a *= Mathf.Clamp01(outline - e + 0.5f);
+                    px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255f));
                 }
             t.SetPixels32(px); t.Apply();
-            wedges[count] = t;
+            wedges[key] = t;
             return t;
         }
 

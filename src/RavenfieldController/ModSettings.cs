@@ -72,6 +72,7 @@ namespace RavenfieldController
             switch (e.Definition.Section)
             {
                 case "Controls":
+                    if (k.StartsWith("Tactical")) return "Tactical map";
                     if (k.Contains("Wheel")) return "Wheels";
                     if (k.Contains("Profile") || k.Contains("Hints")) return "Controller";
                     if (k.Contains("Sprint") || k.Contains("Crouch") || k.Contains("Prone")) return "Movement";

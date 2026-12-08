@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.57.1";
+        public const string Version = "0.58.5";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -58,6 +58,7 @@ namespace RavenfieldController
         ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
         ConfigEntry<PressMode> mapMode, leanMode;
         ConfigEntry<float> wheelHoldTime;
+        public float WheelHold => wheelHoldTime.Value;
         ConfigEntry<KeyCode> overlayKey;
         ConfigEntry<bool> componentGallery;
         public bool ComponentGalleryOn => componentGallery != null && componentGallery.Value;
@@ -135,7 +136,7 @@ namespace RavenfieldController
             outerDeadzone = Config.Bind("Sticks", "OuterDeadzone", 0.95f, new ConfigDescription("Stick deflection that counts as fully pushed.", new AcceptableValueRange<float>(0.6f, 1f)));
             invertFlightPitch = Config.Bind("Vehicles", "InvertFlightPitch", false, "Invert pitch for helicopters and planes.");
             sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Ignored if Ravenfield's own Toggle Sprint option is on.");
-            mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Map on the View button: hold to show, or press to toggle.");
+            mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Map on the View button: hold to show, or press to toggle. Only used while the tactical map (Tactical Map) is off: then View opens the tactical map.");
             leanMode = Config.Bind("Controls", "LeanButtons", PressMode.Hold, "Lean on d-pad left/right: hold, or press to toggle.");
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
             showOverlay = Config.Bind("Debug", "ShowOverlay", false, "Show controller debug info on screen.");
@@ -182,6 +183,7 @@ namespace RavenfieldController
             Reloaded.Bind(Config);
             Hud.Bind(Config);
             Objectives.Bind(Config);
+            Tactical.Bind(Config);
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
@@ -198,6 +200,8 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(ExtraSlotPatches));
             harmony.PatchAll(typeof(ObjectiveMapPatch));
             harmony.PatchAll(typeof(MissionEndPatch));
+            harmony.PatchAll(typeof(TacticalPatches));
+            harmony.PatchAll(typeof(SquadOrderPatches));
             harmony.PatchAll(typeof(GamePromptPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
@@ -542,13 +546,29 @@ namespace RavenfieldController
         // the pause menu, OBJECTIVES), tap = map, toggled. Elsewhere the MapButton setting (hold or toggle) as before.
         float viewHeldFor = -1f;
         bool mapOut;
+        // The game's own big map, from the LB squad wheel (Nick 2026-12-08, v0.58.2: View is the tactical map).
+        bool wheelMap;
+        public bool GameMapOpen => wheelMap;
+        public void ToggleGameMap() { wheelMap = !wheelMap; }
         const float ViewHold = 0.35f;   // same hold time as D-pad up (loadout)
 
         void UpdateView(float dt)
         {
+            // Nick 2026-12-08 (v0.58.1): with the tactical map on, View opens it (View again or B closes it, in
+            // TacticalScreen). Spec Ops keeps hold View = objectives panel, so there it opens on release of a tap.
+            bool tactical = Tactical.Enabled;
             if (!Objectives.Active)
             {
                 viewHeldFor = -1f; Objectives.PanelHeld = false;
+                if (tactical)
+                {
+                    mapLatched = false;
+                    // View closes the wheel-opened map first; otherwise it opens the tactical map.
+                    if (Pad.Pressed(Btn.Back)) { if (wheelMap) wheelMap = false; else Tactical.Request(); }
+                    mapOut = wheelMap;
+                    return;
+                }
+                wheelMap = false;
                 mapOut = Latch(mapMode.Value, Btn.Back, ref mapLatched);
                 return;
             }
@@ -556,9 +576,14 @@ namespace RavenfieldController
             if (viewHeldFor >= 0f)
             {
                 if (Pad.Held(Btn.Back)) { viewHeldFor += dt; if (viewHeldFor > ViewHold) Objectives.PanelHeld = true; }
-                else { if (!Objectives.PanelHeld) mapLatched = !mapLatched; Objectives.PanelHeld = false; viewHeldFor = -1f; }
+                else
+                {
+                    if (!Objectives.PanelHeld) { if (tactical) { if (wheelMap) wheelMap = false; else Tactical.Request(); } else mapLatched = !mapLatched; }
+                    Objectives.PanelHeld = false; viewHeldFor = -1f;
+                }
             }
-            mapOut = mapLatched;
+            if (tactical) { mapLatched = false; mapOut = wheelMap; }
+            else { wheelMap = false; mapOut = mapLatched; }
         }
 
         bool Latch(PressMode mode, Btn b, ref bool latched)
@@ -614,6 +639,7 @@ namespace RavenfieldController
             }
             if (MenuNav.MenuMode) SettingsTab.DrawPreview();
             menuNav.Draw();
+            Tactical.DrawGui();
             Toast.Draw();
             if (!showOverlay.Value) return;
             string text = $"Ravenfield Controller {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +

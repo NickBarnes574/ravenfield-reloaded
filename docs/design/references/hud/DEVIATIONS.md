@@ -20,7 +20,7 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Interaction prompt = the game's own action prompts restyled, plus Use context prompts the game lacks (Drive / Gunner seat / Passenger seat · vehicle, Climb / Get off ladder) | Intentional | Nick 2026-12-08 asked for enter-vehicle prompts (v0.54.9); same rules as the game's Use (seat under the 3 m use ray, TryGetOnLadder). |
 | Two-bind prompts on keyboard show the first key only | Outstanding | The label names both actions. |
 | Hitmarker = the game's own (timing, sound, Options toggle) with four TextPrimary ticks | Intentional | Keeps the game's behavior; kill vs hit distinction not available. |
-| Spec Ops objectives list is the game's own while the map is open | Outstanding | v0.55.5 panel replaces it elsewhere; map list in v0.58. |
+| Spec Ops objectives list is the game's own while the map is open | Outstanding | v0.55.5 panel replaces it elsewhere; v0.58 tactical map has its own list (the small minimap overlay still shows the game's). |
 | Spec Ops icons are drawn diamonds (no type icons, check/cross) | Technically necessary | Placeholder until Nick's icon art; ObjType is already inferred for the type icons. |
 | Tracked objective is chosen on a pause-menu OBJECTIVES page (A tracks); holding View only looks | Intentional | Nick 2026-12-08: holding View and using the D-pad with the same hand was cumbersome. Tracked row uses the HUD's orange diamond + TRACKED, not the green selection mark. |
 | Spec Ops panel header "MISSION OBJECTIVES" without the map name | Outstanding | Map name not read yet. |
@@ -39,3 +39,13 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Contextual squad order adds "Defend <flag>" for your own flag | Intentional | Game-supported order (SquadOrderDefend), the same as the strategy map. |
 | Marker and chevron art are generated placeholders | Outstanding | Final icon art when Nick supplies it (see Spec Ops assets list). |
 | No in-game reference screenshot of wheels/markers yet | Outstanding | Capture after Nick's check. |
+| Tactical map: tabs in the header tab row (wireframe: top of the left column) | Intentional | Same place as every other Kit screen. |
+| Tactical map: no score pill outside Spec Ops | Intentional | The objectives bar already shows it in Battle/Point Match. |
+| Tactical map: cursor brackets, rings, arrows generated in code | Technically necessary | Placeholder art, same tokens; final art when Nick supplies it. |
+| Tactical map: list prompt shows the D-pad, not LS | Technically necessary | Prompts must map to a keyboard key; LS has none. LS still moves the list. |
+| Tactical map: vehicles are targets only when they are ours or empty at our spawns | Intentional | Don't reveal what the stock map hides. |
+| No in-game reference screenshot of the tactical map yet | Outstanding | Capture after Nick's check. |
+| Tactical map list rows 72 px (board R1 ~64) | Intentional | Same height as before; keeps the KitList row component unchanged. |
+| Legend entry for vehicles left out | Intentional | The map's vehicle blips are the game's own; the legend only names marks Reloaded draws. |
+| Wheel descriptions above the ring use the item's existing Detail text | Intentional | No new strings per item; unusable items show their reason instead. |
+
