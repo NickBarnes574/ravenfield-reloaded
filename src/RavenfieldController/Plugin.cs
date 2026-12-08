@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.59.1";
+        public const string Version = "0.60.3";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -186,6 +186,7 @@ namespace RavenfieldController
             Tactical.Bind(Config);
             Loading.Bind(Config);
             Death.Bind(Config);
+            Aar.Bind(Config);
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
@@ -206,6 +207,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SquadOrderPatches));
             harmony.PatchAll(typeof(LoadingPatches));
             harmony.PatchAll(typeof(DeathPatches));
+            harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(GamePromptPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
@@ -232,7 +234,7 @@ namespace RavenfieldController
                 Kit.Tick();
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 try { Hud.Tick(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
-                try { Loading.Tick(); Death.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
+                try { Loading.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
                 try { PresetStore.Tick(); } catch (Exception e) { Logger.LogWarning("Presets: " + e); }
                 // View in the pause menu also opens Settings.
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && !Kit.AnyOpen && Pad.Pressed(Btn.Back)) SettingsTab.OpenStandalone();
