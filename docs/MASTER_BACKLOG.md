@@ -1,6 +1,6 @@
 # Master improvement backlog
 
-The backlog holds 103 items: 12 Complete, 29 Partial, 59 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
+The backlog holds 107 items: 12 Complete, 30 Partial, 62 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
 
 Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmaps/03a_DESIGN_SYSTEM.md](roadmaps/03a_DESIGN_SYSTEM.md)).
 
@@ -51,10 +51,10 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 
 | ID | Item | Source | Status | Target | Notes |
 | --- | --- | --- | --- | --- | --- |
-| H01 | Infantry HUD: health, ammo, reserve, weapon, fire mode, reload | Proposal | Not started | v0.54 |  |
-| H02 | Grenade and binocular slots on the HUD | Review, Proposal | Not started | v0.54 | Stock HUD shows only 5 slots |
+| H01 | Infantry HUD: health, ammo, reserve, weapon, fire mode, reload | Proposal | Partial | v0.54 | v0.54.0 on foot; vehicles keep stock until v0.56 |
+| H02 | Grenade and binocular slots on the HUD | Review, Proposal | Partial | v0.54 | v0.54.0 chips with glyphs |
 | H03 | Objectives, capture and score on the HUD | Proposal | Not started | v0.54 |  |
-| H04 | Squad status and interaction prompts | Proposal | Partial | v0.54 | Button hints overlay exists |
+| H04 | Squad status and interaction prompts | Proposal | Partial | v0.54 | v0.54.1 squad panel; prompts later |
 | H05 | Hit feedback (hitmarker) | Proposal | Not started | v0.54 |  |
 | H06 | Kill feed and damage direction redesign | Plan | Not started | Backlog | Stock until after v0.53 |
 | H07 | HUD presets Minimal, Standard, Detailed | Proposal | Not started | v0.55 |  |
@@ -75,6 +75,10 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | T05 | Squad management | Proposal | Not started | v0.58 |  |
 | T06 | One map component for deploy and tactical | Proposal | Not started | v0.44, v0.58 |  |
 | T07 | Several squads at once | Plan | Not started | Backlog |  |
+| T08 | Spec Ops mission panel (Hidden/Minimal/Expanded/Dynamic), tracking, notifications, immersion presets | Nick 2026-12-08 | Not started | v0.55.5 | Plan doc linked in roadmap 03a |
+| T09 | Spec Ops objective world markers and off-screen arrows | Nick 2026-12-08 | Not started | v0.57 |  |
+| T10 | Spec Ops objectives on the tactical map, synced list, A tracks | Nick 2026-12-08 | Not started | v0.58 |  |
+| T11 | Spec Ops objectives reachable with a pad | Nick 2026-12-08 | Partial | v0.54, v0.55.5 | v0.54.1 shows them while the map is open |
 
 ## Match lifecycle and frontend
 

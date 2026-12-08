@@ -19,11 +19,16 @@ numbers change, as below. The master backlog's Target column uses the new number
 | v0.53 | Pause and Settings on the components | new |
 | v0.54 | Infantry HUD | v0.47 |
 | v0.55 | HUD settings, scale, safe area | v0.48 |
+| v0.55.5 | Spec Ops mission panel, tracking, notifications, immersion presets | new |
 | v0.56 | Vehicle HUD | v0.49 |
-| v0.57 | Wheels and markers | v0.50 |
-| v0.58 | Tactical map | v0.51 |
+| v0.57 | Wheels and markers (incl. Spec Ops objective world markers) | v0.50 |
+| v0.58 | Tactical map (incl. Spec Ops objective list, A tracks) | v0.51 |
 | v0.59 | Loading and death | v0.52 |
 | v0.60 | Results and map list flow | v0.53 |
 | v0.61 | Legacy screens + integration and regression | v0.54 |
 | v0.62 to v0.69 | Roadmap 04, frontend and product polish | v0.55 to v0.62 |
 | v0.70 to v0.71 | Roadmap 05, release readiness (beta candidate = v0.71) | v0.63 to v0.64 |
+
+## Spec Ops mission interface (Nick, 2026-12-08)
+
+Plan: https://claude.ai/artifact/RkYQ66SENSRcbBaghLHTaT. Wireframes: SpecOps boards on the wireframes canvas. Nick chose the split: model, panel, notifications and presets in v0.55.5; world markers in v0.57; tactical map integration in v0.58. Visual details (tracked color, panel button) are still under review. Backlog T08 to T11.

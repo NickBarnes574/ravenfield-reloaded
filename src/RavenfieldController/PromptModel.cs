@@ -6,6 +6,7 @@
 //   "LB RB"      buttons shown side by side (either works, e.g. tabs)
 //   "LT+RB"      a combination: hold the first, press the second
 //   "hold:B"     hold the button
+//   "RB|G"       gameplay prompt: pad button(s) left of the bar, the bound keyboard KeyCode name right of it
 // Button names: A B X Y LB RB LT RT LS RS L3 R3 View Start DUp DDown DLeft DRight DLR DAll.
 using System.Collections.Generic;
 
@@ -34,6 +35,18 @@ namespace RavenfieldController
             bool hold = spec.StartsWith("hold:");
             if (hold) { spec = spec.Substring(5); parts.Add(new PromptPart(PartKind.Hold, "", "Hold")); }
             if (spec == "✥") spec = "DAll";
+            int bar = spec.IndexOf('|');
+            if (bar >= 0)
+            {
+                string key = spec.Substring(bar + 1);
+                spec = spec.Substring(0, bar);
+                if (device == PromptDevice.Keyboard)
+                {
+                    if (key.Length == 0 || key == "None") return null;
+                    parts.Add(new PromptPart(PartKind.Key, spec, KeyName(key)));
+                    return parts;
+                }
+            }
             var alternatives = spec.Split(' ');
             bool anyKey = false;
             for (int a = 0; a < alternatives.Length; a++)

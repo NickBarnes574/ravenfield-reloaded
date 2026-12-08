@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.53.0";
+        public const string Version = "0.54.2";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -180,6 +180,7 @@ namespace RavenfieldController
             UiDump.Bind(Config);
             Skin.Bind(Config);
             Reloaded.Bind(Config);
+            Hud.Bind(Config);
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
@@ -194,6 +195,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(PauseConfirmPatches));
             harmony.PatchAll(typeof(DeployPatches));
             harmony.PatchAll(typeof(ExtraSlotPatches));
+            harmony.PatchAll(typeof(ObjectiveMapPatch));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
@@ -218,6 +220,7 @@ namespace RavenfieldController
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
                 Kit.Tick();
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
+                try { Hud.Tick(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
                 try { PresetStore.Tick(); } catch (Exception e) { Logger.LogWarning("Presets: " + e); }
                 // View in the pause menu also opens Settings.
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && !Kit.AnyOpen && Pad.Pressed(Btn.Back)) SettingsTab.OpenStandalone();
