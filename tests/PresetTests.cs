@@ -167,6 +167,23 @@ static class PresetTests
         Eq(null, mem2.LastFor("side:0"), "forget last");
         Eq("other", mem2.LastFor("side:1"), "others stay");
 
+        // ---- editing ----
+        var ed = mixed.Clone();
+        Presets.SetSlot(ed, 4, new PresetItem { Name = "Ammo Bag", Pack = "Vanilla" }, false);
+        Eq("Ammo Bag", ed.Items[4].Name, "set gear 5");
+        Presets.SetSlot(ed, 3, new PresetItem { Name = "RPG", Pack = "Vanilla" }, true);
+        Eq(true, ed.Stored[4] && ed.Items[4] == null, "large gear empties gear 5");
+        Presets.SetSlot(ed, 5, null, false);
+        Eq(true, ed.Stored[5] && ed.Items[5] == null, "set nothing stores the slot");
+        Eq(false, Presets.SameContent(ed, mixed), "edited differs");
+        Eq(true, Presets.SameContent(mixed.Clone(), mixed), "clone same");
+        Eq("SIG-AR", mixed.Items[0].Name, "editing a clone leaves the preset");
+        Eq(false, Presets.EditorAccepts(4, ammo, true), "no gear 5 next to large gear");
+        Eq(false, Presets.EditorAccepts(4, rpg, false), "no large gear in gear 5");
+        Eq(true, Presets.EditorAccepts(3, rpg, false), "large gear in gear 4");
+        Eq(false, Presets.EditorAccepts(2, rpg, false), "no large gear in gear 3");
+        Eq(true, Presets.EditorAccepts(5, frag, false), "grenade slot takes grenades");
+
         Console.WriteLine("Presets: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

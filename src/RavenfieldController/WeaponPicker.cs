@@ -159,23 +159,35 @@ namespace RavenfieldController
             LoadoutDiag.Log("open " + SlotTitle() + " picker (" + w.name + ", slot type " + w.slot + "), in slot: " + LoadoutDiag.Name(equipped)
                 + ", game picker's entry: " + LoadoutDiag.Name(gameEntry) + ", loadout " + LoadoutDiag.Describe(before) + ", from " + (returnFocus != null ? returnFocus.name : "-"));
 
-            // Every weapon of this slot type. Hidden and tale weapons stay out; ones the team's rules remove
-            // are kept as Restricted (shown dimmed only on request).
+            string team = TeamName();
+            var items = BuildItems(w, e => ExtraSlots.Accepts(extra, e), equipped, true, out var tagOrder);
+
+            string title = extra != ExtraSlots.Kind.None ? ExtraSlots.Title(extra) : targetSlot <= LoadoutRules.Secondary ? SlotName(w.slot) : "GEAR  ·  SLOT " + (targetSlot + 1);
+            string context = (team.Length > 0 ? team + "  ·  " : "") + "equipped: " + (equipped != null ? equipped.name : "nothing");
+            EquipmentBrowser.Instance.Show(title, context, items, tagOrder);
+        }
+
+        // Every weapon the game's picker w would list (its slot type and tags), as browser items, NOTHING first.
+        // Hidden and tale weapons stay out. Weapons the team's rules remove are Restricted when markRestricted,
+        // else they get a Note (preset editing: a preset may hold weapons another army can use).
+        internal static List<EquipItem> BuildItems(WeaponSelectionUi w, Func<Entry, bool> accept, Entry equipped, bool markRestricted, out List<string> tagOrder)
+        {
             var tagged = WeaponManager.GetWeaponTagDictionary(w.slot, w.defaultTags, out var tags, false, GameManager.AllowTaleContent());
             var items = new List<EquipItem>();
             var byEntry = new Dictionary<Entry, EquipItem>();
             var favSet = Favs;
             var rec = EquipmentQuery.ParseRecent(recent.Value);
             string team = TeamName();
-            var tagOrder = new List<string>();
+            tagOrder = new List<string>();
             foreach (var t in tags)
             {
                 foreach (var e in tagged[t])
                 {
-                    if (e == null || e.hidden || e.isTaleWeapon || !ExtraSlots.Accepts(extra, e)) continue;
+                    if (e == null || e.hidden || e.isTaleWeapon || !accept(e)) continue;
                     if (!byEntry.TryGetValue(e, out var it))
                     {
                         it = Item(e, items.Count, team, w);
+                        if (!markRestricted && it.Restricted) { it.Restricted = false; it.Note = it.RestrictReason; it.RestrictReason = ""; }
                         it.Favorite = favSet.Contains(e.name);
                         it.RecentRank = rec.IndexOf(e.name);
                         it.Equipped = e == equipped;
@@ -186,10 +198,7 @@ namespace RavenfieldController
                 }
             }
             items.Insert(0, new EquipItem { Name = "NOTHING", Nothing = true, Order = -1, Equipped = equipped == null });
-
-            string title = extra != ExtraSlots.Kind.None ? ExtraSlots.Title(extra) : targetSlot <= LoadoutRules.Secondary ? SlotName(w.slot) : "GEAR  ·  SLOT " + (targetSlot + 1);
-            string context = (team.Length > 0 ? team + "  ·  " : "") + "equipped: " + (equipped != null ? equipped.name : "nothing");
-            EquipmentBrowser.Instance.Show(title, context, items, tagOrder);
+            return items;
         }
 
         static string TeamName()

@@ -157,3 +157,4 @@ New releases add their own section here.
 - [ ] Last used: reopening the screen focuses the preset applied last for this army.
 - [ ] Files: BepInEx/Reloaded/Loadouts/<name>.txt per preset and _memory.txt; deleting a file in a session leaves the rest working.
 - [ ] Mouse and keyboard: rows click to apply, right-click opens More, Del / F / M / Tab / Enter / Esc work; B / Esc closes back to deploy without opening the pause menu.
+- [ ] v0.50.1 Y Edit (and "Edit preset first" in the confirm): EDIT PRESET with name and slot rows; A on a slot opens the browser for that slot only (gear 3 and 5 no large gear, gear 5 hidden next to large gear, grenade/binocular slots their own items); not-allowed weapons listed with a note and pickable; picking returns to the row; X / right-click empties; Start / SAVE saves; B with changes asks Keep editing / Save / Discard; the current loadout never changes until you apply.
