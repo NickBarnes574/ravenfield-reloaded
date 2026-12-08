@@ -168,7 +168,9 @@ namespace RavenfieldController
                 teamSwatch[t].color = info.teamColor;
                 int w = 0, v = 0;
                 try { w = info.availableWeapons.All().Count(); v = info.AllVehicles().Count() + info.AllTurrets().Count(); } catch { }
-                teamSub[t].text = w + " weapons  ·  " + v + " vehicles and turrets  ·  A to edit";
+                string loaded = ""; bool dirty = false;
+                try { loaded = TeamConfigPanel.loadedConfigs[t]; dirty = InstantActionConfigMenu.isTeamDirty[t]; } catch { }
+                teamSub[t].text = TeamFiles.CardLine(loaded, dirty, w, v);   // v0.64.3: the team file it came from
             }
             UpdateFindLabels();
         }

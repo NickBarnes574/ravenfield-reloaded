@@ -108,6 +108,12 @@ static class ArmyTests
         Eq("Arctic Force", TeamFiles.SuggestName("", "ARCTIC FORCE!"), "suggest from team name");
         Eq("My team", TeamFiles.SuggestName(null, "!!"), "suggest fallback");
 
+        // v0.64.3 summary
+        Eq("Skin  Arctic Commandos\nWeapons  14 on (3 from mods)\nVehicles  11 on in 9 of 14 slots", TeamFiles.Summary("Arctic Commandos", 14, 3, 11, 9, 14), "summary");
+        Eq("Skin  Default\nWeapons  20 on\nVehicles  14 on in 14 of 14 slots", TeamFiles.Summary(null, 20, 0, 14, 14, 14), "summary default");
+        Eq("Desert Eagles  ·  changed  ·  14 weapons  ·  11 vehicles and turrets  ·  A to edit", TeamFiles.CardLine("Desert Eagles", true, 14, 11), "card line file");
+        Eq("14 weapons  ·  11 vehicles and turrets  ·  A to edit", TeamFiles.CardLine("", true, 14, 11), "card line no file");
+
         Console.WriteLine("ArmyTests: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

@@ -640,3 +640,10 @@ Death (Hud > DeathCard on):
 - [ ] Save: on-screen keyboard suggests the loaded file name or the team name; an existing name asks "Replace ...?" with Cancel first. The game's own team screen dropdown lists the new file.
 - [ ] View on your own file: Rename (keeps .workshopid), Delete (asks, Cancel first). Mod files only offer Load.
 - [ ] Mouse: click a row = load menu, right-click = more; keyboard Delete = search.
+
+## v0.64.3 Team preview and summary (board Army 4)
+
+- [ ] IDENTITY: the game's team preview (both teams) shows above the skin search, with a caption naming this team's skin and color; changing skin or color updates it within half a second.
+- [ ] SUMMARY under the rows: skin, weapons on (and how many from mods), vehicles on in N of 14 slots; updates after changes and after loading a team file.
+- [ ] ARMIES team cards start with the team file name ("Desert Eagles · changed ...") when the team came from a file; no file = as before.
+- [ ] 16:9, 16:10, 21:9: preview fills its box without stretching (cropped, not squashed).
