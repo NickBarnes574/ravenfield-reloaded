@@ -106,6 +106,7 @@ namespace RavenfieldController
             {
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) IngameMenuUi.Hide();
                 Kit.CloseAll();
+                try { VictoryUi.instance.victoryContainer.SetActive(false); } catch { }
                 AarScreen.Instance.Open();
                 Plugin.Log.LogInfo("[AAR] report opened after " + (Time.unscaledTime - endedAt).ToString("0.0") + " s");
             }
@@ -294,5 +295,22 @@ namespace RavenfieldController
 
         [HarmonyPrefix, HarmonyPatch(typeof(GameManager), nameof(GameManager.OnGameEnded))]
         static bool GameEnded() => Aar.AllowGameEnded();
+
+        // v0.60.1 (Nick): the game's big VICTORY / DEFEAT text and its fade to black (14 s in) covered the report.
+        // The report shows the outcome itself, so both are skipped for matches it handles.
+        [HarmonyPrefix, HarmonyPatch(typeof(VictoryUi), nameof(VictoryUi.FadeInVictoryGraphics))]
+        static bool VictoryGraphics()
+        {
+            if (!Aar.Handling) return true;
+            try { if (VictoryUi.instance != null) VictoryUi.instance.victoryContainer.SetActive(false); } catch { }
+            return false;
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(EffectUi), nameof(EffectUi.FadeOut))]
+        static bool FadeToBlack(EffectUi.FadeType type)
+        {
+            var c = LocalPlayer.controller;
+            return !(Aar.Handling && type == EffectUi.FadeType.FullScreen && c != null && c.playingVictoryAnimation);
+        }
     }
 }

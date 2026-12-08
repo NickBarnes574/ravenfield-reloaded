@@ -435,3 +435,8 @@ Death (Hud > DeathCard on):
 - [ ] Spec Ops success: MISSION COMPLETE with the objective list (check / cross / pending, progress), "Retry mission" detail "Same map and settings. The mission may differ". Spec Ops death -> MISSION FAILED after the defeat sequence.
 - [ ] Map list running: old countdown bar unchanged, no report. Campaign: unchanged. Setting Interface > AfterActionReport off: vanilla flow.
 - [ ] No stray pause menu or other Reloaded screen on top of the report; restart from the report shows the Reloaded loading curtain.
+
+## v0.60.1 No game VICTORY / DEFEAT overlay over the report
+
+- [ ] Battle and Spec Ops, win and loss: the victory camera plays without the big white VICTORY/DEFEAT text and line, the screen never fades to black, and the report is fully bright.
+- [ ] Map list running or Interface > AfterActionReport off: the game's VICTORY/DEFEAT text and fade still appear as before.
