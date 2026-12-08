@@ -15,7 +15,9 @@ namespace RavenfieldController
         public float Height = Tokens.Metrics.GlyphVisibleHeight;
 
         // Adds a prompt to a HorizontalLayoutGroup row. label null = glyphs only (e.g. LB / RB beside tabs).
-        public static PromptView Make(RectTransform row, string spec, string label)
+        public static PromptView Make(RectTransform row, string spec, string label) => Make(row, spec, label, Tokens.Metrics.GlyphVisibleHeight);
+
+        public static PromptView Make(RectTransform row, string spec, string label, float height)
         {
             var go = Kit.Child("Prompt " + spec, row);
             var hl = go.AddComponent<HorizontalLayoutGroup>();
@@ -23,7 +25,7 @@ namespace RavenfieldController
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
             var v = go.AddComponent<PromptView>();
             v.le = go.AddComponent<LayoutElement>();
-            v.spec = spec; v.label = label;
+            v.spec = spec; v.label = label; v.Height = height;
             v.Refresh();
             return v;
         }

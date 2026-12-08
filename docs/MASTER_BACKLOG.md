@@ -51,8 +51,8 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 
 | ID | Item | Source | Status | Target | Notes |
 | --- | --- | --- | --- | --- | --- |
-| H01 | Infantry HUD: health, ammo, reserve, weapon, fire mode, reload | Proposal | Not started | v0.54 |  |
-| H02 | Grenade and binocular slots on the HUD | Review, Proposal | Not started | v0.54 | Stock HUD shows only 5 slots |
+| H01 | Infantry HUD: health, ammo, reserve, weapon, fire mode, reload | Proposal | Partial | v0.54 | v0.54.0 on foot; vehicles keep stock until v0.56 |
+| H02 | Grenade and binocular slots on the HUD | Review, Proposal | Partial | v0.54 | v0.54.0 chips with glyphs |
 | H03 | Objectives, capture and score on the HUD | Proposal | Not started | v0.54 |  |
 | H04 | Squad status and interaction prompts | Proposal | Partial | v0.54 | Button hints overlay exists |
 | H05 | Hit feedback (hitmarker) | Proposal | Not started | v0.54 |  |

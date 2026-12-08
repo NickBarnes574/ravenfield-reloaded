@@ -22,6 +22,11 @@ static class PromptTests
     {
         Eq("Glyph:A", S("A", PromptDevice.Xbox), "Xbox A");
         Eq("Key:Click", S("A", PromptDevice.Keyboard), "keyboard A is a click");
+        Eq("Glyph:RB", S("RB|G", PromptDevice.Xbox), "gameplay prompt: pad side");
+        Eq("Key:G", S("RB|G", PromptDevice.Keyboard), "gameplay prompt: bound key");
+        Eq("Key:1", S("DDown|Alpha1", PromptDevice.Keyboard), "gameplay prompt: digit key name");
+        Eq("null", S("RB|None", PromptDevice.Keyboard), "unbound key: no prompt");
+        Eq("Hold Glyph:B", S("hold:B|E", PromptDevice.Xbox).Replace("Hold:Hold", "Hold"), "hold + gameplay");
         Eq("Glyph:LB Glyph:RB", S("LB RB", PromptDevice.PlayStation), "tabs show both bumpers");
         Eq("Key:Tab", S("LB RB", PromptDevice.Keyboard), "tabs on keyboard: one Tab keycap (RB has no key of its own)");
         Eq("Glyph:LT Plus:+ Glyph:RB", S("LT+RB", PromptDevice.Xbox), "combo");

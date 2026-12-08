@@ -58,7 +58,7 @@ namespace RavenfieldController
                 case "Controls": case "Rumble": return "CONTROLS";
                 case "Look": case "Sticks": return "AIMING";
                 case "Vehicles": case "Markers": return "VEHICLES";
-                case "Reticles": return "HUD & RETICLES";
+                case "Reticles": case "Hud": return "HUD & RETICLES";
                 case "Interface": return MusicKeys.Contains(k) ? "AUDIO & MUSIC" : "INTERFACE";
                 case "MapLists": return "MATCHES";
             }
@@ -90,6 +90,7 @@ namespace RavenfieldController
                 case "Interface": return MusicKeys.Contains(k) ? "Menu music" : "Menus";
                 case "MapLists": return "Map lists";
                 case "Reticles": return k.EndsWith("Reticle") ? "Reticle style" : "Appearance";
+                case "Hud": return "HUD";
             }
             return e.Definition.Section;
         }

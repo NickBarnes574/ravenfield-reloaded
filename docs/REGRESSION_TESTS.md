@@ -197,3 +197,18 @@ New releases add their own section here.
 - [ ] Settings: category rows 60 px, description title/body/footer readable; "● changed from default" is neutral (no orange).
 - [ ] Settings frontend title keeps the orange RELOADED wordmark.
 - [ ] Mouse, keyboard and pad navigation unchanged on pause and Settings.
+
+## v0.54.0 infantry HUD (health, weapon, extras)
+
+- [ ] On foot: Reloaded health panel bottom left, weapon panel bottom right, grenade/binocular chips above it; the game's health and weapon panels are gone.
+- [ ] Health number and bar match the game (min 1); under 30 both turn Danger red.
+- [ ] Magazine / spare match the game for rifle, pistol, launcher, medkit/ammo bag; infinite shows ∞; empty magazine Danger, under a quarter Warning.
+- [ ] Mode caption shows the sight mode name on weapons with several, else AUTO/SEMI; nothing for single-shot.
+- [ ] Reload bar appears only while reloading (standard reload), fills, then hides.
+- [ ] Slot strip shows filled slots 1-5, current one on a neutral chip; switching weapons (Y, wheel, 1-5) moves it.
+- [ ] Grenade chip count drops when throwing and refills on resupply; chips hide when the slot is off or empty.
+- [ ] Chip glyphs: RB / D-pad down on Xbox and PlayStation art; G / B keycaps on keyboard (or the keys set in the config).
+- [ ] Entering a vehicle: our HUD hides, the game's comes back; leaving: ours returns. Same on death, deploy, pause, Kit screens.
+- [ ] Settings > HUD & RETICLES > HUD > Reloaded HUD off: the game's HUD returns at once.
+- [ ] New match / map list next map: still correct (stock elements hidden again).
+- [ ] 16:9, 16:10, 21:9: panels stay in the corners, nothing clipped.
