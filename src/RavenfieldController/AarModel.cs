@@ -33,13 +33,15 @@ namespace RavenfieldController
 
     internal static class AarModel
     {
-        public const float OpenDelay = 6f;     // the game's VICTORY / DEFEAT moment shows first (decision 1)
+        public const float OpenDelay = 10f;    // the victory camera plays first (decision 1: ~6 s; Nick asked for longer in v0.60.3)
+        public const float FadeIn = 0.8f;      // the report fades in over the camera instead of cutting in
         public const float EarliestPress = 1f; // a button opens it sooner, but not from a press that was already in flight
 
         // Whether the report takes over the end of this match (else the game's own flow runs).
         public static bool Handles(bool enabled, bool gameOver, bool campaign, bool spectating, bool mapList)
             => enabled && gameOver && !campaign && !spectating && !mapList;
 
+        public static float Alpha(float sinceOpen) => sinceOpen <= 0f ? 0f : sinceOpen >= FadeIn ? 1f : sinceOpen / FadeIn;
         public static bool ShouldOpen(float sinceEnd, bool pressed) => sinceEnd >= OpenDelay || (pressed && sinceEnd >= EarliestPress);
 
         public static AarOutcome Outcome(MatchRecord r)

@@ -446,3 +446,8 @@ Death (Hud > DeathCard on):
 - [ ] When the report opens, the first action has the focus ring; D-pad/LS moves between Retry and End game, A activates.
 - [ ] Mouse cursor is visible; hover and click on an action work.
 - [ ] After Retry, the new match has the cursor locked again (mouse look works).
+
+## v0.60.3 Longer victory camera, report fades in
+
+- [ ] Without pressing anything, the victory camera plays about 10 s, then the report fades in over about 0.8 s (no cut). Log: "report opened after 10.0 s".
+- [ ] Pressing a button after the first second still opens it sooner, with the same fade.

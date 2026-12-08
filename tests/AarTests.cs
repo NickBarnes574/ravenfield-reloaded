@@ -36,8 +36,11 @@ static class AarTests
         Eq(false, AarModel.Handles(false, true, false, false, false), "setting off");
 
         // When it opens.
-        Eq(false, AarModel.ShouldOpen(3f, false), "waits for the game's moment");
-        Eq(true, AarModel.ShouldOpen(6f, false), "opens after 6 s");
+        Eq(false, AarModel.ShouldOpen(6f, false), "lets the victory camera play");
+        Eq(true, AarModel.ShouldOpen(10f, false), "opens after 10 s");
+        Eq(0f, AarModel.Alpha(0f), "fade starts transparent");
+        Eq(0.5f, AarModel.Alpha(0.4f), "fade halfway");
+        Eq(1f, AarModel.Alpha(2f), "fade ends opaque");
         Eq(false, AarModel.ShouldOpen(0.5f, true), "a press already in flight doesn't open it");
         Eq(true, AarModel.ShouldOpen(1.5f, true), "a button opens it sooner");
 

@@ -180,11 +180,21 @@ namespace RavenfieldController
             Kit.Fill(actions.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
+        CanvasGroup group;
+        float shownAt;
+
+        public override void Tick()
+        {
+            if (group != null) group.alpha = AarModel.Alpha(Time.unscaledTime - shownAt);
+        }
+
         public override bool OnBack() => true;   // B never closes the report (decision 4): leaving is an explicit action
 
         public override void OnShown()
         {
             var r = Aar.Record ?? new MatchRecord();
+            if (group == null) group = Root.GetComponent<CanvasGroup>() ?? Root.AddComponent<CanvasGroup>();
+            shownAt = Time.unscaledTime; group.alpha = 0f;
             Kit.Clear(TabRow);
             SubText.text = AarModel.Header(r);
             var o = AarModel.Outcome(r);
