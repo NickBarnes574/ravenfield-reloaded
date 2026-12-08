@@ -647,3 +647,27 @@ Death (Hud > DeathCard on):
 - [ ] SUMMARY under the rows: skin, weapons on (and how many from mods), vehicles on in N of 14 slots; updates after changes and after loading a team file.
 - [ ] ARMIES team cards start with the team file name ("Desert Eagles · changed ...") when the team came from a file; no file = as before.
 - [ ] 16:9, 16:10, 21:9: preview fills its box without stretching (cropped, not squashed).
+
+## v0.65.0 MODS section (board Mods 1)
+
+- [ ] CONTENT > MODS (and Home's Mods card) open the Reloaded MODS section, never the game's mod page; MAP LIBRARY switches back. The open section has the neutral marker.
+- [ ] One row per mod the game lists: icon (or empty tile), name, "Workshop / Local mod · what it adds", ON (green outline + check) / OFF (dimmed) / PROBLEM (Warning) / DOWNLOADING.
+- [ ] A (or click) turns a mod on/off; the setting survives a restart (the game's own preference). A toast says when content must reload (View > Reload content now).
+- [ ] X search (name, description); Y Sort & filter (Sort by Name / Newest / On first, Source, Adds) with X reset row, View clear all; remembered between launches. LT/RT (Q/E) ALL / ON / OFF / PROBLEMS.
+- [ ] Count line "24 mods · 21 on · 2 off · 1 problem" and what narrows it; nothing matches = panel with what to do, View clears all.
+- [ ] Details: icon, Source, Status, Contains (only what the game knows), Added, description. Problem mods explain what to try.
+- [ ] View: Turn on/off, Open Workshop page (Workshop mods), Reload content now (RELOADING screen), Clear search and filters. Right-click = View.
+
+## v0.65.1 Deploy after a map change (Nick 8 Dec: map list battle -> Spec Ops briefing was empty)
+
+- [ ] Map list with a Battle map then a Spec Ops map: the Spec Ops deploy shows objectives, insertion line, squad and MISSION PROGRESS.
+- [ ] Spec Ops -> Battle -> Spec Ops in one list, and Restart: deploy points list and briefing both correct each time.
+
+## v0.65.2 Current objective (Nick 8 Dec: solid orange on dark, untrack, CURRENT / UNTRACKED, distances while holding View)
+
+- [ ] Spec Ops: the current objective's world marker is a solid orange diamond on a dark diamond backing, with its distance below.
+- [ ] Hold View: untracked objectives on screen show the hollow white diamond on dark with their distance below.
+- [ ] Pause > OBJECTIVES: labels read CURRENT and Untracked; A on an untracked row says "Make current" and switches (only one current); A on the current row says "Untrack" and leaves none current.
+- [ ] After untracking, completing objectives or new ones appearing doesn't pick a current one for you; picking one again brings back auto-next on completion.
+- [ ] Tactical map Objectives tab and deploy briefing: same toggle on A / click, legend says Untracked / Current.
+- [ ] Mouse: clicking rows does the same as A.

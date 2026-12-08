@@ -19,7 +19,8 @@ static class BriefingTests
         BriefingModel.Split("Neutralize Patrols (2/4)", false, false, out n, out s);
         Eq("Neutralize Patrols", n, "bracketed count"); Eq("2 / 4 neutralized", s, "eliminate count");
         BriefingModel.Split("Clear Outpost", false, false, out n, out s);
-        Eq("Clear Outpost", n, "plain name"); Eq("Pending", s, "pending");
+        Eq("Clear Outpost", n, "plain name"); Eq("Untracked", s, "untracked");
+        BriefingModel.Split("Clear Outpost", false, false, out n, out s, true); Eq("Current", s, "current");
         BriefingModel.Split("Clear Outpost", true, false, out n, out s); Eq("Completed", s, "completed");
         BriefingModel.Split("Destroy Ammo Crates 3/3", false, true, out n, out s); Eq("Failed", s, "failed wins over count");
         BriefingModel.Split(null, false, false, out n, out s); Eq("", n, "null text");

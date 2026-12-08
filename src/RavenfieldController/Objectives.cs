@@ -79,6 +79,8 @@ namespace RavenfieldController
         internal static ObjectiveTracker Tracker => tracker;
         // Pause menu > OBJECTIVES.
         public static bool Track(int key) { bool ok = tracker.Track(key); dirty = true; return ok; }
+        // A on an objective anywhere (pause page, briefing, tactical map): current <-> untracked.
+        public static bool Toggle(int key) { bool ok = tracker.Toggle(key); dirty = true; return ok; }
 
         public static void MissionEnd(int winner)
         {
@@ -247,7 +249,15 @@ namespace RavenfieldController
             worldMarker = Kit.Child("RF Hud Mission Marker", root.transform);
             var wrt = (RectTransform)worldMarker.transform;
             wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0.5f, 0.5f); wrt.sizeDelta = new Vector2(MarkerSize, MarkerSize);
-            markerDiamond = worldMarker.AddComponent<Image>(); markerDiamond.sprite = solid; markerDiamond.color = Theme.Accent; markerDiamond.raycastTarget = false;
+            // v0.65.2 (Nick): solid Accent diamond on the same dark diamond backing as the untracked markers.
+            if (smallBack == null) smallBack = Kit.Sprite(MakeDiamond(true));
+            var wback = Kit.Child("Backing", worldMarker.transform);
+            var wbrt = (RectTransform)wback.transform;
+            wbrt.anchorMin = Vector2.zero; wbrt.anchorMax = Vector2.one; wbrt.offsetMin = new Vector2(-BackingPad, -BackingPad); wbrt.offsetMax = new Vector2(BackingPad, BackingPad);
+            var wbimg = wback.AddComponent<Image>(); wbimg.sprite = smallBack; wbimg.color = Theme.Shadow(BackingAlpha); wbimg.raycastTarget = false;
+            var wfg = Kit.Child("Diamond", worldMarker.transform);
+            var wfrt = (RectTransform)wfg.transform; wfrt.anchorMin = Vector2.zero; wfrt.anchorMax = Vector2.one; wfrt.offsetMin = new Vector2(BackingInset, BackingInset); wfrt.offsetMax = new Vector2(-BackingInset, -BackingInset);
+            markerDiamond = wfg.AddComponent<Image>(); markerDiamond.sprite = solid; markerDiamond.color = Theme.Accent; markerDiamond.raycastTarget = false;
             markerDist = Kit.Label(worldMarker.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperCenter, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-80, -26), new Vector2(80, -4));
             var sh = markerDist.gameObject.AddComponent<Shadow>(); sh.effectColor = Theme.Shadow(0.8f); sh.effectDistance = new Vector2(1, -1);   // readable over bright sky and snow
             worldMarker.SetActive(false);
@@ -325,6 +335,10 @@ namespace RavenfieldController
         // (no chevrons: only the tracked one points the way). The name and distance show while it is near the crosshair.
         // v0.58.2 (Nick: the 16 px grey diamond was nearly invisible on rock): 22 px off-white outline on a dark backing.
         const float SmallMarker = 22f;
+        // Dark diamond behind a marker so it reads on rock and snow: 4 px wider all round, 55 % shadow (no token
+        // for marker backings; same values as v0.58.2). The current marker's solid fill sits 2 px inside its box
+        // so the dark rim shows around it like the untracked outline.
+        const float BackingPad = 4f, BackingAlpha = 0.55f, BackingInset = 2f;
         static Sprite smallBack;
         class Small { public GameObject Go; public Text Label; }
         static readonly List<Small> smalls = new List<Small>();
@@ -332,7 +346,8 @@ namespace RavenfieldController
         static void Untracked(Actor a)
         {
             int used = 0;
-            // v0.58.4 (Nick 2026-12-08): only while View is held (the objectives look), never labelled (too cluttered).
+            // v0.58.4 (Nick 2026-12-08): only while View is held (the objectives look).
+            // v0.65.2 (Nick): the distance shows under each one again, to help decide whether to switch.
             if (WheelModel.ShowUntracked(markerMode) && Held && root.activeInHierarchy && a != null && !a.dead && LocalPlayer.controller != null)
             {
                 var cam = LocalPlayer.controller.GetActiveCamera();
@@ -355,7 +370,7 @@ namespace RavenfieldController
                         if (smalls.Count <= used) smalls.Add(NewSmall());
                         var m = smalls[used++];
                         ((RectTransform)m.Go.transform).anchoredPosition = new Vector2(x, y);
-                        string t = "";
+                        string t = ObjectiveModel.DistanceText(Vector3.Distance(a.Position(), target));
                         if (m.Label.text != t) m.Label.text = t;
                         if (!m.Go.activeSelf) m.Go.SetActive(true);
                     }
@@ -373,8 +388,8 @@ namespace RavenfieldController
             if (smallBack == null) smallBack = Kit.Sprite(MakeDiamond(true));
             var back = Kit.Child("Backing", go.transform);
             var brt = (RectTransform)back.transform;
-            brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = new Vector2(-4, -4); brt.offsetMax = new Vector2(4, 4);
-            var bimg = back.AddComponent<Image>(); bimg.sprite = smallBack; bimg.color = Theme.Shadow(0.55f); bimg.raycastTarget = false;
+            brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = new Vector2(-BackingPad, -BackingPad); brt.offsetMax = new Vector2(BackingPad, BackingPad);
+            var bimg = back.AddComponent<Image>(); bimg.sprite = smallBack; bimg.color = Theme.Shadow(BackingAlpha); bimg.raycastTarget = false;
             var fg = Kit.Child("Diamond", go.transform);
             var frt = (RectTransform)fg.transform; frt.anchorMin = Vector2.zero; frt.anchorMax = Vector2.one; frt.offsetMin = frt.offsetMax = Vector2.zero;
             var img = fg.AddComponent<Image>(); img.sprite = outline; img.color = Theme.TextPrimary; img.raycastTarget = false;
@@ -560,8 +575,8 @@ namespace RavenfieldController
         }
     }
 
-    // Pause menu > OBJECTIVES (v0.55.6, Spec Ops only): every objective, A tracks the highlighted one.
-    // Tracked = the HUD's language (orange diamond + TRACKED, an approved Accent use), not the green
+    // Pause menu > OBJECTIVES (v0.55.6, Spec Ops only): every objective, A makes the highlighted one current or untracks it.
+    // Tracked = the HUD's language (orange diamond + CURRENT, an approved Accent use), not the green
     // selection mark, so it reads the same here and on the HUD.
     internal class ObjectivesScreen : KitScreen
     {
@@ -645,7 +660,7 @@ namespace RavenfieldController
             var tr = Objectives.Tracker;
             if (i >= tr.Items.Count) return;
             var o = tr.Items[i];
-            if (!Objectives.Track(o.Key)) { Toast.Show(o.Completed ? "Already complete" : "Failed objectives can't be tracked"); return; }
+            if (!Objectives.Toggle(o.Key)) { Toast.Show(o.Completed ? "Already complete" : "Failed objectives can't be tracked"); return; }
             rows.Refresh();
         }
 
@@ -653,7 +668,8 @@ namespace RavenfieldController
         {
             int i = rows.IndexOf(focus);
             var tr = Objectives.Tracker;
-            if (i >= 0 && i < tr.Items.Count && tr.StateOf(tr.Items[i]) == ObjState.Pending) p.Add(new KeyValuePair<string, string>("A", "Track"));
+            string a = i >= 0 && i < tr.Items.Count ? ObjectiveModel.TrackPrompt(tr.StateOf(tr.Items[i])) : "";
+            if (a.Length > 0) p.Add(new KeyValuePair<string, string>("A", a));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
         }
     }

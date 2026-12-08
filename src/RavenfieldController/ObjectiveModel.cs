@@ -57,12 +57,16 @@ namespace RavenfieldController
         {
             switch (s)
             {
-                case ObjState.Tracked: return "TRACKED";
+                case ObjState.Tracked: return "CURRENT";      // v0.65.2 (Nick): was TRACKED
                 case ObjState.Complete: return "COMPLETE";
                 case ObjState.Failed: return "FAILED";
-                default: return "Pending";
+                default: return "Untracked";                  // v0.65.2 (Nick): was Pending
             }
         }
+
+        // A prompt for the focused objective: A makes an untracked one current, or untracks the current one.
+        public static string TrackPrompt(ObjState s)
+            => s == ObjState.Tracked ? "Untrack" : s == ObjState.Pending ? "Make current" : "";
 
         public static string Caption(NoteKind k)
         {
@@ -133,6 +137,7 @@ namespace RavenfieldController
         public readonly List<ObjFact> Items = new List<ObjFact>();
         public int TrackedKey = -1;
         public bool AutoTrackNext = true;
+        public bool Cleared;                        // the player untracked: nothing is picked for them until they choose
         public float SinceChange = 999f;
         public ObjNote Current;                     // notification on screen, null = none
         readonly Queue<ObjNote> queue = new Queue<ObjNote>();
@@ -141,7 +146,7 @@ namespace RavenfieldController
 
         public void Reset()
         {
-            Items.Clear(); queue.Clear(); Current = null; TrackedKey = -1;
+            Items.Clear(); queue.Clear(); Current = null; TrackedKey = -1; Cleared = false;
             SinceChange = 999f; noteLeft = 0f; started = false; ended = false;
         }
 
@@ -213,7 +218,7 @@ namespace RavenfieldController
             Items.Clear(); Items.AddRange(now);
 
             // Re-pick the tracked objective when it finished or vanished (auto-track), or when nothing is tracked.
-            if (trackedDone != null || trackedGone || TrackedKey < 0)
+            if (trackedDone != null || trackedGone || (TrackedKey < 0 && !Cleared))
             {
                 bool had = TrackedKey >= 0;
                 TrackedKey = -1;
@@ -232,14 +237,31 @@ namespace RavenfieldController
             if (listChanged) SinceChange = 0f;
         }
 
-        // Pause menu > OBJECTIVES: A tracks a pending objective. False when it can't be tracked.
+        // Makes a pending objective the current one. False when it can't be tracked.
         public bool Track(int key)
         {
             var o = Items.Find(x => x.Key == key);
             if (o == null || !Pending(o)) return false;
             TrackedKey = key;
+            Cleared = false;
             SinceChange = 0f;
             return true;
+        }
+
+        // Only one current objective (Nick 2026-12-08): A on the current one untracks it, A on an untracked
+        // one makes it current. False when it can't be either (complete, failed, unknown).
+        public bool Toggle(int key)
+        {
+            if (key >= 0 && key == TrackedKey) { Untrack(); return true; }
+            return Track(key);
+        }
+
+        public void Untrack()
+        {
+            if (TrackedKey < 0) return;
+            TrackedKey = -1;
+            Cleared = true;
+            SinceChange = 0f;
         }
 
         // The match ended (VictoryUi.EndGame). Only reported for a mission that had objectives.

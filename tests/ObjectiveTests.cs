@@ -29,8 +29,11 @@ static class ObjectiveTests
         Eq("999 m", ObjectiveModel.DistanceText(999.9f), "under a km");
         Eq("1.2 km", ObjectiveModel.DistanceText(1230f), "kilometres");
         Eq("1 of 4 complete", ObjectiveModel.ProgressText(1, 4), "progress");
-        Eq("TRACKED", ObjectiveModel.StateWord(ObjState.Tracked), "tracked word");
-        Eq("Pending", ObjectiveModel.StateWord(ObjState.Pending), "pending word");
+        Eq("CURRENT", ObjectiveModel.StateWord(ObjState.Tracked), "current word");
+        Eq("Untracked", ObjectiveModel.StateWord(ObjState.Pending), "untracked word");
+        Eq("Untrack", ObjectiveModel.TrackPrompt(ObjState.Tracked), "prompt on current");
+        Eq("Make current", ObjectiveModel.TrackPrompt(ObjState.Pending), "prompt on untracked");
+        Eq("", ObjectiveModel.TrackPrompt(ObjState.Complete), "no prompt on complete");
 
         // Panel view.
         Eq(PanelView.None, ObjectiveModel.View(ObjPanelMode.Expanded, true, 0f, false), "no objectives: nothing");
@@ -126,7 +129,21 @@ static class ObjectiveTests
         Eq(3, u.TrackedKey, "manual track kept");
         u.Track(2); u.Update(new List<ObjFact> { O(2, "B", 20f), O(3, "C", 4f) }, 0.1f);
         Eq(2, u.TrackedKey, "farther manual track kept");
-        u.Reset();
+        // v0.65.2: A toggles. One current at a time; untracking sticks until the player picks again.
+        Eq(true, u.Toggle(3), "toggle untracked -> current"); Eq(3, u.TrackedKey, "switched to 3");
+        Eq(ObjState.Pending, u.StateOf(u.Items[0]), "old current is untracked again");
+        Eq(true, u.Toggle(3), "toggle current -> untracked"); Eq(-1, u.TrackedKey, "nothing current");
+        Eq(true, u.Cleared, "cleared by the player");
+        u.Update(new List<ObjFact> { O(2, "B", 20f), O(3, "C", 4f) }, 0.1f);
+        Eq(-1, u.TrackedKey, "no auto pick after untrack");
+        u.Update(new List<ObjFact> { O(2, "B", 20f), O(3, "C", 4f), O(5, "E", 2f) }, 0.1f);
+        Eq(-1, u.TrackedKey, "new objective doesn't re-pick after untrack");
+        Eq(true, u.Toggle(2), "pick again"); Eq(false, u.Cleared, "no longer cleared"); Eq(2, u.TrackedKey, "2 current");
+        u.Update(new List<ObjFact> { O(2, "B", 20f, true), O(3, "C", 4f), O(5, "E", 2f) }, 0.1f);
+        Eq(5, u.TrackedKey, "auto next still works after picking again");
+        Eq(false, u.Toggle(2), "completed can't toggle"); Eq(5, u.TrackedKey, "unchanged");
+        u.Untrack(); u.Reset();
+        Eq(false, u.Cleared, "reset clears untrack");
         Eq(0, u.Items.Count, "reset");
 
         Console.WriteLine("ObjectiveTests: " + (run - failed) + "/" + run + " passed");
