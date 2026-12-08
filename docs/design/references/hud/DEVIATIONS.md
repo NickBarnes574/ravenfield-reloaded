@@ -49,3 +49,15 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Legend entry for vehicles left out | Intentional | The map's vehicle blips are the game's own; the legend only names marks Reloaded draws. |
 | Wheel descriptions above the ring use the item's existing Detail text | Intentional | No new strings per item; unusable items show their reason instead. |
 
+
+## v0.59 loading and death (boards Load1Map, Load2Custom, Death1Killer, Death2NoKiller)
+
+| Item | Classification | Note |
+|---|---|---|
+| Mode line has no bot count or respawn wave time (board: "60 bots · respawn waves 10 s") | Intentional | Not read reliably from the game at load time; no fabricated data. |
+| Team chips show the army file name only when a team file was loaded (board: "Default army") | Intentional | The game has no army name otherwise. |
+| Tip is a glyph + sentence, not glyphs inline in the text | Technically necessary | uGUI Text can't hold glyph images inline. |
+| Curtain stays up after the loading scene ("Starting match", 100%) until the deploy screen | Intentional | Nick's request 2026-12-08: no game screens flashing between Start match and deploy. 15 s safety timeout for modes without a deploy screen. |
+| Death card in Spec Ops moves to the vertical middle on the left | Intentional | The Spec Ops objectives panel owns the top-left corner. |
+| Kill cam picture 200x200 shows the game's render as-is (no splat, no zoom animation) | Intentional | Board note: the game's own render, without the paint splat. |
+| No reference screenshots yet | Outstanding | Capture after Nick's check. |

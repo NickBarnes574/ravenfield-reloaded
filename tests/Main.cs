@@ -6,7 +6,7 @@ static class TestMain
     static int Main(string[] args)
     {
         string src = args.Length > 0 ? args[0] : "src/RavenfieldController";
-        int failed = LoadoutRulesTests.Run() + SettingsTests.Run(src) + UiRulesTests.Run(src) + KeyboardTests.Run() + MapListTests.Run() + PauseTests.Run() + SpawnTests.Run() + TokenTests.Run(src) + PromptTests.Run() + EquipmentTests.Run() + PresetTests.Run() + ArtTests.Run() + HudTests.Run() + ObjectiveTests.Run() + VehicleTests.Run() + WheelTests.Run() + TacticalTests.Run();
+        int failed = LoadoutRulesTests.Run() + SettingsTests.Run(src) + UiRulesTests.Run(src) + KeyboardTests.Run() + MapListTests.Run() + PauseTests.Run() + SpawnTests.Run() + TokenTests.Run(src) + PromptTests.Run() + EquipmentTests.Run() + PresetTests.Run() + ArtTests.Run() + HudTests.Run() + ObjectiveTests.Run() + VehicleTests.Run() + WheelTests.Run() + TacticalTests.Run() + LoadingTests.Run();
         Console.WriteLine(failed == 0 ? "ALL PASSED" : failed + " FAILED");
         return failed == 0 ? 0 : 1;
     }

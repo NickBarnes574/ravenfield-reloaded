@@ -396,3 +396,24 @@ New releases add their own section here.
 
 - [ ] Spec Ops: LB wheel > Map shows only the map, no OBJECTIVES list and no lines/distance markers from the game's objective UI. With the tactical map setting off, the game's list returns over the map as before.
 
+
+## v0.59.0 Loading curtain and death card
+
+Loading (Interface > ReloadedLoading on):
+- [ ] Start a match from Instant Action: the Reloaded loading screen appears at once and stays up with no game loading screen, black frames, stock scoreboard / OBJECTIVES flash or pre-deploy world showing, until the deploy screen is ready; then it fades.
+- [ ] Map name, mode · Day/Night, both teams (army file name when one was loaded), map list line only when a map list runs. Map picture behind (Workshop map without a picture: plain background).
+- [ ] Status and percent are the game's own; after the map loads the status reads "Starting match" at 100%.
+- [ ] Controller tip with the right glyphs for Xbox / PlayStation; no tip card on keyboard.
+- [ ] Spec Ops: same, the curtain only fades at the deploy screen (no "New objective" world view first).
+- [ ] Restart from the pause menu: the curtain covers the menu pass-through as well.
+- [ ] Next map of a running map list: same as starting a match.
+- [ ] Setting off: the game's own loading screen as before.
+- [ ] BepInEx log has "[Loading] curtain up" and "[Loading] curtain fades: deploy after N s".
+
+Death (Hud > DeathCard on):
+- [ ] Killed by an enemy: card top-left with killer name, team color bar, kill cam picture, weapon · distance · vehicle; no "KILLED BY" text, paint splat or "Info about stuff" from the game.
+- [ ] Fall / own grenade: "YOU DIED", "No killer reported", neutral bar, no picture, no "OOPSIE...".
+- [ ] Countdown panel: "Redeploy at B" + "When you are ready" until RT, then "in N s" counting down; no spawn chosen = "No spawn chosen / Open the deploy screen". Panel doesn't change width as seconds tick.
+- [ ] RT redeploys and hold D-pad up opens the deploy screen exactly as before (prompts match).
+- [ ] Card hides on deploy screen, pause, game over and when alive again. Spec Ops: card sits mid-left under the objectives panel.
+- [ ] KillCamPicture off: card without the picture. DeathCard off: game's kill camera and countdown as before.
