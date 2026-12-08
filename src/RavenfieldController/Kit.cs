@@ -163,6 +163,13 @@ namespace RavenfieldController
             s.returnFocus = MenuNav.CurrentFocus;
             stack.Add(s);
             s.Canvas.sortingOrder = 20 + stack.Count * 2;
+            // A dialog opened from the pause menu (confirmations) must sort above the pause canvas, or the
+            // pause scrim draws over it and takes its clicks and focus (v0.61.5).
+            if (s.IsModalScreen && InputScope.Paused)
+            {
+                var pc = IngameMenuUi.instance.GetComponentInParent<Canvas>();
+                if (pc != null) s.Canvas.sortingOrder = Mathf.Max(s.Canvas.sortingOrder, pc.rootCanvas.sortingOrder + 2 + stack.Count * 2);
+            }
             s.Root.SetActive(true);
             StartIntro(s);
             s.OnShown();

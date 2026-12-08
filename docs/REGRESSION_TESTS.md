@@ -491,3 +491,8 @@ Death (Hud > DeathCard on):
 ## v0.61.4 Large gear name
 
 - [ ] LARGE GEAR 4 + 5 card shows the weapon name between the caption and "Takes both gear slots", no overlap, at 16:9 / 16:10 / 21:9.
+
+## v0.61.5 Confirmations over the pause menu
+
+- [ ] Pause (on deploy and in play) -> Quit game / End mission / Restart: the confirmation draws above the dimmed pause menu (not dimmed itself), Cancel has the focus ring, D-pad moves to the red action, A and mouse clicks work, B cancels back to the pause button.
+- [ ] Respawn confirmation on deploy (alive, not paused) still works.
