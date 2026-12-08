@@ -187,6 +187,7 @@ namespace RavenfieldController
             for (int i = 0; i < briefRows.Count; i++)
             {
                 var r = briefRows[i];
+                if (r.Btn == null) continue;   // destroyed with an earlier map: never let one dead row stop the briefing
                 bool on = i < n;
                 if (r.Btn.gameObject.activeSelf != on) r.Btn.gameObject.SetActive(on);
                 if (!on) { r.Key = -1; continue; }

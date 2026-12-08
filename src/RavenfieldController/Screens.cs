@@ -307,6 +307,9 @@ namespace RavenfieldController
             var cv = LoadoutUi.instance.GetComponent<Canvas>();
             if (cv == null) return;
             if (loadoutCanvas == cv) { UpdateDeployGlyph(); UpdateHeader(); DeployTick(); return; }
+            // A new loadout canvas = a new map. The deploy state still points at the last map's (destroyed) objects:
+            // start clean, or the Spec Ops briefing keeps ticking dead rows (bug: battle map -> Spec Ops in a map list).
+            DeployReset();
             loadoutCanvas = cv;
             header.Clear();
             var font = FontOf(cv);

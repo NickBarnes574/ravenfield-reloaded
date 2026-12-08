@@ -657,3 +657,8 @@ Death (Hud > DeathCard on):
 - [ ] Count line "24 mods · 21 on · 2 off · 1 problem" and what narrows it; nothing matches = panel with what to do, View clears all.
 - [ ] Details: icon, Source, Status, Contains (only what the game knows), Added, description. Problem mods explain what to try.
 - [ ] View: Turn on/off, Open Workshop page (Workshop mods), Reload content now (RELOADING screen), Clear search and filters. Right-click = View.
+
+## v0.65.1 Deploy after a map change (Nick 8 Dec: map list battle -> Spec Ops briefing was empty)
+
+- [ ] Map list with a Battle map then a Spec Ops map: the Spec Ops deploy shows objectives, insertion line, squad and MISSION PROGRESS.
+- [ ] Spec Ops -> Battle -> Spec Ops in one list, and Restart: deploy points list and briefing both correct each time.
