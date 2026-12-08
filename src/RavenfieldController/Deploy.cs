@@ -188,6 +188,7 @@ namespace RavenfieldController
             pillLeft = pillRight = pillTime = selName = selStatus = selVehCap = zoomText = deployLbl = null;
             zoomLT = zoomRT = null; selChipList.Clear(); selChipList2.Clear();
             deployBtn = null; deployKey = null; deployKeyText = null; deployKeyBg = null; deployPromptFor = -1; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
+            BriefReset();
         }
 
 
@@ -390,13 +391,9 @@ namespace RavenfieldController
 
             // Column captions: YOUR LOADOUT [X], BATTLEFIELD [LT][RT] Zoom, DEPLOYMENT POINTS [Y].
             loadoutCap = Caption(lo.minimapParent.parent, "YOUR LOADOUT", out loadoutGlyph);
-            // Loadout presets (v0.50): View on the pad, M on the keyboard, or click this.
-            var pc = Make("RF Presets", loadoutCap, false);
-            Place(pc, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-40, 0), new Vector2(128, 32));
-            Kit.MakeCard(pc, Tac.Card).onClick.AddListener(() => PresetsScreen.Show());
-            var pct = Make("Label", pc.transform, false);
-            Place(pct, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
-            AddText(pct, deployFont, "PRESETS", TS.SectionLabel, FontStyle.Bold, Tac.Text, TextAnchor.MiddleCenter);
+            // Loadout presets (v0.50): View on the pad, M on the keyboard, or click the LOADOUT PRESETS card at the
+            // bottom of the loadout column (moved there in v0.62.0, Nick 2026-12-08).
+            BuildPresetsButton(lo.minimapParent.parent, font);
             mapCap = Caption(lo.minimapParent.parent, "BATTLEFIELD", out var noGlyph);
             if (noGlyph != null) Object.Destroy(noGlyph.gameObject);
             spawnCap = Caption(lo.minimapParent.parent, "DEPLOYMENT POINTS", out spawnGlyph);
@@ -454,6 +451,7 @@ namespace RavenfieldController
             // Second line for long vehicle lists (they wrap instead of running past the panel).
             selChips2 = Row(selPanel.transform, "Vehicles2", TextAnchor.MiddleLeft, 6);
             Stretch(selChips2, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -200), new Vector2(-18, -168));
+            BuildBriefing(font);   // Spec Ops briefing (v0.62.0): shown in place of the list in Spec Ops only
 
             // Deploy button, bottom right, sized to its label: [Menu glyph] DEPLOY AT B. (LoadoutUi.deployButton is
             // the DEPLOYMENT tab; the real button is "Deploy Button".) The game's own label is hidden for ours.
@@ -582,6 +580,7 @@ namespace RavenfieldController
             if (loadoutCap != null) Stretch(loadoutCap, new Vector2(0, 1), new Vector2(l, 1), new Vector2(Side, -(Top + CapH)), new Vector2(-g, -Top));
             if (mapCap != null) Stretch(mapCap, new Vector2(l, 1), new Vector2(r, 1), new Vector2(g, -(Top + CapH)), new Vector2(-g, -Top));
             if (spawnCap != null) Stretch(spawnCap, new Vector2(r, 1), new Vector2(1, 1), new Vector2(g, -(Top + CapH)), new Vector2(-Side, -Top));
+            PlacePresetsButton(l, g);
             slotLayoutKey = "";
         }
 
@@ -653,6 +652,7 @@ namespace RavenfieldController
             if (loadoutCap != null && loadoutCap.gameObject.activeSelf != !pickerOpen) loadoutCap.gameObject.SetActive(!pickerOpen);
             ApplyColumns();
             FitMapFrame();
+            BriefTick(show && open);
             UpdateDeployButton();
 
             var dict = MinimapUi.instance.minimapSpawnPointButton;
@@ -785,7 +785,8 @@ namespace RavenfieldController
                 if (r.name.color != nc) r.name.color = nc;
                 if (on) foreach (var c in r.chips) if (c.bg.enabled) c.bg.color = Tac.Thumb;
                 // Markers keep their size on screen while the map is zoomed; contested ones pulse softly.
-                if (r.marker != null) { float m = 1f / Mathf.Max(1f, zoomCur); r.marker.localScale = new Vector3(m, m, 1f); }
+                // Spec Ops: flags are hidden on the map (nobody deploys at them there; v0.62.0 briefing).
+                if (r.marker != null) { float m = SpecOpsDeploy ? 0f : 1f / Mathf.Max(1f, zoomCur); r.marker.localScale = new Vector3(m, m, 1f); }
                 if (r.markerNote != null)
                 {
                     // Only contested points get a note; the orange ring already marks the selected one.
@@ -804,7 +805,7 @@ namespace RavenfieldController
             }
             if (deployLbl != null)
             {
-                string lbl = SpawnModel.Label(sel != null && letters.TryGetValue(sel, out var l) ? l : null, deployAlive);
+                string lbl = SpecOpsDeploy ? BriefingModel.DeployLabel(deployAlive) : SpawnModel.Label(sel != null && letters.TryGetValue(sel, out var l) ? l : null, deployAlive);
                 if (deployLbl.text != lbl) { deployLbl.text = lbl; deployPromptFor = -1; }
             }
 
@@ -1026,6 +1027,7 @@ namespace RavenfieldController
         public static GameObject DeploySpawnFocus()
         {
             if (!deployBuilt) return null;
+            if (SpecOpsDeploy) return BriefFocus();
             var sel = MinimapUi.instance != null ? Target() : null;
             foreach (var r in rows) if (r.sp == sel && r.btn.interactable) return r.btn.gameObject;
             foreach (var r in rows) if (r.btn != null && r.btn.interactable && r.btn.gameObject.activeInHierarchy) return r.btn.gameObject;
