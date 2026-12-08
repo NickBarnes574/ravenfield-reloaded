@@ -50,6 +50,7 @@ namespace RavenfieldController
             modern = c.Bind("Interface", "ModernMatchSetup", true, "Instant Action opens the rebuilt match setup (Match and Map Lists tabs). Off keeps the game's own Instant Action screen.");
             favorites = c.Bind("Game", "FavoriteMaps", "", "Favorite maps (scene names separated by |). Toggle with R3 or right-click in the map browser.");
             recent = c.Bind("Game", "RecentMaps", "", "Recently played maps, newest first.");
+            MapGrid.Bind(c);
         }
 
         public static bool Enabled => modern.Value && Skin.RebuiltScreens;
@@ -616,7 +617,7 @@ namespace RavenfieldController
             if (focus == mapCard) { p.Add(new KeyValuePair<string, string>("A", "Change map")); p.Add(new KeyValuePair<string, string>("R3", "Favorite")); }
             else if (def != null)
             {
-                if (def.Change != null) p.Add(new KeyValuePair<string, string>("DLR", "Change"));
+                SettingsPanel.AddPrompt(p, def);
                 if (def.Activate != null) p.Add(new KeyValuePair<string, string>("A", "Choose"));
                 if (def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset"));
             }

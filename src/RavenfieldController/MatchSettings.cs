@@ -217,14 +217,20 @@ namespace RavenfieldController
             if (md.hasGroundVehicles) v.Add("ground");
             if (md.hasAirVehicles) v.Add("air");
             if (md.hasNavalVehicles) v.Add("naval");
+            // Unknown metadata is left out rather than shown as "Unknown" (v0.63.1).
             var lines = new List<string>
             {
                 Row("Source", m.IsOfficial() ? "Official" : m.GetModTitle()),
-                Row("Suggested bots", md.suggestedBots.ToString()),
-                Row("Vehicles", v.Count > 0 ? string.Join(", ", v.ToArray()) : "none"),
-                Row("Biome", Nice(md.mapBiome.ToString()) + "  ·  " + Nice(md.mapTerrain.ToString())),
-                Row("Game modes", md.hasBuiltInGameMode ? "Map's own (scripted)" : "Any"),
             };
+            if (md.suggestedBots > 0) lines.Add(Row("Suggested bots", md.suggestedBots.ToString()));
+            lines.Add(Row("Vehicles", v.Count > 0 ? string.Join(", ", v.ToArray()) : "none"));
+            var land = new List<string>();
+            string bi = MapQuery.Nice(md.mapBiome.ToString()), te = MapQuery.Nice(md.mapTerrain.ToString()), de = MapQuery.Nice(md.mapDecorator.ToString());
+            if (bi.Length > 0) land.Add(bi);
+            if (te.Length > 0) land.Add(te);
+            if (land.Count > 0) lines.Add(Row("Biome", string.Join("  ·  ", land.ToArray())));
+            if (de.Length > 0 && de != "Nothing") lines.Add(Row("Setting", de));
+            lines.Add(Row("Game modes", md.hasBuiltInGameMode ? "Map's own (scripted)" : "Any"));
             return string.Join("\n", lines.ToArray());
         }
         static string Row(string k, string v) => "<color=#9aa0aa>" + k + "</color>   " + v;

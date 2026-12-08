@@ -340,8 +340,9 @@ namespace RavenfieldController
         {
             var left = Kit.Child("Grid", Body);
             Kit.Fill(left, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(-(590 + Tokens.Metrics.ColumnGap), 0));
-            grid = new MapGrid(left.transform, new Vector2(282, 206));
+            grid = new MapGrid(left.transform, new Vector2(282, 220));
             grid.OnClick = Pick;
+            grid.Changed = Populate;
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-590, 0), Vector2.zero);
             details = new MapDetails(right, 330, 24);
@@ -359,6 +360,7 @@ namespace RavenfieldController
             b.SubText.text = context;
             b.multi = multiSelect; b.done = onDone;
             b.selected.Clear();
+            MapGrid.Search = "";   // the search starts empty each time; sort and filters are kept
             b.grid.Load();
             b.confirm.gameObject.SetActive(multiSelect);
             b.BuildTabs(); b.Populate();
@@ -373,11 +375,11 @@ namespace RavenfieldController
             details.Shown = null;
             var first = grid.Populate(m => multi ? selected.Contains(m) : current != null && string.Equals(m.sceneName, current, StringComparison.OrdinalIgnoreCase));
             if (!multi && current != null) { var cur = grid.Cards.FirstOrDefault(kv => string.Equals(kv.Value.sceneName, current, StringComparison.OrdinalIgnoreCase)).Key; if (cur != null) first = cur; }
-            int n = grid.Cards.Count;
-            grid.Count.text = n == 0 ? grid.EmptyText() : n + (n == 1 ? " map" : " maps") + (multi ? "  ·  A selects several, Start adds them" : "");
+            grid.Count.text = grid.CountText(multi ? "A selects several, Start adds them" : null);
             UpdateConfirm();
-            if (first != null) MenuNav.RequestFocus(first);
+            if (Kit.Top == this) { if (first != null) MenuNav.RequestFocus(first); } else refocus = true;
         }
+        bool refocus;
 
         void Pick(MapEntryData m)
         {
@@ -405,7 +407,10 @@ namespace RavenfieldController
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
-            if (pad.Pressed(Btn.X)) PickRandom();
+            // v0.63.1: X search, Y sort & filter (as every browser); Random moved to View.
+            if (pad.Pressed(Btn.X)) { grid.OpenSearch(); return true; }
+            if (pad.Pressed(Btn.Y)) { grid.OpenFilters(); return true; }
+            if (pad.Pressed(Btn.Back)) { if (grid.Cards.Count == 0 && grid.Narrowed) grid.ClearAll(); else PickRandom(); return true; }
             var m = grid.At(focus);
             if (pad.Pressed(Btn.RStick) && m != null) { grid.ToggleFav(m); details.Show(m, true); }
             return false;
@@ -423,6 +428,7 @@ namespace RavenfieldController
         public override void Tick()
         {
             grid.TickImages();
+            if (refocus && Kit.Top == this) { refocus = false; var f = grid.Cards.Keys.FirstOrDefault(); if (f != null) MenuNav.RequestFocus(f); }
             details.Show(grid.At(MenuNav.CurrentFocus));
         }
 
@@ -430,7 +436,9 @@ namespace RavenfieldController
         {
             p.Add(new KeyValuePair<string, string>("A", multi ? "Select" : "Choose"));
             if (multi) p.Add(new KeyValuePair<string, string>("Start", "Add"));
-            p.Add(new KeyValuePair<string, string>("X", "Random"));
+            p.Add(new KeyValuePair<string, string>("X", "Search"));
+            p.Add(new KeyValuePair<string, string>("Y", "Sort & filter"));
+            p.Add(new KeyValuePair<string, string>("View", grid.Cards.Count == 0 && grid.Narrowed ? "Clear all" : "Random"));
             p.Add(new KeyValuePair<string, string>("R3", "Favorite"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Category"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));

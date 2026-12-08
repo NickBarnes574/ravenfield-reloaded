@@ -3,6 +3,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using BepInEx.Configuration;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -18,23 +19,93 @@ namespace RavenfieldController
         public ScrollRect Scroll;
         public Text Count;
         public Action<MapEntryData> OnClick;
+        public Action Changed;   // search / sort / filters changed: the owner repopulates
         public readonly Dictionary<GameObject, MapEntryData> Cards = new Dictionary<GameObject, MapEntryData>();
-        readonly Queue<KeyValuePair<Image, MapEntryData>> images = new Queue<KeyValuePair<Image, MapEntryData>>();
+        readonly Queue<KeyValuePair<GameObject, MapEntryData>> images = new Queue<KeyValuePair<GameObject, MapEntryData>>();
         List<MapEntryData> all = new List<MapEntryData>();
+        readonly Dictionary<MapEntryData, MapFacts> facts = new Dictionary<MapEntryData, MapFacts>();
+        Text searchLabel, filterLabel, emptyTitle;
+        GameObject emptyPanel;
+        RectTransform emptyPrompts;
+        int inCategory;
+        public int InCategoryCount => inCategory;
 
-        // Fills parent: a count line on top and the scrolling grid under it.
+        // v0.63.1 (boards Discover 1-4): one search and one sort & filter, shared by the library and the map
+        // browser. Sort and filters are saved; the search starts empty each time a map screen opens.
+        public static string Search = "";
+        static ConfigEntry<string> savedFilter;
+        static MapFilter filter;
+        public static MapFilter Filter { get { if (filter == null) filter = MapFilter.Read(savedFilter != null ? savedFilter.Value : ""); return filter; } }
+        public static void Bind(ConfigFile c) { savedFilter = c.Bind("Game", "MapFilters", "", "Map library / map browser sort and filters (Y in either screen)."); }
+        public static void SaveFilter() { if (savedFilter != null) savedFilter.Value = Filter.Write(); }
+
+        // Fills parent: the toolbar (search, sort & filter), a count line, then the scrolling grid.
         public MapGrid(Transform parent, Vector2 cell, float topInset = 0f)
         {
-            Count = Kit.Label(parent, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30 - topInset), new Vector2(0, -topInset));
+            var bar = Kit.Child("Toolbar", parent);
+            Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48 - topInset), new Vector2(0, -topInset));
+            var hl = bar.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true; hl.childAlignment = TextAnchor.MiddleLeft;
+            searchLabel = ToolControl((RectTransform)bar.transform, "RF Map Search", "X", 340, () => OpenSearch());
+            filterLabel = ToolControl((RectTransform)bar.transform, "RF Map Filters", "Y", 440, () => OpenFilters());
+            Count = Kit.Label(parent, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -88 - topInset), new Vector2(0, -56 - topInset));
+            Count.supportRichText = true; Count.horizontalOverflow = HorizontalWrapMode.Overflow;
             Grid = Kit.VScroll(parent, "Cards", out Scroll);
-            Kit.Fill(Scroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40 - topInset));
+            Kit.Fill(Scroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -96 - topInset));
             var gl = Kit.Grid(Grid, cell, Tokens.Metrics.CardGap);
             var flex = Grid.gameObject.AddComponent<FlexGrid>(); flex.minCell = cell; flex.grid = gl;
+
+            // Empty state (spec: say what happened and offer the way back): what hides the maps + the buttons.
+            emptyPanel = Kit.Child("Empty", parent);
+            Kit.Fill(emptyPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -96 - topInset - 150), new Vector2(0, -96 - topInset));
+            Kit.Img(emptyPanel, Theme.Surface, true).raycastTarget = false;
+            emptyTitle = Kit.Label(emptyPanel.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -66), new Vector2(-26, -18));
+            var pr = Kit.Child("Prompts", emptyPanel.transform);
+            Kit.Fill(pr, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 20), new Vector2(-26, 70));
+            var phl = pr.AddComponent<HorizontalLayoutGroup>(); phl.spacing = 26; phl.childControlWidth = true; phl.childControlHeight = true; phl.childForceExpandWidth = false; phl.childForceExpandHeight = false; phl.childAlignment = TextAnchor.MiddleLeft;
+            emptyPrompts = (RectTransform)pr.transform;
+            emptyPanel.SetActive(false);
         }
 
-        public void Load() { all = Lookup.Maps().OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => Lookup.MapName(m)).ToList(); }
+        static Text ToolControl(RectTransform row, string name, string glyph, float width, Action click)
+        {
+            var go = Kit.Child(name, row);
+            var le = go.AddComponent<LayoutElement>(); le.preferredWidth = width; le.minWidth = width;
+            var b = Kit.MakeCard(go, Theme.Interactive);
+            b.onClick.AddListener(() => click());
+            var g = Kit.Child("Glyph", go.transform);
+            Kit.Fill(g, new Vector2(0, 0), new Vector2(0, 1), new Vector2(Tokens.Space.M, 6), new Vector2(Tokens.Space.M + 44, -6));
+            var gh = g.AddComponent<HorizontalLayoutGroup>(); gh.childControlWidth = true; gh.childControlHeight = true; gh.childAlignment = TextAnchor.MiddleLeft;
+            Kit.Glyph((RectTransform)g.transform, glyph);
+            var t = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.M + 54, 0), new Vector2(-Tokens.Space.M, 0));
+            t.supportRichText = true; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+            return t;
+        }
 
-        public IEnumerable<MapEntryData> Visible()
+        static string Dim(string s) => Theme.Rich(Tokens.Colors.TextSecondary) + s + "</color>";
+
+        public void Load()
+        {
+            all = Lookup.Maps().OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => Lookup.MapName(m)).ToList();
+            facts.Clear();
+            var recent = MatchScreen.Recent;
+            for (int i = 0; i < all.Count; i++)
+            {
+                var m = all[i]; var md = m.metaData;
+                int rr = recent.FindIndex(sc => string.Equals(sc, m.sceneName, StringComparison.OrdinalIgnoreCase));
+                facts[m] = new MapFacts
+                {
+                    Id = m.sceneName, Name = Lookup.MapName(m), Official = m.IsOfficial(), Mod = m.IsOfficial() ? "" : (m.GetModTitle() ?? ""),
+                    Scripted = md.hasBuiltInGameMode, Ground = md.hasGroundVehicles, Air = md.hasAirVehicles, Naval = md.hasNavalVehicles,
+                    Bots = md.suggestedBots, Biome = MapQuery.Nice(md.mapBiome.ToString()), Terrain = MapQuery.Nice(md.mapTerrain.ToString()),
+                    Order = i, RecentRank = rr,
+                };
+            }
+        }
+
+        public MapFacts FactsOf(MapEntryData m) { MapFacts f; return m != null && facts.TryGetValue(m, out f) ? f : null; }
+        public IEnumerable<string> ModTitles() => facts.Values.Where(f => !f.Official).Select(f => f.Mod);
+
+        IEnumerable<MapEntryData> InCategory()
         {
             switch (Cat)
             {
@@ -45,6 +116,17 @@ namespace RavenfieldController
                 case 5: return all.Where(m => m.metaData.hasBuiltInGameMode);
             }
             return all;
+        }
+
+        // The category, then search, sort and filters. RECENT keeps its own order unless a sort is picked.
+        public IEnumerable<MapEntryData> Visible()
+        {
+            var cat = InCategory().ToList();
+            inCategory = cat.Count;
+            var byFacts = cat.Where(m => facts.ContainsKey(m)).ToDictionary(m => facts[m], m => m);
+            var shown = MapQuery.Apply(byFacts.Keys, Search, Filter).Select(f => byFacts[f]);
+            if (Cat == 2 && Filter.Sort == MapSort.Default) { var keep = new HashSet<MapEntryData>(shown); return cat.Where(keep.Contains); }
+            return shown;
         }
 
         public void CycleCat(int dir) { Cat = (Cat + dir + Cats.Length) % Cats.Length; }
@@ -67,14 +149,20 @@ namespace RavenfieldController
             foreach (var m in Visible())
             {
                 var map = m;
+                var mf = FactsOf(m);
                 var go = Kit.Child("RF Map " + Lookup.MapName(m), Grid);
                 var b = Kit.MakeCard(go, Theme.Interactive);
                 b.onClick.AddListener(() => { if (OnClick != null) OnClick(map); });
                 go.AddComponent<KitRightClick>().action = () => ToggleFav(map);
-                var pic = Kit.Picture(go.transform, new Vector2(6, 50), new Vector2(-6, -6), Vector2.zero, Vector2.one);
-                images.Enqueue(new KeyValuePair<Image, MapEntryData>(pic, m));
-                var t = Kit.Label(go.transform, Lookup.MapName(m).ToUpperInvariant(), TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Body;   // spec 4: nothing critical under 16
+                var pic = Kit.Picture(go.transform, new Vector2(6, 64), new Vector2(-6, -6), Vector2.zero, Vector2.one);
+                Fallback(pic.transform.parent, Lookup.MapName(m), TS.Heading);
+                images.Enqueue(new KeyValuePair<GameObject, MapEntryData>(go, m));
+                var t = Kit.Label(go.transform, Lookup.MapName(m).ToUpperInvariant(), TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 30), new Vector2(-14, 62));
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Secondary;   // spec 4: nothing critical under 16
+                // One metadata line from the map's own metadata (unknown parts left out) and the vehicle tags.
+                string meta = mf != null ? MapQuery.MetaLine(mf) : "", tags = mf != null ? MapQuery.Tags(mf) : "";
+                var ml = Kit.Label(go.transform, meta + (tags.Length > 0 ? (meta.Length > 0 ? "    " : "") + "<b>" + tags + "</b>" : ""), TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 32));
+                ml.supportRichText = true; ml.horizontalOverflow = HorizontalWrapMode.Overflow;
                 Selection.Mark(go, checkedFn != null && checkedFn(m), Theme.Interactive);   // picked maps: confirmed selection
                 var star = Kit.Child("Star", go.transform);
                 Kit.Fill(star, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -58), new Vector2(58, -12));
@@ -85,13 +173,90 @@ namespace RavenfieldController
                 if (first == null) first = go;
             }
             Scroll.verticalNormalizedPosition = 1f;
+            UpdateToolbar();
             return first;
+        }
+
+        // The placeholder under a picture: initials + "No preview" (shown when there is no picture at all),
+        // and a "Mod icon" caption (shown when the game fell back to the mod's icon). Hidden until known.
+        internal static void Fallback(Transform box, string name, int size)
+        {
+            var fb = Kit.Child("Fallback", box);
+            Kit.Fill(fb, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Img(fb, Theme.Surface, false).raycastTarget = false;
+            Kit.Label(fb.transform, MapQuery.Initials(name), size, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(0, 14), Vector2.zero);
+            Kit.Label(fb.transform, "No preview", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerCenter, Vector2.zero, new Vector2(1, 0), new Vector2(0, 6), new Vector2(0, 30));
+            fb.SetActive(false);
+            var cap = Kit.Child("ModIcon", box);
+            Kit.Fill(cap, Vector2.zero, new Vector2(1, 0), new Vector2(0, 0), new Vector2(0, 26));
+            Kit.Img(cap, Theme.HudBacking, false).raycastTarget = false;
+            Kit.Label(cap.transform, "Mod icon", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(8, 0), Vector2.zero);
+            cap.SetActive(false);
+        }
+
+        // Picture + which fallback shows: the map's preview, else the mod's icon (the game does that), else none.
+        internal static void ShowPicture(Image pic, MapEntryData m)
+        {
+            Sprite s = null;
+            try { s = m.GetOrLoadImage(); } catch { }
+            Kit.SetPicture(pic, s);
+            bool own = false;
+            try { own = m.IsOfficial() || System.IO.File.Exists(m.sceneName + ".png"); } catch { }
+            var box = pic.transform.parent;
+            var fb = box.Find("Fallback"); if (fb != null) fb.gameObject.SetActive(s == null);
+            var cap = box.Find("ModIcon"); if (cap != null) cap.gameObject.SetActive(s != null && !own);
+        }
+
+        void UpdateToolbar()
+        {
+            searchLabel.text = Search.Length == 0 ? Dim("Search maps") : "Search: " + Search;
+            int n = Filter.Count;
+            filterLabel.text = Dim("Sort") + "  <b>" + MapQuery.SortName(Filter.Sort) + "</b>  " + Dim("·  Filters") + (n > 0 ? "  <b>" + n + "</b>" : "");
+            int shown = Cards.Count;
+            emptyPanel.SetActive(shown == 0);
+            if (shown == 0)
+            {
+                bool narrowed = Filter.Count > 0 || Search.Trim().Length > 0;
+                emptyTitle.text = narrowed ? MapQuery.EmptyTitle(Search, Filter) : EmptyText();
+                Kit.Clear(emptyPrompts);
+                bool pad = UiInput.UsingPad;
+                if (Filter.Count > 0) { Kit.Prompt(emptyPrompts, "Y", "Change filters", pad); Kit.Prompt(emptyPrompts, "View", "Clear all", pad); }
+                if (Search.Trim().Length > 0) Kit.Prompt(emptyPrompts, "X", "Edit search", pad);
+                emptyPrompts.gameObject.SetActive(narrowed);
+            }
+        }
+
+        // The count line: "6 of 118 maps  ·  Biome: Snow  ·  Vehicles: Air" (+ the owner's note).
+        public string CountText(string note = null)
+        {
+            int n = Cards.Count;
+            if (n == 0) return "";
+            string active = MapQuery.ActiveLine(Search, Filter);
+            return MapQuery.CountLine(n, inCategory) + (active.Length > 0 ? "  ·  " + Theme.Rich(Tokens.Colors.TextPrimary) + active + "</color>" : "") + (string.IsNullOrEmpty(note) ? "" : "  ·  " + note);
         }
 
         public string EmptyText()
         {
             return Cat == 1 ? "No favorites yet  ·  press R3 (or right-click) on a map to add it" : Cat == 2 ? "Nothing played yet" : "No maps here";
         }
+
+        public bool Narrowed => Filter.Count > 0 || Search.Trim().Length > 0;
+
+        public void OpenSearch()
+        {
+            RenameBox.Show("Search maps", Search, s => { Search = (s ?? "").Trim(); Fire(); }, 30, s => { Search = s ?? ""; Fire(); });
+        }
+
+        public void OpenFilters() { MapFilterPanel.Show(this); }
+
+        public void ClearAll()
+        {
+            Search = ""; filter = new MapFilter(); SaveFilter();
+            Toast.Show("Search and filters cleared");
+            Fire();
+        }
+
+        internal void Fire() { Changed?.Invoke(); }
 
         public MapEntryData At(GameObject focus) { MapEntryData m = null; if (focus != null) Cards.TryGetValue(focus, out m); return m; }
 
@@ -111,7 +276,7 @@ namespace RavenfieldController
 
         public MapEntryData Random()
         {
-            var maps = Visible().ToList();
+            var maps = Cards.Values.ToList();
             if (maps.Count == 0) return null;
             var m = maps[UnityEngine.Random.Range(0, maps.Count)];
             var go = Find(m);
@@ -125,8 +290,90 @@ namespace RavenfieldController
             {
                 var kv = images.Dequeue();
                 if (kv.Key == null) continue;
-                try { Kit.SetPicture(kv.Key, kv.Value.GetOrLoadImage()); } catch { }
+                var pic = kv.Key.transform.Find("Picture/Pic");
+                if (pic != null) ShowPicture(pic.GetComponent<Image>(), kv.Value);
             }
+        }
+    }
+
+    // SORT & FILTER (v0.63.1, board Discover 3): a side panel over the map screen with settings rows. The grid
+    // behind updates live. X resets a row, View clears everything, Y / B close. Rows use the A-to-edit mode.
+    internal class MapFilterPanel : KitScreen
+    {
+        public static readonly MapFilterPanel Instance = new MapFilterPanel();
+        protected override bool Modal => true;
+        MapGrid grid;
+        SettingsPanel panel;
+        Text count;
+        const float PanelW = 640f;   // board Discover 3: 330 px at 1280 -> ~500 at 1920, widened for the value column
+
+        protected override void Build()
+        {
+            var p = Kit.Child("Panel", Body);
+            Kit.Fill(p, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-PanelW, 0), Vector2.zero);
+            Kit.Img(p, Theme.Surface, true);
+            Kit.Label(p.transform, "SORT & FILTER", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -62), new Vector2(-24, -18));
+            count = Kit.Label(p.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -62), new Vector2(-24, -18));
+            var rows = Kit.Child("Rows", p.transform);
+            Kit.Fill(rows, Vector2.zero, Vector2.one, new Vector2(12, 60), new Vector2(-12, -70));
+            panel = new SettingsPanel(rows.transform);
+            Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            panel.Changed = () => { MapGrid.SaveFilter(); grid.Fire(); UpdateCount(); };
+            Kit.Label(p.transform, "Maps whose metadata doesn't say stay under Any.", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(24, 16), new Vector2(-24, 50));
+        }
+
+        public static void Show(MapGrid g)
+        {
+            var s = Instance;
+            s.grid = g;
+            s.Open();
+            s.panel.Set(s.Defs());
+            s.panel.Rows.Focus(1);
+            s.UpdateCount();
+        }
+
+        void UpdateCount() { count.text = MapQuery.CountLine(grid.Cards.Count, Math.Max(grid.Cards.Count, grid.InCategoryCount)); }
+
+        static SettingDef Header(string t) => new SettingDef { Label = t, Header = true };
+
+        List<SettingDef> Defs()
+        {
+            var f = MapGrid.Filter;
+            var sorts = (MapSort[])Enum.GetValues(typeof(MapSort));
+            var sources = MapQuery.SourceChoices(grid.ModTitles());
+            var biomes = new[] { "" }.Concat(MapQuery.Biomes).ToArray();
+            var terrains = new[] { "" }.Concat(MapQuery.Terrains).ToArray();
+            return new List<SettingDef>
+            {
+                Header("SORT"),
+                new SettingDef { Label = "Sort by", Value = () => MapQuery.SortName(f.Sort), Change = x => { int i = Array.IndexOf(sorts, f.Sort); f.Sort = sorts[((i + x) % sorts.Length + sorts.Length) % sorts.Length]; }, Reset = () => f.Sort = MapSort.Default, IsOverridden = () => f.Sort != MapSort.Default },
+                Header("FILTERS"),
+                new SettingDef { Label = "Source", Value = () => MapQuery.SourceName(f.Source), Change = x => f.Source = MapQuery.Step(sources, f.Source, x), Reset = () => f.Source = "", IsOverridden = () => f.Source != "" },
+                new SettingDef { Label = "Vehicles", Value = () => MapQuery.VehiclesName(f.Vehicles), Change = x => f.Vehicles = MapQuery.Step(MapQuery.VehicleChoices, f.Vehicles, x), Reset = () => f.Vehicles = "", IsOverridden = () => f.Vehicles != "" },
+                new SettingDef { Label = "Biome", Value = () => MapQuery.AnyOr(f.Biome), Change = x => f.Biome = MapQuery.Step(biomes, f.Biome, x), Reset = () => f.Biome = "", IsOverridden = () => f.Biome != "" },
+                new SettingDef { Label = "Terrain", Value = () => MapQuery.AnyOr(f.Terrain), Change = x => f.Terrain = MapQuery.Step(terrains, f.Terrain, x), Reset = () => f.Terrain = "", IsOverridden = () => f.Terrain != "" },
+                new SettingDef { Label = "Size", Value = () => MapQuery.SizeName(f.Size), Change = x => f.Size = MapQuery.Step(MapQuery.SizeChoices, f.Size, x), Reset = () => f.Size = "", IsOverridden = () => f.Size != "" },
+                new SettingDef { Label = "Game mode", Value = () => MapQuery.ModeName(f.Mode), Change = x => f.Mode = MapQuery.Step(MapQuery.ModeChoices, f.Mode, x), Reset = () => f.Mode = "", IsOverridden = () => f.Mode != "" },
+            };
+        }
+
+        public override bool OnDirection(Vector2 d) => panel.Direction(MenuNav.CurrentFocus, d);
+        public override bool OnPrimary() { Close(); return true; }
+
+        public override bool OnInput(Gamepad pad, GameObject focus)
+        {
+            if (pad.Pressed(Btn.Y)) { Close(); return true; }
+            if (pad.Pressed(Btn.X) && panel.DefOf(focus) != null) { panel.Reset(focus); return true; }
+            if (pad.Pressed(Btn.Back)) { grid.ClearAll(); panel.Set(Defs()); panel.Refresh(); UpdateCount(); return true; }
+            return false;
+        }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            SettingsPanel.AddPrompt(p, panel.DefOf(focus));
+            p.Add(new KeyValuePair<string, string>("X", "Reset row"));
+            p.Add(new KeyValuePair<string, string>("View", "Clear all"));
+            p.Add(new KeyValuePair<string, string>("B", "Done"));
         }
     }
 
@@ -164,6 +411,7 @@ namespace RavenfieldController
         {
             Kit.Img(panel, Theme.Surface, true);
             pic = Kit.Picture(panel.transform, new Vector2(0, -picHeight), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
+            MapGrid.Fallback(pic.transform.parent, "", TS.Display);
             name = Kit.Label(panel.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -picHeight - 70), new Vector2(-26, -picHeight - 18));
             name.resizeTextForBestFit = true; name.resizeTextMinSize = TS.ItemTitle; name.resizeTextMaxSize = TS.Heading;
             info = Kit.Label(panel.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, bottomInset), new Vector2(-26, -picHeight - 84));
@@ -174,7 +422,9 @@ namespace RavenfieldController
         {
             if (m == null || (m == Shown && !force)) return;
             Shown = m;
-            try { Kit.SetPicture(pic, m.GetOrLoadImage()); } catch { Kit.SetPicture(pic, null); }
+            var initials = pic.transform.parent.Find("Fallback");
+            if (initials != null) initials.GetComponentInChildren<Text>().text = MapQuery.Initials(Lookup.MapName(m));
+            MapGrid.ShowPicture(pic, m);
             name.text = Lookup.MapName(m).ToUpperInvariant() + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : "");
             info.text = Lookup.MapInfo(m);
         }

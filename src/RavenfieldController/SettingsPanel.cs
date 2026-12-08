@@ -37,12 +37,24 @@ namespace RavenfieldController
 
         void Done() { Rows.Refresh(); Changed?.Invoke(); }
 
-        // Left/right on a value row. Returns true if it was used.
+        // A value row (‹ value ›) that the pad edits through MenuNav's edit mode: A, then left/right, then A or B.
+        public static bool Editable(SettingDef d) => d != null && !d.Header && d.Change != null && d.Activate == null && (d.Locked == null || d.Locked() == null);
+
+        // The footer prompt for a value row: the pad presses A to edit it (v0.63.0); the keyboard keeps the arrows.
+        public static void AddPrompt(List<KeyValuePair<string, string>> p, SettingDef d)
+        {
+            if (d == null || d.Change == null) return;
+            p.Add(UiInput.UsingPad && Editable(d) ? new KeyValuePair<string, string>("A", "Change") : new KeyValuePair<string, string>("DLR", "Change"));
+        }
+
+        // Left/right on a value row, when not in edit mode. Returns true if it was used. With the pad, left/right
+        // only move the highlight (v0.63.0): A starts editing (MenuNav), so a sideways move never changes a value.
         public bool Direction(GameObject focus, Vector2 d)
         {
             if (d.x == 0f) return false;
             var def = DefOf(focus);
             if (def == null || def.Change == null) return false;
+            if (UiInput.UsingPad && Editable(def)) return false;
             def.Change(d.x > 0 ? 1 : -1);
             Done();
             return true;
@@ -67,6 +79,9 @@ namespace RavenfieldController
             l.name = "Label"; l.supportRichText = true;
             Kit.Label(go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-420, 0), new Vector2(-22, 0)).name = "Value";
             b.onClick.AddListener(() => { var d = DefOf(go); if (d == null) return; if (d.Activate != null) d.Activate(); else if (d.Change != null) { d.Change(1); Done(); } });
+            var vr = go.AddComponent<KitValueRow>();
+            vr.Editable = () => Editable(DefOf(go));
+            vr.Step = dir => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(dir); Done(); } };
             go.AddComponent<KitRightClick>().action = () => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(-1); Done(); } };
             return go;
         }
@@ -94,5 +109,12 @@ namespace RavenfieldController
             value.color = locked != null ? Theme.TextDim : Theme.TextPrimary;
             if (locked != null) label.color = Theme.TextDim;
         }
+    }
+
+    // Marks a row that MenuNav edits in place: A starts editing, left/right call Step, A / B / up / down stop.
+    internal class KitValueRow : MonoBehaviour
+    {
+        public Func<bool> Editable;
+        public Action<int> Step;
     }
 }

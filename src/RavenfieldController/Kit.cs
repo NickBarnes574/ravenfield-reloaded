@@ -106,7 +106,13 @@ namespace RavenfieldController
         {
             if (PromptRow == null) return;
             var raw = new List<KeyValuePair<string, string>>();
-            Prompts(raw, MenuNav.CurrentFocus);
+            if (MenuNav.Editing)
+            {
+                // Edit mode on a value row (v0.63.0): only the edit prompts, as in the game's Options screen.
+                raw.Add(new KeyValuePair<string, string>("DLR", "Adjust"));
+                raw.Add(new KeyValuePair<string, string>("A", "Done"));
+            }
+            else Prompts(raw, MenuNav.CurrentFocus);
             bool pad = UiInput.UsingPad;
             // Standard order; with mouse and keyboard, only prompts that have a key (the rest are clicked).
             var list = UiRules.Ordered(raw).Where(k => PromptModel.Parts(k.Key, Glyphs.Device) != null).ToList();

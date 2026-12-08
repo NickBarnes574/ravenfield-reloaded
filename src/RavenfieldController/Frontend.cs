@@ -555,8 +555,9 @@ namespace RavenfieldController
             Kit.Fill(cr, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -52), Vector2.zero);
             var hl = cr.AddComponent<HorizontalLayoutGroup>(); hl.spacing = 4; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true; hl.childAlignment = TextAnchor.MiddleLeft;
             chips = (RectTransform)cr.transform;
-            grid = new MapGrid(lib.transform, new Vector2(236, 178), 64);
+            grid = new MapGrid(lib.transform, new Vector2(236, 192), 64);
             grid.OnClick = PlayNow;
+            grid.Changed = Repopulate;
 
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
@@ -587,19 +588,22 @@ namespace RavenfieldController
         protected override void Shown()
         {
             if (pendingCat >= 0) { grid.Cat = pendingCat; pendingCat = -1; }
+            MapGrid.Search = "";   // the search starts empty each time; sort and filters are kept (Nick, 8 Dec)
             grid.Load();
             Repopulate();
         }
 
+        bool refocus;
         void Repopulate()
         {
             grid.BuildChips(chips, "LT", "RT", Repopulate);
             details.Shown = null;
             var first = grid.Populate(null);
-            int n = grid.Cards.Count;
-            grid.Count.text = n == 0 ? grid.EmptyText() : n + (n == 1 ? " map" : " maps");
+            grid.Count.text = grid.CountText();
             details.Show(grid.Cards.Values.FirstOrDefault());
-            MenuNav.RequestFocus(first ?? libraryItem);
+            // Live search / filter rebuilds run under the keyboard or the filter panel: focus the first map once
+            // they close instead of taking their focus.
+            if (Kit.Top == this) MenuNav.RequestFocus(first ?? libraryItem); else refocus = true;
         }
 
         // ---------- actions ----------
@@ -644,11 +648,16 @@ namespace RavenfieldController
             if (lt && !ltWas) { grid.CycleCat(-1); Repopulate(); }
             if (rt && !rtWas) { grid.CycleCat(1); Repopulate(); }
             ltWas = lt; rtWas = rt;
+            // v0.63.1: X search and Y sort & filter, as in every browser (Set up / Add to list: buttons + View menu).
+            if (pad.Pressed(Btn.X)) { grid.OpenSearch(); return true; }
+            if (pad.Pressed(Btn.Y)) { grid.OpenFilters(); return true; }
             var m = grid.At(focus);
-            if (m == null) return false;
-            if (pad.Pressed(Btn.X)) SetUp(m);
-            else if (pad.Pressed(Btn.Y)) AddToList(m);
-            else if (pad.Pressed(Btn.RStick)) { grid.ToggleFav(m); details.Show(m, true); }
+            if (m == null)
+            {
+                if (pad.Pressed(Btn.Back) && grid.Cards.Count == 0 && grid.Narrowed) { grid.ClearAll(); return true; }
+                return false;
+            }
+            if (pad.Pressed(Btn.RStick)) { grid.ToggleFav(m); details.Show(m, true); }
             else if (pad.Pressed(Btn.Back))
                 ActionMenu.Show(Lookup.MapName(m), new List<KeyValuePair<string, Action>>
                 {
@@ -664,6 +673,7 @@ namespace RavenfieldController
         public override void Tick()
         {
             grid.TickImages();
+            if (refocus && Kit.Top == this) { refocus = false; var f = grid.Cards.Keys.FirstOrDefault(); MenuNav.RequestFocus(f ?? libraryItem); }
             if (Kit.Top == this && Input.GetKeyDown(KeyCode.Q)) { grid.CycleCat(-1); Repopulate(); }
             else if (Kit.Top == this && Input.GetKeyDown(KeyCode.E)) { grid.CycleCat(1); Repopulate(); }
             var m = grid.At(MenuNav.CurrentFocus);
@@ -675,13 +685,20 @@ namespace RavenfieldController
             if (grid != null && grid.At(focus) != null)
             {
                 p.Add(new KeyValuePair<string, string>("A", "Play now"));
-                p.Add(new KeyValuePair<string, string>("X", "Set up"));
-                p.Add(new KeyValuePair<string, string>("Y", "Add to list"));
+                p.Add(new KeyValuePair<string, string>("X", "Search"));
+                p.Add(new KeyValuePair<string, string>("Y", "Sort & filter"));
+                p.Add(new KeyValuePair<string, string>("View", "More"));
                 p.Add(new KeyValuePair<string, string>("R3", "Favorite"));
                 p.Add(new KeyValuePair<string, string>("LT RT", "Category"));
                 p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             }
-            else Std(p, "Open");
+            else
+            {
+                Std(p, "Open");
+                p.Add(new KeyValuePair<string, string>("X", "Search"));
+                p.Add(new KeyValuePair<string, string>("Y", "Sort & filter"));
+                if (grid != null && grid.Cards.Count == 0 && grid.Narrowed) p.Add(new KeyValuePair<string, string>("View", "Clear all"));
+            }
             p.Add(new KeyValuePair<string, string>("B", "Home"));
         }
     }
