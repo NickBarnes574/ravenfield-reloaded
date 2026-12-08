@@ -95,12 +95,12 @@ namespace RavenfieldController
             => p == MissionPreset.Immersive ? ObjPanelMode.Hidden : p == MissionPreset.Assisted ? ObjPanelMode.Expanded : ObjPanelMode.Dynamic;
         public static bool NotesOf(MissionPreset p) => p != MissionPreset.Immersive;
         public static bool AutoTrackOf(MissionPreset p) => p != MissionPreset.Immersive;
-        public static bool MarkerOf(MissionPreset p) => p != MissionPreset.Immersive;
+        public static MissionMarkers MarkerOf(MissionPreset p) => p == MissionPreset.Immersive ? MissionMarkers.Off : MissionMarkers.All;
 
-        public static bool Matches(MissionPreset p, ObjPanelMode mode, bool notes, bool autoTrack, bool marker)
+        public static bool Matches(MissionPreset p, ObjPanelMode mode, bool notes, bool autoTrack, MissionMarkers marker)
             => p != MissionPreset.Custom && ModeOf(p) == mode && NotesOf(p) == notes && AutoTrackOf(p) == autoTrack && MarkerOf(p) == marker;
 
-        public static MissionPreset Detect(MissionPreset current, ObjPanelMode mode, bool notes, bool autoTrack, bool marker)
+        public static MissionPreset Detect(MissionPreset current, ObjPanelMode mode, bool notes, bool autoTrack, MissionMarkers marker)
         {
             if (Matches(current, mode, notes, autoTrack, marker)) return current;
             foreach (var p in new[] { MissionPreset.Standard, MissionPreset.Immersive, MissionPreset.Assisted })

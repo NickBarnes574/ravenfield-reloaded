@@ -24,7 +24,7 @@ namespace RavenfieldController
             return Clean(w.gameObject.name);
         }
 
-        public static void BuildWeaponWheel(Wheel wheel)
+        public static void BuildWeaponWheel(Wheel wheel, string button)
         {
             var actor = LocalPlayer.actor;
             var items = new List<WheelItem>();
@@ -37,10 +37,13 @@ namespace RavenfieldController
                     var seat = seats[i];
                     string label = Clean(seat.gameObject.name);
                     if (string.IsNullOrEmpty(label)) label = "Seat " + (i + 1);
-                    string detail = seat == actor.seat ? "You are here" : seat.IsOccupied() ? "Swap with occupant" : "Move to seat " + (i + 1);
-                    items.Add(new WheelItem(label, () => actor.SwitchSeat(idx, true), detail));
+                    bool mine = seat == actor.seat;
+                    var occ = seat.IsOccupied() ? seat.occupant : null;
+                    string who = mine ? "you" : occ == null ? "free" : occ.aiControlled ? "AI  ·  swap" : "player";
+                    string detail = mine ? "You are here" : occ == null ? "Move to seat " + (i + 1) : occ.aiControlled ? "Swap with the AI" : "Taken by a player";
+                    items.Add(new WheelItem(label, () => actor.SwitchSeat(idx, true), detail) { Sub = who, Current = mine, Enabled = mine || occ == null || occ.aiControlled });
                 }
-                wheel.Open("SEATS", items);
+                wheel.Open("Seats", items, button);
                 return;
             }
             for (int i = 0; i < actor.weapons.Length; i++)
@@ -48,13 +51,21 @@ namespace RavenfieldController
                 var w = actor.weapons[i];
                 if (w == null) continue;
                 int slot = i;
-                string detail = w == actor.activeWeapon ? "Equipped: switch fire mode" : i == ExtraSlots.GrenadeSlot ? "Grenade slot" : i == ExtraSlots.BinocularSlot ? "Binoculars slot" : "Slot " + (i + 1);
-                items.Add(new WheelItem(WeaponName(w), () => actor.SwitchWeapon(slot), detail));
+                bool equipped = w == actor.activeWeapon;
+                bool grenade = i == ExtraSlots.GrenadeSlot, bino = i == ExtraSlots.BinocularSlot;
+                string prefix = grenade ? "G " : bino ? "" : (i + 1) + " ";
+                string detail = equipped ? "Equipped: switch fire mode" : grenade ? "Grenade slot" : bino ? "Binoculars slot" : "Slot " + (i + 1);
+                int spare = w.HasInfiniteSpareAmmo() ? -1 : w.spareAmmo;
+                items.Add(new WheelItem(prefix + WeaponName(w), () => actor.SwitchWeapon(slot), detail) { Sub = WheelModel.AmmoLine(w.ammo, spare), Current = equipped });
             }
-            wheel.Open("WEAPONS", items);
+            wheel.Open("Weapons", items, button);
         }
 
-        public static void BuildSquadWheel(Wheel wheel)
+        // Contextual orders (v0.57, T03): the first item follows what you aim at when the wheel opens. An enemy or
+        // neutral flag = Capture (the game's SquadOrderAttack), your own flag = Defend (SquadOrderDefend), a vehicle
+        // nobody else is in = Board (SquadOrderCommandeerVehicle), ground or water = Go here (the game's own aimed order).
+        // A neutral marker shows the target while the wheel is open (Markers.Preview).
+        public static void BuildSquadWheel(Wheel wheel, string button)
         {
             var ctrl = LocalPlayer.controller;
             var actor = LocalPlayer.actor;
@@ -62,34 +73,119 @@ namespace RavenfieldController
             bool hasSquad = squad != null && squad.members.Count > 1;
             var items = new List<WheelItem>();
 
-            items.Add(new WheelItem("Go here", () => Call(ctrl, "IssueSquadRaycastOrder"), "Move to where you're aiming") { Enabled = hasSquad });
-            items.Add(new WheelItem("Follow me", () => ctrl.SquadOrderRegroup(), "Regroup on you") { Enabled = hasSquad });
+            Vector3 at; CapturePoint flag; Vehicle veh;
+            var aim = AimTarget(actor, out at, out flag, out veh);
+            string name = aim == SquadAim.Vehicle ? VehicleName(veh) : flag != null ? WheelModel.FlagName(Screens.LetterOf(flag), flag.shortName) : "";
+            var go = new WheelItem(WheelModel.GoLabel(aim, name), () =>
+            {
+                switch (aim)
+                {
+                    case SquadAim.EnemyFlag: ctrl.SquadOrderAttack(flag); break;
+                    case SquadAim.OwnFlag: ctrl.SquadOrderDefend(flag); break;
+                    case SquadAim.Vehicle: ctrl.SquadOrderCommandeerVehicle(veh); break;
+                    default: Call(ctrl, "IssueSquadRaycastOrder"); break;
+                }
+            }, WheelModel.GoDetail(aim, name)) { Sub = hasSquad ? WheelModel.GoSub(aim) : "no squad", Enabled = WheelModel.GoEnabled(aim, hasSquad) };
+            items.Add(go);
+            if (aim != SquadAim.Nothing) Markers.Preview(aim == SquadAim.Vehicle ? Markers.VehicleCenter(veh) : flag != null ? flag.transform.position : at, aim == SquadAim.Ground ? "" : name);
+            wheel.OnClose = Markers.ClearPreview;
+
+            items.Add(new WheelItem("Follow me", () => ctrl.SquadOrderRegroup(), "Regroup on you") { Sub = hasSquad ? "regroup" : "no squad", Enabled = hasSquad });
+            bool canRecruit = RecruitTarget(actor, ctrl) != null;
             items.Add(new WheelItem("Recruit", () =>
             {
                 if ((bool)Call(ctrl, "CallToSquad")) Call(ctrl, "PlayCallAnimation");
-            }, "Add the soldier you're aiming at"));
+            }, "Add the soldier you're aiming at") { Sub = canRecruit ? "the soldier you aim at" : "aim at a soldier", Enabled = canRecruit });
 
             if (squad != null)
             {
                 bool holding = squad.engagementRule == Squad.EngagementRule.HoldFire;
                 items.Add(new WheelItem(holding ? "Fire at will" : "Hold fire",
                     () => squad.engagementRule = holding ? Squad.EngagementRule.FireAtWill : Squad.EngagementRule.HoldFire,
-                    holding ? "Squad is holding fire" : "Squad stops shooting") { Enabled = hasSquad });
+                    holding ? "Squad is holding fire" : "Squad stops shooting") { Sub = holding ? "squad holds fire" : "squad fires at will", Enabled = hasSquad });
             }
 
             if (actor.IsSeated() && actor.seat.vehicle != null)
             {
                 var v = actor.seat.vehicle;
-                items.Add(new WheelItem("Get in", () => ctrl.SquadOrderEnterVehicle(v), "Squad boards your vehicle") { Enabled = hasSquad });
+                items.Add(new WheelItem("Get in", () => ctrl.SquadOrderEnterVehicle(v), "Squad boards your vehicle") { Sub = VehicleName(v), Enabled = hasSquad });
             }
             else if (squad != null && squad.squadVehicle != null)
             {
                 var v = squad.squadVehicle;
-                items.Add(new WheelItem("Get out", () => ctrl.SquadOrderExitVehicle(v), "Squad leaves its vehicle") { Enabled = hasSquad });
+                items.Add(new WheelItem("Get out", () => ctrl.SquadOrderExitVehicle(v), "Squad leaves its vehicle") { Sub = VehicleName(v), Enabled = hasSquad });
             }
 
-            items.Add(new WheelItem("Squad map", () => StrategyUi.Show(), "Open the strategy map"));
-            wheel.Open("SQUAD", items);
+            items.Add(new WheelItem("Squad map", () => StrategyUi.Show(), "Open the strategy map") { Sub = "strategy view" });
+            wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
+        }
+
+        static string VehicleName(Vehicle v)
+        {
+            if (v == null) return "";
+            string n = Clean(v.gameObject.name);
+            return n.Length > 18 ? n.Substring(0, 18) : n;
+        }
+
+        // Same aim ray as the game's own aimed squad order (IssueSquadRaycastOrder): camera forward, water counts.
+        static SquadAim AimTarget(Actor me, out Vector3 at, out CapturePoint flag, out Vehicle veh)
+        {
+            at = Vector3.zero; flag = null; veh = null;
+            var cam = GameManager.GetMainCamera();
+            if (cam == null) return SquadAim.Nothing;
+            var ray = new Ray(cam.transform.position, cam.transform.forward);
+            RaycastHit water, ground;
+            bool w = WaterLevel.Raycast(ray, out water);
+            bool g = Physics.Raycast(ray, out ground, 999999f, 1);
+            if (w && (!g || water.distance < ground.distance)) { ground = water; g = true; }
+
+            // A vehicle under the crosshair (any layer) that nobody on the other team holds.
+            RaycastHit hv;
+            if (Physics.Raycast(ray, out hv, 400f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                var v = hv.collider.GetComponentInParent<Vehicle>();
+                bool mine = me.IsSeated() && me.seat.vehicle == v;
+                if (v != null && !v.dead && !mine && (v.ownerTeam < 0 || v.ownerTeam == me.team) && HasFreeSeat(v)) { veh = v; at = hv.point; return SquadAim.Vehicle; }
+            }
+            if (!g) return SquadAim.Nothing;
+            at = ground.point;
+
+            var am = ActorManager.instance;
+            if (am != null && am.spawnPoints != null)
+                foreach (var sp in am.spawnPoints)
+                {
+                    var c = sp as CapturePoint;
+                    if (c == null || !c.gameObject.activeInHierarchy) continue;
+                    var d = at - c.transform.position;
+                    if (!WheelModel.OnFlag(d.x, d.z, c.captureRange)) continue;
+                    flag = c;
+                    return c.owner == me.team ? SquadAim.OwnFlag : SquadAim.EnemyFlag;
+                }
+            return SquadAim.Ground;
+        }
+
+        static bool HasFreeSeat(Vehicle v)
+        {
+            foreach (var s in v.seats) if (s != null && !s.IsOccupied()) return true;
+            return false;
+        }
+
+        // The game's CallToSquad test without its side effect, to dim Recruit when nobody is aimed at.
+        static Actor RecruitTarget(Actor me, FpsActorController ctrl)
+        {
+            var cam = GameManager.GetMainCamera();
+            if (cam == null || ctrl.playerSquad == null) return null;
+            float best = 60f; Actor found = null;
+            foreach (var a in ActorManager.AliveActorsOnTeam(me.team))
+            {
+                if (a == me || ctrl.playerSquad.members.Contains(a.controller)) continue;
+                var ai = a.controller as AiActorController;
+                if (ai != null && !ai.modifier.canJoinPlayerSquad) continue;
+                float t = SMath.LineVsPointClosestT(cam.transform.position, cam.transform.forward, a.CenterPosition());
+                if (Vector3.Distance(cam.transform.position + cam.transform.forward * t, a.CenterPosition()) < 2f && t > 0.5f && t < best
+                    && !Physics.Linecast(cam.transform.position, a.CenterPosition(), 1)) { best = t; found = a; }
+            }
+            return found;
         }
 
         static object Call(object target, string method) => AccessTools.Method(target.GetType(), method).Invoke(target, null);

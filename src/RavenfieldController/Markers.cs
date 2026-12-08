@@ -1,6 +1,8 @@
 // HUD waypoint markers for aircraft. Tap X to mark what you aim at: an enemy vehicle (tracked until
 // it's destroyed) or a spot on the ground. Tap again on a marker to remove it, hold X to clear.
-// Drawn with IMGUI, clamped to the screen edge when off-screen.
+// Drawn with IMGUI. v0.57 (wireframe Markers 1): one diamond family on the design tokens. Size = what it is
+// (spot, vehicle larger, soldier smaller), color = whose it is (your spots TextPrimary, enemies Danger, friendly
+// vehicles your team color). Off screen: a chevron at the edge pointing the way, with the label.
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -33,7 +35,7 @@ namespace RavenfieldController
             return c != null ? c : Camera.main;
         }
 
-        static Vector3 VehicleCenter(Vehicle v)
+        internal static Vector3 VehicleCenter(Vehicle v)
         {
             if (v.targetLockPoint != null) return v.targetLockPoint.position;
             if (v.rigidbody != null) return v.rigidbody.worldCenterOfMass;
@@ -156,77 +158,100 @@ namespace RavenfieldController
             return best;
         }
 
+        // Squad wheel aim preview (contextual orders): a neutral marker on the target while the wheel is open.
+        static bool previewOn;
+        static Vector3 previewAt;
+        static string previewName;
+        public static void Preview(Vector3 at, string name) { previewOn = true; previewAt = at; previewName = name; }
+        public static void ClearPreview() { previewOn = false; }
+
         public static void Draw(bool showDistance)
         {
             Prune();
-            if (markers.Count == 0) return;
+            if (markers.Count == 0 && !previewOn) return;
             var cam = Cam();
             if (cam == null) return;
             Styles();
             float scale = Screen.height / 1080f;
-            float size = 22f * scale, margin = 40f * scale;
             float life = Plugin.Instance.MarkerLifetime;
             int team = MyTeam();
+            var oldC = GUI.color;
 
             for (int i = 0; i < markers.Count; i++)
             {
                 var m = markers[i];
-                Vector3 pos = m.Position;
-                Vector3 sp = cam.WorldToScreenPoint(pos);
-                bool behind = sp.z < 0f;
-                if (behind) { sp.x = Screen.width - sp.x; sp.y = Screen.height - sp.y; }
-                var p = new Vector2(sp.x, Screen.height - sp.y);
-                bool off = behind || p.x < margin || p.x > Screen.width - margin || p.y < margin || p.y > Screen.height - margin;
-                if (off)
-                {
-                    var c = new Vector2(Screen.width / 2f, Screen.height / 2f);
-                    var d = p - c;
-                    if (behind && d.sqrMagnitude < 1f) d = Vector2.down;
-                    float kx = (Screen.width / 2f - margin) / Mathf.Max(Mathf.Abs(d.x), 0.001f);
-                    float ky = (Screen.height / 2f - margin) / Mathf.Max(Mathf.Abs(d.y), 0.001f);
-                    p = c + d * Mathf.Min(kx, ky);
-                }
-
                 bool enemy = (m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team) || m.actor != null;
-                Color col = enemy ? new Color(1f, 0.25f, 0.2f) : m.vehicle != null ? new Color(0.4f, 0.8f, 1f) : new Color(1f, 0.85f, 0.2f);
-                float alpha = off ? 0.75f : 1f;
-                if (life > 0f) alpha *= Mathf.Clamp01((life - (Time.time - m.placed)) / 3f); // fade out in the last 3 s
+                var kind = WheelModel.KindOf(m.vehicle != null, m.actor != null, enemy);
+                Color col = TintColor(WheelModel.TintOf(kind), m.vehicle != null ? m.vehicle.ownerTeam : team);
+                float alpha = WheelModel.LifeAlpha(life, Time.time - m.placed);
+                Vector3 pos = m.Position;
+                string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);
+                DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, alpha, text, scale, true);
+            }
+            if (previewOn)
+                DrawOne(cam, previewAt, WheelModel.MarkerSize(MarkerKind.Spot) * scale, Theme.TextSecondary, 1f,
+                    WheelModel.MarkerLabel(previewName, Vector3.Distance(cam.transform.position, previewAt), true), scale, false);
+            GUI.color = oldC;
+        }
 
-                var oldM = GUI.matrix; var oldC = GUI.color;
-                GUI.color = new Color(col.r, col.g, col.b, alpha);
-                float s = m.vehicle != null ? size * 1.25f : size;
-                GUIUtility.RotateAroundPivot(45f, p);
-                GUI.DrawTexture(new Rect(p.x - s / 2, p.y - s / 2, s, s), diamond);
-                GUI.matrix = oldM;
-                GUI.color = new Color(1, 1, 1, alpha);
-
-                label.fontSize = Mathf.RoundToInt(18 * scale);
-                string text = m.name ?? (i + 1).ToString();
-                if (showDistance)
-                {
-                    float dist = Vector3.Distance(cam.transform.position, pos);
-                    text += dist >= 1000f ? "  " + (dist / 1000f).ToString("0.0") + " km" : "  " + dist.ToString("0") + " m";
-                }
-                var r = new Rect(p.x - 140 * scale, p.y + s * 0.8f, 280 * scale, 24 * scale);
-                var shadow = r; shadow.x += 1; shadow.y += 1;
-                label.normal.textColor = Color.black; GUI.Label(shadow, text, label);
-                label.normal.textColor = Color.Lerp(col, Color.white, 0.35f); GUI.Label(r, text, label);
-                GUI.color = oldC;
+        static Color TintColor(MarkerTint t, int team)
+        {
+            switch (t)
+            {
+                case MarkerTint.Danger: return Theme.Danger;
+                case MarkerTint.Team: return team == 1 ? Theme.TeamRaven : team == 0 ? Theme.TeamEagle : Theme.TeamNeutral;
+                default: return Theme.TextPrimary;
             }
         }
+
+        static void DrawOne(Camera cam, Vector3 pos, float s, Color col, float alpha, string text, float scale, bool edge)
+        {
+            float margin = 40f * scale + s;
+            Vector3 sp = cam.WorldToScreenPoint(pos);
+            bool behind = sp.z < 0f;
+            float x = sp.x - Screen.width * 0.5f, y = sp.y - Screen.height * 0.5f;   // y up, from the centre
+            float hw = Screen.width * 0.5f - margin, hh = Screen.height * 0.5f - margin;
+            bool on = ObjectiveModel.OnScreen(x, y, behind, hw, hh);
+            if (!on && !edge) return;
+            var oldM = GUI.matrix;
+            Vector2 p, labelAt;
+            if (on)
+            {
+                p = new Vector2(Screen.width * 0.5f + x, Screen.height * 0.5f - y);
+                GUI.color = Theme.Alpha(col, alpha);
+                GUI.DrawTexture(new Rect(p.x - s / 2, p.y - s / 2, s, s), diamond);   // the texture is already a diamond
+                labelAt = new Vector2(p.x, p.y + s * 0.8f);
+            }
+            else
+            {
+                float ex, ey;
+                ObjectiveModel.EdgePoint(x, y, behind, hw, hh, out ex, out ey);
+                p = new Vector2(Screen.width * 0.5f + ex, Screen.height * 0.5f - ey);
+                float a = 90f - Mathf.Atan2(ey, ex) * Mathf.Rad2Deg;        // chevron art points up; GUI rotation is clockwise
+                float cs = 30f * scale;
+                GUIUtility.RotateAroundPivot(a, p);
+                GUI.color = Theme.Alpha(col, alpha);
+                GUI.DrawTexture(new Rect(p.x - cs / 2, p.y - cs / 2, cs, cs), chevron);
+                GUI.matrix = oldM;
+                float len = Mathf.Sqrt(ex * ex + ey * ey);
+                float back = cs * 0.5f + 18f * scale;
+                labelAt = len > 0f ? new Vector2(p.x - ex / len * back, p.y + ey / len * back - 10f * scale) : p;
+            }
+            if (string.IsNullOrEmpty(text)) return;
+            label.fontSize = Mathf.RoundToInt(Tokens.TypeScale.SmallStatus * scale);
+            var r = new Rect(labelAt.x - 160 * scale, labelAt.y, 320 * scale, 24 * scale);
+            var shadow = r; shadow.x += 1; shadow.y += 1;
+            label.normal.textColor = Theme.Shadow(0.8f * alpha); GUI.Label(shadow, text, label);
+            label.normal.textColor = Theme.Alpha(Theme.TextPrimary, alpha); GUI.Label(r, text, label);
+        }
+
+        static Texture2D chevron;
 
         static void Styles()
         {
             if (diamond != null) return;
-            const int n = 32, border = 5;
-            diamond = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    bool edge = x < border || y < border || x >= n - border || y >= n - border;
-                    diamond.SetPixel(x, y, edge ? Color.white : new Color(1, 1, 1, 0.15f));
-                }
-            diamond.Apply();
+            diamond = Objectives.DiamondTex(false);
+            chevron = Objectives.ChevronTex();
             label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
         }
     }

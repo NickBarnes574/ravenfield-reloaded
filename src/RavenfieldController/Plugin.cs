@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.56.0";
+        public const string Version = "0.57.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -469,16 +469,16 @@ namespace RavenfieldController
                 if (weaponHeldFor >= 0f && Pad.RightStick.magnitude > 0.3f) weaponHeldFor = 999f;
                 HandleWheelButton(Btn.RB, ref weaponHeldFor, dt, false, KB.NextWeapon, null);
                 if (Pad.Pressed(Btn.Y)) pulses.Add(KB.NextWeapon);
-                HandleWheelButton(Btn.DUp, ref seatHeldFor, dt, canWheel, KB.Seat1, () => Wheels.BuildWeaponWheel(wheel));
+                HandleWheelButton(Btn.DUp, ref seatHeldFor, dt, canWheel, KB.Seat1, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
             }
             else
             {
                 seatHeldFor = -1f;
-                HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel));
+                HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
             }
             // In aircraft, tapping LB spots: place/remove a marker (double-tap clears all). Hold still opens the squad wheel.
             Action lbTap = seated && Extras.InAircraft() && markersOn.Value ? (Action)MarkerTap : null;
-            HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel), lbTap);
+            HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel, "LB"), lbTap);
 
             if (wheel.IsOpen)
             {
