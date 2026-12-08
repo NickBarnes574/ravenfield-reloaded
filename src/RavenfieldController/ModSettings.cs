@@ -90,9 +90,19 @@ namespace RavenfieldController
                 case "Interface": return MusicKeys.Contains(k) ? "Menu music" : "Menus";
                 case "MapLists": return "Map lists";
                 case "Reticles": return k.EndsWith("Reticle") ? "Reticle style" : "Appearance";
-                case "Hud": return "HUD";
+                case "Hud":
+                    if (k == "ReloadedHud") return "HUD";
+                    if (k == "HudPreset" || k == "HudScale" || k == "HudOpacity" || k == "SafeArea") return "HUD layout";
+                    return "HUD elements";
             }
             return e.Definition.Section;
+        }
+
+        // Per-element HUD opacity and size are fine-tuning: shown with Advanced (the Show rows are always there).
+        static bool IsHudElementTuning(ConfigEntryBase e)
+        {
+            string k = e.Definition.Key;
+            return e.Definition.Section == "Hud" && k != "HudOpacity" && k != "HudScale" && (k.EndsWith("Opacity") || k.EndsWith("Scale"));
         }
 
         static bool Shown(Type t) => t == typeof(bool) || t == typeof(float) || t == typeof(int) || t.IsEnum;
@@ -120,7 +130,7 @@ namespace RavenfieldController
                 Category = CategoryOf(e),
                 Group = GroupOf(e),
                 Reloaded = true,
-                Advanced = Advanced.Contains(id),
+                Advanced = Advanced.Contains(id) || IsHudElementTuning(e),
                 Default = e.DefaultValue,
                 Get = () => e.BoxedValue,
                 Set = v => e.BoxedValue = v,
@@ -154,6 +164,7 @@ namespace RavenfieldController
         // Value text with units, as the Mod Settings panel showed it.
         public static string FormatFloat(string k, object o)
         {
+            if (o is int && (k.EndsWith("Opacity") || k.EndsWith("Scale") || k == "SafeArea")) return o + "%";
             if (!(o is float)) return Convert.ToString(o, CultureInfo.InvariantCulture);
             float f = (float)o;
             var c = CultureInfo.InvariantCulture;

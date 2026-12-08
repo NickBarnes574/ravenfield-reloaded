@@ -275,3 +275,12 @@ New releases add their own section here.
 - [ ] Seat with a friendly AI: "(take over)"; locked (Spec Ops) vehicle: the game's C4 prompt instead; enemy-occupied seat: nothing.
 - [ ] Facing a ladder within 3 m: "Climb ladder"; on it: "Get off ladder".
 - [ ] No context prompt in vehicles, with the map open, or while the game shows its own prompt.
+
+## v0.55.0 HUD settings
+
+- [ ] Settings > HUD & RETICLES: groups HUD, HUD layout (preset, scale, opacity, safe area), HUD elements (Show rows; opacity/size with Advanced).
+- [ ] Preset Minimal: only weapon panel (plus prompts/hitmarker when they happen); Standard: everything; changing one Show row flips the preset to Custom; picking a preset resets the rows.
+- [ ] HUD scale 75 / 100 / 150: panels grow from their corners, chips above weapon and squad above health move with them, capture panel stays under the bar; no overlap at 16:9, 16:10, 21:9.
+- [ ] HUD opacity 0 and 100: panel backgrounds only (text stays solid). Safe area 5%: everything moves in from all edges.
+- [ ] Hitmarker opacity/size apply; HUD off restores the game's hitmarker size.
+- [ ] Settings persist across restarts.

@@ -245,4 +245,44 @@ namespace RavenfieldController
             return f.NearLadder ? "Climb ladder" : null;
         }
     }
+    // HUD layout settings (v0.55): presets, per-element show / opacity / scale, global scale, safe area.
+    public enum HudPreset { Minimal, Standard, Detailed, Custom }
+    internal enum HudElement { Health, Weapon, Objectives, Squad, Extras, Prompts, Hitmarker }
+
+    internal static class HudLayout
+    {
+        public const int Count = 7;
+        public static readonly string[] Keys = { "Health", "Weapon", "Objectives", "Squad", "Extras", "Prompts", "Hitmarker" };
+        public static readonly string[] Names = { "Health", "Ammunition and weapon", "Objectives and score", "Squad status", "Grenade and binoculars", "Control prompts", "Hitmarker" };
+
+        // Minimal = ammo (plus prompts and hitmarker, which only show when needed). Standard = everything we draw
+        // today. Detailed = Standard until the HUD has more (kill feed, v0.60s); it stays its own choice.
+        public static bool Shows(HudPreset p, HudElement e)
+        {
+            if (p == HudPreset.Minimal) return e == HudElement.Weapon || e == HudElement.Prompts || e == HudElement.Hitmarker;
+            return true;
+        }
+
+        public static bool Matches(HudPreset p, bool[] show, int[] opacity, int[] scale)
+        {
+            if (p == HudPreset.Custom) return false;
+            for (int i = 0; i < Count; i++)
+                if (show[i] != Shows(p, (HudElement)i) || opacity[i] != 100 || scale[i] != 100) return false;
+            return true;
+        }
+
+        // After an element was edited: keep the chosen preset if it still describes the HUD, else the first that does, else Custom.
+        public static HudPreset Detect(HudPreset current, bool[] show, int[] opacity, int[] scale)
+        {
+            if (Matches(current, show, opacity, scale)) return current;
+            foreach (HudPreset p in new[] { HudPreset.Standard, HudPreset.Minimal, HudPreset.Detailed })
+                if (Matches(p, show, opacity, scale)) return p;
+            return HudPreset.Custom;
+        }
+
+        public static float Fraction(int percent) => percent < 0 ? 0f : percent / 100f;
+        public static float Scale(int element, int global) => Fraction(element) * Fraction(global);
+        // Safe area: percent of each screen side, on top of the HUD's own margin.
+        public static float SafeInset(int percent, float side) => side * (percent < 0 ? 0 : percent > 10 ? 10 : percent) / 100f;
+    }
 }
