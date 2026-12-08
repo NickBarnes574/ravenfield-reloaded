@@ -28,6 +28,8 @@ namespace RavenfieldController
 
         // ---------- identity ----------
         SettingsPanel idRows;
+        Text idSummary;
+        RawImage teamPreview; AspectRatioFitter previewFit; Text previewCaption;
         RectTransform skinGrid; ScrollRect skinScroll;
         readonly Dictionary<GameObject, ActorSkin> skinCards = new Dictionary<GameObject, ActorSkin>();
         Text skinSearchLabel, skinCount;
@@ -116,11 +118,25 @@ namespace RavenfieldController
             Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(700, 0));
             Kit.Label(left.transform, "TEAM", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             idRows = new SettingsPanel(left.transform);
-            Kit.Fill(idRows.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
+            Kit.Fill(idRows.Rows.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 200), new Vector2(0, -40));
             idRows.Changed = Dirty;
+            // v0.64.3 (board Army 4): what the team has, under the rows.
+            Kit.Label(left.transform, "SUMMARY", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 160), new Vector2(0, 190));
+            idSummary = Kit.Label(left.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 156));
+            idSummary.supportRichText = true; idSummary.lineSpacing = 1.5f;
 
             var right = Kit.Child("Skins", p);
-            Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(740, 0), Vector2.zero);
+            Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(740, 0), new Vector2(0, -PreviewH - Tokens.Space.M));
+            // v0.64.3: the game's own team preview (GamePreview camera: both teams' skins, colors and gear) above the skins.
+            var pv = Kit.Child("Preview", p);
+            Kit.Fill(pv, new Vector2(0, 1), new Vector2(1, 1), new Vector2(740, -PreviewH), Vector2.zero);
+            Kit.Img(pv, Theme.Thumbnail, true);
+            pv.AddComponent<RectMask2D>();
+            var pim = Kit.Child("Image", pv.transform);
+            Kit.Fill(pim, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            teamPreview = pim.AddComponent<RawImage>(); teamPreview.raycastTarget = false;
+            previewFit = pim.AddComponent<AspectRatioFitter>(); previewFit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            previewCaption = Kit.Label(pv.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(14, 10), new Vector2(-14, -10));
             // v0.63.2 (board Find 3): X search and LT / RT source chips above the skins.
             var bar = Kit.Child("Toolbar", right.transform);
             Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48), Vector2.zero);
@@ -134,6 +150,37 @@ namespace RavenfieldController
             skinGrid = Kit.VScroll(right.transform, "Grid", out skinScroll);
             Kit.Fill(skinScroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -96));
             Kit.Grid(skinGrid, new Vector2(262, 236), 14);
+        }
+
+        const float PreviewH = 300f;   // board Army 4
+
+        void UpdatePreviewImage()
+        {
+            Texture tex = null;
+            try { if (GamePreview.instance != null && GamePreview.instance.camera != null) tex = GamePreview.instance.camera.targetTexture; } catch { }
+            teamPreview.texture = tex;
+            teamPreview.color = tex != null ? Theme.White() : Theme.White(0f);
+            if (tex != null && tex.height > 0) previewFit.aspectRatio = (float)tex.width / tex.height;
+            string skin = Cur.skin == null ? "Default" : Cur.skin.name;
+            int ci = TeamConfig.builtInColors.IndexOf(Cur.teamColor);
+            previewCaption.text = tex == null ? "No preview" : "Preview  ·  " + skin + " in " + (ci >= 0 && ci < ColorNames.Length ? ColorNames[ci] : "a custom color") + "  ·  both teams, as the game shows them";
+        }
+
+        void UpdateSummary()
+        {
+            int w = 0, wm = 0, v = 0, filled = 0;
+            try
+            {
+                foreach (var e in Cur.availableWeapons.All()) { w++; if (e != null && e.sourceMod != null && !e.sourceMod.isOfficialContent) wm++; }
+                foreach (var s in Slots)
+                {
+                    int n = 0;
+                    foreach (RarityTier t in RarityTierUtils.AllTiers()) n += SlotInfo(s).GetVehiclesInTier(t).Count;
+                    v += n; if (n > 0) filled++;
+                }
+            }
+            catch { }
+            idSummary.text = TeamFiles.Summary(Cur.skin == null ? null : Cur.skin.name, w, wm, v, filled, Slots.Count);
         }
 
         void BuildWeapons(Transform p)
@@ -243,6 +290,7 @@ namespace RavenfieldController
             try { InstantActionConfigMenu.SetTeamDirty(team, true); } catch { }
             previewAt = Time.unscaledTime + 0.4f;
             UpdateSub();
+            if (tab == 0) { UpdateSummary(); UpdatePreviewImage(); }
         }
 
         // ================= identity =================
@@ -276,6 +324,8 @@ namespace RavenfieldController
             };
             idRows.Set(defs);
             BuildSkins();
+            UpdateSummary(); UpdatePreviewImage();
+            try { GamePreview.UpdatePreview(); } catch { }   // render the current team now (the game renders on demand)
             idRows.Rows.Focus(0);
         }
 

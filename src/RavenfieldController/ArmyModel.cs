@@ -200,6 +200,21 @@ namespace RavenfieldController
             return loaded + (changed ? "  ·  changed" : "");
         }
 
+        // v0.64.3 (board Army 4): IDENTITY summary of what the team has.
+        public static string Summary(string skin, int weapons, int weaponsFromMods, int vehicles, int slotsFilled, int slotsTotal)
+        {
+            return "Skin  " + (string.IsNullOrEmpty(skin) ? "Default" : skin) + "\n"
+                 + "Weapons  " + weapons + " on" + (weaponsFromMods > 0 ? " (" + weaponsFromMods + " from mods)" : "") + "\n"
+                 + "Vehicles  " + vehicles + " on in " + slotsFilled + " of " + slotsTotal + " slots";
+        }
+
+        // ARMIES team card: the team file it came from, then what it has.
+        public static string CardLine(string loaded, bool changed, int weapons, int vehicles)
+        {
+            string s = weapons + " weapons  ·  " + vehicles + " vehicles and turrets  ·  A to edit";
+            return string.IsNullOrEmpty(loaded) ? s : Status(loaded, changed) + "  ·  " + s;
+        }
+
         // Suggested save name: the file it came from, else the team's name in Title case.
         public static string SuggestName(string loaded, string teamName)
         {
