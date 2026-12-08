@@ -35,6 +35,7 @@ static class HudTests
         Eq("AUTO", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true }), "auto");
         Eq("SEMI", HudModel.ModeText(new HudFacts { MagSize = 10 }), "semi");
         Eq("", HudModel.ModeText(new HudFacts { MagSize = 1 }), "single shot: no mode");
+        Eq("AUTO", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Weapon = "RK-5C", Sight = "RK-5C" }), "sight named after the weapon is skipped");
         Eq("4X SCOPE", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Sight = "4x scope" }), "sight mode wins");
 
         var s = new HudFacts { Slots = new[] { "Rifle", null, "Medkit", "", "A very long weapon name" } };

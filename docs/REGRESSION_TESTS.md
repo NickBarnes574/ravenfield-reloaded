@@ -243,3 +243,8 @@ New releases add their own section here.
 - [ ] Battle: the game's infantry/flag panel under the bar is gone while on foot, and back on the deploy screen restore paths (death, vehicle, HUD off).
 - [ ] Bar is larger (64 px, 36 px dots) and keeps the same width as tickets go from 3 to 2 to 1 digits.
 - [ ] Weapon panel is narrower (320) with no overlap between name, ammo, reload bar and slot keys; long names end in an ellipsis.
+
+## v0.54.5 game banner really hidden
+
+- [ ] Battle and Point Match: the game's top banner is gone while on foot (faded, not disabled: GameManager re-enables the canvas every frame); it returns on the deploy screen exits, death, vehicles and with the HUD off, and F-key/photo-mode UI toggles still work.
+- [ ] Weapons whose sight mode has the weapon's own name show AUTO/SEMI instead of the name twice.

@@ -575,45 +575,40 @@ namespace RavenfieldController
         }
     }
 
-    // The game mode's own canvas (score banner): hidden while any reason asks (the deploy screen, our HUD
-    // bar), shown again only by us and only when every reason is gone. A new match starts clean.
+    // The game mode's own canvases (score banner): faded out while any reason asks (the deploy screen, our
+    // HUD bar), back only when every reason is gone. GameManager.Update sets the mode canvas's enabled flag
+    // every frame (gameModeUIEnabled), so turning the Canvas off loses that race (the v0.54.3/v0.54.4 bug);
+    // a CanvasGroup's alpha is never touched by the game. A new match starts clean.
     internal static class ModeBanner
     {
         static readonly HashSet<string> reasons = new HashSet<string>();
-        static readonly List<Canvas> hidden = new List<Canvas>();
+        static readonly List<CanvasGroup> faded = new List<CanvasGroup>();
         static GameModeBase hiddenFor;
 
-        // Every canvas under the mode (GameModeBase.canvas is only the first one; Battle keeps its infantry
-        // and flag panels on another).
         public static void Hide(string reason, bool hide)
         {
             var mode = GameModeBase.activeGameMode;
-            if (hiddenFor != null && mode != hiddenFor) { reasons.Clear(); hidden.Clear(); hiddenFor = null; }   // new match
+            if (hiddenFor != null && mode != hiddenFor) { reasons.Clear(); faded.Clear(); hiddenFor = null; }   // new match
             bool changed = hide ? reasons.Add(reason) : reasons.Remove(reason);
+            if (!changed) return;
             if (reasons.Count > 0)
             {
-                if (mode == null) return;
-                if (!changed && hiddenFor == mode && !AnyShown(mode)) return;
+                if (mode == null || hiddenFor == mode) return;
                 hiddenFor = mode;
+                // Every canvas under the mode (GameModeBase.canvas is only the first one found).
                 foreach (var c in mode.GetComponentsInChildren<Canvas>(true))
-                    if (c != null && c.enabled) { c.enabled = false; hidden.Add(c); }
-                // In case the banner's widgets live on a canvas outside the mode object.
-                Graphic g = mode is BattleMode bm ? (Graphic)bm.centerLabel : mode is PointMatch pm ? pm.blueScoreText : null;
-                var root = g != null && g.canvas != null ? g.canvas.rootCanvas : null;
-                if (root != null && root.enabled && root.GetComponent<IngameUI>() == null) { root.enabled = false; hidden.Add(root); }
+                {
+                    if (c == null) continue;
+                    var cg = c.GetComponent<CanvasGroup>();
+                    if (cg == null) cg = c.gameObject.AddComponent<CanvasGroup>();
+                    if (cg.alpha > 0f) { cg.alpha = 0f; faded.Add(cg); }
+                }
             }
-            else if (changed)
+            else
             {
-                foreach (var c in hidden) if (c != null) c.enabled = true;
-                hidden.Clear(); hiddenFor = null;
+                foreach (var g in faded) if (g != null) g.alpha = 1f;
+                faded.Clear(); hiddenFor = null;
             }
-        }
-
-        // Cheap per-frame check that nothing (the game re-enabling one) brought a canvas back.
-        static bool AnyShown(GameModeBase mode)
-        {
-            for (int i = 0; i < hidden.Count; i++) if (hidden[i] != null && hidden[i].enabled) return true;
-            return mode.canvas != null && mode.canvas.enabled;
         }
     }
 

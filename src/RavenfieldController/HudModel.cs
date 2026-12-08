@@ -46,7 +46,8 @@ namespace RavenfieldController
         // Right-hand caption: the sight mode when the weapon has several, else AUTO / SEMI for magazines.
         public static string ModeText(HudFacts f)
         {
-            if (!string.IsNullOrEmpty(f.Sight)) return f.Sight.ToUpperInvariant();
+            // Some weapons name their only sight mode after themselves (RK-5C): that says nothing.
+            if (!string.IsNullOrEmpty(f.Sight) && !string.Equals(f.Sight.Trim(), (f.Weapon ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase)) return f.Sight.ToUpperInvariant();
             if (f.MagSize > 1) return f.Auto ? "AUTO" : "SEMI";
             return "";
         }
