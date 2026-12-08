@@ -1,0 +1,360 @@
+// Spec Ops mission panel (v0.55.5): the mission's objectives top left (expanded list or one-line minimal
+// chip), objective notifications top center, and a tracked objective (Accent) you change while holding
+// View (pad, tap still opens the map) or Tab (keyboard, the game's scoreboard key) with D-pad / arrow
+// up and down. Rules (tracking, notes, what shows when) are in ObjectiveModel.cs; this file reads the
+// game's ObjectiveUi list and draws. It lives inside the Reloaded HUD canvas (safe area, HUD scale and the
+// "Objectives and score" element's size and opacity) and follows the HUD's show rules.
+//
+// The game's own objective list (ObjectiveUi, shown while the scoreboard key is held) stays hidden while
+// this panel runs, except while the map is open, where it still draws its lines to the map (ObjectiveMapPatch)
+// and this panel steps aside. World markers come in v0.57, the map list in v0.58. Icons are drawn
+// placeholders (diamonds) until the final art exists.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using BepInEx.Configuration;
+using UnityEngine;
+using UnityEngine.UI;
+using TS = RavenfieldController.Tokens.TypeScale;
+
+namespace RavenfieldController
+{
+    internal static class Objectives
+    {
+        // ---------- settings ----------
+        static ConfigEntry<MissionPreset> preset;
+        static ConfigEntry<ObjPanelMode> panelMode;
+        static ConfigEntry<bool> notes, autoTrack;
+        static bool applying;
+
+        public static void Bind(ConfigFile c)
+        {
+            preset = c.Bind("Hud", "MissionPreset", MissionPreset.Standard, "Spec Ops objectives. Immersive: nothing on screen until you hold View / Tab. Standard: one line, expanding for a few seconds when something changes. Assisted: the full list always. Custom: your own choice below.");
+            panelMode = c.Bind("Hud", "MissionPanel", ObjPanelMode.Dynamic, "Spec Ops objective panel. Hidden: only while View / Tab is held. Minimal: the tracked objective in one line. Expanded: the whole list. Dynamic: one line, the whole list for 5 seconds after a change.");
+            notes = c.Bind("Hud", "MissionNotifications", true, "Spec Ops: show a notification when an objective is completed, failed or added.");
+            autoTrack = c.Bind("Hud", "MissionAutoTrack", true, "Spec Ops: when the tracked objective is done, track the nearest one left.");
+            preset.SettingChanged += PresetChanged;
+            panelMode.SettingChanged += PartChanged; notes.SettingChanged += PartChanged; autoTrack.SettingChanged += PartChanged;
+        }
+
+        static void PresetChanged(object s, EventArgs e)
+        {
+            if (applying || preset.Value == MissionPreset.Custom) return;
+            applying = true;
+            panelMode.Value = ObjectiveModel.ModeOf(preset.Value);
+            notes.Value = ObjectiveModel.NotesOf(preset.Value);
+            autoTrack.Value = ObjectiveModel.AutoTrackOf(preset.Value);
+            applying = false;
+        }
+
+        static void PartChanged(object s, EventArgs e)
+        {
+            if (applying) return;
+            applying = true;
+            preset.Value = ObjectiveModel.Detect(preset.Value, panelMode.Value, notes.Value, autoTrack.Value);
+            applying = false;
+        }
+
+        // ---------- state ----------
+        static readonly ObjectiveTracker tracker = new ObjectiveTracker();
+        public static bool PanelHeld;           // set by Plugin from the View button (pad)
+        static ObjectiveUi seenUi;
+        static float readIn, readDt;
+
+        // A Spec Ops mission with objectives is running and the Reloaded HUD owns them (Plugin splits View then).
+        public static bool Active => Hud.Enabled && seenUi != null && tracker.Items.Count > 0;
+        static bool Held => PanelHeld || KeyHeld();
+
+        static bool KeyHeld()
+        {
+            try { return SteelInput.GetButton(SteelInput.KeyBinds.Scoreboard); } catch { return false; }
+        }
+
+        // D-pad up / down (pad) while View is held; arrows while Tab is held are read here.
+        public static void Cycle(int dir) { tracker.Cycle(dir); dirty = true; }
+
+        public static void MissionEnd(int winner)
+        {
+            int team = -1;
+            try { team = GameManager.PlayerTeam(); } catch { }
+            tracker.MissionEnd(winner == team);
+        }
+
+        // ---------- game adapter ----------
+        static readonly FieldInfo entriesField = AccessTools.Field(typeof(ObjectiveUi), "entries");
+        static readonly List<ObjFact> facts = new List<ObjFact>();
+        static readonly List<ObjFact> pool = new List<ObjFact>();
+        static readonly HashSet<int> seen = new HashSet<int>();
+
+        static void Read(List<ObjFact> into)
+        {
+            into.Clear(); seen.Clear();
+            var ui = ObjectiveUi.instance;
+            if (ui == null || entriesField == null) return;
+            var list = entriesField.GetValue(ui) as IList;
+            if (list == null) return;
+            var a = LocalPlayer.actor;
+            bool alive = a != null && !a.dead;
+            foreach (var o in list)
+            {
+                var e = o as ObjectiveEntry;
+                if (e == null) continue;                          // removed objectives are destroyed but stay in the list
+                int key = e.GetInstanceID();
+                if (!seen.Add(key)) continue;                     // targeted CreateObjective adds the entry twice
+                if (!e.gameObject.activeInHierarchy) continue;
+                if (pool.Count <= into.Count) pool.Add(new ObjFact());
+                var f = pool[into.Count];
+                f.Key = key; f.Text = e.text != null ? e.text.text : "";
+                f.Completed = e.isCompleted; f.Failed = e.isFailed; f.HasTarget = e.hasWorldTarget;
+                f.Distance = e.hasWorldTarget && alive ? Vector3.Distance(a.Position(), e.GetTargetWorldPosition()) : -1f;
+                into.Add(f);
+            }
+        }
+
+        // ---------- per frame (from Hud.Tick) ----------
+        static bool dirty = true;
+
+        public static void Tick(bool hudShown, bool mapOpen)
+        {
+            var ui = ObjectiveUi.instance;
+            if (ui != seenUi) { seenUi = ui; tracker.Reset(); dirty = true; }   // new level
+            if (ui == null || !Hud.Enabled) { Show(PanelView.None, false); return; }
+            tracker.AutoTrackNext = autoTrack == null || autoTrack.Value;
+
+            float dt = Time.unscaledDeltaTime;
+            readDt += dt; readIn -= dt;
+            if (readIn <= 0f)
+            {
+                readIn = 0.1f;                                    // 10 Hz: distances and states, no per-frame garbage
+                Read(facts);
+                tracker.Update(facts, readDt);
+                readDt = 0f;
+                dirty = true;                                     // distances move: redraw at the read rate (Text skips equal strings)
+            }
+            if (!hudShown || root == null) { Show(PanelView.None, false); return; }
+
+            bool held = Held;
+            if (KeyHeld() && !PanelHeld)
+            {
+                if (Input.GetKeyDown(KeyCode.UpArrow)) Cycle(-1);
+                if (Input.GetKeyDown(KeyCode.DownArrow)) Cycle(1);
+            }
+            var view = mapOpen ? PanelView.None : ObjectiveModel.View(panelMode != null ? panelMode.Value : ObjPanelMode.Dynamic, held, tracker.SinceChange, tracker.Items.Count > 0);
+            bool note2 = tracker.Current != null && (notes == null || notes.Value || IsMissionNote(tracker.Current));
+            Show(view, note2);
+            if (dirty) { dirty = false; Refresh(view, held); }
+        }
+
+        static bool IsMissionNote(ObjNote n) => n.Kind == NoteKind.MissionComplete || n.Kind == NoteKind.MissionFailed;
+
+        // ---------- drawing ----------
+        const float PanelW = 480f;          // wireframe: 360 of 1280 = 540; narrower so long names wrap less often over the map edge
+        const float RowH = 40f, HeaderH = 44f, FooterH = 40f, MinimalH = 64f;
+        const float Diamond = 18f;
+        const float NoteW = 560f, NoteH = 72f, NoteNextH = 24f;
+        const int MaxRows = 8;
+        const float Inset = Tokens.Space.XXL;   // same margin as the rest of the HUD
+
+        static GameObject root, panel, minimal, note;
+        static Text progress, minName, minLine, noteCaption, noteTitle, noteNext;
+        static Image minDiamond;
+        static GameObject footer;
+        static Row[] rows;
+        static Sprite solid, outline;
+
+        class Row { public GameObject Go; public Image Icon; public Text Name, Dist, State; }
+
+        // Called by Hud.Build: our panels sit in the HUD's safe-area box.
+        public static void Build(Transform safe, Func<GameObject, Image> backing)
+        {
+            root = Kit.Child("RF Hud Mission", safe);
+            Kit.Fill(root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            float pad = Tokens.Metrics.CardPadding;
+            if (solid == null) { solid = Kit.Sprite(MakeDiamond(true)); outline = Kit.Sprite(MakeDiamond(false)); }
+
+            // Expanded list, top left.
+            panel = Kit.Child("RF Hud Mission List", root.transform);
+            var prt = (RectTransform)panel.transform;
+            prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0, 1); prt.anchoredPosition = new Vector2(Inset, -Inset); prt.sizeDelta = new Vector2(PanelW, 0);
+            backing(panel);
+            var vl = panel.AddComponent<VerticalLayoutGroup>(); vl.childAlignment = TextAnchor.UpperLeft;
+            vl.padding = new RectOffset((int)pad, (int)pad, 0, (int)Tokens.Space.S);
+            vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            panel.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            var head = Kit.Child("Header", panel.transform);
+            head.AddComponent<LayoutElement>().preferredHeight = HeaderH;
+            Kit.Label(head.transform, "MISSION OBJECTIVES", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            progress = Kit.Label(head.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            rows = new Row[MaxRows];
+            for (int i = 0; i < MaxRows; i++)
+            {
+                var r = new Row { Go = Kit.Child("Objective " + (i + 1), panel.transform) };
+                r.Go.AddComponent<LayoutElement>().preferredHeight = RowH;
+                var ic = Kit.Child("Icon", r.Go.transform);
+                Kit.Fill(ic, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, -Diamond / 2), new Vector2(Diamond, Diamond / 2));
+                r.Icon = ic.AddComponent<Image>(); r.Icon.raycastTarget = false;
+                r.Name = Kit.Label(r.Go.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Diamond + Tokens.Space.M, 0), new Vector2(-170, 0));
+                r.Name.horizontalOverflow = HorizontalWrapMode.Wrap; r.Name.resizeTextForBestFit = true;
+                r.Name.resizeTextMinSize = TS.Secondary; r.Name.resizeTextMaxSize = TS.Body;   // long Spec Ops names shrink a step, then wrap
+                r.Dist = Kit.Label(r.Go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-166, 0), new Vector2(-100, 0));
+                r.State = Kit.Label(r.Go.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-96, 0), Vector2.zero);
+                r.Go.SetActive(false);
+                rows[i] = r;
+            }
+            // While held: how to change the tracked objective.
+            footer = Kit.Child("Footer", panel.transform);
+            footer.AddComponent<LayoutElement>().preferredHeight = FooterH;
+            var fl = footer.AddComponent<HorizontalLayoutGroup>(); fl.spacing = Tokens.Space.XS; fl.childAlignment = TextAnchor.MiddleLeft;
+            fl.childControlWidth = fl.childControlHeight = true; fl.childForceExpandWidth = fl.childForceExpandHeight = false;
+            PromptView.Make((RectTransform)footer.transform, "DUp|UpArrow", null, 26);
+            PromptView.Make((RectTransform)footer.transform, "DDown|DownArrow", null, 26);
+            Kit.Txt(Kit.Child("Label", footer.transform), "Change tracked objective", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            footer.SetActive(false);
+            panel.SetActive(false);
+
+            // Minimal: the tracked objective in one line, same place and width.
+            minimal = Kit.Child("RF Hud Mission Minimal", root.transform);
+            var mrt = (RectTransform)minimal.transform;
+            mrt.anchorMin = mrt.anchorMax = mrt.pivot = new Vector2(0, 1); mrt.anchoredPosition = new Vector2(Inset, -Inset); mrt.sizeDelta = new Vector2(PanelW, MinimalH);
+            backing(minimal);
+            var md = Kit.Child("Icon", minimal.transform);
+            Kit.Fill(md, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(pad, -Diamond / 2), new Vector2(pad + Diamond, Diamond / 2));
+            minDiamond = md.AddComponent<Image>(); minDiamond.raycastTarget = false; minDiamond.sprite = solid;
+            float tx = pad + Diamond + Tokens.Space.M;
+            minName = Kit.Label(minimal.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(tx, 0), new Vector2(-pad, -Tokens.Space.XS));
+            minLine = Kit.Label(minimal.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(tx, Tokens.Space.XS), new Vector2(-pad, -2));
+            minName.horizontalOverflow = HorizontalWrapMode.Wrap; minName.resizeTextForBestFit = true; minName.resizeTextMinSize = TS.Secondary; minName.resizeTextMaxSize = TS.Body;
+            minimal.SetActive(false);
+
+            // Notifications, top center.
+            note = Kit.Child("RF Hud Mission Note", root.transform);
+            var nrt = (RectTransform)note.transform;
+            nrt.anchorMin = nrt.anchorMax = nrt.pivot = new Vector2(0.5f, 1); nrt.anchoredPosition = new Vector2(0, -Tokens.Space.L); nrt.sizeDelta = new Vector2(NoteW, NoteH);
+            backing(note);
+            noteCaption = Kit.Label(note.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.Success, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -30), new Vector2(-pad, -8));
+            noteTitle = Kit.Label(note.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -62), new Vector2(-pad, -30));
+            noteNext = Kit.Label(note.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -62 - NoteNextH), new Vector2(-pad, -62));
+            note.SetActive(false);
+            dirty = true;
+        }
+
+        // From Hud.ApplyLayout: the "Objectives and score" element's opacity and size.
+        static float elemAlpha = 1f, elemScale = 1f; static bool elemShown = true;
+        public static void ApplyLayout(bool shown, float alpha, float scale)
+        {
+            elemShown = shown; elemAlpha = alpha; elemScale = scale;
+            if (root == null) return;
+            foreach (var go in new[] { panel, minimal, note }) go.transform.localScale = new Vector3(scale, scale, 1f);
+            appliedHeld = null;
+        }
+
+        static bool? appliedHeld;
+        static void Show(PanelView view, bool showNote)
+        {
+            if (root == null) return;
+            bool held = Held;
+            // Hiding the element in HUD settings hides the panel and notes; holding View / Tab still shows the list.
+            if (appliedHeld != held)
+            {
+                appliedHeld = held;
+                var cg = root.GetComponent<CanvasGroup>();
+                if (cg == null) cg = root.AddComponent<CanvasGroup>();
+                cg.blocksRaycasts = false; cg.interactable = false;
+                cg.alpha = elemShown ? elemAlpha : held ? 1f : 0f;
+            }
+            Set(panel, view == PanelView.Expanded);
+            Set(minimal, view == PanelView.Minimal);
+            Set(note, showNote);
+        }
+
+        static void Set(GameObject go, bool on) { if (go != null && go.activeSelf != on) { go.SetActive(on); dirty = true; } }
+
+        static Color StateColor(ObjState s)
+            => s == ObjState.Tracked ? Theme.Accent : s == ObjState.Complete ? Theme.Success : s == ObjState.Failed ? Theme.Danger : Theme.TextSecondary;
+
+        static void Refresh(PanelView view, bool held)
+        {
+            if (root == null) return;
+            var items = tracker.Items;
+            progress.text = ObjectiveModel.ProgressText(tracker.Done, items.Count);
+            for (int i = 0; i < rows.Length; i++)
+            {
+                var r = rows[i];
+                bool on = i < items.Count;
+                if (r.Go.activeSelf != on) r.Go.SetActive(on);
+                if (!on) continue;
+                var o = items[i];
+                var s = tracker.StateOf(o);
+                bool open = s == ObjState.Pending || s == ObjState.Tracked;
+                r.Icon.sprite = s == ObjState.Pending ? outline : solid;
+                r.Icon.color = s == ObjState.Pending ? Theme.TextPrimary : StateColor(s);
+                r.Name.text = o.Text;
+                r.Name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
+                r.Name.fontStyle = s == ObjState.Tracked ? FontStyle.Bold : FontStyle.Normal;
+                r.Dist.text = open ? ObjectiveModel.DistanceText(o.Distance) : "";
+                r.State.text = ObjectiveModel.StateWord(s);
+                r.State.color = StateColor(s);
+            }
+            if (footer.activeSelf != held) footer.SetActive(held);
+
+            var t = tracker.Tracked;
+            string prog = ObjectiveModel.ProgressText(tracker.Done, items.Count);
+            if (t != null)
+            {
+                minDiamond.sprite = solid; minDiamond.color = Theme.Accent;
+                minName.text = t.Text;
+                string d = ObjectiveModel.DistanceText(t.Distance);
+                minLine.text = d.Length > 0 ? d + "  ·  " + prog : prog;
+            }
+            else
+            {
+                bool all = items.Count > 0 && tracker.Done == items.Count;
+                minDiamond.sprite = all ? solid : outline; minDiamond.color = all ? Theme.Success : Theme.TextPrimary;
+                minName.text = all ? "All objectives complete" : "No objective tracked";
+                minLine.text = prog;
+            }
+
+            var n = tracker.Current;
+            if (n != null)
+            {
+                bool good = n.Kind == NoteKind.Complete || n.Kind == NoteKind.MissionComplete;
+                bool bad = n.Kind == NoteKind.Failed || n.Kind == NoteKind.MissionFailed;
+                noteCaption.text = ObjectiveModel.Caption(n.Kind);
+                noteCaption.color = good ? Theme.Success : bad ? Theme.Danger : Theme.TextSecondary;
+                noteTitle.text = n.Title.Length > 0 ? n.Title : prog;
+                noteNext.text = n.Next != null ? "Next: " + n.Next : "";
+                ((RectTransform)note.transform).sizeDelta = new Vector2(NoteW, NoteH + (n.Next != null ? NoteNextH : 0f));
+            }
+        }
+
+        // Placeholder icon: a diamond, solid or 3 px outline, anti-aliased (until the final art exists).
+        static Texture2D MakeDiamond(bool filled)
+        {
+            const int N = 64; const float c = 31.5f, r = 30f, line = 7f;
+            var tex = new Texture2D(N, N, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            var px = new Color32[N * N];
+            for (int y = 0; y < N; y++)
+                for (int x = 0; x < N; x++)
+                {
+                    float d = Mathf.Abs(x - c) + Mathf.Abs(y - c);          // L1 distance: a diamond
+                    float a = Mathf.Clamp01(r - d + 0.5f);
+                    if (!filled) a *= Mathf.Clamp01(d - (r - line) + 0.5f);
+                    px[y * N + x] = new Color32(255, 255, 255, (byte)(a * 255));
+                }
+            tex.SetPixels32(px); tex.Apply();
+            return tex;
+        }
+    }
+
+    // Mission complete / failed note when the match ends.
+    [HarmonyPatch(typeof(VictoryUi), "EndGame", new[] { typeof(int), typeof(bool) })]
+    internal static class MissionEndPatch
+    {
+        static void Postfix(int winner)
+        {
+            try { Objectives.MissionEnd(winner); } catch (Exception e) { Plugin.Log.LogWarning("Mission end: " + e.Message); }
+        }
+    }
+}

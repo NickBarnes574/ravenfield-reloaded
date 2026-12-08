@@ -116,6 +116,7 @@ namespace RavenfieldController
             Fade(weaponPanel, ElementAlpha(HudElement.Weapon), sW);
             Fade(barPanel, ElementAlpha(HudElement.Objectives), sO);
             Fade(capturePanel, ElementAlpha(HudElement.Objectives), sO);
+            Objectives.ApplyLayout(Shown(HudElement.Objectives), HudLayout.Fraction(opacityE[(int)HudElement.Objectives] != null ? opacityE[(int)HudElement.Objectives].Value : 100), sO);
             Fade(squadPanel, ElementAlpha(HudElement.Squad), ElementScale(HudElement.Squad));
             Fade(extrasRow, ElementAlpha(HudElement.Extras), ElementScale(HudElement.Extras));
             Fade(promptChip, ElementAlpha(HudElement.Prompts), ElementScale(HudElement.Prompts));
@@ -206,6 +207,14 @@ namespace RavenfieldController
                     var old = GUI.color; GUI.color = lc; GUI.Label(r, HudLayout.Names[i], previewLabel); GUI.color = old;
                 }
                 if (i == focus) POutline(new Rect(r.x - 2, r.y - 2, r.width + 4, r.height + 4), Theme.Accent, 2);
+            }
+            // Spec Ops mission panel settings: where the panel sits (top left, typical 4-objective list).
+            if (key != null && key.StartsWith("Mission"))
+            {
+                var mr = Map(scr, sc, new Rect(safeR.x + Inset, safeR.y + Inset, 480f * sO, 260f * sO));
+                var bc = Backing; PFill(mr, bc);
+                var old = GUI.color; GUI.color = Theme.TextSecondary; GUI.Label(mr, "Spec Ops objectives", previewLabel); GUI.color = old;
+                POutline(new Rect(mr.x - 2, mr.y - 2, mr.width + 4, mr.height + 4), Theme.Accent, 2);
             }
         }
 
@@ -424,6 +433,7 @@ namespace RavenfieldController
             if (root != null && layoutDirty) ApplyLayout();
             Show(show);
             if (show) Refresh(facts);
+            Objectives.Tick(show, show && MapOpen());
         }
 
         static IngameUI stockUi;
@@ -597,6 +607,9 @@ namespace RavenfieldController
             prl.childControlWidth = prl.childControlHeight = true; prl.childForceExpandWidth = prl.childForceExpandHeight = false;
             promptLabel = Kit.Txt(Kit.Child("Label", promptChip.transform), "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
             promptChip.SetActive(false);
+
+            // Spec Ops mission panel and notifications (Objectives.cs), in the same safe-area box.
+            Objectives.Build(t, go => { var img = Kit.Img(go, Backing, true); backings.Add(img); return img; });
             layoutDirty = true;
         }
 
@@ -1044,7 +1057,11 @@ namespace RavenfieldController
 
         static void Postfix(ObjectiveUi __instance)
         {
-            if (ScoreboardUi.activeScoreboardType != ScoreboardUIType.Objectives || !Hud.MapOpen()) return;
+            if (canvasField == null) return;
+            bool map = Hud.MapOpen();
+            // Our mission panel replaces the game's list (Tab), except over the map, where the game's lines help.
+            if (!map) { if (Objectives.Active && canvasField.GetValue(__instance) is Canvas h && h.enabled) h.enabled = false; return; }
+            if (ScoreboardUi.activeScoreboardType != ScoreboardUIType.Objectives) return;
             if (canvasField != null && canvasField.GetValue(__instance) is Canvas c && !c.enabled) c.enabled = true;
         }
     }

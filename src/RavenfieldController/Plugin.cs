@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.55.1";
+        public const string Version = "0.55.5";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -181,6 +181,7 @@ namespace RavenfieldController
             Skin.Bind(Config);
             Reloaded.Bind(Config);
             Hud.Bind(Config);
+            Objectives.Bind(Config);
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
@@ -196,6 +197,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(DeployPatches));
             harmony.PatchAll(typeof(ExtraSlotPatches));
             harmony.PatchAll(typeof(ObjectiveMapPatch));
+            harmony.PatchAll(typeof(MissionEndPatch));
             harmony.PatchAll(typeof(GamePromptPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
@@ -380,6 +382,7 @@ namespace RavenfieldController
             }
             SetB(KB.Crouch, crouch);
             SetB(KB.Countermeasures, Pad.Held(Btn.B));
+            UpdateView(dt, seated);
             // In aircraft X places markers; elsewhere it reloads.
             if (seated) HandleSeatedX(dt);
             else
@@ -395,7 +398,7 @@ namespace RavenfieldController
                 // RB = quick grenade (run after Map, together with the keyboard key).
                 grenadePad = Pad.Pressed(Btn.RB); grenadePadHeld = Pad.Held(Btn.RB);
                 // D-pad up: tap = semi/full auto, hold = loadout.
-                if (Pad.Pressed(Btn.DUp)) dUpHeldFor = 0f;
+                if (Pad.Pressed(Btn.DUp) && !Objectives.PanelHeld) dUpHeldFor = 0f;
                 if (dUpHeldFor >= 0f)
                 {
                     if (Pad.Held(Btn.DUp)) { dUpHeldFor += dt; if (dUpHeldFor > 0.35f) { pulses.Add(KB.OpenLoadout); dUpHeldFor = -1f; } }
@@ -410,13 +413,13 @@ namespace RavenfieldController
             {
                 // Tap a direction for seats 1-4 (up, right, down, left); hold up for the full seat wheel.
                 if (Pad.Pressed(Btn.DRight)) SetB(KB.Seat2, true);
-                if (Pad.Pressed(Btn.DDown)) SetB(KB.Seat3, true);
+                if (Pad.Pressed(Btn.DDown) && !Objectives.PanelHeld) SetB(KB.Seat3, true);
                 if (Pad.Pressed(Btn.DLeft)) SetB(KB.Seat4, true);
             }
             else if (ExtraSlots.HasBinoculars)
             {
                 // D-pad down: tap = binoculars up/down, hold = prone.
-                if (Pad.Pressed(Btn.DDown)) dDownHeldFor = 0f;
+                if (Pad.Pressed(Btn.DDown) && !Objectives.PanelHeld) dDownHeldFor = 0f;
                 if (dDownHeldFor >= 0f)
                 {
                     if (Pad.Held(Btn.DDown)) { dDownHeldFor += dt; if (dDownHeldFor > 0.3f) { SetB(KB.Prone, true); dDownHeldFor = -1f; } }
@@ -426,9 +429,9 @@ namespace RavenfieldController
             else
             {
                 dDownHeldFor = -1f;
-                SetB(KB.Prone, Pad.Held(Btn.DDown));
+                SetB(KB.Prone, Pad.Held(Btn.DDown) && !Objectives.PanelHeld);
             }
-            SetB(KB.Map, Latch(mapMode.Value, Btn.Back, ref mapLatched));
+            SetB(KB.Map, mapOut);
             SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
 
             // Sprint: click to latch, released when the stick returns to centre or you aim.
@@ -530,6 +533,34 @@ namespace RavenfieldController
         static void ZeroFlightStick()
         {
             Flight.z = 0f; Flight.w = 0f;
+        }
+
+        // View. In a Spec Ops mission (Objectives.Active): hold = objective panel (D-pad up/down on foot change the
+        // tracked objective), tap = map, toggled. Elsewhere the MapButton setting (hold or toggle) as before.
+        float viewHeldFor = -1f;
+        bool mapOut;
+        const float ViewHold = 0.35f;   // same hold time as D-pad up (loadout)
+
+        void UpdateView(float dt, bool seated)
+        {
+            if (!Objectives.Active)
+            {
+                viewHeldFor = -1f; Objectives.PanelHeld = false;
+                mapOut = Latch(mapMode.Value, Btn.Back, ref mapLatched);
+                return;
+            }
+            if (Pad.Pressed(Btn.Back)) viewHeldFor = 0f;
+            if (viewHeldFor >= 0f)
+            {
+                if (Pad.Held(Btn.Back)) { viewHeldFor += dt; if (viewHeldFor > ViewHold) Objectives.PanelHeld = true; }
+                else { if (!Objectives.PanelHeld) mapLatched = !mapLatched; Objectives.PanelHeld = false; viewHeldFor = -1f; }
+            }
+            if (Objectives.PanelHeld && !seated)
+            {
+                if (Pad.Pressed(Btn.DUp)) Objectives.Cycle(-1);
+                if (Pad.Pressed(Btn.DDown)) Objectives.Cycle(1);
+            }
+            mapOut = mapLatched;
         }
 
         bool Latch(PressMode mode, Btn b, ref bool latched)
