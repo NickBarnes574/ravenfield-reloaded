@@ -555,3 +555,14 @@ Death (Hud > DeathCard on):
 - [ ] SQUAD: one row per current squad member with "K · D" from the scoreboard.
 - [ ] Back on RESULTS the actions are focused again and work.
 - [ ] Map list report: switching tabs pauses the countdown; X still resumes. Summary has no tabs.
+
+## v0.62.6 Map list rules (boards Rules 1-3)
+
+- [ ] Map Lists: View on the list defaults row opens MAP LIST SETTINGS (the list's View menu has "Map list settings" instead of the old Order / Repeat items). Rows: Order, Repeat, Countdown, After a victory, After a defeat (+ Retries when Retry), After the last map. Left/right changes, X resets, a changed row shows the dot. The right panel explains the focused row. Mouse clicks work. Start or DONE closes.
+- [ ] Changes are saved in the list file (rule.* lines) and survive a restart. The defaults row line lists non-default rules.
+- [ ] Default rules: lists play exactly as in v0.62.5.
+- [ ] After a defeat = Retry this map (3 attempts): lose map 2, the report shows RETRYING · ATTEMPT 2 OF 3, Retry this map first and focused, "Retrying in N s"; when it ends the same map loads. After the third loss: Next map first, "... 3 of 3 attempts used". The summary row says "3 attempts".
+- [ ] After a victory = Wait for me: no countdown and no Pause action; "Waiting for you · list rule: wait after a victory".
+- [ ] Countdown 30 s on a list with global auto-advance off: the report counts 30 s. Countdown Off: always waits.
+- [ ] After the last map = Back to Instant Action: Finish map list goes to Instant Action (no summary).
+- [ ] Old list files without rules still load.

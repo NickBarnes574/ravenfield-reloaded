@@ -101,6 +101,52 @@ static class AarListTests
         Eq(false, off.ShowBar, "no bar when off");
         Eq(true, off.ShowPauseMark, "off looks paused");
 
+        // List rules (v0.62.6, boards Rules 1-3).
+        var lr = new MapList { Name = "N" };
+        Eq(true, lr.Rules.IsDefault, "new list: default rules");
+        Eq(false, MapListFormat.Lines(lr).Any(x => x.StartsWith("rule.")), "default rules write nothing");
+        lr.Rules.AfterLoss = ListStep.Retry; lr.Rules.Attempts = 5; lr.Rules.AfterWin = ListStep.Wait; lr.Rules.Countdown = 30; lr.Rules.EndToMenu = true;
+        var back = MapListFormat.Parse(MapListFormat.Lines(lr).ToArray(), null, "x");
+        Eq("Retry|5|Wait|30|True", back.Rules.AfterLoss + "|" + back.Rules.Attempts + "|" + back.Rules.AfterWin + "|" + back.Rules.Countdown + "|" + back.Rules.EndToMenu, "rules round-trip");
+        Eq(true, lr.Clone().Rules != lr.Rules && lr.Clone().Rules.Attempts == 5, "clone copies the rules");
+        var odd = MapListFormat.Parse(new[] { "rule.win=retry", "rule.countdown=500", "rule.attempts=1" }, null, "x");
+        Eq("Next|60|2", odd.Rules.AfterWin + "|" + odd.Rules.Countdown + "|" + odd.Rules.Attempts, "bad values clamp; no retry after a win");
+        Eq("30 s countdown  ·  waits after a victory  ·  retries a defeat (5 attempts)  ·  ends in Instant Action", lr.Rules.Summary(), "rules summary");
+
+        var rr = new ListRules { AfterLoss = ListStep.Retry, Attempts = 3 };
+        var rc = new ListContext { Index = 1, Count = 5 };
+        AarListModel.Apply(rc, rr, AarOutcome.Defeat, 1, true, 15f);
+        Eq("Retry|15|True", rc.Step + "|" + rc.Seconds + "|" + rc.Auto, "defeat + retry rule: countdown to retry");
+        Eq("Retry,NextMap,PauseCountdown,EndList", string.Join(",", AarListModel.Actions(rc).Select(a => a.ToString()).ToArray()), "retry first");
+        Eq("Attempt 2 of 3. The list stays on map 2", AarListModel.Detail(AarAction.Retry, lose, rc), "retry detail counts attempts");
+        Eq("Retrying  ·  attempt 2 of 3", AarListModel.CardCaption(rc), "retry card caption");
+        var rcd = new ListCountdown(); rcd.Start(rc.Seconds, rc.Auto); AarListModel.Words(rc, rcd);
+        Eq("Retrying in 15 s", rcd.Text, "retry countdown text");
+        AarListModel.Apply(rc, rr, AarOutcome.Defeat, 3, true, 15f);
+        Eq("Next|True", rc.Step + "|" + rc.Exhausted, "attempts used up: moves on");
+        AarListModel.Words(rc, rcd);
+        Eq("Next map in 15 s  ·  3 of 3 attempts used", rcd.Text, "used-up note");
+        AarListModel.Apply(rc, rr, AarOutcome.Victory, 2, true, 15f);
+        Eq("Next|False", rc.Step + "|" + rc.Exhausted, "victory after retries: next map");
+        var rw = new ListRules { AfterWin = ListStep.Wait };
+        AarListModel.Apply(rc, rw, AarOutcome.Victory, 1, true, 15f);
+        Eq("Wait|False", rc.Step + "|" + rc.Auto, "wait rule: no countdown");
+        Eq("NextMap,Retry,EndList", string.Join(",", AarListModel.Actions(rc).Select(a => a.ToString()).ToArray()), "wait: no pause action");
+        var wcd = new ListCountdown(); wcd.Start(rc.Seconds, rc.Auto); AarListModel.Words(rc, wcd);
+        Eq("Waiting for you  ·  list rule: wait after a victory", wcd.Text, "wait text");
+        AarListModel.Apply(rc, new ListRules { Countdown = 30 }, AarOutcome.Victory, 1, false, 15f);
+        Eq("30|True", rc.Seconds + "|" + rc.Auto, "list countdown beats the global off");
+        AarListModel.Apply(rc, new ListRules { Countdown = ListRules.Off }, AarOutcome.Victory, 1, true, 15f);
+        Eq(false, rc.Auto, "list countdown off");
+        AarListModel.Apply(rc, new ListRules(), AarOutcome.Victory, 1, false, 15f);
+        Eq(false, rc.Auto, "global auto-advance off still applies by default");
+        var last = new ListContext { Index = 4, Count = 5, Last = true };
+        AarListModel.Apply(last, rr, AarOutcome.Defeat, 1, true, 15f);
+        Eq("Retry,ListSummary|True", string.Join(",", AarListModel.Actions(last).Select(a => a.ToString()).ToArray()) + "|" + last.Auto, "last map + retry rule");
+        AarListModel.Apply(last, new ListRules { EndToMenu = true }, AarOutcome.Victory, 1, true, 15f);
+        Eq("ListSummary,Retry|False", string.Join(",", AarListModel.Actions(last).Select(a => a.ToString()).ToArray()) + "|" + last.Auto, "last map: no countdown");
+        Eq("Back to Instant Action", AarListModel.Detail(AarAction.ListSummary, win, last), "end rule detail");
+
         Console.WriteLine("AarList: " + (run - failed) + " checks passed" + (failed > 0 ? ", " + failed + " failed" : ""));
         return failed;
     }

@@ -216,11 +216,17 @@ namespace RavenfieldController
             return l;
         }
 
-        public static ListContext Context()
+        public static ListContext Context(AarOutcome outcome)
         {
             var c = new ListContext { Auto = autoAdvance.Value };
             if (running == null) { c.Last = true; return c; }
             c.Index = runIndex; c.Count = running.Entries.Count; c.Last = IsLast();
+            var cur = running.Entries[runIndex];
+            c.CurMap = Lookup.MapName(cur.Map);
+            c.CurLine = Lookup.Scripted(cur.Map) ? "Map's own mode" : Effective(running, cur).Mode ?? DefaultMode();
+            int id = ids.IndexOf(cur);
+            int attempts = Session != null && id >= 0 && id < Session.Rows.Count ? Session.Rows[id].Attempts : 1;
+            AarListModel.Apply(c, running.Rules, outcome, attempts, autoAdvance.Value, countdown.Value);
             var n = c.Last ? null : PeekNext();
             if (n != null)
             {
@@ -231,6 +237,7 @@ namespace RavenfieldController
             return c;
         }
 
+        public static string CurrentMapId() => running != null && runIndex >= 0 && runIndex < running.Entries.Count ? running.Entries[runIndex].Map : null;
         public static string NextMapId() { var n = running != null && !IsLast() ? PeekNext() : null; return n != null ? n.Map : null; }
         public static string ListName => source != null ? source.Name : Session != null ? Session.Name : "";
 

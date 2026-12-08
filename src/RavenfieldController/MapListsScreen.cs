@@ -216,7 +216,8 @@ namespace RavenfieldController
                 int dn = cur.Defaults.OverrideCount;
                 defaultsSub.text = dn == 0 ? "Game defaults" : cur.Defaults.Summary(4);
                 defaultsSub.color = Theme.TextSecondary;
-                defaultsInfo.text = (cur.Shuffle ? "Shuffled" : "In order") + (cur.Repeat ? "  ·  Repeat" : "");
+                string rules = cur.Rules.Summary();
+                defaultsInfo.text = (cur.Shuffle ? "Shuffled" : "In order") + (cur.Repeat ? "  ·  Repeat" : "") + (rules.Length > 0 ? "  ·  " + rules : "");
             }
             emptyHint.gameObject.SetActive(n == 0);
             UpdateFooter();
@@ -347,13 +348,19 @@ namespace RavenfieldController
             ActionMenu.Show(Lookup.MapName(e.Map), items);
         }
 
+        // MAP LIST SETTINGS (v0.62.6): order, repeat and the after-match rules, saved in the list file.
+        void OpenSettings(MapList l)
+        {
+            if (l == null) return;
+            MapListSettings.Show(l, () => { if (l == cur) UpdateHeader(); left.Refresh(); });
+        }
+
         void ListActions(MapList l)
         {
             var items = new List<KeyValuePair<string, Action>>
             {
                 new KeyValuePair<string, Action>("Edit list defaults", () => { ShowList(l); EntryEditor.Show(l, null, Changed); }),
-                new KeyValuePair<string, Action>(l.Shuffle ? "Order: shuffled (play in order)" : "Order: in order (shuffle)", () => { l.Shuffle = !l.Shuffle; MapLists.Save(l, lists); if (l == cur) UpdateHeader(); }),
-                new KeyValuePair<string, Action>(l.Repeat ? "Repeat: on (turn off)" : "Repeat: off (turn on)", () => { l.Repeat = !l.Repeat; MapLists.Save(l, lists); if (l == cur) UpdateHeader(); }),
+                new KeyValuePair<string, Action>("Map list settings (order, repeat, after each match)", () => OpenSettings(l)),
                 new KeyValuePair<string, Action>("Copy to clipboard (to share)", () => { GUIUtility.systemCopyBuffer = MapLists.ToText(l); Toast.Show("Copied " + l.Name + "  ·  paste it to a friend"); }),
                 new KeyValuePair<string, Action>("Import a map list from the clipboard", ImportList),
                 new KeyValuePair<string, Action>("Rename", () => RenameBox.Show("Rename map list", l.Name, s => { l.Name = s; MapLists.Save(l, lists); if (l == cur) MapLists.LastList = s; left.Refresh(); UpdateHeader(); FocusList(l); })),
@@ -450,7 +457,7 @@ namespace RavenfieldController
                 else if (pad.Pressed(Btn.Back)) EntryActions(i);
             }
             else if (li >= 0 && pad.Pressed(Btn.Back)) ListActions(lists[li]);
-            else if (focus == defaultsRow && pad.Pressed(Btn.Back)) ListActions(cur);
+            else if (focus == defaultsRow && pad.Pressed(Btn.Back)) OpenSettings(cur);
             else if (focus == left.Leader && pad.Pressed(Btn.Back)) NewListActions();
             return false;
         }
@@ -500,7 +507,7 @@ namespace RavenfieldController
             else if (focus == defaultsRow)
             {
                 p.Add(new KeyValuePair<string, string>("A", "Edit defaults"));
-                p.Add(new KeyValuePair<string, string>("View", "Shuffle · Repeat"));
+                p.Add(new KeyValuePair<string, string>("View", "List settings"));
             }
             else if (focus == left.Leader)
             {
