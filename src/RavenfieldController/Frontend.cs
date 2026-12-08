@@ -472,19 +472,26 @@ namespace RavenfieldController
             var lists = MapLists.LoadAll();
             var last = lists.FirstOrDefault(l => l.Name == MapLists.LastList);
             first = Card("INSTANT ACTION", "Set up a single match", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
-                () => Frontend.OpenHub(null)).gameObject;
+                () => Frontend.OpenHub(null), ArtSlot.InstantAction).gameObject;
             Card("MAP LISTS", "Play maps back to back", last != null ? last.Name + " · " + last.Entries.Count + " maps" : lists.Count + " saved",
-                last != null && last.Entries.Count > 0 ? last.Entries[0].Map : null, () => Frontend.OpenHub(MapListsScreen.Instance));
-            Card("CAMPAIGN", "Conquer a map, battle by battle", "The game's campaign screens", null, () => Frontend.Go(4));
+                last != null && last.Entries.Count > 0 ? last.Entries[0].Map : null, () => Frontend.OpenHub(MapListsScreen.Instance), ArtSlot.MapLists);
+            Card("CAMPAIGN", "Conquer a map, battle by battle", "The game's campaign screens", null, () => Frontend.Go(4), ArtSlot.Campaign);
             MenuNav.RequestFocus(first);
         }
 
-        Button Card(string title, string line, string detail, string scene, Action click)
+        // The user's picture from BepInEx/Reloaded/Images wins over the map picture.
+        Button Card(string title, string line, string detail, string scene, Action click, ArtSlot art)
         {
             var go = Kit.Child("RF Card " + title, row);
             var b = Kit.MakeCard(go, Theme.Interactive);
             b.onClick.AddListener(() => click());
-            if (scene != null && Lookup.Map(scene) != null)
+            var own = CustomImages.Sprite(art);
+            if (own != null)
+            {
+                var pic = Kit.Picture(go.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
+                Kit.SetPicture(pic, own);
+            }
+            else if (scene != null && Lookup.Map(scene) != null)
             {
                 var pic = Kit.Picture(go.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
                 try { Kit.SetPicture(pic, Lookup.Map(scene).GetOrLoadImage()); } catch { Kit.SetPicture(pic, null); }

@@ -24,7 +24,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            splashOn = c.Bind("Interface", "ReloadedSplash", true, "Show the Ravenfield: Reloaded splash image at startup instead of the game's intro. Put your own image at BepInEx/Reloaded/splash.png (or .jpg) to replace it.");
+            splashOn = c.Bind("Interface", "ReloadedSplash", true, "Show the Ravenfield: Reloaded splash image at startup instead of the game's intro. Put your own image at BepInEx/Reloaded/Images/splash.png (or .jpg) to replace it.");
             splashSeconds = c.Bind("Interface", "SplashSeconds", 4f, new ConfigDescription("How long the startup splash stays up (any key or A skips it).", new AcceptableValueRange<float>(1f, 10f)));
             musicOn = c.Bind("Interface", "CustomMenuMusic", true, "Play your own main menu music: drop .ogg, .wav or .mp3 files into BepInEx/Reloaded/MenuMusic (they play in name order and loop). With no files the original music plays.");
             musicVolume = c.Bind("Interface", "MenuMusicVolume", 0.8f, new ConfigDescription("Volume of custom menu music (also follows the game's music volume).", new AcceptableValueRange<float>(0f, 1f)));
@@ -37,6 +37,7 @@ namespace RavenfieldController
                     File.WriteAllText(readme, "Drop .ogg, .wav or .mp3 files here to replace the main menu music.\nThey play in file name order and loop. Remove them to get the original music back.\nVolume: Mod Settings > Feedback > Menus > Menu Music Volume.\n");
             }
             catch (Exception e) { Plugin.Log.LogWarning("Could not create " + MusicFolder + ": " + e.Message); }
+            CustomImages.EnsureFolder();
         }
 
         public static void Tick()
@@ -61,13 +62,8 @@ namespace RavenfieldController
 
         static Texture2D SplashTexture()
         {
-            foreach (var name in new[] { "splash.png", "splash.jpg" })
-            {
-                string p = Path.Combine(Folder, name);
-                if (!File.Exists(p)) continue;
-                var t = Glyphs.FromBytes(File.ReadAllBytes(p));
-                if (t != null) return t;
-            }
+            var own = CustomImages.Texture(ArtSlot.Splash);
+            if (own != null) return own;
             return Glyphs.Resource("splash.reloaded.jpg");
         }
 
