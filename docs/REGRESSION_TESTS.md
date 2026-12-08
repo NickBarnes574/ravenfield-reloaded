@@ -188,3 +188,12 @@ New releases add their own section here.
 - [ ] `instant-action.png`, `map-lists.png`, `campaign.png` replace the PLAY tab card pictures; deleting a file brings the default back.
 - [ ] Replacing a file while the game runs shows the new picture the next time the PLAY tab opens.
 - [ ] An unreadable file logs `[Images] could not read` and the default stays.
+
+## v0.53 pause and Settings on tokens
+
+- [ ] Pause: sidebar title PAUSED at Display size, subtitle, buttons 60 px with 8 px gaps, THIS MATCH block still below the buttons at 16:9, 16:10 and 21:9 (no overlap).
+- [ ] Pause footer reads "Ravenfield: Reloaded 0.53.0".
+- [ ] Pause scrim ~45% Background, no tint; Settings from pause still covers the pause panel.
+- [ ] Settings: category rows 60 px, description title/body/footer readable; "● changed from default" is neutral (no orange).
+- [ ] Settings frontend title keeps the orange RELOADED wordmark.
+- [ ] Mouse, keyboard and pad navigation unchanged on pause and Settings.

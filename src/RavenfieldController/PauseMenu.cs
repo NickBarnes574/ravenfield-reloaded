@@ -6,6 +6,7 @@ using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
+using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
@@ -18,20 +19,20 @@ namespace RavenfieldController
         static void BuildPauseInfo(Transform side, Font font)
         {
             var box = Make("RF Match Info", side, false);
-            Place(box, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(64, 84), new Vector2(PanelW - 128, InfoH));
+            Place(box, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(Tokens.Metrics.PageInset, 84), new Vector2(PanelW - 2 * Tokens.Metrics.PageInset, InfoH));
             var head = Make("Heading", box.transform, false);
             Place(head, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), Vector2.zero, new Vector2(0, 26));
-            AddText(head, font, "THIS MATCH", 16, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft);
+            AddText(head, font, "THIS MATCH", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft);
             var line = Make("Line", box.transform, false);
             Place(line, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, 1), new Vector2(0, -28), new Vector2(0, 1));
             AddImage(line, Theme.Divider, false);
             var l = Make("Labels", box.transform, false);
             Place(l, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -40), new Vector2(110, -40));
-            infoLabels = AddText(l, font, "", 19, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+            infoLabels = AddText(l, font, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
             infoLabels.lineSpacing = 1.25f;
             var v = Make("Values", box.transform, false);
             Place(v, new Vector2(0, 0), new Vector2(1, 1), new Vector2(0, 1), new Vector2(118, -40), new Vector2(-118, -40));
-            infoValues = AddText(v, font, "", 19, FontStyle.Normal, Color.white, TextAnchor.UpperLeft);
+            infoValues = AddText(v, font, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft);
             infoValues.lineSpacing = 1.25f;
             infoValues.horizontalOverflow = HorizontalWrapMode.Wrap;
         }

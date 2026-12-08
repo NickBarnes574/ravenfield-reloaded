@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.UI;
+using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
@@ -131,7 +132,9 @@ namespace RavenfieldController
         static CanvasGroup pauseGroup;
         static Text pauseSub;
         static int layoutTicks;
-        const float PanelW = 560f, BtnH = 62f, BtnGap = 10f;
+        const float PanelW = 560f;   // sidebar width: fits the longest label at TS.ItemTitle plus icon
+        const float BtnH = Tokens.Metrics.SettingsRowHeight, BtnGap = Tokens.Metrics.CardGap;
+        const float PauseInset = Tokens.Metrics.PageInset;
 
         static void Pause()
         {
@@ -159,16 +162,16 @@ namespace RavenfieldController
                 AddImage(edge, Theme.Divider, false);
 
                 var title = Make("Title", side.transform, false);
-                Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -96), new Vector2(PanelW - 96, 70));
-                AddText(title, font, "PAUSED", 60, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+                Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(PauseInset, -88), new Vector2(PanelW - 2 * PauseInset, 60));
+                AddText(title, font, "PAUSED", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft);
                 // No accent bar under titles (design system: no decorative accents).
                 var sub = Make("Subtitle", side.transform, false);
-                Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -196), new Vector2(PanelW - 96, 30));
-                pauseSub = AddText(sub, font, "", 22, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+                Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(PauseInset, -160), new Vector2(PanelW - 2 * PauseInset, 30));
+                pauseSub = AddText(sub, font, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
 
                 var credit = Make("Footer", side.transform, false);
-                Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(64, 40), new Vector2(PanelW - 96, 24));
-                AddText(credit, font, "Ravenfield Controller " + Plugin.Version, 16, FontStyle.Normal, Theme.TextDisabled, TextAnchor.LowerLeft);
+                Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 40), new Vector2(PanelW - 2 * PauseInset, 24));
+                AddText(credit, font, "Ravenfield: Reloaded " + Plugin.Version, TS.SmallStatus, FontStyle.Normal, Theme.TextDisabled, TextAnchor.LowerLeft);
                 BuildPauseInfo(side.transform, font);
 
                 // The game's own container: moved into the panel, buttons enlarged with icons.
@@ -206,7 +209,7 @@ namespace RavenfieldController
                         if (label.text.Trim().ToUpperInvariant() == "SHUTDOWN") label.text = "QUIT GAME";
                         label.alignment = TextAnchor.MiddleLeft;
                         label.resizeTextForBestFit = false;
-                        label.fontSize = 24;
+                        label.fontSize = TS.ItemTitle;
                         label.rectTransform.offsetMin = new Vector2(74, label.rectTransform.offsetMin.y);
                         label.rectTransform.offsetMax = new Vector2(-16, label.rectTransform.offsetMax.y);
                     }
@@ -227,8 +230,8 @@ namespace RavenfieldController
             foreach (Transform child in container) if (child.gameObject.activeSelf && child.GetComponent<Button>() != null) n++;
             container.anchorMin = container.anchorMax = new Vector2(0, 1);
             container.pivot = new Vector2(0, 1);
-            container.anchoredPosition = new Vector2(64, -268);
-            container.sizeDelta = new Vector2(PanelW - 128, n * BtnH + Mathf.Max(0, n - 1) * BtnGap);
+            container.anchoredPosition = new Vector2(PauseInset, -228);
+            container.sizeDelta = new Vector2(PanelW - 2 * PauseInset, n * BtnH + Mathf.Max(0, n - 1) * BtnGap);
             // A button added after the rebuild (mod settings) gets the same treatment on the next rebuild.
             if (layoutTicks++ == 30 && NeedsRestyle(container)) { RestoreAll(); return; }
 
@@ -306,7 +309,7 @@ namespace RavenfieldController
             var title = Make("RF Loadout Title", cv.transform);
             Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -48), new Vector2(700, 64));
             header.Add(title);
-            loadoutTitle = AddText(title, font, "LOADOUT", 52, FontStyle.Bold, Color.white, TextAnchor.UpperLeft);
+            loadoutTitle = AddText(title, font, "LOADOUT", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft);
             var bar = Make("RF Loadout Accent", cv.transform);
             Place(bar, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(66, -118), new Vector2(64, 5));
             header.Add(bar);
@@ -314,7 +317,7 @@ namespace RavenfieldController
             var sub = Make("RF Loadout Sub", cv.transform);
             Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(64, -134), new Vector2(900, 30));
             header.Add(sub);
-            loadoutSub = AddText(sub, font, "Pick your weapons, choose a spawn point on the map, then deploy.", 20, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+            loadoutSub = AddText(sub, font, "Pick your weapons, choose a spawn point on the map, then deploy.", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
 
             // Slot captions in place of the dim slot numbers.
             foreach (var slot in Slots)
@@ -326,7 +329,7 @@ namespace RavenfieldController
                 if (num != null) { SaveText(num); num.enabled = false; }
                 var cap = Make("RF Caption", t);
                 Place(cap, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(16, -12), new Vector2(260, 24));
-                AddText(cap, font, slot[1] + (key.Length > 0 ? "   " + key : ""), 17, FontStyle.Bold, Skin.Accent, TextAnchor.UpperLeft);
+                AddText(cap, font, slot[1] + (key.Length > 0 ? "   " + key : ""), TS.SectionLabel, FontStyle.Bold, Skin.Accent, TextAnchor.UpperLeft);
                 var name = t.Find("Text")?.GetComponent<Text>();
                 if (name != null) { SaveText(name); name.fontStyle = FontStyle.Bold; }
             }

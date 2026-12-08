@@ -1,9 +1,6 @@
 # Ceiling of literal font sizes per file (tests/TokenTests.cs): `, 22, FontStyle`, `fontSize = 22`, `resizeText*Size = 22`.
 # Use Tokens.TypeScale (TS.*). Only ever lower these. Match configuration screens reached 0 in v0.51; the rest migrate
-# with the frontend (v0.52), pause/settings (v0.53) and the gameplay overlays (v0.57).
+# with the frontend (v0.52) and pause/settings (v0.53) are done; the gameplay overlays follow in v0.57.
 EquipmentBrowser.cs 2
 Layouts.cs 3
-PauseMenu.cs 3
-Screens.cs 7
-SettingsScreen.cs 6
 Wheel.cs 3
