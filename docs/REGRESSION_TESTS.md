@@ -417,3 +417,9 @@ Death (Hud > DeathCard on):
 - [ ] RT redeploys and hold D-pad up opens the deploy screen exactly as before (prompts match).
 - [ ] Card hides on deploy screen, pause, game over and when alive again. Spec Ops: card sits mid-left under the objectives panel.
 - [ ] KillCamPicture off: card without the picture. DeathCard off: game's kill camera and countdown as before.
+
+## v0.59.1 Curtain waits for the real deploy screen; Spec Ops insertion point
+
+- [ ] Spec Ops start: no glimpse of the map/world between the loading screen and the deploy screen. Log: "curtain fades: deploy" about 1 s later than in v0.59.0.
+- [ ] Battle start: same, curtain fades straight onto the deploy screen.
+- [ ] Spec Ops deploy screen: SELECTED LOCATION reads "Insertion point" / "Your squad inserts at the arrow on the map" instead of "No deployment point". Battle with no point chosen still says "No deployment point".

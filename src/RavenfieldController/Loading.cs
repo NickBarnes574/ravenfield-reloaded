@@ -106,7 +106,10 @@ namespace RavenfieldController
                 if (loadout) { if (loadoutSince < 0f) loadoutSince = now; } else loadoutSince = -1f;
                 // Our deploy layout is built a frame or two after the game opens its loadout screen; with the
                 // layout off, the game's own screen counts once it has been up briefly.
-                facts.DeployShown = Screens.DeployActive || (loadout && now - loadoutSince >= 0.5f);
+                // v0.59.0 bug: Screens.DeployActive is true as soon as our layout exists (its panels stay active while
+                // the game's canvas is off), so the curtain lifted onto the world. Now: the game's loadout canvas must be
+                // on after a real LoadoutUi.Show (HasBeenOpen; the init-stage Show in LoadoutUi.Start resets it).
+                facts.DeployShown = loadout && LoadoutUi.HasBeenOpen() && (Screens.DeployActive || now - loadoutSince >= 0.5f);
                 var a = LocalPlayer.actor;
                 bool alive = a != null && !a.dead && IngameUI.instance != null && IngameUI.IsVisible() && !loadout;
                 if (alive) { if (aliveSince < 0f) aliveSince = now; } else aliveSince = -1f;
