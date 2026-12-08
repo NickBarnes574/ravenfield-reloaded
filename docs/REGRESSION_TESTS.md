@@ -680,3 +680,12 @@ Death (Hud > DeathCard on):
 - [ ] Menu (or the RELOAD CONTENT button, mouse too) runs the RELOADING screen; afterwards the bar is gone and the counts are fresh.
 - [ ] With changes waiting, leaving MODS (B, LB/RB, tab click, MAP LIBRARY section) asks once: Reload now / Later. Later keeps the bar; returning and leaving again doesn't ask again until a new change.
 - [ ] Play now from the library with changes waiting: no ask during the match start.
+
+## v0.66.0 Settings > ABOUT, problem report, SDL missing bar (boards Safe 1, Safe 5)
+
+- [ ] Settings has ABOUT as the last category: version, game build, system + BepInEx, controller support (SDL version), controller connected, mods on with files and load time.
+- [ ] Info rows don't change with left/right and show no edit outline; the right panel explains each row.
+- [ ] Log file: A ("Open folder") opens BepInEx in the file manager (or the toast shows the path).
+- [ ] Copy a problem report: A copies plain text (paste it somewhere) and writes BepInEx/Reloaded/problem-report.txt with mods and recent warnings.
+- [ ] Same page from the pause menu (View > Settings > ABOUT) during a match.
+- [ ] With SDL2 removed/renamed: Home shows "Controller support is off" with DETAILS (opens ABOUT) and DISMISS (hides it until restart); keyboard and mouse work. Put SDL2 back afterwards.

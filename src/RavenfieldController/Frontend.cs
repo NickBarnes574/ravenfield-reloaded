@@ -324,10 +324,43 @@ namespace RavenfieldController
         Text listLine;
         RectTransform recentRow, favRow;
         GameObject listCard;
+        // v0.66.0 (board Safe 5): "Controller support is off" when SDL2 didn't load; DISMISS hides it this session.
+        GameObject sdlBar, leftCol, rightCol;
+        static bool sdlDismissed;
+        const float SdlBarH = 76f;   // two text lines + buttons (no bar-height token; same as the Mods reload bar)
+
+        void BuildSdlBar()
+        {
+            sdlBar = Kit.Child("RF Sdl Bar", Body);
+            Kit.Fill(sdlBar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -SdlBarH), Vector2.zero);
+            Kit.Img(sdlBar, Theme.Surface, true);
+            var stripe = Kit.Child("Stripe", sdlBar.transform);
+            Kit.Fill(stripe, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(4, 0));
+            Kit.Img(stripe, Theme.Warning, false);
+            Kit.Label(sdlBar.transform, AboutModel.SdlBarTitle, TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(20, 0), new Vector2(-480, -8));
+            var t = Kit.Label(sdlBar.transform, AboutModel.SdlBarText, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(20, 8), new Vector2(-480, -2));
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var bh = Kit.Child("Buttons", sdlBar.transform);
+            Kit.Fill(bh, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-464, -24), new Vector2(-14, 24));
+            var hl = bh.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;
+            Kit.Button(bh.transform, "DETAILS", Kit.Style.Secondary, () => SettingsTab.OpenInFrontend(SettingsTab.AboutCat), 200).gameObject.name = "RF Sdl Details";
+            Kit.Button(bh.transform, "DISMISS", Kit.Style.Ghost, () => { sdlDismissed = true; UpdateSdlBar(); MenuNav.RequestFocus(startBtn.gameObject); }, 200).gameObject.name = "RF Sdl Dismiss";
+        }
+
+        void UpdateSdlBar()
+        {
+            bool on = AboutModel.ShowSdlBar(Plugin.Pad != null && Plugin.Pad.Available, sdlDismissed);
+            if (sdlBar.activeSelf != on) sdlBar.SetActive(on);
+            float top = on ? -(SdlBarH + Tokens.Metrics.CardGap) : 0f;
+            ((RectTransform)leftCol.transform).offsetMax = new Vector2(((RectTransform)leftCol.transform).offsetMax.x, top);
+            ((RectTransform)rightCol.transform).offsetMax = new Vector2(((RectTransform)rightCol.transform).offsetMax.x, top);
+        }
 
         protected override void BuildTab()
         {
+            BuildSdlBar();
             var left = Kit.Child("Left", Body);
+            leftCol = left;
             Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(1040, 0));
 
             // Quick Play card (a panel; its buttons are the selectables).
@@ -369,6 +402,7 @@ namespace RavenfieldController
 
             // Right column: recent, favorites, shortcuts.
             var right = Kit.Child("Right", Body);
+            rightCol = right;
             Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(1040 + Tokens.Metrics.ColumnGap, 0), Vector2.zero);
             Frontend.Caption(right.transform, "RECENT", 0);
             recentRow = Frontend.Row(right.transform, "Recent", Tokens.Metrics.CardGap);
@@ -390,6 +424,7 @@ namespace RavenfieldController
 
         protected override void Shown()
         {
+            UpdateSdlBar();
             string map;
             var s = MatchScreen.PeekLast(out map);
             var m = Lookup.Map(map);
