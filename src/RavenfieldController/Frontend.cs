@@ -19,6 +19,7 @@ namespace RavenfieldController
     internal static class Frontend
     {
         static ConfigEntry<bool> enabled, animations;
+        static ConfigEntry<int> menuScale;
         static readonly FieldInfo fPage = AccessTools.Field(typeof(MainMenu), "page");
         internal static FrontTab Last;
         static Func<bool> pending; static float pendingAt;
@@ -27,6 +28,9 @@ namespace RavenfieldController
         {
             animations = c.Bind("Interface", "MenuAnimations", true, "Short fade when Reloaded screens and tabs open.");
             enabled = c.Bind("Interface", "ReloadedFrontend", true, "Replace the game's main menu with the Reloaded frontend (Home, Play, Content, Settings tabs).");
+            menuScale = c.Bind("Interface", "MenuScale", 100, new ConfigDescription("Size of the Reloaded menus and Settings (bigger for a TV across the room).", new AcceptableValueRange<int>(85, 115)));
+            menuScale.SettingChanged += (s, e) => Kit.SetMenuScale(menuScale.Value);
+            Kit.SetMenuScale(menuScale.Value);
         }
 
         public static bool Enabled => enabled.Value && Skin.RebuiltScreens;

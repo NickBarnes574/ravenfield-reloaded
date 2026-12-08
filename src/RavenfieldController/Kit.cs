@@ -52,6 +52,7 @@ namespace RavenfieldController
             // Page inset = Tokens.Metrics.PageInset (spec 5: 48-56 at 1080p).
             Root = Kit.MakeCanvas("RF " + GetType().Name, 20);
             Canvas = Root.GetComponent<Canvas>();
+            Kit.TrackMenuScale(Root.GetComponent<CanvasScaler>());
             var bg = Kit.Child("Backdrop", Root.transform);
             Kit.Fill(bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(bg, Modal ? Theme.ModalScrim : Theme.Background, false).raycastTarget = true;
@@ -271,6 +272,17 @@ namespace RavenfieldController
                 if (font == null) font = Resources.GetBuiltinResource<Font>("Arial.ttf");
                 return font;
             }
+        }
+
+        // Menu UI scale (Interface.MenuScale, v0.55.1): every Kit screen's canvas scaler; 100% = laid out for 1080p.
+        static float menuScale = 1f;
+        static readonly List<CanvasScaler> menuScalers = new List<CanvasScaler>();
+        internal static void TrackMenuScale(CanvasScaler s) { if (s == null) return; menuScalers.Add(s); s.referenceResolution = new Vector2(1920, 1080) / menuScale; }
+        public static void SetMenuScale(int percent)
+        {
+            menuScale = Mathf.Clamp(percent, 50, 200) / 100f;
+            menuScalers.RemoveAll(x => x == null);
+            foreach (var s in menuScalers) s.referenceResolution = new Vector2(1920, 1080) / menuScale;
         }
 
         public static GameObject MakeCanvas(string name, int sort)
