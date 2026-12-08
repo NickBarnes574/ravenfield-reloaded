@@ -487,3 +487,7 @@ Death (Hud > DeathCard on):
 - [ ] Map frame hugs the square map with the same padding on all four sides, legend (team names) right-aligned above the frame; at 16:9, 16:10, 21:9; zoom (LT/RT, Q/E) stays inside the frame.
 - [ ] Points you can't deploy at (enemy, neutral, otherwise blocked) are never focused, neither in the list nor on the map; moving with D-pad/LS skips them. Mouse clicks on them do nothing. A point that becomes available (captured) becomes focusable within a second.
 - [ ] Weapon picker open: map frame and legend hidden as before.
+
+## v0.61.4 Large gear name
+
+- [ ] LARGE GEAR 4 + 5 card shows the weapon name between the caption and "Takes both gear slots", no overlap, at 16:9 / 16:10 / 21:9.

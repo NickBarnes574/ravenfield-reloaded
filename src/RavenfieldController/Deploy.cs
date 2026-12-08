@@ -513,7 +513,7 @@ namespace RavenfieldController
             var ct = cap != null ? cap.GetComponent<Text>() : null;
             if (ct != null)
             {
-                Stretch(cap, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(tx, 1), new Vector2(-10, large ? -18 : -10));
+                Stretch(cap, new Vector2(0, large ? 0.58f : 0.5f), new Vector2(1, 1), new Vector2(tx, 1), new Vector2(-10, large ? -18 : -10));
                 ct.alignment = TextAnchor.LowerLeft; ct.fontSize = TS.SectionLabel - 2; ct.fontStyle = FontStyle.Bold; ct.color = Tac.TextSecondary;
                 ct.text = ct.text.Replace("   ", " ");
                 if (large) ct.text = "LARGE GEAR 4 + 5";
@@ -523,9 +523,11 @@ namespace RavenfieldController
             if (t != null)
             {
                 SaveRt(txt); SaveText(t);
-                Stretch(txt, new Vector2(0, large ? 0.3f : 0f), new Vector2(1, 0.5f), new Vector2(tx, large ? 0 : 6), new Vector2(-10, -3));
+                // Large card: the name gets its own band (0.3 to 0.58, ~33 px at 1080p). At 0.3 to 0.5 the band was ~21 px,
+                // shorter than one ItemTitle line, so Truncate drew nothing (v0.61.4).
+                Stretch(txt, new Vector2(0, large ? 0.3f : 0f), new Vector2(1, large ? 0.58f : 0.5f), new Vector2(tx, large ? 0 : 6), new Vector2(-10, -3));
                 t.alignment = TextAnchor.UpperLeft; t.resizeTextForBestFit = false; t.fontSize = half ? TS.Body : TS.ItemTitle; t.fontStyle = FontStyle.Bold;
-                t.color = Tac.Text; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+                t.color = Tac.Text; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = large ? VerticalWrapMode.Overflow : VerticalWrapMode.Truncate;
             }
             if (large)
             {
