@@ -10,6 +10,8 @@ using Ravenfield.Configuration;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal class ArmiesScreen : KitScreen
@@ -30,38 +32,38 @@ namespace RavenfieldController
             TitleText.text = "INSTANT ACTION";
             var leftCol = Kit.Child("Left", Body);
             Kit.Fill(leftCol, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(620, 0));
-            Kit.Label(leftCol.transform, "GAME CONFIGURATION", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            Kit.Label(leftCol.transform, "GAME CONFIGURATION", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             presetCard = Kit.Child("RF Preset Card", leftCol.transform);
             Kit.Fill(presetCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -40));
-            Kit.MakeCard(presetCard, Kit.Card).onClick.AddListener(PickPreset);
-            presetName = Kit.Label(presetCard.transform, "", 30, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(24, 0), new Vector2(-24, -6));
-            presetSub = Kit.Label(presetCard.transform, "", 18, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(24, 6), new Vector2(-24, -4));
+            Kit.MakeCard(presetCard, Theme.Interactive).onClick.AddListener(PickPreset);
+            presetName = Kit.Label(presetCard.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(24, 0), new Vector2(-24, -6));
+            presetSub = Kit.Label(presetCard.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(24, 6), new Vector2(-24, -4));
 
-            Kit.Label(leftCol.transform, "TEAMS", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -200), new Vector2(0, -170));
+            Kit.Label(leftCol.transform, "TEAMS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -200), new Vector2(0, -170));
             for (int t = 0; t < 2; t++)
             {
                 int team = t;
                 var c = Kit.Child("RF Team " + t, leftCol.transform);
                 float top = -210 - t * 140;
                 Kit.Fill(c, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, top - 124), new Vector2(0, top));
-                Kit.MakeCard(c, Kit.Card).onClick.AddListener(() => EditTeam(team));
+                Kit.MakeCard(c, Theme.Interactive).onClick.AddListener(() => EditTeam(team));
                 var sw = Kit.Child("Swatch", c.transform);
                 Kit.Fill(sw, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 12), new Vector2(8, -12));
-                teamSwatch[t] = Kit.Img(sw, Color.white, true);
-                teamName[t] = Kit.Label(c.transform, "", 30, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(28, 0), new Vector2(-24, -6));
-                teamSub[t] = Kit.Label(c.transform, "", 18, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(28, 6), new Vector2(-24, -4));
+                teamSwatch[t] = Kit.Img(sw, Theme.TextPrimary, true);
+                teamName[t] = Kit.Label(c.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(28, 0), new Vector2(-24, -6));
+                teamSub[t] = Kit.Label(c.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(28, 6), new Vector2(-24, -4));
                 teamCards[t] = c;
             }
-            var note = Kit.Label(leftCol.transform, "A on a team edits its name, color, skin, weapons and vehicles.\nSave a whole setup as a preset with View.", 18, FontStyle.Normal, Kit.Dim, TextAnchor.UpperLeft,
+            var note = Kit.Label(leftCol.transform, "A on a team edits its name, color, skin, weapons and vehicles.\nSave a whole setup as a preset with View.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -590), new Vector2(0, -510));
             note.lineSpacing = 1.3f;
-            detailName = Kit.Label(leftCol.transform, "", 24, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 180), new Vector2(0, 220));
-            detailText = Kit.Label(leftCol.transform, "", 18, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 176));
+            detailName = Kit.Label(leftCol.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 180), new Vector2(0, 220));
+            detailText = Kit.Label(leftCol.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 176));
             detailText.lineSpacing = 1.3f;
 
             var rightCol = Kit.Child("Mutators", Body);
             Kit.Fill(rightCol, new Vector2(0, 0), new Vector2(1, 1), new Vector2(660, 0), Vector2.zero);
-            mutCount = Kit.Label(rightCol.transform, "MUTATORS", 17, FontStyle.Bold, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            mutCount = Kit.Label(rightCol.transform, "MUTATORS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             rows = new KitList(rightCol.transform, "Rows", 6, CreateRow, BindRow);
             Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
 
@@ -104,13 +106,13 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Mutator", parent);
             go.AddComponent<LayoutElement>().preferredHeight = 76;
-            var b = Kit.MakeCard(go, Kit.Card);
-            Kit.Label(go.transform, "", 22, FontStyle.Bold, Color.white, TextAnchor.LowerLeft, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(22, 0), new Vector2(-170, -6)).name = "Name";
-            Kit.Label(go.transform, "", 16, FontStyle.Normal, Kit.Muted, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(22, 6), new Vector2(-170, -2)).name = "Sub";
+            var b = Kit.MakeCard(go, Theme.Interactive);
+            Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(22, 0), new Vector2(-170, -6)).name = "Name";
+            Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(22, 6), new Vector2(-170, -2)).name = "Sub";
             var pill = Kit.Child("Pill", go.transform);
             Kit.Fill(pill, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-140, -20), new Vector2(-22, 20));
-            Kit.Img(pill, Kit.Grab, true);
-            Kit.Label(pill.transform, "", 18, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).name = "State";
+            Kit.Img(pill, Theme.Thumbnail, true);
+            Kit.Label(pill.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).name = "State";
             b.onClick.AddListener(() => { int i = rows.IndexOf(go); if (i >= 0) Toggle(mutators[i]); });
             go.AddComponent<KitRightClick>().action = () => { int i = rows.IndexOf(go); if (i >= 0) Configure(mutators[i]); };
             return go;
@@ -123,10 +125,12 @@ namespace RavenfieldController
             go.transform.Find("Name").GetComponent<Text>().text = m.name;
             bool cfg = m.configuration != null && m.configuration.HasAnyFields();
             go.transform.Find("Sub").GetComponent<Text>().text = (m.IsOfficial() ? "Official" : m.GetModTitle()) + (cfg ? "  ·  has settings" : "");
-            go.transform.Find("Pill").GetComponent<Image>().color = on ? Kit.Grab : Theme.Thumbnail;
-            go.transform.Find("Pill/State").GetComponent<Text>().text = on ? "ON" : "OFF";
+            // ON: written state in Success on the selected card (no green fill); OFF: neutral pill.
+            go.transform.Find("Pill").GetComponent<Image>().color = on ? Theme.Clear : Theme.Thumbnail;
+            var st = go.transform.Find("Pill/State").GetComponent<Text>();
+            st.text = on ? "ON" : "OFF"; st.color = on ? Theme.Success : Theme.TextSecondary;
             // Active mutator = selected; the check sits left of the ON/OFF pill.
-            Selection.Mark(go, on, Kit.Card, new Vector2(1, 0.5f), new Vector2(-152, 0));
+            Selection.Mark(go, on, Theme.Interactive, new Vector2(1, 0.5f), new Vector2(-152, 0));
         }
 
         void Toggle(MutatorEntryData m)

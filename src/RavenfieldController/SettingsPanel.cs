@@ -6,6 +6,8 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal class SettingsPanel
@@ -60,10 +62,10 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Setting", parent);
             go.AddComponent<LayoutElement>().preferredHeight = 58;
-            var b = Kit.MakeCard(go, Kit.Card);
-            var l = Kit.Label(go.transform, "", 21, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-380, 0));
+            var b = Kit.MakeCard(go, Theme.Interactive);
+            var l = Kit.Label(go.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-380, 0));
             l.name = "Label"; l.supportRichText = true;
-            Kit.Label(go.transform, "", 21, FontStyle.Bold, Color.white, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-420, 0), new Vector2(-22, 0)).name = "Value";
+            Kit.Label(go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-420, 0), new Vector2(-22, 0)).name = "Value";
             b.onClick.AddListener(() => { var d = DefOf(go); if (d == null) return; if (d.Activate != null) d.Activate(); else if (d.Change != null) { d.Change(1); Done(); } });
             go.AddComponent<KitRightClick>().action = () => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(-1); Done(); } };
             return go;
@@ -78,18 +80,18 @@ namespace RavenfieldController
             go.GetComponent<LayoutElement>().preferredHeight = d.Header ? 52 : 58;
             if (d.Header)
             {
-                label.text = d.Label; label.fontSize = 17; label.fontStyle = FontStyle.Bold; label.color = Kit.Dim; label.alignment = TextAnchor.LowerLeft;
+                label.text = d.Label; label.fontSize = TS.SectionLabel; label.fontStyle = FontStyle.Bold; label.color = Theme.TextSecondary; label.alignment = TextAnchor.LowerLeft;
                 value.text = ""; img.color = Theme.Clear; b.interactable = false;
                 return;
             }
-            b.interactable = true; img.color = Kit.Card;
+            b.interactable = true; img.color = Theme.Interactive;
             bool over = d.Overridden;
             string locked = d.Locked != null ? d.Locked() : null;
-            label.text = over ? "<color=#FFAA2B>●</color>  " + d.Label : d.Label;
-            label.fontSize = 21; label.fontStyle = FontStyle.Normal; label.color = Theme.TextPrimary; label.alignment = TextAnchor.MiddleLeft;
+            label.text = over ? "●  " + d.Label : d.Label;   // changed here: a dot and the full-strength value (spec 6.2: text or icon, not color alone)
+            label.fontSize = TS.Body; label.fontStyle = FontStyle.Normal; label.color = Theme.TextPrimary; label.alignment = TextAnchor.MiddleLeft;
             string v = d.Value != null ? d.Value() : "";
             value.text = locked != null ? v + "   ·   LOCKED" : d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
-            value.color = locked != null ? Theme.TextDim : over ? Kit.Accent : Color.white;
+            value.color = locked != null ? Theme.TextDim : Theme.TextPrimary;
             if (locked != null) label.color = Theme.TextDim;
         }
     }

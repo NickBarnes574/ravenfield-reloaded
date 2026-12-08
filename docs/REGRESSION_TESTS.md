@@ -158,3 +158,14 @@ New releases add their own section here.
 - [ ] Files: BepInEx/Reloaded/Loadouts/<name>.txt per preset and _memory.txt; deleting a file in a session leaves the rest working.
 - [ ] Mouse and keyboard: rows click to apply, right-click opens More, Del / F / M / Tab / Enter / Esc work; B / Esc closes back to deploy without opening the pause menu.
 - [ ] v0.50.1 Y Edit (and "Edit preset first" in the confirm): EDIT PRESET with name and slot rows; A on a slot opens the browser for that slot only (gear 3 and 5 no large gear, gear 5 hidden next to large gear, grenade/binocular slots their own items); not-allowed weapons listed with a note and pickable; picking returns to the row; X / right-click empties; Start / SAVE saves; B with changes asks Keep editing / Save / Discard; the current loadout never changes until you apply.
+
+## v0.51 Match configuration on the design system
+
+- [ ] Instant Action hub (Match, Map Lists, Armies & Mutators), map picker, game mode picker, map list entry editor and team editor: text sizes follow the type scale (titles 30, item names 22, body 20, secondary 17, labels 16); nothing critical smaller than 16; long map, skin and vehicle names wrap instead of shrinking.
+- [ ] No orange outside focus rings, primary buttons and favorite stars: the open map list and vehicle slot have a thin neutral marker; map entry numbers, the list defaults gear icon and override summaries are neutral.
+- [ ] Overrides: "●" before the setting name (settings rows) or the summary (map entries); values stay readable white.
+- [ ] Mutators: active = green Selected card with check and a green "ON" word, no green pill; inactive = neutral "OFF" pill.
+- [ ] Team editor vehicles: tier pills neutral with the word (Common / Uncommon / Rare); details pane text the same; open slot marker neutral.
+- [ ] Game mode picker: the current mode is the Selected state (green fill, outline, check), not an orange CURRENT tag.
+- [ ] Map list auto-advance toggle: ON = muted green fill + "ON" text; OFF = neutral. Moving a map entry: neutral highlight + "MOVING".
+- [ ] Controller, mouse and keyboard work as before on every one of these screens.

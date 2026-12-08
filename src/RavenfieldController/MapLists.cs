@@ -15,6 +15,8 @@ using HarmonyLib;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal static class MapLists
@@ -326,7 +328,7 @@ namespace RavenfieldController
             rt.anchoredPosition = play.anchoredPosition + new Vector2(-(play.sizeDelta.x + 16f), 0f);
             var b = Kit.MakeCard(menuButton, Theme.InteractiveHi);
             b.onClick.AddListener(() => MapListsScreen.Instance.Open());
-            Kit.Label(menuButton.transform, "MAP LISTS", 26, FontStyle.Bold, Color.white, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Label(menuButton.transform, "MAP LISTS", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
         public static void OpenFromInstantAction() => MapListsScreen.Instance.Open();
@@ -382,9 +384,9 @@ namespace RavenfieldController
             var panel = Kit.Child("Panel", nextRoot.transform);
             Kit.Fill(panel, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-520, 120), new Vector2(520, 290));
             Kit.Img(panel, Theme.HudBacking, true);
-            nextTitle = Kit.Label(panel.transform, "", 18, FontStyle.Bold, Kit.Accent, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -50), new Vector2(-32, -18));
-            nextLine = Kit.Label(panel.transform, "", 32, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -100), new Vector2(-32, -52));
-            nextHint = Kit.Label(panel.transform, "", 17, FontStyle.Normal, Kit.Muted, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(32, 26), new Vector2(-32, 56));
+            nextTitle = Kit.Label(panel.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -50), new Vector2(-32, -18));
+            nextLine = Kit.Label(panel.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -100), new Vector2(-32, -52));
+            nextHint = Kit.Label(panel.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(32, 26), new Vector2(-32, 56));
             var track = Kit.Child("Track", panel.transform);
             Kit.Fill(track, new Vector2(0, 0), new Vector2(1, 0), new Vector2(32, 12), new Vector2(-32, 18));
             Kit.Img(track, Theme.Interactive, true);

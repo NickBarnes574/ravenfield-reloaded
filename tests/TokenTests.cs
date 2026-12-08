@@ -49,6 +49,20 @@ static class TokenTests
             Check(n <= max, name + " has " + n + " `new Color(` literals, ceiling " + max + " (use Theme tokens; see docs/UI_DESIGN_SYSTEM.md)");
         }
 
+        // Ratchet on hardcoded font sizes.
+        var fontCeiling = File.ReadAllLines(Path.Combine(root, "tests", "font-literals.txt"))
+            .Where(l => l.Trim().Length > 0 && !l.StartsWith("#"))
+            .Select(l => l.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries))
+            .ToDictionary(p => p[0], p => int.Parse(p[1]));
+        foreach (var file in Directory.GetFiles(src, "*.cs"))
+        {
+            string name = Path.GetFileName(file);
+            if (name == "Tokens.cs") continue;
+            int n = Regex.Matches(File.ReadAllText(file), @", \d{1,2}, FontStyle\.|fontSize = \d{1,2}\b|resizeText(Min|Max)Size = \d{1,2}\b").Count;
+            int max; fontCeiling.TryGetValue(name, out max);
+            Check(n <= max, name + " has " + n + " literal font sizes, ceiling " + max + " (use Tokens.TypeScale; see docs/UI_DESIGN_SYSTEM.md 4)");
+        }
+
         Console.WriteLine("Tokens: " + (run - failed) + " checks passed" + (failed > 0 ? ", " + failed + " failed" : ""));
         return failed;
     }

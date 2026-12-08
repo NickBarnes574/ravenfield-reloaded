@@ -6,6 +6,8 @@ using System.Linq;
 using UnityEngine;
 using UnityEngine.UI;
 
+using TS = RavenfieldController.Tokens.TypeScale;
+
 namespace RavenfieldController
 {
     internal class MapGrid
@@ -23,7 +25,7 @@ namespace RavenfieldController
         // Fills parent: a count line on top and the scrolling grid under it.
         public MapGrid(Transform parent, Vector2 cell, float topInset = 0f)
         {
-            Count = Kit.Label(parent, "", 18, FontStyle.Normal, Kit.Dim, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30 - topInset), new Vector2(0, -topInset));
+            Count = Kit.Label(parent, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30 - topInset), new Vector2(0, -topInset));
             Grid = Kit.VScroll(parent, "Cards", out Scroll);
             Kit.Fill(Scroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40 - topInset));
             Kit.Grid(Grid, cell, 16);
@@ -65,18 +67,18 @@ namespace RavenfieldController
             {
                 var map = m;
                 var go = Kit.Child("RF Map " + Lookup.MapName(m), Grid);
-                var b = Kit.MakeCard(go, Kit.Card);
+                var b = Kit.MakeCard(go, Theme.Interactive);
                 b.onClick.AddListener(() => { if (OnClick != null) OnClick(map); });
                 go.AddComponent<KitRightClick>().action = () => ToggleFav(map);
                 var pic = Kit.Picture(go.transform, new Vector2(6, 50), new Vector2(-6, -6), Vector2.zero, Vector2.one);
                 images.Enqueue(new KeyValuePair<Image, MapEntryData>(pic, m));
-                var t = Kit.Label(go.transform, Lookup.MapName(m).ToUpperInvariant(), 19, FontStyle.Bold, Color.white, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = 12; t.resizeTextMaxSize = 19;
-                Selection.Mark(go, checkedFn != null && checkedFn(m), Kit.Card);   // picked maps: confirmed selection
+                var t = Kit.Label(go.transform, Lookup.MapName(m).ToUpperInvariant(), TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Body;   // spec 4: nothing critical under 16
+                Selection.Mark(go, checkedFn != null && checkedFn(m), Theme.Interactive);   // picked maps: confirmed selection
                 var star = Kit.Child("Star", go.transform);
                 Kit.Fill(star, new Vector2(0, 1), new Vector2(0, 1), new Vector2(12, -58), new Vector2(58, -12));
                 Kit.Img(star, Theme.HudBacking, true);
-                Kit.Label(star.transform, "★", 28, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                Kit.Label(star.transform, "★", TS.Heading, FontStyle.Bold, Kit.Accent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 star.SetActive(favs.Contains(m.sceneName));
                 Cards[go] = m;
                 if (first == null) first = go;
@@ -94,7 +96,7 @@ namespace RavenfieldController
 
         public GameObject Find(MapEntryData m) { foreach (var kv in Cards) if (kv.Value == m) return kv.Key; return null; }
 
-        public void SetChecked(MapEntryData m, bool on) { var go = Find(m); if (go != null) Selection.Mark(go, on, Kit.Card); }
+        public void SetChecked(MapEntryData m, bool on) { var go = Find(m); if (go != null) Selection.Mark(go, on, Theme.Interactive); }
 
         public bool ToggleFav(MapEntryData m)
         {
@@ -136,11 +138,11 @@ namespace RavenfieldController
 
         public MapDetails(GameObject panel, float picHeight, float bottomInset)
         {
-            Kit.Img(panel, Kit.CardHi, true);
+            Kit.Img(panel, Theme.Surface, true);
             pic = Kit.Picture(panel.transform, new Vector2(0, -picHeight), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
-            name = Kit.Label(panel.transform, "", 36, FontStyle.Bold, Color.white, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -picHeight - 70), new Vector2(-26, -picHeight - 18));
-            name.resizeTextForBestFit = true; name.resizeTextMinSize = 20; name.resizeTextMaxSize = 36;
-            info = Kit.Label(panel.transform, "", 20, FontStyle.Normal, Color.white, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, bottomInset), new Vector2(-26, -picHeight - 84));
+            name = Kit.Label(panel.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -picHeight - 70), new Vector2(-26, -picHeight - 18));
+            name.resizeTextForBestFit = true; name.resizeTextMinSize = TS.ItemTitle; name.resizeTextMaxSize = TS.Heading;
+            info = Kit.Label(panel.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, bottomInset), new Vector2(-26, -picHeight - 84));
             info.lineSpacing = 1.35f; info.supportRichText = true;
         }
 
