@@ -104,7 +104,7 @@ namespace RavenfieldController
                 mapName.text = "ALL MAPS";
                 cardHint.text = list.Entries.Count + (list.Entries.Count == 1 ? " map" : " maps");
                 info.text = "Changes here apply to every map in <b>" + list.Name + "</b>, unless a map sets its own value.\n\n"
-                          + "Order: <b>" + (list.Shuffle ? "Shuffled" : "In order") + "</b>   ·   Repeat: <b>" + (list.Repeat ? "On" : "Off") + "</b>\n(View for shuffle and repeat)";
+                          + "Order: <b>" + (list.Shuffle ? "Shuffled" : "In order") + "</b>   ·   Repeat: <b>" + (list.Repeat ? "On" : "Off") + "</b>\n(View on the list defaults row: map list settings)";
                 layers.text = "These belong to this list: changing the MATCH tab doesn't change them.\nView  ·  Copy the current MATCH settings here.";
             }
             Rebuild();

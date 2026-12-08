@@ -3,6 +3,7 @@
 // (or when it is migrated), changed only from the list itself. Each map's overrides sit on top of them.
 // Before v0.41 (format version 1) the defaults were only the differences from whatever the MATCH tab
 // held at the time of play, so editing MATCH silently changed every saved list.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -15,6 +16,61 @@ namespace RavenfieldController
         public MapListEntry Clone() => new MapListEntry { Map = Map, Over = Over.Clone() };
     }
 
+    // What happens after each match of a list (v0.62.6, boards Rules 1-3). Defaults play as before.
+    internal enum ListStep { Next, Retry, Wait }
+
+    internal class ListRules
+    {
+        public const int Global = 0, Off = -1;
+        public int Countdown = Global;          // Global = the Map Lists countdown setting, Off = never counts down, else 5-60 s
+        public ListStep AfterWin = ListStep.Next;
+        public ListStep AfterLoss = ListStep.Next;
+        public int Attempts = 3;                // Retry: attempts at one map before the list moves on
+        public bool EndToMenu;                  // after the last map: back to Instant Action instead of the summary
+        public static readonly int[] AttemptChoices = { 2, 3, 5 };
+
+        public ListRules Clone() => (ListRules)MemberwiseClone();
+        public bool IsDefault => Countdown == Global && AfterWin == ListStep.Next && AfterLoss == ListStep.Next && Attempts == 3 && !EndToMenu;
+
+        // Short line for the list header: only what differs from the defaults.
+        public string Summary()
+        {
+            var p = new List<string>();
+            if (Countdown == Off) p.Add("no countdown"); else if (Countdown != Global) p.Add(Countdown + " s countdown");
+            if (AfterWin == ListStep.Wait) p.Add("waits after a victory");
+            if (AfterLoss == ListStep.Retry) p.Add("retries a defeat (" + Attempts + " attempts)");
+            else if (AfterLoss == ListStep.Wait) p.Add("waits after a defeat");
+            if (EndToMenu) p.Add("ends in Instant Action");
+            return string.Join("  ·  ", p.ToArray());
+        }
+
+        public static string StepWord(ListStep s) => s == ListStep.Retry ? "Retry this map" : s == ListStep.Wait ? "Wait for me" : "Next map";
+        static string Key(ListStep s) => s == ListStep.Retry ? "retry" : s == ListStep.Wait ? "wait" : "next";
+        static ListStep Step(string v) => v == "retry" ? ListStep.Retry : v == "wait" ? ListStep.Wait : ListStep.Next;
+
+        public void Read(string k, string v)
+        {
+            int n;
+            switch (k)
+            {
+                case "countdown": if (int.TryParse(v, out n)) Countdown = n == Off || n == Global ? n : Math.Max(5, Math.Min(60, n)); break;
+                case "win": AfterWin = Step(v) == ListStep.Retry ? ListStep.Next : Step(v); break;   // no retry after a win
+                case "loss": AfterLoss = Step(v); break;
+                case "attempts": if (int.TryParse(v, out n)) Attempts = Math.Max(2, Math.Min(9, n)); break;
+                case "end": EndToMenu = v == "menu"; break;
+            }
+        }
+
+        public void Write(List<string> lines)
+        {
+            if (Countdown != Global) lines.Add("rule.countdown=" + Countdown);
+            if (AfterWin != ListStep.Next) lines.Add("rule.win=" + Key(AfterWin));
+            if (AfterLoss != ListStep.Next) lines.Add("rule.loss=" + Key(AfterLoss));
+            if (Attempts != 3) lines.Add("rule.attempts=" + Attempts);
+            if (EndToMenu) lines.Add("rule.end=menu");
+        }
+    }
+
     internal class MapList
     {
         public const int CurrentVersion = 2;
@@ -23,7 +79,8 @@ namespace RavenfieldController
         public MatchSettings Defaults = new MatchSettings();
         public List<MapListEntry> Entries = new List<MapListEntry>();
         public bool Shuffle, Repeat;
-        public MapList Clone() => new MapList { Name = Name, File = File, Version = Version, Defaults = Defaults.Clone(), Entries = Entries.Select(e => e.Clone()).ToList(), Shuffle = Shuffle, Repeat = Repeat };
+        public ListRules Rules = new ListRules();
+        public MapList Clone() => new MapList { Name = Name, File = File, Version = Version, Defaults = Defaults.Clone(), Entries = Entries.Select(e => e.Clone()).ToList(), Shuffle = Shuffle, Repeat = Repeat, Rules = Rules.Clone() };
 
         // A new list starts from a copy of the current match settings.
         public static MapList Create(string name, MatchSettings match) => new MapList { Name = name, Defaults = (match ?? new MatchSettings()).Clone() };
@@ -67,6 +124,7 @@ namespace RavenfieldController
                     if (parts.Length > 1 && parts[1].Trim().Length > 0) cur.Over.Mode = parts[1].Trim();
                     l.Entries.Add(cur);
                 }
+                else if (k.StartsWith("rule.")) l.Rules.Read(k.Substring(5), v);
                 else if (k.StartsWith("default.")) l.Defaults.Read(k.Substring(8), v);
                 else if (k.StartsWith("entry.") && cur != null) cur.Over.Read(k.Substring(6), v);
             }
@@ -78,6 +136,7 @@ namespace RavenfieldController
             var lines = new List<string> { "# Ravenfield: Reloaded map list", "name=" + l.Name, "version=" + l.Version };
             if (l.Shuffle) lines.Add("shuffle=1");
             if (l.Repeat) lines.Add("repeat=1");
+            l.Rules.Write(lines);
             l.Defaults.Write(lines, "default.");
             foreach (var e in l.Entries) { lines.Add("entry=" + e.Map); e.Over.Write(lines, "entry."); }
             return lines;

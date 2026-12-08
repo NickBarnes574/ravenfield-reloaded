@@ -40,14 +40,26 @@ namespace RavenfieldController
         public int Index, Count;           // position of the map just played in the running order
         public bool Last;                  // nothing follows (the list does not repeat)
         public string NextMap = "", NextLine = "";
-        public bool Auto;                  // MapLists.AutoAdvance
+        public bool Auto;                  // a countdown runs (MapLists.AutoAdvance or the list's own rule)
         public bool Paused;
+        // The list's rules applied to this result (v0.62.6, boards Rules 1-3).
+        public ListStep Step = ListStep.Next;
+        public float Seconds;              // countdown length, 0 = none
+        public int Attempt, MaxAttempts;   // attempts at this map so far (this one included)
+        public bool Exhausted;             // Retry rule, but the attempts are used up: the list moves on
+        public bool Bad;                   // defeat / mission failed
+        public bool EndToMenu;             // after the last map: back to Instant Action
+        public bool RuleCountdownOff;      // the list turned its countdown off
+        public string CurMap = "", CurLine = "";
+        public bool RetryFirst => Step == ListStep.Retry;
     }
 
     // Countdown to the next map (AAR 5/6): starts when the report opens; paused by moving focus off Next map or X,
     // and stays paused until X or an action. With auto-advance off it never runs.
     internal class ListCountdown
     {
+        string lead = "Next map in", idle = "Paused. The next map waits for you.", pausedText = "Paused. The next map waits for you.", suffix = "";
+        public void Words(string lead, string idle, string paused, string suffix) { this.lead = lead; this.idle = idle; pausedText = paused; this.suffix = suffix ?? ""; }
         public float Total { get; private set; }
         public float Left { get; private set; }
         public bool Auto { get; private set; }
@@ -69,7 +81,7 @@ namespace RavenfieldController
         public float Fraction => Total > 0f ? Math.Max(0f, Math.Min(1f, Left / Total)) : 0f;
         public bool ShowBar => Auto;
         public bool ShowPauseMark => !Auto || Paused;
-        public string Text => Auto && !Paused ? "Next map in " + (int)Math.Ceiling(Left) + " s" : "Paused. The next map waits for you.";
+        public string Text => (Auto && !Paused ? lead + " " + (int)Math.Ceiling(Left) + " s" : Auto ? pausedText : idle) + suffix;
     }
 
     internal static class AarListModel
@@ -98,11 +110,43 @@ namespace RavenfieldController
             return l;
         }
 
-        // The report's actions for a list match. Next map is first whatever the result (decision AAR 5).
+        // The list's rules for this result: what comes first, and whether and how long the countdown runs.
+        public static void Apply(ListContext c, ListRules r, AarOutcome o, int attempts, bool globalAuto, float globalSeconds)
+        {
+            r = r ?? new ListRules();
+            c.Bad = AarModel.Bad(o);
+            var step = c.Bad ? r.AfterLoss : r.AfterWin;
+            c.Attempt = attempts; c.MaxAttempts = r.Attempts; c.EndToMenu = r.EndToMenu;
+            c.Exhausted = false;
+            if (step == ListStep.Retry && attempts >= r.Attempts) { step = ListStep.Next; c.Exhausted = true; }
+            c.Step = step;
+            float secs = r.Countdown == ListRules.Global ? (globalAuto ? globalSeconds : 0f) : r.Countdown == ListRules.Off ? 0f : r.Countdown;
+            c.RuleCountdownOff = r.Countdown == ListRules.Off;
+            if (step == ListStep.Wait) secs = 0f;
+            if (c.Last && step != ListStep.Retry) secs = 0f;   // the end of the list waits for you to read it
+            c.Seconds = secs;
+            c.Auto = secs > 0f;
+        }
+
+        // What the countdown says (the card's last line).
+        public static void Words(ListContext c, ListCountdown cd)
+        {
+            string suffix = c.Exhausted ? "  ·  " + c.MaxAttempts + " of " + c.MaxAttempts + " attempts used" : "";
+            string idle = c.Step == ListStep.Wait ? "Waiting for you  ·  list rule: wait after " + (c.Bad ? "a defeat" : "a victory")
+                        : c.RuleCountdownOff ? "Waiting for you  ·  this list has no countdown"
+                        : "Paused. The next map waits for you.";
+            if (c.RetryFirst) cd.Words("Retrying in", idle, "Paused. The retry waits for you.", suffix);
+            else cd.Words("Next map in", idle, "Paused. The next map waits for you.", suffix);
+        }
+
+        public static string CardCaption(ListContext c)
+            => c.RetryFirst ? "Retrying  ·  attempt " + (c.Attempt + 1) + " of " + c.MaxAttempts : "Up next  ·  " + Position(c.Index + 1 < c.Count ? c.Index + 1 : 0, c.Count);
+
+        // The report's actions for a list match. The rule's step is first (Next map unless the list says otherwise).
         public static List<AarAction> Actions(ListContext c)
         {
-            if (c.Last) return new List<AarAction> { AarAction.ListSummary, AarAction.Retry };
-            var l = new List<AarAction> { AarAction.NextMap, AarAction.Retry };
+            if (c.Last) return c.RetryFirst ? new List<AarAction> { AarAction.Retry, AarAction.ListSummary } : new List<AarAction> { AarAction.ListSummary, AarAction.Retry };
+            var l = c.RetryFirst ? new List<AarAction> { AarAction.Retry, AarAction.NextMap } : new List<AarAction> { AarAction.NextMap, AarAction.Retry };
             if (c.Auto) l.Add(AarAction.PauseCountdown);
             l.Add(AarAction.EndList);
             return l;
@@ -131,11 +175,13 @@ namespace RavenfieldController
             int n = c != null ? c.Index + 1 : 1;
             switch (a)
             {
-                case AarAction.Retry: return "Replays map " + n + ". The list stays on map " + n;
+                case AarAction.Retry:
+                    if (c != null && c.RetryFirst) return "Attempt " + (c.Attempt + 1) + " of " + c.MaxAttempts + ". The list stays on map " + n;
+                    return "Replays map " + n + ". The list stays on map " + n;
                 case AarAction.NextMap: return c != null ? Join(c.NextMap, c.NextLine) : "";
                 case AarAction.PauseCountdown: return "";
                 case AarAction.EndList: return "Asks first. Results so far go to the summary";
-                case AarAction.ListSummary: return "See how the whole list went";
+                case AarAction.ListSummary: return c != null && c.EndToMenu ? "Back to Instant Action" : "See how the whole list went";
                 case AarAction.ReplayList: return "From map 1, same list settings";
                 case AarAction.EditList: return "Open it in Map Lists";
                 case AarAction.EndSession: return "Back to Instant Action";

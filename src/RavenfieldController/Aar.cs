@@ -54,7 +54,7 @@ namespace RavenfieldController
             List = null;
             if (ownsList)
             {
-                try { MapLists.RecordResult(AarModel.Outcome(Record), Record.Seconds); List = MapLists.Context(); }
+                try { MapLists.RecordResult(AarModel.Outcome(Record), Record.Seconds); List = MapLists.Context(AarModel.Outcome(Record)); }
                 catch (Exception e) { Plugin.Log.LogWarning("[AAR] map list: " + e); List = new ListContext { Last = true }; }
             }
         }
@@ -139,7 +139,7 @@ namespace RavenfieldController
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) IngameMenuUi.Hide();
                 Kit.CloseAll();
                 try { VictoryUi.instance.victoryContainer.SetActive(false); } catch { }
-                if (List != null) Countdown.Start(MapLists.CountdownSeconds, List.Auto && !List.Last);   // starts when the report opens (AAR 5)
+                if (List != null) { Countdown.Start(List.Seconds, List.Auto); AarListModel.Words(List, Countdown); }   // starts when the report opens (AAR 5); length and target from the list's rules
                 AarScreen.Instance.Open();
                 Plugin.Log.LogInfo("[AAR] report opened after " + (Time.unscaledTime - endedAt).ToString("0.0") + " s");
             }
@@ -164,7 +164,9 @@ namespace RavenfieldController
             switch (act)
             {
                 case AarAction.PauseCountdown: TogglePause(); return;
-                case AarAction.ListSummary: ShowSummary(); return;
+                case AarAction.ListSummary:
+                    if (List != null && List.EndToMenu) { if (Lock.TryFire()) { Plugin.Log.LogInfo("[AAR] list finished, back to Instant Action (list rule)"); AarScreen.Instance.Close(); FreeCursor(false); handling = false; MapLists.EndSession(); } return; }
+                    ShowSummary(); return;
                 case AarAction.ChangeMap:
                     if (Lock.Fired) return;
                     // The game's own map grid, on top of the report; B returns to the report (decision 3).
@@ -259,7 +261,7 @@ namespace RavenfieldController
         internal static void TickCountdown(float dt)
         {
             if (List == null || Lock.Fired) return;
-            if (Countdown.Tick(dt)) Act(AarAction.NextMap);
+            if (Countdown.Tick(dt)) Act(List.RetryFirst ? AarAction.Retry : AarAction.NextMap);
         }
     }
 
@@ -476,7 +478,7 @@ namespace RavenfieldController
         {
             if (group != null) group.alpha = AarModel.Alpha(Time.unscaledTime - shownAt);
             var c = Aar.List;
-            if (summary || c == null || c.Last) return;
+            if (summary || c == null || !c.Auto) return;
             // Moving focus off Next map on purpose (D-pad / stick, arrows, click, wheel; not mouse drift) pauses it.
             var pad = Plugin.Pad;
             bool nav = (pad != null && pad.Connected && (pad.Held(Btn.DUp) || pad.Held(Btn.DDown) || pad.Held(Btn.DLeft) || pad.Held(Btn.DRight) || pad.LeftStick.magnitude > 0.5f))
@@ -484,7 +486,7 @@ namespace RavenfieldController
                 || Input.GetMouseButtonDown(0) || Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f;
             if (nav) navAt = Time.unscaledTime;
             var f = MenuNav.CurrentFocus;
-            var next = actions.Row(acts.IndexOf(AarAction.NextMap));
+            var next = actions.Row(0);   // the rule's first action (Next map, or Retry this map)
             if (f != lastFocus)
             {
                 lastFocus = f;
@@ -498,7 +500,7 @@ namespace RavenfieldController
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
-            if (!summary && Aar.List != null && Aar.List.Auto && !Aar.List.Last && pad.Pressed(Btn.X)) Aar.TogglePause();
+            if (!summary && Aar.List != null && Aar.List.Auto && pad.Pressed(Btn.X)) Aar.TogglePause();
             return false;
         }
 
@@ -531,7 +533,7 @@ namespace RavenfieldController
             Sprite s = null;
             try { var e = GameManager.instance.lastMapEntry; if (e != null) s = e.image != null ? e.image : e.GetOrLoadImage(); } catch { }
             Kit.SetPicture(picture, s);
-            bool next = c != null && !c.Last;
+            bool next = c != null && (!c.Last || c.RetryFirst);
             picture.gameObject.SetActive(!next);
             upNext.SetActive(next);
             if (next) BindUpNext(c);
@@ -596,11 +598,11 @@ namespace RavenfieldController
 
         void BindUpNext(ListContext c)
         {
-            upCaption.text = ("Up next  ·  " + AarListModel.Position(c.Index + 1 < c.Count ? c.Index + 1 : 0, c.Count)).ToUpperInvariant();
-            upMap.text = c.NextMap;
-            upLine.text = c.NextLine;
+            upCaption.text = AarListModel.CardCaption(c).ToUpperInvariant();
+            upMap.text = c.RetryFirst ? c.CurMap : c.NextMap;
+            upLine.text = c.RetryFirst ? c.CurLine + "  ·  list rule: retry after a defeat" : c.NextLine;
             Sprite s = null;
-            try { var id = MapLists.NextMapId(); var m = id != null ? Lookup.Map(id) : null; if (m != null) s = m.image != null ? m.image : m.GetOrLoadImage(); } catch { }
+            try { var id = c.RetryFirst ? MapLists.CurrentMapId() : MapLists.NextMapId(); var m = id != null ? Lookup.Map(id) : null; if (m != null) s = m.image != null ? m.image : m.GetOrLoadImage(); } catch { }
             Kit.SetPicture(upPicture, s);
             UpdateCountdown();
         }
@@ -754,7 +756,7 @@ namespace RavenfieldController
             if (tab == AarTab.Results || summary) p.Add(new KeyValuePair<string, string>("A", "Select"));
             if (!summary && tabs.Count > 0) p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             var c = Aar.List;
-            if (!summary && c != null && c.Auto && !c.Last) p.Add(new KeyValuePair<string, string>("X", c.Paused ? "Resume" : "Pause"));
+            if (!summary && c != null && c.Auto) p.Add(new KeyValuePair<string, string>("X", c.Paused ? "Resume" : "Pause"));
         }
     }
 
