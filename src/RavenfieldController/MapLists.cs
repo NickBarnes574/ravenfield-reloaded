@@ -4,7 +4,7 @@
 // A list owns its defaults (a copy of the MATCH settings when it was made; see MapListModel.cs) and
 // entries that override them.
 // Starting a list launches each map with GameManager.StartLevel; after a match the victory screen
-// shows a countdown to the next map.
+// shows a countdown to the next map; with the After Action Report on (v0.62.3) the report runs that instead.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +34,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            autoAdvance = c.Bind("MapLists", "AutoAdvance", true, "After a map list match ends, start the next map automatically after a countdown. Off waits on the victory screen until you press Enter or hold Y.");
+            autoAdvance = c.Bind("MapLists", "AutoAdvance", true, "After a map list match ends, start the next map automatically after a countdown (on the After Action Report, from when it opens). Off waits until you pick Next map (or press Enter / hold Y when the report is off).");
             countdown = c.Bind("MapLists", "CountdownSeconds", 15, new ConfigDescription("Seconds from the end of a map list match to the next map.", new AcceptableValueRange<int>(5, 60)));
             lastList = c.Bind("Game", "LastMapList", "", "Map list shown first when Map Lists opens.");
         }
@@ -182,12 +182,88 @@ namespace RavenfieldController
 
         public static MapList Create(string name) => MapList.Create(name, CurrentMatch());
 
+        // ---------- the After Action Report's view of the running list (boards AAR 5-7) ----------
+        static MapList source;                  // the list as started (Replay / Edit use it)
+        static List<MapListEntry> ids;          // entry id = position when the list started (before shuffling)
+        internal static ListSession Session;    // results so far, in memory only
+        public static float CountdownSeconds => countdown.Value;
+
+        static void BeginSession(MapList l)
+        {
+            source = l;
+            running = l.Clone();
+            nextRound = null;
+            ids = new List<MapListEntry>(running.Entries);
+            Session = new ListSession { Name = l.Name };
+            foreach (var e in ids)
+                Session.Rows.Add(new ListRow { Map = Lookup.MapName(e.Map), Mode = Lookup.Scripted(e.Map) ? "Scripted" : Effective(running, e).Mode ?? DefaultMode() });
+            if (running.Shuffle) ShuffleRun(-1);
+        }
+
+        static string DefaultMode() { var m = GameManager.GetDefaultGameMode(); return m != null ? m.name : ""; }
+
+        // The match just played (called when the report captures the result).
+        public static void RecordResult(AarOutcome o, float seconds)
+        {
+            if (running == null || Session == null || runIndex < 0 || runIndex >= running.Entries.Count) return;
+            Session.Record(ids.IndexOf(running.Entries[runIndex]), o, seconds);
+        }
+
+        public static List<int> Order()
+        {
+            var l = new List<int>();
+            if (running != null) foreach (var e in running.Entries) l.Add(ids.IndexOf(e));
+            return l;
+        }
+
+        public static ListContext Context()
+        {
+            var c = new ListContext { Auto = autoAdvance.Value };
+            if (running == null) { c.Last = true; return c; }
+            c.Index = runIndex; c.Count = running.Entries.Count; c.Last = IsLast();
+            var n = c.Last ? null : PeekNext();
+            if (n != null)
+            {
+                c.NextMap = Lookup.MapName(n.Map);
+                var eff = Effective(running, n);
+                c.NextLine = Lookup.Scripted(n.Map) ? "Map's own mode" : eff.Mode != null ? eff.Summary(3) : DefaultMode();
+            }
+            return c;
+        }
+
+        public static string NextMapId() { var n = running != null && !IsLast() ? PeekNext() : null; return n != null ? n.Map : null; }
+        public static string ListName => source != null ? source.Name : Session != null ? Session.Name : "";
+
+        public static void NextMap() => Advance();
+
+        // Ends the run but keeps the results for the summary (End map list, or the last map's Finish).
+        public static void Finish() { running = null; nextRound = null; }
+
+        public static void EndSession() { running = null; GameManager.ReturnToMenu(); }
+
+        // From the summary: back to Instant Action with this list open in Map Lists.
+        public static void EditList()
+        {
+            running = null;
+            if (source != null && !string.IsNullOrEmpty(source.Name)) LastList = source.Name;
+            MatchScreen.ReopenTab = MapListsScreen.Instance;
+            GameManager.ReturnToMenu();
+        }
+
+        // From the summary: the same list again from map 1, through the game's restart path (we are in a level).
+        public static void Replay()
+        {
+            if (source == null || FirstPlayable(source, 0) < 0) { EndSession(); return; }
+            BeginSession(source);
+            runIndex = FirstPlayable(running, 0);
+            Plugin.Log.LogInfo("Map list '" + source.Name + "': replaying");
+            Launch(running.Entries[runIndex]);
+        }
+
         public static void Start(MapList l)
         {
             if (FirstPlayable(l, 0) < 0) { Toast.Show("None of these maps are installed"); return; }
-            running = l.Clone();
-            nextRound = null;
-            if (running.Shuffle) ShuffleRun(-1);
+            BeginSession(l);
             int first = FirstPlayable(running, 0);
             runIndex = first;
             startingFromMenu = true;
@@ -266,10 +342,14 @@ namespace RavenfieldController
             if (running == null) return;
             int next = NextIndex(true);
             if (next < 0) { Plugin.Log.LogInfo("Map list finished"); running = null; GameManager.ReturnToMenu(); return; }
-            var e = running.Entries[next];
+            runIndex = next;
+            Launch(running.Entries[next]);
+        }
+
+        static void Launch(MapListEntry e)
+        {
             var map = Lookup.Map(e.Map);
             var p = Effective(running, e).Build(map);
-            runIndex = next;
             Plugin.Log.LogInfo("Map list: next map " + Lookup.MapName(map) + " (" + p.gameMode.name + ")");
             GameManager.instance.lastMapEntry = map;
             GameManager.SetGameModeParameters(p);
@@ -285,6 +365,7 @@ namespace RavenfieldController
             static bool Prefix()
             {
                 if (running == null || GameManager.IsPlayingCampaign()) return true;
+                if (Aar.OwnsList) return false;   // the After Action Report runs the list from here (its own prefix holds this)
                 if (IsLast()) { running = null; return true; }
                 if (!autoAdvance.Value) waiting = true;   // stay on the victory screen; the countdown or the player moves on
                 return false;
@@ -343,7 +424,7 @@ namespace RavenfieldController
         {
             var v = VictoryUi.instance;
             if (v != seenVictory) { seenVictory = v; endedAt = -1f; waiting = false; holdY = holdB = 0f; }
-            bool ended = running != null && ingame && v != null && VictoryUi.GameHasEnded();
+            bool ended = running != null && ingame && v != null && VictoryUi.GameHasEnded() && !Aar.OwnsList;
             if (!ended) { if (nextRoot != null) nextRoot.SetActive(false); return; }
             if (endedAt < 0f) endedAt = Time.unscaledTime;
             EnsureNextUi();

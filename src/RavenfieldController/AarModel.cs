@@ -5,7 +5,7 @@ using System.Collections.Generic;
 namespace RavenfieldController
 {
     internal enum AarOutcome { Victory, Defeat, Draw, MissionComplete, MissionFailed }
-    internal enum AarAction { Retry, ChangeMap, EditSettings, EndGame }
+    internal enum AarAction { Retry, ChangeMap, EditSettings, EndGame, NextMap, PauseCountdown, EndList, ListSummary, ReplayList, EditList, EndSession }
 
     internal class AarObjective
     {
@@ -37,9 +37,10 @@ namespace RavenfieldController
         public const float FadeIn = 0.8f;      // the report fades in over the camera instead of cutting in
         public const float EarliestPress = 1f; // a button opens it sooner, but not from a press that was already in flight
 
-        // Whether the report takes over the end of this match (else the game's own flow runs).
-        public static bool Handles(bool enabled, bool gameOver, bool campaign, bool spectating, bool mapList)
-            => enabled && gameOver && !campaign && !spectating && !mapList;
+        // Whether the report takes over the end of this match (else the game's own flow runs). Map list matches
+        // are handled too since v0.62.3 (boards AAR 5-7).
+        public static bool Handles(bool enabled, bool gameOver, bool campaign, bool spectating)
+            => enabled && gameOver && !campaign && !spectating;
 
         public static float Alpha(float sinceOpen) => sinceOpen <= 0f ? 0f : sinceOpen >= FadeIn ? 1f : sinceOpen / FadeIn;
         public static bool ShouldOpen(float sinceEnd, bool pressed) => sinceEnd >= OpenDelay || (pressed && sinceEnd >= EarliestPress);

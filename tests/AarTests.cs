@@ -28,12 +28,12 @@ static class AarTests
     public static int Run()
     {
         // Who handles the end of the match.
-        Eq(true, AarModel.Handles(true, true, false, false, false), "single match: AAR");
-        Eq(false, AarModel.Handles(true, false, false, false, false), "neverending / script consumed: vanilla");
-        Eq(false, AarModel.Handles(true, true, true, false, false), "campaign: vanilla");
-        Eq(false, AarModel.Handles(true, true, false, true, false), "spectator: vanilla");
-        Eq(false, AarModel.Handles(true, true, false, false, true), "map list: list flow (until v0.60.1)");
-        Eq(false, AarModel.Handles(false, true, false, false, false), "setting off");
+        Eq(true, AarModel.Handles(true, true, false, false), "single match: AAR");
+        Eq(false, AarModel.Handles(true, false, false, false), "neverending / script consumed: vanilla");
+        Eq(false, AarModel.Handles(true, true, true, false), "campaign: vanilla");
+        Eq(false, AarModel.Handles(true, true, false, true), "spectator: vanilla");
+        
+        Eq(false, AarModel.Handles(false, true, false, false), "setting off");
 
         // When it opens.
         Eq(false, AarModel.ShouldOpen(6f, false), "lets the victory camera play");

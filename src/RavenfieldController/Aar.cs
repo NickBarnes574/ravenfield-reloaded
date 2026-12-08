@@ -3,7 +3,8 @@
 // GameManager.OnGameEnded (~18.5 s later) -> menu. We copy the results at EndGame (before anything is
 // destroyed), hold OnGameEnded, and open the report ~6 s after the result. Retry is the game's own
 // RestartLevel (same map entry, GameModeParameters, armies and mutators). Campaign, spectating, neverending
-// battles, script-consumed endings and map lists (until v0.60.1) keep their own flow.
+// battles and script-consumed endings keep their own flow. Map list matches (v0.62.3, boards AAR 5-7) get the
+// report too, with Next map + countdown, the list strip, and a summary at the end of the list.
 using System;
 using System.Collections.Generic;
 using BepInEx.Configuration;
@@ -19,7 +20,7 @@ namespace RavenfieldController
         static ConfigEntry<bool> enabled;
         public static void Bind(ConfigFile c)
         {
-            enabled = c.Bind("Interface", "AfterActionReport", true, "After a match ends, show the After Action Report (results, Play again / Retry, End game) instead of going straight back to the menu. Campaign and map lists keep their own flow.");
+            enabled = c.Bind("Interface", "AfterActionReport", true, "After a match ends, show the After Action Report (results, Play again / Retry, End game) instead of going straight back to the menu. Map lists get Next map with a countdown and a summary at the end. Campaign keeps its own flow.");
         }
         public static bool Enabled => enabled == null || enabled.Value;
 
@@ -32,17 +33,30 @@ namespace RavenfieldController
 
         public static bool Handling => handling;
 
+        // This match belongs to a running map list and the report runs it (MapLists' own bar and hold stay off).
+        static bool ownsList;
+        public static bool OwnsList => ownsList;
+        internal static ListContext List;                 // null for single matches
+        internal static readonly ListCountdown Countdown = new ListCountdown();
+
         // ---------- match end ----------
         internal static void OnEndGame(int winner)
         {
             bool spectating = GameManager.IsSpectating();
-            handling = AarModel.Handles(Enabled, GameManager.gameOver, GameManager.IsPlayingCampaign(), spectating, MapLists.Running);
+            handling = AarModel.Handles(Enabled, GameManager.gameOver, GameManager.IsPlayingCampaign(), spectating);
             Plugin.Log.LogInfo("[AAR] match ended, winner " + winner + (handling ? ": report" : ": game's own flow"));
             if (!handling) return;
             Lock.Reset();
             endedAt = Time.unscaledTime;
             try { Record = Capture(winner); }
             catch (Exception e) { Plugin.Log.LogWarning("[AAR] capture: " + e); handling = false; }
+            ownsList = handling && MapLists.Running;
+            List = null;
+            if (ownsList)
+            {
+                try { MapLists.RecordResult(AarModel.Outcome(Record), Record.Seconds); List = MapLists.Context(); }
+                catch (Exception e) { Plugin.Log.LogWarning("[AAR] map list: " + e); List = new ListContext { Last = true }; }
+            }
         }
 
         static MatchRecord Capture(int winner)
@@ -92,7 +106,7 @@ namespace RavenfieldController
             if (v != seenVictory)
             {
                 // New level (or back in the menu): forget the last match.
-                seenVictory = v; handling = false; endedAt = -1f; startAt = -1f; freed = false;
+                seenVictory = v; handling = false; ownsList = false; List = null; endedAt = -1f; startAt = -1f; freed = false;
                 if (AarScreen.Instance.IsOpen) AarScreen.Instance.Close();
             }
             if (v == null) return;
@@ -108,6 +122,7 @@ namespace RavenfieldController
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) IngameMenuUi.Hide();
                 Kit.CloseAll();
                 try { VictoryUi.instance.victoryContainer.SetActive(false); } catch { }
+                if (List != null) Countdown.Start(MapLists.CountdownSeconds, List.Auto && !List.Last);   // starts when the report opens (AAR 5)
                 AarScreen.Instance.Open();
                 Plugin.Log.LogInfo("[AAR] report opened after " + (Time.unscaledTime - endedAt).ToString("0.0") + " s");
             }
@@ -128,6 +143,21 @@ namespace RavenfieldController
         // ---------- actions (one per match) ----------
         internal static void Act(AarAction act)
         {
+            // Actions that stay on the report: no transition, so no lock.
+            switch (act)
+            {
+                case AarAction.PauseCountdown: TogglePause(); return;
+                case AarAction.ListSummary: ShowSummary(); return;
+                case AarAction.EndList:
+                    if (Lock.Fired) return;
+                    Countdown.Pause();
+                    ActionMenu.Show("End map list?", "Ends this map list. Results so far go to the summary.", new List<KeyValuePair<string, Action>>
+                    {
+                        new KeyValuePair<string, Action>("Cancel", null),
+                        new KeyValuePair<string, Action>("End map list", ShowSummary),
+                    });
+                    return;
+            }
             if (!Lock.TryFire()) return;
             Plugin.Log.LogInfo("[AAR] " + act);
             AarScreen.Instance.Close();
@@ -135,22 +165,65 @@ namespace RavenfieldController
             handling = false;
             switch (act)
             {
-                case AarAction.Retry: GameManager.RestartLevel(); break;
+                case AarAction.Retry: GameManager.RestartLevel(); break;   // a list stays on this map (runIndex kept)
+                case AarAction.NextMap: MapLists.NextMap(); break;
+                case AarAction.ReplayList: MapLists.Replay(); break;
+                case AarAction.EditList: MapLists.EditList(); break;
+                case AarAction.EndSession: MapLists.EndSession(); break;
                 default: GameManager.ReturnToMenu(); break;
             }
+        }
+
+        internal static void TogglePause()
+        {
+            if (List == null || Lock.Fired) return;
+            Countdown.Toggle();
+            List.Paused = Countdown.Paused;
+            AarScreen.Instance.RefreshList();
+        }
+
+        internal static void PauseCountdown()
+        {
+            if (List == null || !Countdown.Running) return;
+            Countdown.Pause();
+            List.Paused = true;
+            AarScreen.Instance.RefreshList();
+        }
+
+        // End of the list (or End map list): the run is over, the results stay for the summary (AAR 7).
+        static void ShowSummary()
+        {
+            if (Lock.Fired) return;
+            Countdown.Pause();
+            MapLists.Finish();
+            AarScreen.Instance.ShowSummary();
+        }
+
+        // Per frame while the report is open: the countdown to the next map.
+        internal static void TickCountdown(float dt)
+        {
+            if (List == null || Lock.Fired) return;
+            if (Countdown.Tick(dt)) Act(AarAction.NextMap);
         }
     }
 
     internal class AarScreen : KitScreen
     {
         public static readonly AarScreen Instance = new AarScreen();
-        RectTransform leftCol, rightCol, resultsBox, tilesRow;
-        Text outcome, line;
+        RectTransform leftCol, rightCol, resultsBox, tilesRow, stripRow, summaryCol, summaryTiles;
+        Text outcome, line, listCaption, listName;
         Image picture;
-        KitList actions;
+        KitList actions, summaryRows;
         readonly List<AarAction> acts = new List<AarAction>();
+        bool summary;
 
-        const float LeftW = 900f, Gap = 60f;   // two columns as boards AAR 1-4 (1280 board x 1.5)
+        // Up next card (AAR 5/6): replaces the picture while another map follows.
+        GameObject upNext;
+        Image upPicture, upBar, upTrack;
+        Text upCaption, upMap, upLine, upCount;
+
+        const float LeftW = 900f, Gap = 60f;   // two columns as boards AAR 1-7 (1280 board x 1.5)
+        const float TopH = 225f;               // picture / up next card height (150 x 1.5)
 
         protected override void Build()
         {
@@ -163,56 +236,214 @@ namespace RavenfieldController
             vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
             outcome = Kit.Txt(Kit.Child("Outcome", leftCol), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft);   // outcome word: Display, the screen's one headline
             line = Kit.Txt(Kit.Child("Line", leftCol), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+            stripRow = (RectTransform)Kit.Child("Strip", leftCol).transform;
+            var sh = stripRow.gameObject.AddComponent<HorizontalLayoutGroup>();
+            sh.spacing = 9; sh.childControlWidth = sh.childControlHeight = true; sh.childForceExpandWidth = true; sh.childForceExpandHeight = false;
+            stripRow.gameObject.AddComponent<LayoutElement>().preferredHeight = 34;
             resultsBox = (RectTransform)Kit.Child("Box", leftCol).transform;
             var rv = resultsBox.gameObject.AddComponent<VerticalLayoutGroup>();
             rv.spacing = Tokens.Metrics.CardGap; rv.childControlWidth = rv.childControlHeight = true; rv.childForceExpandWidth = true; rv.childForceExpandHeight = false;
-            tilesRow = (RectTransform)Kit.Child("Tiles", leftCol).transform;
-            var th = tilesRow.gameObject.AddComponent<HorizontalLayoutGroup>();
-            th.spacing = Tokens.Metrics.CardGap; th.childControlWidth = th.childControlHeight = true; th.childForceExpandWidth = true; th.childForceExpandHeight = false;
+            tilesRow = TileRow(leftCol);
 
             rightCol = (RectTransform)Kit.Child("Next", Body).transform;
             rightCol.anchorMin = new Vector2(0, 0); rightCol.anchorMax = new Vector2(1, 1); rightCol.pivot = new Vector2(0, 1);
             rightCol.offsetMin = new Vector2(LeftW + Gap, 0); rightCol.offsetMax = Vector2.zero;
-            picture = Kit.Picture(rightCol, new Vector2(0, -225), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
+            picture = Kit.Picture(rightCol, new Vector2(0, -TopH), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
+            BuildUpNext();
             var list = Kit.Child("Actions", rightCol);
-            Kit.Fill(list, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -225 - 16));
+            Kit.Fill(list, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -TopH - 16));
             actions = new KitList(list.transform, "Rows", Tokens.Metrics.CardGap, CreateAction, BindAction);
             Kit.Fill(actions.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            // Map list name, top right (AAR 5/6).
+            listCaption = Kit.Label(Header, "MAP LIST", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-900, -30), new Vector2(0, 0));
+            listName = Kit.Label(Header, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-900, -72), new Vector2(0, -36));
+
+            // Summary (AAR 7): tiles, then one row per list entry.
+            summaryCol = (RectTransform)Kit.Child("Summary", Body).transform;
+            summaryCol.anchorMin = new Vector2(0, 0); summaryCol.anchorMax = new Vector2(0, 1); summaryCol.pivot = new Vector2(0, 1);
+            summaryCol.offsetMin = Vector2.zero; summaryCol.offsetMax = new Vector2(LeftW, 0);
+            summaryTiles = TileRow(summaryCol);
+            Kit.Fill(summaryTiles.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -90), Vector2.zero);
+            var rows = Kit.Child("Rows", summaryCol);
+            Kit.Fill(rows, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -90 - 20));
+            summaryRows = new KitList(rows.transform, "Entries", 10, CreateRow, BindRow);
+            Kit.Fill(summaryRows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            summaryCol.gameObject.SetActive(false);
+        }
+
+        static RectTransform TileRow(Transform parent)
+        {
+            var r = (RectTransform)Kit.Child("Tiles", parent).transform;
+            var th = r.gameObject.AddComponent<HorizontalLayoutGroup>();
+            th.spacing = Tokens.Metrics.CardGap; th.childControlWidth = th.childControlHeight = true; th.childForceExpandWidth = true; th.childForceExpandHeight = false;
+            return r;
+        }
+
+        void BuildUpNext()
+        {
+            upNext = Kit.Child("Up Next", rightCol);
+            Kit.Fill(upNext, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -TopH), Vector2.zero);
+            Kit.Img(upNext, Theme.Surface, true);
+            upPicture = Kit.Picture(upNext.transform, new Vector2(18, 18), new Vector2(18 + 300, -18), new Vector2(0, 0), new Vector2(0, 1));
+            const float x = 18 + 300 + 24;
+            upCaption = Kit.Label(upNext.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(x, -50), new Vector2(-18, -18));
+            upMap = Kit.Label(upNext.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(x, -100), new Vector2(-18, -52));
+            upLine = Kit.Label(upNext.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(x, -136), new Vector2(-18, -104));
+            upCount = Kit.Label(upNext.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(x, 34), new Vector2(-18, 70));
+            var track = Kit.Child("Track", upNext.transform);
+            Kit.Fill(track, new Vector2(0, 0), new Vector2(1, 0), new Vector2(x, 20), new Vector2(-18, 27));
+            upTrack = Kit.Img(track, Theme.Interactive, true);
+            var bar = Kit.Child("Bar", track.transform);
+            Kit.Fill(bar, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            upBar = Kit.Img(bar, Theme.TextPrimary, false);   // white fill as board AAR 5 (Accent is kept for focus)
+            upNext.SetActive(false);
         }
 
         CanvasGroup group;
-        float shownAt;
+        float shownAt, navAt = -1f;
+        GameObject lastFocus;
 
         public override void Tick()
         {
             if (group != null) group.alpha = AarModel.Alpha(Time.unscaledTime - shownAt);
+            var c = Aar.List;
+            if (summary || c == null || c.Last) return;
+            // Moving focus off Next map on purpose (D-pad / stick, arrows, click, wheel; not mouse drift) pauses it.
+            var pad = Plugin.Pad;
+            bool nav = (pad != null && pad.Connected && (pad.Held(Btn.DUp) || pad.Held(Btn.DDown) || pad.Held(Btn.DLeft) || pad.Held(Btn.DRight) || pad.LeftStick.magnitude > 0.5f))
+                || Input.GetKey(KeyCode.UpArrow) || Input.GetKey(KeyCode.DownArrow) || Input.GetKey(KeyCode.Tab)
+                || Input.GetMouseButtonDown(0) || Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f;
+            if (nav) navAt = Time.unscaledTime;
+            var f = MenuNav.CurrentFocus;
+            var next = actions.Row(acts.IndexOf(AarAction.NextMap));
+            if (f != lastFocus)
+            {
+                lastFocus = f;
+                if (f != null && next != null && f != next && Time.unscaledTime - navAt < 0.3f) Aar.PauseCountdown();
+            }
+            Aar.TickCountdown(Time.unscaledDeltaTime);
+            UpdateCountdown();
         }
 
         public override bool OnBack() => true;   // B never closes the report (decision 4): leaving is an explicit action
 
+        public override bool OnInput(Gamepad pad, GameObject focus)
+        {
+            if (!summary && Aar.List != null && Aar.List.Auto && !Aar.List.Last && pad.Pressed(Btn.X)) Aar.TogglePause();
+            return false;
+        }
+
         public override void OnShown()
         {
-            var r = Aar.Record ?? new MatchRecord();
             if (group == null) group = Root.GetComponent<CanvasGroup>() ?? Root.AddComponent<CanvasGroup>();
             shownAt = Time.unscaledTime; group.alpha = 0f;
             Kit.Clear(TabRow);
+            summary = false;
+            ShowReport();
+        }
+
+        void ShowReport()
+        {
+            var r = Aar.Record ?? new MatchRecord();
+            var c = Aar.List;
+            TitleText.text = "AFTER ACTION REPORT";
             SubText.text = AarModel.Header(r);
+            leftCol.gameObject.SetActive(true); summaryCol.gameObject.SetActive(false);
+            listCaption.gameObject.SetActive(c != null); listName.gameObject.SetActive(c != null);
+            if (c != null) listName.text = MapLists.ListName + "  ·  " + AarListModel.Position(c.Index, c.Count);
             var o = AarModel.Outcome(r);
             outcome.text = AarModel.Word(o);
             outcome.color = AarModel.Good(o) ? Theme.Success : AarModel.Bad(o) ? Theme.Danger : Theme.TextPrimary;
             line.text = AarModel.Line(r);
+            BuildStrip(c);
             Kit.Clear(resultsBox);
             if (r.SpecOps) BuildObjectives(r); else if (r.HasScore) BuildScore(r);
             resultsBox.gameObject.SetActive(resultsBox.childCount > 0);
-            Kit.Clear(tilesRow);
-            foreach (var t in AarModel.Tiles(r)) Tile(t.Key, t.Value);
-            tilesRow.gameObject.SetActive(tilesRow.childCount > 0);
+            Tiles(tilesRow, AarModel.Tiles(r));
             Sprite s = null;
             try { var e = GameManager.instance.lastMapEntry; if (e != null) s = e.image != null ? e.image : e.GetOrLoadImage(); } catch { }
             Kit.SetPicture(picture, s);
-            acts.Clear(); acts.AddRange(AarModel.Actions(r, false, false));   // Change map / Edit settings arrive in v0.60.2
+            bool next = c != null && !c.Last;
+            picture.gameObject.SetActive(!next);
+            upNext.SetActive(next);
+            if (next) BindUpNext(c);
+            acts.Clear();
+            acts.AddRange(c != null ? AarListModel.Actions(c) : AarModel.Actions(r, false, false));   // Change map / Edit settings: later phase
             actions.SetCount(acts.Count);
             actions.Focus(0);
+            lastFocus = null; navAt = -1f;
+            UpdatePrompts();
+        }
+
+        // Summary of the whole list (AAR 7). Kept in memory only.
+        internal void ShowSummary()
+        {
+            var ses = MapLists.Session ?? new ListSession();
+            summary = true;
+            TitleText.text = AarListModel.Heading(ses);
+            SubText.text = ses.Name;
+            listCaption.gameObject.SetActive(false); listName.gameObject.SetActive(false);
+            leftCol.gameObject.SetActive(false); summaryCol.gameObject.SetActive(true);
+            Tiles(summaryTiles, AarListModel.Tiles(ses));
+            summaryRows.SetCount(ses.Rows.Count);
+            picture.gameObject.SetActive(false); upNext.SetActive(false);
+            acts.Clear(); acts.AddRange(AarListModel.SummaryActions());
+            actions.SetCount(acts.Count);
+            actions.Focus(0);
+            UpdatePrompts();
+        }
+
+        internal void RefreshList()
+        {
+            if (!IsOpen || summary) return;
+            actions.Refresh();
+            UpdateCountdown();
+            UpdatePrompts();
+        }
+
+        void BuildStrip(ListContext c)
+        {
+            Kit.Clear(stripRow);
+            stripRow.gameObject.SetActive(c != null && MapLists.Session != null);
+            if (c == null || MapLists.Session == null) return;
+            var res = AarListModel.Strip(MapLists.Session, MapLists.Order());
+            for (int i = 0; i < res.Count; i++)
+            {
+                var seg = Kit.Child("Entry " + (i + 1), stripRow);
+                seg.AddComponent<LayoutElement>().preferredHeight = 34;
+                var bar = Kit.Child("Bar", seg.transform);
+                Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -6), Vector2.zero);
+                Kit.Img(bar, ResultColor(res[i], Theme.Thumbnail), true);
+                bool cur = i == c.Index;
+                Kit.Label(seg.transform, (i + 1).ToString(), TS.SmallStatus, cur ? FontStyle.Bold : FontStyle.Normal, cur ? Theme.TextPrimary : Theme.TextSecondary,
+                    TextAnchor.UpperCenter, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -10));
+            }
+        }
+
+        static Color ResultColor(EntryResult r, Color none)
+            => r == EntryResult.Win ? Theme.Success : r == EntryResult.Loss ? Theme.Danger : r == EntryResult.Draw ? Theme.TextSecondary : none;
+
+        void BindUpNext(ListContext c)
+        {
+            upCaption.text = ("Up next  ·  " + AarListModel.Position(c.Index + 1 < c.Count ? c.Index + 1 : 0, c.Count)).ToUpperInvariant();
+            upMap.text = c.NextMap;
+            upLine.text = c.NextLine;
+            Sprite s = null;
+            try { var id = MapLists.NextMapId(); var m = id != null ? Lookup.Map(id) : null; if (m != null) s = m.image != null ? m.image : m.GetOrLoadImage(); } catch { }
+            Kit.SetPicture(upPicture, s);
+            UpdateCountdown();
+        }
+
+        void UpdateCountdown()
+        {
+            if (upNext == null || !upNext.activeSelf) return;
+            var cd = Aar.Countdown;
+            upCount.text = cd.ShowPauseMark ? "II   " + cd.Text : cd.Text;
+            upCount.color = cd.ShowPauseMark ? Theme.TextSecondary : Theme.TextPrimary;
+            upTrack.gameObject.SetActive(cd.ShowBar);
+            upBar.rectTransform.anchorMax = new Vector2(cd.Fraction, 1);
+            upBar.color = cd.Paused ? Theme.TextDisabled : Theme.TextPrimary;
         }
 
         void BuildScore(MatchRecord r)
@@ -270,13 +501,50 @@ namespace RavenfieldController
             }
         }
 
-        void Tile(string value, string label)
+        static void Tiles(RectTransform row, List<KeyValuePair<string, string>> tiles)
         {
-            var t = Kit.Child("Tile", tilesRow);
+            Kit.Clear(row);
+            foreach (var t in tiles) Tile(row, t.Key, t.Value);
+            row.gameObject.SetActive(row.childCount > 0);
+        }
+
+        static void Tile(RectTransform row, string value, string label)
+        {
+            var t = Kit.Child("Tile", row);
             Kit.Img(t, Theme.Surface, true);
             t.AddComponent<LayoutElement>().preferredHeight = 90;
             Kit.Label(t.transform, value, TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(18, 0), new Vector2(-12, -8));
             Kit.Label(t.transform, label, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(18, 4), new Vector2(-12, -2));
+        }
+
+        // Summary rows: not interactive (number, map, mode, attempts, final result).
+        GameObject CreateRow(RectTransform parent)
+        {
+            var go = Kit.Child("RF Entry", parent);
+            go.AddComponent<LayoutElement>().preferredHeight = 70;
+            Kit.Img(go, Theme.Interactive, true);
+            Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), new Vector2(18, 0), new Vector2(54, 0)).name = "Number";
+            Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(60, 0), new Vector2(-300, -6)).name = "Map";
+            Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(60, 4), new Vector2(-300, -2)).name = "Mode";
+            Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-300, 0), new Vector2(-150, 0)).name = "Attempts";
+            Kit.Label(go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-150, 0), new Vector2(-18, 0)).name = "Result";
+            return go;
+        }
+
+        void BindRow(GameObject go, int i)
+        {
+            var ses = MapLists.Session;
+            var order = MapLists.Order();
+            int id = i < order.Count ? order[i] : i;   // running order (shuffled lists show the order played)
+            if (ses == null || id < 0 || id >= ses.Rows.Count) return;
+            var row = ses.Rows[id];
+            go.transform.Find("Number").GetComponent<Text>().text = (i + 1).ToString();
+            go.transform.Find("Map").GetComponent<Text>().text = row.Map;
+            go.transform.Find("Mode").GetComponent<Text>().text = row.Mode;
+            go.transform.Find("Attempts").GetComponent<Text>().text = AarListModel.Attempts(row.Attempts);
+            var res = go.transform.Find("Result").GetComponent<Text>();
+            res.text = AarListModel.Word(row.Result);
+            res.color = ResultColor(row.Result, Theme.TextSecondary);
         }
 
         GameObject CreateAction(RectTransform parent)
@@ -298,14 +566,24 @@ namespace RavenfieldController
         {
             var r = Aar.Record ?? new MatchRecord();
             var a = acts[i];
-            go.transform.Find("Icon/Glyph").GetComponent<Text>().text = AarModel.Icon(a);
-            go.transform.Find("Label").GetComponent<Text>().text = AarModel.Label(a, r);
-            go.transform.Find("Detail").GetComponent<Text>().text = AarModel.Detail(a, r);
+            var c = Aar.List;
+            var label = go.transform.Find("Label").GetComponent<Text>();
+            var detail = go.transform.Find("Detail").GetComponent<Text>();
+            go.transform.Find("Icon/Glyph").GetComponent<Text>().text = c != null || summary ? AarListModel.Icon(a, c) : AarModel.Icon(a);
+            label.text = c != null || summary ? AarListModel.Label(a, r, c) : AarModel.Label(a, r);
+            detail.text = c != null || summary ? AarListModel.Detail(a, r, c) : AarModel.Detail(a, r);
+            // A label without a detail line sits in the middle of the card (Pause countdown).
+            var lrt = label.rectTransform;
+            bool solo = detail.text.Length == 0;
+            lrt.anchorMin = new Vector2(0, solo ? 0 : 0.45f); lrt.offsetMin = new Vector2(80, 0); lrt.offsetMax = new Vector2(-16, solo ? 0 : -6);
+            label.alignment = solo ? TextAnchor.MiddleLeft : TextAnchor.LowerLeft;
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             p.Add(new KeyValuePair<string, string>("A", "Select"));
+            var c = Aar.List;
+            if (!summary && c != null && c.Auto && !c.Last) p.Add(new KeyValuePair<string, string>("X", c.Paused ? "Resume" : "Pause"));
         }
     }
 
