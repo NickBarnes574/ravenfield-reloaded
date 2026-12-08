@@ -29,6 +29,11 @@ namespace RavenfieldController
         SettingsPanel idRows;
         RectTransform skinGrid; ScrollRect skinScroll;
         readonly Dictionary<GameObject, ActorSkin> skinCards = new Dictionary<GameObject, ActorSkin>();
+        Text skinSearchLabel, skinCount;
+        RectTransform skinChipRow;
+        string skinSearch = "";
+        int skinChip;
+        bool skinRefocus;
         readonly List<ActorSkin> skinOrder = new List<ActorSkin>();
 
         // ---------- weapons ----------
@@ -96,10 +101,19 @@ namespace RavenfieldController
 
             var right = Kit.Child("Skins", p);
             Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(740, 0), Vector2.zero);
-            Kit.Label(right.transform, "SKIN", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            // v0.63.2 (board Find 3): X search and LT / RT source chips above the skins.
+            var bar = Kit.Child("Toolbar", right.transform);
+            Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48), Vector2.zero);
+            var bhl = bar.AddComponent<HorizontalLayoutGroup>(); bhl.spacing = Tokens.Space.M; bhl.childControlWidth = true; bhl.childControlHeight = true; bhl.childForceExpandWidth = false; bhl.childForceExpandHeight = true; bhl.childAlignment = TextAnchor.MiddleLeft;
+            skinSearchLabel = MapGrid.ToolControl((RectTransform)bar.transform, "RF Skin Search", "X", 320, OpenSkinSearch);
+            var ch = Kit.Child("Chips", bar.transform);
+            var chl = ch.AddComponent<HorizontalLayoutGroup>(); chl.spacing = 4; chl.childControlWidth = true; chl.childControlHeight = true; chl.childForceExpandWidth = false; chl.childForceExpandHeight = true; chl.childAlignment = TextAnchor.MiddleLeft;
+            skinChipRow = (RectTransform)ch.transform;
+            skinCount = Kit.Label(right.transform, "SKIN", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -88), new Vector2(0, -56));
+            skinCount.supportRichText = true;
             skinGrid = Kit.VScroll(right.transform, "Grid", out skinScroll);
-            Kit.Fill(skinScroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
-            Kit.Grid(skinGrid, new Vector2(262, 220), 14);
+            Kit.Fill(skinScroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -96));
+            Kit.Grid(skinGrid, new Vector2(262, 236), 14);
         }
 
         void BuildWeapons(Transform p)
@@ -147,7 +161,7 @@ namespace RavenfieldController
         public static void Show(int team, Action closed)
         {
             var e = Instance;
-            e.team = Mathf.Clamp(team, 0, 1); e.onClosed = closed; e.tab = 0;
+            e.team = Mathf.Clamp(team, 0, 1); e.onClosed = closed; e.tab = 0; e.skinSearch = "";   // search starts empty; the source chip is kept
             e.Open();
             e.ShowTab(0);
         }
@@ -226,25 +240,53 @@ namespace RavenfieldController
             Kit.Clear(skinGrid); skinCards.Clear(); skinOrder.Clear(); skinQueue.Clear();
             skinOrder.Add(null);
             try { if (ModManager.instance != null && ModManager.instance.actorSkins != null) skinOrder.AddRange(ModManager.instance.actorSkins.Where(s => s != null)); } catch { }
-            var known = Resources.FindObjectsOfTypeAll<SkinEntryObject>();
-            foreach (var s in skinOrder)
+            // Search / source (v0.63.2): rows for the pure rules, then the matching skins in the game's order.
+            var facts = new Dictionary<SkinRow, ActorSkin>();
+            for (int i = 0; i < skinOrder.Count; i++)
             {
+                var sk = skinOrder[i];
+                bool official = sk == null || sk.sourceMod == null || sk.sourceMod.isOfficialContent;
+                facts[new SkinRow { Name = sk == null ? "Default" : (sk.name ?? ""), Official = official, Mod = official || sk.sourceMod == null ? "" : (sk.sourceMod.title ?? ""), Order = i }] = sk;
+            }
+            var shownRows = SkinFind.Apply(facts.Keys, skinSearch, skinChip);
+            var known = Resources.FindObjectsOfTypeAll<SkinEntryObject>();
+            foreach (var row in shownRows)
+            {
+                var s = facts[row];
                 var skin = s;
                 var go = Kit.Child("RF Skin", skinGrid);
                 Kit.MakeCard(go, Theme.Interactive).onClick.AddListener(() => PickSkin(skin));
                 var pic = Kit.Child("Pic", go.transform);
-                Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(6, 50), new Vector2(-6, -6));
+                Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(6, 66), new Vector2(-6, -6));
                 var raw = pic.AddComponent<RawImage>(); raw.raycastTarget = false;
+                var wait = Kit.Label(pic.transform, "Rendering preview", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                wait.name = "Wait";
                 Texture2D tex = null;
                 foreach (var k in known) { try { if (k != null && k.CastedEntry != null && k.CastedEntry.skin == s && k.CastedEntry.texture != null) { tex = k.CastedEntry.texture; break; } } catch { } }
                 if (tex == null) skinThumbs.TryGetValue(s ?? NullSkin, out tex);
-                if (tex != null) raw.texture = tex; else { raw.color = Theme.Thumbnail; skinQueue.Enqueue(new KeyValuePair<RawImage, ActorSkin>(raw, s)); }
-                var t = Kit.Label(go.transform, s == null ? "DEFAULT" : s.name.ToUpperInvariant(), TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 48));
+                if (tex != null) { raw.texture = tex; wait.gameObject.SetActive(false); } else { raw.color = Theme.Thumbnail; skinQueue.Enqueue(new KeyValuePair<RawImage, ActorSkin>(raw, s)); }
+                var t = Kit.Label(go.transform, s == null ? "DEFAULT" : s.name.ToUpperInvariant(), TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 30), new Vector2(-14, 64));
                 t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Body;
+                Kit.Label(go.transform, SkinFind.Line(row), TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 32));
                 skinCards[go] = s;
             }
+            // Toolbar, chips, count line.
+            skinSearchLabel.text = skinSearch.Length == 0 ? MapGrid.Dim("Search skins") : "Search: " + skinSearch;
+            Kit.Clear(skinChipRow);
+            Kit.Glyph(skinChipRow, "LT");
+            for (int i = 0; i < SkinFind.Chips.Length; i++) { int idx = i; Kit.Tab(skinChipRow, SkinFind.Chips[i], i == skinChip, () => { skinChip = idx; BuildSkins(); }); }
+            Kit.Glyph(skinChipRow, "RT");
+            skinCount.text = SkinFind.CountLine(shownRows.Count, skinOrder.Count, skinSearch, skinChip) + (shownRows.Count == 0 ? "  ·  no skins match: X search, LT / RT source" : "");
             RefreshSkins();
+            if (Kit.Top != this) skinRefocus = true;
         }
+
+        // Rendering stopped: the cards still waiting say so instead of "Rendering preview" forever.
+        static void NoPreview(RawImage raw) { if (raw == null) return; var w = raw.transform.Find("Wait"); if (w != null) w.GetComponent<Text>().text = "No preview"; }
+        void NoPreviewAll() { while (skinQueue.Count > 0) NoPreview(skinQueue.Dequeue().Key); }
+
+        void OpenSkinSearch() { RenameBox.Show("Search skins", skinSearch, v => { skinSearch = (v ?? "").Trim(); BuildSkins(); }, 30, v => { skinSearch = v ?? ""; BuildSkins(); }); }
+        void CycleSkinChip(int dir) { skinChip = (skinChip + dir + SkinFind.Chips.Length) % SkinFind.Chips.Length; BuildSkins(); var f = skinCards.Keys.FirstOrDefault(); if (f != null) MenuNav.RequestFocus(f); }
 
         // Skin thumbnails, rendered the way the game's skin picker does it: an inactive copy of its entry
         // prefab supplies the posed soldiers, which get the skin and go in front of the preview camera.
@@ -581,6 +623,14 @@ namespace RavenfieldController
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
             if (pad.Pressed(Btn.Y)) { SwitchTeam(); return false; }
+            if (tab == 0)
+            {
+                bool lt = pad.LTHeld, rt = pad.RTHeld;
+                if (lt && !ltWas) CycleSkinChip(-1);
+                if (rt && !rtWas) CycleSkinChip(1);
+                ltWas = lt; rtWas = rt;
+                if (pad.Pressed(Btn.X)) { OpenSkinSearch(); return true; }
+            }
             if (tab == 1)
             {
                 bool lt = pad.LTHeld, rt = pad.RTHeld;
@@ -608,6 +658,9 @@ namespace RavenfieldController
                 if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.Q)) weaponView.CycleTab(-1);
                 else if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.E)) weaponView.CycleTab(1);
             }
+            if (tab == 0 && skinRefocus && Kit.Top == this) { skinRefocus = false; var sf = skinCards.Keys.FirstOrDefault(); if (sf != null) MenuNav.RequestFocus(sf); }
+            if (tab == 0 && Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.Q)) CycleSkinChip(-1);
+            else if (tab == 0 && Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.E)) CycleSkinChip(1);
             if (tab == 0 && skinQueue.Count > 0)
             {
                 var kv = skinQueue.Dequeue();
@@ -615,10 +668,10 @@ namespace RavenfieldController
                 {
                     var key = kv.Value ?? NullSkin;
                     if (!skinThumbs.TryGetValue(key, out var tex) || tex == null) { tex = RenderSkin(kv.Value); if (tex != null) skinThumbs[key] = tex; }
-                    if (tex != null && kv.Key != null) { kv.Key.texture = tex; kv.Key.color = Theme.TextPrimary; }
-                    if (tex == null) skinQueue.Clear();
+                    if (tex != null && kv.Key != null) { kv.Key.texture = tex; kv.Key.color = Theme.TextPrimary; var w = kv.Key.transform.Find("Wait"); if (w != null) w.gameObject.SetActive(false); }
+                    if (tex == null) { NoPreview(kv.Key); NoPreviewAll(); }
                 }
-                catch (Exception ex) { Plugin.Log.LogWarning("Skin preview: " + ex.Message); skinQueue.Clear(); }
+                catch (Exception ex) { Plugin.Log.LogWarning("Skin preview: " + ex.Message); NoPreview(kv.Key); NoPreviewAll(); }
             }
             if (tab == 2)
             {
@@ -658,6 +711,8 @@ namespace RavenfieldController
                 var def = idRows.DefOf(focus);
                 if (def != null && def.Change != null) SettingsPanel.AddPrompt(p, def);
                 else p.Add(new KeyValuePair<string, string>("A", focus != null && skinCards.ContainsKey(focus) ? "Use skin" : "Select"));
+                p.Add(new KeyValuePair<string, string>("X", "Search"));
+                p.Add(new KeyValuePair<string, string>("LT RT", "Source"));
             }
             else if (tab == 1)
             {

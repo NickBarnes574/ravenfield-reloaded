@@ -30,6 +30,21 @@ static class UiRulesTests
         Eq("↑+↓", string.Join("+", UiRules.KeyboardLabels("DUp DDown")), "D-pad on keyboard");
         Eq(true, UiRules.KeyboardLabels("Guide") == null, "unknown key has no keyboard label");
 
+        // v0.63.3 (Nick: left/right changed MATCH values without A): no screen's OnDirection may change a value
+        // itself; value rows go through SettingsPanel.Direction, which leaves the pad to MenuNav's edit mode.
+        foreach (var file in System.IO.Directory.GetFiles(src, "*.cs"))
+        {
+            var text = System.IO.File.ReadAllText(file);
+            int at = 0;
+            while ((at = text.IndexOf("override bool OnDirection(", at)) >= 0)
+            {
+                int end = text.IndexOf("\n        }", at); int line = text.IndexOf('\n', at);
+                string body = text.Contains("=>") && text.IndexOf("=>", at) < line ? text.Substring(at, line - at) : text.Substring(at, Math.Max(0, (end < 0 ? text.Length : end) - at));
+                Eq(false, body.Contains(".Change("), "OnDirection changes no value directly: " + System.IO.Path.GetFileName(file));
+                at += 10;
+            }
+        }
+
         // Every prompt any screen shows uses known keys (so it has a keyboard equivalent).
         var prompt = new Regex("KeyValuePair<string, string>\\(\"([^\"]+)\"");
         int prompts = 0;
