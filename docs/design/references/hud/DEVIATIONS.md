@@ -20,7 +20,11 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Interaction prompt = the game's own action prompts restyled, plus Use context prompts the game lacks (Drive / Gunner seat / Passenger seat · vehicle, Climb / Get off ladder) | Intentional | Nick 2026-12-08 asked for enter-vehicle prompts (v0.54.9); same rules as the game's Use (seat under the 3 m use ray, TryGetOnLadder). |
 | Two-bind prompts on keyboard show the first key only | Outstanding | The label names both actions. |
 | Hitmarker = the game's own (timing, sound, Options toggle) with four TextPrimary ticks | Intentional | Keeps the game's behavior; kill vs hit distinction not available. |
-| Spec Ops objectives list is the game's own (shown with the map) | Outstanding | Restyle with the objectives bar. |
+| Spec Ops objectives list is the game's own while the map is open | Outstanding | v0.55.5 panel replaces it elsewhere; map list in v0.58. |
+| Spec Ops icons are drawn diamonds (no type icons, check/cross) | Technically necessary | Placeholder until Nick's icon art; ObjType is already inferred for the type icons. |
+| Tracked objective is chosen on a pause-menu OBJECTIVES page (A tracks); holding View only looks | Intentional | Nick 2026-12-08: holding View and using the D-pad with the same hand was cumbersome. Tracked row uses the HUD's orange diamond + TRACKED, not the green selection mark. |
+| Spec Ops panel header "MISSION OBJECTIVES" without the map name | Outstanding | Map name not read yet. |
+| No objective sounds | Outstanding | Waiting for sounds (optional, plan doc). |
 | Kill feed, damage direction, vignette | Outstanding | Stock, per the wireframe notes (backlog H06). |
 | Vehicles | Outstanding | Stock HUD while seated until v0.56. |
 | No in-game reference screenshot yet | Outstanding | Capture after Nick's check. |

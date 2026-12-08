@@ -92,6 +92,7 @@ namespace RavenfieldController
                 case "Reticles": return k.EndsWith("Reticle") ? "Reticle style" : "Appearance";
                 case "Hud":
                     if (k == "ReloadedHud") return "HUD";
+                    if (k.StartsWith("Mission")) return "Spec Ops objectives";
                     if (k == "HudPreset" || k == "HudScale" || k == "HudOpacity" || k == "SafeArea") return "HUD layout";
                     return "HUD elements";
             }

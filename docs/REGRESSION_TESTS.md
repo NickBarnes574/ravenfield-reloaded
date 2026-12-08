@@ -290,3 +290,31 @@ New releases add their own section here.
 - [ ] Settings > HUD & RETICLES on a HUD row: the preview box shows a miniature 16:9 screen with every shown element in place; the focused row's element has the Accent outline; changing Show/opacity/size/HUD scale/opacity updates it live; Safe area shows a dashed box (Accent while focused). Reticle rows still show the animated reticles.
 - [ ] Hidden element being edited: dashed Accent outline where it would be. HUD off: "Reloaded HUD off".
 - [ ] Interface > Menu Scale 85 / 100 / 115: all Reloaded screens (frontend, Settings, pickers, pause screens) resize live; nothing clipped at 115% on 16:9 and 16:10; game screens unchanged.
+
+## v0.55.5 Spec Ops mission panel
+
+- [ ] Spec Ops start: no notifications for the opening objectives; the nearest objective with a location is TRACKED (orange filled diamond, Accent word); others Pending (white outline diamond) with distance.
+- [ ] Standard preset (Dynamic): the full list top left for 5 s after any change, then one line (tracked name, "450 m · 1 of 4 complete"); same width both ways, nothing resizes as distances change.
+- [ ] Pad: tap View = map toggles open/closed; hold View = full list with the hint "Track another in the pause menu · OBJECTIVES"; D-pad keeps its normal actions; release View: no map.
+- [ ] Keyboard: hold Tab = full list (the game's own list stays hidden). M still opens the map.
+- [ ] Map open: our panel steps aside and the game's list with lines to the map shows (as in v0.54.1).
+- [ ] Complete an objective: top-center "OBJECTIVE COMPLETE" (green) + name + "Next: …" when auto-track picked the next one; new/failed objectives get NEW OBJECTIVE / OBJECTIVE FAILED (red); several at once queue 4 s each.
+- [ ] Mission end: MISSION COMPLETE / MISSION FAILED note (if the HUD is still up).
+- [ ] Settings > HUD & RETICLES > Spec Ops objectives: Immersive = nothing until View/Tab held, no notifications, no auto-track; Assisted = list always; editing a row flips the preset to Custom. Preview box shows where the panel sits.
+- [ ] HUD element "Objectives and score" off: panel and notes hidden, holding View/Tab still shows the list; its opacity/size apply to the panel.
+- [ ] Other modes (Battle, Point Match, Skirmish): View behaves as before (MapButton hold/toggle), no panel.
+- [ ] Restart the mission: the panel resets (no stale objectives, no notes for the new opening list).
+
+## v0.55.6 Objectives in the pause menu
+
+- [ ] Spec Ops pause menu: OBJECTIVES (flag icon) under SETTINGS; not shown in other modes.
+- [ ] OBJECTIVES page: every objective with diamond, distance, state word; focus starts on the tracked one; A on a pending objective tracks it (orange diamond + TRACKED), A on a complete one shows a toast; B returns to the pause menu (doesn't resume). Mouse click tracks too.
+- [ ] After resuming, the HUD panel shows the new tracked objective.
+- [ ] Pause THIS MATCH in Battle: a long Score value wraps under itself and Flags/Time stay on their own lines.
+
+## v0.55.8 Tracked objective world marker
+
+- [ ] Tracked objective with a location: orange diamond on it in the world with the distance under it ("470 m"), on foot and in vehicles; follows smoothly while turning.
+- [ ] Off screen (sides, above, below, behind): orange chevron at the screen edge pointing toward it, distance just inside; turning around moves it the right way; straight behind points down.
+- [ ] Hidden while the map is open, while dead, with Immersive preset or Settings > Spec Ops objectives > Mission Marker off (preset turns Custom); Safe area 5%: chevron stays inside.
+- [ ] Changing the tracked objective in the pause menu moves the marker.

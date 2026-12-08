@@ -15,6 +15,7 @@ namespace RavenfieldController
         // One SETTINGS entry in the pause menu: the game's OPTIONS button is hidden (its screen stays
         // reachable from Settings for key bindings and resolution) and a copy opens the Settings screen.
         static Button vanillaOptions;
+        static GameObject objectivesButton;
         public static void EnsurePauseButton(System.Action open)
         {
             if (IngameMenuUi.instance == null || IngameMenuUi.instance.pauseMenuContainer == null) return;
@@ -38,8 +39,20 @@ namespace RavenfieldController
                 btn.onClick = new Button.ButtonClickedEvent(); // drop the Options listeners
                 btn.onClick.AddListener(() => open());
                 injected = copy;
+
+                // OBJECTIVES (v0.55.6), straight after Settings; only shown in a Spec Ops mission.
+                var obj = Object.Instantiate(options.gameObject, options.transform.parent);
+                obj.name = "Objectives Button";
+                obj.transform.SetSiblingIndex(copy.transform.GetSiblingIndex() + 1);
+                SetLabel(obj, "OBJECTIVES");
+                var ob = obj.GetComponent<Button>();
+                ob.onClick = new Button.ButtonClickedEvent();
+                ob.onClick.AddListener(() => ObjectivesScreen.Show());
+                objectivesButton = obj;
             }
             if (vanillaOptions != null && vanillaOptions.gameObject.activeSelf) vanillaOptions.gameObject.SetActive(false);
+            bool spec = Objectives.Active;
+            if (objectivesButton != null && objectivesButton.activeSelf != spec) objectivesButton.SetActive(spec);
         }
 
         static string Label(GameObject go)

@@ -1,6 +1,6 @@
 # Master improvement backlog
 
-The backlog holds 107 items: 12 Complete, 36 Partial, 56 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
+The backlog holds 107 items: 12 Complete, 38 Partial, 54 Not started, 1 Infeasible, 1 Rejected and 1 Superseded. An item leaves the active list only when it is Complete, Rejected or Superseded, and the reason stays in its row. Items with no release yet say "Backlog" and are reviewed at every milestone. Sources: **Review** = Nick's v0.35 review and its section 7, **Overview** = the open items and debt in the v0.35 overview, **Proposal** = Nick's modernization proposal (docs/reviews), **Plan** = raised while writing this roadmap.
 
 Target versions follow the design-system renumbering of 7 Dec 2026 (see [roadmaps/03a_DESIGN_SYSTEM.md](roadmaps/03a_DESIGN_SYSTEM.md)).
 
@@ -75,10 +75,10 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | T05 | Squad management | Proposal | Not started | v0.58 |  |
 | T06 | One map component for deploy and tactical | Proposal | Not started | v0.44, v0.58 |  |
 | T07 | Several squads at once | Plan | Not started | Backlog |  |
-| T08 | Spec Ops mission panel (Hidden/Minimal/Expanded/Dynamic), tracking, notifications, immersion presets | Nick 2026-12-08 | Not started | v0.55.5 | Plan doc linked in roadmap 03a |
-| T09 | Spec Ops objective world markers and off-screen arrows | Nick 2026-12-08 | Not started | v0.57 |  |
+| T08 | Spec Ops mission panel (Hidden/Minimal/Expanded/Dynamic), tracking, notifications, immersion presets | Nick 2026-12-08 | Partial | v0.55.5 | v0.55.5 built (untested): placeholder diamonds until the icon art; sounds not yet |
+| T09 | Spec Ops objective world markers and off-screen arrows | Nick 2026-12-08 | Partial | v0.55.8, v0.57 | v0.55.8 built (untested): tracked objective only, placeholder diamond/chevron; untracked markers with v0.57 |
 | T10 | Spec Ops objectives on the tactical map, synced list, A tracks | Nick 2026-12-08 | Not started | v0.58 |  |
-| T11 | Spec Ops objectives reachable with a pad | Nick 2026-12-08 | Partial | v0.54, v0.55.5 | v0.54.1 shows them while the map is open |
+| T11 | Spec Ops objectives reachable with a pad | Nick 2026-12-08 | Partial | v0.54, v0.55.5 | v0.54.1 shows them while the map is open; v0.55.5 hold View (untested) |
 
 ## Match lifecycle and frontend
 

@@ -58,7 +58,7 @@ namespace RavenfieldController
             behs.Clear(); fits.Clear(); scaled.Clear(); DeployReset();
             if (vlg != null) { vlg.childControlWidth = vlgCW; vlg.childControlHeight = vlgCH; vlg.childForceExpandWidth = vlgFW; vlg.childForceExpandHeight = vlgFH; vlg.spacing = vlgSpacing; vlg.padding = vlgPad; }
             created.Clear(); added.Clear(); texts.Clear(); rts.Clear(); gfx.Clear(); sels.Clear();
-            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; infoValues = infoLabels = null; loadoutCanvas = null; optionsBg = null;
+            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; infoValues = infoLabels = null; infoRows = null; loadoutCanvas = null; optionsBg = null;
             layoutTicks = 0;
         }
 
@@ -239,7 +239,10 @@ namespace RavenfieldController
             if (IngameMenuUi.IsOpen()) UpdatePauseInfo(); else infoAt = 0f;
 
             // Hide behind Options / Mod Settings so they don't show through.
-            bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen;
+            // Any full-screen Reloaded screen opened from pause (Settings, Objectives) covers it; modal ones
+            // (confirmations) dim it instead. The pause canvas sorts above Kit screens, so it must hide.
+            var top = Kit.Top;
+            bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen || (top != null && !top.IsModalScreen);
             pauseGroup.alpha = covered ? 0f : 1f;
             var cg = container.GetComponent<CanvasGroup>();
             if (cg == null) { cg = container.gameObject.AddComponent<CanvasGroup>(); added.Add(cg); }
@@ -261,6 +264,7 @@ namespace RavenfieldController
             string s = (name + " " + label).ToLowerInvariant();
             if (s.Contains("resume")) return "resume";
             if (s.Contains("restart")) return "restart";
+            if (s.Contains("objective")) return "flag";
             if (s.Contains("mod settings")) return "mod";
             if (s.Contains("settings")) return "options";
             if (s.Contains("option")) return "options";

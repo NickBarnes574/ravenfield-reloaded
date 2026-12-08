@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.55.1";
+        public const string Version = "0.55.9";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -181,6 +181,7 @@ namespace RavenfieldController
             Skin.Bind(Config);
             Reloaded.Bind(Config);
             Hud.Bind(Config);
+            Objectives.Bind(Config);
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
@@ -196,6 +197,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(DeployPatches));
             harmony.PatchAll(typeof(ExtraSlotPatches));
             harmony.PatchAll(typeof(ObjectiveMapPatch));
+            harmony.PatchAll(typeof(MissionEndPatch));
             harmony.PatchAll(typeof(GamePromptPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
@@ -380,6 +382,7 @@ namespace RavenfieldController
             }
             SetB(KB.Crouch, crouch);
             SetB(KB.Countermeasures, Pad.Held(Btn.B));
+            UpdateView(dt);
             // In aircraft X places markers; elsewhere it reloads.
             if (seated) HandleSeatedX(dt);
             else
@@ -428,7 +431,7 @@ namespace RavenfieldController
                 dDownHeldFor = -1f;
                 SetB(KB.Prone, Pad.Held(Btn.DDown));
             }
-            SetB(KB.Map, Latch(mapMode.Value, Btn.Back, ref mapLatched));
+            SetB(KB.Map, mapOut);
             SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
 
             // Sprint: click to latch, released when the stick returns to centre or you aim.
@@ -532,6 +535,29 @@ namespace RavenfieldController
             Flight.z = 0f; Flight.w = 0f;
         }
 
+        // View. In a Spec Ops mission (Objectives.Active): hold = a look at the objective panel (tracking is changed in
+        // the pause menu, OBJECTIVES), tap = map, toggled. Elsewhere the MapButton setting (hold or toggle) as before.
+        float viewHeldFor = -1f;
+        bool mapOut;
+        const float ViewHold = 0.35f;   // same hold time as D-pad up (loadout)
+
+        void UpdateView(float dt)
+        {
+            if (!Objectives.Active)
+            {
+                viewHeldFor = -1f; Objectives.PanelHeld = false;
+                mapOut = Latch(mapMode.Value, Btn.Back, ref mapLatched);
+                return;
+            }
+            if (Pad.Pressed(Btn.Back)) viewHeldFor = 0f;
+            if (viewHeldFor >= 0f)
+            {
+                if (Pad.Held(Btn.Back)) { viewHeldFor += dt; if (viewHeldFor > ViewHold) Objectives.PanelHeld = true; }
+                else { if (!Objectives.PanelHeld) mapLatched = !mapLatched; Objectives.PanelHeld = false; viewHeldFor = -1f; }
+            }
+            mapOut = mapLatched;
+        }
+
         bool Latch(PressMode mode, Btn b, ref bool latched)
         {
             if (mode == PressMode.Hold) { latched = false; return Pad.Held(b); }
@@ -568,6 +594,7 @@ namespace RavenfieldController
             catch (Exception e) { Logger.LogWarning("Extra slots: " + e.Message); }
             try { Extras.UpdateVehicleCamera(); }
             catch (Exception e) { Logger.LogWarning("Vehicle camera error: " + e.Message); }
+            try { Objectives.LateTick(); } catch (Exception e) { Logger.LogWarning("Objective marker: " + e.Message); }
         }
 
         void OnGUI()
