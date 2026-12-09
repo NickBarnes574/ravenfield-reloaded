@@ -386,6 +386,17 @@ namespace RavenfieldController
             return b;
         }
 
+        // Switches a footer button between Primary and Secondary (e.g. START MATCH once a queue exists).
+        public static void Restyle(Button b, Style style)
+        {
+            if (b == null) return;
+            var img = b.targetGraphic as Image;
+            if (img != null) img.color = style == Style.Primary ? Theme.Accent : style == Style.Ghost ? Theme.Clear : Theme.InteractiveSelected;
+            b.colors = Colors(b);
+            var t = b.GetComponentInChildren<Text>();
+            if (t != null) t.color = style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary;
+        }
+
         // A selectable card/row background (button with no built-in label).
         public static Button MakeCard(GameObject go, Color c)
         {

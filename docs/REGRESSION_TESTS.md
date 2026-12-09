@@ -810,3 +810,66 @@ Death (Hud > DeathCard on):
 - [ ] Helicopter aim camera (Standard): aim raises and tilts the camera, release blends back; free look, first person and War Thunder mode unchanged; small and large (Workshop) helicopters frame correctly; reticle marks the real impact point.
 - [ ] Radio comms: lines during gameplay under the objective panel, intro and ending lines bottom center, no vanilla box at the same time, long and back-to-back lines, missing portrait shows the generic icon, audio and timing unchanged.
 - [ ] Squad HUD: team-color dots, monochrome cross and health number, red number when critical, dimmed dead members, FOLLOWING / MOVING / HOLDING, LB prompt, 8 members + "+N".
+
+## Milestone 01 Frontend Consolidation
+
+### v0.68.0 Play / Mods / Settings shell (mocks 01, 09)
+
+- [ ] Startup (after the splash and loading) lands on PLAY. Tabs are PLAY / MODS / SETTINGS only; LB/RB (Q/E) cycle and wrap; clicking a tab works.
+- [ ] PLAY: Instant Action card about two thirds wide, Campaign the rest, both with your custom art when set; Instant Action opens the Match tab; Campaign opens the game's campaign.
+- [ ] Menu = Quick Play (relaunches the last match); with no last match there is no Quick Play prompt or button and Menu opens Match. QUICK PLAY and QUIT buttons work with the mouse.
+- [ ] B (Esc) on PLAY asks to quit (Cancel keeps you there); B on MODS or SETTINGS goes to PLAY.
+- [ ] Version shows under the wordmark on every tab; Settings opened from the pause menu still shows its own subtitle.
+- [ ] SDL missing (rename libSDL2 to test): the warning bar shows on PLAY; DETAILS opens Settings > ABOUT; DISMISS hides it for the session.
+- [ ] MODS: the mod list opens directly (search X, sort and filter Y, LT/RT ALL / ON / OFF / PROBLEMS, A toggles, details pane); WORKSHOP opens Steam; MAP EDITOR starts the editor.
+- [ ] MODS: toggling a mod shows the reload bar; Menu reloads; leaving MODS with changes asks Reload now / Later.
+- [ ] Armies & Mutators presets (old Content > Saved configs) still reachable: Instant Action > ARMIES & MUTATORS.
+- [ ] BepInEx/Reloaded/backup-before-v0.68/ holds MapLists, MatchPresets and last-match.txt after the first launch, and is not rewritten on later launches.
+
+### v0.68.2 Three-column Match (mocks 02, 03, 06, 07, 08)
+- [ ] Instant Action tabs are MATCH and ARMIES & MUTATORS only; LB/RB cycles them.
+- [ ] Columns: BATTLEFIELD (cover-cropped art, name, A Change map, R3 favorite) | MATCH SETTINGS (scrolls, + ADD TO QUEUE at the bottom) | MATCH QUEUE, at 16:9, 16:10 and 21:9.
+- [ ] Empty queue: empty card, START MATCH is the only (primary) footer button; Start plays the draft.
+- [ ] ADD TO QUEUE adds the draft as match N (toast, row focused); changing the draft afterwards does not change the entry.
+- [ ] ADD MAPS (multi-select) adds maps with the queue defaults; the first add copies the draft into the defaults.
+- [ ] With entries: START QUEUE (N) appears and is primary, START MATCH turns secondary; Start (Menu) plays the queue; START MATCH still plays only the draft.
+- [ ] Row: A edits (changes mark the queue unsaved), X removes (focus moves to the next row), Y grabs, D-pad moves, A/Y/B drop; View: change map, move to top/bottom, duplicate, remove. Mouse: click edits, right click = More. Ctrl+Up/Down moves.
+- [ ] LOAD LIST replaces the queue with a copy; with unsaved changes it asks first. The saved list file does not change until SAVE LIST.
+- [ ] SAVE LIST: Update <loaded> or Save as new; a name clash offers "Save as X 2" / Replace / Cancel. Manage: rename, copy, delete with confirm.
+- [ ] Queue settings: QUEUE SETTINGS screen with Order, Repeat, Auto-advance (global), countdown/after-match rules and Defaults for added maps; nothing is written to a list file.
+- [ ] Summary > Edit list returns to MATCH with the queue still there.
+- [ ] Mouse and keyboard work in all three columns; no stock menu flash.
+
+### v0.68.3 Edit queued matches in place (mocks 04, 05)
+- [ ] A on a queue row: the row turns green (selected, check), the center reads EDITING MATCH N on a green band, Battlefield shows that match's map, ADD TO QUEUE hides, footer = CANCEL + SAVE CHANGES.
+- [ ] SAVE CHANGES (or Menu) writes only that entry; other entries and the draft are unchanged; toast "Saved changes to match N".
+- [ ] CANCEL (or B) with no changes ends the edit at once; with changes it asks Save changes / Discard changes / Keep editing.
+- [ ] Leave guard also on: LB/RB tabs, another row, ADD MAPS, LOAD/SAVE LIST, Queue settings, X/Y/View on rows, game screen.
+- [ ] After the edit the draft (map + settings) is exactly as before.
+- [ ] Queue settings > Defaults for added maps: EDITING QUEUE DEFAULTS, Battlefield shows QUEUE DEFAULTS (A toasts, no map); saving changes the defaults, not queued matches.
+- [ ] Quick Play while an edit is open plays the draft, not the edit.
+
+### v0.68.4 Shared map browser contexts (mock 05)
+- [ ] Battlefield A: CHOOSE MAP "For: Standalone match", footer SELECT MAP; picking changes only the draft map; B returns focus to the map card.
+- [ ] While editing match N: "For: match N in the queue · replaces only its map", REPLACE MAP; the draft map is unchanged after Save/Cancel.
+- [ ] Queue row View > Change map: REPLACE MAP; only that entry's map changes, its settings stay; B returns focus to the row.
+- [ ] ADD MAPS: context names the queue defaults; A ticks, Start / ADD N MAPS adds them; B with ticks asks "Discard N selected maps?"; B returns focus to ADD MAPS; the draft map doesn't change.
+- [ ] Categories, search, sort & filter, R3 favorite and Random still work in every context; mouse click on the footer confirm uses the last highlighted map.
+
+### v0.68.5 Lifecycle routes and cleanup
+- [ ] Old HOME, CONTENT and MAP LISTS screens are gone; no route opens them (main menu, Instant Action, AAR, summary, pause, settings Back).
+- [ ] Queue run > summary > Edit queue: back on MATCH with the same queue (and its unsaved state). Back to Instant Action / End session: MATCH, queue kept.
+- [ ] The game's own Instant Action screen button (MODERN SETUP) opens MATCH.
+- [ ] QUIT with an unsaved queue warns ("Quit without saving the queue"); with a clean or empty queue the normal confirm shows.
+- [ ] Older checks that name the Content tab, Home or the Map Lists screen now apply to MODS, PLAY and the Match queue.
+
+### v0.68.6 Match screen trims (Nick 9 Dec review)
+- [ ] No ADD MAPS button; + ADD TO QUEUE is the only way to add. Queue settings has no "Defaults for added maps" row.
+- [ ] One footer button: START with an empty queue (plays the match set up), START (N) with N queued (plays the queue). Menu does the same.
+- [ ] Match Settings has no Armies & mutators row (the ARMIES & MUTATORS tab and View > game screen remain).
+- [ ] Empty queue: centered list-plus mark, "No matches queued", one line of text; count reads "0 matches".
+
+### v0.68.7 No saved lists on the Match screen (Nick 9 Dec)
+- [ ] Queue column = rows (or empty state) and Queue settings only; no LOAD LIST / SAVE LIST.
+- [ ] Row View menu has "Clear the queue..." with a confirm.
+- [ ] QUIT shows the plain confirm (no queue warning). Existing files in BepInEx/config map lists are untouched.

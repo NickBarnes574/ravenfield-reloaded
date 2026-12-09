@@ -14,7 +14,8 @@ namespace RavenfieldController
     {
         public static readonly MapListSettings Instance = new MapListSettings();
         MapList list;
-        Action changed;
+        Action changed, editDefaults;
+        bool persist = true;                // false = the Match queue (v0.68.2): edits stay in memory (no list file)
         SettingsPanel panel;
         Text expCaption, expTitle, expBody, expChoices;
         const float LeftW = 960f;   // settings column as board Rules 1 (640 x 1.5)
@@ -42,13 +43,18 @@ namespace RavenfieldController
             Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => Close(), 220);
         }
 
-        public static void Show(MapList l, Action onChanged)
+        public static void Show(MapList l, Action onChanged) { Show(l, onChanged, true, null); }
+
+        // persist false: the working queue's copy (nothing written to a list file). editDefaults: adds the
+        // "Defaults for added maps" row (mock 08), which opens the defaults editor.
+        public static void Show(MapList l, Action onChanged, bool persist, Action editDefaults)
         {
             var s = Instance;
-            s.list = l; s.changed = onChanged;
+            s.list = l; s.changed = onChanged; s.persist = persist; s.editDefaults = editDefaults;
             s.Open();
-            s.TitleText.text = "MAP LIST SETTINGS";
-            s.SubText.text = l.Name + "  ·  " + l.Entries.Count + (l.Entries.Count == 1 ? " map" : " maps");
+            s.TitleText.text = persist ? "MAP LIST SETTINGS" : "QUEUE SETTINGS";
+            s.SubText.text = persist ? l.Name + "  ·  " + l.Entries.Count + (l.Entries.Count == 1 ? " map" : " maps")
+                : l.Entries.Count + (l.Entries.Count == 1 ? " match queued" : " matches queued") + "  ·  for this game session";
             Kit.Clear(s.TabRow);
             s.Rebuild();
             s.panel.Rows.Focus(1);
@@ -56,7 +62,7 @@ namespace RavenfieldController
 
         void Save()
         {
-            MapLists.Save(list, null);
+            if (persist) MapLists.Save(list, null);
             changed?.Invoke();
         }
 
@@ -75,7 +81,7 @@ namespace RavenfieldController
             var r = list.Rules;
             var d = new List<SettingDef>
             {
-                Header("ORDER"),
+                Header(persist ? "ORDER" : "PLAYBACK"),
                 new SettingDef { Label = "Order", Value = () => list.Shuffle ? "Shuffled" : "In order", Change = x => list.Shuffle = !list.Shuffle, Reset = () => list.Shuffle = false, IsOverridden = () => list.Shuffle },
                 new SettingDef { Label = "Repeat", Value = () => list.Repeat ? "On" : "Off", Change = x => list.Repeat = !list.Repeat, Reset = () => list.Repeat = false, IsOverridden = () => list.Repeat },
                 Header("AFTER EACH MATCH"),
@@ -87,6 +93,17 @@ namespace RavenfieldController
                 d.Add(new SettingDef { Label = "      Retries", Value = () => "Up to " + r.Attempts + " attempts", Change = x => r.Attempts = Cycle(ListRules.AttemptChoices, r.Attempts, x), Reset = () => r.Attempts = 3, IsOverridden = () => r.Attempts != 3 });
             d.Add(Header("END OF THE LIST"));
             d.Add(new SettingDef { Label = "After the last map", Value = () => r.EndToMenu ? "Back to Instant Action" : "Show summary", Change = x => r.EndToMenu = !r.EndToMenu, Reset = () => r.EndToMenu = false, IsOverridden = () => r.EndToMenu });
+            if (!persist)
+            {
+                // Global (MapLists.AutoAdvance), shown here because the queue is where it matters now.
+                d.Insert(3, new SettingDef { Label = "Auto-advance", Value = () => MapLists.AutoAdvance ? "On (all lists)" : "Off (all lists)", Change = x => MapLists.AutoAdvance = !MapLists.AutoAdvance, Reset = () => MapLists.AutoAdvance = true, IsOverridden = () => !MapLists.AutoAdvance });
+            }
+            if (editDefaults != null)
+            {
+                d.Add(Header("NEW MATCHES"));
+                var ed = editDefaults;
+                d.Add(new SettingDef { Label = "Defaults for added maps", Value = () => QueueColumn.Summary("", list.Defaults ?? new MatchSettings()), Activate = () => ed() });
+            }
             return d;
         }
 
@@ -113,6 +130,8 @@ namespace RavenfieldController
                          : "After a defeat the report counts down to the next map.";
                     choices = "<b>Next map</b> (as before) · <b>Retry this map</b> · <b>Wait for me</b>"; break;
                 case "Retries": body = "Attempts at one map, the first one included, before the list moves on. The summary counts the map once."; choices = "2 · 3 · 5"; break;
+                case "Auto-advance": body = "After a queued match ends, the report counts down and starts the next one on its own. Off waits until you pick Next map. This setting is shared by every map list."; choices = "On · Off"; break;
+                case "Defaults for added maps": body = "The settings ADD MAPS gives new matches. ADD TO QUEUE always copies the match you set up instead. Changing these doesn't change matches already in the queue."; choices = "A edits them"; break;
                 case "After the last map": body = r.EndToMenu ? "When the last map ends, Finish map list goes straight back to Instant Action." : "When the last map ends, Finish map list shows the summary of the whole list."; choices = "Show summary · Back to Instant Action"; break;
             }
             expBody.text = body; expChoices.text = "Choices: " + choices;
