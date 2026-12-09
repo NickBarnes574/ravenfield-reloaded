@@ -54,10 +54,10 @@ namespace RavenfieldController
         {
             switch (r)
             {
-                case RadioRole.Control: return "CONTROL";
-                case RadioRole.Command: return "COMMAND";
-                case RadioRole.Overwatch: return "OVERWATCH";
-                case RadioRole.Pilot: return "BLACKBIRD";
+                case RadioRole.Control: return "BADGER-6";
+                case RadioRole.Command: return "ROMEO-6";
+                case RadioRole.Overwatch: return "MISFIT-3";
+                case RadioRole.Pilot: return "DUSTOFF";
                 case RadioRole.SquadBlue:
                 case RadioRole.SquadRed:
                     if (string.IsNullOrEmpty(overrideName) || overrideName == "TALON") return string.IsNullOrEmpty(callsign) ? null : callsign;
@@ -131,22 +131,22 @@ namespace RavenfieldController
         // Listed in the order the game's tables are (SpecOpsDialog), with the speaker in the comment.
         internal static readonly string[][] Script =
         {
-            // Mission start, Control (blue) / Command (red)
-            new[] { "<team=teamf>, the mission is go." }, new[] { "{cs}, Control. You are cleared to proceed.", "{cs}, Control. Mission is a go. Good hunting." },
-            new[] { "<team=teamf>, the mission is go. Today's operation is supported by a recon operator." }, new[] { "{cs}, Control. Mission is a go. Overwatch is on station to support you." },
-            new[] { "EYES, do you read?" }, new[] { "Overwatch, Control. Radio check." },
-            new[] { "I'm in position with eyes on <team=teamf>." }, new[] { "Control, Overwatch. Loud and clear. In position with eyes on {cs}." },
-            new[] { "Great!\nEYES will be relaying enemy movement." }, new[] { "Good copy.\nOverwatch will call out enemy movement." },
+            // Mission start, Badger-6 (blue HQ) / Romeo-6 (red HQ)
+            new[] { "<team=teamf>, the mission is go." }, new[] { "{cs}, Badger-6. You are cleared to proceed.", "{cs}, Badger-6. Mission is a go. Good hunting." },
+            new[] { "<team=teamf>, the mission is go. Today's operation is supported by a recon operator." }, new[] { "{cs}, Badger-6. Mission is a go. Misfit-3 is on station to support you." },
+            new[] { "EYES, do you read?" }, new[] { "Misfit-3, Badger-6. Radio check." },
+            new[] { "I'm in position with eyes on <team=teamf>." }, new[] { "Badger-6, Misfit-3. Loud and clear. In position with eyes on {cs}." },
+            new[] { "Great!\nEYES will be relaying enemy movement." }, new[] { "Good copy.\nMisfit-3 will call out enemy movement." },
             new[] { "That should give you an edge today." }, new[] { "Use it. Stay quiet and stay out of sight." },
-            new[] { "Good luck team!" }, new[] { "Control out." },
-            new[] { "Move swiftly and quietly." }, new[] { "{cs}, Command. You have the green light. Move fast and stay quiet." },
+            new[] { "Good luck team!" }, new[] { "Badger-6 out." },
+            new[] { "Move swiftly and quietly." }, new[] { "{cs}, Romeo-6. You have the green light. Move fast and stay quiet." },
             // Control replies
-            new[] { "Great job, keep it up!" }, new[] { "Good copy, {cs}. Continue mission.", "Control copies. Solid work." },
-            new[] { "Nice one team!" }, new[] { "Control copies. Solid work.", "Copy that. Keep it moving, {cs}." },
+            new[] { "Great job, keep it up!" }, new[] { "Good copy, {cs}. Continue mission.", "Badger-6 copies. Solid work." },
+            new[] { "Nice one team!" }, new[] { "Badger-6 copies. Solid work.", "Copy that. Keep it moving, {cs}." },
             new[] { "Keep it up, <team=teamf>!" }, new[] { "Copy that. Keep it moving, {cs}.", "Good copy, {cs}. Continue mission." },
             new[] { "You can do it, <team=teamf>!" }, new[] { "Copy contact, {cs}. Get to cover and push through." },
-            new[] { "Keep your heads down!" }, new[] { "Keep your heads down, {cs}. Control standing by." },
-            new[] { "HQ copies all." }, new[] { "Command copies." },
+            new[] { "Keep your heads down!" }, new[] { "Keep your heads down, {cs}. Badger-6 standing by." },
+            new[] { "HQ copies all." }, new[] { "Romeo-6 copies." },
             new[] { "Affirmative." }, new[] { "Acknowledged." },
             new[] { "Roger." }, new[] { "Understood. Proceed." },
             new[] { "Splendid." }, new[] { "Acknowledged. Good work." },
@@ -170,9 +170,9 @@ namespace RavenfieldController
             // Control / Command: player down, team wiped
             new[] { "No... Dammit!\nFall back <team=teamf>, we need to regroup!" }, new[] { "Copy, man down.\n{cs}, fall back and regroup." },
             new[] { "Stand your ground soldiers, we need to finish this fight." }, new[] { "Hold your ground. Finish the job." },
-            new[] { "<team=teamf>? Come in <team=teamf>...\nAre you still there?" }, new[] { "{cs}, Control. Come in.\n{cs}, respond." },
-            new[] { "TALON? Come in TALON...\nTAAAALOOOOOOOOOON!" }, new[] { "{cs}, Control. Come in.\n{cs}, respond." },
-            new[] { "...\nI should never have sent them in." }, new[] { "...\nCommand to all units. No response. We've lost them." },
+            new[] { "<team=teamf>? Come in <team=teamf>...\nAre you still there?" }, new[] { "{cs}, Badger-6. Come in.\n{cs}, respond." },
+            new[] { "TALON? Come in TALON...\nTAAAALOOOOOOOOOON!" }, new[] { "{cs}, Badger-6. Come in.\n{cs}, respond." },
+            new[] { "...\nI should never have sent them in." }, new[] { "...\nRomeo-6 to all units. No response. We've lost them." },
             // Squad: explosives
             new[] { "Explosive planted, get clear!" }, new[] { "Charge set. Get clear." },
             new[] { "Get ready for some fireworks!" }, new[] { "Charges placed. Fire in the hole." },
@@ -203,14 +203,14 @@ namespace RavenfieldController
             new[] { "We are taking fire!" }, new[] { "Contact! Taking fire!" },
             new[] { "Man down, man down! We lost {1}!" }, new[] { "Man down! {1} is down!" },
             // Exfil
-            new[] { "All objectives completed, requesting Exfil!" }, new[] { "Control, all objectives complete. Requesting exfil." },
-            new[] { "Get to the landing zone at {0}.\nWe have a helicopter inbound." }, new[] { "Copy. Move to LZ {0}.\nBlackbird is inbound." },
-            new[] { "Airlift is touching down now!" }, new[] { "Blackbird touching down. Get aboard!" },
-            new[] { "HQ, <team=teamf> is on board. Leaving the danger zone now!" }, new[] { "Control, {cs} is aboard. We're wheels up." },
+            new[] { "All objectives completed, requesting Exfil!" }, new[] { "Badger-6, all objectives complete. Requesting exfil." },
+            new[] { "Get to the landing zone at {0}.\nWe have a helicopter inbound." }, new[] { "Copy. Move to LZ {0}.\nDustoff is inbound." },
+            new[] { "Airlift is touching down now!" }, new[] { "Dustoff touching down. Get aboard!" },
+            new[] { "HQ, <team=teamf> is on board. Leaving the danger zone now!" }, new[] { "Badger-6, {cs} is aboard. We're wheels up." },
             new[] { "Excellent work <team=teamf>!" }, new[] { "Good work, {cs}. Bring them home." },
             new[] { "Team is on board, returning to base!" }, new[] { "Team is aboard. Returning to base." },
             new[] { "All objectives completed! We are exfiltrating on foot." }, new[] { "All objectives complete. Exfiltrating on foot." },
-            new[] { "HQ copies all. Flawless work <team=teamf>!" }, new[] { "Control copies all. Clean work, {cs}." },
+            new[] { "HQ copies all. Flawless work <team=teamf>!" }, new[] { "Badger-6 copies all. Clean work, {cs}." },
             new[] { "Splendid. Maybe I should give you a promotion..." }, new[] { "Acknowledged. Fine work. Return to base." },
         };
     }

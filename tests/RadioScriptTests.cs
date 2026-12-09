@@ -20,7 +20,7 @@ static class RadioScriptTests
         Eq(RadioRole.SquadRed, RadioScript.RoleOf("p gruntred grin", "RAVEN-2"), "red grunt");
         Eq(RadioRole.None, RadioScript.RoleOf("p runtime blue", ""), "custom skin keeps game portrait");
         Eq(RadioRole.None, RadioScript.RoleOf(null, null), "null");
-        Eq("OVERWATCH", RadioScript.NameOf(RadioRole.Overwatch, "EYES", "VIPER"), "eyes renamed");
+        Eq("MISFIT-3", RadioScript.NameOf(RadioRole.Overwatch, "EYES", "VIPER"), "eyes renamed");
         Eq(null, RadioScript.NameOf(RadioRole.SquadBlue, "VIPER-2", "VIPER"), "squad keeps actor name");
         Eq("VIPER", RadioScript.NameOf(RadioRole.SquadBlue, "TALON", "VIPER"), "talon fallback -> callsign");
         Eq(null, RadioScript.NameOf(RadioRole.SquadBlue, "TALON", ""), "no callsign keeps game");
@@ -34,12 +34,12 @@ static class RadioScriptTests
         Eq("<team=teamf>", RadioScript.Spoken(""), "spoken default = game tag");
         Eq("VIPER-3", RadioScript.ActorName("VIPER", 2), "actor name");
 
-        Eq("Viper, Control. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "VIPER", First), "start");
-        Eq("<team=teamf>, Control. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "", First), "start default");
+        Eq("Viper, Badger-6. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "VIPER", First), "start");
+        Eq("<team=teamf>, Badger-6. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "", First), "start default");
         Eq("Harbor Tower is clear.", RadioScript.Rewrite("Harbor Tower is clear!", "VIPER", First), "place capture");
         Eq("Man down! VIPER-1 is down!", RadioScript.Rewrite("Man down, man down! We lost VIPER-1!", "VIPER", First), "player");
-        Eq("Viper, Control. Come in.\nViper, respond.", RadioScript.Rewrite("TALON? Come in TALON...\nTAAAALOOOOOOOOOON!", "VIPER", First), "talon wipe");
-        Eq("Copy. Move to LZ Beach.\nBlackbird is inbound.", RadioScript.Rewrite("Get to the landing zone at Beach.\nWe have a helicopter inbound.", "VIPER", First), "lz newline");
+        Eq("Viper, Badger-6. Come in.\nViper, respond.", RadioScript.Rewrite("TALON? Come in TALON...\nTAAAALOOOOOOOOOON!", "VIPER", First), "talon wipe");
+        Eq("Copy. Move to LZ Beach.\nDustoff is inbound.", RadioScript.Rewrite("Get to the landing zone at Beach.\nWe have a helicopter inbound.", "VIPER", First), "lz newline");
         Eq("Some mod line.", RadioScript.Rewrite("Some mod line.", "VIPER", First), "unknown untouched");
         Eq("Clear.", RadioScript.Rewrite("Clear!", "VIPER", n => 99), "pick clamped");
         Eq(false, RadioScript.Known("All clear!"), "not a prefix match");

@@ -749,11 +749,11 @@ Death (Hud > DeathCard on):
 
 - [ ] Gameplay: the radio is a vertical card under the objective panel (portrait 112 px on top, name, then the line), 300 px wide at 1080p; height follows the line.
 - [ ] Intro / ending: bottom center, horizontal, 96 px portrait.
-- [ ] Speakers show Nick's portraits: CONTROL (HQ), OVERWATCH (was EYES), squad mates (blue / red helmet by side), BLACKBIRD (exfil pilot), COMMAND (HQ on the red side). Grain still plays over them.
+- [ ] Speakers show Nick's portraits: BADGER-6 (HQ), MISFIT-3 (was EYES), squad mates CALLSIGN-2.. (blue / red helmet by side), DUSTOFF (exfil pilot), ROMEO-6 (HQ on the red side). Grain still plays over them.
 - [ ] Custom-skin squad portraits ("p runtime") and non-Spec Ops dialog keep the game's own animated portrait and words.
 - [ ] Every Spec Ops line reads the new script (BepInEx log "[Radio] script:" for each swap); no line shows "EYES", "HQ" or "TALON" when a callsign is set.
 - [ ] Deploy (Spec Ops): the CALLSIGN card is reachable with Y then down past the objectives; A or a click opens the on-screen keyboard; footer shows "A Edit callsign" while it has focus; keyboard typing works too.
-- [ ] Callsign VIPER: you are VIPER-1, squad VIPER-2..4 in the kill feed, scoreboard, squad HUD and radio; HQ says "Viper, Control...".
+- [ ] Callsign VIPER: you are VIPER-1, squad VIPER-2..4 in the kill feed, scoreboard, squad HUD and radio; HQ says "Viper, Badger-6...".
 - [ ] Empty callsign: names are the game's own (TALON-n or team name), radio uses the team name.
 - [ ] Callsign survives a restart and a game restart (config Game.SpecOpsCallsign).
 - [ ] Settings > Spec Ops objectives > Radio Script Off: the game's names, faces and lines come back; Radio Comms Off: vanilla box (script still applies unless Radio Script is off too).
