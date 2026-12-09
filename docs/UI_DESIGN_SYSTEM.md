@@ -225,11 +225,11 @@ Loading: real map art and mode/configuration context, genuine progress or an ind
 
 - Top tabs: PLAY (landing: Instant Action ~2/3, Campaign; QUIT and QUICK PLAY in the footer; B quits), MODS (installed mods directly, WORKSHOP and MAP EDITOR), SETTINGS.
 - Instant Action tabs: MATCH and ARMIES & MUTATORS.
-- Match: BATTLEFIELD (cover-cropped art, name, A change map, R3 favorite) | MATCH SETTINGS (scrolling rows, + ADD TO QUEUE) | MATCH QUEUE (numbered rows, + ADD MAPS, LOAD LIST / SAVE LIST, Queue settings).
-START QUEUE (N) plays exactly the queue and is the primary action while the queue has entries.
+- Match: BATTLEFIELD (cover-cropped art, name, A change map, R3 favorite) | MATCH SETTINGS (scrolling rows, + ADD TO QUEUE) | MATCH QUEUE (numbered rows or a drawn empty state, LOAD LIST / SAVE LIST, Queue settings).
+- One START (Nick 9 Dec): plays the queue when it has matches ("START (N)"), otherwise the match set up on the screen. Matches are added only with + ADD TO QUEUE. Armies & mutators lives on its own tab, not in Match Settings.
 - The working queue is an in-memory copy for the game session. A saved list changes only through SAVE LIST (Update / Save as new) or Manage (rename / delete).
 - Editing a queued match or the queue defaults happens in place: EDITING MATCH N on a confirmed-selection (green) band, the row marked selected, footer CANCEL + SAVE CHANGES, and a Save / Discard / Keep editing guard on anything that would leave the edit. Not Accent.
-- The shared map browser states its purpose ("For: Standalone match", "For: match N in the queue", "For: Match queue") and its confirm (SELECT MAP, REPLACE MAP, ADD N MAPS). Cancel returns focus to the caller.
+- The shared map browser states its purpose ("For: Standalone match", "For: match N in the queue") and its confirm (SELECT MAP, REPLACE MAP). Cancel returns focus to the caller.
 - Deviation from mock 05: the confirm button sits in the footer action row (as every KitScreen), not inside the details pane.
 
 ## 9. Interaction and motion
