@@ -689,3 +689,25 @@ Death (Hud > DeathCard on):
 - [ ] Copy a problem report: A copies plain text (paste it somewhere) and writes BepInEx/Reloaded/problem-report.txt with mods and recent warnings.
 - [ ] Same page from the pause menu (View > Settings > ABOUT) during a match.
 - [ ] With SDL2 removed/renamed: Home shows "Controller support is off" with DETAILS (opens ABOUT) and DISMISS (hides it until restart); keyboard and mouse work. Put SDL2 back afterwards.
+
+## v0.67.0 Seat capabilities (horns are not weapons) + control mode names
+
+- [ ] Unarmed car / ATV / truck (e.g. Skirmisher GP) driver: no gun reticle, no weapon panel, no "1 / ∞"; vehicle health still shows. RT still honks.
+- [ ] Same car: in-vehicle hints show RT "Horn", no Next weapon, no Countermeasures; right stick orbits the chase camera (Standard mode).
+- [ ] Car passenger: health only. Passenger seat that allows your own gun: your weapon panel and on-foot crosshair.
+- [ ] Armed jeep: driver seat (horn) shows no weapon; gunner seat shows reticle, ammo and the gun's own name.
+- [ ] Tank driver and gunner, boat gunner, emplacement: reticle + ammo; weapon strip only with 2+ real weapons (horn never in it).
+- [ ] Armed helicopter pilot: reticle + ammo, flares chip. Unarmed helicopter pilot: no reticle, no ammo.
+- [ ] Switching seats (D-pad) updates reticle, weapon panel and hints immediately, both ways.
+- [ ] Hover-over prompt on a car's driver seat says "Drive", gunner seats say "Gunner seat".
+- [ ] Settings > Controls: control modes read Legacy / Standard / War Thunder for ground, planes and helicopters; descriptions match. Existing config values keep working (no reset).
+- [ ] Fresh config (delete the .cfg): planes and helicopters default to Standard, ground vehicles to War Thunder.
+
+## Gameplay UI refinement (v0.67.x), planned checks for later releases
+
+- [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.
+- [ ] Controls reference: opens on the current context (on foot, ground, helicopter, plane, squad); LB/RB tabs; glyphs follow the active device; keyboard shows bound keys; B closes and focus returns to Controls.
+- [ ] Vehicle HUD Minimal / Detailed in every vehicle type and seat; no aircraft telemetry on ground vehicles; missile warning always; gear / airbrake / auto-hover appear only on change.
+- [ ] Helicopter aim camera (Standard): aim raises and tilts the camera, release blends back; free look, first person and War Thunder mode unchanged; small and large (Workshop) helicopters frame correctly; reticle marks the real impact point.
+- [ ] Radio comms: lines during gameplay under the objective panel, intro and ending lines bottom center, no vanilla box at the same time, long and back-to-back lines, missing portrait shows the generic icon, audio and timing unchanged.
+- [ ] Squad HUD: team-color dots, monochrome cross and health number, red number when critical, dimmed dead members, FOLLOWING / MOVING / HOLDING, LB prompt, 8 members + "+N".

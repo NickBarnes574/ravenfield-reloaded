@@ -781,7 +781,7 @@ namespace RavenfieldController
             if (f.LookSeat)
             {
                 f.Vehicle = seat.vehicle.name; f.Driver = seat.IsDriverSeat();
-                f.Gunner = !f.Driver && seat.weapons != null && seat.weapons.Length > 0;
+                f.Gunner = !f.Driver && SeatCapsModel.OffensiveSlots(SeatCaps.Mounted(seat, out _)).Length > 0;   // horns don't make a gunner
                 f.Locked = seat.vehicle.isLocked;
                 var occ = seat.occupant;
                 f.TakenByFriend = occ != null && occ != a && occ.team == a.team;

@@ -41,7 +41,7 @@ namespace RavenfieldController
             vf.Kind = KindOf(v);
             vf.Name = v.name ?? "";
             vf.Driver = seat.IsDriverSeat();
-            vf.Armed = seat.HasAnyMountedWeapons();
+            vf.Armed = SeatCaps.Current.OffensiveCount > 0;
             vf.Health = v.health; vf.MaxHealth = v.maxHealth;
             vf.SeatCount = v.seats != null ? v.seats.Count : 0;
             vf.MySeat = -1;
@@ -56,7 +56,7 @@ namespace RavenfieldController
             vf.Speed = vf.Kind == VehicleKind.Plane ? Mathf.Max(0f, v.LocalVelocity().z) : new Vector3(vel.x, 0f, vel.z).magnitude;
             var fwd = v.transform.forward;
             vf.Heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-            vf.Countermeasures = v.hasCountermeasures && a.IsDriver();
+            vf.Countermeasures = SeatCaps.Current.Countermeasures;
             if (vf.Countermeasures)
             {
                 vf.CmReady = v.CountermeasuresAreReady();
@@ -70,21 +70,28 @@ namespace RavenfieldController
             vf.Airbrake = plane != null && plane.airbrake;
             vf.AutoHover = heli != null && vf.Driver && LocalPlayer.controller != null && LocalPlayer.controller.helicopterAutoHoverEnabled;
 
-            // Weapon panel: the seat's mounted weapon, else your own (passenger seats that allow it).
+            // Weapon panel: the seat's real mounted weapon, else your own (passenger seats that allow it).
+            // Horns are mounted "weapons" in the game; SeatCaps leaves them out (v0.67.0).
+            var caps = SeatCaps.Current;
             Weapon w = null;
-            if (seat.HasAnyMountedWeapons())
+            if (caps.ActiveOffensive)
             {
                 w = seat.activeWeapon;
                 f.ActiveSlot = -1;
-                for (int i = 0; i < f.Slots.Length; i++)
+                for (int i = 0; i < f.Slots.Length; i++) f.Slots[i] = null;
+                if (caps.CanSelectWeapon)   // one gun: no strip
                 {
-                    var m = seat.weapons != null && i < seat.weapons.Length ? seat.weapons[i] : null;
-                    f.Slots[i] = m != null ? m.displayName : null;
-                    if (m != null && m == seat.activeWeapon) f.ActiveSlot = i;
+                    int k = 0;
+                    for (int i = 0; i < seat.weapons.Length && k < f.Slots.Length; i++)
+                    {
+                        var m = seat.weapons[i];
+                        if (!SeatCaps.IsWeapon(m)) continue;
+                        if (m == seat.activeWeapon) f.ActiveSlot = k;
+                        f.Slots[k++] = m.displayName;
+                    }
                 }
-                if (seat.weapons != null && seat.weapons.Length < 2) { for (int i = 0; i < f.Slots.Length; i++) f.Slots[i] = null; }   // one gun: no strip
             }
-            else if (seat.CanUsePersonalWeapons() && a.activeWeapon != null)
+            else if (caps.PersonalWeapon)
             {
                 w = a.activeWeapon.GetActiveSubWeapon();
                 ReadSlots(f, a);

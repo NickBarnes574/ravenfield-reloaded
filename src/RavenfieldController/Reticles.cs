@@ -25,7 +25,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            aimStyle = c.Bind("Reticles", "AimReticle", AimReticleStyle.Modern, "Marks where the camera is aiming with Modern controls. The turret turns toward it.");
+            aimStyle = c.Bind("Reticles", "AimReticle", AimReticleStyle.Modern, "Marks where the camera is aiming with War Thunder controls. The turret turns toward it.");
             gunStyle = c.Bind("Reticles", "GunReticle", GunReticleStyle.Modern, "Marks where your vehicle's gun is pointing in third person (all vehicles). None hides it.");
             colour = c.Bind("Reticles", "ReticleColor", ReticleColour.White, "Colour of both reticles.");
             size = c.Bind("Reticles", "ReticleSize", 1f, new ConfigDescription("Size of both reticles.", new AcceptableValueRange<float>(0.5f, 2f)));

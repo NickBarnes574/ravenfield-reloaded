@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.66.0";
+        public const string Version = "0.67.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -52,7 +52,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        public enum LandMode { Legacy, Smooth, Modern }
+        public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
         ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
@@ -156,17 +156,17 @@ namespace RavenfieldController
             markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
             markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
-            planeMode = Config.Bind("Vehicles", "PlaneControls", LandMode.Modern, "Planes. Legacy: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: the plane flies toward where you look. Right stick moves the aim, left stick up/down is throttle and left/right rolls by hand, LT zooms for finer aim, hold RB to look around. Gunner seats aim where the camera looks.");
-            heliMode = Config.Bind("Vehicles", "HelicopterControls", LandMode.Modern, "Helicopters. Legacy: the game's own camera. Smooth: a fluid chase camera (hold RB to orbit). Modern: the nose follows your aim (right stick). Left stick up flies toward it, down backs off, centred hovers, left/right strafes. LT points the guns at the aim. Gunner seats aim where the camera looks.");
-            flightAssist = Config.Bind("Vehicles", "PlaneAssistStrength", 5f, new ConfigDescription("Modern plane controls: how hard the plane steers toward your aim. Lower = gentler, higher = snappier.", new AcceptableValueRange<float>(1f, 12f)));
+            planeMode = Config.Bind("Vehicles", "PlaneControls", LandMode.Smooth, "Planes. Legacy: the game's own camera. Standard: a fluid chase camera (hold RB to orbit). War Thunder: the plane flies toward where you look. Right stick moves the aim, left stick up/down is throttle and left/right rolls by hand, LT zooms for finer aim, hold RB to look around. Gunner seats aim where the camera looks.");
+            heliMode = Config.Bind("Vehicles", "HelicopterControls", LandMode.Smooth, "Helicopters. Legacy: the game's own camera. Standard: a fluid chase camera (hold RB to orbit). War Thunder: the nose follows your aim (right stick). Left stick up flies toward it, down backs off, centred hovers, left/right strafes. LT points the guns at the aim. Gunner seats aim where the camera looks.");
+            flightAssist = Config.Bind("Vehicles", "PlaneAssistStrength", 5f, new ConfigDescription("War Thunder plane controls: how hard the plane steers toward your aim. Lower = gentler, higher = snappier.", new AcceptableValueRange<float>(1f, 12f)));
             chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
-            landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.Modern, "Cars, tanks, boats and emplacements. Legacy: the game's own camera. Smooth: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). Modern: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
-            landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("Smooth mode only: how far the chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
+            landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.Modern, "Cars, tanks, boats and emplacements. Legacy: the game's own camera. Standard: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). War Thunder: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
+            landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("Standard mode only: how far the chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("How far the car and tank camera sits from the vehicle. 1 = normal, lower = closer. Applies instantly.", new AcceptableValueRange<float>(0.5f, 3f)));
-            landCamHeight = Config.Bind("Vehicles", "LandCameraHeight", 1.2f, new ConfigDescription("Modern mode: how high above the vehicle's roof the camera aims, in metres. Higher keeps the vehicle further below the reticle.", new AcceptableValueRange<float>(0f, 4f)));
+            landCamHeight = Config.Bind("Vehicles", "LandCameraHeight", 1.2f, new ConfigDescription("War Thunder mode: how high above the vehicle's roof the camera aims, in metres. Higher keeps the vehicle further below the reticle.", new AcceptableValueRange<float>(0f, 4f)));
             chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
-            turretTraverse = Config.Bind("Vehicles", "LandTurretTraverseSpeed", 40f, new ConfigDescription("Modern mode: how fast the turret turns sideways, in degrees per second.", new AcceptableValueRange<float>(10f, 120f)));
-            turretElevation = Config.Bind("Vehicles", "LandTurretElevationSpeed", 20f, new ConfigDescription("Modern mode: how fast the gun moves up and down, in degrees per second.", new AcceptableValueRange<float>(5f, 60f)));
+            turretTraverse = Config.Bind("Vehicles", "LandTurretTraverseSpeed", 40f, new ConfigDescription("War Thunder mode: how fast the turret turns sideways, in degrees per second.", new AcceptableValueRange<float>(10f, 120f)));
+            turretElevation = Config.Bind("Vehicles", "LandTurretElevationSpeed", 20f, new ConfigDescription("War Thunder mode: how fast the gun moves up and down, in degrees per second.", new AcceptableValueRange<float>(5f, 60f)));
             aimMode = Config.Bind("Controls", "AimButton", PressMode.Hold, "LT: hold to aim, or press to toggle. Only applies while Ravenfield's own Toggle Aim option is off.");
             crouchMode = Config.Bind("Controls", "CrouchButton", PressMode.Hold, "B: hold to crouch, or press to toggle. Only applies while Ravenfield's own Toggle Crouch option is off.");
             holdCrouchProne = Config.Bind("Controls", "HoldCrouchForProne", true, "Hold B for half a second to go prone.");
@@ -361,7 +361,7 @@ namespace RavenfieldController
             if (FreeLookActive) ZeroFlightStick();
             // Right stick orbits the smooth chase camera: always in seats without a weapon (car drivers),
             // otherwise only while free-look (RB) is held.
-            bool orbitFree = seated && !Extras.InAircraft() && me.seat.activeWeapon == null;
+            bool orbitFree = seated && !Extras.InAircraft() && !SeatCaps.Current.ActiveOffensive;   // a horn is not a gun (v0.67.0)
             OrbitStick = seated && !wheel.IsOpen && (FreeLookActive || orbitFree) ? rs : Vector2.zero;
 
             // Lean on the d-pad (left = positive in the game's convention). In vehicles the d-pad picks seats.
