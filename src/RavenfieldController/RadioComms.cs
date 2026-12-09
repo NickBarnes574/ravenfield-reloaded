@@ -95,11 +95,22 @@ namespace RavenfieldController
             }
             // Never deactivate the panel: the game's portrait lives in it and needs its Awake/Update (v0.67.5.2 bug:
             // an inactive parent left SpriteDialogActor uninitialized, Hide() threw and no line ever printed).
-            group.alpha = visible ? 1f : 0f;
-            if (!visible) { if (vanilla != null) vanilla.alpha = 0f; return; }
+            // v0.67.9.2 (Nick): slide + fade in and out instead of popping. Hidden, the card keeps its last line and
+            // position while it fades away.
+            float dur = (visible ? InMs : OutMs) / 1000f;
+            shown = Mathf.MoveTowards(shown, visible ? 1f : 0f, Time.unscaledDeltaTime / dur);
+            if (!visible)
+            {
+                if (vanilla != null) vanilla.alpha = 0f;
+                Animate();
+                return;
+            }
 
             bool center = CenterVariant();
             Layout(d, center);
+            basePos = panelRt.anchoredPosition;
+            slideDir = center ? new Vector2(0f, -1f) : new Vector2(-1f, 0f);
+            Animate();
             SortAboveEffects(center);
             if (vanilla != null) vanilla.alpha = 0f;   // the game's frame never shows (only once ours laid out)
             if (!loggedLayout)
@@ -110,6 +121,21 @@ namespace RavenfieldController
                     + " canvas " + (cv != null && cv.isActiveAndEnabled) + " scale " + (cv != null ? cv.scaleFactor : 0f) + " active " + panel.activeInHierarchy + " alpha " + group.alpha
                     + " text '" + Short(d.text.text) + "' on " + (d.text.canvas != null ? d.text.canvas.name : "no canvas"));
             }
+        }
+
+        // Motion: in = two transition steps (spec Motion.TransitionMs 140), out = one and a half; slide 24 px from the
+        // left edge in play, from below at bottom center; ease-out cubic in, ease-in out.
+        const float InMs = Tokens.Motion.TransitionMs * 2f, OutMs = Tokens.Motion.TransitionMs * 1.5f, Slide = 24f;
+        static float shown;
+        static Vector2 basePos, slideDir = new Vector2(-1f, 0f);
+
+        static void Animate()
+        {
+            float e = lastVisible ? 1f - Mathf.Pow(1f - shown, 3f) : shown * shown * shown;
+            group.alpha = e;
+            panelRt.anchoredPosition = basePos + slideDir * (Slide * (1f - e));
+            float sc = Mathf.Lerp(0.97f, 1f, e);
+            panelRt.localScale = new Vector3(sc, sc, 1f);
         }
 
         // In intros, endings and death the game's fades and eyelids (EffectUi canvas) cover the screen; the line must
@@ -376,6 +402,7 @@ namespace RavenfieldController
             if (vanilla != null) vanilla.alpha = 1f;
             vanilla = null; bound = null;
             if (group != null) group.alpha = 0f;
+            shown = 0f;
         }
     }
 
