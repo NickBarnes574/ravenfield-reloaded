@@ -28,7 +28,7 @@ namespace RavenfieldController
         static GameObject canvas, panel, portraitBox;
         static RectTransform panelRt, boxRt;
         static Image backing;
-        static CanvasGroup vanilla, group;
+        static CanvasGroup vanilla, group, boxGroup;
         static Text measure;
         static string fullText = "";
         static bool lastCenter, lastVisible, loggedLayout;
@@ -60,7 +60,9 @@ namespace RavenfieldController
                 lastVisible = visible;
                 Plugin.Log.LogInfo("[Radio] " + (visible ? "line shown: \"" + Short(fullText) + "\"" : "hidden"));
             }
-            if (panel.activeSelf != visible) panel.SetActive(visible);
+            // Never deactivate the panel: the game's portrait lives in it and needs its Awake/Update (v0.67.5.2 bug:
+            // an inactive parent left SpriteDialogActor uninitialized, Hide() threw and no line ever printed).
+            group.alpha = visible ? 1f : 0f;
             if (!visible) { if (vanilla != null) vanilla.alpha = 0f; return; }
 
             bool center = CenterVariant();
@@ -71,7 +73,7 @@ namespace RavenfieldController
                 loggedLayout = true;
                 var cv = canvas.GetComponent<Canvas>();
                 Plugin.Log.LogInfo("[Radio] panel " + (center ? "center" : "side") + " at " + panelRt.anchoredPosition + " size " + panelRt.sizeDelta
-                    + " canvas " + (cv != null && cv.isActiveAndEnabled) + " scale " + (cv != null ? cv.scaleFactor : 0f) + " active " + panel.activeInHierarchy
+                    + " canvas " + (cv != null && cv.isActiveAndEnabled) + " scale " + (cv != null ? cv.scaleFactor : 0f) + " active " + panel.activeInHierarchy + " alpha " + group.alpha
                     + " text '" + Short(d.text.text) + "' on " + (d.text.canvas != null ? d.text.canvas.name : "no canvas"));
             }
         }
@@ -91,7 +93,7 @@ namespace RavenfieldController
             float pad = Tokens.Metrics.CardPadding;
             float w = center ? CenterW : SideW, pw = center ? CenterPortrait : SidePortrait;
             bool hasPortrait = d.actor != null && d.actor.GetComponent<Image>() != null && d.actor.GetComponent<Image>().enabled;
-            if (portraitBox.activeSelf != hasPortrait) portraitBox.SetActive(hasPortrait);   // no portrait: text takes the space (generic icon pending Nick's asset)
+            boxGroup.alpha = hasPortrait ? 1f : 0f;   // no portrait: text takes the space (generic icon pending Nick's asset)
             boxRt.sizeDelta = new Vector2(pw, pw);
             float tx = pad + (hasPortrait ? pw + Tokens.Space.M : 0f);
 
@@ -148,7 +150,8 @@ namespace RavenfieldController
                 var mgo = Kit.Child("Measure", panel.transform);
                 measure = Kit.Txt(mgo, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft);
                 measure.horizontalOverflow = HorizontalWrapMode.Wrap; measure.enabled = false;
-                panel.SetActive(false);
+                group.alpha = 0f;
+                boxGroup = portraitBox.AddComponent<CanvasGroup>(); boxGroup.blocksRaycasts = false; boxGroup.interactable = false;
             }
             bound = d; loggedLayout = false;
             Plugin.Log.LogInfo("[Radio] bound to the game's dialog (" + d.dialogContainer.name + ")");
@@ -209,7 +212,7 @@ namespace RavenfieldController
             moved.Clear();
             if (vanilla != null) vanilla.alpha = 1f;
             vanilla = null; bound = null;
-            if (panel != null) panel.SetActive(false);
+            if (group != null) group.alpha = 0f;
         }
     }
 
