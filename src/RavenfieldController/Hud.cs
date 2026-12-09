@@ -294,6 +294,7 @@ namespace RavenfieldController
                     var m = sq.aiMembers[i] != null ? sq.aiMembers[i].actor : null;
                     squadActors[i] = m;
                     f.SquadHealth[i] = m != null ? m.health : 0f;
+                    f.SquadDead[i] = m == null || m.dead;
                 }
             }
         }
@@ -393,7 +394,10 @@ namespace RavenfieldController
         static int shownFoot = -1;
         static Text squadTitle, squadExtra;
         static readonly SquadCell[] cells = new SquadCell[HudModel.MaxSquadShown];
-        class SquadCell { public GameObject Go; public Image Weapon; public RawImage Vehicle; public Text Health; public Weapon W; public Vehicle V; public int H = int.MinValue; }
+        static readonly GameObject[] squadRows = new GameObject[2];
+        const float SquadRowH = 30f;   // second member row (6+ members)
+        static int shownSquadRows = -1;
+        class SquadCell { public GameObject Go; public Image Dot; public CanvasGroup Group; public Text Health; public int H = int.MinValue; public bool Dead; public Color Team; }
         static int shownSquad = -1, shownOrder = -1;
         static bool shownMap;
 
@@ -489,6 +493,16 @@ namespace RavenfieldController
             }
         }
 
+        // Monochrome health cross (two bars), size px square: the squad cells' health mark (board Squad 1).
+        static void Cross(GameObject go, float size, Color col)
+        {
+            var le = go.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = size;
+            float t = Mathf.Round(size / 3f);
+            var v = Kit.Child("V", go.transform); Kit.Fill(v, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(-t / 2f, 0), new Vector2(t / 2f, 0));
+            var h = Kit.Child("H", go.transform); Kit.Fill(h, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -t / 2f), new Vector2(0, t / 2f));
+            Kit.Img(v, col, false).raycastTarget = false; Kit.Img(h, col, false).raycastTarget = false;
+        }
+
         static GameObject Panel(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size)
         {
             var go = Kit.Child(name, parent);
@@ -565,26 +579,31 @@ namespace RavenfieldController
             var lbl = lb.AddComponent<HorizontalLayoutGroup>(); lbl.childAlignment = TextAnchor.MiddleRight;
             lbl.childControlWidth = lbl.childControlHeight = true; lbl.childForceExpandWidth = lbl.childForceExpandHeight = false;
             PromptView.Make((RectTransform)lb.transform, "LB|None", null, 26);   // pad only: the squad call key is the game's own bind
-            var row = Kit.Child("Members", squadPanel.transform);
-            Kit.Fill(row, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, Tokens.Space.M), new Vector2(-pad, Tokens.Space.M + 30));
-            var rl = row.AddComponent<HorizontalLayoutGroup>(); rl.spacing = Tokens.Space.M; rl.childAlignment = TextAnchor.MiddleLeft;
-            rl.childControlWidth = rl.childControlHeight = true; rl.childForceExpandWidth = rl.childForceExpandHeight = false;
+            // Members (v0.67.2, board Squad 1): team-color dot, monochrome health cross, number; five per row.
+            for (int r = 0; r < squadRows.Length; r++)
+            {
+                var row = Kit.Child("Members " + (r + 1), squadPanel.transform);
+                float y0 = Tokens.Space.M + (squadRows.Length - 1 - r) * SquadRowH;
+                Kit.Fill(row, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, y0), new Vector2(-pad, y0 + 26));
+                var rl = row.AddComponent<HorizontalLayoutGroup>(); rl.spacing = Tokens.Space.M; rl.childAlignment = TextAnchor.MiddleLeft;
+                rl.childControlWidth = rl.childControlHeight = true; rl.childForceExpandWidth = rl.childForceExpandHeight = false;
+                squadRows[r] = row;
+            }
             for (int i = 0; i < cells.Length; i++)
             {
-                var c = new SquadCell { Go = Kit.Child("Member " + (i + 1), row.transform) };
+                var c = new SquadCell { Go = Kit.Child("Member " + (i + 1), squadRows[i < HudModel.SquadPerRow ? 0 : 1].transform) };
+                c.Group = c.Go.AddComponent<CanvasGroup>(); c.Group.blocksRaycasts = false; c.Group.interactable = false;
                 var cl2 = c.Go.AddComponent<HorizontalLayoutGroup>(); cl2.spacing = Tokens.Space.XS; cl2.childAlignment = TextAnchor.MiddleLeft;
                 cl2.childControlWidth = cl2.childControlHeight = true; cl2.childForceExpandWidth = cl2.childForceExpandHeight = false;
-                var wi = Kit.Child("Weapon", c.Go.transform);
-                c.Weapon = wi.AddComponent<Image>(); c.Weapon.preserveAspect = true; c.Weapon.raycastTarget = false; c.Weapon.color = Theme.TextSecondary;
-                var wle = wi.AddComponent<LayoutElement>(); wle.preferredWidth = 34; wle.preferredHeight = 18;   // the game's weapon icons are ~2:1
-                var vi = Kit.Child("Vehicle", c.Go.transform);
-                c.Vehicle = vi.AddComponent<RawImage>(); c.Vehicle.raycastTarget = false; c.Vehicle.color = Theme.TextSecondary;
-                var vle = vi.AddComponent<LayoutElement>(); vle.preferredWidth = 20; vle.preferredHeight = 20;
+                var di = Kit.Child("Dot", c.Go.transform);
+                c.Dot = di.AddComponent<Image>(); c.Dot.sprite = Kit.DotSprite(); c.Dot.raycastTarget = false;
+                var dle = di.AddComponent<LayoutElement>(); dle.preferredWidth = dle.preferredHeight = 12;
+                Cross(Kit.Child("Cross", c.Go.transform), 14, Theme.TextSecondary);
                 c.Health = Kit.Txt(Kit.Child("Health", c.Go.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
                 c.Go.SetActive(false);
                 cells[i] = c;
             }
-            squadExtra = Kit.Txt(Kit.Child("Extra", row.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            squadExtra = Kit.Txt(Kit.Child("Extra", squadRows[1].transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
             squadPanel.SetActive(false);
 
             // Objectives bar, top center: 312 ●●○  (A)(B)(C)(D)(E)  ●●● 288
@@ -983,27 +1002,31 @@ namespace RavenfieldController
                 squadExtra.text = extra ?? "";
                 squadExtra.gameObject.SetActive(extra != null);
             }
+            int rows = HudModel.SquadRows(f);
+            if (rows != shownSquadRows)
+            {
+                shownSquadRows = rows;
+                squadRows[1].SetActive(rows > 1);
+                var prt = (RectTransform)squadPanel.transform;
+                prt.sizeDelta = new Vector2(PanelW, SquadH + (rows - 1) * SquadRowH);
+                squadRows[0].transform.SetAsFirstSibling();
+                float y0 = Tokens.Space.M + (rows - 1) * SquadRowH;
+                ((RectTransform)squadRows[0].transform).offsetMin = new Vector2(Tokens.Metrics.CardPadding, y0);
+                ((RectTransform)squadRows[0].transform).offsetMax = new Vector2(-Tokens.Metrics.CardPadding, y0 + 26);
+            }
             for (int i = 0; i < n; i++)
             {
                 var c = cells[i]; var a = squadActors[i];
-                var v = a != null && a.seat != null ? a.seat.vehicle : null;
-                var w = a != null ? a.activeWeapon : null;
-                if (v != c.V || w != c.W)
+                var team = Screens.TeamColorOf(a != null ? a.team : 0);
+                if (team != c.Team) { c.Team = team; c.Dot.color = team; }
+                bool dead = f.SquadDead[i];
+                int h = dead ? int.MinValue + 1 : (int)Mathf.Max(1f, f.SquadHealth[i]);
+                if (h != c.H || dead != c.Dead)
                 {
-                    c.V = v; c.W = w;
-                    bool inVehicle = v != null && v.blip != null;
-                    c.Vehicle.gameObject.SetActive(inVehicle);
-                    if (inVehicle) c.Vehicle.texture = v.blip;
-                    bool icon = !inVehicle && w != null && w.uiSprite != null;
-                    c.Weapon.gameObject.SetActive(icon);
-                    if (icon) c.Weapon.sprite = w.uiSprite;
-                }
-                int h = (int)Mathf.Max(1f, f.SquadHealth[i]);
-                if (h != c.H)
-                {
-                    c.H = h;
-                    c.Health.text = HudModel.HealthText(f.SquadHealth[i]);
-                    c.Health.color = f.SquadHealth[i] < HudModel.LowHealth ? Theme.Danger : Theme.TextPrimary;
+                    c.H = h; c.Dead = dead;
+                    c.Health.text = HudModel.MemberText(f.SquadHealth[i], dead);
+                    c.Health.color = HudModel.MemberCritical(f.SquadHealth[i], dead) ? Theme.Danger : Theme.TextPrimary;   // red number, never a red dot
+                    c.Group.alpha = dead ? 0.35f : 1f;   // dimmed like disabled content (spec: disabled ~35-40%)
                 }
             }
         }

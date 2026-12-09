@@ -714,6 +714,15 @@ Death (Hud > DeathCard on):
 - [ ] Settings > HUD & RETICLES > HUD layout > Vehicle HUD: Minimal hides the bottom-center strip; Detailed shows speed / altitude / climb (helicopter), speed / altitude / heading (plane), speed only (car, tank, boat), nothing on emplacements.
 - [ ] Squad panel still sits above the vehicle panel; tactical map open hides the weapon panel and chips as before.
 
+## v0.67.2 Squad HUD (board Squad 1)
+
+- [ ] On foot and in vehicles: squad panel shows SQUAD · FOLLOWING / MOVING / HOLDING with the LB prompt; order changes update the word.
+- [ ] Each member: team-color dot (blue for Eagle, red for Raven, custom team colors respected), grey cross, health number. No weapon or vehicle icons.
+- [ ] A member under 30 health: red number, dot stays team color.
+- [ ] A dead member (if the game keeps them in the squad): dimmed with a dash.
+- [ ] 1-5 members: one row. 6-8: two rows and the panel grows upward without covering the vehicle / health panel. 9+: "+N".
+- [ ] HUD element Squad opacity / scale settings still apply.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.
