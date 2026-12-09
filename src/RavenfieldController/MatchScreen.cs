@@ -194,7 +194,7 @@ namespace RavenfieldController
         KitList rows;
         SettingsPanel panel;
         QueueColumn queueCol;
-        Button startMatchBtn, startQueueBtn, saveBtn, cancelBtn;
+        Button startBtn, saveBtn, cancelBtn;
         List<SettingDef> defs => panel.Defs;
         int heldSteps; float lastChange;
 
@@ -247,8 +247,8 @@ namespace RavenfieldController
 
             cancelBtn = Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => Finish(false), 220);
             saveBtn = Kit.Button(ActionRow, "SAVE CHANGES", Kit.Style.Primary, () => Finish(true), 280);
-            startMatchBtn = Kit.Button(ActionRow, "START MATCH", Kit.Style.Secondary, () => StartMatch(), 280);
-            startQueueBtn = Kit.Button(ActionRow, "START QUEUE", Kit.Style.Primary, () => StartQueue(), 300);
+            // One START (Nick 9 Dec, v0.68.6): plays the queue when it has matches ("START (N)"), else the match set up here.
+            startBtn = Kit.Button(ActionRow, "START", Kit.Style.Primary, () => Start(), 280);
         }
 
         // ---------- editing a queued match or the queue defaults in place (FE-05, v0.68.3, mock 04/05) ----------
@@ -330,23 +330,22 @@ namespace RavenfieldController
             addToQueue.SetActive(!ed);
             var rrt = (RectTransform)rows.Rect;
             rrt.offsetMin = new Vector2(0, ed ? 0 : 64 + Tokens.Metrics.CardGap);
-            SubText.text = !ed ? "Set up a match and play it, or queue several. The queue stays until you quit the game."
+            SubText.text = !ed ? "Set up a match and play it, or queue several. START plays the queue when it has matches."
                 : editing.IsDefaults ? "Settings that ADD MAPS gives new matches. Matches already queued keep theirs."
                 : "Changes apply to this queued match only. A saved list changes only when you SAVE LIST.";
         }
 
-        // START QUEUE (N) is primary when the queue has entries; otherwise START MATCH is (FE-04).
         void RefreshActions()
         {
             bool q = !Queue.Empty, ed = editing != null;
             UpdateEditUi();
             saveBtn.gameObject.SetActive(ed); cancelBtn.gameObject.SetActive(ed);
-            startMatchBtn.gameObject.SetActive(!ed);
-            startQueueBtn.gameObject.SetActive(q && !ed);
-            startQueueBtn.GetComponentInChildren<Text>().text = "START QUEUE (" + Queue.Count + ")";
-            Kit.Restyle(startMatchBtn, q ? Kit.Style.Secondary : Kit.Style.Primary);
+            startBtn.gameObject.SetActive(!ed);
+            startBtn.GetComponentInChildren<Text>().text = q ? "START (" + Queue.Count + ")" : "START";
             UpdatePrompts();
         }
+
+        static void Start() { if (!Queue.Empty) StartQueue(); else StartMatch(); }
 
         public static bool StartQueue()
         {
@@ -505,18 +504,7 @@ namespace RavenfieldController
                 Func<bool> cur = () => s.Flags ?? bb.Flags ?? false;
                 list.Add(new SettingDef { Label = "Configure flags", Value = () => cur() ? "On" : "Off", IsOverridden = () => layered && s.Flags.HasValue, Change = d => s.Flags = !cur(), Reset = () => s.Flags = null });
             }
-            if (context == "Match")
-                list.Add(new SettingDef
-                {
-                    Label = "Armies & mutators",
-                    Value = () => { var l = PresetLabel(); return l == "DEFAULT" ? "Vanilla" : l; },
-                    Activate = () =>
-                    {
-                        var items = PresetNames().Select(n => new KeyValuePair<string, Action>(n == "DEFAULT" ? "Vanilla" : n, () => { ApplyPreset(n, true); refresh(); })).ToList();
-                        items.Add(new KeyValuePair<string, Action>("Edit teams and mutators (game screen)", ClassicSetup));
-                        ActionMenu.Show("Armies & mutators preset", items);
-                    },
-                });
+            // Armies & mutators: its own tab (Nick 9 Dec, v0.68.6), not a row here.
 
             // The mode's own settings.
             if (cfg != null && !scripted)
@@ -668,7 +656,7 @@ namespace RavenfieldController
             return true;
         }
 
-        public override bool OnPrimary() { if (editing != null) Finish(true); else if (!Queue.Empty) StartQueue(); else StartMatch(); return true; }
+        public override bool OnPrimary() { if (editing != null) Finish(true); else Start(); return true; }
         public override bool OnTab(int dir) { Guard(() => HubTab(this, dir)); return true; }
         public static void LeaveHub()
         {

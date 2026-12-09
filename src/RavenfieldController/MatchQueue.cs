@@ -1,5 +1,5 @@
 // Milestone 01 (FE-03/FE-04, v0.68.2, mocks 02/03/06/07/08): the MATCH QUEUE column of the Match screen.
-// Numbered rows (thumbnail, map, effective mode and time of day), ADD MAPS, LOAD LIST / SAVE LIST and the
+// Numbered rows (thumbnail, map, effective mode and time of day), LOAD LIST / SAVE LIST and the
 // Queue settings card. The data is MatchScreen.Queue (QueueModel.cs, in memory for the game session): nothing
 // here writes a saved list except an explicit Save as new / Update / Rename / Delete. Rows are re-bound, never
 // rebuilt, and are found by entry id, so focus survives reorders and removals.
@@ -19,7 +19,7 @@ namespace RavenfieldController
         readonly Action changed;            // queue changed: the screen refreshes its footer
         WorkingQueue Q => MatchScreen.Queue;
         public KitList Rows;
-        public GameObject AddMapsBtn, LoadBtn, SaveBtn, SettingsCard, EmptyCard;
+        public GameObject LoadBtn, SaveBtn, SettingsCard, EmptyCard;
         Text count, settingsSub;
         int grabbed;                        // entry id being moved (0 = none)
         readonly Queue<KeyValuePair<Image, string>> thumbs = new Queue<KeyValuePair<Image, string>>();
@@ -31,9 +31,9 @@ namespace RavenfieldController
             Kit.Label(col, "MATCH QUEUE", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             count = Kit.Label(col, "", TS.SectionLabel, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -30), new Vector2(-4, 0));
 
-            // Bottom block (fixed): ADD MAPS, LOAD | SAVE, Queue settings.
+            // Bottom block (fixed): LOAD | SAVE, Queue settings. (ADD MAPS removed v0.68.6: ADD TO QUEUE does it.)
             float gap = Tokens.Metrics.CardGap;
-            float bottom = CardH + BtnH * 2 + gap * 3;
+            float bottom = CardH + BtnH + gap * 2;
             SettingsCard = Kit.Child("RF Queue Settings", col);
             Kit.Fill(SettingsCard, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, CardH));
             Kit.MakeCard(SettingsCard, Theme.Interactive).onClick.AddListener(() => G(OpenSettings));
@@ -47,20 +47,31 @@ namespace RavenfieldController
             LoadBtn = Kit.Button(lr.transform, "LOAD LIST", Kit.Style.Secondary, () => G(LoadList), 100).gameObject;
             SaveBtn = Kit.Button(lr.transform, "SAVE LIST", Kit.Style.Secondary, () => G(SaveList), 100).gameObject;
 
-            AddMapsBtn = Kit.Child("RF Add Maps", col);
-            Kit.Fill(AddMapsBtn, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, CardH + BtnH + gap * 2), new Vector2(0, bottom));
-            Kit.MakeCard(AddMapsBtn, Theme.Interactive).onClick.AddListener(() => G(AddMaps));
-            Kit.Label(AddMapsBtn.transform, "+  ADD MAPS", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-
             // The entries scroll between the caption and the bottom block.
             Rows = new KitList(col, "Queue", gap, CreateRow, BindRow);
             Kit.Fill(Rows.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(0, bottom + gap), new Vector2(0, -40));
+            // Empty state (mock 02): a drawn "list +" mark, a title and one line, centered on a surface card.
             EmptyCard = Kit.Child("Empty", col);
-            Kit.Fill(EmptyCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -40 - 132), new Vector2(0, -40));
+            Kit.Fill(EmptyCard, Vector2.zero, Vector2.one, new Vector2(0, bottom + gap), new Vector2(0, -40));
             Kit.Img(EmptyCard, Theme.Surface, true);
-            var et = Kit.Label(EmptyCard.transform, "No matches queued.\nADD TO QUEUE adds the match you set up; ADD MAPS adds several with the queue defaults.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft,
-                Vector2.zero, Vector2.one, new Vector2(24, 12), new Vector2(-24, -12));
-            et.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var icon = Kit.Child("Icon", EmptyCard.transform);
+            Kit.Fill(icon, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-60, 70), new Vector2(60, 120));
+            // Icon geometry: three list bars and a plus, 4 px strokes (drawn, so no new asset).
+            for (int i = 0; i < 3; i++) Bar(icon.transform, 0, 14 + i * 17, 64, 4);
+            Bar(icon.transform, 74, 26, 46, 4);     // plus, horizontal
+            Bar(icon.transform, 95, 5, 4, 46);      // plus, vertical
+            var et = Kit.Label(EmptyCard.transform, "No matches queued", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter,
+                new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(24, 0), new Vector2(-24, 56));
+            var eb = Kit.Label(EmptyCard.transform, "Add your configured match to play multiple maps in succession.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperCenter,
+                new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(48, -70), new Vector2(-48, -8));
+            eb.horizontalOverflow = HorizontalWrapMode.Wrap; eb.lineSpacing = 1.25f;
+        }
+
+        static void Bar(Transform parent, float x, float y, float w, float h)
+        {
+            var g = Kit.Child("Bar", parent);
+            Kit.Fill(g, new Vector2(0, 0), new Vector2(0, 0), new Vector2(x, y), new Vector2(x + w, y + h));
+            Kit.Img(g, Theme.TextSecondary, false);
         }
 
         // ---------- rows ----------
@@ -120,7 +131,7 @@ namespace RavenfieldController
             Rows.SetCount(Q.Count);
             bool empty = Q.Empty;
             EmptyCard.SetActive(empty);
-            count.text = empty ? "" : Q.Count + (Q.Count == 1 ? " match" : " matches") + (Q.Dirty ? "  ·  unsaved" : "") + (Q.LoadedFrom != null ? "  ·  " + Q.LoadedFrom : "");
+            count.text = empty ? "0 matches" : Q.Count + (Q.Count == 1 ? " match" : " matches") + (Q.Dirty ? "  ·  unsaved" : "") + (Q.LoadedFrom != null ? "  ·  " + Q.LoadedFrom : "");
             var l = Q.List;
             var parts = new List<string> { MapLists.AutoAdvance ? "Auto-advance on" : "Auto-advance off", l.Shuffle ? "Shuffled" : "Play in order" };
             if (l.Repeat) parts.Add("Repeat");
@@ -139,10 +150,10 @@ namespace RavenfieldController
         {
             int i = Q.IndexOf(id);
             if (i >= 0) Rows.Focus(i);
-            else if (Q.Empty) MenuNav.RequestFocus(AddMapsBtn);
+            else if (Q.Empty) MenuNav.RequestFocus(LoadBtn);
         }
 
-        public void FocusFirst() { if (!Q.Empty) Rows.Focus(0); else MenuNav.RequestFocus(AddMapsBtn); }
+        public void FocusFirst() { if (!Q.Empty) Rows.Focus(0); else MenuNav.RequestFocus(LoadBtn); }
 
         // ---------- actions ----------
         public void AddDraft(string map, MatchSettings draft)
@@ -152,20 +163,6 @@ namespace RavenfieldController
             Changed(0);
             Rows.Focus(Q.IndexOf(id));   // scrolls the new entry into view
             Toast.Show("Queued " + Lookup.MapName(map) + " as match " + Q.Count);
-        }
-
-        void AddMaps()
-        {
-            var draft = MatchScreen.Draft;
-            var defs = Q.HasDefaults ? Q.List.Defaults : draft;
-            string line = "For: Match queue  ·  adds new matches with the queue defaults (" + (defs != null ? Summary("", defs) : "") + ")  ·  the standalone match doesn't change";
-            MapBrowser.Show("ADD MAPS", line, true, maps =>
-            {
-                if (maps.Count == 0) return;
-                var ids = Q.AddMaps(maps.Select(m => m.sceneName), draft);
-                Changed(ids.Count > 0 ? ids[0] : 0);
-                Toast.Show(maps.Count == 1 ? "Queued " + Lookup.MapName(maps[0]) : "Queued " + maps.Count + " maps");
-            }, null, () => MenuNav.RequestFocus(AddMapsBtn));
         }
 
         // A on a row (v0.68.3): edit it in place in the Match Settings column; Save Changes / Cancel.
@@ -230,7 +227,7 @@ namespace RavenfieldController
             }
             items.Add(new KeyValuePair<string, Action>("Import a list from the clipboard", () => ConfirmReplace(Import)));
             if (lists.Count > 0) items.Add(new KeyValuePair<string, Action>("Manage saved lists...", () => Manage(lists)));
-            if (!Q.Empty) items.Add(new KeyValuePair<string, Action>("Clear the queue", () => ConfirmReplace(() => { Q.Clear(); Changed(0); MenuNav.RequestFocus(AddMapsBtn); })));
+            if (!Q.Empty) items.Add(new KeyValuePair<string, Action>("Clear the queue", () => ConfirmReplace(() => { Q.Clear(); Changed(0); MenuNav.RequestFocus(LoadBtn); })));
             ActionMenu.Show("LOAD MAP LIST", lists.Count == 0 ? "No saved lists yet. SAVE LIST keeps the queue as one." : "Replace the working queue with a copy of a saved list. The saved list itself doesn't change.", items);
         }
 
@@ -345,13 +342,11 @@ namespace RavenfieldController
         // ---------- queue settings (mock 08): the list's real playback options and after-match rules ----------
         void OpenSettings()
         {
-            // "Defaults for added maps" uses the same in-place edit as a queued match (EDITING QUEUE DEFAULTS).
-            MapListSettings.Show(Q.List, () => { Q.Dirty = true; Refresh(); changed?.Invoke(); }, false,
-                () => { MapListSettings.Instance.Close(); MatchScreen.Instance.BeginEdit(0); });
+            MapListSettings.Show(Q.List, () => { Q.Dirty = true; Refresh(); changed?.Invoke(); }, false, null);
         }
 
         // ---------- input ----------
-        public bool Owns(GameObject focus) => Rows.IndexOf(focus) >= 0 || focus == AddMapsBtn || focus == LoadBtn || focus == SaveBtn || focus == SettingsCard;
+        public bool Owns(GameObject focus) => Rows.IndexOf(focus) >= 0 || focus == LoadBtn || focus == SaveBtn || focus == SettingsCard;
         public bool Moving => grabbed != 0;
 
         // Returns true when the press was used.

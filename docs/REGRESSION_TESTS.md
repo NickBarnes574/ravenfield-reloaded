@@ -862,3 +862,9 @@ Death (Hud > DeathCard on):
 - [ ] The game's own Instant Action screen button (MODERN SETUP) opens MATCH.
 - [ ] QUIT with an unsaved queue warns ("Quit without saving the queue"); with a clean or empty queue the normal confirm shows.
 - [ ] Older checks that name the Content tab, Home or the Map Lists screen now apply to MODS, PLAY and the Match queue.
+
+### v0.68.6 Match screen trims (Nick 9 Dec review)
+- [ ] No ADD MAPS button; + ADD TO QUEUE is the only way to add. Queue settings has no "Defaults for added maps" row.
+- [ ] One footer button: START with an empty queue (plays the match set up), START (N) with N queued (plays the queue). Menu does the same.
+- [ ] Match Settings has no Armies & mutators row (the ARMIES & MUTATORS tab and View > game screen remain).
+- [ ] Empty queue: centered list-plus mark, "No matches queued", one line of text; count reads "0 matches".
