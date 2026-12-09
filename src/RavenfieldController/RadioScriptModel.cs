@@ -105,6 +105,10 @@ namespace RavenfieldController
             return sb.ToString();
         }
 
+        // How the radio addresses you in a line (Nick 2026-12-09): your own number, "Red-1", not the team "Red".
+        // Without a callsign the game's team tag stays (TALON / team name), as the game says it.
+        public static string Addressed(string callsign) { return string.IsNullOrEmpty(callsign) ? TeamTag : Spoken(callsign) + "-1"; }
+
         // Squad actor name for attacker index i (0 = player): "VIPER-1".
         public static string ActorName(string callsign, int i) { return callsign + "-" + (i + 1); }
 
@@ -119,7 +123,7 @@ namespace RavenfieldController
                 if (!m.Success) continue;
                 var pool = rules[i].Lines;
                 int k = pool.Length == 1 ? 0 : Math.Max(0, Math.Min(pool.Length - 1, pick(pool.Length)));
-                return pool[k].Replace("{cs}", Spoken(callsign)).Replace("{0}", m.Groups["a"].Value).Replace("{1}", m.Groups["b"].Value);
+                return pool[k].Replace("{cs}", Addressed(callsign)).Replace("{0}", m.Groups["a"].Value).Replace("{1}", m.Groups["b"].Value);
             }
             return text;
         }

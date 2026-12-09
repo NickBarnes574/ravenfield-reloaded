@@ -34,13 +34,15 @@ static class RadioScriptTests
         Eq("", RadioScript.Clean(null), "clean null");
         Eq("Red Dog-2", RadioScript.Spoken("RED DOG-2"), "spoken");
         Eq("<team=teamf>", RadioScript.Spoken(""), "spoken default = game tag");
+        Eq("Red-1", RadioScript.Addressed("RED"), "addressed");
+        Eq("<team=teamf>", RadioScript.Addressed(""), "addressed default");
         Eq("VIPER-3", RadioScript.ActorName("VIPER", 2), "actor name");
 
-        Eq("Viper, Badger-6. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "VIPER", First), "start");
+        Eq("Viper-1, Badger-6. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "VIPER", First), "start");
         Eq("<team=teamf>, Badger-6. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "", First), "start default");
         Eq("Harbor Tower is clear.", RadioScript.Rewrite("Harbor Tower is clear!", "VIPER", First), "place capture");
         Eq("Man down! VIPER-1 is down!", RadioScript.Rewrite("Man down, man down! We lost VIPER-1!", "VIPER", First), "player");
-        Eq("Viper, Badger-6. Come in.\nViper, respond.", RadioScript.Rewrite("TALON? Come in TALON...\nTAAAALOOOOOOOOOON!", "VIPER", First), "talon wipe");
+        Eq("Viper-1, Badger-6. Come in.\nViper-1, respond.", RadioScript.Rewrite("TALON? Come in TALON...\nTAAAALOOOOOOOOOON!", "VIPER", First), "talon wipe");
         Eq("Copy. Move to LZ Beach.\nDustoff is inbound.", RadioScript.Rewrite("Get to the landing zone at Beach.\nWe have a helicopter inbound.", "VIPER", First), "lz newline");
         Eq("Some mod line.", RadioScript.Rewrite("Some mod line.", "VIPER", First), "unknown untouched");
         Eq("Clear.", RadioScript.Rewrite("Clear!", "VIPER", n => 99), "pick clamped");
