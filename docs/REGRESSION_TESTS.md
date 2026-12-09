@@ -733,6 +733,18 @@ Death (Hud > DeathCard on):
 - [ ] Opened from the deploy screen, in Battle, in Spec Ops, in a map list: same layout, right buttons.
 - [ ] Mouse: hover and click every button; D-pad / stick moves through the groups in order.
 
+## v0.67.5 Spec Ops radio comms (boards Radio 1, Radio 2)
+
+- [ ] Spec Ops: radio lines appear in our panel directly under the objective panel (left edge, same width), speaker name in grey caps, text typing out, portrait animating; the game's own box never shows.
+- [ ] Blips, voice timing, auto-hide and back-to-back lines behave exactly as before (lines replace in place).
+- [ ] Long lines wrap; the panel is sized for the whole line before it finishes typing.
+- [ ] Objective panel expanded (hold View / Tab) or minimal: the radio panel moves with it and stays under it.
+- [ ] Intro (before you spawn), black fades and the ending: the panel is bottom center, wider.
+- [ ] A line with no portrait: no empty box; text uses the full width.
+- [ ] Settings > HUD & RETICLES > Spec Ops objectives > Radio Comms Off: the game's own dialog box is back, unchanged.
+- [ ] Restart a mission and play a second mission: lines still show, no leftover panel from the previous level.
+- [ ] A Workshop / Ravenscript mission that prints dialog gets the same panel.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.

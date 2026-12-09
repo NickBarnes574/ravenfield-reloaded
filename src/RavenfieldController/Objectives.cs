@@ -175,6 +175,19 @@ namespace RavenfieldController
 
         class Row { public GameObject Go; public Image Icon; public Text Name, Dist, State; }
 
+        // Screen-space rect (pixels, bottom-left origin) of whichever objective panel is showing, for the radio
+        // comms panel that sits under it (v0.67.5). False when none shows.
+        static readonly Vector3[] corners = new Vector3[4];
+        public static bool PanelScreenRect(out Rect r)
+        {
+            r = default(Rect);
+            GameObject p = panel != null && panel.activeInHierarchy ? panel : minimal != null && minimal.activeInHierarchy ? minimal : null;
+            if (p == null) return false;
+            ((RectTransform)p.transform).GetWorldCorners(corners);
+            r = Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+            return true;
+        }
+
         // Called by Hud.Build: our panels sit in the HUD's safe-area box.
         public static void Build(Transform safe, Func<GameObject, Image> backing)
         {

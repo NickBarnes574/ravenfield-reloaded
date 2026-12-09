@@ -439,6 +439,7 @@ namespace RavenfieldController
         const float WeaponW = 320f;                    // Nick 2026-12-08: the weapon panel had unused space
         const float SlotKey = 34f;                     // slot number keys: art has an 8/64 margin, so ~26 px visible (compact glyph)     // label row + number/bar rows (wireframe proportions at 1080p)
         // Panel backing: Surface at the HUD opacity setting (default = the HudBacking token, 85%).
+        internal static Color PanelBacking => Backing;   // radio comms (v0.67.5) uses the same HUD backing
         static Color Backing => Theme.Hex(Tokens.Colors.Surface, hudOpacity != null ? HudLayout.Fraction(hudOpacity.Value) : Tokens.Opacity.HudBacking);
         static readonly System.Collections.Generic.List<Image> backings = new System.Collections.Generic.List<Image>();
         static RectTransform safe;
