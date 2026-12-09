@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.67.10";
+        public const string Version = "0.67.10.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -165,8 +165,8 @@ namespace RavenfieldController
             flightAssist = Config.Bind("Vehicles", "PlaneAssistStrength", 5f, new ConfigDescription("War Thunder plane controls: how hard the plane steers toward your aim. Lower = gentler, higher = snappier.", new AcceptableValueRange<float>(1f, 12f)));
             chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             heliAimHeight = Config.Bind("Vehicles", "HeliAimHeight", 0.35f, new ConfigDescription("Standard helicopter controls, LT held: how low the helicopter sits on screen while aiming (0 = centred, 0.6 = near the bottom), so the aim point above it stays clear.", new AcceptableValueRange<float>(0f, 0.6f)));
-            heliAimDistance = Config.Bind("Vehicles", "HeliAimDistance", 1.35f, new ConfigDescription("Standard helicopter controls, LT held: how far the camera pulls back while aiming (1 = normal chase distance).", new AcceptableValueRange<float>(1f, 2.5f)));
-            heliAimZoom = Config.Bind("Vehicles", "HeliAimZoom", 0.65f, new ConfigDescription("Standard helicopter controls, LT held: field of view while aiming, as a share of the normal one (lower = more zoom).", new AcceptableValueRange<float>(0.35f, 1f)));
+            heliAimDistance = Config.Bind("Vehicles", "HeliAimDistance2", 0.6f, new ConfigDescription("Standard helicopter controls, LT held: how close the camera moves in while aiming, like aiming down sights (1 = normal chase distance, lower = closer).", new AcceptableValueRange<float>(0.3f, 1.5f)));
+            heliAimZoom = Config.Bind("Vehicles", "HeliAimZoom2", 0.8f, new ConfigDescription("Standard helicopter controls, LT held: field of view while aiming, as a share of the normal one (lower = more zoom).", new AcceptableValueRange<float>(0.35f, 1f)));
             landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.Modern, "Cars, tanks, boats and emplacements. Legacy: the game's own camera. Standard: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). War Thunder: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
             landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("Standard mode only: how far the chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("How far the car and tank camera sits from the vehicle. 1 = normal, lower = closer. Applies instantly.", new AcceptableValueRange<float>(0.5f, 3f)));

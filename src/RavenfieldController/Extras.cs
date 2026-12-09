@@ -265,7 +265,8 @@ namespace RavenfieldController
             Quaternion frame = smRot * Quaternion.Euler(orbit.y, orbit.x, 0f);
             Vector3 pos = parPos + frame * offset;
 
-            // v0.67.6 helicopter aim view (Standard, LT held; Nick 2026-12-09): pull back and raise the camera so
+            // v0.67.10 helicopter aim view (Standard, LT held; Nick 2026-12-09): move the camera in (like aiming down
+            // sights; v0.67.10.1, Nick: pulling back felt like a plain zoom) and raise it so
             // the helicopter sits low on screen and the aim point (the reticle, projected from the real muzzle)
             // stays clear above it. Raise = screen share x tan(half zoomed FOV) x distance, so it fits every size.
             // Blends with the LT zoom (zT); RB free-look orbit and first person are untouched.
