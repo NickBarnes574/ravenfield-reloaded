@@ -855,3 +855,10 @@ Death (Hud > DeathCard on):
 - [ ] Queue row View > Change map: REPLACE MAP; only that entry's map changes, its settings stay; B returns focus to the row.
 - [ ] ADD MAPS: context names the queue defaults; A ticks, Start / ADD N MAPS adds them; B with ticks asks "Discard N selected maps?"; B returns focus to ADD MAPS; the draft map doesn't change.
 - [ ] Categories, search, sort & filter, R3 favorite and Random still work in every context; mouse click on the footer confirm uses the last highlighted map.
+
+### v0.68.5 Lifecycle routes and cleanup
+- [ ] Old HOME, CONTENT and MAP LISTS screens are gone; no route opens them (main menu, Instant Action, AAR, summary, pause, settings Back).
+- [ ] Queue run > summary > Edit queue: back on MATCH with the same queue (and its unsaved state). Back to Instant Action / End session: MATCH, queue kept.
+- [ ] The game's own Instant Action screen button (MODERN SETUP) opens MATCH.
+- [ ] QUIT with an unsaved queue warns ("Quit without saving the queue"); with a clean or empty queue the normal confirm shows.
+- [ ] Older checks that name the Content tab, Home or the Map Lists screen now apply to MODS, PLAY and the Match queue.

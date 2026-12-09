@@ -164,7 +164,7 @@ namespace RavenfieldController
                 case AarAction.EndList: return "End map list";
                 case AarAction.ListSummary: return "Finish map list";
                 case AarAction.ReplayList: return "Replay map list";
-                case AarAction.EditList: return "Edit map list";
+                case AarAction.EditList: return "Edit queue";
                 case AarAction.EndSession: return "End session";
             }
             return AarModel.Label(a, r);
@@ -183,7 +183,7 @@ namespace RavenfieldController
                 case AarAction.EndList: return "Asks first. Results so far go to the summary";
                 case AarAction.ListSummary: return c != null && c.EndToMenu ? "Back to Instant Action" : "See how the whole list went";
                 case AarAction.ReplayList: return "From map 1, same list settings";
-                case AarAction.EditList: return "Open it in Map Lists";
+                case AarAction.EditList: return "Back to the Match screen, queue kept";
                 case AarAction.EndSession: return "Back to Instant Action";
             }
             return AarModel.Detail(a, r);

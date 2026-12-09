@@ -343,7 +343,7 @@ namespace RavenfieldController
             dDesc.text = r.Error ? "The game couldn't load this mod's content. It may need a newer game version, or its files may be damaged. Unsubscribing and subscribing again on the Workshop re-downloads it.\n\n" + r.Desc : r.Desc;
         }
 
-        // ---------- screen hooks (ContentTab forwards these while MODS is open) ----------
+        // ---------- screen hooks (ModsTab forwards these) ----------
         public bool OnInput(Gamepad pad, GameObject focus, ref bool ltWas, ref bool rtWas)
         {
             bool lt = pad.LTHeld, rt = pad.RTHeld;
@@ -399,7 +399,7 @@ namespace RavenfieldController
             return true;
         }
 
-        // ContentTab closed while MODS was open (B, LB/RB, a tab click, Home): ask over the next screen.
+        // ModsTab closed (B, LB/RB, a tab click): ask over the next screen.
         static bool askNext;
         public static void AskAfterLeave() { if (Changes.ShouldAsk) askNext = true; }
         public static void TickGlobal()

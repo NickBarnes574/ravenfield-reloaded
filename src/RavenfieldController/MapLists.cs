@@ -393,7 +393,6 @@ namespace RavenfieldController
 
             var ia = InstantActionConfigMenu.instance;
             if (ia != null && ia.isActiveAndEnabled) EnsureMenuButton(ia);
-            if (MapListsScreen.Instance.IsOpen && (ia == null || !ia.isActiveAndEnabled)) Kit.CloseAll();
             TickVictory(ingame);
         }
 
@@ -415,11 +414,10 @@ namespace RavenfieldController
             rt.sizeDelta = play.sizeDelta;
             rt.anchoredPosition = play.anchoredPosition + new Vector2(-(play.sizeDelta.x + 16f), 0f);
             var b = Kit.MakeCard(menuButton, Theme.InteractiveHi);
-            b.onClick.AddListener(() => MapListsScreen.Instance.Open());
+            b.onClick.AddListener(() => MatchScreen.Instance.Open());   // relabeled MODERN SETUP by MatchScreen
             Kit.Label(menuButton.transform, "MAP LISTS", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
-        public static void OpenFromInstantAction() => MapListsScreen.Instance.Open();
         public static GameObject MenuButton => menuButton;
 
         // ================= victory overlay =================
