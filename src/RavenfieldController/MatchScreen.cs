@@ -189,12 +189,12 @@ namespace RavenfieldController
         // START QUEUE (N) plays exactly the queue.
         internal static readonly WorkingQueue Queue = new WorkingQueue();
         Image mapPic;
-        Text mapName;
-        GameObject mapCard, addToQueue;
+        Text mapName, midCaption;
+        GameObject mapCard, addToQueue, editBanner;
         KitList rows;
         SettingsPanel panel;
         QueueColumn queueCol;
-        Button startMatchBtn, startQueueBtn;
+        Button startMatchBtn, startQueueBtn, saveBtn, cancelBtn;
         List<SettingDef> defs => panel.Defs;
         int heldSteps; float lastChange;
 
@@ -228,7 +228,11 @@ namespace RavenfieldController
 
             var midCol = Kit.Child("Settings", Body);
             Kit.Fill(midCol, new Vector2(ColA, 0), new Vector2(ColB, 1), new Vector2(g, 0), new Vector2(-g, 0));
-            Kit.Label(midCol.transform, "MATCH SETTINGS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            // EDITING MATCH N: a confirmed-selection (green) band, not Accent (Nick 9 Dec pick).
+            editBanner = Kit.Child("RF Editing", midCol.transform);
+            Kit.Fill(editBanner, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -34), Vector2.zero);
+            Kit.Img(editBanner, Theme.SelectedSurface, false);
+            midCaption = Kit.Label(midCol.transform, "MATCH SETTINGS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(12, -34), new Vector2(-12, 0));
             panel = new SettingsPanel(midCol.transform);
             rows = panel.Rows;
             Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 64 + Tokens.Metrics.CardGap), new Vector2(0, -40));
@@ -241,15 +245,104 @@ namespace RavenfieldController
             Kit.Fill(rightCol, new Vector2(ColB, 0), new Vector2(1, 1), new Vector2(g, 0), Vector2.zero);
             queueCol = new QueueColumn(this, rightCol.transform, RefreshActions);
 
+            cancelBtn = Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => Finish(false), 220);
+            saveBtn = Kit.Button(ActionRow, "SAVE CHANGES", Kit.Style.Primary, () => Finish(true), 280);
             startMatchBtn = Kit.Button(ActionRow, "START MATCH", Kit.Style.Secondary, () => StartMatch(), 280);
             startQueueBtn = Kit.Button(ActionRow, "START QUEUE", Kit.Style.Primary, () => StartQueue(), 300);
+        }
+
+        // ---------- editing a queued match or the queue defaults in place (FE-05, v0.68.3, mock 04/05) ----------
+        // The edit borrows Current/CurrentMap, so the Battlefield and Match Settings columns (and every picker and
+        // preset action) work on it unchanged; the draft waits in the stash and comes back on Save or Cancel.
+        static QueueEdit editing;
+        static MatchSettings draftStash;
+        static string draftMapStash;
+        internal static bool Editing => editing != null;
+        internal static int EditingId => editing != null ? editing.Id : -1;
+        internal static MatchSettings Draft => editing != null ? draftStash : Current;
+
+        string EditLabel => editing == null ? "" : editing.IsDefaults ? "the queue defaults" : "match " + (Queue.IndexOf(editing.Id) + 1);
+
+        internal void BeginEdit(int id)
+        {
+            if (editing != null && editing.Id == id) { rows.Focus(FirstRow()); return; }
+            EndEdit(false);
+            var ed = Queue.BeginEdit(id);
+            if (ed == null) return;
+            editing = ed; draftStash = Current; draftMapStash = CurrentMap;
+            Current = ed.Settings.Clone();
+            if (!ed.IsDefaults) CurrentMap = ed.Map;
+            RefreshAll();
+            rows.Focus(FirstRow());
+        }
+
+        int FirstRow() { for (int i = 0; i < defs.Count; i++) if (!defs[i].Header) return i; return 0; }
+
+        static void EndEdit(bool save)
+        {
+            if (editing == null) return;
+            if (save) { editing.Settings = Current; if (!editing.IsDefaults) editing.Map = CurrentMap; Queue.Commit(editing); }
+            Current = draftStash; CurrentMap = draftMapStash;
+            editing = null; draftStash = null; draftMapStash = null;
+        }
+
+        bool EditChanged()
+        {
+            if (editing == null) return false;
+            return Queue.EditChanged(new QueueEdit { Id = editing.Id, Map = editing.IsDefaults ? null : CurrentMap, Settings = Current });
+        }
+
+        void Finish(bool save)
+        {
+            if (editing == null) return;
+            int id = editing.Id; string label = EditLabel;
+            bool changed = save && EditChanged();
+            EndEdit(save);
+            RefreshAll();
+            if (changed) Toast.Show("Saved changes to " + label);
+            if (id != 0) queueCol.FocusId(id); else MenuNav.RequestFocus(queueCol.SettingsCard);
+        }
+
+        // Leave guard: anything that would end the edit asks first when it changed something.
+        internal void Guard(Action then)
+        {
+            if (editing == null) { then?.Invoke(); return; }
+            if (!EditChanged()) { Finish(false); then?.Invoke(); return; }
+            ActionMenu.Show("Save changes to " + EditLabel + "?", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Save changes", () => { Finish(true); then?.Invoke(); }),
+                new KeyValuePair<string, Action>("Discard changes", () => { Finish(false); then?.Invoke(); }),
+                new KeyValuePair<string, Action>("Keep editing", null),
+            });
+        }
+
+        void RefreshAll()
+        {
+            RefreshMap(); Rebuild(); queueCol.Refresh(); RefreshActions();
+        }
+
+        void UpdateEditUi()
+        {
+            bool ed = editing != null;
+            editBanner.SetActive(ed);
+            midCaption.text = !ed ? "MATCH SETTINGS" : editing.IsDefaults ? "EDITING QUEUE DEFAULTS" : "EDITING MATCH " + (Queue.IndexOf(editing.Id) + 1);
+            midCaption.color = ed ? Theme.TextPrimary : Theme.TextSecondary;
+            addToQueue.SetActive(!ed);
+            var rrt = (RectTransform)rows.Rect;
+            rrt.offsetMin = new Vector2(0, ed ? 0 : 64 + Tokens.Metrics.CardGap);
+            SubText.text = !ed ? "Set up a match and play it, or queue several. The queue stays until you quit the game."
+                : editing.IsDefaults ? "Settings that ADD MAPS gives new matches. Matches already queued keep theirs."
+                : "Changes apply to this queued match only. A saved list changes only when you SAVE LIST.";
         }
 
         // START QUEUE (N) is primary when the queue has entries; otherwise START MATCH is (FE-04).
         void RefreshActions()
         {
-            bool q = !Queue.Empty;
-            startQueueBtn.gameObject.SetActive(q);
+            bool q = !Queue.Empty, ed = editing != null;
+            UpdateEditUi();
+            saveBtn.gameObject.SetActive(ed); cancelBtn.gameObject.SetActive(ed);
+            startMatchBtn.gameObject.SetActive(!ed);
+            startQueueBtn.gameObject.SetActive(q && !ed);
             startQueueBtn.GetComponentInChildren<Text>().text = "START QUEUE (" + Queue.Count + ")";
             Kit.Restyle(startMatchBtn, q ? Kit.Style.Secondary : Kit.Style.Primary);
             UpdatePrompts();
@@ -257,6 +350,7 @@ namespace RavenfieldController
 
         public static bool StartQueue()
         {
+            EndEdit(false);
             if (Queue.Empty) { Toast.Show("The queue is empty"); return false; }
             if (Queue.Playable(sc => Lookup.Map(sc) != null) == 0) { Toast.Show("None of the queued maps are installed"); return false; }
             Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
@@ -294,13 +388,12 @@ namespace RavenfieldController
         {
             EnsureLoaded();
             if (PendingMap != null) { if (Lookup.Map(PendingMap) != null) CurrentMap = PendingMap; PendingMap = null; }
-            SubText.text = "Set up a match and play. Your settings are remembered for next time.";
             BuildHubTabs(TabRow, this);
             RefreshMap();
             Rebuild();
             queueCol.Refresh();
             RefreshActions();
-            MenuNav.RequestFocus(mapCard);
+            if (editing != null) rows.Focus(FirstRow()); else MenuNav.RequestFocus(mapCard);
         }
 
         public override void OnHidden() { queueCol.ClearThumbs(); }
@@ -310,7 +403,8 @@ namespace RavenfieldController
         {
             var m = Lookup.Map(CurrentMap);
             try { Kit.SetPicture(mapPic, m != null ? m.GetOrLoadImage() : null); } catch { Kit.SetPicture(mapPic, null); }
-            mapName.text = (m != null ? Lookup.MapName(m) : "Choose a map").ToUpperInvariant() + (m != null && Favorites.Contains(m.sceneName) ? "  ★" : "");
+            mapName.text = editing != null && editing.IsDefaults ? "QUEUE DEFAULTS"
+                : (m != null ? Lookup.MapName(m) : "Choose a map").ToUpperInvariant() + (m != null && Favorites.Contains(m.sceneName) ? "  ★" : "");
         }
 
         // ---------- rows ----------
@@ -502,7 +596,8 @@ namespace RavenfieldController
         // ---------- actions ----------
         void ChooseMap()
         {
-            MapBrowser.Show("CHOOSE MAP", "For: Match", false, maps =>
+            if (editing != null && editing.IsDefaults) { Toast.Show("The queue defaults have no map"); return; }
+            MapBrowser.Show("CHOOSE MAP", editing != null ? "For: " + EditLabel : "For: Match", false, maps =>
             {
                 if (maps.Count == 0) return;
                 CurrentMap = maps[0].sceneName;
@@ -561,6 +656,7 @@ namespace RavenfieldController
 
         public static bool StartMatch()
         {
+            if (editing != null) { var keep = CurrentMap; EndEdit(false); CurrentMap = keep; }   // a start from elsewhere (Quick Play) ends an edit
             var map = Lookup.Map(CurrentMap);
             if (map == null) { Toast.Show("Choose a map first"); return false; }
             Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
@@ -572,8 +668,8 @@ namespace RavenfieldController
             return true;
         }
 
-        public override bool OnPrimary() { if (!Queue.Empty) StartQueue(); else StartMatch(); return true; }
-        public override bool OnTab(int dir) { HubTab(this, dir); return true; }
+        public override bool OnPrimary() { if (editing != null) Finish(true); else if (!Queue.Empty) StartQueue(); else StartMatch(); return true; }
+        public override bool OnTab(int dir) { Guard(() => HubTab(this, dir)); return true; }
         public static void LeaveHub()
         {
             Kit.CloseAll();
@@ -583,7 +679,7 @@ namespace RavenfieldController
         // Value rows go through the shared panel (v0.63.3): with the pad, A starts editing first (Nick, 8 Dec).
         public override bool OnDirection(Vector2 d) => queueCol.OnDirection(d) || panel.Direction(MenuNav.CurrentFocus, d);
 
-        public override bool OnBack() { if (queueCol.Moving) { queueCol.Drop(); return true; } LeaveHub(); return true; }
+        public override bool OnBack() { if (queueCol.Moving) { queueCol.Drop(); return true; } if (editing != null) { Guard(null); return true; } LeaveHub(); return true; }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
@@ -599,15 +695,16 @@ namespace RavenfieldController
                 else rows.Focus(Mathf.Clamp(lastRow, 0, defs.Count - 1));
             }
             if (pad.Pressed(Btn.Back))
-                ActionMenu.Show("Match", new List<KeyValuePair<string, Action>>
-                {
-                    new KeyValuePair<string, Action>("Add to queue", () => queueCol.AddDraft(CurrentMap, Current)),
-                    new KeyValuePair<string, Action>("Random map", RandomMap),
-                    new KeyValuePair<string, Action>("Save as match preset", SaveMatchPreset),
-                    new KeyValuePair<string, Action>("Load match preset", LoadMatchPreset),
-                    new KeyValuePair<string, Action>("Reset all settings", () => { var m = Current.Mode; Current = new MatchSettings { Mode = m }; Rebuild(); }),
-                    new KeyValuePair<string, Action>("Edit teams and mutators (game screen)", ClassicSetup),
-                });
+            {
+                var items = new List<KeyValuePair<string, Action>>();
+                if (editing == null) items.Add(new KeyValuePair<string, Action>("Add to queue", () => queueCol.AddDraft(CurrentMap, Current)));
+                if (editing == null || !editing.IsDefaults) items.Add(new KeyValuePair<string, Action>("Random map", RandomMap));
+                items.Add(new KeyValuePair<string, Action>("Save as match preset", SaveMatchPreset));
+                items.Add(new KeyValuePair<string, Action>("Load match preset", LoadMatchPreset));
+                items.Add(new KeyValuePair<string, Action>("Reset all settings", () => { var m = Current.Mode; Current = new MatchSettings { Mode = m }; Rebuild(); }));
+                items.Add(new KeyValuePair<string, Action>("Edit teams and mutators (game screen)", () => Guard(ClassicSetup)));
+                ActionMenu.Show(editing != null ? "Editing " + EditLabel : "Match", items);
+            }
             return false;
         }
 
@@ -615,7 +712,7 @@ namespace RavenfieldController
         {
             if (queueCol.Prompts(p, focus))
             {
-                if (!queueCol.Moving) { p.Add(new KeyValuePair<string, string>("LB RB", "Tabs")); p.Add(new KeyValuePair<string, string>("B", "Back")); }
+                if (!queueCol.Moving) { p.Add(new KeyValuePair<string, string>("LB RB", "Tabs")); p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel edit" : "Back")); }
                 return;
             }
             var def = DefOf(focus);
@@ -630,7 +727,7 @@ namespace RavenfieldController
             p.Add(new KeyValuePair<string, string>("Y", def != null ? "Map" : "Settings"));
             p.Add(new KeyValuePair<string, string>("View", "More"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
-            p.Add(new KeyValuePair<string, string>("B", "Back"));
+            p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel" : "Back"));
         }
 
         // ================= opening with Instant Action =================

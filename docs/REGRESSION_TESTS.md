@@ -839,3 +839,12 @@ Death (Hud > DeathCard on):
 - [ ] Queue settings: QUEUE SETTINGS screen with Order, Repeat, Auto-advance (global), countdown/after-match rules and Defaults for added maps; nothing is written to a list file.
 - [ ] Summary > Edit list returns to MATCH with the queue still there.
 - [ ] Mouse and keyboard work in all three columns; no stock menu flash.
+
+### v0.68.3 Edit queued matches in place (mocks 04, 05)
+- [ ] A on a queue row: the row turns green (selected, check), the center reads EDITING MATCH N on a green band, Battlefield shows that match's map, ADD TO QUEUE hides, footer = CANCEL + SAVE CHANGES.
+- [ ] SAVE CHANGES (or Menu) writes only that entry; other entries and the draft are unchanged; toast "Saved changes to match N".
+- [ ] CANCEL (or B) with no changes ends the edit at once; with changes it asks Save changes / Discard changes / Keep editing.
+- [ ] Leave guard also on: LB/RB tabs, another row, ADD MAPS, LOAD/SAVE LIST, Queue settings, X/Y/View on rows, game screen.
+- [ ] After the edit the draft (map + settings) is exactly as before.
+- [ ] Queue settings > Defaults for added maps: EDITING QUEUE DEFAULTS, Battlefield shows QUEUE DEFAULTS (A toasts, no map); saving changes the defaults, not queued matches.
+- [ ] Quick Play while an edit is open plays the draft, not the edit.

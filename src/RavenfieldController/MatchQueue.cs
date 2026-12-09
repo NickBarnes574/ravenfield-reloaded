@@ -36,7 +36,7 @@ namespace RavenfieldController
             float bottom = CardH + BtnH * 2 + gap * 3;
             SettingsCard = Kit.Child("RF Queue Settings", col);
             Kit.Fill(SettingsCard, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, CardH));
-            Kit.MakeCard(SettingsCard, Theme.Interactive).onClick.AddListener(OpenSettings);
+            Kit.MakeCard(SettingsCard, Theme.Interactive).onClick.AddListener(() => G(OpenSettings));
             Kit.Label(SettingsCard.transform, "Queue settings", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(24, 0), new Vector2(-48, -6));
             settingsSub = Kit.Label(SettingsCard.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(24, 6), new Vector2(-48, -4));
             Kit.Label(SettingsCard.transform, "›", TS.Heading, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-48, 0), new Vector2(-20, 0));
@@ -44,12 +44,12 @@ namespace RavenfieldController
             var lr = Kit.Child("List Buttons", col);
             Kit.Fill(lr, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, CardH + gap), new Vector2(0, CardH + gap + BtnH));
             var hl = lr.AddComponent<HorizontalLayoutGroup>(); hl.spacing = gap; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;
-            LoadBtn = Kit.Button(lr.transform, "LOAD LIST", Kit.Style.Secondary, LoadList, 100).gameObject;
-            SaveBtn = Kit.Button(lr.transform, "SAVE LIST", Kit.Style.Secondary, SaveList, 100).gameObject;
+            LoadBtn = Kit.Button(lr.transform, "LOAD LIST", Kit.Style.Secondary, () => G(LoadList), 100).gameObject;
+            SaveBtn = Kit.Button(lr.transform, "SAVE LIST", Kit.Style.Secondary, () => G(SaveList), 100).gameObject;
 
             AddMapsBtn = Kit.Child("RF Add Maps", col);
             Kit.Fill(AddMapsBtn, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, CardH + BtnH + gap * 2), new Vector2(0, bottom));
-            Kit.MakeCard(AddMapsBtn, Theme.Interactive).onClick.AddListener(AddMaps);
+            Kit.MakeCard(AddMapsBtn, Theme.Interactive).onClick.AddListener(() => G(AddMaps));
             Kit.Label(AddMapsBtn.transform, "+  ADD MAPS", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             // The entries scroll between the caption and the bottom block.
@@ -77,12 +77,15 @@ namespace RavenfieldController
             var sub = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(192, 6), new Vector2(-40, -2));
             sub.name = "Sub"; sub.horizontalOverflow = HorizontalWrapMode.Wrap;
             Kit.Label(go.transform, "›", TS.Heading, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-40, 0), new Vector2(-16, 0)).name = "Chevron";
-            b.onClick.AddListener(() => { int id = IdOf(go); if (id == 0) return; if (grabbed != 0) { Drop(); return; } Edit(id); });
-            go.AddComponent<KitRightClick>().action = () => { int id = IdOf(go); if (id != 0) More(id); };
+            b.onClick.AddListener(() => { int id = IdOf(go); if (id == 0) return; if (grabbed != 0) { Drop(); return; } Edit(id); });   // Edit guards itself
+            go.AddComponent<KitRightClick>().action = () => { int id = IdOf(go); if (id != 0) G(() => More(id)); };
             return go;
         }
 
         int IdOf(GameObject go) => Q.IdAt(Rows.IndexOf(go));
+
+        // Queue actions end an in-place edit first (asking when it changed something).
+        static void G(Action a) => MatchScreen.Instance.Guard(a);
         public int FocusedId(GameObject focus) => Q.IdAt(Rows.IndexOf(focus));
 
         void BindRow(GameObject go, int i)
@@ -98,7 +101,9 @@ namespace RavenfieldController
             var sub = go.transform.Find("Sub").GetComponent<Text>();
             sub.text = id == grabbed ? "MOVING  ·  ↑ ↓ then A" : map == null ? "Not installed  ·  skipped" : Summary(e.Map, Q.Effective(id));
             sub.color = id == grabbed ? Theme.TextPrimary : Theme.TextSecondary;
-            go.GetComponent<Image>().color = id == grabbed ? Theme.InteractiveSelected : Theme.Interactive;   // moving: neutral, says MOVING
+            var fill = id == grabbed ? Theme.InteractiveSelected : Theme.Interactive;   // moving: neutral, says MOVING
+            go.GetComponent<Image>().color = fill;
+            Selection.Mark(go, id == MatchScreen.EditingId, fill);   // the entry being edited: confirmed selection (green)
             thumbs.Enqueue(new KeyValuePair<Image, string>(go.transform.Find("Thumb/Pic").GetComponent<Image>(), e.Map));
         }
 
@@ -151,7 +156,7 @@ namespace RavenfieldController
 
         void AddMaps()
         {
-            var draft = MatchScreen.Current;
+            var draft = MatchScreen.Draft;
             var defs = Q.HasDefaults ? Q.List.Defaults : draft;
             string line = "Adding to the queue  ·  with queue defaults: " + (defs != null ? Summary("", defs) : "");
             MapBrowser.Show("ADD MAPS", line, true, maps =>
@@ -163,12 +168,12 @@ namespace RavenfieldController
             });
         }
 
-        // A on a row. v0.68.2: the existing entry editor (changes apply to the queue copy only); v0.68.3 edits in place.
+        // A on a row (v0.68.3): edit it in place in the Match Settings column; Save Changes / Cancel.
         void Edit(int id)
         {
-            var e = Q.Entry(id);
-            if (e == null) return;
-            EntryEditor.Show(Q.List, e, () => { Q.Dirty = true; Refresh(); changed?.Invoke(); });
+            if (Q.Entry(id) == null) return;
+            if (MatchScreen.EditingId == id) { MatchScreen.Instance.BeginEdit(id); return; }
+            G(() => MatchScreen.Instance.BeginEdit(id));
         }
 
         public void Remove(int id)
@@ -340,8 +345,9 @@ namespace RavenfieldController
         // ---------- queue settings (mock 08): the list's real playback options and after-match rules ----------
         void OpenSettings()
         {
+            // "Defaults for added maps" uses the same in-place edit as a queued match (EDITING QUEUE DEFAULTS).
             MapListSettings.Show(Q.List, () => { Q.Dirty = true; Refresh(); changed?.Invoke(); }, false,
-                () => EntryEditor.Show(Q.List, null, () => { Q.Dirty = true; Q.HasDefaults = true; Refresh(); changed?.Invoke(); }));
+                () => { MapListSettings.Instance.Close(); MatchScreen.Instance.BeginEdit(0); });
         }
 
         // ---------- input ----------
@@ -359,9 +365,9 @@ namespace RavenfieldController
                 return false;
             }
             if (id == 0) return false;
-            if (pad.Pressed(Btn.X)) { Remove(id); return true; }
-            if (pad.Pressed(Btn.Y)) { Grab(id); return true; }
-            if (pad.Pressed(Btn.Back)) { More(id); return true; }
+            if (pad.Pressed(Btn.X)) { G(() => Remove(id)); return true; }
+            if (pad.Pressed(Btn.Y)) { G(() => Grab(id)); return true; }
+            if (pad.Pressed(Btn.Back)) { G(() => More(id)); return true; }
             return false;
         }
 
@@ -385,7 +391,7 @@ namespace RavenfieldController
             if (Kit.Top != owner) return;
             // Keyboard: Ctrl+Up/Down moves the focused entry (Delete = X removes, see UiInput).
             int id = FocusedId(MenuNav.CurrentFocus);
-            if (id != 0 && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)))
+            if (id != 0 && !MatchScreen.Editing && (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl)))
             {
                 if (Input.GetKeyDown(KeyCode.UpArrow)) MoveBy(id, -1);
                 else if (Input.GetKeyDown(KeyCode.DownArrow)) MoveBy(id, 1);
