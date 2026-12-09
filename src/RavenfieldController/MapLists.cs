@@ -253,7 +253,7 @@ namespace RavenfieldController
         {
             running = null;
             if (source != null && !string.IsNullOrEmpty(source.Name)) LastList = source.Name;
-            MatchScreen.ReopenTab = MapListsScreen.Instance;
+            MatchScreen.ReopenTab = MatchScreen.Instance;   // v0.68.2: the queue lives on the Match screen
             GameManager.ReturnToMenu();
         }
 

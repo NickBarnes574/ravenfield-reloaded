@@ -825,3 +825,17 @@ Death (Hud > DeathCard on):
 - [ ] MODS: toggling a mod shows the reload bar; Menu reloads; leaving MODS with changes asks Reload now / Later.
 - [ ] Armies & Mutators presets (old Content > Saved configs) still reachable: Instant Action > ARMIES & MUTATORS.
 - [ ] BepInEx/Reloaded/backup-before-v0.68/ holds MapLists, MatchPresets and last-match.txt after the first launch, and is not rewritten on later launches.
+
+### v0.68.2 Three-column Match (mocks 02, 03, 06, 07, 08)
+- [ ] Instant Action tabs are MATCH and ARMIES & MUTATORS only; LB/RB cycles them.
+- [ ] Columns: BATTLEFIELD (cover-cropped art, name, A Change map, R3 favorite) | MATCH SETTINGS (scrolls, + ADD TO QUEUE at the bottom) | MATCH QUEUE, at 16:9, 16:10 and 21:9.
+- [ ] Empty queue: empty card, START MATCH is the only (primary) footer button; Start plays the draft.
+- [ ] ADD TO QUEUE adds the draft as match N (toast, row focused); changing the draft afterwards does not change the entry.
+- [ ] ADD MAPS (multi-select) adds maps with the queue defaults; the first add copies the draft into the defaults.
+- [ ] With entries: START QUEUE (N) appears and is primary, START MATCH turns secondary; Start (Menu) plays the queue; START MATCH still plays only the draft.
+- [ ] Row: A edits (changes mark the queue unsaved), X removes (focus moves to the next row), Y grabs, D-pad moves, A/Y/B drop; View: change map, move to top/bottom, duplicate, remove. Mouse: click edits, right click = More. Ctrl+Up/Down moves.
+- [ ] LOAD LIST replaces the queue with a copy; with unsaved changes it asks first. The saved list file does not change until SAVE LIST.
+- [ ] SAVE LIST: Update <loaded> or Save as new; a name clash offers "Save as X 2" / Replace / Cancel. Manage: rename, copy, delete with confirm.
+- [ ] Queue settings: QUEUE SETTINGS screen with Order, Repeat, Auto-advance (global), countdown/after-match rules and Defaults for added maps; nothing is written to a list file.
+- [ ] Summary > Edit list returns to MATCH with the queue still there.
+- [ ] Mouse and keyboard work in all three columns; no stock menu flash.
