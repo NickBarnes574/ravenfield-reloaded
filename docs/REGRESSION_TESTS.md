@@ -758,6 +758,12 @@ Death (Hud > DeathCard on):
 - [ ] Callsign survives a restart and a game restart (config Game.SpecOpsCallsign).
 - [ ] Settings > Spec Ops objectives > Radio Script Off: the game's names, faces and lines come back; Radio Comms Off: vanilla box (script still applies unless Radio Script is off too).
 
+## v0.67.8 Radio device (Nick's mock, 9 Dec)
+
+- [ ] The radio is a field-radio card (320 px at 1080p): FIELD COMMS + green LIVE dot and signal bars; portrait on a framed screen with corner brackets and grain; name (large) with role on the right (COMMAND / RECONNAISSANCE / AIR SUPPORT / FIRETEAM); line in an inset text window (at least 3 lines tall, sized for the whole line before it types); footer waveform (moves while typing), ENCRYPTED CHANNEL, lock.
+- [ ] Same device bottom center in intros, endings and black screens; under the objective panel in play.
+- [ ] A speaker without our portrait shows the game's animated one on the screen.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.

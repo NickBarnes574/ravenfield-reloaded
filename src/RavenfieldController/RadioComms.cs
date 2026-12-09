@@ -19,8 +19,6 @@ namespace RavenfieldController
 {
     internal static class RadioComms
     {
-        const float SideW = 300f, CenterW = 760f;       // 1080p units: side = vertical card (~16%), center ~40%
-        const float SidePortrait = 112f, CenterPortrait = 96f;
         const float Gap = Tokens.Space.M;               // under the objective panel
         const float CenterBottom = 150f;                // above the bottom-center loading/intro text
         static ConfigEntry<bool> enabled, script;
@@ -31,7 +29,9 @@ namespace RavenfieldController
 
         static IngameDialog bound;
         static GameObject canvas, panel, portraitBox;
-        static RectTransform panelRt, boxRt;
+        static RectTransform panelRt, boxRt, header, screen, window, footer;
+        static Text roleText;
+        static readonly List<RectTransform> wave = new List<RectTransform>();
         static Image backing;
         static CanvasGroup vanilla, group, boxGroup;
         static Text measure;
@@ -117,29 +117,43 @@ namespace RavenfieldController
             return a == null;   // before the player spawns (intro)
         }
 
+        // v0.67.8 (Nick's mock 2026-12-09): a field radio. Header FIELD COMMS / LIVE + signal, the portrait on a framed
+        // screen, speaker name + role, the line in an inset text window, footer waveform / ENCRYPTED CHANNEL / lock.
+        // Sizes are 1080p units of the device itself (no token covers a device mock-up; spacing uses tokens).
+        const float DevW = 320f, Bezel = 6f, ScreenH = 176f, NameH = 30f, HeaderH = 20f, FooterH = 18f, MinTextLines = 3f;
+
         static void Layout(IngameDialog d, bool center)
         {
-            float pad = Tokens.Metrics.CardPadding;
-            float w = center ? CenterW : SideW, pw = center ? CenterPortrait : SidePortrait;
+            float pad = Tokens.Space.L, inner = Bezel + pad;
             var tex = PortraitTex();
             if (ours.texture != tex) ours.texture = tex;
             ours.enabled = tex != null;
             if (actorGroup != null) actorGroup.alpha = tex != null ? 0f : 1f;   // ours covers the game's animated one
-            bool hasPortrait = tex != null || (d.actor != null && d.actor.GetComponent<Image>() != null && d.actor.GetComponent<Image>().enabled);
-            boxGroup.alpha = hasPortrait ? 1f : 0f;   // no portrait: text takes the space (generic icon pending Nick's asset)
-            boxRt.sizeDelta = new Vector2(pw, pw);
-            // Side = vertical card: portrait on top, name and line below it. Center = portrait left, text right.
-            bool vertical = !center;
-            float tx = vertical ? pad : pad + (hasPortrait ? pw + Tokens.Space.M : 0f);
-            float top = vertical && hasPortrait ? pad + pw + Tokens.Space.S : pad;
+            if (roleText.text != RadioScript.RoleLabel(role)) roleText.text = RadioScript.RoleLabel(role);
 
-            // Height for the whole line (not the typed part), so the panel doesn't grow while it types.
+            float sw = DevW - inner * 2f;
+            // Square portraits fill the 16:10 screen: crop to the middle band (faces sit in the upper middle).
+            float vis = Mathf.Clamp01(ScreenH / sw);
+            ours.uvRect = new Rect(0f, Mathf.Clamp01(0.58f - vis / 2f), 1f, vis);
+
+            // Text window sized for the whole line (not the typed part), at least 3 lines, so the device doesn't
+            // grow while it types.
+            float tp = Tokens.Space.M;
             measure.text = string.IsNullOrEmpty(fullText) ? d.text.text : fullText;
             var tg = measure.cachedTextGeneratorForLayout;
-            var gs = measure.GetGenerationSettings(new Vector2(w - tx - pad, 0f));
+            var gs = measure.GetGenerationSettings(new Vector2(sw - tp * 2f, 0f));
             float th = tg.GetPreferredHeight(measure.text, gs) / measure.pixelsPerUnit;
-            float nameH = 22f;
-            float h = vertical ? top + nameH + th + pad : Mathf.Max(pad * 2 + nameH + th, hasPortrait ? pw + pad * 2 : 0f);
+            float lineH = measure.font != null ? measure.fontSize * 1.25f : 25f;
+            float tw = Mathf.Max(th, lineH * MinTextLines) + tp * 2f;
+
+            float y = inner;
+            Put(header, inner, y, sw, HeaderH); y += HeaderH + Tokens.Space.M;
+            Put(screen, inner, y, sw, ScreenH); y += ScreenH + Tokens.Space.M;
+            var nrt = d.title.rectTransform; Put(nrt, inner, y, sw * 0.62f, NameH);
+            Put((RectTransform)roleText.transform, inner + sw * 0.62f, y, sw * 0.38f, NameH); y += NameH + Tokens.Space.S;
+            Put(window, inner, y, sw, tw);
+            var trt = d.text.rectTransform; Put(trt, inner + tp, y + tp, sw - tp * 2f, tw - tp * 2f); y += tw + Tokens.Space.M;
+            Put(footer, inner, y, sw, FooterH); y += FooterH + pad + Bezel;
 
             var cv = canvas.GetComponent<Canvas>();
             float scale = cv != null && cv.scaleFactor > 0f ? cv.scaleFactor : 1f;
@@ -157,15 +171,101 @@ namespace RavenfieldController
                 else
                     panelRt.anchoredPosition = new Vector2(Tokens.Space.XXL, -Tokens.Space.XXL);
             }
-            panelRt.sizeDelta = new Vector2(w, h);
-            boxRt.anchoredPosition = new Vector2(pad, -pad);
-            var nrt = d.title.rectTransform; nrt.anchorMin = new Vector2(0f, 1f); nrt.offsetMin = new Vector2(tx, -top - nameH); nrt.offsetMax = new Vector2(-pad, -top);
-            var trt = d.text.rectTransform; trt.offsetMin = new Vector2(tx, pad); trt.offsetMax = new Vector2(-pad, -top - nameH);
-            backing.color = Hud.PanelBacking;
+            panelRt.sizeDelta = new Vector2(DevW, y);
             // The game sets its own font size once at Start (DialogPlayerBase.SetFontSize); ours wins.
             if (d.text.fontSize != TS.Body) d.text.fontSize = TS.Body;
-            if (d.title.fontSize != TS.SectionLabel) d.title.fontSize = TS.SectionLabel;
+            if (d.title.fontSize != TS.ItemTitle) d.title.fontSize = TS.ItemTitle;
+
+            // Waveform moves while the line is typing (the game's blips play then).
+            bool talking = d.text.text.Length > 0 && d.text.text.Length < measure.text.Length;
+            for (int i = 0; i < wave.Count; i++)
+            {
+                float h = talking ? 4f + 12f * Mathf.Abs(Mathf.Sin(Time.unscaledTime * (9f + i * 3.7f) + i)) : 4f;
+                wave[i].sizeDelta = new Vector2(3f, h);
+            }
             lastCenter = center;
+        }
+
+        // Top-left placement inside the device (1080p units).
+        static void Put(RectTransform rt, float x, float y, float w, float h)
+        {
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, -y); rt.sizeDelta = new Vector2(w, h);
+        }
+
+        static RectTransform Box(string name, Transform parent, Color c, bool rounded)
+        {
+            var go = Kit.Child(name, parent);
+            if (c.a > 0f) Kit.Img(go, c, rounded);
+            return (RectTransform)go.transform;
+        }
+
+        static Image Bar(Transform parent, Vector2 anchor, Vector2 pos, Vector2 size, Color c)
+        {
+            var go = Kit.Child("Bar", parent);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = anchor; rt.pivot = anchor; rt.anchoredPosition = pos; rt.sizeDelta = size;
+            return Kit.Img(go, c, false);
+        }
+
+        static Text Caption(Transform parent, string s, Color c, TextAnchor a, Vector2 aMin, Vector2 aMax, Vector2 oMin, Vector2 oMax)
+        {
+            var go = Kit.Child("Caption", parent);
+            Kit.Fill(go, aMin, aMax, oMin, oMax);
+            return Kit.Txt(go, s, TS.SectionLabel - 2, FontStyle.Bold, c, a);
+        }
+
+        static void BuildDevice()
+        {
+            // Body: Interactive bezel with a Divider ring, Surface face inset by the bezel.
+            backing = Kit.Img(panel, Theme.Interactive, true);
+            var ring = Kit.Child("Bezel Ring", panel.transform); Kit.Fill(ring, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var ri = ring.AddComponent<Image>(); ri.sprite = Kit.RingSprite(2f); ri.type = Image.Type.Sliced; ri.color = Theme.Divider; ri.raycastTarget = false;
+            var face = Kit.Child("Face", panel.transform); Kit.Fill(face, Vector2.zero, Vector2.one, new Vector2(Bezel, Bezel), new Vector2(-Bezel, -Bezel));
+            Kit.Img(face, Theme.Surface, true);
+
+            header = Box("Header", panel.transform, Theme.Clear, false);
+            Caption(header, "FIELD COMMS", Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Caption(header, "LIVE", Theme.Success, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-30f, 0f));
+            var dot = Bar(header, new Vector2(1f, 0.5f), new Vector2(-72f, 0f), new Vector2(8f, 8f), Theme.Success); dot.sprite = Kit.DotSprite();
+            for (int i = 0; i < 4; i++) Bar(header, new Vector2(1f, 0f), new Vector2(-(3 - i) * 6f, 3f), new Vector2(3f, 4f + i * 3f), Theme.Success);
+
+            // Screen: dark glass, portrait, grain, corner brackets.
+            screen = Box("Screen", panel.transform, Theme.Background, false);
+            portraitBox = Kit.Child("Portrait", screen);
+            boxRt = (RectTransform)portraitBox.transform;
+            Kit.Fill(portraitBox, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            boxGroup = portraitBox.AddComponent<CanvasGroup>(); boxGroup.blocksRaycasts = false; boxGroup.interactable = false;
+            var og = Kit.Child("RF Portrait", portraitBox.transform);
+            Kit.Fill(og, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            ours = og.AddComponent<RawImage>(); ours.raycastTarget = false; ours.enabled = false;
+            var brackets = Kit.Child("Brackets", screen); Kit.Fill(brackets, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Color bc = Theme.Alpha(Theme.TextPrimary, 0.55f);
+            const float L = 16f, T = 2f, In = 8f;
+            for (int cx = 0; cx < 2; cx++)
+                for (int cy = 0; cy < 2; cy++)
+                {
+                    var an = new Vector2(cx, cy);
+                    float sx = cx == 0 ? In : -In, sy = cy == 0 ? In : -In;
+                    Bar(brackets.transform, an, new Vector2(sx, sy), new Vector2(L, T), bc);
+                    Bar(brackets.transform, an, new Vector2(sx, sy), new Vector2(T, L), bc);
+                }
+
+            var rgo = Kit.Child("Role", panel.transform);
+            roleText = Kit.Txt(rgo, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight);
+
+            window = Box("Text Window", panel.transform, Theme.Background, true);
+            var wr = Kit.Child("Ring", window); Kit.Fill(wr, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var wri = wr.AddComponent<Image>(); wri.sprite = Kit.RingSprite(1.5f); wri.type = Image.Type.Sliced; wri.color = Theme.Divider; wri.raycastTarget = false;
+
+            footer = Box("Footer", panel.transform, Theme.Clear, false);
+            wave.Clear();
+            for (int i = 0; i < 5; i++) wave.Add(Bar(footer, new Vector2(0f, 0.5f), new Vector2(i * 5f, 0f), new Vector2(3f, 4f), Theme.TextDisabled).rectTransform);
+            foreach (var w in wave) w.pivot = new Vector2(0f, 0.5f);
+            Caption(footer, "ENCRYPTED CHANNEL", Theme.TextDisabled, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).fontStyle = FontStyle.Normal;
+            // Lock: a ring shackle over a small body.
+            var sh = Bar(footer, new Vector2(1f, 0.5f), new Vector2(-2f, 3f), new Vector2(8f, 8f), Theme.TextDisabled); sh.sprite = Kit.DotSprite(1.5f);
+            Bar(footer, new Vector2(1f, 0.5f), new Vector2(0f, -4f), new Vector2(12f, 9f), Theme.TextDisabled);
         }
 
         static void BindTo(IngameDialog d)
@@ -177,20 +277,12 @@ namespace RavenfieldController
                 Object.Destroy(canvas.GetComponent<GraphicRaycaster>());
                 panel = Kit.Child("RF Radio Panel", canvas.transform);
                 panelRt = (RectTransform)panel.transform;
-                backing = Kit.Img(panel, Hud.PanelBacking, true);
-                backing.raycastTarget = false;
                 group = panel.AddComponent<CanvasGroup>(); group.blocksRaycasts = false; group.interactable = false;
-                portraitBox = Kit.Child("Portrait", panel.transform);
-                boxRt = (RectTransform)portraitBox.transform;
-                boxRt.anchorMin = boxRt.anchorMax = boxRt.pivot = new Vector2(0f, 1f);
+                BuildDevice();
                 var mgo = Kit.Child("Measure", panel.transform);
                 measure = Kit.Txt(mgo, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft);
                 measure.horizontalOverflow = HorizontalWrapMode.Wrap; measure.enabled = false;
                 group.alpha = 0f;
-                boxGroup = portraitBox.AddComponent<CanvasGroup>(); boxGroup.blocksRaycasts = false; boxGroup.interactable = false;
-                var og = Kit.Child("RF Portrait", portraitBox.transform);
-                var ort = (RectTransform)og.transform; ort.anchorMin = Vector2.zero; ort.anchorMax = Vector2.one; ort.offsetMin = ort.offsetMax = Vector2.zero;
-                ours = og.AddComponent<RawImage>(); ours.raycastTarget = false; ours.enabled = false;
             }
             bound = d; loggedLayout = false;
             Plugin.Log.LogInfo("[Radio] bound to the game's dialog (" + d.dialogContainer.name + ")");
@@ -198,13 +290,13 @@ namespace RavenfieldController
 
             // Name and text: our type scale, left aligned, wrapping.
             Move(d.title.rectTransform, panel.transform, d.title);
-            d.title.fontSize = TS.SectionLabel; d.title.fontStyle = FontStyle.Bold; d.title.color = Theme.TextSecondary;
-            d.title.alignment = TextAnchor.UpperLeft; d.title.resizeTextForBestFit = false;
-            SetStretch(d.title.rectTransform);
+            d.title.fontSize = TS.ItemTitle; d.title.fontStyle = FontStyle.Bold; d.title.color = Theme.TextPrimary;
+            d.title.alignment = TextAnchor.MiddleLeft; d.title.resizeTextForBestFit = false;
+            d.title.horizontalOverflow = HorizontalWrapMode.Overflow;
             Move(d.text.rectTransform, panel.transform, d.text);
             d.text.fontSize = TS.Body; d.text.color = Theme.TextPrimary; d.text.resizeTextForBestFit = false;
             d.text.alignment = TextAnchor.UpperLeft; d.text.horizontalOverflow = HorizontalWrapMode.Wrap; d.text.verticalOverflow = VerticalWrapMode.Overflow;
-            SetStretch(d.text.rectTransform);
+            d.text.rectTransform.SetAsLastSibling();
             measure.font = d.text.font;
 
             // Portrait (animated overlays are its children) and grain on top of it.

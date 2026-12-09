@@ -48,6 +48,19 @@ namespace RavenfieldController
             return null;
         }
 
+        // Role line under the screen (Nick's mock 2026-12-09). "" for speakers we don't know.
+        public static string RoleLabel(RadioRole r)
+        {
+            switch (r)
+            {
+                case RadioRole.Control: case RadioRole.Command: return "COMMAND";
+                case RadioRole.Overwatch: return "RECONNAISSANCE";
+                case RadioRole.Pilot: return "AIR SUPPORT";
+                case RadioRole.SquadBlue: case RadioRole.SquadRed: return "FIRETEAM";
+            }
+            return "";
+        }
+
         // Speaker name. Squad mates keep the game's override (their actor name, e.g. VIPER-2); its "TALON" fallback
         // (everyone else dead) becomes the callsign. Returns null = keep the game's name.
         public static string NameOf(RadioRole r, string overrideName, string callsign)
