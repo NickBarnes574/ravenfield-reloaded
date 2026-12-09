@@ -5,4 +5,4 @@ Controller line art: Gamepad Line Art Pack (CC0 1.0), see pads/LICENSE.txt
 Xbox, PlayStation and DualSense are trademarks of their respective owners. This mod is not affiliated with them.
 Menu icons: Minimal Game Icons Pack (free) by SunGraphica, https://sungraphica.itch.io/
 Slot number keys: Kenney Input Prompts (CC0 1.0), https://kenney.nl/assets/input-prompts
-Radio portraits: supplied by Nick Barnes (origin and license to be confirmed)
+Radio portraits: made for this mod by Nick Barnes (ChatGPT image generation)
