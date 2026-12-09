@@ -201,7 +201,7 @@ namespace RavenfieldController
             if (cam != zCam) { ResetZoom(); zCam = cam; zBase = cam.fieldOfView; zT = 0f; }
             else if (!Mathf.Approximately(cam.fieldOfView, zWritten)) zBase = cam.fieldOfView; // FOV settings wrote it
             bool aim = Plugin.AimHeld || (!MenuNav.MenuMode && SteelInput.GetButton(SteelInput.KeyBinds.Aim));
-            zT = Mathf.MoveTowards(zT, aim ? 1f : 0f, Time.deltaTime * 5f);
+            zT = Mathf.MoveTowards(zT, aim ? 1f : 0f, Time.deltaTime * (HeliAim() ? 2.2f : 5f));   // helicopter aim view eases in over ~0.45 s (Nick 2026-12-09)
             zWritten = Mathf.Lerp(zBase, zBase * (HeliAim() ? Plugin.Instance.HeliAimZoom : 0.45f), zT);
             cam.fieldOfView = zWritten;
         }

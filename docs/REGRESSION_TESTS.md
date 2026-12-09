@@ -777,7 +777,7 @@ Death (Hud > DeathCard on):
 ## v0.67.10 Helicopter aim camera (Standard controls)
 
 - [ ] Helicopter, Standard controls, third person, hold LT: camera moves in closer (0.6x distance, like aiming down sights) and up, the helicopter sits in the lower part of the screen and looks bigger, zoom 0.8x FOV; the reticle (true muzzle aim) is clear above the helicopter.
-- [ ] Release LT: smooth return (~0.2 s) to the normal chase view; no snap.
+- [ ] Release LT: smooth return (~0.45 s, same going in) to the normal chase view; no snap.
 - [ ] Gunner seats with a third-person camera: same; first person and RB free-look orbit unchanged.
 - [ ] Small (Wasp-size) and large / Workshop helicopters both frame well (raise scales with distance and FOV).
 - [ ] Terrain: camera never clips into hills while aiming near the ground.
