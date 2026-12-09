@@ -763,6 +763,8 @@ Death (Hud > DeathCard on):
 - [ ] The radio is a field-radio card (320 px at 1080p): FIELD COMMS + green LIVE dot and signal bars; portrait on a framed screen with corner brackets and grain; name (large) with role on the right (COMMAND / RECONNAISSANCE / AIR SUPPORT / FIRETEAM); line in an inset text window (at least 3 lines tall, sized for the whole line before it types); footer waveform (moves while typing), ENCRYPTED CHANNEL, lock.
 - [ ] Same device bottom center in intros, endings and black screens; under the objective panel in play.
 - [ ] A speaker without our portrait shows the game's animated one on the screen.
+- [ ] Restart mission (pause or map Retry): the next mission's lines show cleanly, no doubled name/text, portrait not covered by static (v0.67.8.1).
+- [ ] Die: the card moves bottom center and stays readable above the closing eyelids / fade (v0.67.8.1).
 
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 

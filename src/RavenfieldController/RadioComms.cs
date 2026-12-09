@@ -19,6 +19,7 @@ namespace RavenfieldController
 {
     internal static class RadioComms
     {
+        const int BaseSort = 6;                         // just above the HUD (5), under every Kit screen (20+)
         const float Gap = Tokens.Space.M;               // under the objective panel
         const float CenterBottom = 150f;                // above the bottom-center loading/intro text
         static ConfigEntry<bool> enabled, script;
@@ -79,8 +80,11 @@ namespace RavenfieldController
         {
             var d = IngameDialog.instance;
             bool on = enabled == null || enabled.Value;
-            if (d == null || !on) { if (bound != null) Unbind(); return; }
-            if (bound != d) { if (bound != null) Unbind(); BindTo(d); }
+            // v0.67.8.1: a restart destroys the level's dialog; Unity's "== null" is then true, so test the reference
+            // (the old name/text/grain were left on our card and drew over the new ones).
+            bool had = !ReferenceEquals(bound, null);
+            if (d == null || !on) { if (had) Unbind(); return; }
+            if (!ReferenceEquals(bound, d)) { if (had) Unbind(); BindTo(d); }
             if (bound == null) return;
 
             bool visible = d.dialogContainer != null && d.dialogContainer.activeSelf && (visibleField == null || (bool)visibleField.GetValue(d));
@@ -96,6 +100,7 @@ namespace RavenfieldController
 
             bool center = CenterVariant();
             Layout(d, center);
+            SortAboveEffects(center);
             if (vanilla != null) vanilla.alpha = 0f;   // the game's frame never shows (only once ours laid out)
             if (!loggedLayout)
             {
@@ -107,6 +112,28 @@ namespace RavenfieldController
             }
         }
 
+        // In intros, endings and death the game's fades and eyelids (EffectUi canvas) cover the screen; the line must
+        // stay readable, so the card draws just above them then. In play it stays under every Kit screen.
+        static void SortAboveEffects(bool center)
+        {
+            var cv = canvas.GetComponent<Canvas>();
+            if (cv == null) return;
+            int order = BaseSort;
+            if (center)
+            {
+                var fx = EffectUi.instance;
+                if (fx != null)
+                {
+                    order = Mathf.Max(order, SortOf(fx.fadeImage != null ? fx.fadeImage.canvas : null) + 1);
+                    order = Mathf.Max(order, SortOf(fx.eyeLidParent != null ? fx.eyeLidParent.GetComponentInParent<Canvas>() : null) + 1);
+                }
+            }
+            order = Mathf.Min(order, 32767);   // Unity's sorting order limit
+            if (cv.sortingOrder != order) { cv.sortingOrder = order; Plugin.Log.LogInfo("[Radio] sort order " + order); }
+        }
+
+        static int SortOf(Canvas c) { return c != null && c.rootCanvas != null ? c.rootCanvas.sortingOrder : int.MinValue + 1; }
+
         // Intro, ending and black-screen transitions: the game's full-screen fade is up, or there is no player yet.
         static bool CenterVariant()
         {
@@ -114,7 +141,7 @@ namespace RavenfieldController
             if (fx != null && fx.fadeImage != null && fx.fadeImage.enabled && fx.fadeImage.canvasRenderer.GetAlpha() > 0.5f) return true;
             if (GameManager.gameOver) return true;
             var a = LocalPlayer.actor;
-            return a == null;   // before the player spawns (intro)
+            return a == null || a.dead;   // before the player spawns (intro), or dead (the death eyelids close)
         }
 
         // v0.67.8 (Nick's mock 2026-12-09): a field radio. Header FIELD COMMS / LIVE + signal, the portrait on a framed
@@ -273,7 +300,7 @@ namespace RavenfieldController
             if (d.dialogContainer == null || d.title == null || d.text == null) return;
             if (canvas == null)
             {
-                canvas = Kit.MakeCanvas("RF Radio", 6);   // just above the HUD (5), under every Kit screen (20+)
+                canvas = Kit.MakeCanvas("RF Radio", BaseSort);   // just above the HUD (5), under every Kit screen (20+)
                 Object.Destroy(canvas.GetComponent<GraphicRaycaster>());
                 panel = Kit.Child("RF Radio Panel", canvas.transform);
                 panelRt = (RectTransform)panel.transform;
