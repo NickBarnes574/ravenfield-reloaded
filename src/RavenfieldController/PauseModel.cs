@@ -79,5 +79,31 @@ namespace RavenfieldController
 
         public static string[] QuitConfirm(PauseContext c)
             => new[] { "Quit Ravenfield?", "Your current " + (c.SpecOps ? "mission" : "match") + " progress is lost." + (c.ListRunning ? " The map list session ends." : ""), "Quit game" };
-    }
+    
+        // Pause sidebar groups (v0.67.3, board Ref 1): 0 = Resume / Controls / Settings / Objectives,
+        // 1 = Restart / End match (and any other game button), 2 = Quit. Key = the game button's method
+        // (Resume, Restart, Menu, Quit) or our button's name. Lower Order sorts first within a group.
+        public static int Group(string key)
+        {
+            switch (key)
+            {
+                case "Resume": case "Controls Button": case "Settings Button": case "Objectives Button": return 0;
+                case "Quit": return 2;
+                default: return 1;
+            }
+        }
+        public static int Order(string key)
+        {
+            switch (key)
+            {
+                case "Resume": return 0;
+                case "Controls Button": return 1;
+                case "Settings Button": return 2;
+                case "Objectives Button": return 3;
+                case "Restart": return 0;
+                case "Menu": return 1;
+                default: return 5;
+            }
+        }
+}
 }

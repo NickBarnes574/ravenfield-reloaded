@@ -17,8 +17,8 @@ namespace RavenfieldController
         class BriefRow { public Button Btn; public Image Icon; public Text Name, Status, Tag, Dist; public int Key = -1; }
 
         static GameObject briefRoot, briefIns, briefSquad, progGo, presetsBtn;
-        static RawImage presetsGlyph;
-        static Text briefInsLine, squadTitle, squadLine, progValue;
+        static RawImage presetsGlyph, callsignGlyph;
+        static Text briefInsLine, squadTitle, squadLine, progValue, callsignLine;
         static RectTransform progFill, squadDots;
         static readonly List<BriefRow> briefRows = new List<BriefRow>();
         static readonly List<Image> briefMarks = new List<Image>();
@@ -74,15 +74,23 @@ namespace RavenfieldController
             InfoLine(briefIns.transform, font, "Name", 38, 30, TS.ItemTitle, FontStyle.Bold, Tac.Text).text = "Predetermined insertion";
             briefInsLine = InfoLine(briefIns.transform, font, "Line", 70, 22, TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary);
 
+            // v0.67.7 (board Briefing 4): the squad card is the CALLSIGN card; A / click opens the on-screen keyboard.
             briefSquad = Make("Squad", briefRoot.transform, false);
-            briefSquad.AddComponent<LayoutElement>().preferredHeight = 112f;
-            AddImage(briefSquad, Tac.Panel, true);
-            InfoLine(briefSquad.transform, font, "Caption", 14, 20, TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary).text = "YOUR SQUAD";
+            briefSquad.AddComponent<LayoutElement>().preferredHeight = 136f;
+            Kit.MakeCard(briefSquad, Tac.Card).onClick.AddListener(() => Callsign.Edit());
+            InfoLine(briefSquad.transform, font, "Caption", 14, 20, TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary).text = "CALLSIGN";
+            var eg = Make("Edit Glyph", briefSquad.transform, false);
+            Place(eg, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-62, -24), new Vector2(26, 26));
+            callsignGlyph = eg.AddComponent<RawImage>(); callsignGlyph.raycastTarget = false;
+            var et = Make("Edit", briefSquad.transform, false);
+            Place(et, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-16, -24), new Vector2(44, 22));
+            AddText(et, font, "Edit", TS.SmallStatus, FontStyle.Normal, Tac.Text, TextAnchor.MiddleRight);
             squadTitle = InfoLine(briefSquad.transform, font, "Title", 38, 30, TS.ItemTitle, FontStyle.Bold, Tac.Text);
+            callsignLine = InfoLine(briefSquad.transform, font, "Names", 70, 22, TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary);
             squadDots = Row(briefSquad.transform, "Dots", TextAnchor.MiddleLeft, 10);
-            Stretch(squadDots, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -98), new Vector2(-18, -74));
+            Stretch(squadDots, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -122), new Vector2(-18, -98));
             squadLine = Label(squadDots, "Line", "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
-            squadLine.gameObject.AddComponent<LayoutElement>().preferredWidth = 220f;
+            squadLine.gameObject.AddComponent<LayoutElement>().preferredWidth = 260f;
 
             // Score pill: MISSION PROGRESS + bar in place of the team names and flag dots.
             if (pill != null)
@@ -233,8 +241,13 @@ namespace RavenfieldController
                     members++; if (isDown) down++;
                 }
             for (int i = members; i < squadDotImgs.Count; i++) if (squadDotImgs[i].gameObject.activeSelf) squadDotImgs[i].gameObject.SetActive(false);
-            squadTitle.text = BriefingModel.SquadTitle(members);
-            squadLine.text = BriefingModel.SquadLine(members, down);
+            string cs = Callsign.Effective(so);
+            squadTitle.text = cs;
+            callsignLine.text = BriefingModel.CallsignLine(cs, members);
+            squadLine.text = BriefingModel.SquadSummary(members, down);
+            var etex = UiInput.UsingPad ? Glyphs.Get("A") : null;
+            if (callsignGlyph.texture != etex) callsignGlyph.texture = etex;
+            callsignGlyph.enabled = etex != null;
 
             if (progValue != null)
             {
@@ -322,6 +335,8 @@ namespace RavenfieldController
             }
         }
 
+        internal static bool CallsignFocused => briefShown && briefSquad != null && MenuNav.CurrentFocus == briefSquad;
+
         // Y on the pad (Screens.DeploySpawnFocus): the tracked objective, else the first one.
         static GameObject BriefFocus()
         {
@@ -334,7 +349,7 @@ namespace RavenfieldController
         static void BriefReset()
         {
             briefRoot = briefIns = briefSquad = progGo = presetsBtn = null;
-            presetsGlyph = null; briefInsLine = squadTitle = squadLine = progValue = null; progFill = squadDots = null;
+            presetsGlyph = callsignGlyph = null; briefInsLine = squadTitle = squadLine = progValue = callsignLine = null; progFill = squadDots = null;
             briefRows.Clear(); squadDotImgs.Clear();
             foreach (var mk in briefMarks) if (mk != null) Object.Destroy(mk.gameObject);
             briefMarks.Clear();

@@ -132,7 +132,9 @@ namespace RavenfieldController
         static CanvasGroup pauseGroup;
         static Text pauseSub;
         static int layoutTicks;
-        const float PanelW = 560f;   // sidebar width: fits the longest label at TS.ItemTitle plus icon
+        const float PanelW = 480f;   // sidebar width: fits the longest label at TS.ItemTitle (no icons since v0.67.3)
+        const float GroupGap = Tokens.Space.XL;   // v0.67.3 board Ref 1: gap between button groups
+        static GameObject[] pauseGaps;
         const float BtnH = Tokens.Metrics.SettingsRowHeight, BtnGap = Tokens.Metrics.CardGap;
         const float PauseInset = Tokens.Metrics.PageInset;
 
@@ -169,10 +171,20 @@ namespace RavenfieldController
                 Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(PauseInset, -160), new Vector2(PanelW - 2 * PauseInset, 30));
                 pauseSub = AddText(sub, font, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
 
+                // Footer (v0.67.3): divider, prompts, version. THIS MATCH is gone (map and mode stay under PAUSED).
+                var div = Make("Footer Divider", side.transform, false);
+                Place(div, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 104), new Vector2(PanelW - 2 * PauseInset, 1));
+                AddImage(div, Theme.Divider, false);
+                var prompts = Make("Footer Prompts", side.transform, false);
+                Place(prompts, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 62), new Vector2(PanelW - 2 * PauseInset, 30));
+                var pl = prompts.AddComponent<HorizontalLayoutGroup>(); pl.spacing = Tokens.Space.L; pl.childAlignment = TextAnchor.MiddleLeft;
+                pl.childControlWidth = pl.childControlHeight = true; pl.childForceExpandWidth = pl.childForceExpandHeight = false;
+                Kit.Prompt((RectTransform)prompts.transform, "A|Enter", "Select", false);
+                Kit.Prompt((RectTransform)prompts.transform, "B|Esc", "Resume", false);
+                Kit.Prompt((RectTransform)prompts.transform, "View|None", "Settings", false);
                 var credit = Make("Footer", side.transform, false);
-                Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 40), new Vector2(PanelW - 2 * PauseInset, 24));
+                Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 28), new Vector2(PanelW - 2 * PauseInset, 24));
                 AddText(credit, font, "Ravenfield: Reloaded " + Plugin.Version, TS.SmallStatus, FontStyle.Normal, Theme.TextDisabled, TextAnchor.LowerLeft);
-                BuildPauseInfo(side.transform, font);
 
                 // The game's own container: moved into the panel, buttons enlarged with icons.
                 SaveRt(container);
@@ -210,34 +222,32 @@ namespace RavenfieldController
                         label.alignment = TextAnchor.MiddleLeft;
                         label.resizeTextForBestFit = false;
                         label.fontSize = TS.ItemTitle;
-                        label.rectTransform.offsetMin = new Vector2(74, label.rectTransform.offsetMin.y);
+                        label.rectTransform.offsetMin = new Vector2(Tokens.Metrics.CardPadding, label.rectTransform.offsetMin.y);   // no icon column (v0.67.3)
                         label.rectTransform.offsetMax = new Vector2(-16, label.rectTransform.offsetMax.y);
                     }
-                    var icon = Icon(IconFor(child.name, label != null ? label.text : ""));
-                    if (icon != null)
-                    {
-                        var ig = Make("RF Icon", child);
-                        Place(ig, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(26, 0), new Vector2(30, 30));
-                        var im = AddImage(ig, Theme.TextPrimary, false);
-                        im.sprite = icon; im.preserveAspect = true;
-                    }
+                }
+                pauseGaps = new GameObject[2];
+                for (int g = 0; g < 2; g++)
+                {
+                    pauseGaps[g] = Make("RF Group Gap " + (g + 1), container, false);
+                    var gle = pauseGaps[g].AddComponent<LayoutElement>(); gle.minHeight = gle.preferredHeight = GroupGap - BtnGap;
+                    added.Add(gle);
                 }
                 layoutTicks = 0;
             }
 
             // Layout every frame (the game re-enables things, the mod button is added later).
-            int n = 0;
-            foreach (Transform child in container) if (child.gameObject.activeSelf && child.GetComponent<Button>() != null) n++;
+            int n = PauseOrder.Apply(container, pauseGaps);
             container.anchorMin = container.anchorMax = new Vector2(0, 1);
             container.pivot = new Vector2(0, 1);
             container.anchoredPosition = new Vector2(PauseInset, -228);
-            container.sizeDelta = new Vector2(PanelW - 2 * PauseInset, n * BtnH + Mathf.Max(0, n - 1) * BtnGap);
+            int gaps = 0; if (pauseGaps != null) foreach (var gp in pauseGaps) if (gp != null && gp.activeSelf) gaps++;
+            container.sizeDelta = new Vector2(PanelW - 2 * PauseInset, n * BtnH + Mathf.Max(0, n + gaps - 1) * BtnGap + gaps * (GroupGap - BtnGap));
             // A button added after the rebuild (mod settings) gets the same treatment on the next rebuild.
             if (layoutTicks++ == 30 && NeedsRestyle(container)) { RestoreAll(); return; }
 
             PauseLabels.Tick(container);
             if (pauseSub != null && pauseSub.text.Length == 0) pauseSub.text = MatchInfo();
-            if (IngameMenuUi.IsOpen()) UpdatePauseInfo(); else infoAt = 0f;
 
             // Hide behind Options / Mod Settings so they don't show through.
             // Any full-screen Reloaded screen opened from pause (Settings, Objectives) covers it; modal ones

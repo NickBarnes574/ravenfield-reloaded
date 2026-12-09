@@ -723,6 +723,57 @@ Death (Hud > DeathCard on):
 - [ ] 1-5 members: one row. 6-8: two rows and the panel grows upward without covering the vehicle / health panel. 9+: "+N".
 - [ ] HUD element Squad opacity / scale settings still apply.
 
+## v0.67.3 Pause sidebar (board Ref 1)
+
+- [ ] Sidebar flush to top, left and bottom, square outer corners; buttons rounded; PAUSED with mode and map under it; no THIS MATCH block; no icons.
+- [ ] Groups with gaps: RESUME / CONTROLS / SETTINGS (+ OBJECTIVES in Spec Ops), then RESTART / END MATCH, then QUIT. Map-list labels (e.g. NEXT MAP) still apply.
+- [ ] Footer: A Select, B Resume, View Settings (keyboard: Enter / Esc), version below.
+- [ ] CONTROLS opens Settings on BUTTON LAYOUT; B returns to pause with focus restored.
+- [ ] Restart / End match / Quit still ask with the game's confirm dialogs.
+- [ ] Opened from the deploy screen, in Battle, in Spec Ops, in a map list: same layout, right buttons.
+- [ ] Mouse: hover and click every button; D-pad / stick moves through the groups in order.
+
+## v0.67.5 Spec Ops radio comms (boards Radio 1, Radio 2)
+
+- [ ] Spec Ops: radio lines appear in our panel directly under the objective panel (left edge, same width), speaker name in grey caps, text typing out, portrait animating; the game's own box never shows.
+- [ ] Blips, voice timing, auto-hide and back-to-back lines behave exactly as before (lines replace in place).
+- [ ] Long lines wrap; the panel is sized for the whole line before it finishes typing.
+- [ ] Objective panel expanded (hold View / Tab) or minimal: the radio panel moves with it and stays under it.
+- [ ] Intro (before you spawn), black fades and the ending: the panel is bottom center, wider.
+- [ ] A line with no portrait: no empty box; text uses the full width.
+- [ ] Settings > HUD & RETICLES > Spec Ops objectives > Radio Comms Off: the game's own dialog box is back, unchanged.
+- [ ] Restart a mission and play a second mission: lines still show, no leftover panel from the previous level.
+- [ ] A Workshop / Ravenscript mission that prints dialog gets the same panel.
+
+## v0.67.7 Radio card, portraits, script, callsign (boards Radio 3, Radio 4, Briefing 4)
+
+- [ ] Gameplay: the radio is a vertical card under the objective panel (portrait 112 px on top, name, then the line), 300 px wide at 1080p; height follows the line.
+- [ ] Intro / ending: bottom center, horizontal, 96 px portrait.
+- [ ] Speakers show Nick's portraits: BADGER-6 (HQ), MISFIT-3 (was EYES), squad mates CALLSIGN-2.. (blue / red helmet by side), DUSTOFF (exfil pilot), ROMEO-6 (HQ on the red side). Grain still plays over them.
+- [ ] Custom-skin squad portraits ("p runtime") and non-Spec Ops dialog keep the game's own animated portrait and words.
+- [ ] Every Spec Ops line reads the new script (BepInEx log "[Radio] script:" for each swap); no line shows "EYES", "HQ" or "TALON" when a callsign is set.
+- [ ] Deploy (Spec Ops): the CALLSIGN card is reachable with Y then down past the objectives; A or a click opens the on-screen keyboard; footer shows "A Edit callsign" while it has focus; keyboard typing works too.
+- [ ] Callsign VIPER: you are VIPER-1, squad VIPER-2..4 in the kill feed, scoreboard, squad HUD and radio; HQ says "Viper, Badger-6...".
+- [ ] Empty callsign: names are the game's own (TALON-n or team name), radio uses the team name.
+- [ ] Callsign survives a restart and a game restart (config Game.SpecOpsCallsign).
+- [ ] Settings > Spec Ops objectives > Radio Script Off: the game's names, faces and lines come back; Radio Comms Off: vanilla box (script still applies unless Radio Script is off too).
+
+## v0.67.8 Radio device (Nick's mock, 9 Dec)
+
+- [ ] The radio is a field-radio card (320 px at 1080p): FIELD COMMS + green LIVE dot and signal bars; portrait on a framed screen with corner brackets and grain; name (large) with role on the right (COMMAND / RECONNAISSANCE / AIR SUPPORT / FIRETEAM); line in an inset text window (at least 3 lines tall, sized for the whole line before it types); footer waveform (moves while typing), ENCRYPTED CHANNEL, lock.
+- [ ] Same device bottom center in intros, endings and black screens; under the objective panel in play.
+- [ ] A speaker without our portrait shows the game's animated one on the screen.
+- [ ] The card slides in (from the left in play, from below at bottom center) and fades out, never pops; back-to-back lines stay up (v0.67.9.2).
+- [ ] Restart mission (pause or map Retry): the next mission's lines show cleanly, no doubled name/text, portrait not covered by static (v0.67.8.1).
+- [ ] Die: the card moves bottom center and stays readable above the closing eyelids / fade (v0.67.8.1).
+
+## v0.67.9 One weapon box (Nick 9 Dec)
+
+- [ ] On foot: only the weapon panel bottom right; no grenade chip and no squad leader kit (binoculars) chip above it.
+- [ ] Grenades show inside the weapon panel, right end of the ammo row: RB glyph (G on keyboard) + "FRAG ×2"; dims at 0; hidden when the grenade slot is off.
+- [ ] Long grenade names are shortened and never overlap a 3-digit magazine.
+- [ ] Binoculars still work on D-pad down / B.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.

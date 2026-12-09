@@ -200,6 +200,13 @@ namespace RavenfieldController
             wasOpen = open;
         }
 
+        // The button's identity for ordering: the game's method name, or our own button's object name.
+        internal static string Key(Button b)
+        {
+            string m = Method(b);
+            return string.IsNullOrEmpty(m) ? b.gameObject.name : m;
+        }
+
         static string Method(Button b)
         {
             for (int i = 0; i < b.onClick.GetPersistentEventCount(); i++)
@@ -225,6 +232,45 @@ namespace RavenfieldController
             if (Kit.AnyOpen || Screens.DeployPickerOpen) { __result = false; return; }   // that screen's own Back handles the key
             var a = LocalPlayer.actor;
             if (a != null && !a.dead) { __result = false; LoadoutUi.Hide(); }
+        }
+    }
+
+    // Sorts the pause buttons into PauseModel's groups every frame and puts a gap between non-empty groups.
+    internal static class PauseOrder
+    {
+        static readonly List<KeyValuePair<long, Transform>> items = new List<KeyValuePair<long, Transform>>();
+        internal static int Apply(Transform container, GameObject[] gaps)
+        {
+            items.Clear();
+            int idx = 0;
+            foreach (Transform child in container)
+            {
+                idx++;
+                var btn = child.GetComponent<Button>();
+                if (btn == null) continue;
+                string key = PauseLabels.Key(btn);
+                long sort = PauseModel.Group(key) * 10000L + PauseModel.Order(key) * 100L + idx;
+                items.Add(new KeyValuePair<long, Transform>(sort, child));
+            }
+            items.Sort((a, b) => a.Key.CompareTo(b.Key));
+            int n = 0, sib = 0, lastGroup = -1, gapUsed = 0;
+            bool[] gapOn = new bool[gaps != null ? gaps.Length : 0];
+            foreach (var it in items)
+            {
+                int g = (int)(it.Key / 10000L);
+                bool active = it.Value.gameObject.activeSelf;
+                if (active && lastGroup >= 0 && g != lastGroup && gaps != null && gapUsed < gaps.Length && gaps[gapUsed] != null)
+                {
+                    if (gaps[gapUsed].transform.GetSiblingIndex() != sib) gaps[gapUsed].transform.SetSiblingIndex(sib);
+                    gapOn[gapUsed] = true; gapUsed++; sib++;
+                }
+                if (it.Value.GetSiblingIndex() != sib) it.Value.SetSiblingIndex(sib);
+                sib++;
+                if (active) { n++; lastGroup = g; }
+            }
+            for (int i = 0; i < gapOn.Length; i++)
+                if (gaps[i] != null && gaps[i].activeSelf != gapOn[i]) gaps[i].SetActive(gapOn[i]);
+            return n;
         }
     }
 }
