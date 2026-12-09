@@ -31,7 +31,8 @@ namespace RavenfieldController
         static CanvasGroup vanilla, group;
         static Text measure;
         static string fullText = "";
-        static bool lastCenter;
+        static bool lastCenter, lastVisible, loggedLayout;
+        static string Short(string t) { t = t ?? ""; return t.Length > 40 ? t.Substring(0, 40) + "…" : t; }
 
         // What we moved, to put back when the setting is turned off.
         class Moved { public RectTransform Rt; public Transform Parent; public int Sibling; public Vector2 AMin, AMax, OMin, OMax, Pivot; public int FontSize; public bool BestFit; public TextAnchor Align; public HorizontalWrapMode HWrap; public VerticalWrapMode VWrap; public Color Color; }
@@ -54,12 +55,25 @@ namespace RavenfieldController
             if (bound == null) return;
 
             bool visible = d.dialogContainer != null && d.dialogContainer.activeSelf && (visibleField == null || (bool)visibleField.GetValue(d));
+            if (visible != lastVisible)
+            {
+                lastVisible = visible;
+                Plugin.Log.LogInfo("[Radio] " + (visible ? "line shown: \"" + Short(fullText) + "\"" : "hidden"));
+            }
             if (panel.activeSelf != visible) panel.SetActive(visible);
-            if (vanilla != null) vanilla.alpha = 0f;   // the game's frame never shows
-            if (!visible) return;
+            if (!visible) { if (vanilla != null) vanilla.alpha = 0f; return; }
 
             bool center = CenterVariant();
             Layout(d, center);
+            if (vanilla != null) vanilla.alpha = 0f;   // the game's frame never shows (only once ours laid out)
+            if (!loggedLayout)
+            {
+                loggedLayout = true;
+                var cv = canvas.GetComponent<Canvas>();
+                Plugin.Log.LogInfo("[Radio] panel " + (center ? "center" : "side") + " at " + panelRt.anchoredPosition + " size " + panelRt.sizeDelta
+                    + " canvas " + (cv != null && cv.isActiveAndEnabled) + " scale " + (cv != null ? cv.scaleFactor : 0f) + " active " + panel.activeInHierarchy
+                    + " text '" + Short(d.text.text) + "' on " + (d.text.canvas != null ? d.text.canvas.name : "no canvas"));
+            }
         }
 
         // Intro, ending and black-screen transitions: the game's full-screen fade is up, or there is no player yet.
@@ -107,7 +121,7 @@ namespace RavenfieldController
             }
             panelRt.sizeDelta = new Vector2(w, h);
             boxRt.anchoredPosition = new Vector2(pad, -pad);
-            var nrt = d.title.rectTransform; nrt.offsetMin = new Vector2(tx, -pad - nameH); nrt.offsetMax = new Vector2(-pad, -pad);
+            var nrt = d.title.rectTransform; nrt.anchorMin = new Vector2(0f, 1f); nrt.offsetMin = new Vector2(tx, -pad - nameH); nrt.offsetMax = new Vector2(-pad, -pad);
             var trt = d.text.rectTransform; trt.offsetMin = new Vector2(tx, pad); trt.offsetMax = new Vector2(-pad, -pad - nameH);
             backing.color = Hud.PanelBacking;
             // The game sets its own font size once at Start (DialogPlayerBase.SetFontSize); ours wins.
@@ -136,7 +150,8 @@ namespace RavenfieldController
                 measure.horizontalOverflow = HorizontalWrapMode.Wrap; measure.enabled = false;
                 panel.SetActive(false);
             }
-            bound = d;
+            bound = d; loggedLayout = false;
+            Plugin.Log.LogInfo("[Radio] bound to the game's dialog (" + d.dialogContainer.name + ")");
             vanilla = d.dialogContainer.GetComponent<CanvasGroup>() ?? d.dialogContainer.AddComponent<CanvasGroup>();
 
             // Name and text: our type scale, left aligned, wrapping.
