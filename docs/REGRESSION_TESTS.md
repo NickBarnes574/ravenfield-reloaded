@@ -810,3 +810,18 @@ Death (Hud > DeathCard on):
 - [ ] Helicopter aim camera (Standard): aim raises and tilts the camera, release blends back; free look, first person and War Thunder mode unchanged; small and large (Workshop) helicopters frame correctly; reticle marks the real impact point.
 - [ ] Radio comms: lines during gameplay under the objective panel, intro and ending lines bottom center, no vanilla box at the same time, long and back-to-back lines, missing portrait shows the generic icon, audio and timing unchanged.
 - [ ] Squad HUD: team-color dots, monochrome cross and health number, red number when critical, dimmed dead members, FOLLOWING / MOVING / HOLDING, LB prompt, 8 members + "+N".
+
+## Milestone 01 Frontend Consolidation
+
+### v0.68.0 Play / Mods / Settings shell (mocks 01, 09)
+
+- [ ] Startup (after the splash and loading) lands on PLAY. Tabs are PLAY / MODS / SETTINGS only; LB/RB (Q/E) cycle and wrap; clicking a tab works.
+- [ ] PLAY: Instant Action card about two thirds wide, Campaign the rest, both with your custom art when set; Instant Action opens the Match tab; Campaign opens the game's campaign.
+- [ ] Menu = Quick Play (relaunches the last match); with no last match there is no Quick Play prompt or button and Menu opens Match. QUICK PLAY and QUIT buttons work with the mouse.
+- [ ] B (Esc) on PLAY asks to quit (Cancel keeps you there); B on MODS or SETTINGS goes to PLAY.
+- [ ] Version shows under the wordmark on every tab; Settings opened from the pause menu still shows its own subtitle.
+- [ ] SDL missing (rename libSDL2 to test): the warning bar shows on PLAY; DETAILS opens Settings > ABOUT; DISMISS hides it for the session.
+- [ ] MODS: the mod list opens directly (search X, sort and filter Y, LT/RT ALL / ON / OFF / PROBLEMS, A toggles, details pane); WORKSHOP opens Steam; MAP EDITOR starts the editor.
+- [ ] MODS: toggling a mod shows the reload bar; Menu reloads; leaving MODS with changes asks Reload now / Later.
+- [ ] Armies & Mutators presets (old Content > Saved configs) still reachable: Instant Action > ARMIES & MUTATORS.
+- [ ] BepInEx/Reloaded/backup-before-v0.68/ holds MapLists, MatchPresets and last-match.txt after the first launch, and is not rewritten on later launches.

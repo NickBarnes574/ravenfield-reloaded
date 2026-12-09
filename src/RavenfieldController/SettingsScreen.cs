@@ -57,6 +57,7 @@ namespace RavenfieldController
             if (!standalone) { TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>"; base.OnShown(); return; }
             TitleText.supportRichText = true;
             TitleText.text = "SETTINGS";
+            SubText.fontSize = TS.Body; SubText.fontStyle = FontStyle.Normal; SubText.color = Theme.TextSecondary;   // FrontTab styles it as the version line
             SubText.text = Plugin.SettingsContext == SettingsContext.InMatch ? "Paused  ·  " + Screens.PauseInfo() : "Ravenfield and Reloaded";
             Kit.Clear(TabRow);
             Shown();
@@ -462,7 +463,7 @@ namespace RavenfieldController
             if (def == null) p.Add(new KeyValuePair<string, string>("A", "Select"));
             p.Add(new KeyValuePair<string, string>("Y", ShowAdvanced ? "Hide advanced" : "Show advanced"));
             p.Add(new KeyValuePair<string, string>("LB RB", standalone ? "Category" : "Tabs"));
-            p.Add(new KeyValuePair<string, string>("B", def != null ? "Categories" : standalone ? (Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back") : "Home"));
+            p.Add(new KeyValuePair<string, string>("B", def != null ? "Categories" : standalone ? (Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back") : "Play"));
         }
 
         public override bool OnBack()

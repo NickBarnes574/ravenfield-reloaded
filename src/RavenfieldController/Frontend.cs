@@ -1,6 +1,7 @@
-// Reloaded frontend (v0.31): replaces the game's main menu and PLAY page with four tabs switched with
-// LB/RB: HOME (Quick Play card, recent and favorite maps, shortcuts), PLAY (Instant Action, Map Lists,
-// Campaign), CONTENT and SETTINGS. The tabs only route: every card opens a screen that already exists
+// Reloaded frontend (v0.31; Milestone 01 v0.68.0): replaces the game's main menu and PLAY page with three
+// tabs switched with LB/RB: PLAY (the landing: Instant Action, Campaign; Menu = Quick Play), MODS (installed
+// mods, Workshop, Map Editor) and SETTINGS. HOME and CONTENT (v0.31-v0.67) are no longer reachable; their
+// classes stay until the consolidated Match screen covers everything they did (v0.68.5). The tabs only route: every card opens a screen that already exists
 // (the Instant Action hub, the game's campaign, mods and options pages), so nothing is built twice.
 // It opens whenever the game's menu sits on its MENU or PLAY page, and closes when a route leaves it.
 using System;
@@ -34,7 +35,7 @@ namespace RavenfieldController
         }
 
         public static bool Enabled => enabled.Value && Skin.RebuiltScreens;
-        internal static FrontTab[] Tabs => new FrontTab[] { HomeTab.Instance, PlayTab.Instance, ContentTab.Instance, SettingsTab.Instance };
+        internal static FrontTab[] Tabs => new FrontTab[] { PlayTab.Instance, ModsTab.Instance, SettingsTab.Instance };
         static bool AnyTabOpen => Tabs.Any(t => t.IsOpen);
 
         static int Page(MainMenu m) { try { return (int)fPage.GetValue(m); } catch { return -1; } }
@@ -74,7 +75,7 @@ namespace RavenfieldController
             if (page == 5 && loaded && !Options.IsOpen()) { menu.OpenPageIndex(1); return; }
             // MENU, or PLAY (where backing out of Instant Action or Campaign lands): the tab that routed there.
             if ((page == 1 || page == 2) && loaded && !Kit.AnyOpen && !Plugin.SettingsOpen)
-                (Last ?? HomeTab.Instance).Open();
+                { Backup.Once(); (Last ?? PlayTab.Instance).Open(); }
         }
 
         // ---------- cover: our background over the game's menu between screens ----------
@@ -241,16 +242,15 @@ namespace RavenfieldController
             TitleText.supportRichText = true;
             TitleText.fontSize = TS.Display;
             TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>";   // wordmark (Nick 7 Dec: plain text); Accent is the brand mark here
-            var v = Kit.Label(Root.transform, "RELOADED v" + Plugin.Version, TS.SectionLabel, FontStyle.Bold, Theme.Disabled, TextAnchor.MiddleRight,
-                new Vector2(1, 0), new Vector2(1, 0), new Vector2(-460, 40), new Vector2(-Tokens.Metrics.PageInset, 80));
-            v.raycastTarget = false;
             BuildTab();
         }
 
         public override void OnShown()
         {
             Frontend.Last = this;
-            SubText.text = "";
+            // Version under the wordmark (v0.68.0): the footer's right side holds the tab's buttons (QUICK PLAY, QUIT).
+            SubText.fontSize = TS.SectionLabel; SubText.fontStyle = FontStyle.Bold; SubText.color = Theme.Disabled;
+            SubText.text = "RELOADED v" + Plugin.Version;
             Kit.Clear(TabRow);
             Kit.Glyph(TabRow, "LB");
             foreach (var t in Frontend.Tabs)
@@ -295,10 +295,11 @@ namespace RavenfieldController
             return true;
         }
 
+        // B: back to PLAY; on PLAY (the root) it asks to quit.
         public override bool OnBack()
         {
             if (Plugin.SettingsOpen) return true;
-            Kit.Swap(this, HomeTab.Instance);
+            if (this == PlayTab.Instance) Frontend.Quit(); else Kit.Swap(this, PlayTab.Instance);
             return true;
         }
 
@@ -490,38 +491,70 @@ namespace RavenfieldController
         }
     }
 
-    // ================= PLAY =================
+    // ================= PLAY (v0.68.0, mock 01): the landing =================
     internal class PlayTab : FrontTab
     {
         public static readonly PlayTab Instance = new PlayTab();
         protected override string TabName => "PLAY";
         RectTransform row;
-        GameObject first;
+        GameObject first, sdlBar;
+        Button quickBtn;
+        // v0.66.0 (board Safe 5): "Controller support is off" when SDL2 didn't load; DISMISS hides it this session.
+        static bool sdlDismissed;
+        const float SdlBarH = 76f;   // two text lines + buttons (no bar-height token; same as the Mods reload bar)
 
         protected override void BuildTab()
         {
             row = Frontend.Row(Body, "Cards", Tokens.Metrics.ColumnGap);
             Kit.Fill(row.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 40), new Vector2(0, -20));
+            BuildSdlBar();
+            Kit.Button(ActionRow, "QUIT", Kit.Style.Secondary, Frontend.Quit, 200);
+            quickBtn = Kit.Button(ActionRow, "QUICK PLAY", Kit.Style.Secondary, Frontend.QuickPlay, 260);
+        }
+
+        void BuildSdlBar()
+        {
+            sdlBar = Kit.Child("RF Sdl Bar", Body);
+            Kit.Fill(sdlBar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -SdlBarH), Vector2.zero);
+            Kit.Img(sdlBar, Theme.Surface, true);
+            var stripe = Kit.Child("Stripe", sdlBar.transform);
+            Kit.Fill(stripe, Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(4, 0));
+            Kit.Img(stripe, Theme.Warning, false);
+            Kit.Label(sdlBar.transform, AboutModel.SdlBarTitle, TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(20, 0), new Vector2(-480, -8));
+            var t = Kit.Label(sdlBar.transform, AboutModel.SdlBarText, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(20, 8), new Vector2(-480, -2));
+            t.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var bh = Kit.Child("Buttons", sdlBar.transform);
+            Kit.Fill(bh, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-464, -24), new Vector2(-14, 24));
+            var hl = bh.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;
+            Kit.Button(bh.transform, "DETAILS", Kit.Style.Secondary, () => SettingsTab.OpenInFrontend(SettingsTab.AboutCat), 200).gameObject.name = "RF Sdl Details";
+            Kit.Button(bh.transform, "DISMISS", Kit.Style.Ghost, () => { sdlDismissed = true; UpdateSdlBar(); if (first != null) MenuNav.RequestFocus(first); }, 200).gameObject.name = "RF Sdl Dismiss";
+        }
+
+        void UpdateSdlBar()
+        {
+            bool on = AboutModel.ShowSdlBar(Plugin.Pad != null && Plugin.Pad.Available, sdlDismissed);
+            if (sdlBar.activeSelf != on) sdlBar.SetActive(on);
+            row.offsetMax = new Vector2(row.offsetMax.x, on ? -(SdlBarH + Tokens.Metrics.CardGap + 20) : -20);
         }
 
         protected override void Shown()
         {
             Kit.Clear(row);
             string map; MatchScreen.PeekLast(out map);
-            var lists = MapLists.LoadAll();
-            var last = lists.FirstOrDefault(l => l.Name == MapLists.LastList);
-            first = Card("INSTANT ACTION", "Set up a single match", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
-                () => Frontend.OpenHub(null), ArtSlot.InstantAction).gameObject;
-            Card("MAP LISTS", "Play maps back to back", last != null ? last.Name + " · " + last.Entries.Count + " maps" : lists.Count + " saved",
-                last != null && last.Entries.Count > 0 ? last.Entries[0].Map : null, () => Frontend.OpenHub(MapListsScreen.Instance), ArtSlot.MapLists);
-            Card("CAMPAIGN", "Conquer a map, battle by battle", "The game's campaign screens", null, () => Frontend.Go(4), ArtSlot.Campaign);
+            // Instant Action takes about two thirds of the width (mock 01), Campaign the rest.
+            first = Card("INSTANT ACTION", "Configure a match or play a map rotation.", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
+                () => Frontend.OpenHub(null), ArtSlot.InstantAction, 2f).gameObject;
+            Card("CAMPAIGN", "Conquer a map, battle by battle.", "The game's campaign screens", null, () => Frontend.Go(4), ArtSlot.Campaign, 1f);
+            quickBtn.gameObject.SetActive(MatchScreen.HasLast);
+            UpdateSdlBar();
             MenuNav.RequestFocus(first);
         }
 
         // The user's picture from BepInEx/Reloaded/Images wins over the map picture.
-        Button Card(string title, string line, string detail, string scene, Action click, ArtSlot art)
+        Button Card(string title, string line, string detail, string scene, Action click, ArtSlot art, float share)
         {
             var go = Kit.Child("RF Card " + title, row);
+            go.AddComponent<LayoutElement>().flexibleWidth = share;
             var b = Kit.MakeCard(go, Theme.Interactive);
             b.onClick.AddListener(() => click());
             var own = CustomImages.Sprite(art);
@@ -547,7 +580,83 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             Std(p, "Open");
-            p.Add(new KeyValuePair<string, string>("B", "Home"));
+            p.Add(new KeyValuePair<string, string>("B", "Quit"));
+        }
+    }
+
+    // ================= MODS (v0.68.0, mock 09): the installed-mod manager directly, Workshop and Map Editor =================
+    internal class ModsTab : FrontTab
+    {
+        public static readonly ModsTab Instance = new ModsTab();
+        protected override string TabName => "MODS";
+        ModsView modsView;
+        bool ltWas, rtWas;
+        const float DetailsW = 440f, ToolH = 48f;   // ModsView's details width and toolbar height
+
+        public static void Show() => Kit.Swap(Kit.Top as KitScreen ?? PlayTab.Instance, Instance);
+
+        protected override void BuildTab()
+        {
+            modsView = new ModsView(this, Body, 0f, DetailsW, Tokens.Metrics.ColumnGap);
+            // Workshop and Map Editor sit above the details pane, level with the search / filter toolbar (mock 09).
+            ((RectTransform)modsView.Details.transform).offsetMax = new Vector2(0, -(ToolH + Tokens.Metrics.CardGap));
+            var acts = Kit.Child("Mod Actions", Body);
+            Kit.Fill(acts, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-DetailsW, -ToolH), Vector2.zero);
+            var hl = acts.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;
+            Kit.Button(acts.transform, "WORKSHOP  ↗", Kit.Style.Secondary, Frontend.Workshop, 200).gameObject.name = "RF Workshop";
+            Kit.Button(acts.transform, "MAP EDITOR", Kit.Style.Secondary, Frontend.MapEditor, 200).gameObject.name = "RF Map Editor";
+        }
+
+        protected override void Shown() { modsView.SetActive(true); modsView.Load(true); }
+
+        // v0.65.3: Menu reloads content while changes wait (board Mods 2); else Quick Play.
+        public override bool OnPrimary()
+        {
+            if (ModsView.Changes.Count > 0) { ModsView.ReloadContent(); return true; }
+            return base.OnPrimary();
+        }
+
+        public override void OnHidden() { base.OnHidden(); ModsView.AskAfterLeave(); }
+        public override bool OnInput(Gamepad pad, GameObject focus) => modsView.OnInput(pad, focus, ref ltWas, ref rtWas);
+        public override void Tick() => modsView.Tick();
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            if (modsView == null) return;
+            modsView.Prompts(p, focus);
+            p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
+            p.Add(new KeyValuePair<string, string>("B", "Play"));
+        }
+    }
+
+    // One-time copy of the files Milestone 01 changes how they're written (map lists, match presets, last match).
+    internal static class Backup
+    {
+        static bool done;
+        public static void Once()
+        {
+            if (done) return;
+            done = true;
+            try
+            {
+                string to = System.IO.Path.Combine(Reloaded.Folder, "backup-before-v0.68");
+                if (System.IO.Directory.Exists(to)) return;
+                System.IO.Directory.CreateDirectory(to);
+                CopyDir(System.IO.Path.Combine(Reloaded.Folder, "MapLists"), System.IO.Path.Combine(to, "MapLists"));
+                CopyDir(System.IO.Path.Combine(Reloaded.Folder, "MatchPresets"), System.IO.Path.Combine(to, "MatchPresets"));
+                string last = System.IO.Path.Combine(Reloaded.Folder, "last-match.txt");
+                if (System.IO.File.Exists(last)) System.IO.File.Copy(last, System.IO.Path.Combine(to, "last-match.txt"));
+                Plugin.Log.LogInfo("Backed up map lists, match presets and last match to " + to);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Backup before v0.68: " + e.Message); }
+        }
+
+        static void CopyDir(string from, string to)
+        {
+            if (!System.IO.Directory.Exists(from)) return;
+            System.IO.Directory.CreateDirectory(to);
+            foreach (var f in System.IO.Directory.GetFiles(from)) System.IO.File.Copy(f, System.IO.Path.Combine(to, System.IO.Path.GetFileName(f)), true);
+            foreach (var d in System.IO.Directory.GetDirectories(from)) CopyDir(d, System.IO.Path.Combine(to, System.IO.Path.GetFileName(d)));
         }
     }
 
@@ -566,12 +675,7 @@ namespace RavenfieldController
         int section, pendingSection = -1;
         readonly List<GameObject> sectionItems = new List<GameObject>();
 
-        public static void OpenMods()
-        {
-            var c = Instance;
-            c.pendingSection = 1;
-            Kit.Swap(Kit.Top as KitScreen ?? HomeTab.Instance, c);
-        }
+        public static void OpenMods() => ModsTab.Show();   // v0.68.0: MODS is a top-level tab
 
         public static void BrowseMaps(string category)
         {
