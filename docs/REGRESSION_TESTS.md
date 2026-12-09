@@ -868,3 +868,8 @@ Death (Hud > DeathCard on):
 - [ ] One footer button: START with an empty queue (plays the match set up), START (N) with N queued (plays the queue). Menu does the same.
 - [ ] Match Settings has no Armies & mutators row (the ARMIES & MUTATORS tab and View > game screen remain).
 - [ ] Empty queue: centered list-plus mark, "No matches queued", one line of text; count reads "0 matches".
+
+### v0.68.7 No saved lists on the Match screen (Nick 9 Dec)
+- [ ] Queue column = rows (or empty state) and Queue settings only; no LOAD LIST / SAVE LIST.
+- [ ] Row View menu has "Clear the queue..." with a confirm.
+- [ ] QUIT shows the plain confirm (no queue warning). Existing files in BepInEx/config map lists are untouched.

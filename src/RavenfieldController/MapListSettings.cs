@@ -15,7 +15,7 @@ namespace RavenfieldController
         public static readonly MapListSettings Instance = new MapListSettings();
         MapList list;
         Action changed, editDefaults;
-        bool persist = true;                // false = the Match queue (v0.68.2): edits stay in memory until SAVE LIST
+        bool persist = true;                // false = the Match queue (v0.68.2): edits stay in memory (no list file)
         SettingsPanel panel;
         Text expCaption, expTitle, expBody, expChoices;
         const float LeftW = 960f;   // settings column as board Rules 1 (640 x 1.5)
@@ -54,7 +54,7 @@ namespace RavenfieldController
             s.Open();
             s.TitleText.text = persist ? "MAP LIST SETTINGS" : "QUEUE SETTINGS";
             s.SubText.text = persist ? l.Name + "  ·  " + l.Entries.Count + (l.Entries.Count == 1 ? " map" : " maps")
-                : l.Entries.Count + (l.Entries.Count == 1 ? " match queued" : " matches queued") + "  ·  changes apply to the queue; SAVE LIST keeps them";
+                : l.Entries.Count + (l.Entries.Count == 1 ? " match queued" : " matches queued") + "  ·  for this game session";
             Kit.Clear(s.TabRow);
             s.Rebuild();
             s.panel.Rows.Focus(1);

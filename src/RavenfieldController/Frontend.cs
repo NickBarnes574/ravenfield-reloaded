@@ -164,13 +164,10 @@ namespace RavenfieldController
 
         public static void Quit()
         {
-            // The match queue lives for the game session (Milestone 01 pick): say so when it has unsaved changes.
-            var q = MatchScreen.Queue;
-            string text = q.NeedsReplaceWarning ? "The match queue has unsaved changes (" + q.Count + (q.Count == 1 ? " match" : " matches") + "). They are lost when the game closes. SAVE LIST on the Match screen keeps them." : "";
-            ActionMenu.Show("Quit Ravenfield?", text, new List<KeyValuePair<string, Action>>
+            ActionMenu.Show("Quit Ravenfield?", new List<KeyValuePair<string, Action>>
             {
                 new KeyValuePair<string, Action>("Cancel", null),
-                new KeyValuePair<string, Action>(q.NeedsReplaceWarning ? "Quit without saving the queue" : "Quit game", () => { if (MainMenu.instance != null) MainMenu.instance.Shutdown(); }),
+                new KeyValuePair<string, Action>("Quit game", () => { if (MainMenu.instance != null) MainMenu.instance.Shutdown(); }),
             });
         }
 

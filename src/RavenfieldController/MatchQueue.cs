@@ -1,5 +1,5 @@
 // Milestone 01 (FE-03/FE-04, v0.68.2, mocks 02/03/06/07/08): the MATCH QUEUE column of the Match screen.
-// Numbered rows (thumbnail, map, effective mode and time of day), LOAD LIST / SAVE LIST and the
+// Numbered rows (thumbnail, map, effective mode and time of day) and the
 // Queue settings card. The data is MatchScreen.Queue (QueueModel.cs, in memory for the game session): nothing
 // here writes a saved list except an explicit Save as new / Update / Rename / Delete. Rows are re-bound, never
 // rebuilt, and are found by entry id, so focus survives reorders and removals.
@@ -19,7 +19,7 @@ namespace RavenfieldController
         readonly Action changed;            // queue changed: the screen refreshes its footer
         WorkingQueue Q => MatchScreen.Queue;
         public KitList Rows;
-        public GameObject LoadBtn, SaveBtn, SettingsCard, EmptyCard;
+        public GameObject SettingsCard, EmptyCard;
         Text count, settingsSub;
         int grabbed;                        // entry id being moved (0 = none)
         readonly Queue<KeyValuePair<Image, string>> thumbs = new Queue<KeyValuePair<Image, string>>();
@@ -33,19 +33,13 @@ namespace RavenfieldController
 
             // Bottom block (fixed): LOAD | SAVE, Queue settings. (ADD MAPS removed v0.68.6: ADD TO QUEUE does it.)
             float gap = Tokens.Metrics.CardGap;
-            float bottom = CardH + BtnH + gap * 2;
+            float bottom = CardH + gap;   // LOAD / SAVE LIST removed v0.68.7 (Nick: noise he won't use)
             SettingsCard = Kit.Child("RF Queue Settings", col);
             Kit.Fill(SettingsCard, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, CardH));
             Kit.MakeCard(SettingsCard, Theme.Interactive).onClick.AddListener(() => G(OpenSettings));
             Kit.Label(SettingsCard.transform, "Queue settings", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(24, 0), new Vector2(-48, -6));
             settingsSub = Kit.Label(SettingsCard.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(24, 6), new Vector2(-48, -4));
             Kit.Label(SettingsCard.transform, "›", TS.Heading, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-48, 0), new Vector2(-20, 0));
-
-            var lr = Kit.Child("List Buttons", col);
-            Kit.Fill(lr, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, CardH + gap), new Vector2(0, CardH + gap + BtnH));
-            var hl = lr.AddComponent<HorizontalLayoutGroup>(); hl.spacing = gap; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;
-            LoadBtn = Kit.Button(lr.transform, "LOAD LIST", Kit.Style.Secondary, () => G(LoadList), 100).gameObject;
-            SaveBtn = Kit.Button(lr.transform, "SAVE LIST", Kit.Style.Secondary, () => G(SaveList), 100).gameObject;
 
             // The entries scroll between the caption and the bottom block.
             Rows = new KitList(col, "Queue", gap, CreateRow, BindRow);
@@ -131,12 +125,11 @@ namespace RavenfieldController
             Rows.SetCount(Q.Count);
             bool empty = Q.Empty;
             EmptyCard.SetActive(empty);
-            count.text = empty ? "0 matches" : Q.Count + (Q.Count == 1 ? " match" : " matches") + (Q.Dirty ? "  ·  unsaved" : "") + (Q.LoadedFrom != null ? "  ·  " + Q.LoadedFrom : "");
+            count.text = empty ? "0 matches" : Q.Count + (Q.Count == 1 ? " match" : " matches");
             var l = Q.List;
             var parts = new List<string> { MapLists.AutoAdvance ? "Auto-advance on" : "Auto-advance off", l.Shuffle ? "Shuffled" : "Play in order" };
             if (l.Repeat) parts.Add("Repeat");
             settingsSub.text = string.Join("  ·  ", parts.ToArray());
-            SaveBtn.GetComponent<Button>().interactable = !empty;
         }
 
         void Changed(int focusId)
@@ -150,10 +143,10 @@ namespace RavenfieldController
         {
             int i = Q.IndexOf(id);
             if (i >= 0) Rows.Focus(i);
-            else if (Q.Empty) MenuNav.RequestFocus(LoadBtn);
+            else if (Q.Empty) MenuNav.RequestFocus(SettingsCard);
         }
 
-        public void FocusFirst() { if (!Q.Empty) Rows.Focus(0); else MenuNav.RequestFocus(LoadBtn); }
+        public void FocusFirst() { if (!Q.Empty) Rows.Focus(0); else MenuNav.RequestFocus(SettingsCard); }
 
         // ---------- actions ----------
         public void AddDraft(string map, MatchSettings draft)
@@ -210,133 +203,12 @@ namespace RavenfieldController
             if (i < Q.Count - 1) items.Add(new KeyValuePair<string, Action>("Move to bottom", () => { if (Q.Move(id, Q.Count - 1)) Changed(id); }));
             items.Add(new KeyValuePair<string, Action>("Duplicate", () => { int d = Q.Duplicate(id); Changed(d); }));
             items.Add(new KeyValuePair<string, Action>("Remove from queue", () => Remove(id)));
+            items.Add(new KeyValuePair<string, Action>("Clear the queue...", () => ActionMenu.Show("Clear the queue?", "All " + Q.Count + " queued matches are removed.", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Cancel", null),
+                new KeyValuePair<string, Action>("Clear the queue", () => { Q.Clear(); grabbed = 0; Changed(0); MenuNav.RequestFocus(SettingsCard); }),
+            })));
             ActionMenu.Show(Lookup.MapName(e.Map), items);
-        }
-
-        // ---------- saved lists (mocks 06, 07) ----------
-        static string Line(MapList l) => l.Entries.Count + (l.Entries.Count == 1 ? " match" : " matches") + "  ·  " + (l.Shuffle ? "Shuffle" : "In order");
-
-        void LoadList()
-        {
-            var lists = MapLists.LoadAll();
-            var items = new List<KeyValuePair<string, Action>>();
-            foreach (var l in lists)
-            {
-                var ll = l;
-                items.Add(new KeyValuePair<string, Action>(l.Name + "   ·   " + Line(l), () => ConfirmReplace(() => Load(ll))));
-            }
-            items.Add(new KeyValuePair<string, Action>("Import a list from the clipboard", () => ConfirmReplace(Import)));
-            if (lists.Count > 0) items.Add(new KeyValuePair<string, Action>("Manage saved lists...", () => Manage(lists)));
-            if (!Q.Empty) items.Add(new KeyValuePair<string, Action>("Clear the queue", () => ConfirmReplace(() => { Q.Clear(); Changed(0); MenuNav.RequestFocus(LoadBtn); })));
-            ActionMenu.Show("LOAD MAP LIST", lists.Count == 0 ? "No saved lists yet. SAVE LIST keeps the queue as one." : "Replace the working queue with a copy of a saved list. The saved list itself doesn't change.", items);
-        }
-
-        void ConfirmReplace(Action then)
-        {
-            if (!Q.NeedsReplaceWarning) { then(); return; }
-            ActionMenu.Show("Replace the queue?", "The queue has unsaved changes. They will be replaced.", new List<KeyValuePair<string, Action>>
-            {
-                new KeyValuePair<string, Action>("Cancel", null),
-                new KeyValuePair<string, Action>("Replace", then),
-            });
-        }
-
-        void Load(MapList l)
-        {
-            Q.Load(l);
-            MapLists.LastList = l.Name;
-            int missing = Q.Count - Q.Playable(s => Lookup.Map(s) != null);
-            Changed(0);
-            FocusFirst();
-            Toast.Show("Loaded " + l.Name + (missing > 0 ? "  ·  " + missing + " not installed (skipped)" : ""));
-        }
-
-        void Import()
-        {
-            var l = MapLists.FromText(GUIUtility.systemCopyBuffer ?? "");
-            if (l == null || l.Entries.Count == 0) { Toast.Show("No map list on the clipboard"); return; }
-            Q.Load(l);
-            Q.LoadedFrom = null; Q.Dirty = true;   // not saved anywhere yet
-            Changed(0); FocusFirst();
-            Toast.Show("Imported " + l.Name + "  ·  SAVE LIST keeps it");
-        }
-
-        void SaveList()
-        {
-            if (Q.Empty) { Toast.Show("Add matches to the queue first"); return; }
-            var lists = MapLists.LoadAll();
-            var loaded = Q.LoadedFrom != null ? lists.FirstOrDefault(l => l.Name == Q.LoadedFrom) : null;
-            if (loaded == null) { SaveAsNew(lists); return; }
-            ActionMenu.Show("SAVE MAP LIST", "Saved lists change only here.", new List<KeyValuePair<string, Action>>
-            {
-                new KeyValuePair<string, Action>("Update " + loaded.Name, () => Update(loaded, lists)),
-                new KeyValuePair<string, Action>("Save as a new list...", () => SaveAsNew(lists)),
-                new KeyValuePair<string, Action>("Cancel", null),
-            });
-        }
-
-        void SaveAsNew(List<MapList> lists)
-        {
-            int n = 1; while (lists.Any(x => x.Name == "Map list " + n)) n++;
-            string suggest = Q.LoadedFrom != null ? Q.LoadedFrom + " copy" : "Map list " + n;
-            RenameBox.Show("Name the new map list", suggest, name =>
-            {
-                if (string.IsNullOrEmpty(name)) return;
-                var clash = lists.FirstOrDefault(x => x.Name == name);
-                if (clash == null) { Write(Q.SaveAs(name), lists, "Saved " + name); return; }
-                // Never overwrite silently: replace it on purpose, or keep both.
-                int k = 2; while (lists.Any(x => x.Name == name + " " + k)) k++;
-                string other = name + " " + k;
-                ActionMenu.Show("A list named " + name + " exists", new List<KeyValuePair<string, Action>>
-                {
-                    new KeyValuePair<string, Action>("Save as " + other, () => Write(Q.SaveAs(other), lists, "Saved " + other)),
-                    new KeyValuePair<string, Action>("Replace " + name, () => Update(clash, lists)),
-                    new KeyValuePair<string, Action>("Cancel", null),
-                });
-            });
-        }
-
-        void Update(MapList existing, List<MapList> lists) => Write(Q.UpdateOf(existing), lists, "Updated " + existing.Name);
-
-        void Write(MapList l, List<MapList> lists, string toast)
-        {
-            MapLists.Save(l, lists);
-            MapLists.LastList = l.Name;
-            Changed(0);
-            Toast.Show(toast);
-        }
-
-        void Manage(List<MapList> lists)
-        {
-            var items = lists.Select(l => new KeyValuePair<string, Action>(l.Name + "   ·   " + Line(l), () =>
-            {
-                var ll = l;
-                ActionMenu.Show(ll.Name, new List<KeyValuePair<string, Action>>
-                {
-                    new KeyValuePair<string, Action>("Rename", () => RenameBox.Show("Rename map list", ll.Name, s =>
-                    {
-                        if (string.IsNullOrEmpty(s) || s == ll.Name) return;
-                        if (lists.Any(x => x != ll && x.Name == s)) { Toast.Show("A list named " + s + " exists"); return; }
-                        bool wasLoaded = Q.LoadedFrom == ll.Name;
-                        string old = ll.Name; ll.Name = s; MapLists.Save(ll, lists);
-                        if (wasLoaded) Q.LoadedFrom = s;
-                        if (MapLists.LastList == old) MapLists.LastList = s;
-                        Refresh(); Toast.Show("Renamed to " + s);
-                    })),
-                    new KeyValuePair<string, Action>("Copy to clipboard (to share)", () => { GUIUtility.systemCopyBuffer = MapLists.ToText(ll); Toast.Show("Copied " + ll.Name); }),
-                    new KeyValuePair<string, Action>("Delete...", () => ActionMenu.Show("Delete " + ll.Name + "?", "The saved list is removed. The working queue keeps its copy.", new List<KeyValuePair<string, Action>>
-                    {
-                        new KeyValuePair<string, Action>("Cancel", null),
-                        new KeyValuePair<string, Action>("Delete " + ll.Name, () =>
-                        {
-                            MapLists.Delete(ll);
-                            if (Q.LoadedFrom == ll.Name) { Q.LoadedFrom = null; Q.Dirty = true; }
-                            Refresh(); Toast.Show("Deleted " + ll.Name);
-                        }),
-                    })),
-                });
-            })).ToList();
-            ActionMenu.Show("SAVED MAP LISTS", items);
         }
 
         // ---------- queue settings (mock 08): the list's real playback options and after-match rules ----------
@@ -346,7 +218,7 @@ namespace RavenfieldController
         }
 
         // ---------- input ----------
-        public bool Owns(GameObject focus) => Rows.IndexOf(focus) >= 0 || focus == LoadBtn || focus == SaveBtn || focus == SettingsCard;
+        public bool Owns(GameObject focus) => Rows.IndexOf(focus) >= 0 || focus == SettingsCard;
         public bool Moving => grabbed != 0;
 
         // Returns true when the press was used.

@@ -332,7 +332,7 @@ namespace RavenfieldController
             rrt.offsetMin = new Vector2(0, ed ? 0 : 64 + Tokens.Metrics.CardGap);
             SubText.text = !ed ? "Set up a match and play it, or queue several. START plays the queue when it has matches."
                 : editing.IsDefaults ? "Settings that ADD MAPS gives new matches. Matches already queued keep theirs."
-                : "Changes apply to this queued match only. A saved list changes only when you SAVE LIST.";
+                : "Changes apply to this queued match only.";
         }
 
         void RefreshActions()
@@ -354,7 +354,7 @@ namespace RavenfieldController
             if (Queue.Playable(sc => Lookup.Map(sc) != null) == 0) { Toast.Show("None of the queued maps are installed"); return false; }
             Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
             SaveLast();
-            MapLists.Start(Queue.ToRun(Queue.LoadedFrom ?? "Queue"));
+            MapLists.Start(Queue.ToRun("Queue"));
             return true;
         }
 

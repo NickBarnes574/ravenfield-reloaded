@@ -225,9 +225,9 @@ Loading: real map art and mode/configuration context, genuine progress or an ind
 
 - Top tabs: PLAY (landing: Instant Action ~2/3, Campaign; QUIT and QUICK PLAY in the footer; B quits), MODS (installed mods directly, WORKSHOP and MAP EDITOR), SETTINGS.
 - Instant Action tabs: MATCH and ARMIES & MUTATORS.
-- Match: BATTLEFIELD (cover-cropped art, name, A change map, R3 favorite) | MATCH SETTINGS (scrolling rows, + ADD TO QUEUE) | MATCH QUEUE (numbered rows or a drawn empty state, LOAD LIST / SAVE LIST, Queue settings).
+- Match: BATTLEFIELD (cover-cropped art, name, A change map, R3 favorite) | MATCH SETTINGS (scrolling rows, + ADD TO QUEUE) | MATCH QUEUE (numbered rows or a drawn empty state, Queue settings).
 - One START (Nick 9 Dec): plays the queue when it has matches ("START (N)"), otherwise the match set up on the screen. Matches are added only with + ADD TO QUEUE. Armies & mutators lives on its own tab, not in Match Settings.
-- The working queue is an in-memory copy for the game session. A saved list changes only through SAVE LIST (Update / Save as new) or Manage (rename / delete).
+- The queue lives in memory for the game session. No load/save of lists on this screen (Nick 9 Dec: visual noise he won't use); older saved list files are left on disk.
 - Editing a queued match or the queue defaults happens in place: EDITING MATCH N on a confirmed-selection (green) band, the row marked selected, footer CANCEL + SAVE CHANGES, and a Save / Discard / Keep editing guard on anything that would leave the edit. Not Accent.
 - The shared map browser states its purpose ("For: Standalone match", "For: match N in the queue") and its confirm (SELECT MAP, REPLACE MAP). Cancel returns focus to the caller.
 - Deviation from mock 05: the confirm button sits in the footer action row (as every KitScreen), not inside the details pane.
