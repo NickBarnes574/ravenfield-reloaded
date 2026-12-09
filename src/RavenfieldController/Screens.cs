@@ -129,6 +129,7 @@ namespace RavenfieldController
 
         // ---------- pause ----------
         static GameObject pauseRoot;
+        internal static RectTransform PauseSidePanel;   // the CONTROLS reference sits right of it (v0.67.4)
         static CanvasGroup pauseGroup;
         static Text pauseSub;
         static int layoutTicks;
@@ -157,6 +158,7 @@ namespace RavenfieldController
                 AddImage(pauseRoot, Theme.PauseScrim, false).raycastTarget = true;   // the screen behind gets no hover or clicks (v0.61.1)
 
                 var side = Make("Side Panel", pauseRoot.transform, false);
+                PauseSidePanel = (RectTransform)side.transform;
                 Place(side, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(PanelW, 0));
                 AddImage(side, Theme.Surface, false);
                 var edge = Make("Edge", side.transform, false);

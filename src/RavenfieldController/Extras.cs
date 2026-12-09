@@ -40,13 +40,13 @@ namespace RavenfieldController
                 btn.onClick.AddListener(() => open());
                 injected = copy;
 
-                // CONTROLS (v0.67.3): until the Controls reference panel (v0.67.4) it opens Settings > BUTTON LAYOUT.
+                // CONTROLS (v0.67.3): the Controls reference panel beside the sidebar (v0.67.4).
                 var ctl = Object.Instantiate(options.gameObject, options.transform.parent);
                 ctl.name = "Controls Button";
                 SetLabel(ctl, "CONTROLS");
                 var cbtn = ctl.GetComponent<Button>();
                 cbtn.onClick = new Button.ButtonClickedEvent();
-                cbtn.onClick.AddListener(() => SettingsTab.OpenStandalone("BUTTON LAYOUT"));
+                cbtn.onClick.AddListener(() => ControlsScreen.Show());
 
                 // OBJECTIVES (v0.55.6), straight after Settings; only shown in a Spec Ops mission.
                 var obj = Object.Instantiate(options.gameObject, options.transform.parent);
