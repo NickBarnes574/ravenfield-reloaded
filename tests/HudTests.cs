@@ -46,6 +46,8 @@ static class HudTests
         Eq("Frag  ×2", HudModel.GrenadeText(new HudFacts { Grenade = "Frag", GrenadeCount = 2 }), "grenades");
         Eq("Frag  ×∞", HudModel.GrenadeText(new HudFacts { Grenade = "Frag", GrenadeCount = -1 }), "infinite grenades");
         Eq("null", HudModel.GrenadeText(new HudFacts()) ?? "null", "no grenade slot");
+        Eq("FRAG ×2", HudModel.GrenadeShort(new HudFacts { Grenade = "Frag", GrenadeCount = 2 }), "grenades in weapon panel");
+        Eq("null", HudModel.GrenadeShort(new HudFacts()) ?? "null", "no grenade slot (panel)");
         Eq("null", HudModel.BinocularsText(new HudFacts()) ?? "null", "no binoculars");
         Eq("Binoculars", HudModel.BinocularsText(new HudFacts { Binoculars = " Binoculars " }), "binoculars trimmed");
         Eq("", HudModel.Short(null, 5), "null name");

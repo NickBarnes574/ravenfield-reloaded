@@ -386,9 +386,9 @@ namespace RavenfieldController
         static GameObject root;
         static CanvasGroup group;
         static bool stockHidden;
-        static Text healthNum, weaponName, mode, mag, spare, grenadeLabel, binocLabel;
+        static Text healthNum, weaponName, mode, mag, spare, grenadeLabel;
         static Image healthFill, reloadFill;
-        static GameObject reloadBar, grenadeChip, binocChip;
+        static GameObject reloadBar, grenadeChip;
         static RectTransform slotRow;
         static GameObject weaponPanel, extrasRow, squadPanel, healthPanel;
         static int shownFoot = -1;
@@ -429,8 +429,8 @@ namespace RavenfieldController
 
         // Cached shown values: texts change only when these do.
         static int shownHealth = int.MinValue, shownMag = int.MinValue, shownSpare = int.MinValue, shownSlot = -2, shownGrenades = int.MinValue, shownMagSize = -1;
-        static bool shownLow, shownInf, shownAuto, shownGrenadeOn, shownBinocOn;
-        static string shownWeapon, shownSight, shownGrenadeName, shownBinocName;
+        static bool shownLow, shownInf, shownAuto, shownGrenadeOn;
+        static string shownWeapon, shownSight, shownGrenadeName;
         static readonly string[] shownSlots = new string[5];
 
         const float Inset = Tokens.Space.XXL;          // HUD margin from the screen edge (spec: stable anchors)
@@ -562,15 +562,23 @@ namespace RavenfieldController
             var sl = slots.AddComponent<HorizontalLayoutGroup>(); sl.spacing = Tokens.Space.S; sl.childAlignment = TextAnchor.MiddleLeft;
             sl.childControlWidth = sl.childControlHeight = true; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
 
-            // Grenade and binoculars chips, above the weapon panel.
+            // Grenades (v0.67.9, Nick 2026-12-09): inside the weapon panel, right end of the ammo row, instead of a
+            // separate chip. The binoculars (squad leader kit) chip is gone: one box on the right, nothing above it.
+            grenadeChip = Kit.Child("Grenades", wp.transform);
+            Kit.Fill(grenadeChip, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -92), new Vector2(-pad, -62));
+            var gl = grenadeChip.AddComponent<HorizontalLayoutGroup>(); gl.spacing = Tokens.Space.XS; gl.childAlignment = TextAnchor.MiddleRight;
+            gl.childControlWidth = gl.childControlHeight = true; gl.childForceExpandWidth = gl.childForceExpandHeight = false;
+            PromptView.Make((RectTransform)grenadeChip.transform, "RB|" + ExtraSlots.GrenadeKey, null, 22);   // spec: compact inline glyph 22-26
+            grenadeLabel = Kit.Txt(Kit.Child("Label", grenadeChip.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight);
+            grenadeChip.SetActive(false);
+
+            // Extras row above the weapon panel: kept (layout and fade code use it) but empty since v0.67.9.
             var chips = extrasRow = Kit.Child("RF Hud Extras", t);
             var crt = (RectTransform)chips.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1, 0);
             crt.anchoredPosition = new Vector2(-Inset, Inset + WeaponH + Tokens.Metrics.CardGap); crt.sizeDelta = new Vector2(PanelW, 44);
             var cl = chips.AddComponent<HorizontalLayoutGroup>(); cl.spacing = Tokens.Metrics.CardGap; cl.childAlignment = TextAnchor.LowerRight;
             cl.childControlWidth = cl.childControlHeight = true; cl.childForceExpandWidth = cl.childForceExpandHeight = false;
-            grenadeChip = Chip(chips.transform, "RB|" + ExtraSlots.GrenadeKey, out grenadeLabel);
-            binocChip = Chip(chips.transform, "DDown|" + ExtraSlots.BinocularsKey, out binocLabel);
 
             // Squad, above health: order + LB (squad call / hold = squad wheel), then one cell per AI member.
             squadPanel = Panel("RF Hud Squad", t, new Vector2(0, 0), new Vector2(Inset, Inset + HealthH + Tokens.Metrics.CardGap), new Vector2(PanelW, SquadH));
@@ -721,7 +729,7 @@ namespace RavenfieldController
             if (gOn && (f.GrenadeCount != shownGrenades || !ReferenceEquals(f.Grenade, shownGrenadeName)))
             {
                 shownGrenades = f.GrenadeCount; shownGrenadeName = f.Grenade;
-                grenadeLabel.text = HudModel.GrenadeText(f);
+                grenadeLabel.text = HudModel.GrenadeShort(f);
                 grenadeLabel.color = f.GrenadeCount == 0 ? Theme.TextDisabled : Theme.TextPrimary;
             }
             // The map slides over the right half: the weapon side steps aside (the game hides its own too).
@@ -729,9 +737,6 @@ namespace RavenfieldController
 
             RefreshSquad(f);
 
-            bool bOn = f.Binoculars != null;
-            if (bOn != shownBinocOn) { shownBinocOn = bOn; binocChip.SetActive(bOn); }
-            if (bOn && !ReferenceEquals(f.Binoculars, shownBinocName)) { shownBinocName = f.Binoculars; binocLabel.text = HudModel.BinocularsText(f); }
         }
 
         // The bar keeps one width all match: scores are sized for at least three digits (more if the match

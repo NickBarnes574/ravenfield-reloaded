@@ -766,6 +766,13 @@ Death (Hud > DeathCard on):
 - [ ] Restart mission (pause or map Retry): the next mission's lines show cleanly, no doubled name/text, portrait not covered by static (v0.67.8.1).
 - [ ] Die: the card moves bottom center and stays readable above the closing eyelids / fade (v0.67.8.1).
 
+## v0.67.9 One weapon box (Nick 9 Dec)
+
+- [ ] On foot: only the weapon panel bottom right; no grenade chip and no squad leader kit (binoculars) chip above it.
+- [ ] Grenades show inside the weapon panel, right end of the ammo row: RB glyph (G on keyboard) + "FRAG ×2"; dims at 0; hidden when the grenade slot is off.
+- [ ] Long grenade names are shortened and never overlap a 3-digit magazine.
+- [ ] Binoculars still work on D-pad down / B.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.

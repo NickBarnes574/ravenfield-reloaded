@@ -67,6 +67,13 @@ namespace RavenfieldController
             return r;
         }
 
+        // In the weapon panel (v0.67.9): short name + count, "FRAG ×2".
+        public static string GrenadeShort(HudFacts f)
+        {
+            if (string.IsNullOrEmpty(f.Grenade)) return null;
+            return Short(f.Grenade, 10).ToUpperInvariant() + " ×" + Count(f.GrenadeCount);
+        }
+
         public static string GrenadeText(HudFacts f)
         {
             if (string.IsNullOrEmpty(f.Grenade)) return null;
