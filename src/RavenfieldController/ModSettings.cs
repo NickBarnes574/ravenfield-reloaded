@@ -95,7 +95,7 @@ namespace RavenfieldController
                     if (k == "ReloadedHud") return "HUD";
                     if (k.StartsWith("Mission")) return "Spec Ops objectives";
                     if (k == "DeathCard" || k == "KillCamPicture") return "Death screen";
-                    if (k == "HudPreset" || k == "HudScale" || k == "HudOpacity" || k == "SafeArea") return "HUD layout";
+                    if (k == "HudPreset" || k == "VehicleHud" || k == "HudScale" || k == "HudOpacity" || k == "SafeArea") return "HUD layout";
                     return "HUD elements";
             }
             return e.Definition.Section;

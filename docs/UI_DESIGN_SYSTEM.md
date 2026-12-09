@@ -202,6 +202,21 @@ Use two-column list and slot-by-slot detail preview for presets. Global by defau
 
 Pause sidebar: dark opaque panel, restrained scene scrim, consistent icons, one Settings route. Match context and map list progress can be displayed unobtrusively. HUD should use small dark translucent panels, clear numbers, limited chrome, stable anchors and minimal animation. Health/ammo/equipment are visually prioritized; objective/score panels adapt to actual game mode. Vehicle HUD adds only reliable instrument data and falls back gracefully for custom content. Use same markers for tactical and deploy maps; radial wheels use neutral segments and amber selection, readable labels, clear cancel center. Radial wheels (approved 2026-12-08, boards Wheel R1-R3): an open-center thin ring (inner radius 72% of outer; weapon wheel 65% so the ammo line fits), charcoal Surface segments at about 80% opacity with a small gap, off-white labels, the highlighted segment outlined in Accent (no fill), no filled center and no text over the aim point; title and the highlighted item's one-line description above the ring, instructions in the prompt bar. Sizes at 1080p: squad 260, weapon 260, seat 220, tactical map order wheel 105. A world-targeted order shows a ground ring with "order · distance" in the open center, locked when the wheel opens; no valid ground = dashed Danger ring with a cross. Do not force conversion from IMGUI to uGUI if the existing rendering approach performs better; share visual tokens regardless. HUD presets, opacity and scale should use unified settings. Hide irrelevant widgets on death, deploy, pause or cinematic transitions.
 
+#### 8.4.1 HUD hierarchy (approved by Nick 2026-12-09, gameplay UI refinement)
+
+Rule: if information does not help an immediate decision, it is not shown permanently.
+
+| Level | When it shows | Examples |
+|---|---|---|
+| Essential | Always | Player or vehicle health, ammo of a real weapon, current objective |
+| Contextual | While it applies to the current seat or situation | Weapon panel only in seats with a real weapon (never for a horn), countermeasures only when the vehicle has them and you drive, seat dots |
+| Event-driven | Briefly when it changes (about 2 s), or while it matters | Gear (also while low), airbrake while on, auto-hover, radio comms, hit marker |
+| Warning | Always while active, in every HUD mode | Missile lock, locking on, critical health |
+| Optional | Behind a setting (Vehicle HUD: Detailed) | Speed, altitude, climb; ground vehicles get speed only |
+| On demand | When the player asks | Tactical map, Controls reference, scoreboard |
+
+What a seat shows comes from one shared capability source (SeatCaps, v0.67.0), never from vehicle or weapon names.
+
 ### 8.5 Match lifecycle
 
 Loading: real map art and mode/configuration context, genuine progress or an indeterminate indicator. Death: compact reason/timer if reliable, fast access to deploy, no invented killer information. Victory/defeat: mode-aware result, reliable statistics, replay/edit/return actions and map list advancement. Maintain the same visual hierarchy and input prompts across transitions.

@@ -703,6 +703,17 @@ Death (Hud > DeathCard on):
 - [ ] Settings > Controls: control modes read Legacy / Standard / War Thunder for ground, planes and helicopters; descriptions match. Existing config values keep working (no reset).
 - [ ] Fresh config (delete the .cfg): planes and helicopters default to Standard, ground vehicles to War Thunder.
 
+## v0.67.1 Minimal vehicle HUD (boards Veh 1-3)
+
+- [ ] Bottom left in every vehicle: name, seat dots on the right (you white, taken grey, free ring), seat role (DRIVER / PILOT / GUNNER / PASSENGER), health % and bar. No "TANK ·" caption, no speed line.
+- [ ] No permanent chip row: no Seats chip; flares/smoke chip only when the vehicle has them and you drive.
+- [ ] Plane: lowering or raising gear shows GEAR DOWN / GEAR UP for about 2 s; GEAR DOWN stays while below ~40 m; AIRBRAKE shows while held. Never in ground vehicles or helicopters.
+- [ ] Helicopter pilot: toggling auto-hover shows AUTO-HOVER ON / OFF for about 2 s.
+- [ ] Getting in a vehicle doesn't flash gear / auto-hover chips.
+- [ ] Missile tracking: red MISSILE LOCK top center; being locked: amber LOCKING ON. Both in Minimal and Detailed, any seat.
+- [ ] Settings > HUD & RETICLES > HUD layout > Vehicle HUD: Minimal hides the bottom-center strip; Detailed shows speed / altitude / climb (helicopter), speed / altitude / heading (plane), speed only (car, tank, boat), nothing on emplacements.
+- [ ] Squad panel still sits above the vehicle panel; tactical map open hides the weapon panel and chips as before.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.

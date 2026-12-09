@@ -45,6 +45,7 @@ namespace RavenfieldController
             hudScale = c.Bind("Hud", "HudScale", 100, new ConfigDescription("Size of the whole HUD.", new AcceptableValueRange<int>(75, 150)));
             hudOpacity = c.Bind("Hud", "HudOpacity", 85, new ConfigDescription("How solid the HUD panel backgrounds are.", new AcceptableValueRange<int>(0, 100)));
             safeArea = c.Bind("Hud", "SafeArea", 0, new ConfigDescription("Extra margin from the screen edges, in percent of the screen (for TVs that cut the edges off).", new AcceptableValueRange<int>(0, 10)));
+            vehicleDetail = c.Bind("Hud", "VehicleHud", VehicleHudDetail.Minimal, "Vehicle HUD. Minimal: vehicle health and, in armed seats, the weapon. Detailed: also speed, altitude and climb in aircraft (speed only on the ground). Warnings always show.");
             for (int i = 0; i < HudLayout.Count; i++)
             {
                 string k = HudLayout.Keys[i], n = HudLayout.Names[i];

@@ -5,6 +5,7 @@ using System;
 namespace RavenfieldController
 {
     public enum VehicleKind { Vehicle, Car, Tank, Boat, Helicopter, Plane, Turret }
+    public enum VehicleHudDetail { Minimal, Detailed }
 
     internal class VehicleFacts
     {
@@ -24,6 +25,7 @@ namespace RavenfieldController
         public float CmRatio;               // 0..1 of the cooldown passed
         public float CmCooldown;            // seconds
         public bool GearDown, Airbrake, AutoHover;
+        public bool Tracked, Locking;        // a missile is tracking the vehicle / something is locking on
     }
 
     internal static class VehicleModel
@@ -52,7 +54,7 @@ namespace RavenfieldController
             return f.Armed ? "GUNNER" : "PASSENGER";
         }
 
-        public static string Caption(VehicleFacts f) => KindName(f.Kind) + "  ·  " + Role(f);
+        public static string Caption(VehicleFacts f) => Role(f);   // v0.67.1: the name already says what it is
 
         public static int HealthPercent(VehicleFacts f)
         {
@@ -80,12 +82,11 @@ namespace RavenfieldController
             return d.ToString("000") + "°";
         }
 
-        // Ground vehicles and boats show their speed in the vehicle panel; aircraft have the flight readouts.
-        public static string SpeedLine(VehicleFacts f) => IsAircraft(f.Kind) || f.Kind == VehicleKind.Turret ? "" : SpeedText(f.Speed);
-
-        // Flight readouts, bottom center: label and value per column.
-        public static int Readouts(VehicleFacts f, string[] labels, string[] values)
+        // Telemetry strip, bottom center, only with Vehicle HUD = Detailed (v0.67.1). Aircraft: speed, altitude,
+        // climb (helicopter) or heading (plane). Ground vehicles and boats: speed only. Emplacements: nothing.
+        public static int Readouts(VehicleFacts f, string[] labels, string[] values, bool detailed = true)
         {
+            if (!detailed) return 0;
             if (f.Kind == VehicleKind.Helicopter)
             {
                 labels[0] = "SPEED"; values[0] = SpeedText(f.Speed);
@@ -100,8 +101,21 @@ namespace RavenfieldController
                 labels[2] = "HEADING"; values[2] = HeadingText(f.Heading);
                 return 3;
             }
-            return 0;
+            if (f.Kind == VehicleKind.Turret) return 0;
+            labels[0] = "SPEED"; values[0] = SpeedText(f.Speed);
+            return 1;
         }
+
+        // Event-driven indicators (v0.67.1, HUD hierarchy): shown for EventSeconds after a change, or while sticky.
+        public const float EventSeconds = 2f;
+        public const float GearLowAltitude = 40f;   // m: gear state matters near the ground (landing, take-off)
+        public static bool EventShown(float changedAt, float now, bool sticky) => sticky || (changedAt > -1000f && now - changedAt < EventSeconds);
+        public static bool GearSticky(VehicleFacts f) => f.Kind == VehicleKind.Plane && f.GearDown && f.Altitude < GearLowAltitude;
+        public static string GearText(VehicleFacts f) => f.GearDown ? "GEAR DOWN" : "GEAR UP";
+        public static string HoverText(VehicleFacts f) => f.AutoHover ? "AUTO-HOVER ON" : "AUTO-HOVER OFF";
+
+        // Warnings always show, in both HUD modes.
+        public static string Warning(VehicleFacts f) => f.Tracked ? "MISSILE LOCK" : f.Locking ? "LOCKING ON" : null;
 
         public static string CmName(VehicleFacts f) => IsAircraft(f.Kind) ? "Flares" : "Smoke";
         public static string CmState(VehicleFacts f)

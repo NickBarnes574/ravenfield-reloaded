@@ -14,7 +14,7 @@ static class VehicleTests
     public static int Run()
     {
         var f = new VehicleFacts { Kind = VehicleKind.Tank, Driver = true, Health = 740f, MaxHealth = 1000f };
-        Eq("TANK  ·  DRIVER", VehicleModel.Caption(f), "tank driver");
+        Eq("DRIVER", VehicleModel.Caption(f), "tank driver");
         Eq("74%", VehicleModel.HealthText(f), "health percent");
         Eq(false, VehicleModel.HealthLow(f), "74 not low");
         f.Health = 2f; Eq("1%", VehicleModel.HealthText(f), "almost dead shows 1%");
@@ -23,11 +23,11 @@ static class VehicleTests
         f.Health = 1500f; Eq("100%", VehicleModel.HealthText(f), "clamped");
         Eq("100%", VehicleModel.HealthText(new VehicleFacts { MaxHealth = 0f }), "no max");
 
-        Eq("HELICOPTER  ·  PILOT", VehicleModel.Caption(new VehicleFacts { Kind = VehicleKind.Helicopter, Driver = true }), "pilot");
-        Eq("PLANE  ·  GUNNER", VehicleModel.Caption(new VehicleFacts { Kind = VehicleKind.Plane, Armed = true }), "gunner");
-        Eq("BOAT  ·  PASSENGER", VehicleModel.Caption(new VehicleFacts { Kind = VehicleKind.Boat }), "passenger");
-        Eq("TURRET  ·  GUNNER", VehicleModel.Caption(new VehicleFacts { Kind = VehicleKind.Turret, Driver = true, Armed = true }), "turret");
-        Eq("VEHICLE  ·  DRIVER", VehicleModel.Caption(new VehicleFacts { Driver = true }), "modded fallback");
+        Eq("PILOT", VehicleModel.Caption(new VehicleFacts { Kind = VehicleKind.Helicopter, Driver = true }), "pilot");
+        Eq("GUNNER", VehicleModel.Caption(new VehicleFacts { Kind = VehicleKind.Plane, Armed = true }), "gunner");
+        Eq("PASSENGER", VehicleModel.Caption(new VehicleFacts { Kind = VehicleKind.Boat }), "passenger");
+        Eq("GUNNER", VehicleModel.Caption(new VehicleFacts { Kind = VehicleKind.Turret, Driver = true, Armed = true }), "turret");
+        Eq("DRIVER", VehicleModel.Caption(new VehicleFacts { Driver = true }), "modded fallback");
 
         Eq("34 km/h", VehicleModel.SpeedText(9.4f), "m/s to km/h");
         Eq("12 km/h", VehicleModel.SpeedText(-3.3f), "reverse is positive");
@@ -40,15 +40,30 @@ static class VehicleTests
         Eq("005°", VehicleModel.HeadingText(-355f), "heading wraps");
         Eq("000°", VehicleModel.HeadingText(359.7f), "360 is north");
 
-        Eq("", VehicleModel.SpeedLine(new VehicleFacts { Kind = VehicleKind.Plane, Speed = 100f }), "aircraft: speed in readouts");
-        Eq("48 km/h", VehicleModel.SpeedLine(new VehicleFacts { Kind = VehicleKind.Boat, Speed = 13.3f }), "boat speed line");
 
         var l = new string[3]; var v = new string[3];
         Eq(3, VehicleModel.Readouts(new VehicleFacts { Kind = VehicleKind.Helicopter, Speed = 39.4f, Altitude = 86f, Climb = 3f }, l, v), "heli readouts");
         Eq("SPEED 142 km/h|ALTITUDE 86 m|CLIMB +3 m/s", l[0] + " " + v[0] + "|" + l[1] + " " + v[1] + "|" + l[2] + " " + v[2], "heli values");
         Eq(3, VehicleModel.Readouts(new VehicleFacts { Kind = VehicleKind.Plane, Heading = 90f }, l, v), "plane readouts");
         Eq("HEADING 090°", l[2] + " " + v[2], "plane heading");
-        Eq(0, VehicleModel.Readouts(new VehicleFacts { Kind = VehicleKind.Tank }, l, v), "ground: none");
+        Eq(1, VehicleModel.Readouts(new VehicleFacts { Kind = VehicleKind.Boat, Speed = 13.3f }, l, v), "ground: speed only");
+        Eq("SPEED 48 km/h", l[0] + " " + v[0], "boat speed");
+        Eq(0, VehicleModel.Readouts(new VehicleFacts { Kind = VehicleKind.Turret }, l, v), "turret: none");
+        Eq(0, VehicleModel.Readouts(new VehicleFacts { Kind = VehicleKind.Helicopter }, l, v, false), "minimal: none");
+        Eq(0, VehicleModel.Readouts(new VehicleFacts { Kind = VehicleKind.Tank }, l, v, false), "minimal ground: none");
+
+        Eq(true, VehicleModel.EventShown(10f, 11.5f, false), "event shows 2 s");
+        Eq(false, VehicleModel.EventShown(10f, 12.5f, false), "event hides after");
+        Eq(false, VehicleModel.EventShown(-10000f, 5f, false), "never changed");
+        Eq(true, VehicleModel.EventShown(-10000f, 5f, true), "sticky");
+        Eq(true, VehicleModel.GearSticky(new VehicleFacts { Kind = VehicleKind.Plane, GearDown = true, Altitude = 10f }), "gear down low sticks");
+        Eq(false, VehicleModel.GearSticky(new VehicleFacts { Kind = VehicleKind.Plane, GearDown = true, Altitude = 300f }), "gear down high");
+        Eq(false, VehicleModel.GearSticky(new VehicleFacts { Kind = VehicleKind.Plane, Altitude = 10f }), "gear up low");
+        Eq("GEAR UP", VehicleModel.GearText(new VehicleFacts()), "gear up text");
+        Eq("AUTO-HOVER OFF", VehicleModel.HoverText(new VehicleFacts()), "hover off text");
+        Eq("MISSILE LOCK", VehicleModel.Warning(new VehicleFacts { Tracked = true, Locking = true }), "tracked wins");
+        Eq("LOCKING ON", VehicleModel.Warning(new VehicleFacts { Locking = true }), "locking");
+        Eq(null, VehicleModel.Warning(new VehicleFacts()), "no warning");
 
         var cm = new VehicleFacts { Kind = VehicleKind.Helicopter, CmReady = true, CmCooldown = 20f };
         Eq("Flares", VehicleModel.CmName(cm), "aircraft flares");
