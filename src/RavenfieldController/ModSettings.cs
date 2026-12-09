@@ -95,7 +95,7 @@ namespace RavenfieldController
                     if (k == "ReloadedHud") return "HUD";
                     if (k.StartsWith("Mission")) return "Spec Ops objectives";
                     if (k == "DeathCard" || k == "KillCamPicture") return "Death screen";
-                    if (k == "HudPreset" || k == "HudScale" || k == "HudOpacity" || k == "SafeArea") return "HUD layout";
+                    if (k == "HudPreset" || k == "VehicleHud" || k == "HudScale" || k == "HudOpacity" || k == "SafeArea") return "HUD layout";
                     return "HUD elements";
             }
             return e.Definition.Section;
@@ -119,6 +119,19 @@ namespace RavenfieldController
                 if (!Shown(e.SettingType) || CategoryOf(e) == null) continue;
                 reg.Add(From(e));
             }
+        }
+
+        // Display name of an enum choice. LandMode keeps its config names (Smooth, Modern) so saved files load,
+        // but shows Nick's names since v0.67.0.
+        public static string OptionLabel(object o)
+        {
+            if (o != null && o.GetType().Name == "LandMode")
+            {
+                string n = o.ToString();
+                if (n == "Smooth") return "Standard";
+                if (n == "Modern") return "War Thunder";
+            }
+            return Setting.Pretty(o != null ? o.ToString() : "");
         }
 
         public static Setting From(ConfigEntryBase e)
@@ -146,7 +159,7 @@ namespace RavenfieldController
             {
                 s.Kind = SettingKind.Choice;
                 s.Options = Enum.GetValues(t).Cast<object>().ToArray();
-                s.OptionNames = s.Options.Select(o => Setting.Pretty(o.ToString())).ToArray();
+                s.OptionNames = s.Options.Select(o => OptionLabel(o)).ToArray();
             }
             else
             {

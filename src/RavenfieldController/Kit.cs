@@ -431,6 +431,13 @@ namespace RavenfieldController
             if (!rings.TryGetValue(w, out var s) || s == null) rings[w] = s = Ring(14f, w);
             return s;
         }
+        // A filled dot, or a ring of w px when w > 0 (seat dots, v0.67.1).
+        static readonly Dictionary<float, Sprite> dots = new Dictionary<float, Sprite>();
+        public static Sprite DotSprite(float w = 0f)
+        {
+            if (!dots.TryGetValue(w, out var s) || s == null) dots[w] = s = Ring(32f, w > 0f ? w * 4f : 64f);   // 64 px texture drawn at ~16 px: ring width x4
+            return s;
+        }
         static Sprite Ring(float r, float w)
         {
             const int n = 64;

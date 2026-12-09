@@ -232,7 +232,7 @@ namespace RavenfieldController
             }
 
             float dt = Time.deltaTime;
-            float lag = Plugin.Instance.ChaseLag * (seat.activeWeapon != null && !air ? 0.5f : 1f); // turrets stay tighter
+            float lag = Plugin.Instance.ChaseLag * (SeatCaps.Current.ActiveOffensive && !air ? 0.5f : 1f); // turrets stay tighter (horns don't count)
             if (cam != smCam || dt <= 0f) { smCam = cam; smRot = target; orbit = Vector2.zero; }
             else smRot = Quaternion.Slerp(smRot, target, 1f - Mathf.Exp(-dt / Mathf.Max(0.01f, lag)));
 
@@ -277,7 +277,7 @@ namespace RavenfieldController
             if (a == null || a.dead || !a.IsSeated() || ctrl == null) return;
             var seat = a.seat;
             var cam = ctrl.GetActiveCamera();
-            if (cam == null || cam != seat.thirdPersonCamera || seat.activeWeapon == null) return;
+            if (cam == null || cam != seat.thirdPersonCamera || !SeatCaps.Current.MountedReticle) return;   // no reticle for horns
             var w = seat.activeWeapon;
             Transform muzzle = null;
             try { muzzle = w.CurrentMuzzle(); } catch { }

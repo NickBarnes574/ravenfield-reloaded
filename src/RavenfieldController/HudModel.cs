@@ -29,6 +29,7 @@ namespace RavenfieldController
         // Squad (AI members only, like the game). Order: 0 follow, 1 go to, 2 hold (IngameUI.PlayerOrderState).
         public int SquadCount, SquadOrder;
         public float[] SquadHealth = new float[HudModel.MaxSquadShown];
+        public bool[] SquadDead = new bool[HudModel.MaxSquadShown];
     }
 
     internal static class HudModel
@@ -84,10 +85,14 @@ namespace RavenfieldController
 
         public static string SquadTitle(HudFacts f)
         {
-            string o = f.SquadOrder == 0 ? "FOLLOW" : f.SquadOrder == 1 ? "GO TO" : "HOLD";
+            string o = f.SquadOrder == 0 ? "FOLLOWING" : f.SquadOrder == 1 ? "MOVING" : "HOLDING";   // Nick 9 Dec: status words
             return "SQUAD  ·  " + o;
         }
         public static int SquadShown(HudFacts f) => f.SquadCount < MaxSquadShown ? (f.SquadCount < 0 ? 0 : f.SquadCount) : MaxSquadShown;
+        public const int SquadPerRow = 5;   // v0.67.1 board Squad 1: compact cells, a second row past five
+        public static int SquadRows(HudFacts f) => SquadShown(f) > SquadPerRow ? 2 : 1;
+        public static string MemberText(float health, bool dead) => dead ? "—" : HealthText(health);
+        public static bool MemberCritical(float health, bool dead) => !dead && health < LowHealth;
         public static string SquadExtra(HudFacts f) => f.SquadCount > MaxSquadShown ? "+" + (f.SquadCount - MaxSquadShown) : null;
 
         static float Clamp01(float v) => v < 0f ? 0f : v > 1f ? 1f : v;

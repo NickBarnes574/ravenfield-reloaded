@@ -50,9 +50,16 @@ static class HudTests
         Eq("Binoculars", HudModel.BinocularsText(new HudFacts { Binoculars = " Binoculars " }), "binoculars trimmed");
         Eq("", HudModel.Short(null, 5), "null name");
 
-        Eq("SQUAD  ·  FOLLOW", HudModel.SquadTitle(new HudFacts { SquadOrder = 0 }), "squad follow");
-        Eq("SQUAD  ·  GO TO", HudModel.SquadTitle(new HudFacts { SquadOrder = 1 }), "squad go to");
-        Eq("SQUAD  ·  HOLD", HudModel.SquadTitle(new HudFacts { SquadOrder = 2 }), "squad hold");
+        Eq("SQUAD  ·  FOLLOWING", HudModel.SquadTitle(new HudFacts { SquadOrder = 0 }), "squad follow");
+        Eq("SQUAD  ·  MOVING", HudModel.SquadTitle(new HudFacts { SquadOrder = 1 }), "squad go to");
+        Eq("SQUAD  ·  HOLDING", HudModel.SquadTitle(new HudFacts { SquadOrder = 2 }), "squad hold");
+        Eq("1", HudModel.SquadRows(new HudFacts { SquadCount = 5 }).ToString(), "five: one row");
+        Eq("2", HudModel.SquadRows(new HudFacts { SquadCount = 6 }).ToString(), "six: two rows");
+        Eq("2", HudModel.SquadRows(new HudFacts { SquadCount = 12 }).ToString(), "capped: two rows");
+        Eq("—", HudModel.MemberText(0f, true), "dead dash");
+        Eq("64", HudModel.MemberText(64.7f, false), "member health");
+        Eq("True", HudModel.MemberCritical(22f, false).ToString(), "critical");
+        Eq("False", HudModel.MemberCritical(22f, true).ToString(), "dead not critical");
         Eq("3", HudModel.SquadShown(new HudFacts { SquadCount = 3 }).ToString(), "squad shown");
         Eq("8", HudModel.SquadShown(new HudFacts { SquadCount = 11 }).ToString(), "squad capped at 8");
         Eq("+3", HudModel.SquadExtra(new HudFacts { SquadCount = 11 }), "squad extra");

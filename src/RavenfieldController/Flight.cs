@@ -197,7 +197,7 @@ namespace RavenfieldController
             Reticles.DrawAim(new Vector2(sp.x, Screen.height - sp.y), Screen.height / 1080f, 0f);
             // Nose marker when the seat has no gun to show.
             var a = LocalPlayer.actor;
-            if (a != null && a.seat != null && a.seat.activeWeapon == null && c == a.seat.thirdPersonCamera)
+            if (a != null && a.seat != null && !SeatCaps.Current.MountedReticle && c == a.seat.thirdPersonCamera)
             {
                 Vector3 np = c.WorldToScreenPoint(plane.transform.position + plane.transform.forward * 1000f);
                 if (np.z > 0f)

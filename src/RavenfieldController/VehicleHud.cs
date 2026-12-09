@@ -1,9 +1,9 @@
-// Vehicle HUD (v0.56, wireframes VehGround/VehHeli/VehPlane/VehFallback, approved by Nick 2026-12-08).
-// Seated, the Reloaded HUD shows:
-//  - the vehicle panel bottom left, in place of Health: kind · seat role, seat squares, name, health %, speed
-//  - the weapon panel bottom right with the seat's mounted weapon (or your own as a passenger who can shoot)
-//  - vehicle chips above it: countermeasures (B), gear down, airbrake, auto-hover, seats (D-pad)
-//  - flight readouts bottom center in aircraft: speed, altitude, climb (helicopter) or heading (plane)
+// Vehicle HUD (v0.56; minimal pass v0.67.1, boards Veh 1-3 approved by Nick 2026-12-09). Seated, the Reloaded HUD shows:
+//  - the vehicle panel bottom left, in place of Health: name + seat dots, seat role, health % + bar
+//  - the weapon panel bottom right only when the seat has a real weapon (SeatCaps; horns don't count)
+//  - contextual / event-driven chips above it: countermeasures (B), gear and auto-hover on change, airbrake while on
+//  - warnings top center (missile lock, locking on), always
+//  - telemetry bottom center only with Vehicle HUD = Detailed: speed, altitude, climb/heading; ground = speed only
 // The game's VehicleInfo element is hidden (Hud.Replaced), its screen-space helicopter/plane HUD numbers are
 // faded out, and the reticle-side vehicle status (Reticles.DrawStatus) steps aside. Rules are in VehicleModel.cs.
 using System.Collections.Generic;
@@ -15,12 +15,15 @@ namespace RavenfieldController
 {
     internal static partial class Hud
     {
-        const float VehicleH = 104f;          // caption, name + health, bar, speed line (wireframe proportions at 1080p)
+        const float VehicleH = 100f;          // v0.67.1 board Veh 1: name + seat dots, role, health % + bar
+        const float WarnW = 300f, WarnH = 44f;
         const float FlightW = 480f, FlightH = 76f;
         const float SeatBox = 14f;
 
-        static GameObject vehiclePanel, flightPanel, vehicleChips, cmChip, gearChip, brakeChip, hoverChip, seatsChip;
-        static Text vehCaption, vehName, vehHealth, vehSpeed, vehMore, cmLabel;
+        static GameObject vehiclePanel, flightPanel, vehicleChips, cmChip, gearChip, brakeChip, hoverChip, warnPanel;
+        static Text vehCaption, vehName, vehHealth, vehMore, cmLabel, gearLabel, hoverLabel, warnLabel;
+        static BepInEx.Configuration.ConfigEntry<VehicleHudDetail> vehicleDetail;
+        static bool Detailed => vehicleDetail != null && vehicleDetail.Value == VehicleHudDetail.Detailed;
         static Image vehFill;
         static readonly Image[] seatBoxes = new Image[VehicleModel.MaxSeatsShown];
         static readonly Text[] flightLabels = new Text[3], flightValues = new Text[3];
@@ -41,7 +44,7 @@ namespace RavenfieldController
             vf.Kind = KindOf(v);
             vf.Name = v.name ?? "";
             vf.Driver = seat.IsDriverSeat();
-            vf.Armed = seat.HasAnyMountedWeapons();
+            vf.Armed = SeatCaps.Current.OffensiveCount > 0;
             vf.Health = v.health; vf.MaxHealth = v.maxHealth;
             vf.SeatCount = v.seats != null ? v.seats.Count : 0;
             vf.MySeat = -1;
@@ -56,7 +59,7 @@ namespace RavenfieldController
             vf.Speed = vf.Kind == VehicleKind.Plane ? Mathf.Max(0f, v.LocalVelocity().z) : new Vector3(vel.x, 0f, vel.z).magnitude;
             var fwd = v.transform.forward;
             vf.Heading = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg;
-            vf.Countermeasures = v.hasCountermeasures && a.IsDriver();
+            vf.Countermeasures = SeatCaps.Current.Countermeasures;
             if (vf.Countermeasures)
             {
                 vf.CmReady = v.CountermeasuresAreReady();
@@ -69,22 +72,31 @@ namespace RavenfieldController
             vf.GearDown = plane != null && !plane.gearsRetracted;
             vf.Airbrake = plane != null && plane.airbrake;
             vf.AutoHover = heli != null && vf.Driver && LocalPlayer.controller != null && LocalPlayer.controller.helicopterAutoHoverEnabled;
+            vf.Tracked = v.IsBeingTrackedByMissile();
+            vf.Locking = !vf.Tracked && v.IsBeingLocked();
 
-            // Weapon panel: the seat's mounted weapon, else your own (passenger seats that allow it).
+            // Weapon panel: the seat's real mounted weapon, else your own (passenger seats that allow it).
+            // Horns are mounted "weapons" in the game; SeatCaps leaves them out (v0.67.0).
+            var caps = SeatCaps.Current;
             Weapon w = null;
-            if (seat.HasAnyMountedWeapons())
+            if (caps.ActiveOffensive)
             {
                 w = seat.activeWeapon;
                 f.ActiveSlot = -1;
-                for (int i = 0; i < f.Slots.Length; i++)
+                for (int i = 0; i < f.Slots.Length; i++) f.Slots[i] = null;
+                if (caps.CanSelectWeapon)   // one gun: no strip
                 {
-                    var m = seat.weapons != null && i < seat.weapons.Length ? seat.weapons[i] : null;
-                    f.Slots[i] = m != null ? m.displayName : null;
-                    if (m != null && m == seat.activeWeapon) f.ActiveSlot = i;
+                    int k = 0;
+                    for (int i = 0; i < seat.weapons.Length && k < f.Slots.Length; i++)
+                    {
+                        var m = seat.weapons[i];
+                        if (!SeatCaps.IsWeapon(m)) continue;
+                        if (m == seat.activeWeapon) f.ActiveSlot = k;
+                        f.Slots[k++] = m.displayName;
+                    }
                 }
-                if (seat.weapons != null && seat.weapons.Length < 2) { for (int i = 0; i < f.Slots.Length; i++) f.Slots[i] = null; }   // one gun: no strip
             }
-            else if (seat.CanUsePersonalWeapons() && a.activeWeapon != null)
+            else if (caps.PersonalWeapon)
             {
                 w = a.activeWeapon.GetActiveSubWeapon();
                 ReadSlots(f, a);
@@ -109,23 +121,23 @@ namespace RavenfieldController
         {
             float pad = Tokens.Metrics.CardPadding;
             var vp = vehiclePanel = Panel("RF Hud Vehicle", t, new Vector2(0, 0), new Vector2(Inset, Inset), new Vector2(PanelW, VehicleH));
-            vehCaption = Kit.Label(vp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -32), new Vector2(-150, -8));
+            // Row 1: name (left) + seat dots (right). Row 2: seat role. Row 3: health % + bar.
+            vehName = Kit.Label(vp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -38), new Vector2(-170, -8));
             var seats = Kit.Child("Seats", vp.transform);
-            Kit.Fill(seats, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-170, -32), new Vector2(-pad, -8));
+            Kit.Fill(seats, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-170, -36), new Vector2(-pad, -10));
             var sl = seats.AddComponent<HorizontalLayoutGroup>(); sl.spacing = Tokens.Space.XS; sl.childAlignment = TextAnchor.MiddleRight;
             sl.childControlWidth = sl.childControlHeight = true; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
             for (int i = 0; i < seatBoxes.Length; i++)
             {
                 var b = Kit.Child("Seat " + (i + 1), seats.transform);
                 var le = b.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = SeatBox;
-                seatBoxes[i] = b.AddComponent<Image>(); seatBoxes[i].raycastTarget = false;
+                seatBoxes[i] = b.AddComponent<Image>(); seatBoxes[i].raycastTarget = false; seatBoxes[i].sprite = Kit.DotSprite();
                 b.SetActive(false);
             }
             vehMore = Kit.Txt(Kit.Child("More", seats.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight);
-            vehName = Kit.Label(vp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -66), new Vector2(-110, -32));
-            vehHealth = Kit.Label(vp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-110, -68), new Vector2(-pad, -30));
-            vehFill = Bar(vp.transform, new Vector2(pad, pad + 22), new Vector2(-pad, pad + 28), Theme.TextPrimary);
-            vehSpeed = Kit.Label(vp.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, pad - 4), new Vector2(-pad, pad + 16));
+            vehCaption = Kit.Label(vp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -60), new Vector2(-pad, -38));
+            vehHealth = Kit.Label(vp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(0, 0), new Vector2(pad, pad - 4), new Vector2(pad + 84, pad + 30));
+            vehFill = Bar(vp.transform, new Vector2(pad + 92, pad + 10), new Vector2(-pad, pad + 16), Theme.TextPrimary);
             vp.SetActive(false);
 
             // Flight readouts, bottom center (aircraft only).
@@ -154,19 +166,31 @@ namespace RavenfieldController
             string cmKey = KeyFor(SteelInput.KeyBinds.Countermeasures);
             cmChip = Chip(vehicleChips.transform, "B|" + (cmKey ?? "None"), out cmLabel);
             cmLabel.supportRichText = true;
-            gearChip = Chip(vehicleChips.transform, null, out unused); unused.text = "GEAR DOWN";
+            gearChip = Chip(vehicleChips.transform, null, out gearLabel);
             brakeChip = Chip(vehicleChips.transform, null, out unused); unused.text = "AIRBRAKE";
-            hoverChip = Chip(vehicleChips.transform, null, out unused); unused.text = "AUTO-HOVER";
-            seatsChip = Chip(vehicleChips.transform, "DAll|None", out unused); unused.text = "Seats";   // seat keys are the game's own (F1-F6)
+            hoverChip = Chip(vehicleChips.transform, null, out hoverLabel);
+            gearChip.SetActive(false); brakeChip.SetActive(false); hoverChip.SetActive(false);
             vehicleChips.SetActive(false);
+
+            // Warning (always shown, both HUD modes): top center, below the score bar. Danger fill.
+            warnPanel = Kit.Child("RF Hud Vehicle Warning", t);
+            var wrt = (RectTransform)warnPanel.transform;
+            wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0.5f, 1f);
+            wrt.anchoredPosition = new Vector2(0, -(Inset + BarH + Tokens.Space.XXL)); wrt.sizeDelta = new Vector2(WarnW, WarnH);
+            Kit.Img(warnPanel, Theme.Danger, true);
+            warnLabel = Kit.Label(warnPanel.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            warnPanel.SetActive(false);
         }
 
         // ---------- refresh ----------
         static int shownVehHealth = -1, shownSeats = -1, shownMySeat = -2, shownSeatMask = -1;
-        static string shownCaption, shownVehName, shownSpeedLine, shownCm;
+        static string shownCaption, shownVehName, shownCm, shownVehWarn;
+        // Event-driven chips (v0.67.1): last value and when it changed; primed = first read after getting in (no event).
+        static bool evPrimed, evGear, evHover; static float gearAt = -10000f, hoverAt = -10000f;
         static VehicleKind shownKind = (VehicleKind)(-1);
         static bool shownCmOn, shownGear, shownBrake, shownHover, shownSeatWeapon, shownChipsLow;
         static readonly string[] shownFlight = new string[3];
+        static int shownCount = -1;
 
         static void SeatedMode(bool on)
         {
@@ -174,9 +198,11 @@ namespace RavenfieldController
             vehiclePanel.SetActive(on);
             flightPanel.SetActive(false);
             vehicleChips.SetActive(on);
-            shownKind = (VehicleKind)(-1); shownCaption = shownVehName = shownSpeedLine = shownCm = null; shownVehHealth = shownSeats = shownSeatMask = -1; shownMySeat = -2;
+            if (!on && warnPanel != null) warnPanel.SetActive(false);
+            shownKind = (VehicleKind)(-1); shownCaption = shownVehName = shownCm = shownVehWarn = null; evPrimed = false; gearAt = hoverAt = -10000f; shownVehHealth = shownSeats = shownSeatMask = -1; shownMySeat = -2;
             shownSeatWeapon = !on; shownChipsLow = false;
             for (int i = 0; i < 3; i++) shownFlight[i] = null;
+            shownCount = -1;
             StackSquad();
         }
 
@@ -204,8 +230,6 @@ namespace RavenfieldController
                 vehFill.color = low ? Theme.Danger : Theme.TextPrimary;
                 vehFill.fillAmount = VehicleModel.HealthFraction(v);
             }
-            string sp = VehicleModel.SpeedLine(v);
-            if (sp != shownSpeedLine) { shownSpeedLine = sp; vehSpeed.text = sp; }
 
             // Seat squares: you = TextPrimary solid, taken = TextSecondary solid, free = Thumbnail.
             int n = VehicleModel.SeatsShown(v), mask = 0;
@@ -217,16 +241,19 @@ namespace RavenfieldController
                 {
                     bool on = i < n && n > 1;   // one-seat vehicles: no squares
                     if (seatBoxes[i].gameObject.activeSelf != on) seatBoxes[i].gameObject.SetActive(on);
-                    if (on) seatBoxes[i].color = i == v.MySeat ? Theme.TextPrimary : v.Taken[i] ? Theme.TextSecondary : Theme.Thumbnail;
+                    if (!on) continue;
+                    bool free = i != v.MySeat && !v.Taken[i];
+                    seatBoxes[i].sprite = Kit.DotSprite(free ? 2f : 0f);   // you = white dot, taken = grey dot, free = ring
+                    seatBoxes[i].color = i == v.MySeat ? Theme.TextPrimary : v.Taken[i] ? Theme.TextSecondary : Theme.TextDisabled;
                 }
                 vehMore.text = VehicleModel.MoreSeats(v);
             }
 
             // Flight readouts.
-            int count = VehicleModel.Readouts(v, fl, fv);
+            int count = VehicleModel.Readouts(v, fl, fv, Detailed);
             bool flightOn = count > 0 && !f.MapOpen;
             if (flightPanel.activeSelf != flightOn) flightPanel.SetActive(flightOn);
-            if (v.Kind != shownKind) { shownKind = v.Kind; for (int i = 0; i < 3; i++) { flightLabels[i].text = i < count ? fl[i] : ""; shownFlight[i] = null; } }
+            if (v.Kind != shownKind || count != shownCount) { shownKind = v.Kind; shownCount = count; for (int i = 0; i < 3; i++) { flightLabels[i].text = i < count ? fl[i] : ""; shownFlight[i] = null; } }
             for (int i = 0; i < count; i++) if (fv[i] != shownFlight[i]) { shownFlight[i] = fv[i]; flightValues[i].text = fv[i]; }
 
             // Weapon panel (the map slides over the right half: weapon and chips step aside).
@@ -247,11 +274,29 @@ namespace RavenfieldController
                 string cm = VehicleModel.CmName(v) + "  " + Theme.Rich(v.CmReady ? Tokens.Colors.Success : Tokens.Colors.TextSecondary) + VehicleModel.CmState(v) + "</color>";
                 if (cm != shownCm) { shownCm = cm; cmLabel.text = cm; }
             }
-            if (v.GearDown != shownGear) { shownGear = v.GearDown; gearChip.SetActive(v.GearDown); }
-            if (v.Airbrake != shownBrake) { shownBrake = v.Airbrake; brakeChip.SetActive(v.Airbrake); }
-            if (v.AutoHover != shownHover) { shownHover = v.AutoHover; hoverChip.SetActive(v.AutoHover); }
-            bool seatsOn = v.SeatCount > 1;
-            if (seatsChip.activeSelf != seatsOn) seatsChip.SetActive(seatsOn);
+            // Event-driven: gear and auto-hover show for a moment when they change (gear also while low), airbrake while on.
+            float now = Time.unscaledTime;
+            if (!evPrimed) { evPrimed = true; evGear = v.GearDown; evHover = v.AutoHover; }
+            if (v.GearDown != evGear) { evGear = v.GearDown; gearAt = now; }
+            if (v.AutoHover != evHover) { evHover = v.AutoHover; hoverAt = now; }
+            bool plane = v.Kind == VehicleKind.Plane, heli = v.Kind == VehicleKind.Helicopter;
+            bool gearOn = plane && VehicleModel.EventShown(gearAt, now, VehicleModel.GearSticky(v));
+            bool brakeOn = plane && v.Airbrake;
+            bool hoverOn = heli && v.Driver && VehicleModel.EventShown(hoverAt, now, false);
+            if (gearOn != shownGear) { shownGear = gearOn; gearChip.SetActive(gearOn); }
+            if (gearOn) { string g = VehicleModel.GearText(v); if (gearLabel.text != g) gearLabel.text = g; }
+            if (brakeOn != shownBrake) { shownBrake = brakeOn; brakeChip.SetActive(brakeOn); }
+            if (hoverOn != shownHover) { shownHover = hoverOn; hoverChip.SetActive(hoverOn); }
+            if (hoverOn) { string h = VehicleModel.HoverText(v); if (hoverLabel.text != h) hoverLabel.text = h; }
+
+            // Warnings: always, both modes (not while the map covers the screen).
+            string warn = f.MapOpen ? null : VehicleModel.Warning(v);
+            if (!ReferenceEquals(warn, shownVehWarn))
+            {
+                shownVehWarn = warn;
+                warnPanel.SetActive(warn != null);
+                if (warn != null) { warnLabel.text = warn; warnPanel.GetComponent<Image>().color = v.Tracked ? Theme.Danger : Theme.Warning; }
+            }
 
             RefreshSquad(f);
         }

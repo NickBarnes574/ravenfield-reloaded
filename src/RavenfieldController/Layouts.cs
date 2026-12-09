@@ -145,6 +145,7 @@ namespace RavenfieldController
             }
             bool pilot = seat != null && seat.vehicle.Driver() == a;
             var d = For(ctx.Value);
+            SeatHints(d, SeatCaps.Current);
             // Passengers on aircraft: show the gunner/seat basics only.
             string[] order = { "LS", "RS", "RT", "LT", "RB", "X", "Y", "B", "LB", "R3", "DUp" };
             float s = Screen.height / 1080f;
@@ -181,6 +182,20 @@ namespace RavenfieldController
                 GUI.Label(new Rect(x + 65 * s, y, 270 * s, rowH), r.Value, text);
                 y += rowH;
             }
+        }
+
+        // Trims the context table to what this seat can do (v0.67.0): no fire / reload / weapon hints without a
+        // real weapon (a horn shows as "Horn"), no countermeasure hint without countermeasures.
+        static void SeatHints(Dictionary<string, string> d, SeatCapsResult c)
+        {
+            if (!c.Seated) return;
+            if (!c.HasWeapon)
+            {
+                if (c.HornOnly) d["RT"] = "Horn"; else d.Remove("RT");
+                d["X"] = "Hold: get out";
+            }
+            if (!c.CanSelectWeapon && !c.PersonalWeapon) d.Remove("Y");
+            if (!c.Countermeasures) d.Remove("B");
         }
 
         // ---------- LAYOUT page (inside the settings panel's scaled GUI) ----------
