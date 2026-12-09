@@ -1,0 +1,60 @@
+using System;
+using System.Collections.Generic;
+using RavenfieldController;
+
+static class RadioScriptTests
+{
+    static int run, failed;
+    static void Eq<T>(T want, T got, string what)
+    {
+        run++;
+        if (!EqualityComparer<T>.Default.Equals(want, got)) { failed++; Console.WriteLine("FAIL RadioScript " + what + ": want [" + want + "] got [" + got + "]"); }
+    }
+    static int First(int n) { return 0; }
+
+    public static int Run()
+    {
+        Eq(RadioRole.Control, RadioScript.RoleOf("p advisor tense", ""), "advisor tense");
+        Eq(RadioRole.Overwatch, RadioScript.RoleOf("p eyes nvg", "EYES"), "eyes nvg");
+        Eq(RadioRole.Pilot, RadioScript.RoleOf("p grunt", "PILOT"), "pilot by name");
+        Eq(RadioRole.SquadRed, RadioScript.RoleOf("p gruntred grin", "RAVEN-2"), "red grunt");
+        Eq(RadioRole.None, RadioScript.RoleOf("p runtime blue", ""), "custom skin keeps game portrait");
+        Eq(RadioRole.None, RadioScript.RoleOf(null, null), "null");
+        Eq("OVERWATCH", RadioScript.NameOf(RadioRole.Overwatch, "EYES", "VIPER"), "eyes renamed");
+        Eq(null, RadioScript.NameOf(RadioRole.SquadBlue, "VIPER-2", "VIPER"), "squad keeps actor name");
+        Eq("VIPER", RadioScript.NameOf(RadioRole.SquadBlue, "TALON", "VIPER"), "talon fallback -> callsign");
+        Eq(null, RadioScript.NameOf(RadioRole.SquadBlue, "TALON", ""), "no callsign keeps game");
+        Eq("portraits.pilot.jpg", RadioScript.Portrait(RadioRole.Pilot), "pilot portrait");
+        Eq(null, RadioScript.Portrait(RadioRole.None), "no portrait");
+
+        Eq("RED DOG", RadioScript.Clean("  red   dog!! "), "clean");
+        Eq("ABCDEFGHIJKL", RadioScript.Clean("abcdefghijklmnop"), "clean max");
+        Eq("", RadioScript.Clean(null), "clean null");
+        Eq("Red Dog-2", RadioScript.Spoken("RED DOG-2"), "spoken");
+        Eq("<team=teamf>", RadioScript.Spoken(""), "spoken default = game tag");
+        Eq("VIPER-3", RadioScript.ActorName("VIPER", 2), "actor name");
+
+        Eq("Viper, Control. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "VIPER", First), "start");
+        Eq("<team=teamf>, Control. You are cleared to proceed.", RadioScript.Rewrite("<team=teamf>, the mission is go.", "", First), "start default");
+        Eq("Harbor Tower is clear.", RadioScript.Rewrite("Harbor Tower is clear!", "VIPER", First), "place capture");
+        Eq("Man down! VIPER-1 is down!", RadioScript.Rewrite("Man down, man down! We lost VIPER-1!", "VIPER", First), "player");
+        Eq("Viper, Control. Come in.\nViper, respond.", RadioScript.Rewrite("TALON? Come in TALON...\nTAAAALOOOOOOOOOON!", "VIPER", First), "talon wipe");
+        Eq("Copy. Move to LZ Beach.\nBlackbird is inbound.", RadioScript.Rewrite("Get to the landing zone at Beach.\nWe have a helicopter inbound.", "VIPER", First), "lz newline");
+        Eq("Some mod line.", RadioScript.Rewrite("Some mod line.", "VIPER", First), "unknown untouched");
+        Eq("Clear.", RadioScript.Rewrite("Clear!", "VIPER", n => 99), "pick clamped");
+        Eq(false, RadioScript.Known("All clear!"), "not a prefix match");
+
+        // Every game line has at least one line of ours, and none of ours is itself a game line (no double rewrite).
+        for (int i = 0; i + 1 < RadioScript.Script.Length; i += 2)
+        {
+            Eq(true, RadioScript.Script[i + 1].Length > 0, "pool " + RadioScript.Script[i][0]);
+            foreach (var l in RadioScript.Script[i + 1]) Eq(false, RadioScript.Known(l.Replace("{cs}", "Viper").Replace("{0}", "X").Replace("{1}", "Y")), "ours is not a game line: " + l);
+        }
+        Eq("You are Viper-1  ·  squad Viper-2, 3, 4", BriefingModel.CallsignLine("VIPER", 3), "callsign line");
+        Eq("You are Talon-1", BriefingModel.CallsignLine("TALON", 0), "callsign alone");
+        Eq("3 squad members  ·  Ready", BriefingModel.SquadSummary(3, 0), "squad summary");
+        Eq("You insert alone", BriefingModel.SquadSummary(0, 0), "squad alone");
+        Console.WriteLine("RadioScript: " + run + " checks, " + failed + " failed");
+        return failed;
+    }
+}

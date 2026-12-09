@@ -7,6 +7,7 @@
 | Controller line art | Gamepad Line Art Pack | CC0 1.0 (assets/pads/LICENSE.txt) | Allowed | Button layout page |
 | HUD slot number keys (keyboard_N, keyboard_N_outline) | Kenney Input Prompts, https://kenney.nl/assets/input-prompts (supplied by Nick as SVG, rendered to 128 px PNG) | CC0 1.0 (Kenney asset page; identified by the pack's file names) | Allowed, credit optional | assets/slots |
 | Menu icons | Minimal Game Icons Pack (free), SunGraphica, https://sungraphica.itch.io/ | Not yet verified | To verify before adding more icons | assets/icons |
+| Radio portraits (control, command, overwatch, squad_blue, squad_red, pilot) | Supplied by Nick 2026-12-09 (6 PNGs, resized to 256 px JPG) | Origin and license to confirm with Nick | Personal use until confirmed | assets/portraits, Spec Ops radio comms |
 
 Rules:
 - Commit only the individual sprites the mod uses, never a whole purchased pack.

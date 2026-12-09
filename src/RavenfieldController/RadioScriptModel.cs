@@ -1,0 +1,217 @@
+// Spec Ops radio script (v0.67.7, Nick 2026-12-09): who is speaking, what they are called, and the rewritten lines.
+// Unity-free so tests/run.sh checks it. The game still decides WHEN each line plays (SpecOpsDialog); we only swap the
+// words, the speaker name and the portrait as IngameDialog.PrintActorText is called (RadioPrintPatch).
+//
+// Lines are matched exactly against the game's own text (SpecOpsDialog line tables, game build 2020.3 / Dec 2026),
+// so a line we don't know (other modes, Ravenscript mods) passes through untouched.
+using System;
+using System.Collections.Generic;
+using System.Text;
+using System.Text.RegularExpressions;
+
+namespace RavenfieldController
+{
+    internal enum RadioRole { None, Control, Command, Overwatch, SquadBlue, SquadRed, Pilot }
+
+    internal static class RadioScript
+    {
+        public const int CallsignMax = 12;
+        public const string TeamTag = "<team=teamf>";   // the game's tag for "the player's team name"
+
+        // Role from the game's pose string and override name (SpecOpsDialog constants).
+        public static RadioRole RoleOf(string pose, string overrideName)
+        {
+            string p = (pose ?? "").Trim().ToLowerInvariant();
+            if (overrideName == "PILOT") return RadioRole.Pilot;
+            switch (p)
+            {
+                case "p advisor": case "p advisor tense": return RadioRole.Control;
+                case "p unknown": return RadioRole.Command;
+                case "p eyes": case "p eyes nvg": case "p eyes intel": return RadioRole.Overwatch;
+                case "p talon": case "p talon nvg": case "p grunt": return RadioRole.SquadBlue;
+                case "p gruntred": case "p gruntred frown": case "p gruntred grin": return RadioRole.SquadRed;
+            }
+            return RadioRole.None;   // custom-skin squad portraits ("p runtime ...") and anything else keep the game's
+        }
+
+        public static string Portrait(RadioRole r)
+        {
+            switch (r)
+            {
+                case RadioRole.Control: return "portraits.control.jpg";
+                case RadioRole.Command: return "portraits.command.jpg";
+                case RadioRole.Overwatch: return "portraits.overwatch.jpg";
+                case RadioRole.SquadBlue: return "portraits.squad_blue.jpg";
+                case RadioRole.SquadRed: return "portraits.squad_red.jpg";
+                case RadioRole.Pilot: return "portraits.pilot.jpg";
+            }
+            return null;
+        }
+
+        // Speaker name. Squad mates keep the game's override (their actor name, e.g. VIPER-2); its "TALON" fallback
+        // (everyone else dead) becomes the callsign. Returns null = keep the game's name.
+        public static string NameOf(RadioRole r, string overrideName, string callsign)
+        {
+            switch (r)
+            {
+                case RadioRole.Control: return "CONTROL";
+                case RadioRole.Command: return "COMMAND";
+                case RadioRole.Overwatch: return "OVERWATCH";
+                case RadioRole.Pilot: return "BLACKBIRD";
+                case RadioRole.SquadBlue:
+                case RadioRole.SquadRed:
+                    if (string.IsNullOrEmpty(overrideName) || overrideName == "TALON") return string.IsNullOrEmpty(callsign) ? null : callsign;
+                    return null;
+            }
+            return null;
+        }
+
+        // Cleans what the player typed: capitals, letters/digits/space/hyphen, max 12, trimmed. "" = game default.
+        public static string Clean(string raw)
+        {
+            var sb = new StringBuilder();
+            foreach (char c in (raw ?? "").ToUpperInvariant())
+            {
+                if (sb.Length >= CallsignMax) break;
+                if ((c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') || c == '-' || (c == ' ' && sb.Length > 0 && sb[sb.Length - 1] != ' ')) sb.Append(c);
+            }
+            return sb.ToString().Trim();
+        }
+
+        // "RED DOG" -> "Red Dog" for use inside sentences.
+        public static string Spoken(string callsign)
+        {
+            if (string.IsNullOrEmpty(callsign)) return TeamTag;
+            var sb = new StringBuilder();
+            bool start = true;
+            foreach (char c in callsign)
+            {
+                sb.Append(start ? char.ToUpperInvariant(c) : char.ToLowerInvariant(c));
+                start = c == ' ' || c == '-';
+            }
+            return sb.ToString();
+        }
+
+        // Squad actor name for attacker index i (0 = player): "VIPER-1".
+        public static string ActorName(string callsign, int i) { return callsign + "-" + (i + 1); }
+
+        // Rewrites a known game line. pick(n) returns 0..n-1. Unknown lines are returned unchanged.
+        public static string Rewrite(string text, string callsign, Func<int, int> pick)
+        {
+            if (string.IsNullOrEmpty(text)) return text;
+            Build();
+            for (int i = 0; i < rules.Count; i++)
+            {
+                var m = rules[i].Match.Match(text);
+                if (!m.Success) continue;
+                var pool = rules[i].Lines;
+                int k = pool.Length == 1 ? 0 : Math.Max(0, Math.Min(pool.Length - 1, pick(pool.Length)));
+                return pool[k].Replace("{cs}", Spoken(callsign)).Replace("{0}", m.Groups["a"].Value).Replace("{1}", m.Groups["b"].Value);
+            }
+            return text;
+        }
+
+        public static bool Known(string text) { Build(); foreach (var r in rules) if (r.Match.IsMatch(text ?? "")) return true; return false; }
+
+        struct Rule { public Regex Match; public string[] Lines; }
+        static List<Rule> rules;
+
+        static void Build()
+        {
+            if (rules != null) return;
+            rules = new List<Rule>();
+            for (int i = 0; i + 1 < Script.Length; i += 2)
+            {
+                string pat = "^" + Regex.Escape(Script[i][0]).Replace("\\{0}", "(?<a>.+?)").Replace("\\{1}", "(?<b>.+?)") + "$";
+                rules.Add(new Rule { Match = new Regex(pat, RegexOptions.Singleline), Lines = Script[i + 1] });
+            }
+        }
+
+        // Pairs: { game line }, { our lines (one is picked) }. {0} = place or vehicle, {1} = player name, {cs} = callsign.
+        // Listed in the order the game's tables are (SpecOpsDialog), with the speaker in the comment.
+        internal static readonly string[][] Script =
+        {
+            // Mission start, Control (blue) / Command (red)
+            new[] { "<team=teamf>, the mission is go." }, new[] { "{cs}, Control. You are cleared to proceed.", "{cs}, Control. Mission is a go. Good hunting." },
+            new[] { "<team=teamf>, the mission is go. Today's operation is supported by a recon operator." }, new[] { "{cs}, Control. Mission is a go. Overwatch is on station to support you." },
+            new[] { "EYES, do you read?" }, new[] { "Overwatch, Control. Radio check." },
+            new[] { "I'm in position with eyes on <team=teamf>." }, new[] { "Control, Overwatch. Loud and clear. In position with eyes on {cs}." },
+            new[] { "Great!\nEYES will be relaying enemy movement." }, new[] { "Good copy.\nOverwatch will call out enemy movement." },
+            new[] { "That should give you an edge today." }, new[] { "Use it. Stay quiet and stay out of sight." },
+            new[] { "Good luck team!" }, new[] { "Control out." },
+            new[] { "Move swiftly and quietly." }, new[] { "{cs}, Command. You have the green light. Move fast and stay quiet." },
+            // Control replies
+            new[] { "Great job, keep it up!" }, new[] { "Good copy, {cs}. Continue mission.", "Control copies. Solid work." },
+            new[] { "Nice one team!" }, new[] { "Control copies. Solid work.", "Copy that. Keep it moving, {cs}." },
+            new[] { "Keep it up, <team=teamf>!" }, new[] { "Copy that. Keep it moving, {cs}.", "Good copy, {cs}. Continue mission." },
+            new[] { "You can do it, <team=teamf>!" }, new[] { "Copy contact, {cs}. Get to cover and push through." },
+            new[] { "Keep your heads down!" }, new[] { "Keep your heads down, {cs}. Control standing by." },
+            new[] { "HQ copies all." }, new[] { "Command copies." },
+            new[] { "Affirmative." }, new[] { "Acknowledged." },
+            new[] { "Roger." }, new[] { "Understood. Proceed." },
+            new[] { "Splendid." }, new[] { "Acknowledged. Good work." },
+            // Squad: area clear
+            new[] { "{0} is clear!" }, new[] { "{0} is clear.", "{0} secured. No further contacts." },
+            new[] { "The area is clear!" }, new[] { "Area clear." },
+            new[] { "Area secured." }, new[] { "Area secured. Moving on." },
+            new[] { "Clear!" }, new[] { "Clear." },
+            new[] { "All targets neutralized at {0}." }, new[] { "Last hostile down at {0}." },
+            // Squad: patrol neutralized
+            new[] { "Enemy patrol has been neutralized!" }, new[] { "Patrol neutralized." },
+            new[] { "Enemy patrol is no more." }, new[] { "Patrol is down. No alarm raised." },
+            new[] { "We neutralized an enemy patrol." }, new[] { "Enemy patrol down." },
+            // Squad: defenders spotted
+            new[] { "I see targets at {0}." }, new[] { "Contacts at {0}." },
+            new[] { "I've got movement over at {0}." }, new[] { "Movement at {0}." },
+            new[] { "Targets spotted at {0}." }, new[] { "Hostiles at {0}." },
+            new[] { "Looking at {0}, got multiple targets." }, new[] { "Multiple hostiles at {0}." },
+            new[] { "Eyes on targets, {0}." }, new[] { "Eyes on hostiles, {0}." },
+            new[] { "Enemy Man, 200 meters, front!" }, new[] { "Contact front, two hundred meters." },
+            // Control / Command: player down, team wiped
+            new[] { "No... Dammit!\nFall back <team=teamf>, we need to regroup!" }, new[] { "Copy, man down.\n{cs}, fall back and regroup." },
+            new[] { "Stand your ground soldiers, we need to finish this fight." }, new[] { "Hold your ground. Finish the job." },
+            new[] { "<team=teamf>? Come in <team=teamf>...\nAre you still there?" }, new[] { "{cs}, Control. Come in.\n{cs}, respond." },
+            new[] { "TALON? Come in TALON...\nTAAAALOOOOOOOOOON!" }, new[] { "{cs}, Control. Come in.\n{cs}, respond." },
+            new[] { "...\nI should never have sent them in." }, new[] { "...\nCommand to all units. No response. We've lost them." },
+            // Squad: explosives
+            new[] { "Explosive planted, get clear!" }, new[] { "Charge set. Get clear." },
+            new[] { "Get ready for some fireworks!" }, new[] { "Charges placed. Fire in the hole." },
+            new[] { "30 seconds to detonation..." }, new[] { "Thirty seconds on the fuse." },
+            new[] { "Get out of there it's gonna blow!" }, new[] { "Clear the area, it's about to blow!" },
+            new[] { "Negative, explosives are already planted!" }, new[] { "Negative, charge is already set." },
+            // Overwatch: patrols, vehicles, helicopters, roaming squads, flares, the officer
+            new[] { "Eyes on enemy patrol heading your way." }, new[] { "Foot patrol heading your way." },
+            new[] { "Lay low, you've got an incoming patrol." }, new[] { "Get low. Patrol inbound on your position." },
+            new[] { "Get to cover, you've got an incoming enemy patrol." }, new[] { "Patrol inbound. Find cover and let them pass." },
+            new[] { "You have an inbound {0}." }, new[] { "{0} inbound on your position." },
+            new[] { "Eyes open, a nearby {0} is patrolling the area." }, new[] { "{0} patrolling near you. Stay out of sight." },
+            new[] { "Stay low, eyes on incoming {0}." }, new[] { "Get low, {0} approaching." },
+            new[] { "Heads up, you have an incoming {0}." }, new[] { "Heads up, {0} moving your way." },
+            new[] { "I'm seeing an inbound {0}. Better stay out of it's search area!" }, new[] { "{0} inbound. Stay clear of its search area." },
+            new[] { "Incoming {0}, looks like it's heading for that flare!" }, new[] { "{0} is heading for that flare. Keep your distance." },
+            new[] { "The enemy squad at {0} are leaving their posts." }, new[] { "Hostiles at {0} are leaving their posts." },
+            new[] { "I see enemy soldier leaving {0}, they are looking for you." }, new[] { "Enemy squad moving out of {0}. They're searching for you." },
+            new[] { "That flare attracted a nearby patrol." }, new[] { "That flare pulled in a patrol." },
+            new[] { "That flare attracted a nearby {0}." }, new[] { "That flare pulled in a {0}." },
+            new[] { "Heads up, that flare attracted multiple patrols!" }, new[] { "Heads up, that flare drew multiple patrols." },
+            new[] { "That's the target officer." }, new[] { "That's your target. The officer." },
+            // Squad: objectives done, taking fire
+            new[] { "We have secured {0}!" }, new[] { "{0} secured." },
+            new[] { "We neutralized the target officer!" }, new[] { "Target officer is down." },
+            new[] { "We destroyed the targets at {0}!" }, new[] { "Targets destroyed at {0}." },
+            new[] { "We took out the target vehicle!" }, new[] { "Target vehicle destroyed." },
+            new[] { "We are taking fire!" }, new[] { "Contact! Taking fire!" },
+            new[] { "Man down, man down! We lost {1}!" }, new[] { "Man down! {1} is down!" },
+            // Exfil
+            new[] { "All objectives completed, requesting Exfil!" }, new[] { "Control, all objectives complete. Requesting exfil." },
+            new[] { "Get to the landing zone at {0}.\nWe have a helicopter inbound." }, new[] { "Copy. Move to LZ {0}.\nBlackbird is inbound." },
+            new[] { "Airlift is touching down now!" }, new[] { "Blackbird touching down. Get aboard!" },
+            new[] { "HQ, <team=teamf> is on board. Leaving the danger zone now!" }, new[] { "Control, {cs} is aboard. We're wheels up." },
+            new[] { "Excellent work <team=teamf>!" }, new[] { "Good work, {cs}. Bring them home." },
+            new[] { "Team is on board, returning to base!" }, new[] { "Team is aboard. Returning to base." },
+            new[] { "All objectives completed! We are exfiltrating on foot." }, new[] { "All objectives complete. Exfiltrating on foot." },
+            new[] { "HQ copies all. Flawless work <team=teamf>!" }, new[] { "Control copies all. Clean work, {cs}." },
+            new[] { "Splendid. Maybe I should give you a promotion..." }, new[] { "Acknowledged. Fine work. Return to base." },
+        };
+    }
+}

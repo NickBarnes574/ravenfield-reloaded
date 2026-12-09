@@ -5,6 +5,8 @@
 // portrait and grain objects are moved into our panel and the game's frame is faded out. Timing, typing,
 // audio and script callbacks stay the game's, and vanilla and ours can never show at the same time.
 // Layout: gameplay = left edge under the objective panel; intro / ending / black screen = bottom center.
+// v0.67.7 (board Radio 3 / Radio 4): the gameplay card is vertical (portrait on top, name, then the line), portraits
+// are larger, and in Spec Ops the speakers use Nick's portraits, new names and the rewritten script (RadioScript).
 using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Configuration;
@@ -17,11 +19,14 @@ namespace RavenfieldController
 {
     internal static class RadioComms
     {
-        const float SideW = 480f, CenterW = 760f;       // 1080p units: side = objective panel width (25%), center ~40%
-        const float SidePortrait = 56f, CenterPortrait = 64f;
+        const float SideW = 300f, CenterW = 760f;       // 1080p units: side = vertical card (~16%), center ~40%
+        const float SidePortrait = 112f, CenterPortrait = 96f;
         const float Gap = Tokens.Space.M;               // under the objective panel
         const float CenterBottom = 150f;                // above the bottom-center loading/intro text
-        static ConfigEntry<bool> enabled;
+        static ConfigEntry<bool> enabled, script;
+        static RadioRole role;
+        static RawImage ours;
+        static CanvasGroup actorGroup;
         static readonly FieldInfo visibleField = AccessTools.Field(typeof(IngameDialog), "isVisible");
 
         static IngameDialog bound;
@@ -41,10 +46,34 @@ namespace RavenfieldController
         public static void Bind(ConfigFile c)
         {
             enabled = c.Bind("Hud", "RadioComms", true, "Spec Ops radio lines in the Reloaded style: under the objectives during play, bottom center in intros and endings. Off = the game's own dialog box.");
+            script = c.Bind("Hud", "RadioScript", true, "Spec Ops radio: Reloaded speakers, portraits and lines (uses your callsign). Off = the game's own names, faces and lines.");
         }
 
         // Harmony prefix (IngameDialog.PrintActorText): the whole line, so the panel can size for it before it types out.
-        public static void OnPrint(string text) { fullText = text ?? ""; }
+        // In Spec Ops it also swaps the words and the speaker name (the game still decides when each line plays).
+        public static void OnPrint(string actorPose, ref string text, ref string overrideName)
+        {
+            role = RadioRole.None;
+            if ((script == null || script.Value) && GameModeBase.activeGameMode is SpecOpsMode)
+            {
+                role = RadioScript.RoleOf(actorPose, overrideName);
+                string cs = Callsign.Value;
+                string was = text;
+                text = RadioScript.Rewrite(text, cs, n => Random.Range(0, n));
+                string nm = RadioScript.NameOf(role, overrideName, cs);
+                if (nm != null) overrideName = nm;
+                if (was != text) Plugin.Log.LogInfo("[Radio] script: \"" + Short(was) + "\" -> \"" + Short(text) + "\"");
+            }
+            fullText = text ?? "";
+        }
+
+        // Our portrait for the current speaker (Nick's art), or null = the game's animated one.
+        static Texture2D PortraitTex()
+        {
+            if (enabled != null && !enabled.Value) return null;
+            string res = RadioScript.Portrait(role);
+            return res != null ? Glyphs.Resource(res) : null;
+        }
 
         public static void LateTick()
         {
@@ -92,10 +121,17 @@ namespace RavenfieldController
         {
             float pad = Tokens.Metrics.CardPadding;
             float w = center ? CenterW : SideW, pw = center ? CenterPortrait : SidePortrait;
-            bool hasPortrait = d.actor != null && d.actor.GetComponent<Image>() != null && d.actor.GetComponent<Image>().enabled;
+            var tex = PortraitTex();
+            if (ours.texture != tex) ours.texture = tex;
+            ours.enabled = tex != null;
+            if (actorGroup != null) actorGroup.alpha = tex != null ? 0f : 1f;   // ours covers the game's animated one
+            bool hasPortrait = tex != null || (d.actor != null && d.actor.GetComponent<Image>() != null && d.actor.GetComponent<Image>().enabled);
             boxGroup.alpha = hasPortrait ? 1f : 0f;   // no portrait: text takes the space (generic icon pending Nick's asset)
             boxRt.sizeDelta = new Vector2(pw, pw);
-            float tx = pad + (hasPortrait ? pw + Tokens.Space.M : 0f);
+            // Side = vertical card: portrait on top, name and line below it. Center = portrait left, text right.
+            bool vertical = !center;
+            float tx = vertical ? pad : pad + (hasPortrait ? pw + Tokens.Space.M : 0f);
+            float top = vertical && hasPortrait ? pad + pw + Tokens.Space.S : pad;
 
             // Height for the whole line (not the typed part), so the panel doesn't grow while it types.
             measure.text = string.IsNullOrEmpty(fullText) ? d.text.text : fullText;
@@ -103,7 +139,7 @@ namespace RavenfieldController
             var gs = measure.GetGenerationSettings(new Vector2(w - tx - pad, 0f));
             float th = tg.GetPreferredHeight(measure.text, gs) / measure.pixelsPerUnit;
             float nameH = 22f;
-            float h = Mathf.Max(pad * 2 + nameH + th, hasPortrait ? pw + pad * 2 : 0f);
+            float h = vertical ? top + nameH + th + pad : Mathf.Max(pad * 2 + nameH + th, hasPortrait ? pw + pad * 2 : 0f);
 
             var cv = canvas.GetComponent<Canvas>();
             float scale = cv != null && cv.scaleFactor > 0f ? cv.scaleFactor : 1f;
@@ -123,8 +159,8 @@ namespace RavenfieldController
             }
             panelRt.sizeDelta = new Vector2(w, h);
             boxRt.anchoredPosition = new Vector2(pad, -pad);
-            var nrt = d.title.rectTransform; nrt.anchorMin = new Vector2(0f, 1f); nrt.offsetMin = new Vector2(tx, -pad - nameH); nrt.offsetMax = new Vector2(-pad, -pad);
-            var trt = d.text.rectTransform; trt.offsetMin = new Vector2(tx, pad); trt.offsetMax = new Vector2(-pad, -pad - nameH);
+            var nrt = d.title.rectTransform; nrt.anchorMin = new Vector2(0f, 1f); nrt.offsetMin = new Vector2(tx, -top - nameH); nrt.offsetMax = new Vector2(-pad, -top);
+            var trt = d.text.rectTransform; trt.offsetMin = new Vector2(tx, pad); trt.offsetMax = new Vector2(-pad, -top - nameH);
             backing.color = Hud.PanelBacking;
             // The game sets its own font size once at Start (DialogPlayerBase.SetFontSize); ours wins.
             if (d.text.fontSize != TS.Body) d.text.fontSize = TS.Body;
@@ -152,6 +188,9 @@ namespace RavenfieldController
                 measure.horizontalOverflow = HorizontalWrapMode.Wrap; measure.enabled = false;
                 group.alpha = 0f;
                 boxGroup = portraitBox.AddComponent<CanvasGroup>(); boxGroup.blocksRaycasts = false; boxGroup.interactable = false;
+                var og = Kit.Child("RF Portrait", portraitBox.transform);
+                var ort = (RectTransform)og.transform; ort.anchorMin = Vector2.zero; ort.anchorMax = Vector2.one; ort.offsetMin = ort.offsetMax = Vector2.zero;
+                ours = og.AddComponent<RawImage>(); ours.raycastTarget = false; ours.enabled = false;
             }
             bound = d; loggedLayout = false;
             Plugin.Log.LogInfo("[Radio] bound to the game's dialog (" + d.dialogContainer.name + ")");
@@ -176,6 +215,8 @@ namespace RavenfieldController
                 var fit = d.actor.GetComponent<AspectRatioFitter>(); if (fit != null) fit.enabled = false;
                 var img = d.actor.GetComponent<Image>(); if (img != null) img.preserveAspect = true;
                 art.anchorMin = Vector2.zero; art.anchorMax = Vector2.one; art.pivot = new Vector2(0.5f, 0.5f); art.offsetMin = art.offsetMax = Vector2.zero;
+                art.SetAsFirstSibling();   // under our portrait
+                actorGroup = d.actor.GetComponent<CanvasGroup>() ?? d.actor.gameObject.AddComponent<CanvasGroup>();
             }
             if (d.grain != null)
             {
@@ -210,6 +251,9 @@ namespace RavenfieldController
                 var fit = m.Rt.GetComponent<AspectRatioFitter>(); if (fit != null) fit.enabled = true;
             }
             moved.Clear();
+            if (actorGroup != null) actorGroup.alpha = 1f;
+            actorGroup = null;
+            if (ours != null) ours.enabled = false;
             if (vanilla != null) vanilla.alpha = 1f;
             vanilla = null; bound = null;
             if (group != null) group.alpha = 0f;
@@ -219,6 +263,6 @@ namespace RavenfieldController
     [HarmonyPatch(typeof(IngameDialog), nameof(IngameDialog.PrintActorText))]
     internal static class RadioPrintPatch
     {
-        static void Prefix(string text) { RadioComms.OnPrint(text); }
+        static void Prefix(string actorPose, ref string text, ref string overrideName) { RadioComms.OnPrint(actorPose, ref text, ref overrideName); }
     }
 }
