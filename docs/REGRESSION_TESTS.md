@@ -848,3 +848,10 @@ Death (Hud > DeathCard on):
 - [ ] After the edit the draft (map + settings) is exactly as before.
 - [ ] Queue settings > Defaults for added maps: EDITING QUEUE DEFAULTS, Battlefield shows QUEUE DEFAULTS (A toasts, no map); saving changes the defaults, not queued matches.
 - [ ] Quick Play while an edit is open plays the draft, not the edit.
+
+### v0.68.4 Shared map browser contexts (mock 05)
+- [ ] Battlefield A: CHOOSE MAP "For: Standalone match", footer SELECT MAP; picking changes only the draft map; B returns focus to the map card.
+- [ ] While editing match N: "For: match N in the queue · replaces only its map", REPLACE MAP; the draft map is unchanged after Save/Cancel.
+- [ ] Queue row View > Change map: REPLACE MAP; only that entry's map changes, its settings stay; B returns focus to the row.
+- [ ] ADD MAPS: context names the queue defaults; A ticks, Start / ADD N MAPS adds them; B with ticks asks "Discard N selected maps?"; B returns focus to ADD MAPS; the draft map doesn't change.
+- [ ] Categories, search, sort & filter, R3 favorite and Random still work in every context; mouse click on the footer confirm uses the last highlighted map.

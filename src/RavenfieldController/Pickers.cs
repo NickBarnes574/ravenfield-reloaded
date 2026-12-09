@@ -334,7 +334,8 @@ namespace RavenfieldController
         Button confirm;
         readonly List<MapEntryData> selected = new List<MapEntryData>();
         Action<List<MapEntryData>> done;
-        string current;
+        Action cancelled;
+        string current, pickLabel;
 
         protected override void Build()
         {
@@ -351,18 +352,21 @@ namespace RavenfieldController
 
         // multiSelect: A toggles maps and Start adds them all; otherwise A picks one map.
         // current (single pick): the map in use now, shown as the confirmed selection (spec 6.1.1).
-        public static void Show(string heading, string context, bool multiSelect, Action<List<MapEntryData>> onDone, string current = null)
+        // FE-05 (v0.68.4, mock 05): context says what the pick is for; pickLabel names the confirm action of a
+        // single pick (SELECT MAP / REPLACE MAP); onCancel lets the caller put focus back where it started.
+        public static void Show(string heading, string context, bool multiSelect, Action<List<MapEntryData>> onDone, string current = null, Action onCancel = null, string pickLabel = null)
         {
             var b = Instance;
-            b.current = current;
+            b.current = current; b.cancelled = onCancel; b.pickLabel = pickLabel;
             b.Open();
             b.TitleText.text = heading;
             b.SubText.text = context;
             b.multi = multiSelect; b.done = onDone;
-            b.selected.Clear();
+            b.selected.Clear(); b.lastCard = null;
             MapGrid.Search = "";   // the search starts empty each time; sort and filters are kept
             b.grid.Load();
-            b.confirm.gameObject.SetActive(multiSelect);
+            b.confirm.gameObject.SetActive(multiSelect || pickLabel != null);
+            if (!multiSelect && pickLabel != null) { b.confirm.GetComponentInChildren<Text>().text = pickLabel; }
             b.BuildTabs(); b.Populate();
         }
 
@@ -395,10 +399,28 @@ namespace RavenfieldController
             confirm.GetComponentInChildren<Text>().text = selected.Count == 0 ? "ADD HIGHLIGHTED MAP" : "ADD " + selected.Count + (selected.Count == 1 ? " MAP" : " MAPS");
         }
 
+        // B: cancel. With maps ticked in a batch add, ask first so a stray B doesn't lose the selection.
+        public override bool OnBack()
+        {
+            if (multi && selected.Count > 0)
+            {
+                ActionMenu.Show("Discard " + selected.Count + (selected.Count == 1 ? " selected map?" : " selected maps?"), "Nothing is added.", new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Keep choosing", null),
+                    new KeyValuePair<string, Action>("Discard", Cancel),
+                });
+                return true;
+            }
+            Cancel();
+            return true;
+        }
+
+        void Cancel() { var c = cancelled; Close(); c?.Invoke(); }
+
         public override bool OnPrimary()
         {
             var list = new List<MapEntryData>(selected);
-            if (list.Count == 0) { var m = grid.At(MenuNav.CurrentFocus); if (m != null) list.Add(m); }
+            if (list.Count == 0) { var m = grid.At(MenuNav.CurrentFocus) ?? lastCard; if (m != null) list.Add(m); }
             if (list.Count == 0) return true;
             Close();
             done?.Invoke(list);
@@ -429,13 +451,16 @@ namespace RavenfieldController
         {
             grid.TickImages();
             if (refocus && Kit.Top == this) { refocus = false; var f = grid.Cards.Keys.FirstOrDefault(); if (f != null) MenuNav.RequestFocus(f); }
-            details.Show(grid.At(MenuNav.CurrentFocus));
+            var at = grid.At(MenuNav.CurrentFocus);
+            if (at != null) lastCard = at;   // the footer confirm (mouse) uses the last highlighted map
+            details.Show(at);
         }
+        MapEntryData lastCard;
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             p.Add(new KeyValuePair<string, string>("A", multi ? "Select" : "Choose"));
-            if (multi) p.Add(new KeyValuePair<string, string>("Start", "Add"));
+            if (multi) p.Add(new KeyValuePair<string, string>("Start", selected.Count > 0 ? "Add " + selected.Count : "Add"));
             p.Add(new KeyValuePair<string, string>("X", "Search"));
             p.Add(new KeyValuePair<string, string>("Y", "Sort & filter"));
             p.Add(new KeyValuePair<string, string>("View", grid.Cards.Count == 0 && grid.Narrowed ? "Clear all" : "Random"));

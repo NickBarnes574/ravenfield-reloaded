@@ -597,13 +597,13 @@ namespace RavenfieldController
         void ChooseMap()
         {
             if (editing != null && editing.IsDefaults) { Toast.Show("The queue defaults have no map"); return; }
-            MapBrowser.Show("CHOOSE MAP", editing != null ? "For: " + EditLabel : "For: Match", false, maps =>
+            MapBrowser.Show("CHOOSE MAP", editing != null ? "For: " + EditLabel + " in the queue  ·  replaces only its map" : "For: Standalone match", false, maps =>
             {
                 if (maps.Count == 0) return;
                 CurrentMap = maps[0].sceneName;
                 RefreshMap(); Rebuild();
                 MenuNav.RequestFocus(mapCard);
-            }, CurrentMap);
+            }, CurrentMap, () => MenuNav.RequestFocus(mapCard), editing != null ? "REPLACE MAP" : "SELECT MAP");
         }
 
         void RandomMap()

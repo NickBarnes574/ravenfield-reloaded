@@ -158,14 +158,14 @@ namespace RavenfieldController
         {
             var draft = MatchScreen.Draft;
             var defs = Q.HasDefaults ? Q.List.Defaults : draft;
-            string line = "Adding to the queue  ·  with queue defaults: " + (defs != null ? Summary("", defs) : "");
+            string line = "For: Match queue  ·  adds new matches with the queue defaults (" + (defs != null ? Summary("", defs) : "") + ")  ·  the standalone match doesn't change";
             MapBrowser.Show("ADD MAPS", line, true, maps =>
             {
                 if (maps.Count == 0) return;
                 var ids = Q.AddMaps(maps.Select(m => m.sceneName), draft);
                 Changed(ids.Count > 0 ? ids[0] : 0);
                 Toast.Show(maps.Count == 1 ? "Queued " + Lookup.MapName(maps[0]) : "Queued " + maps.Count + " maps");
-            });
+            }, null, () => MenuNav.RequestFocus(AddMapsBtn));
         }
 
         // A on a row (v0.68.3): edit it in place in the Match Settings column; Save Changes / Cancel.
@@ -202,11 +202,11 @@ namespace RavenfieldController
             var items = new List<KeyValuePair<string, Action>>
             {
                 new KeyValuePair<string, Action>("Edit settings", () => Edit(id)),
-                new KeyValuePair<string, Action>("Change map", () => MapBrowser.Show("CHOOSE MAP", "Replacing the map of match " + (Q.IndexOf(id) + 1), false, maps =>
+                new KeyValuePair<string, Action>("Change map", () => MapBrowser.Show("CHOOSE MAP", "For: match " + (Q.IndexOf(id) + 1) + " in the queue  ·  replaces only its map, its settings stay", false, maps =>
                 {
                     if (maps.Count == 0 || Q.Entry(id) == null) return;
                     Q.Entry(id).Map = maps[0].sceneName; Q.Dirty = true; Changed(id);
-                }, e.Map)),
+                }, e.Map, () => FocusId(id), "REPLACE MAP")),
                 new KeyValuePair<string, Action>("Move", () => { Grab(id); FocusId(id); }),
             };
             if (i > 0) items.Add(new KeyValuePair<string, Action>("Move to top", () => { if (Q.Move(id, 0)) Changed(id); }));
