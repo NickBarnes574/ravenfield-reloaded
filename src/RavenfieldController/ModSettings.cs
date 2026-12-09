@@ -51,13 +51,23 @@ namespace RavenfieldController
         // Sections that hold stored data or keyboard keys, never shown as settings rows.
         public static readonly HashSet<string> HiddenSections = new HashSet<string> { "Game", "Loadout", "Keyboard", "Debug", "Settings", "Profiles", "Layout" };
 
+        // Replaced by the per-class Camera section (v0.67.11): kept in the file for the one-time carry-over only.
+        // Deliberately hidden single entries (stored data or superseded settings).
+        public static readonly HashSet<string> HiddenKeys = new HashSet<string>
+        {
+            "Vehicles.CustomHelicopterFOV", "Vehicles.HelicopterFOV", "Vehicles.HelicopterZoomFOV", "Vehicles.CustomPlaneFOV", "Vehicles.PlaneFOV", "Vehicles.PlaneZoomFOV",
+            "Vehicles.AircraftChaseCameraDistance", "Vehicles.LandChaseCameraDistance", "Vehicles.LandCameraHeight", "Camera.Migrated",
+        };
+
         public static string CategoryOf(string s, string k)
         {
             switch (s)
             {
                 case "Controls": case "Rumble": return "CONTROLS";
                 case "Look": case "Sticks": return "AIMING";
-                case "Vehicles": case "Markers": return "VEHICLES";
+                case "Vehicles": return HiddenKeys.Contains("Vehicles." + k) ? null : "VEHICLES";
+                case "Markers": return "VEHICLES";
+                case "Camera": return HiddenKeys.Contains("Camera." + k) ? null : "VEHICLES";
                 case "Reticles": case "Hud": return "HUD & RETICLES";
                 case "Interface": return MusicKeys.Contains(k) ? "AUDIO & MUSIC" : "INTERFACE";
                 case "MapLists": return "MATCHES";
@@ -87,6 +97,9 @@ namespace RavenfieldController
                     if (k.StartsWith("Aircraft") || k.StartsWith("SmoothAircraft")) return "Aircraft";
                     return "General";
                 case "Markers": return "Markers (aircraft and binoculars)";
+                case "Camera":
+                    for (int i = 0; i < CameraModel.Prefix.Length; i++) if (k.StartsWith(CameraModel.Prefix[i])) return CameraModel.GroupName[i];
+                    return "Camera";
                 case "Rumble": return "Vibration";
                 case "Interface": return MusicKeys.Contains(k) ? "Menu music" : "Menus";
                 case "MapLists": return "Map lists";
@@ -184,7 +197,8 @@ namespace RavenfieldController
             if (!(o is float)) return Convert.ToString(o, CultureInfo.InvariantCulture);
             float f = (float)o;
             var c = CultureInfo.InvariantCulture;
-            if (f == 0f && k.EndsWith("ZoomFOV")) return "Game default";
+            if (f == 0f && k.EndsWith("FOV")) return "Game default";
+            if (k.EndsWith("Height") && k != "LandCameraHeight") return (f > 0f ? "+" : "") + f.ToString("0.0", c) + " m";
             if (k == "MarkerLifetime") return f == 0f ? "Never" : f.ToString("0", c) + " s";
             if (k.EndsWith("FOV")) return f.ToString("0", c) + "°";
             if (k == "LandCameraHeight") return f.ToString("0.0", c) + " m";

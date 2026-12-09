@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.67.9.2";
+        public const string Version = "0.67.11";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -86,10 +86,8 @@ namespace RavenfieldController
         public float MarkerLifetime => markerLifetime.Value;
         ConfigEntry<LandMode> landMode;
         ConfigEntry<float> landLag, landDist, landCamHeight;
-        public float LandCameraHeight => landCamHeight.Value;
         public bool SmoothChaseCamera => Extras.InAircraft() ? (AirMode == LandMode.Smooth || (AirMode == LandMode.Modern && !ModernFlight.Active)) : landMode.Value == LandMode.Smooth;
         public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
-        public float ChaseDistance => Extras.InAircraft() ? aircraftChase.Value : landDist.Value;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
         internal static Vector2 LookDegrees;
@@ -100,10 +98,8 @@ namespace RavenfieldController
         public float TurretElevation => turretElevation.Value;
         ConfigEntry<bool> planeFovOn;
         ConfigEntry<float> planeFov, planeZoomFov;
-        // Helicopter settings use the original Aircraft* entries; planes have their own.
-        public float AircraftFov => Extras.InPlane() ? (planeFovOn.Value ? planeFov.Value : 0f) : (aircraftFovOn.Value ? aircraftFov.Value : 0f);
-        public float AircraftZoomFov => Extras.InPlane() ? planeZoomFov.Value : aircraftZoomFov.Value;
-        public float AircraftChaseDistance => aircraftChase.Value;
+        // FOV, distance and height per vehicle class: CameraSettings (v0.67.11). The older entries stay bound
+        // (hidden) only so their values can be carried over once.
         public int MaxMarkers => maxMarkers.Value;
         public bool ShowMarkerDistance => markerDistance.Value;
         internal static bool MarkersEnabled => Instance != null && Instance.markersOn.Value;
@@ -174,6 +170,8 @@ namespace RavenfieldController
             autoSprint = Config.Bind("Controls", "AutoSprint", false, "Sprint automatically when the left stick is pushed fully forward.");
             southpaw = Config.Bind("Sticks", "SwapSticks", false, "Swap the left and right sticks (southpaw).");
             aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
+            CameraSettings.Bind(Config);
+            CameraSettings.Migrate(Config, aircraftFovOn, aircraftFov, aircraftZoomFov, planeFovOn, planeFov, planeZoomFov, aircraftChase, landDist, landCamHeight);
             Reticles.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);

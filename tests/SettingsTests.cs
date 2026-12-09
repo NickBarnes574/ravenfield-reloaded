@@ -97,7 +97,7 @@ static class SettingsTests
             cfg.Bind("Controls", "WheelHoldTime", 0.22f, "No range");
             cfg.Bind("Interface", "MenuMusicVolume", 0.8f, new ConfigDescription("Music", new AcceptableValueRange<float>(0f, 1f)));
             cfg.Bind("Interface", "ReloadedFrontend", true, "Frontend");
-            cfg.Bind("Vehicles", "HelicopterZoomFOV", 0f, new ConfigDescription("Zoom", new AcceptableValueRange<float>(0f, 60f)));
+            cfg.Bind("Camera", "HeliAimFOV", 0f, new ConfigDescription("Zoom", new AcceptableValueRange<float>(0f, 60f)));
             cfg.Bind("Game", "FavoriteMaps", "", "Stored data");
             cfg.Bind("Debug", "ShowOverlay", false, "Debug");
             return cfg;
@@ -115,7 +115,7 @@ static class SettingsTests
         Eq(true, r1.Find("Look.ResponseCurve").Advanced, "advanced flag");
         Eq(SettingTakesEffect.NextSpawn, r1.Find("Controls.GrenadeSlot").TakesEffect, "grenade slot next spawn");
         Eq(SettingWhere.MenuOnly, r1.Find("Interface.ReloadedFrontend").Where, "frontend toggle menu-only");
-        Eq("Game default", r1.Find("Vehicles.HelicopterZoomFOV").Text, "zoom FOV 0 text");
+        Eq("Game default", r1.Find("Camera.HeliAimFOV").Text, "aim FOV 0 text");
         Eq("Yaw Speed", r1.Find("Look.YawSpeed").Label, "label");
         Eq(1.0, r1.Find("Controls.WheelHoldTime").Max, "float without range is 0-1 (as before)");
 
@@ -138,7 +138,7 @@ static class SettingsTests
             foreach (Match m in Regex.Matches(File.ReadAllText(path), "Bind\\(\"([A-Za-z]+)\", \"([A-Za-z0-9]+)\""))
             {
                 string sec = m.Groups[1].Value, key = m.Groups[2].Value;
-                bool ok = ModSettings.CategoryOf(sec, key) != null || ModSettings.HiddenSections.Contains(sec);
+                bool ok = ModSettings.CategoryOf(sec, key) != null || ModSettings.HiddenSections.Contains(sec) || ModSettings.HiddenKeys.Contains(sec + "." + key);
                 if (!ok) Eq("a category", "none", "config " + sec + "." + key + " has no settings category");
                 else run++;
             }

@@ -173,9 +173,13 @@ namespace RavenfieldController
             bool free = Plugin.FreeLookActive;
             Quaternion q = free ? Quaternion.Euler(lookPitch, lookYaw, 0f) : Quaternion.Euler(aimPitch, aimYaw, 0f);
             Vector3 fwd = q * Vector3.forward;
-            Vector3 pos = pivot + Vector3.up * height - fwd * dist * Plugin.Instance.AircraftChaseDistance;
+            // Per-class distance, height and FOV (v0.67.11), blended toward the aim values while LT zooms.
+            var cls = CameraSettings.ClassOf(veh);
+            var cp = CameraSettings.Of(cls);
+            float ze = CameraModel.SmoothStep(zoom);
+            Vector3 pos = pivot + Vector3.up * (height + CameraModel.Height(cp, ze)) - fwd * dist * CameraModel.Distance(cp, ze);
             zoom = Mathf.MoveTowards(zoom, Plugin.AimHeld ? 1f : 0f, dt * 5f);
-            if (baseFov > 0f) c.fieldOfView = Mathf.Lerp(baseFov, baseFov * 0.45f, zoom);
+            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, cls, baseFov, zoom);
             c.transform.SetPositionAndRotation(pos, q);
         }
 
