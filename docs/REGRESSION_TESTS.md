@@ -723,6 +723,16 @@ Death (Hud > DeathCard on):
 - [ ] 1-5 members: one row. 6-8: two rows and the panel grows upward without covering the vehicle / health panel. 9+: "+N".
 - [ ] HUD element Squad opacity / scale settings still apply.
 
+## v0.67.3 Pause sidebar (board Ref 1)
+
+- [ ] Sidebar flush to top, left and bottom, square outer corners; buttons rounded; PAUSED with mode and map under it; no THIS MATCH block; no icons.
+- [ ] Groups with gaps: RESUME / CONTROLS / SETTINGS (+ OBJECTIVES in Spec Ops), then RESTART / END MATCH, then QUIT. Map-list labels (e.g. NEXT MAP) still apply.
+- [ ] Footer: A Select, B Resume, View Settings (keyboard: Enter / Esc), version below.
+- [ ] CONTROLS opens Settings on BUTTON LAYOUT; B returns to pause with focus restored.
+- [ ] Restart / End match / Quit still ask with the game's confirm dialogs.
+- [ ] Opened from the deploy screen, in Battle, in Spec Ops, in a map list: same layout, right buttons.
+- [ ] Mouse: hover and click every button; D-pad / stick moves through the groups in order.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.

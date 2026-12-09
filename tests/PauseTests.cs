@@ -52,6 +52,16 @@ static class PauseTests
         Eq(true, PauseModel.RestartConfirm(c)[1].EndsWith("The map list stays on this map."), "restart keeps the list position");
         Eq("Quit game", PauseModel.QuitConfirm(c)[2], "quit action");
 
+        Eq(0, PauseModel.Group("Resume"), "resume group");
+        Eq(0, PauseModel.Group("Controls Button"), "controls group");
+        Eq(0, PauseModel.Group("Objectives Button"), "objectives group");
+        Eq(1, PauseModel.Group("Restart"), "restart group");
+        Eq(1, PauseModel.Group("Menu"), "end match group");
+        Eq(1, PauseModel.Group("SomethingNew"), "unknown game button: middle group");
+        Eq(2, PauseModel.Group("Quit"), "quit group");
+        Eq(true, PauseModel.Order("Controls Button") < PauseModel.Order("Settings Button"), "controls before settings");
+        Eq(true, PauseModel.Order("Resume") < PauseModel.Order("Controls Button"), "resume first");
+        Eq(true, PauseModel.Order("Restart") < PauseModel.Order("Menu"), "restart before end");
         Console.WriteLine("Pause: " + (run - failed) + " checks passed" + (failed > 0 ? ", " + failed + " failed" : ""));
         return failed;
     }
