@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.67.10.2";
+        public const string Version = "0.67.11";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -81,18 +81,13 @@ namespace RavenfieldController
         LandMode AirMode => Extras.InPlane() ? planeMode.Value : heliMode.Value;
         public bool AircraftModern => AirMode == LandMode.Modern;
         public float FlightAssist => flightAssist.Value;
-        ConfigEntry<float> markerLifetime, chaseLag, chaseRecenter, heliAimHeight, heliAimDistance, heliAimZoom;
-        public float HeliAimHeight => heliAimHeight.Value;
-        public float HeliAimDistance => heliAimDistance.Value;
-        public float HeliAimZoom => heliAimZoom.Value;
+        ConfigEntry<float> markerLifetime, chaseLag, chaseRecenter;
         public bool MarkVehicles => markVehicles.Value;
         public float MarkerLifetime => markerLifetime.Value;
         ConfigEntry<LandMode> landMode;
         ConfigEntry<float> landLag, landDist, landCamHeight;
-        public float LandCameraHeight => landCamHeight.Value;
         public bool SmoothChaseCamera => Extras.InAircraft() ? (AirMode == LandMode.Smooth || (AirMode == LandMode.Modern && !ModernFlight.Active)) : landMode.Value == LandMode.Smooth;
         public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
-        public float ChaseDistance => Extras.InAircraft() ? aircraftChase.Value : landDist.Value;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
         internal static Vector2 LookDegrees;
@@ -103,10 +98,8 @@ namespace RavenfieldController
         public float TurretElevation => turretElevation.Value;
         ConfigEntry<bool> planeFovOn;
         ConfigEntry<float> planeFov, planeZoomFov;
-        // Helicopter settings use the original Aircraft* entries; planes have their own.
-        public float AircraftFov => Extras.InPlane() ? (planeFovOn.Value ? planeFov.Value : 0f) : (aircraftFovOn.Value ? aircraftFov.Value : 0f);
-        public float AircraftZoomFov => Extras.InPlane() ? planeZoomFov.Value : aircraftZoomFov.Value;
-        public float AircraftChaseDistance => aircraftChase.Value;
+        // FOV, distance and height per vehicle class: CameraSettings (v0.67.11). The older entries stay bound
+        // (hidden) only so their values can be carried over once.
         public int MaxMarkers => maxMarkers.Value;
         public bool ShowMarkerDistance => markerDistance.Value;
         internal static bool MarkersEnabled => Instance != null && Instance.markersOn.Value;
@@ -164,9 +157,6 @@ namespace RavenfieldController
             heliMode = Config.Bind("Vehicles", "HelicopterControls", LandMode.Smooth, "Helicopters. Legacy: the game's own camera. Standard: a fluid chase camera (hold RB to orbit). War Thunder: the nose follows your aim (right stick). Left stick up flies toward it, down backs off, centred hovers, left/right strafes. LT points the guns at the aim. Gunner seats aim where the camera looks.");
             flightAssist = Config.Bind("Vehicles", "PlaneAssistStrength", 5f, new ConfigDescription("War Thunder plane controls: how hard the plane steers toward your aim. Lower = gentler, higher = snappier.", new AcceptableValueRange<float>(1f, 12f)));
             chaseLag = Config.Bind("Vehicles", "AircraftCameraLag", 0.35f, new ConfigDescription("How far the aircraft chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
-            heliAimHeight = Config.Bind("Vehicles", "HeliAimHeight", 0.35f, new ConfigDescription("Standard helicopter controls, LT held: how low the helicopter sits on screen while aiming (0 = centred, 0.6 = near the bottom), so the aim point above it stays clear.", new AcceptableValueRange<float>(0f, 0.6f)));
-            heliAimDistance = Config.Bind("Vehicles", "HeliAimDistance2", 0.6f, new ConfigDescription("Standard helicopter controls, LT held: how close the camera moves in while aiming, like aiming down sights (1 = normal chase distance, lower = closer).", new AcceptableValueRange<float>(0.3f, 1.5f)));
-            heliAimZoom = Config.Bind("Vehicles", "HeliAimZoom2", 0.8f, new ConfigDescription("Standard helicopter controls, LT held: field of view while aiming, as a share of the normal one (lower = more zoom).", new AcceptableValueRange<float>(0.35f, 1f)));
             landMode = Config.Bind("Vehicles", "LandVehicleControls", LandMode.Modern, "Cars, tanks, boats and emplacements. Legacy: the game's own camera. Standard: a fluid chase camera that trails behind turns (right stick orbits in seats without a gun). War Thunder: free orbit camera, the turret turns toward where you look, LT zooms, and heavier driving.");
             landLag = Config.Bind("Vehicles", "LandCameraLag", 0.25f, new ConfigDescription("Standard mode only: how far the chase camera trails behind turns. Higher = looser.", new AcceptableValueRange<float>(0.05f, 1.5f)));
             landDist = Config.Bind("Vehicles", "LandChaseCameraDistance", 1.0f, new ConfigDescription("How far the car and tank camera sits from the vehicle. 1 = normal, lower = closer. Applies instantly.", new AcceptableValueRange<float>(0.5f, 3f)));
@@ -180,6 +170,8 @@ namespace RavenfieldController
             autoSprint = Config.Bind("Controls", "AutoSprint", false, "Sprint automatically when the left stick is pushed fully forward.");
             southpaw = Config.Bind("Sticks", "SwapSticks", false, "Swap the left and right sticks (southpaw).");
             aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
+            CameraSettings.Bind(Config);
+            CameraSettings.Migrate(Config, aircraftFovOn, aircraftFov, aircraftZoomFov, planeFovOn, planeFov, planeZoomFov, aircraftChase, landDist, landCamHeight);
             Reticles.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);

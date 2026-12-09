@@ -102,8 +102,11 @@ namespace RavenfieldController
 
             Quaternion q = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 fwd = q * Vector3.forward;
-            height = roofHeight + Plugin.Instance.LandCameraHeight;
-            dist = baseDist * Plugin.Instance.ChaseDistance; // live, so the setting applies straight away
+            // Per-class distance and height (v0.67.11), blended toward the aim values while LT zooms.
+            var cp = CameraSettings.Of(CameraSettings.ClassOf(veh));
+            float ze = CameraModel.SmoothStep(zoom);
+            height = roofHeight + CameraSettings.TankBaseHeight + CameraModel.Height(cp, ze);
+            dist = baseDist * CameraModel.Distance(cp, ze); // live, so the setting applies straight away
             // Past a shallow upward angle the camera stops swinging down behind the vehicle (it would dig
             // into the ground) and just tilts up from there.
             Vector3 orbitFwd = Quaternion.Euler(Mathf.Max(pitch, -OrbitLowest), yaw, 0f) * Vector3.forward;
@@ -125,7 +128,7 @@ namespace RavenfieldController
 
             // LT zooms the camera (like War Thunder's zoom), keeping the orbit.
             zoom = Mathf.MoveTowards(zoom, Plugin.AimHeld ? 1f : 0f, dt * 5f);
-            if (baseFov > 0f) c.fieldOfView = Mathf.Lerp(baseFov, baseFov * 0.45f, zoom);
+            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, CameraSettings.ClassOf(veh), baseFov, zoom);
 
             c.transform.SetPositionAndRotation(pos, q);
 

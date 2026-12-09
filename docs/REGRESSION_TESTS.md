@@ -784,6 +784,15 @@ Death (Hud > DeathCard on):
 - [ ] Planes, ground vehicles and War Thunder helicopter controls unchanged (planes keep the 0.45 zoom).
 - [ ] Advanced settings: Heli Aim Height / Distance / Zoom change it live.
 
+## v0.67.11 Camera settings per vehicle class (Nick 9 Dec)
+
+- [ ] Settings > VEHICLES has four groups: Helicopter / Plane / Ground vehicle / Boat camera, each with First-person FOV, Third-person FOV, Aim FOV (0 = Game default), Third-person distance (x), Third-person height (m), Aim distance (x), Aim height (m).
+- [ ] The old Custom FOV / Zoom FOV / chase distance / Land camera height rows are gone; their values carried over once (BepInEx log "[Camera] carried over").
+- [ ] Each FOV applies live in its view: first person (own camera and gun cameras), third person, and while holding LT (both views).
+- [ ] Distance and height apply in Standard, War Thunder and Legacy third person; aim distance / height blend in with LT in Standard and War Thunder (Legacy has no third-person aim).
+- [ ] Helicopter defaults keep Nick's aim view (in to 0.6x, up 1.25 m); other classes look exactly as before with defaults.
+- [ ] Boats use the Boat group, emplacements and turrets the Ground group.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.
