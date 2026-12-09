@@ -110,6 +110,7 @@ namespace RavenfieldController
                 new Cat { Name = "INTERFACE", Reloaded = true, Rows = () => ModRows(x => x.Category == "INTERFACE") },
                 new Cat { Name = "MATCHES", Reloaded = true, Rows = () => ModRows(x => x.Category == "MATCHES") },
                 new Cat { Name = LayoutCat, Reloaded = true, Rows = LayoutRows },
+                new Cat { Name = AboutCat, Reloaded = true, Rows = AboutRows },
             };
 
             var nav = Kit.Child("Categories", Body);
@@ -166,6 +167,48 @@ namespace RavenfieldController
         const string LayoutCat = "BUTTON LAYOUT";
         bool LayoutOn => cur >= 0 && cats[cur].Name == LayoutCat;
         int layoutCtx;
+
+        // v0.66.0 (board Safe 1): what a helper asks for first. Info rows are read-only (no Change, so no edit
+        // mode); action rows use Activate with their own A prompt (actionPrompts).
+        public const string AboutCat = "ABOUT";
+        readonly Dictionary<SettingDef, string> actionPrompts = new Dictionary<SettingDef, string>();
+
+        SettingDef Info(string label, Func<string> value, string desc)
+        {
+            var d = new SettingDef { Label = label, Value = value };
+            descs[d] = desc;
+            return d;
+        }
+
+        SettingDef Act(string label, Func<string> value, string prompt, Action a, string desc)
+        {
+            var d = new SettingDef { Label = label, Value = value, Activate = a };
+            descs[d] = desc; actionPrompts[d] = prompt;
+            return d;
+        }
+
+        List<SettingDef> AboutRows()
+        {
+            actionPrompts.Clear();
+            var f = Diagnostics.Collect();
+            return new List<SettingDef>
+            {
+                Head("VERSION"),
+                Info("Ravenfield: Reloaded", () => f.Version, "The version of Reloaded you're running. Problem reports start with it."),
+                Info("Game", () => AboutModel.GameLine(f), "Ravenfield's own build number, as the game reports it."),
+                Info("System", () => AboutModel.SystemLine(f), "Your operating system and the BepInEx version that loads Reloaded."),
+                Head("CONTROLLER"),
+                Info("Controller support", () => AboutModel.SdlLine(f), AboutModel.SdlHelp(f)),
+                Info("Controllers connected", () => AboutModel.PadsLine(f), "The controller Reloaded is reading now" + (f.PadType.Length > 0 ? " (" + f.PadType + ")." : ".")),
+                Head("CONTENT"),
+                Info("Mods on", () => AboutModel.ModsLine(f), "Mods that are on, how many content files they load, and how long the last content load took."),
+                Head("HELP"),
+                Act("Log file", () => "BepInEx/LogOutput.log", "Open folder", Diagnostics.OpenLogFolder,
+                    "The game and Reloaded write what went wrong here. A opens the folder in your file manager, so you can send the file to whoever is helping you.\n\nFull path\n" + f.LogPath),
+                Act("Copy a problem report", () => "Version, controllers, mods, last errors", "Copy", Diagnostics.CopyReport,
+                    "Copies everything on this page, the mods that are on and the last " + AboutModel.MaxProblems + " warnings and errors as plain text, and saves it as BepInEx/Reloaded/problem-report.txt. Paste it into a message to whoever is helping you."),
+            };
+        }
 
         List<SettingDef> LayoutRows()
         {
@@ -413,7 +456,8 @@ namespace RavenfieldController
         {
             var def = panel != null ? panel.DefOf(focus) : null;
             SettingsPanel.AddPrompt(p, def);
-            if (def != null && def.Activate != null) p.Add(new KeyValuePair<string, string>("A", "Open"));
+            string ap;
+            if (def != null && def.Activate != null) p.Add(new KeyValuePair<string, string>("A", actionPrompts.TryGetValue(def, out ap) ? ap : "Open"));
             if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset (hold: all)"));
             if (def == null) p.Add(new KeyValuePair<string, string>("A", "Select"));
             p.Add(new KeyValuePair<string, string>("Y", ShowAdvanced ? "Hide advanced" : "Show advanced"));

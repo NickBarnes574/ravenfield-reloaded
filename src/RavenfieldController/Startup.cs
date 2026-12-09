@@ -471,7 +471,10 @@ namespace RavenfieldController
     internal static class StartupPatches
     {
         [HarmonyPrefix, HarmonyPatch(typeof(ModManager), nameof(ModManager.ReloadModContent))]
-        static void Reload() { try { Startup.OnReloadContent(); } catch (Exception e) { Plugin.Log.LogWarning("[Startup] " + e.Message); } }
+        static void Reload() { try { Diagnostics.ContentLoadStarted(); } catch { } try { Startup.OnReloadContent(); } catch (Exception e) { Plugin.Log.LogWarning("[Startup] " + e.Message); } }
+
+        [HarmonyPostfix, HarmonyPatch(typeof(ModManager), nameof(ModManager.FinalizeLoadedModContent))]
+        static void LoadDone() { try { Diagnostics.ContentLoadDone(); } catch { } }   // v0.66.0 ABOUT load time
 
         [HarmonyPostfix, HarmonyPatch(typeof(ModManager), nameof(ModManager.OnAsyncWorkerJobDone))]
         static void FileDone(FileInfo file) { try { Startup.OnFileDone(file); } catch { } }

@@ -120,7 +120,7 @@ These rows come from Nick's 7 Dec feedback on the presets wireframe:
 | R02 | PlayStation and 8BitDo pads, PS glyphs, profile switching | Overview | Not started | v0.71 |  |
 | R03 | Bazzite desktop setup | Overview | Not started | v0.71 |  |
 | R04 | README controls table | Overview | Not started | v0.61 |  |
-| R05 | Install and recovery instructions | Proposal | Not started | v0.71 |  |
+| R05 | Install and recovery instructions | Proposal | Partial | v0.66 | v0.66.0 ABOUT page, problem report, SDL missing bar; reset and safe mode next |
 | R06 | Keyboard prompt in the deploy button (empty glyph gap with keyboard and mouse) | Nick, v0.44.3 screenshot | Built | v0.46 | Enter keycap + Enter deploys (untested) |
 | R07 | Keyboard and mouse prompt art (keycaps, mouse buttons) to match the Arks pad glyphs; redistributable license | Nick, v0.46 | Not started | Future | Today keycaps are drawn (Thumbnail box + text). Nick has no art yet |
 | A01 | Wordmark and imagery | Review, Overview | Not started | v0.69 | Deferred by your choice at v0.30 |
