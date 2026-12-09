@@ -774,6 +774,16 @@ Death (Hud > DeathCard on):
 - [ ] Long grenade names are shortened and never overlap a 3-digit magazine.
 - [ ] Binoculars still work on D-pad down / B.
 
+## v0.67.10 Helicopter aim camera (Standard controls)
+
+- [ ] Helicopter, Standard controls, third person, hold LT: camera pulls back and up, the helicopter sits in the lower part of the screen, zoom ~0.65x FOV; the reticle (true muzzle aim) is clear above the helicopter.
+- [ ] Release LT: smooth return (~0.2 s) to the normal chase view; no snap.
+- [ ] Gunner seats with a third-person camera: same; first person and RB free-look orbit unchanged.
+- [ ] Small (Wasp-size) and large / Workshop helicopters both frame well (raise scales with distance and FOV).
+- [ ] Terrain: camera never clips into hills while aiming near the ground.
+- [ ] Planes, ground vehicles and War Thunder helicopter controls unchanged (planes keep the 0.45 zoom).
+- [ ] Advanced settings: Heli Aim Height / Distance / Zoom change it live.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.

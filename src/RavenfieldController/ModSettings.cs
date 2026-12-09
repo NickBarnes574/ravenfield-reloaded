@@ -26,7 +26,7 @@ namespace RavenfieldController
             "Controls.SprintAutoHold", "Controls.WheelHoldTime",
             "Vehicles.HelicopterZoomFOV", "Vehicles.PlaneZoomFOV", "Vehicles.AircraftCameraLag", "Vehicles.LandCameraLag",
             "Vehicles.LandCameraHeight", "Vehicles.ChaseCameraRecenterDelay", "Vehicles.LandTurretTraverseSpeed",
-            "Vehicles.LandTurretElevationSpeed", "Vehicles.PlaneAssistStrength",
+            "Vehicles.LandTurretElevationSpeed", "Vehicles.PlaneAssistStrength", "Vehicles.HeliAimHeight", "Vehicles.HeliAimDistance", "Vehicles.HeliAimZoom",
             "Markers.MaxMarkers", "Markers.MarkerLifetime",
             "Reticles.ReticleOpacity", "Reticles.ShowReloadProgress",
         };

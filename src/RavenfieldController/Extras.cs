@@ -202,9 +202,15 @@ namespace RavenfieldController
             else if (!Mathf.Approximately(cam.fieldOfView, zWritten)) zBase = cam.fieldOfView; // FOV settings wrote it
             bool aim = Plugin.AimHeld || (!MenuNav.MenuMode && SteelInput.GetButton(SteelInput.KeyBinds.Aim));
             zT = Mathf.MoveTowards(zT, aim ? 1f : 0f, Time.deltaTime * 5f);
-            zWritten = Mathf.Lerp(zBase, zBase * 0.45f, zT);
+            zWritten = Mathf.Lerp(zBase, zBase * (HeliAim() ? Plugin.Instance.HeliAimZoom : 0.45f), zT);
             cam.fieldOfView = zWritten;
         }
+        static bool HeliAim()
+        {
+            var a = LocalPlayer.actor;
+            return a != null && a.IsSeated() && a.seat.vehicle is Helicopter;
+        }
+
         static void ResetZoom()
         {
             if (zCam != null && zBase > 0f) zCam.fieldOfView = zBase;
@@ -258,6 +264,21 @@ namespace RavenfieldController
 
             Quaternion frame = smRot * Quaternion.Euler(orbit.y, orbit.x, 0f);
             Vector3 pos = parPos + frame * offset;
+
+            // v0.67.6 helicopter aim view (Standard, LT held; Nick 2026-12-09): pull back and raise the camera so
+            // the helicopter sits low on screen and the aim point (the reticle, projected from the real muzzle)
+            // stays clear above it. Raise = screen share x tan(half zoomed FOV) x distance, so it fits every size.
+            // Blends with the LT zoom (zT); RB free-look orbit and first person are untouched.
+            if (HeliAim() && zT > 0f && cam == zCam)
+            {
+                float e = zT * zT * (3f - 2f * zT);
+                float dist = offset.magnitude * Mathf.Lerp(1f, Plugin.Instance.HeliAimDistance, e);
+                Vector3 back = (pos - parPos).normalized;
+                float half = Mathf.Max(5f, zBase * Plugin.Instance.HeliAimZoom * 0.5f) * Mathf.Deg2Rad;
+                float raise = Plugin.Instance.HeliAimHeight * Mathf.Tan(half) * dist * e;
+                Vector3 camUp = frame * relRot * Vector3.up;
+                pos = parPos + back * dist + camUp * raise;
+            }
 
             // Keep the camera out of terrain and buildings.
             Vector3 from = (veh.rigidbody != null ? veh.rigidbody.worldCenterOfMass : veh.transform.position) + Vector3.up * 1.0f;
