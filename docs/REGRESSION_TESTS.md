@@ -728,7 +728,7 @@ Death (Hud > DeathCard on):
 - [ ] Sidebar flush to top, left and bottom, square outer corners; buttons rounded; PAUSED with mode and map under it; no THIS MATCH block; no icons.
 - [ ] Groups with gaps: RESUME / CONTROLS / SETTINGS (+ OBJECTIVES in Spec Ops), then RESTART / END MATCH, then QUIT. Map-list labels (e.g. NEXT MAP) still apply.
 - [ ] Footer: A Select, B Resume, View Settings (keyboard: Enter / Esc), version below.
-- [ ] CONTROLS opens Settings on BUTTON LAYOUT; B returns to pause with focus restored.
+- [ ] CONTROLS opens the Controls reference (v0.67.12); B returns to pause with focus restored.
 - [ ] Restart / End match / Quit still ask with the game's confirm dialogs.
 - [ ] Opened from the deploy screen, in Battle, in Spec Ops, in a map list: same layout, right buttons.
 - [ ] Mouse: hover and click every button; D-pad / stick moves through the groups in order.
@@ -793,10 +793,19 @@ Death (Hud > DeathCard on):
 - [ ] Helicopter defaults keep Nick's aim view (in to 0.6x, up 1.25 m); other classes look exactly as before with defaults.
 - [ ] Boats use the Boat group, emplacements and turrets the Ground group.
 
+## v0.67.12 Pause Controls reference (board Ref 2)
+
+- [ ] Pause > CONTROLS opens a panel right of the sidebar (sidebar unchanged, CONTROLS keeps its Accent ring); 16:9, 16:10 and 21:9 fit.
+- [ ] Opens on the current tab: on foot INFANTRY, car / tank / boat / turret GROUND, helicopter HELICOPTER, plane AIRCRAFT; dead or deploying INFANTRY.
+- [ ] LB / RB switch tabs and wrap; clicking a tab switches; hover tints unselected tabs; "Your current context" only on the opened tab.
+- [ ] Controller: pad art (Xbox or PlayStation by device) with a card per button and leader lines; labels match Settings > BUTTON LAYOUT and change with Standard / War Thunder modes.
+- [ ] SQUAD tab: LB, RS, View cards plus the SQUAD WHEEL card (Move / attack ..., Follow me, Recruit, Hold fire, Get in / out, maps).
+- [ ] Keyboard and mouse (touch the mouse): each tab lists the game's actions with the keys bound in the game's options; rebinding a key in the game's options shows the new key; unbound shows "Not bound". Switching back to the pad redraws the diagram.
+- [ ] B / Esc closes; focus back on CONTROLS; Esc doesn't also resume the match. Pause buttons can't be clicked while the panel is open.
+
 ## Gameplay UI refinement (v0.67.x), planned checks for later releases
 
 - [ ] Pause: opened on foot, in each vehicle type, in Spec Ops (Objectives item), in Battle, in the map list flow; Resume / Controls / Settings / Restart / End match / Quit and their confirm dialogs; Back returns focus correctly; mouse works.
-- [ ] Controls reference: opens on the current context (on foot, ground, helicopter, plane, squad); LB/RB tabs; glyphs follow the active device; keyboard shows bound keys; B closes and focus returns to Controls.
 - [ ] Vehicle HUD Minimal / Detailed in every vehicle type and seat; no aircraft telemetry on ground vehicles; missile warning always; gear / airbrake / auto-hover appear only on change.
 - [ ] Helicopter aim camera (Standard): aim raises and tilts the camera, release blends back; free look, first person and War Thunder mode unchanged; small and large (Workshop) helicopters frame correctly; reticle marks the real impact point.
 - [ ] Radio comms: lines during gameplay under the objective panel, intro and ending lines bottom center, no vanilla box at the same time, long and back-to-back lines, missing portrait shows the generic icon, audio and timing unchanged.

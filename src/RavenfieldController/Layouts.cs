@@ -216,7 +216,7 @@ namespace RavenfieldController
             GUI.matrix = old;
         }
 
-        public static void DrawPage(Rect area, int ctxIndex)
+        static void EnsureStyles()
         {
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
             if (lbl == null)
@@ -225,6 +225,11 @@ namespace RavenfieldController
                 head = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
                 sub = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };
             }
+        }
+
+        public static void DrawPage(Rect area, int ctxIndex)
+        {
+            EnsureStyles();
             var ctx = (Ctx)ctxIndex;
             var d = For(ctx);
 
@@ -238,10 +243,18 @@ namespace RavenfieldController
             for (int i = 0; i < CtxNames.Length; i++)
                 Round(new Rect(area.center.x - CtxNames.Length * 9 + i * 18 + 4, selR.yMax + 8, 10, 10), i == ctxIndex ? Theme.Accent : Theme.Thumbnail, 5);
 
-            // Controller art.
+            float top = selR.yMax + 30;
+            DrawDiagram(new Rect(area.x, top, area.width, area.yMax - top), d);
+        }
+
+        // The controller art with a labeled card per button (left-side buttons on the left, right-side on the
+        // right). Shared by Settings > BUTTON LAYOUT and the pause CONTROLS reference (v0.67.4). Returns the art rect.
+        public static Rect DrawDiagram(Rect area, Dictionary<string, string> d, float maxArtW = 400f)
+        {
+            EnsureStyles();
             var art = Glyphs.PadArt();
-            float top = selR.yMax + 30, avail = area.yMax - top - 6;
-            float imgW = Mathf.Min(400f, area.width - 2 * 320f);
+            float top = area.y, avail = area.yMax - top - 6;
+            float imgW = Mathf.Min(maxArtW, area.width - 2 * 320f);
             float imgH = art != null ? imgW * art.height / art.width : imgW * 0.68f;
             var imgR = new Rect(area.center.x - imgW / 2, top + (avail - imgH) / 2, imgW, imgH);
             if (art != null) GUI.DrawTexture(imgR, art, ScaleMode.StretchToFill, true, 0, Theme.White(0.9f), 0, 0);
@@ -251,6 +264,7 @@ namespace RavenfieldController
 
             Column(LeftKeys, d, anchors, true, area.x, imgR.x - 26, top, area.yMax - 6);
             Column(RightKeys, d, anchors, false, imgR.xMax + 26, area.xMax, top, area.yMax - 6);
+            return imgR;
         }
 
         static void Column(string[] keys, Dictionary<string, string> d, Dictionary<string, Vector2> anchors, bool left, float x0, float x1, float top, float bottom)

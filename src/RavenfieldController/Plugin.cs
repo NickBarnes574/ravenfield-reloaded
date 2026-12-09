@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.67.11";
+        public const string Version = "0.67.12";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -656,6 +656,7 @@ namespace RavenfieldController
                 ModernFlight.DrawReticle();
             }
             if (MenuNav.MenuMode) SettingsTab.DrawPreview();
+            if (MenuNav.MenuMode) ControlsScreen.DrawGui();
             menuNav.Draw();
             Tactical.DrawGui();
             Toast.Draw();
