@@ -15,7 +15,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.68.8";
+        public const string Version = "0.68.9";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -56,6 +56,7 @@ namespace RavenfieldController
         public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
+        ConfigEntry<bool> padUnfocused;
         ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
         ConfigEntry<PressMode> mapMode, leanMode;
         ConfigEntry<float> wheelHoldTime;
@@ -129,6 +130,7 @@ namespace RavenfieldController
             turnBoostDelay = Config.Bind("Look", "TurnBoostDelay", 0.15f, new ConfigDescription("Seconds at full sideways stick before the boost starts.", new AcceptableValueRange<float>(0f, 1f)));
             turnBoostRamp = Config.Bind("Look", "TurnBoostRampTime", 0.4f, new ConfigDescription("Seconds for the boost to reach full strength.", new AcceptableValueRange<float>(0.05f, 2f)));
             invertLookY = Config.Bind("Look", "InvertY", false, "Invert vertical look.");
+            padUnfocused = Config.Bind("Sticks", "IgnoreWhenUnfocused", true, "Ignore the controller while the game window is not focused (two copies on one PC for co-op testing; alt-tab).");
             deadzone = Config.Bind("Sticks", "Deadzone", 0.10f, new ConfigDescription("Inner deadzone for both sticks.", new AcceptableValueRange<float>(0f, 0.5f)));
             outerDeadzone = Config.Bind("Sticks", "OuterDeadzone", 0.95f, new ConfigDescription("Stick deflection that counts as fully pushed.", new AcceptableValueRange<float>(0.6f, 1f)));
             invertFlightPitch = Config.Bind("Vehicles", "InvertFlightPitch", false, "Invert pitch for helicopters and planes.");
@@ -263,6 +265,7 @@ namespace RavenfieldController
         {
             Pad.StickDeadzone = deadzone.Value;
             Pad.StickOuter = outerDeadzone.Value;
+            Pad.IgnoreUnfocused = padUnfocused.Value;
             Pad.Poll();
             Profiles.Tick(Pad);
             Array.Copy(Held, WasHeld, Held.Length);
