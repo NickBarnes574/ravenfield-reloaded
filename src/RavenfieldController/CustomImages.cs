@@ -32,6 +32,22 @@ namespace RavenfieldController
             return e != null ? e.Tex : null;
         }
 
+        // Built-in card art (Nick 10 Dec: his laptop art became the default, embedded as art.<name>.jpg).
+        // A file in Images/ still wins; null for slots without built-in art.
+        static readonly Dictionary<ArtSlot, Sprite> builtIn = new Dictionary<ArtSlot, Sprite>();
+        public static Sprite BuiltInSprite(ArtSlot s)
+        {
+            Sprite sp;
+            if (builtIn.TryGetValue(s, out sp) && sp != null) return sp;
+            string res = s == ArtSlot.InstantAction ? "art.instant-action.jpg" : s == ArtSlot.Campaign ? "art.campaign.jpg" : null;
+            if (res == null) return null;
+            var t = Glyphs.Resource(res);
+            if (t == null) return null;
+            sp = UnityEngine.Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f));
+            builtIn[s] = sp;
+            return sp;
+        }
+
         public static Sprite Sprite(ArtSlot s)
         {
             var e = Get(s);
