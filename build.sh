@@ -24,11 +24,11 @@ ROOT="$(cd "$(dirname "$0")" && pwd)"
 for f in $(cd "$ROOT/assets" && find glyphs pads icons splash slots portraits -name "*.png" -o -name "*.jpg"); do
     RES="$RES -resource:$ROOT/assets/$f,$(echo "$f" | tr '/' '.')"
 done
-mcs -langversion:latest -nostdlib -target:library -nowarn:414 $DEFINES -out:"$OUT/RavenfieldController.dll" \
+mcs -langversion:latest -nostdlib -target:library -nowarn:414 $DEFINES -out:"$OUT/RavenfieldReloaded.dll" \
     $REFS -r:"$B/BepInEx.dll" -r:"$B/0Harmony.dll" $RES src/RavenfieldController/*.cs
-mcs -langversion:latest -nostdlib -target:library -out:"$OUT/RavenfieldController.Patcher.dll" \
+mcs -langversion:latest -nostdlib -target:library -out:"$OUT/RavenfieldReloaded.Patcher.dll" \
     -r:"$M/mscorlib.dll" -r:"$M/netstandard.dll" -r:"$M/System.dll" -r:"$M/System.Core.dll" \
     -r:"$B/BepInEx.dll" -r:"$B/Mono.Cecil.dll" src/Patcher/*.cs
 echo "Built into $OUT"
-echo "Install: copy RavenfieldController.dll to BepInEx/plugins/RavenfieldController/"
-echo "         copy RavenfieldController.Patcher.dll to BepInEx/patchers/RavenfieldController/"
+echo "Install: copy RavenfieldReloaded.dll to BepInEx/plugins/RavenfieldReloaded/"
+echo "         copy RavenfieldReloaded.Patcher.dll to BepInEx/patchers/RavenfieldReloaded/"

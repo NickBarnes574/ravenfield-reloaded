@@ -1,5 +1,8 @@
-Ravenfield Controller - Linux install (native Linux build, Steam)
+Ravenfield: Reloaded - Linux install (native Linux build, Steam)
 =================================================================
+Upgrading from "Ravenfield Controller"? Delete BepInEx/plugins/RavenfieldController and
+BepInEx/patchers/RavenfieldController first. Your settings and profiles are kept.
+
 1. In Steam, right-click Ravenfield > Manage > Browse local files.
 2. Extract everything in this zip into that folder (next to ravenfield.x86_64).
 3. Properties > General > Launch Options:

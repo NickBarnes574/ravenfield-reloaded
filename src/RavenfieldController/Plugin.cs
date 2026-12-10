@@ -1,4 +1,5 @@
-// Ravenfield Controller: native gamepad gameplay for Ravenfield via SDL2 + Harmony.
+// Ravenfield: Reloaded (formerly Ravenfield Controller): controller-first overhaul for Ravenfield via SDL2 + Harmony.
+// The plugin GUID stays "nick.ravenfield.controller" so existing configs, profiles and the co-op version check keep working.
 // Gamepad values are added on top of the game's own keyboard/mouse input inside SteelInput,
 // so everything that reads SteelInput (on foot, vehicles, turrets, aircraft) sees the controller.
 using System;
@@ -11,11 +12,11 @@ using KB = SteelInput.KeyBinds;
 
 namespace RavenfieldController
 {
-    [BepInPlugin(Guid, "Ravenfield Controller", Version)]
+    [BepInPlugin(Guid, "Ravenfield: Reloaded", Version)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.68.9";
+        public const string Version = "0.68.10";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -222,7 +223,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
             MapLists.Patch(harmony);
-            Logger.LogInfo("Ravenfield Controller " + Version + " loaded");
+            Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
         void Update()
@@ -664,7 +665,7 @@ namespace RavenfieldController
             Tactical.DrawGui();
             Toast.Draw();
             if (!showOverlay.Value) return;
-            string text = $"Ravenfield Controller {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +
+            string text = $"Ravenfield: Reloaded {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +
                 (Pad.Connected
                     ? $"{Pad.Name} [{Pad.TypeName}]\nLS {Pad.LeftStick}  RS {Pad.RightStick}  LT {Pad.LeftTrigger:0.00}  RT {Pad.RightTrigger:0.00}\nSprint latched: {sprintLatched}"
                     : "No controller connected");
