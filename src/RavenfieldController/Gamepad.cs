@@ -79,7 +79,11 @@ namespace RavenfieldController
             RightStick = Stick(Axis(2), Axis(3));
             LeftTrigger = Mathf.Clamp01(Axis(4));
             RightTrigger = Mathf.Clamp01(Axis(5));
+            // SDL reads the pad whatever window has focus: with two game copies open both acted on it.
+            if (IgnoreUnfocused && !Application.isFocused) Clear();
         }
+
+        public bool IgnoreUnfocused = true;
 
         void TryOpen()
         {
