@@ -83,6 +83,11 @@ static class StartupTests
         Eq(StartupStage.Done, StartupModel.Next(rl), "reload: done without Home");
         rl.ProblemsPending = true;
         Eq(StartupStage.Problems, StartupModel.Next(rl), "reload: problems still wait");
+        var lv = new StartupFacts { MenuUp = false, Reload = true, ContentDone = true, SinceContentDone = 0.05f };
+        Eq(StartupStage.Done, StartupModel.Next(lv), "reload: a match started before settle -> done, not stuck");
+        lv.ContentDone = false;
+        Eq(StartupStage.Idle, StartupModel.Next(lv), "reload: menu gone mid-load still waits");
+        Eq(StartupStage.Idle, StartupModel.Next(new StartupFacts { MenuUp = false, ContentDone = true }), "launch: no menu yet");
         Eq("RELOADING CUSTOM CONTENT", StartupModel.Caption(StartupStage.Loading, true), "reload caption");
         Eq("LOADING CUSTOM CONTENT", StartupModel.Caption(StartupStage.Loading), "launch caption");
         Console.WriteLine("Startup: " + (run - failed) + "/" + run + " passed");

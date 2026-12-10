@@ -38,7 +38,9 @@ namespace RavenfieldController
         public static StartupStage Next(StartupFacts f)
         {
             if (!f.Enabled) return StartupStage.GiveUp;
-            if (!f.MenuUp) return StartupStage.Idle;
+            // v0.68.8 (co-op Gate B): a match can start right after a content reload (RavenM guest joining a running
+            // match); the menu is gone before the settle time, so finish the overlay instead of covering the match.
+            if (!f.MenuUp) return f.Reload && f.ContentDone ? StartupStage.Done : StartupStage.Idle;
             if (!f.ContentDone) return f.SinceProgress > StallSeconds ? StartupStage.GiveUp : StartupStage.Loading;
             if (f.ProblemsPending && !f.ProblemsAcked) return StartupStage.Problems;
             if (f.Reload) return f.SinceContentDone >= ReloadSettle ? StartupStage.Done : StartupStage.Preparing;
