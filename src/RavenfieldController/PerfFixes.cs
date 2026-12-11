@@ -23,9 +23,8 @@ namespace RavenfieldController
         static ConfigEntry<int> capCfg;
         static readonly LoadBoostModel boost = new LoadBoostModel();
         static readonly List<string> expired = new List<string>();
-        static ThreadPriority savedPriority;
         static int gameFps = int.MinValue;   // the cap the game wants (it sets it again on every scene)
-        static bool appliedPriority, appliedUncap;   // appliedUncap = our loading frame cap is in force
+        static bool appliedUncap;   // appliedUncap = our loading frame cap is in force
         static int loadCap;
 
         public static bool LightMenus => lightCfg != null && lightCfg.Value;
@@ -61,7 +60,6 @@ namespace RavenfieldController
 
         static void Apply(string reason)
         {
-            appliedPriority = false;
             loadCap = capCfg.Value == 0 ? 0 : capCfg.Value < 0 ? -1 : Mathf.Clamp(capCfg.Value, 15, 240);
             appliedUncap = loadCap != 0;
             if (!appliedUncap) return;
@@ -73,11 +71,10 @@ namespace RavenfieldController
 
         static void Restore(string why)
         {
-            if (!appliedPriority && !appliedUncap) return;
-            if (appliedPriority) Application.backgroundLoadingPriority = savedPriority;
+            if (!appliedUncap) return;
             if (appliedUncap && gameFps != int.MinValue && Application.targetFrameRate == loadCap) Application.targetFrameRate = gameFps;
             string what = "loading boost off (" + why + "): priority " + Application.backgroundLoadingPriority + ", fps cap " + Application.targetFrameRate;
-            appliedPriority = appliedUncap = false;
+            appliedUncap = false;
             Plugin.Log.LogInfo("[Perf] " + what);
             PerfTrace.Mark(what);
         }
