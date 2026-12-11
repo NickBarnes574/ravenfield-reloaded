@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 16:51 UTC",
+  "published": "2026-12-11 16:57 UTC",
   "reloaded": {
-    "version": "0.74.7",
-    "commit": "7bc743c"
+    "version": "0.74.8",
+    "commit": "f2c11d6"
   },
   "coop": {
     "commit": "8ebd025"
   },
-  "notes": "Pause > CAMERA clears the pause darkening; includes perf 0.73.11",
+  "notes": "Sky follows the third-person camera (no more swimming skybox)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2725673,
-      "sha256": "36260d7fe7e3bf9d84bd23e18109d8c48328b0fedf5145051d7daf7366886078"
+      "size": 2726097,
+      "sha256": "878ac6e0519955bc10be080369c7c6f3d47605ef4858bc5d4e5adb39e52d89ea"
     }
   ]
 }
