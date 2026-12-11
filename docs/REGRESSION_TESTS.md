@@ -1021,3 +1021,10 @@ Death (Hud > DeathCard on):
 - [ ] Hard acceleration / plane pull: camera eases back a little, no lean or tilt.
 - [ ] Hold LT: jolts ease to ~20%. Off = the old smooth camera.
 - [ ] F8 "Motion:" line reads "third person, <type>, <level>".
+
+## v0.76.4.2 Screen views for tanks, APCs and turrets (Nick 11 Dec)
+
+- [ ] Tank / APC seat camera (driver or gunner), first person: the picture bobs as a whole (up on landings, small shake on rough ground), never leans, tilts or sways. F8 "Motion:" ends with ", screen".
+- [ ] APC passenger using their own eyes (no seat camera): normal head motion (lean, pitch).
+- [ ] Jeep / boat / aircraft first person: unchanged from 0.76.3.1.
+- [ ] Sky moves with the picture (no seam between sky and ground while bobbing).

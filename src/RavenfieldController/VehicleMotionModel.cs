@@ -136,6 +136,18 @@ namespace RavenfieldController
             return o;
         }
 
+        // Screen views (Nick 11 Dec): tanks, APCs and turrets show a camera feed on a screen, so the operator's head
+        // bobs in front of a still picture. No lean, tilt or perspective change: the whole picture shifts on screen.
+        // The body pose maps to a shift (fraction of the screen; + = picture moves right / up): the head drops on a
+        // landing, so the picture jumps up; braking throws the head forward and down, so the picture rises.
+        public const float MaxScreenShift = 0.03f;
+        public static bool IsScreenView(VehCategory c, bool vehicleCamera) => vehicleCamera && (c == VehCategory.Armored || c == VehCategory.Emplacement);
+        public static void ScreenShift(MotionPose p, out float sx, out float sy)
+        {
+            sy = Clamp(-p.Y * 0.25f + p.Pitch * 0.004f, -MaxScreenShift, MaxScreenShift);
+            sx = Clamp(-p.X * 0.25f - p.Yaw * 0.004f, -MaxScreenShift, MaxScreenShift);
+        }
+
         // Third person (Nick 11 Dec): lighter. No lean, pitch or sway (the chase camera already trails the vehicle);
         // only jolts: the camera dips on landings and impacts, floats a little in the air, is pushed back under
         // acceleration / G, and shakes on rough ground. Larger in metres than first person, because the camera is

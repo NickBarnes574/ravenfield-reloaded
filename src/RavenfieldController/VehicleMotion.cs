@@ -69,6 +69,14 @@ namespace RavenfieldController
                 Last = p;
                 State = CameraModel.TypeName(type) + ", " + cp.Motion + (aimT > 0.01f ? ", LT " + (aimT * 100f).ToString("0") + "%" : "");
 
+                if (VehicleMotionModel.IsScreenView(type, cam == seat.camera))
+                {
+                    VehicleMotionModel.ScreenShift(p, out shiftX, out shiftY);
+                    State += ", screen";
+                    Shift(cam);
+                    return;
+                }
+
                 Transform vt = seat.vehicle.transform, ct = cam.transform;
                 savedLocalPos = ct.localPosition; savedLocalRot = ct.localRotation;
                 Vector3 off = vt.TransformDirection(new Vector3(p.X, p.Y, p.Z));
@@ -104,10 +112,31 @@ namespace RavenfieldController
             appliedCam = cam; applied = true;
         }
 
+        // Screen views: an off-centre projection shifts the whole picture without changing perspective. The sky
+        // camera (SkySync) gets the same shift. Both go back to Unity's own projection at the end of the frame.
+        static float shiftX, shiftY; static int shiftFrame = -1;
+        static readonly System.Collections.Generic.List<Camera> shifted = new System.Collections.Generic.List<Camera>();
+        static void Shift(Camera cam)
+        {
+            shiftFrame = Time.frameCount;
+            cam.ResetProjectionMatrix();
+            var m = cam.projectionMatrix;
+            m.m02 += 2f * shiftX; m.m12 += 2f * shiftY;
+            cam.projectionMatrix = m;
+            if (!shifted.Contains(cam)) shifted.Add(cam);
+        }
+        // SkySync: after PreCull(main), the background camera follows a screen shift too.
+        public static void ShiftAlso(Camera cam) { if (shiftFrame == Time.frameCount && cam != null) Shift(cam); }
+
         // End of frame: put the camera back where the game left it, unless something else already moved it
         // (CameraBlend restores its own pose after drawing; then there's nothing of ours left on it).
         public static void Restore()
         {
+            if (shifted.Count > 0)
+            {
+                foreach (var c in shifted) if (c != null) c.ResetProjectionMatrix();
+                shifted.Clear();
+            }
             if (!applied) return;
             applied = false;
             if (appliedCam == null) return;

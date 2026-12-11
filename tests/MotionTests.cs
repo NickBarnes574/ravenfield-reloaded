@@ -112,6 +112,18 @@ static class MotionTests
         cp.FirstAimZoom = 1f; cp.FirstFovDelta = 10f;
         Ok(!CameraModel.FirstIsNative(cp), "fov offset not native");
 
+        // Screen views (tank / APC / turret cameras): a flat picture shift, the operator's own head (no seat camera) moves.
+        Ok(VehicleMotionModel.IsScreenView(VehCategory.Armored, true), "tank seat camera is a screen");
+        Ok(VehicleMotionModel.IsScreenView(VehCategory.Emplacement, true), "turret camera is a screen");
+        Ok(!VehicleMotionModel.IsScreenView(VehCategory.Armored, false), "own head inside an APC is not a screen");
+        Ok(!VehicleMotionModel.IsScreenView(VehCategory.Light, true), "jeep camera is a head");
+        float shx, shy;
+        VehicleMotionModel.ScreenShift(new MotionPose { Y = -0.1f }, out shx, out shy);
+        Ok(shy > 0.01f && Math.Abs(shx) < 0.0001f, "head drops -> picture jumps up (" + shy + ")");
+        VehicleMotionModel.ScreenShift(new MotionPose { Y = -5f, X = 5f }, out shx, out shy);
+        Near(VehicleMotionModel.MaxScreenShift, shy, 0.0001f, "screen shift capped");
+        Near(-VehicleMotionModel.MaxScreenShift, shx, 0.0001f, "screen shift capped sideways");
+
         // Third person: lighter, jolts only.
         Ok(CameraModel.Defaults(VehCategory.Armored).ThirdMotion == CamMotion.Low, "third person default Low");
         Ok(CameraModel.Defaults(VehCategory.Emplacement).ThirdMotion == CamMotion.Off, "emplacement third person Off");

@@ -273,6 +273,7 @@ namespace RavenfieldController
                 VehicleMotion.PreCull(main);
                 cam.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
                 cam.fieldOfView = main.fieldOfView;
+                VehicleMotion.ShiftAlso(cam);   // after the FOV: a set projection matrix ignores later FOV changes
             }
             catch { }
         }
