@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 23:35 UTC",
+  "published": "2026-12-11 23:43 UTC",
   "reloaded": {
-    "version": "0.77.4.4",
-    "commit": "08a1aa3"
+    "version": "0.77.4.5",
+    "commit": "f249a18"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-03a 0.77.4.4: gallery review fixes",
+  "notes": "0.77.4.5: no mid-word button wrap, scroll cue outside panel edge",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2858188,
-      "sha256": "ba77095190142a024c37ab9e1274480a2c3bdd9bdc5094d61dabf089d7fe1405"
+      "size": 2858280,
+      "sha256": "ebbe25228c96d24ddf9f63cc430c35939c981aaf5a97046aeb31af414783f124"
     }
   ]
 }
