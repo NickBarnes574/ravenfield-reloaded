@@ -932,3 +932,15 @@ Death (Hud > DeathCard on):
 - [ ] Vehicles: Reloaded icons (car, tank, helicopter, plane, boat, other) pointing where the vehicle faces. You aboard = white; teammate aboard = team color + white outline + their name (their arrow hides while seated); AI or empty = team color, dark edge; neutral = gray. Same vehicles as the game showed before (no extra enemy intel).
 - [ ] Icons stay square and readable on the small corner map and the full tactical map at any zoom; HUD > Map markers: both settings off bring back the game's blips.
 - [ ] Tactical map in co-op: CO-OP PLAYERS above YOUR SQUAD: you first, then teammates; name, YOU/TEAMMATE · On foot / In <vehicle> / Dead, health number + bar (red under 30%). Solo: no section, squad list as before.
+
+### v0.74.0 Vehicle camera CAM-0 diagnostics + CAM-1 fixes (plan QnWTepv4BRjHZJ32G664af)
+- [ ] First match after launch: BepInEx/vehicle-camera-report.txt lists every loaded vehicle (key, body size, confidence, native chase cameras); log "[Cam] report: N vehicles".
+- [ ] Every vehicle or seat entered logs one "[Cam] enter ..." line (key, body, confidence, source, native 3rd-person cameras).
+- [ ] F8 while seated: Camera page (key, class, body, confidence, native 3rd, prefs, wanted/used distance, own body / blocked / clear); gizmos: body box (Accent), body centre, camera line (green clear, yellow blocked).
+- [ ] Large helicopter (Standard, third person): the camera is never inside the tail or fuselage; LT aim view still moves in and up like before.
+- [ ] War Thunder ground: the same tank frames the same however it faced when you got in; very large vehicles (over ~24 m) are no longer framed like a 9 m tank.
+- [ ] Near walls, trees, under bridges, in hangars: camera pulls in at once, eases back out over about half a second (no pop), never shows through thin walls or edges. War Thunder flight now has this too.
+- [ ] Gunner optics, TOW and sight cameras keep their native zoom even with a class first-person FOV set; the seat's own view still uses the class FOV.
+- [ ] LT aim view blends at the same speed in Standard, War Thunder ground and War Thunder flight (helicopters ~0.45 s, others 0.2 s); right mouse also zooms in War Thunder modes.
+- [ ] No camera jitter at high frame rates in War Thunder ground (pivot follows the interpolated vehicle).
+- [ ] After a map change or restart, chase cameras behave as on first entry.

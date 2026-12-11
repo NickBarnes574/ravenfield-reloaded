@@ -1,6 +1,8 @@
 // Per-vehicle-class camera settings (v0.67.11, Nick 2026-12-09): helicopters, planes, ground vehicles and boats
 // each get a first-person FOV, a third-person FOV and an aim (LT) FOV, plus third-person and aim camera distance
 // and height. Unity-free so tests/run.sh checks it; CameraSettings binds the config and the cameras read it.
+using System;
+
 namespace RavenfieldController
 {
     internal enum CamClass { Helicopter, Plane, Ground, Boat }
@@ -54,6 +56,24 @@ namespace RavenfieldController
 
         // Old settings (before v0.67.11) carried over once.
         public static float OldFov(bool on, float fov) => on ? fov : 0f;
+
+        // LT aim view blend, one for every camera mode (CAM-1): helicopters ease in over ~0.45 s (Nick 2026-12-09),
+        // everything else over 0.2 s.
+        public const float AimRate = 5f, HeliAimRate = 2.2f;
+        public static float AimStep(float t, bool held, bool heli, float dt)
+        {
+            float rate = (heli ? HeliAimRate : AimRate) * Math.Max(0f, dt), want = held ? 1f : 0f;
+            return Math.Abs(want - t) <= rate ? want : t + Math.Sign(want - t) * rate;
+        }
+
+        // Camera clearance (CAM-1): pull in at once when something blocks the view, ease back out (time constant
+        // ClearOutTime) when it clears, so the camera never pops outward. dt-based, so frame rate doesn't matter.
+        public const float ClearOutTime = 0.25f;
+        public static float EaseClear(float allowed, float want, float dt)
+        {
+            if (want <= allowed || dt <= 0f) return want <= allowed ? want : allowed;
+            return allowed + (want - allowed) * (1f - (float)Math.Exp(-dt / ClearOutTime));
+        }
 
         public static float SmoothStep(float t) { t = Clamp01(t); return t * t * (3f - 2f * t); }
         static float Lerp(float a, float b, float t) => a + (b - a) * t;
