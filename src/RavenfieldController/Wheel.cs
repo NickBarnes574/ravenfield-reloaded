@@ -112,7 +112,9 @@ namespace RavenfieldController
             for (int i = 0; i < items.Count; i++)
             {
                 var m = GUI.matrix;
-                GUIUtility.RotateAroundPivot(i * step, c);
+                // Not GUIUtility.RotateAroundPivot: it puts the pivot in screen pixels but rotates after our
+                // height/1080 scale, so above 1080p the segments flew apart (desktop at 1440p, COOP-00 11 Dec).
+                GUI.matrix = m * Matrix4x4.TRS(c, Quaternion.Euler(0f, 0f, i * step), Vector3.one) * Matrix4x4.TRS(-c, Quaternion.identity, Vector3.one);
                 GUI.color = Theme.Alpha(items[i].Enabled ? Theme.Surface : Theme.InteractiveDisabled, SegmentAlpha);
                 GUI.DrawTexture(ring, fill);
                 if (i == Selected) { GUI.color = Theme.Accent; GUI.DrawTexture(ring, edge); }

@@ -119,8 +119,12 @@ namespace RavenfieldController
         // ---------- per frame ----------
         public static void Tick()
         {
+            // GOTCHA: after a scene change VictoryUi.instance still points at the destroyed object and Unity's ==
+            // calls it null, so `v != seenVictory` stayed false in the menu and the report never closed when something
+            // else returned to the menu (co-op guest whose host pressed Play again, COOP-00 G3). Compare references.
             var v = VictoryUi.instance;
-            if (v != seenVictory)
+            if (v == null) v = null;
+            if (!ReferenceEquals(v, seenVictory))
             {
                 // New level (or back in the menu): forget the last match.
                 seenVictory = v; handling = false; ownsList = false; List = null; endedAt = -1f; startAt = -1f; freed = false;

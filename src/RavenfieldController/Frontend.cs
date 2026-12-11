@@ -379,7 +379,7 @@ namespace RavenfieldController
             go.AddComponent<LayoutElement>().flexibleWidth = share;
             var b = Kit.MakeCard(go, Theme.Interactive);
             b.onClick.AddListener(() => click());
-            var own = CustomImages.Sprite(art);
+            var own = CustomImages.Sprite(art) ?? CustomImages.BuiltInSprite(art);
             if (own != null)
             {
                 var pic = Kit.Picture(go.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
