@@ -1,0 +1,121 @@
+// P16 (M04 loading performance): load the main menu scene behind the startup splash.
+// The game's intro scene (GotoMenu) waits for its timer or a key, then calls SceneManager.LoadScene(next), a
+// synchronous load: the picture froze for ~5 s on the laptop (perf logs R1-d4: one 4.5 s frame right after the
+// splash). Instead, the menu scene starts loading with LoadSceneAsync as soon as the intro starts, held at
+// allowSceneActivation = false, and GotoNextScene only lets it activate. Frames keep running, so the splash
+// stays live and most of the load happens while it is on screen anyway.
+// [Settings] PreloadMenuScene (default on) turns it off: the game's own GotoNextScene then runs unchanged.
+// Only the game's own scene load call is replaced; nothing runs on another thread.
+using System;
+using BepInEx.Configuration;
+using HarmonyLib;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace RavenfieldController
+{
+    internal static class MenuPreload
+    {
+        static ConfigEntry<bool> cfg;
+        static AsyncOperation op;
+        static bool activated, readyLogged, doneLogged;
+        static float startedAt, activatedAt;
+
+        public static bool On => cfg != null && cfg.Value;
+
+        public static void Bind(ConfigFile c)
+        {
+            cfg = c.Bind("Settings", "PreloadMenuScene", true,
+                "Performance (P16): load the main menu in the background while the startup splash shows, instead of freezing on the splash for several seconds when it ends.");
+        }
+
+        static int NextIndex() => SceneManager.GetActiveScene().buildIndex + 1;
+
+        static void Mark(string what)
+        {
+            Plugin.Log.LogInfo("[Perf] " + what);
+            PerfTrace.Mark(what);
+        }
+
+        // Intro scene started: begin loading the menu, held before activation.
+        public static void IntroStarted()
+        {
+            if (!On || op != null) return;
+            try
+            {
+                op = SceneManager.LoadSceneAsync(NextIndex());
+                if (op == null) { Mark("menu preload: LoadSceneAsync returned null, game load used"); return; }
+                op.allowSceneActivation = false;
+                startedAt = Time.realtimeSinceStartup;
+                Mark("menu preload started (scene " + NextIndex() + ", priority " + Application.backgroundLoadingPriority + ")");
+            }
+            catch (Exception e) { op = null; Plugin.Log.LogWarning("[Perf] menu preload: " + e.Message); }
+        }
+
+        // Replaces GotoMenu.GotoNextScene. Returns false when the game's synchronous load should not run.
+        public static bool GoNext(GotoMenu intro)
+        {
+            if (!On) return true;
+            if (activated) return false;   // the intro stays alive a few frames while the menu activates; its LateUpdate calls again
+            try
+            {
+                if (op == null)
+                {
+                    // -nointro (GotoNextScene from Start) or the preload could not start: load async right away.
+                    op = SceneManager.LoadSceneAsync(NextIndex());
+                    if (op == null) return true;
+                    startedAt = Time.realtimeSinceStartup;
+                }
+                op.allowSceneActivation = true;
+                activated = true; activatedAt = Time.realtimeSinceStartup;
+                // What the game's GotoNextScene does besides the load.
+                if (intro != null && intro.loadingIndicator != null) intro.loadingIndicator.SetActive(true);
+                PlayerPrefs.SetInt("SeenIntro", 1);
+                PlayerPrefs.Save();
+                Mark("menu preload: activate (progress " + op.progress.ToString("0.00") + " after " + (activatedAt - startedAt).ToString("0.0") + " s)");
+                return false;
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogWarning("[Perf] menu preload, falling back to the game's load: " + e.Message);
+                return !activated;
+            }
+        }
+
+        static float findAt;
+
+        public static void Tick()
+        {
+            // The intro may have started before our patches were in (plugin load order): start from here then.
+            if (op == null && !activated && On && Time.realtimeSinceStartup < 60f && Time.realtimeSinceStartup >= findAt)
+            {
+                findAt = Time.realtimeSinceStartup + 0.1f;
+                if (UnityEngine.Object.FindObjectOfType<GotoMenu>() != null) IntroStarted();
+            }
+            if (op == null || doneLogged) return;
+            try
+            {
+                if (!readyLogged && op.progress >= 0.9f)
+                {
+                    readyLogged = true;
+                    Mark("menu preload: ready to activate after " + (Time.realtimeSinceStartup - startedAt).ToString("0.0") + " s");
+                }
+                if (op.isDone)
+                {
+                    doneLogged = true;
+                    Mark("menu preload: menu scene active, " + (Time.realtimeSinceStartup - activatedAt).ToString("0.00") + " s after activate");
+                }
+            }
+            catch { doneLogged = true; }
+        }
+    }
+
+    internal static class MenuPreloadPatches
+    {
+        [HarmonyPostfix, HarmonyPatch(typeof(GotoMenu), "Start")]
+        static void Start() => MenuPreload.IntroStarted();
+
+        [HarmonyPrefix, HarmonyPatch(typeof(GotoMenu), "GotoNextScene")]
+        static bool GotoNextScene(GotoMenu __instance) => MenuPreload.GoNext(__instance);
+    }
+}
