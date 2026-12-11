@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 19:55 UTC",
+  "published": "2026-12-11 20:04 UTC",
   "reloaded": {
-    "version": "0.76.2",
-    "commit": "f24c785"
+    "version": "0.76.3",
+    "commit": "b5ae593"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-02 controller profiles v2 + migration (backup first)",
+  "notes": "UX-02 Controls + Camera pilot",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2749346,
-      "sha256": "fa23cc68b2e96ff380050a3182d264b09f70ed7af52b419ce238cd71b48083d7"
+      "size": 2758573,
+      "sha256": "ec9bd35333390de400aaea80c7cc4123403751d4b4763ee72fc3d4fbe51d0618"
     }
   ]
 }
