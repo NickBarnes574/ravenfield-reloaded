@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 14:34 UTC",
+  "published": "2026-12-11 14:46 UTC",
   "reloaded": {
-    "version": "0.73.4",
-    "commit": "15dea48"
+    "version": "0.71.2",
+    "commit": "02e1875"
   },
   "coop": {
-    "commit": "3fb75d9"
+    "commit": "1685021"
   },
-  "notes": "PERF-1 LoadingFrameCap (replaces uncap), PERF-2 deploy picker fix; switches off by default; includes cameras 0.74.2",
+  "notes": "Co-op 04c: squads per player in Spec Ops + per-player callsigns (RavenM API v11); includes perf 0.73.4",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1879552,
-      "sha256": "293bc1dd6a052de7469659af4439f9c6d3fbb5095c7ac1edf856ce265fa7ce3d"
+      "size": 1887232,
+      "sha256": "d357e90dc45f8491fbe922964505bcb16305a34116c9062bd085f0f733b7b3b0"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2704317,
-      "sha256": "db083a80cb889c9b3dfdd3c4bf76ed86a9692eb5301e7f1b5c1b9b95e2038b8b"
+      "size": 2704825,
+      "sha256": "d2d4b857e3cec2ca545c80c507c4e3e37b4a86194e0d894e5264ea8f0558cced"
     }
   ]
 }
