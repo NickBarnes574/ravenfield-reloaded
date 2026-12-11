@@ -99,6 +99,7 @@ namespace RavenfieldController
         // Override their FOV (keeping weapon zoom proportional) and push the chase camera back.
         static Camera lastCam;
         static float baseFov, written = -1f;
+        static int lastScene = -1;
         static readonly System.Collections.Generic.Dictionary<Camera, Vector3> tpOrigins = new System.Collections.Generic.Dictionary<Camera, Vector3>();
 
         static readonly System.Collections.Generic.Dictionary<Camera, float> tpFovOrigins = new System.Collections.Generic.Dictionary<Camera, float>();
@@ -110,6 +111,12 @@ namespace RavenfieldController
             Camera cam = ctrl != null ? ctrl.GetActiveCamera() : null;
             var actor = LocalPlayer.actor;
             bool seated = actor != null && actor.IsSeated() && actor.seat.vehicle != null;
+
+            // Map change: drop every cached camera pose (CAM-1; they only ever grew before).
+            int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (scene != lastScene) { lastScene = scene; tpOrigins.Clear(); tpRotOrigins.Clear(); tpFovOrigins.Clear(); CameraClearance.Reset(); }
+            CamAim.Tick(seated && cam != null && cam == actor.seat.thirdPersonCamera ? cam : null, seated && actor.seat.vehicle is Helicopter);
+            VehicleCamDiag.Tick(seated ? actor.seat.vehicle : null, seated ? actor.seat : null);
 
             // Restore chase cameras we moved when they're no longer in use.
             foreach (var kv in tpOrigins)
@@ -131,7 +138,10 @@ namespace RavenfieldController
             float fov = cp.FirstFov;            // 0 = the game's
             if (fov <= 0f && cp.AimFov <= 0f) { lastCam = null; return; }
 
+            // Gun sights and optic cameras keep their native FOV and zoom (CAM-1): the class FOV is for the seat's own
+            // view only, never a TOW or gunner sight.
             var mw = seat.activeWeapon;
+            if (mw != null && (mw.overrideCamera == cam || (mw.aimCamera == cam && cam != seat.camera))) { lastCam = null; return; }
             if (mw != null && mw.aimCamera == cam)
             {
                 // Mounted weapon zoom: redo the game's Lerp(baseFov, aimFov, aim) with our values.
@@ -140,7 +150,7 @@ namespace RavenfieldController
                 lastCam = cam;
                 return;
             }
-            if (fov <= 0f) return;
+            if (fov <= 0f || cam != seat.camera) return;
             if (cam != lastCam) { lastCam = cam; baseFov = cam.fieldOfView; written = -1f; }
             else if (!Mathf.Approximately(cam.fieldOfView, written)) baseFov = cam.fieldOfView;
             written = fov;
@@ -203,27 +213,21 @@ namespace RavenfieldController
 
         // LT zoom for the Smooth chase camera (the game only zooms its first-person views).
         static Camera zCam;
-        static float zBase = -1f, zWritten = -1f, zT;
+        static float zBase = -1f, zWritten = -1f;
         static void SmoothZoom(Camera cam)
         {
-            if (cam != zCam) { ResetZoom(); zCam = cam; zBase = cam.fieldOfView; zT = 0f; }
+            if (cam != zCam) { ResetZoom(); zCam = cam; zBase = cam.fieldOfView; }
             else if (!Mathf.Approximately(cam.fieldOfView, zWritten)) zBase = cam.fieldOfView; // FOV settings wrote it
-            bool aim = Plugin.AimHeld || (!MenuNav.MenuMode && SteelInput.GetButton(SteelInput.KeyBinds.Aim));
-            zT = Mathf.MoveTowards(zT, aim ? 1f : 0f, Time.deltaTime * (HeliAim() ? 2.2f : 5f));   // helicopter aim view eases in over ~0.45 s (Nick 2026-12-09)
+            float zT = CamAim.T;   // shared aim blend (CAM-1); helicopters still ease in over ~0.45 s
             var zc = CameraSettings.Current;
             zWritten = CameraModel.ThirdAimFov(CameraSettings.Of(zc), zc, zBase, zT);
             cam.fieldOfView = zWritten;
-        }
-        static bool HeliAim()
-        {
-            var a = LocalPlayer.actor;
-            return a != null && a.IsSeated() && a.seat.vehicle is Helicopter;
         }
 
         static void ResetZoom()
         {
             if (zCam != null && zBase > 0f) zCam.fieldOfView = zBase;
-            zCam = null; zBase = -1f; zT = 0f;
+            zCam = null; zBase = -1f;
         }
 
         static void SmoothChase(Camera cam, Seat seat, bool air, bool scripted, Transform par, Vector3 pos0, Quaternion rot0)
@@ -280,28 +284,18 @@ namespace RavenfieldController
             // RB free-look orbit and first person are untouched.
             {
                 var cp = CameraSettings.Of(CameraSettings.ClassOf(veh));
-                float e = cam == zCam ? CameraModel.SmoothStep(zT) : 0f;
+                float e = cam == zCam ? CameraModel.SmoothStep(CamAim.T) : 0f;
                 float dist = offset.magnitude * Mathf.Lerp(1f, cp.AimDistance, e);
                 Vector3 back = (pos - parPos).sqrMagnitude > 1e-4f ? (pos - parPos).normalized : -(frame * Vector3.forward);
                 Vector3 camUp = frame * relRot * Vector3.up;
                 pos = parPos + back * dist + Vector3.up * cp.ThirdHeight + camUp * (cp.AimHeight * e);
             }
 
-            // Keep the camera out of terrain and buildings.
-            Vector3 from = (veh.rigidbody != null ? veh.rigidbody.worldCenterOfMass : veh.transform.position) + Vector3.up * 1.0f;
-            Vector3 dir = pos - from;
-            float len = dir.magnitude;
-            if (len > 0.1f)
-            {
-                float nearest = len;
-                foreach (var h in Physics.RaycastAll(from, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
-                {
-                    if (h.collider.transform.IsChildOf(veh.transform)) continue;
-                    if (h.collider.attachedRigidbody != null && h.collider.attachedRigidbody.GetComponent<Actor>() != null) continue;
-                    if (h.distance < nearest) nearest = h.distance;
-                }
-                if (nearest < len) pos = from + dir / len * Mathf.Max(0.5f, nearest - 0.4f);
-            }
+            // Keep the camera out of the vehicle's own body, terrain and buildings (CAM-1: sphere cast from the body
+            // centre, pull in at once, ease out; was one thin ray from the physics centre of mass).
+            var vf = VehicleFrame.Get(veh);
+            Vector3 from = vf.Valid ? VehicleFrame.Centre(veh, vf) : VehicleFrame.SmoothCom(veh) + Vector3.up * 1.0f;
+            pos = CameraClearance.Resolve(cam, veh, from, pos, "Standard");
             cam.transform.SetPositionAndRotation(pos, frame * relRot);
         }
 

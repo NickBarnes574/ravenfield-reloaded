@@ -15,7 +15,8 @@ namespace RavenfieldController
         static float lookYaw, lookPitch;    // free-look camera direction while RB is held
         static bool wasFreeLook;
         static Camera cam;
-        static float baseFov = -1f, zoom, dist, height;
+        static float baseFov = -1f, dist, height;
+        static Vector3 pivotLocal;
 
         public static bool Active { get; private set; }
         public static float ManualRoll; // left stick x: overrides the autopilot's roll while held
@@ -153,12 +154,23 @@ namespace RavenfieldController
         public static void ApplyCamera(Camera c, Seat seat)
         {
             var veh = seat.vehicle;
-            Vector3 pivot = veh.transform.position;
             if (c != cam)
             {
                 ResetCamera();
                 cam = c; baseFov = c.fieldOfView;
-                Bounds b = new Bounds(pivot, Vector3.one);
+                pivotLocal = Vector3.zero;
+                // Size from the aircraft's own space (CAM-1), pivot at the body centre instead of the origin.
+                var vf = VehicleFrame.Get(veh);
+                if (vf.Valid)
+                {
+                    pivotLocal = new Vector3(vf.Body.Cx, vf.Body.Cy, vf.Body.Cz);
+                    dist = Mathf.Clamp(vf.FootprintRadius * veh.transform.lossyScale.x, 3f, 20f) * 2.2f + 4f;
+                    height = Mathf.Clamp(vf.Body.MaxY - vf.Body.Cy, 1f, 6f) + 1.5f;
+                }
+                else
+                {
+                Vector3 pivot0 = veh.transform.position;
+                Bounds b = new Bounds(pivot0, Vector3.one);
                 bool any = false;
                 foreach (var col in veh.GetComponentsInChildren<Collider>())
                 {
@@ -167,26 +179,28 @@ namespace RavenfieldController
                 }
                 float radius = Mathf.Clamp(new Vector2(b.extents.x, b.extents.z).magnitude, 3f, 20f);
                 dist = radius * 2.2f + 4f;
-                height = Mathf.Clamp(b.max.y - pivot.y, 1f, 6f) + 1.5f;
+                height = Mathf.Clamp(b.max.y - pivot0.y, 1f, 6f) + 1.5f;
+                }
             }
-            float dt = Time.deltaTime;
+            Vector3 pivot = veh.transform.TransformPoint(pivotLocal);
             bool free = Plugin.FreeLookActive;
             Quaternion q = free ? Quaternion.Euler(lookPitch, lookYaw, 0f) : Quaternion.Euler(aimPitch, aimYaw, 0f);
             Vector3 fwd = q * Vector3.forward;
             // Per-class distance, height and FOV (v0.67.11), blended toward the aim values while LT zooms.
             var cls = CameraSettings.ClassOf(veh);
             var cp = CameraSettings.Of(cls);
-            float ze = CameraModel.SmoothStep(zoom);
+            float ze = CameraModel.SmoothStep(CamAim.T);
             Vector3 pos = pivot + Vector3.up * (height + CameraModel.Height(cp, ze)) - fwd * dist * CameraModel.Distance(cp, ze);
-            zoom = Mathf.MoveTowards(zoom, Plugin.AimHeld ? 1f : 0f, dt * 5f);
-            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, cls, baseFov, zoom);
+            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, cls, baseFov, CamAim.T);
+            // Own body, terrain and buildings (CAM-1; this mode had no collision before).
+            pos = CameraClearance.Resolve(c, veh, pivot, pos, "War Thunder flight");
             c.transform.SetPositionAndRotation(pos, q);
         }
 
         static void ResetCamera()
         {
             if (cam != null && baseFov > 0f) cam.fieldOfView = baseFov;
-            cam = null; baseFov = -1f; zoom = 0f;
+            cam = null; baseFov = -1f;
         }
 
         // Aim reticle where the autopilot is steering (in any view).

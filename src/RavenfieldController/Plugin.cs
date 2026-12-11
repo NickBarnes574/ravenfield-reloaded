@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.71.0";
+        public const string Version = "0.71.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -63,7 +63,7 @@ namespace RavenfieldController
         ConfigEntry<float> wheelHoldTime;
         public float WheelHold => wheelHoldTime.Value;
         ConfigEntry<KeyCode> overlayKey;
-        ConfigEntry<bool> componentGallery;
+        ConfigEntry<bool> componentGallery, vehicleCameraReport;
         public bool ComponentGalleryOn => componentGallery != null && componentGallery.Value;
 
         bool sprintLatched, mapLatched;
@@ -141,6 +141,7 @@ namespace RavenfieldController
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
             showOverlay = Config.Bind("Debug", "ShowOverlay", false, "Show controller debug info on screen.");
             overlayKey = Config.Bind("Debug", "OverlayKey", KeyCode.F8, "Key that toggles the debug overlay.");
+            vehicleCameraReport = Config.Bind("Debug", "VehicleCameraReport", true, "Developer: once per launch, at the first match, write BepInEx/vehicle-camera-report.txt with the measured size of every loaded vehicle (CAM-0).");
             componentGallery = Config.Bind("Debug", "ComponentGallery", false, "Developer only: F9 in a menu opens the UI component gallery (every component in every state).");
 
             rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
@@ -199,6 +200,7 @@ namespace RavenfieldController
             Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
             SettingsTab.Bind(Config);
+            PerfTrace.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Diagnostics.Init();
             Pad = new Gamepad(Logger);
@@ -227,11 +229,13 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
             MapLists.Patch(harmony);
+            PerfTrace.Init(harmony);   // PERF-0: dev-only, patches nothing unless [Debug] PerfTrace is on
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
         void Update()
         {
+            PerfTrace.Tick();
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
@@ -647,6 +651,7 @@ namespace RavenfieldController
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
             try { ExtraSlots.Tick(MenuNav.MenuMode); }
             catch (Exception e) { Logger.LogWarning("Extra slots: " + e.Message); }
+            try { VehicleFrame.TickReport(vehicleCameraReport.Value); } catch { }
             try { Extras.UpdateVehicleCamera(); }
             catch (Exception e) { Logger.LogWarning("Vehicle camera error: " + e.Message); }
             try { Objectives.LateTick(); } catch (Exception e) { Logger.LogWarning("Objective marker: " + e.Message); }
@@ -657,7 +662,7 @@ namespace RavenfieldController
 
         void OnGUI()
         {
-            if (Loading.Covering || Blackout.Covering) return;   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
+            if (Loading.Covering || Blackout.Covering) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
             if (!MenuNav.MenuMode)
             {
@@ -679,10 +684,14 @@ namespace RavenfieldController
                     ? $"{Pad.Name} [{Pad.TypeName}]\nLS {Pad.LeftStick}  RS {Pad.RightStick}  LT {Pad.LeftTrigger:0.00}  RT {Pad.RightTrigger:0.00}\nSprint latched: {sprintLatched}"
                     : "No controller connected");
             string veh = TankControls.DebugText();
+            string camText = VehicleCamDiag.Text();   // CAM-0 vehicle camera page
+            if (camText.Length > 0) veh = veh.Length > 0 ? veh + "\n" + camText : camText;
             if (veh.Length > 0) text += "\n" + veh;
             float hgt = 100 + (veh.Length > 0 ? 18 * (veh.Split('\n').Length) : 0);
+            try { VehicleCamDiag.DrawGizmos(); } catch { }
             GUI.Box(new Rect(10, 10, 720, hgt), "");
             GUI.Label(new Rect(20, 15, 700, hgt - 5), text);
+            PerfTrace.DrawOverlay();
         }
 
         void OnDestroy()
