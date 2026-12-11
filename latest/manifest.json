@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 20:40 UTC",
+  "published": "2026-12-11 20:46 UTC",
   "reloaded": {
-    "version": "0.76.4.1",
-    "commit": "06898b3"
+    "version": "0.76.4.2",
+    "commit": "b1fdfee"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "Third-person motion (on 0.76.4)",
+  "notes": "Tank/APC/turret views bob as a screen (on 0.76.4)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2767887,
-      "sha256": "e1e3b6a4a0ee18d728db437f20c05d21b1c45074574988d91ac33a9b90e83edb"
+      "size": 2768349,
+      "sha256": "8e51c444a94c11e9ce48b3098a60533c33e1caf9208d72c05d200d68e4bc03aa"
     }
   ]
 }
