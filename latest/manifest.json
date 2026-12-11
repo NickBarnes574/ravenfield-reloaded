@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 05:57 UTC",
+  "published": "2026-12-11 06:15 UTC",
   "reloaded": {
-    "version": "0.69.10",
-    "commit": "68d9e3c"
+    "version": "0.69.11",
+    "commit": "7b09054"
   },
   "coop": {
-    "commit": "089df61"
+    "commit": "6bbb1ac"
   },
-  "notes": "COOP-03: guest sees host's next match; READY resets once on map/mode/team change",
+  "notes": "COOP-04a loading barrier; host back to lobby after End match",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1875456,
-      "sha256": "aea47a712cae9d6ed9f0277f02f417d1c08ba3070325ee98cdacb38b47d6b3c2"
+      "size": 1875968,
+      "sha256": "c4247d1453fc7f22cbe7facb761eb6fb6c88be6532ffe769da4ea0d55f6625fe"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2661835,
-      "sha256": "254e013f5cde17b16bf0e523957f937edb06d9851b069ecc6a5ca9495a27b587"
+      "size": 2664091,
+      "sha256": "dcf96504357e982dd34f21ba0cc8019e1867e6e4048a3c573e6049ce4eefea33"
     }
   ]
 }
