@@ -41,6 +41,34 @@ static class CameraTests
         Near(0f, CameraModel.OldFov(false, 95f), "old fov off");
         Near(95f, CameraModel.OldFov(true, 95f), "old fov on");
         Near(0.5f, CameraModel.SmoothStep(0.5f), "smoothstep mid");
+        // Adaptive framing (CAM-2): baselines near the authors' own cameras from the 11 Dec report.
+        float raptorR = 8.8f, mbtR = 4.8f, atvR = 1.6f, fighterR = 9.5f;
+        float dh = CameraModel.BaselineDistance(VehCategory.Helicopter, raptorR, 60f);
+        run++; if (dh < 17f || dh > 24f) { failed++; Console.WriteLine("FAIL Camera raptor baseline " + dh + " (native 20.6)"); }
+        float dt = CameraModel.BaselineDistance(VehCategory.Armored, mbtR, 60f);
+        run++; if (dt < 8.5f || dt > 12f) { failed++; Console.WriteLine("FAIL Camera MBT baseline " + dt + " (native 9.4)"); }
+        float dp = CameraModel.BaselineDistance(VehCategory.Plane, fighterR, 60f);
+        run++; if (dp < 13f || dp > 18f) { failed++; Console.WriteLine("FAIL Camera fighter baseline " + dp + " (native 15.1)"); }
+        float da = CameraModel.BaselineDistance(VehCategory.Light, atvR, 60f);
+        run++; if (da < 3.5f || da > 6f) { failed++; Console.WriteLine("FAIL Camera ATV baseline " + da + " (native 5.5)"); }
+        // Size scales the distance; a wider FOV brings the camera closer; tiny bodies keep a gap.
+        Near(2f, CameraModel.BaselineDistance(VehCategory.Helicopter, 2f * raptorR, 60f) / dh, "twice the size, twice the distance");
+        run++; if (!(CameraModel.BaselineDistance(VehCategory.Helicopter, raptorR, 90f) < dh)) { failed++; Console.WriteLine("FAIL Camera wider fov closer"); }
+        run++; if (!(CameraModel.BaselineDistance(VehCategory.Light, 0.3f, 60f) >= 0.3f + CameraModel.MinGap)) { failed++; Console.WriteLine("FAIL Camera min gap"); }
+        Near(0f, CameraModel.BaselineDistance(VehCategory.Light, 0f, 60f), "no radius -> 0");
+        Near(CameraModel.BaselineDistance(VehCategory.Light, 3f, 100f), CameraModel.BaselineDistance(VehCategory.Light, 3f, 170f), "fov clamped");
+        // Fallback rule.
+        run++; if (!CameraModel.UseAdaptive(CameraFraming.Adaptive, true, 0.6f)) { failed++; Console.WriteLine("FAIL Camera adaptive used"); }
+        run++; if (CameraModel.UseAdaptive(CameraFraming.Adaptive, true, 0.4f)) { failed++; Console.WriteLine("FAIL Camera low confidence -> native"); }
+        run++; if (CameraModel.UseAdaptive(CameraFraming.Adaptive, false, 1f)) { failed++; Console.WriteLine("FAIL Camera invalid -> native"); }
+        run++; if (CameraModel.UseAdaptive(CameraFraming.Native, true, 1f)) { failed++; Console.WriteLine("FAIL Camera native setting"); }
+        // Categories.
+        run++; if (CameraModel.Categorize("ArcadeCar", false, true) != VehCategory.Armored) { failed++; Console.WriteLine("FAIL Camera workshop MBT (ArcadeCar + turret) = Armored"); }
+        run++; if (CameraModel.Categorize("ArcadeCar", false, false) != VehCategory.Light) { failed++; Console.WriteLine("FAIL Camera jeep = Light"); }
+        run++; if (CameraModel.Categorize("Vehicle", true, false) != VehCategory.Emplacement) { failed++; Console.WriteLine("FAIL Camera HMG = Emplacement"); }
+        run++; if (CameraModel.Categorize("Helicopter", false, true) != VehCategory.Helicopter) { failed++; Console.WriteLine("FAIL Camera gunship = Helicopter"); }
+        run++; if (CameraModel.Categorize("Tank", false, false) != VehCategory.Armored) { failed++; Console.WriteLine("FAIL Camera Tank type = Armored"); }
+
         Console.WriteLine("Camera: " + run + " checks, " + failed + " failed");
         return failed;
     }

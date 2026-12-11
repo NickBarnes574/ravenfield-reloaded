@@ -57,6 +57,7 @@ namespace RavenfieldController
         {
             "Vehicles.CustomHelicopterFOV", "Vehicles.HelicopterFOV", "Vehicles.HelicopterZoomFOV", "Vehicles.CustomPlaneFOV", "Vehicles.PlaneFOV", "Vehicles.PlaneZoomFOV",
             "Vehicles.AircraftChaseCameraDistance", "Vehicles.LandChaseCameraDistance", "Vehicles.LandCameraHeight", "Camera.Migrated",
+            "Camera.AdaptiveMigrated", "Camera.PreAdaptive",
         };
 
         public static string CategoryOf(string s, string k)
@@ -204,6 +205,7 @@ namespace RavenfieldController
             if (k == "MarkerLifetime") return f == 0f ? "Never" : f.ToString("0", c) + " s";
             if (k.EndsWith("FOV")) return f.ToString("0", c) + "°";
             if (k == "LandCameraHeight") return f.ToString("0.0", c) + " m";
+            if (k.EndsWith("ThirdPersonDistance") || k.EndsWith("AimDistance2") || k.EndsWith("AimDistance")) return (f * 100f).ToString("0", c) + "%";   // share of the automatic / third-person distance (CAM-2)
             if (k.Contains("Distance") && !k.Contains("Show")) return f.ToString("0.0", c) + "×";
             if (k.EndsWith("Delay") || k.EndsWith("Lag") || k.EndsWith("Time") || k.EndsWith("Ramp")) return f.ToString("0.00", c) + " s";
             if (k.Contains("Speed") && f >= 20f) return f.ToString("0", c) + "°/s";

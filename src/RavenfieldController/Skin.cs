@@ -137,7 +137,17 @@ namespace RavenfieldController
             // A new scene restyles straight away; otherwise menus are rescanned often (screens appear as you
             // navigate) and gameplay rarely (its menus were styled while hidden, at load or on the deploy screen).
             int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
-            if (scene != lastScene) { lastScene = scene; nextScan = 0f; }
+            bool newScene = scene != lastScene;
+            if (newScene) { lastScene = scene; nextScan = 0f; queue.Clear(); }
+            // PERF-2 (LightMenuScans): after the first pass of a scene, restyle one canvas per frame instead of every
+            // canvas in one frame (a 5-10 ms spike every 0.4 s in menus). A new scene still restyles at once.
+            if (PerfFixes.LightMenus && !newScene && queue.Count > 0)
+            {
+                var next = queue.Dequeue();
+                try { if (next != null) StyleCanvas(next); }
+                catch (System.Exception e) { Plugin.Log.LogWarning("Menu skin: " + e.Message); }
+                return;
+            }
             if (Time.unscaledTime < nextScan) return;
             nextScan = Time.unscaledTime + (MenuNav.MenuMode ? 0.4f : 3f);
             try
@@ -150,13 +160,20 @@ namespace RavenfieldController
                     // The top score bar shares the generic name "Canvas" with overlays: skip unnamed canvases
                     // that hold no buttons.
                     if (cv.name == "Canvas" && cv.GetComponentInChildren<Selectable>(true) == null) continue;
-                    // Reused lists: fresh arrays every scan fed the garbage collector.
-                    cv.GetComponentsInChildren(true, selBuf); foreach (var sel in selBuf) Style(sel);
-                    cv.GetComponentsInChildren(true, imgBuf); foreach (var img in imgBuf) StylePanel(img);
-                    cv.GetComponentsInChildren(true, rawBuf); foreach (var raw in rawBuf) StyleRaw(raw);
+                    if (PerfFixes.LightMenus && !newScene) queue.Enqueue(cv);
+                    else StyleCanvas(cv);
                 }
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("Menu skin: " + e.Message); nextScan = Time.unscaledTime + 5f; }
+        }
+
+        static readonly Queue<Canvas> queue = new Queue<Canvas>();
+        static void StyleCanvas(Canvas cv)
+        {
+            // Reused lists: fresh arrays every scan fed the garbage collector.
+            cv.GetComponentsInChildren(true, selBuf); foreach (var sel in selBuf) Style(sel);
+            cv.GetComponentsInChildren(true, imgBuf); foreach (var img in imgBuf) StylePanel(img);
+            cv.GetComponentsInChildren(true, rawBuf); foreach (var raw in rawBuf) StyleRaw(raw);
         }
 
         static bool IsRoot(Canvas cv)

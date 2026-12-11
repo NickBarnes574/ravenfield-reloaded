@@ -11,8 +11,35 @@ static class PerfTests
         if (!EqualityComparer<T>.Default.Equals(want, got)) { failed++; Console.WriteLine("FAIL Perf " + what + ": want [" + want + "] got [" + got + "]"); }
     }
 
+    static void BoostTests()
+    {
+        var b = new LoadBoostModel { TimeoutMs = 1000 };
+        Eq(false, b.Active, "boost off at start");
+        Eq(true, b.Begin("content", 0), "first reason turns on");
+        Eq(false, b.Begin("level", 10), "second reason keeps on");
+        Eq(false, b.End("content"), "one reason left");
+        Eq(true, b.Active, "still on");
+        Eq(false, b.End("nope"), "unknown reason");
+        Eq(true, b.End("level"), "last reason turns off");
+        Eq(false, b.End("level"), "end twice");
+        b.Begin("level", 100);
+        Eq(false, b.Expire(1000), "not yet expired");
+        var ex = new List<string>();
+        Eq(true, b.Expire(1200, ex), "expired turns off");
+        Eq("level", string.Join(",", ex), "expired reason named");
+        b.Begin("content", 2000); b.Begin("content", 2900);
+        Eq(false, b.Expire(3500), "begin again restarts the clock");
+        Eq(-1, LoadBoostModel.Priority("Game"), "Game = leave it");
+        Eq(-1, LoadBoostModel.Priority(null), "null = leave it");
+        Eq(2, LoadBoostModel.Priority("normal"), "Normal");
+        Eq(4, LoadBoostModel.Priority(" High "), "High");
+        Eq(50, LoadBoostModel.SliceMs(4), "High slice");
+        Eq(4, LoadBoostModel.SliceMs(1), "BelowNormal slice");
+    }
+
     public static int Run()
     {
+        BoostTests();
         var m = new PerfModel { StallMs = 50 };
 
         // Stages: open, nested in time, wall time, restart.
@@ -37,10 +64,10 @@ static class PerfTests
         // A frame over the stall limit becomes a stall with its stages, probes (largest first) and gc counts.
         var st = m.Frame(950, 3950, 1, 0, 0);
         Eq(true, st != null, "stall made");
-        Eq("LevelLoad", st.Stages, "stall stages");
+        Eq("LevelLoad,StartGame", st.Stages, "stall stages (StartGame ran inside the frame)");
         Eq("GameManager.StartGame", st.Probes[0].Key, "largest probe first");
         Eq(900.0, st.ProbedMs, "stall probed");
-        Eq(true, PerfModel.StallLine(st).Contains("stall 950 ms  stages [LevelLoad]  probed 900 ms  gc 1/0/0  top GameManager.StartGame 900"), "stall line");
+        Eq(true, PerfModel.StallLine(st).Contains("stall 950 ms  stages [LevelLoad,StartGame]  probed 900 ms  gc 1/0/0  top GameManager.StartGame 900"), "stall line");
         Eq(1, m.Stage("LevelLoad").Over250, "stage over 250");
         Eq(950.0, m.Stage("LevelLoad").LongestFrameMs, "stage longest");
 
@@ -93,6 +120,18 @@ static class PerfTests
         Eq(2, q.Stage("ContentLoad").Runs, "runs");
         Eq(100.0, q.Stage("ContentLoad").WallMs, "restart wall");
         Eq(1, q.OpenStages.Count, "one open");
+
+        // A stage that begins and ends inside one long frame still owns that frame (StartGame).
+        var a = new PerfModel();
+        a.Frame(16, 16);
+        a.BeginStage("StartGame", 20); a.EndStage("StartGame", 1200); a.BeginStage("DeployScreen", 1200);
+        var sa = a.Frame(1300, 1316);
+        Eq("StartGame,DeployScreen", sa.Stages, "stall names both stages");
+        Eq(1300.0, a.Stage("StartGame").LongestFrameMs, "closed stage owns its frame");
+        Eq(1, a.Stage("StartGame").Frames, "one frame");
+        a.Frame(16, 1332);
+        Eq(1, a.Stage("StartGame").Frames, "not after it closed");
+        Eq(2, a.Stage("DeployScreen").Frames, "open stage keeps counting");
 
         Eq("perf-20261211-130431-v1.log", PerfModel.FileName(new DateTime(2026, 12, 11, 13, 4, 31), "v1"), "file name");
         Eq("perf-20261211-130431-badtag.log", PerfModel.FileName(new DateTime(2026, 12, 11, 13, 4, 31), "bad/../tag"), "tag cleaned");

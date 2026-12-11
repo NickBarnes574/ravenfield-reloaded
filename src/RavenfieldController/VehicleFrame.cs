@@ -122,6 +122,33 @@ namespace RavenfieldController
         public static Vector3 Centre(Vehicle v, FrameResult f) => v.transform.TransformPoint(new Vector3(f.Body.Cx, f.Body.Cy, f.Body.Cz));
 
         // Interpolated centre of mass: rigidbody.worldCenterOfMass follows the physics step, not the smoothed pose.
+        // Adaptive framing (CAM-2): the automatic camera distance for this vehicle at this vertical FOV, before the
+        // player's distance %. 0 = use the native camera (Native framing, or the vehicle couldn't be measured well).
+        // Last result is kept for the F8 page and the [Cam] log.
+        public static string LastFraming = "";
+        public static float LastBaseline;
+        public static float AdaptiveDistance(Vehicle v, FrameResult f, float vfov, out VehCategory cat, out CategoryProfile prof)
+        {
+            cat = CameraSettings.CategoryOf(v);
+            prof = CameraModel.Profile(cat);
+            if (!CameraModel.UseAdaptive(CameraSettings.Framing, f.Valid, f.Confidence))
+            {
+                LastBaseline = 0f;
+                LastFraming = CameraSettings.Framing == CameraFraming.Native ? "Native (setting)" : "Native (fallback: " + (f.Valid ? "low confidence" : "not measured") + ")";
+                return 0f;
+            }
+            float d = CameraModel.BaselineDistance(cat, f.Radius * Scale(v), vfov);
+            LastBaseline = d;
+            LastFraming = "Adaptive " + cat + " " + d.ToString("0.0") + " m @ " + vfov.ToString("0") + " deg";
+            return d;
+        }
+
+        public static float Scale(Vehicle v)
+        {
+            Vector3 s = v.transform.lossyScale;
+            return Mathf.Max(Mathf.Abs(s.x), Mathf.Max(Mathf.Abs(s.y), Mathf.Abs(s.z)));
+        }
+
         public static Vector3 SmoothCom(Vehicle v) => v.rigidbody != null ? v.transform.TransformPoint(v.rigidbody.centerOfMass) : v.transform.position;
 
         // ---------- developer report ----------
@@ -141,6 +168,8 @@ namespace RavenfieldController
             int n = 0;
             var seen = new HashSet<string>();
             var all = new List<GameObject>();
+            try { if (ActorManager.instance.defaultVehiclePrefabs != null) all.AddRange(ActorManager.instance.defaultVehiclePrefabs); } catch { }
+            try { if (ActorManager.instance.defaultTurretPrefabs != null) all.AddRange(ActorManager.instance.defaultTurretPrefabs); } catch { }
             try { all.AddRange(ModManager.AllVehiclePrefabs()); } catch { }
             try { all.AddRange(ModManager.AllTurretPrefabs()); } catch { }
             foreach (var go in all)
@@ -148,7 +177,8 @@ namespace RavenfieldController
                 if (go == null) continue;
                 var v = go.GetComponent<Vehicle>();
                 if (v == null) continue;
-                string key = VehicleFrameModel.Key(ModId(SafeMod(go)), go.name);
+                var vi = v.vehicleInfo;
+                string key = VehicleFrameModel.Key(ModId(vi != null && vi.sourceMod != null ? vi.sourceMod : SafeMod(go)), go.name);
                 if (!seen.Add(key)) continue;
                 FrameResult f;
                 if (!cache.TryGetValue(key, out f)) { f = Measure(go); cache[key] = f; }

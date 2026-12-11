@@ -123,6 +123,7 @@ namespace RavenfieldController
         static CanvasGroup pauseGroup;
         static Text pauseSub;
         static int layoutTicks;
+        static float pauseIdleAt; static bool pauseWasOpen;
         const float PanelW = 480f;   // sidebar width: fits the longest label at TS.ItemTitle (no icons since v0.67.3)
         const float GroupGap = Tokens.Space.XL;   // v0.67.3 board Ref 1: gap between button groups
         static GameObject[] pauseGaps;
@@ -228,6 +229,13 @@ namespace RavenfieldController
                 layoutTicks = 0;
             }
 
+            // PERF-2 (LightMenuScans): while the pause menu is closed, keep its layout fresh 4 times a second
+            // instead of every frame; it runs every frame again from the frame it opens (and once as it closes).
+            bool pauseOpen = IngameMenuUi.IsOpen();
+            if (PerfFixes.LightMenus && !pauseOpen && !pauseWasOpen && layoutTicks > 30 && Time.unscaledTime < pauseIdleAt) return;
+            pauseIdleAt = Time.unscaledTime + 0.25f;
+            pauseWasOpen = pauseOpen;
+
             // Layout every frame (the game re-enables things, the mod button is added later).
             int n = PauseOrder.Apply(container, pauseGaps);
             container.anchorMin = container.anchorMax = new Vector2(0, 1);
@@ -296,6 +304,7 @@ namespace RavenfieldController
 
         // ---------- loadout / deploy ----------
         static Canvas loadoutCanvas;
+        static float loadoutIdleAt; static bool loadoutWasOpen;
         static readonly string[][] Slots =
         {
             new[] { "Primary Button", "PRIMARY" }, new[] { "Secondary Button", "SECONDARY" },
@@ -308,7 +317,17 @@ namespace RavenfieldController
             if (LoadoutUi.instance == null) return;
             var cv = LoadoutUi.instance.GetComponent<Canvas>();
             if (cv == null) return;
-            if (loadoutCanvas == cv) { UpdateDeployGlyph(); UpdateHeader(); DeployTick(); return; }
+            if (loadoutCanvas == cv)
+            {
+                // PERF-2 (LightMenuScans): while the deploy screen is closed (in play), tick it 4 times a second;
+                // every frame again from the frame it opens, and once as it closes.
+                bool open = LoadoutUi.IsOpen();
+                if (PerfFixes.LightMenus && !open && !loadoutWasOpen && Time.unscaledTime < loadoutIdleAt) return;
+                loadoutIdleAt = Time.unscaledTime + 0.25f;
+                loadoutWasOpen = open;
+                UpdateDeployGlyph(); UpdateHeader(); DeployTick(); return;
+            }
+            loadoutWasOpen = true;   // a new map: tick the first frames whatever the state
             // A new loadout canvas = a new map. The deploy state still points at the last map's (destroyed) objects:
             // start clean, or the Spec Ops briefing keeps ticking dead rows (bug: battle map -> Spec Ops in a map list).
             DeployReset();
@@ -372,6 +391,7 @@ namespace RavenfieldController
         // The header belongs to the loadout screen only: hide it while a weapon picker covers it.
         static readonly List<GameObject> header = new List<GameObject>();
         static float pickerCheckAt; static bool pickerOpen;
+        static WeaponSelectionUi[] pickers;
         internal static bool DeployPickerOpen => pickerOpen;
         static void UpdateHeader()
         {
@@ -379,8 +399,19 @@ namespace RavenfieldController
             {
                 pickerCheckAt = Time.unscaledTime + 0.2f;
                 pickerOpen = false;
-                foreach (var w in Object.FindObjectsOfType<WeaponSelectionUi>())
+                // PERF-2 (LightMenuScans): searching every object in a match scene costs 5-10 ms (R3: most of the
+                // hidden deploy screen's cost). Closed deploy screen = no picker; open = the loadout's three pickers
+                // (the only ones the game makes; Reloaded's extra slots reuse the gear picker).
+                if (PerfFixes.LightMenus)
                 {
+                    if (!LoadoutUi.IsOpen()) { foreach (var go in header) if (go != null && !go.activeSelf) go.SetActive(true); return; }
+                    var lo = LoadoutUi.instance;
+                    if (pickers == null) pickers = new WeaponSelectionUi[3];
+                    pickers[0] = lo.primaryWeaponSelection; pickers[1] = lo.secondaryWeaponSelection; pickers[2] = lo.gearWeaponSelection;
+                }
+                foreach (var w in PerfFixes.LightMenus ? pickers : Object.FindObjectsOfType<WeaponSelectionUi>())
+                {
+                    if (w == null) continue;
                     var c = w.GetComponent<Canvas>();
                     if (c != null && c.enabled && w.gameObject.activeInHierarchy) { pickerOpen = true; break; }
                 }

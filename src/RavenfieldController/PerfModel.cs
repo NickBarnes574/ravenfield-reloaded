@@ -48,6 +48,7 @@ namespace RavenfieldController
         readonly Dictionary<string, PerfStageStat> stages = new Dictionary<string, PerfStageStat>();
         readonly List<string> stageOrder = new List<string>();
         readonly List<string> open = new List<string>();
+        readonly List<string> frameStages = new List<string>();   // stages open at any point in the current frame
         readonly Dictionary<string, PerfStat> probes = new Dictionary<string, PerfStat>();
         readonly List<string> probeOrder = new List<string>();
         readonly List<KeyValuePair<string, double>> probeStack = new List<KeyValuePair<string, double>>();   // name, start ms
@@ -83,6 +84,7 @@ namespace RavenfieldController
             if (open.Contains(name)) EndStage(name, now, "restarted");
             s.StartMs = now; s.Runs++;
             open.Add(name);
+            if (!frameStages.Contains(name)) frameStages.Add(name);
             lines.Add(Sec(now) + " stage+ " + name + (string.IsNullOrEmpty(detail) ? "" : "  " + detail));
         }
 
@@ -141,7 +143,10 @@ namespace RavenfieldController
             if (frameMs > 1000) Over1000++;
             hist[Math.Min(Histogram - 1, Math.Max(0, (int)frameMs))]++;
             Recent[RecentHead] = (float)frameMs; RecentHead = (RecentHead + 1) % RecentFrames;
-            foreach (var st in open)
+            // A frame belongs to every stage that was open at any point in it: a stage that began and ended inside one
+            // long frame (StartGame) still owns that frame.
+            foreach (var st in open) if (!frameStages.Contains(st)) frameStages.Add(st);
+            foreach (var st in frameStages)
             {
                 var s = stages[st];
                 s.Frames++;
@@ -154,13 +159,14 @@ namespace RavenfieldController
             PerfStall stall = null;
             if (frameMs > StallMs)
             {
-                stall = new PerfStall { AtMs = now, FrameMs = frameMs, ProbedMs = frameProbedMs, Stages = string.Join(",", open.ToArray()), Gc0 = gc0, Gc1 = gc1, Gc2 = gc2 };
+                stall = new PerfStall { AtMs = now, FrameMs = frameMs, ProbedMs = frameProbedMs, Stages = string.Join(",", frameStages.ToArray()), Gc0 = gc0, Gc1 = gc1, Gc2 = gc2 };
                 foreach (var kv in frameProbes) stall.Probes.Add(kv);
                 stall.Probes.Sort((a, b) => b.Value.CompareTo(a.Value));
                 if (Stalls.Count < MaxStalls) Stalls.Add(stall);
                 lines.Add(StallLine(stall));
             }
             frameProbes.Clear(); frameProbedMs = 0;
+            frameStages.Clear(); frameStages.AddRange(open);
             return stall;
         }
 

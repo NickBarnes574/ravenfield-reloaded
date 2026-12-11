@@ -176,6 +176,7 @@ namespace RavenfieldController
             aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
             CameraSettings.Bind(Config);
             CameraSettings.Migrate(Config, aircraftFovOn, aircraftFov, aircraftZoomFov, planeFovOn, planeFov, planeZoomFov, aircraftChase, landDist, landCamHeight);
+            CameraSettings.MigrateAdaptive(Config);
             Reticles.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
@@ -201,11 +202,13 @@ namespace RavenfieldController
             WeaponPicker.Bind(Config);
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
+            PerfFixes.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Diagnostics.Init();
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
+            harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
             harmony.PatchAll(typeof(ExtraPatches));
             harmony.PatchAll(typeof(UiInputPatches));
             harmony.PatchAll(typeof(PauseConfirmPatches));
@@ -236,6 +239,7 @@ namespace RavenfieldController
         void Update()
         {
             PerfTrace.Tick();
+            PerfFixes.Tick();
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }

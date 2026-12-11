@@ -4,8 +4,8 @@
 //
 // Rules: triggers, disabled parts, rotors/propellers, seat HUDs and effects never count. Small parts that stick out
 // of the main body (antennas, cables, long barrels) are dropped. Colliders and meshes are measured separately and
-// cross-checked; when they disagree the smaller one wins (a huge helper collider or an oversized renderer is the
-// usual cause) and confidence drops. Nothing usable -> Valid false, and the cameras keep their old behavior.
+// cross-checked; when they disagree the colliders win unless they are over 4x the meshes' volume (a huge helper
+// collider), and confidence drops. Nothing usable -> Valid false, and the cameras keep their old behavior.
 using System;
 using System.Collections.Generic;
 
@@ -59,6 +59,7 @@ namespace RavenfieldController
         public const float KeepShare = 0.02f;                // parts at least 2% of the biggest part's volume always count
         public const float NearShare = 0.25f;                // smaller parts count only within 25% of the body's size
         public const float AgreeRatio = 2f;                  // colliders vs meshes, per axis
+        public const float CollidersTooBig = 4f;             // colliders lose only when over 4x the meshes' volume
 
         public static FrameResult Measure(IList<FramePart> parts)
         {
@@ -81,7 +82,10 @@ namespace RavenfieldController
                 if (Agree(c, m)) { r.Body = c; r.Source = "colliders+meshes"; r.Confidence = 1f; r.Used = cols.Count - dc; r.Dropped = dc; }
                 else
                 {
-                    bool useCols = c.Volume <= m.Volume;
+                    // Colliders are the physical body; meshes win only when the colliders are far bigger (a huge helper
+                    // collider). Report data (11 Dec): oversized meshes are common (effect quads up to 100 m on MG
+                    // vehicles), while a bomber's wing colliders were correctly wider than its meshes.
+                    bool useCols = c.Volume <= m.Volume * CollidersTooBig;
                     r.Body = useCols ? c : m; r.Source = useCols ? "colliders" : "meshes"; r.Confidence = 0.6f;
                     r.Used = useCols ? cols.Count - dc : meshes.Count - dm; r.Dropped = useCols ? dc : dm;
                     r.Notes.Add("colliders (" + c + ") and meshes (" + m + ") disagree: using the smaller");
