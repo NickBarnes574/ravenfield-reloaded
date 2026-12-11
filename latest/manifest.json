@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 05:18 UTC",
+  "published": "2026-12-11 05:20 UTC",
   "reloaded": {
     "version": "0.69.8",
     "commit": "af92e72"
   },
   "coop": {
-    "commit": "6583b38"
+    "commit": "9370a8b"
   },
-  "notes": "Solo tab renamed Match Settings",
+  "notes": "Guest lobby memory leak fix (ToggleNight)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -17,7 +17,7 @@
     {
       "name": "RavenM.dll",
       "size": 1874944,
-      "sha256": "4bc400e0aff4492e0fd6bd959cadce72cd1040c68055744248e4f43fce05aecb"
+      "sha256": "01ea1d2d71470bafe043edec0486a5ba5e01aa911238b08fcac54db3ead83781"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
