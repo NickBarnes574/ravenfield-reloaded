@@ -200,6 +200,7 @@ namespace RavenfieldController
             Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
             SettingsTab.Bind(Config);
+            PerfTrace.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Diagnostics.Init();
             Pad = new Gamepad(Logger);
@@ -218,6 +219,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(MapVehiclePatch));
             harmony.PatchAll(typeof(SquadOrderPatches));
             harmony.PatchAll(typeof(LoadingPatches));
+            harmony.PatchAll(typeof(DeployCoverPatch));
             harmony.PatchAll(typeof(DeathPatches));
             harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(StartupPatches));
@@ -227,11 +229,13 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
             MapLists.Patch(harmony);
+            PerfTrace.Init(harmony);   // PERF-0: dev-only, patches nothing unless [Debug] PerfTrace is on
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
         void Update()
         {
+            PerfTrace.Tick();
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
@@ -248,14 +252,14 @@ namespace RavenfieldController
                 ComponentGallery.Tick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
-                if (!Startup.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
+                if (!Startup.BlocksInput && !Blackout.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 try { Hud.Tick(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
-                try { Loading.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
+                try { Loading.Tick(); Blackout.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
                 try { PresetStore.Tick(); } catch (Exception e) { Logger.LogWarning("Presets: " + e); }
                 // View in the pause menu also opens Settings.
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && !Kit.AnyOpen && Pad.Pressed(Btn.Back)) SettingsTab.OpenStandalone();
-                else if (!Startup.BlocksInput) menuNav.Update(Pad, Time.unscaledDeltaTime);
+                else if (!Startup.BlocksInput && !Blackout.BlocksInput) menuNav.Update(Pad, Time.unscaledDeltaTime);
             }
             catch (Exception e) { Logger.LogWarning("Menu navigation error: " + e); }
         }
@@ -657,7 +661,7 @@ namespace RavenfieldController
 
         void OnGUI()
         {
-            if (Loading.Covering) return;   // the loading curtain covers the screen: no wheels, markers or toasts over it
+            if (Loading.Covering || Blackout.Covering) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
             if (!MenuNav.MenuMode)
             {
@@ -686,6 +690,7 @@ namespace RavenfieldController
             try { VehicleCamDiag.DrawGizmos(); } catch { }
             GUI.Box(new Rect(10, 10, 720, hgt), "");
             GUI.Label(new Rect(20, 15, 700, hgt - 5), text);
+            PerfTrace.DrawOverlay();
         }
 
         void OnDestroy()
