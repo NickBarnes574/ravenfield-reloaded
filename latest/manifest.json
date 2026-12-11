@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 16:08 UTC",
+  "published": "2026-12-11 16:10 UTC",
   "reloaded": {
-    "version": "0.71.6",
-    "commit": "3734cd2"
+    "version": "0.73.8",
+    "commit": "718d876"
   },
   "coop": {
     "commit": "8ebd025"
   },
-  "notes": "More radio line variants for every speaker (includes perf 0.73.7)",
+  "notes": "EventSystem diagnostics for the deploy input delay; includes co-op 0.71.6",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2722005,
-      "sha256": "33fcc5a2a872904113871d6bbed0534173c276c5680b75da5857d0cf88c49666"
+      "size": 2722622,
+      "sha256": "6cbd74e9a2f5ea357ec1e29a62b6312b593fb7f3fe1340e8eabb38e6827803e1"
     }
   ]
 }
