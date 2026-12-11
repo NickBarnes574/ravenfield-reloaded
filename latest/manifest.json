@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 15:28 UTC",
+  "published": "2026-12-11 15:38 UTC",
   "reloaded": {
-    "version": "0.71.3",
-    "commit": "a8d1536"
+    "version": "0.73.5",
+    "commit": "ee71d81"
   },
   "coop": {
     "commit": "9277485"
   },
-  "notes": "Co-op Spec Ops radio per player: each player hears own callsign; patrols/vehicles/spotted areas go to the nearer player (includes cams 0.74.4)",
+  "notes": "PERF: light menu scans on + 30 fps loading cap by default; includes co-op 0.71.3 + cams 0.74.4",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2707604,
-      "sha256": "2c98f96b092c07df1490c4ec93351b6b0130e40560bce591fdf87dc0dcd739b2"
+      "size": 2707348,
+      "sha256": "b29c8f54fe4488c4895d87bdc4523f6ee8c5d94abe0b538de297bcb75e035271"
     }
   ]
 }
