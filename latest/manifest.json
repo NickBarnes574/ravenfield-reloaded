@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 03:53 UTC",
+  "published": "2026-12-11 04:14 UTC",
   "reloaded": {
-    "version": "0.68.12",
-    "commit": "43b9473"
+    "version": "0.68.13",
+    "commit": "cd92f40"
   },
   "coop": {
-    "commit": "ff3e08e"
+    "commit": "8b41100"
   },
-  "notes": "RavenM: rss_mb in diagnostics; co-op session model (not wired)",
+  "notes": "Guest menu memory leak fix; co-op API v1 + Reloaded bridge (COOP-01a)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1869824,
-      "sha256": "b713642d39ba63e014f45c360316f54aec8d169ffeb879a231ed0d16c7f37675"
+      "size": 1872384,
+      "sha256": "3de708a814865fbda51c8dd22e1320bcdac87434afb3b629be69a4a640103ca5"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2647672,
-      "sha256": "55c269fa188c098a840460b28352b8527121e8523ba6b7ae65a10b2f1265cdfa"
+      "size": 2648632,
+      "sha256": "ab67873f85a8a05d8f8cf5fdc0dc1d1e9bb93ae85c8895d62107c761aa096ebd"
     }
   ]
 }
