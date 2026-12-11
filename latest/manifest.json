@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 20:25 UTC",
+  "published": "2026-12-11 20:27 UTC",
   "reloaded": {
-    "version": "0.76.3.1",
-    "commit": "bbed68f"
+    "version": "0.76.4",
+    "commit": "1610ee9"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "First-person vehicle motion + first-person aim zoom (on 0.76.3)",
+  "notes": "UX-02 stage D: all Settings categories on the new layout",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2761131,
-      "sha256": "ba2fb9689565f3569e9a80714e8a4e4b3ca90349ee60d45b588facff66cbf244"
+      "size": 2768889,
+      "sha256": "65b811f3621acab5cc15edd0d9db4e2b244e6726635ac2c5678f9995b13ab6a7"
     }
   ]
 }
