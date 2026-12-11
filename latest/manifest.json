@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 20:04 UTC",
+  "published": "2026-12-11 20:25 UTC",
   "reloaded": {
-    "version": "0.76.3",
-    "commit": "b5ae593"
+    "version": "0.76.3.1",
+    "commit": "bbed68f"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-02 Controls + Camera pilot",
+  "notes": "First-person vehicle motion + first-person aim zoom (on 0.76.3)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2758573,
-      "sha256": "ec9bd35333390de400aaea80c7cc4123403751d4b4763ee72fc3d4fbe51d0618"
+      "size": 2761131,
+      "sha256": "ba2fb9689565f3569e9a80714e8a4e4b3ca90349ee60d45b588facff66cbf244"
     }
   ]
 }
