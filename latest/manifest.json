@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 14:17 UTC",
+  "published": "2026-12-11 14:20 UTC",
   "reloaded": {
-    "version": "0.74.1",
-    "commit": "542857a"
+    "version": "0.73.2",
+    "commit": "f06b481"
   },
   "coop": {
     "commit": "3fb75d9"
   },
-  "notes": "CAM vehicle frame prefers colliders, report includes vanilla; includes 0.73.1",
+  "notes": "PERF-1/2: loading boost + lighter menu scans behind [Settings] switches (off by default); includes cameras 0.74.1",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2699010,
-      "sha256": "875b9071f34e2f221f9f05303d3e775002a0dfa88a3c0da157d985f6c55b18fb"
+      "size": 2701301,
+      "sha256": "b4e4c4380c230e0f285f0bd6d791993e1f10a5de0239146d15a4ea56ff2fe8b0"
     }
   ]
 }
