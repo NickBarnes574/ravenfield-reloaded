@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 18:51 UTC",
+  "published": "2026-12-11 19:01 UTC",
   "reloaded": {
-    "version": "0.75.7",
-    "commit": "9732a00"
+    "version": "0.75.8",
+    "commit": "54de304"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-01: Match section cards focusable, B returns to card",
+  "notes": "UX-01 closure: game prompts hidden under menus",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2733348,
-      "sha256": "37853ce68135eafa69b3315e761ab427bf28e91f62a4c2052d7660ad419d8dc5"
+      "size": 2733475,
+      "sha256": "0b9120797efa6a033b92fe2ca83ef447cf15ea92c4090a97b4ed1b12238df3e4"
     }
   ]
 }
