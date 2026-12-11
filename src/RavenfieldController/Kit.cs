@@ -471,9 +471,20 @@ namespace RavenfieldController
             // cannot crowd its row; inside the button the text wraps to two lines, then ends in an ellipsis
             // (KitFitLabel). The full label stays on the object for focus details and the UI dump.
             le.preferredWidth = Mathf.Clamp(t.preferredWidth + 56 + lead, minWidth, Mathf.Max(minWidth, MaxButtonWidth));
-            le.minWidth = Tokens.Metrics.MinimumControlHeight * 2;   // keeps a usable hit area when a row squeezes
+            // A squeezed row may wrap a label between words, never inside one: the minimum fits the longest word
+            // (0.77.4.5, "START" broke as "STAR/T" in a narrow icon button). Still capped by MaxButtonWidth.
+            le.minWidth = Mathf.Max(Tokens.Metrics.MinimumControlHeight * 2, Mathf.Min(LongestWordWidth(t) + 56 + lead, MaxButtonWidth));
             KitFitLabel.Attach(t);
             return b;
+        }
+
+        // Width of the label's widest single word at its own font settings (used for a button's minimum width).
+        static float LongestWordWidth(Text t)
+        {
+            string full = t.text; float w = 0f;
+            foreach (var word in full.Split(' ')) { if (word.Length == 0) continue; t.text = word; w = Mathf.Max(w, t.preferredWidth); }
+            t.text = full;
+            return w;
         }
 
         // The Outline style's ring: Track color, hugging the button's own corners from inside.
@@ -766,7 +777,8 @@ namespace RavenfieldController
             lastRatio = ratio; lastPos = pos;
             float h = vh * ratio;
             bar.sizeDelta = new Vector2(Width, h);
-            bar.anchoredPosition = new Vector2(-1f, -(vh - h) * pos);
+            // Sits just outside the panel's right edge (XS gap) so it never covers a row or button (0.77.4.5).
+            bar.anchoredPosition = new Vector2(Tokens.Space.XS + Width, -(vh - h) * pos);
         }
         // Thin enough to sit in the row's own corner rounding; a layout value of this cue only.
         const float Width = 4f;
