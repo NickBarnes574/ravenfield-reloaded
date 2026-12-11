@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 23:01 UTC",
+  "published": "2026-12-11 23:02 UTC",
   "reloaded": {
-    "version": "0.77.4.1",
-    "commit": "6d23d91"
+    "version": "0.77.4.2",
+    "commit": "d37ff20"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-03a 0.77.4.1: Settings rail icon gap",
+  "notes": "UX-03a 0.77.4.2: capsule slider/switch ends, gallery end captures",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2856621,
-      "sha256": "e4961a3c7956712b09cd8fab332eb55e76b285d1bed99e5f0f6e8adc6033201f"
+      "size": 2856838,
+      "sha256": "d3b22195842d5c3928a072aca2a54cd7bf0fce96ff0949972aac20a1be082906"
     }
   ]
 }
