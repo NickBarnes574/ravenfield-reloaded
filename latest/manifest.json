@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 18:44 UTC",
+  "published": "2026-12-11 18:51 UTC",
   "reloaded": {
-    "version": "0.75.6",
-    "commit": "085b621"
+    "version": "0.75.7",
+    "commit": "9732a00"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-01: Settings A-only entry (keep/undo deferred to UX-02)",
+  "notes": "UX-01: Match section cards focusable, B returns to card",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2731713,
-      "sha256": "1c86b161abdae8977f9a2cd321e3c2b58d805c64259411a86699ab20fb1436b9"
+      "size": 2733348,
+      "sha256": "37853ce68135eafa69b3315e761ab427bf28e91f62a4c2052d7660ad419d8dc5"
     }
   ]
 }
