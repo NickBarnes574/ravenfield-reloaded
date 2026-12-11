@@ -24,7 +24,9 @@ namespace RavenfieldController
         public static void Bind(ConfigFile c)
         {
             on = c.Bind("Debug", "ReviewShots", true, "Developer (UX-03a visual review): the review key saves a screenshot of the screen (in the F9 gallery: every gallery page) to BepInEx/ux03a-shots/<version>/<width>x<height>/. Read-only; turn off after the review.");
-            key = c.Bind("Debug", "ReviewShotKey", KeyCode.F10, "Key for Debug.ReviewShots.");
+            // F6: Ravenfield itself uses F7-F11 in a match (F10 toggles its AI debug overlay, F9 the orders debug, F11 FPS).
+            key = c.Bind("Debug", "ReviewShotKey", KeyCode.F6, "Key for Debug.ReviewShots. Avoid F7-F11: the game uses them in a match.");
+            if (key.Value == KeyCode.F10) key.Value = KeyCode.F6;   // 0.77.0-0.77.4.2 default collided with the game's F10 debug overlay
         }
 
         // BepInEx/ux03a-shots/<version>/<width>x<height>/ (created on demand).

@@ -4,7 +4,7 @@
 // nothing is a separately drawn approximation. Pages follow the approved HTML gallery: Foundations, Controls,
 // States, Browser, List & detail, Dialogs, Glyphs. Browser and List & detail use the installed maps and
 // mutators read-only; their toggles and selections are local to the gallery and never saved.
-// Off by default: config Debug.ComponentGallery = true, then F9 in any menu opens it. F10 saves every page.
+// Off by default: config Debug.ComponentGallery = true, then F9 in any menu outside a match opens it. The review key (F6) saves every page.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -527,7 +527,7 @@ namespace RavenfieldController
             var f = MenuNav.CurrentFocus;
             if (tab == 3 && f != null && tiles.ContainsKey(f)) ShowDetail(f);
             if (tab == 4 && f != null && f.GetComponent<KitListItem>() != null) ShowMutator(f);
-            if (shotScroll >= 0f && scroll != null) scroll.verticalNormalizedPosition = shotScroll;   // F10 plan: hold the page at top/bottom
+            if (shotScroll >= 0f && scroll != null) scroll.verticalNormalizedPosition = shotScroll;   // review-key plan: hold the page at top/bottom
         }
         float shotScroll = -1f;
 
@@ -589,7 +589,7 @@ namespace RavenfieldController
             Kit.Button(row, "DEPLOY AT B", Kit.Style.Primary, null, 260);
         }
 
-        // UX-03a review shots (F10 while the gallery is open): one picture per page, plus long text and compact variants.
+        // UX-03a review shots (review key, F6, while the gallery is open): one picture per page, plus long text and compact variants.
         internal List<KeyValuePair<string, Action>> ShotPlan()
         {
             var p = new List<KeyValuePair<string, Action>>();
@@ -615,6 +615,8 @@ namespace RavenfieldController
         public static void HotkeyTick()
         {
             if (Plugin.Instance == null || !Plugin.Instance.ComponentGalleryOn) return;
+            // Menus only: in a match Ravenfield's own F9 toggles its AI orders debug overlay (OrderManager).
+            if (GameManager.instance != null && GameManager.instance.ingame) return;
             if (Input.GetKeyDown(KeyCode.F9) && !Instance.IsOpen) Instance.Open();
         }
     }

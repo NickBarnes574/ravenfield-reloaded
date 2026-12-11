@@ -151,6 +151,8 @@ namespace RavenfieldController
                 var ic = Icons.Place(go.transform, SettingsLayout.IconOf(cats[i].Name), new Vector2(0, 0.5f), new Vector2(20 + 12, 0), 24, Theme.TextSecondary);
                 if (ic != null) ic.gameObject.name = "Icon";
                 Kit.Label(go.transform, cats[i].Name, cats[i].Utility ? TS.Secondary : TS.Body, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(ic != null ? 20 + 12 + 24 + Tokens.Space.M : 20, 0), new Vector2(-20, 0)).name = "Name";
+                var nm = go.transform.Find("Name").GetComponent<Text>();   // long names (SUPPORT & TROUBLESHOOTING) shrink to fit the rail
+                nm.resizeTextForBestFit = true; nm.resizeTextMinSize = TS.SectionLabel; nm.resizeTextMaxSize = nm.fontSize; nm.horizontalOverflow = HorizontalWrapMode.Wrap;
                 catCards.Add(go);
             }
 
