@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.71.1";
+        public const string Version = "0.71.2";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -239,6 +239,7 @@ namespace RavenfieldController
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
+            try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
             try { CoopInsert.Tick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop insert: " + e); } }
             try { CoopLoad.Tick(); } catch (Exception e) { if (!coopLoadErr) { coopLoadErr = true; Logger.LogWarning("Coop loading: " + e); } }
             if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;
