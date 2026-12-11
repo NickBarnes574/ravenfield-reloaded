@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 04:58 UTC",
+  "published": "2026-12-11 05:00 UTC",
   "reloaded": {
-    "version": "0.69.3",
-    "commit": "9bb7847"
+    "version": "0.69.4",
+    "commit": "e61c160"
   },
   "coop": {
-    "commit": "7ce8fcc"
+    "commit": "8e3258c"
   },
-  "notes": "Host lands on CO-OP tab",
+  "notes": "Steam avatars in the co-op lobby",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1873920,
-      "sha256": "f4e56c607d30759a6df353c6899294713691e730aa72c292253507dd165b2008"
+      "size": 1874432,
+      "sha256": "1b08137f2061e62e345e867ce0fe558725eeb3c4d9777643c6ecfef253f7134e"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2657998,
-      "sha256": "396e11a3465d5449dc4744aa520c070f2268fdece67c2cce5be16309f805c9a5"
+      "size": 2658849,
+      "sha256": "b87895222fdb72be78b10ca370181f0ee4b8b549c2e80f64cb2705fe4f43551d"
     }
   ]
 }
