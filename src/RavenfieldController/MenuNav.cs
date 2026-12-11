@@ -737,7 +737,11 @@ namespace RavenfieldController
         {
             if (!MenuMode) return;
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
-            if (focus != null)
+            // The ring follows what the player can actually see: nothing over the startup/content-reload overlay
+            // or splash, and nothing on a button whose screen is closing, hidden or fading out (the 0.25 s
+            // re-validation in Update is too slow for that, and Update doesn't run under the overlay at all).
+            float vis = focus != null && !Startup.Showing && !Reloaded.SplashShowing ? Visibility(focus) : 0f;
+            if (vis > 0.05f)
             {
                 // Hug the visible card: the ring sits right outside its edge, concentric with its corners.
                 Image card;
@@ -767,14 +771,35 @@ namespace RavenfieldController
                     // outline). A tinted fill over the card read as brown.
                     if (primary)
                     {
-                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Theme.PrimaryFocusGap, w, rad);
-                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Theme.PrimaryFocusOutline, Tokens.Metrics.PrimaryFocusOutline, rad);
+                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusGap, vis), w, rad);
+                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusOutline, vis), Tokens.Metrics.PrimaryFocusOutline, rad);
                     }
-                    else GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, Tokens.Metrics.FocusOutline, rad);
+                    else GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(c, vis), Tokens.Metrics.FocusOutline, rad);
                     GUI.EndClip();
                 }
             }
             DrawHintBar();
+        }
+
+        static Color Fade(Color c, float a) { c.a *= a; return c; }
+
+        // How visible the focused object is right now: 0 if it is gone, inactive or under a non-interactable
+        // group (a screen being closed), else the product of its CanvasGroup alphas (a screen fading out).
+        static float Visibility(GameObject go)
+        {
+            if (go == null || !go.activeInHierarchy) return 0f;
+            var sel = go.GetComponent<Selectable>();
+            if (sel != null && !sel.isActiveAndEnabled) return 0f;
+            float a = 1f;
+            foreach (var g in go.GetComponentsInParent<CanvasGroup>())
+            {
+                if (!g.interactable || !g.blocksRaycasts) return 0f;
+                a *= g.alpha;
+                if (g.ignoreParentGroups) break;
+            }
+            foreach (var c in go.GetComponentsInParent<Canvas>())
+                if (!c.enabled) return 0f;
+            return a;
         }
 
         // Controller prompts along the bottom of every game menu.

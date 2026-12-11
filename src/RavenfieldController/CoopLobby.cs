@@ -73,7 +73,7 @@ namespace RavenfieldController
             var go = Kit.Child("RF Lobby Player " + i, parent);
             float top = -HeadH - i * (RowH + Tokens.Metrics.CardGap * 2);
             Kit.Fill(go, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, top - RowH), new Vector2(0, top));
-            Kit.MakeCard(go, Theme.Surface);   // focusable so the roster can be read with the pad; A does nothing yet
+            Kit.Img(go, Theme.Surface, true);   // plain panel: the roster is information, not a button (Nick 11 Dec)
             var av = Kit.Child("Avatar", go.transform);
             Kit.Fill(av, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, -Avatar / 2), new Vector2(18 + Avatar, Avatar / 2));
             Kit.Img(av, Theme.Interactive, true);
@@ -124,7 +124,7 @@ namespace RavenfieldController
             sig = ""; nextSig = ""; nextAvatarTry = 0f;
             seenSession = false; shownAt = Time.unscaledTime;
             Tick();
-            MenuNav.RequestFocus(primary.gameObject.activeSelf ? primary.gameObject : hostRow);
+            MenuNav.RequestFocus(primary.gameObject.activeSelf ? primary.gameObject : leave.gameObject);
         }
 
         public override void Tick()
@@ -136,7 +136,8 @@ namespace RavenfieldController
             // 0.69.3: right after HOST SESSION the phase still reads Off for a frame (RavenM's session model updates in
             // its own Update), which sent the host straight back to PLAY. Only leave once a session was seen here, or
             // when none shows up within 2 s.
-            if (phase != "Off") seenSession = true;
+            // 0.69.9: the hub's tabs were built while the phase still read Off (no LOBBY tab): rebuild once the session shows.
+            if (phase != "Off" && !seenSession) { seenSession = true; MatchScreen.BuildHubTabs(TabRow, this); }
             if (phase == "Off" || phase == "Closing")
             {
                 if (phase == "Off" && (seenSession || Time.unscaledTime - shownAt > 2f))
