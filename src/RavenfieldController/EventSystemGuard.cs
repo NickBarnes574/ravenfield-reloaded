@@ -1,9 +1,10 @@
 // Deploy screen input (Nick 11 Dec: "when the deploy screen appears I can't do anything for 5-6 s", vanilla too).
-// Run d1 (PerfTrace watch): the map scene has no EventSystem; the game's own one only turns up ~8 s after the
-// match starts, so until then uGUI (mouse) and MenuNav (pad, needs EventSystem.current) ignore all input.
-// While in a match with no EventSystem, this adds a plain one (EventSystem + StandaloneInputModule, the same
-// pair the game uses) to the active scene, and removes it as soon as another EventSystem is enabled, so the
-// game's own always wins. [Settings] EventSystemGuard turns it off.
+// Runs d1-d3 (PerfTrace watch): the map's own EventSystem exists, but Unity's static list of EventSystems still
+// holds a destroyed one at the front, and EventSystem.current is just "the first in the list", so it reads as none
+// for ~8 s: uGUI (mouse) and MenuNav (pad, needs EventSystem.current) ignore all input until something reorders it.
+// This drops destroyed entries from that list as soon as current reads as destroyed. Fallback: in a match with no
+// live EventSystem at all, add a plain one (EventSystem + StandaloneInputModule) and remove it when another is up.
+// [Settings] EventSystemGuard turns it off.
 using System.Collections.Generic;
 using System.Reflection;
 using BepInEx.Configuration;
@@ -32,13 +33,25 @@ namespace RavenfieldController
             checkAt = Time.unscaledTime + 0.1f;
             try
             {
+                // d3: Unity's list of EventSystems kept a destroyed one at the front, and EventSystem.current is
+                // simply "the first in the list", so it read as none although the match's own EventSystem was there.
+                // Dropping dead entries lets the real one take over at once.
+                if ((object)EventSystem.current != null && EventSystem.current == null)
+                {
+                    int dropped = DropDestroyed();
+                    if (dropped > 0)
+                    {
+                        Plugin.Log.LogInfo("[Input] dropped " + dropped + " destroyed EventSystem(s); current is now " + Name(EventSystem.current));
+                        PerfTrace.Mark("event system guard: dropped " + dropped + " destroyed; now " + Describe());
+                    }
+                }
                 if (ours != null)
                 {
                     if (OthersEnabled() > 0) Remove("another EventSystem is up: " + Describe());
                     return;
                 }
                 bool inMatch = GameManager.instance != null && GameManager.instance.ingame;
-                if (!inMatch || EventSystem.current != null) return;
+                if (!inMatch || EventSystem.current != null || OthersEnabled() > 0) return;
                 ours = new GameObject("RF EventSystem");
                 ours.AddComponent<EventSystem>();
                 ours.AddComponent<StandaloneInputModule>();
@@ -48,12 +61,19 @@ namespace RavenfieldController
             catch (System.Exception e) { Plugin.Log.LogWarning("[Input] event system guard: " + e.Message); checkAt = Time.unscaledTime + 5f; }
         }
 
+        static int DropDestroyed()
+        {
+            var list = listField != null ? listField.GetValue(null) as List<EventSystem> : null;
+            if (list == null) return 0;
+            return list.RemoveAll(es => (object)es == null || es == null);
+        }
+
         static int OthersEnabled()
         {
             var list = listField != null ? listField.GetValue(null) as List<EventSystem> : null;
             if (list == null) return 0;
             int n = 0;
-            foreach (var es in list) if (es != null && es.gameObject != ours) n++;
+            foreach (var es in list) if (es != null && es.isActiveAndEnabled && es.gameObject != ours) n++;
             return n;
         }
 
