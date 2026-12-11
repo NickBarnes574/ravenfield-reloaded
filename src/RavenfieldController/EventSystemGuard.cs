@@ -34,7 +34,7 @@ namespace RavenfieldController
             {
                 if (ours != null)
                 {
-                    if (OthersEnabled() > 0) Remove("the game's own EventSystem is up");
+                    if (OthersEnabled() > 0) Remove("another EventSystem is up: " + Describe());
                     return;
                 }
                 bool inMatch = GameManager.instance != null && GameManager.instance.ingame;
@@ -43,7 +43,7 @@ namespace RavenfieldController
                 ours.AddComponent<EventSystem>();
                 ours.AddComponent<StandaloneInputModule>();
                 Plugin.Log.LogInfo("[Input] no EventSystem in the match yet: added a temporary one");
-                PerfTrace.Mark("event system guard: added");
+                PerfTrace.Mark("event system guard: added; now " + Describe() + "; current " + Name(EventSystem.current));
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("[Input] event system guard: " + e.Message); checkAt = Time.unscaledTime + 5f; }
         }
@@ -56,6 +56,22 @@ namespace RavenfieldController
             foreach (var es in list) if (es != null && es.gameObject != ours) n++;
             return n;
         }
+
+        // Diagnostics (d2: the guard flipped every 0.1 s while EventSystem.current stayed null): what the list holds.
+        internal static string Describe()
+        {
+            var list = listField != null ? listField.GetValue(null) as List<EventSystem> : null;
+            if (list == null) return "no list";
+            var parts = new List<string>();
+            foreach (var es in list)
+            {
+                if ((object)es == null) { parts.Add("(null ref)"); continue; }
+                if (es == null) { parts.Add("(destroyed)"); continue; }
+                parts.Add((es.gameObject == ours ? "OURS " : "") + es.name + "@" + es.gameObject.scene.name + (es.isActiveAndEnabled ? "" : "(off)"));
+            }
+            return list.Count + " [" + string.Join(", ", parts.ToArray()) + "]";
+        }
+        static string Name(EventSystem es) { return (object)es == null ? "null" : es == null ? "destroyed" : es.name; }
 
         static void Remove(string why)
         {
