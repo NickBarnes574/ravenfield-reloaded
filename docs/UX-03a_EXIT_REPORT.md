@@ -9,8 +9,8 @@ Manually verified in game yet. Stop at the visual approval gate: no merge into m
 |---|---|
 | Baseline | main `e648cf6` = 0.76.5 (DLL sha1 `6c89c0df`, 2,919,936 bytes) |
 | Branch | `claude/project-thread-crm81n` |
-| Pilot build | **0.77.4.2**, commit `d37ff20`, DLL sha1 `586f0fd6`, 3,065,344 bytes (installed on the laptop, sha verified) |
-| Dist | `59b674b` (`reloaded-update.sh` installs it) |
+| Pilot build | **0.77.4.3**, commit `6444627`, DLL sha1 `b90d77fd`, 3,065,344 bytes (installed on the laptop, sha verified) |
+| Dist | `028c829` (`reloaded-update.sh` installs it) |
 | Game | Ravenfield EA41, Unity 2020.3.49f1 Mono, BepInEx 5.4.23.3 |
 
 Releases on the branch:
@@ -23,6 +23,7 @@ Releases on the branch:
 | 0.77.3 | `d176610` | Kit 2.0 components and the production F9 gallery. |
 | 0.77.4 | `6855380` | Settings pilot. |
 | 0.77.4.1 | `6d23d91` | Fix from the first capture: 12 px gap between the rail icon and the category name (they touched). |
+| 0.77.4.3 | `6444627` | The review key moves to **F6**: Ravenfield's own F10 toggles its AI debug overlay in a match, and a stored F10 migrates. The F9 gallery opens only outside a match, because the game's F9 toggles its orders debug. Long rail names shrink to fit. |
 | 0.77.4.2 | `d37ff20` | Fix from the first capture: slider tracks and switches had pointed ends (rf_pill borders squeezed into 8 px). They are now true capsules (`KitModel.PillMultiplier`). F10 also captures the ends of the long gallery pages. |
 
 ## 2. Decisions applied (Nick, 11 Dec 22:32 UTC)
@@ -117,11 +118,17 @@ Releases on the branch:
 - F9 gallery: all 7 pages plus the long-text, compact, dialog-open, PlayStation and keyboard variants were captured automatically. Focus ≠ selection reads as approved (D1): focused + selected shows the green outline inside the orange ring. Real map art loads, and the detail panel follows focus. The modal dialog opens with Keep editing focused.
 - Settings: the Gameplay, Controls and Support pages were captured. The rail icons, D2 switches and sliders, the route chevron and the "All changes saved" Status all render. The rail icon touching the name was fixed in 0.77.4.1. Pointed slider and switch ends were fixed in 0.77.4.2.
 - Adjacent screens: Match and Team Setup (weapons) were captured. There is no clipping, footer alignment is intact, and the D1 selection on weapon cards shows the green outline and check with the orange focus ring outside. The Match section card ring is unchanged.
-- **Not yet covered:** before shots (Nick skipped the 0.77.0 run, so the before references are the UX-02 captures in `docs/ux/UX-02/stageD-shots/`). Also not covered: 1280×800, the pause menu, the deploy weapon picker, the co-op lobby, the Settings unsaved-changes dialog, and the 0.77.4.1/0.77.4.2 fixes in game.
+**Second run (Nick, 11 Dec ~23:12 UTC, 0.77.4.2, 1280×800 and 1920×1080):**
+- The menu captures are clean. Settings Graphics at 1280×800 fits with no clipping. At 1080p the rail icon gap is fixed and the slider and switch ends are round.
+- **Every in-match 1280×800 capture is contaminated:** gallery, deploy, weapon picker, pause and the unsaved dialog. Our F9 and F10 keys collide with Ravenfield's built-in debug keys (F9 = OrderManager orders debug, F10 = ActorManager debug, both only in a match). They draw a full-screen dim box and AI text over everything. This is what made deploy look wonky. It was fixed in 0.77.4.3.
+- The Settings unsaved-changes dialog works at 1280×800 (Keep editing focused, "You have 1 unsaved change"). Its visuals are judged under the overlay.
+- Deploy at 1280×800, apart from the overlay: the LOADOUT PRESETS card covers the binocular slot row, and the long "B · Power Station" wraps into its chips. Since 0.76.5 Deploy.cs has only changed corner radii, so these are most likely pre-existing 800 px height problems. They are not caused by Kit 2.0, but that is unconfirmed without a 0.76.5 capture. Recorded as UX-03b candidates.
+- The only log errors are the game's own (Destructible.Die NullReference from explosives). None come from Reloaded.
+- **Not yet covered:** before shots (Nick skipped the 0.77.0 run, so the before references are the UX-02 captures in `docs/ux/UX-02/stageD-shots/`). Also not covered: clean in-match captures (pause, deploy, weapon picker) and the co-op lobby.
 
 ## 9. Screenshots
 
-1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 1280×800: pending.
+1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`.
 
 ## 10. Known limitations
 
@@ -130,3 +137,5 @@ Releases on the branch:
 - `Kit.Button`'s minimum height dropped from 60 to 48 everywhere (minimumControlHeight). Rows inside layouts that force a height are unaffected. Free-standing buttons may get shorter, which is what the adjacent-screen check looks at.
 - Other screens get only the token, radius and D1 changes. Their structure is UX-03b.
 - The reticle preview's sky and ground colors are still literals (pre-existing).
+- Deploy at 1280×800 is crowded: the presets card overlaps the extra-slot row and long location names wrap into chips. This is most likely pre-existing and is a UX-03b candidate.
+- The Settings Resolution row opens Ravenfield's own video screen. This is a UX-02 design decision, raised by Nick, and a UX-03b candidate.
