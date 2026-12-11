@@ -466,6 +466,19 @@ namespace RavenfieldController
             note.gameObject.AddComponent<LayoutElement>().preferredHeight = 40;
         }
 
+        // UX-03a review shots (F10 while the gallery is open): one picture per page, in each prompt device on GLYPHS.
+        internal List<KeyValuePair<string, Action>> ShotPlan()
+        {
+            var p = new List<KeyValuePair<string, Action>>();
+            for (int i = 0; i < TabNames.Length; i++)
+            {
+                int idx = i;
+                p.Add(new KeyValuePair<string, Action>("gallery-" + (i + 1) + "-" + TabNames[i], () => { tab = idx; deviceMode = 0; Glyphs.ForceDevice = null; longText = false; Rebuild(); }));
+            }
+            p.Add(new KeyValuePair<string, Action>("gallery-longtext-" + TabNames[1], () => { tab = 1; longText = true; Rebuild(); }));
+            return p;
+        }
+
         // F9 opens the gallery from any menu when Debug.ComponentGallery is on.
         public static void Tick()
         {

@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.76.5";
+        public const string Version = "0.77.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -146,6 +146,7 @@ namespace RavenfieldController
             UxJourney.Bind(Config);
             SettingsInventory.Bind(Config);
             SettingsShots.Bind(Config);
+            ReviewShots.Bind(Config);
 
             rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
             rumbleStrength = Config.Bind("Rumble", "Strength", 0.8f, new ConfigDescription("Overall vibration strength.", new AcceptableValueRange<float>(0f, 1f)));
@@ -252,6 +253,7 @@ namespace RavenfieldController
             EventSystemGuard.Tick();
             UiDump.Tick();
             SettingsInventory.Tick();
+            try { ReviewShots.Tick(); } catch (Exception e) { Logger.LogWarning("Review shots: " + e.Message); }
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
             try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
