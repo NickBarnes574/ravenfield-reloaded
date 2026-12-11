@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.74.1";
+        public const string Version = "0.74.2";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -176,6 +176,7 @@ namespace RavenfieldController
             aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
             CameraSettings.Bind(Config);
             CameraSettings.Migrate(Config, aircraftFovOn, aircraftFov, aircraftZoomFov, planeFovOn, planeFov, planeZoomFov, aircraftChase, landDist, landCamHeight);
+            CameraSettings.MigrateAdaptive(Config);
             Reticles.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);

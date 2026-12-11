@@ -107,7 +107,7 @@ namespace RavenfieldController
             Plugin.Log.LogInfo("[Cam] enter " + veh.name + " key=" + VehicleFrame.KeyOf(veh) + " type=" + veh.GetType().Name +
                 " seat=" + (veh.seats != null ? veh.seats.IndexOf(seat) : -1) + " body=" + (f.Valid ? f.Body.ToString() : "none") +
                 " conf=" + f.Confidence.ToString("0.00") + " src=" + f.Source + " parts=" + f.Used + "/" + f.Dropped + "/" + f.Skipped +
-                " native3rd=" + VehicleFrame.NativeThird(veh, f) + (f.Notes.Count > 0 ? " notes=" + string.Join("; ", f.Notes.ToArray()) : ""));
+                " native3rd=" + VehicleFrame.NativeThird(veh, f) + " category=" + CameraSettings.CategoryOf(veh) + " framing=" + CameraSettings.Framing + (f.Notes.Count > 0 ? " notes=" + string.Join("; ", f.Notes.ToArray()) : ""));
         }
 
         public static string Text()
@@ -119,7 +119,8 @@ namespace RavenfieldController
             var cp = CameraSettings.Of(CameraSettings.ClassOf(veh));
             string s = "Camera: " + VehicleFrame.KeyOf(veh) + "  class " + CameraSettings.ClassOf(veh) +
                 "\nBody " + (f.Valid ? f.Body.ToString() : "not measured") + "  confidence " + f.Confidence.ToString("0.00") + " (" + f.Source + ", parts " + f.Used + "/" + f.Dropped + "/" + f.Skipped + ")" +
-                "\nNative 3rd: " + VehicleFrame.NativeThird(veh, f) + "  prefs: dist x" + cp.ThirdDistance.ToString("0.00") + ", height " + cp.ThirdHeight.ToString("0.0") + " m, aim " + CamAim.T.ToString("0.00");
+                "\nNative 3rd: " + VehicleFrame.NativeThird(veh, f) + "  prefs: dist " + (cp.ThirdDistance * 100f).ToString("0") + "%" + ", height " + cp.ThirdHeight.ToString("0.0") + " m, aim " + CamAim.T.ToString("0.00") +
+                "\nFraming: " + (VehicleFrame.LastFraming.Length > 0 ? VehicleFrame.LastFraming : CameraSettings.Framing + " (" + CameraSettings.CategoryOf(veh) + ")");
             if (Time.time - CameraClearance.When < 0.3f)
                 s += "\n" + CameraClearance.Path + ": wanted " + (CameraClearance.Desired - CameraClearance.From).magnitude.ToString("0.0") + " m, used " + CameraClearance.UsedDistance.ToString("0.0") + " m" +
                     (CameraClearance.InsideOwn ? ", moved out of own body" : "") + (CameraClearance.Blocked ? ", blocked at " + CameraClearance.WantDistance.ToString("0.0") + " m" : ", clear");

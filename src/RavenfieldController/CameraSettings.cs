@@ -12,8 +12,12 @@ namespace RavenfieldController
         static readonly Entries[] byClass = new Entries[4];
         public const float TankBaseHeight = 1.2f;   // War Thunder ground camera: metres above the roof it aims from (old LandCameraHeight default)
 
+        static ConfigEntry<CameraFraming> framing;
+        public static CameraFraming Framing => framing != null ? framing.Value : CameraFraming.Native;
+
         public static void Bind(ConfigFile c)
         {
+            framing = c.Bind("Camera", "Framing", CameraFraming.Adaptive, "Third-person vehicle cameras. Adaptive: Reloaded works out a camera distance for each vehicle from its size, so small and large vehicles look alike on screen. Native: the vehicle author's own camera positions.");
             for (int i = 0; i < 4; i++)
             {
                 var cls = (CamClass)i;
@@ -24,7 +28,7 @@ namespace RavenfieldController
                     FirstFov = c.Bind("Camera", p + "FirstPersonFOV", 0f, new ConfigDescription(who + ": field of view in first person. 0 = the game's own.", new AcceptableValueRange<float>(0f, 120f))),
                     ThirdFov = c.Bind("Camera", p + "ThirdPersonFOV", 0f, new ConfigDescription(who + ": field of view in third person. 0 = the game's own.", new AcceptableValueRange<float>(0f, 120f))),
                     AimFov = c.Bind("Camera", p + "AimFOV", 0f, new ConfigDescription(who + ": field of view while aiming with LT, first and third person. 0 = the normal zoom.", new AcceptableValueRange<float>(0f, 90f))),
-                    ThirdDistance = c.Bind("Camera", p + "ThirdPersonDistance", d.ThirdDistance, new ConfigDescription(who + ": third-person camera distance. 1 = normal, lower = closer.", new AcceptableValueRange<float>(0.3f, 3f))),
+                    ThirdDistance = c.Bind("Camera", p + "ThirdPersonDistance", d.ThirdDistance, new ConfigDescription(who + ": third-person camera distance. 100% = the automatic distance for each vehicle (Adaptive framing) or the author's own (Native); lower = closer.", new AcceptableValueRange<float>(0.3f, 3f))),
                     ThirdHeight = c.Bind("Camera", p + "ThirdPersonHeight", d.ThirdHeight, new ConfigDescription(who + ": raise or lower the third-person camera, in metres.", new AcceptableValueRange<float>(-3f, 6f))),
                     AimDistance = c.Bind("Camera", p + "AimDistance", d.AimDistance, new ConfigDescription(who + ": camera distance while aiming in third person, as a share of the third-person distance. Lower = closer, like aiming down sights.", new AcceptableValueRange<float>(0.3f, 1.5f))),
                     AimHeight = c.Bind("Camera", p + "AimHeight", d.AimHeight, new ConfigDescription(who + ": raise the camera while aiming in third person, in metres, so the vehicle sits lower under the reticle.", new AcceptableValueRange<float>(-2f, 6f))),
@@ -56,6 +60,43 @@ namespace RavenfieldController
             byClass[(int)CamClass.Ground].ThirdHeight.Value = landHeight.Value - TankBaseHeight;
             done.Value = true;
             Plugin.Log.LogInfo("[Camera] carried over older FOV and distance settings");
+        }
+
+        // Adaptive framing (CAM-2): the camera distances' meaning changes from "x the author's camera" to "% of the
+        // automatic distance", so distance and height reset once to their defaults. The old values stay in the file
+        // (Camera.PreAdaptive) and in the log.
+        public static void MigrateAdaptive(ConfigFile c)
+        {
+            var done = c.Bind("Camera", "AdaptiveMigrated", false, "Set once distance and height were reset for Adaptive framing (v0.74.2).");
+            var old = c.Bind("Camera", "PreAdaptive", "", "Distance and height before Adaptive framing (v0.74.2), kept for reference.");
+            if (done.Value) return;
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < 4; i++)
+            {
+                var e = byClass[i]; if (e == null) continue;
+                var d = CameraModel.Defaults((CamClass)i);
+                sb.Append(CameraModel.Prefix[i]).Append(" distance ").Append(e.ThirdDistance.Value.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture))
+                  .Append(" height ").Append(e.ThirdHeight.Value.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).Append("; ");
+                e.ThirdDistance.Value = d.ThirdDistance; e.ThirdHeight.Value = d.ThirdHeight;
+            }
+            old.Value = sb.ToString().Trim();
+            done.Value = true;
+            Plugin.Log.LogInfo("[Camera] Adaptive framing: third-person distance and height reset to defaults (were: " + old.Value + ")");
+        }
+
+        public static VehCategory CategoryOf(Vehicle v)
+        {
+            bool heavy = false;
+            try
+            {
+                if (v.seats != null)
+                    foreach (var s in v.seats)
+                        if (s != null && s.weapons != null)
+                            foreach (var w in s.weapons)
+                                if (w is TankTurret || w is MountedStabilizedTurret) { heavy = true; break; }
+            }
+            catch { }
+            return CameraModel.Categorize(v.GetType().Name, v.isTurret, heavy);
         }
 
         public static CamClass ClassOf(Vehicle v)

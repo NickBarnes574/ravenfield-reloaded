@@ -241,6 +241,29 @@ namespace RavenfieldController
             Vector3 offset = inv * (pos0 - parPos);
             Quaternion relRot = inv * rot0;
 
+            // Adaptive framing (CAM-2): the distance comes from the vehicle's measured size and the camera's FOV, and
+            // the camera orbits the body centre (lifted a little) instead of the author's mount point. The player's
+            // distance % scales it; Native framing or a vehicle that couldn't be measured keeps the author's camera.
+            var cpA = CameraSettings.Of(CameraSettings.ClassOf(veh));
+            var vfA = VehicleFrame.Get(veh);
+            VehCategory catA; CategoryProfile prA;
+            float baseline = VehicleFrame.AdaptiveDistance(veh, vfA, cam == zCam && zBase > 0f ? zBase : cam.fieldOfView, out catA, out prA);
+            if (baseline > 0f)
+            {
+                float d = baseline * cpA.ThirdDistance;
+                parPos = VehicleFrame.Centre(veh, vfA) + veh.transform.up * (vfA.Body.Sy * VehicleFrame.Scale(veh) * prA.PivotLift);
+                if (scripted)
+                {
+                    // The game's look already pitches the camera; sit a little above the look line.
+                    offset = Quaternion.Euler(prA.LookUp, 0f, 0f) * new Vector3(0f, 0f, -d);
+                }
+                else
+                {
+                    offset = Quaternion.Euler(prA.Elevation, 0f, 0f) * new Vector3(0f, 0f, -d);
+                    relRot = Quaternion.Euler(prA.Elevation - prA.LookUp, 0f, 0f);
+                }
+            }
+
             // Target frame: follow the basis but keep the horizon (mostly) level.
             Vector3 fwd = basis * Vector3.forward;
             Quaternion target;
@@ -293,7 +316,7 @@ namespace RavenfieldController
 
             // Keep the camera out of the vehicle's own body, terrain and buildings (CAM-1: sphere cast from the body
             // centre, pull in at once, ease out; was one thin ray from the physics centre of mass).
-            var vf = VehicleFrame.Get(veh);
+            var vf = vfA;
             Vector3 from = vf.Valid ? VehicleFrame.Centre(veh, vf) : VehicleFrame.SmoothCom(veh) + Vector3.up * 1.0f;
             pos = CameraClearance.Resolve(cam, veh, from, pos, "Standard");
             cam.transform.SetPositionAndRotation(pos, frame * relRot);
