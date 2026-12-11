@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 18:38 UTC",
+  "published": "2026-12-11 18:42 UTC",
   "reloaded": {
-    "version": "0.75.4",
-    "commit": "701f588"
+    "version": "0.75.5",
+    "commit": "39ea5b2"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-01: Match section cards, Menu button = main action everywhere",
+  "notes": "UX-01: Settings A-only entry + keep/undo guard",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2731729,
-      "sha256": "960e270849c32576780dca2468fbfa4bfa430a409a337aeab1561fca0d74b673"
+      "size": 2732536,
+      "sha256": "bbfa55fe8dc9e3755520f4187667106975aea31b50b733ced657ebe1c8383bf5"
     }
   ]
 }
