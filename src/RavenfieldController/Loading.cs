@@ -95,6 +95,7 @@ namespace RavenfieldController
             facts.LoadingScene = scene.buildIndex == 2;
             if (facts.LoadingScene) sawLoading = true;
             facts.MainMenu = !facts.LoadingScene && GameManager.IsInMainMenu();
+            facts.SawLoading = sawLoading;
             facts.Restarting = restarting;
             facts.SinceShown = now - shownAt;
             bool inLevel = sawLoading && !facts.LoadingScene && !facts.MainMenu;
@@ -311,8 +312,24 @@ namespace RavenfieldController
 
     internal static class LoadingPatches
     {
+        // TR-1: only when the start really runs. RavenM's prefix can hold it (host waiting for a guest's mods).
         [HarmonyPostfix, HarmonyPatch(typeof(GameManager), "StartLevel")]
-        static void StartLevel() => Loading.Begin(false);
+        static void StartLevel(bool __runOriginal) { if (__runOriginal) Loading.Begin(false); }
+
+        // TR-1: map list next map and AAR Change map arm the game's restart and go through the menu scene
+        // (SceneManager.LoadScene(1), synchronous). The curtain goes up now, in restart mode, so the frozen AAR and the
+        // menu frame never show. LoadScene applies next frame, so the curtain is drawn before the load blocks.
+        static readonly System.Reflection.FieldInfo restartArmed = AccessTools.Field(typeof(GameManager), "restartArmed");
+        [HarmonyPrefix, HarmonyPatch(typeof(GameManager), "ReturnToMenu")]
+        static void ReturnToMenu()
+        {
+            try
+            {
+                bool armed = restartArmed != null && GameManager.instance != null && (bool)restartArmed.GetValue(GameManager.instance);
+                if (armed) Loading.Begin(true);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[Loading] return: " + e.Message); }
+        }
 
         [HarmonyPrefix, HarmonyPatch(typeof(GameManager), "RestartLevel")]
         static void RestartLevel()
