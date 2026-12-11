@@ -996,3 +996,7 @@ Death (Hud > DeathCard on):
 
 ### v0.74.7 Pause > CAMERA without the dark scrim
 - [ ] Opening Pause > CAMERA removes the pause darkening so the vehicle shows at true brightness; closing the panel (B) brings it back; other pause pages unchanged.
+
+### v0.74.8 Sky follows the third-person camera
+- [ ] Third person (Standard, War Thunder ground, War Thunder flight, Legacy): turning, orbiting, LT zoom and camera switches move the sky and far scenery exactly with the world (no swimming or lag), on maps with a skybox and on night maps.
+- [ ] First person and gun sights unchanged; smoothing feels the same as 0.74.7 (camera step still runs once per frame).

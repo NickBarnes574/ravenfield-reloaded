@@ -179,8 +179,15 @@ namespace RavenfieldController
         // Runs just before a camera renders, i.e. after every LateUpdate, including the game's own
         // ThirdPersonCameraLook which rewrites many chase cameras each frame.
         static bool chaseErrLogged;
+        static readonly System.Collections.Generic.Dictionary<Camera, int> preCullFrames = new System.Collections.Generic.Dictionary<Camera, int>();
         public static void OnPreCull(Camera cam)
         {
+            // Once per camera per frame: SkySync runs it early for the sky camera (CAM-7), the camera's own cull must
+            // not smooth or ease a second time.
+            int seen;
+            if (preCullFrames.TryGetValue(cam, out seen) && seen == Time.frameCount) return;
+            if (preCullFrames.Count > 64) preCullFrames.Clear();
+            preCullFrames[cam] = Time.frameCount;
             try
             {
                 var actor = LocalPlayer.actor;

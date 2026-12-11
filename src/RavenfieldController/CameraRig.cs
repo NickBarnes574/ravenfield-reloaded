@@ -197,6 +197,7 @@ namespace RavenfieldController
         static Camera blendCam; static Vector3 fromPos; static Quaternion fromRot; static float fromFov, startTime;
         static bool applied; static Vector3 savedPos; static Quaternion savedRot; static float savedFov;
         public static int Count; public static string Last = "";
+        static int doneFrame = -1;
 
         static bool IsView(Camera c, FpsActorController ctrl, Actor a)
         {
@@ -211,6 +212,8 @@ namespace RavenfieldController
             {
                 var ctrl = LocalPlayer.controller;
                 if (ctrl == null || cam != ctrl.GetActiveCamera()) return;
+                if (cam == lastCam && Time.frameCount == doneFrame) return;   // once per frame (SkySync may run it early)
+                doneFrame = Time.frameCount;
                 var a = LocalPlayer.actor;
                 bool isView = IsView(cam, ctrl, a);
                 float now = Time.unscaledTime;
@@ -247,6 +250,29 @@ namespace RavenfieldController
             applied = false;
             cam.transform.SetPositionAndRotation(savedPos, savedRot);
             cam.fieldOfView = savedFov;
+        }
+    }
+
+    // The game draws the sky and far scenery with BackgroundCamera, which copies the main camera's pose and FOV in
+    // LateUpdate. Our chase cameras move in Camera.onPreCull, after that, so the sky lagged one pose behind and swam
+    // around in third person (Nick 11 Dec). The background camera culls first: run our camera step for the main
+    // camera then (it runs once per frame), and copy the final pose and FOV to the background camera.
+    internal static class SkySync
+    {
+        public static void PreCull(Camera cam)
+        {
+            try
+            {
+                var bg = BackgroundCamera.instance;
+                if (bg == null || bg.camera != cam || !bg.mimicMain) return;
+                var main = GameManager.GetMainCamera();
+                if (main == null || main == cam) return;
+                Extras.OnPreCull(main);
+                CameraBlend.PreCull(main);
+                cam.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
+                cam.fieldOfView = main.fieldOfView;
+            }
+            catch { }
         }
     }
 }
