@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 15:39 UTC",
+  "published": "2026-12-11 15:45 UTC",
   "reloaded": {
-    "version": "0.74.5",
-    "commit": "177750a"
+    "version": "0.74.6",
+    "commit": "36b9fb8"
   },
   "coop": {
     "commit": "9277485"
   },
-  "notes": "D-pad left/right step through seats; CAM-6 smooth camera switches; includes perf 0.73.5",
+  "notes": "CAM-5 per-vehicle camera tuning: Pause > CAMERA (in vehicles), overrides list in Settings",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2710097,
-      "sha256": "379ee79885f94de0135ba98ddaa260dfdf4c10684228a3500c4038f689a7f550"
+      "size": 2716434,
+      "sha256": "9f021147dad02ea8e702dd9145049a8d50efd5090914ccaee7f5cbcb51e2cc51"
     }
   ]
 }
