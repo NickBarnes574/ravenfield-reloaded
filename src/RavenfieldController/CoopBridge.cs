@@ -1,0 +1,76 @@
+// COOP-01a (Milestone 03, Nick 10 Dec decision 1): Reloaded owns the co-op UI, RavenM owns networking. This finds
+// RavenM's co-op API (RavenM.Coop.CoopApi) by reflection, so Reloaded has no compile-time dependency on RavenM and
+// works unchanged when it isn't installed (Present = false, every call a no-op). Plain types only.
+using System;
+using System.Reflection;
+
+namespace RavenfieldController
+{
+    public static class CoopBridge
+    {
+        public const int MinApi = 1;
+        static bool looked; static Type api; static int version;
+        static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress;
+        static MethodInfo mHost, mJoin, mLeave;
+
+        // RavenM with a co-op API this build understands is loaded.
+        public static bool Present { get { Find(); return api != null; } }
+        public static int Version { get { Find(); return version; } }
+
+        static void Find()
+        {
+            if (looked) return;
+            looked = true;
+            try
+            {
+                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    var t = asm.GetType("RavenM.Coop.CoopApi", false);
+                    if (t == null) continue;
+                    var f = t.GetField("ApiVersion", BindingFlags.Public | BindingFlags.Static);
+                    int v = f != null ? Convert.ToInt32(f.GetValue(null)) : 0;
+                    if (v < MinApi) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is older than v" + MinApi + "; co-op UI off"); return; }
+                    const BindingFlags S = BindingFlags.Public | BindingFlags.Static;
+                    pAvailable = t.GetProperty("Available", S); pPhase = t.GetProperty("Phase", S); pRole = t.GetProperty("Role", S);
+                    pPeers = t.GetProperty("Peers", S); pError = t.GetProperty("LastError", S); pPeer = t.GetProperty("PeerName", S);
+                    pRtt = t.GetProperty("RoundTripMs", S); pAddress = t.GetProperty("LastAddress", S);
+                    mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
+                    if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
+                    api = t; version = v;
+                    Plugin.Log.LogInfo("[Coop] RavenM co-op API v" + v + " found");
+                    return;
+                }
+                Plugin.Log.LogInfo("[Coop] RavenM not installed: co-op UI off");
+            }
+            catch (Exception e) { api = null; Plugin.Log.LogWarning("[Coop] API lookup failed: " + e.Message); }
+        }
+
+        static object Get(PropertyInfo p) { if (!Present || p == null) return null; try { return p.GetValue(null, null); } catch { return null; } }
+        static bool Call(MethodInfo m, params object[] args) { if (!Present || m == null) return false; try { return (bool)m.Invoke(null, args); } catch (Exception e) { Plugin.Log.LogWarning("[Coop] " + m.Name + " failed: " + e.Message); return false; } }
+
+        public static bool Available { get { var v = Get(pAvailable); return v is bool && (bool)v; } }
+        public static string Phase { get { return (Get(pPhase) as string) ?? "Off"; } }
+        public static string Role { get { return (Get(pRole) as string) ?? "None"; } }
+        public static int Peers { get { var v = Get(pPeers); return v is int ? (int)v : 0; } }
+        public static string LastError { get { return (Get(pError) as string) ?? ""; } }
+        public static string PeerName { get { return (Get(pPeer) as string) ?? ""; } }
+        public static int RoundTripMs { get { var v = Get(pRtt); return v is int ? (int)v : -1; } }
+        public static string LastAddress { get { return (Get(pAddress) as string) ?? ""; } }
+        public static bool Active { get { return Phase != "Off"; } }
+
+        public static bool Host() { return Call(mHost); }
+        public static bool Join(string address) { return Call(mJoin, address); }
+        public static bool Leave() { return Call(mLeave); }
+
+        // Logs phase changes as Reloaded sees them (proves the bridge end to end until the COOP-01b screens exist).
+        static string lastPhase = "Off";
+        public static void Tick()
+        {
+            if (!Present) return;
+            var p = Phase;
+            if (p == lastPhase) return;
+            Plugin.Log.LogInfo("[Coop] phase " + lastPhase + " -> " + p + " (" + Role + (Peers > 0 ? ", peer " + PeerName : "") + (LastError.Length > 0 ? ", " + LastError : "") + ")");
+            lastPhase = p;
+        }
+    }
+}

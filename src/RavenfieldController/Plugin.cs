@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.68.12";
+        public const string Version = "0.68.13";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -230,6 +230,7 @@ namespace RavenfieldController
         {
             UiDump.Tick();
             Skin.Tick();
+            try { CoopBridge.Tick(); } catch { }
             if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;
             EnsurePolled();
             UiInput.Tick(Pad);
