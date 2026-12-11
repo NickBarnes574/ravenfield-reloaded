@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 16:31 UTC",
+  "published": "2026-12-11 16:51 UTC",
   "reloaded": {
-    "version": "0.73.11",
-    "commit": "512f9bb"
+    "version": "0.74.7",
+    "commit": "7bc743c"
   },
   "coop": {
     "commit": "8ebd025"
   },
-  "notes": "Menu preload starts after boot settles; splash keeps its full time; includes co-op 0.71.6",
+  "notes": "Pause > CAMERA clears the pause darkening; includes perf 0.73.11",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2725518,
-      "sha256": "4cd28bbce0c965a0f8b48f48b7f2a58425c9cac9f2035b41b7090fdc1e3e2658"
+      "size": 2725673,
+      "sha256": "36260d7fe7e3bf9d84bd23e18109d8c48328b0fedf5145051d7daf7366886078"
     }
   ]
 }
