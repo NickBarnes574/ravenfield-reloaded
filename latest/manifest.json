@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 16:06 UTC",
+  "published": "2026-12-11 16:08 UTC",
   "reloaded": {
-    "version": "0.73.7",
-    "commit": "b1c4455"
+    "version": "0.71.6",
+    "commit": "3734cd2"
   },
   "coop": {
     "commit": "8ebd025"
   },
-  "notes": "Deploy screen input fix (temporary EventSystem until the game's own exists); includes co-op 0.71.5",
+  "notes": "More radio line variants for every speaker (includes perf 0.73.7)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2718098,
-      "sha256": "8603e26eda804f8a800e923dc26ea7a16ba14e6880216f6a5028e3b3e57356fb"
+      "size": 2722005,
+      "sha256": "33fcc5a2a872904113871d6bbed0534173c276c5680b75da5857d0cf88c49666"
     }
   ]
 }
