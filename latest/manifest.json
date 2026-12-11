@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 15:12 UTC",
+  "published": "2026-12-11 15:28 UTC",
   "reloaded": {
-    "version": "0.74.4",
-    "commit": "91808d3"
+    "version": "0.71.3",
+    "commit": "a8d1536"
   },
   "coop": {
-    "commit": "1685021"
+    "commit": "9277485"
   },
-  "notes": "CAM-3 camera settings by vehicle type (6 types, Editing row, relative first-person FOV); camera settings no longer per controller",
+  "notes": "Co-op Spec Ops radio per player: each player hears own callsign; patrols/vehicles/spotted areas go to the nearer player (includes cams 0.74.4)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1887232,
-      "sha256": "d357e90dc45f8491fbe922964505bcb16305a34116c9062bd085f0f733b7b3b0"
+      "size": 1891840,
+      "sha256": "dc15fc23d3b1ea4059781225b44a78743a25639e1765a90bae2c161528e6c7c3"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2709207,
-      "sha256": "9c4265d19381371f16139c778fee69bcc5092cd01566d4ba3117b9eecf7401e5"
+      "size": 2707604,
+      "sha256": "2c98f96b092c07df1490c4ec93351b6b0130e40560bce591fdf87dc0dcd739b2"
     }
   ]
 }
