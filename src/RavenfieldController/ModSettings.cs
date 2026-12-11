@@ -223,7 +223,7 @@ namespace RavenfieldController
             var c = CultureInfo.InvariantCulture;
             if (k.EndsWith("CamSide")) return f == 0f ? "Centered" : Math.Abs(f).ToString("0.0", c) + " m " + (f > 0f ? "right" : "left");
             if (k.EndsWith("CamFirstAimZoom")) return Math.Abs(f - 1f) < 0.001f ? "Native" : "Native ×" + f.ToString("0.0", c);
-            if (k.EndsWith("CamMotion")) { int m = (int)Math.Round(f); return m <= 0 ? "Off" : m == 1 ? "Low" : m == 2 ? "Medium" : "High"; }
+            if (k.EndsWith("CamMotion") || k.EndsWith("CamThirdMotion")) { int m = (int)Math.Round(f); return m <= 0 ? "Off" : m == 1 ? "Low" : m == 2 ? "Medium" : "High"; }
             if (k.EndsWith("CamFirstPersonFOV")) return f == 0f ? "Native" : "Native " + (f > 0f ? "+" : "") + f.ToString("0", c) + "°";
             if (k.EndsWith("CamDistance") || k.EndsWith("CamAimDistance") || k.EndsWith("CamAimZoom")) return (f * 100f).ToString("0", c) + "%";
             if (f == 0f && k.EndsWith("FOV")) return "Game default";

@@ -9,13 +9,13 @@ using System.Text;
 
 namespace RavenfieldController
 {
-    internal enum CamField { Distance, Height, Side, ThirdFov, FirstFov, AimZoom, AimDistance, AimHeight, FirstAimZoom, Motion }
+    internal enum CamField { Distance, Height, Side, ThirdFov, FirstFov, AimZoom, AimDistance, AimHeight, FirstAimZoom, Motion, ThirdMotion }
 
     internal sealed class CamOverride
     {
         public readonly float[] V = NewValues();
         static float[] NewValues() { var v = new float[FieldCount]; for (int i = 0; i < v.Length; i++) v[i] = float.NaN; return v; }
-        public const int FieldCount = 10;
+        public const int FieldCount = 11;
         public bool Has(CamField f) => !float.IsNaN(V[(int)f]);
         public float Get(CamField f) => V[(int)f];
         public void Set(CamField f, float v) => V[(int)f] = v;
@@ -25,13 +25,13 @@ namespace RavenfieldController
 
     internal static class CamOverrideModel
     {
-        public static readonly string[] Names = { "distance", "height", "side", "thirdFov", "firstFov", "aimZoom", "aimDistance", "aimHeight", "firstAimZoom", "motion" };
+        public static readonly string[] Names = { "distance", "height", "side", "thirdFov", "firstFov", "aimZoom", "aimDistance", "aimHeight", "firstAimZoom", "motion", "thirdMotion" };
         // Config-style key suffix per field, so ModSettings.FormatFloat formats values the same way as Settings.
-        public static readonly string[] FormatKeys = { "CamDistance", "CamHeight", "CamSide", "CamFOV", "CamFirstPersonFOV", "CamAimZoom", "CamAimDistance", "CamAimHeight", "CamFirstAimZoom", "CamMotion" };
-        public static readonly string[] Labels = { "Third-person distance", "Third-person height", "Side offset", "Third-person FOV", "First-person FOV", "Aim zoom, third person", "Aim distance", "Aim height", "Aim zoom, first person", "First-person motion" };
-        public static readonly float[] Min = { 0.3f, -3f, -4f, 0f, -30f, 0.2f, 0.3f, -2f, 0.2f, 0f };
-        public static readonly float[] Max = { 3f, 6f, 4f, 150f, 30f, 1f, 1.5f, 6f, 3f, 3f };
-        public static readonly float[] Step = { 0.05f, 0.1f, 0.1f, 1f, 1f, 0.05f, 0.05f, 0.1f, 0.1f, 1f };
+        public static readonly string[] FormatKeys = { "CamDistance", "CamHeight", "CamSide", "CamFOV", "CamFirstPersonFOV", "CamAimZoom", "CamAimDistance", "CamAimHeight", "CamFirstAimZoom", "CamMotion", "CamThirdMotion" };
+        public static readonly string[] Labels = { "Third-person distance", "Third-person height", "Side offset", "Third-person FOV", "First-person FOV", "Aim zoom, third person", "Aim distance", "Aim height", "Aim zoom, first person", "First-person motion", "Third-person motion" };
+        public static readonly float[] Min = { 0.3f, -3f, -4f, 0f, -30f, 0.2f, 0.3f, -2f, 0.2f, 0f, 0f };
+        public static readonly float[] Max = { 3f, 6f, 4f, 150f, 30f, 1f, 1.5f, 6f, 3f, 3f, 3f };
+        public static readonly float[] Step = { 0.05f, 0.1f, 0.1f, 1f, 1f, 0.05f, 0.05f, 0.1f, 0.1f, 1f, 1f };
 
         public static float Value(CamProfile p, CamField f)
         {
@@ -40,7 +40,7 @@ namespace RavenfieldController
                 case CamField.Distance: return p.ThirdDistance; case CamField.Height: return p.ThirdHeight; case CamField.Side: return p.Side;
                 case CamField.ThirdFov: return p.ThirdFov; case CamField.FirstFov: return p.FirstFovDelta; case CamField.AimZoom: return p.AimZoom;
                 case CamField.AimDistance: return p.AimDistance; case CamField.FirstAimZoom: return p.FirstAimZoom <= 0f ? 1f : p.FirstAimZoom;
-                case CamField.Motion: return (float)(int)p.Motion; default: return p.AimHeight;
+                case CamField.Motion: return (float)(int)p.Motion; case CamField.ThirdMotion: return (float)(int)p.ThirdMotion; default: return p.AimHeight;
             }
         }
         // Motion is stored in overrides as its index (0 Off .. 3 High).
@@ -53,7 +53,7 @@ namespace RavenfieldController
                 case CamField.Distance: p.ThirdDistance = v; break; case CamField.Height: p.ThirdHeight = v; break; case CamField.Side: p.Side = v; break;
                 case CamField.ThirdFov: p.ThirdFov = v; break; case CamField.FirstFov: p.FirstFovDelta = v; break; case CamField.AimZoom: p.AimZoom = v; break;
                 case CamField.AimDistance: p.AimDistance = v; break; case CamField.FirstAimZoom: p.FirstAimZoom = v; break;
-                case CamField.Motion: p.Motion = MotionOf(v); break; default: p.AimHeight = v; break;
+                case CamField.Motion: p.Motion = MotionOf(v); break; case CamField.ThirdMotion: p.ThirdMotion = MotionOf(v); break; default: p.AimHeight = v; break;
             }
             return p;
         }

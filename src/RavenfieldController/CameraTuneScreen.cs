@@ -112,7 +112,7 @@ namespace RavenfieldController
             });
             var fields = new List<CamField> { CamField.Distance, CamField.Height };
             if (thisVehicle) fields.Add(CamField.Side);
-            fields.Add(CamField.ThirdFov); fields.Add(CamField.AimZoom); fields.Add(CamField.FirstFov); fields.Add(CamField.FirstAimZoom); fields.Add(CamField.Motion);
+            fields.Add(CamField.ThirdFov); fields.Add(CamField.AimZoom); fields.Add(CamField.ThirdMotion); fields.Add(CamField.FirstFov); fields.Add(CamField.FirstAimZoom); fields.Add(CamField.Motion);
             if (aimRows) { fields.Add(CamField.AimDistance); fields.Add(CamField.AimHeight); }
             foreach (var f in fields) defs.Add(Row(f));
             rows.Set(defs);

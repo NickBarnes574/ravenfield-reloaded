@@ -55,7 +55,7 @@ namespace RavenfieldController
                 doneFrame = Time.frameCount;
                 if (!a.IsSeated() || a.seat == null || a.seat.vehicle == null) { State = "not seated"; return; }
                 var seat = a.seat;
-                if (cam == seat.thirdPersonCamera) { State = "third person"; return; }
+                if (cam == seat.thirdPersonCamera) { Third(cam, seat); return; }
                 if (cam != seat.camera && cam != ctrl.fpCamera) { State = "other camera"; return; }
                 var mw = seat.activeWeapon;
                 if (mw != null && (mw.overrideCamera == cam || (mw.aimCamera == cam && cam != seat.camera))) { State = "gun sight (still)"; return; }
@@ -80,6 +80,28 @@ namespace RavenfieldController
                 appliedCam = cam; applied = true;
             }
             catch { applied = false; }
+        }
+
+        // Third person: jolts only (VehicleMotionModel.StepThird), on top of whichever chase camera placed it.
+        static void Third(Camera cam, Seat seat)
+        {
+            var cp = CameraSettings.Of(seat.vehicle);
+            float strength = CameraModel.MotionStrength(cp.ThirdMotion);
+            if (strength <= 0f) { State = "third person, off"; return; }
+            if (!model.Primed) { State = "third person, waiting for physics"; return; }
+            var type = CameraSettings.CategoryOf(seat.vehicle);
+            float aimT = Mathf.Clamp01(CamAim.T);
+            var p = model.StepThird(type, strength, aimT, Time.deltaTime);
+            Last = p;
+            State = "third person, " + CameraModel.TypeName(type) + ", " + cp.ThirdMotion + (aimT > 0.01f ? ", LT " + (aimT * 100f).ToString("0") + "%" : "");
+            Transform vt = seat.vehicle.transform, ct = cam.transform;
+            savedLocalPos = ct.localPosition; savedLocalRot = ct.localRotation;
+            Vector3 off = vt.TransformDirection(new Vector3(p.X, p.Y, p.Z));
+            // Shake turns about the camera's own axes (it's only shake; no body lean in third person).
+            Quaternion r = Quaternion.AngleAxis(p.Yaw, ct.up) * Quaternion.AngleAxis(p.Pitch, ct.right) * Quaternion.AngleAxis(-p.Roll, ct.forward);
+            ct.SetPositionAndRotation(ct.position + off, r * ct.rotation);
+            writtenLocalPos = ct.localPosition; writtenLocalRot = ct.localRotation;
+            appliedCam = cam; applied = true;
         }
 
         // End of frame: put the camera back where the game left it, unless something else already moved it

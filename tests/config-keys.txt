@@ -9,6 +9,7 @@ Camera.ArmoredCamFirstAimZoom
 Camera.ArmoredCamFirstPersonFOV
 Camera.ArmoredCamHeight
 Camera.ArmoredCamMotion
+Camera.ArmoredCamThirdMotion
 Camera.BoatAimDistance
 Camera.BoatAimFOV
 Camera.BoatAimHeight
@@ -21,6 +22,7 @@ Camera.BoatCamFirstAimZoom
 Camera.BoatCamFirstPersonFOV
 Camera.BoatCamHeight
 Camera.BoatCamMotion
+Camera.BoatCamThirdMotion
 Camera.BoatFirstPersonFOV
 Camera.BoatThirdPersonDistance
 Camera.BoatThirdPersonFOV
@@ -36,6 +38,7 @@ Camera.EmplacementCamFirstAimZoom
 Camera.EmplacementCamFirstPersonFOV
 Camera.EmplacementCamHeight
 Camera.EmplacementCamMotion
+Camera.EmplacementCamThirdMotion
 Camera.Framing
 Camera.GroundAimDistance
 Camera.GroundAimFOV
@@ -61,6 +64,7 @@ Camera.HelicopterCamFirstAimZoom
 Camera.HelicopterCamFirstPersonFOV
 Camera.HelicopterCamHeight
 Camera.HelicopterCamMotion
+Camera.HelicopterCamThirdMotion
 Camera.LightCamAimDistance
 Camera.LightCamAimHeight
 Camera.LightCamAimZoom
@@ -70,6 +74,7 @@ Camera.LightCamFirstAimZoom
 Camera.LightCamFirstPersonFOV
 Camera.LightCamHeight
 Camera.LightCamMotion
+Camera.LightCamThirdMotion
 Camera.Migrated
 Camera.PlaneAimDistance
 Camera.PlaneAimFOV
@@ -83,6 +88,7 @@ Camera.PlaneCamFirstAimZoom
 Camera.PlaneCamFirstPersonFOV
 Camera.PlaneCamHeight
 Camera.PlaneCamMotion
+Camera.PlaneCamThirdMotion
 Camera.PlaneFirstPersonFOV
 Camera.PlaneThirdPersonDistance
 Camera.PlaneThirdPersonFOV

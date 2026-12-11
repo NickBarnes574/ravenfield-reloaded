@@ -1013,3 +1013,11 @@ Death (Hud > DeathCard on):
 - [ ] Aim zoom, first person ×2: LT zooms about twice as much as before; Native = unchanged; third-person zoom unaffected.
 - [ ] Pause > CAMERA: the two first-person rows and motion are there, for this vehicle and all of the type.
 - [ ] F8: "Motion:" line shows type, level and the current offset.
+
+## v0.76.4.1 Third-person motion (Nick 11 Dec)
+
+- [ ] Settings > Camera > Vehicle type tuning: "Third-person motion" after "Aim zoom, third person" (Low; Emplacement Off). Same row in Pause > CAMERA.
+- [ ] Jeep jump landing in third person: a short thump down; rough ground: light shake; smooth road: steady.
+- [ ] Hard acceleration / plane pull: camera eases back a little, no lean or tilt.
+- [ ] Hold LT: jolts ease to ~20%. Off = the old smooth camera.
+- [ ] F8 "Motion:" line reads "third person, <type>, <level>".

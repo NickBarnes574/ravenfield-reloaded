@@ -77,6 +77,7 @@ namespace RavenfieldController
         // Smoothed inputs (per physics step).
         float ax, ay, az, slowY, jolt, yawRate, speed;
         MotionSpring sx, sy, sz, sp, sr, syaw;
+        MotionSpring tx, ty, tz;   // third person
         float time;
         public bool Primed;
 
@@ -84,6 +85,7 @@ namespace RavenfieldController
         {
             ax = ay = az = slowY = jolt = yawRate = speed = 0f;
             sx = sy = sz = sp = sr = syaw = default(MotionSpring);
+            tx = ty = tz = default(MotionSpring);
             Primed = false;
         }
 
@@ -132,6 +134,30 @@ namespace RavenfieldController
                 Roll = Clamp(sr.Pos + shake * 0.6f * Noise(time, 4.3f), -MaxAngle, MaxAngle) * s,
             };
             return o;
+        }
+
+        // Third person (Nick 11 Dec): lighter. No lean, pitch or sway (the chase camera already trails the vehicle);
+        // only jolts: the camera dips on landings and impacts, floats a little in the air, is pushed back under
+        // acceleration / G, and shakes on rough ground. Larger in metres than first person, because the camera is
+        // several metres away. Rotation is shake only.
+        public const float MaxUp3 = 0.3f, MaxDown3 = 0.6f, MaxSide3 = 0.3f, MaxBack3 = 0.6f, MaxShake3 = 1f;
+        public MotionPose StepThird(VehCategory c, float strength, float aimT, float dt)
+        {
+            var t = Tuning(c);
+            if (dt > 0f) time += dt;
+            if (time > 10000f) time -= 10000f;
+            float y = Clamp(-ay * t.Lift * 6f, -MaxDown3, MaxUp3);
+            float z = Clamp(-az * t.Surge * 10f, -MaxBack3, MaxBack3);
+            float x = Clamp(-ax * t.Lean * 4f, -MaxSide3, MaxSide3);
+            float freq = t.Freq * 1.2f, damp = Math.Max(0.45f, t.Damping);
+            if (dt > 0f) { tx.Step(x, freq, damp, dt); ty.Step(y, freq, damp, dt); tz.Step(z, freq, damp, dt); }
+            float shake = Clamp(jolt * t.Shake, 0f, MaxShake3);
+            float s = Math.Max(0f, strength) * (1f - (1f - AimKeep) * Clamp(aimT, 0f, 1f));
+            return new MotionPose
+            {
+                X = tx.Pos * s, Y = (ty.Pos + shake * 0.02f * Noise(time, 0.7f)) * s, Z = tz.Pos * s,
+                Pitch = shake * Noise(time, 0f) * s, Yaw = shake * 0.5f * Noise(time, 2.1f) * s, Roll = shake * 0.3f * Noise(time, 4.3f) * s,
+            };
         }
 
         // Shake: a few unrelated sines, so it never settles into an obvious rhythm. -1..1.

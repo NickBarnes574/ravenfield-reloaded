@@ -112,6 +112,27 @@ static class MotionTests
         cp.FirstAimZoom = 1f; cp.FirstFovDelta = 10f;
         Ok(!CameraModel.FirstIsNative(cp), "fov offset not native");
 
+        // Third person: lighter, jolts only.
+        Ok(CameraModel.Defaults(VehCategory.Armored).ThirdMotion == CamMotion.Low, "third person default Low");
+        Ok(CameraModel.Defaults(VehCategory.Emplacement).ThirdMotion == CamMotion.Off, "emplacement third person Off");
+        var t3 = new VehicleMotionModel();
+        MotionPose q = new MotionPose();
+        for (int i = 0; i < 120; i++) { t3.Sample(0f, 0f, 0f, 0f, 0f, 0.02f); q = t3.StepThird(VehCategory.Light, 0.5f, 0f, 1f / 60f); }
+        Ok(q.Magnitude < 0.0001f, "third person still at rest");
+        t3.Reset();
+        for (int i = 0; i < 30; i++) { t3.Sample(0f, 40f, 0f, 0f, 0f, 0.02f); q = t3.StepThird(VehCategory.Light, 0.5f, 0f, 1f / 60f); }
+        Ok(q.Y < -0.1f && q.Y >= -VehicleMotionModel.MaxDown3, "third person landing thump (" + q.Y + ")");
+        t3.Reset();
+        for (int i = 0; i < 90; i++) { t3.Sample(0f, 0f, 6f, 0f, 10f, 0.02f); q = t3.StepThird(VehCategory.Armored, 0.5f, 0f, 1f / 60f); }
+        Ok(q.Z < -0.05f, "third person pushed back on acceleration (" + q.Z + ")");
+        Ok(Math.Abs(q.Roll) < 0.01f && Math.Abs(q.Pitch) < 0.01f, "third person no lean or pitch on smooth acceleration");
+        t3.Reset();
+        for (int i = 0; i < 90; i++) { t3.Sample(0f, 0f, 6f, 0f, 10f, 0.02f); q = t3.StepThird(VehCategory.Armored, 0.5f, 1f, 1f / 60f); }
+        Ok(q.Z > -0.05f, "LT eases third person");
+        float hp3 = 0f; t3.Reset();
+        for (int i = 0; i < 180; i++) { t3.Sample(0f, (i % 4 < 2) ? 15f : -15f, 0f, 0f, 15f, 0.02f); hp3 = Math.Max(hp3, Math.Abs(t3.StepThird(VehCategory.Light, 0.5f, 0f, 1f / 60f).Pitch)); }
+        Ok(hp3 > 0.1f && hp3 <= VehicleMotionModel.MaxShake3, "third person rough-ground shake (" + hp3 + ")");
+
         Console.WriteLine("Motion: " + (run - failed) + "/" + run);
         return failed;
     }

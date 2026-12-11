@@ -103,7 +103,7 @@ static class SettingsLayoutTests
                 if (SettingsLayout.IsCameraTypeRow(id)) { typeRows++; eq(SettingsLayout.Camera, to, id + " type row in Camera"); }
             }
         }
-        eq(55, typeRows, "6 types x 9 rows + heli follow travel");
+        eq(61, typeRows, "6 types x 10 rows + heli follow travel");
         foreach (var kv in SettingsLayout.Relocated) eq(kv.Value, SettingsLayout.Root(SettingsLayout.PageOf(kv.Key) ?? "?"), kv.Key + " relocated to its page's category");
         eq(true, SettingsLayout.IsCameraTypeAdvanced("Camera.HelicopterCamAimDistance"), "aim distance is advanced");
         eq(false, SettingsLayout.IsCameraTypeAdvanced("Camera.HelicopterCamDistance"), "distance is not advanced");

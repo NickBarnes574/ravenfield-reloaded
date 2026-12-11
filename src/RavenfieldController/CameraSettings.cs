@@ -10,7 +10,7 @@ namespace RavenfieldController
     {
         class Entries { public ConfigEntry<float> FirstFov, ThirdFov, AimFov, ThirdDistance, ThirdHeight, AimDistance, AimHeight; }
         static readonly Entries[] byClass = new Entries[4];   // pre-CAM-3 rows: read once by MigrateTypes, hidden
-        class TypeEntries { public ConfigEntry<float> Distance, Height, Fov, FirstFov, AimZoom, FirstAimZoom, AimDistance, AimHeight; public ConfigEntry<CamMotion> Motion; }
+        class TypeEntries { public ConfigEntry<float> Distance, Height, Fov, FirstFov, AimZoom, FirstAimZoom, AimDistance, AimHeight; public ConfigEntry<CamMotion> Motion, ThirdMotion; }
         static readonly TypeEntries[] byType = new TypeEntries[6];
         public const float TankBaseHeight = 1.2f;   // War Thunder ground camera: metres above the roof it aims from (old LandCameraHeight default)
 
@@ -56,6 +56,7 @@ namespace RavenfieldController
                     Height = c.Bind("Camera", p + "Height", d.ThirdHeight, new ConfigDescription(who + ": raise or lower the third-person camera, in metres.", new AcceptableValueRange<float>(-3f, 6f))),
                     Fov = c.Bind("Camera", p + "FOV", 0f, new ConfigDescription(who + ": third-person field of view, horizontal like the game's FOV option. Game default = what the game uses.", new AcceptableValueRange<float>(0f, 150f))),
                     AimZoom = c.Bind("Camera", p + "AimZoom", d.AimZoom, new ConfigDescription(who + ": how far LT zooms in third person, as a share of the third-person FOV. Lower = more zoom. First person has its own row.", new AcceptableValueRange<float>(0.2f, 1f))),
+                    ThirdMotion = c.Bind("Camera", p + "ThirdMotion", d.ThirdMotion, who + ": third-person camera jolts. A thump when you land a jump or hit something, a little shake on rough ground, and a slight push-back under hard acceleration or G. Eases off while you hold LT. Off = a smooth camera."),
                     FirstFov = c.Bind("Camera", p + "FirstPersonFOV", 0f, new ConfigDescription(who + ": first-person field of view, relative to each seat's own view (Native). Gun sights and optics keep their zoom.", new AcceptableValueRange<float>(-30f, 30f))),
                     FirstAimZoom = c.Bind("Camera", p + "FirstAimZoom", d.FirstAimZoom, new ConfigDescription(who + ": how far LT zooms in first person, compared with each seat's own zoom. Native = the seat's zoom; ×2 = twice the extra magnification; lower = less zoom. Gun sights and optics keep their zoom.", new AcceptableValueRange<float>(0.2f, 3f))),
                     Motion = c.Bind("Camera", p + "Motion", d.Motion, who + ": first-person view motion. The view lifts and dips over bumps and jumps, leans in turns, pitches when braking and accelerating, and feels G-forces in aircraft. Eases off while you hold LT; gun sights never move. Off = a fixed view."),
@@ -153,7 +154,7 @@ namespace RavenfieldController
             return new CamProfile
             {
                 ThirdFov = e.Fov.Value, FirstFovDelta = e.FirstFov.Value, AimZoom = e.AimZoom.Value,
-                FirstAimZoom = e.FirstAimZoom.Value, Motion = e.Motion.Value,
+                FirstAimZoom = e.FirstAimZoom.Value, Motion = e.Motion.Value, ThirdMotion = e.ThirdMotion.Value,
                 ThirdDistance = e.Distance.Value, ThirdHeight = e.Height.Value,
                 AimDistance = e.AimDistance.Value, AimHeight = e.AimHeight.Value,
             };
@@ -177,12 +178,14 @@ namespace RavenfieldController
         {
             var e = byType[(int)t]; if (e == null) return;
             if (f == CamField.Motion) { e.Motion.Value = CamOverrideModel.MotionOf(v); return; }
+            if (f == CamField.ThirdMotion) { e.ThirdMotion.Value = CamOverrideModel.MotionOf(v); return; }
             var fe = TypeEntry(t, f); if (fe != null) fe.Value = v;
         }
         public static void ResetType(VehCategory t, CamField f)
         {
             var e = byType[(int)t]; if (e == null) return;
             if (f == CamField.Motion) { e.Motion.Value = (CamMotion)e.Motion.DefaultValue; return; }
+            if (f == CamField.ThirdMotion) { e.ThirdMotion.Value = (CamMotion)e.ThirdMotion.DefaultValue; return; }
             var fe = TypeEntry(t, f); if (fe != null) fe.Value = (float)fe.DefaultValue;
         }
 
