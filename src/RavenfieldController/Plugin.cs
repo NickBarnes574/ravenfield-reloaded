@@ -202,11 +202,13 @@ namespace RavenfieldController
             WeaponPicker.Bind(Config);
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
+            PerfFixes.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Diagnostics.Init();
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
+            harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
             harmony.PatchAll(typeof(ExtraPatches));
             harmony.PatchAll(typeof(UiInputPatches));
             harmony.PatchAll(typeof(PauseConfirmPatches));
@@ -237,6 +239,7 @@ namespace RavenfieldController
         void Update()
         {
             PerfTrace.Tick();
+            PerfFixes.Tick();
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }

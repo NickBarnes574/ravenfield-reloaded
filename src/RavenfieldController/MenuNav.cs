@@ -189,12 +189,24 @@ namespace RavenfieldController
 
         // Only the topmost interface owns navigation (v0.61.1): an open dropdown list, the Options screen, then
         // InputScope (a modal Reloaded screen, else the pause menu). Everything else is out of reach.
+        static readonly System.Reflection.FieldInfo dropdownList = AccessTools.Field(typeof(Dropdown), "m_Dropdown");
         Transform ModalRoot()
         {
             foreach (var s in Selectable.allSelectablesArray)
             {
                 if (s is TMP_Dropdown td && td.IsExpanded) { var l = td.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l; }
-                if (s is Dropdown d && d.isActiveAndEnabled) { var l = d.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l; }
+                if (s is Dropdown d && d.isActiveAndEnabled)
+                {
+                    // PERF-2 (LightMenuScans): the dropdown keeps its open list in m_Dropdown; read that instead of
+                    // walking the whole canvas every frame for any visible dropdown.
+                    if (PerfFixes.LightMenus && dropdownList != null)
+                    {
+                        var go = dropdownList.GetValue(d) as GameObject;
+                        if (go != null && go.activeInHierarchy && go.name == "Dropdown List") return go.transform;
+                        continue;
+                    }
+                    var l = d.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l;
+                }
             }
             if (Options.instance != null && Options.IsOpen()) return Options.instance.transform;
             return InputScope.Root();
@@ -724,12 +736,25 @@ namespace RavenfieldController
             }
         }
 
+        static readonly System.Reflection.FieldInfo pageField = AccessTools.Field(typeof(MainMenu), "page");
+        static MainMenu menuCache; static float menuSearchAt;
         static bool MainMenuPage(out MainMenu menu, out int page)
         {
-            menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
+            // PERF-2 (LightMenuScans): keep the menu found last time, and look again at most twice a second
+            // while there is none (in a match), instead of searching every object every frame.
+            if (PerfFixes.LightMenus)
+            {
+                if (menuCache == null && Time.unscaledTime >= menuSearchAt)
+                {
+                    menuSearchAt = Time.unscaledTime + 0.5f;
+                    menuCache = UnityEngine.Object.FindObjectOfType<MainMenu>();
+                }
+                menu = menuCache != null && menuCache.gameObject.activeInHierarchy ? menuCache : null;
+            }
+            else menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
             page = -1;
             if (menu == null) return false;
-            page = (int)AccessTools.Field(typeof(MainMenu), "page").GetValue(menu);
+            page = (int)pageField.GetValue(menu);
             return true;
         }
 

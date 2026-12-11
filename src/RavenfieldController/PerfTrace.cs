@@ -180,6 +180,15 @@ namespace RavenfieldController
             yield return P(typeof(Loading), "Tick", "Reloaded.Loading.Tick");
             yield return P(typeof(MapMarkers), "Tick", "Reloaded.MapMarkers.Tick");
             yield return P(typeof(PlayerTags), "Tick", "Reloaded.PlayerTags.Tick");
+            // 0.73.2: what inside MenuNav.Update and Screens.Tick costs per frame (PERF-2).
+            yield return P(typeof(MenuNav), "ModalRoot", "Reloaded.MenuNav.ModalRoot");
+            yield return P(typeof(MenuNav), "MainMenuPage", "Reloaded.MenuNav.MainMenuPage");
+            yield return P(typeof(MenuNav), "FollowMouse", "Reloaded.MenuNav.FollowMouse");
+            yield return P(typeof(Screens), "Pause", "Reloaded.Screens.Pause");
+            yield return P(typeof(Screens), "Loadout", "Reloaded.Screens.Loadout");
+            yield return P(typeof(Screens), "DeployTick", "Reloaded.Screens.DeployTick");
+            yield return P(typeof(PauseOrder), "Apply", "Reloaded.PauseOrder.Apply");
+            yield return P(typeof(PauseLabels), "Tick", "Reloaded.PauseLabels.Tick");
         }
 
         // RavenM loads after Reloaded, so its probes go in on the first frames, found by name (RavenM is optional).
@@ -390,6 +399,11 @@ namespace RavenfieldController
                 var sw = new List<string>();
                 foreach (var kv in config) if (kv.Key.Section == "Interface") sw.Add(kv.Key.Key + "=" + kv.Value.BoxedValue);
                 b.AppendLine("interface " + string.Join(" ", sw.ToArray()));
+                var fx = new List<string>();
+                foreach (var kv in config)
+                    if (kv.Key.Section == "Settings" && (kv.Key.Key == "LoadingPriority" || kv.Key.Key == "UncapLoadingFrameRate" || kv.Key.Key == "LightMenuScans"))
+                        fx.Add(kv.Key.Key + "=" + kv.Value.BoxedValue);
+                b.AppendLine("perf_fixes " + string.Join(" ", fx.ToArray()));
             }
             catch { }
             b.AppendLine("args " + string.Join(" ", Environment.GetCommandLineArgs().Skip(1).ToArray()));

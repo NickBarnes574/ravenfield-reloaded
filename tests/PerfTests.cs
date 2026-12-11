@@ -11,8 +11,35 @@ static class PerfTests
         if (!EqualityComparer<T>.Default.Equals(want, got)) { failed++; Console.WriteLine("FAIL Perf " + what + ": want [" + want + "] got [" + got + "]"); }
     }
 
+    static void BoostTests()
+    {
+        var b = new LoadBoostModel { TimeoutMs = 1000 };
+        Eq(false, b.Active, "boost off at start");
+        Eq(true, b.Begin("content", 0), "first reason turns on");
+        Eq(false, b.Begin("level", 10), "second reason keeps on");
+        Eq(false, b.End("content"), "one reason left");
+        Eq(true, b.Active, "still on");
+        Eq(false, b.End("nope"), "unknown reason");
+        Eq(true, b.End("level"), "last reason turns off");
+        Eq(false, b.End("level"), "end twice");
+        b.Begin("level", 100);
+        Eq(false, b.Expire(1000), "not yet expired");
+        var ex = new List<string>();
+        Eq(true, b.Expire(1200, ex), "expired turns off");
+        Eq("level", string.Join(",", ex), "expired reason named");
+        b.Begin("content", 2000); b.Begin("content", 2900);
+        Eq(false, b.Expire(3500), "begin again restarts the clock");
+        Eq(-1, LoadBoostModel.Priority("Game"), "Game = leave it");
+        Eq(-1, LoadBoostModel.Priority(null), "null = leave it");
+        Eq(2, LoadBoostModel.Priority("normal"), "Normal");
+        Eq(4, LoadBoostModel.Priority(" High "), "High");
+        Eq(50, LoadBoostModel.SliceMs(4), "High slice");
+        Eq(4, LoadBoostModel.SliceMs(1), "BelowNormal slice");
+    }
+
     public static int Run()
     {
+        BoostTests();
         var m = new PerfModel { StallMs = 50 };
 
         // Stages: open, nested in time, wall time, restart.
