@@ -2,9 +2,9 @@
 # Ravenfield: Reloaded + co-op (RavenM fork) updater for Linux (native Steam build).
 # Installs the latest TEST build published on the "dist" branch of github.com/NickBarnes574/ravenfield-reloaded.
 #
-# Usage:  curl -fsSLO https://raw.githubusercontent.com/NickBarnes574/ravenfield-reloaded/dist/update.sh
-#         sh update.sh                  (finds the Steam game folder itself)
-#         sh update.sh /path/to/Ravenfield
+# Usage:  curl -fsSLO https://raw.githubusercontent.com/NickBarnes574/ravenfield-reloaded/dist/reloaded-update.sh
+#         sh reloaded-update.sh                  (finds the Steam game folder itself)
+#         sh reloaded-update.sh /path/to/Ravenfield
 # Options: --no-coop  skip RavenM.dll    --check  only show installed vs latest
 #
 # What it does: downloads manifest.json, the Reloaded zip and RavenM.dll, checks every file's SHA-256,
@@ -44,7 +44,7 @@ if [ -z "$GAME" ]; then
         done
     fi
 fi
-[ -n "$GAME" ] || die "Ravenfield not found. Run: sh update.sh /path/to/Ravenfield"
+[ -n "$GAME" ] || die "Ravenfield not found. Run: sh reloaded-update.sh /path/to/Ravenfield"
 [ -f "$GAME/ravenfield.x86_64" ] || die "$GAME has no ravenfield.x86_64 (native Linux build needed; untick Proton in Steam > Properties > Compatibility)"
 say "Game folder: $GAME"
 
