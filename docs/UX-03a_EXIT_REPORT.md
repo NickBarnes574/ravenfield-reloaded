@@ -137,7 +137,7 @@ Releases on the branch:
 
 ## 9. Screenshots
 
-1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`. Clean in-match captures (deploy, pause, weapon picker) at 0.77.4.3 1280×800: `shots/0.77.4.3-1280x800/`.
+1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`. Clean in-match captures (deploy, pause, weapon picker) at 0.77.4.3 1280×800: `shots/0.77.4.3-1280x800/`. **Current clean F9 gallery, 0.77.4.3 1920×1080 (16 pages and variants, including the page ends):** `shots/0.77.4.3-1920x1080/` and `gallery/F9-gallery-0.77.4.3-1920x1080.zip`.
 
 ## 10. Known limitations
 
