@@ -228,6 +228,7 @@ namespace RavenfieldController
             if (k.EndsWith("CamDistance") || k.EndsWith("CamAimDistance") || k.EndsWith("CamAimZoom")) return (f * 100f).ToString("0", c) + "%";
             if (f == 0f && k.EndsWith("FOV")) return "Game default";
             if (k.EndsWith("Height") && k != "LandCameraHeight") return (f > 0f ? "+" : "") + f.ToString("0.0", c) + " m";
+            if (k.EndsWith("MusicVolume")) return (f * 100f).ToString("0", c) + "%";   // 0-1 volume, shown like the game's sliders
             if (k == "MarkerLifetime") return f == 0f ? "Never" : f.ToString("0", c) + " s";
             if (k.EndsWith("FOV")) return f.ToString("0", c) + "°";
             if (k == "LandCameraHeight") return f.ToString("0.0", c) + " m";

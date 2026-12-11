@@ -29,6 +29,7 @@ namespace RavenfieldController
 
         public bool IsOpen => Root != null && Root.activeSelf;
         protected virtual bool Modal => false;
+        protected virtual bool CoversFooter => false;   // a popup over a screen with its own prompts (ActionMenu)
         internal bool IsModalScreen => Modal;        // dims what's behind instead of covering it
         protected virtual bool HasFooter => true;
 
@@ -105,6 +106,14 @@ namespace RavenfieldController
             }
             if (HasFooter)
             {
+                if (Modal && CoversFooter)
+                {
+                    // UX-02 (seen in Nick's 0.76.4 screenshots): a popup's prompts sat on top of the dimmed prompts of the
+                    // screen under it. The footer band is covered so only the popup's own prompts show.
+                    var cover = Kit.Child("Footer Cover", Root.transform);
+                    Kit.Fill(cover, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 112));
+                    Kit.Img(cover, Theme.Background, false).raycastTarget = false;
+                }
                 var line = Kit.Child("Footer Line", Root.transform);
                 Kit.Fill(line, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Tokens.Metrics.PageInset, 114), new Vector2(-Tokens.Metrics.PageInset, 116));
                 Kit.Img(line, Theme.Divider, false);
