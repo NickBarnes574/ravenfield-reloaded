@@ -44,9 +44,20 @@ namespace RavenfieldController
             if (File.Exists(FileFor(Active))) Load(Active); else Save(Active);
         }
 
-        public static void SaveActive() { if (on != null && on.Value && Active != null) Save(Active); }
+        public static void SaveActive() { SaveActive(false); }
 
-        static void Save(string name)
+        // strict: a failed write throws (Settings Apply reports it and rolls back) instead of only logging.
+        public static void SaveActive(bool strict) { if (on != null && on.Value && Active != null) Save(Active, strict); }
+
+        static void Save(string name) { Save(name, false); }
+
+        static void Save(string name, bool strict)
+        {
+            // UX-02: a profile written while Settings has unapplied changes holds the committed values.
+            ConfigSaveGuard.WithCommitted(ConfigSaveGuard.Applying ? null : Setting.Draft, () => SaveNow(name, strict));
+        }
+
+        static void SaveNow(string name, bool strict)
         {
             try
             {
@@ -55,7 +66,11 @@ namespace RavenfieldController
                     .Select(e => e.Definition.Section + "\t" + e.Definition.Key + "\t" + e.GetSerializedValue());
                 File.WriteAllLines(FileFor(name), lines.ToArray());
             }
-            catch (System.Exception e) { Plugin.Log.LogWarning("Saving controller profile failed: " + e.Message); }
+            catch (System.Exception e)
+            {
+                Plugin.Log.LogWarning("Saving controller profile failed: " + e.Message);
+                if (strict) throw;
+            }
         }
 
         static void Load(string name)

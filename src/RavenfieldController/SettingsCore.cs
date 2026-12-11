@@ -40,6 +40,7 @@ namespace RavenfieldController
         public object[] Options;
         public string[] OptionNames;
 
+        public object Store;         // UX-02: the backing store object (the BepInEx ConfigEntry), for the save guard
         public Func<object> Get;
         public Action<object> Set;
         public object Default;
@@ -276,11 +277,67 @@ namespace RavenfieldController
         // Apply, last step: what was applied is the new committed state.
         public void Commit() { baseline.Clear(); pending.Clear(); settings.Clear(); order.Clear(); }
 
+        // Save guard (UX-02 0.76.1.1): what a save must write instead of the previews, while changes are pending.
+        public List<KeyValuePair<Setting, object>> LiveCommitted()
+        {
+            var l = new List<KeyValuePair<Setting, object>>();
+            foreach (var s in Pending) if (Policy(s) == PreviewPolicy.Live) l.Add(new KeyValuePair<Setting, object>(s, baseline[s.Id]));
+            return l;
+        }
+
+        public object DraftValue(Setting s) => s != null && pending.TryGetValue(s.Id, out var v) ? v : null;
+
         // Discard: Live previews back to the committed value; Deferred ones were never written.
         public void Discard()
         {
             foreach (var s in Pending.ToList()) if (Policy(s) == PreviewPolicy.Live) s.Set(baseline[s.Id]);
             Commit();
+        }
+    }
+
+    // UX-02 Apply across stores (0.76.1.1, Nick 11 Dec: "restoring in-memory values alone is insufficient if a
+    // preceding store was already written"). Steps run in order; when one fails, Prepare runs (puts memory back to
+    // the committed values), then every step that had written - including the failed one, which may be half
+    // written - rolls back in reverse order. The report says exactly what happened; nothing claims atomicity.
+    internal sealed class ApplyStep
+    {
+        public string Name;
+        public Action Write;
+        public Action Rollback;
+    }
+
+    internal sealed class ApplyReport
+    {
+        public bool Ok;
+        public string Failed;                                    // the step that threw (null = none)
+        public string Error;
+        public readonly List<string> Written = new List<string>();        // steps that completed
+        public readonly List<string> RolledBack = new List<string>();     // steps restored to the committed values
+        public readonly List<string> RollbackFailed = new List<string>(); // steps that may now hold the NEW values
+        public bool Clean => Ok || RollbackFailed.Count == 0;            // false = stores may disagree
+    }
+
+    internal static class ApplyRunner
+    {
+        public static ApplyReport Run(IList<ApplyStep> steps, Action prepareRollback)
+        {
+            var r = new ApplyReport();
+            int i = 0;
+            for (; i < steps.Count; i++)
+            {
+                try { steps[i].Write(); r.Written.Add(steps[i].Name); }
+                catch (Exception e) { r.Failed = steps[i].Name; r.Error = e.Message; break; }
+            }
+            if (r.Failed == null) { r.Ok = true; return r; }
+            try { prepareRollback?.Invoke(); } catch (Exception e) { r.Error += " (and restoring memory: " + e.Message + ")"; }
+            for (int j = i; j >= 0; j--)
+            {
+                var st = steps[j];
+                if (st.Rollback == null) continue;
+                try { st.Rollback(); r.RolledBack.Add(st.Name); }
+                catch { r.RollbackFailed.Add(st.Name); }
+            }
+            return r;
         }
     }
 }

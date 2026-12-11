@@ -5,6 +5,8 @@
 // are pending leaves every file as last applied.
 using System;
 using System.Linq;
+using System.Collections.Generic;
+using BepInEx.Configuration;
 using UnityEngine;
 
 namespace RavenfieldController
@@ -18,6 +20,7 @@ namespace RavenfieldController
         public static bool Changed(string id) => Setting.Draft != null && Setting.Draft.Changed(id);
 
         static bool savedFlag = true;
+        public static bool Applying { get => ConfigSaveGuard.Applying; private set => ConfigSaveGuard.Applying = value; }   // Apply's own saves write the new values
 
         public static void Begin()
         {
@@ -28,42 +31,58 @@ namespace RavenfieldController
                 Bypass = s => SettingsMeta.ScopeOf(s.Id) == SettingScope.UiState,
             };
             var cfg = Plugin.Cfg;
+            ConfigSaveGuard.Target = cfg;
             if (cfg != null) { savedFlag = cfg.SaveOnConfigSet; cfg.SaveOnConfigSet = false; }
             UxJourney.Note("SESSION", "begin");
         }
 
-        // Apply: true when everything was written. On failure the draft stays and the reason is shown.
+        // Apply: Reloaded's config file, then the controller profile, then the game's own options (only when one
+        // changed). If a step fails, memory goes back to the committed values, every store already written (and the
+        // failed one) is saved again with the committed values, and the draft stays so nothing the player chose is
+        // lost. The result names what failed and whether any store could not be restored.
+        public static ApplyReport LastReport { get; private set; }
+
         public static bool Apply()
         {
             var d = Setting.Draft;
             if (d == null || !d.Dirty) return true;
             int n = d.Count;
             bool native = d.Pending.Any(s => SettingsMeta.IsNative(s.Id));
+            var steps = new List<ApplyStep>
+            {
+                new ApplyStep { Name = "Reloaded settings", Write = () => Plugin.Cfg.Save(), Rollback = () => Plugin.Cfg.Save() },
+                new ApplyStep { Name = "controller profile", Write = () => Profiles.SaveActive(true), Rollback = () => Profiles.SaveActive(true) },
+            };
+            if (native && Options.instance != null)
+                steps.Add(new ApplyStep { Name = "game options", Write = () => Options.instance.Save(), Rollback = () => Options.instance.Save() });
+            ApplyReport r;
+            Applying = true;
             try
             {
                 d.WriteDeferred();
-                Plugin.Cfg?.Save();
+                r = ApplyRunner.Run(steps, () =>
+                {
+                    // Back to committed in memory: Deferred (incl. the game's options) written above, and the Live
+                    // previews (the save guard writes their committed values while Applying is off).
+                    d.RevertDeferred();
+                    Applying = false;
+                });
             }
-            catch (Exception e)
+            finally { Applying = false; }
+            LastReport = r;
+            if (r.Ok)
             {
-                try { d.RevertDeferred(); } catch { }
-                Plugin.Log.LogWarning("Settings apply failed (nothing saved): " + e.Message);
-                Toast.Show("COULDN'T SAVE SETTINGS");
-                return false;
+                d.Commit();
+                UxJourney.Note("SESSION", "apply " + n);
+                Toast.Show(n == 1 ? "1 CHANGE APPLIED" : n + " CHANGES APPLIED");
+                return true;
             }
-            bool ok = true;
-            try { Profiles.SaveActive(); }
-            catch (Exception e) { ok = false; Plugin.Log.LogWarning("Settings apply: controller profile not saved: " + e.Message); }
-            if (native && Options.instance != null)
-            {
-                // The game stores and applies its own options here (and hides its own Options canvas, which is closed).
-                try { Options.instance.Save(); }
-                catch (Exception e) { ok = false; Plugin.Log.LogWarning("Settings apply: game options not saved: " + e.Message); }
-            }
-            d.Commit();
-            UxJourney.Note("SESSION", "apply " + n);
-            Toast.Show(ok ? (n == 1 ? "1 CHANGE APPLIED" : n + " CHANGES APPLIED") : "APPLIED, BUT SOME SETTINGS COULDN'T BE SAVED (SEE LOG)");
-            return ok;
+            Plugin.Log.LogWarning("Settings apply failed at " + r.Failed + ": " + r.Error + ". Restored: " + string.Join(", ", r.RolledBack.ToArray())
+                + (r.RollbackFailed.Count > 0 ? ". NOT restored (may hold the new values): " + string.Join(", ", r.RollbackFailed.ToArray()) : ""));
+            UxJourney.Note("SESSION", "apply failed at " + r.Failed);
+            Toast.Show(r.Clean ? "COULDN'T SAVE " + r.Failed.ToUpperInvariant() + ": NOTHING CHANGED, YOUR CHANGES ARE STILL HERE"
+                               : "SETTINGS PARTLY SAVED (" + string.Join(", ", r.RollbackFailed.ToArray()).ToUpperInvariant() + "): SEE LOG");
+            return false;
         }
 
         public static void Discard()

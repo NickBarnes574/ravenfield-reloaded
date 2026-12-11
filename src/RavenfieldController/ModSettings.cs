@@ -6,7 +6,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
 using BepInEx.Configuration;
+using HarmonyLib;
 
 namespace RavenfieldController
 {
@@ -167,6 +169,7 @@ namespace RavenfieldController
                 Reloaded = true,
                 Advanced = Advanced.Contains(id) || IsHudElementTuning(e),
                 Default = e.DefaultValue,
+                Store = e,
                 Get = () => e.BoxedValue,
                 Set = v => e.BoxedValue = v,
                 TakesEffect = Effect.TryGetValue(id, out var fx) ? fx : SettingTakesEffect.Now,
@@ -228,6 +231,69 @@ namespace RavenfieldController
             if (k.EndsWith("Delay") || k.EndsWith("Lag") || k.EndsWith("Time") || k.EndsWith("Ramp")) return f.ToString("0.00", c) + " s";
             if (k.Contains("Speed") && f >= 20f) return f.ToString("0", c) + "°/s";
             return f >= 20f ? f.ToString("0", c) : f.ToString("0.00", c);
+        }
+    }
+
+    // UX-02 save guard (0.76.1.1, Nick 11 Dec): Live previews sit in the ConfigEntries, so ANY save of the config file
+    // (another system's Cfg.Save, BepInEx's own save-on-set, a controller profile) would write them before Apply.
+    // Every such save runs through WithCommitted: the committed values go back into the entries silently (no
+    // SettingChanged event, no save-on-set), the save runs, the previews come back. Stored data and other systems'
+    // values are never touched, because only pending Live settings are swapped.
+    internal static class ConfigSaveGuard
+    {
+        static readonly Dictionary<Type, FieldInfo> fields = new Dictionary<Type, FieldInfo>();
+        [ThreadStatic] static int depth;
+        public static bool InGuard => depth > 0;
+        public static ConfigFile Target;     // Reloaded's config file (set when Settings opens)
+        public static bool Applying;         // Settings Apply is writing: its saves hold the new values
+
+        // Whether a save of this file must hold the committed values instead of what is in memory.
+        public static bool Guards(ConfigFile f) => f != null && f == Target && !Applying && !InGuard && Setting.Draft != null && Setting.Draft.Dirty;
+
+        public static void SilentSet(ConfigEntryBase e, object v)
+        {
+            var t = e.GetType();
+            FieldInfo f;
+            if (!fields.TryGetValue(t, out f)) { f = t.GetField("_typedValue", BindingFlags.Instance | BindingFlags.NonPublic); fields[t] = f; }
+            if (f == null) throw new MissingFieldException(t.Name, "_typedValue");   // BepInEx changed: refuse rather than save previews
+            f.SetValue(e, v);
+        }
+
+        // Runs save with the committed values in place of the pending Live previews.
+        public static void WithCommitted(SettingsDraft d, Action save)
+        {
+            if (d == null || !d.Dirty || depth > 0) { save(); return; }
+            var swapped = new List<KeyValuePair<ConfigEntryBase, object>>();
+            depth++;
+            try
+            {
+                foreach (var kv in d.LiveCommitted())
+                {
+                    var e = kv.Key.Store as ConfigEntryBase;
+                    if (e == null) continue;
+                    swapped.Add(new KeyValuePair<ConfigEntryBase, object>(e, e.BoxedValue));
+                    SilentSet(e, kv.Value);
+                }
+                save();
+            }
+            finally
+            {
+                for (int i = swapped.Count - 1; i >= 0; i--) { try { SilentSet(swapped[i].Key, swapped[i].Value); } catch { } }
+                depth--;
+            }
+        }
+    }
+
+    // UX-02: every save of Reloaded's config file goes through the guard while Settings has unapplied changes
+    // (another system's explicit Cfg.Save included); Apply's own saves pass straight through. Patched in Plugin.
+    [HarmonyPatch(typeof(ConfigFile), nameof(ConfigFile.Save))]
+    internal static class ConfigFileSavePatch
+    {
+        static bool Prefix(ConfigFile __instance)
+        {
+            if (!ConfigSaveGuard.Guards(__instance)) return true;
+            ConfigSaveGuard.WithCommitted(Setting.Draft, __instance.Save);   // re-enters with InGuard: the original save runs
+            return false;
         }
     }
 }

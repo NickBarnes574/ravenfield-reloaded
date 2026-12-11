@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.76.1";
+        public const string Version = "0.76.1.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -213,6 +213,7 @@ namespace RavenfieldController
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
+            harmony.PatchAll(typeof(ConfigFileSavePatch));   // UX-02 save guard: no save writes unapplied settings
             harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
             harmony.PatchAll(typeof(MenuPreloadPatches));   // P16 menu scene loads behind the splash
             harmony.PatchAll(typeof(ExtraPatches));
