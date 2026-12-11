@@ -1,6 +1,6 @@
 # UX-03a Reloaded UI Kit 2.0: exit report
 
-Status: **READY FOR VISUAL REVIEW.** Every item is Built and Automated-test verified. The gallery, the Settings pilot and the adjacent screens were captured in game on 0.77.4 to 0.77.4.3 at 1920×1080 and 1280×800 (section 8). Interaction behavior is unchanged from UX-02. The visual result is what needs Nick's approval. Stop at the visual approval gate: no merge into main and no UX-03b until Nick approves.
+Status: **READY FOR VISUAL ACCEPTANCE (after review changes).** Nick's gallery review (11 Dec 23:32 UTC) approved the visual direction and asked for P1/P2 corrections. Section 11 maps each one to its fix and evidence. Every item is Built and Automated-test verified. The final same-build captures (0.77.4.4, both resolutions) are in section 8. 0.77.4.5 adds two small fixes found in those captures, and they are not yet seen in game. Interaction behavior, Settings transactions, sliders and saved data are unchanged from UX-02. Stop at the visual acceptance gate: no merge into main, no UX-03b and no further frontend redesign until Nick accepts.
 
 ## 1. Build
 
@@ -8,8 +8,9 @@ Status: **READY FOR VISUAL REVIEW.** Every item is Built and Automated-test veri
 |---|---|
 | Baseline | main `e648cf6` = 0.76.5 (DLL sha1 `6c89c0df`, 2,919,936 bytes) |
 | Branch | `claude/project-thread-crm81n` |
-| Pilot build | **0.77.4.3**, commit `6444627`, DLL sha1 `b90d77fd`, 3,065,344 bytes (installed on the laptop, sha verified) |
-| Dist | `028c829` (`reloaded-update.sh` installs it) |
+| Final build | **0.77.4.5**, commit `f249a18`, DLL sha1 `44c1613b`, 3,069,440 bytes (installed on the laptop, sha verified) |
+| Captured build | 0.77.4.4, commit `08a1aa3`, DLL sha1 `8884d247`, 3,069,440 bytes |
+| Dist | `ca46ea0` (`reloaded-update.sh` installs it) |
 | Game | Ravenfield EA41, Unity 2020.3.49f1 Mono, BepInEx 5.4.23.3 |
 
 Releases on the branch:
@@ -24,6 +25,8 @@ Releases on the branch:
 | 0.77.4.1 | `6d23d91` | Fix from the first capture: 12 px gap between the rail icon and the category name (they touched). |
 | 0.77.4.2 | `d37ff20` | Fix from the first capture: slider tracks and switches had pointed ends (rf_pill borders squeezed into 8 px). They are now true capsules (`KitModel.PillMultiplier`). F10 also captures the ends of the long gallery pages. |
 | 0.77.4.3 | `6444627` | The review key moves to **F6**: Ravenfield's own F10 toggles its AI debug overlay in a match, and a stored F10 migrates. The F9 gallery opens only outside a match, because the game's F9 toggles its orders debug. Long rail names shrink to fit. |
+| 0.77.4.4 | `08a1aa3` | Review fixes (section 11): button labels wrap then ellipsize inside the button, PlayStation preview art, compact detail band, scroll cue, unmapped keyboard glyphs labeled, SelectedSurface marked legacy, review shots flag the game's debug overlay. |
+| 0.77.4.5 | `f249a18` | From the 0.77.4.4 captures: a button's minimum width fits its longest word ("START" wrapped as "STAR/T"), and the scroll cue sits 4 px outside the panel edge (it touched the last button of a full row). Untested in game. |
 
 ## 2. Decisions applied (Nick, 11 Dec 22:32 UTC)
 
@@ -96,9 +99,11 @@ Releases on the branch:
 
 ## 7. Performance
 
-| Measure | 0.76.5 | 0.77.4 |
+| Measure | 0.76.5 | 0.77.4.5 |
 |---|---|---|
-| DLL size | 2,919,936 B | 3,065,344 B (+145 KB, +5.0%; icons 76 KB) |
+| DLL size | 2,919,936 B | 3,069,440 B (+150 KB, +5.1%; icons 76 KB) |
+| Button label fit | n/a | one text generation per resize or text change (binary search over the prefix, ~log2(n) passes); measured lazily in LateUpdate, nothing per frame once fitted |
+| Scroll cue | n/a | one 4 px image per scroll area; LateUpdate compares two floats and returns |
 | Icon textures | none | lazy, one per id used. Settings uses 7 rail + chevron + 2 status icons (≈0.9 MB VRAM) |
 | Gallery | built on F9 only | built on F9 only; map art loads 2 per frame |
 | Settings open time | not measured | not measured (no timing hook; no visible delay in the captures) |
@@ -135,9 +140,17 @@ Releases on the branch:
   These are UX-03b (deploy) items.
 - **Not yet covered:** before shots (Nick skipped the 0.77.0 run, so the before references are the UX-02 captures in `docs/ux/UX-02/stageD-shots/`). Also not covered: the co-op lobby (no co-op session this round), 21:9, and the 115% menu scale.
 
+**Fourth run, final same-build captures (Nick, 11 Dec ~23:40 UTC, 0.77.4.4, 1920×1080 then 1280×800, F6, no overlay):** 24 + 21 PNG, the gallery's 16 pages and variants at both sizes plus Settings Gameplay, Controls, Camera, Audio, Support and Graphics, the dirty footer and the unsaved dialog.
+- Log: clean. No Reloaded exceptions or warnings. The only error line is Unity's own "Desired shader compiler platform 15 is not available".
+- Long text (CONTROLS-long): every button label stays inside its button at both sizes. It wraps to two lines, then ends in "…". Setting rows keep the value column clear. Two defects were found and fixed in 0.77.4.5 (untested): "START" wrapped mid-word in the narrow icon button at 1280×800, and at 1920×1080 the scroll cue touched the right edge of the last button in a full row.
+- PlayStation preview (GLYPHS-playstation): Cross/Circle/Square/Triangle, L1/R1/L2/R2, Options/Share art. The header and footer prompts also switch to PS. The cause was `Glyphs.Family` following the connected pad, not the previewed device. This is preview art only: no real PlayStation pad was connected.
+- Keyboard glyphs: every cell reads "<key> for <button>". RB, L stick and the D-pad pair show "not mapped on keyboard" in TextDisabled.
+- Compact browser and list (1280×800): two tile rows with a detail band that keeps the picture, title, meta, status and the SELECT MAP / ENABLE action visible. The list is bounded with the scroll cue showing.
+- Settings at 1280×800 and 1080p: rail icons, switches, sliders, "● Unsaved" row line, dirty footer and the unsaved dialog (Apply & exit / Discard & exit / Keep editing focused, popup prompts own the footer). No clipping.
+
 ## 9. Screenshots
 
-1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`. Clean in-match captures (deploy, pause, weapon picker) at 0.77.4.3 1280×800: `shots/0.77.4.3-1280x800/`. **Current clean F9 gallery, 0.77.4.3 1920×1080 (16 pages and variants, including the page ends):** `shots/0.77.4.3-1920x1080/` and `gallery/F9-gallery-0.77.4.3-1920x1080.zip`.
+1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`. Clean in-match captures (deploy, pause, weapon picker) at 0.77.4.3 1280×800: `shots/0.77.4.3-1280x800/`. **Current clean F9 gallery, 0.77.4.3 1920×1080 (16 pages and variants, including the page ends):** `shots/0.77.4.3-1920x1080/` and `gallery/F9-gallery-0.77.4.3-1920x1080.zip`. **Final same-build set, 0.77.4.4:** `shots/0.77.4.4-1920x1080/` (24) and `shots/0.77.4.4-1280x800/` (21).
 
 ## 10. Known limitations
 
@@ -148,3 +161,21 @@ Releases on the branch:
 - The reticle preview's sky and ground colors are still literals (pre-existing).
 - Deploy at 1280×800 (pre-existing, confirmed): the score pill overlaps BATTLE PLAN, point names run under chips, and the presets card covers the extra-slot row. These are UX-03b candidates.
 - The Settings Resolution row opens Ravenfield's own video screen. This is a UX-02 design decision, raised by Nick, and a UX-03b candidate.
+- No real PlayStation pad was tested. The PS preview is the forced-device art path. The fix makes the art follow the device the prompts are for, which is also the real-pad path.
+- 0.77.4.5 (longest-word button minimum, scroll cue outside the edge) is Built and Automated-test verified, not seen in game. Both are global Kit changes, and both are small.
+- Co-op lobby, 21:9 and 115% menu scale are not captured this round.
+
+## 11. Review changes (Nick, 11 Dec 23:32 UTC)
+
+| Priority | Item | Fix | Evidence |
+|---|---|---|---|
+| P1 | Long button labels overflow | Central in `Kit.Button`: preferred width capped at 420 (`MaxButtonWidth`); `KitFitLabel` wraps to two lines, then ellipsizes; the full label is kept. 0.77.4.5: minimum width fits the longest word. | CONTROLS-long, both sizes (0.77.4.4) |
+| P1 | PS preview showed Xbox glyphs | `Glyphs.Family` follows the previewed/forced device first, then the real pad | GLYPHS-playstation, both sizes |
+| P1 | Compact browser / list detail out of reach | `DetailPanel(compact)`: a horizontal band (picture, info, action) under a bounded grid or list. The mutator action is a real Enable/Disable (gallery-local), and Configure was removed. | BROWSER-compact, LIST-compact at 1280×800 |
+| P1 | Overlay on 1280×800 shots | Ravenfield's own in-match F9/F10 debug overlays. Review key F6, gallery menus-only (0.77.4.3). Shots taken with a game overlay on are named `-GAME-DEBUG-OVERLAY`. | 0.77.4.3 + 0.77.4.4 sets have none flagged |
+| P1 | Clean same-build captures, both sizes, incl. Settings pilot | Taken on 0.77.4.4 | `shots/0.77.4.4-*` |
+| P2 | Icon spacing, overflow, scroll cues | Icon lead counted in button width; label never under the icon; `KitScrollCue` on every `Kit.VScroll` (0.77.4.5: outside the edge) | CONTROLS-long, LIST-compact |
+| P2 | SelectedSurface legacy | Kept as a token (used only by the Match EDITING band, kept green until UX-03 by an earlier decision). The gallery swatch is labeled "legacy, Match band only". D1 selection does not use it. | FOUNDATIONS |
+| P2 | Unmapped keyboard glyphs | Labeled "not mapped on keyboard" in TextDisabled | GLYPHS-keyboard |
+
+**Regression notes.** Not touched: Settings transactions (SettingsDraft/Session, Apply/Discard, save guard), slider behavior, controller navigation, MenuNav, profiles and saved data. All UX-01/02 suites pass unchanged (SettingsLayout 1439, ProfileMigration 150, SettingsMeta, guards, draft). Global changes in the review round: the button width cap/minimum and label fitting (every `Kit.Button`), the scroll cue (every `Kit.VScroll`), and the glyph family rule (all prompts). The 0.77.4.4 captures of Settings, pause and the dialog show no regression from them.
