@@ -25,6 +25,7 @@ namespace RavenfieldController
         Image nextPic;
         Button primary, leave;
         string sig = "", nextSig = "";
+        bool seenSession; float shownAt;
 
         protected override void Build()
         {
@@ -102,6 +103,7 @@ namespace RavenfieldController
             MatchScreen.EnsureLoaded();   // the host's draft (NEXT MATCH) when CO-OP is the first tab shown
             MatchScreen.BuildHubTabs(TabRow, this);
             sig = ""; nextSig = "";
+            seenSession = false; shownAt = Time.unscaledTime;
             Tick();
             MenuNav.RequestFocus(primary.gameObject.activeSelf ? primary.gameObject : hostRow);
         }
@@ -112,7 +114,15 @@ namespace RavenfieldController
             var phase = CoopBridge.Phase;
             // The session ended (closed, left, lost): leave the co-op hub. The reason, if any, shows as a message
             // (CoopBridge.Tick) and the PLAY page comes back.
-            if (phase == "Off" || phase == "Closing") { if (phase == "Off") MatchScreen.LeaveHub(); return; }
+            // 0.69.3: right after HOST SESSION the phase still reads Off for a frame (RavenM's session model updates in
+            // its own Update), which sent the host straight back to PLAY. Only leave once a session was seen here, or
+            // when none shows up within 2 s.
+            if (phase != "Off") seenSession = true;
+            if (phase == "Off" || phase == "Closing")
+            {
+                if (phase == "Off" && (seenSession || Time.unscaledTime - shownAt > 2f)) MatchScreen.LeaveHub();
+                return;
+            }
             bool host = CoopBridge.IsHost;
             int peers = CoopBridge.Peers;
             string me = CoopBridge.LocalName, other = CoopBridge.PeerName;
