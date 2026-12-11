@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 13:47 UTC",
+  "published": "2026-12-11 14:17 UTC",
   "reloaded": {
-    "version": "0.73.1",
-    "commit": "c1bf8e9"
+    "version": "0.74.1",
+    "commit": "542857a"
   },
   "coop": {
     "commit": "3fb75d9"
   },
-  "notes": "PERF-0.1: PerfTrace frame attribution + more probes (dev-only); includes 0.71.1",
+  "notes": "CAM vehicle frame prefers colliders, report includes vanilla; includes 0.73.1",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2699030,
-      "sha256": "0b1a51d7a544c61ed966b58b12e89658f3e9d4a535ccdc3c5f6ce5754cac5634"
+      "size": 2699010,
+      "sha256": "875b9071f34e2f221f9f05303d3e775002a0dfa88a3c0da157d985f6c55b18fb"
     }
   ]
 }
