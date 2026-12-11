@@ -805,7 +805,7 @@ namespace RavenfieldController
             }
             if (deployLbl != null)
             {
-                string lbl = SpecOpsDeploy ? BriefingModel.DeployLabel(deployAlive) : SpawnModel.Label(sel != null && letters.TryGetValue(sel, out var l) ? l : null, deployAlive);
+                string lbl = SpecOpsDeploy ? (CoopInsert.Active ? CoopInsertModel.DeployLabel(CoopInsert.Facts()) : BriefingModel.DeployLabel(deployAlive)) : SpawnModel.Label(sel != null && letters.TryGetValue(sel, out var l) ? l : null, deployAlive);
                 if (deployLbl.text != lbl) { deployLbl.text = lbl; deployPromptFor = -1; }
             }
 
@@ -1066,6 +1066,8 @@ namespace RavenfieldController
         [HarmonyLib.HarmonyPrefix]
         static bool Deploy(LoadoutUi __instance)
         {
+            // COOP-04a: the first deploy waits for the other player's level (RavenM holds it); say so instead of nothing.
+            if (CoopLoad.Blocking) { Toast.Show(CoopLoadWait.Heading(CoopBridge.IsHost, CoopBridge.PeerName), 3f); return false; }
             if (confirmed || !Screens.DeployConfirmRespawn) return true;
             var a = LocalPlayer.actor;
             if (a == null || a.dead) return true;

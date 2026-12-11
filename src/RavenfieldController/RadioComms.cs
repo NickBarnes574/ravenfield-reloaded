@@ -55,7 +55,20 @@ namespace RavenfieldController
         public static void OnPrint(string actorPose, ref string text, ref string overrideName)
         {
             role = RadioRole.None;
-            if ((script == null || script.Value) && GameModeBase.activeGameMode is SpecOpsMode)
+            // Co-op relay marker from the host (squad radioman): always written out, even with the script off.
+            if (RadioScript.IsRelay(text))
+            {
+                role = RadioScript.RoleOf(actorPose, overrideName);
+                string was = text;
+                text = RadioScript.Relay(text, overrideName, n => Random.Range(0, n));
+                Plugin.Log.LogInfo("[Radio] relay: \"" + Short(was) + "\" -> \"" + Short(text) + "\"");
+            }
+            else if (RadioScript.IsAck(text))
+            {
+                role = RadioScript.RoleOf(actorPose, overrideName);
+                text = RadioScript.Ack(text, n => Random.Range(0, n));
+            }
+            else if ((script == null || script.Value) && GameModeBase.activeGameMode is SpecOpsMode)
             {
                 role = RadioScript.RoleOf(actorPose, overrideName);
                 string cs = Callsign.Value;
@@ -409,6 +422,7 @@ namespace RavenfieldController
     [HarmonyPatch(typeof(IngameDialog), nameof(IngameDialog.PrintActorText))]
     internal static class RadioPrintPatch
     {
-        static void Prefix(string actorPose, ref string text, ref string overrideName) { RadioComms.OnPrint(actorPose, ref text, ref overrideName); }
+        // v0.71.3: co-op host lines meant only for the other player are skipped by RavenM's earlier prefix; leave those alone.
+        static void Prefix(string actorPose, ref string text, ref string overrideName, bool __runOriginal) { if (__runOriginal) RadioComms.OnPrint(actorPose, ref text, ref overrideName); }
     }
 }

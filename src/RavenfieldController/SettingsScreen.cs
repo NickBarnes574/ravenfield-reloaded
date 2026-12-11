@@ -54,6 +54,8 @@ namespace RavenfieldController
 
         public override void OnShown()
         {
+            var inVeh = CameraSettings.Current;   // camera rows start on the vehicle type you're in (CAM-3)
+            if (inVeh != null) CameraSettings.Editing = inVeh.Value;
             if (!standalone) { TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>"; base.OnShown(); return; }
             TitleText.supportRichText = true;
             TitleText.text = "SETTINGS";
@@ -106,7 +108,7 @@ namespace RavenfieldController
                         return l;
                     } },
                 new Cat { Name = "AIMING", Reloaded = true, Rows = () => ModRows(x => x.Category == "AIMING") },
-                new Cat { Name = "VEHICLES", Reloaded = true, Rows = () => ModRows(x => x.Category == "VEHICLES") },
+                new Cat { Name = "VEHICLES", Reloaded = true, Rows = () => { var l = ModRows(x => x.Category == "VEHICLES"); OverrideRows(l); return l; } },
                 new Cat { Name = "HUD & RETICLES", Reloaded = true, Rows = () => ModRows(x => x.Category == "HUD & RETICLES") },
                 new Cat { Name = "INTERFACE", Reloaded = true, Rows = () => ModRows(x => x.Category == "INTERFACE") },
                 new Cat { Name = "MATCHES", Reloaded = true, Rows = () => ModRows(x => x.Category == "MATCHES") },
@@ -302,12 +304,21 @@ namespace RavenfieldController
 
         void Rebuild()
         {
-            descs.Clear(); defaults.Clear();
+            descs.Clear(); defaults.Clear(); ids.Clear();
             List<SettingDef> defs;
             try { defs = cats[cur].Rows(); }
             catch (Exception e) { Plugin.Log.LogWarning("Settings " + cats[cur].Name + ": " + e); defs = new List<SettingDef>(); }
             if (defs.Count == 0) defs.Add(new SettingDef { Label = "Nothing here yet", Header = true });
             panel.Set(defs);
+        }
+
+        // Rebuild the rows (another camera type's rows were picked) and keep the focus on the same setting.
+        string rebuildKeep;   // set by a row change, done in Tick (not while the panel handles input)
+        void RebuildKeeping(string id)
+        {
+            Rebuild();
+            int i = panel.Defs.FindIndex(x => ids.TryGetValue(x, out var v) && v == id);
+            if (i >= 0) panel.Rows.Focus(i);
         }
 
         void FocusRows()
@@ -363,12 +374,35 @@ namespace RavenfieldController
             var list = new List<SettingDef>();
             bool adv = ShowAdvanced;
             string group = null;
-            foreach (var st in Plugin.Registry.All.Where(x => x.Reloaded && want(x) && (adv || !x.Advanced)).GroupBy(x => x.Group).SelectMany(g => g.OrderBy(x => x.Id.EndsWith("Controls") ? 0 : 1)))
+            foreach (var st in Plugin.Registry.All.Where(x => x.Reloaded && want(x) && (adv || !x.Advanced) && (x.Visible == null || x.Visible())).GroupBy(x => x.Group).SelectMany(g => g.OrderBy(x => x.Id.EndsWith("Controls") ? 0 : 1)))
             {
                 if (st.Group != group) { group = st.Group; list.Add(Head(group.ToUpperInvariant())); }
                 list.Add(Row(st));
             }
             return list;
+        }
+
+        // CAM-5: the per-vehicle camera overrides made from Pause > CAMERA, each clearable here (A).
+        bool rebuildAll;
+        void OverrideRows(List<SettingDef> l)
+        {
+            int n = CameraOverrides.Count;
+            if (n == 0) return;
+            l.Add(Head("VEHICLE CAMERA OVERRIDES (" + n + ")"));
+            foreach (var kv in CameraOverrides.Entries)
+            {
+                string key = kv.Key;
+                int slash = key.IndexOf('/');
+                string name = slash >= 0 ? key.Substring(slash + 1) : key;
+                string what = CamOverrideModel.Describe(kv.Value, (f, v) => ModSettings.FormatFloat(CamOverrideModel.FormatKeys[(int)f], v));
+                var d = new SettingDef { Label = name, Value = () => "Clear", Activate = () => { CameraOverrides.Clear(key); rebuildAll = true; Toast.Show("CAMERA OVERRIDE CLEARED"); } };
+                descs[d] = name + " (" + (key.StartsWith("vanilla/") ? "Ravenfield" : "Workshop " + key.Substring(0, Mathf.Max(0, slash))) + "): " + what +
+                    ".\n\nA clears it. To change it, get in the vehicle and open Pause > CAMERA. Overrides are local: in co-op your partner never sees them.";
+                l.Add(d);
+            }
+            var all = new SettingDef { Label = "Clear all overrides", Value = () => "", Activate = () => { CameraOverrides.ClearAll(); rebuildAll = true; Toast.Show("CAMERA OVERRIDES CLEARED"); } };
+            descs[all] = "Removes every vehicle's own camera values; they follow their type's settings again.";
+            l.Add(all);
         }
 
         // One row for any registry setting, whoever stores it.
@@ -378,9 +412,9 @@ namespace RavenfieldController
             {
                 Label = st.Label,
                 Value = () => st.Text,
-                Change = st.Kind == SettingKind.Action ? (Action<int>)null : dir => { if (!st.TryChange(dir, Plugin.SettingsContext)) Blocked(st); },
+                Change = st.Kind == SettingKind.Action ? (Action<int>)null : dir => { if (!st.TryChange(dir, Plugin.SettingsContext)) Blocked(st); else if (st.Rebuilds) rebuildKeep = st.Id; },
                 Activate = st.Kind == SettingKind.Action ? st.Run : null,
-                Reset = st.Kind == SettingKind.Action ? (Action)null : () => st.TryReset(Plugin.SettingsContext),
+                Reset = st.Kind == SettingKind.Action ? (Action)null : () => { st.TryReset(Plugin.SettingsContext); if (st.Rebuilds) rebuildKeep = st.Id; },
                 IsOverridden = () => !st.IsDefault,
                 Locked = () => st.CanChange(Plugin.SettingsContext, out string why) ? null : why,
             };
@@ -434,6 +468,8 @@ namespace RavenfieldController
 
         public override void Tick()
         {
+            if (rebuildKeep != null) { var keep = rebuildKeep; rebuildKeep = null; RebuildKeeping(keep); }
+            if (rebuildAll) { rebuildAll = false; Rebuild(); FocusRows(); }
             var f = MenuNav.CurrentFocus;
             int ci = f != null ? catCards.IndexOf(f) : -1;
             if (ci >= 0 && ci != cur) Select(ci);

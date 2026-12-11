@@ -189,12 +189,24 @@ namespace RavenfieldController
 
         // Only the topmost interface owns navigation (v0.61.1): an open dropdown list, the Options screen, then
         // InputScope (a modal Reloaded screen, else the pause menu). Everything else is out of reach.
+        static readonly System.Reflection.FieldInfo dropdownList = AccessTools.Field(typeof(Dropdown), "m_Dropdown");
         Transform ModalRoot()
         {
             foreach (var s in Selectable.allSelectablesArray)
             {
                 if (s is TMP_Dropdown td && td.IsExpanded) { var l = td.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l; }
-                if (s is Dropdown d && d.isActiveAndEnabled) { var l = d.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l; }
+                if (s is Dropdown d && d.isActiveAndEnabled)
+                {
+                    // PERF-2 (LightMenuScans): the dropdown keeps its open list in m_Dropdown; read that instead of
+                    // walking the whole canvas every frame for any visible dropdown.
+                    if (PerfFixes.LightMenus && dropdownList != null)
+                    {
+                        var go = dropdownList.GetValue(d) as GameObject;
+                        if (go != null && go.activeInHierarchy && go.name == "Dropdown List") return go.transform;
+                        continue;
+                    }
+                    var l = d.transform.root.GetComponentsInChildren<Transform>().FirstOrDefaultNamed("Dropdown List"); if (l != null) return l;
+                }
             }
             if (Options.instance != null && Options.IsOpen()) return Options.instance.transform;
             return InputScope.Root();
@@ -724,12 +736,27 @@ namespace RavenfieldController
             }
         }
 
+        static readonly System.Reflection.FieldInfo pageField = AccessTools.Field(typeof(MainMenu), "page");
+        static MainMenu menuCache; static float menuSearchAt;
         static bool MainMenuPage(out MainMenu menu, out int page)
         {
-            menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
+            // PERF-2 (LightMenuScans): keep the menu found last time, and look again at most twice a second
+            // while there is none (in a match), instead of searching every object every frame.
+            if (PerfFixes.LightMenus)
+            {
+                // In a match there is no main menu: don't search at all (R4: 6 ms twice a second on the deploy screen).
+                bool inMatch = GameManager.instance != null && GameManager.instance.ingame;
+                if (menuCache == null && !inMatch && Time.unscaledTime >= menuSearchAt)
+                {
+                    menuSearchAt = Time.unscaledTime + 0.5f;
+                    menuCache = UnityEngine.Object.FindObjectOfType<MainMenu>();
+                }
+                menu = menuCache != null && menuCache.gameObject.activeInHierarchy ? menuCache : null;
+            }
+            else menu = UnityEngine.Object.FindObjectOfType<MainMenu>();
             page = -1;
             if (menu == null) return false;
-            page = (int)AccessTools.Field(typeof(MainMenu), "page").GetValue(menu);
+            page = (int)pageField.GetValue(menu);
             return true;
         }
 
@@ -737,7 +764,11 @@ namespace RavenfieldController
         {
             if (!MenuMode) return;
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
-            if (focus != null)
+            // The ring follows what the player can actually see: nothing over the startup/content-reload overlay
+            // or splash, and nothing on a button whose screen is closing, hidden or fading out (the 0.25 s
+            // re-validation in Update is too slow for that, and Update doesn't run under the overlay at all).
+            float vis = focus != null && !Startup.Showing && !Reloaded.SplashShowing ? Visibility(focus) : 0f;
+            if (vis > 0.05f)
             {
                 // Hug the visible card: the ring sits right outside its edge, concentric with its corners.
                 Image card;
@@ -767,14 +798,35 @@ namespace RavenfieldController
                     // outline). A tinted fill over the card read as brown.
                     if (primary)
                     {
-                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Theme.PrimaryFocusGap, w, rad);
-                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Theme.PrimaryFocusOutline, Tokens.Metrics.PrimaryFocusOutline, rad);
+                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusGap, vis), w, rad);
+                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusOutline, vis), Tokens.Metrics.PrimaryFocusOutline, rad);
                     }
-                    else GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, c, Tokens.Metrics.FocusOutline, rad);
+                    else GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(c, vis), Tokens.Metrics.FocusOutline, rad);
                     GUI.EndClip();
                 }
             }
             DrawHintBar();
+        }
+
+        static Color Fade(Color c, float a) { c.a *= a; return c; }
+
+        // How visible the focused object is right now: 0 if it is gone, inactive or under a non-interactable
+        // group (a screen being closed), else the product of its CanvasGroup alphas (a screen fading out).
+        static float Visibility(GameObject go)
+        {
+            if (go == null || !go.activeInHierarchy) return 0f;
+            var sel = go.GetComponent<Selectable>();
+            if (sel != null && !sel.isActiveAndEnabled) return 0f;
+            float a = 1f;
+            foreach (var g in go.GetComponentsInParent<CanvasGroup>())
+            {
+                if (!g.interactable || !g.blocksRaycasts) return 0f;
+                a *= g.alpha;
+                if (g.ignoreParentGroups) break;
+            }
+            foreach (var c in go.GetComponentsInParent<Canvas>())
+                if (!c.enabled) return 0f;
+            return a;
         }
 
         // Controller prompts along the bottom of every game menu.

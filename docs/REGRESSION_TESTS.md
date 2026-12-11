@@ -873,3 +873,123 @@ Death (Hud > DeathCard on):
 - [ ] Queue column = rows (or empty state) and Queue settings only; no LOAD LIST / SAVE LIST.
 - [ ] Row View menu has "Clear the queue..." with a confirm.
 - [ ] QUIT shows the plain confirm (no queue warning). Existing files in BepInEx/config map lists are untouched.
+
+### v0.69.0 Co-op entry screens (Milestone 03 COOP-01b, visuals 10 + 11)
+- [ ] Without RavenM installed: PLAY > INSTANT ACTION opens the MATCH hub directly, as before.
+- [ ] With RavenM: INSTANT ACTION opens "INSTANT ACTION / Choose how you want to play." with SINGLE PLAYER (focused) and CO-OP cards; no tabs.
+- [ ] SINGLE PLAYER opens the hub; B from the hub returns to PLAY and reopens the choice with SINGLE PLAYER focused.
+- [ ] CO-OP opens "CO-OP" with HOST SESSION | JOIN SESSION; B returns to the first choice with CO-OP focused; B again returns to PLAY.
+- [ ] HOST SESSION: session screen HOSTING, this computer's LAN address + port, waiting dots; SET UP MATCH opens the hub; CLOSE SESSION asks first.
+- [ ] JOIN SESSION: HOST ADDRESS + PORT rows (A edits with the on-screen keyboard), last address remembered; bad input shows a red reason and focuses the field.
+- [ ] Join a host: CONNECTING then CONNECTED with the host's name and ping. CANCEL while connecting stops it. Unreachable host / refused / host closed show a plain reason; TRY AGAIN returns to the form.
+- [ ] While a session is running: QUICK PLAY hidden, Menu on PLAY shows "Quick Play is for solo matches", INSTANT ACTION opens the session screen.
+- [ ] Session lost while elsewhere in the menus: a "Co-op: ..." message shows for a few seconds.
+- [ ] Mouse and keyboard: cards and rows click, Esc goes back, typing works in the address keyboard.
+- [ ] Ordinary startup: nothing listens until HOST SESSION or JOIN SESSION is chosen (RavenM [DevSession] Enabled only shows the F10 diagnostics panel).
+
+### v0.69.1 Co-op lobby (COOP-02a, visual 12 adapted: two players, direct LAN)
+- [ ] HOST SESSION opens the hub on CO-OP: tabs MATCH | CO-OP (1) | ARMIES & MUTATORS; subtitle "Hosting · waiting for a guest"; open slot shows the LAN address + port.
+- [ ] Guest joins: host roster shows the guest's name, ping and NOT READY; tab reads CO-OP (2). Guest lands on its own CO-OP tab after CONNECTING.
+- [ ] Guest READY / NOT READY (button or Menu) shows on the host within a second. Host START: refused with a reason while the guest is missing or not ready; starts with a ready guest. Readiness clears when the match loads.
+- [ ] Guest START (Match / Armies tabs) is refused: "The host starts the match."
+- [ ] NEXT MATCH card (host) shows the set-up match, or the queue's first match + count; A opens MATCH.
+- [ ] B on MATCH / ARMIES goes to CO-OP; B on CO-OP asks to close (host) / leave (guest); after closing, the hub returns to PLAY and the other player gets a message.
+- [ ] Host closes the session mid-match: the match ends for both (decision 5).
+- [ ] Solo: hub has no CO-OP tab; START works as before.
+
+### v0.69.5 Co-op mod compatibility (COOP-02b)
+- [ ] Guest missing a host Workshop mod (or older version): join ends on "MODS DON'T MATCH" with the mods listed by name; nothing downloads by itself.
+- [ ] DOWNLOAD N MODS subscribes + downloads with progress; afterwards "Mods downloaded" + JOIN AGAIN joins the same host (or "restart the game" when a mod was updated).
+- [ ] A mod newer on the guest: listed as "the host must update", no download button. TRY AGAIN returns to the join form.
+- [ ] Refused after reaching the CO-OP tab: PLAY reopens the mod list (no plain error message instead).
+
+### v0.69.10 Host's match on the guest's lobby (COOP-03)
+- [ ] Guest NEXT MATCH card shows the host's map (picture when the guest has it), mode, day/night, bots, length, respawn, team; with a queue: "HOST'S QUEUE · FIRST MATCH" + "N queued matches".
+- [ ] Host on MATCH SETTINGS or ARMIES & MUTATORS: guest card says "The host is changing the match." READY still works.
+- [ ] Ready guest, host changes only bots/length/respawn/night and returns to LOBBY: guest stays READY.
+- [ ] Ready guest, host changes map, mode or team and returns to LOBBY: guest READY clears once, note "The host changed the match...". Readying again clears the note.
+- [ ] Host changes map and changes it back before returning: guest stays READY.
+- [ ] Focus ring: none over the content-loading screen; it disappears with a closing screen. Lobby player rows are not focusable.
+
+### v0.69.11 Co-op loading barrier (COOP-04a) + host back to the lobby
+- [ ] One player loads first: its deploy screen shows "Waiting for <name> to finish loading" with both players (READY / LOADING · N s); DEPLOY says the same in a toast and does nothing.
+- [ ] Both loaded: the panel goes away, both deploy normally.
+- [ ] Host waiting 15 s: asked "<guest> is still loading": Keep waiting asks again 15 s later; Start without <guest> lets the host deploy; the guest drops in when loaded.
+- [ ] The guest is never asked; a guest that leaves while loading lifts the wait.
+- [ ] Host End match (pause): host returns to the LOBBY tab (not the main menu), guest to its lobby; no AAR. Guest never shows "host is changing the match" while the host is on the main menu or AAR.
+
+### v0.70.0 Co-op player identification: world markers (proposal P6fmbM8QTmjhTJtkhP3PuA)
+- [ ] No green RavenM name tags anywhere. Teammate: white outlined diamond (square, not stretched at 16:9/16:10/21:9 or 1440p) over the head; none over yourself or any AI.
+- [ ] Contextual: name pill within ~20 m or when the crosshair is on them; diamond only 20-100 m; smaller + fainter 100-200 m; gone past 200 m; changes fade (no popping).
+- [ ] Behind a hill or building: no diamond (setting "through obstacles" brings it back).
+- [ ] Never over: deploy screen, loading, pause, tactical map, big map (M / wheel Map), AAR, Spec Ops intro/ending fades, any Reloaded screen.
+- [ ] Dead / not yet deployed teammate: no diamond; respawn brings it back; in a vehicle it follows the seat; guest leaving removes it; solo match: none.
+- [ ] Settings > HUD > Co-op teammates: Name tags (Contextual / Icon only / Always show names / Off), max distance, show distance, through obstacles.
+
+### v0.70.1 Co-op map markers, vehicle icons, tactical CO-OP PLAYERS
+- [ ] Corner map, deploy map, tactical map, big map: you = white arrow (dark edge) turning with your facing; teammate = team-colored arrow with white outline + name pill (long names end in …), shown at any distance.
+- [ ] Your AI squad: team dots with white outlines (tactical map no longer draws its own you/squad marks twice).
+- [ ] Vehicles: Reloaded icons (car, tank, helicopter, plane, boat, other) pointing where the vehicle faces. You aboard = white; teammate aboard = team color + white outline + their name (their arrow hides while seated); AI or empty = team color, dark edge; neutral = gray. Same vehicles as the game showed before (no extra enemy intel).
+- [ ] Icons stay square and readable on the small corner map and the full tactical map at any zoom; HUD > Map markers: both settings off bring back the game's blips.
+- [ ] Tactical map in co-op: CO-OP PLAYERS above YOUR SQUAD: you first, then teammates; name, YOU/TEAMMATE · On foot / In <vehicle> / Dead, health number + bar (red under 30%). Solo: no section, squad list as before.
+
+### v0.74.0 Vehicle camera CAM-0 diagnostics + CAM-1 fixes (plan QnWTepv4BRjHZJ32G664af)
+- [ ] First match after launch: BepInEx/vehicle-camera-report.txt lists every loaded vehicle (key, body size, confidence, native chase cameras); log "[Cam] report: N vehicles".
+- [ ] Every vehicle or seat entered logs one "[Cam] enter ..." line (key, body, confidence, source, native 3rd-person cameras).
+- [ ] F8 while seated: Camera page (key, class, body, confidence, native 3rd, prefs, wanted/used distance, own body / blocked / clear); gizmos: body box (Accent), body centre, camera line (green clear, yellow blocked).
+- [ ] Large helicopter (Standard, third person): the camera is never inside the tail or fuselage; LT aim view still moves in and up like before.
+- [ ] War Thunder ground: the same tank frames the same however it faced when you got in; very large vehicles (over ~24 m) are no longer framed like a 9 m tank.
+- [ ] Near walls, trees, under bridges, in hangars: camera pulls in at once, eases back out over about half a second (no pop), never shows through thin walls or edges. War Thunder flight now has this too.
+- [ ] Gunner optics, TOW and sight cameras keep their native zoom even with a class first-person FOV set; the seat's own view still uses the class FOV.
+- [ ] LT aim view blends at the same speed in Standard, War Thunder ground and War Thunder flight (helicopters ~0.45 s, others 0.2 s); right mouse also zooms in War Thunder modes.
+- [ ] No camera jitter at high frame rates in War Thunder ground (pivot follows the interpolated vehicle).
+- [ ] After a map change or restart, chase cameras behave as on first entry.
+
+### v0.74.2 Vehicle camera CAM-2 adaptive framing
+- [ ] First launch on 0.74.2: log "[Camera] Adaptive framing: ..." once; every class's third-person distance shows 100% and height its default (old values kept in Camera.PreAdaptive). Second launch: no reset.
+- [ ] Mod Settings > VEHICLES: Camera framing Adaptive / Native; distance values read as percentages.
+- [ ] Adaptive, Standard: a quad bike, a jeep, a main battle tank and a large helicopter fill about the same part of the screen; the camera orbits the body centre (not the tail or the gun mount).
+- [ ] Adaptive, War Thunder ground and flight: the distance follows the vehicle's size (large vehicles further, small closer); aim line still passes over the roof.
+- [ ] Distance 50% / 150% moves the camera in and out from the automatic distance, live.
+- [ ] Native: cameras as in 0.74.1 (authors' positions).
+- [ ] F8 while seated: "Framing: Adaptive <category> <m> @ <fov>" or "Native (setting / fallback ...)"; [Cam] enter line has category and framing.
+- [ ] Vehicles that couldn't be measured (confidence under 0.5) fall back to the native camera.
+- [ ] LT aim view, right-stick orbit, RB free-look, clearance (walls, hangars) still work in Adaptive.
+
+### v0.74.3 Helicopter camera follows travel (CAM-2.1)
+- [ ] Standard camera, helicopter, flying forward nose-down: the camera looks ahead along the flight path, not at the ground; heading still follows the nose.
+- [ ] Hovering: camera close to level; climbing or diving: camera pitches with the motion (capped at 45 degrees).
+- [ ] Holding LT: the camera blends back to the nose so the reticle and nose line up as before; releasing LT returns to travel.
+- [ ] Mod Settings > VEHICLES > Heli follow travel Off: old nose-following camera.
+- [ ] Planes, ground vehicles and War Thunder modes unchanged.
+
+### v0.74.4 Camera settings by vehicle type (CAM-3, wireframes 4gXAsna3gg1VmFJ5vmah7d)
+- [ ] First launch on 0.74.4: log "[Camera] vehicle types: carried over from the 4 classes ..." once; Helicopter keeps its distance/aim values, Armored/Light/Emplacement take the old Ground values, old third-person FOV converted to horizontal (90 vertical -> 121), first-person FOV back to Native.
+- [ ] Settings > VEHICLES: CAMERA group (Camera framing, Editing), then only the edited type's rows (Third-person distance %, height, Third-person FOV, First-person FOV "Native ±°", Aim zoom (LT) %; Helicopter adds Follow travel), then ALL VEHICLES Chase camera lag. Old Heli/Plane/Ground/Boat rows gone.
+- [ ] Changing Editing swaps the rows at once and the focus stays on Editing (pad left/right and mouse).
+- [ ] Opening Settings from the pause menu while in a vehicle starts Editing on that vehicle's type.
+- [ ] Y Show advanced adds Aim distance and Aim height for the type (plus the old lag rows).
+- [ ] First-person FOV +10: the seat's own view widens; gunner sights / TOW keep their zoom; LT zoom in first person keeps its ratio.
+- [ ] Third-person FOV set (e.g. 100°) looks the same width on 16:9 and 21:9 horizontally.
+- [ ] Chase camera lag Tight/Loose changes how far the Standard chase camera trails.
+- [ ] Connect or switch controllers: camera rows don't change (no longer stored per controller).
+
+### v0.74.5 D-pad seat stepping + smooth camera switches (CAM-6)
+- [ ] In a vehicle: D-pad right = next seat you can take, D-pad left = previous, wrapping round; seats taken by other players are skipped; AI seats swap where the vehicle allows. No other seat: toast "NO OTHER SEAT FREE". D-pad up tap = seat 1, hold = seat wheel (unchanged); D-pad down does nothing in vehicles now.
+- [ ] Button hints and the Controls reference show "Previous / next seat" for D-pad left/right.
+- [ ] Switching seats, toggling first/third person (R3), getting in and getting out ease over ~0.35 s instead of cutting; respawning still cuts.
+- [ ] Gun sights / TOW / optic views still cut in and out (exact view).
+- [ ] Aiming and firing right after a switch hit where the reticle points (blend is render-only).
+- [ ] Settings > VEHICLES > Camera: Smooth camera switches Off restores cuts. F8 camera page shows "Transitions: N (last a -> b)".
+
+### v0.74.6 Per-vehicle camera tuning (CAM-5, wireframes boards 4-6)
+- [ ] Pause menu shows CAMERA (after CONTROLS) only while in a vehicle; on foot it's hidden.
+- [ ] CAMERA opens a panel on the right; the game view stays visible beside it and changes show live (Standard, War Thunder ground, War Thunder flight, Legacy).
+- [ ] Applies to: This vehicle (default) / All <type>s. This vehicle rows read "Type (...)" until changed, then show ● and the vehicle's value; Side offset only for This vehicle.
+- [ ] Hold LT (or right mouse): the view switches to the aim view and Aim distance / Aim height rows appear; release hides them.
+- [ ] Y (or V) toggles first / third person; first-person FOV changes are visible in first person; sights keep their zoom.
+- [ ] X (or R) resets the focused row (vehicle: back to Type; type: back to default).
+- [ ] B closes; BepInEx/config/RavenfieldReloaded.vehicle-cameras.json holds the override (key vanilla/<prefab> or <workshop id>/<prefab>); log "[Camera] saved N vehicle camera override(s)".
+- [ ] Getting in the same vehicle type elsewhere / next match keeps the override; other vehicles of the type unaffected.
+- [ ] Settings > VEHICLES lists VEHICLE CAMERA OVERRIDES (n) with A = clear, plus Clear all overrides; the description says what each sets.
+- [ ] Co-op: the guest's overrides don't change the host's view.

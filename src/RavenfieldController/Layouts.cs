@@ -47,7 +47,7 @@ namespace RavenfieldController
                     d["LT"] = "Zoom"; d["RT"] = "Fire";
                     d["B"] = "Countermeasures"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Squad order (hold: wheel)"; d["RB"] = "Free look";
-                    d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Seat 4 / seat 2"; d["DDown"] = "Seat 3";
+                    d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
                     d["View"] = "Map"; d["Start"] = "Pause";
                     break;
                 case Ctx.Plane:
@@ -64,7 +64,7 @@ namespace RavenfieldController
                     d["R3"] = "1st / 3rd person"; d["RT"] = "Fire";
                     d["B"] = "Flares"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Marker (hold: squad wheel)";
-                    d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Seat 4 / seat 2"; d["DDown"] = "Seat 3";
+                    d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
                     d["View"] = "Map"; d["Start"] = "Pause";
                     break;
                 case Ctx.Helicopter:
@@ -81,7 +81,7 @@ namespace RavenfieldController
                     d["R3"] = "1st / 3rd person"; d["RT"] = "Fire";
                     d["B"] = "Flares"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Marker (hold: squad wheel)";
-                    d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Seat 4 / seat 2"; d["DDown"] = "Seat 3";
+                    d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
                     d["View"] = "Map"; d["Start"] = "Pause";
                     break;
                 case Ctx.Menus:
