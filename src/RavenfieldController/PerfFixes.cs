@@ -63,7 +63,24 @@ namespace RavenfieldController
             appliedPriority = p >= 0;
             appliedUncap = uncapCfg.Value;
             if (!appliedPriority && !appliedUncap) return;
-            if (appliedPriority) { savedPriority = Application.backgroundLoadingPriority; Application.backgroundLoadingPriority = (ThreadPriority)p; }
+            if (appliedPriority)
+            {
+                savedPriority = Application.backgroundLoadingPriority;
+                Application.backgroundLoadingPriority = (ThreadPriority)p;
+                // R2 (11 Dec, Linux laptop): asking for High read back as Low, which made loading slower. Unity
+                // likely cannot raise its loading thread's OS priority without privileges and drops to Low.
+                // Fall back to Normal whenever the requested value does not stick.
+                if ((int)Application.backgroundLoadingPriority != p && p != 2)
+                {
+                    Plugin.Log.LogWarning("[Perf] loading priority " + (ThreadPriority)p + " did not stick (reads " + Application.backgroundLoadingPriority + "): using Normal");
+                    Application.backgroundLoadingPriority = ThreadPriority.Normal;
+                }
+                if ((int)Application.backgroundLoadingPriority != 2 && (int)Application.backgroundLoadingPriority != p)
+                {
+                    Plugin.Log.LogWarning("[Perf] loading priority Normal did not stick either: leaving the game's");
+                    Application.backgroundLoadingPriority = savedPriority;
+                }
+            }
             if (appliedUncap) { gameFps = Application.targetFrameRate; Application.targetFrameRate = -1; }
             string what = "loading boost on (" + reason + "): priority " + Application.backgroundLoadingPriority + ", fps cap " + (appliedUncap ? "off (game " + gameFps + ")" : Application.targetFrameRate.ToString());
             Plugin.Log.LogInfo("[Perf] " + what);
