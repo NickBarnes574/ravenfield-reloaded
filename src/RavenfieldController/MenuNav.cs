@@ -744,7 +744,9 @@ namespace RavenfieldController
             // while there is none (in a match), instead of searching every object every frame.
             if (PerfFixes.LightMenus)
             {
-                if (menuCache == null && Time.unscaledTime >= menuSearchAt)
+                // In a match there is no main menu: don't search at all (R4: 6 ms twice a second on the deploy screen).
+                bool inMatch = GameManager.instance != null && GameManager.instance.ingame;
+                if (menuCache == null && !inMatch && Time.unscaledTime >= menuSearchAt)
                 {
                     menuSearchAt = Time.unscaledTime + 0.5f;
                     menuCache = UnityEngine.Object.FindObjectOfType<MainMenu>();
