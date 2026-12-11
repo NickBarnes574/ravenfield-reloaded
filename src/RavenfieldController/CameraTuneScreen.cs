@@ -76,6 +76,7 @@ namespace RavenfieldController
         {
             veh = Seated();
             thisVehicle = true; aimRows = false;
+            Screens.ShowPauseScrim(false);   // the pause scrim darkens the live view; clear it while tuning
             Rebuild();
             int first = rows.Defs.FindIndex(x => !x.Header);
             if (first >= 0) rows.Rows.Focus(first);
@@ -84,6 +85,7 @@ namespace RavenfieldController
         public override void OnHidden()
         {
             CamAim.Preview = false;
+            Screens.ShowPauseScrim(true);
             CameraOverrides.Save();
         }
 

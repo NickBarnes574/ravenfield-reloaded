@@ -993,3 +993,6 @@ Death (Hud > DeathCard on):
 - [ ] Getting in the same vehicle type elsewhere / next match keeps the override; other vehicles of the type unaffected.
 - [ ] Settings > VEHICLES lists VEHICLE CAMERA OVERRIDES (n) with A = clear, plus Clear all overrides; the description says what each sets.
 - [ ] Co-op: the guest's overrides don't change the host's view.
+
+### v0.74.7 Pause > CAMERA without the dark scrim
+- [ ] Opening Pause > CAMERA removes the pause darkening so the vehicle shows at true brightness; closing the panel (B) brings it back; other pause pages unchanged.

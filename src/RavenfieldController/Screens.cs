@@ -119,6 +119,9 @@ namespace RavenfieldController
 
         // ---------- pause ----------
         static GameObject pauseRoot;
+        // The dark scrim over the game while paused; Pause > CAMERA clears it so the live view is true (CAM-5).
+        public static Image PauseScrimImage;
+        public static void ShowPauseScrim(bool on) { if (PauseScrimImage != null) PauseScrimImage.color = on ? Theme.PauseScrim : Theme.Clear; }
         internal static RectTransform PauseSidePanel;   // the CONTROLS reference sits right of it (v0.67.4)
         static CanvasGroup pauseGroup;
         static Text pauseSub;
@@ -146,7 +149,7 @@ namespace RavenfieldController
                 Place(pauseRoot, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, Vector2.zero);
                 pauseGroup = pauseRoot.AddComponent<CanvasGroup>();
                 pauseGroup.blocksRaycasts = false; pauseGroup.interactable = false;
-                AddImage(pauseRoot, Theme.PauseScrim, false).raycastTarget = true;   // the screen behind gets no hover or clicks (v0.61.1)
+                PauseScrimImage = AddImage(pauseRoot, Theme.PauseScrim, false); PauseScrimImage.raycastTarget = true;   // the screen behind gets no hover or clicks (v0.61.1)
 
                 var side = Make("Side Panel", pauseRoot.transform, false);
                 PauseSidePanel = (RectTransform)side.transform;
