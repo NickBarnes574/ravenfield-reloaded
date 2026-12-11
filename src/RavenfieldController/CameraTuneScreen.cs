@@ -76,6 +76,7 @@ namespace RavenfieldController
         {
             veh = Seated();
             thisVehicle = true; aimRows = false;
+            Screens.ShowPauseScrim(false);   // the pause scrim darkens the live view; clear it while tuning
             Rebuild();
             int first = rows.Defs.FindIndex(x => !x.Header);
             if (first >= 0) rows.Rows.Focus(first);
@@ -84,6 +85,7 @@ namespace RavenfieldController
         public override void OnHidden()
         {
             CamAim.Preview = false;
+            Screens.ShowPauseScrim(true);
             CameraOverrides.Save();
         }
 
@@ -110,7 +112,7 @@ namespace RavenfieldController
             });
             var fields = new List<CamField> { CamField.Distance, CamField.Height };
             if (thisVehicle) fields.Add(CamField.Side);
-            fields.Add(CamField.ThirdFov); fields.Add(CamField.FirstFov); fields.Add(CamField.AimZoom);
+            fields.Add(CamField.ThirdFov); fields.Add(CamField.AimZoom); fields.Add(CamField.ThirdMotion); fields.Add(CamField.FirstFov); fields.Add(CamField.FirstAimZoom); fields.Add(CamField.Motion);
             if (aimRows) { fields.Add(CamField.AimDistance); fields.Add(CamField.AimHeight); }
             foreach (var f in fields) defs.Add(Row(f));
             rows.Set(defs);
@@ -161,8 +163,7 @@ namespace RavenfieldController
             }
             else
             {
-                var e = CameraSettings.TypeEntry(Type, f);
-                if (e != null) e.Value = next;
+                CameraSettings.SetType(Type, f, next);
             }
         }
 
@@ -175,8 +176,7 @@ namespace RavenfieldController
             }
             else
             {
-                var e = CameraSettings.TypeEntry(Type, f);
-                if (e != null) e.Value = (float)e.DefaultValue;
+                CameraSettings.ResetType(Type, f);
             }
         }
 

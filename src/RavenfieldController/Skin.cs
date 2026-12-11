@@ -284,7 +284,7 @@ namespace RavenfieldController
             img.color = Theme.Alpha(Panel, img.color.a < 0.5f ? img.color.a : Mathf.Max(img.color.a, 0.92f));
         }
 
-        // Underlines that mark the selected tab: make them the accent colour.
+        // Underlines that mark the selected tab: the neutral current-tab mark (UX-01; was the accent colour).
         static void StyleRaw(RawImage raw)
         {
             int id = raw.GetInstanceID();
@@ -292,7 +292,7 @@ namespace RavenfieldController
             done.Add(id);
             if (raw.name != "Selection Panel") return;
             raws[id] = new RawState { raw = raw, color = raw.color };
-            raw.color = Theme.Alpha(Accent, raw.color.a);
+            raw.color = Theme.Alpha(Kit.CurrentMark, raw.color.a);
         }
     }
 }

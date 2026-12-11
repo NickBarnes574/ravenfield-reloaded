@@ -28,7 +28,7 @@ namespace RavenfieldController
         public QueueColumn(KitScreen owner, Transform col, Action changed)
         {
             this.owner = owner; this.changed = changed;
-            Kit.Label(col, "MATCH QUEUE", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            Caption = Kit.Label(col, "MATCH QUEUE", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             count = Kit.Label(col, "", TS.SectionLabel, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -30), new Vector2(-4, 0));
 
             // Bottom block (fixed): LOAD | SAVE, Queue settings. (ADD MAPS removed v0.68.6: ADD TO QUEUE does it.)
@@ -218,6 +218,7 @@ namespace RavenfieldController
         }
 
         // ---------- input ----------
+        public Text Caption;
         public bool Owns(GameObject focus) => Rows.IndexOf(focus) >= 0 || focus == SettingsCard;
         public bool Moving => grabbed != 0;
 

@@ -755,8 +755,23 @@ namespace RavenfieldController
             label.alignment = solo ? TextAnchor.MiddleLeft : TextAnchor.LowerLeft;
         }
 
+        // UX-01: Menu = the report's first action (Play again / Next map / ...), once its actions have the highlight.
+        public override bool OnPrimary()
+        {
+            if (actions == null || actions.IndexOf(MenuNav.CurrentFocus) < 0) return false;
+            var b = actions.Row(0) != null ? actions.Row(0).GetComponent<Button>() : null;
+            if (b != null && b.IsInteractable()) { b.onClick.Invoke(); return true; }
+            return false;
+        }
+
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
+            if (actions != null && actions.IndexOf(focus) >= 0 && actions.Row(0) != null)
+            {
+                var l = actions.Row(0).transform.Find("Label");
+                var lt = l != null ? l.GetComponent<Text>() : null;
+                if (lt != null && lt.text.Length > 0) p.Add(new KeyValuePair<string, string>("Start", lt.text));
+            }
             if (tab == AarTab.Results || summary) p.Add(new KeyValuePair<string, string>("A", "Select"));
             if (!summary && tabs.Count > 0) p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             var c = Aar.List;

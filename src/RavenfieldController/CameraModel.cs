@@ -23,6 +23,9 @@ namespace RavenfieldController
 
     internal enum CameraLag { Tight, Normal, Loose }
 
+    // First-person vehicle motion (Nick 11 Dec): how strongly the view reacts to the vehicle's G-forces and bumps.
+    internal enum CamMotion { Off, Low, Medium, High }
+
     // Per vehicle type camera preferences (CAM-3, Nick 11 Dec: six types, FOV relative to the vehicle's own).
     internal struct CamProfile
     {
@@ -32,6 +35,9 @@ namespace RavenfieldController
         public float ThirdDistance, ThirdHeight;   // share of the automatic / author's distance; metres added
         public float AimDistance, AimHeight;       // while aiming: share of the third-person distance; metres added
         public float Side;                         // metres to the right (per-vehicle override only, CAM-5)
+        public float FirstAimZoom;                 // first-person LT zoom: share of the seat's own magnification gain (1 = Native)
+        public CamMotion Motion;                   // first-person G-force / bump motion
+        public CamMotion ThirdMotion;              // third-person jolts (lighter: landings, impacts, rough ground, push-back)
     }
 
     internal static class CameraModel
@@ -65,7 +71,8 @@ namespace RavenfieldController
         {
             { "Framing", "Camera framing" }, { "SmoothTransitions", "Smooth camera switches" }, { "Editing", "Editing" }, { "ChaseLag", "Chase camera lag" }, { "HeliFollowTravel", "Follow travel" },
             { "CamDistance", "Third-person distance" }, { "CamHeight", "Third-person height" }, { "CamFOV", "Third-person FOV" },
-            { "CamFirstPersonFOV", "First-person FOV" }, { "CamAimZoom", "Aim zoom (LT)" }, { "CamAimDistance", "Aim distance" }, { "CamAimHeight", "Aim height" },
+            { "CamFirstPersonFOV", "First-person FOV" }, { "CamAimZoom", "Aim zoom, third person" },
+            { "CamFirstAimZoom", "Aim zoom, first person" }, { "CamMotion", "First-person motion" }, { "CamThirdMotion", "Third-person motion" }, { "CamAimDistance", "Aim distance" }, { "CamAimHeight", "Aim height" },
         };
 
         // The settings screen shows one type's rows at a time (CAM-3, one Editing row).
@@ -87,10 +94,15 @@ namespace RavenfieldController
         // camera moved in to 0.6x and raised so the helicopter sits low under the reticle.
         public static CamProfile Defaults(VehCategory c)
         {
-            var p = new CamProfile { ThirdDistance = 1f, AimDistance = 1f, AimZoom = DefaultZoomShare(c) };
+            var p = new CamProfile { ThirdDistance = 1f, AimDistance = 1f, AimZoom = DefaultZoomShare(c), FirstAimZoom = 1f, Motion = DefaultMotion(c), ThirdMotion = DefaultThirdMotion(c) };
             if (c == VehCategory.Helicopter) { p.AimDistance = 0.6f; p.AimHeight = 1.25f; }
             return p;
         }
+
+        // First-person motion starts at Medium; emplacements don't move, so Off.
+        public static CamMotion DefaultMotion(VehCategory c) => c == VehCategory.Emplacement ? CamMotion.Off : CamMotion.Medium;
+        public static CamMotion DefaultThirdMotion(VehCategory c) => c == VehCategory.Emplacement ? CamMotion.Off : CamMotion.Low;
+        public static float MotionStrength(CamMotion m) => m == CamMotion.Low ? 0.5f : m == CamMotion.Medium ? 1f : m == CamMotion.High ? 1.7f : 0f;
 
         // Zoom the LT aim view uses, as a share of the third-person FOV.
         public static float DefaultZoomShare(VehCategory c) => c == VehCategory.Helicopter ? 0.8f : 0.45f;
@@ -112,6 +124,8 @@ namespace RavenfieldController
 
         // First-person vertical FOV at aim blend t: the seat's own normal and zoom views, widened or narrowed by the
         // offset; the zoom keeps its ratio to the normal view, so sights still magnify the same.
+        // First-person aim zoom (Nick 11 Dec): FirstAimZoom scales the seat's own magnification gain, so 1 = Native,
+        // 2 = twice the extra magnification, 0.5 = half; the zoomed FOV never goes wider than the normal view.
         public static float FirstFov(CamProfile p, float gameNormalV, float gameZoomV, float aspect, float t)
         {
             float n = gameNormalV, z = gameZoomV;
@@ -122,8 +136,18 @@ namespace RavenfieldController
                 n = VFromH(h, aspect);
                 z = gameZoomV * n / gameNormalV;
             }
+            if (!ZoomNative(p) && n > 1f && z > 0.5f && z < n)
+            {
+                double tn = Math.Tan(n * Math.PI / 360.0), tz = Math.Tan(z * Math.PI / 360.0);
+                double m = tn / tz, s = Math.Max(0f, p.FirstAimZoom);
+                double m2 = Math.Max(1.0, 1.0 + (m - 1.0) * s);
+                z = (float)(2.0 * Math.Atan(tn / m2) * 180.0 / Math.PI);
+            }
             return Lerp(n, z, Clamp01(t));
         }
+        static bool ZoomNative(CamProfile p) => p.FirstAimZoom <= 0f || Math.Abs(p.FirstAimZoom - 1f) < 0.001f;
+        // Nothing to change in first person: the seat's own FOV and zoom stand.
+        public static bool FirstIsNative(CamProfile p) => p.FirstFovDelta == 0f && ZoomNative(p);
 
         // Distance multiplier and extra height at aim blend e (already eased).
         public static float Distance(CamProfile p, float e) => p.ThirdDistance * Lerp(1f, p.AimDistance, Clamp01(e));

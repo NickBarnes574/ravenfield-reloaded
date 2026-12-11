@@ -149,7 +149,7 @@ namespace RavenfieldController
             // First-person views, every vehicle class (v0.67.11; aircraft only before).
             var cp = CameraSettings.Of(seat.vehicle);
             // CAM-3: an offset on each seat's own view (0 = Native), not one absolute FOV for every seat.
-            if (cp.FirstFovDelta == 0f) { lastCam = null; return; }
+            if (CameraModel.FirstIsNative(cp)) { lastCam = null; return; }
 
             // Gun sights and optic cameras keep their native FOV and zoom (CAM-1): the type FOV is for the seat's own
             // view only, never a TOW or gunner sight.
@@ -179,8 +179,15 @@ namespace RavenfieldController
         // Runs just before a camera renders, i.e. after every LateUpdate, including the game's own
         // ThirdPersonCameraLook which rewrites many chase cameras each frame.
         static bool chaseErrLogged;
+        static readonly System.Collections.Generic.Dictionary<Camera, int> preCullFrames = new System.Collections.Generic.Dictionary<Camera, int>();
         public static void OnPreCull(Camera cam)
         {
+            // Once per camera per frame: SkySync runs it early for the sky camera (CAM-7), the camera's own cull must
+            // not smooth or ease a second time.
+            int seen;
+            if (preCullFrames.TryGetValue(cam, out seen) && seen == Time.frameCount) return;
+            if (preCullFrames.Count > 64) preCullFrames.Clear();
+            preCullFrames[cam] = Time.frameCount;
             try
             {
                 var actor = LocalPlayer.actor;
@@ -390,7 +397,7 @@ namespace RavenfieldController
             var a = LocalPlayer.actor;
             if (a == null || !a.IsSeated() || a.seat.vehicle == null) return;
             var cp = CameraSettings.Of(a.seat.vehicle);
-            if (cp.FirstFovDelta == 0f) return;
+            if (CameraModel.FirstIsNative(cp)) return;
             var cam = (Camera)fpCameraField.GetValue(p);
             if (cam == null) return;
             cam.fieldOfView = CameraModel.FirstFov(cp, (float)normalFovField.GetValue(p), (float)zoomFovField.GetValue(p), cam.aspect, (float)fovRatioField.GetValue(p));

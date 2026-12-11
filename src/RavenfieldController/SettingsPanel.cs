@@ -15,9 +15,18 @@ namespace RavenfieldController
         public readonly KitList Rows;
         public readonly List<SettingDef> Defs = new List<SettingDef>();
         public Action Changed;   // after any value change made through the panel
+        // UX-01 (v0.75.1): rows change directly (A toggles, left/right step) instead of A-to-edit. Settings and
+        // Match turn this on; the other panels keep edit mode until the pilot is verified.
+        public bool Direct;
+        // UX-02 (0.76.3, Nick 11 Dec): graphical rows on the same row and the same input contract: a switch for
+        // toggles (A flips), a bar beside the number (left/right step, no editing mode), a value between arrows for
+        // choices, "value >" for routes, a button for actions, and a second line for state. Set in the constructor
+        // (rows are created there). Settings and the F9 gallery use it.
+        public readonly bool Graphic;
 
-        public SettingsPanel(Transform parent)
+        public SettingsPanel(Transform parent, bool graphic = false)
         {
+            Graphic = graphic;
             Rows = new KitList(parent, "Rows", 6, Create, (go, i) => Bind(go, Defs[i]));
         }
 
@@ -27,10 +36,18 @@ namespace RavenfieldController
         public void Set(IEnumerable<SettingDef> defs)
         {
             var focusLabel = DefOf(MenuNav.CurrentFocus)?.Label;
+            int focusIndex = Rows.IndexOf(MenuNav.CurrentFocus);
             Defs.Clear();
             Defs.AddRange(defs);
             Rows.SetCount(Defs.Count);
-            if (focusLabel != null) { int i = Defs.FindIndex(d => d.Label == focusLabel); if (i >= 0) MenuNav.RequestFocus(Rows.Row(i)); }
+            if (focusLabel != null)
+            {
+                // UX-01 focus restore: the same row by label, else the row now at the same place (never top-left).
+                var labels = new List<string>(); foreach (var d in Defs) labels.Add(d.Header ? null : d.Label);
+                int i = InteractionModel.RestoreIndex(labels, focusLabel, focusIndex);
+                while (i >= 0 && i < Defs.Count && Defs[i].Header) i = i + 1 < Defs.Count ? i + 1 : -1;
+                if (i >= 0) MenuNav.RequestFocus(Rows.Row(i));
+            }
         }
 
         public void Refresh() => Rows.Refresh();
@@ -38,9 +55,17 @@ namespace RavenfieldController
         void Done() { Rows.Refresh(); Changed?.Invoke(); }
 
         // A value row (‹ value ›) that the pad edits through MenuNav's edit mode: A, then left/right, then A or B.
+        public bool EditableHere(SettingDef d) => !Direct && Editable(d);
         public static bool Editable(SettingDef d) => d != null && !d.Header && d.Change != null && d.Activate == null && (d.Locked == null || d.Locked() == null);
 
         // The footer prompt for a value row: the pad presses A to edit it (v0.63.0); the keyboard keeps the arrows.
+        public void AddPrompts(List<KeyValuePair<string, string>> p, SettingDef d)
+        {
+            if (d == null) return;
+            if (Direct) { InteractionModel.Prompts(d.Kind, d.IsOn != null && d.IsOn(), d.RouteLabel, p); return; }
+            AddPrompt(p, d);
+        }
+
         public static void AddPrompt(List<KeyValuePair<string, string>> p, SettingDef d)
         {
             if (d == null || d.Change == null) return;
@@ -54,10 +79,52 @@ namespace RavenfieldController
             if (d.x == 0f) return false;
             var def = DefOf(focus);
             if (def == null || def.Change == null) return false;
+            if (Direct) return false;   // MenuNav already handled it (KitValueRow.Input)
             if (UiInput.UsingPad) return false;   // locked rows too: A explains why (v0.63.3)
             def.Change(d.x > 0 ? 1 : -1);
             Done();
             return true;
+        }
+
+        // UX-01 direct input on a row. Returns true when the row owns the input (so it never also moves focus).
+        public bool Handle(SettingDef d, RowInput input)
+        {
+            if (d == null) return false;
+            var kind = d.Kind;
+            bool on = d.IsOn != null && d.IsOn();
+            var o = InteractionModel.Outcome(kind, input, on);
+            switch (o)
+            {
+                case RowOutcome.Flip:
+                case RowOutcome.SetOff:
+                case RowOutcome.SetOn:
+                case RowOutcome.StepUp: d.Change(1); Done(); break;
+                case RowOutcome.StepDown: d.Change(-1); Done(); break;
+                case RowOutcome.Activate: d.Activate(); break;
+                case RowOutcome.ExplainLock: { string why = d.Locked != null ? d.Locked() : null; if (why != null) Toast.Show(why.ToUpperInvariant()); break; }
+                case RowOutcome.OpenList: OpenList(d); break;
+            }
+            return input == RowInput.A || InteractionModel.OwnsSideways(kind);
+        }
+
+        // Long choice: every option in an action menu, the current one marked; picking one steps there.
+        void OpenList(SettingDef d)
+        {
+            var names = d.Choices();
+            int cur = d.ChoiceIndex != null ? d.ChoiceIndex() : -1;
+            var items = new List<KeyValuePair<string, Action>>();
+            for (int i = 0; i < names.Length; i++)
+            {
+                int target = i;
+                items.Add(new KeyValuePair<string, Action>((i == cur ? "✓  " : "") + names[i], () =>
+                {
+                    int now = d.ChoiceIndex != null ? d.ChoiceIndex() : cur;
+                    int steps = target - now;
+                    for (int k = 0; k < Math.Abs(steps); k++) d.Change(steps > 0 ? 1 : -1);
+                    Done();
+                }));
+            }
+            ActionMenu.Show(d.Label, items);
         }
 
         public bool Reset(GameObject focus, bool toast = true)
@@ -78,15 +145,42 @@ namespace RavenfieldController
             var l = Kit.Label(go.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-380, 0));
             l.name = "Label"; l.supportRichText = true;
             Kit.Label(go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-420, 0), new Vector2(-22, 0)).name = "Value";
+            if (Graphic) AddGraphics(go);
             b.onClick.AddListener(() => { var d = DefOf(go); if (d == null) return; if (d.Activate != null) d.Activate(); else if (d.Change != null) { d.Change(1); Done(); } });
             var vr = go.AddComponent<KitValueRow>();
-            vr.Editable = () => Editable(DefOf(go));
+            vr.Editable = () => EditableHere(DefOf(go));
+            vr.Direct = () => Direct && DefOf(go) != null;
+            vr.Input = i => Handle(DefOf(go), i);
             vr.Step = dir => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(dir); Done(); } };
             go.AddComponent<KitRightClick>().action = () => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(-1); Done(); } };
             return go;
         }
 
-        static void Bind(GameObject go, SettingDef d)
+        // Sizes in canvas units at the 1080p reference (spec 7.1 row anatomy); colors are tokens only.
+        const float SwitchW = 52, SwitchH = 28, Knob = 22, BarW = 200, BarH = 6, ValueW = 150, Edge = 22, Gap = 18;
+
+        static void AddGraphics(GameObject go)
+        {
+            var sub = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(Edge, 6), new Vector2(-380, -30));
+            sub.name = "Sub"; sub.supportRichText = true;
+            var sw = Kit.Child("Switch", go.transform);
+            Kit.Fill(sw, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-Edge - SwitchW, -SwitchH / 2), new Vector2(-Edge, SwitchH / 2));
+            Kit.Img(sw, Theme.Divider, true);
+            var knob = Kit.Child("Knob", sw.transform);
+            Kit.Img(knob, Theme.TextSecondary, true);
+            var bar = Kit.Child("Bar", go.transform);
+            Kit.Fill(bar, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-Edge - ValueW - Gap - BarW, -BarH / 2), new Vector2(-Edge - ValueW - Gap, BarH / 2));
+            Kit.Img(bar, Theme.Divider, true);
+            var fill = Kit.Child("Fill", bar.transform);
+            Kit.Img(fill, Theme.TextSecondary, true);
+            var chip = Kit.Child("Chip", go.transform);
+            chip.transform.SetSiblingIndex(go.transform.Find("Value").GetSiblingIndex());   // behind the value text
+            Kit.Img(chip, Theme.Divider, true);
+            sw.SetActive(false); bar.SetActive(false); chip.SetActive(false);
+        }
+
+
+        void Bind(GameObject go, SettingDef d)
         {
             var label = go.transform.Find("Label").GetComponent<Text>();
             var value = go.transform.Find("Value").GetComponent<Text>();
@@ -97,6 +191,7 @@ namespace RavenfieldController
             {
                 label.text = d.Label; label.fontSize = TS.SectionLabel; label.fontStyle = FontStyle.Bold; label.color = Theme.TextSecondary; label.alignment = TextAnchor.LowerLeft;
                 value.text = ""; img.color = Theme.Clear; b.interactable = false;
+                if (Graphic) HideGraphics(go, label, value);
                 return;
             }
             b.interactable = true; img.color = Theme.Interactive;
@@ -106,9 +201,77 @@ namespace RavenfieldController
             label.fontSize = TS.Body; label.fontStyle = FontStyle.Normal; label.color = Theme.TextPrimary; label.alignment = TextAnchor.MiddleLeft;
             string v = d.Value != null ? d.Value() : "";
             value.text = locked != null ? v + "   ·   LOCKED" : d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
+            // UX-02: not applied yet. The word, not only a color (spec 6.2); Warning = pending, as elsewhere.
+            if (!Graphic && d.IsChanged != null && d.IsChanged()) { value.supportRichText = true; value.text = Theme.Rich(Tokens.Colors.Warning) + "UNSAVED</color>   " + value.text; }
             value.color = locked != null ? Theme.TextDim : Theme.TextPrimary;
             if (locked != null) label.color = Theme.TextDim;
+            if (Graphic) BindGraphics(go, d, label, value, locked, v);
         }
+
+        static void HideGraphics(GameObject go, Text label, Text value)
+        {
+            go.transform.Find("Switch").gameObject.SetActive(false);
+            go.transform.Find("Bar").gameObject.SetActive(false);
+            go.transform.Find("Chip").gameObject.SetActive(false);
+            go.transform.Find("Sub").GetComponent<Text>().text = "";
+            label.rectTransform.offsetMin = new Vector2(Edge, 0); label.rectTransform.offsetMax = new Vector2(-380, 0);
+            value.rectTransform.offsetMin = new Vector2(-420, 0); value.rectTransform.offsetMax = new Vector2(-Edge, 0);
+            value.alignment = TextAnchor.MiddleRight;
+        }
+
+        // The graphical variant of a bound row. Same words as the plain row, so nothing depends on color alone.
+        static void BindGraphics(GameObject go, SettingDef d, Text label, Text value, string locked, string v)
+        {
+            HideGraphics(go, label, value);
+            var sub = go.transform.Find("Sub").GetComponent<Text>();
+            bool changed = d.IsChanged != null && d.IsChanged();
+            string subText = changed ? Theme.Rich(Tokens.Colors.Warning) + "●  Unsaved</color>" : locked != null ? "Locked: " + locked : d.Sub != null ? d.Sub() : null;
+            if (!string.IsNullOrEmpty(subText))
+            {
+                sub.text = subText;
+                label.rectTransform.offsetMin = new Vector2(Edge, 18);   // the label moves up; the second line sits below it
+            }
+            var kind = d.Kind;
+            float dim = locked != null ? 0.45f : 1f;
+            if (d.IsAction && d.Activate != null)
+            {
+                var chip = go.transform.Find("Chip");
+                chip.gameObject.SetActive(true);
+                value.text = v.ToUpperInvariant();
+                float w = Mathf.Clamp(value.preferredWidth + 2 * Edge, 120, 400);
+                Kit.Fill(chip.gameObject, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-Edge / 2 - w, -19), new Vector2(-Edge / 2, 19));
+                chip.GetComponent<Image>().color = Theme.Alpha(Theme.Divider, dim);
+                value.alignment = TextAnchor.MiddleCenter;
+                value.rectTransform.offsetMin = new Vector2(-Edge / 2 - w, 0); value.rectTransform.offsetMax = new Vector2(-Edge / 2, 0);
+                return;
+            }
+            if (kind == RowKind.Toggle || (kind == RowKind.Locked && d.IsToggle))
+            {
+                bool on = d.IsOn != null && d.IsOn();
+                var sw = go.transform.Find("Switch");
+                sw.gameObject.SetActive(true);
+                sw.GetComponent<Image>().color = on ? Theme.Alpha(Theme.Success, 0.55f * dim) : Theme.Alpha(Theme.Divider, dim);   // spec 7: neutral off, restrained green on
+                var knob = sw.Find("Knob");
+                Kit.Fill(knob.gameObject, new Vector2(on ? 1 : 0, 0.5f), new Vector2(on ? 1 : 0, 0.5f), new Vector2(on ? -Knob - 3 : 3, -Knob / 2), new Vector2(on ? -3 : Knob + 3, Knob / 2));
+                knob.GetComponent<Image>().color = Theme.Alpha(on ? Theme.TextPrimary : Theme.TextSecondary, dim);
+                value.text = (on ? "On" : "Off") + (locked != null ? "   ·   LOCKED" : "");
+                value.rectTransform.offsetMax = new Vector2(-Edge - SwitchW - 14, 0);
+                return;
+            }
+            float frac = d.Fraction != null ? d.Fraction() : -1f;
+            if ((kind == RowKind.Number || (kind == RowKind.Locked && d.IsNumber)) && frac >= 0f)
+            {
+                var bar = go.transform.Find("Bar");
+                bar.gameObject.SetActive(true);
+                bar.GetComponent<Image>().color = Theme.Alpha(Theme.Divider, dim);
+                var fill = bar.Find("Fill");
+                Kit.Fill(fill.gameObject, Vector2.zero, new Vector2(Mathf.Clamp01(frac), 1), Vector2.zero, Vector2.zero);
+                fill.GetComponent<Image>().color = Theme.Alpha(Theme.TextSecondary, dim);
+                value.text = locked != null ? v : "‹  " + v + "  ›";   // the arrows still say left/right steps it
+                value.rectTransform.offsetMin = new Vector2(-Edge - ValueW, 0);
+            }
+        }
+
     }
 
     // Marks a row that MenuNav edits in place: A starts editing, left/right call Step, A / B / up / down stop.
@@ -116,5 +279,9 @@ namespace RavenfieldController
     {
         public Func<bool> Editable;
         public Action<int> Step;
+        // UX-01 direct rows: MenuNav sends A and left/right here; returns true when the row used the input.
+        public Func<bool> Direct;
+        public Func<RowInput, bool> Input;
+        public bool IsDirect => Direct != null && Direct() && Input != null;
     }
 }

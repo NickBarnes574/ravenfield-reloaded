@@ -19,6 +19,22 @@ namespace RavenfieldController
         static GameObject pendingFocus; static float pendingUntil;
         public static void RequestFocus(GameObject go) { pendingFocus = go; pendingUntil = Time.unscaledTime + 1.5f; }
 
+        // UX-01 navigation regions (NavRegion): the region holding the focus, and a move into another region
+        // that lands on its remembered item, else its top-left usable one.
+        static readonly Dictionary<NavRegion, GameObject> regionFocus = new Dictionary<NavRegion, GameObject>();
+        static NavRegion pendingRegion;
+        public static NavRegion RegionOf(GameObject go) => NavRegion.Of(go);
+        public static NavRegion CurrentRegion => RegionOf(CurrentFocus);
+        public static void FocusRegion(NavRegion r)
+        {
+            if (r == null) return;
+            GameObject last;
+            if (regionFocus.TryGetValue(r, out last) && last != null && last.activeInHierarchy && r.Holds(last)
+                && (last.GetComponent<Selectable>() == null || last.GetComponent<Selectable>().IsInteractable())) { RequestFocus(last); return; }
+            pendingRegion = r;
+        }
+        public static void ForgetRegion(NavRegion r) { if (r != null) regionFocus.Remove(r); }
+
         // Set by screens with a second input context (tactical map): the list focus ring is drawn muted.
         public static bool Dimmed;
         public static bool MenuMode => Cursor.visible || Cursor.lockState != CursorLockMode.Locked;
@@ -43,6 +59,7 @@ namespace RavenfieldController
         {
             lastMouseInit();
             if (!MenuMode || EventSystem.current == null) { SetFocus(null); return; }
+            UxJourney.Tick(pad, focus);
             WheelScroll();
 
             if (MainMenuPage(out var menu, out int page) && page == 0)
@@ -70,6 +87,12 @@ namespace RavenfieldController
             {
                 if (Time.unscaledTime > pendingUntil || !pendingFocus) pendingFocus = null;
                 else if (IsUsable(pendingFocus)) { SetFocus(pendingFocus); ScrollIntoView(pendingFocus); pendingFocus = null; }
+            }
+            if (pendingRegion != null)
+            {
+                var r = pendingRegion; pendingRegion = null;
+                var first = r ? FirstIn(r) : null;
+                if (first != null) { SetFocus(first); ScrollIntoView(first); }
             }
             if (Time.unscaledTime >= validateAt || focus == null)
             {
@@ -126,12 +149,16 @@ namespace RavenfieldController
                 return;
             }
 
+            // UX-01 direct rows: left/right change the value and never move the highlight.
+            var direct = focus != null ? focus.GetComponent<KitValueRow>() : null;
+            if (direct != null && !direct.IsDirect) direct = null;
+            if (fire && dir.x != 0f && direct != null && direct.Input(dir.x > 0f ? RowInput.Right : RowInput.Left)) fire = false;
             if (fire && Kit.AnyOpen && Kit.Top.OnDirection(dir)) fire = false;
             if (fire) Move(dir);
 
             if (pad.Pressed(Btn.LB)) SwitchTab(-1);
             if (pad.Pressed(Btn.RB)) SwitchTab(1);
-            if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.OnPrimary();
+            if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.Primary();
             else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
 
             if (Screens.DeployActive && InputScope.DeployOwnsInput)
@@ -145,7 +172,8 @@ namespace RavenfieldController
             bool consumed = Kit.AnyOpen && Kit.Top.OnInput(pad, focus);
             if (!consumed && pad.Pressed(Btn.A) && focus != null)
             {
-                if (valueField) editing = true;
+                if (direct != null) direct.Input(RowInput.A);
+                else if (valueField) editing = true;
                 else if (!IsTextField(focus)) Click(focus);
                 else if (focus.GetComponent<InputField>() is InputField inf) inf.ActivateInputField();
             }
@@ -164,9 +192,11 @@ namespace RavenfieldController
             Rect from = ScreenRect(focus);
             GameObject best = null;
             float bestScore = float.MaxValue;
+            var region = RegionOf(focus);   // UX-01: a declared region keeps the D-pad and stick inside it
             foreach (var go in Candidates())
             {
                 if (go == focus) continue;
+                if (region != null && RegionOf(go) != region) continue;
                 Rect r = ScreenRect(go);
                 Vector2 v = r.center - from.center;
                 float along = Vector2.Dot(v, dir);
@@ -237,6 +267,20 @@ namespace RavenfieldController
         readonly Dictionary<ScrollRect, bool> scrollVisible = new Dictionary<ScrollRect, bool>();
         int scrollVisibleFrame = -1;
 
+        GameObject FirstIn(NavRegion r)
+        {
+            GameObject best = null;
+            float bestScore = float.MaxValue;
+            foreach (var go in Candidates())
+            {
+                if (!r.Holds(go)) continue;
+                Rect rr = ScreenRect(go);
+                float score = (Screen.height - rr.yMax) * 4f + rr.xMin;
+                if (score < bestScore) { bestScore = score; best = go; }
+            }
+            return best;
+        }
+
         GameObject PickDefault()
         {
             GameObject best = null;
@@ -282,6 +326,8 @@ namespace RavenfieldController
                 scrollVisible[scroll] = vis;
                 return vis;
             }
+            var link = go.GetComponent<NavRegionLink>();
+            if (link != null && link.BehindContent) return OnScreen(r) && TopHitIsUnder(new Vector2(r.xMin + 3f, r.center.y), go);
             return OnScreen(r) && TopHitIsUnder(r.center, go);
         }
 
@@ -381,6 +427,8 @@ namespace RavenfieldController
         {
             if (go == focus) return;
             CurrentFocus = go;
+            var rg = RegionOf(go);
+            if (rg != null) regionFocus[rg] = go;
             if (focus != null) ExecuteEvents.ExecuteHierarchy(focus, Ped(focus), ExecuteEvents.pointerExitHandler);
             focus = go;
             if (focus != null)
@@ -778,7 +826,10 @@ namespace RavenfieldController
                 float w = primary ? Tokens.Metrics.PrimaryFocusGap + Tokens.Metrics.PrimaryFocusOutline : Tokens.Metrics.FocusOutline;
                 // IMGUI's y axis is top-down.
                 var g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w);
-                Color c = editing ? Theme.Success : Dimmed ? Theme.TextDisabled : Theme.Accent;
+                // UX-01: green means confirmed selection only. The edit mode that remains (screens not migrated yet, the
+                // game's own sliders) keeps the Accent ring, drawn twice as thick, and the footer says Adjust / Done.
+                Color c = Dimmed && !editing ? Theme.TextDisabled : Theme.Accent;
+                if (editing) { w *= 2f; g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w); }
                 float rad = cardRad > 0f ? cardRad + w : 0f;
                 // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
                 // draw over the header or footer.
@@ -837,6 +888,7 @@ namespace RavenfieldController
             var items = new List<KeyValuePair<string, string>>();
             bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
             bool options = Options.instance != null && Options.IsOpen();
+            if (paused && !options && Screens.PauseFooterShown) return;   // UX-01: the pause panel's own footer owns the prompts
             if (editing)
             {
                 items.Add(new KeyValuePair<string, string>("DLR", "Adjust"));

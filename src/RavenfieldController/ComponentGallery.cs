@@ -14,7 +14,7 @@ namespace RavenfieldController
     internal class ComponentGallery : KitScreen
     {
         public static readonly ComponentGallery Instance = new ComponentGallery();
-        static readonly string[] TabNames = { "FOUNDATIONS", "CONTROLS", "GAME", "GLYPHS", "DIALOGS" };
+        static readonly string[] TabNames = { "FOUNDATIONS", "CONTROLS", "INTERACTION", "GAME", "GLYPHS", "DIALOGS" };
         static readonly string[] DeviceNames = { "Auto", "Xbox", "PlayStation", "Keyboard" };
         int tab, deviceMode;
         bool longText;
@@ -55,6 +55,7 @@ namespace RavenfieldController
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
+            if (demo != null && demo.DefOf(focus) != null) demo.AddPrompts(p, demo.DefOf(focus));
             p.Add(new KeyValuePair<string, string>("LB RB", "Section"));
             p.Add(new KeyValuePair<string, string>("X", "Prompts: " + DeviceNames[deviceMode]));
             p.Add(new KeyValuePair<string, string>("Y", longText ? "Short text" : "Long text"));
@@ -74,14 +75,69 @@ namespace RavenfieldController
             {
                 case 0: Foundations(); break;
                 case 1: Controls(); break;
-                case 2: Game(); break;
-                case 3: GlyphSection(); break;
+                case 2: Interaction(); break;
+                case 3: Game(); break;
+                case 4: GlyphSection(); break;
                 default: Dialogs(); break;
             }
             scroll.verticalNormalizedPosition = 1f;
             GameObject first = null;
             foreach (var b in content.GetComponentsInChildren<Button>()) { first = b.gameObject; break; }
             if (first != null) MenuNav.RequestFocus(first);
+        }
+
+        // ---------- UX-01 interaction contract: the production SettingsPanel rows, live ----------
+        SettingsPanel demo;
+        bool dToggle = true; int dShort = 1, dNumber = 50, dLong = 2;
+        static readonly string[] ShortNames = { "Short", "Normal", "Long" };
+        static readonly string[] LongNames = { "White", "Green", "Yellow", "Orange", "Red", "Cyan", "Magenta", "Blue" };
+
+        void Interaction()
+        {
+            var h = Kit.Txt(Kit.Child("Heading rows", content), "SETTING ROWS (live, real SettingsPanel as in Settings: graphical rows, direct input): A toggles, left/right step, A opens long choices, routes and actions", Tokens.TypeScale.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
+            h.gameObject.AddComponent<LayoutElement>().preferredHeight = 28;
+            var box = Kit.Child("Rows box", content);
+            box.AddComponent<LayoutElement>().preferredHeight = 12 * (Tokens.Metrics.SettingsRowHeight + 6) + 2 * 52;
+            demo = new SettingsPanel(box.transform, true) { Direct = true };
+            Kit.Fill(demo.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            demo.Set(new List<SettingDef>
+            {
+                new SettingDef { Label = "CONTROL TYPES (UX-02 variants)", Header = true },
+                new SettingDef { Label = L("Toggle switch"), IsToggle = true, IsOn = () => dToggle, Value = () => dToggle ? "On" : "Off", Change = d => dToggle = !dToggle },
+                new SettingDef { Label = L("Slider (graphical stepper)"), IsNumber = true, Value = () => dNumber + "%", Fraction = () => dNumber / 200f, Change = d => dNumber = Mathf.Clamp(dNumber + d * 5, 0, 200) },
+                new SettingDef { Label = L("Discrete stepper"), Choices = () => ShortNames, ChoiceIndex = () => dShort, Value = () => ShortNames[dShort], Change = d => dShort = (dShort + d + 3) % 3 },
+                new SettingDef { Label = L("Long choice (A opens the list)"), Choices = () => LongNames, ChoiceIndex = () => dLong, Value = () => LongNames[dLong], Change = d => dLong = (dLong + d + LongNames.Length) % LongNames.Length },
+                new SettingDef { Label = L("Submenu / editor route"), RouteLabel = "Open", Value = () => "Helicopter", Activate = () => Toast.Show("ROUTE OPENED") },
+                new SettingDef { Label = L("Advanced group expander"), RouteLabel = "Show", Value = () => "Show 3", Activate = () => Toast.Show("EXPANDER") },
+                new SettingDef { Label = L("Action button"), IsAction = true, RouteLabel = "Clear", Value = () => "Clear", Activate = () => Toast.Show("ACTION RUN") },
+                new SettingDef { Label = "STATES", Header = true },
+                new SettingDef { Label = L("Unsaved change"), IsNumber = true, Value = () => "130°/s", Fraction = () => 0.55f, IsChanged = () => true, Change = d => { } },
+                new SettingDef { Label = L("Dependency (locked, value kept)"), IsNumber = true, Value = () => "50%", Fraction = () => 0.5f, Change = d => { }, Locked = () => "Turn on Aim assist to change its strength" },
+                new SettingDef { Label = L("Locked toggle"), IsToggle = true, IsOn = () => false, Value = () => "Off", Change = d => { }, Locked = () => "Only in the main menu" },
+                new SettingDef { Label = L("Info with a second line"), Value = () => "Xbox Series X", Sub = () => "Controller settings saved for this model" },
+            });
+
+            var foot = Section("TRANSACTION FOOTER (static, UX-02): clean / dirty");
+            Kit.Label(Box(foot, 300, 52, Theme.Clear).transform, "All changes saved", Tokens.TypeScale.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            foot = Row();
+            Kit.Label(Box(foot, 300, 52, Theme.Clear).transform, "●  2 unsaved changes", Tokens.TypeScale.Body, FontStyle.Normal, Theme.Warning, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Button(foot, "APPLY", Kit.Style.Primary, () => Toast.Show("APPLY"), 200);
+
+            var row = Section("STATES (static, UX-01 visual 01)");
+            CardState(row, "Available", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, false);
+            CardState(row, "Focused", Theme.InteractiveSelected, Theme.TextPrimary, null, Theme.TextSecondary, true);
+            CardState(row, "Selected", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, false, true);
+            row = Row();
+            CardState(row, "Focused + selected", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, true, true);
+            CardState(row, "Disabled", Theme.InteractiveDisabled, Theme.TextDisabled, "LOCKED", Theme.TextDisabled, false);
+            CardState(row, "Destructive", Theme.Interactive, Theme.Danger, "Asks first", Theme.TextSecondary, false);
+            row = Section("CURRENT TAB (neutral mark) vs FOCUS (Accent ring)");
+            Kit.Tab(row, "CURRENT", true, null);
+            Kit.Tab(row, "OTHER", false, null);
+            row = Section("BUTTONS (live)");
+            Kit.Button(row, L("Primary"), Kit.Style.Primary, null, 200);
+            Kit.Button(row, L("Secondary"), Kit.Style.Secondary, null, 200);
+            Kit.Button(row, L("Danger"), Kit.Style.Danger, null, 200);
         }
 
         string L(string s) => longText ? s + " with a much longer label that has to wrap or truncate cleanly" : s;
@@ -205,7 +261,8 @@ namespace RavenfieldController
             CardState(row, "Disabled", Theme.InteractiveDisabled, Theme.TextDisabled, null, Theme.TextDisabled, false);
             CardState(row, "Restricted", Theme.InteractiveDisabled, Theme.TextDisabled, "Not allowed for this army", Theme.Warning, false);
             CardState(row, "Missing", Theme.InteractiveDisabled, Theme.TextDisabled, "Missing content: mod not loaded", Theme.Danger, false);
-            CardState(row, "Editing", Theme.InteractiveSelected, Theme.TextPrimary, "Adjusting", Theme.Success, true, false, Theme.Success);
+            // UX-01: green = confirmed selection only; the remaining edit mode is the Accent ring (MenuNav draws it doubled).
+            CardState(row, "Editing (legacy)", Theme.InteractiveSelected, Theme.TextPrimary, "Adjusting", Theme.TextSecondary, true, false, Theme.Accent);
 
             row = Section("CARDS (live: focus with the pad, hover with the mouse, A toggles selection)");
             for (int i = 0; i < 4; i++)

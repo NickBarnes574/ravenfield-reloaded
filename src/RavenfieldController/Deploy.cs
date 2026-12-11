@@ -343,7 +343,7 @@ namespace RavenfieldController
                     foreach (var tt in t.GetComponentsInChildren<Text>(true)) { SaveText(tt); tt.fontSize = TS.ItemTitle; tt.fontStyle = FontStyle.Bold; tt.color = Theme.TextSecondary; tt.resizeTextForBestFit = false; }
                     var u = Make("RF Tab Underline", t);
                     Stretch((RectTransform)u.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));
-                    AddImage(u, Tac.Accent, false);
+                    AddImage(u, Kit.CurrentMark, false);   // UX-01: current tab = neutral mark
                     tabViews[i] = t;
                     header.Add(t.gameObject);
                 }

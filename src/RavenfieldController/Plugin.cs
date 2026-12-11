@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.73.11";
+        public const string Version = "0.76.4.2";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -41,8 +41,8 @@ namespace RavenfieldController
         // Reloaded's settings: the Settings screen on its AIMING category (in the frontend: the SETTINGS tab).
         internal static void OpenModSettings()
         {
-            if (SettingsContext == SettingsContext.InMatch) SettingsTab.OpenStandalone("AIMING");
-            else SettingsTab.OpenInFrontend("AIMING");
+            if (SettingsContext == SettingsContext.InMatch) SettingsTab.OpenStandalone(SettingsLayout.Controls);
+            else SettingsTab.OpenInFrontend(SettingsLayout.Controls);
         }
         internal static bool SettingsOpen => SettingsTab.StandaloneOpen;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -135,7 +135,7 @@ namespace RavenfieldController
             deadzone = Config.Bind("Sticks", "Deadzone", 0.10f, new ConfigDescription("Inner deadzone for both sticks.", new AcceptableValueRange<float>(0f, 0.5f)));
             outerDeadzone = Config.Bind("Sticks", "OuterDeadzone", 0.95f, new ConfigDescription("Stick deflection that counts as fully pushed.", new AcceptableValueRange<float>(0.6f, 1f)));
             invertFlightPitch = Config.Bind("Vehicles", "InvertFlightPitch", false, "Invert pitch for helicopters and planes.");
-            sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Ignored if Ravenfield's own Toggle Sprint option is on.");
+            sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Controller only: Ravenfield's own Toggle Sprint now applies to the keyboard.");
             mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Map on the View button: hold to show, or press to toggle. Only used while the tactical map (Tactical Map) is off: then View opens the tactical map.");
             leanMode = Config.Bind("Controls", "LeanButtons", PressMode.Hold, "Lean on d-pad left/right: hold, or press to toggle.");
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
@@ -143,6 +143,9 @@ namespace RavenfieldController
             overlayKey = Config.Bind("Debug", "OverlayKey", KeyCode.F8, "Key that toggles the debug overlay.");
             vehicleCameraReport = Config.Bind("Debug", "VehicleCameraReport", true, "Developer: once per launch, at the first match, write BepInEx/vehicle-camera-report.txt with the measured size of every loaded vehicle (CAM-0).");
             componentGallery = Config.Bind("Debug", "ComponentGallery", false, "Developer only: F9 in a menu opens the UI component gallery (every component in every state).");
+            UxJourney.Bind(Config);
+            SettingsInventory.Bind(Config);
+            SettingsShots.Bind(Config);
 
             rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
             rumbleStrength = Config.Bind("Rumble", "Strength", 0.8f, new ConfigDescription("Overall vibration strength.", new AcceptableValueRange<float>(0f, 1f)));
@@ -168,8 +171,8 @@ namespace RavenfieldController
             chaseRecenter = Config.Bind("Vehicles", "ChaseCameraRecenterDelay", 1.5f, new ConfigDescription("Seconds after you stop orbiting before the camera swings back behind the vehicle.", new AcceptableValueRange<float>(0.2f, 5f)));
             turretTraverse = Config.Bind("Vehicles", "LandTurretTraverseSpeed", 40f, new ConfigDescription("War Thunder mode: how fast the turret turns sideways, in degrees per second.", new AcceptableValueRange<float>(10f, 120f)));
             turretElevation = Config.Bind("Vehicles", "LandTurretElevationSpeed", 20f, new ConfigDescription("War Thunder mode: how fast the gun moves up and down, in degrees per second.", new AcceptableValueRange<float>(5f, 60f)));
-            aimMode = Config.Bind("Controls", "AimButton", PressMode.Hold, "LT: hold to aim, or press to toggle. Only applies while Ravenfield's own Toggle Aim option is off.");
-            crouchMode = Config.Bind("Controls", "CrouchButton", PressMode.Hold, "B: hold to crouch, or press to toggle. Only applies while Ravenfield's own Toggle Crouch option is off.");
+            aimMode = Config.Bind("Controls", "AimButton", PressMode.Hold, "LT: hold to aim, or press to toggle. Controller only: Ravenfield's own Toggle Aim now applies to the keyboard and mouse.");
+            crouchMode = Config.Bind("Controls", "CrouchButton", PressMode.Hold, "B: hold to crouch, or press to toggle. Controller only: Ravenfield's own Toggle Crouch now applies to the keyboard.");
             holdCrouchProne = Config.Bind("Controls", "HoldCrouchForProne", true, "Hold B for half a second to go prone.");
             autoSprint = Config.Bind("Controls", "AutoSprint", false, "Sprint automatically when the left stick is pushed fully forward.");
             southpaw = Config.Bind("Sticks", "SwapSticks", false, "Swap the left and right sticks (southpaw).");
@@ -211,6 +214,7 @@ namespace RavenfieldController
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
+            harmony.PatchAll(typeof(ConfigFileSavePatch));   // UX-02 save guard: no save writes unapplied settings
             harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
             harmony.PatchAll(typeof(MenuPreloadPatches));   // P16 menu scene loads behind the splash
             harmony.PatchAll(typeof(ExtraPatches));
@@ -247,6 +251,7 @@ namespace RavenfieldController
             MenuPreload.Tick();
             EventSystemGuard.Tick();
             UiDump.Tick();
+            SettingsInventory.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
             try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
@@ -323,12 +328,13 @@ namespace RavenfieldController
             Vector2 ls = Pad.LeftStick, rs = Pad.RightStick;
             if (southpaw.Value) { var t = ls; ls = rs; rs = t; }
 
-            // Aim (LT): hold, or toggle (when the game's own toggle is off).
+            // Aim (LT): hold, or toggle. UX-02 (0.76.2): the pad's own setting, independent of Ravenfield's Toggle Aim
+            // (which now only affects the keyboard and mouse; PadToggleSync keeps the game's toggle state in step).
             var meA = LocalPlayer.actor;
             bool seatedNow = meA != null && meA.IsSeated();
             if (meA == null || meA.dead || seatedNow != wasSeated) { aimLatched = false; crouchLatched = false; }
             wasSeated = seatedNow;
-            if (aimMode.Value == PressMode.Toggle && !Options.GetToggle(OptionToggle.Id.ToggleAim))
+            if (aimMode.Value == PressMode.Toggle)
             {
                 if (Pad.LTHeld && !ltWasHeld) aimLatched = !aimLatched;
                 AimHeld = aimLatched;
@@ -406,13 +412,13 @@ namespace RavenfieldController
 
             // Triggers and buttons.
             SetB(KB.Fire, Pad.RTHeld);
-            SetB(KB.Aim, AimHeld);
+            if (!PadToggleSync.Drive(PadToggleSync.Aim, OptionToggle.Id.ToggleAim, AimHeld)) SetB(KB.Aim, AimHeld);
             SetB(KB.Jump, Pad.Held(Btn.A));
 
             // Crouch (B): hold or toggle; holding it a moment goes prone.
             if (Pad.Pressed(Btn.A)) crouchLatched = false;
             bool crouch;
-            if (crouchMode.Value == PressMode.Toggle && !Options.GetToggle(OptionToggle.Id.ToggleCrouch))
+            if (crouchMode.Value == PressMode.Toggle)
             {
                 if (Pad.Pressed(Btn.B)) crouchLatched = !crouchLatched;
                 crouch = crouchLatched;
@@ -425,7 +431,7 @@ namespace RavenfieldController
                 crouchLatched = false;
                 SetB(KB.Prone, true);
             }
-            SetB(KB.Crouch, crouch);
+            if (!PadToggleSync.Drive(PadToggleSync.Crouch, OptionToggle.Id.ToggleCrouch, crouch)) SetB(KB.Crouch, crouch);
             SetB(KB.Countermeasures, Pad.Held(Btn.B));
             UpdateView(dt);
             // In aircraft X places markers; elsewhere it reloads.
@@ -482,13 +488,15 @@ namespace RavenfieldController
             SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
 
             // Sprint: click to latch, released when the stick returns to centre or you aim.
-            if (sprintToggle.Value && !Options.GetToggle(OptionToggle.Id.ToggleSprint))
+            bool sprintWant;
+            if (sprintToggle.Value)
             {
                 if (Pad.Pressed(Btn.LStick)) sprintLatched = !sprintLatched;
                 if (ls.magnitude < 0.3f || AimHeld) sprintLatched = false;
-                SetB(KB.Sprint, sprintLatched);
+                sprintWant = sprintLatched;
             }
-            else SetB(KB.Sprint, Pad.Held(Btn.LStick));
+            else sprintWant = Pad.Held(Btn.LStick);
+            if (!PadToggleSync.Drive(PadToggleSync.Sprint, OptionToggle.Id.ToggleSprint, sprintWant)) SetB(KB.Sprint, sprintWant);
             if (sprintLatched || Pad.Held(Btn.LStick)) aimLatched = false;
 
             if (autoSprint.Value && ls.y > 0.85f && ls.magnitude > 0.95f && !AimHeld)
@@ -655,9 +663,12 @@ namespace RavenfieldController
 
         bool preCullHooked;
 
+        // First-person vehicle motion samples the vehicle every physics step.
+        void FixedUpdate() { try { VehicleMotion.Sample(); } catch { } }
+
         void LateUpdate()
         {
-            if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; Camera.onPreCull += CameraBlend.PreCull; Camera.onPostRender += CameraBlend.PostRender; preCullHooked = true; }
+            if (!preCullHooked) { Camera.onPreCull += SkySync.PreCull; Camera.onPreCull += Extras.OnPreCull; Camera.onPreCull += CameraBlend.PreCull; Camera.onPreCull += VehicleMotion.PreCull; Camera.onPostRender += CameraBlend.PostRender; StartCoroutine(VehicleMotion.EndOfFrameLoop()); preCullHooked = true; }
             try { Startup.LateTick(); } catch (Exception e) { Logger.LogWarning("Startup: " + e.Message); }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
             try { ExtraSlots.Tick(MenuNav.MenuMode); }
@@ -708,7 +719,7 @@ namespace RavenfieldController
         void OnDestroy()
         {
             Profiles.SaveActive();
-            if (preCullHooked) { Camera.onPreCull -= Extras.OnPreCull; Camera.onPreCull -= CameraBlend.PreCull; Camera.onPostRender -= CameraBlend.PostRender; }
+            if (preCullHooked) { Camera.onPreCull -= SkySync.PreCull; Camera.onPreCull -= Extras.OnPreCull; Camera.onPreCull -= CameraBlend.PreCull; Camera.onPreCull -= VehicleMotion.PreCull; Camera.onPostRender -= CameraBlend.PostRender; }
             Pad?.Close();
         }
     }
