@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 04:53 UTC",
+  "published": "2026-12-11 04:58 UTC",
   "reloaded": {
-    "version": "0.69.2",
-    "commit": "7304a16"
+    "version": "0.69.3",
+    "commit": "9bb7847"
   },
   "coop": {
     "commit": "7ce8fcc"
   },
-  "notes": "COOP-02a fixes: guest lands on CO-OP tab; RavenM UI hidden",
+  "notes": "Host lands on CO-OP tab",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2657831,
-      "sha256": "24fc2753f8f86f5246f192866cfaa2d12545e6624d47067bfd94774a9483f2da"
+      "size": 2657998,
+      "sha256": "396e11a3465d5449dc4744aa520c070f2268fdece67c2cce5be16309f805c9a5"
     }
   ]
 }
