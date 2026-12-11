@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 21:23 UTC",
+  "published": "2026-12-11 22:35 UTC",
   "reloaded": {
-    "version": "0.76.5",
-    "commit": "690eeeb"
+    "version": "0.77.0",
+    "commit": "0239761"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-02 follow-up: slider bars",
+  "notes": "UX-03a 0.77.0: review shots (F10), no visual change",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2771274,
-      "sha256": "cac5d7d200eff61bd8e1c6ab79e9b5149a596938714030850ae1e391876dfdc6"
+      "size": 2770830,
+      "sha256": "ff89a8267bf3289c21695a19ddb45fdf7c51fb32b8ef17c98ba4d6bfc7ca9477"
     }
   ]
 }
