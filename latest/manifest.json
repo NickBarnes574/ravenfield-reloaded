@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 06:47 UTC",
+  "published": "2026-12-11 06:53 UTC",
   "reloaded": {
-    "version": "0.70.0",
-    "commit": "5ae8e21"
+    "version": "0.70.1",
+    "commit": "3cf1f02"
   },
   "coop": {
     "commit": "ce7163e"
   },
-  "notes": "Co-op player identification: world markers + settings",
+  "notes": "Co-op player identification: world markers, map markers, vehicle icons, tactical CO-OP PLAYERS",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2667474,
-      "sha256": "1262b18f5ce43c62e57024e49fcc4067d4e3172b48d2334a645b1cc92e42413d"
+      "size": 2673460,
+      "sha256": "435e64256f5bdec859137a31dcd9eae0db138584cbe6a1cd3da1b87ceb2e180a"
     }
   ]
 }
