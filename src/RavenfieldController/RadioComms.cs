@@ -409,6 +409,7 @@ namespace RavenfieldController
     [HarmonyPatch(typeof(IngameDialog), nameof(IngameDialog.PrintActorText))]
     internal static class RadioPrintPatch
     {
-        static void Prefix(string actorPose, ref string text, ref string overrideName) { RadioComms.OnPrint(actorPose, ref text, ref overrideName); }
+        // v0.71.3: co-op host lines meant only for the other player are skipped by RavenM's earlier prefix; leave those alone.
+        static void Prefix(string actorPose, ref string text, ref string overrideName, bool __runOriginal) { if (__runOriginal) RadioComms.OnPrint(actorPose, ref text, ref overrideName); }
     }
 }
