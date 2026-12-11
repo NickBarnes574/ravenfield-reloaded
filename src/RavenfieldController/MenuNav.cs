@@ -19,6 +19,22 @@ namespace RavenfieldController
         static GameObject pendingFocus; static float pendingUntil;
         public static void RequestFocus(GameObject go) { pendingFocus = go; pendingUntil = Time.unscaledTime + 1.5f; }
 
+        // UX-01 navigation regions (NavRegion): the region holding the focus, and a move into another region
+        // that lands on its remembered item, else its top-left usable one.
+        static readonly Dictionary<NavRegion, GameObject> regionFocus = new Dictionary<NavRegion, GameObject>();
+        static NavRegion pendingRegion;
+        public static NavRegion RegionOf(GameObject go) => go != null ? go.GetComponentInParent<NavRegion>() : null;
+        public static NavRegion CurrentRegion => RegionOf(CurrentFocus);
+        public static void FocusRegion(NavRegion r)
+        {
+            if (r == null) return;
+            GameObject last;
+            if (regionFocus.TryGetValue(r, out last) && last != null && last.activeInHierarchy && last.transform.IsChildOf(r.transform)
+                && (last.GetComponent<Selectable>() == null || last.GetComponent<Selectable>().IsInteractable())) { RequestFocus(last); return; }
+            pendingRegion = r;
+        }
+        public static void ForgetRegion(NavRegion r) { if (r != null) regionFocus.Remove(r); }
+
         // Set by screens with a second input context (tactical map): the list focus ring is drawn muted.
         public static bool Dimmed;
         public static bool MenuMode => Cursor.visible || Cursor.lockState != CursorLockMode.Locked;
@@ -43,6 +59,7 @@ namespace RavenfieldController
         {
             lastMouseInit();
             if (!MenuMode || EventSystem.current == null) { SetFocus(null); return; }
+            UxJourney.Tick(pad, focus);
             WheelScroll();
 
             if (MainMenuPage(out var menu, out int page) && page == 0)
@@ -70,6 +87,12 @@ namespace RavenfieldController
             {
                 if (Time.unscaledTime > pendingUntil || !pendingFocus) pendingFocus = null;
                 else if (IsUsable(pendingFocus)) { SetFocus(pendingFocus); ScrollIntoView(pendingFocus); pendingFocus = null; }
+            }
+            if (pendingRegion != null)
+            {
+                var r = pendingRegion; pendingRegion = null;
+                var first = r ? FirstIn(r) : null;
+                if (first != null) { SetFocus(first); ScrollIntoView(first); }
             }
             if (Time.unscaledTime >= validateAt || focus == null)
             {
@@ -164,9 +187,11 @@ namespace RavenfieldController
             Rect from = ScreenRect(focus);
             GameObject best = null;
             float bestScore = float.MaxValue;
+            var region = RegionOf(focus);   // UX-01: a declared region keeps the D-pad and stick inside it
             foreach (var go in Candidates())
             {
                 if (go == focus) continue;
+                if (region != null && RegionOf(go) != region) continue;
                 Rect r = ScreenRect(go);
                 Vector2 v = r.center - from.center;
                 float along = Vector2.Dot(v, dir);
@@ -236,6 +261,20 @@ namespace RavenfieldController
         // Per-frame answer to "is this scroll list's viewport visible and on top?".
         readonly Dictionary<ScrollRect, bool> scrollVisible = new Dictionary<ScrollRect, bool>();
         int scrollVisibleFrame = -1;
+
+        GameObject FirstIn(NavRegion r)
+        {
+            GameObject best = null;
+            float bestScore = float.MaxValue;
+            foreach (var go in Candidates())
+            {
+                if (!go.transform.IsChildOf(r.transform)) continue;
+                Rect rr = ScreenRect(go);
+                float score = (Screen.height - rr.yMax) * 4f + rr.xMin;
+                if (score < bestScore) { bestScore = score; best = go; }
+            }
+            return best;
+        }
 
         GameObject PickDefault()
         {
@@ -381,6 +420,8 @@ namespace RavenfieldController
         {
             if (go == focus) return;
             CurrentFocus = go;
+            var rg = RegionOf(go);
+            if (rg != null) regionFocus[rg] = go;
             if (focus != null) ExecuteEvents.ExecuteHierarchy(focus, Ped(focus), ExecuteEvents.pointerExitHandler);
             focus = go;
             if (focus != null)

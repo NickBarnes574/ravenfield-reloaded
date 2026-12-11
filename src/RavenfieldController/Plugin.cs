@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.74.8";
+        public const string Version = "0.75.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -143,6 +143,7 @@ namespace RavenfieldController
             overlayKey = Config.Bind("Debug", "OverlayKey", KeyCode.F8, "Key that toggles the debug overlay.");
             vehicleCameraReport = Config.Bind("Debug", "VehicleCameraReport", true, "Developer: once per launch, at the first match, write BepInEx/vehicle-camera-report.txt with the measured size of every loaded vehicle (CAM-0).");
             componentGallery = Config.Bind("Debug", "ComponentGallery", false, "Developer only: F9 in a menu opens the UI component gallery (every component in every state).");
+            UxJourney.Bind(Config);
 
             rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
             rumbleStrength = Config.Bind("Rumble", "Strength", 0.8f, new ConfigDescription("Overall vibration strength.", new AcceptableValueRange<float>(0f, 1f)));

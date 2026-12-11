@@ -30,6 +30,30 @@ Rules:
 - The game's own sliders and number boxes (inside the game's Options screen) need A to start editing. They show a green outline while editing, and A, B or up/down stop editing.
 - On screens that put a big card next to a list of settings (MATCH, the map list editor), Y jumps between them. That way, reaching the card never means pressing left on a value row.
 
+## 2a. UX-01 interaction contract (approved by Nick 11 Dec 2026, rolling out from v0.75)
+
+Source: `Reloaded_UX-01_Interaction_Standards_APPROVED` (DESIGN_SPECIFICATION.md, visuals 01-03). It replaces the
+A-to-edit rule of section 2 screen by screen; until a screen is migrated, section 2 still describes it.
+The rules are data in `InteractionModel.cs` (tests/InteractionTests.cs).
+
+| Row (`InteractionModel.RowKind`) | A | Left / right | Prompt |
+|---|---|---|---|
+| Toggle | Flips it, once per press | Left = Off, right = On (no change if it already is) | A Turn on / Turn off |
+| Short choice (up to 6 options) | Nothing | Step; held input repeats (0.4 s, then 0.11 s) | ←→ Change |
+| Number | Nothing | Step; held input repeats | ←→ Change |
+| Long choice (7+ options) | Opens the list of choices | Step | A Choose, ←→ Change |
+| Route (`value ›`) | Opens its picker or screen | Nothing | A + the screen's label |
+| Locked | Shows why | Shows why | A Why locked |
+
+- Focus alone never changes a value. Up/down always move within the list. Left/right on a value row never move focus.
+- **Navigation regions** (`NavRegion`): while the highlight is inside a region, the D-pad and stick stay inside it.
+  Leaving is explicit: Settings = A/right on a category enters its rows, B returns to the categories; Match
+  (pilot) = LT/RT (Q/E) cycle Battlefield, Match Settings and Queue. Each region remembers its last highlight.
+- Complex edits (text, key capture, reorder, destructive confirmation) keep an explicit editor with a title and
+  its own prompts; B cancels it. Green never means "editing": green + check = confirmed selection only.
+- Rollout: v0.75.0 foundations (no visible change), v0.75.1 Settings, v0.75.2 Match regions, v0.75.3 states,
+  pause prompts, focus restore. Other screens keep section 2 until a later work package migrates them.
+
 ## 3. Focus
 
 - **On open**, every screen chooses its first highlight in `OnShown`: the first category, the map card, the first list entry, or the item that was highlighted last time (the frontend tabs remember theirs).

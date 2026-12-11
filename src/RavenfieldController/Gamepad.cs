@@ -54,6 +54,7 @@ namespace RavenfieldController
         public void Poll()
         {
             Array.Copy(cur, prev, cur.Length);
+            ltWas = ltOn; rtWas = rtOn;
             if (!Available) { Array.Clear(cur, 0, cur.Length); return; }
 
             SDL.SDL_PumpEvents();
@@ -79,6 +80,9 @@ namespace RavenfieldController
             RightStick = Stick(Axis(2), Axis(3));
             LeftTrigger = Mathf.Clamp01(Axis(4));
             RightTrigger = Mathf.Clamp01(Axis(5));
+            // Trigger press edges (UX-01, Match regions): on past 0.6, off below 0.3, so a resting finger never repeats.
+            ltOn = ltOn ? LeftTrigger > 0.3f : LeftTrigger > 0.6f;
+            rtOn = rtOn ? RightTrigger > 0.3f : RightTrigger > 0.6f;
             // SDL reads the pad whatever window has focus: with two game copies open both acted on it.
             if (IgnoreUnfocused && !Application.isFocused) Clear();
         }
@@ -107,6 +111,7 @@ namespace RavenfieldController
             Array.Clear(cur, 0, cur.Length);
             LeftStick = RightStick = Vector2.zero;
             LeftTrigger = RightTrigger = 0f;
+            ltOn = rtOn = false;
         }
 
         float Axis(int a) => SDL.SDL_GameControllerGetAxis(pad, a) / 32767f;
@@ -127,6 +132,9 @@ namespace RavenfieldController
         public void Inject(Btn b) => cur[(int)b] = true;
         public bool Pressed(Btn b) => cur[(int)b] && !prev[(int)b];
         public bool Released(Btn b) => !cur[(int)b] && prev[(int)b];
+        bool ltOn, rtOn, ltWas, rtWas;
+        public bool LTPressed => ltOn && !ltWas;
+        public bool RTPressed => rtOn && !rtWas;
         public bool LTHeld => LeftTrigger > TriggerThreshold;
         public bool RTHeld => RightTrigger > TriggerThreshold;
         public bool AnyInput => LeftStick != Vector2.zero || RightStick != Vector2.zero || LTHeld || RTHeld || Array.IndexOf(cur, true) >= 0;
