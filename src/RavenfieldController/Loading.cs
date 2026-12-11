@@ -327,6 +327,7 @@ namespace RavenfieldController
             {
                 bool armed = restartArmed != null && GameManager.instance != null && (bool)restartArmed.GetValue(GameManager.instance);
                 if (armed) Loading.Begin(true);
+                else ReturnCover.Begin();   // TR-2: every other return to the menu gets a blackout
             }
             catch (Exception e) { Plugin.Log.LogWarning("[Loading] return: " + e.Message); }
         }

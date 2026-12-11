@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.72.0";
+        public const string Version = "0.72.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -247,14 +247,14 @@ namespace RavenfieldController
                 ComponentGallery.Tick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
-                if (!Startup.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
+                if (!Startup.BlocksInput && !Blackout.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 try { Hud.Tick(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
-                try { Loading.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
+                try { Loading.Tick(); Blackout.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
                 try { PresetStore.Tick(); } catch (Exception e) { Logger.LogWarning("Presets: " + e); }
                 // View in the pause menu also opens Settings.
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && !Kit.AnyOpen && Pad.Pressed(Btn.Back)) SettingsTab.OpenStandalone();
-                else if (!Startup.BlocksInput) menuNav.Update(Pad, Time.unscaledDeltaTime);
+                else if (!Startup.BlocksInput && !Blackout.BlocksInput) menuNav.Update(Pad, Time.unscaledDeltaTime);
             }
             catch (Exception e) { Logger.LogWarning("Menu navigation error: " + e); }
         }
@@ -655,7 +655,7 @@ namespace RavenfieldController
 
         void OnGUI()
         {
-            if (Loading.Covering) return;   // the loading curtain covers the screen: no wheels, markers or toasts over it
+            if (Loading.Covering || Blackout.Covering) return;   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
             if (!MenuNav.MenuMode)
             {
