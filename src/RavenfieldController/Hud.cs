@@ -41,7 +41,7 @@ namespace RavenfieldController
         public static void Bind(ConfigFile c)
         {
             enabled = c.Bind("Hud", "ReloadedHud", true, "Show the Reloaded infantry HUD (health, weapon, ammo, grenade and binoculars) on foot. Off = the game's own HUD. Vehicles keep the game's HUD for now.");
-            preset = c.Bind("Hud", "HudPreset", HudPreset.Standard, "Which HUD elements show. Minimal: ammo only (prompts and hitmarker when needed). Standard: everything. Detailed: Standard plus more as it comes. Custom: your own choice below.");
+            preset = c.Bind("Hud", "HudPreset", HudPreset.Standard, "Which HUD elements show. Minimal: ammo only (prompts and hitmarker when needed). Standard: everything. Custom: your own choice below. (Detailed, the same as Standard, is stored as Standard.)");
             hudScale = c.Bind("Hud", "HudScale", 100, new ConfigDescription("Size of the whole HUD.", new AcceptableValueRange<int>(75, 150)));
             hudOpacity = c.Bind("Hud", "HudOpacity", 85, new ConfigDescription("How solid the HUD panel backgrounds are.", new AcceptableValueRange<int>(0, 100)));
             safeArea = c.Bind("Hud", "SafeArea", 0, new ConfigDescription("Extra margin from the screen edges, in percent of the screen (for TVs that cut the edges off).", new AcceptableValueRange<int>(0, 10)));
@@ -53,6 +53,13 @@ namespace RavenfieldController
                 opacityE[i] = c.Bind("Hud", k + "Opacity", 100, new ConfigDescription(n + ": opacity.", new AcceptableValueRange<int>(20, 100)));
                 scaleE[i] = c.Bind("Hud", k + "Scale", 100, new ConfigDescription(n + ": size, on top of the HUD scale.", new AcceptableValueRange<int>(50, 150)));
                 showE[i].SettingChanged += ElementChanged; opacityE[i].SettingChanged += ElementChanged; scaleE[i].SettingChanged += ElementChanged;
+            }
+            // UX-02: Detailed was always identical to Standard (HudLayout.Shows); normalize once, without touching the elements.
+            if (preset.Value == HudPreset.Detailed)
+            {
+                applying = true;
+                try { preset.Value = HudPreset.Standard; } finally { applying = false; }
+                Plugin.Log.LogInfo("[Settings] HUD preset Detailed is the same as Standard: stored as Standard");
             }
             preset.SettingChanged += PresetChanged;
             hudScale.SettingChanged += (s, e) => layoutDirty = true;

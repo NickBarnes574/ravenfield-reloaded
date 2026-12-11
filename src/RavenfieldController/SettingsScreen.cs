@@ -118,24 +118,13 @@ namespace RavenfieldController
         readonly Dictionary<SettingDef, string> ids = new Dictionary<SettingDef, string>();
         string focusedId;   // registry id of the focused row (picks the HUD or the reticle preview)
 
-        static readonly HashSet<OptionSlider.Id> AudioSliders = new HashSet<OptionSlider.Id> { OptionSlider.Id.SfxVolume, OptionSlider.Id.MusicVolume, OptionSlider.Id.MusicStingVolume };
-        static readonly HashSet<OptionDropdown.Id> AudioDropdowns = new HashSet<OptionDropdown.Id> { OptionDropdown.Id.AudioMix, OptionDropdown.Id.AudioVoiceCount };
 
         protected override void BuildTab()
         {
             catCards.Clear();
-            // UX-02 (0.76.3 pilot): the approved categories. Controls and Camera are rebuilt from SettingsLayout pages;
-            // the others keep today's rows under their new names until the pilot is approved (stage D).
-            cats = new List<Cat>
-            {
-                new Cat { Name = SettingsLayout.Gameplay, Rows = () => { var l = GameRows(0, o => !IsAudio(o)); l.AddRange(ModRows(InCat(SettingsLayout.Gameplay))); return l; } },
-                new Cat { Name = SettingsLayout.Controls, Pilot = true, Rows = () => PageRows(page) },
-                new Cat { Name = SettingsLayout.Camera, Pilot = true, Rows = () => PageRows(page) },
-                new Cat { Name = SettingsLayout.Hud, Reloaded = true, Rows = () => ModRows(InCat(SettingsLayout.Hud)) },
-                new Cat { Name = SettingsLayout.Graphics, Rows = () => { var l = GameRows(1, o => true); l.Add(Route("Resolution and more (game screen)", () => OpenGameOptions(1))); return l; } },
-                new Cat { Name = SettingsLayout.Audio, Rows = () => { var l = GameRows(0, IsAudio); l.AddRange(ModRows(InCat(SettingsLayout.Audio))); return l; } },
-                new Cat { Name = SettingsLayout.Support, Reloaded = true, Utility = true, Rows = () => { var l = AboutRows(); var m = ModRows(InCat(SettingsLayout.Support)); if (m.Count > 0) { l.Add(Head("COMPATIBILITY & DIAGNOSTICS")); l.AddRange(m.Where(x => !x.Header)); } return l; } },
-            };
+            // UX-02: the approved categories, every one built from SettingsLayout pages (0.76.3 pilot: Controls and
+            // Camera; 0.76.4 stage D: the rest). Support is a utility, set apart in the list.
+            cats = SettingsLayout.Categories.Select(n => new Cat { Name = n, Pilot = true, Utility = n == SettingsLayout.Support, Rows = () => PageRows(page) }).ToList();
 
             // UX-02: pending changes in the footer, with a clickable APPLY (Menu / Enter do the same).
             dirtyLabel = Kit.Label(ActionRow, "", TS.Body, FontStyle.Normal, Theme.Warning, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -379,13 +368,6 @@ namespace RavenfieldController
         }
 
         // ---------- the game's options ----------
-        static bool IsAudio(Component o)
-        {
-            if (o is OptionSlider s) return AudioSliders.Contains(s.id);
-            if (o is OptionDropdown d) return AudioDropdowns.Contains(d.id);
-            return false;
-        }
-
         // Fallback for what this screen doesn't cover (key bindings, resolution): Ravenfield's own Options.
         // From the pause menu it opens over the pause menu (B returns there).
         void OpenGameOptions(int tab)
@@ -399,31 +381,6 @@ namespace RavenfieldController
             }
             Frontend.Go(5);
             try { Options.instance.OpenTab(tab); } catch { }
-        }
-
-        List<SettingDef> GameRows(int tab, Func<Component, bool> want)
-        {
-            var list = new List<SettingDef>();
-            var settings = GameSettings.Collect(tab, want, cats[cur].Name, () => gameDirty = true);
-            if (settings.Count == 0) return list;
-            list.Add(Head(tab == 2 ? "MOUSE" : "RAVENFIELD"));
-            foreach (var st in settings) if (!SettingsLayout.PilotNative.Contains(st.Id)) list.Add(Row(st));
-            if (list.Count == 1) list.Clear();
-            return list;
-        }
-
-        // ---------- Reloaded's config entries (from the shared registry) ----------
-        List<SettingDef> ModRows(Func<Setting, bool> want)
-        {
-            var list = new List<SettingDef>();
-            bool adv = ShowAdvanced;
-            string group = null;
-            foreach (var st in Plugin.Registry.All.Where(x => x.Reloaded && want(x) && (adv || !x.Advanced) && (x.Visible == null || x.Visible())).GroupBy(x => x.Group).SelectMany(g => g.OrderBy(x => x.Id.EndsWith("Controls") ? 0 : 1)))
-            {
-                if (st.Group != group) { group = st.Group; list.Add(Head(group.ToUpperInvariant())); }
-                list.Add(Row(st));
-            }
-            return list;
         }
 
         // CAM-5: the per-vehicle camera overrides made from Pause > CAMERA, each clearable here (A).
@@ -487,7 +444,9 @@ namespace RavenfieldController
             string note = st.EffectNote(Plugin.SettingsContext);
             st.CanChange(Plugin.SettingsContext, out string lockWhy);
             if (lockWhy != null) note = (note.Length > 0 ? note + " " : "") + "Locked: " + lockWhy;
-            descs[d] = (st.Help ?? "") + (note.Length > 0 ? "\n\n" + note : "") + "\n\n" + ScopeLine(st);
+            string help = st.Help ?? "", nh;
+            if (SettingsLayout.NativeHelp.TryGetValue(st.Id, out nh)) help = nh;
+            descs[d] = help + (note.Length > 0 ? "\n\n" + note : "") + "\n\n" + ScopeLine(st);
             if (st.Kind != SettingKind.Action && SettingsMeta.ScopeOf(st.Id) != SettingScope.UiState) defaults[d] = st.DefaultText;   // a view picker has no default worth showing
             ids[d] = st.Id;
             settingOf[d] = st;
@@ -503,7 +462,6 @@ namespace RavenfieldController
         bool rebuildSoon;                                        // set by a row's action, done in Tick
         List<Setting> natives;                                   // the game's options, collected once per rebuild
 
-        static Func<Setting, bool> InCat(string cat) => x => SettingsLayout.CategoryFor(x.Id, x.Category) == cat;
 
         Setting Find(string id)
         {
@@ -512,8 +470,7 @@ namespace RavenfieldController
                 if (natives == null)
                 {
                     natives = new List<Setting>();
-                    natives.AddRange(GameSettings.Collect(0, o => true, cats[cur].Name, () => gameDirty = true));
-                    natives.AddRange(GameSettings.Collect(2, o => true, cats[cur].Name, () => gameDirty = true));
+                    for (int tab = 0; tab <= 2; tab++) natives.AddRange(GameSettings.Collect(tab, o => true, cats[cur].Name, () => gameDirty = true));
                 }
                 return natives.FirstOrDefault(x => x.Id == id);
             }
@@ -536,7 +493,9 @@ namespace RavenfieldController
                         {
                             var st = Find(it.Id);
                             if (st == null || (st.Visible != null && !st.Visible())) break;
-                            l.Add(Row(st, it.Text));
+                            var row = Row(st, it.Text);
+                            if (it.Id == "Interface.MenuMusicVolume") row.Sub = MenuMusicSub;
+                            l.Add(row);
                             break;
                         }
                     case PageItemKind.Route: l.Add(PageRoute(it)); break;
@@ -609,6 +568,25 @@ namespace RavenfieldController
                         break;
                     }
                 case "LayoutShowing": l.AddRange(LayoutRows()); break;
+                case "Hitmarkers":
+                case "ControlHints": { var d = CombinedRow(it.Id, it.Text); if (d != null) l.Add(d); break; }
+                case "Resolution":
+                    {
+                        var d = Route(it.Text, () => OpenGameOptions(1));
+                        d.Value = () => Screen.width + " × " + Screen.height;
+                        d.RouteLabel = "Open";
+                        descs[d] = "Resolution and window mode stay on Ravenfield's own video screen, which confirms and keeps a safe mode. Unsaved changes here are resolved first; B comes back.";
+                        l.Add(d);
+                        break;
+                    }
+                case "About": l.AddRange(AboutRows()); break;
+                case "ResetAll":
+                    {
+                        var d = new SettingDef { Label = it.Text, Value = () => "Reset…", IsAction = true, RouteLabel = "Reset", Activate = ResetAll };
+                        descs[d] = "Every setting in every category back to its default, after you confirm. Nothing is saved until you Apply, and Discard undoes it.\n\nKept: controller profiles, favorites, loadouts, map lists, filters and vehicle camera overrides. Separate controller profiles stays as it is.";
+                        l.Add(d);
+                        break;
+                    }
                 case "CameraTypeRows": foreach (var st in TypeRows(false)) l.Add(Row(st, null)); break;
                 case "CameraOverrideRows":
                     {
@@ -647,6 +625,18 @@ namespace RavenfieldController
             if (i < 0) i = panel.Defs.FindIndex(x => !x.Header);
             if (i >= 0) panel.Rows.Focus(i);
             return true;
+        }
+
+        // Package: keep the game music x menu music multiplier, and say what you actually hear.
+        string MenuMusicSub()
+        {
+            var music = Find("game.slider.MusicVolume"); var menu = Find("Interface.MenuMusicVolume");
+            if (music == null || menu == null) return null;
+            float m, r;
+            try { m = Convert.ToSingle(music.Value); r = Convert.ToSingle(menu.Value); } catch { return null; }
+            if (music.Max > 1.5) m = (float)((m - music.Min) / (music.Max - music.Min));
+            float eff = SettingsMeta.MenuMusicVolume(m, r);
+            return eff <= 0f ? "Silent: Music volume is 0" : "You hear " + Mathf.RoundToInt(eff * 100f) + "%  (Music " + music.Text + " × " + menu.Text + ")";
         }
 
         string MemoryKey => cats[cur].Name + "|" + page;
@@ -690,13 +680,7 @@ namespace RavenfieldController
                 if (resetHold > 1f)
                 {
                     resetHold = -1f;
-                    // UX-02: what this page shows (draft edits until Apply; stored data and view pickers are never rows here).
-                    int n = 0;
-                    foreach (var st in panel.Defs.Select(x => { Setting o; return settingOf.TryGetValue(x, out o) ? o : null; }).Where(x => x != null).Distinct().ToList())
-                        if (SettingsMeta.ScopeOf(st.Id) != SettingScope.UiState && st.TryReset(Plugin.SettingsContext)) n++;
-                    if (n > 0) Rebuild();
-                    string what = page != null && SettingsLayout.Parent(page) != null ? SettingsLayout.Title(page) : cats[cur].Name;
-                    Toast.Show(n > 0 ? what + ": " + n + " RESET TO DEFAULT (APPLY TO KEEP)" : "NOTHING TO RESET");
+                    ResetPage();
                 }
             }
             else
@@ -704,16 +688,92 @@ namespace RavenfieldController
                 if (resetHold > 0f && resetHold < 0.4f) panel.Reset(focus);
                 resetHold = 0f;
             }
-            if (pad.Pressed(Btn.Y) && !cats[cur].Pilot)
-            {
-                ShowAdvanced = !ShowAdvanced;
-                Rebuild();
-                Toast.Show(ShowAdvanced ? "Advanced options shown" : "Advanced options hidden");
-            }
             return false;
         }
 
         float resetHold;
+
+        // UX-02 (spec: group/category reset with confirmation): hold X asks, then resets what this page shows as draft
+        // edits (Apply keeps them, Discard undoes them). Stored data and view pickers are never rows here.
+        List<SettingDef> Resettable() => panel.Defs.Where(x => !x.Header && x.Reset != null && x.IsOverridden != null && x.IsOverridden()
+            && !(ids.TryGetValue(x, out var id) && SettingsMeta.ScopeOf(id) == SettingScope.UiState)).ToList();
+
+        void ResetPage()
+        {
+            var rows = Resettable();
+            string what = page != null && SettingsLayout.Parent(page) != null ? SettingsLayout.Title(page) : cats[cur].Name;
+            if (rows.Count == 0) { Toast.Show("NOTHING TO RESET ON THIS PAGE"); return; }
+            ActionMenu.Show("Reset " + what, "Set " + rows.Count + (rows.Count == 1 ? " setting" : " settings") + " on this page back to default? Nothing is saved until you Apply; Discard undoes it." +
+                (rows.Any(x => ids.TryGetValue(x, out var i) && SettingsMeta.ScopeOf(i) == SettingScope.Pad) ? "\n\nController settings reset for " + Profiles.EditingLabel + "." : ""),
+                new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Reset " + rows.Count, () =>
+                    {
+                        int n = 0;
+                        foreach (var d in rows) { d.Reset(); if (!d.IsOverridden()) n++; }
+                        rebuildSoon = true;
+                        Toast.Show(n > 0 ? what + ": " + n + " RESET TO DEFAULT (APPLY TO KEEP)" : "NOTHING COULD BE RESET HERE");
+                    }),
+                    new KeyValuePair<string, Action>("Cancel", null),
+                }, 1);
+        }
+
+        // Support > Reset all preferences: every Reloaded preference (controller settings of the profile being edited)
+        // and Ravenfield's own options, as draft edits. Saved content is never touched: controller profile files,
+        // favorites, loadouts, map lists, filters, vehicle camera overrides and compatibility data are other stores.
+        void ResetAll()
+        {
+            Find("game.");   // collect the game's options
+            var all = Plugin.Registry.All.Where(x => x.Reloaded && x.Kind != SettingKind.Action && x.Id != "Controls.PerControllerProfiles"
+                && (SettingsMeta.ScopeOf(x.Id) == SettingScope.Global || SettingsMeta.ScopeOf(x.Id) == SettingScope.Pad)).ToList();
+            if (natives != null) all.AddRange(natives.Where(x => x.Kind != SettingKind.Action));
+            var todo = all.Where(x => !x.IsDefault).ToList();
+            if (todo.Count == 0) { Toast.Show("EVERYTHING IS ALREADY AT DEFAULT"); return; }
+            ActionMenu.Show("Reset all preferences", "Set " + todo.Count + (todo.Count == 1 ? " setting" : " settings") + " in every category back to default? Nothing is saved until you Apply; Discard undoes it.\n\n" +
+                "Controller settings reset for " + Profiles.EditingLabel + ". Kept: controller profiles, favorites, loadouts, map lists, filters and vehicle camera overrides.",
+                new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Reset " + todo.Count, () =>
+                    {
+                        int n = 0, locked = 0;
+                        foreach (var st in todo) { if (st.TryReset(Plugin.SettingsContext)) n++; else if (!st.IsDefault) locked++; }
+                        rebuildAll = true;
+                        Toast.Show(n + " RESET TO DEFAULT (APPLY TO KEEP)" + (locked > 0 ? "  ·  " + locked + " CAN ONLY CHANGE IN THE MENU" : ""));
+                    }),
+                    new KeyValuePair<string, Action>("Cancel", null),
+                }, 1);
+        }
+
+        // One row for two stores (SettingsLayout.Combined): On only when both are on; changing it sets both.
+        SettingDef CombinedRow(string name, string label)
+        {
+            var parts = SettingsLayout.Combined[name].Select(Find).Where(x => x != null).ToList();
+            if (parts.Count == 0) return null;
+            Func<bool> on = () => parts.All(x => x.Value is bool b && b);
+            var d = new SettingDef
+            {
+                Label = label,
+                Value = () => on() ? "On" : "Off",
+                Change = dir =>
+                {
+                    bool to = !on();
+                    foreach (var st in parts) if (!st.Equal(st.Value, to) && !st.TrySet(to, Plugin.SettingsContext)) Blocked(st);
+                },
+                Reset = () => { foreach (var st in parts) st.TryReset(Plugin.SettingsContext); },
+                IsOverridden = () => parts.Any(x => !x.IsDefault),
+                IsChanged = () => parts.Any(x => SettingsSession.Changed(x.Id)),
+                Locked = () => { foreach (var st in parts) { string why; if (!st.CanChange(Plugin.SettingsContext, out why)) return why; } return null; },
+                Fraction = () => -1f,
+                IsToggle = true,
+                IsOn = on,
+            };
+            string what = name == "Hitmarkers" ? "the hitmarker when your shots hit" : "the prompt for what you can do next (enter a vehicle, climb a ladder)";
+            descs[d] = "Shows " + what + ". One switch for both HUDs: Reloaded's and Ravenfield's own (used when the Reloaded HUD is off in Support).\n\n" +
+                "It reads On only when both were on; changing it sets both. Stored now: " + string.Join(", ", parts.Select(x => (x.Reloaded ? "Reloaded " : "Ravenfield ") + x.Text).ToArray()) + ".\n\nSame for every controller.";
+            defaults[d] = parts.All(x => x.Default is bool b && b) ? "On" : "Off";
+            ids[d] = parts.Last().Id;   // the Reloaded store picks the HUD preview
+            return d;
+        }
 
         public override void Tick()
         {
@@ -760,7 +820,6 @@ namespace RavenfieldController
             panel.AddPrompts(p, def);   // UX-01: only the actions this row really has
             if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset (hold: page)"));
             if (def == null) p.Add(new KeyValuePair<string, string>("A", "Open"));
-            if (!cats[cur].Pilot) p.Add(new KeyValuePair<string, string>("Y", ShowAdvanced ? "Hide advanced" : "Show advanced"));
             p.Add(new KeyValuePair<string, string>("LB RB", standalone ? "Category" : "Tabs"));
             if (SettingsSession.Dirty) p.Add(new KeyValuePair<string, string>("Start", "Apply"));
             p.Add(new KeyValuePair<string, string>("B", def != null ? (page != null && SettingsLayout.Parent(page) != null ? "Back" : "Categories") : standalone ? (Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back") : "Play"));
@@ -772,9 +831,13 @@ namespace RavenfieldController
             {
                 case SettingsLayout.Controls: return "How the controller, mouse and keyboard play: look speed, buttons, vibration, vehicle controls and the tactical map cursor.\n\nEditing: " + Profiles.EditingLabel + ".";
                 case SettingsLayout.Camera: return "Field of view on foot, and how vehicle cameras follow: framing, lag, each vehicle type's distance and zoom, and single-vehicle overrides.";
-                case SettingsLayout.Support: return "Version, logs and problem reports, and switches for falling back to Ravenfield's own screens.";
+                case SettingsLayout.Support: return "Version, logs and problem reports, switches for falling back to Ravenfield's own screens, and Reset all preferences.";
+                case SettingsLayout.Gameplay: return "Bots, equipment slots, blood, and what happens when a match ends.";
+                case SettingsLayout.Hud: return "What the HUD shows and how big it is, feedback like hitmarkers and prompts, reticles, markers, Spec Ops and co-op help, and menu size.";
+                case SettingsLayout.Graphics: return "Quality, display and rendering detail (Ravenfield's own options). Resolution opens the game's video screen.";
+                case SettingsLayout.Audio: return "Effects and music volume, your own menu music, and output.";
             }
-            return "Ravenfield's own options and Reloaded's, as before. This category gets its new layout after the Controls and Camera pilot.";
+            return "";
         }
 
         public override bool OnBack()

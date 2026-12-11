@@ -29,6 +29,7 @@ namespace RavenfieldController
     {
         public string On;         // the setting it depends on
         public object Needs;      // the value it needs (bools; enums compared by name)
+        public bool Not;          // ...or must NOT have
         public string Reason;
     }
 
@@ -37,7 +38,8 @@ namespace RavenfieldController
         public const string Gameplay = "GAMEPLAY", Controls = "CONTROLS", Camera = "CAMERA", Hud = "HUD & INTERFACE", Graphics = "GRAPHICS", Audio = "AUDIO";
         public const string Support = "SUPPORT & TROUBLESHOOTING";
         public static readonly string[] Categories = { Gameplay, Controls, Camera, Hud, Graphics, Audio, Support };
-        public static bool IsPilot(string cat) => cat == Controls || cat == Camera;
+        // 0.76.4 (stage D, Nick approved the pilot 11 Dec): every category is built from pages now.
+        public static bool IsPilot(string cat) => Categories.Contains(cat);
 
         // Pages: a category's root page has the category's name; sub-pages are "<CATEGORY>/<NAME>".
         public const string CameraTypes = "CAMERA/VEHICLE TYPE TUNING", CameraOverrides = "CAMERA/INDIVIDUAL VEHICLE OVERRIDES", ControlsLayout = "CONTROLS/BUTTON LAYOUT";
@@ -71,8 +73,59 @@ namespace RavenfieldController
             "game.slider.MouseSensitivity", "game.slider.HelicopterSensitivity", "game.slider.PlaneSensitivity",
         };
 
+        // Two stores, one effective switch (package: "Hitmarkers one effective On/Off", control hints coordinated):
+        // the row shows On only when both gates are on and sets both, so the Reloaded HUD and the game's own HUD
+        // (the fallback) agree. Stored values are not changed until the row is used.
+        public static readonly Dictionary<string, string[]> Combined = new Dictionary<string, string[]>
+        {
+            { "Hitmarkers", new[] { "game.toggle.Hitmarkers", "Hud.ShowHitmarker" } },
+            { "ControlHints", new[] { "game.toggle.ControlHints", "Hud.ShowPrompts" } },
+        };
+
+        // Help for Ravenfield's own options (the game ships none; GameSettings used "Ravenfield's own option.").
+        public static readonly Dictionary<string, string> NativeHelp = new Dictionary<string, string>
+        {
+            { "game.dropdown.Difficulty", "How well bots aim and react. Takes effect in the next match." },
+            { "game.dropdown.BotNames", "Where bots get their names from. Takes effect for bots that spawn after Apply." },
+            { "game.dropdown.BloodSplats", "How much blood shows when soldiers are hit." },
+            { "game.toggle.AutoReload", "Reload by itself when the magazine runs empty." },
+            { "game.toggle.NeverendingBattles", "Instant Action matches never end: no victory screen, no After Action Report and the map list never moves on. In co-op the host's setting decides." },
+            { "game.toggle.KillIndicator", "Shows a short marker when you kill someone. Separate from hitmarkers and the death screen." },
+            { "game.toggle.AutoLoadLastVehicleMod", "Ravenfield's old option that loads the last used vehicle mod by itself at startup. Kept for compatibility." },
+            { "game.slider.SfxVolume", "Volume of weapons, vehicles, explosions and the world." },
+            { "game.slider.MusicVolume", "Game music. It also scales Reloaded's menu music (see Menu music volume)." },
+            { "game.slider.MusicStingVolume", "The short music cues at the start and end of a match and when a point is captured." },
+            { "game.dropdown.AudioMix", "How sound is mixed for your speakers or headphones. Applied when you press Apply." },
+            { "game.dropdown.AudioVoiceCount", "How many sounds can play at once. Lower helps slow computers; higher keeps distant sounds in big battles." },
+            { "game.dropdown.Quality", "Unity quality level: shadows, textures and effects together. Can only change in the menu." },
+            { "game.toggle.FullScreen", "Full screen or a window. Can only change in the menu. Resolution is on the game's own screen (route below)." },
+            { "game.toggle.VSync", "Syncs frames to your display to stop tearing. Can add a little input delay." },
+            { "game.dropdown.DrawDistance", "How far away the world is drawn." },
+            { "game.toggle.HDR", "High dynamic range lighting." },
+            { "game.dropdown.AntiAliasing", "Smooths jagged edges. Higher costs more performance." },
+            { "game.dropdown.TerrainQuality", "Detail of the ground mesh." },
+            { "game.dropdown.VegetationDensity", "How much grass and small vegetation is drawn." },
+            { "game.dropdown.VegetationDrawDistance", "How far away grass and vegetation is drawn." },
+            { "game.dropdown.MuzzleFlashLight", "Whether gunfire lights up its surroundings." },
+            { "game.toggle.WeatherEffects", "Rain and other weather effects on maps that have them." },
+            { "game.toggle.ClothPhysics", "Moving cloth on flags and uniforms." },
+            { "game.toggle.ColorCorrection", "The map's color grading." },
+            { "game.toggle.AmbientOcclusion", "Soft shadows where surfaces meet." },
+            { "game.dropdown.Bloom", "Glow around bright lights." },
+        };
+
         public static readonly Dictionary<string, SettingDependency> Dependencies = new Dictionary<string, SettingDependency>
         {
+            { "Markers.ShowDistance", new SettingDependency { On = "Markers.Enabled", Needs = true, Reason = "Turn on Aircraft and binocular markers first" } },
+            { "Markers.MarkVehicles", new SettingDependency { On = "Markers.Enabled", Needs = true, Reason = "Turn on Aircraft and binocular markers first" } },
+            { "Markers.MaxMarkers", new SettingDependency { On = "Markers.Enabled", Needs = true, Reason = "Turn on Aircraft and binocular markers first" } },
+            { "Markers.MarkerLifetime", new SettingDependency { On = "Markers.Enabled", Needs = true, Reason = "Turn on Aircraft and binocular markers first" } },
+            { "Hud.CoopMarkerDistance", new SettingDependency { On = "Hud.CoopNameTags", Needs = "Off", Not = true, Reason = "Teammate markers are off" } },
+            { "Hud.CoopMarkerShowDistance", new SettingDependency { On = "Hud.CoopNameTags", Needs = "Off", Not = true, Reason = "Teammate markers are off" } },
+            { "Hud.CoopMarkersThroughObstacles", new SettingDependency { On = "Hud.CoopNameTags", Needs = "Off", Not = true, Reason = "Teammate markers are off" } },
+            { "MapLists.CountdownSeconds", new SettingDependency { On = "MapLists.AutoAdvance", Needs = true, Reason = "Turn on Auto advance to change the countdown" } },
+            { "Interface.MenuMusicVolume", new SettingDependency { On = "Interface.CustomMenuMusic", Needs = true, Reason = "Turn on Your menu music first" } },
+            { "Interface.SplashSeconds", new SettingDependency { On = "Interface.ReloadedSplash", Needs = true, Reason = "Turn on the Reloaded splash first" } },
             { "Look.AimAssistStrength", new SettingDependency { On = "Look.AimAssist", Needs = true, Reason = "Turn on Aim assist to change its strength" } },
             { "Rumble.Strength", new SettingDependency { On = "Rumble.Enabled", Needs = true, Reason = "Turn on Vibration to change its strength" } },
             { "Controls.TacticalSnapDistance", new SettingDependency { On = "Controls.TacticalSnapping", Needs = true, Reason = "Turn on Cursor snapping to change its distance" } },
@@ -149,6 +202,163 @@ namespace RavenfieldController
                     H("BUTTON REFERENCE"),
                     R(ControlsLayout, "Button layout"),
                 };
+                case Gameplay: return new List<PageItem>
+                {
+                    H("GENERAL"),
+                    S("game.dropdown.Difficulty", "Bot difficulty"),
+                    S("game.dropdown.BotNames", "Bot names"),
+                    S("game.toggle.AutoReload", "Auto reload"),
+                    H("EQUIPMENT"),
+                    S("Controls.GrenadeSlot", "Grenade slot"),
+                    S("Controls.BinocularSlot", "Binocular slot"),
+                    H("COMFORT"),
+                    S("game.dropdown.BloodSplats", "Blood"),
+                    H("MATCH DEFAULTS"),
+                    S("MapLists.AutoAdvance", "Auto advance to the next match"),
+                    S("MapLists.CountdownSeconds", "Next match countdown"),
+                    S("game.toggle.NeverendingBattles", "Endless Instant Action"),
+                };
+                case Hud: return new List<PageItem>
+                {
+                    H("HUD LAYOUT"),
+                    S("Hud.HudPreset", "HUD preset"),
+                    S("Hud.HudScale", "HUD size"),
+                    S("Hud.HudOpacity", "Panel opacity"),
+                    S("Hud.SafeArea", "Safe area"),
+                    S("Hud.VehicleHud", "Vehicle HUD"),
+                    H("HUD ELEMENTS"),
+                    S("Hud.ShowHealth", "Health"),
+                    S("Hud.ShowWeapon", "Ammunition and weapon"),
+                    S("Hud.ShowObjectives", "Objectives and score"),
+                    S("Hud.ShowSquad", "Squad status"),
+                    S("Hud.ShowExtras", "Grenade and binoculars"),
+                    X("elements", "Element size and opacity"),
+                    A("elements", "Hud.HealthOpacity", "Health opacity"),
+                    A("elements", "Hud.HealthScale", "Health size"),
+                    A("elements", "Hud.WeaponOpacity", "Weapon opacity"),
+                    A("elements", "Hud.WeaponScale", "Weapon size"),
+                    A("elements", "Hud.ObjectivesOpacity", "Objectives opacity"),
+                    A("elements", "Hud.ObjectivesScale", "Objectives size"),
+                    A("elements", "Hud.SquadOpacity", "Squad opacity"),
+                    A("elements", "Hud.SquadScale", "Squad size"),
+                    A("elements", "Hud.ExtrasOpacity", "Grenade and binoculars opacity"),
+                    A("elements", "Hud.ExtrasScale", "Grenade and binoculars size"),
+                    H("FEEDBACK"),
+                    Sp("Hitmarkers", "Hitmarkers"),
+                    S("game.toggle.KillIndicator", "Kill indicators"),
+                    Sp("ControlHints", "Control prompts"),
+                    S("Controls.ButtonHints", "Vehicle button hints"),
+                    X("feedback", "Prompt and hitmarker size"),
+                    A("feedback", "Hud.PromptsOpacity", "Prompt opacity"),
+                    A("feedback", "Hud.PromptsScale", "Prompt size"),
+                    A("feedback", "Hud.HitmarkerOpacity", "Hitmarker opacity"),
+                    A("feedback", "Hud.HitmarkerScale", "Hitmarker size"),
+                    H("RETICLES"),
+                    S("Reticles.AimReticle", "Aircraft aim reticle"),
+                    S("Reticles.GunReticle", "Gun reticle"),
+                    S("Reticles.OnFootReticle", "On-foot reticle"),
+                    S("Reticles.OnFootReticleWhenAiming", "On-foot reticle while aiming"),
+                    S("Reticles.ReticleColor", "Reticle color"),
+                    S("Reticles.ReticleSize", "Reticle size"),
+                    S("Reticles.ShowVehicleStatus", "Vehicle status by the reticle"),
+                    S("Reticles.ShowRange", "Range by the reticle"),
+                    X("reticles", "Advanced reticle options"),
+                    A("reticles", "Reticles.ReticleOpacity", "Reticle opacity"),
+                    A("reticles", "Reticles.ShowReloadProgress", "Reload progress"),
+                    H("MARKERS & MAPS"),
+                    S("Markers.Enabled", "Aircraft and binocular markers"),
+                    S("Markers.ShowDistance", "Marker distance"),
+                    S("Markers.MarkVehicles", "Mark vehicles"),
+                    X("markers", "Advanced markers"),
+                    A("markers", "Markers.MaxMarkers", "Most markers at once"),
+                    A("markers", "Markers.MarkerLifetime", "Marker lifetime"),
+                    H("SPEC OPS"),
+                    S("Hud.MissionPreset", "Mission help"),
+                    X("mission", "Mission help details"),
+                    A("mission", "Hud.MissionPanel", "Mission panel"),
+                    A("mission", "Hud.MissionNotifications", "Mission notifications"),
+                    A("mission", "Hud.MissionAutoTrack", "Track the next objective"),
+                    A("mission", "Hud.MissionMarkers", "Mission markers"),
+                    H("CO-OP TEAMMATES"),
+                    S("Hud.CoopNameTags", "Teammate markers"),
+                    X("coop", "Advanced teammate markers"),
+                    A("coop", "Hud.CoopMarkerDistance", "Teammate marker range"),
+                    A("coop", "Hud.CoopMarkerShowDistance", "Teammate distance"),
+                    A("coop", "Hud.CoopMarkersThroughObstacles", "Teammate markers through walls"),
+                    H("DEATH SCREEN"),
+                    S("Hud.KillCamPicture", "Killer picture"),
+                    H("MENUS"),
+                    S("Interface.MenuScale", "Menu size"),
+                    S("Interface.MenuAnimations", "Menu animations"),
+                    S("Interface.MenuButtonPrompts", "Button prompts in Ravenfield's menus"),
+                };
+                case Graphics: return new List<PageItem>
+                {
+                    H("DISPLAY & QUALITY"),
+                    S("game.dropdown.Quality", "Quality level"),
+                    S("game.toggle.FullScreen", "Full screen"),
+                    S("game.toggle.VSync", "V-Sync"),
+                    S("game.dropdown.DrawDistance", "Draw distance"),
+                    Sp("Resolution", "Resolution"),
+                    H("RENDERING DETAIL"),
+                    X("detail", "Rendering detail"),
+                    A("detail", "game.dropdown.AntiAliasing", "Anti-aliasing"),
+                    A("detail", "game.toggle.HDR", "HDR"),
+                    A("detail", "game.dropdown.TerrainQuality", "Terrain quality"),
+                    A("detail", "game.dropdown.VegetationDensity", "Vegetation density"),
+                    A("detail", "game.dropdown.VegetationDrawDistance", "Vegetation draw distance"),
+                    A("detail", "game.dropdown.MuzzleFlashLight", "Muzzle flash light"),
+                    A("detail", "game.toggle.WeatherEffects", "Weather effects"),
+                    A("detail", "game.toggle.ClothPhysics", "Cloth physics"),
+                    A("detail", "game.toggle.ColorCorrection", "Color correction"),
+                    A("detail", "game.toggle.AmbientOcclusion", "Ambient occlusion"),
+                    A("detail", "game.dropdown.Bloom", "Bloom"),
+                };
+                case Audio: return new List<PageItem>
+                {
+                    H("SOUND & MUSIC"),
+                    S("game.slider.SfxVolume", "Effects volume"),
+                    S("game.slider.MusicVolume", "Music volume"),
+                    S("game.slider.MusicStingVolume", "Music cue volume"),
+                    H("MENU MUSIC"),
+                    S("Interface.CustomMenuMusic", "Your menu music"),
+                    S("Interface.MenuMusicVolume", "Menu music volume"),
+                    H("OUTPUT"),
+                    X("output", "Advanced output"),
+                    A("output", "game.dropdown.AudioMix", "Output mix"),
+                    A("output", "game.dropdown.AudioVoiceCount", "Most sounds at once"),
+                };
+                case Support: return new List<PageItem>
+                {
+                    Sp("About"),
+                    H("COMPATIBILITY & FALLBACK"),
+                    S("Interface.ReloadedFrontend", "Reloaded main menu"),
+                    S("Interface.ModernMenus", "Modern menu style"),
+                    S("Interface.RebuiltScreens", "Rebuilt pause and loadout screens"),
+                    S("Interface.ModernMatchSetup", "Reloaded match setup"),
+                    S("Interface.ModernWeaponPicker", "Reloaded weapon picker"),
+                    S("Interface.DeployMapLayout", "Reloaded deploy map"),
+                    S("Interface.AfterActionReport", "After Action Report"),
+                    S("Interface.ReloadedStartup", "Reloaded startup screen"),
+                    S("Interface.ReloadedSplash", "Reloaded splash"),
+                    S("Interface.ReloadedLoading", "Reloaded loading screen"),
+                    S("Hud.ReloadedHud", "Reloaded infantry HUD"),
+                    S("Hud.DeathCard", "Reloaded death screen"),
+                    S("Hud.MapPlayerMarkers", "Reloaded map markers"),
+                    S("Hud.MapVehicleIcons", "Reloaded map vehicle icons"),
+                    S("Hud.RadioComms", "Reloaded radio panel"),
+                    S("Hud.RadioScript", "Reloaded radio script"),
+                    S("Controls.TacticalMap", "Reloaded tactical map"),
+                    S("game.toggle.AutoLoadLastVehicleMod", "Auto load last vehicle mod"),
+                    H("STARTUP"),
+                    X("startup", "Startup details"),
+                    A("startup", "Interface.SplashSeconds", "Splash length"),
+                    A("startup", "Interface.StartupDetails", "Startup details"),
+                    H("DIAGNOSTICS"),
+                    S("Sticks.IgnoreWhenUnfocused", "Ignore controller when unfocused"),
+                    H("RESET"),
+                    Sp("ResetAll", "Reset all preferences"),
+                };
                 case ControlsLayout: return new List<PageItem> { Sp("LayoutShowing", "Showing") };
                 case Camera: return new List<PageItem>
                 {
@@ -176,13 +386,17 @@ namespace RavenfieldController
             return new List<PageItem>();
         }
 
-        public static readonly string[] AllPages = { Controls, ControlsLayout, Camera, CameraTypes, CameraOverrides };
+        public static readonly string[] AllPages = { Gameplay, Controls, ControlsLayout, Camera, CameraTypes, CameraOverrides, Hud, Graphics, Audio, Support };
 
         // Every setting id the pilot pages name (type rows are added by the CameraTypeRows special).
         public static HashSet<string> PilotIds()
         {
             var s = new HashSet<string>();
-            foreach (var p in AllPages) foreach (var it in Page(p)) if (it.Kind == PageItemKind.Setting) s.Add(it.Id);
+            foreach (var p in AllPages) foreach (var it in Page(p))
+                {
+                    if (it.Kind == PageItemKind.Setting) s.Add(it.Id);
+                    string[] both; if (it.Kind == PageItemKind.Special && Combined.TryGetValue(it.Id, out both)) foreach (var b in both) s.Add(b);
+                }
             return s;
         }
 
@@ -198,11 +412,25 @@ namespace RavenfieldController
             string to;
             if (Relocated.TryGetValue(id, out to)) return to;
             if (IsCameraTypeRow(id)) return Camera;
-            foreach (var p in AllPages)
-                foreach (var it in Page(p)) if (it.Kind == PageItemKind.Setting && it.Id == id) return p.StartsWith(Camera) ? Camera : Controls;
+            var home = PageOf(id);
+            if (home != null) return Root(home);
             foreach (var kv in Interim) if (kv.Value.Contains(oldCategory)) return kv.Key;
             return null;
         }
+
+        // The page a setting is placed on (combined rows count for both of their stores), or null.
+        public static string PageOf(string id)
+        {
+            foreach (var p in AllPages)
+                foreach (var it in Page(p))
+                {
+                    if (it.Kind == PageItemKind.Setting && it.Id == id) return p;
+                    string[] both; if (it.Kind == PageItemKind.Special && Combined.TryGetValue(it.Id, out both) && both.Contains(id)) return p;
+                }
+            return null;
+        }
+
+        public static string Root(string page) { int i = page.IndexOf('/'); return i < 0 ? page : page.Substring(0, i); }
 
         // Dependency check against current values (bools; anything else compared by its text).
         public static string Blocked(string id, System.Func<string, object> valueOf)
@@ -212,6 +440,7 @@ namespace RavenfieldController
             var v = valueOf(d.On);
             if (v == null) return null;
             bool ok = d.Needs is bool ? (v is bool && (bool)v == (bool)d.Needs) : string.Equals(v.ToString(), d.Needs.ToString());
+            if (d.Not) ok = !ok;
             return ok ? null : d.Reason;
         }
     }

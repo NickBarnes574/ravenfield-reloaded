@@ -194,6 +194,9 @@ namespace RavenfieldController
                 s.Options = Enum.GetValues(t).Cast<object>().ToArray();
                 s.OptionNames = s.Options.Select(o => OptionLabel(o)).ToArray();
                 if (t == typeof(VehCategory)) s.OptionNames = s.Options.Select(o => CameraModel.TypeName((VehCategory)o)).ToArray();
+                // UX-02 (package: "remove duplicate Detailed option ... only if identical to Standard"): HudLayout.Shows
+                // treats Detailed exactly like Standard, so it is no longer offered; Hud.Bind moves a stored Detailed to Standard.
+                if (t == typeof(HudPreset)) { s.Options = s.Options.Where(o => (HudPreset)o != HudPreset.Detailed).ToArray(); s.OptionNames = s.Options.Select(o => OptionLabel(o)).ToArray(); }
             }
             else
             {

@@ -271,7 +271,7 @@ namespace RavenfieldController
         public static readonly string[] Names = { "Health", "Ammunition and weapon", "Objectives and score", "Squad status", "Grenade and binoculars", "Control prompts", "Hitmarker" };
 
         // Minimal = ammo (plus prompts and hitmarker, which only show when needed). Standard = everything we draw
-        // today. Detailed = Standard until the HUD has more (kill feed, v0.60s); it stays its own choice.
+        // today. Detailed = Standard (UX-02: no longer offered; a stored Detailed becomes Standard at startup).
         public static bool Shows(HudPreset p, HudElement e)
         {
             if (p == HudPreset.Minimal) return e == HudElement.Weapon || e == HudElement.Prompts || e == HudElement.Hitmarker;
