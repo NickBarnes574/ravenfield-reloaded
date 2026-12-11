@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 06:15 UTC",
+  "published": "2026-12-11 06:47 UTC",
   "reloaded": {
-    "version": "0.69.11",
-    "commit": "7b09054"
+    "version": "0.70.0",
+    "commit": "5ae8e21"
   },
   "coop": {
-    "commit": "6bbb1ac"
+    "commit": "ce7163e"
   },
-  "notes": "COOP-04a loading barrier; host back to lobby after End match",
+  "notes": "Co-op player identification: world markers + settings",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1875968,
-      "sha256": "c4247d1453fc7f22cbe7facb761eb6fb6c88be6532ffe769da4ea0d55f6625fe"
+      "size": 1876480,
+      "sha256": "5b61bc27d5d771dd8b0c6d2d76ce48f6191877c1bf17777ea4110224cd1c4acf"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2664091,
-      "sha256": "dcf96504357e982dd34f21ba0cc8019e1867e6e4048a3c573e6049ce4eefea33"
+      "size": 2667474,
+      "sha256": "1262b18f5ce43c62e57024e49fcc4067d4e3172b48d2334a645b1cc92e42413d"
     }
   ]
 }
