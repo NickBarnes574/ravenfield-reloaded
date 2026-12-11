@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 15:38 UTC",
+  "published": "2026-12-11 15:39 UTC",
   "reloaded": {
-    "version": "0.73.5",
-    "commit": "ee71d81"
+    "version": "0.74.5",
+    "commit": "177750a"
   },
   "coop": {
     "commit": "9277485"
   },
-  "notes": "PERF: light menu scans on + 30 fps loading cap by default; includes co-op 0.71.3 + cams 0.74.4",
+  "notes": "D-pad left/right step through seats; CAM-6 smooth camera switches; includes perf 0.73.5",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2707348,
-      "sha256": "b29c8f54fe4488c4895d87bdc4523f6ee8c5d94abe0b538de297bcb75e035271"
+      "size": 2710097,
+      "sha256": "379ee79885f94de0135ba98ddaa260dfdf4c10684228a3500c4038f689a7f550"
     }
   ]
 }
