@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 13:12 UTC",
+  "published": "2026-12-11 13:14 UTC",
   "reloaded": {
-    "version": "0.74.0",
-    "commit": "e75245d"
+    "version": "0.71.1",
+    "commit": "c817266"
   },
   "coop": {
-    "commit": "ce7163e"
+    "commit": "3fb75d9"
   },
-  "notes": "CAM-0 vehicle camera diagnostics + CAM-1 size/clearance fixes; includes PERF-0 0.73.0 and transitions 0.72.2",
+  "notes": "Co-op 04b: Spec Ops READY + 15 s insert countdown (RavenM API v10); includes transitions 0.72.2 + cameras 0.74.0",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1876480,
-      "sha256": "5b61bc27d5d771dd8b0c6d2d76ce48f6191877c1bf17777ea4110224cd1c4acf"
+      "size": 1879552,
+      "sha256": "293bc1dd6a052de7469659af4439f9c6d3fbb5095c7ac1edf856ce265fa7ce3d"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2696557,
-      "sha256": "6b3509d4c44e7c2bc752ff401aa973c218ed9d1e17ea25826513087632664da7"
+      "size": 2698198,
+      "sha256": "b8b60056d8b54ccce3c19c7bc0c5853d73a125702ee379e0d69945b2714606d3"
     }
   ]
 }
