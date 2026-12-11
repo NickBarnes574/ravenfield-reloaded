@@ -152,23 +152,102 @@ namespace RavenfieldController
             string routine = parts.Length > 0 ? parts[0] : "", to = parts.Length > 1 ? parts[1] : "";
             string[] pool;
             if (!RelayLines.TryGetValue(routine, out pool)) pool = RelayGeneric;
-            int k = pool.Length == 1 ? 0 : Math.Max(0, Math.Min(pool.Length - 1, pick(pool.Length)));
             string toS = string.IsNullOrEmpty(to) ? "All stations" : Spoken(to);
             string fromS = string.IsNullOrEmpty(speaker) ? "" : Spoken(speaker);
-            string head = fromS == "" ? toS + ". " : toS + ", " + fromS + ". ";
-            return head + pool[k];
+            string head = fromS == "" ? toS + ". " : Pick(RelayHeads, pick).Replace("{to}", toS).Replace("{from}", fromS) + " ";
+            return head + Pick(pool, pick);
         }
 
-        static readonly string[] RelayGeneric = { "Be advised, we've got enemy activity in our AO." };
+        // The listener's radioman answers: "#ack|<relayer>" -> "Copy, Blue-2. Keeping our eyes open."
+        public const string AckTag = "#ack|";
+        public static bool IsAck(string text) { return text != null && text.StartsWith(AckTag, StringComparison.Ordinal); }
+        public static string Ack(string text, Func<int, int> pick)
+        {
+            if (!IsAck(text)) return null;
+            string who = text.Substring(AckTag.Length);
+            string w = string.IsNullOrEmpty(who) ? "" : Spoken(who);
+            return Pick(w == "" ? AckBare : AckLines, pick).Replace("{from}", w);
+        }
+
+        static string Pick(string[] pool, Func<int, int> pick)
+        {
+            int k = pool.Length == 1 ? 0 : Math.Max(0, Math.Min(pool.Length - 1, pick(pool.Length)));
+            return pool[k];
+        }
+
+        // Radio call openers ({to} = who is called, {from} = who is calling).
+        internal static readonly string[] RelayHeads = { "{to}, {from}.", "{to}, this is {from}.", "{from} to {to}.", "{to}, {from}, over." };
+
+        internal static readonly string[] RelayGeneric =
+        {
+            "Be advised, we've got enemy activity in our AO.",
+            "Heads up, things are heating up on our side.",
+            "Enemy movement near our position. Stay sharp.",
+        };
+
         internal static readonly Dictionary<string, string[]> RelayLines = new Dictionary<string, string[]>
         {
-            { "IncomingPatrol", new[] { "Misfit-3 has an enemy patrol moving on our position.", "Be advised, enemy patrol inbound on us." } },
-            { "IncomingHelicopter", new[] { "Misfit-3 reports an enemy vehicle moving into our AO.", "Be advised, enemy armor in our area." } },
-            { "PatrolInvestigating", new[] { "Patrol is poking around our area. Contact likely.", "Misfit-3 says a patrol is investigating near us." } },
-            { "SpottedDefenders", new[] { "Misfit-3 spotted enemy activity in our AO.", "Eyes on hostiles at our objective." } },
-            { "AreaClear", new[] { "Our area is clear. Moving on.", "Our objective area is secure." } },
-            { "TakingFire", new[] { "We're in contact, taking fire!", "Troops in contact at our position!" } },
+            { "IncomingPatrol", new[] {
+                "Misfit-3 has an enemy patrol moving on our position.",
+                "Be advised, enemy patrol inbound on us.",
+                "Patrol heading our way. We may need to go quiet.",
+                "Misfit-3 is tracking a patrol toward our AO.",
+                "Got a foot patrol closing on us. Watch your flank.",
+                "Enemy patrol on the move near us. Keep your heads down.",
+            } },
+            { "IncomingHelicopter", new[] {
+                "Misfit-3 reports an enemy vehicle moving into our AO.",
+                "Be advised, enemy vehicle in our area.",
+                "We've got wheels or rotors inbound on our side.",
+                "Enemy vehicle closing on our position. Watch the roads.",
+                "Misfit-3 spotted a hostile vehicle near us.",
+                "Vehicle moving into our sector. Could be trouble.",
+            } },
+            { "PatrolInvestigating", new[] {
+                "Patrol is poking around our area. Contact likely.",
+                "Misfit-3 says a patrol is investigating near us.",
+                "Something spooked a patrol on our side. They're searching.",
+                "Hostiles are sniffing around our position.",
+                "Patrol's checking out a noise near us. Stand by.",
+            } },
+            { "SpottedDefenders", new[] {
+                "Misfit-3 spotted enemy activity in our AO.",
+                "Eyes on hostiles at our objective.",
+                "We've got defenders at our target. Moving to engage.",
+                "Objective's guarded on our side. Counting heads now.",
+                "Enemy presence confirmed at our objective.",
+                "Hostiles dug in at our target. Working the angles.",
+            } },
+            { "AreaClear", new[] {
+                "Our area is clear. Moving on.",
+                "Our objective area is secure.",
+                "Target area clear on our side.",
+                "We're clear here. Pushing to the next one.",
+                "All hostiles down at our objective.",
+                "Area secure. No more movement on our side.",
+            } },
+            { "TakingFire", new[] {
+                "We're in contact, taking fire!",
+                "Troops in contact at our position!",
+                "Taking fire! We're engaged!",
+                "Contact! Contact! We're under fire!",
+                "We're getting shot at over here!",
+                "Engaging hostiles, we've got rounds incoming!",
+            } },
         };
+
+        internal static readonly string[] AckLines =
+        {
+            "Copy, {from}.",
+            "Copy that, {from}. Eyes open.",
+            "Roger, {from}. We'll keep watch.",
+            "Good copy, {from}. Stay safe out there.",
+            "Understood, {from}. Holding tight.",
+            "Solid copy, {from}.",
+            "Roger that. Thanks for the heads up, {from}.",
+            "Copy, {from}. We'll watch our flank.",
+        };
+        static readonly string[] AckBare = { "Copy.", "Roger that.", "Good copy.", "Understood." };
 
         public static bool Known(string text) { Build(); foreach (var r in rules) if (r.Match.IsMatch(text ?? "")) return true; return false; }
 
