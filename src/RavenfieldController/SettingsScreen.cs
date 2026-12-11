@@ -142,7 +142,7 @@ namespace RavenfieldController
             dirtyLabel.gameObject.AddComponent<LayoutElement>().preferredWidth = 300;
             applyBtn = Kit.Button(ActionRow, "APPLY", Kit.Style.Primary, () => ApplyNow(), 200).gameObject;
             applyBtn.SetActive(false);
-            dirtyLabel.gameObject.SetActive(false);
+            // the label always shows: "All changes saved" when clean (UX-02 visual 01)
 
             var nav = Kit.Child("Categories", Body);
             nav.AddComponent<NavRegion>().Title = "CATEGORIES";   // UX-01: the D-pad stays in the categories
@@ -488,7 +488,7 @@ namespace RavenfieldController
             st.CanChange(Plugin.SettingsContext, out string lockWhy);
             if (lockWhy != null) note = (note.Length > 0 ? note + " " : "") + "Locked: " + lockWhy;
             descs[d] = (st.Help ?? "") + (note.Length > 0 ? "\n\n" + note : "") + "\n\n" + ScopeLine(st);
-            if (st.Kind != SettingKind.Action) defaults[d] = st.DefaultText;
+            if (st.Kind != SettingKind.Action && SettingsMeta.ScopeOf(st.Id) != SettingScope.UiState) defaults[d] = st.DefaultText;   // a view picker has no default worth showing
             ids[d] = st.Id;
             settingOf[d] = st;
             return d;
