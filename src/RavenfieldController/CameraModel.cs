@@ -7,6 +7,19 @@ namespace RavenfieldController
 {
     internal enum CamClass { Helicopter, Plane, Ground, Boat }
 
+    // Adaptive framing (CAM-2): how a kind of vehicle is framed. Settings stay per CamClass until CAM-3.
+    internal enum VehCategory { Helicopter, Plane, Armored, Light, Boat, Emplacement }
+    internal enum CameraFraming { Native, Adaptive }
+
+    internal struct CategoryProfile
+    {
+        public float Share;      // share of the camera's vertical FOV the vehicle's bounding sphere fills
+        public float Elevation;  // degrees above the pivot (Standard camera)
+        public float LookUp;     // degrees the camera aims above the pivot, so the vehicle sits a little low
+        public float PivotLift;  // pivot height above the body centre, as a share of body height
+        public CategoryProfile(float share, float elevation, float lookUp, float lift) { Share = share; Elevation = elevation; LookUp = lookUp; PivotLift = lift; }
+    }
+
     internal struct CamProfile
     {
         public float FirstFov, ThirdFov, AimFov;   // degrees; 0 = the game's / the mode's own
@@ -73,6 +86,50 @@ namespace RavenfieldController
         {
             if (want <= allowed || dt <= 0f) return want <= allowed ? want : allowed;
             return allowed + (want - allowed) * (1f - (float)Math.Exp(-dt / ClearOutTime));
+        }
+
+        // ---------- Adaptive framing (CAM-2) ----------
+        // Calibrated (at 60 deg vertical FOV) against the vehicle authors' own chase cameras in Nick's 11 Dec report,
+        // which sit about 2.2 x the body radius away (helicopters 1.9-2.6, planes 1.4-1.6, small cars further).
+        public static CategoryProfile Profile(VehCategory c)
+        {
+            switch (c)
+            {
+                case VehCategory.Helicopter: return new CategoryProfile(0.80f, 12f, 6f, 0.1f);
+                case VehCategory.Plane: return new CategoryProfile(1.05f, 10f, 5f, 0f);
+                case VehCategory.Armored: return new CategoryProfile(0.85f, 16f, 7f, 0.25f);
+                case VehCategory.Boat: return new CategoryProfile(0.80f, 16f, 7f, 0.25f);
+                case VehCategory.Emplacement: return new CategoryProfile(0.80f, 15f, 6f, 0.3f);
+                default: return new CategoryProfile(0.75f, 15f, 6f, 0.2f);
+            }
+        }
+
+        public const float MinGap = 1.5f, MinConfidence = 0.5f;
+
+        // Distance at which the body's bounding sphere fills the category's share of the screen height. Wider FOV ->
+        // closer, so the vehicle keeps its size on screen; never closer than the body radius plus MinGap.
+        public static float BaselineDistance(VehCategory c, float radius, float vfovDeg)
+        {
+            if (radius <= 0f) return 0f;
+            float fov = Math.Max(30f, Math.Min(100f, vfovDeg <= 0f ? 60f : vfovDeg));
+            float half = Profile(c).Share * fov * 0.5f * (float)(Math.PI / 180.0);
+            float d = radius / (float)Math.Tan(half);
+            return Math.Max(d, radius + MinGap);
+        }
+
+        // Adaptive only when chosen and the vehicle measured believably; otherwise the native camera stays.
+        public static bool UseAdaptive(CameraFraming framing, bool frameValid, float confidence) =>
+            framing == CameraFraming.Adaptive && frameValid && confidence >= MinConfidence;
+
+        // Category from the game's vehicle type (name) and what the vehicle carries.
+        public static VehCategory Categorize(string typeName, bool isTurret, bool hasHeavyTurret)
+        {
+            if (typeName == "Helicopter") return VehCategory.Helicopter;
+            if (typeName == "Airplane" || typeName == "Plane") return VehCategory.Plane;
+            if (typeName == "Boat") return VehCategory.Boat;
+            if (isTurret) return VehCategory.Emplacement;
+            if (typeName == "Tank" || hasHeavyTurret) return VehCategory.Armored;
+            return VehCategory.Light;
         }
 
         public static float SmoothStep(float t) { t = Clamp01(t); return t * t * (3f - 2f * t); }

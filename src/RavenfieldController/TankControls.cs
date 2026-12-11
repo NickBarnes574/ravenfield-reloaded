@@ -88,6 +88,10 @@ namespace RavenfieldController
                 }
                 roofHeight = roof;
                 baseDist = radius * 2.3f + 1.5f;
+                // Adaptive framing (CAM-2): distance from the whole body's size and the camera FOV.
+                VehCategory catA; CategoryProfile prA;
+                float adaptive = VehicleFrame.AdaptiveDistance(veh, vf, baseFov, out catA, out prA);
+                if (adaptive > 0f) baseDist = adaptive;
                 height = roof;
                 Vector3 f = rot0 * Vector3.forward;
                 yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;

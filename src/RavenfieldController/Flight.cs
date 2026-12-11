@@ -181,6 +181,10 @@ namespace RavenfieldController
                 dist = radius * 2.2f + 4f;
                 height = Mathf.Clamp(b.max.y - pivot0.y, 1f, 6f) + 1.5f;
                 }
+                // Adaptive framing (CAM-2): distance from the whole body's size and the camera FOV.
+                VehCategory catA; CategoryProfile prA;
+                float adaptive = VehicleFrame.AdaptiveDistance(veh, vf, baseFov, out catA, out prA);
+                if (adaptive > 0f) dist = adaptive;
             }
             Vector3 pivot = veh.transform.TransformPoint(pivotLocal);
             bool free = Plugin.FreeLookActive;

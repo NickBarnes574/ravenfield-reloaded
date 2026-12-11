@@ -944,3 +944,14 @@ Death (Hud > DeathCard on):
 - [ ] LT aim view blends at the same speed in Standard, War Thunder ground and War Thunder flight (helicopters ~0.45 s, others 0.2 s); right mouse also zooms in War Thunder modes.
 - [ ] No camera jitter at high frame rates in War Thunder ground (pivot follows the interpolated vehicle).
 - [ ] After a map change or restart, chase cameras behave as on first entry.
+
+### v0.74.2 Vehicle camera CAM-2 adaptive framing
+- [ ] First launch on 0.74.2: log "[Camera] Adaptive framing: ..." once; every class's third-person distance shows 100% and height its default (old values kept in Camera.PreAdaptive). Second launch: no reset.
+- [ ] Mod Settings > VEHICLES: Camera framing Adaptive / Native; distance values read as percentages.
+- [ ] Adaptive, Standard: a quad bike, a jeep, a main battle tank and a large helicopter fill about the same part of the screen; the camera orbits the body centre (not the tail or the gun mount).
+- [ ] Adaptive, War Thunder ground and flight: the distance follows the vehicle's size (large vehicles further, small closer); aim line still passes over the roof.
+- [ ] Distance 50% / 150% moves the camera in and out from the automatic distance, live.
+- [ ] Native: cameras as in 0.74.1 (authors' positions).
+- [ ] F8 while seated: "Framing: Adaptive <category> <m> @ <fov>" or "Native (setting / fallback ...)"; [Cam] enter line has category and framing.
+- [ ] Vehicles that couldn't be measured (confidence under 0.5) fall back to the native camera.
+- [ ] LT aim view, right-stick orbit, RB free-look, clearance (walls, hangars) still work in Adaptive.
