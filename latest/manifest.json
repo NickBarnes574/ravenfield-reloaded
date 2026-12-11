@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 19:01 UTC",
+  "published": "2026-12-11 19:38 UTC",
   "reloaded": {
-    "version": "0.75.8",
-    "commit": "54de304"
+    "version": "0.76.0",
+    "commit": "787482c"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-01 closure: game prompts hidden under menus",
+  "notes": "UX-02 Stage A: settings metadata + read-only inventory",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2733475,
-      "sha256": "0b9120797efa6a033b92fe2ca83ef447cf15ea92c4090a97b4ed1b12238df3e4"
+      "size": 2737963,
+      "sha256": "151b0d5f35b1bfe116b24c874d7493df979873c2143c14d007d893dcb0cc3d42"
     }
   ]
 }
