@@ -291,7 +291,7 @@ namespace RavenfieldController
             Kit.Fill(go, Vector2.zero, Vector2.one, new Vector2(-8, -8), new Vector2(8, 8));   // technically necessary: half the column gap
             var b = Kit.MakeCard(go, Theme.Surface);
             b.onClick.AddListener(() => EnterSection(i));
-            go.AddComponent<NavRegionLink>().Region = sections;
+            var link = go.AddComponent<NavRegionLink>(); link.Region = sections; link.BehindContent = true;
             // While the highlight is inside this section: a neutral outline (Kit.CurrentMark), so "which section am
             // I in" is visible without the orange focus ring.
             var ring = Kit.Child("Active", go.transform);

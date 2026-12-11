@@ -44,5 +44,8 @@ namespace RavenfieldController
     public class NavRegionLink : MonoBehaviour
     {
         public NavRegion Region;
+        // The item sits behind its region's content (a backing card): MenuNav checks it is on top at its padding
+        // edge instead of its centre, where the content covers it (0.75.6 bug: the cards were never focusable).
+        public bool BehindContent;
     }
 }

@@ -326,6 +326,8 @@ namespace RavenfieldController
                 scrollVisible[scroll] = vis;
                 return vis;
             }
+            var link = go.GetComponent<NavRegionLink>();
+            if (link != null && link.BehindContent) return OnScreen(r) && TopHitIsUnder(new Vector2(r.xMin + 3f, r.center.y), go);
             return OnScreen(r) && TopHitIsUnder(r.center, go);
         }
 
