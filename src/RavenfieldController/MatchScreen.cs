@@ -376,7 +376,7 @@ namespace RavenfieldController
         static KitScreen[] Hub => !CoopBridge.Active ? new KitScreen[] { Instance, ArmiesScreen.Instance }
             : CoopBridge.IsHost ? new KitScreen[] { LobbyScreen.Instance, Instance, ArmiesScreen.Instance } : new KitScreen[] { LobbyScreen.Instance };
         // Nick 11 Dec: host tabs LOBBY | MATCH SETTINGS | ARMIES & MUTATORS; a guest has one screen, so no tab row.
-        static string[] HubNames => !CoopBridge.Active ? new[] { "MATCH", "ARMIES & MUTATORS" }
+        static string[] HubNames => !CoopBridge.Active ? new[] { "MATCH SETTINGS", "ARMIES & MUTATORS" }
             : CoopBridge.IsHost ? new[] { "LOBBY", "MATCH SETTINGS", "ARMIES & MUTATORS" } : new[] { "LOBBY" };
 
         // B on MATCH / ARMIES: in a session it goes to the CO-OP tab (which offers close/leave); solo leaves the hub.
