@@ -38,6 +38,11 @@ namespace RavenfieldController
         public Func<string[]> Choices;   // all option names, in order (long choices open these as a list)
         public Func<int> ChoiceIndex;    // the current option's index in Choices
         public string RouteLabel;        // A prompt for an Activate row ("Change map"); default "Open"
+        // UX-02 graphical rows (SettingsPanel.Graphic): where a number sits in its range (0..1, <0 = no bar), an action
+        // button row (drawn as a button, A runs it), and a second line under the label (state, scope).
+        public Func<float> Fraction;
+        public bool IsAction;
+        public Func<string> Sub;
         public RowKind Kind
         {
             get

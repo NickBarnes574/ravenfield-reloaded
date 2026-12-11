@@ -104,6 +104,7 @@ Debug.PerfTag
 Debug.PerfTrace
 Debug.SaveScreenDumps
 Debug.SettingsInventory
+Debug.SettingsShots
 Debug.ShowOverlay
 Debug.UiDump
 Debug.UxJourneyLog

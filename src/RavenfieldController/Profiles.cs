@@ -121,7 +121,7 @@ namespace RavenfieldController
                     Guard = a => ConfigSaveGuard.WithCommitted(ConfigSaveGuard.Applying ? null : Setting.Draft, a),
                     Log = m => Plugin.Log.LogInfo(m),
                     Warn = m => Plugin.Log.LogWarning(m),
-                    Notify = n => Toast.Show("CONTROLLER SETTINGS: " + n.ToUpperInvariant()),
+                    Notify = n => Toast.Show(n == ProfileStore.SharedName ? "SHARED CONTROLLER SETTINGS" : "CONTROLLER SETTINGS: " + n.Replace('_', ' ').ToUpperInvariant()),
                 };
                 return sw;
             }
@@ -135,9 +135,20 @@ namespace RavenfieldController
             Active = s.Active;
         }
 
+        // What Settings' controller rows edit right now (UX-02 3.3): the connected controller, or the shared settings.
+        public static string EditingLabel
+        {
+            get
+            {
+                if (!Ready) return "Controller settings (profiles start after the settings migration)";
+                if (on == null || !on.Value || Active == null || Active == ProfileStore.SharedName) return "Shared controller settings";
+                return Active.Replace('_', ' ');
+            }
+        }
+
         public static void SaveActive() { SaveActive(false); }
 
         // strict: a failed write throws (Settings Apply reports it and rolls back) instead of only logging.
-        public static void SaveActive(bool strict) { if (Ready && on != null && on.Value) Switcher.SaveActive(strict); }
+        public static void SaveActive(bool strict) { if (Ready) Switcher.SaveActive(strict); }
     }
 }

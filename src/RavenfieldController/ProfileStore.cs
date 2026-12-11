@@ -293,15 +293,19 @@ namespace RavenfieldController
         string SharedFile => Path.Combine(Dir, ProfileStore.SharedName + ".txt");
 
         // One frame: enabled = the PerControllerProfiles row; padName null = no controller (unplugged keeps the last).
+        // Profiles off = the shared controller settings (_shared) are live and edited; turning them on again saves
+        // those and loads the connected controller's file. Nothing is deleted either way.
         public void Tick(bool enabled, string padName, bool dirty)
         {
-            if (!enabled) { Active = null; return; }
-            if (string.IsNullOrEmpty(padName) || padName == Active) return;
+            string target = !enabled ? ProfileStore.SharedName : string.IsNullOrEmpty(padName) ? Active : padName;
+            if (target == null || target == Active) return;
             if (dirty) return;   // no swap under unapplied Settings changes; it switches after Apply/Discard
             if (Active != null) Save(Active, false);
-            Active = padName;
+            Active = target;
             Load(Active);
         }
+
+        public bool Shared => Active == ProfileStore.SharedName;
 
         public void SaveActive(bool strict) { if (Active != null) Save(Active, strict); }
 
@@ -345,17 +349,23 @@ namespace RavenfieldController
                     }
                 }
                 bool fresh = p == null;
-                ProfileStore.Parsed src = p;
-                if (fresh && File.Exists(SharedFile)) { try { src = ProfileStore.Parse(File.ReadAllLines(SharedFile)); } catch (Exception ex) { Warn("Shared controller baseline unreadable: " + ex.Message); } }
-                if (src != null)
+                // Every controller starts from the shared baseline, so a row its file lacks never keeps the previous
+                // controller's value; then its own rows on top.
+                var vals = new Dictionary<string, string>();
+                if (name != ProfileStore.SharedName && File.Exists(SharedFile))
+                {
+                    try { foreach (var kv in ProfileStore.PadOnly(ProfileStore.Parse(File.ReadAllLines(SharedFile)).Values, IsPad, Valid, null)) vals[kv.Key] = kv.Value; }
+                    catch (Exception ex) { Warn("Shared controller baseline unreadable: " + ex.Message); }
+                }
+                if (p != null)
                 {
                     var dropped = new List<string>();
-                    var vals = ProfileStore.PadOnly(src.Values, IsPad, Valid, dropped);
+                    foreach (var kv in ProfileStore.PadOnly(p.Values, IsPad, Valid, dropped)) vals[kv.Key] = kv.Value;
                     if (dropped.Count > 0) Log("Controller profile " + name + ": skipped " + dropped.Count + " rows (not controller settings or bad values): " + string.Join(", ", dropped.Select(ProfileStore.IdOf).Take(8).ToArray()));
-                    Apply(vals);
                 }
+                Apply(vals);
                 if (fresh || p.Schema != 2 || p.BadLines > 0) Save(name, false);
-                Log((fresh ? "New controller profile for " : "Loaded controller profile for ") + name);
+                Log((fresh ? "New controller profile for " : "Loaded controller profile for ") + name + " (" + vals.Count + " rows)");
                 Notify(name);
             }
             catch (Exception e) { Warn("Loading controller profile failed: " + e.Message); }

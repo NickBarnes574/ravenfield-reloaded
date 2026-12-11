@@ -305,15 +305,30 @@ static class ProfileMigrationTests
             eq("Mine", fav.GetSerializedValue(), "legacy file: global row ignored");
             eq(ProfileStore.Header, File.ReadAllLines(Path.Combine(f.ProfDir, "Pad_Old.txt"))[0], "legacy file: rewritten");
 
-            // Profiles off, then on again.
+            // A row the controller's file lacks comes from the shared baseline, not the previous controller.
+            var inv = f.Cfg[new ConfigDefinition("Look", "InvertY")];
+            sw.Tick(true, "Pad_A", false);
+            eq("true", inv.GetSerializedValue(), "A inverts");
+            File.WriteAllLines(Path.Combine(f.ProfDir, "Pad_Short.txt"), new[] { ProfileStore.Header, "Look\tYawSpeed\t5" });
+            sw.Tick(true, "Pad_Short", false);
+            eq("false", inv.GetSerializedValue(), "no leak: missing row = shared baseline, not A's");
+            eq("5", yaw.GetSerializedValue(), "short file's own row applied");
+
+            // Profiles off = the shared settings are live and edited; on again = the controller's own file.
             sw.Tick(false, "Pad_Old", false);
-            eq(null, sw.Active, "off: none active");
+            eq(true, sw.Shared, "off: shared settings active");
+            eq("1.5", yaw.GetSerializedValue(), "off: shared yaw");
             yaw.SetSerializedValue("8");
             sw.Tick(false, "Pad_A", false);
-            eq("8", yaw.GetSerializedValue(), "off: config values stay global");
+            eq("8", yaw.GetSerializedValue(), "off: another pad changes nothing");
             sw.Tick(true, "Pad_A", false);
+            eq("Pad_A", sw.Active, "on again: A active");
             eq("2.5", yaw.GetSerializedValue(), "on again: A's profile loaded");
+            eq("8", Read(Path.Combine(f.ProfDir, "_shared.txt"))["Look\tYawSpeed"], "off-period edit saved to shared");
             eq("6", Read(Path.Combine(f.ProfDir, "Pad_Old.txt"))["Look\tYawSpeed"], "on again: Old's file not overwritten by the off-period value");
+            eq(true, File.Exists(Path.Combine(f.ProfDir, "Pad_B.txt")), "off/on deletes nothing");
+            sw.Tick(false, null, true);
+            eq("Pad_A", sw.Active, "off while dirty: waits");
 
             // Strict save failure is thrown (Settings Apply reports it).
             var bad = new ProfileSwitcher { Dir = Path.Combine(f.ProfDir, "Pad_A.txt", "nope"), IsPad = f.IsPad, Valid = f.Valid, CurrentPad = f.Current, Apply = f.ApplyRows };

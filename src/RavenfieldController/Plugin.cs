@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.76.2";
+        public const string Version = "0.76.3";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -41,8 +41,8 @@ namespace RavenfieldController
         // Reloaded's settings: the Settings screen on its AIMING category (in the frontend: the SETTINGS tab).
         internal static void OpenModSettings()
         {
-            if (SettingsContext == SettingsContext.InMatch) SettingsTab.OpenStandalone("AIMING");
-            else SettingsTab.OpenInFrontend("AIMING");
+            if (SettingsContext == SettingsContext.InMatch) SettingsTab.OpenStandalone(SettingsLayout.Controls);
+            else SettingsTab.OpenInFrontend(SettingsLayout.Controls);
         }
         internal static bool SettingsOpen => SettingsTab.StandaloneOpen;
         internal static BepInEx.Logging.ManualLogSource Log;
@@ -145,6 +145,7 @@ namespace RavenfieldController
             componentGallery = Config.Bind("Debug", "ComponentGallery", false, "Developer only: F9 in a menu opens the UI component gallery (every component in every state).");
             UxJourney.Bind(Config);
             SettingsInventory.Bind(Config);
+            SettingsShots.Bind(Config);
 
             rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
             rumbleStrength = Config.Bind("Rumble", "Strength", 0.8f, new ConfigDescription("Overall vibration strength.", new AcceptableValueRange<float>(0f, 1f)));
