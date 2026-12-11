@@ -374,9 +374,9 @@ namespace RavenfieldController
                 if (n == "rf_knob") radius = float.MaxValue;   // a disc
                 else
                 {
-                    // Corner radius in sprite pixels: Skin.Round draws 14 (its 9-slice border is 20).
-                    float corner = n == "rf_round" ? 14f : img.type == Image.Type.Sliced ? img.sprite.border.x : 0f;
-                    radius = corner / Mathf.Max(0.01f, img.pixelsPerUnit) * toScreen;
+                    // rf_round: Kit.CornerOf knows the radius it draws with (UI Kit 2.0 radii set its pixels-per-unit multiplier).
+                    if (n == "rf_round") radius = Kit.CornerOf(img) * toScreen;
+                    else radius = (img.type == Image.Type.Sliced ? img.sprite.border.x : 0f) / Mathf.Max(0.01f, img.pixelsPerUnit * img.pixelsPerUnitMultiplier) * toScreen;
                 }
             }
             radius = Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2f);

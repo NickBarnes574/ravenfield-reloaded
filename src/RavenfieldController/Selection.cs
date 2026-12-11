@@ -1,7 +1,7 @@
-// Confirmed selection on a card (docs/UI_DESIGN_SYSTEM.md 6.1.1): muted green fill (SelectedSurface), a thin
+// Confirmed selection on a card (docs/UI_DESIGN_SYSTEM.md 6.1.1, UI Kit 2.0 D1): the card's own neutral fill, a thin
 // green outline (SelectedOutline) and a green check. Focus is separate: MenuNav draws the Accent ring around
-// whatever has focus. When a selected card has focus it keeps the green fill and check, and its green outline
-// hides so only the Accent ring shows. Focus and selection can coexist.
+// whatever has focus. When a selected card has focus it keeps the check and its green outline stays inside the
+// Accent ring, so both states read at once (Kit 2.0 render 03). Focus and selection can coexist.
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -15,7 +15,7 @@ namespace RavenfieldController
         void LateUpdate()
         {
             if (outline == null) return;
-            bool show = on && MenuNav.CurrentFocus != gameObject;
+            bool show = on;   // UI Kit 2.0: the green outline stays when focused too (inside the Accent ring)
             if (outline.enabled != show) outline.enabled = show;
         }
     }
@@ -37,7 +37,8 @@ namespace RavenfieldController
             var crt = (RectTransform)m.check.transform;
             crt.anchorMin = crt.anchorMax = crt.pivot = anchor; crt.anchoredPosition = pos;
             var img = card.GetComponent<Image>();
-            if (img != null) { Color f = on ? Theme.SelectedSurface : offFill; if (img.color != f) img.color = f; }
+            // UI Kit 2.0 (D1, Nick 11 Dec): the card keeps its neutral fill; the green outline and check say "selected".
+            if (img != null && img.color != offFill) img.color = offFill;
             m.on = on;
             if (m.check.enabled != on) m.check.enabled = on;
             if (!on && m.outline != null && m.outline.enabled) m.outline.enabled = false;
@@ -55,7 +56,7 @@ namespace RavenfieldController
         static SelectionMark Build(GameObject card)
         {
             var m = card.AddComponent<SelectionMark>();
-            m.outline = Child(card, "RF Selected Outline", Kit.RingSprite(Tokens.Metrics.SelectedOutline));
+            m.outline = Child(card, "RF Selected Outline", Kit.RingFor(card, Tokens.Metrics.SelectedOutline));
             m.outline.type = Image.Type.Sliced;
             var ort = m.outline.rectTransform;
             ort.anchorMin = Vector2.zero; ort.anchorMax = Vector2.one; ort.offsetMin = ort.offsetMax = Vector2.zero;

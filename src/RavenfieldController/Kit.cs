@@ -191,7 +191,7 @@ namespace RavenfieldController
         public static readonly Color Accent = Theme.Accent;
         // UX-01 decision 4 (Nick 11 Dec): the current tab / category is marked neutrally (off-white underline or bar
         // with the full-strength label). Accent means focus or the primary action only.
-        public static readonly Color CurrentMark = Theme.TextPrimary;
+        public static readonly Color CurrentMark = Theme.Current;
         public static readonly Color Bg = Theme.Background;
         public static readonly Color Card = Theme.Interactive;
         public static readonly Color CardHi = Theme.Surface;
@@ -391,9 +391,32 @@ namespace RavenfieldController
         public static Image Img(GameObject go, Color c, bool rounded)
         {
             var i = go.AddComponent<Image>();
-            if (rounded) { i.sprite = Skin.Round(); i.type = Image.Type.Sliced; }
+            // UI Kit 2.0 radii: a Surface fill is a panel (12), anything else rounded is a control (8). Dialogs ask for Modal.
+            if (rounded) Round(i, c == Theme.Surface ? Radius.Panel : Radius.Control);
             i.color = c; i.raycastTarget = false;
             return i;
+        }
+
+        // ---------- corner radii (UI Kit 2.0: controls 8, panels 12, dialogs 16) ----------
+        public enum Radius { Control, Panel, Modal }
+        public static float RadiusOf(Radius r) => r == Radius.Panel ? Tokens.Metrics.PanelRadius : r == Radius.Modal ? Tokens.Metrics.ModalRadius : Tokens.Metrics.SmallRadius;
+        public static Image Round(Image img, Radius r) => Round(img, RadiusOf(r));
+        // Any corner radius from the one generated rf_round sprite (Skin.RoundCorner px corners): the pixels-per-unit
+        // multiplier scales its 9-slice corners, so no texture per radius.
+        public static Image Round(Image img, float radius)
+        {
+            if (img == null) return null;
+            img.sprite = Skin.Round(); img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = KitModel.Multiplier(radius);
+            return img;
+        }
+        // The corner radius an rf_round image draws with, in canvas units at its current size (0 if not rounded).
+        // A rect smaller than its two 9-slice borders squeezes them, and the corners with them.
+        public static float CornerOf(Image img)
+        {
+            if (img == null || img.sprite == null || img.sprite.name != "rf_round") return 0f;
+            var r = img.rectTransform.rect;
+            return KitModel.DrawnCorner(img.pixelsPerUnitMultiplier, r.width, r.height);
         }
         public static Text Txt(GameObject go, string s, int size, FontStyle style, Color c, TextAnchor a)
         {
@@ -474,19 +497,27 @@ namespace RavenfieldController
         public static GameObject Prompt(RectTransform row, string keys, string label, bool pad) => PromptView.Make(row, keys, label).gameObject;
 
         static Sprite outline;
-        static readonly Dictionary<float, Sprite> rings = new Dictionary<float, Sprite>();
         // A rounded 3 px ring (9-sliced): the focus outline drawn as uGUI, for static previews (gallery).
         public static Sprite OutlineSprite()
         {
             if (outline == null) outline = Ring(16f, Tokens.Metrics.FocusOutline);
             return outline;
         }
-        // A w px ring whose outer edge matches a Skin.Round card (corner radius 14): drawn over the card's own
-        // rect it hugs the card from inside. Used for the confirmed-selection outline.
-        public static Sprite RingSprite(float w)
+        // A w px ring whose outer edge matches a control card (corner radius SmallRadius): drawn over the card's own
+        // rect it hugs the card from inside. RingSprite(w, r) for another radius; RingFor(card, w) matches a card.
+        public static Sprite RingSprite(float w) => RingSprite(w, Tokens.Metrics.SmallRadius);
+        static readonly Dictionary<long, Sprite> radiusRings = new Dictionary<long, Sprite>();
+        public static Sprite RingSprite(float w, float r)
         {
-            if (!rings.TryGetValue(w, out var s) || s == null) rings[w] = s = Ring(14f, w);
+            r = Mathf.Clamp(Mathf.Round(r), 1f, 18f);
+            long k = (long)Mathf.Round(w * 100f) * 1000 + (long)r;
+            if (!radiusRings.TryGetValue(k, out var s) || s == null) radiusRings[k] = s = Ring(r, w);
             return s;
+        }
+        public static Sprite RingFor(GameObject card, float w)
+        {
+            float r = card != null ? CornerOf(card.GetComponent<Image>()) : 0f;
+            return RingSprite(w, r > 0f ? r : Tokens.Metrics.SmallRadius);
         }
         // A filled dot, or a ring of w px when w > 0 (seat dots, v0.67.1).
         static readonly Dictionary<float, Sprite> dots = new Dictionary<float, Sprite>();

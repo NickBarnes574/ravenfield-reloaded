@@ -303,7 +303,7 @@ namespace RavenfieldController
             // I in" is visible without the orange focus ring.
             var ring = Kit.Child("Active", go.transform);
             Kit.Fill(ring, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var ri = ring.AddComponent<Image>(); ri.sprite = Kit.RingSprite(2f); ri.type = Image.Type.Sliced; ri.color = Kit.CurrentMark; ri.raycastTarget = false;
+            var ri = ring.AddComponent<Image>(); ri.sprite = Kit.RingFor(go, 2f); ri.type = Image.Type.Sliced; ri.color = Kit.CurrentMark; ri.raycastTarget = false;
             if (activeRings == null) activeRings = new GameObject[3];
             activeRings[i] = ring;
             ring.SetActive(false);

@@ -120,6 +120,8 @@ Debug.OverlayKey
 Debug.PerfStallMs
 Debug.PerfTag
 Debug.PerfTrace
+Debug.ReviewShotKey
+Debug.ReviewShots
 Debug.SaveScreenDumps
 Debug.SettingsInventory
 Debug.SettingsShots

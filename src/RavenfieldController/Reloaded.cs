@@ -294,7 +294,7 @@ namespace RavenfieldController
             // Directly below the configuration picker.
             rt.anchoredPosition = ddRt.anchoredPosition + new Vector2(0f, -(ddRt.rect.height + 8f));
             defaultBg = go.AddComponent<Image>();
-            defaultBg.sprite = Skin.Round(); defaultBg.type = Image.Type.Sliced;
+            Kit.Round(defaultBg, Kit.Radius.Control);
             var btn = go.AddComponent<Button>();
             btn.targetGraphic = defaultBg;
             btn.onClick.AddListener(ToggleDefault);

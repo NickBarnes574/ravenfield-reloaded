@@ -44,10 +44,12 @@ namespace RavenfieldController
 
         // ---------- generated sprites ----------
         static Sprite round, knob, check;
+        // rf_round geometry in sprite pixels (100 px per unit = canvas units at multiplier 1). Kit.Round scales it per radius.
+        public const float RoundCorner = KitModel.SpriteCorner, RoundBorder = KitModel.SpriteBorder;
         public static Sprite Round()
         {
             if (round != null) return round;
-            const int n = 64; const float r = 14f;
+            const int n = 64; const float r = RoundCorner;
             var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
             for (int y = 0; y < n; y++)
                 for (int x = 0; x < n; x++)
@@ -58,7 +60,7 @@ namespace RavenfieldController
                     t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(r - d + 0.5f)));
                 }
             t.Apply();
-            round = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(20, 20, 20, 20));
+            round = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(RoundBorder, RoundBorder, RoundBorder, RoundBorder));
             round.name = "rf_round";
             return round;
         }
