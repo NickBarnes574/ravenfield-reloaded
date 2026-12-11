@@ -45,7 +45,7 @@ static class RadioScriptTests
         Eq("Viper-1, Badger-6. Come in.\nViper-1, respond.", RadioScript.Rewrite("TALON? Come in TALON...\nTAAAALOOOOOOOOOON!", "VIPER", First), "talon wipe");
         Eq("Copy. Move to LZ Beach.\nDustoff is inbound.", RadioScript.Rewrite("Get to the landing zone at Beach.\nWe have a helicopter inbound.", "VIPER", First), "lz newline");
         Eq("Some mod line.", RadioScript.Rewrite("Some mod line.", "VIPER", First), "unknown untouched");
-        Eq("Clear.", RadioScript.Rewrite("Clear!", "VIPER", n => 99), "pick clamped");
+        Eq("Clear here.", RadioScript.Rewrite("Clear!", "VIPER", n => 99), "pick clamped (last line)");
         Eq(false, RadioScript.Known("All clear!"), "not a prefix match");
 
         // Every game line has at least one line of ours, and none of ours is itself a game line (no double rewrite).
