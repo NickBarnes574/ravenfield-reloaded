@@ -116,8 +116,8 @@ namespace RavenfieldController
             if (a == null || !a.IsSeated() || a.seat.vehicle == null) return "";
             var veh = a.seat.vehicle;
             var f = VehicleFrame.Get(veh);
-            var cp = CameraSettings.Of(CameraSettings.ClassOf(veh));
-            string s = "Camera: " + VehicleFrame.KeyOf(veh) + "  class " + CameraSettings.ClassOf(veh) +
+            var cp = CameraSettings.Of(veh);
+            string s = "Camera: " + VehicleFrame.KeyOf(veh) + "  type " + CameraSettings.CategoryOf(veh) +
                 "\nBody " + (f.Valid ? f.Body.ToString() : "not measured") + "  confidence " + f.Confidence.ToString("0.00") + " (" + f.Source + ", parts " + f.Used + "/" + f.Dropped + "/" + f.Skipped + ")" +
                 "\nNative 3rd: " + VehicleFrame.NativeThird(veh, f) + "  prefs: dist " + (cp.ThirdDistance * 100f).ToString("0") + "%" + ", height " + cp.ThirdHeight.ToString("0.0") + " m, aim " + CamAim.T.ToString("0.00") +
                 "\nFraming: " + (VehicleFrame.LastFraming.Length > 0 ? VehicleFrame.LastFraming : CameraSettings.Framing + " (" + CameraSettings.CategoryOf(veh) + ")");

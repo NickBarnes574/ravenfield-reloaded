@@ -13,31 +13,54 @@ static class CameraTests
 
     public static int Run()
     {
-        var heli = CameraModel.Defaults(CamClass.Helicopter);
-        var car = CameraModel.Defaults(CamClass.Ground);
+        var heli = CameraModel.Defaults(VehCategory.Helicopter);
+        var car = CameraModel.Defaults(VehCategory.Light);
         Near(0.6f, heli.AimDistance, "heli aim in (Nick's tuning)");
         Near(1.25f, heli.AimHeight, "heli aim up");
         Near(1f, car.AimDistance, "ground aim unchanged by default");
         Near(0f, car.AimHeight, "ground aim height 0");
+        float a = 16f / 9f;
 
         // Defaults reproduce the old behavior.
-        Near(60f, CameraModel.ThirdFov(car, 60f), "game third-person fov");
-        Near(60f * 0.45f, CameraModel.ThirdAimFov(car, CamClass.Ground, 60f, 1f), "ground zoom 0.45");
-        Near(60f * 0.8f, CameraModel.ThirdAimFov(heli, CamClass.Helicopter, 60f, 1f), "heli zoom 0.8");
-        Near(70f, CameraModel.FirstFov(car, 70f, 30f, 0f), "first person game normal");
-        Near(30f, CameraModel.FirstFov(car, 70f, 30f, 1f), "first person game zoom");
+        Near(60f, CameraModel.ThirdFov(car, 60f, a), "game third-person fov");
+        Near(60f * 0.45f, CameraModel.ThirdAimFov(car, 60f, a, 1f), "ground zoom 0.45");
+        Near(60f * 0.8f, CameraModel.ThirdAimFov(heli, 60f, a, 1f), "heli zoom 0.8");
+        Near(70f, CameraModel.FirstFov(car, 70f, 30f, a, 0f), "first person native normal");
+        Near(30f, CameraModel.FirstFov(car, 70f, 30f, a, 1f), "first person native zoom");
         Near(1f, CameraModel.Distance(car, 1f), "distance default");
         Near(0f, CameraModel.Height(car, 1f), "height default");
 
+        // Horizontal / vertical FOV.
+        Near(90f, CameraModel.HFromV(CameraModel.VFromH(90f, a), a), "h-v round trip");
+        Near(58.7155f, CameraModel.VFromH(90f, a), "90 h at 16:9");
+        Near(60f, CameraModel.HFromV(60f, 1f), "square aspect equal");
+
         // Overrides.
-        var p = new CamProfile { FirstFov = 90f, ThirdFov = 80f, AimFov = 40f, ThirdDistance = 1.5f, ThirdHeight = 1f, AimDistance = 0.5f, AimHeight = 2f };
-        Near(80f, CameraModel.ThirdFov(p, 60f), "third fov override");
-        Near(60f, CameraModel.ThirdAimFov(p, CamClass.Plane, 60f, 0.5f), "third aim halfway 80->40");
-        Near(90f, CameraModel.FirstFov(p, 70f, 30f, 0f), "first fov override");
-        Near(40f, CameraModel.FirstFov(p, 70f, 30f, 1f), "aim fov override first person");
+        var p = new CamProfile { FirstFovDelta = 10f, ThirdFov = 90f, AimZoom = 0.5f, ThirdDistance = 1.5f, ThirdHeight = 1f, AimDistance = 0.5f, AimHeight = 2f };
+        Near(CameraModel.VFromH(90f, a), CameraModel.ThirdFov(p, 60f, a), "third fov override is horizontal");
+        Near(CameraModel.VFromH(90f, a) * 0.75f, CameraModel.ThirdAimFov(p, 60f, a, 0.5f), "third aim halfway to 50%");
+        float n = CameraModel.FirstFov(p, 60f, 20f, a, 0f);
+        Near(CameraModel.HFromV(60f, a) + 10f, CameraModel.HFromV(n, a), "first person +10 horizontal");
+        Near(20f / 60f, CameraModel.FirstFov(p, 60f, 20f, a, 1f) / n, "sight zoom ratio kept");
+        var wide = new CamProfile { FirstFovDelta = 30f };
+        run++; if (CameraModel.HFromV(CameraModel.FirstFov(wide, 140f, 140f, 1f, 0f), 1f) > 150.01f) { failed++; Console.WriteLine("FAIL Camera first fov capped"); }
         Near(1.5f, CameraModel.Distance(p, 0f), "third distance");
         Near(0.75f, CameraModel.Distance(p, 1f), "aim distance = share of third");
         Near(3f, CameraModel.Height(p, 1f), "aim height adds");
+        Near(0.6f, CameraModel.LagScale(CameraLag.Tight), "lag tight");
+        Near(1f, CameraModel.LagScale(CameraLag.Normal), "lag normal");
+
+        // CAM-3 migration from the 4 classes.
+        var m = CameraModel.FromOld(VehCategory.Helicopter, 71f, 90f, 0f, 0.9f, 0f, 0.6f, 3f);
+        Near(0f, m.FirstFovDelta, "old first-person fov -> Native");
+        Near(121f, m.ThirdFov, "old vertical 90 -> horizontal 121 (same look at 16:9)");
+        Near(0.8f, m.AimZoom, "no old aim fov -> heli default zoom");
+        Near(0.9f, m.ThirdDistance, "distance carried");
+        Near(3f, m.AimHeight, "aim height carried");
+        var m2 = CameraModel.FromOld(VehCategory.Armored, 0f, 80f, 40f, 1f, 0f, 1f, 0f);
+        Near(0.5f, m2.AimZoom, "old aim/third fov -> zoom share");
+        Near(0f, CameraModel.FromOld(VehCategory.Light, 0f, 0f, 0f, 1f, 0f, 1f, 0f).ThirdFov, "game fov stays game");
+        run++; if (CameraModel.OldClassOf(VehCategory.Emplacement) != CamClass.Ground || CameraModel.OldClassOf(VehCategory.Boat) != CamClass.Boat) { failed++; Console.WriteLine("FAIL Camera old class map"); }
         Near(0f, CameraModel.OldFov(false, 95f), "old fov off");
         Near(95f, CameraModel.OldFov(true, 95f), "old fov on");
         Near(0.5f, CameraModel.SmoothStep(0.5f), "smoothstep mid");

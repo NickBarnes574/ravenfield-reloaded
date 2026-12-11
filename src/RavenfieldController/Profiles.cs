@@ -24,7 +24,7 @@ namespace RavenfieldController
         static bool Included(ConfigEntryBase e)
         {
             string s = e.Definition.Section;
-            return s != "Settings" && s != "Debug" && e.Definition.Key != "PerControllerProfiles";
+            return s != "Settings" && s != "Debug" && s != "Camera" && e.Definition.Key != "PerControllerProfiles";   // camera settings are global (CAM-3, Nick 11 Dec)
         }
 
         static string FileFor(string name)

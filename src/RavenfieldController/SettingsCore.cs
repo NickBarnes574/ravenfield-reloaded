@@ -45,6 +45,8 @@ namespace RavenfieldController
         public object Default;
         public Func<object, string> FormatValue;  // optional custom display text
         public Action Run;                         // Kind.Action: opens another screen
+        public Func<bool> Visible;                 // optional: shown only while this is true (CAM-3 camera types)
+        public bool Rebuilds;                      // changing it changes which rows are shown
 
         // ---------- rules ----------
         public double StepSize => Step > 0 ? Step : Whole ? Math.Max(1, Math.Round(StepFor(Max - Min))) : StepFor(Max - Min);

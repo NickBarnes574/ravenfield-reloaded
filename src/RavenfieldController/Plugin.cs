@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.74.3";
+        public const string Version = "0.74.4";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -89,7 +89,7 @@ namespace RavenfieldController
         ConfigEntry<LandMode> landMode;
         ConfigEntry<float> landLag, landDist, landCamHeight;
         public bool SmoothChaseCamera => Extras.InAircraft() ? (AirMode == LandMode.Smooth || (AirMode == LandMode.Modern && !ModernFlight.Active)) : landMode.Value == LandMode.Smooth;
-        public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
+        public float ChaseLag => (Extras.InAircraft() ? chaseLag.Value : landLag.Value) * CameraSettings.LagScale;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
         internal static Vector2 LookDegrees;
@@ -177,6 +177,7 @@ namespace RavenfieldController
             CameraSettings.Bind(Config);
             CameraSettings.Migrate(Config, aircraftFovOn, aircraftFov, aircraftZoomFov, planeFovOn, planeFov, planeZoomFov, aircraftChase, landDist, landCamHeight);
             CameraSettings.MigrateAdaptive(Config);
+            CameraSettings.MigrateTypes(Config);
             Reticles.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
