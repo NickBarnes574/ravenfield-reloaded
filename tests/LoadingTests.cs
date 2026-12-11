@@ -30,7 +30,11 @@ static class LoadingTests
         f = InLevel(3f); f.MenuOpen = true;
         Eq(CurtainStep.Fade, LoadingModel.Next(f), "pause fades");
         Eq(CurtainStep.Fade, LoadingModel.Next(InLevel(15f)), "timeout fades");
-        Eq(CurtainStep.Drop, LoadingModel.Next(new CurtainFacts { MainMenu = true, SinceShown = 1f, SinceLeftLoading = 4f }), "back to menu drops");
+        Eq(CurtainStep.Drop, LoadingModel.Next(new CurtainFacts { MainMenu = true, SawLoading = true, SinceShown = 1f, SinceLeftLoading = 4f }), "back to menu drops");
+        Eq(CurtainStep.Keep, LoadingModel.Next(new CurtainFacts { MainMenu = true, SinceShown = 0.02f, SinceLeftLoading = -1f }), "TR-1: START frame in the menu keeps");
+        Eq(CurtainStep.Keep, LoadingModel.Next(new CurtainFacts { MainMenu = true, SinceShown = 2.5f, SinceLeftLoading = -1f }), "TR-1: menu before the loading scene keeps within grace");
+        Eq(CurtainStep.Drop, LoadingModel.Next(new CurtainFacts { MainMenu = true, SinceShown = 3.5f, SinceLeftLoading = -1f }), "TR-1: start that never loads drops after grace");
+        Eq(CurtainStep.Keep, LoadingModel.Next(new CurtainFacts { MainMenu = true, Restarting = true, SawLoading = true, SinceShown = 1f, SinceLeftLoading = -1f }), "TR-1: restart keeps in the menu");
         Eq(CurtainStep.Keep, LoadingModel.Next(new CurtainFacts { MainMenu = true, Restarting = true, SinceShown = 1f, SinceLeftLoading = -1f }), "restart passes through menu");
         Eq(CurtainStep.Drop, LoadingModel.Next(new CurtainFacts { MainMenu = true, Restarting = true, SinceShown = 12f, SinceLeftLoading = -1f }), "restart stuck in menu drops");
 

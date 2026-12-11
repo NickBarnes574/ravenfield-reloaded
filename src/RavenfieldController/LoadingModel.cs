@@ -11,6 +11,7 @@ namespace RavenfieldController
     {
         public bool LoadingScene;      // the game's loading scene (build index 2) is active
         public bool MainMenu;          // back in the main menu
+        public bool SawLoading;        // the game's loading scene has been seen since the curtain went up
         public bool Restarting;        // the curtain went up for a restart (the game passes through the menu first)
         public float SinceShown;       // seconds since the curtain went up
         public float SinceLeftLoading; // seconds since the level scene took over; < 0 while still loading
@@ -22,6 +23,10 @@ namespace RavenfieldController
     internal static class LoadingModel
     {
         public const float RestartGrace = 10f;   // menu pass-through on a restart
+        // TR-1 (v0.70.2): START raises the curtain in the menu, but SceneManager.LoadScene(2) only takes effect next
+        // frame, so the menu is still active for a frame or two. Dropping then showed the stock menu frozen while the
+        // loading scene loaded (host log: "curtain up / curtain dropped (menu) / curtain up").
+        public const float StartGrace = 3f;
         public const float StartTimeout = 15f;   // modes without a deploy screen: give up after this
         public const float AliveSettle = 0.75f;  // alive this long counts (the actor can look alive for a frame at start)
         public const float FadeSeconds = 0.3f;
@@ -31,7 +36,13 @@ namespace RavenfieldController
         public static CurtainStep Next(CurtainFacts f)
         {
             if (f.LoadingScene) return CurtainStep.Keep;
-            if (f.MainMenu) return f.Restarting && f.SinceShown < RestartGrace ? CurtainStep.Keep : CurtainStep.Drop;
+            if (f.MainMenu)
+            {
+                // Back in the menu after a level loaded (match ended or aborted): drop. Not loaded yet: the start or
+                // restart is still on its way through the menu scene, so keep it for a grace period.
+                if (f.SawLoading && !f.Restarting) return CurtainStep.Drop;
+                return f.SinceShown < (f.Restarting ? RestartGrace : StartGrace) ? CurtainStep.Keep : CurtainStep.Drop;
+            }
             if (f.SinceLeftLoading < 0f) return f.SinceShown < RestartGrace ? CurtainStep.Keep : CurtainStep.Fade;
             if (f.DeployShown || f.MenuOpen || f.AliveFor >= AliveSettle) return CurtainStep.Fade;
             return f.SinceLeftLoading >= StartTimeout ? CurtainStep.Fade : CurtainStep.Keep;
