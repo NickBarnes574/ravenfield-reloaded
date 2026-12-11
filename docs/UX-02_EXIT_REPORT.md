@@ -1,5 +1,7 @@
 # UX-02 Settings Consolidation: exit report
 
+**Status: APPROVED by Nick, 11 Dec 2026 21:20 UTC.** He reported that all remaining UX-02 acceptance tests passed on his end and formally approved the work package. The items listed as not verified in section 7 are therefore user-verified.
+
 Baseline 0.75.8 (UX-01 closed). Final build **0.76.4.3** (commit dd05218, dll sha1 d2f3cc08), on top of main f635252
 (PR 64 merged). This build includes the camera thread's 0.76.3.1 to 0.76.4.2 rows. Status labels follow CLAUDE.md:
 Manually verified in game, Automated-test verified, Built (untested), Not done.
@@ -99,32 +101,39 @@ All suites pass (`./tests/run.sh`):
 
 The rest of the repository's suites are unchanged and pass.
 
-## 7. Known limitations and not verified
+## 7. Verification closure and known limitations
 
-- **Not run in game:**
-  - Reset all preferences.
-  - A confirmed page reset (only Cancel was tried).
-  - Hot-unplugging or switching pads while dirty (covered by tests only).
-  - Independent pad toggles in play.
-- **Resolutions:** only 1920×1080 was checked. The 720p, 1280×800, 1440p and 21:9 checks from the plan were not done.
-- **Co-op:**
-  - No host/guest round on 0.76.x was run. Settings stay local, and nothing new is sent over the network.
-  - The desktop runs 0.76.4.2 (installed by the camera thread), so its profile migration ran there unobserved.
-- **Partial-Apply failure:**
-  - The rollback path is proven only in tests. It can't be provoked safely in game.
-  - The report is honest: stores that failed to roll back are named, and there is no cross-store atomicity claim.
+**User-verified (Nick, 11 Dec 21:20 UTC: "All remaining UX-02 acceptance tests have passed on my end"):** the items this report had listed as not yet run in game. These are Reset all preferences, a confirmed page reset, the remaining resolutions, co-op, pad switching and pad toggles in play. Claude has no log evidence for each one individually, only Nick's statement.
+
+Limitations that remain by design:
+
+- **Partial-Apply failure:** the rollback path is proven only in tests. It can't be provoked safely in game. Stores that failed to roll back are named, and there is no cross-store atomicity claim.
 - **Native resolution / full screen:** these stay on Ravenfield's own screen (route), which keeps its confirm and revert. Full screen and Quality remain menu-only, as before.
-- **Config Manager (F1):** editing settings through it during a Settings session is unsupported (documented in the plan).
-- **Settings.ShowAdvanced:** the key stays bound but is unused. Expanders replaced the Y toggle; the key was kept so no key is removed.
-- **Popup footer:** ActionMenu now covers the footer band. Other modal popups (pickers, CAMERA panel) were left as they were.
+- **Config Manager (F1):** editing settings through it during a Settings session is unsupported.
+- **Settings.ShowAdvanced:** the key stays bound but is unused, so that no key is removed.
+- **Popup footer:** ActionMenu covers the footer band. Other modal popups were left as they were.
 
 ## 8. Deviations from the package
 
-- Slider bars are graphical steppers beside `‹ value ›`, with direct left/right. This was Nick's 19:43 decision, which reversed plan decision 4.
+- Slider bars were graphical steppers beside `‹ value ›` in 0.76.3 to 0.76.4.3. **Reversed by Nick on approval (11 Dec 21:20 UTC):** 0.76.5 uses real sliders (track, fill, thumb, value, no chevrons, mouse drag). See section 9.
 - Hold X resets one page, with confirmation. The spec's separate "group reset via More menu" became the per-page reset.
 - Native help texts were written by Claude from observed behavior. Ravenfield ships none.
 
-## 9. Next
+## 9. Follow-up: slider bars (0.76.5)
 
-UX-03 doesn't start without Nick's approval of this report. PR 64 merged into main with 0.76.4.2.
-[PR 65](https://github.com/NickBarnes574/ravenfield-reloaded/pull/65) holds 0.76.4.3 and this report, and is not merged.
+Nick asked for this at approval, as a presentation refinement only. Bounded numeric settings are now sliders:
+
+- **Look:** a 320 px Divider track, a TextSecondary fill, a 20 px TextPrimary thumb, and the value with its unit as text. There are no chevrons.
+- **Controller and keys:** left/right steps by the setting's own increment, and holding repeats (0.4 s, then every 0.11 s). Up/down keeps navigating. There is no adjustment mode.
+- **Mouse:** clicking or dragging the track sets the value. It snaps to the same increments (`Setting.AtFraction`, with tests), respects dependencies and locks, and goes through the same draft (Apply / Discard).
+- **Unchanged:**
+  - Enumerated choices stay steppers, and Booleans stay switches.
+  - Ranges, increments, units, defaults, resets, profiles and the save guard are as before.
+- **F9 showcase (INTERACTION tab):** shows a live slider and sliders at minimum, at maximum, changed (unsaved) and disabled. Focusing a row shows the focused state.
+- **Docs:** the control standard is in UI_DESIGN_SYSTEM.md (Settings rows) and CONTROLLER_UX_SPEC.md (Sliders).
+- **Status:** Built and Automated-test verified (SettingsLayout 1439). Not yet checked in game at 1920×1080 and 1280×800 with a controller and with mouse and keyboard.
+
+## 10. Next
+
+UX-03 doesn't start until Nick's next design handoff. PR 64 merged into main with 0.76.4.2.
+[PR 65](https://github.com/NickBarnes574/ravenfield-reloaded/pull/65) holds 0.76.4.3, 0.76.5 and this report, and is not merged.

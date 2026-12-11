@@ -41,6 +41,7 @@ namespace RavenfieldController
         // UX-02 graphical rows (SettingsPanel.Graphic): where a number sits in its range (0..1, <0 = no bar), an action
         // button row (drawn as a button, A runs it), and a second line under the label (state, scope).
         public Func<float> Fraction;
+        public Action<float> SetFraction;   // UX-02 slider: mouse click / drag on the track (null = no slider)
         public bool IsAction;
         public Func<string> Sub;
         public RowKind Kind

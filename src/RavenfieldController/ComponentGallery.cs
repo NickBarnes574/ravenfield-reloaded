@@ -88,7 +88,7 @@ namespace RavenfieldController
 
         // ---------- UX-01 interaction contract: the production SettingsPanel rows, live ----------
         SettingsPanel demo;
-        bool dToggle = true; int dShort = 1, dNumber = 50, dLong = 2;
+        bool dToggle = true; int dShort = 1, dNumber = 50, dLong = 2, dMin = 0, dMax = 150, dChanged = 70;
         static readonly string[] ShortNames = { "Short", "Normal", "Long" };
         static readonly string[] LongNames = { "White", "Green", "Yellow", "Orange", "Red", "Cyan", "Magenta", "Blue" };
 
@@ -97,22 +97,26 @@ namespace RavenfieldController
             var h = Kit.Txt(Kit.Child("Heading rows", content), "SETTING ROWS (live, real SettingsPanel as in Settings: graphical rows, direct input): A toggles, left/right step, A opens long choices, routes and actions", Tokens.TypeScale.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
             h.gameObject.AddComponent<LayoutElement>().preferredHeight = 28;
             var box = Kit.Child("Rows box", content);
-            box.AddComponent<LayoutElement>().preferredHeight = 12 * (Tokens.Metrics.SettingsRowHeight + 6) + 2 * 52;
+            box.AddComponent<LayoutElement>().preferredHeight = 16 * (Tokens.Metrics.SettingsRowHeight + 6) + 3 * 52;
             demo = new SettingsPanel(box.transform, true) { Direct = true };
             Kit.Fill(demo.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             demo.Set(new List<SettingDef>
             {
                 new SettingDef { Label = "CONTROL TYPES (UX-02 variants)", Header = true },
                 new SettingDef { Label = L("Toggle switch"), IsToggle = true, IsOn = () => dToggle, Value = () => dToggle ? "On" : "Off", Change = d => dToggle = !dToggle },
-                new SettingDef { Label = L("Slider (graphical stepper)"), IsNumber = true, Value = () => dNumber + "%", Fraction = () => dNumber / 200f, Change = d => dNumber = Mathf.Clamp(dNumber + d * 5, 0, 200) },
+                new SettingDef { Label = L("Slider (left/right, hold repeats, mouse drags)"), IsNumber = true, Value = () => dNumber + "%", Fraction = () => dNumber / 200f, Change = d => dNumber = Mathf.Clamp(dNumber + d * 5, 0, 200), SetFraction = f => dNumber = Mathf.RoundToInt(f * 200f / 5f) * 5 },
                 new SettingDef { Label = L("Discrete stepper"), Choices = () => ShortNames, ChoiceIndex = () => dShort, Value = () => ShortNames[dShort], Change = d => dShort = (dShort + d + 3) % 3 },
                 new SettingDef { Label = L("Long choice (A opens the list)"), Choices = () => LongNames, ChoiceIndex = () => dLong, Value = () => LongNames[dLong], Change = d => dLong = (dLong + d + LongNames.Length) % LongNames.Length },
                 new SettingDef { Label = L("Submenu / editor route"), RouteLabel = "Open", Value = () => "Helicopter", Activate = () => Toast.Show("ROUTE OPENED") },
                 new SettingDef { Label = L("Advanced group expander"), RouteLabel = "Show", Value = () => "Show 3", Activate = () => Toast.Show("EXPANDER") },
                 new SettingDef { Label = L("Action button"), IsAction = true, RouteLabel = "Clear", Value = () => "Clear", Activate = () => Toast.Show("ACTION RUN") },
-                new SettingDef { Label = "STATES", Header = true },
-                new SettingDef { Label = L("Unsaved change"), IsNumber = true, Value = () => "130°/s", Fraction = () => 0.55f, IsChanged = () => true, Change = d => { } },
-                new SettingDef { Label = L("Dependency (locked, value kept)"), IsNumber = true, Value = () => "50%", Fraction = () => 0.5f, Change = d => { }, Locked = () => "Turn on Aim assist to change its strength" },
+                new SettingDef { Label = "SLIDER STATES (focus any row for the focused state)", Header = true },
+                new SettingDef { Label = L("Slider at minimum"), IsNumber = true, Value = () => dMin + "%", Fraction = () => (dMin - 0) / 100f, Change = d => dMin = Mathf.Clamp(dMin + d * 5, 0, 100), SetFraction = f => dMin = Mathf.RoundToInt(f * 20f) * 5 },
+                new SettingDef { Label = L("Slider at maximum"), IsNumber = true, Value = () => dMax + "%", Fraction = () => (dMax - 50) / 100f, Change = d => dMax = Mathf.Clamp(dMax + d * 5, 50, 150), SetFraction = f => dMax = 50 + Mathf.RoundToInt(f * 20f) * 5 },
+                new SettingDef { Label = L("Slider, changed (unsaved)"), IsNumber = true, Value = () => dChanged + "%", Fraction = () => dChanged / 100f, IsChanged = () => dChanged != 50, IsOverridden = () => dChanged != 50, Change = d => dChanged = Mathf.Clamp(dChanged + d * 5, 0, 100), SetFraction = f => dChanged = Mathf.RoundToInt(f * 20f) * 5, Reset = () => dChanged = 50 },
+                new SettingDef { Label = L("Slider, disabled (dependency, value kept)"), IsNumber = true, Value = () => "50%", Fraction = () => 0.5f, Change = d => { }, SetFraction = f => { }, Locked = () => "Turn on Aim assist to change its strength" },
+                new SettingDef { Label = "OTHER STATES", Header = true },
+                new SettingDef { Label = L("Stepper, unsaved change"), Choices = () => ShortNames, ChoiceIndex = () => 2, Value = () => ShortNames[2], IsChanged = () => true, Change = d => { } },
                 new SettingDef { Label = L("Locked toggle"), IsToggle = true, IsOn = () => false, Value = () => "Off", Change = d => { }, Locked = () => "Only in the main menu" },
                 new SettingDef { Label = L("Info with a second line"), Value = () => "Xbox Series X", Sub = () => "Controller settings saved for this model" },
             });

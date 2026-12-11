@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 using TS = RavenfieldController.Tokens.TypeScale;
@@ -19,7 +20,7 @@ namespace RavenfieldController
         // Match turn this on; the other panels keep edit mode until the pilot is verified.
         public bool Direct;
         // UX-02 (0.76.3, Nick 11 Dec): graphical rows on the same row and the same input contract: a switch for
-        // toggles (A flips), a bar beside the number (left/right step, no editing mode), a value between arrows for
+        // toggles (A flips), a slider for bounded numbers (track, fill, thumb, value; left/right step, hold repeats, mouse drags; no editing mode), a value between arrows for
         // choices, "value >" for routes, a button for actions, and a second line for state. Set in the constructor
         // (rows are created there). Settings and the F9 gallery use it.
         public readonly bool Graphic;
@@ -153,11 +154,25 @@ namespace RavenfieldController
             vr.Input = i => Handle(DefOf(go), i);
             vr.Step = dir => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(dir); Done(); } };
             go.AddComponent<KitRightClick>().action = () => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(-1); Done(); } };
+            if (Graphic)
+            {
+                // UX-02 slider (0.76.5): click or drag on the track sets the value (mouse); the pad and keys keep left/right.
+                var ks = go.transform.Find("Slider").GetComponent<KitSlider>();
+                ks.OnFraction = f =>
+                {
+                    var d = DefOf(go);
+                    if (d == null || d.SetFraction == null || (d.Locked != null && d.Locked() != null)) return;
+                    if (MenuNav.CurrentFocus != go) MenuNav.RequestFocus(go);
+                    d.SetFraction(f); Done();
+                };
+            }
             return go;
         }
 
         // Sizes in canvas units at the 1080p reference (spec 7.1 row anatomy); colors are tokens only.
-        const float SwitchW = 52, SwitchH = 28, Knob = 22, BarW = 200, BarH = 6, ValueW = 150, Edge = 22, Gap = 18;
+        const float SwitchW = 52, SwitchH = 28, Knob = 22, Edge = 22, Gap = 18;
+        // Slider (Nick 11 Dec, UX-02 follow-up): track, fill, thumb and the value; no chevrons. Same 1080p reference units.
+        const float TrackW = 320, TrackH = 6, Thumb = 20, SliderValueW = 110, HitH = 40;
 
         static void AddGraphics(GameObject go)
         {
@@ -168,15 +183,22 @@ namespace RavenfieldController
             Kit.Img(sw, Theme.Divider, true);
             var knob = Kit.Child("Knob", sw.transform);
             Kit.Img(knob, Theme.TextSecondary, true);
-            var bar = Kit.Child("Bar", go.transform);
-            Kit.Fill(bar, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-Edge - ValueW - Gap - BarW, -BarH / 2), new Vector2(-Edge - ValueW - Gap, BarH / 2));
-            Kit.Img(bar, Theme.Divider, true);
-            var fill = Kit.Child("Fill", bar.transform);
-            Kit.Img(fill, Theme.TextSecondary, true);
+            var sl = Kit.Child("Slider", go.transform);
+            Kit.Fill(sl, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-Edge - SliderValueW - Gap - TrackW, -HitH / 2), new Vector2(-Edge - SliderValueW - Gap, HitH / 2));
+            Kit.Img(sl, Theme.Clear, false).raycastTarget = true;   // the mouse target: taller than the track so it's easy to hit
+            var track = Kit.Child("Track", sl.transform);
+            Kit.Fill(track, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -TrackH / 2), new Vector2(0, TrackH / 2));
+            Kit.Img(track, Theme.Divider, true);
+            var sfill = Kit.Child("Fill", track.transform);
+            Kit.Img(sfill, Theme.TextSecondary, true);
+            var thumb = Kit.Child("Thumb", sl.transform);
+            Kit.Img(thumb, Theme.TextPrimary, true);
+            var ks = sl.AddComponent<KitSlider>(); ks.Track = (RectTransform)track.transform;
+            sl.SetActive(false);
             var chip = Kit.Child("Chip", go.transform);
             chip.transform.SetSiblingIndex(go.transform.Find("Value").GetSiblingIndex());   // behind the value text
             Kit.Img(chip, Theme.Divider, true);
-            sw.SetActive(false); bar.SetActive(false); chip.SetActive(false);
+            sw.SetActive(false); chip.SetActive(false);
         }
 
 
@@ -211,7 +233,7 @@ namespace RavenfieldController
         static void HideGraphics(GameObject go, Text label, Text value)
         {
             go.transform.Find("Switch").gameObject.SetActive(false);
-            go.transform.Find("Bar").gameObject.SetActive(false);
+            go.transform.Find("Slider").gameObject.SetActive(false);
             go.transform.Find("Chip").gameObject.SetActive(false);
             go.transform.Find("Sub").GetComponent<Text>().text = "";
             label.rectTransform.offsetMin = new Vector2(Edge, 0); label.rectTransform.offsetMax = new Vector2(-380, 0);
@@ -261,17 +283,45 @@ namespace RavenfieldController
             float frac = d.Fraction != null ? d.Fraction() : -1f;
             if ((kind == RowKind.Number || (kind == RowKind.Locked && d.IsNumber)) && frac >= 0f)
             {
-                var bar = go.transform.Find("Bar");
-                bar.gameObject.SetActive(true);
-                bar.GetComponent<Image>().color = Theme.Alpha(Theme.Divider, dim);
-                var fill = bar.Find("Fill");
-                Kit.Fill(fill.gameObject, Vector2.zero, new Vector2(Mathf.Clamp01(frac), 1), Vector2.zero, Vector2.zero);
+                // Slider: neutral track, TextSecondary fill up to the value, TextPrimary thumb; disabled = all dimmed.
+                // The value stays as text beside it (spec 6.2: not color or position alone).
+                frac = Mathf.Clamp01(frac);
+                var sl = go.transform.Find("Slider");
+                sl.gameObject.SetActive(true);
+                var track = sl.Find("Track");
+                track.GetComponent<Image>().color = Theme.Alpha(Theme.Divider, dim);
+                var fill = track.Find("Fill");
+                Kit.Fill(fill.gameObject, Vector2.zero, new Vector2(frac, 1), Vector2.zero, Vector2.zero);
                 fill.GetComponent<Image>().color = Theme.Alpha(Theme.TextSecondary, dim);
-                value.text = locked != null ? v : "‹  " + v + "  ›";   // the arrows still say left/right steps it
-                value.rectTransform.offsetMin = new Vector2(-Edge - ValueW, 0);
+                fill.gameObject.SetActive(frac > 0f);
+                var thumb = sl.Find("Thumb");
+                Kit.Fill(thumb.gameObject, new Vector2(frac, 0.5f), new Vector2(frac, 0.5f), new Vector2(-Thumb / 2, -Thumb / 2), new Vector2(Thumb / 2, Thumb / 2));
+                thumb.GetComponent<Image>().color = Theme.Alpha(Theme.TextPrimary, dim);
+                value.text = v;   // locked: the dimmed slider + the "Locked: why" line below the label say it
+                value.rectTransform.offsetMin = new Vector2(-Edge - SliderValueW, 0);
             }
         }
 
+    }
+
+    // UX-02 slider (0.76.5): mouse press and drag on a slider's hit area report where along the track it is (0..1).
+    internal class KitSlider : MonoBehaviour, IPointerDownHandler, IDragHandler
+    {
+        public RectTransform Track;
+        public Action<float> OnFraction;
+
+        void At(PointerEventData e)
+        {
+            if (Track == null || OnFraction == null || e.button != PointerEventData.InputButton.Left) return;
+            Vector2 lp;
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(Track, e.position, e.pressEventCamera, out lp)) return;
+            var r = Track.rect;
+            if (r.width <= 0f) return;
+            OnFraction(Mathf.Clamp01((lp.x - r.xMin) / r.width));
+        }
+
+        public void OnPointerDown(PointerEventData e) => At(e);
+        public void OnDrag(PointerEventData e) => At(e);
     }
 
     // Marks a row that MenuNav edits in place: A starts editing, left/right call Step, A / B / up / down stop.

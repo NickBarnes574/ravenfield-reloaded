@@ -142,6 +142,18 @@ static class SettingsLayoutTests
         foreach (HudElement e in Enum.GetValues(typeof(HudElement))) eq(HudLayout.Shows(HudPreset.Standard, e), HudLayout.Shows(HudPreset.Detailed, e), "Detailed == Standard for " + e);
         eq(HudPreset.Standard, HudLayout.Detect(HudPreset.Standard, showAll, hundred, hundred), "full HUD detects Standard");
 
+        // Slider (0.76.5): a point on the track maps to a legal, stepped value; the ends are exactly Min and Max.
+        var sl = new Setting { Id = "T.S", Kind = SettingKind.Number, Min = 0, Max = 100, HasRange = true, Whole = true, Step = 5, Default = 50 };
+        eq(0, sl.AtFraction(0), "slider left end = min");
+        eq(100, sl.AtFraction(1), "slider right end = max");
+        eq(50, sl.AtFraction(0.51), "slider snaps to the step");
+        eq(55, sl.AtFraction(0.53), "slider snaps up");
+        eq(0, sl.AtFraction(-2), "slider clamps below");
+        var sf = new Setting { Id = "T.F", Kind = SettingKind.Number, Min = 0.2, Max = 3, HasRange = true, Default = 1f };
+        eq(3f, sf.AtFraction(1), "float slider right end = max");
+        eq(0.2f, sf.AtFraction(0), "float slider left end = min");
+        eq(true, sf.AtFraction(0.5) is float, "float slider keeps the type");
+
         // Page names.
         eq("CAMERA", SettingsLayout.Parent(SettingsLayout.CameraTypes), "parent");
         eq("VEHICLE TYPE TUNING", SettingsLayout.Title(SettingsLayout.CameraTypes), "title");

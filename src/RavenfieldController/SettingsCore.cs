@@ -115,6 +115,17 @@ namespace RavenfieldController
             return cur;
         }
 
+        // UX-02 slider (0.76.5): the legal value at a point along the track (0 = Min, 1 = Max), snapped to the same
+        // steps left/right use, so a drag never lands between values the stepper can reach.
+        public object AtFraction(double f)
+        {
+            if (Kind != SettingKind.Number || !HasRange) return Value;
+            f = Math.Max(0, Math.Min(1, f));
+            double s = StepSize, d = Min + f * (Max - Min);
+            if (f >= 1) d = Max; else if (f <= 0) d = Min; else d = Math.Round(d / s) * s;
+            return Validate(d);
+        }
+
         public bool Equal(object a, object b)
         {
             if (Kind == SettingKind.Number && a != null && b != null)
