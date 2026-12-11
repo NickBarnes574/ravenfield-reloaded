@@ -1,6 +1,6 @@
 # UX-01 Interaction Standards: exit report
 
-Date: 11 Dec 2026. Final UX-01 build: **Reloaded 0.75.6** (`085b621`) with RavenM `3d023d5` (unchanged). Branch `claude/project-thread-d9iy4p`. dist `adb9527`.
+Date: 11 Dec 2026. Final UX-01 build: **Reloaded 0.75.7** (`9732a00`) with RavenM `3d023d5` (unchanged). Branch `claude/project-thread-d9iy4p`. dist `da8a23d`.
 Status: **awaiting Nick's review. Nothing about UX-02 has started.**
 
 Status labels used in this report: **Implemented** (code written) · **Built** (compiles) · **Automated-test verified** (pure tests) · **Manually verified in game** (Nick played it, or his journey log shows it) · **Untested**.
@@ -28,7 +28,7 @@ Nick deferred accept/discard for Settings to UX-02.
 - B stepping back one level;
 - no errors from Reloaded in the game log.
 
-Nick also gave two pieces of feedback that changed the design. Builds 0.75.4, 0.75.5 and 0.75.6 are **untested in game**. Nick skipped the "before" runs, so the before counts come from the 0.74.8 code, not from a recording.
+Nick also gave two pieces of feedback that changed the design. Builds 0.75.5 to 0.75.7 are **untested in game**. 0.75.6 was played and showed a Match card bug (below), fixed in 0.75.7. Nick skipped the "before" runs, so the before counts come from the 0.74.8 code, not from a recording.
 
 ## 2. Baseline (acceptance item 1)
 
@@ -38,7 +38,7 @@ Nick also gave two pieces of feedback that changed the design. Builds 0.75.4, 0.
 | Integration | `f2c11d6` merged into the UX branch (no force push, nothing discarded). `main` is still 0.68.9, and nothing was merged into it. |
 | Game | EA41 (Assembly-CSharp from `game-refs/EA41`). |
 | Version lane | 0.75.x (co-op 0.71, transitions 0.72, perf 0.73, cameras 0.74). |
-| Installed | Laptop: 0.75.6, dll sha1 `4b3fa993`, checked after copying. Desktop: not installed from this thread (its folder isn't connected here). The updater script installs it from dist. |
+| Installed | Laptop: 0.75.7, dll sha1 `37938782`, checked after copying. Desktop: not installed from this thread (its folder isn't connected here). The updater script installs it from dist. |
 | Config | No keys renamed, removed or re-defaulted. One developer key added: `Debug.UxJourneyLog` (default off; Claude switched it on in Nick's laptop config for testing). Profiles are untouched. |
 
 ## 3. What was built, release by release
@@ -51,7 +51,8 @@ Nick also gave two pieces of feedback that changed the design. Builds 0.75.4, 0.
 | 0.75.3 | `d2bc58f` | `Kit.CurrentMark` (off-white) for the current tab and category. The remaining edit mode uses a doubled Accent ring instead of green. Pause: no MenuNav hint bar while the pause footer shows. `SettingsPanel.Set` falls back to the same index. F9 gallery INTERACTION tab with live rows. | Built. Nick saw it ("the white text highlighting is very subtle"). Pause single bar and gallery: not explicitly confirmed, so untested. |
 | 0.75.4 | `701f588` | **Nick's change:** Match sections are cards. The screen opens on BATTLEFIELD, the D-pad moves between cards, A enters, B returns to the card, LT/RT still jump, and the section you're in gets an off-white outline. **Nick's change:** `KitScreen.Primary()`, so the Menu button runs `OnPrimary`, otherwise the screen's single primary button, and the footer shows it. The AAR runs its first action. | Built, untested. |
 | 0.75.5 | `39ea5b2` | **Nick's change:** the stick no longer crosses from Settings categories to rows (A only). Also a Keep/Undo guard. | Built, untested. Guard removed in 0.75.6. |
-| 0.75.6 | `085b621` | Keep/Undo guard removed (Nick deferred it to UX-02). A-only entry stays. | Built, automated tests pass, untested in game. **Current build.** |
+| 0.75.6 | `085b621` | Keep/Undo guard removed (Nick deferred it to UX-02). A-only entry stays. | **Failed in game (Nick, 18:49 UTC):** the Match cards could never take the highlight. The screen opened on the first setting, B did nothing, only LT/RT changed section. Cause: MenuNav only selects an item that is on top at its centre, and each card sits behind its column's content. |
+| 0.75.7 | `9732a00` | Fix: cards are checked at their 8 px padding edge (`NavRegionLink.BehindContent`), so the screen opens on the BATTLEFIELD card, the D-pad moves between cards, A enters, B returns to the card. | Built, automated tests pass, untested in game. **Current build.** |
 
 Files touched: `InteractionModel.cs` (new), `NavRegion.cs` (new), `UxJourney.cs` (new), `MenuNav.cs`, `SettingsPanel.cs`, `SettingsScreen.cs`, `MatchScreen.cs`, `MatchQueue.cs`, `Gamepad.cs`, `UiInput.cs`, `Kit.cs`, `Skin.cs`, `Deploy.cs`, `Screens.cs`, `Aar.cs`, `ComponentGallery.cs`, `Plugin.cs`, `tests/InteractionTests.cs` (new), `tests/Main.cs`, `tests/run.sh`, `docs/CONTROLLER_UX_SPEC.md` (section 2a, buttons, screen rows), `docs/UI_DESIGN_SYSTEM.md` (Accent role, tabs, edit-mode wording).
 
@@ -94,7 +95,7 @@ Limits of the log: left-stick movement isn't logged as an input (only D-pad, but
 
 ## 6. Automated tests
 
-`./tests/run.sh` passes all suites on 0.75.6. The new `InteractionTests` has 59 checks covering:
+`./tests/run.sh` passes all suites on 0.75.7. The new `InteractionTests` has 59 checks covering:
 - classification of each row kind, including the long-choice limit and locked rows;
 - toggle explicit Off/On with no flip-back;
 - A doing nothing on numbers and short choices;
@@ -119,18 +120,18 @@ Existing suites (Settings, Prompt, Queue and all others) are unchanged and passi
 
 ## 8. Known limitations and open issues
 
-1. **0.75.4 to 0.75.6 are untested in game**: Match cards, Menu button everywhere, and A-only Settings entry.
+1. **0.75.7 is untested in game**: Match cards (broken on 0.75.6, fixed here), Menu button everywhere, and A-only Settings entry.
 2. The before counts weren't recorded, and the stick isn't logged as an input.
 3. Not tested: 720p, 1280x800, 21:9, PlayStation glyphs, and keyboard Q/E.
 4. Co-op: not re-tested. Host MATCH SETTINGS uses the same Match screen, so the cards apply there too. The desktop hasn't had 0.75.x installed from this thread.
 5. Match "Reset all settings" (View menu) still runs without asking. That's unchanged, and noted for UX-03.
 6. The generic Menu fallback clicks a screen's single orange button. A screen with two visible primary buttons and no `OnPrimary` does nothing (by design, to avoid guessing).
 7. The game log has two errors that are not from Reloaded: the RavenM startup packet warning (known), and a Unity "Scene 'Mountains night' couldn't be loaded" during the 0.75.3 session. The second is probably the map's night variant; it isn't investigated, and not linked to UX-01 code.
-8. PR #64 (docs, base `main`) now carries the whole 0.68.10 to 0.75.6 history because the branch contains the dist baseline. It should be retargeted or replaced before any merge, and it is not to be merged without Nick.
+8. PR #64 (docs, base `main`) now carries the whole 0.68.10 to 0.75.6 history (now through 0.75.7) because the branch contains the dist baseline. It should be retargeted or replaced before any merge, and it is not to be merged without Nick.
 
 ## 9. Next steps (need Nick)
 
-- Play 0.75.6. The journey log is still on, so I can count from it:
+- Play 0.75.7. The journey log is still on, so I can count from it:
   - Match cards: enter, B out, LT/RT;
   - Settings: A-only entry;
   - Menu on Play, Match, AAR, Mods and pickers;
