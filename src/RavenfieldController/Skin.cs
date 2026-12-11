@@ -64,6 +64,25 @@ namespace RavenfieldController
             round.name = "rf_round";
             return round;
         }
+        // A stadium (pill) shape at any size: a disc whose 9-slice border is its radius, so stretching it only
+        // lengthens the straight middle. Switch tracks, slider tracks and fills (UI Kit 2.0).
+        static Sprite pill;
+        public static Sprite Pill()
+        {
+            if (pill != null) return pill;
+            const int n = 64; const float r = n / 2f;
+            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < n; y++)
+                for (int x = 0; x < n; x++)
+                {
+                    float d = Mathf.Sqrt((x + 0.5f - r) * (x + 0.5f - r) + (y + 0.5f - r) * (y + 0.5f - r));
+                    t.SetPixel(x, y, Theme.White(Mathf.Clamp01(r - d + 0.5f)));
+                }
+            t.Apply();
+            pill = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r - 1, r - 1, r - 1, r - 1));
+            pill.name = "rf_pill";
+            return pill;
+        }
         public static Sprite Knob()
         {
             if (knob != null) return knob;

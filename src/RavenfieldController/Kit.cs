@@ -438,21 +438,52 @@ namespace RavenfieldController
             return Theme.Block(b.colors, g != null && Theme.IsBright(g.color));
         }
 
-        public enum Style { Primary, Secondary, Danger, Ghost }
+        // UI Kit 2.0 button styles: Primary (Accent), Secondary (neutral fill), Outline (page fill + Track outline),
+        // Danger (neutral fill, Danger label), Ghost (no fill). Disabled is a state of any of them (SetEnabled).
+        public enum Style { Primary, Secondary, Danger, Ghost, Outline }
 
-        // A footer/action button. Returns the Button; its label is the child Text.
-        public static Button Button(Transform parent, string label, Style style, Action click, float minWidth = 220f)
+        static Color FillOf(Style style) => style == Style.Primary ? Theme.Accent : style == Style.Ghost ? Theme.Clear : style == Style.Outline ? Theme.Background : Theme.InteractiveSelected;   // spec 6.1: secondary/danger on InteractiveSelected
+        static Color LabelOf(Style style) => style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary;
+
+        // A footer/action button. Returns the Button; its label is the child Text. Height: at least
+        // minimumControlHeight (48, Kit 2.0); footer action rows stretch it to their own height. icon: an IconId.
+        public static Button Button(Transform parent, string label, Style style, Action click, float minWidth = 220f, string icon = null)
         {
             var go = Child("RF " + label, parent);
-            var le = go.AddComponent<LayoutElement>(); le.minHeight = 60;
-            Color bg = style == Style.Primary ? Theme.Accent : style == Style.Ghost ? Theme.Clear : Theme.InteractiveSelected;   // spec 6.1: secondary/danger on InteractiveSelected
-            var img = Img(go, bg, true); img.raycastTarget = true;
+            var le = go.AddComponent<LayoutElement>(); le.minHeight = Tokens.Metrics.MinimumControlHeight;
+            var img = Img(go, FillOf(style), true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
             if (style == Style.Primary) go.AddComponent<KitPrimary>();   // UX-01: the Menu button can find it
-            var t = Label(go.transform, label, Tokens.TypeScale.Body, FontStyle.Bold, style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
-            le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56);
+            if (style == Style.Outline) OutlineRing(go);
+            float lead = 0f;
+            if (icon != null && Icons.Place(go.transform, icon, new Vector2(0, 0.5f), new Vector2(Tokens.Space.L, 0), Tokens.Metrics.IconSize * 0.75f, LabelOf(style)) != null)
+            {
+                lead = Tokens.Metrics.IconSize * 0.75f + Tokens.Space.S;
+                ((RectTransform)go.transform.Find("RF Icon " + icon)).pivot = new Vector2(0, 0.5f);
+            }
+            var t = Label(go.transform, label, Tokens.TypeScale.Body, FontStyle.Bold, LabelOf(style), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.XL + lead, 0), new Vector2(-Tokens.Space.XL, 0));
+            le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56 + lead);
             return b;
+        }
+
+        // The Outline style's ring: Track color, hugging the button's own corners from inside.
+        static void OutlineRing(GameObject go)
+        {
+            var o = Child("RF Outline", go.transform);
+            Fill(o, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            o.AddComponent<LayoutElement>().ignoreLayout = true;
+            var oi = o.AddComponent<Image>(); oi.sprite = RingSprite(1.5f, RadiusOf(Radius.Control)); oi.type = Image.Type.Sliced; oi.color = Theme.Track; oi.raycastTarget = false;
+        }
+
+        // Disabled state (any style): not focusable, InteractiveDisabled fill via the tint, TextDisabled label.
+        public static void SetEnabled(Button b, bool on, Style style)
+        {
+            if (b == null) return;
+            b.interactable = on;
+            var t = b.transform.Find("Text") != null ? b.transform.Find("Text").GetComponent<Text>() : null;
+            if (t != null) t.color = on ? LabelOf(style) : Theme.TextDisabled;
+            foreach (Transform c in b.transform) if (c.name.StartsWith("RF Icon ")) { var ic = c.GetComponent<Image>(); if (ic != null) ic.color = on ? LabelOf(style) : Theme.TextDisabled; }
         }
 
         // Switches a footer button between Primary and Secondary (e.g. START MATCH once a queue exists).
@@ -460,10 +491,10 @@ namespace RavenfieldController
         {
             if (b == null) return;
             var img = b.targetGraphic as Image;
-            if (img != null) img.color = style == Style.Primary ? Theme.Accent : style == Style.Ghost ? Theme.Clear : Theme.InteractiveSelected;
+            if (img != null) img.color = FillOf(style);
             b.colors = Colors(b);
             var t = b.GetComponentInChildren<Text>();
-            if (t != null) t.color = style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary;
+            if (t != null) t.color = LabelOf(style);
         }
 
         // A selectable card/row background (button with no built-in label).
@@ -480,7 +511,8 @@ namespace RavenfieldController
         {
             var go = Child("RF Tab " + label, row);
             var le = go.AddComponent<LayoutElement>();
-            var img = Img(go, selected ? Theme.InteractiveSelected : Theme.Clear, true); img.raycastTarget = true;
+            // UI Kit 2.0: the current tab has no fill; the off-white underline and the bright label mark it (current != focus).
+            var img = Img(go, Theme.Clear, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
             var t = Label(go.transform, label, TS.ItemTitle, FontStyle.Bold, selected ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));

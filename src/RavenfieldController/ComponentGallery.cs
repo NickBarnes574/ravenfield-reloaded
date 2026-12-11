@@ -1,23 +1,28 @@
-// Developer-only UI component gallery (design system section 10). Renders the real Kit components and
-// prompts in every state, so a token or component change can be checked without playing through menus.
-// Off by default: config Debug.ComponentGallery = true, then F9 in any menu opens it.
-// Static state previews (hover, pressed, focused...) use the exact colors the live components use; the
-// "Live" rows are real buttons to try with the pad or mouse.
+// Developer-only UI component gallery (design system section 10; UI Kit 2.0 production gallery, UX-03a).
+// Every example here is a real production component (Kit, KitControls, SettingsPanel, ActionMenu, RenameBox,
+// PromptView, Selection.Mark, Icons); focus examples are ringed by MenuNav's own ring code (FocusPreview), so
+// nothing is a separately drawn approximation. Pages follow the approved HTML gallery: Foundations, Controls,
+// States, Browser, List & detail, Dialogs, Glyphs. Browser and List & detail use the installed maps and
+// mutators read-only; their toggles and selections are local to the gallery and never saved.
+// Off by default: config Debug.ComponentGallery = true, then F9 in any menu opens it. F10 saves every page.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEngine;
 using UnityEngine.UI;
+
+using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
     internal class ComponentGallery : KitScreen
     {
         public static readonly ComponentGallery Instance = new ComponentGallery();
-        static readonly string[] TabNames = { "FOUNDATIONS", "CONTROLS", "INTERACTION", "GAME", "GLYPHS", "DIALOGS" };
+        static readonly string[] TabNames = { "FOUNDATIONS", "CONTROLS", "STATES", "BROWSER", "LIST & DETAIL", "DIALOGS", "GLYPHS" };
         static readonly string[] DeviceNames = { "Auto", "Xbox", "PlayStation", "Keyboard" };
         int tab, deviceMode;
-        bool longText;
+        bool longText, compact;
         RectTransform content;
         ScrollRect scroll;
 
@@ -27,7 +32,6 @@ namespace RavenfieldController
             Kit.Fill(scroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.VLayout(content, Tokens.Space.L, 4);
         }
-
 
         public override void OnShown()
         {
@@ -43,6 +47,8 @@ namespace RavenfieldController
         {
             if (pad.Pressed(Btn.X)) { CycleDevice(); return false; }
             if (pad.Pressed(Btn.Y)) { longText = !longText; Rebuild(); }
+            if (pad.Pressed(Btn.Back)) { compact = !compact; Rebuild(); }
+            if (filters != null && (pad.LTPressed || pad.RTPressed)) { filters.Cycle(pad.LTPressed ? -1 : 1); return false; }
             return false;
         }
 
@@ -56,111 +62,71 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             if (demo != null && demo.DefOf(focus) != null) demo.AddPrompts(p, demo.DefOf(focus));
+            else if (focus != null && focus.GetComponent<KitSearch>() != null) p.Add(new KeyValuePair<string, string>("A", "Search"));
+            else if (focus != null && focus.GetComponent<KitListItem>() != null && tab == 4) p.Add(new KeyValuePair<string, string>("A", "Toggle"));
+            else if (focus != null && focus.GetComponent<KitCardTile>() != null) p.Add(new KeyValuePair<string, string>("A", "Select"));
+            if (filters != null) p.Add(new KeyValuePair<string, string>("LT", "Filter"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Section"));
             p.Add(new KeyValuePair<string, string>("X", "Prompts: " + DeviceNames[deviceMode]));
             p.Add(new KeyValuePair<string, string>("Y", longText ? "Short text" : "Long text"));
+            p.Add(new KeyValuePair<string, string>("View", compact ? "Wide layout" : "Compact layout"));
             p.Add(new KeyValuePair<string, string>("B", "Close"));
         }
 
         void Rebuild()
         {
             TitleText.text = "COMPONENT GALLERY";
-            SubText.text = "Developer only  ·  tokens " + Tokens.Revision + "  ·  prompts: " + DeviceNames[deviceMode];
+            SubText.text = "UI Kit 2.0  ·  tokens " + Tokens.Revision + "  ·  prompts: " + DeviceNames[deviceMode] + (compact ? "  ·  compact" : "") + (longText ? "  ·  long text" : "");
             Kit.Clear(TabRow);
             Kit.Glyph(TabRow, "LB");
             for (int i = 0; i < TabNames.Length; i++) { int idx = i; Kit.Tab(TabRow, TabNames[i], i == tab, () => { tab = idx; Rebuild(); }); }
             Kit.Glyph(TabRow, "RB");
             Kit.Clear(content);
+            demo = null; filters = null; detail = null; tiles.Clear(); artQueue.Clear(); items.Clear();
             switch (tab)
             {
                 case 0: Foundations(); break;
                 case 1: Controls(); break;
-                case 2: Interaction(); break;
-                case 3: Game(); break;
-                case 4: GlyphSection(); break;
-                default: Dialogs(); break;
+                case 2: States(); break;
+                case 3: Browser(); break;
+                case 4: ListDetail(); break;
+                case 5: Dialogs(); break;
+                default: GlyphSection(); break;
             }
             scroll.verticalNormalizedPosition = 1f;
             GameObject first = null;
-            foreach (var b in content.GetComponentsInChildren<Button>()) { first = b.gameObject; break; }
+            foreach (var b in content.GetComponentsInChildren<Button>()) { if (!b.isActiveAndEnabled || !b.IsInteractable() || b.GetComponent<FocusPreview>() != null) continue; first = b.gameObject; break; }
             if (first != null) MenuNav.RequestFocus(first);
-        }
-
-        // ---------- UX-01 interaction contract: the production SettingsPanel rows, live ----------
-        SettingsPanel demo;
-        bool dToggle = true; int dShort = 1, dNumber = 50, dLong = 2, dMin = 0, dMax = 150, dChanged = 70;
-        static readonly string[] ShortNames = { "Short", "Normal", "Long" };
-        static readonly string[] LongNames = { "White", "Green", "Yellow", "Orange", "Red", "Cyan", "Magenta", "Blue" };
-
-        void Interaction()
-        {
-            var h = Kit.Txt(Kit.Child("Heading rows", content), "SETTING ROWS (live, real SettingsPanel as in Settings: graphical rows, direct input): A toggles, left/right step, A opens long choices, routes and actions", Tokens.TypeScale.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
-            h.gameObject.AddComponent<LayoutElement>().preferredHeight = 28;
-            var box = Kit.Child("Rows box", content);
-            box.AddComponent<LayoutElement>().preferredHeight = 16 * (Tokens.Metrics.SettingsRowHeight + 6) + 3 * 52;
-            demo = new SettingsPanel(box.transform, true) { Direct = true };
-            Kit.Fill(demo.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            demo.Set(new List<SettingDef>
-            {
-                new SettingDef { Label = "CONTROL TYPES (UX-02 variants)", Header = true },
-                new SettingDef { Label = L("Toggle switch"), IsToggle = true, IsOn = () => dToggle, Value = () => dToggle ? "On" : "Off", Change = d => dToggle = !dToggle },
-                new SettingDef { Label = L("Slider (left/right, hold repeats, mouse drags)"), IsNumber = true, Value = () => dNumber + "%", Fraction = () => dNumber / 200f, Change = d => dNumber = Mathf.Clamp(dNumber + d * 5, 0, 200), SetFraction = f => dNumber = Mathf.RoundToInt(f * 200f / 5f) * 5 },
-                new SettingDef { Label = L("Discrete stepper"), Choices = () => ShortNames, ChoiceIndex = () => dShort, Value = () => ShortNames[dShort], Change = d => dShort = (dShort + d + 3) % 3 },
-                new SettingDef { Label = L("Long choice (A opens the list)"), Choices = () => LongNames, ChoiceIndex = () => dLong, Value = () => LongNames[dLong], Change = d => dLong = (dLong + d + LongNames.Length) % LongNames.Length },
-                new SettingDef { Label = L("Submenu / editor route"), RouteLabel = "Open", Value = () => "Helicopter", Activate = () => Toast.Show("ROUTE OPENED") },
-                new SettingDef { Label = L("Advanced group expander"), RouteLabel = "Show", Value = () => "Show 3", Activate = () => Toast.Show("EXPANDER") },
-                new SettingDef { Label = L("Action button"), IsAction = true, RouteLabel = "Clear", Value = () => "Clear", Activate = () => Toast.Show("ACTION RUN") },
-                new SettingDef { Label = "SLIDER STATES (focus any row for the focused state)", Header = true },
-                new SettingDef { Label = L("Slider at minimum"), IsNumber = true, Value = () => dMin + "%", Fraction = () => (dMin - 0) / 100f, Change = d => dMin = Mathf.Clamp(dMin + d * 5, 0, 100), SetFraction = f => dMin = Mathf.RoundToInt(f * 20f) * 5 },
-                new SettingDef { Label = L("Slider at maximum"), IsNumber = true, Value = () => dMax + "%", Fraction = () => (dMax - 50) / 100f, Change = d => dMax = Mathf.Clamp(dMax + d * 5, 50, 150), SetFraction = f => dMax = 50 + Mathf.RoundToInt(f * 20f) * 5 },
-                new SettingDef { Label = L("Slider, changed (unsaved)"), IsNumber = true, Value = () => dChanged + "%", Fraction = () => dChanged / 100f, IsChanged = () => dChanged != 50, IsOverridden = () => dChanged != 50, Change = d => dChanged = Mathf.Clamp(dChanged + d * 5, 0, 100), SetFraction = f => dChanged = Mathf.RoundToInt(f * 20f) * 5, Reset = () => dChanged = 50 },
-                new SettingDef { Label = L("Slider, disabled (dependency, value kept)"), IsNumber = true, Value = () => "50%", Fraction = () => 0.5f, Change = d => { }, SetFraction = f => { }, Locked = () => "Turn on Aim assist to change its strength" },
-                new SettingDef { Label = "OTHER STATES", Header = true },
-                new SettingDef { Label = L("Stepper, unsaved change"), Choices = () => ShortNames, ChoiceIndex = () => 2, Value = () => ShortNames[2], IsChanged = () => true, Change = d => { } },
-                new SettingDef { Label = L("Locked toggle"), IsToggle = true, IsOn = () => false, Value = () => "Off", Change = d => { }, Locked = () => "Only in the main menu" },
-                new SettingDef { Label = L("Info with a second line"), Value = () => "Xbox Series X", Sub = () => "Controller settings saved for this model" },
-            });
-
-            var foot = Section("TRANSACTION FOOTER (static, UX-02): clean / dirty");
-            Kit.Label(Box(foot, 300, 52, Theme.Clear).transform, "All changes saved", Tokens.TypeScale.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            foot = Row();
-            Kit.Label(Box(foot, 300, 52, Theme.Clear).transform, "●  2 unsaved changes", Tokens.TypeScale.Body, FontStyle.Normal, Theme.Warning, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Kit.Button(foot, "APPLY", Kit.Style.Primary, () => Toast.Show("APPLY"), 200);
-
-            var row = Section("STATES (static, UX-01 visual 01)");
-            CardState(row, "Available", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, false);
-            CardState(row, "Focused", Theme.InteractiveSelected, Theme.TextPrimary, null, Theme.TextSecondary, true);
-            CardState(row, "Selected", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, false, true);
-            row = Row();
-            CardState(row, "Focused + selected", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, true, true);
-            CardState(row, "Disabled", Theme.InteractiveDisabled, Theme.TextDisabled, "LOCKED", Theme.TextDisabled, false);
-            CardState(row, "Destructive", Theme.Interactive, Theme.Danger, "Asks first", Theme.TextSecondary, false);
-            row = Section("CURRENT TAB (neutral mark) vs FOCUS (Accent ring)");
-            Kit.Tab(row, "CURRENT", true, null);
-            Kit.Tab(row, "OTHER", false, null);
-            row = Section("BUTTONS (live)");
-            Kit.Button(row, L("Primary"), Kit.Style.Primary, null, 200);
-            Kit.Button(row, L("Secondary"), Kit.Style.Secondary, null, 200);
-            Kit.Button(row, L("Danger"), Kit.Style.Danger, null, 200);
         }
 
         string L(string s) => longText ? s + " with a much longer label that has to wrap or truncate cleanly" : s;
 
-        // ---------- building blocks ----------
+        // ---------- building blocks (layout only; every visible control below is a production component) ----------
         RectTransform Section(string title)
         {
-            var h = Kit.Txt(Kit.Child("Heading " + title, content), title, Tokens.TypeScale.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
+            var h = Kit.Txt(Kit.Child("Heading " + title, content), title, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
             h.gameObject.AddComponent<LayoutElement>().preferredHeight = 28;
             return Row();
         }
 
-        RectTransform Row(float height = -1f)
+        RectTransform Row(float height = -1f, Transform parent = null)
         {
-            var go = Kit.Child("Row", content);
+            var go = Kit.Child("Row", parent ?? content);
             var hl = go.AddComponent<HorizontalLayoutGroup>();
             hl.spacing = Tokens.Metrics.CardGap; hl.childAlignment = TextAnchor.MiddleLeft;
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
             if (height > 0) go.AddComponent<LayoutElement>().preferredHeight = height;
+            return (RectTransform)go.transform;
+        }
+
+        static RectTransform Column(Transform parent, float width, float height)
+        {
+            var go = Kit.Child("Column", parent);
+            var le = go.AddComponent<LayoutElement>();
+            if (width > 0) le.preferredWidth = width; else le.flexibleWidth = 1;
+            if (height > 0) le.preferredHeight = height;
+            var v = go.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.M;
+            v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             return (RectTransform)go.transform;
         }
 
@@ -179,7 +145,17 @@ namespace RavenfieldController
             return t;
         }
 
-        // ---------- sections ----------
+        // A static state example: the real component, its Button switched off (keeps the drawn state still, not a
+        // focus target); focused = MenuNav's own ring via FocusPreview.
+        static void Still(GameObject go, bool focused, Color fill)
+        {
+            var b = go.GetComponent<Button>();
+            if (b != null) b.enabled = false;
+            var img = go.GetComponent<Image>(); if (img != null) img.color = fill;
+            if (focused) go.AddComponent<FocusPreview>();
+        }
+
+        // ---------- pages ----------
         void Foundations()
         {
             var row = Section("COLOR TOKENS");
@@ -204,6 +180,35 @@ namespace RavenfieldController
                 Kit.Img(o, kv.Value, false);
                 Caption(b.transform, kv.Key, Tokens.TypeScale.SmallStatus, Theme.TextPrimary, TextAnchor.UpperLeft);
             }
+
+            row = Section("CORNER RADII (Kit.Round: controls " + Tokens.Metrics.SmallRadius + ", panels " + Tokens.Metrics.PanelRadius + ", dialogs " + Tokens.Metrics.ModalRadius + ")");
+            foreach (var kv in new[] { new KeyValuePair<string, Kit.Radius>("Control", Kit.Radius.Control), new KeyValuePair<string, Kit.Radius>("Panel", Kit.Radius.Panel), new KeyValuePair<string, Kit.Radius>("Dialog", Kit.Radius.Modal) })
+            {
+                var b = Box(row, 220, 96, Theme.Interactive);
+                Kit.Round(b.GetComponent<Image>(), kv.Value);
+                Caption(b.transform, kv.Key + "  " + Kit.RadiusOf(kv.Value), Tokens.TypeScale.Secondary, Theme.TextPrimary, TextAnchor.MiddleCenter);
+            }
+
+            row = Section("ICONS (Lucide " + "1.90.0" + ", registry ids; tinted TextPrimary / TextSecondary / Accent / Danger)");
+            n = 0;
+            foreach (var f in typeof(IconId).GetFields(BindingFlags.Public | BindingFlags.Static))
+            {
+                if (n++ % 8 == 0 && n > 1) row = Row();
+                string id = (string)f.GetValue(null);
+                var cell = Box(row, 196, 56, Theme.Surface);
+                var h = cell.AddComponent<HorizontalLayoutGroup>(); h.padding = new RectOffset(12, 8, 0, 0); h.spacing = 10; h.childAlignment = TextAnchor.MiddleLeft;
+                h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = h.childForceExpandHeight = false;
+                Icons.Make(cell.transform, id, 24f, n % 4 == 1 ? Theme.TextPrimary : n % 4 == 2 ? Theme.TextSecondary : n % 4 == 3 ? Theme.Accent : Theme.Danger, "?");
+                var t = Kit.Txt(Kit.Child("Id", cell.transform), id, Tokens.TypeScale.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+                t.gameObject.AddComponent<LayoutElement>().preferredWidth = 140;
+            }
+            row = Row();
+            var unk = Box(row, 420, 56, Theme.Surface);
+            var uh = unk.AddComponent<HorizontalLayoutGroup>(); uh.padding = new RectOffset(12, 8, 0, 0); uh.spacing = 10; uh.childAlignment = TextAnchor.MiddleLeft;
+            uh.childControlWidth = uh.childControlHeight = true; uh.childForceExpandWidth = uh.childForceExpandHeight = false;
+            Icons.Make(unk.transform, "no-such-icon", 24f, Theme.TextSecondary, "?");
+            var ut = Kit.Txt(Kit.Child("Id", unk.transform), "unknown id: text fallback", Tokens.TypeScale.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            ut.gameObject.AddComponent<LayoutElement>().preferredWidth = 300;
 
             Section("TYPE SCALE (" + Tokens.TypeScale.Family + " in the spec; the game's font here)");
             foreach (var f in typeof(Tokens.TypeScale).GetFields(BindingFlags.Public | BindingFlags.Static))
@@ -239,192 +244,323 @@ namespace RavenfieldController
             }
         }
 
+        // ---------- CONTROLS: buttons, the production Settings rows (UX-01 direct input, UX-02 sliders), inputs ----------
+        SettingsPanel demo;
+        bool dToggle = true; int dShort = 1, dNumber = 50, dLong = 2, dMin = 0, dMax = 150, dChanged = 70;
+        static readonly string[] ShortNames = { "Low", "Medium", "High" };
+        static readonly string[] LongNames = { "White", "Green", "Yellow", "Orange", "Red", "Cyan", "Magenta", "Blue" };
+        string query = "";
+        KitFilters filters;
+
         void Controls()
         {
             var row = Section("BUTTONS (live)");
-            foreach (Kit.Style s in Enum.GetValues(typeof(Kit.Style))) Kit.Button(row, L(s.ToString()), s, null, 200);
-            row = Section("BUTTONS, DISABLED (live)");
-            foreach (Kit.Style s in Enum.GetValues(typeof(Kit.Style))) Kit.Button(row, L(s.ToString()), s, null, 200).interactable = false;
-            row = Section("PRIMARY BUTTON FOCUS (static)");
-            // Static pictures, not focus targets: the Button component is switched off (keeps the normal tint).
-            Kit.Button(row, L("Primary"), Kit.Style.Primary, null, 200).enabled = false;
-            var pf = Kit.Button(row, L("Primary focused"), Kit.Style.Primary, null, 200);
-            pf.enabled = false;
-            PrimaryFocusRing(pf.gameObject);
+            Kit.Button(row, L("Primary action"), Kit.Style.Primary, () => Toast.Show("PRIMARY"), 0f);
+            Kit.Button(row, L("Secondary"), Kit.Style.Secondary, null, 0f);
+            Kit.Button(row, L("Outline"), Kit.Style.Outline, null, 0f);
+            Kit.Button(row, L("Delete"), Kit.Style.Danger, null, 0f);
+            Kit.Button(row, L("Ghost"), Kit.Style.Ghost, null, 0f);
+            var dis = Kit.Button(row, L("Disabled"), Kit.Style.Secondary, null, 0f); Kit.SetEnabled(dis, false, Kit.Style.Secondary);
+            row = Section("BUTTONS WITH ICONS (live)");
+            Kit.Button(row, "START", Kit.Style.Primary, null, 0f, IconId.Play);
+            Kit.Button(row, L("Save preset"), Kit.Style.Secondary, null, 0f, IconId.Save);
+            Kit.Button(row, L("Reset to default"), Kit.Style.Outline, null, 0f, IconId.RotateCcw);
+            Kit.Button(row, L("Delete list"), Kit.Style.Danger, null, 0f, IconId.Trash2);
+            var di = Kit.Button(row, L("Locked"), Kit.Style.Secondary, null, 0f, IconId.Lock); Kit.SetEnabled(di, false, Kit.Style.Secondary);
 
-            row = Section("CARD STATES (static previews)");
-            CardState(row, "Default", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, false);
-            CardState(row, "Hover", Theme.InteractiveSelected, Theme.TextPrimary, null, Theme.TextSecondary, false);
-            CardState(row, "Focused", Theme.InteractiveSelected, Theme.TextPrimary, null, Theme.TextSecondary, true);
-            CardState(row, "Pressed", Theme.Thumbnail, Theme.TextPrimary, null, Theme.TextSecondary, false);
-            row = Row();
-            CardState(row, "Selected", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, false, true);
-            CardState(row, "Focused + selected", Theme.Interactive, Theme.TextPrimary, null, Theme.TextSecondary, true, true);
-            CardState(row, "Equipped", Theme.Interactive, Theme.TextPrimary, "EQUIPPED", Theme.Success, false, true);
-            row = Row();
-            CardState(row, "Disabled", Theme.InteractiveDisabled, Theme.TextDisabled, null, Theme.TextDisabled, false);
-            CardState(row, "Restricted", Theme.InteractiveDisabled, Theme.TextDisabled, "Not allowed for this army", Theme.Warning, false);
-            CardState(row, "Missing", Theme.InteractiveDisabled, Theme.TextDisabled, "Missing content: mod not loaded", Theme.Danger, false);
-            // UX-01: green = confirmed selection only; the remaining edit mode is the Accent ring (MenuNav draws it doubled).
-            CardState(row, "Editing (legacy)", Theme.InteractiveSelected, Theme.TextPrimary, "Adjusting", Theme.TextSecondary, true, false, Theme.Accent);
-
-            row = Section("CARDS (live: focus with the pad, hover with the mouse, A toggles selection)");
-            for (int i = 0; i < 4; i++)
+            row = Section("SETTING ROWS (live, the real SettingsPanel as in Settings: A toggles, left/right steps, hold repeats, mouse drags, X resets)");
+            var box = Kit.Child("Rows box", content);
+            box.AddComponent<LayoutElement>().preferredHeight = 15 * (Tokens.Metrics.SettingsRowHeight + 6) + 3 * 52;
+            demo = new SettingsPanel(box.transform, true) { Direct = true };
+            Kit.Fill(demo.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            demo.Set(new List<SettingDef>
             {
-                var go = Box(row, 260, Tokens.Metrics.LoadoutCardHeight, Theme.Interactive);
-                Kit.Img(go, Theme.Interactive, true);
-                var b = Kit.MakeCard(go, Theme.Interactive);
-                b.interactable = i != 3;
-                if (i == 1) Selection.Mark(go, true, Theme.Interactive);
-                var card = go;
-                if (i != 3) b.onClick.AddListener(() => Selection.Mark(card, !Selection.IsMarked(card), Theme.Interactive));
-                Caption(go.transform, L(i == 3 ? "Disabled card" : "Card " + (i + 1)), Tokens.TypeScale.ItemTitle - 2, i == 3 ? Theme.TextDisabled : Theme.TextPrimary, TextAnchor.MiddleLeft);
-            }
+                new SettingDef { Label = "CONTROL TYPES", Header = true },
+                new SettingDef { Label = L("Auto reload"), IsToggle = true, IsOn = () => dToggle, Value = () => dToggle ? "On" : "Off", Change = d => dToggle = !dToggle },
+                new SettingDef { Label = L("Music volume"), IsNumber = true, Value = () => dNumber + "%", Fraction = () => dNumber / 100f, Change = d => dNumber = Mathf.Clamp(dNumber + d * 5, 0, 100), SetFraction = f => dNumber = Mathf.RoundToInt(f * 20f) * 5, Sub = () => "Left / right adjusts directly · no edit mode" },
+                new SettingDef { Label = L("Graphics quality"), Choices = () => ShortNames, ChoiceIndex = () => dShort, Value = () => ShortNames[dShort], Change = d => dShort = (dShort + d + 3) % 3 },
+                new SettingDef { Label = L("Crosshair color (A opens the list)"), Choices = () => LongNames, ChoiceIndex = () => dLong, Value = () => LongNames[dLong], Change = d => dLong = (dLong + d + LongNames.Length) % LongNames.Length },
+                new SettingDef { Label = L("Advanced calibration"), RouteLabel = "Open", Value = () => "", Activate = () => Toast.Show("ROUTE OPENED") },
+                new SettingDef { Label = L("Vehicle type tuning"), RouteLabel = "Open", Value = () => "Helicopter", Activate = () => Toast.Show("ROUTE OPENED") },
+                new SettingDef { Label = L("Clear all overrides"), IsAction = true, RouteLabel = "Clear", Value = () => "Clear", Activate = () => Toast.Show("ACTION RUN") },
+                new SettingDef { Label = "SLIDER STATES", Header = true },
+                new SettingDef { Label = L("Minimum"), IsNumber = true, Value = () => dMin + "%", Fraction = () => dMin / 100f, Change = d => dMin = Mathf.Clamp(dMin + d * 5, 0, 100), SetFraction = f => dMin = Mathf.RoundToInt(f * 20f) * 5 },
+                new SettingDef { Label = L("Maximum"), IsNumber = true, Value = () => dMax + "%", Fraction = () => (dMax - 50) / 100f, Change = d => dMax = Mathf.Clamp(dMax + d * 5, 50, 150), SetFraction = f => dMax = 50 + Mathf.RoundToInt(f * 20f) * 5 },
+                new SettingDef { Label = L("HUD scale (changed, pending Apply)"), IsNumber = true, Value = () => dChanged + "%", Fraction = () => dChanged / 100f, IsChanged = () => dChanged != 50, IsOverridden = () => dChanged != 50, Change = d => dChanged = Mathf.Clamp(dChanged + d * 5, 0, 100), SetFraction = f => dChanged = Mathf.RoundToInt(f * 20f) * 5, Reset = () => dChanged = 50 },
+                new SettingDef { Label = L("Aim strength"), IsNumber = true, Value = () => "40%", Fraction = () => 0.4f, Change = d => { }, SetFraction = f => { }, Locked = () => "Enable aim assist first" },
+                new SettingDef { Label = "OTHER STATES", Header = true },
+                new SettingDef { Label = L("Stepper, unsaved change"), Choices = () => ShortNames, ChoiceIndex = () => 2, Value = () => ShortNames[2], IsChanged = () => true, Change = d => { } },
+                new SettingDef { Label = L("Locked toggle"), IsToggle = true, IsOn = () => false, Value = () => "Off", Change = d => { }, Locked = () => "Only available in the main menu" },
+                new SettingDef { Label = L("Info with a second line"), Value = () => "Xbox Series X", Sub = () => "Controller settings saved for this model" },
+            });
 
-            row = Section("TABS");
-            Kit.Tab(row, "SELECTED", true, null);
-            Kit.Tab(row, "INACTIVE", false, null);
-            Kit.Tab(row, L("ANOTHER"), false, null);
+            row = Section("SEARCH (A opens the on-screen keyboard; live filter) AND FILTER PILLS (LT / RT, click)");
+            var col = Column(content, 0, -1);
+            var srow = Row(Tokens.Metrics.MinimumControlHeight, col);
+            KitControls.SearchField(srow, "SEARCH INSTALLED CONTENT", L("Search installed content…"), () => query, s => query = s);
+            var frow = Row(Tokens.Metrics.MinimumControlHeight, col);
+            filters = KitControls.FilterPills(frow, new[] { "All", "Favorites", "Recent", "Official", L("Custom") }, 0, i => Toast.Show("FILTER " + i));
 
-            row = Section("STATUS PILLS");
-            foreach (var kv in new[] { new KeyValuePair<string, Color>("Neutral", Theme.TextSecondary), new KeyValuePair<string, Color>("Safe", Theme.Success), new KeyValuePair<string, Color>("Contested", Theme.Warning), new KeyValuePair<string, Color>("Unavailable", Theme.Danger), new KeyValuePair<string, Color>("EAGLE", Theme.TeamEagle), new KeyValuePair<string, Color>("RAVEN", Theme.TeamRaven) })
+            row = Section("TABS (current = off-white underline and bright label; focus = Accent ring)");
+            Kit.Tab(row, "MATCH", true, null);
+            Kit.Tab(row, "ROTATION", false, null);
+            Kit.Tab(row, L("ARMIES & MUTATORS"), false, null);
+        }
+
+        // ---------- STATES: focus, selection, current, disabled, changed, destructive (spec 6.1.1) ----------
+        void States()
+        {
+            var cols = Row(-1);
+            var left = Column(cols, 860, -1);
+            var right = Column(cols, 0, -1);
+            Head(left, "FOCUS ≠ SELECTION (list items; static, ringed by MenuNav's real focus ring)");
+            var it = KitControls.ListItem(left, L("Default"), "Neutral interactive surface");
+            Still(it.gameObject, false, Theme.Interactive);
+            it = KitControls.ListItem(left, L("Focused"), "Orange outline, no mutation");
+            Still(it.gameObject, true, Theme.InteractiveSelected);
+            it = KitControls.ListItem(left, L("Selected"), "Persistent confirmed choice");
+            Still(it.gameObject, false, Theme.Interactive); Selection.Mark(it.gameObject, true, Theme.Interactive); it.Status.text = Theme.Rich(Tokens.Colors.Success) + "Selected</color>"; it.Status.rectTransform.offsetMax = new Vector2(-48, 0);
+            it = KitControls.ListItem(left, L("Focused + selected"), "Both states remain distinguishable");
+            Still(it.gameObject, true, Theme.Interactive); Selection.Mark(it.gameObject, true, Theme.Interactive); it.Status.text = Theme.Rich(Tokens.Colors.Success) + "Selected</color>"; it.Status.rectTransform.offsetMax = new Vector2(-48, 0);
+            it = KitControls.ListItem(left, L("Unavailable · LOCKED"), "Only available in the main menu.", IconId.Lock);
+            Still(it.gameObject, false, Theme.InteractiveDisabled); it.Title.color = Theme.TextDisabled;
+            it = KitControls.ListItem(left, L("Changed · pending Apply"), "Saved value: 100%");
+            Still(it.gameObject, false, Theme.Interactive); it.Status.text = Theme.Rich(Tokens.Colors.Warning) + "●  Unsaved</color>";
+            it = KitControls.ListItem(left, L("Delete map list"), "Destructive: asks first, Cancel focused", IconId.Trash2);
+            Still(it.gameObject, false, Theme.Interactive); it.Title.color = Theme.Danger; it.Icon.color = Theme.Danger;
+            var br = Row(Tokens.Metrics.PrimaryButtonHeight + 12, left);
+            var pf = Kit.Button(br, L("Focused primary"), Kit.Style.Primary, null, 0f); Still(pf.gameObject, true, Theme.Accent);
+            var pn = Kit.Button(br, L("Primary"), Kit.Style.Primary, null, 0f); Still(pn.gameObject, false, Theme.Accent);
+            Kit.Button(br, L("Destructive action"), Kit.Style.Danger, null, 0f);
+
+            Head(right, "CURRENT TAB vs FOCUS");
+            var tr = Row(56, right);
+            Kit.Tab(tr, "MATCH", true, null);
+            Kit.Tab(tr, "ROTATION", false, null);
+            Kit.Tab(tr, "ARMIES", false, null);
+            var focusedTab = tr.GetChild(1).gameObject; focusedTab.GetComponent<Button>().enabled = false; focusedTab.AddComponent<FocusPreview>();
+            Note(right, "Neutral underline = current page; orange ring = navigation focus (here on ROTATION).");
+            Head(right, "SWITCHES (production rows)");
+            var sw = KitControls.ListItem(right, L("Dynamic weather"));
+            Still(sw.gameObject, false, Theme.Interactive); KitControls.SetTrailingSwitch(sw, true, false); sw.Status.text = "On";
+            sw = KitControls.ListItem(right, L("Enhanced blood"));
+            Still(sw.gameObject, false, Theme.Interactive); KitControls.SetTrailingSwitch(sw, false, false); sw.Status.text = "Off";
+            sw = KitControls.ListItem(right, L("Host-only rule"), "Locked: only the host can change it");
+            Still(sw.gameObject, false, Theme.InteractiveDisabled); KitControls.SetTrailingSwitch(sw, true, true); sw.Status.text = "On"; sw.Title.color = Theme.TextDisabled;
+            Head(right, "STATUS (icon + word; green only when confirmed)");
+            var st = Row(32, right);
+            KitControls.Status(st, StatusKind.Confirmed, "Ready");
+            KitControls.Status(st, StatusKind.Pending, "Waiting for host");
+            KitControls.Status(st, StatusKind.Locked, "Host only");
+            st = Row(32, right);
+            KitControls.Status(st, StatusKind.Warning, "Version mismatch");
+            KitControls.Status(st, StatusKind.Error, "Failed to load");
+            KitControls.Status(st, StatusKind.Offline, "Disconnected");
+        }
+
+        void Head(Transform parent, string s)
+        {
+            var h = Kit.Txt(Kit.Child("Heading", parent), s, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
+            h.horizontalOverflow = HorizontalWrapMode.Wrap; h.gameObject.AddComponent<LayoutElement>().preferredHeight = 30;
+        }
+        void Note(Transform parent, string s)
+        {
+            var t = Kit.Txt(Kit.Child("Note", parent), s, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.gameObject.AddComponent<LayoutElement>().preferredHeight = 48;
+        }
+
+        // ---------- BROWSER template: filters, search, card grid of the installed maps, focused-item detail ----------
+        KitDetail detail;
+        readonly Dictionary<GameObject, MapEntryData> tiles = new Dictionary<GameObject, MapEntryData>();
+        readonly Queue<KeyValuePair<KitCardTile, MapEntryData>> artQueue = new Queue<KeyValuePair<KitCardTile, MapEntryData>>();
+        GameObject shownFocus;
+        int browserFilter;
+        static readonly string[] BrowserFilters = { "All", "Favorites", "Official", "Custom" };
+
+        void Browser()
+        {
+            var head = Row(Tokens.Metrics.MinimumControlHeight);
+            var title = Kit.Txt(Kit.Child("Title", head), "SELECT BATTLEFIELD", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
+            title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            filters = KitControls.FilterPills(head, BrowserFilters, browserFilter, i => { browserFilter = i; Rebuild(); });
+            var body = compact ? (RectTransform)content : Row(660);
+            var left = Column(body, compact ? 0 : 1140, compact ? -1 : 660);
+            var sr = Row(Tokens.Metrics.MinimumControlHeight, left);
+            KitControls.SearchField(sr, "SEARCH MAPS", "Search maps…", () => query, s => { query = s; Rebuild(); });
+            var grid = Kit.Child("Grid", left);
+            var gle = grid.AddComponent<LayoutElement>(); gle.preferredHeight = compact ? 3 * 196 : 600; gle.flexibleHeight = 1;
+            var gl = grid.AddComponent<GridLayoutGroup>(); gl.cellSize = new Vector2(compact ? 280 : 366, 188); gl.spacing = new Vector2(Tokens.Space.M, Tokens.Space.M);
+            var maps = BrowserMaps();
+            foreach (var m in maps.Take(compact ? 9 : 9))
             {
-                var p = Box(row, 140, 32, Theme.InteractiveSelected);
-                Kit.Label(p.transform, kv.Key, Tokens.TypeScale.SmallStatus - 1, FontStyle.Normal, kv.Value, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                var t = KitControls.CardTile(grid.transform, Lookup.MapName(m));
+                tiles[t.gameObject] = m; artQueue.Enqueue(new KeyValuePair<KitCardTile, MapEntryData>(t, m));
+                var tile = t.gameObject;
+                t.Button.onClick.AddListener(() => { foreach (var k in tiles.Keys) Selection.Mark(k, k == tile, Theme.Interactive); });
             }
-
-            row = Section("SETTING ROWS (static)");
-            SettingRow("Difficulty", "Normal", false, false);
-            SettingRow(L("Aim assist strength"), "60 %", true, false);
-            SettingRow("Show control hints", "On", false, true);
+            // Fixtures, labelled as such: the honest missing-art fallback and a long custom name.
+            var miss = KitControls.CardTile(grid.transform, "Example: map without preview art");
+            tiles[miss.gameObject] = null;
+            var lng = KitControls.CardTile(grid.transform, "Example: Operation Long Custom Map Name From A Workshop Pack (Night Edition)");
+            tiles[lng.gameObject] = null;
+            if (maps.Count == 0) KitControls.EmptyState(grid.transform, query.Length > 0 ? EmptyKind.Filtered : EmptyKind.Empty, query.Length > 0 ? "No maps match \"" + query + "\"" : "No maps in this filter", query.Length > 0 ? "Clear the search or pick another filter." : "Pick another filter.", query.Length > 0 ? "Clear search" : null, () => { query = ""; Rebuild(); });
+            detail = KitControls.DetailPanel(body, "SELECT MAP", Kit.Style.Primary, () => Toast.Show("GALLERY: NOTHING IS CHANGED"));
+            var dle = detail.Root.gameObject.AddComponent<LayoutElement>();
+            if (compact) dle.preferredHeight = 520; else { dle.preferredWidth = 640; dle.preferredHeight = 660; }
+            shownFocus = null;
+            ShowDetail(tiles.Keys.FirstOrDefault());
         }
 
-        // Static focus ring as MenuNav draws it: 3 px right outside the card edge.
-        static void FocusRing(GameObject go, Color c)
+        List<MapEntryData> BrowserMaps()
         {
-            float w = Tokens.Metrics.FocusOutline;
-            var o = Kit.Child("Focus", go.transform);
-            Kit.Fill(o, Vector2.zero, Vector2.one, new Vector2(-w, -w), new Vector2(w, w));
-            var oi = o.AddComponent<Image>(); oi.sprite = Kit.OutlineSprite(); oi.type = Image.Type.Sliced; oi.color = c; oi.raycastTarget = false;
-            o.AddComponent<LayoutElement>().ignoreLayout = true;
+            List<MapEntryData> all;
+            try { all = Lookup.Maps(); } catch { all = new List<MapEntryData>(); }
+            var favs = MatchScreen.Favorites;
+            IEnumerable<MapEntryData> q = all.OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => Lookup.MapName(m));
+            if (browserFilter == 1) q = q.Where(m => favs.Contains(m.sceneName));
+            else if (browserFilter == 2) q = q.Where(m => m.IsOfficial());
+            else if (browserFilter == 3) q = q.Where(m => !m.IsOfficial());
+            if (query.Trim().Length > 0) q = q.Where(m => Lookup.MapName(m).IndexOf(query.Trim(), StringComparison.OrdinalIgnoreCase) >= 0);
+            return q.ToList();
         }
 
-        // Static primary focus as MenuNav draws it: a charcoal gap, then the off-white outer ring.
-        static void PrimaryFocusRing(GameObject go)
+        void ShowDetail(GameObject focus)
         {
-            float gap = Tokens.Metrics.PrimaryFocusGap, w = Tokens.Metrics.PrimaryFocusOutline, e = gap + w;
-            var g = Kit.Child("Focus gap", go.transform);
-            Kit.Fill(g, Vector2.zero, Vector2.one, new Vector2(-e, -e), new Vector2(e, e));
-            var gi = g.AddComponent<Image>(); gi.sprite = Kit.RingSprite(e); gi.type = Image.Type.Sliced; gi.color = Theme.PrimaryFocusGap; gi.raycastTarget = false;
-            g.AddComponent<LayoutElement>().ignoreLayout = true;
-            var o = Kit.Child("Focus", go.transform);
-            Kit.Fill(o, Vector2.zero, Vector2.one, new Vector2(-e, -e), new Vector2(e, e));
-            var oi = o.AddComponent<Image>(); oi.sprite = Kit.RingSprite(w); oi.type = Image.Type.Sliced; oi.color = Theme.PrimaryFocusOutline; oi.raycastTarget = false;
-            o.AddComponent<LayoutElement>().ignoreLayout = true;
+            if (detail == null || focus == shownFocus) return;
+            shownFocus = focus;
+            MapEntryData m;
+            if (focus == null || !tiles.TryGetValue(focus, out m)) return;
+            var tile = focus.GetComponent<KitCardTile>();
+            if (m == null) { detail.Set(tile.Title.text, "Fixture: no real map behind this card", "Missing metadata is left out, never invented.", null); return; }
+            var f = MapGrid.FactsFor(m, 0, null);
+            Sprite art = null; try { art = m.GetOrLoadImage(); } catch { }
+            detail.Set(Lookup.MapName(m), MapQuery.MetaLine(f) + (MapQuery.Tags(f).Length > 0 ? "    " + MapQuery.Tags(f) : ""), m.IsOfficial() ? "Official map" : (string.IsNullOrEmpty(f.Mod) ? "Custom map" : "From " + f.Mod), art);
         }
 
-        // Static Selected state; focusedToo drops the green outline (the Accent focus ring replaces it).
-        static void Selected(GameObject go, Color offFill, bool focusedToo, bool checkAtLeft = false)
-        {
-            if (checkAtLeft) Selection.Mark(go, true, offFill, new Vector2(0, 0.5f), new Vector2(14, 0));
-            else Selection.Mark(go, true, offFill);
-            if (!focusedToo) return;
-            var sm = go.GetComponent<SelectionMark>();
-            UnityEngine.Object.Destroy(sm.outline.gameObject); sm.outline = null;
-        }
+        // ---------- LIST & DETAIL template: the installed mutators (gallery-local on/off, nothing saved) ----------
+        readonly List<KitListItem> items = new List<KitListItem>();
+        readonly HashSet<string> localOn = new HashSet<string>();
+        int listFilter;
+        List<MutatorEntryData> shownMutators = new List<MutatorEntryData>();
 
-        void CardState(RectTransform row, string name, Color fill, Color text, string note, Color noteColor, bool focused, bool selected = false, Color? ring = null)
+        void ListDetail()
         {
-            var go = Box(row, 230, Tokens.Metrics.LoadoutCardHeight, fill);
-            if (selected) Selected(go, fill, focused);
-            if (focused)
+            List<MutatorEntryData> all = (ModManager.instance != null && ModManager.instance.loadedMutators != null ? ModManager.instance.loadedMutators : new List<MutatorEntryData>())
+                .Where(m => m != null && m.isVisible).OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => m.name).ToList();
+            var head = Row(Tokens.Metrics.MinimumControlHeight);
+            var title = Kit.Txt(Kit.Child("Title", head), "MUTATORS", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
+            title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
+            var cnt = Kit.Txt(Kit.Child("Count", head), localOn.Count + " enabled here (gallery only)", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight);
+            cnt.gameObject.AddComponent<LayoutElement>().preferredWidth = 360;
+            var body = compact ? (RectTransform)content : Row(660);
+            var left = Column(body, compact ? 0 : 1000, compact ? -1 : 660);
+            var fr = Row(Tokens.Metrics.MinimumControlHeight, left);
+            filters = KitControls.FilterPills(fr, new[] { "All", "Enabled", "Disabled" }, listFilter, i => { listFilter = i; Rebuild(); });
+            var sr = Row(Tokens.Metrics.MinimumControlHeight, left);
+            KitControls.SearchField(sr, "SEARCH MUTATORS", "Search mutators…", () => query, s => { query = s; Rebuild(); });
+            shownMutators = all.Where(m => listFilter == 0 || (listFilter == 1) == localOn.Contains(m.name ?? ""))
+                .Where(m => query.Trim().Length == 0 || (m.name ?? "").IndexOf(query.Trim(), StringComparison.OrdinalIgnoreCase) >= 0).ToList();
+            var list = new KitList(left, "Mutators", Tokens.Space.S, r =>
             {
-                FocusRing(go, ring ?? Theme.Accent);
-            }
-            Caption(go.transform, L(name), Tokens.TypeScale.Body, text, TextAnchor.UpperLeft, 4);
-            if (note != null) Caption(go.transform, note, Tokens.TypeScale.SmallStatus - 3, noteColor, TextAnchor.LowerLeft);
+                var it = KitControls.ListItem(r, "", "x");
+                return it.gameObject;
+            }, (go, i) => BindMutator(go.GetComponent<KitListItem>(), shownMutators[i]));
+            var lle = list.Rect.gameObject.AddComponent<LayoutElement>(); lle.flexibleHeight = 1; lle.preferredHeight = compact ? 360 : 500;
+            list.SetCount(shownMutators.Count);
+            for (int i = 0; i < list.Count; i++) items.Add(list.Row(i).GetComponent<KitListItem>());
+            if (shownMutators.Count == 0)
+                KitControls.EmptyState(left, all.Count == 0 ? EmptyKind.Empty : EmptyKind.Filtered,
+                    all.Count == 0 ? "No mutators installed" : "Nothing matches", all.Count == 0 ? "Mutators come with Workshop content." : "Clear the search or pick another filter.",
+                    all.Count == 0 ? null : "Show all", () => { query = ""; listFilter = 0; Rebuild(); });
+            detail = KitControls.DetailPanel(body, "Configure", Kit.Style.Secondary, () => Toast.Show("GALLERY: NOTHING IS CHANGED"));
+            var dle = detail.Root.gameObject.AddComponent<LayoutElement>();
+            if (compact) dle.preferredHeight = 520; else { dle.preferredWidth = 780; dle.preferredHeight = 660; }
+            shownFocus = null;
+            ShowMutator(items.Count > 0 ? items[0].gameObject : null);
         }
 
-        void SettingRow(string label, string value, bool overridden, bool focused)
+        void BindMutator(KitListItem it, MutatorEntryData m)
         {
-            var r = Row(Tokens.Metrics.SettingsRowHeight);
-            var go = Box(r, 1100, Tokens.Metrics.SettingsRowHeight, focused ? Theme.InteractiveSelected : Theme.Interactive);
-            if (focused)
+            string name = m.name ?? "";
+            it.Title.text = L(name);
+            it.Meta.text = m.IsOfficial() ? "Official" : (m.GetModTitle() ?? "Workshop");
+            bool on = localOn.Contains(name);
+            KitControls.SetTrailingSwitch(it, on, false);
+            it.Status.text = on ? "On" : "Off";
+            it.Button.onClick.RemoveAllListeners();
+            it.Button.onClick.AddListener(() =>
             {
-                FocusRing(go, Theme.Accent);
-            }
-            Kit.Label(go.transform, label, Tokens.TypeScale.Body + 1, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(22, 0), new Vector2(-300, 0));
-            Kit.Label(go.transform, (overridden ? "<color=#" + Tokens.Colors.Accent.ToString("X6") + ">●</color>  " : "") + "‹  " + value + "  ›", Tokens.TypeScale.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(300, 0), new Vector2(-22, 0)).supportRichText = true;
+                if (!localOn.Remove(name)) localOn.Add(name);
+                bool now = localOn.Contains(name);
+                KitControls.SetTrailingSwitch(it, now, false); it.Status.text = now ? "On" : "Off";
+                shownFocus = null; ShowMutator(it.gameObject);
+            });
         }
 
-        void Game()
+        void ShowMutator(GameObject focus)
         {
-            var row = Section("OBJECTIVE MARKERS (" + Tokens.Metrics.MapMarkerDiameter + " px)");
-            Marker(row, "A", Theme.TeamEagle, false, false);
-            Marker(row, "B", Theme.TeamRaven, false, false);
-            Marker(row, "C", Theme.TeamNeutral, false, false);
-            Marker(row, "D", Theme.TeamEagle, true, false);
-            Marker(row, "E", Theme.TeamNeutral, false, true);
-            Marker(row, "F", Theme.TeamEagle, false, false, true);
-            Marker(row, "G", Theme.TeamEagle, true, false, true);
-            Marker(row, "H", new Color32(0x9B, 0x6B, 0xE0, 0xFF), false, false);   // a custom team color, as the game may supply
-            var legend = Kit.Txt(Kit.Child("Legend", row), "Eagle · Raven · Neutral · selected · contested · focused · focused + selected · custom", Tokens.TypeScale.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
-            legend.gameObject.AddComponent<LayoutElement>().preferredWidth = 700;
-
-            row = Section("DEPLOYMENT ROWS");
-            SpawnRow(row, "A", L("Harbor"), "Safe", Theme.TextSecondary, Theme.Interactive, Theme.TextPrimary, false);
-            row = Row(); SpawnRow(row, "B", "Farm", "Contested", Theme.Warning, Theme.InteractiveSelected, Theme.TextPrimary, true);
-            row = Row(); SpawnRow(row, "D", "Airstrip", "Selected", Theme.TextSecondary, Theme.Interactive, Theme.TextPrimary, false, true);
-            row = Row(); SpawnRow(row, "E", "Oasis", "Focused + selected", Theme.TextSecondary, Theme.Interactive, Theme.TextPrimary, true, true);
-            row = Row(); SpawnRow(row, "C", "Red Base", "RAVEN", Theme.TextDisabled, Theme.InteractiveDisabled, Theme.TextDisabled, false);
-
-            row = Section("THUMBNAILS");
-            var pic = Box(row, 320, 180, Theme.Thumbnail);
-            Caption(pic.transform, "No preview", Tokens.TypeScale.Secondary, Theme.TextSecondary, TextAnchor.MiddleCenter);
-            var pic2 = Box(row, 320, 180, Theme.Thumbnail);
-            Caption(pic2.transform, "Missing content: map not installed", Tokens.TypeScale.Secondary, Theme.Danger, TextAnchor.MiddleCenter);
+            if (detail == null || focus == shownFocus) return;
+            var it = focus != null ? focus.GetComponent<KitListItem>() : null;
+            if (it == null) return;
+            shownFocus = focus;
+            int i = items.IndexOf(it);
+            if (i < 0 || i >= shownMutators.Count) return;
+            var m = shownMutators[i];
+            bool on = localOn.Contains(m.name ?? "");
+            bool cfg = m.configuration != null && m.configuration.HasAnyFields();
+            detail.Set(m.name, m.IsOfficial() ? "Official" : (m.GetModTitle() ?? ""), string.IsNullOrEmpty(m.description) ? "No description." : m.description, null, false);
+            Kit.Clear(detail.StatusRow);
+            KitControls.Status(detail.StatusRow, on ? StatusKind.Confirmed : StatusKind.Info, on ? "Enabled" : "Disabled");
+            if (detail.Action != null) detail.Action.gameObject.SetActive(cfg);
         }
 
-        // selected = green check badge (ownership fill kept); focused = Accent ring as MenuNav draws it.
-        static void Marker(RectTransform row, string letter, Color c, bool selected, bool contested, bool focused = false)
+        // Lazy art (two pictures a frame) and the detail panel following focus (focus never changes selection).
+        public override void Tick()
         {
-            float d = Tokens.Metrics.MapMarkerDiameter;
-            var cell = Kit.Child("Marker " + letter, row);
-            var le = cell.AddComponent<LayoutElement>(); le.preferredWidth = d + 24; le.preferredHeight = d + 24;
-            if (contested || focused)
+            for (int n = 0; n < 2 && artQueue.Count > 0; n++)
             {
-                float e = focused ? Tokens.Metrics.FocusOutline : 8f;
-                var ring = Kit.Child("Ring", cell.transform);
-                Kit.Fill(ring, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-(d / 2 + e), -(d / 2 + e)), new Vector2(d / 2 + e, d / 2 + e));
-                var ri = ring.AddComponent<Image>(); ri.sprite = Skin.Knob(); ri.color = focused ? Theme.Accent : Theme.Alpha(Theme.Warning, 0.35f); ri.raycastTarget = false;
+                var kv = artQueue.Dequeue();
+                if (kv.Key == null) continue;
+                Sprite s = null; try { s = kv.Value.GetOrLoadImage(); } catch { }
+                KitControls.SetTileArt(kv.Key, s);
             }
-            var k = Kit.Child("Knob", cell.transform);
-            Kit.Fill(k, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(-d / 2, -d / 2), new Vector2(d / 2, d / 2));
-            var ki = k.AddComponent<Image>(); ki.sprite = Skin.Knob(); ki.color = c; ki.raycastTarget = false;
-            Kit.Label(k.transform, letter, Mathf.RoundToInt(d * 0.45f), FontStyle.Bold, Theme.OnMarker, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            if (selected)
-            {
-                float bd = Tokens.Metrics.CheckIndicator + 4, off = d / 2f - 4f;
-                var badge = Kit.Child("Selected", cell.transform);
-                Kit.Fill(badge, new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(off - bd / 2, off - bd / 2), new Vector2(off + bd / 2, off + bd / 2));
-                var bi = badge.AddComponent<Image>(); bi.sprite = Skin.Knob(); bi.color = Theme.Surface; bi.raycastTarget = false;
-                var ck = Kit.Child("Check", badge.transform);
-                Kit.Fill(ck, Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3));
-                var ci = ck.AddComponent<Image>(); ci.sprite = Skin.Check(); ci.color = Theme.SelectedOutline; ci.raycastTarget = false;
-            }
+            var f = MenuNav.CurrentFocus;
+            if (tab == 3 && f != null && tiles.ContainsKey(f)) ShowDetail(f);
+            if (tab == 4 && f != null && f.GetComponent<KitListItem>() != null) ShowMutator(f);
         }
 
-        static void SpawnRow(RectTransform row, string letter, string name, string pill, Color pillText, Color fill, Color text, bool focused, bool selected = false)
+        // ---------- DIALOGS and empty / missing / error states ----------
+        void Dialogs()
         {
-            var go = Box(row, 520, 60, fill);
-            if (selected) Selected(go, fill, focused, true);
-            if (focused)
+            var row = Section("DIALOGS (live: the top dialog owns input, B cancels, focus returns to the opener)");
+            Kit.Button(row, "Unsaved changes", Kit.Style.Secondary, () => ActionMenu.Show("Unsaved changes", "Apply your pending settings before leaving?", new List<KeyValuePair<string, Action>>
             {
-                FocusRing(go, Theme.Accent);
-            }
-            var t = Kit.Label(go.transform, "<b>" + letter + "</b>  ·  " + name, Tokens.TypeScale.Body - 1, FontStyle.Normal, text, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(24 + Tokens.Metrics.CheckIndicator, 0), new Vector2(-150, 0));
-            t.supportRichText = true; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
-            Kit.Label(go.transform, pill, Tokens.TypeScale.SmallStatus - 2, FontStyle.Normal, pillText, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(370, 0), new Vector2(-16, 0));
+                new KeyValuePair<string, Action>("Apply & exit", null),
+                new KeyValuePair<string, Action>("Discard & exit", null),
+                new KeyValuePair<string, Action>("Keep editing", null),
+            }, 2), 0f);
+            Kit.Button(row, "Confirm delete", Kit.Style.Danger, () => ActionMenu.Show(L("Delete this map list?"), "It is removed from the rotation. This cannot be undone.", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Cancel", null),
+                new KeyValuePair<string, Action>("Delete this list", null),
+            }, 0), 0f);
+            Kit.Button(row, "Text entry", Kit.Style.Secondary, () => RenameBox.Show("NAME", longText ? "A rather long map list name" : "Map list 1", s => { }), 0f);
+            row = Section("EMPTY, FILTERED, MISSING AND FAILED (production EmptyState)");
+            var grid = Kit.Child("States", content);
+            grid.AddComponent<LayoutElement>().preferredHeight = 560;
+            var gl = grid.AddComponent<GridLayoutGroup>(); gl.cellSize = new Vector2(880, 270); gl.spacing = new Vector2(Tokens.Space.XL, Tokens.Space.XL);
+            Panel(grid.transform, p => KitControls.EmptyState(p, EmptyKind.Empty, "No favorites yet", L("R3 on a map adds it here."), null));
+            Panel(grid.transform, p => KitControls.EmptyState(p, EmptyKind.Filtered, "No maps match \"snow\"", "Clear the search or change the filters.", "Clear search", () => Toast.Show("CLEARED")));
+            Panel(grid.transform, p => KitControls.EmptyState(p, EmptyKind.Missing, "Map not installed", L("This list uses a Workshop map that is not loaded."), "Remove from list", () => Toast.Show("REMOVE")));
+            Panel(grid.transform, p => KitControls.EmptyState(p, EmptyKind.Failed, "Couldn't load presets", "The file could not be read. Your other settings are fine.", "Retry", () => Toast.Show("RETRY")));
+        }
+
+        static void Panel(Transform parent, Action<Transform> fill)
+        {
+            var p = Kit.Child("Panel", parent);
+            Kit.Img(p, Theme.Surface, true);
+            var v = p.AddComponent<VerticalLayoutGroup>(); v.childAlignment = TextAnchor.MiddleCenter; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = v.childForceExpandHeight = false;
+            fill(p.transform);
         }
 
         void GlyphSection()
@@ -451,36 +587,26 @@ namespace RavenfieldController
             Kit.Button(row, "DEPLOY AT B", Kit.Style.Primary, null, 260);
         }
 
-        void Dialogs()
-        {
-            var row = Section("DIALOGS (live)");
-            Kit.Button(row, "Action menu", Kit.Style.Secondary, () => ActionMenu.Show(L("Example actions"), new List<KeyValuePair<string, Action>>
-            {
-                new KeyValuePair<string, Action>("Keep playing", null),
-                new KeyValuePair<string, Action>(L("Duplicate"), null),
-                new KeyValuePair<string, Action>("Delete this list", null),
-            }), 260);
-            Kit.Button(row, "Text entry", Kit.Style.Secondary, () => RenameBox.Show("NAME", longText ? "A rather long map list name" : "Map list 1", s => { }), 260);
-            var note = Kit.Txt(Kit.Child("Note", content), "Empty state: \"No favorites yet. R3 on a map adds it here.\"  Explain what happened and what to do.", Tokens.TypeScale.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
-            note.horizontalOverflow = HorizontalWrapMode.Wrap;
-            note.gameObject.AddComponent<LayoutElement>().preferredHeight = 40;
-        }
-
-        // UX-03a review shots (F10 while the gallery is open): one picture per page, in each prompt device on GLYPHS.
+        // UX-03a review shots (F10 while the gallery is open): one picture per page, plus long text and compact variants.
         internal List<KeyValuePair<string, Action>> ShotPlan()
         {
             var p = new List<KeyValuePair<string, Action>>();
             for (int i = 0; i < TabNames.Length; i++)
             {
                 int idx = i;
-                p.Add(new KeyValuePair<string, Action>("gallery-" + (i + 1) + "-" + TabNames[i], () => { tab = idx; deviceMode = 0; Glyphs.ForceDevice = null; longText = false; Rebuild(); }));
+                p.Add(new KeyValuePair<string, Action>("gallery-" + (i + 1) + "-" + TabNames[i], () => { tab = idx; deviceMode = 0; Glyphs.ForceDevice = null; longText = false; compact = false; query = ""; Rebuild(); }));
             }
-            p.Add(new KeyValuePair<string, Action>("gallery-longtext-" + TabNames[1], () => { tab = 1; longText = true; Rebuild(); }));
+            p.Add(new KeyValuePair<string, Action>("gallery-2-CONTROLS-long", () => { tab = 1; longText = true; Rebuild(); }));
+            p.Add(new KeyValuePair<string, Action>("gallery-4-BROWSER-compact", () => { tab = 3; longText = false; compact = true; Rebuild(); }));
+            p.Add(new KeyValuePair<string, Action>("gallery-5-LIST-compact", () => { tab = 4; compact = true; Rebuild(); }));
+            p.Add(new KeyValuePair<string, Action>("gallery-6-DIALOG-open", () => { tab = 5; compact = false; Rebuild(); ActionMenu.Show("Unsaved changes", "Apply your pending settings before leaving?", new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Apply & exit", null), new KeyValuePair<string, Action>("Discard & exit", null), new KeyValuePair<string, Action>("Keep editing", null) }, 2); }));
+            p.Add(new KeyValuePair<string, Action>("gallery-7-GLYPHS-playstation", () => { if (ActionMenu.Instance.IsOpen) ActionMenu.Instance.Close(); tab = 6; deviceMode = 2; Glyphs.ForceDevice = PromptDevice.PlayStation; Rebuild(); }));
+            p.Add(new KeyValuePair<string, Action>("gallery-7-GLYPHS-keyboard", () => { tab = 6; deviceMode = 3; Glyphs.ForceDevice = PromptDevice.Keyboard; Rebuild(); }));
             return p;
         }
 
         // F9 opens the gallery from any menu when Debug.ComponentGallery is on.
-        public static void Tick()
+        public static void HotkeyTick()
         {
             if (Plugin.Instance == null || !Plugin.Instance.ComponentGalleryOn) return;
             if (Input.GetKeyDown(KeyCode.F9) && !Instance.IsOpen) Instance.Open();
