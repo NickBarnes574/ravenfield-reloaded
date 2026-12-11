@@ -31,6 +31,21 @@ namespace RavenfieldController
         public Func<bool> IsOverridden; // set in this layer (map list defaults / entries), not inherited
         public Func<string> Locked;     // non-null: can't be changed here right now (the reason); shown dimmed
         public bool Overridden => IsOverridden != null && IsOverridden();
+        // UX-01 direct controls (SettingsPanel.Direct): what kind of value this is. Unset = a short choice.
+        public bool IsToggle, IsNumber;
+        public Func<bool> IsOn;          // toggle state
+        public Func<string[]> Choices;   // all option names, in order (long choices open these as a list)
+        public Func<int> ChoiceIndex;    // the current option's index in Choices
+        public string RouteLabel;        // A prompt for an Activate row ("Change map"); default "Open"
+        public RowKind Kind
+        {
+            get
+            {
+                string locked = Locked != null ? Locked() : null;
+                int n = Choices != null ? (Choices()?.Length ?? 0) : 0;
+                return InteractionModel.Classify(Header, Value != null, Change != null, Activate != null, locked != null, IsToggle, IsNumber, n);
+            }
+        }
     }
 
     internal class MatchScreen : KitScreen

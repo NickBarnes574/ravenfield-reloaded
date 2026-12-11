@@ -15,6 +15,9 @@ namespace RavenfieldController
         public readonly KitList Rows;
         public readonly List<SettingDef> Defs = new List<SettingDef>();
         public Action Changed;   // after any value change made through the panel
+        // UX-01 (v0.75.1): rows change directly (A toggles, left/right step) instead of A-to-edit. Settings and
+        // Match turn this on; the other panels keep edit mode until the pilot is verified.
+        public bool Direct;
 
         public SettingsPanel(Transform parent)
         {
@@ -38,9 +41,17 @@ namespace RavenfieldController
         void Done() { Rows.Refresh(); Changed?.Invoke(); }
 
         // A value row (‹ value ›) that the pad edits through MenuNav's edit mode: A, then left/right, then A or B.
+        public bool EditableHere(SettingDef d) => !Direct && Editable(d);
         public static bool Editable(SettingDef d) => d != null && !d.Header && d.Change != null && d.Activate == null && (d.Locked == null || d.Locked() == null);
 
         // The footer prompt for a value row: the pad presses A to edit it (v0.63.0); the keyboard keeps the arrows.
+        public void AddPrompts(List<KeyValuePair<string, string>> p, SettingDef d)
+        {
+            if (d == null) return;
+            if (Direct) { InteractionModel.Prompts(d.Kind, d.IsOn != null && d.IsOn(), d.RouteLabel, p); return; }
+            AddPrompt(p, d);
+        }
+
         public static void AddPrompt(List<KeyValuePair<string, string>> p, SettingDef d)
         {
             if (d == null || d.Change == null) return;
@@ -54,10 +65,52 @@ namespace RavenfieldController
             if (d.x == 0f) return false;
             var def = DefOf(focus);
             if (def == null || def.Change == null) return false;
+            if (Direct) return false;   // MenuNav already handled it (KitValueRow.Input)
             if (UiInput.UsingPad) return false;   // locked rows too: A explains why (v0.63.3)
             def.Change(d.x > 0 ? 1 : -1);
             Done();
             return true;
+        }
+
+        // UX-01 direct input on a row. Returns true when the row owns the input (so it never also moves focus).
+        public bool Handle(SettingDef d, RowInput input)
+        {
+            if (d == null) return false;
+            var kind = d.Kind;
+            bool on = d.IsOn != null && d.IsOn();
+            var o = InteractionModel.Outcome(kind, input, on);
+            switch (o)
+            {
+                case RowOutcome.Flip:
+                case RowOutcome.SetOff:
+                case RowOutcome.SetOn:
+                case RowOutcome.StepUp: d.Change(1); Done(); break;
+                case RowOutcome.StepDown: d.Change(-1); Done(); break;
+                case RowOutcome.Activate: d.Activate(); break;
+                case RowOutcome.ExplainLock: { string why = d.Locked != null ? d.Locked() : null; if (why != null) Toast.Show(why.ToUpperInvariant()); break; }
+                case RowOutcome.OpenList: OpenList(d); break;
+            }
+            return input == RowInput.A || InteractionModel.OwnsSideways(kind);
+        }
+
+        // Long choice: every option in an action menu, the current one marked; picking one steps there.
+        void OpenList(SettingDef d)
+        {
+            var names = d.Choices();
+            int cur = d.ChoiceIndex != null ? d.ChoiceIndex() : -1;
+            var items = new List<KeyValuePair<string, Action>>();
+            for (int i = 0; i < names.Length; i++)
+            {
+                int target = i;
+                items.Add(new KeyValuePair<string, Action>((i == cur ? "✓  " : "") + names[i], () =>
+                {
+                    int now = d.ChoiceIndex != null ? d.ChoiceIndex() : cur;
+                    int steps = target - now;
+                    for (int k = 0; k < Math.Abs(steps); k++) d.Change(steps > 0 ? 1 : -1);
+                    Done();
+                }));
+            }
+            ActionMenu.Show(d.Label, items);
         }
 
         public bool Reset(GameObject focus, bool toast = true)
@@ -80,7 +133,9 @@ namespace RavenfieldController
             Kit.Label(go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-420, 0), new Vector2(-22, 0)).name = "Value";
             b.onClick.AddListener(() => { var d = DefOf(go); if (d == null) return; if (d.Activate != null) d.Activate(); else if (d.Change != null) { d.Change(1); Done(); } });
             var vr = go.AddComponent<KitValueRow>();
-            vr.Editable = () => Editable(DefOf(go));
+            vr.Editable = () => EditableHere(DefOf(go));
+            vr.Direct = () => Direct && DefOf(go) != null;
+            vr.Input = i => Handle(DefOf(go), i);
             vr.Step = dir => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(dir); Done(); } };
             go.AddComponent<KitRightClick>().action = () => { var d = DefOf(go); if (d != null && d.Change != null) { d.Change(-1); Done(); } };
             return go;
@@ -116,5 +171,9 @@ namespace RavenfieldController
     {
         public Func<bool> Editable;
         public Action<int> Step;
+        // UX-01 direct rows: MenuNav sends A and left/right here; returns true when the row used the input.
+        public Func<bool> Direct;
+        public Func<RowInput, bool> Input;
+        public bool IsDirect => Direct != null && Direct() && Input != null;
     }
 }

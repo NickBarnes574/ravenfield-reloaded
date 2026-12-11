@@ -26,7 +26,7 @@ Rules:
 ## 2. Navigating versus editing
 
 - Moving the highlight never changes a value.
-- A Reloaded settings row that shows `‹ value ›` needs A to start editing (v0.63.0, Nick's decision 8 Dec 2026), like the game's own sliders: green outline while editing, the footer shows only "Adjust" and "Done", left/right change the value, and A, B or up/down stop editing (the value stays). Outside edit mode left/right only move the highlight, so moving across a row never changes it. Keyboard: the arrow keys still change the value directly; mouse: click / right-click step it. A row that shows `value ›` opens a picker with A. A row that shows `LOCKED` can't be changed here, and A or left/right shows the reason.
+- (Screens not yet migrated to section 2a.) A Reloaded settings row that shows `‹ value ›` needs A to start editing (v0.63.0, Nick's decision 8 Dec 2026), like the game's own sliders: green outline while editing, the footer shows only "Adjust" and "Done", left/right change the value, and A, B or up/down stop editing (the value stays). Outside edit mode left/right only move the highlight, so moving across a row never changes it. Keyboard: the arrow keys still change the value directly; mouse: click / right-click step it. A row that shows `value ›` opens a picker with A. A row that shows `LOCKED` can't be changed here, and A or left/right shows the reason.
 - The game's own sliders and number boxes (inside the game's Options screen) need A to start editing. They show a green outline while editing, and A, B or up/down stop editing.
 - On screens that put a big card next to a list of settings (MATCH, the map list editor), Y jumps between them. That way, reaching the card never means pressing left on a value row.
 
@@ -100,7 +100,7 @@ The screens below were walked against this spec for v0.39. Where a screen deviat
 | Screen | Notes |
 |---|---|
 | Frontend Home / Play / Content | B on Home asks to quit. LT/RT (Q/E) = map categories in Content |
-| Settings (frontend and pause) | X reset, hold X reset category, Y advanced. B from a row goes back to the categories |
+| Settings (frontend and pause) | UX-01 direct controls (v0.75.1, section 2a): A toggles, left/right step, A on a long choice opens the list. Two regions: A or right on a category enters its rows at the row last used there; B from a row goes back to the categories. X reset, hold X reset category, Y advanced |
 | MATCH / MAP LISTS / ARMIES hub | LB/RB swap hub tabs. Y = map card versus settings. X = Reset on rows |
 | Map list editor | X remove (undo with Y), Y move/grab, Ctrl+↑↓ moves with the keyboard |
 | Team editor | Y = other team. Weapons: X = how common. Vehicles (v0.64.0): X = search, R3 / right-click = how common, LT/RT (Q/E) = MADE FOR THIS SLOT / ALL VEHICLES (v0.64.1) |

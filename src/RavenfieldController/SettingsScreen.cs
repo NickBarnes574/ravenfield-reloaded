@@ -117,6 +117,7 @@ namespace RavenfieldController
             };
 
             var nav = Kit.Child("Categories", Body);
+            nav.AddComponent<NavRegion>().Title = "CATEGORIES";   // UX-01: the D-pad stays in the categories
             Kit.Fill(nav, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(300, 0));
             var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = Tokens.Space.XS; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
             for (int i = 0; i < cats.Count; i++)
@@ -133,9 +134,10 @@ namespace RavenfieldController
             }
 
             var rows = Kit.Child("Rows", Body);
+            rows.AddComponent<NavRegion>().Title = "SETTINGS";   // ...and in the rows (left/right adjust there; B goes back)
             Kit.Fill(rows, Vector2.zero, Vector2.one, new Vector2(330, 0), new Vector2(-470, 0));
             rowsRt = (RectTransform)rows.transform;
-            panel = new SettingsPanel(rows.transform);
+            panel = new SettingsPanel(rows.transform) { Direct = true };   // UX-01 (v0.75.1): A toggles, left/right step
             Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             // Button layout: the drawn controller under its one row (drawn with IMGUI, from Plugin.OnGUI).
@@ -321,10 +323,16 @@ namespace RavenfieldController
             if (i >= 0) panel.Rows.Focus(i);
         }
 
+        // A (or right) on a category: back to the row last used in it (UX-01: remembered row and scroll).
+        readonly Dictionary<string, string> rowMemory = new Dictionary<string, string>();
         void FocusRows()
         {
-            int first = panel.Defs.FindIndex(x => !x.Header);
-            if (first >= 0) panel.Rows.Focus(first);
+            string want; rowMemory.TryGetValue(cats[cur].Name, out want);
+            var labels = panel.Defs.Select(x => x.Header ? null : x.Label).ToList();
+            int i = InteractionModel.RestoreIndex(labels, want, -1);
+            while (i >= 0 && i < panel.Defs.Count && panel.Defs[i].Header) i++;
+            if (i < 0 || i >= panel.Defs.Count) i = panel.Defs.FindIndex(x => !x.Header);
+            if (i >= 0) panel.Rows.Focus(i);
         }
 
         static SettingDef Head(string text) => new SettingDef { Label = text, Header = true };
@@ -417,7 +425,15 @@ namespace RavenfieldController
                 Reset = st.Kind == SettingKind.Action ? (Action)null : () => { st.TryReset(Plugin.SettingsContext); if (st.Rebuilds) rebuildKeep = st.Id; },
                 IsOverridden = () => !st.IsDefault,
                 Locked = () => st.CanChange(Plugin.SettingsContext, out string why) ? null : why,
+                IsToggle = st.Kind == SettingKind.Toggle,
+                IsNumber = st.Kind == SettingKind.Number,
+                IsOn = () => st.Value is bool b && b,
             };
+            if (st.Kind == SettingKind.Choice && st.Options != null)
+            {
+                d.Choices = () => st.Options.Select(o => st.Format(o)).ToArray();
+                d.ChoiceIndex = () => Array.IndexOf(st.Options, st.Value);
+            }
             string note = st.EffectNote(Plugin.SettingsContext);
             st.CanChange(Plugin.SettingsContext, out string lockWhy);
             if (lockWhy != null) note = (note.Length > 0 ? note + " " : "") + "Locked: " + lockWhy;
@@ -434,7 +450,12 @@ namespace RavenfieldController
         }
 
         // ---------- input ----------
-        public override bool OnDirection(Vector2 d) => panel.Direction(MenuNav.CurrentFocus, d);
+        public override bool OnDirection(Vector2 d)
+        {
+            // UX-01: right on a category enters its rows (the same as A); the regions stop every other crossing.
+            if (d.x > 0f && catCards.Contains(MenuNav.CurrentFocus)) { FocusRows(); return true; }
+            return panel.Direction(MenuNav.CurrentFocus, d);
+        }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
@@ -474,6 +495,7 @@ namespace RavenfieldController
             int ci = f != null ? catCards.IndexOf(f) : -1;
             if (ci >= 0 && ci != cur) Select(ci);
             var def = panel.DefOf(f);
+            if (def != null && !def.Header && cur >= 0) rowMemory[cats[cur].Name] = def.Label;
             string fid; focusedId = def != null && ids.TryGetValue(def, out fid) ? fid : null;
             if (def != null && !def.Header)
             {
@@ -492,11 +514,11 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             var def = panel != null ? panel.DefOf(focus) : null;
-            SettingsPanel.AddPrompt(p, def);
             string ap;
-            if (def != null && def.Activate != null) p.Add(new KeyValuePair<string, string>("A", actionPrompts.TryGetValue(def, out ap) ? ap : "Open"));
+            if (def != null && def.Activate != null && actionPrompts.TryGetValue(def, out ap)) def.RouteLabel = ap;
+            panel.AddPrompts(p, def);   // UX-01: only the actions this row really has
             if (def != null && def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset (hold: all)"));
-            if (def == null) p.Add(new KeyValuePair<string, string>("A", "Select"));
+            if (def == null) p.Add(new KeyValuePair<string, string>("A", "Open"));
             p.Add(new KeyValuePair<string, string>("Y", ShowAdvanced ? "Hide advanced" : "Show advanced"));
             p.Add(new KeyValuePair<string, string>("LB RB", standalone ? "Category" : "Tabs"));
             p.Add(new KeyValuePair<string, string>("B", def != null ? "Categories" : standalone ? (Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back") : "Play"));

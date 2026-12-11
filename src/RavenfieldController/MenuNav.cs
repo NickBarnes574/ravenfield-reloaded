@@ -149,6 +149,10 @@ namespace RavenfieldController
                 return;
             }
 
+            // UX-01 direct rows: left/right change the value and never move the highlight.
+            var direct = focus != null ? focus.GetComponent<KitValueRow>() : null;
+            if (direct != null && !direct.IsDirect) direct = null;
+            if (fire && dir.x != 0f && direct != null && direct.Input(dir.x > 0f ? RowInput.Right : RowInput.Left)) fire = false;
             if (fire && Kit.AnyOpen && Kit.Top.OnDirection(dir)) fire = false;
             if (fire) Move(dir);
 
@@ -168,7 +172,8 @@ namespace RavenfieldController
             bool consumed = Kit.AnyOpen && Kit.Top.OnInput(pad, focus);
             if (!consumed && pad.Pressed(Btn.A) && focus != null)
             {
-                if (valueField) editing = true;
+                if (direct != null) direct.Input(RowInput.A);
+                else if (valueField) editing = true;
                 else if (!IsTextField(focus)) Click(focus);
                 else if (focus.GetComponent<InputField>() is InputField inf) inf.ActivateInputField();
             }
