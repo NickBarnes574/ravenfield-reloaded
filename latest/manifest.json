@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 19:38 UTC",
+  "published": "2026-12-11 19:42 UTC",
   "reloaded": {
-    "version": "0.76.0",
-    "commit": "787482c"
+    "version": "0.76.1",
+    "commit": "b88cbdc"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-02 Stage A: settings metadata + read-only inventory",
+  "notes": "UX-02 B1: Apply/Discard settings transaction",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2737963,
-      "sha256": "151b0d5f35b1bfe116b24c874d7493df979873c2143c14d007d893dcb0cc3d42"
+      "size": 2740668,
+      "sha256": "3347490c7818fce24cfd83896e90d33f390dbd9dd1d2fe2a66f5b57153f48503"
     }
   ]
 }
