@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.73.6";
+        public const string Version = "0.73.7";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -204,6 +204,7 @@ namespace RavenfieldController
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
             PerfFixes.Bind(Config);
+            EventSystemGuard.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Diagnostics.Init();
             Pad = new Gamepad(Logger);
@@ -241,6 +242,7 @@ namespace RavenfieldController
         {
             PerfTrace.Tick();
             PerfFixes.Tick();
+            EventSystemGuard.Tick();
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
