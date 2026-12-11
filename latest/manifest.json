@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 13:14 UTC",
+  "published": "2026-12-11 13:47 UTC",
   "reloaded": {
-    "version": "0.71.1",
-    "commit": "c817266"
+    "version": "0.73.1",
+    "commit": "c1bf8e9"
   },
   "coop": {
     "commit": "3fb75d9"
   },
-  "notes": "Co-op 04b: Spec Ops READY + 15 s insert countdown (RavenM API v10); includes transitions 0.72.2 + cameras 0.74.0",
+  "notes": "PERF-0.1: PerfTrace frame attribution + more probes (dev-only); includes 0.71.1",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2698198,
-      "sha256": "b8b60056d8b54ccce3c19c7bc0c5853d73a125702ee379e0d69945b2714606d3"
+      "size": 2699030,
+      "sha256": "0b1a51d7a544c61ed966b58b12e89658f3e9d4a535ccdc3c5f6ce5754cac5634"
     }
   ]
 }
