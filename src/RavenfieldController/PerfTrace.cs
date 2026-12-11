@@ -98,6 +98,12 @@ namespace RavenfieldController
         static IEnumerable<ProbeSpec> GameProbes()
         {
             var mm = typeof(ModManager);
+            yield return P(mm, "OnGameManagerStart");
+            yield return P(mm, "LoadDummyAsset");
+            yield return P(mm, "SetupMutatorPrefabs");
+            yield return P(mm, "SetupVanillaVehicleNames");
+            yield return P(typeof(GameManager), "Start", "GameManager.Start (unity)");
+            yield return P(typeof(MainMenu), "Start", "MainMenu.Start (unity)");
             yield return P(mm, "ReloadMods");
             yield return P(mm, "SetupModInformationList");
             yield return P(mm, "ReloadModContent");
@@ -127,6 +133,14 @@ namespace RavenfieldController
             yield return P(typeof(CoverManager), "StartGame");
             yield return P(typeof(OrderManager), "StartGame");
             yield return P(typeof(WeaponManager), "SetupAiWeaponEntries");
+            yield return P(am, "LoadActorNameSet");
+            yield return P(typeof(PostProcessingManager), "StartGame");
+            yield return P(typeof(DecalManager), "StartGame");
+            yield return P(typeof(TimeOfDay), "StartGame");
+            yield return P(typeof(GameModeBase), "ActivateGameMode");
+            yield return P(typeof(SpawnPoint), "FindNearbyStuff");
+            yield return P(typeof(SpawnPoint), "OnNavmeshReady");
+            yield return P(typeof(OrderManager), "RefreshAllOrders");
             yield return P(typeof(MinimapCamera), "Render");
             var pm = typeof(PathfindingManager);
             yield return P(pm, "StartGame");
@@ -197,11 +211,17 @@ namespace RavenfieldController
             {
                 try
                 {
-                    var m = AccessTools.Method(s.T, s.Method);
-                    if (m == null || names.ContainsKey(m)) { if (m == null) Plugin.Log.LogWarning("[Perf] no method " + s.T.FullName + "." + s.Method); continue; }
-                    names[m] = s.Name;
-                    harmony.Patch(m, prefix: pre, finalizer: fin);
-                    patched++;
+                    // Every declared overload with that name (WeaponManager.SetupAiWeaponEntries has two).
+                    var ms = s.T.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly)
+                        .Where(x => x.Name == s.Method && !x.IsAbstract && !x.IsGenericMethodDefinition).ToList();
+                    if (ms.Count == 0) { Plugin.Log.LogWarning("[Perf] no method " + s.T.FullName + "." + s.Method); continue; }
+                    foreach (var m in ms)
+                    {
+                        if (names.ContainsKey(m)) continue;
+                        names[m] = ms.Count > 1 ? s.Name + "(" + m.GetParameters().Length + ")" : s.Name;
+                        harmony.Patch(m, prefix: pre, finalizer: fin);
+                        patched++;
+                    }
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[Perf] probe " + s.Name + ": " + e.Message); }
             }
@@ -327,7 +347,7 @@ namespace RavenfieldController
                 if (settleMenu && frame < 34) { settleMenu = false; End("ReturnToMenu"); WriteSummary(); }
             }
             lastFrameAt = now;
-            if (!lateProbesDone && Time.frameCount > 2) { lateProbesDone = true; ApplyProbes(RavenMProbes()); Mark("probes " + patched + " (RavenM " + (AccessTools.TypeByName("RavenM.IngameNetManager") != null ? "found" : "not loaded") + ")"); }
+            if (!lateProbesDone && Time.frameCount > 2) { lateProbesDone = true; ApplyProbes(RavenMProbes()); Mark("probes " + patched + " (RavenM " + (AccessTools.TypeByName("RavenM.IngameNetManager") != null ? "found" : "not loaded") + ")"); try { Mark("plugins " + string.Join(", ", Chainloader.PluginInfos.Values.Select(p => p.Metadata.Name + " " + p.Metadata.Version).ToArray())); } catch { } }
             if (model.IsOpen("DeployScreen"))
             {
                 bool alive = false;

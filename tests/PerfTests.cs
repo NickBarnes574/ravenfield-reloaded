@@ -37,10 +37,10 @@ static class PerfTests
         // A frame over the stall limit becomes a stall with its stages, probes (largest first) and gc counts.
         var st = m.Frame(950, 3950, 1, 0, 0);
         Eq(true, st != null, "stall made");
-        Eq("LevelLoad", st.Stages, "stall stages");
+        Eq("LevelLoad,StartGame", st.Stages, "stall stages (StartGame ran inside the frame)");
         Eq("GameManager.StartGame", st.Probes[0].Key, "largest probe first");
         Eq(900.0, st.ProbedMs, "stall probed");
-        Eq(true, PerfModel.StallLine(st).Contains("stall 950 ms  stages [LevelLoad]  probed 900 ms  gc 1/0/0  top GameManager.StartGame 900"), "stall line");
+        Eq(true, PerfModel.StallLine(st).Contains("stall 950 ms  stages [LevelLoad,StartGame]  probed 900 ms  gc 1/0/0  top GameManager.StartGame 900"), "stall line");
         Eq(1, m.Stage("LevelLoad").Over250, "stage over 250");
         Eq(950.0, m.Stage("LevelLoad").LongestFrameMs, "stage longest");
 
@@ -93,6 +93,18 @@ static class PerfTests
         Eq(2, q.Stage("ContentLoad").Runs, "runs");
         Eq(100.0, q.Stage("ContentLoad").WallMs, "restart wall");
         Eq(1, q.OpenStages.Count, "one open");
+
+        // A stage that begins and ends inside one long frame still owns that frame (StartGame).
+        var a = new PerfModel();
+        a.Frame(16, 16);
+        a.BeginStage("StartGame", 20); a.EndStage("StartGame", 1200); a.BeginStage("DeployScreen", 1200);
+        var sa = a.Frame(1300, 1316);
+        Eq("StartGame,DeployScreen", sa.Stages, "stall names both stages");
+        Eq(1300.0, a.Stage("StartGame").LongestFrameMs, "closed stage owns its frame");
+        Eq(1, a.Stage("StartGame").Frames, "one frame");
+        a.Frame(16, 1332);
+        Eq(1, a.Stage("StartGame").Frames, "not after it closed");
+        Eq(2, a.Stage("DeployScreen").Frames, "open stage keeps counting");
 
         Eq("perf-20261211-130431-v1.log", PerfModel.FileName(new DateTime(2026, 12, 11, 13, 4, 31), "v1"), "file name");
         Eq("perf-20261211-130431-badtag.log", PerfModel.FileName(new DateTime(2026, 12, 11, 13, 4, 31), "bad/../tag"), "tag cleaned");
