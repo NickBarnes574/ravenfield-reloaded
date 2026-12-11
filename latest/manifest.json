@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 05:07 UTC",
+  "published": "2026-12-11 05:09 UTC",
   "reloaded": {
-    "version": "0.69.5",
-    "commit": "67d4de3"
+    "version": "0.69.6",
+    "commit": "fa868b4"
   },
   "coop": {
     "commit": "6583b38"
   },
-  "notes": "COOP-02b mod compatibility screen",
+  "notes": "Guest hub = CO-OP tab only",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2660158,
-      "sha256": "f43593c064426305380e33c61a0421c0ac4be6e9833e72847008a012bf302c35"
+      "size": 2660254,
+      "sha256": "0ef6abf88fff4141f0a1408eff653bc6e0091606697480c5f83a7d0ad217417e"
     }
   ]
 }
