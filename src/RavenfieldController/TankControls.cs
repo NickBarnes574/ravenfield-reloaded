@@ -119,7 +119,7 @@ namespace RavenfieldController
             Quaternion q = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 fwd = q * Vector3.forward;
             // Per-class distance and height (v0.67.11), blended toward the aim values while LT zooms.
-            var cp = CameraSettings.Of(CameraSettings.ClassOf(veh));
+            var cp = CameraSettings.Of(veh);
             float ze = CameraModel.SmoothStep(CamAim.T);
             height = roofHeight + CameraSettings.TankBaseHeight + CameraModel.Height(cp, ze);
             dist = baseDist * CameraModel.Distance(cp, ze); // live, so the setting applies straight away
@@ -133,7 +133,7 @@ namespace RavenfieldController
             pos = CameraClearance.Resolve(c, veh, from, pos, "War Thunder");
 
             // LT zooms the camera (like War Thunder's zoom), keeping the orbit.
-            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, CameraSettings.ClassOf(veh), baseFov, CamAim.T);
+            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, baseFov, c.aspect, CamAim.T);
 
             c.transform.SetPositionAndRotation(pos, q);
 

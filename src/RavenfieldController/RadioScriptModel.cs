@@ -112,6 +112,16 @@ namespace RavenfieldController
         // Squad actor name for attacker index i (0 = player): "VIPER-1".
         public static string ActorName(string callsign, int i) { return callsign + "-" + (i + 1); }
 
+        // COOP-04c (Nick 11 Dec): in co-op each player's squad goes by that player's callsign (RED-1, RED-2 / BLUE-1,
+        // BLUE-2). A guest with no callsign, or the host's, carries on the host's numbering so no two soldiers share
+        // a name. hostCount = the host plus the host's AI. Returns the guest squad's prefix and first number.
+        public static string GuestPrefix(string hostCs, string guestCs) { return !string.IsNullOrEmpty(guestCs) && guestCs != hostCs ? guestCs : hostCs; }
+        public static int GuestFirst(string hostCs, string guestCs, int hostCount) { return GuestPrefix(hostCs, guestCs) == hostCs ? hostCount + 1 : 1; }
+        // Guest AI number k (0-based): the guest is -1 (or the next host number), its AI follow.
+        public static string GuestAiName(string hostCs, string guestCs, int hostCount, int k) { return GuestPrefix(hostCs, guestCs) + "-" + (GuestFirst(hostCs, guestCs, hostCount) + 1 + k); }
+        // What the guest calls itself: its own callsign when it has a distinct one, else null (keep the name).
+        public static string GuestSelfName(string hostCs, string guestCs) { return !string.IsNullOrEmpty(guestCs) && guestCs != hostCs ? guestCs + "-1" : null; }
+
         // Rewrites a known game line. pick(n) returns 0..n-1. Unknown lines are returned unchanged.
         public static string Rewrite(string text, string callsign, Func<int, int> pick)
         {

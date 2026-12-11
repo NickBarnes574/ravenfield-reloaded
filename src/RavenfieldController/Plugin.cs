@@ -89,7 +89,7 @@ namespace RavenfieldController
         ConfigEntry<LandMode> landMode;
         ConfigEntry<float> landLag, landDist, landCamHeight;
         public bool SmoothChaseCamera => Extras.InAircraft() ? (AirMode == LandMode.Smooth || (AirMode == LandMode.Modern && !ModernFlight.Active)) : landMode.Value == LandMode.Smooth;
-        public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
+        public float ChaseLag => (Extras.InAircraft() ? chaseLag.Value : landLag.Value) * CameraSettings.LagScale;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
         internal static Vector2 LookDegrees;
@@ -177,6 +177,7 @@ namespace RavenfieldController
             CameraSettings.Bind(Config);
             CameraSettings.Migrate(Config, aircraftFovOn, aircraftFov, aircraftZoomFov, planeFovOn, planeFov, planeZoomFov, aircraftChase, landDist, landCamHeight);
             CameraSettings.MigrateAdaptive(Config);
+            CameraSettings.MigrateTypes(Config);
             Reticles.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
@@ -243,6 +244,7 @@ namespace RavenfieldController
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
+            try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
             try { CoopInsert.Tick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop insert: " + e); } }
             try { CoopLoad.Tick(); } catch (Exception e) { if (!coopLoadErr) { coopLoadErr = true; Logger.LogWarning("Coop loading: " + e); } }
             if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;

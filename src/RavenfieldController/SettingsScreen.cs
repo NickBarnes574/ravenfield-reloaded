@@ -54,6 +54,8 @@ namespace RavenfieldController
 
         public override void OnShown()
         {
+            var inVeh = CameraSettings.Current;   // camera rows start on the vehicle type you're in (CAM-3)
+            if (inVeh != null) CameraSettings.Editing = inVeh.Value;
             if (!standalone) { TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>"; base.OnShown(); return; }
             TitleText.supportRichText = true;
             TitleText.text = "SETTINGS";
@@ -302,12 +304,21 @@ namespace RavenfieldController
 
         void Rebuild()
         {
-            descs.Clear(); defaults.Clear();
+            descs.Clear(); defaults.Clear(); ids.Clear();
             List<SettingDef> defs;
             try { defs = cats[cur].Rows(); }
             catch (Exception e) { Plugin.Log.LogWarning("Settings " + cats[cur].Name + ": " + e); defs = new List<SettingDef>(); }
             if (defs.Count == 0) defs.Add(new SettingDef { Label = "Nothing here yet", Header = true });
             panel.Set(defs);
+        }
+
+        // Rebuild the rows (another camera type's rows were picked) and keep the focus on the same setting.
+        string rebuildKeep;   // set by a row change, done in Tick (not while the panel handles input)
+        void RebuildKeeping(string id)
+        {
+            Rebuild();
+            int i = panel.Defs.FindIndex(x => ids.TryGetValue(x, out var v) && v == id);
+            if (i >= 0) panel.Rows.Focus(i);
         }
 
         void FocusRows()
@@ -363,7 +374,7 @@ namespace RavenfieldController
             var list = new List<SettingDef>();
             bool adv = ShowAdvanced;
             string group = null;
-            foreach (var st in Plugin.Registry.All.Where(x => x.Reloaded && want(x) && (adv || !x.Advanced)).GroupBy(x => x.Group).SelectMany(g => g.OrderBy(x => x.Id.EndsWith("Controls") ? 0 : 1)))
+            foreach (var st in Plugin.Registry.All.Where(x => x.Reloaded && want(x) && (adv || !x.Advanced) && (x.Visible == null || x.Visible())).GroupBy(x => x.Group).SelectMany(g => g.OrderBy(x => x.Id.EndsWith("Controls") ? 0 : 1)))
             {
                 if (st.Group != group) { group = st.Group; list.Add(Head(group.ToUpperInvariant())); }
                 list.Add(Row(st));
@@ -378,9 +389,9 @@ namespace RavenfieldController
             {
                 Label = st.Label,
                 Value = () => st.Text,
-                Change = st.Kind == SettingKind.Action ? (Action<int>)null : dir => { if (!st.TryChange(dir, Plugin.SettingsContext)) Blocked(st); },
+                Change = st.Kind == SettingKind.Action ? (Action<int>)null : dir => { if (!st.TryChange(dir, Plugin.SettingsContext)) Blocked(st); else if (st.Rebuilds) rebuildKeep = st.Id; },
                 Activate = st.Kind == SettingKind.Action ? st.Run : null,
-                Reset = st.Kind == SettingKind.Action ? (Action)null : () => st.TryReset(Plugin.SettingsContext),
+                Reset = st.Kind == SettingKind.Action ? (Action)null : () => { st.TryReset(Plugin.SettingsContext); if (st.Rebuilds) rebuildKeep = st.Id; },
                 IsOverridden = () => !st.IsDefault,
                 Locked = () => st.CanChange(Plugin.SettingsContext, out string why) ? null : why,
             };
@@ -434,6 +445,7 @@ namespace RavenfieldController
 
         public override void Tick()
         {
+            if (rebuildKeep != null) { var keep = rebuildKeep; rebuildKeep = null; RebuildKeeping(keep); }
             var f = MenuNav.CurrentFocus;
             int ci = f != null ? catCards.IndexOf(f) : -1;
             if (ci >= 0 && ci != cur) Select(ci);

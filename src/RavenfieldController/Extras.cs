@@ -134,26 +134,26 @@ namespace RavenfieldController
             if (cam == seat.thirdPersonCamera) { lastCam = null; return; }
 
             // First-person views, every vehicle class (v0.67.11; aircraft only before).
-            var cp = CameraSettings.Of(CameraSettings.ClassOf(seat.vehicle));
-            float fov = cp.FirstFov;            // 0 = the game's
-            if (fov <= 0f && cp.AimFov <= 0f) { lastCam = null; return; }
+            var cp = CameraSettings.Of(seat.vehicle);
+            // CAM-3: an offset on each seat's own view (0 = Native), not one absolute FOV for every seat.
+            if (cp.FirstFovDelta == 0f) { lastCam = null; return; }
 
-            // Gun sights and optic cameras keep their native FOV and zoom (CAM-1): the class FOV is for the seat's own
+            // Gun sights and optic cameras keep their native FOV and zoom (CAM-1): the type FOV is for the seat's own
             // view only, never a TOW or gunner sight.
             var mw = seat.activeWeapon;
             if (mw != null && (mw.overrideCamera == cam || (mw.aimCamera == cam && cam != seat.camera))) { lastCam = null; return; }
             if (mw != null && mw.aimCamera == cam)
             {
-                // Mounted weapon zoom: redo the game's Lerp(baseFov, aimFov, aim) with our values.
+                // Mounted weapon zoom: redo the game's Lerp(baseFov, aimFov, aim) with the offset applied.
                 float aim = (float)mwAimField.GetValue(mw);
-                cam.fieldOfView = CameraModel.FirstFov(cp, (float)mwBaseFovField.GetValue(mw), mw.GetAimFov(), aim);
+                cam.fieldOfView = CameraModel.FirstFov(cp, (float)mwBaseFovField.GetValue(mw), mw.GetAimFov(), cam.aspect, aim);
                 lastCam = cam;
                 return;
             }
-            if (fov <= 0f || cam != seat.camera) return;
+            if (cam != seat.camera) return;
             if (cam != lastCam) { lastCam = cam; baseFov = cam.fieldOfView; written = -1f; }
             else if (!Mathf.Approximately(cam.fieldOfView, written)) baseFov = cam.fieldOfView;
-            written = fov;
+            written = CameraModel.FirstFov(cp, baseFov, baseFov, cam.aspect, 0f);
             cam.fieldOfView = written;
         }
 
@@ -192,8 +192,7 @@ namespace RavenfieldController
                 Vector3 parPos = par.position;
                 Vector3 pos = cam.transform.position;
                 Quaternion rot = cam.transform.rotation;
-                var cls = CameraSettings.ClassOf(seat.vehicle);
-                var cp = CameraSettings.Of(cls);
+                var cp = CameraSettings.Of(seat.vehicle);
                 pos = parPos + (pos - parPos) * cp.ThirdDistance;
 
                 if (ModernFlight.Active) ModernFlight.ApplyCamera(cam, seat);
@@ -204,7 +203,7 @@ namespace RavenfieldController
                     // Legacy: the game's camera, moved by the class distance / height, with its third-person FOV.
                     smCam = null; cam.transform.position = pos + Vector3.up * cp.ThirdHeight;
                     if (!tpFovOrigins.ContainsKey(cam)) tpFovOrigins[cam] = cam.fieldOfView;
-                    cam.fieldOfView = CameraModel.ThirdFov(cp, tpFovOrigins[cam]);
+                    cam.fieldOfView = CameraModel.ThirdFov(cp, tpFovOrigins[cam], cam.aspect);
                 }
                 if (zCam == cam && !(Plugin.Instance.SmoothChaseCamera && !ModernFlight.Active && !TankControls.WantsCamera(air))) ResetZoom();
             }
@@ -220,7 +219,8 @@ namespace RavenfieldController
             else if (!Mathf.Approximately(cam.fieldOfView, zWritten)) zBase = cam.fieldOfView; // FOV settings wrote it
             float zT = CamAim.T;   // shared aim blend (CAM-1); helicopters still ease in over ~0.45 s
             var zc = CameraSettings.Current;
-            zWritten = CameraModel.ThirdAimFov(CameraSettings.Of(zc), zc, zBase, zT);
+            var zp = zc != null ? CameraSettings.Of(zc.Value) : CameraModel.Defaults(VehCategory.Light);
+            zWritten = CameraModel.ThirdAimFov(zp, zBase, cam.aspect, zT);
             cam.fieldOfView = zWritten;
         }
 
@@ -244,7 +244,7 @@ namespace RavenfieldController
             // Adaptive framing (CAM-2): the distance comes from the vehicle's measured size and the camera's FOV, and
             // the camera orbits the body centre (lifted a little) instead of the author's mount point. The player's
             // distance % scales it; Native framing or a vehicle that couldn't be measured keeps the author's camera.
-            var cpA = CameraSettings.Of(CameraSettings.ClassOf(veh));
+            var cpA = CameraSettings.Of(veh);
             var vfA = VehicleFrame.Get(veh);
             VehCategory catA; CategoryProfile prA;
             float baseline = VehicleFrame.AdaptiveDistance(veh, vfA, cam == zCam && zBase > 0f ? zBase : cam.fieldOfView, out catA, out prA);
@@ -272,6 +272,21 @@ namespace RavenfieldController
             {
                 Vector3 up = Vector3.Slerp(basis * Vector3.up, Vector3.up, 0.75f);
                 target = Mathf.Abs(Vector3.Dot(fwd, Vector3.up)) > 0.97f ? basis : Quaternion.LookRotation(fwd, up);
+                // Helicopters follow their travel (CAM-2.1): heading from the nose, pitch from the velocity, so a
+                // nose-down forward flight looks ahead. LT aim blends back to the nose so you can aim down it.
+                if (CameraSettings.HeliFollowTravel && veh is Helicopter && veh.rigidbody != null && Mathf.Abs(fwd.y) < 0.97f)
+                {
+                    Vector3 vel = veh.rigidbody.velocity;
+                    float speed = vel.magnitude;
+                    float nosePitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
+                    float velPitch = speed > 0.1f ? Mathf.Asin(Mathf.Clamp(vel.y / speed, -1f, 1f)) * Mathf.Rad2Deg : 0f;
+                    float p = CameraModel.TravelPitch(nosePitch, velPitch, speed) * Mathf.Deg2Rad;
+                    Vector3 flatF = Vector3.ProjectOnPlane(fwd, Vector3.up).normalized;
+                    Vector3 dir = flatF * Mathf.Cos(p) + Vector3.up * Mathf.Sin(p);
+                    Quaternion travel = Quaternion.LookRotation(dir, Vector3.Slerp(up, Vector3.up, 0.5f));
+                    float aimE = cam == zCam ? CameraModel.SmoothStep(CamAim.T) : 0f;
+                    target = Quaternion.Slerp(travel, target, aimE);
+                }
             }
             else
             {
@@ -306,7 +321,7 @@ namespace RavenfieldController
             // the reticle, which is projected from the real muzzle). Third-person height applies always.
             // RB free-look orbit and first person are untouched.
             {
-                var cp = CameraSettings.Of(CameraSettings.ClassOf(veh));
+                var cp = CameraSettings.Of(veh);
                 float e = cam == zCam ? CameraModel.SmoothStep(CamAim.T) : 0f;
                 float dist = offset.magnitude * Mathf.Lerp(1f, cp.AimDistance, e);
                 Vector3 back = (pos - parPos).sqrMagnitude > 1e-4f ? (pos - parPos).normalized : -(frame * Vector3.forward);
@@ -361,11 +376,11 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             if (a == null || !a.IsSeated() || a.seat.vehicle == null) return;
-            var cp = CameraSettings.Of(CameraSettings.ClassOf(a.seat.vehicle));
-            if (cp.FirstFov <= 0f && cp.AimFov <= 0f) return;
+            var cp = CameraSettings.Of(a.seat.vehicle);
+            if (cp.FirstFovDelta == 0f) return;
             var cam = (Camera)fpCameraField.GetValue(p);
             if (cam == null) return;
-            cam.fieldOfView = CameraModel.FirstFov(cp, (float)normalFovField.GetValue(p), (float)zoomFovField.GetValue(p), (float)fovRatioField.GetValue(p));
+            cam.fieldOfView = CameraModel.FirstFov(cp, (float)normalFovField.GetValue(p), (float)zoomFovField.GetValue(p), cam.aspect, (float)fovRatioField.GetValue(p));
         }
     }
 

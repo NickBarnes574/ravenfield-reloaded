@@ -13,7 +13,8 @@ namespace RavenfieldController
         static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName;
         static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar, mContentDownload, mSetMatch, mWithout;
         static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing, pPeerLoad, pBarrier, pHumans, pGate, pInsReady, pPeerInsReady, pInserted;
-        static MethodInfo mInsertNow, mSetInsReady;
+        static MethodInfo mInsertNow, mSetInsReady, mSetCallsign;
+        static PropertyInfo pGuestSquad, pPeerCallsign;
 
         // RavenM with a co-op API this build understands is loaded.
         public static bool Present { get { Find(); return api != null; } }
@@ -46,6 +47,7 @@ namespace RavenfieldController
                     pPeerLoad = t.GetProperty("PeerLoad", S); pBarrier = t.GetProperty("LoadBarrier", S); mWithout = t.GetMethod("StartWithoutPeer", S);   // API v8
                     pGate = t.GetProperty("InsertGate", S); pInsReady = t.GetProperty("InsertReady", S); pPeerInsReady = t.GetProperty("PeerInsertReady", S);   // API v10
                     pInserted = t.GetProperty("Inserted", S); mInsertNow = t.GetMethod("InsertNow", S); mSetInsReady = t.GetMethod("SetInsertReady", S);
+                    pGuestSquad = t.GetProperty("GuestSquad", S); pPeerCallsign = t.GetProperty("PeerCallsign", S); mSetCallsign = t.GetMethod("SetCallsign", S);   // API v11
                     mSetMatch = t.GetMethod("SetMatchInfo", S); pMatch = t.GetProperty("MatchInfo", S); pEditing = t.GetProperty("HostEditing", S);   // API v7
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
@@ -97,6 +99,10 @@ namespace RavenfieldController
         public static bool PeerInsertReady { get { return B(pPeerInsReady); } }
         public static bool Inserted { get { return B(pInserted); } }
         public static bool InsertNow() { return Call(mInsertNow); }
+        // COOP-04c (API v11): the AI the guest leads, and the other player's Spec Ops callsign.
+        public static Actor[] GuestSquad { get { return (Get(pGuestSquad) as Actor[]) ?? new Actor[0]; } }
+        public static string PeerCallsign { get { return (Get(pPeerCallsign) as string) ?? ""; } }
+        public static void SetCallsign(string cs) { if (!Present || mSetCallsign == null) return; try { mSetCallsign.Invoke(null, new object[] { cs ?? "" }); } catch { } }
         public static void SetInsertReady(bool ready) { if (!Present || mSetInsReady == null) return; try { mSetInsReady.Invoke(null, new object[] { ready }); } catch (Exception e) { Plugin.Log.LogWarning("[Coop] SetInsertReady failed: " + e.Message); } }
         public static string MatchInfo { get { return (Get(pMatch) as string) ?? ""; } }
         public static bool HostEditing { get { var v = Get(pEditing); return v is bool && (bool)v; } }

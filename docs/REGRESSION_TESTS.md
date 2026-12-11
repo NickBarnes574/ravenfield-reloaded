@@ -955,3 +955,21 @@ Death (Hud > DeathCard on):
 - [ ] F8 while seated: "Framing: Adaptive <category> <m> @ <fov>" or "Native (setting / fallback ...)"; [Cam] enter line has category and framing.
 - [ ] Vehicles that couldn't be measured (confidence under 0.5) fall back to the native camera.
 - [ ] LT aim view, right-stick orbit, RB free-look, clearance (walls, hangars) still work in Adaptive.
+
+### v0.74.3 Helicopter camera follows travel (CAM-2.1)
+- [ ] Standard camera, helicopter, flying forward nose-down: the camera looks ahead along the flight path, not at the ground; heading still follows the nose.
+- [ ] Hovering: camera close to level; climbing or diving: camera pitches with the motion (capped at 45 degrees).
+- [ ] Holding LT: the camera blends back to the nose so the reticle and nose line up as before; releasing LT returns to travel.
+- [ ] Mod Settings > VEHICLES > Heli follow travel Off: old nose-following camera.
+- [ ] Planes, ground vehicles and War Thunder modes unchanged.
+
+### v0.74.4 Camera settings by vehicle type (CAM-3, wireframes 4gXAsna3gg1VmFJ5vmah7d)
+- [ ] First launch on 0.74.4: log "[Camera] vehicle types: carried over from the 4 classes ..." once; Helicopter keeps its distance/aim values, Armored/Light/Emplacement take the old Ground values, old third-person FOV converted to horizontal (90 vertical -> 121), first-person FOV back to Native.
+- [ ] Settings > VEHICLES: CAMERA group (Camera framing, Editing), then only the edited type's rows (Third-person distance %, height, Third-person FOV, First-person FOV "Native ±°", Aim zoom (LT) %; Helicopter adds Follow travel), then ALL VEHICLES Chase camera lag. Old Heli/Plane/Ground/Boat rows gone.
+- [ ] Changing Editing swaps the rows at once and the focus stays on Editing (pad left/right and mouse).
+- [ ] Opening Settings from the pause menu while in a vehicle starts Editing on that vehicle's type.
+- [ ] Y Show advanced adds Aim distance and Aim height for the type (plus the old lag rows).
+- [ ] First-person FOV +10: the seat's own view widens; gunner sights / TOW keep their zoom; LT zoom in first person keeps its ratio.
+- [ ] Third-person FOV set (e.g. 100°) looks the same width on 16:9 and 21:9 horizontally.
+- [ ] Chase camera lag Tight/Loose changes how far the Standard chase camera trails.
+- [ ] Connect or switch controllers: camera rows don't change (no longer stored per controller).

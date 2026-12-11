@@ -191,11 +191,10 @@ namespace RavenfieldController
             Quaternion q = free ? Quaternion.Euler(lookPitch, lookYaw, 0f) : Quaternion.Euler(aimPitch, aimYaw, 0f);
             Vector3 fwd = q * Vector3.forward;
             // Per-class distance, height and FOV (v0.67.11), blended toward the aim values while LT zooms.
-            var cls = CameraSettings.ClassOf(veh);
-            var cp = CameraSettings.Of(cls);
+            var cp = CameraSettings.Of(veh);
             float ze = CameraModel.SmoothStep(CamAim.T);
             Vector3 pos = pivot + Vector3.up * (height + CameraModel.Height(cp, ze)) - fwd * dist * CameraModel.Distance(cp, ze);
-            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, cls, baseFov, CamAim.T);
+            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, baseFov, c.aspect, CamAim.T);
             // Own body, terrain and buildings (CAM-1; this mode had no collision before).
             pos = CameraClearance.Resolve(c, veh, pivot, pos, "War Thunder flight");
             c.transform.SetPositionAndRotation(pos, q);

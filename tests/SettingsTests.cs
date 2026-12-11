@@ -98,6 +98,9 @@ static class SettingsTests
             cfg.Bind("Interface", "MenuMusicVolume", 0.8f, new ConfigDescription("Music", new AcceptableValueRange<float>(0f, 1f)));
             cfg.Bind("Interface", "ReloadedFrontend", true, "Frontend");
             cfg.Bind("Camera", "HeliAimFOV", 0f, new ConfigDescription("Zoom", new AcceptableValueRange<float>(0f, 60f)));
+            cfg.Bind("Camera", "HelicopterCamFOV", 0f, new ConfigDescription("FOV", new AcceptableValueRange<float>(0f, 150f)));
+            cfg.Bind("Camera", "ArmoredCamFirstPersonFOV", 5f, new ConfigDescription("FP", new AcceptableValueRange<float>(-30f, 30f)));
+            cfg.Bind("Camera", "ArmoredCamDistance", 0.9f, new ConfigDescription("D", new AcceptableValueRange<float>(0.3f, 3f)));
             cfg.Bind("Game", "FavoriteMaps", "", "Stored data");
             cfg.Bind("Debug", "ShowOverlay", false, "Debug");
             return cfg;
@@ -115,7 +118,16 @@ static class SettingsTests
         Eq(true, r1.Find("Look.ResponseCurve").Advanced, "advanced flag");
         Eq(SettingTakesEffect.NextSpawn, r1.Find("Controls.GrenadeSlot").TakesEffect, "grenade slot next spawn");
         Eq(SettingWhere.MenuOnly, r1.Find("Interface.ReloadedFrontend").Where, "frontend toggle menu-only");
-        Eq("Game default", r1.Find("Camera.HeliAimFOV").Text, "aim FOV 0 text");
+        Eq(null, r1.Find("Camera.HeliAimFOV"), "pre-CAM-3 camera rows hidden");
+        Eq("Game default", r1.Find("Camera.HelicopterCamFOV").Text, "type FOV 0 text");
+        Eq("Third-person FOV", r1.Find("Camera.HelicopterCamFOV").Label, "camera label without type");
+        Eq("Helicopter", r1.Find("Camera.HelicopterCamFOV").Group, "camera group = type");
+        Eq("Native +5°", r1.Find("Camera.ArmoredCamFirstPersonFOV").Text, "first-person offset text");
+        Eq("90%", r1.Find("Camera.ArmoredCamDistance").Text, "distance as %");
+        CameraModel.EditingType = () => VehCategory.Armored;
+        Eq(false, r1.Find("Camera.HelicopterCamFOV").Visible(), "other type's rows hidden");
+        Eq(true, r1.Find("Camera.ArmoredCamDistance").Visible(), "edited type's rows shown");
+        CameraModel.EditingType = () => VehCategory.Helicopter;
         Eq("Yaw Speed", r1.Find("Look.YawSpeed").Label, "label");
         Eq(1.0, r1.Find("Controls.WheelHoldTime").Max, "float without range is 0-1 (as before)");
 
