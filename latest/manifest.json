@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 14:32 UTC",
+  "published": "2026-12-11 14:34 UTC",
   "reloaded": {
-    "version": "0.74.2",
-    "commit": "fc1421b"
+    "version": "0.73.4",
+    "commit": "15dea48"
   },
   "coop": {
     "commit": "3fb75d9"
   },
-  "notes": "CAM-2 adaptive vehicle camera framing (Native/Adaptive setting; distance resets once to 100%); includes 0.73.3",
+  "notes": "PERF-1 LoadingFrameCap (replaces uncap), PERF-2 deploy picker fix; switches off by default; includes cameras 0.74.2",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2705702,
-      "sha256": "aaa4eb4e67c8e4295459a1ee47810270002946b45582d4ccbde1bcd6aa75f1a8"
+      "size": 2704317,
+      "sha256": "db083a80cb889c9b3dfdd3c4bf76ed86a9692eb5301e7f1b5c1b9b95e2038b8b"
     }
   ]
 }
