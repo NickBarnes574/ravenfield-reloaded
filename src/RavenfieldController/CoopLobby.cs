@@ -296,7 +296,7 @@ namespace RavenfieldController
         }
 
         // COOP-03: the host publishes its next match twice a second while the lobby is up, from any hub tab, and says
-        // whether it is editing (any Reloaded screen open other than the lobby).
+        // whether it is editing (the MATCH SETTINGS or ARMIES tab is up, not the main menu or an AAR).
         static float publishAt;
         internal static void HostPublish()
         {
@@ -304,7 +304,7 @@ namespace RavenfieldController
             publishAt = Time.unscaledTime + 0.5f;
             try
             {
-                bool editing = Kit.AnyOpen && !Instance.IsOpen;
+                bool editing = MatchScreen.Instance.IsOpen || ArmiesScreen.Instance.IsOpen;   // pickers stack over these, so they count too
                 CoopBridge.SetMatchInfo(HostMatchCached().Encode(), editing);
             }
             catch (Exception e) { publishAt = Time.unscaledTime + 5f; Plugin.Log.LogWarning("[Coop] match info not sent: " + e.Message); }

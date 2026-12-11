@@ -11,8 +11,8 @@ namespace RavenfieldController
         public const int MinApi = 1;
         static bool looked; static Type api; static int version;
         static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName;
-        static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar, mContentDownload, mSetMatch;
-        static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing;
+        static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar, mContentDownload, mSetMatch, mWithout;
+        static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing, pPeerLoad, pBarrier;
 
         // RavenM with a co-op API this build understands is loaded.
         public static bool Present { get { Find(); return api != null; } }
@@ -41,6 +41,7 @@ namespace RavenfieldController
                     pIssues = t.GetProperty("ContentIssues", S); pFixable = t.GetProperty("ContentFixable", S); pDownloading = t.GetProperty("ContentDownloading", S);   // API v6
                     pFinished = t.GetProperty("ContentFinished", S); pRestart = t.GetProperty("ContentNeedsRestart", S); pContentStatus = t.GetProperty("ContentStatus", S);
                     mContentDownload = t.GetMethod("ContentDownload", S);
+                    pPeerLoad = t.GetProperty("PeerLoad", S); pBarrier = t.GetProperty("LoadBarrier", S); mWithout = t.GetMethod("StartWithoutPeer", S);   // API v8
                     mSetMatch = t.GetMethod("SetMatchInfo", S); pMatch = t.GetProperty("MatchInfo", S); pEditing = t.GetProperty("HostEditing", S);   // API v7
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
@@ -76,6 +77,10 @@ namespace RavenfieldController
         public static bool SetReady(bool ready) { return Call(mSetReady, ready); }
         // COOP-03 (API v7): the host publishes its next match (CoopMatchInfo text) and whether it is on the settings tabs.
         public static bool SetMatchInfo(string info, bool editing) { return Call(mSetMatch, info ?? "", editing); }
+        // COOP-04a (API v8): the loading barrier before the first deploy. PeerLoad: None, Loading, Ready.
+        public static string PeerLoad { get { return (Get(pPeerLoad) as string) ?? "None"; } }
+        public static bool LoadBarrier { get { var v = Get(pBarrier); return v is bool && (bool)v; } }
+        public static bool StartWithoutPeer() { return Call(mWithout); }
         public static string MatchInfo { get { return (Get(pMatch) as string) ?? ""; } }
         public static bool HostEditing { get { var v = Get(pEditing); return v is bool && (bool)v; } }
         public static bool IsHost => Role == "Host";
@@ -122,12 +127,26 @@ namespace RavenfieldController
 
         // Logs phase changes as Reloaded sees them.
         static string lastPhase = "Off";
+        static float lobbyPendingUntil;
         public static void Tick()
         {
             if (!Present) return;
             var p = Phase;
             LobbyScreen.HostPublish();   // COOP-03: the host's next match reaches the guest from any hub tab
+            // A co-op match the host ended (pause End match, AAR menu) lands on the main menu; the session is still
+            // up, so bring the host back to the hub: the tab the AAR asked for (Edit settings), else LOBBY.
+            if (lobbyPendingUntil > 0f)
+            {
+                if (p != "Lobby" || UnityEngine.Time.unscaledTime > lobbyPendingUntil) lobbyPendingUntil = 0f;
+                else if (MainMenu.instance != null && GameManager.IsInMainMenu() && !Loading.Covering && !Kit.AnyOpen)
+                {
+                    lobbyPendingUntil = 0f;
+                    Plugin.Log.LogInfo("[Coop] host back from the match: hub");
+                    Frontend.OpenHub(MatchScreen.ReopenTab ?? LobbyScreen.Instance, MatchScreen.PendingMap);
+                }
+            }
             if (p == lastPhase) return;
+            if (p == "Lobby" && lastPhase == "Returning" && IsHost) lobbyPendingUntil = UnityEngine.Time.unscaledTime + 15f;
             Plugin.Log.LogInfo("[Coop] phase " + lastPhase + " -> " + p + " (" + Role + (Peers > 0 ? ", peer " + PeerName : "") + (LastError.Length > 0 ? ", " + LastError : "") + ")");
             // COOP-01b: a session that ends with an error while the session screen isn't showing still tells the player.
             if (p == "Off" && lastPhase != "Off" && lastPhase != "Closing" && LastError.Length > 0 && !SessionScreen.Instance.IsOpen && !CoopEntryModel.IsContent(LastError))

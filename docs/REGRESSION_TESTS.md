@@ -910,3 +910,10 @@ Death (Hud > DeathCard on):
 - [ ] Ready guest, host changes map, mode or team and returns to LOBBY: guest READY clears once, note "The host changed the match...". Readying again clears the note.
 - [ ] Host changes map and changes it back before returning: guest stays READY.
 - [ ] Focus ring: none over the content-loading screen; it disappears with a closing screen. Lobby player rows are not focusable.
+
+### v0.69.11 Co-op loading barrier (COOP-04a) + host back to the lobby
+- [ ] One player loads first: its deploy screen shows "Waiting for <name> to finish loading" with both players (READY / LOADING · N s); DEPLOY says the same in a toast and does nothing.
+- [ ] Both loaded: the panel goes away, both deploy normally.
+- [ ] Host waiting 15 s: asked "<guest> is still loading": Keep waiting asks again 15 s later; Start without <guest> lets the host deploy; the guest drops in when loaded.
+- [ ] The guest is never asked; a guest that leaves while loading lifts the wait.
+- [ ] Host End match (pause): host returns to the LOBBY tab (not the main menu), guest to its lobby; no AAR. Guest never shows "host is changing the match" while the host is on the main menu or AAR.
