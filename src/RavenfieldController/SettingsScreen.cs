@@ -54,6 +54,7 @@ namespace RavenfieldController
 
         public override void OnShown()
         {
+            SettingsSession.Begin();   // UX-02: changes are a draft until Apply
             var inVeh = CameraSettings.Current;   // camera rows start on the vehicle type you're in (CAM-3)
             if (inVeh != null) CameraSettings.Editing = inVeh.Value;
             if (!standalone) { TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>"; base.OnShown(); return; }
@@ -67,14 +68,43 @@ namespace RavenfieldController
 
         public override bool OnTab(int dir)
         {
-            if (!standalone) return base.OnTab(dir);
+            if (!standalone) { if (SettingsSession.Dirty) { Guard(() => base.OnTab(dir)); return true; } return base.OnTab(dir); }
             int n = cats.Count;
             Select(((cur + dir) % n + n) % n);
             MenuNav.RequestFocus(catCards[cur]);
             return true;
         }
 
-        public override bool OnPrimary() => standalone ? false : base.OnPrimary();
+        // UX-02: Menu (Xbox ≡, PlayStation Options, Enter) applies pending changes.
+        public override bool OnPrimary()
+        {
+            if (SettingsSession.Dirty) { ApplyNow(); return true; }
+            return standalone ? false : base.OnPrimary();
+        }
+
+        void ApplyNow()
+        {
+            SettingsSession.Apply();
+            gameDirty = false;
+            panel.Refresh();
+        }
+
+        // ---------- unsaved changes (UX-02 transaction) ----------
+        Text dirtyLabel;
+        GameObject applyBtn;
+
+        // Leaving Settings with changes: Apply & exit / Discard & exit / Keep editing (focused, so A never loses work).
+        void Guard(Action leave)
+        {
+            int n = SettingsSession.Count;
+            ActionMenu.Show("Unsaved changes", (n == 1 ? "You have 1 unsaved change." : "You have " + n + " unsaved changes.") + " Apply before leaving Settings?",
+                new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Apply & exit", () => { ApplyNow(); if (!SettingsSession.Dirty) leave(); }),
+                    new KeyValuePair<string, Action>("Discard & exit", () => { SettingsSession.Discard(); Rebuild(); leave(); }),
+                    new KeyValuePair<string, Action>("Keep editing", null),
+                }, 2);
+        }
 
         class Cat { public string Name; public bool Reloaded; public Func<List<SettingDef>> Rows; }
         List<Cat> cats;
@@ -116,6 +146,13 @@ namespace RavenfieldController
                 new Cat { Name = AboutCat, Reloaded = true, Rows = AboutRows },
             };
 
+            // UX-02: pending changes in the footer, with a clickable APPLY (Menu / Enter do the same).
+            dirtyLabel = Kit.Label(ActionRow, "", TS.Body, FontStyle.Normal, Theme.Warning, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            dirtyLabel.gameObject.AddComponent<LayoutElement>().preferredWidth = 300;
+            applyBtn = Kit.Button(ActionRow, "APPLY", Kit.Style.Primary, () => ApplyNow(), 200).gameObject;
+            applyBtn.SetActive(false);
+            dirtyLabel.gameObject.SetActive(false);
+
             var nav = Kit.Child("Categories", Body);
             nav.AddComponent<NavRegion>().Title = "CATEGORIES";   // UX-01: the D-pad stays in the categories
             Kit.Fill(nav, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(300, 0));
@@ -155,7 +192,7 @@ namespace RavenfieldController
             descBody = Kit.Label(d.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 80), new Vector2(-26, -96));
             descBody.lineSpacing = 1.3f; descBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             descFoot = Kit.Label(d.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 24), new Vector2(-26, 76));
-            descFoot.supportRichText = true;
+            descFoot.supportRichText = true; descFoot.verticalOverflow = VerticalWrapMode.Overflow;   // UX-02: a second line (applied value) grows upward
             // Live reticle preview (drawn with IMGUI over this box, like the old Mod Settings panel).
             previewBox = (RectTransform)Kit.Child("Preview", d.transform).transform;
             Kit.Fill(previewBox.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(22, 88), new Vector2(-22, 388));
@@ -276,9 +313,9 @@ namespace RavenfieldController
         public override void OnHidden()
         {
             base.OnHidden();
-            if (gameDirty && Options.instance != null) { try { Options.instance.Save(); } catch (Exception e) { Plugin.Log.LogWarning("Options save: " + e.Message); } }
+            SettingsSession.End();   // UX-02: anything not applied is discarded (every normal exit asked first); saves the file once
             gameDirty = false;
-            try { Plugin.Cfg?.Save(); Profiles.SaveActive(); } catch { }
+            try { Profiles.SaveActive(); } catch { }
             if (standalone) closedFrame = Time.frameCount;
             standalone = false;
         }
@@ -356,6 +393,7 @@ namespace RavenfieldController
         // From the pause menu it opens over the pause menu (B returns there).
         void OpenGameOptions(int tab)
         {
+            if (SettingsSession.Dirty) { Guard(() => OpenGameOptions(tab)); return; }
             if (Plugin.SettingsContext == SettingsContext.InMatch || standalone)
             {
                 Close();
@@ -424,6 +462,7 @@ namespace RavenfieldController
                 Activate = st.Kind == SettingKind.Action ? st.Run : null,
                 Reset = st.Kind == SettingKind.Action ? (Action)null : () => { st.TryReset(Plugin.SettingsContext); if (st.Rebuilds) rebuildKeep = st.Id; },
                 IsOverridden = () => !st.IsDefault,
+                IsChanged = () => SettingsSession.Changed(st.Id),
                 Locked = () => st.CanChange(Plugin.SettingsContext, out string why) ? null : why,
                 IsToggle = st.Kind == SettingKind.Toggle,
                 IsNumber = st.Kind == SettingKind.Number,
@@ -440,8 +479,11 @@ namespace RavenfieldController
             descs[d] = (st.Help ?? "") + (note.Length > 0 ? "\n\n" + note : "");
             if (st.Kind != SettingKind.Action) defaults[d] = st.DefaultText;
             ids[d] = st.Id;
+            settingOf[d] = st;
             return d;
         }
+
+        readonly Dictionary<SettingDef, Setting> settingOf = new Dictionary<SettingDef, Setting>();
 
         static void Blocked(Setting st)
         {
@@ -464,7 +506,7 @@ namespace RavenfieldController
                     resetHold = -1f;
                     int n = Plugin.Registry.ResetCategory(cats[cur].Name, Plugin.SettingsContext);
                     if (gameDirty || n > 0) Rebuild();
-                    Toast.Show(n > 0 ? cats[cur].Name + " RESET TO DEFAULTS" : "NOTHING TO RESET");
+                    Toast.Show(n > 0 ? cats[cur].Name + " RESET TO DEFAULTS (APPLY TO KEEP)" : "NOTHING TO RESET");
                 }
             }
             else
@@ -485,6 +527,9 @@ namespace RavenfieldController
 
         public override void Tick()
         {
+            bool dirty = SettingsSession.Dirty;
+            if (applyBtn != null && applyBtn.activeSelf != dirty) { applyBtn.SetActive(dirty); dirtyLabel.gameObject.SetActive(dirty); UpdatePrompts(); }
+            if (dirty) { int n = SettingsSession.Count; dirtyLabel.text = "●  " + n + (n == 1 ? " unsaved change" : " unsaved changes"); }
             if (rebuildKeep != null) { var keep = rebuildKeep; rebuildKeep = null; RebuildKeeping(keep); }
             if (rebuildAll) { rebuildAll = false; Rebuild(); FocusRows(); }
             var f = MenuNav.CurrentFocus;
@@ -498,6 +543,9 @@ namespace RavenfieldController
                 descTitle.text = def.Label;
                 string s; descBody.text = descs.TryGetValue(def, out s) ? s : "";
                 descFoot.text = defaults.TryGetValue(def, out s) ? "Default: " + Theme.Rich(Tokens.Colors.TextPrimary) + s + "</color>" : "";
+                Setting st;
+                if (settingOf.TryGetValue(def, out st) && SettingsSession.Changed(st.Id))
+                    descFoot.text += "\nApplied now: " + Theme.Rich(Tokens.Colors.TextPrimary) + st.Format(SettingsSession.Draft.Committed(st)) + "</color>   ·   " + Theme.Rich(Tokens.Colors.Warning) + "unsaved</color>";
             }
             else if (ci >= 0)
             {
@@ -517,6 +565,7 @@ namespace RavenfieldController
             if (def == null) p.Add(new KeyValuePair<string, string>("A", "Open"));
             p.Add(new KeyValuePair<string, string>("Y", ShowAdvanced ? "Hide advanced" : "Show advanced"));
             p.Add(new KeyValuePair<string, string>("LB RB", standalone ? "Category" : "Tabs"));
+            if (SettingsSession.Dirty) p.Add(new KeyValuePair<string, string>("Start", "Apply"));
             p.Add(new KeyValuePair<string, string>("B", def != null ? "Categories" : standalone ? (Plugin.SettingsContext == SettingsContext.InMatch ? "Pause menu" : "Back") : "Play"));
         }
 
@@ -527,6 +576,7 @@ namespace RavenfieldController
                 MenuNav.RequestFocus(catCards[cur]);
                 return true;
             }
+            if (SettingsSession.Dirty) { Guard(() => { if (standalone) Close(); else base.OnBack(); }); return true; }
             if (standalone) { Close(); return true; }
             return base.OnBack();
         }

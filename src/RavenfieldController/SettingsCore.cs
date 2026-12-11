@@ -121,7 +121,10 @@ namespace RavenfieldController
             return Equals(a, b);
         }
 
-        public object Value => Get != null ? Get() : null;
+        // UX-02 (0.76.1): while a settings session is open, changes go through its draft. A Deferred change is
+        // only in the draft until Apply, so the row shows the draft value.
+        public static SettingsDraft Draft;
+        public object Value { get { object v; if (Draft != null && Draft.TryGetDeferred(this, out v)) return v; return Get != null ? Get() : null; } }
         public bool IsDefault => Kind == SettingKind.Action || Equal(Value, Default);
         public string Text => Format(Value);
         public string DefaultText => Format(Default);
@@ -165,8 +168,13 @@ namespace RavenfieldController
         }
 
         // Changing through these keeps every value legal and every screen in agreement.
-        public bool TryChange(int dir, SettingsContext ctx) { if (!CanChange(ctx, out _) || Set == null || Kind == SettingKind.Action) return false; Set(Stepped(Value, dir)); return true; }
-        public bool TrySet(object v, SettingsContext ctx) { if (!CanChange(ctx, out _) || Set == null) return false; Set(Validate(v)); return true; }
+        public bool TryChange(int dir, SettingsContext ctx) { if (Kind == SettingKind.Action) return false; return TrySet(Stepped(Value, dir), ctx); }
+        public bool TrySet(object v, SettingsContext ctx)
+        {
+            if (!CanChange(ctx, out _) || Set == null) return false;
+            if (Draft != null) Draft.Change(this, Validate(v)); else Set(Validate(v));
+            return true;
+        }
         public bool TryReset(SettingsContext ctx) { if (Kind == SettingKind.Action || IsDefault) return false; return TrySet(Default, ctx); }
 
         public override string ToString() => Id + " = " + Text;
@@ -216,5 +224,63 @@ namespace RavenfieldController
         }
 
         public int ResetCategory(string category, SettingsContext ctx) => all.Where(s => s.Category == category).Count(s => s.TryReset(ctx));
+    }
+
+    // UX-02 transaction (0.76.1, approved 11 Dec): a settings session keeps a draft. Live changes are shown at once
+    // (in memory only: the session stops the config file from saving) and Discard puts the committed value back;
+    // Deferred changes stay in the draft until Apply. Nothing here touches disk: the adapter (SettingsSession) saves.
+    internal sealed class SettingsDraft
+    {
+        readonly Dictionary<string, object> baseline = new Dictionary<string, object>();   // committed value, at first change
+        readonly Dictionary<string, object> pending = new Dictionary<string, object>();    // draft value, only while it differs
+        readonly Dictionary<string, Setting> settings = new Dictionary<string, Setting>();
+        readonly List<string> order = new List<string>();
+
+        public Func<Setting, PreviewPolicy> Policy = s => PreviewPolicy.Live;
+        public Func<Setting, bool> Bypass = s => false;   // UI state (which camera type is being edited): not a change
+
+        public int Count => pending.Count;
+        public bool Dirty => pending.Count > 0;
+        public bool Changed(string id) => id != null && pending.ContainsKey(id);
+        public IEnumerable<Setting> Pending => order.Where(pending.ContainsKey).Select(id => settings[id]);
+        public object Committed(Setting s) => s != null && baseline.TryGetValue(s.Id, out var v) ? v : s?.Get?.Invoke();
+
+        public bool TryGetDeferred(Setting s, out object v)
+        {
+            v = null;
+            return s != null && Policy(s) == PreviewPolicy.Deferred && pending.TryGetValue(s.Id, out v);
+        }
+
+        public void Change(Setting s, object v)
+        {
+            if (s == null || s.Set == null) return;
+            if (Bypass(s)) { s.Set(v); return; }
+            if (!baseline.ContainsKey(s.Id)) { baseline[s.Id] = s.Get != null ? s.Get() : null; settings[s.Id] = s; order.Add(s.Id); }
+            if (Policy(s) == PreviewPolicy.Live) s.Set(v);
+            if (s.Equal(v, baseline[s.Id])) pending.Remove(s.Id); else pending[s.Id] = v;
+        }
+
+        // Apply, step 1: Deferred values into their stores (memory). Undone by RevertDeferred if saving fails.
+        public int WriteDeferred()
+        {
+            int n = 0;
+            foreach (var s in Pending.ToList()) if (Policy(s) == PreviewPolicy.Deferred) { s.Set(pending[s.Id]); n++; }
+            return n;
+        }
+
+        public void RevertDeferred()
+        {
+            foreach (var s in Pending.ToList()) if (Policy(s) == PreviewPolicy.Deferred) s.Set(baseline[s.Id]);
+        }
+
+        // Apply, last step: what was applied is the new committed state.
+        public void Commit() { baseline.Clear(); pending.Clear(); settings.Clear(); order.Clear(); }
+
+        // Discard: Live previews back to the committed value; Deferred ones were never written.
+        public void Discard()
+        {
+            foreach (var s in Pending.ToList()) if (Policy(s) == PreviewPolicy.Live) s.Set(baseline[s.Id]);
+            Commit();
+        }
     }
 }

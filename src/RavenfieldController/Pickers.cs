@@ -44,7 +44,10 @@ namespace RavenfieldController
 
         public static void Show(string heading, List<KeyValuePair<string, Action>> items) => Show(heading, null, items);
 
-        public static void Show(string heading, string text, List<KeyValuePair<string, Action>> items)
+        public static void Show(string heading, string text, List<KeyValuePair<string, Action>> items) => Show(heading, text, items, 0);
+
+        // focusIndex: the item focused first (UX-02 unsaved-changes dialog starts on "Keep editing").
+        public static void Show(string heading, string text, List<KeyValuePair<string, Action>> items, int focusIndex)
         {
             var m = Instance;
             m.Open();
@@ -55,13 +58,15 @@ namespace RavenfieldController
             m.panel.sizeDelta = new Vector2(hasText ? 820 : 560, 0);
             Kit.Clear(m.list);
             GameObject first = null;
+            int idx = 0;
             foreach (var it in items)
             {
                 var act = it.Value;
                 var b = Kit.Button(m.list, it.Key, it.Key.StartsWith("Delete") || it.Key.StartsWith("Remove") || it.Key.StartsWith("Quit") || it.Key.StartsWith("End") ? Kit.Style.Danger : Kit.Style.Secondary,
                     () => { m.Close(); act?.Invoke(); });
                 b.GetComponentInChildren<Text>().alignment = TextAnchor.MiddleLeft;
-                if (first == null) first = b.gameObject;
+                if (first == null || idx == focusIndex) first = b.gameObject;
+                idx++;
             }
             if (first != null) MenuNav.RequestFocus(first);
         }

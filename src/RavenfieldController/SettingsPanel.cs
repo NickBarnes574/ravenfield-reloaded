@@ -169,6 +169,8 @@ namespace RavenfieldController
             label.fontSize = TS.Body; label.fontStyle = FontStyle.Normal; label.color = Theme.TextPrimary; label.alignment = TextAnchor.MiddleLeft;
             string v = d.Value != null ? d.Value() : "";
             value.text = locked != null ? v + "   ·   LOCKED" : d.Activate != null ? v + "  ›" : d.Change != null ? "‹  " + v + "  ›" : v;
+            // UX-02: not applied yet. The word, not only a color (spec 6.2); Warning = pending, as elsewhere.
+            if (d.IsChanged != null && d.IsChanged()) { value.supportRichText = true; value.text = Theme.Rich(Tokens.Colors.Warning) + "UNSAVED</color>   " + value.text; }
             value.color = locked != null ? Theme.TextDim : Theme.TextPrimary;
             if (locked != null) label.color = Theme.TextDim;
         }

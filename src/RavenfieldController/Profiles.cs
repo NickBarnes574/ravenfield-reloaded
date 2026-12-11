@@ -38,6 +38,7 @@ namespace RavenfieldController
         {
             if (on == null || !on.Value) { Active = null; return; }
             if (!pad.Connected || string.IsNullOrEmpty(pad.Name) || pad.Name == Active) return;
+            if (SettingsSession.Dirty) return;   // UX-02: no profile swap under unapplied changes; it switches after Apply/Discard
             if (Active != null) Save(Active);
             Active = pad.Name;
             if (File.Exists(FileFor(Active))) Load(Active); else Save(Active);

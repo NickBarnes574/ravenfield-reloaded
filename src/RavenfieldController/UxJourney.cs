@@ -93,6 +93,13 @@ namespace RavenfieldController
             return null;
         }
 
+        // Other events worth counting (UX-02: settings session begin/apply/discard/end).
+        public static void Note(string kind, string detail)
+        {
+            if (!On) return;
+            try { Write(Screen(), kind, detail); } catch { }
+        }
+
         static void Write(string screen, string kind, string detail)
         {
             if (w == null)

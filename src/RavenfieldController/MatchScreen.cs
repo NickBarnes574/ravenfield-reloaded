@@ -29,6 +29,7 @@ namespace RavenfieldController
         public Action Activate;         // A (pickers); defaults to Change(+1)
         public Action Reset;            // X
         public Func<bool> IsOverridden; // set in this layer (map list defaults / entries), not inherited
+        public Func<bool> IsChanged;    // UX-02: changed in this settings session, not applied yet
         public Func<string> Locked;     // non-null: can't be changed here right now (the reason); shown dimmed
         public bool Overridden => IsOverridden != null && IsOverridden();
         // UX-01 direct controls (SettingsPanel.Direct): what kind of value this is. Unset = a short choice.
