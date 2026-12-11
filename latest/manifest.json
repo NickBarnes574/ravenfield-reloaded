@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 13:11 UTC",
+  "published": "2026-12-11 13:12 UTC",
   "reloaded": {
-    "version": "0.73.0",
-    "commit": "967ebb6"
+    "version": "0.74.0",
+    "commit": "e75245d"
   },
   "coop": {
     "commit": "ce7163e"
   },
-  "notes": "PERF-0: dev-only PerfTrace (off by default); includes transitions 0.72.2 (TR-1..3)",
+  "notes": "CAM-0 vehicle camera diagnostics + CAM-1 size/clearance fixes; includes PERF-0 0.73.0 and transitions 0.72.2",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2689416,
-      "sha256": "f66edfb5cc533c9c9220eeed0e8f9bd7f25dc7f8916e40f7e9cd6212cb9e0bc5"
+      "size": 2696557,
+      "sha256": "6b3509d4c44e7c2bc752ff401aa973c218ed9d1e17ea25826513087632664da7"
     }
   ]
 }
