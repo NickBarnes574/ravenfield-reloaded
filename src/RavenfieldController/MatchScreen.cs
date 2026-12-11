@@ -374,9 +374,10 @@ namespace RavenfieldController
         // Nick 11 Dec: only the host changes match settings, so a guest's hub is the CO-OP tab alone (the host's
         // match shows there read-only).
         static KitScreen[] Hub => !CoopBridge.Active ? new KitScreen[] { Instance, ArmiesScreen.Instance }
-            : CoopBridge.IsHost ? new KitScreen[] { Instance, LobbyScreen.Instance, ArmiesScreen.Instance } : new KitScreen[] { LobbyScreen.Instance };
+            : CoopBridge.IsHost ? new KitScreen[] { LobbyScreen.Instance, Instance, ArmiesScreen.Instance } : new KitScreen[] { LobbyScreen.Instance };
+        // Nick 11 Dec: host tabs LOBBY | MATCH SETTINGS | ARMIES & MUTATORS; a guest has one screen, so no tab row.
         static string[] HubNames => !CoopBridge.Active ? new[] { "MATCH", "ARMIES & MUTATORS" }
-            : CoopBridge.IsHost ? new[] { "MATCH", "CO-OP (" + (1 + CoopBridge.Peers) + ")", "ARMIES & MUTATORS" } : new[] { "CO-OP (2)" };
+            : CoopBridge.IsHost ? new[] { "LOBBY", "MATCH SETTINGS", "ARMIES & MUTATORS" } : new[] { "LOBBY" };
 
         // B on MATCH / ARMIES: in a session it goes to the CO-OP tab (which offers close/leave); solo leaves the hub.
         internal static void BackFromHub(KitScreen self)
@@ -390,13 +391,14 @@ namespace RavenfieldController
         {
             Kit.Clear(row);
             var hub = Hub; var names = HubNames;
-            if (hub.Length > 1) Kit.Glyph(row, "LB");
+            if (hub.Length < 2) return;   // a co-op guest: one screen, no tabs
+            Kit.Glyph(row, "LB");
             for (int i = 0; i < hub.Length; i++)
             {
                 var target = hub[i];
                 Kit.Tab(row, names[i], target == self, target == self ? (Action)null : () => Kit.Swap(self, target));
             }
-            if (hub.Length > 1) Kit.Glyph(row, "RB");
+            Kit.Glyph(row, "RB");
         }
 
         public static void HubTab(KitScreen self, int dir)
