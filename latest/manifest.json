@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 17:05 UTC",
+  "published": "2026-12-11 18:20 UTC",
   "reloaded": {
-    "version": "0.74.8",
-    "commit": "f2c11d6"
+    "version": "0.75.0",
+    "commit": "c833b15"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "RavenM: guest squad recruiting in any mode + host-arbitrated seats (Reloaded unchanged 0.74.8)",
+  "notes": "UX-01 foundations (no visible change; Debug.UxJourneyLog for input counts)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2726097,
-      "sha256": "878ac6e0519955bc10be080369c7c6f3d47605ef4858bc5d4e5adb39e52d89ea"
+      "size": 2726846,
+      "sha256": "92d22030f342272c75d455a6695f12cb4f0d750b8f242974afbabf0d99750009"
     }
   ]
 }
