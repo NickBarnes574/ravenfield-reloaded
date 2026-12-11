@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 21:11 UTC",
+  "published": "2026-12-11 21:23 UTC",
   "reloaded": {
-    "version": "0.76.4.3",
-    "commit": "dd05218"
+    "version": "0.76.5",
+    "commit": "690eeeb"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "Settings review fixes: popup prompts, menu music percent",
+  "notes": "UX-02 follow-up: slider bars",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2769907,
-      "sha256": "4b33082903f67793c8335aa39e17447f4f5618b1d8ad5ca2dbe32193859d910d"
+      "size": 2771274,
+      "sha256": "cac5d7d200eff61bd8e1c6ab79e9b5149a596938714030850ae1e391876dfdc6"
     }
   ]
 }
