@@ -925,3 +925,10 @@ Death (Hud > DeathCard on):
 - [ ] Never over: deploy screen, loading, pause, tactical map, big map (M / wheel Map), AAR, Spec Ops intro/ending fades, any Reloaded screen.
 - [ ] Dead / not yet deployed teammate: no diamond; respawn brings it back; in a vehicle it follows the seat; guest leaving removes it; solo match: none.
 - [ ] Settings > HUD > Co-op teammates: Name tags (Contextual / Icon only / Always show names / Off), max distance, show distance, through obstacles.
+
+### v0.70.1 Co-op map markers, vehicle icons, tactical CO-OP PLAYERS
+- [ ] Corner map, deploy map, tactical map, big map: you = white arrow (dark edge) turning with your facing; teammate = team-colored arrow with white outline + name pill (long names end in …), shown at any distance.
+- [ ] Your AI squad: team dots with white outlines (tactical map no longer draws its own you/squad marks twice).
+- [ ] Vehicles: Reloaded icons (car, tank, helicopter, plane, boat, other) pointing where the vehicle faces. You aboard = white; teammate aboard = team color + white outline + their name (their arrow hides while seated); AI or empty = team color, dark edge; neutral = gray. Same vehicles as the game showed before (no extra enemy intel).
+- [ ] Icons stay square and readable on the small corner map and the full tactical map at any zoom; HUD > Map markers: both settings off bring back the game's blips.
+- [ ] Tactical map in co-op: CO-OP PLAYERS above YOUR SQUAD: you first, then teammates; name, YOU/TEAMMATE · On foot / In <vehicle> / Dead, health number + bar (red under 30%). Solo: no section, squad list as before.
