@@ -63,16 +63,6 @@ namespace RavenfieldController
         }
 
         // ---------- helpers ----------
-        static readonly Dictionary<string, Sprite> icons = new Dictionary<string, Sprite>();
-        static Sprite Icon(string name)
-        {
-            if (icons.TryGetValue(name, out var s)) return s;
-            var t = Glyphs.Icon(name);
-            s = t == null ? null : Sprite.Create(t, new Rect(0, 0, t.width, t.height), new Vector2(0.5f, 0.5f), 100f);
-            icons[name] = s;
-            return s;
-        }
-
         static GameObject Make(string name, Transform parent, bool track = true)
         {
             var go = new GameObject(name, typeof(RectTransform));
