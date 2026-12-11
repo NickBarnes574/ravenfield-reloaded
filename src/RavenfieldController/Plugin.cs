@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.76.3";
+        public const string Version = "0.76.3.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -663,9 +663,12 @@ namespace RavenfieldController
 
         bool preCullHooked;
 
+        // First-person vehicle motion samples the vehicle every physics step.
+        void FixedUpdate() { try { VehicleMotion.Sample(); } catch { } }
+
         void LateUpdate()
         {
-            if (!preCullHooked) { Camera.onPreCull += SkySync.PreCull; Camera.onPreCull += Extras.OnPreCull; Camera.onPreCull += CameraBlend.PreCull; Camera.onPostRender += CameraBlend.PostRender; preCullHooked = true; }
+            if (!preCullHooked) { Camera.onPreCull += SkySync.PreCull; Camera.onPreCull += Extras.OnPreCull; Camera.onPreCull += CameraBlend.PreCull; Camera.onPreCull += VehicleMotion.PreCull; Camera.onPostRender += CameraBlend.PostRender; StartCoroutine(VehicleMotion.EndOfFrameLoop()); preCullHooked = true; }
             try { Startup.LateTick(); } catch (Exception e) { Logger.LogWarning("Startup: " + e.Message); }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
             try { ExtraSlots.Tick(MenuNav.MenuMode); }
@@ -716,7 +719,7 @@ namespace RavenfieldController
         void OnDestroy()
         {
             Profiles.SaveActive();
-            if (preCullHooked) { Camera.onPreCull -= SkySync.PreCull; Camera.onPreCull -= Extras.OnPreCull; Camera.onPreCull -= CameraBlend.PreCull; Camera.onPostRender -= CameraBlend.PostRender; }
+            if (preCullHooked) { Camera.onPreCull -= SkySync.PreCull; Camera.onPreCull -= Extras.OnPreCull; Camera.onPreCull -= CameraBlend.PreCull; Camera.onPreCull -= VehicleMotion.PreCull; Camera.onPostRender -= CameraBlend.PostRender; }
             Pad?.Close();
         }
     }

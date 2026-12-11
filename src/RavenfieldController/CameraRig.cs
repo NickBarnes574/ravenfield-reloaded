@@ -127,6 +127,7 @@ namespace RavenfieldController
                     (CameraClearance.InsideOwn ? ", moved out of own body" : "") + (CameraClearance.Blocked ? ", blocked at " + CameraClearance.WantDistance.ToString("0.0") + " m" : ", clear");
             else s += "\nClearance: not active (first person or Legacy)";
             s += "\nTransitions: " + CameraBlend.Count + (CameraBlend.Count > 0 ? " (last " + CameraBlend.Last + ")" : "") + (CameraSettings.SmoothTransitions ? "" : ", off");
+            s += VehicleMotion.DiagLine();
             if (f.Notes.Count > 0) s += "\nNotes: " + string.Join("; ", f.Notes.ToArray());
             return s;
         }
@@ -269,6 +270,7 @@ namespace RavenfieldController
                 if (main == null || main == cam) return;
                 Extras.OnPreCull(main);
                 CameraBlend.PreCull(main);
+                VehicleMotion.PreCull(main);
                 cam.transform.SetPositionAndRotation(main.transform.position, main.transform.rotation);
                 cam.fieldOfView = main.fieldOfView;
             }

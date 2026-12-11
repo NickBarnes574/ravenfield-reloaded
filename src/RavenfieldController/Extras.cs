@@ -149,7 +149,7 @@ namespace RavenfieldController
             // First-person views, every vehicle class (v0.67.11; aircraft only before).
             var cp = CameraSettings.Of(seat.vehicle);
             // CAM-3: an offset on each seat's own view (0 = Native), not one absolute FOV for every seat.
-            if (cp.FirstFovDelta == 0f) { lastCam = null; return; }
+            if (CameraModel.FirstIsNative(cp)) { lastCam = null; return; }
 
             // Gun sights and optic cameras keep their native FOV and zoom (CAM-1): the type FOV is for the seat's own
             // view only, never a TOW or gunner sight.
@@ -397,7 +397,7 @@ namespace RavenfieldController
             var a = LocalPlayer.actor;
             if (a == null || !a.IsSeated() || a.seat.vehicle == null) return;
             var cp = CameraSettings.Of(a.seat.vehicle);
-            if (cp.FirstFovDelta == 0f) return;
+            if (CameraModel.FirstIsNative(cp)) return;
             var cam = (Camera)fpCameraField.GetValue(p);
             if (cam == null) return;
             cam.fieldOfView = CameraModel.FirstFov(cp, (float)normalFovField.GetValue(p), (float)zoomFovField.GetValue(p), cam.aspect, (float)fovRatioField.GetValue(p));

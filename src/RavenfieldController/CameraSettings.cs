@@ -10,7 +10,7 @@ namespace RavenfieldController
     {
         class Entries { public ConfigEntry<float> FirstFov, ThirdFov, AimFov, ThirdDistance, ThirdHeight, AimDistance, AimHeight; }
         static readonly Entries[] byClass = new Entries[4];   // pre-CAM-3 rows: read once by MigrateTypes, hidden
-        class TypeEntries { public ConfigEntry<float> Distance, Height, Fov, FirstFov, AimZoom, AimDistance, AimHeight; }
+        class TypeEntries { public ConfigEntry<float> Distance, Height, Fov, FirstFov, AimZoom, FirstAimZoom, AimDistance, AimHeight; public ConfigEntry<CamMotion> Motion; }
         static readonly TypeEntries[] byType = new TypeEntries[6];
         public const float TankBaseHeight = 1.2f;   // War Thunder ground camera: metres above the roof it aims from (old LandCameraHeight default)
 
@@ -55,8 +55,10 @@ namespace RavenfieldController
                     Distance = c.Bind("Camera", p + "Distance", d.ThirdDistance, new ConfigDescription(who + ": how far the third-person camera sits behind. 100% = the automatic distance for each vehicle (Adaptive framing) or the author's own camera (Native); lower = closer.", new AcceptableValueRange<float>(0.3f, 3f))),
                     Height = c.Bind("Camera", p + "Height", d.ThirdHeight, new ConfigDescription(who + ": raise or lower the third-person camera, in metres.", new AcceptableValueRange<float>(-3f, 6f))),
                     Fov = c.Bind("Camera", p + "FOV", 0f, new ConfigDescription(who + ": third-person field of view, horizontal like the game's FOV option. Game default = what the game uses.", new AcceptableValueRange<float>(0f, 150f))),
+                    AimZoom = c.Bind("Camera", p + "AimZoom", d.AimZoom, new ConfigDescription(who + ": how far LT zooms in third person, as a share of the third-person FOV. Lower = more zoom. First person has its own row.", new AcceptableValueRange<float>(0.2f, 1f))),
                     FirstFov = c.Bind("Camera", p + "FirstPersonFOV", 0f, new ConfigDescription(who + ": first-person field of view, relative to each seat's own view (Native). Gun sights and optics keep their zoom.", new AcceptableValueRange<float>(-30f, 30f))),
-                    AimZoom = c.Bind("Camera", p + "AimZoom", d.AimZoom, new ConfigDescription(who + ": how far LT zooms in third person, as a share of the third-person FOV. Lower = more zoom. First person keeps each seat's own zoom.", new AcceptableValueRange<float>(0.2f, 1f))),
+                    FirstAimZoom = c.Bind("Camera", p + "FirstAimZoom", d.FirstAimZoom, new ConfigDescription(who + ": how far LT zooms in first person, compared with each seat's own zoom. Native = the seat's zoom; ×2 = twice the extra magnification; lower = less zoom. Gun sights and optics keep their zoom.", new AcceptableValueRange<float>(0.2f, 3f))),
+                    Motion = c.Bind("Camera", p + "Motion", d.Motion, who + ": first-person view motion. The view lifts and dips over bumps and jumps, leans in turns, pitches when braking and accelerating, and feels G-forces in aircraft. Eases off while you hold LT; gun sights never move. Off = a fixed view."),
                     AimDistance = c.Bind("Camera", p + "AimDistance", d.AimDistance, new ConfigDescription(who + ": camera distance while aiming in third person, as a share of the third-person distance. Lower = closer, like aiming down sights.", new AcceptableValueRange<float>(0.3f, 1.5f))),
                     AimHeight = c.Bind("Camera", p + "AimHeight", d.AimHeight, new ConfigDescription(who + ": raise the camera while aiming in third person, in metres, so the vehicle sits lower under the reticle.", new AcceptableValueRange<float>(-2f, 6f))),
                 };
@@ -151,6 +153,7 @@ namespace RavenfieldController
             return new CamProfile
             {
                 ThirdFov = e.Fov.Value, FirstFovDelta = e.FirstFov.Value, AimZoom = e.AimZoom.Value,
+                FirstAimZoom = e.FirstAimZoom.Value, Motion = e.Motion.Value,
                 ThirdDistance = e.Distance.Value, ThirdHeight = e.Height.Value,
                 AimDistance = e.AimDistance.Value, AimHeight = e.AimHeight.Value,
             };
@@ -164,9 +167,23 @@ namespace RavenfieldController
             {
                 case CamField.Distance: return e.Distance; case CamField.Height: return e.Height; case CamField.ThirdFov: return e.Fov;
                 case CamField.FirstFov: return e.FirstFov; case CamField.AimZoom: return e.AimZoom; case CamField.AimDistance: return e.AimDistance;
-                case CamField.AimHeight: return e.AimHeight;
+                case CamField.AimHeight: return e.AimHeight; case CamField.FirstAimZoom: return e.FirstAimZoom;
             }
-            return null;   // Side: per vehicle only
+            return null;   // Side: per vehicle only; Motion: an enum, see SetType
+        }
+
+        // Type setting from the CAMERA panel ("All <type>s"): float rows, plus Motion (a choice stored as its index).
+        public static void SetType(VehCategory t, CamField f, float v)
+        {
+            var e = byType[(int)t]; if (e == null) return;
+            if (f == CamField.Motion) { e.Motion.Value = CamOverrideModel.MotionOf(v); return; }
+            var fe = TypeEntry(t, f); if (fe != null) fe.Value = v;
+        }
+        public static void ResetType(VehCategory t, CamField f)
+        {
+            var e = byType[(int)t]; if (e == null) return;
+            if (f == CamField.Motion) { e.Motion.Value = (CamMotion)e.Motion.DefaultValue; return; }
+            var fe = TypeEntry(t, f); if (fe != null) fe.Value = (float)fe.DefaultValue;
         }
 
         // CAM-3: the four old classes' values become the six types' once (Ground -> Armored, Light, Emplacement).
