@@ -50,6 +50,10 @@ static class KitTests
         string lic = File.ReadAllText(Path.Combine(dir, "LICENSE"));
         Check(lic.StartsWith("ISC License") && lic.Contains("Cole Bemis") && lic.Contains("Feather"), "Lucide LICENSE (ISC + Feather MIT) present in full");
         Check(File.ReadAllText(Path.Combine(root, "assets", "CREDITS.txt")).Contains("Lucide"), "CREDITS.txt credits Lucide");
+        // Settings pilot: every category has its own registered rail icon.
+        var railIcons = SettingsLayout.Categories.Select(SettingsLayout.IconOf).ToList();
+        Check(railIcons.All(map.ContainsKey), "every Settings category icon is a registry id");
+        Check(railIcons.Distinct().Count() == railIcons.Count, "Settings category icons are distinct");
 
         Console.WriteLine("Kit: " + run + " checks, " + failed + " failed");
         return failed;

@@ -38,6 +38,21 @@ namespace RavenfieldController
         public const string Gameplay = "GAMEPLAY", Controls = "CONTROLS", Camera = "CAMERA", Hud = "HUD & INTERFACE", Graphics = "GRAPHICS", Audio = "AUDIO";
         public const string Support = "SUPPORT & TROUBLESHOOTING";
         public static readonly string[] Categories = { Gameplay, Controls, Camera, Hud, Graphics, Audio, Support };
+        // UI Kit 2.0 pilot (UX-03a): the rail icon of each category, by Reloaded icon id (never an upstream file name).
+        public static string IconOf(string cat)
+        {
+            switch (cat)
+            {
+                case Gameplay: return IconId.Shield;
+                case Controls: return IconId.Gamepad2;
+                case Camera: return IconId.Camera;
+                case Hud: return IconId.SlidersHorizontal;
+                case Graphics: return IconId.Monitor;
+                case Audio: return IconId.Volume2;
+                case Support: return IconId.Info;
+                default: return IconId.Settings;
+            }
+        }
         // 0.76.4 (stage D, Nick approved the pilot 11 Dec): every category is built from pages now.
         public static bool IsPilot(string cat) => Categories.Contains(cat);
 

@@ -324,14 +324,35 @@ namespace RavenfieldController
             var go = Kit.Child("RF Status " + k, parent);
             var h = go.AddComponent<HorizontalLayoutGroup>(); h.spacing = Tokens.Space.S; h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = h.childForceExpandHeight = false;
-            Color c = k == StatusKind.Confirmed ? Theme.Success : k == StatusKind.Warning ? Theme.Warning : k == StatusKind.Error ? Theme.Danger : Theme.TextSecondary;
-            string icon = k == StatusKind.Confirmed ? IconId.CheckCircle : k == StatusKind.Pending ? IconId.Clock : k == StatusKind.Locked ? IconId.Lock
-                : k == StatusKind.Warning || k == StatusKind.Error ? IconId.AlertTriangle : k == StatusKind.Offline ? IconId.WifiOff : IconId.Info;
-            Icons.Make(go.transform, icon, 20f, c);
+            Color c = StatusColor(k);
+            string icon = StatusIcon(k);
+            Icons.Make(go.transform, icon, 20f, c).name = "Icon";
             var t = Kit.Txt(Kit.Child("Text", go.transform), text, TS.Secondary, FontStyle.Bold, c, TextAnchor.MiddleLeft);
             t.gameObject.AddComponent<LayoutElement>().preferredWidth = t.preferredWidth;
             go.AddComponent<LayoutElement>().preferredHeight = 28;
             return go;
+        }
+
+        static Color StatusColor(StatusKind k) => k == StatusKind.Confirmed ? Theme.Success : k == StatusKind.Warning ? Theme.Warning : k == StatusKind.Error ? Theme.Danger : Theme.TextSecondary;
+        static string StatusIcon(StatusKind k) => k == StatusKind.Confirmed ? IconId.CheckCircle : k == StatusKind.Pending ? IconId.Clock : k == StatusKind.Locked ? IconId.Lock
+            : k == StatusKind.Warning || k == StatusKind.Error ? IconId.AlertTriangle : k == StatusKind.Offline ? IconId.WifiOff : IconId.Info;
+
+        // Updates a Status in place (footers that change every frame). tint overrides the kind's color where an
+        // approved screen contract already fixed one (UX-02: unsaved changes are Warning, with the pending clock).
+        public static void SetStatus(GameObject status, StatusKind k, string text, Color? tint = null)
+        {
+            if (status == null) return;
+            Color c = tint ?? StatusColor(k);
+            var ic = status.transform.Find("Icon");
+            var img = ic != null ? ic.GetComponent<Image>() : null;
+            if (img != null) { var sp = Icons.Get(StatusIcon(k)); if (img.sprite != sp) img.sprite = sp; if (img.color != c) img.color = c; }
+            var tt = status.transform.Find("Text");
+            var t = tt != null ? tt.GetComponent<Text>() : null;
+            if (t != null && (t.text != text || t.color != c))
+            {
+                t.text = text; t.color = c;
+                t.GetComponent<LayoutElement>().preferredWidth = t.preferredWidth;
+            }
         }
     }
 }

@@ -90,7 +90,7 @@ namespace RavenfieldController
         }
 
         // ---------- unsaved changes (UX-02 transaction) ----------
-        Text dirtyLabel;
+        GameObject dirtyLabel;   // KitControls.Status
         GameObject applyBtn;
 
         // Leaving Settings with changes: Apply & exit / Discard & exit / Keep editing (focused, so A never loses work).
@@ -127,8 +127,8 @@ namespace RavenfieldController
             cats = SettingsLayout.Categories.Select(n => new Cat { Name = n, Pilot = true, Utility = n == SettingsLayout.Support, Rows = () => PageRows(page) }).ToList();
 
             // UX-02: pending changes in the footer, with a clickable APPLY (Menu / Enter do the same).
-            dirtyLabel = Kit.Label(ActionRow, "", TS.Body, FontStyle.Normal, Theme.Warning, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            dirtyLabel.gameObject.AddComponent<LayoutElement>().preferredWidth = 300;
+            // UI Kit 2.0 pilot: the footer state is the shared Status component (icon + label), not a bare label.
+            dirtyLabel = KitControls.Status(ActionRow, StatusKind.Confirmed, "All changes saved");
             applyBtn = Kit.Button(ActionRow, "APPLY", Kit.Style.Primary, () => ApplyNow(), 200).gameObject;
             applyBtn.SetActive(false);
             // the label always shows: "All changes saved" when clean (UX-02 visual 01)
@@ -147,7 +147,10 @@ namespace RavenfieldController
                 var bar = Kit.Child("Bar", go.transform);
                 Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
                 Kit.Img(bar, Kit.CurrentMark, false);   // UX-01: current category = neutral bar (Accent = focus)
-                Kit.Label(go.transform, cats[i].Name, cats[i].Utility ? TS.Secondary : TS.Body, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0)).name = "Name";
+                // UI Kit 2.0 pilot: each category leads with its Lucide icon (registry ids, see SettingsLayout.Icon).
+                var ic = Icons.Place(go.transform, SettingsLayout.IconOf(cats[i].Name), new Vector2(0, 0.5f), new Vector2(20 + 12, 0), 24, Theme.TextSecondary);
+                if (ic != null) ic.gameObject.name = "Icon";
+                Kit.Label(go.transform, cats[i].Name, cats[i].Utility ? TS.Secondary : TS.Body, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(ic != null ? 56 : 20, 0), new Vector2(-20, 0)).name = "Name";
                 catCards.Add(go);
             }
 
@@ -161,13 +164,13 @@ namespace RavenfieldController
             // Button layout: the drawn controller under its one row (drawn with IMGUI, from Plugin.OnGUI).
             layoutBox = (RectTransform)Kit.Child("Layout", Body).transform;
             Kit.Fill(layoutBox.gameObject, Vector2.zero, Vector2.one, new Vector2(330, 0), new Vector2(0, -84));
-            Kit.Img(layoutBox.gameObject, Kit.CardHi, true);
+            Kit.Round(Kit.Img(layoutBox.gameObject, Kit.CardHi, true), Kit.Radius.Panel);
             layoutBox.gameObject.SetActive(false);
 
             var d = Kit.Child("Description", Body);
             descPanel = d;
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
-            Kit.Img(d, Kit.CardHi, true);
+            Kit.Round(Kit.Img(d, Kit.CardHi, true), Kit.Radius.Panel);   // UI Kit 2.0: panels 12
             descTitle = Kit.Label(d.transform, "", TS.Heading, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -80), new Vector2(-26, -24));
             descTitle.resizeTextForBestFit = true; descTitle.resizeTextMinSize = TS.ItemTitle; descTitle.resizeTextMaxSize = TS.Heading;
             descBody = Kit.Label(d.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 80), new Vector2(-26, -96));
@@ -310,6 +313,8 @@ namespace RavenfieldController
                 catCards[j].GetComponent<Image>().color = on ? Kit.CardOn : Theme.Clear;
                 catCards[j].transform.Find("Bar").gameObject.SetActive(on);
                 catCards[j].transform.Find("Name").GetComponent<Text>().color = on ? Theme.Text : Theme.TextSecondary;
+                var ic = catCards[j].transform.Find("Icon");
+                if (ic != null) ic.GetComponent<Image>().color = on ? Theme.TextPrimary : Theme.TextSecondary;
             }
             page = cats[i].Pilot ? cats[i].Name : null;
             Rebuild();
@@ -789,8 +794,8 @@ namespace RavenfieldController
             if (dirtyLabel != null)
             {
                 int n = SettingsSession.Count;
-                dirtyLabel.text = dirty ? "●  " + n + (n == 1 ? " unsaved change" : " unsaved changes") : "All changes saved";
-                dirtyLabel.color = dirty ? Theme.Warning : Theme.TextSecondary;
+                if (dirty) KitControls.SetStatus(dirtyLabel, StatusKind.Pending, n + (n == 1 ? " unsaved change" : " unsaved changes"), Theme.Warning);
+                else KitControls.SetStatus(dirtyLabel, StatusKind.Confirmed, "All changes saved", Theme.TextSecondary);
             }
             if (rebuildKeep != null) { var keep = rebuildKeep; rebuildKeep = null; RebuildKeeping(keep); }
             if (rebuildAll) { rebuildAll = false; Rebuild(); FocusRows(); }
