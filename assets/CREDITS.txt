@@ -6,3 +6,6 @@ Xbox, PlayStation and DualSense are trademarks of their respective owners. This 
 Slot number keys: Kenney Input Prompts (CC0 1.0), https://kenney.nl/assets/input-prompts
 Radio portraits: made for this mod by Nick Barnes (ChatGPT image generation)
 Splash and PLAY card artwork: Nick Barnes, made for this mod
+Interface icons: Lucide 1.90.0 (https://lucide.dev, https://github.com/lucide-icons/lucide), ISC License,
+  Copyright (c) 2026 Lucide Icons and Contributors; Feather-derived icons MIT, Copyright (c) 2013-present Cole Bemis.
+  Full text in LUCIDE-LICENSE.txt. Rendered to PNG; ids and upstream names in the source repo's assets/icons/icons.json.
