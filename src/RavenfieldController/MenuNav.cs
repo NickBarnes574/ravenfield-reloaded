@@ -158,7 +158,7 @@ namespace RavenfieldController
 
             if (pad.Pressed(Btn.LB)) SwitchTab(-1);
             if (pad.Pressed(Btn.RB)) SwitchTab(1);
-            if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.OnPrimary();
+            if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.Primary();
             else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
 
             if (Screens.DeployActive && InputScope.DeployOwnsInput)

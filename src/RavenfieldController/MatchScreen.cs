@@ -270,9 +270,47 @@ namespace RavenfieldController
             regions = new[] { Region(leftCol, "BATTLEFIELD", leftCaption), Region(midCol, "MATCH SETTINGS", midCaption), Region(rightCol, "QUEUE", queueCol.Caption) };
             regions[2].Also.Add(ActionRow);
             panel.Direct = true;   // UX-01: A toggles, left/right step (no edit mode)
+
+            // v0.75.4 (Nick 11 Dec, after trying 0.75.3): the three sections are visible cards. The D-pad moves between
+            // the cards, A enters one, B steps back out to its card; LT/RT still jump straight into the next section.
+            var sections = Kit.Child("Sections", Body).AddComponent<NavRegion>();
+            sections.Title = "SECTIONS";
+            cards = new GameObject[regions.Length];
+            for (int i = 0; i < regions.Length; i++) cards[i] = SectionCard(regions[i], sections, i);
         }
 
+        GameObject[] cards;
+        GameObject[] activeRings;
+
+        // A Surface card behind the section (it extends 8 px past the column, inside the 24 px column gap), and the
+        // card-level focus target. Clicking its empty area enters the section too.
+        GameObject SectionCard(NavRegion r, NavRegion sections, int i)
+        {
+            var go = Kit.Child("RF Section " + r.Title, r.transform);
+            go.transform.SetAsFirstSibling();   // behind the section's own content
+            Kit.Fill(go, Vector2.zero, Vector2.one, new Vector2(-8, -8), new Vector2(8, 8));   // technically necessary: half the column gap
+            var b = Kit.MakeCard(go, Theme.Surface);
+            b.onClick.AddListener(() => EnterSection(i));
+            go.AddComponent<NavRegionLink>().Region = sections;
+            // While the highlight is inside this section: a neutral outline (Kit.CurrentMark), so "which section am
+            // I in" is visible without the orange focus ring.
+            var ring = Kit.Child("Active", go.transform);
+            Kit.Fill(ring, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var ri = ring.AddComponent<Image>(); ri.sprite = Kit.RingSprite(2f); ri.type = Image.Type.Sliced; ri.color = Kit.CurrentMark; ri.raycastTarget = false;
+            if (activeRings == null) activeRings = new GameObject[3];
+            activeRings[i] = ring;
+            ring.SetActive(false);
+            return go;
+        }
+
+        void EnterSection(int i) { if (i >= 0 && i < regions.Length) MenuNav.FocusRegion(regions[i]); }
+        int SectionOfCard(GameObject f) => cards == null ? -1 : Array.IndexOf(cards, f);
+        int SectionOfFocus(GameObject f) { int c = SectionOfCard(f); return c >= 0 ? c : Array.IndexOf(regions, MenuNav.RegionOf(f)); }
+        bool OnCards => SectionOfCard(MenuNav.CurrentFocus) >= 0;
+
         NavRegion[] regions;
+        static string Title(Button b) { var t = b.GetComponentInChildren<Text>(); string s = t != null ? t.text : "Start"; return s.Length > 1 ? s.Substring(0, 1) + s.Substring(1).ToLowerInvariant() : s; }
+
         static NavRegion Region(GameObject col, string title, Text caption)
         {
             var r = col.AddComponent<NavRegion>();
@@ -283,7 +321,7 @@ namespace RavenfieldController
         // LT/RT: the previous/next region, landing where its highlight was last.
         void CycleRegion(int dir)
         {
-            int cur = Array.IndexOf(regions, MenuNav.CurrentRegion);
+            int cur = SectionOfFocus(MenuNav.CurrentFocus);
             int next = InteractionModel.CycleRegion(cur, regions.Length, dir);
             if (next >= 0) MenuNav.FocusRegion(regions[next]);
         }
@@ -293,7 +331,12 @@ namespace RavenfieldController
         {
             if (regions == null) return;
             var on = MenuNav.CurrentRegion;
-            foreach (var r in regions) if (r != null && r.Caption != null) r.Caption.color = r == on ? Theme.TextPrimary : Theme.TextSecondary;
+            for (int i = 0; i < regions.Length; i++)
+            {
+                var r = regions[i];
+                if (r != null && r.Caption != null) r.Caption.color = r == on || (cards != null && MenuNav.CurrentFocus == cards[i]) ? Theme.TextPrimary : Theme.TextSecondary;
+                if (activeRings != null && activeRings[i] != null && activeRings[i].activeSelf != (r == on)) activeRings[i].SetActive(r == on);
+            }
         }
 
         // ---------- editing a queued match or the queue defaults in place (FE-05, v0.68.3, mock 04/05) ----------
@@ -463,7 +506,7 @@ namespace RavenfieldController
             Rebuild();
             queueCol.Refresh();
             RefreshActions();
-            if (editing != null) rows.Focus(FirstRow()); else MenuNav.RequestFocus(mapCard);
+            if (editing != null) rows.Focus(FirstRow()); else MenuNav.RequestFocus(cards != null ? cards[0] : mapCard);   // v0.75.4: start on the BATTLEFIELD card
         }
 
         public override void OnHidden() { queueCol.ClearThumbs(); }
@@ -740,7 +783,15 @@ namespace RavenfieldController
         // Value rows go through the shared panel (v0.63.3): with the pad, A starts editing first (Nick, 8 Dec).
         public override bool OnDirection(Vector2 d) => queueCol.OnDirection(d) || panel.Direction(MenuNav.CurrentFocus, d);
 
-        public override bool OnBack() { if (queueCol.Moving) { queueCol.Drop(); return true; } if (editing != null) { Guard(null); return true; } BackFromHub(this); return true; }
+        public override bool OnBack()
+        {
+            if (queueCol.Moving) { queueCol.Drop(); return true; }
+            // v0.75.4: B inside a section goes back to its card; from the cards, B leaves as before.
+            int sec = Array.IndexOf(regions, MenuNav.CurrentRegion);
+            if (sec >= 0 && cards != null) { MenuNav.RequestFocus(cards[sec]); return true; }
+            if (editing != null) { Guard(null); return true; }
+            BackFromHub(this); return true;
+        }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
@@ -768,7 +819,17 @@ namespace RavenfieldController
         {
             if (queueCol.Prompts(p, focus))
             {
-                if (!queueCol.Moving) { p.Add(new KeyValuePair<string, string>("LT RT", "Region")); p.Add(new KeyValuePair<string, string>("LB RB", "Tabs")); p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel edit" : "Back")); }
+                if (!queueCol.Moving) { p.Add(new KeyValuePair<string, string>("LT RT", "Section")); p.Add(new KeyValuePair<string, string>("LB RB", "Tabs")); p.Add(new KeyValuePair<string, string>("B", "Sections")); }
+                return;
+            }
+            if (SectionOfCard(focus) >= 0)
+            {
+                p.Add(new KeyValuePair<string, string>("A", "Open"));
+                p.Add(new KeyValuePair<string, string>("View", "More"));
+                p.Add(new KeyValuePair<string, string>("LT RT", "Section"));
+                p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
+                p.Add(new KeyValuePair<string, string>("Start", startBtn != null && startBtn.gameObject.activeSelf ? Title(startBtn) : "Save"));
+                p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel" : "Back"));
                 return;
             }
             var def = DefOf(focus);
@@ -780,9 +841,9 @@ namespace RavenfieldController
             }
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
             p.Add(new KeyValuePair<string, string>("View", "More"));
-            p.Add(new KeyValuePair<string, string>("LT RT", "Region"));   // UX-01 pilot (replaces the old Y map/settings hop)
+            p.Add(new KeyValuePair<string, string>("LT RT", "Section"));   // UX-01 pilot (replaces the old Y map/settings hop)
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
-            p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel" : "Back"));
+            p.Add(new KeyValuePair<string, string>("B", "Sections"));
         }
 
         // ================= opening with Instant Action =================

@@ -23,6 +23,8 @@ namespace RavenfieldController
         public static NavRegion Of(GameObject go)
         {
             if (go == null) return null;
+            var link = go.GetComponent<NavRegionLink>();
+            if (link != null) return link.Region;
             var r = go.GetComponentInParent<NavRegion>();
             if (r != null) return r;
             for (int i = 0; i < live.Count; i++)
@@ -35,5 +37,12 @@ namespace RavenfieldController
         }
 
         public bool Holds(GameObject go) => go != null && Of(go) == this;
+    }
+
+    // An item that belongs to a region other than its parents' (Match: each section card sits inside its section
+    // but navigates with the other two cards, in the SECTIONS region).
+    public class NavRegionLink : MonoBehaviour
+    {
+        public NavRegion Region;
     }
 }

@@ -38,6 +38,29 @@ namespace RavenfieldController
         // True when the screen uses the right stick itself (map cursor), so MenuNav must not scroll with it.
         public virtual bool OwnsRightStick => false;
         public virtual bool OnPrimary() => false;
+
+        // UX-01 (Nick 11 Dec): the Menu button (Xbox ≡, PlayStation Options, Enter) runs the screen's main action
+        // everywhere. A screen's own OnPrimary wins; otherwise its one visible, enabled primary (Accent) button.
+        public void Primary()
+        {
+            if (OnPrimary()) return;
+            var b = SolePrimary();
+            if (b != null) b.onClick.Invoke();
+        }
+
+        public Button SolePrimary()
+        {
+            if (Root == null) return null;
+            Button found = null;
+            foreach (var k in Root.GetComponentsInChildren<KitPrimary>())
+            {
+                var b = k.GetComponent<Button>();
+                if (b == null || !b.isActiveAndEnabled || !b.IsInteractable()) continue;
+                if (found != null) return null;   // two primaries: ambiguous, the screen must say (OnPrimary)
+                found = b;
+            }
+            return found;
+        }
         public virtual bool OnDirection(Vector2 d) => false;
         // Contextual buttons (X, Y, View, R3...). Return true when A or B were used, so MenuNav skips them.
         public virtual bool OnInput(Gamepad pad, GameObject focus) => false;
@@ -112,7 +135,17 @@ namespace RavenfieldController
                 raw.Add(new KeyValuePair<string, string>("DLR", "Adjust"));
                 raw.Add(new KeyValuePair<string, string>("A", "Done"));
             }
-            else Prompts(raw, MenuNav.CurrentFocus);
+            else
+            {
+                Prompts(raw, MenuNav.CurrentFocus);
+                // UX-01: a screen with one primary button and no Menu prompt of its own gets "Menu <its label>".
+                if (!raw.Any(k => k.Key == "Start"))
+                {
+                    var sp = SolePrimary();
+                    var st = sp != null ? sp.GetComponentInChildren<Text>() : null;
+                    if (st != null && st.text.Length > 0) raw.Add(new KeyValuePair<string, string>("Start", st.text.Substring(0, 1) + st.text.Substring(1).ToLowerInvariant()));
+                }
+            }
             bool pad = UiInput.UsingPad;
             // Standard order; with mouse and keyboard, only prompts that have a key (the rest are clicked).
             var list = UiRules.Ordered(raw).Where(k => PromptModel.Parts(k.Key, Glyphs.Device) != null).ToList();
@@ -291,7 +324,7 @@ namespace RavenfieldController
             if (!UiInput.Typing)
             {
                 if (Input.GetKeyDown(KeyCode.Escape)) top.OnBack();
-                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) top.OnPrimary();
+                else if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter)) top.Primary();
                 else if (Input.GetKeyDown(KeyCode.Tab)) top.OnTab(Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift) ? -1 : 1);
             }
             top = Top;
@@ -384,6 +417,7 @@ namespace RavenfieldController
             var img = Img(go, bg, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
+            if (style == Style.Primary) go.AddComponent<KitPrimary>();   // UX-01: the Menu button can find it
             var t = Label(go.transform, label, Tokens.TypeScale.Body, FontStyle.Bold, style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
             le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56);
             return b;
@@ -615,4 +649,7 @@ namespace RavenfieldController
             Kit.ScrollTo(Scroll, (RectTransform)r.transform);
         }
     }
+
+    // Marks a primary (Accent) Kit button so KitScreen.Primary can run it from the Menu button.
+    internal class KitPrimary : MonoBehaviour { }
 }
