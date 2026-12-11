@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 02:45 UTC",
+  "published": "2026-12-11 03:13 UTC",
   "reloaded": {
     "version": "0.68.12",
     "commit": "43b9473"
   },
   "coop": {
-    "commit": "3cbe02d"
+    "commit": "cdace83"
   },
-  "notes": "Radial wheels fixed above 1080p",
+  "notes": "RavenM: no freeze on quit (goodbye before Steam shuts down)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -17,7 +17,7 @@
     {
       "name": "RavenM.dll",
       "size": 1867264,
-      "sha256": "6857af82115b24cb613c050650d0623a0bedb6f2946108f0a2737cfa79a3f9e9"
+      "sha256": "34ced116f1f0bd0699fc99832850b1eb55b111dcf9ddedcc47ae3b3e62b1d090"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
