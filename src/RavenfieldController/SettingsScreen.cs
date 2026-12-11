@@ -150,7 +150,7 @@ namespace RavenfieldController
                 // UI Kit 2.0 pilot: each category leads with its Lucide icon (registry ids, see SettingsLayout.Icon).
                 var ic = Icons.Place(go.transform, SettingsLayout.IconOf(cats[i].Name), new Vector2(0, 0.5f), new Vector2(20 + 12, 0), 24, Theme.TextSecondary);
                 if (ic != null) ic.gameObject.name = "Icon";
-                Kit.Label(go.transform, cats[i].Name, cats[i].Utility ? TS.Secondary : TS.Body, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(ic != null ? 56 : 20, 0), new Vector2(-20, 0)).name = "Name";
+                Kit.Label(go.transform, cats[i].Name, cats[i].Utility ? TS.Secondary : TS.Body, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(ic != null ? 20 + 12 + 24 + Tokens.Space.M : 20, 0), new Vector2(-20, 0)).name = "Name";
                 catCards.Add(go);
             }
 
