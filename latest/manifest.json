@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 05:45 UTC",
+  "published": "2026-12-11 05:57 UTC",
   "reloaded": {
-    "version": "0.69.9",
-    "commit": "4878d2a"
+    "version": "0.69.10",
+    "commit": "68d9e3c"
   },
   "coop": {
-    "commit": "aade591"
+    "commit": "089df61"
   },
-  "notes": "Focus ring hides with its screen; lobby players not buttons; LOBBY tab on first show; mod mismatch shows the list",
+  "notes": "COOP-03: guest sees host's next match; READY resets once on map/mode/team change",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1874944,
-      "sha256": "d59ea073e69ccc94bf89f1075c901e36ab98b549f3088b822bb2de41468d7d77"
+      "size": 1875456,
+      "sha256": "aea47a712cae9d6ed9f0277f02f417d1c08ba3070325ee98cdacb38b47d6b3c2"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2660386,
-      "sha256": "2c3703962c510f15e01bfb9f0de5938bacf678f4bec67556c93d97b0cbba500b"
+      "size": 2661835,
+      "sha256": "254e013f5cde17b16bf0e523957f937edb06d9851b069ecc6a5ca9495a27b587"
     }
   ]
 }
