@@ -67,7 +67,6 @@ namespace RavenfieldController
 
         public override bool OnTab(int dir)
         {
-            if (Pending() > 0) { Guard(() => OnTab(dir)); return true; }
             if (!standalone) return base.OnTab(dir);
             int n = cats.Count;
             Select(((cur + dir) % n + n) % n);
@@ -126,7 +125,7 @@ namespace RavenfieldController
                 int idx = i;
                 var go = Kit.Child("RF Category " + cats[i].Name, nav.transform);
                 go.AddComponent<LayoutElement>().preferredHeight = Tokens.Metrics.SettingsRowHeight;
-                Kit.MakeCard(go, Theme.Clear).onClick.AddListener(() => { if (Pending() > 0 && idx != cur) { Guard(() => { Select(idx); FocusRows(); }); return; } Select(idx); FocusRows(); });
+                Kit.MakeCard(go, Theme.Clear).onClick.AddListener(() => { Select(idx); FocusRows(); });
                 var bar = Kit.Child("Bar", go.transform);
                 Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
                 Kit.Img(bar, Kit.CurrentMark, false);   // UX-01: current category = neutral bar (Accent = focus)
@@ -279,7 +278,6 @@ namespace RavenfieldController
             base.OnHidden();
             if (gameDirty && Options.instance != null) { try { Options.instance.Save(); } catch (Exception e) { Plugin.Log.LogWarning("Options save: " + e.Message); } }
             gameDirty = false;
-            originals.Clear();   // leaving Settings keeps what was changed (as before)
             try { Plugin.Cfg?.Save(); Profiles.SaveActive(); } catch { }
             if (standalone) closedFrame = Time.frameCount;
             standalone = false;
@@ -422,9 +420,9 @@ namespace RavenfieldController
             {
                 Label = st.Label,
                 Value = () => st.Text,
-                Change = st.Kind == SettingKind.Action ? (Action<int>)null : dir => { Remember(st); if (!st.TryChange(dir, Plugin.SettingsContext)) Blocked(st); else if (st.Rebuilds) rebuildKeep = st.Id; },
+                Change = st.Kind == SettingKind.Action ? (Action<int>)null : dir => { if (!st.TryChange(dir, Plugin.SettingsContext)) Blocked(st); else if (st.Rebuilds) rebuildKeep = st.Id; },
                 Activate = st.Kind == SettingKind.Action ? st.Run : null,
-                Reset = st.Kind == SettingKind.Action ? (Action)null : () => { Remember(st); st.TryReset(Plugin.SettingsContext); if (st.Rebuilds) rebuildKeep = st.Id; },
+                Reset = st.Kind == SettingKind.Action ? (Action)null : () => { st.TryReset(Plugin.SettingsContext); if (st.Rebuilds) rebuildKeep = st.Id; },
                 IsOverridden = () => !st.IsDefault,
                 Locked = () => st.CanChange(Plugin.SettingsContext, out string why) ? null : why,
                 IsToggle = st.Kind == SettingKind.Toggle,
@@ -441,7 +439,6 @@ namespace RavenfieldController
             if (lockWhy != null) note = (note.Length > 0 ? note + " " : "") + "Locked: " + lockWhy;
             descs[d] = (st.Help ?? "") + (note.Length > 0 ? "\n\n" + note : "");
             if (st.Kind != SettingKind.Action) defaults[d] = st.DefaultText;
-            settingOf[d] = st;
             ids[d] = st.Id;
             return d;
         }
@@ -450,52 +447,6 @@ namespace RavenfieldController
         {
             st.CanChange(Plugin.SettingsContext, out string why);
             if (why != null) Toast.Show(why.ToUpperInvariant());
-        }
-
-        // ---------- keep or undo (v0.75.5, Nick 11 Dec) ----------
-        // Changes still apply as they are made (live preview, saved as before), but leaving a category with changes
-        // asks first: Keep changes / Undo changes / Keep editing. Undo puts back the value each setting had when it was
-        // first changed in this visit. This adds no new storage: it only sets the old values again.
-        readonly Dictionary<SettingDef, Setting> settingOf = new Dictionary<SettingDef, Setting>();
-        readonly Dictionary<string, KeyValuePair<Setting, object>> originals = new Dictionary<string, KeyValuePair<Setting, object>>();
-
-        void Remember(Setting st)
-        {
-            if (st == null || st.Kind == SettingKind.Action || originals.ContainsKey(st.Id)) return;
-            originals[st.Id] = new KeyValuePair<Setting, object>(st, st.Value);
-        }
-
-        int Pending()
-        {
-            int n = 0;
-            foreach (var kv in originals) if (!kv.Value.Key.Equal(kv.Value.Key.Value, kv.Value.Value)) n++;
-            return n;
-        }
-
-        void Guard(Action then)
-        {
-            int n = Pending();
-            string cat = cur >= 0 ? cats[cur].Name : "SETTINGS";
-            ActionMenu.Show(n == 1 ? "1 change in " + cat : n + " changes in " + cat, new List<KeyValuePair<string, Action>>
-            {
-                new KeyValuePair<string, Action>("Keep changes", () => { originals.Clear(); then?.Invoke(); }),
-                new KeyValuePair<string, Action>("Undo changes", () => { Undo(); then?.Invoke(); }),
-                new KeyValuePair<string, Action>("Keep editing", () => { }),
-            });
-        }
-
-        void Undo()
-        {
-            bool rebuild = false;
-            foreach (var kv in originals)
-            {
-                var st = kv.Value.Key;
-                if (st.Equal(st.Value, kv.Value.Value)) continue;
-                if (st.TrySet(kv.Value.Value, Plugin.SettingsContext)) { rebuild |= st.Rebuilds; if (!st.Reloaded) gameDirty = true; }
-            }
-            originals.Clear();
-            if (rebuild) Rebuild(); else panel.Refresh();
-            Toast.Show("CHANGES UNDONE");
         }
 
         // ---------- input ----------
@@ -511,8 +462,6 @@ namespace RavenfieldController
                 if (resetHold > 1f)
                 {
                     resetHold = -1f;
-                    foreach (var st in Plugin.Registry.All) if (st.Category == cats[cur].Name) Remember(st);
-                    foreach (var d0 in panel.Defs) { Setting st0; if (settingOf.TryGetValue(d0, out st0)) Remember(st0); }
                     int n = Plugin.Registry.ResetCategory(cats[cur].Name, Plugin.SettingsContext);
                     if (gameDirty || n > 0) Rebuild();
                     Toast.Show(n > 0 ? cats[cur].Name + " RESET TO DEFAULTS" : "NOTHING TO RESET");
@@ -575,7 +524,6 @@ namespace RavenfieldController
         {
             if (panel.DefOf(MenuNav.CurrentFocus) != null)
             {
-                if (Pending() > 0) { Guard(() => MenuNav.RequestFocus(catCards[cur])); return true; }
                 MenuNav.RequestFocus(catCards[cur]);
                 return true;
             }
