@@ -173,6 +173,7 @@ namespace RavenfieldController
         static GUIStyle style;
 
         public static void Show(string t) { text = t; until = Time.unscaledTime + 1.3f; }
+        public static void Show(string t, float seconds) { text = t; until = Time.unscaledTime + seconds; }
 
         public static void Draw()
         {

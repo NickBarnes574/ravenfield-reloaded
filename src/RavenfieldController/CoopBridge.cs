@@ -10,7 +10,7 @@ namespace RavenfieldController
     {
         public const int MinApi = 1;
         static bool looked; static Type api; static int version;
-        static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress;
+        static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan;
         static MethodInfo mHost, mJoin, mLeave;
 
         // RavenM with a co-op API this build understands is loaded.
@@ -34,6 +34,7 @@ namespace RavenfieldController
                     pAvailable = t.GetProperty("Available", S); pPhase = t.GetProperty("Phase", S); pRole = t.GetProperty("Role", S);
                     pPeers = t.GetProperty("Peers", S); pError = t.GetProperty("LastError", S); pPeer = t.GetProperty("PeerName", S);
                     pRtt = t.GetProperty("RoundTripMs", S); pAddress = t.GetProperty("LastAddress", S);
+                    pPort = t.GetProperty("Port", S); pLan = t.GetProperty("LanAddresses", S);   // LanAddresses: API v2
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
                     api = t; version = v;
@@ -56,13 +57,15 @@ namespace RavenfieldController
         public static string PeerName { get { return (Get(pPeer) as string) ?? ""; } }
         public static int RoundTripMs { get { var v = Get(pRtt); return v is int ? (int)v : -1; } }
         public static string LastAddress { get { return (Get(pAddress) as string) ?? ""; } }
+        public static int Port { get { var v = Get(pPort); return v is int && (int)v > 0 ? (int)v : CoopEntryModel.DefaultPort; } }
+        public static string LanAddresses { get { return (Get(pLan) as string) ?? ""; } }
         public static bool Active { get { return Phase != "Off"; } }
 
         public static bool Host() { return Call(mHost); }
         public static bool Join(string address) { return Call(mJoin, address); }
         public static bool Leave() { return Call(mLeave); }
 
-        // Logs phase changes as Reloaded sees them (proves the bridge end to end until the COOP-01b screens exist).
+        // Logs phase changes as Reloaded sees them.
         static string lastPhase = "Off";
         public static void Tick()
         {
@@ -70,6 +73,12 @@ namespace RavenfieldController
             var p = Phase;
             if (p == lastPhase) return;
             Plugin.Log.LogInfo("[Coop] phase " + lastPhase + " -> " + p + " (" + Role + (Peers > 0 ? ", peer " + PeerName : "") + (LastError.Length > 0 ? ", " + LastError : "") + ")");
+            // COOP-01b: a session that ends with an error while the session screen isn't showing still tells the player.
+            if (p == "Off" && lastPhase != "Off" && lastPhase != "Closing" && LastError.Length > 0 && !SessionScreen.Instance.IsOpen)
+            {
+                string head, advice; CoopEntryModel.Explain(LastError, Port, out head, out advice);
+                Toast.Show("Co-op: " + head, 5f);
+            }
             lastPhase = p;
         }
     }

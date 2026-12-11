@@ -47,7 +47,7 @@ namespace RavenfieldController
             var menu = MainMenu.instance;
             // Leaving the menu for a level: close what the menu had open (Kit canvases survive the load).
             // Only on that change, so screens opened in a match (Settings from the pause menu) stay open.
-            if (menu == null) { pending = null; if (hadMenu && Kit.AnyOpen) Kit.CloseAll(); hadMenu = false; return; }
+            if (menu == null) { pending = null; CoopEntry.AfterHub = CoopEntry.Resume.None; if (hadMenu && Kit.AnyOpen) Kit.CloseAll(); hadMenu = false; return; }
             hadMenu = true;
             if (!Enabled || Reloaded.SplashShowing || Startup.HoldHome || !menu.isActiveAndEnabled) return;
             bool loaded = ModManager.instance != null && ModManager.instance.contentHasFinishedLoading;
@@ -148,6 +148,8 @@ namespace RavenfieldController
 
         public static void QuickPlay()
         {
+            // COOP-01b: Quick Play is solo only; it must not launch a local match inside a co-op session.
+            if (!CoopEntryModel.QuickPlayAllowed(CoopBridge.Present ? CoopBridge.Phase : null)) { Toast.Show("Quick Play is for solo matches. Leave the co-op session first.", 3f); return; }
             if (MatchScreen.HasLast) RunInInstantAction(() => { MatchScreen.EnsureLoaded(); return MatchScreen.StartMatch(); });
             else OpenHub(null);
         }
@@ -309,7 +311,7 @@ namespace RavenfieldController
         {
             p.Add(new KeyValuePair<string, string>("A", a));
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
-            if (MatchScreen.HasLast) p.Add(new KeyValuePair<string, string>("Start", "Quick Play"));
+            if (MatchScreen.HasLast && !CoopBridge.Active) p.Add(new KeyValuePair<string, string>("Start", "Quick Play"));
         }
     }
 
@@ -365,11 +367,12 @@ namespace RavenfieldController
             string map; MatchScreen.PeekLast(out map);
             // Instant Action takes about two thirds of the width (mock 01), Campaign the rest.
             first = Card("INSTANT ACTION", "Configure a match or play a map rotation.", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
-                () => Frontend.OpenHub(null), ArtSlot.InstantAction, 2f).gameObject;
+                CoopEntry.OpenInstantAction, ArtSlot.InstantAction, 2f).gameObject;
             Card("CAMPAIGN", "Conquer a map, battle by battle.", "The game's campaign screens", null, () => Frontend.Go(4), ArtSlot.Campaign, 1f);
-            quickBtn.gameObject.SetActive(MatchScreen.HasLast);
+            quickBtn.gameObject.SetActive(MatchScreen.HasLast && !CoopBridge.Active);
             UpdateSdlBar();
             MenuNav.RequestFocus(first);
+            resume = CoopEntry.AfterHub != CoopEntry.Resume.None;   // back from the hub: reopen the choice next frame
         }
 
         // The user's picture from BepInEx/Reloaded/Images wins over the map picture.
@@ -398,6 +401,10 @@ namespace RavenfieldController
             Kit.Label(shade.transform, detail, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -170), new Vector2(-20, -134));
             return b;
         }
+
+        // COOP-01b: after OnShown has restored focus on PLAY, so the choice screen's Back returns to the card.
+        bool resume;
+        public override void Tick() { if (resume && Kit.Top == this) { resume = false; CoopEntry.ResumeOnPlay(); } }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {

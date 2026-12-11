@@ -873,3 +873,16 @@ Death (Hud > DeathCard on):
 - [ ] Queue column = rows (or empty state) and Queue settings only; no LOAD LIST / SAVE LIST.
 - [ ] Row View menu has "Clear the queue..." with a confirm.
 - [ ] QUIT shows the plain confirm (no queue warning). Existing files in BepInEx/config map lists are untouched.
+
+### v0.69.0 Co-op entry screens (Milestone 03 COOP-01b, visuals 10 + 11)
+- [ ] Without RavenM installed: PLAY > INSTANT ACTION opens the MATCH hub directly, as before.
+- [ ] With RavenM: INSTANT ACTION opens "INSTANT ACTION / Choose how you want to play." with SINGLE PLAYER (focused) and CO-OP cards; no tabs.
+- [ ] SINGLE PLAYER opens the hub; B from the hub returns to PLAY and reopens the choice with SINGLE PLAYER focused.
+- [ ] CO-OP opens "CO-OP" with HOST SESSION | JOIN SESSION; B returns to the first choice with CO-OP focused; B again returns to PLAY.
+- [ ] HOST SESSION: session screen HOSTING, this computer's LAN address + port, waiting dots; SET UP MATCH opens the hub; CLOSE SESSION asks first.
+- [ ] JOIN SESSION: HOST ADDRESS + PORT rows (A edits with the on-screen keyboard), last address remembered; bad input shows a red reason and focuses the field.
+- [ ] Join a host: CONNECTING then CONNECTED with the host's name and ping. CANCEL while connecting stops it. Unreachable host / refused / host closed show a plain reason; TRY AGAIN returns to the form.
+- [ ] While a session is running: QUICK PLAY hidden, Menu on PLAY shows "Quick Play is for solo matches", INSTANT ACTION opens the session screen.
+- [ ] Session lost while elsewhere in the menus: a "Co-op: ..." message shows for a few seconds.
+- [ ] Mouse and keyboard: cards and rows click, Esc goes back, typing works in the address keyboard.
+- [ ] Ordinary startup: nothing listens until HOST SESSION or JOIN SESSION is chosen (RavenM [DevSession] Enabled only shows the F10 diagnostics panel).
