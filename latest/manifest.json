@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 23:16 UTC",
+  "published": "2026-12-11 23:35 UTC",
   "reloaded": {
-    "version": "0.77.4.3",
-    "commit": "6444627"
+    "version": "0.77.4.4",
+    "commit": "08a1aa3"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-03a 0.77.4.3: review key F6, gallery menus only",
+  "notes": "UX-03a 0.77.4.4: gallery review fixes",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2856945,
-      "sha256": "621ba061c67fe1a3e4a3d71e39bba1d4f877f175ff72652c687df13958b9f88e"
+      "size": 2858188,
+      "sha256": "ba77095190142a024c37ab9e1274480a2c3bdd9bdc5094d61dabf089d7fe1405"
     }
   ]
 }
