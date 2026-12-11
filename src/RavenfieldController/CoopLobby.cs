@@ -99,6 +99,7 @@ namespace RavenfieldController
 
         public override void OnShown()
         {
+            MatchScreen.EnsureLoaded();   // the host's draft (NEXT MATCH) when CO-OP is the first tab shown
             MatchScreen.BuildHubTabs(TabRow, this);
             sig = ""; nextSig = "";
             Tick();

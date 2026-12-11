@@ -755,7 +755,9 @@ namespace RavenfieldController
             if (!Enabled) return;
             EnsureModernButton(ia);
             // Open the hub when Instant Action appears (unless the player chose the game's screen).
-            if (!wasActive && !classic && !Kit.AnyOpen) { wasActive = true; (ReopenTab ?? (CoopBridge.Active ? (KitScreen)LobbyScreen.Instance : Instance)).Open(); ReopenTab = null; }
+            // ReopenTab set while Instant Action was already showing (a co-op guest: RavenM opened the page under the
+            // CONNECTING screen) also opens the hub (COOP-02a).
+            if ((!wasActive || ReopenTab != null) && !classic && !Kit.AnyOpen) { wasActive = true; (ReopenTab ?? (CoopBridge.Active ? (KitScreen)LobbyScreen.Instance : Instance)).Open(); ReopenTab = null; }
             wasActive = true;
         }
 

@@ -39,6 +39,9 @@ namespace RavenfieldController
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
                     api = t; version = v;
+                    // Nick 11 Dec: Reloaded draws all co-op UI; RavenM's own menu panels and chat stay hidden (API v4).
+                    var hide = t.GetProperty("HideRavenMUi", S);
+                    if (hide != null && hide.CanWrite) hide.SetValue(null, true, null);
                     Plugin.Log.LogInfo("[Coop] RavenM co-op API v" + v + " found");
                     return;
                 }
