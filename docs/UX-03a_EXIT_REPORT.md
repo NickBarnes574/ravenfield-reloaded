@@ -1,6 +1,6 @@
 # UX-03a Reloaded UI Kit 2.0: exit report
 
-Status: **READY FOR VISUAL ACCEPTANCE (after review changes).** Nick's gallery review (11 Dec 23:32 UTC) approved the visual direction and asked for P1/P2 corrections. Section 11 maps each one to its fix and evidence. Every item is Built and Automated-test verified. The final same-build captures (0.77.4.4, both resolutions) are in section 8. 0.77.4.5 fixes two small defects found in those captures; Nick's 0.77.4.5 run (run 5) confirms both. Interaction behavior, Settings transactions, sliders and saved data are unchanged from UX-02. Stop at the visual acceptance gate: no merge into main, no UX-03b and no further frontend redesign until Nick accepts.
+Status: **VISUALLY ACCEPTED (Nick, 11 Dec 23:57 UTC).** Nick approved the UI Kit 2.0 visual implementation; the P1/P2 review findings are addressed. **0.77.4.5 is the final reviewed build** and becomes the accepted UX-03a checkpoint once the remaining smoke tests (section 12) pass. The UI Kit 2.0 design is closed: new interfaces use the approved production components and tokens, with no per-screen styling overrides. No merge into main and no UX-03 frontend work until Nick's consolidated design handoff.
 
 ## 1. Build
 
@@ -152,7 +152,9 @@ Releases on the branch:
 
 ## 9. Screenshots
 
-1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`. Clean in-match captures (deploy, pause, weapon picker) at 0.77.4.3 1280×800: `shots/0.77.4.3-1280x800/`. **Current clean F9 gallery, 0.77.4.3 1920×1080 (16 pages and variants, including the page ends):** `shots/0.77.4.3-1920x1080/` and `gallery/F9-gallery-0.77.4.3-1920x1080.zip`. **Final same-build set, 0.77.4.4:** `shots/0.77.4.4-1920x1080/` (24) and `shots/0.77.4.4-1280x800/` (21).
+**Final reviewed build: 0.77.4.5** (commit `f249a18`, DLL sha1 `44c1613b`). Its captures are `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4.5-1920x1080/` (21) and `shots/0.77.4.5-1280x800/` (17), with the gallery archives `gallery/F9-gallery-0.77.4.5-1920x1080.zip` and `gallery/F9-gallery-0.77.4.5-1280x800.zip` (16 pages and variants each). These are the reviewed sets.
+
+Earlier builds, kept as history: 0.77.4.4 (`shots/0.77.4.4-*`, the same-build set the review fixes were checked on; the Settings Controls, Camera, Support pages are only in this set), 0.77.4.3 (`shots/0.77.4.3-1280x800/` clean deploy, pause, weapon picker; `shots/0.77.4.3-1920x1080/`), 0.77.4.2 (in-match 1280×800 ones carry the game's debug overlay) and 0.77.4.
 
 ## 10. Known limitations
 
@@ -180,3 +182,22 @@ Releases on the branch:
 | P2 | Unmapped keyboard glyphs | Labeled "not mapped on keyboard" in TextDisabled | GLYPHS-keyboard |
 
 **Regression notes.** Not touched: Settings transactions (SettingsDraft/Session, Apply/Discard, save guard), slider behavior, controller navigation, MenuNav, profiles and saved data. All UX-01/02 suites pass unchanged (SettingsLayout 1439, ProfileMigration 150, SettingsMeta, guards, draft). Global changes in the review round: the button width cap/minimum and label fitting (every `Kit.Button`), the scroll cue (every `Kit.VScroll`), and the glyph family rule (all prompts). The 0.77.4.4 captures of Settings, pause and the dialog show no regression from them.
+
+## 12. Acceptance, checkpoint and carried-forward limitations
+
+Accepted by Nick on 11 Dec 23:57 UTC. 0.77.4.5 becomes the UX-03a checkpoint after these smoke tests pass on 0.77.4.5:
+1. Launch: log has no Reloaded exceptions.
+2. Settings: change a value, B, Apply & exit; change again, Discard & exit; drag and hold a slider.
+3. Match screen and Team Setup: focus ring, D1 selection, START.
+4. In a match: pause, weapon picker, deploy (deploy defects are known, UX-04).
+5. Mouse and keyboard on Settings and the pause menu.
+
+Limitations carried forward (not UX-03a work):
+
+| Package | Items |
+|---|---|
+| UX-03 | Map card presentation (square-clipped art corners); the legacy Match EDITING banner (SelectedSurface) |
+| UX-04 | Deploy layout at 1280×800: score pill over BATTLE PLAN, point names under chips, presets card over the extra-slot row |
+| UX-05 | Gameplay icons and radial menus (registry is ready for new ids) |
+| UX-06 | Remaining component consolidation (reticle preview literals, gallery GAME tab via real HUD components) and native screen modernization (Settings Resolution row opens Ravenfield's video screen) |
+| UX-07 | Real PlayStation and 8BitDo hardware, 21:9, 115% UI scale, co-op lobby, Settings open-time and other performance measurements |

@@ -22,6 +22,8 @@ The authoritative spec is [docs/UI_DESIGN_SYSTEM.md](docs/UI_DESIGN_SYSTEM.md) w
 - Token values live only in docs/ui-design-tokens.json; regenerate Tokens.cs with `python3 tools/gen_tokens.py`. Use the
   spec names on `Theme` (Background, Surface, Interactive, ...). `tests/color-literals.txt` ceilings may only go down.
 - Reuse existing components (Kit, KitList, SettingsPanel, ActionMenu, RenameBox, MapGrid) and semantic tokens.
+- UI Kit 2.0 is accepted (UX-03a, 0.77.4.5): build new interfaces from the production components (Kit, KitControls)
+  and design tokens. No per-screen styling overrides, and do not reopen the Kit 2.0 design.
 - Avoid hardcoded visual values (colors, sizes, spacing) unless technically necessary, and say why in a comment.
 - Do not introduce new colors, typography, icons or interaction conventions arbitrarily.
 - Preserve consistent controller navigation (A confirm, B back, LB/RB tabs, View actions, Menu primary).
