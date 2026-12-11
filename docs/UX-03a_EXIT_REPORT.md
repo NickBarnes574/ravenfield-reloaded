@@ -9,8 +9,8 @@ Manually verified in game yet. Stop at the visual approval gate: no merge into m
 |---|---|
 | Baseline | main `e648cf6` = 0.76.5 (DLL sha1 `6c89c0df`, 2,919,936 bytes) |
 | Branch | `claude/project-thread-crm81n` |
-| Pilot build | **0.77.4**, commit `6855380`, DLL sha1 `ca5dbb61`, 3,064,320 bytes |
-| Dist | `ab3f6c8` (`reloaded-update.sh` installs it) |
+| Pilot build | **0.77.4.2**, commit `d37ff20`, DLL sha1 `586f0fd6`, 3,065,344 bytes (installed on the laptop, sha verified) |
+| Dist | `59b674b` (`reloaded-update.sh` installs it) |
 | Game | Ravenfield EA41, Unity 2020.3.49f1 Mono, BepInEx 5.4.23.3 |
 
 Releases on the branch:
@@ -22,6 +22,8 @@ Releases on the branch:
 | 0.77.2 | `47ec9b6` | 39 Lucide 1.90.0 icons, the icon registry and `Icons`. |
 | 0.77.3 | `d176610` | Kit 2.0 components and the production F9 gallery. |
 | 0.77.4 | `6855380` | Settings pilot. |
+| 0.77.4.1 | `6d23d91` | Fix from the first capture: 12 px gap between the rail icon and the category name (they touched). |
+| 0.77.4.2 | `d37ff20` | Fix from the first capture: slider tracks and switches had pointed ends (rf_pill borders squeezed into 8 px). They are now true capsules (`KitModel.PillMultiplier`). F10 also captures the ends of the long gallery pages. |
 
 ## 2. Decisions applied (Nick, 11 Dec 22:32 UTC)
 
@@ -96,7 +98,7 @@ Releases on the branch:
 
 | Measure | 0.76.5 | 0.77.4 |
 |---|---|---|
-| DLL size | 2,919,936 B | 3,064,320 B (+144 KB, +4.9%; icons 76 KB) |
+| DLL size | 2,919,936 B | 3,065,344 B (+145 KB, +5.0%; icons 76 KB) |
 | Icon textures | none | lazy, one per id used. Settings uses 7 rail + chevron + 2 status icons (≈0.9 MB VRAM) |
 | Gallery | built on F9 only | built on F9 only; map art loads 2 per frame |
 | Settings open time | PENDING (in-game run) | PENDING |
@@ -110,11 +112,16 @@ Releases on the branch:
 - SettingsMeta: 64 checks (config-keys fixture 287, adding Debug.ReviewShots and ReviewShotKey).
 - Plus every earlier suite.
 
-**Manual in game: PENDING.** This waits on Nick's capture run at 1920×1080 and 1280×800 (before on 0.77.0, after on 0.77.4). The adjacent-screen check (Match, weapon picker, pause, co-op lobby) is also pending. It looks at focus rings, selection rings, the new 48 px minimum button height, footer alignment, corners and clipping.
+**Manual in game (Nick, 11 Dec ~22:55 UTC, 0.77.4 at 1920×1080, keyboard and pad):**
+- The 0.77.4 log is clean: no exceptions. The only Reloaded warning is the deliberate unknown-icon fallback in FOUNDATIONS.
+- F9 gallery: all 7 pages plus the long-text, compact, dialog-open, PlayStation and keyboard variants were captured automatically. Focus ≠ selection reads as approved (D1): focused + selected shows the green outline inside the orange ring. Real map art loads, and the detail panel follows focus. The modal dialog opens with Keep editing focused.
+- Settings: the Gameplay, Controls and Support pages were captured. The rail icons, D2 switches and sliders, the route chevron and the "All changes saved" Status all render. The rail icon touching the name was fixed in 0.77.4.1. Pointed slider and switch ends were fixed in 0.77.4.2.
+- Adjacent screens: Match and Team Setup (weapons) were captured. There is no clipping, footer alignment is intact, and the D1 selection on weapon cards shows the green outline and check with the orange focus ring outside. The Match section card ring is unchanged.
+- **Not yet covered:** before shots (Nick skipped the 0.77.0 run, so the before references are the UX-02 captures in `docs/ux/UX-02/stageD-shots/`). Also not covered: 1280×800, the pause menu, the deploy weapon picker, the co-op lobby, the Settings unsaved-changes dialog, and the 0.77.4.1/0.77.4.2 fixes in game.
 
 ## 9. Screenshots
 
-PENDING. They will be in `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/`, copied from the laptop's `BepInEx/ux03a-shots/`.
+1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 1280×800: pending.
 
 ## 10. Known limitations
 
