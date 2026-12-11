@@ -34,7 +34,7 @@ namespace RavenfieldController
             "Game.DefaultConfiguration", "Game.SpecOpsCallsign", "Game.LastMapList", "Game.FavoriteMaps", "Game.RecentMaps",
             "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.RecentWeapons",
             "Loadout.GrenadeSlotWeapon", "Loadout.BinocularSlotWeapon",
-            "Camera.Migrated", "Camera.AdaptiveMigrated", "Camera.PreAdaptive", "Camera.TypesMigrated",   // migration markers/backup
+            "Camera.Migrated", "Camera.AdaptiveMigrated", "Camera.PreAdaptive", "Camera.TypesMigrated", "Profiles.Schema",   // migration markers/backup
         };
 
         // Keys still in players' files but no longer read by any code (kept untouched; no cleanup in UX-02).

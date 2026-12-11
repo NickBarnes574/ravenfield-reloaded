@@ -74,7 +74,7 @@ namespace RavenfieldController
             bool natSprint = Options.GetToggle(OptionToggle.Id.ToggleSprint);
             bool relSprint = Bool("Controls", "SprintAutoHold");
             sb.Append("effective\tPad sprint (click to hold)\t").Append(natSprint ? "Toggle" : "Hold").Append('\t').Append(relSprint).Append('\t')
-              .Append(SettingsMeta.PadToggles(natSprint, relSprint) ? "sprint holds after click" : "hold to sprint").Append('\n');
+              .Append((Profiles.Ready ? relSprint : SettingsMeta.PadToggles(natSprint, relSprint)) ? "sprint holds after click" : "hold to sprint").Append('\n');
             float music = Options.GetSlider(OptionSlider.Id.MusicVolume);
             float menu = Float("Interface", "MenuMusicVolume");
             sb.Append("effective\tCustom menu music volume\t").Append(Clean(music)).Append('\t').Append(Clean(menu)).Append('\t').Append(Clean(SettingsMeta.MenuMusicVolume(music, menu))).Append('\n');
@@ -105,7 +105,7 @@ namespace RavenfieldController
             bool nat = Options.GetToggle((OptionToggle.Id)Enum.Parse(typeof(OptionToggle.Id), nativeId));
             string rel = Str(sec, key);
             sb.Append("effective\t").Append(what).Append('\t').Append(nat ? "Toggle" : "Hold").Append('\t').Append(rel).Append('\t')
-              .Append(SettingsMeta.PadToggles(nat, rel == "Toggle") ? "Toggle" : "Hold").Append('\n');
+              .Append(Profiles.Ready ? rel + " (0.76.2+: controller setting only)" : SettingsMeta.PadToggles(nat, rel == "Toggle") ? "Toggle" : "Hold").Append('\n');
         }
 
         static ConfigEntryBase Entry(string s, string k) { var d = new ConfigDefinition(s, k); return Plugin.Cfg.ContainsKey(d) ? Plugin.Cfg[d] : null; }

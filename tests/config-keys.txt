@@ -206,6 +206,7 @@ Markers.ShowDistance
 Movement.SprintToggle
 Playlists.AutoAdvance
 Playlists.CountdownSeconds
+Profiles.Schema
 Reticles.AimReticle
 Reticles.GunReticle
 Reticles.OnFootReticle
