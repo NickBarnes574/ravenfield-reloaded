@@ -387,7 +387,7 @@ namespace RavenfieldController
                 + " curtain " + (Loading.Covering ? "on" : "off") + " blackout " + (Blackout.Showing ? "on" : Blackout.BlocksInput ? "release" : "off")
                 + " startup " + (Startup.BlocksInput ? "block" : "ok")
                 + " cursor " + Cursor.lockState + (Cursor.visible ? "/shown" : "/hidden") + " menuMode " + (MenuNav.MenuMode ? "on" : "off")
-                + " eventsys " + (es == null ? "none" : es.name + (es.isActiveAndEnabled ? "" : "(off)") + (es.currentInputModule != null ? "/" + es.currentInputModule.GetType().Name : "/no-module"))
+                + " eventsys " + (es == null ? "none" : (es.transform.parent != null ? es.transform.root.name + "/" : "") + es.name + "@" + es.gameObject.scene.name + (es.isActiveAndEnabled ? "" : "(off)") + (es.currentInputModule != null ? "/" + es.currentInputModule.GetType().Name : "/no-module"))
                 + " kit " + (Kit.AnyOpen ? Kit.Top.GetType().Name : "-") + " scope " + scope
                 + " timeScale " + Time.timeScale.ToString("0.##") + " focus " + (f != null ? f.name : "-");
         }
