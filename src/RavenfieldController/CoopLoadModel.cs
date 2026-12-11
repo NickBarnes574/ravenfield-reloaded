@@ -12,6 +12,8 @@ namespace RavenfieldController
 
         public bool Waiting { get { return since >= 0f; } }
         public int Seconds(float now) { return since < 0f ? 0 : (int)(now - since); }
+        // Seconds until the host is asked (counts down again after "Keep waiting"). COOP-04b insert countdown.
+        public int Remaining(float now) { if (since < 0f || asking) return 0; float r = askAt - now; return r <= 0f ? 0 : (int)System.Math.Ceiling(r); }
 
         // Call every frame. barrier = this player's first deploy is held for the other player.
         // Returns true on the frame the host should be asked (once per 15 s of waiting, never while the question is up).

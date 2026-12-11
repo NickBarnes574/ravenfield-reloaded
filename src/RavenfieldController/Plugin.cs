@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.70.1";
+        public const string Version = "0.71.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -53,7 +53,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        static bool radioErr, coopLoadErr, tagsErr, mapErr;
+        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr;
         public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
@@ -234,6 +234,7 @@ namespace RavenfieldController
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
+            try { CoopInsert.Tick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop insert: " + e); } }
             try { CoopLoad.Tick(); } catch (Exception e) { if (!coopLoadErr) { coopLoadErr = true; Logger.LogWarning("Coop loading: " + e); } }
             if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;
             EnsurePolled();

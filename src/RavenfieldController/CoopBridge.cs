@@ -12,7 +12,8 @@ namespace RavenfieldController
         static bool looked; static Type api; static int version;
         static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName;
         static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar, mContentDownload, mSetMatch, mWithout;
-        static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing, pPeerLoad, pBarrier, pHumans;
+        static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing, pPeerLoad, pBarrier, pHumans, pGate, pInsReady, pPeerInsReady, pInserted;
+        static MethodInfo mInsertNow, mSetInsReady;
 
         // RavenM with a co-op API this build understands is loaded.
         public static bool Present { get { Find(); return api != null; } }
@@ -43,6 +44,8 @@ namespace RavenfieldController
                     mContentDownload = t.GetMethod("ContentDownload", S);
                     pHumans = t.GetProperty("HumanActors", S);   // API v9
                     pPeerLoad = t.GetProperty("PeerLoad", S); pBarrier = t.GetProperty("LoadBarrier", S); mWithout = t.GetMethod("StartWithoutPeer", S);   // API v8
+                    pGate = t.GetProperty("InsertGate", S); pInsReady = t.GetProperty("InsertReady", S); pPeerInsReady = t.GetProperty("PeerInsertReady", S);   // API v10
+                    pInserted = t.GetProperty("Inserted", S); mInsertNow = t.GetMethod("InsertNow", S); mSetInsReady = t.GetMethod("SetInsertReady", S);
                     mSetMatch = t.GetMethod("SetMatchInfo", S); pMatch = t.GetProperty("MatchInfo", S); pEditing = t.GetProperty("HostEditing", S);   // API v7
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
@@ -50,6 +53,9 @@ namespace RavenfieldController
                     // Nick 11 Dec: Reloaded draws all co-op UI; RavenM's own menu panels and chat stay hidden (API v4).
                     var hide = t.GetProperty("HideRavenMUi", S);
                     if (hide != null && hide.CanWrite) hide.SetValue(null, true, null);
+                    // COOP-04b (Nick 11 Dec): coordinated Spec Ops insertion, READY + 15 s countdown (API v10).
+                    var coord = t.GetProperty("CoordinatedInsert", S);
+                    if (coord != null && coord.CanWrite) coord.SetValue(null, true, null);
                     Plugin.Log.LogInfo("[Coop] RavenM co-op API v" + v + " found");
                     return;
                 }
@@ -84,6 +90,14 @@ namespace RavenfieldController
         public static string PeerLoad { get { return (Get(pPeerLoad) as string) ?? "None"; } }
         public static bool LoadBarrier { get { var v = Get(pBarrier); return v is bool && (bool)v; } }
         public static bool StartWithoutPeer() { return Call(mWithout); }
+        // COOP-04b (API v10): co-op Spec Ops insertion. InsertGate = this player's first deploy is READY, not a deploy.
+        static bool B(PropertyInfo p) { var v = Get(p); return v is bool && (bool)v; }
+        public static bool InsertGate { get { return B(pGate); } }
+        public static bool InsertReady { get { return B(pInsReady); } }
+        public static bool PeerInsertReady { get { return B(pPeerInsReady); } }
+        public static bool Inserted { get { return B(pInserted); } }
+        public static bool InsertNow() { return Call(mInsertNow); }
+        public static void SetInsertReady(bool ready) { if (!Present || mSetInsReady == null) return; try { mSetInsReady.Invoke(null, new object[] { ready }); } catch (Exception e) { Plugin.Log.LogWarning("[Coop] SetInsertReady failed: " + e.Message); } }
         public static string MatchInfo { get { return (Get(pMatch) as string) ?? ""; } }
         public static bool HostEditing { get { var v = Get(pEditing); return v is bool && (bool)v; } }
         public static bool IsHost => Role == "Host";
