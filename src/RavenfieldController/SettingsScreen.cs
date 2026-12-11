@@ -432,6 +432,13 @@ namespace RavenfieldController
                 IsChanged = () => SettingsSession.Changed(st.Id),
                 Locked = () => st.CanChange(Plugin.SettingsContext, out string why) ? SettingsLayout.Blocked(st.Id, DependencyValue) : why,
                 Fraction = () => FractionOf(st),
+                SetFraction = st.Kind == SettingKind.Number && st.HasRange ? (Action<float>)(f =>
+                {
+                    string dep = SettingsLayout.Blocked(st.Id, DependencyValue);
+                    if (dep != null) { Toast.Show(dep.ToUpperInvariant()); return; }
+                    var to = st.AtFraction(f);
+                    if (!st.Equal(st.Value, to) && !st.TrySet(to, Plugin.SettingsContext)) Blocked(st);
+                }) : null,
                 IsToggle = st.Kind == SettingKind.Toggle,
                 IsNumber = st.Kind == SettingKind.Number,
                 IsOn = () => st.Value is bool b && b,

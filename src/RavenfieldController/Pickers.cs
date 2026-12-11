@@ -17,6 +17,7 @@ namespace RavenfieldController
     {
         public static readonly ActionMenu Instance = new ActionMenu();
         protected override bool Modal => true;
+        protected override bool CoversFooter => true;
         Text title, body;
         RectTransform list;
         RectTransform panel;
