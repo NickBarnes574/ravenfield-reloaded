@@ -66,6 +66,16 @@ static class RadioScriptTests
         Eq("RED-5", RadioScript.GuestAiName("RED", "RED", 3, 0), "same callsign: host numbering continues");
         Eq(null, RadioScript.GuestSelfName("RED", "RED"), "same callsign: guest keeps its name");
         Eq(null, RadioScript.GuestSelfName("RED", ""), "no callsign: guest keeps its name");
+        // Co-op radioman relays (Nick 11 Dec).
+        Eq(true, RadioScript.IsRelay("#relay|AreaClear|RED-2"), "relay marker detected");
+        Eq(false, RadioScript.IsRelay("Area clear."), "normal line is not a relay");
+        Eq("Red-2, Blue-2. Misfit-3 spotted enemy activity in our AO.", RadioScript.Relay("#relay|SpottedDefenders|RED-2", "BLUE-2", n => 0), "Nick's example");
+        Eq("Blue-1, Red-2. We're in contact, taking fire!", RadioScript.Relay("#relay|TakingFire|BLUE-1", "RED-2", n => 0), "to a player without AI");
+        Eq("Red-2, Blue-2. Be advised, we've got enemy activity in our AO.", RadioScript.Relay("#relay|NewThing|RED-2", "BLUE-2", n => 0), "unknown routine: generic");
+        Eq("All stations, Blue-2. Our area is clear. Moving on.", RadioScript.Relay("#relay|AreaClear|", "BLUE-2", n => 0), "no listener name");
+        Eq(null, RadioScript.Relay("hello", "BLUE-2", n => 0), "not a relay: null");
+        foreach (var kv in RadioScript.RelayLines) foreach (var l in kv.Value) Eq(true, l.Length > 0 && l.Length < 80, "relay line short: " + kv.Key);
+
         Console.WriteLine("RadioScript: " + run + " checks, " + failed + " failed");
         return failed;
     }

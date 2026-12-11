@@ -138,6 +138,38 @@ namespace RavenfieldController
             return text;
         }
 
+        // ---------- co-op squad radioman relays (Nick 11 Dec) ----------
+        // The co-op host sends "#relay|<routine>|<listener>" spoken by the other squad's radioman when a radio event
+        // went to the other player only. Returns the line ("Red-2, Blue-2. Misfit-3 spotted enemy activity in our
+        // AO."), or null when it isn't a relay marker. Unknown routines get a generic line.
+        public const string RelayTag = "#relay|";
+        public static bool IsRelay(string text) { return text != null && text.StartsWith(RelayTag, StringComparison.Ordinal); }
+
+        public static string Relay(string text, string speaker, Func<int, int> pick)
+        {
+            if (!IsRelay(text)) return null;
+            var parts = text.Substring(RelayTag.Length).Split('|');
+            string routine = parts.Length > 0 ? parts[0] : "", to = parts.Length > 1 ? parts[1] : "";
+            string[] pool;
+            if (!RelayLines.TryGetValue(routine, out pool)) pool = RelayGeneric;
+            int k = pool.Length == 1 ? 0 : Math.Max(0, Math.Min(pool.Length - 1, pick(pool.Length)));
+            string toS = string.IsNullOrEmpty(to) ? "All stations" : Spoken(to);
+            string fromS = string.IsNullOrEmpty(speaker) ? "" : Spoken(speaker);
+            string head = fromS == "" ? toS + ". " : toS + ", " + fromS + ". ";
+            return head + pool[k];
+        }
+
+        static readonly string[] RelayGeneric = { "Be advised, we've got enemy activity in our AO." };
+        internal static readonly Dictionary<string, string[]> RelayLines = new Dictionary<string, string[]>
+        {
+            { "IncomingPatrol", new[] { "Misfit-3 has an enemy patrol moving on our position.", "Be advised, enemy patrol inbound on us." } },
+            { "IncomingHelicopter", new[] { "Misfit-3 reports an enemy vehicle moving into our AO.", "Be advised, enemy armor in our area." } },
+            { "PatrolInvestigating", new[] { "Patrol is poking around our area. Contact likely.", "Misfit-3 says a patrol is investigating near us." } },
+            { "SpottedDefenders", new[] { "Misfit-3 spotted enemy activity in our AO.", "Eyes on hostiles at our objective." } },
+            { "AreaClear", new[] { "Our area is clear. Moving on.", "Our objective area is secure." } },
+            { "TakingFire", new[] { "We're in contact, taking fire!", "Troops in contact at our position!" } },
+        };
+
         public static bool Known(string text) { Build(); foreach (var r in rules) if (r.Match.IsMatch(text ?? "")) return true; return false; }
 
         struct Rule { public Regex Match; public string[] Lines; }

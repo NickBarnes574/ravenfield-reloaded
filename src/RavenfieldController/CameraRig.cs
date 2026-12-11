@@ -82,12 +82,13 @@ namespace RavenfieldController
     internal static class CamAim
     {
         public static float T;
+        public static bool Preview;   // Pause > CAMERA: LT held shows the aim view
         static Camera cam;
         public static void Tick(Camera thirdPerson, bool heli)
         {
             if (thirdPerson == null || thirdPerson != cam) { cam = thirdPerson; T = 0f; return; }
-            bool held = Plugin.AimHeld || (!MenuNav.MenuMode && SteelInput.GetButton(SteelInput.KeyBinds.Aim));
-            T = CameraModel.AimStep(T, held, heli, Time.deltaTime);
+            bool held = Preview || Plugin.AimHeld || (!MenuNav.MenuMode && SteelInput.GetButton(SteelInput.KeyBinds.Aim));
+            T = CameraModel.AimStep(T, held, heli, Time.unscaledDeltaTime);   // unscaled: the pause-menu tuning panel previews it (CAM-5)
         }
     }
 
@@ -125,6 +126,7 @@ namespace RavenfieldController
                 s += "\n" + CameraClearance.Path + ": wanted " + (CameraClearance.Desired - CameraClearance.From).magnitude.ToString("0.0") + " m, used " + CameraClearance.UsedDistance.ToString("0.0") + " m" +
                     (CameraClearance.InsideOwn ? ", moved out of own body" : "") + (CameraClearance.Blocked ? ", blocked at " + CameraClearance.WantDistance.ToString("0.0") + " m" : ", clear");
             else s += "\nClearance: not active (first person or Legacy)";
+            s += "\nTransitions: " + CameraBlend.Count + (CameraBlend.Count > 0 ? " (last " + CameraBlend.Last + ")" : "") + (CameraSettings.SmoothTransitions ? "" : ", off");
             if (f.Notes.Count > 0) s += "\nNotes: " + string.Join("; ", f.Notes.ToArray());
             return s;
         }
@@ -182,6 +184,69 @@ namespace RavenfieldController
             var sa = cam.WorldToScreenPoint(a); var sb = cam.WorldToScreenPoint(b);
             if (sa.z <= 0f || sb.z <= 0f) return;
             GL.Vertex3(sa.x, sa.y, 0f); GL.Vertex3(sb.x, sb.y, 0f);
+        }
+    }
+
+    // CAM-6: eases the rendered view from the previous camera to the new one when the active camera changes (seat
+    // switch, first/third person toggle, getting in or out). Render only: the pose is applied just before the camera
+    // culls and put back right after it renders, so aiming, physics and the game's own camera scripts never see it.
+    // Gun sights and optics always cut (their view must be exact).
+    internal static class CameraBlend
+    {
+        static Camera lastCam; static bool lastIsView; static Vector3 lastPos; static Quaternion lastRot; static float lastFov, lastTime = -10f;
+        static Camera blendCam; static Vector3 fromPos; static Quaternion fromRot; static float fromFov, startTime;
+        static bool applied; static Vector3 savedPos; static Quaternion savedRot; static float savedFov;
+        public static int Count; public static string Last = "";
+
+        static bool IsView(Camera c, FpsActorController ctrl, Actor a)
+        {
+            if (c == null) return false;
+            if (a != null && a.IsSeated() && a.seat != null) return c == a.seat.camera || c == a.seat.thirdPersonCamera;
+            return ctrl != null && (c == ctrl.fpCamera || c == ctrl.tpCamera);
+        }
+
+        public static void PreCull(Camera cam)
+        {
+            try
+            {
+                var ctrl = LocalPlayer.controller;
+                if (ctrl == null || cam != ctrl.GetActiveCamera()) return;
+                var a = LocalPlayer.actor;
+                bool isView = IsView(cam, ctrl, a);
+                float now = Time.unscaledTime;
+                if (cam != lastCam)
+                {
+                    float jump = lastCam != null ? (cam.transform.position - lastPos).magnitude : 999f;
+                    if (CameraModel.ShouldBlend(CameraSettings.SmoothTransitions, isView && lastIsView, jump, now - lastTime))
+                    {
+                        blendCam = cam; fromPos = lastPos; fromRot = lastRot; fromFov = lastFov; startTime = now;
+                        Count++; Last = (lastCam != null ? lastCam.name : "?") + " -> " + cam.name;
+                    }
+                    else blendCam = null;
+                    lastCam = cam; lastIsView = isView;
+                }
+                if (blendCam == cam)
+                {
+                    float w = CameraModel.BlendWeight(now - startTime);
+                    if (w >= 1f) blendCam = null;
+                    else
+                    {
+                        savedPos = cam.transform.position; savedRot = cam.transform.rotation; savedFov = cam.fieldOfView; applied = true;
+                        cam.transform.SetPositionAndRotation(Vector3.Lerp(fromPos, savedPos, w), Quaternion.Slerp(fromRot, savedRot, w));
+                        cam.fieldOfView = Mathf.Lerp(fromFov, savedFov, w);
+                    }
+                }
+                lastPos = cam.transform.position; lastRot = cam.transform.rotation; lastFov = cam.fieldOfView; lastTime = now;
+            }
+            catch { blendCam = null; }
+        }
+
+        public static void PostRender(Camera cam)
+        {
+            if (!applied || cam != blendCam) return;
+            applied = false;
+            cam.transform.SetPositionAndRotation(savedPos, savedRot);
+            cam.fieldOfView = savedFov;
         }
     }
 }

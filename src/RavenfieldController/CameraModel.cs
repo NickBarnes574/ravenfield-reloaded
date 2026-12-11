@@ -31,6 +31,7 @@ namespace RavenfieldController
         public float AimZoom;                      // third-person LT zoom: share of the third-person FOV
         public float ThirdDistance, ThirdHeight;   // share of the automatic / author's distance; metres added
         public float AimDistance, AimHeight;       // while aiming: share of the third-person distance; metres added
+        public float Side;                         // metres to the right (per-vehicle override only, CAM-5)
     }
 
     internal static class CameraModel
@@ -62,7 +63,7 @@ namespace RavenfieldController
         // Row labels for the CAM-3 keys (the group header already names the type).
         public static readonly Dictionary<string, string> Labels = new Dictionary<string, string>
         {
-            { "Framing", "Camera framing" }, { "Editing", "Editing" }, { "ChaseLag", "Chase camera lag" }, { "HeliFollowTravel", "Follow travel" },
+            { "Framing", "Camera framing" }, { "SmoothTransitions", "Smooth camera switches" }, { "Editing", "Editing" }, { "ChaseLag", "Chase camera lag" }, { "HeliFollowTravel", "Follow travel" },
             { "CamDistance", "Third-person distance" }, { "CamHeight", "Third-person height" }, { "CamFOV", "Third-person FOV" },
             { "CamFirstPersonFOV", "First-person FOV" }, { "CamAimZoom", "Aim zoom (LT)" }, { "CamAimDistance", "Aim distance" }, { "CamAimHeight", "Aim height" },
         };
@@ -127,6 +128,19 @@ namespace RavenfieldController
         // Distance multiplier and extra height at aim blend e (already eased).
         public static float Distance(CamProfile p, float e) => p.ThirdDistance * Lerp(1f, p.AimDistance, Clamp01(e));
         public static float Height(CamProfile p, float e) => p.ThirdHeight + p.AimHeight * Clamp01(e);
+
+        // Camera transitions (CAM-6): a seat change, first/third person toggle, getting in or out eases from the old
+        // view to the new one instead of cutting. Ease-out cubic over BlendTime; skipped for teleports (respawn) and
+        // when the old view is stale (menus, death).
+        public const float BlendTime = 0.35f, BlendMaxJump = 60f, BlendMaxGap = 0.3f;
+        public static float BlendWeight(float elapsed)
+        {
+            float t = Clamp01(elapsed / BlendTime);
+            float u = 1f - t;
+            return 1f - u * u * u;   // 0 = old view, 1 = new view
+        }
+        public static bool ShouldBlend(bool enabled, bool bothViews, float jump, float sinceOld) =>
+            enabled && bothViews && jump <= BlendMaxJump && sinceOld <= BlendMaxGap;
 
         // Camera lag (Standard chase camera): one row for every vehicle.
         public static float LagScale(CameraLag l) => l == CameraLag.Tight ? 0.6f : l == CameraLag.Loose ? 1.6f : 1f;

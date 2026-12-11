@@ -126,7 +126,7 @@ namespace RavenfieldController
             // Past a shallow upward angle the camera stops swinging down behind the vehicle (it would dig
             // into the ground) and just tilts up from there.
             Vector3 orbitFwd = Quaternion.Euler(Mathf.Max(pitch, -OrbitLowest), yaw, 0f) * Vector3.forward;
-            Vector3 pos = pivot + Vector3.up * height - orbitFwd * dist;
+            Vector3 pos = pivot + Vector3.up * height - orbitFwd * dist + Quaternion.Euler(0f, yaw, 0f) * Vector3.right * cp.Side;   // side: per-vehicle override (CAM-5)
 
             // Keep the camera out of its own vehicle, terrain and buildings (CAM-1: sphere cast, pull in at once, ease out).
             Vector3 from = pivot + Vector3.up * Mathf.Max(1f, height * 0.5f);

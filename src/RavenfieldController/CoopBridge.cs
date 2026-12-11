@@ -58,6 +58,9 @@ namespace RavenfieldController
                     // COOP-04b (Nick 11 Dec): coordinated Spec Ops insertion, READY + 15 s countdown (API v10).
                     var coord = t.GetProperty("CoordinatedInsert", S);
                     if (coord != null && coord.CanWrite) coord.SetValue(null, true, null);
+                    // Nick 11 Dec: squad radioman relays between the two players' squads (API v12; words in RadioScript.Relay).
+                    var relays = t.GetProperty("RadioRelays", S);
+                    if (relays != null && relays.CanWrite) relays.SetValue(null, true, null);
                     Plugin.Log.LogInfo("[Coop] RavenM co-op API v" + v + " found");
                     return;
                 }

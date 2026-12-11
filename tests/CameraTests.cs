@@ -50,6 +50,11 @@ static class CameraTests
         Near(0.6f, CameraModel.LagScale(CameraLag.Tight), "lag tight");
         Near(1f, CameraModel.LagScale(CameraLag.Normal), "lag normal");
 
+        // CAM-6 transitions.
+        Near(0f, CameraModel.BlendWeight(0f), "blend starts at old view");
+        Near(1f, CameraModel.BlendWeight(CameraModel.BlendTime), "blend ends at new view");
+        Near(0.875f, CameraModel.BlendWeight(CameraModel.BlendTime / 2f), "ease-out halfway");
+        run++; if (!CameraModel.ShouldBlend(true, true, 5f, 0.02f) || CameraModel.ShouldBlend(true, true, 500f, 0.02f) || CameraModel.ShouldBlend(true, false, 5f, 0.02f) || CameraModel.ShouldBlend(true, true, 5f, 2f) || CameraModel.ShouldBlend(false, true, 5f, 0.02f)) { failed++; Console.WriteLine("FAIL Camera blend rules"); }
         // CAM-3 migration from the 4 classes.
         var m = CameraModel.FromOld(VehCategory.Helicopter, 71f, 90f, 0f, 0.9f, 0f, 0.6f, 3f);
         Near(0f, m.FirstFovDelta, "old first-person fov -> Native");

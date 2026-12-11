@@ -973,3 +973,23 @@ Death (Hud > DeathCard on):
 - [ ] Third-person FOV set (e.g. 100°) looks the same width on 16:9 and 21:9 horizontally.
 - [ ] Chase camera lag Tight/Loose changes how far the Standard chase camera trails.
 - [ ] Connect or switch controllers: camera rows don't change (no longer stored per controller).
+
+### v0.74.5 D-pad seat stepping + smooth camera switches (CAM-6)
+- [ ] In a vehicle: D-pad right = next seat you can take, D-pad left = previous, wrapping round; seats taken by other players are skipped; AI seats swap where the vehicle allows. No other seat: toast "NO OTHER SEAT FREE". D-pad up tap = seat 1, hold = seat wheel (unchanged); D-pad down does nothing in vehicles now.
+- [ ] Button hints and the Controls reference show "Previous / next seat" for D-pad left/right.
+- [ ] Switching seats, toggling first/third person (R3), getting in and getting out ease over ~0.35 s instead of cutting; respawning still cuts.
+- [ ] Gun sights / TOW / optic views still cut in and out (exact view).
+- [ ] Aiming and firing right after a switch hit where the reticle points (blend is render-only).
+- [ ] Settings > VEHICLES > Camera: Smooth camera switches Off restores cuts. F8 camera page shows "Transitions: N (last a -> b)".
+
+### v0.74.6 Per-vehicle camera tuning (CAM-5, wireframes boards 4-6)
+- [ ] Pause menu shows CAMERA (after CONTROLS) only while in a vehicle; on foot it's hidden.
+- [ ] CAMERA opens a panel on the right; the game view stays visible beside it and changes show live (Standard, War Thunder ground, War Thunder flight, Legacy).
+- [ ] Applies to: This vehicle (default) / All <type>s. This vehicle rows read "Type (...)" until changed, then show ● and the vehicle's value; Side offset only for This vehicle.
+- [ ] Hold LT (or right mouse): the view switches to the aim view and Aim distance / Aim height rows appear; release hides them.
+- [ ] Y (or V) toggles first / third person; first-person FOV changes are visible in first person; sights keep their zoom.
+- [ ] X (or R) resets the focused row (vehicle: back to Type; type: back to default).
+- [ ] B closes; BepInEx/config/RavenfieldReloaded.vehicle-cameras.json holds the override (key vanilla/<prefab> or <workshop id>/<prefab>); log "[Camera] saved N vehicle camera override(s)".
+- [ ] Getting in the same vehicle type elsewhere / next match keeps the override; other vehicles of the type unaffected.
+- [ ] Settings > VEHICLES lists VEHICLE CAMERA OVERRIDES (n) with A = clear, plus Clear all overrides; the description says what each sets.
+- [ ] Co-op: the guest's overrides don't change the host's view.

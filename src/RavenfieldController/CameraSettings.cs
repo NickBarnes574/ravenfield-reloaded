@@ -20,6 +20,8 @@ namespace RavenfieldController
         public static bool HeliFollowTravel => heliFollowTravel == null || heliFollowTravel.Value;
         static ConfigEntry<VehCategory> editing;
         public static VehCategory Editing { get => editing != null ? editing.Value : VehCategory.Helicopter; set { if (editing != null) editing.Value = value; } }
+        static ConfigEntry<bool> smooth;
+        public static bool SmoothTransitions => smooth == null || smooth.Value;
         static ConfigEntry<CameraLag> lag;
         public static float LagScale => CameraModel.LagScale(lag != null ? lag.Value : CameraLag.Normal);
 
@@ -27,6 +29,7 @@ namespace RavenfieldController
         {
             framing = c.Bind("Camera", "Framing", CameraFraming.Adaptive, "Third-person vehicle cameras. Adaptive: Reloaded works out a camera distance for each vehicle from its size, so small and large vehicles look alike on screen. Native: the vehicle author's own camera positions. Vehicles Reloaded can't measure reliably always use Native.");
             CameraModel.EditingType = () => Editing;
+            smooth = c.Bind("Camera", "SmoothTransitions", true, "Ease the camera between views when you switch seats, toggle first / third person, or get in or out, instead of cutting. Gun sights still cut.");
             editing = c.Bind("Camera", "Editing", VehCategory.Helicopter, "Which vehicle type the rows below change. In a match this starts on the vehicle you're in.");
             for (int i = 0; i < 4; i++)
             {
@@ -152,7 +155,19 @@ namespace RavenfieldController
                 AimDistance = e.AimDistance.Value, AimHeight = e.AimHeight.Value,
             };
         }
-        public static CamProfile Of(Vehicle v) => Of(CategoryOf(v));
+        // The vehicle's type settings plus its own overrides (CAM-5).
+        public static CamProfile Of(Vehicle v) => CamOverrideModel.Apply(Of(CategoryOf(v)), CameraOverrides.For(v));
+        public static ConfigEntry<float> TypeEntry(VehCategory t, CamField f)
+        {
+            var e = byType[(int)t]; if (e == null) return null;
+            switch (f)
+            {
+                case CamField.Distance: return e.Distance; case CamField.Height: return e.Height; case CamField.ThirdFov: return e.Fov;
+                case CamField.FirstFov: return e.FirstFov; case CamField.AimZoom: return e.AimZoom; case CamField.AimDistance: return e.AimDistance;
+                case CamField.AimHeight: return e.AimHeight;
+            }
+            return null;   // Side: per vehicle only
+        }
 
         // CAM-3: the four old classes' values become the six types' once (Ground -> Armored, Light, Emplacement).
         public static void MigrateTypes(ConfigFile c)

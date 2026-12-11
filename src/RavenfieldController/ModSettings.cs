@@ -215,6 +215,7 @@ namespace RavenfieldController
             if (!(o is float)) return Convert.ToString(o, CultureInfo.InvariantCulture);
             float f = (float)o;
             var c = CultureInfo.InvariantCulture;
+            if (k.EndsWith("CamSide")) return f == 0f ? "Centered" : Math.Abs(f).ToString("0.0", c) + " m " + (f > 0f ? "right" : "left");
             if (k.EndsWith("CamFirstPersonFOV")) return f == 0f ? "Native" : "Native " + (f > 0f ? "+" : "") + f.ToString("0", c) + "°";
             if (k.EndsWith("CamDistance") || k.EndsWith("CamAimDistance") || k.EndsWith("CamAimZoom")) return (f * 100f).ToString("0", c) + "%";
             if (f == 0f && k.EndsWith("FOV")) return "Game default";
