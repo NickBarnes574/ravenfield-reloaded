@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 16:04 UTC",
+  "published": "2026-12-11 16:06 UTC",
   "reloaded": {
-    "version": "0.71.5",
-    "commit": "db1978f"
+    "version": "0.73.7",
+    "commit": "b1c4455"
   },
   "coop": {
     "commit": "8ebd025"
   },
-  "notes": "Co-op radio relays acknowledged by the other squad + more line variety (includes perf 0.73.6, cams 0.74.6)",
+  "notes": "Deploy screen input fix (temporary EventSystem until the game's own exists); includes co-op 0.71.5",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2717467,
-      "sha256": "16234e6a258a8172feba6eb26bd1ce173d84e7525de795e7d5346925bf4c3dcc"
+      "size": 2718098,
+      "sha256": "8603e26eda804f8a800e923dc26ea7a16ba14e6880216f6a5028e3b3e57356fb"
     }
   ]
 }
