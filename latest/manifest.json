@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 00:57 UTC",
+  "published": "2026-12-11 01:52 UTC",
   "reloaded": {
-    "version": "0.68.10",
-    "commit": "dc7a588"
+    "version": "0.68.11",
+    "commit": "10ca498"
   },
   "coop": {
-    "commit": "dc391e9"
+    "commit": "3cbe02d"
   },
-  "notes": "COOP-00 test build: dev panel key configurable (KDE takes Ctrl+F10).",
+  "notes": "COOP-00 G3 fix: guest AAR closes on return to menu; guest follows the host's Play again",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1866752,
-      "sha256": "1c3e80b1997808b62ce4c34e211ea68240e745a919b56a330c77a982d89aaf07"
+      "size": 1867264,
+      "sha256": "6857af82115b24cb613c050650d0623a0bedb6f2946108f0a2737cfa79a3f9e9"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2654980,
-      "sha256": "0b0c91d9e4859a74bf577d0b31275e759ee882ff718dab7ac5fc51ec09802dfa"
+      "size": 2647620,
+      "sha256": "3fb09b6407dec0da7ce3d01e8949898a727523545332de347f8b98e42aaa26a2"
     }
   ]
 }
