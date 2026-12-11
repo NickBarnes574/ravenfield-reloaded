@@ -74,7 +74,13 @@ static class RadioScriptTests
         Eq("Red-2, Blue-2. Be advised, we've got enemy activity in our AO.", RadioScript.Relay("#relay|NewThing|RED-2", "BLUE-2", n => 0), "unknown routine: generic");
         Eq("All stations, Blue-2. Our area is clear. Moving on.", RadioScript.Relay("#relay|AreaClear|", "BLUE-2", n => 0), "no listener name");
         Eq(null, RadioScript.Relay("hello", "BLUE-2", n => 0), "not a relay: null");
-        foreach (var kv in RadioScript.RelayLines) foreach (var l in kv.Value) Eq(true, l.Length > 0 && l.Length < 80, "relay line short: " + kv.Key);
+        foreach (var kv in RadioScript.RelayLines) { Eq(true, kv.Value.Length >= 5, "relay variety: " + kv.Key); foreach (var l in kv.Value) Eq(true, l.Length > 0 && l.Length < 80, "relay line short: " + kv.Key); }
+        Eq("Blue-2, this is Red-2. Be advised, enemy patrol inbound on us.", RadioScript.Relay("#relay|IncomingPatrol|BLUE-2", "RED-2", n => 1), "second opener + second line");
+        Eq("Copy, Blue-2.", RadioScript.Ack("#ack|BLUE-2", n => 0), "ack");
+        Eq("Roger, Blue-2. We'll keep watch.", RadioScript.Ack("#ack|BLUE-2", n => 2), "ack variant");
+        Eq("Copy.", RadioScript.Ack("#ack|", n => 0), "ack without a name");
+        Eq(null, RadioScript.Ack("Copy.", n => 0), "not an ack: null");
+        foreach (var l in RadioScript.AckLines) Eq(true, l.Contains("{from}"), "ack names the caller");
 
         Console.WriteLine("RadioScript: " + run + " checks, " + failed + " failed");
         return failed;

@@ -63,6 +63,11 @@ namespace RavenfieldController
                 text = RadioScript.Relay(text, overrideName, n => Random.Range(0, n));
                 Plugin.Log.LogInfo("[Radio] relay: \"" + Short(was) + "\" -> \"" + Short(text) + "\"");
             }
+            else if (RadioScript.IsAck(text))
+            {
+                role = RadioScript.RoleOf(actorPose, overrideName);
+                text = RadioScript.Ack(text, n => Random.Range(0, n));
+            }
             else if ((script == null || script.Value) && GameModeBase.activeGameMode is SpecOpsMode)
             {
                 role = RadioScript.RoleOf(actorPose, overrideName);
