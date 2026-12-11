@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 16:15 UTC",
+  "published": "2026-12-11 16:24 UTC",
   "reloaded": {
-    "version": "0.73.9",
-    "commit": "1325f36"
+    "version": "0.73.10",
+    "commit": "a281db3"
   },
   "coop": {
     "commit": "8ebd025"
   },
-  "notes": "Deploy screen input fix: drop destroyed EventSystems; includes co-op 0.71.6",
+  "notes": "Main menu loads behind the startup splash (no freeze after splash); deploy input fix 0.73.9; includes co-op 0.71.6",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2724287,
-      "sha256": "dd437b5cd4122bec3ba3d2eb4f990f94add64c2150f18d97db8eb2dc617774f2"
+      "size": 2725445,
+      "sha256": "3f5d1da9d0be8c5bc063ba2fcf3dc945191a9f3880b1adb7ab7da3060f602204"
     }
   ]
 }
