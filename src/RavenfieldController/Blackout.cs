@@ -162,3 +162,77 @@ namespace RavenfieldController
         }
     }
 }
+
+namespace RavenfieldController
+{
+    // TR-3: the first deploy of a match. After DEPLOY the game closes the deploy screen at once but only spawns you at
+    // its next respawn wave (GameModeBase.SpawnWaveRoutine waits the full respawn time, 5 s by default), and until then
+    // shows the map's fixed scenery camera. The blackout covers that wait, says "Deploying in N" from the game's own
+    // countdown if it lasts, and lifts when you are alive with your own camera. Spawn timing is unchanged.
+    // Respawns after a death keep the death card (it already covers that wait); the game fades in from black itself.
+    internal static class DeployCover
+    {
+        const string Owner = "first deploy";
+        static readonly System.Reflection.FieldInfo acceptedOnce = HarmonyLib.AccessTools.Field(typeof(LoadoutUi), "hasAcceptedLoadoutOnce");
+
+        internal static bool IsFirst()
+        {
+            try { return LoadoutUi.instance != null && acceptedOnce != null && !(bool)acceptedOnce.GetValue(LoadoutUi.instance); }
+            catch { return false; }
+        }
+
+        internal static void Begin()
+        {
+            var a = LocalPlayer.actor;
+            if (a == null || !a.dead || GameManager.IsSpectating() || Loading.Covering) return;
+            float wait = 5f;
+            try { wait = Mathf.Clamp(GameManager.GameParameters().GetRespawnTime(), 1f, 120f); } catch { }
+            Blackout.Show(Owner, "Deploying", Status, Ready, wait + 10f);   // safety net: one wave plus 10 s
+        }
+
+        static string Status()
+        {
+            try
+            {
+                var gm = GameModeBase.activeGameMode;
+                if (gm == null || !gm.allowDefaultRespawn) return BlackoutModel.DeployStatus(0, false);
+                bool show = gm.ShowRemainingTimeToPlayerSpawn();
+                return BlackoutModel.DeployStatus(show ? gm.TimeToPlayerRespawn() : 0, show);
+            }
+            catch { return BlackoutModel.DeployStatus(0, false); }
+        }
+
+        static bool Ready()
+        {
+            // Never trap the player: the pause menu, the deploy screen again, the end of the match or spectating reveal.
+            if ((IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) || (LoadoutUi.instance != null && LoadoutUi.IsOpen())
+                || GameManager.gameOver || GameManager.IsSpectating() || Kit.AnyOpen) return true;
+            var a = LocalPlayer.actor;
+            var c = LocalPlayer.controller as FpsActorController;
+            if (a == null || c == null) return true;
+            // A mode's own intro (Spec Ops cinematic) takes the camera: reveal onto it.
+            var scenery = SceneryCamera.instance != null ? SceneryCamera.instance.camera : null;
+            var cam = c.GetActiveCamera();
+            if (c.IsUsingOverrideCamera() && cam != null && cam != scenery) return true;
+            if (a.dead || c.IsUsingOverrideCamera()) return false;
+            if (scenery != null && scenery.enabled) return false;
+            return IngameUI.instance == null || IngameUI.IsVisible();
+        }
+    }
+
+    [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.OnDeployClick))]
+    internal static class DeployCoverPatch
+    {
+        // Priority.First: decide before other prefixes (RavenM's co-op hold) can skip the call.
+        [HarmonyLib.HarmonyPrefix, HarmonyLib.HarmonyPriority(HarmonyLib.Priority.First)]
+        static void Prefix(out bool __state) { __state = DeployCover.IsFirst(); }
+
+        // Only when the deploy really ran (RavenM holds the first deploy while the other player loads).
+        [HarmonyLib.HarmonyPostfix]
+        static void Postfix(bool __state, bool __runOriginal)
+        {
+            if (!__runOriginal || !__state) return;
+            try { DeployCover.Begin(); } catch (System.Exception e) { Plugin.Log.LogWarning("[Blackout] deploy: " + e.Message); }
+        }
+    }
+}
