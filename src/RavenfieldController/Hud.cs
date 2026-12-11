@@ -1108,8 +1108,27 @@ namespace RavenfieldController
         [HarmonyPostfix, HarmonyPatch(typeof(KeyboardGlyphGenerator), "Update")]
         static void AfterUpdate(KeyboardGlyphGenerator __instance)
         {
-            if (!Hud.OwnsPrompts || groupField == null) return;
+            if (groupField == null) return;
+            // UX-01 closure (Nick 11 Dec, review frame 05): while a menu owns input (pause, its confirmations, Settings,
+            // any Reloaded screen, loadout) the game's prompt panel stayed on top of it, because our HUD hides there and
+            // the panel's 10 s auto-hide runs on scaled time, which stops while paused. Hide it under menus; it comes back
+            // on resume with the time it had left. A prompt for a player who has since died or left the match is stale:
+            // drop it instead of bringing it back later.
+            bool covered = MenuCovers();
+            if (covered && !LocalAlive()) { KeyboardGlyphGenerator.ForceHide(); return; }
+            if (!Hud.OwnsPrompts && !covered) return;
             if (groupField.GetValue(__instance) is CanvasGroup cg) cg.alpha = 0f;
+        }
+
+        internal static bool MenuCovers()
+        {
+            return Kit.AnyOpen || InputScope.Paused || LoadoutUi.IsOpen() || (Options.instance != null && Options.IsOpen());
+        }
+
+        static bool LocalAlive()
+        {
+            var p = FpsActorController.instance;
+            return p != null && p.actor != null && !p.actor.dead;
         }
     }
 
