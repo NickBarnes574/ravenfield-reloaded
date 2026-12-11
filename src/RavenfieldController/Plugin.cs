@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.72.2";
+        public const string Version = "0.73.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -199,6 +199,7 @@ namespace RavenfieldController
             Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
             SettingsTab.Bind(Config);
+            PerfTrace.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Diagnostics.Init();
             Pad = new Gamepad(Logger);
@@ -227,11 +228,13 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
             MapLists.Patch(harmony);
+            PerfTrace.Init(harmony);   // PERF-0: dev-only, patches nothing unless [Debug] PerfTrace is on
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
         void Update()
         {
+            PerfTrace.Tick();
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
@@ -656,7 +659,7 @@ namespace RavenfieldController
 
         void OnGUI()
         {
-            if (Loading.Covering || Blackout.Covering) return;   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
+            if (Loading.Covering || Blackout.Covering) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
             if (!MenuNav.MenuMode)
             {
@@ -682,6 +685,7 @@ namespace RavenfieldController
             float hgt = 100 + (veh.Length > 0 ? 18 * (veh.Split('\n').Length) : 0);
             GUI.Box(new Rect(10, 10, 720, hgt), "");
             GUI.Label(new Rect(20, 15, 700, hgt - 5), text);
+            PerfTrace.DrawOverlay();
         }
 
         void OnDestroy()
