@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 04:23 UTC",
+  "published": "2026-12-11 04:46 UTC",
   "reloaded": {
-    "version": "0.69.0",
-    "commit": "20b5038"
+    "version": "0.69.1",
+    "commit": "673e82e"
   },
   "coop": {
-    "commit": "e450463"
+    "commit": "d8f81e0"
   },
-  "notes": "COOP-01b co-op entry screens (Instant Action > Single player / Co-op > Host / Join)",
+  "notes": "COOP-02a co-op lobby tab (roster, readiness, next match)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1872896,
-      "sha256": "4a54a8ec479a582e1f44c3b673bbeaacd737d925c65d3f36eac58077a68ba681"
+      "size": 1873408,
+      "sha256": "3d29d93912f600137b2eb80df93d9aa2014ccc9073e71f46eaa0b7f6c2146722"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2654582,
-      "sha256": "94269353f85fc4164f55a843bdc38da2b4d61cdd5e0b1c83400c3661f11ccc3c"
+      "size": 2657867,
+      "sha256": "9091cac5064a7abc443c2bb04ad3d8148383700d5feb78e23615f2c74ee25546"
     }
   ]
 }
