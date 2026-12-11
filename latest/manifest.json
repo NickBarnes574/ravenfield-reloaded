@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 04:46 UTC",
+  "published": "2026-12-11 04:53 UTC",
   "reloaded": {
-    "version": "0.69.1",
-    "commit": "673e82e"
+    "version": "0.69.2",
+    "commit": "7304a16"
   },
   "coop": {
-    "commit": "d8f81e0"
+    "commit": "7ce8fcc"
   },
-  "notes": "COOP-02a co-op lobby tab (roster, readiness, next match)",
+  "notes": "COOP-02a fixes: guest lands on CO-OP tab; RavenM UI hidden",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1873408,
-      "sha256": "3d29d93912f600137b2eb80df93d9aa2014ccc9073e71f46eaa0b7f6c2146722"
+      "size": 1873920,
+      "sha256": "f4e56c607d30759a6df353c6899294713691e730aa72c292253507dd165b2008"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2657867,
-      "sha256": "9091cac5064a7abc443c2bb04ad3d8148383700d5feb78e23615f2c74ee25546"
+      "size": 2657831,
+      "sha256": "24fc2753f8f86f5246f192866cfaa2d12545e6624d47067bfd94774a9483f2da"
     }
   ]
 }
