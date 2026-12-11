@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 15:45 UTC",
+  "published": "2026-12-11 15:57 UTC",
   "reloaded": {
-    "version": "0.74.6",
-    "commit": "36b9fb8"
+    "version": "0.71.4",
+    "commit": "6f64d7a"
   },
   "coop": {
-    "commit": "9277485"
+    "commit": "512aff3"
   },
-  "notes": "CAM-5 per-vehicle camera tuning: Pause > CAMERA (in vehicles), overrides list in Settings",
+  "notes": "Co-op squad radioman relays between the two players' squads (includes cams 0.74.6)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1891840,
-      "sha256": "dc15fc23d3b1ea4059781225b44a78743a25639e1765a90bae2c161528e6c7c3"
+      "size": 1895424,
+      "sha256": "8c3fe41a59b0332ad8501bf37791ada001c7dc213dc7567a8047b99f1c5add2a"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2716434,
-      "sha256": "9f021147dad02ea8e702dd9145049a8d50efd5090914ccaee7f5cbcb51e2cc51"
+      "size": 2715524,
+      "sha256": "151745d8a6d3f1533fe649968b49db3bbd95315194ba9b218e7f7aa378163d75"
     }
   ]
 }
