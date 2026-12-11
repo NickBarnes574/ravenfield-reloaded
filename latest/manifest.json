@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 22:35 UTC",
+  "published": "2026-12-11 22:49 UTC",
   "reloaded": {
-    "version": "0.77.0",
-    "commit": "0239761"
+    "version": "0.77.4",
+    "commit": "6855380"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-03a 0.77.0: review shots (F10), no visual change",
+  "notes": "UX-03a UI Kit 2.0: tokens, radii, Lucide icons, components, F9 gallery, Settings pilot (untested)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2770830,
-      "sha256": "ff89a8267bf3289c21695a19ddb45fdf7c51fb32b8ef17c98ba4d6bfc7ca9477"
+      "size": 2856575,
+      "sha256": "d4802668127d0a24e83a03099386decb38eaca0b4a5f8515d750121d2382e941"
     }
   ]
 }
