@@ -139,7 +139,12 @@ namespace RavenfieldController
             if (phase != "Off") seenSession = true;
             if (phase == "Off" || phase == "Closing")
             {
-                if (phase == "Off" && (seenSession || Time.unscaledTime - shownAt > 2f)) MatchScreen.LeaveHub();
+                if (phase == "Off" && (seenSession || Time.unscaledTime - shownAt > 2f))
+                {
+                    // COOP-02b: refused for mods: PLAY reopens the session screen with the list and the download.
+                    if (CoopEntryModel.IsContent(CoopBridge.LastError)) CoopEntry.AfterHub = CoopEntry.Resume.Session;
+                    MatchScreen.LeaveHub();
+                }
                 return;
             }
             bool host = CoopBridge.IsHost;

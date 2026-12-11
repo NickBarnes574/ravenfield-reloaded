@@ -86,6 +86,11 @@ namespace RavenfieldController
                 var why = error.Substring("Rejected".Length).TrimStart(':', ' ');
                 advice = why.Length > 0 ? why : "Both players need the same game, Reloaded and RavenM versions.";
             }
+            else if (IsContent(error))
+            {
+                headline = "Your mods don't match the host's.";
+                advice = "Both players need the same Workshop mods, at the same version.";
+            }
             else if (error.StartsWith("Host closed")) { headline = "The host closed the session."; }
             else if (error.StartsWith("Host stopped answering") || error.StartsWith("Connection lost") || error.StartsWith("Host timed you out"))
             {
@@ -101,6 +106,39 @@ namespace RavenfieldController
             else if (error.Length == 0) { headline = "The session ended."; }
             else { headline = "Co-op stopped."; advice = error; }
         }
+
+        // ---------- COOP-02b: content check (RavenM Gate F) ----------
+        public static bool IsContent(string error) { return (error ?? "").StartsWith("Content differs from the host"); }
+
+        // One RavenM issue "Kind|Title" -> a line for the list; fixable = the guest can download it.
+        public static string IssueLine(string issue, out bool fixable)
+        {
+            issue = issue ?? "";
+            int bar = issue.IndexOf('|');
+            string kind = bar < 0 ? "" : issue.Substring(0, bar);
+            string title = bar < 0 ? issue : issue.Substring(bar + 1);
+            if (title.Length == 0) title = "Unnamed mod";
+            fixable = kind == "Missing" || kind == "Outdated";
+            switch (kind)
+            {
+                case "Missing": return title + "  ·  not installed";
+                case "Outdated": return title + "  ·  older version than the host's";
+                case "Newer": return title + "  ·  newer than the host's (the host must update)";
+                default: return title;
+            }
+        }
+
+        // The list under the headline: up to max lines, then "and N more".
+        public static string IssueList(string[] issues, int max)
+        {
+            if (issues == null || issues.Length == 0) return "";
+            var sb = new System.Text.StringBuilder();
+            for (int i = 0; i < issues.Length && i < max; i++) { bool f; if (i > 0) sb.Append('\n'); sb.Append(IssueLine(issues[i], out f)); }
+            if (issues.Length > max) sb.Append("\n... and " + (issues.Length - max) + " more");
+            return sb.ToString();
+        }
+
+        public static string DownloadLabel(int fixable) { return "DOWNLOAD " + fixable + (fixable == 1 ? " MOD" : " MODS"); }
 
         // What the session screen shows. phase/role are CoopApi strings ("Hosting", "Host"...).
         public static CoopStatusView Status(string phase, string role, int peers, string peerName, string error, string address, string lan, int port)

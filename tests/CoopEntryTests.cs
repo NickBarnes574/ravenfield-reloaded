@@ -80,6 +80,21 @@ static class CoopEntryTests
         v = CoopEntryModel.Status("Closing", "Host", 0, "", "", "", "", 27515);
         Eq("CLOSING", v.Title, "host closing");
 
+        // ---------- content (COOP-02b) ----------
+        var reason = "Content differs from the host: 2 not installed (Tank pack, Map X)";
+        Eq(true, CoopEntryModel.IsContent(reason), "content reason recognized");
+        CoopEntryModel.Explain(reason, 27515, out head, out advice);
+        Eq("Your mods don't match the host's.", head, "content headline");
+        bool fx;
+        Eq("Tank pack  ·  not installed", CoopEntryModel.IssueLine("Missing|Tank pack", out fx), "missing line"); Eq(true, fx, "missing is fixable");
+        CoopEntryModel.IssueLine("Outdated|Map X", out fx); Eq(true, fx, "older is fixable");
+        Eq(true, CoopEntryModel.IssueLine("Newer|Guns", out fx).Contains("host must update"), "newer line"); Eq(false, fx, "newer is not fixable");
+        Eq("Unnamed mod  ·  not installed", CoopEntryModel.IssueLine("Missing|", out fx), "untitled mod");
+        Eq("", CoopEntryModel.IssueList(new string[0], 6), "empty list");
+        var many = new[] { "Missing|a", "Missing|b", "Missing|c" };
+        Eq("a  ·  not installed\nb  ·  not installed\n... and 1 more", CoopEntryModel.IssueList(many, 2), "list cut with count");
+        Eq("DOWNLOAD 1 MOD", CoopEntryModel.DownloadLabel(1), "singular"); Eq("DOWNLOAD 3 MODS", CoopEntryModel.DownloadLabel(3), "plural");
+
         // ---------- launch rules (COOP-02a) ----------
         Eq(null, CoopEntryModel.LaunchBlock("Off", "None", 0, false, ""), "solo launches");
         Eq(null, CoopEntryModel.LaunchBlock(null, null, 0, false, ""), "no RavenM launches");

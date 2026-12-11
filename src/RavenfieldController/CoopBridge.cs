@@ -11,7 +11,8 @@ namespace RavenfieldController
         public const int MinApi = 1;
         static bool looked; static Type api; static int version;
         static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName;
-        static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar;
+        static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar, mContentDownload;
+        static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus;
 
         // RavenM with a co-op API this build understands is loaded.
         public static bool Present { get { Find(); return api != null; } }
@@ -37,6 +38,9 @@ namespace RavenfieldController
                     pPort = t.GetProperty("Port", S); pLan = t.GetProperty("LanAddresses", S);   // LanAddresses: API v2
                     pLocalReady = t.GetProperty("LocalReady", S); pPeerReady = t.GetProperty("PeerReady", S); pLocalName = t.GetProperty("LocalName", S); mSetReady = t.GetMethod("SetReady", S);   // API v3
                     mAvatar = t.GetMethod("AvatarRgba", S);   // API v5
+                    pIssues = t.GetProperty("ContentIssues", S); pFixable = t.GetProperty("ContentFixable", S); pDownloading = t.GetProperty("ContentDownloading", S);   // API v6
+                    pFinished = t.GetProperty("ContentFinished", S); pRestart = t.GetProperty("ContentNeedsRestart", S); pContentStatus = t.GetProperty("ContentStatus", S);
+                    mContentDownload = t.GetMethod("ContentDownload", S);
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
                     api = t; version = v;
@@ -70,6 +74,15 @@ namespace RavenfieldController
         public static string LocalName { get { return (Get(pLocalName) as string) ?? ""; } }
         public static bool SetReady(bool ready) { return Call(mSetReady, ready); }
         public static bool IsHost => Role == "Host";
+
+        // COOP-02b content check (RavenM Gate F).
+        public static string[] ContentIssues { get { return (Get(pIssues) as string[]) ?? new string[0]; } }
+        public static int ContentFixable { get { var v = Get(pFixable); return v is int ? (int)v : 0; } }
+        public static bool ContentDownloading { get { var v = Get(pDownloading); return v is bool && (bool)v; } }
+        public static bool ContentFinished { get { var v = Get(pFinished); return v is bool && (bool)v; } }
+        public static bool ContentNeedsRestart { get { var v = Get(pRestart); return v is bool && (bool)v; } }
+        public static string ContentStatus { get { return (Get(pContentStatus) as string) ?? ""; } }
+        public static bool ContentDownload() { return Call(mContentDownload); }
 
         // Steam avatar of this account (peer = false) or the other player, as a texture; null until Steam has it.
         // Cached per player name, so the lobby can ask every second without rebuilding textures.
@@ -111,7 +124,7 @@ namespace RavenfieldController
             if (p == lastPhase) return;
             Plugin.Log.LogInfo("[Coop] phase " + lastPhase + " -> " + p + " (" + Role + (Peers > 0 ? ", peer " + PeerName : "") + (LastError.Length > 0 ? ", " + LastError : "") + ")");
             // COOP-01b: a session that ends with an error while the session screen isn't showing still tells the player.
-            if (p == "Off" && lastPhase != "Off" && lastPhase != "Closing" && LastError.Length > 0 && !SessionScreen.Instance.IsOpen)
+            if (p == "Off" && lastPhase != "Off" && lastPhase != "Closing" && LastError.Length > 0 && !SessionScreen.Instance.IsOpen && !CoopEntryModel.IsContent(LastError))
             {
                 string head, advice; CoopEntryModel.Explain(LastError, Port, out head, out advice);
                 Toast.Show("Co-op: " + head, 5f);

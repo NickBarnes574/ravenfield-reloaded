@@ -44,7 +44,7 @@ namespace RavenfieldController
         {
             var r = AfterHub; AfterHub = Resume.None;
             if (r == Resume.PlayMode && Offered && !CoopBridge.Active) { PlayModeScreen.Instance.Open(); return true; }
-            if (r == Resume.Session && CoopBridge.Active) { SessionScreen.Instance.Open(); return true; }
+            if (r == Resume.Session && (CoopBridge.Active || CoopEntryModel.IsContent(CoopBridge.LastError))) { SessionScreen.Instance.Open(); return true; }
             return false;
         }
 
@@ -250,7 +250,7 @@ namespace RavenfieldController
         public static readonly SessionScreen Instance = new SessionScreen();
         Text title, line, detail, peer;
         readonly Image[] dots = new Image[3];
-        Button setup, leave, retry;
+        Button setup, leave, retry, download, rejoin;
         string sig = "";
         bool leaving;
         CoopStatusView view;
@@ -261,7 +261,7 @@ namespace RavenfieldController
             TitleText.text = "CO-OP SESSION";
             SubText.text = "Direct connection on your local network.";
             var panel = Kit.Child("Status", Body);
-            Kit.Fill(panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-PanelW / 2, -400), new Vector2(PanelW / 2, -40));
+            Kit.Fill(panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-PanelW / 2, -560), new Vector2(PanelW / 2, -40));   // tall enough for six mod lines (COOP-02b)
             Kit.Img(panel, Theme.Surface, true);
             title = Kit.Label(panel.transform, "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -90), new Vector2(-40, -32));
             for (int i = 0; i < 3; i++)
@@ -272,10 +272,13 @@ namespace RavenfieldController
             }
             line = Kit.Label(panel.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -150), new Vector2(-40, -110));
             line.horizontalOverflow = HorizontalWrapMode.Wrap;
-            detail = Kit.Label(panel.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -260), new Vector2(-40, -160));
+            detail = Kit.Label(panel.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -460), new Vector2(-40, -160));
             detail.horizontalOverflow = HorizontalWrapMode.Wrap; detail.lineSpacing = 1.2f;
             peer = Kit.Label(panel.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(40, 24), new Vector2(-40, 64));
             retry = Kit.Button(ActionRow, "TRY AGAIN", Kit.Style.Primary, () => Close(), 220);
+            // COOP-02b: the guest's own choice to fetch the host's mods (never automatic), then join again.
+            download = Kit.Button(ActionRow, "DOWNLOAD", Kit.Style.Primary, () => { CoopBridge.ContentDownload(); sig = ""; }, 280);
+            rejoin = Kit.Button(ActionRow, "JOIN AGAIN", Kit.Style.Primary, () => { leaving = false; CoopBridge.Join(CoopBridge.LastAddress); sig = ""; }, 240);
             leave = Kit.Button(ActionRow, "LEAVE", Kit.Style.Secondary, AskLeave, 240);
             setup = Kit.Button(ActionRow, "SET UP MATCH", Kit.Style.Primary, CoopEntry.OpenLobby, 260);
         }
@@ -292,6 +295,23 @@ namespace RavenfieldController
             if (!leaving && CoopEntry.InLobby && Kit.Top == this) { CoopEntry.OpenLobby(); return; }
             view = CoopEntryModel.Status(phase, CoopBridge.Role, CoopBridge.Peers, CoopBridge.PeerName, CoopBridge.LastError, CoopBridge.LastAddress,
                 CoopEntryModel.FirstLan(CoopBridge.LanAddresses), CoopBridge.Port);
+            // COOP-02b: refused for content: list the mods and offer the download / join again.
+            bool content = phase == "Off" && CoopEntryModel.IsContent(CoopBridge.LastError);
+            bool dl = content && CoopBridge.ContentDownloading, done = content && !dl && CoopBridge.ContentFinished;
+            int fixable = content ? CoopBridge.ContentFixable : 0;
+            if (content)
+            {
+                view.Title = dl ? "DOWNLOADING" : done ? "MODS READY" : "MODS DON'T MATCH";
+                view.Busy = dl;
+                var list = CoopEntryModel.IssueList(CoopBridge.ContentIssues, 6);
+                if (dl) { view.Line = "Downloading the host's mods from the Workshop."; view.Detail = CoopBridge.ContentStatus + (list.Length > 0 ? "\n\n" + list : ""); }
+                else if (done && CoopBridge.ContentNeedsRestart) { view.Line = "Mods updated. Restart the game so they load, then join again."; view.Detail = ""; }
+                else if (done) { view.Line = "Mods downloaded. You can join again."; view.Detail = ""; }
+                else
+                {
+                    view.Detail = list + (fixable == 0 ? "\n\nThe host needs to update these mods before you can join." : "\n\nDownloading subscribes you to these Workshop items.");
+                }
+            }
             title.text = view.Title; line.text = view.Line; detail.text = view.Detail;
             int rtt = CoopBridge.RoundTripMs;
             peer.text = view.InSession && CoopBridge.Peers > 0 && CoopBridge.PeerName.Length > 0
@@ -303,17 +323,23 @@ namespace RavenfieldController
                 dots[i].color = Theme.Alpha(Theme.Accent, 0.3f + 0.7f * Mathf.Clamp01(Mathf.Sin((t * 4f) - i * 0.9f)));
             }
             // Buttons only change with the state (not every frame), so focus isn't thrown around.
-            var s = view.Title + view.Failed + view.InSession + view.CanContinue + phase;
+            var s = view.Title + view.Failed + view.InSession + view.CanContinue + phase + content + dl + done + fixable;
             if (s == sig) return;
             sig = s;
-            retry.gameObject.SetActive(view.Failed);
+            bool showDownload = content && !dl && !done && fixable > 0;
+            bool showRejoin = content && done && !CoopBridge.ContentNeedsRestart;
+            download.gameObject.SetActive(showDownload);
+            if (showDownload) download.GetComponentInChildren<Text>().text = CoopEntryModel.DownloadLabel(fixable);
+            rejoin.gameObject.SetActive(showRejoin);
+            retry.gameObject.SetActive(view.Failed && !showDownload && !showRejoin && !dl);
+            Kit.Restyle(retry, content ? Kit.Style.Secondary : Kit.Style.Primary);
             setup.gameObject.SetActive(view.CanContinue);
             bool canLeave = phase != "Off" && phase != "Closing";
             leave.gameObject.SetActive(canLeave);
             leave.GetComponentInChildren<Text>().text = phase == "Connecting" ? "CANCEL" : CoopBridge.Role == "Host" ? "CLOSE SESSION" : "LEAVE SESSION";
             var f = MenuNav.CurrentFocus;
             if (f == null || !f.activeInHierarchy || !f.transform.IsChildOf(Root.transform))
-                MenuNav.RequestFocus(view.Failed ? retry.gameObject : view.CanContinue ? setup.gameObject : canLeave ? leave.gameObject : null);
+                MenuNav.RequestFocus(showDownload ? download.gameObject : showRejoin ? rejoin.gameObject : view.Failed && retry.gameObject.activeSelf ? retry.gameObject : view.CanContinue ? setup.gameObject : canLeave ? leave.gameObject : null);
             UpdatePrompts();
         }
 

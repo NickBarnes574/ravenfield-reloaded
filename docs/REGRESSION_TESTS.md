@@ -896,3 +896,9 @@ Death (Hud > DeathCard on):
 - [ ] B on MATCH / ARMIES goes to CO-OP; B on CO-OP asks to close (host) / leave (guest); after closing, the hub returns to PLAY and the other player gets a message.
 - [ ] Host closes the session mid-match: the match ends for both (decision 5).
 - [ ] Solo: hub has no CO-OP tab; START works as before.
+
+### v0.69.5 Co-op mod compatibility (COOP-02b)
+- [ ] Guest missing a host Workshop mod (or older version): join ends on "MODS DON'T MATCH" with the mods listed by name; nothing downloads by itself.
+- [ ] DOWNLOAD N MODS subscribes + downloads with progress; afterwards "Mods downloaded" + JOIN AGAIN joins the same host (or "restart the game" when a mod was updated).
+- [ ] A mod newer on the guest: listed as "the host must update", no download button. TRY AGAIN returns to the join form.
+- [ ] Refused after reaching the CO-OP tab: PLAY reopens the mod list (no plain error message instead).
