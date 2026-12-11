@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 01:52 UTC",
+  "published": "2026-12-11 02:45 UTC",
   "reloaded": {
-    "version": "0.68.11",
-    "commit": "10ca498"
+    "version": "0.68.12",
+    "commit": "43b9473"
   },
   "coop": {
     "commit": "3cbe02d"
   },
-  "notes": "COOP-00 G3 fix: guest AAR closes on return to menu; guest follows the host's Play again",
+  "notes": "Radial wheels fixed above 1080p",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2647620,
-      "sha256": "3fb09b6407dec0da7ce3d01e8949898a727523545332de347f8b98e42aaa26a2"
+      "size": 2647672,
+      "sha256": "55c269fa188c098a840460b28352b8527121e8523ba6b7ae65a10b2f1265cdfa"
     }
   ]
 }
