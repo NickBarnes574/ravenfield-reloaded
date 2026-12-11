@@ -55,7 +55,20 @@ namespace RavenfieldController
         public static void OnPrint(string actorPose, ref string text, ref string overrideName)
         {
             role = RadioRole.None;
-            if ((script == null || script.Value) && GameModeBase.activeGameMode is SpecOpsMode)
+            // Co-op relay marker from the host (squad radioman): always written out, even with the script off.
+            if (RadioScript.IsRelay(text))
+            {
+                role = RadioScript.RoleOf(actorPose, overrideName);
+                string was = text;
+                text = RadioScript.Relay(text, overrideName, n => Random.Range(0, n));
+                Plugin.Log.LogInfo("[Radio] relay: \"" + Short(was) + "\" -> \"" + Short(text) + "\"");
+            }
+            else if (RadioScript.IsAck(text))
+            {
+                role = RadioScript.RoleOf(actorPose, overrideName);
+                text = RadioScript.Ack(text, n => Random.Range(0, n));
+            }
+            else if ((script == null || script.Value) && GameModeBase.activeGameMode is SpecOpsMode)
             {
                 role = RadioScript.RoleOf(actorPose, overrideName);
                 string cs = Callsign.Value;

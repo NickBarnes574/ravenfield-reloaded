@@ -55,7 +55,7 @@ namespace RavenfieldController
         static bool splashDone; // only the startup intro, once per launch
         static GameObject splashCanvas;
         static RawImage splashImage;
-        static float splashStart;
+        static float splashShown;   // seconds the splash was really on screen: a long frame (scene loading, 0.73.10) counts as 0.1 s
         static readonly MethodInfo gotoNext = AccessTools.Method(typeof(GotoMenu), "GotoNextScene");
         static GotoMenu splashObj; static float splashCheckAt;
         public static bool SplashShowing => splashCanvas != null || splashObj != null;
@@ -119,9 +119,10 @@ namespace RavenfieldController
                 var fit = img.AddComponent<AspectRatioFitter>();
                 fit.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
                 fit.aspectRatio = tex.width / (float)Mathf.Max(1, tex.height);
-                splashStart = Time.unscaledTime;
+                splashShown = 0f;
             }
-            float t = Time.unscaledTime - splashStart, dur = splashSeconds.Value;
+            splashShown += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            float t = splashShown, dur = splashSeconds.Value;
             splashImage.color = Theme.White(Mathf.Clamp01(t / 0.6f));
             var pad = Plugin.Pad;
             bool skip = t > 0.3f && pad != null && pad.Connected && (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.B));

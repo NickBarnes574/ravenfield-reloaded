@@ -357,6 +357,7 @@ namespace RavenfieldController
             }
             lastFrameAt = now;
             if (!lateProbesDone && Time.frameCount > 2) { lateProbesDone = true; ApplyProbes(RavenMProbes()); Mark("probes " + patched + " (RavenM " + (AccessTools.TypeByName("RavenM.IngameNetManager") != null ? "found" : "not loaded") + ")"); try { Mark("plugins " + string.Join(", ", Chainloader.PluginInfos.Values.Select(p => p.Metadata.Name + " " + p.Metadata.Version).ToArray())); } catch { } }
+            if (model.IsOpen("LevelLoad") || (model.IsOpen("DeployScreen") && now - deployStartedAt < 20000)) DeployWatch(now);
             if (model.IsOpen("DeployScreen"))
             {
                 bool alive = false;
@@ -365,6 +366,56 @@ namespace RavenfieldController
                 else if (now - deployStartedAt > 300000) End("DeployScreen", "gave up after 300 s");
             }
             if (now - lastFlush > 1000) Flush();
+        }
+
+        // ---------- deploy input watch (0.73.6) ----------
+        // Nick 11 Dec: "when the deploy screen appears I can't do anything for a few seconds" (vanilla too), while
+        // frames run at ~58 fps (R4). From level load to 20 s into the deploy screen, log every change of the things
+        // that decide whether input works, and every press/click with what it hit. Read-only.
+        static string lastWatch = "";
+        static bool padWasActive;
+        static readonly List<UnityEngine.EventSystems.RaycastResult> watchHits = new List<UnityEngine.EventSystems.RaycastResult>();
+        static string WatchState()
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            string scope = "-";
+            try { var r = InputScope.Root(); scope = r != null ? r.name : "all"; } catch { }
+            bool loadout = false; try { loadout = LoadoutUi.instance != null && LoadoutUi.IsOpen(); } catch { }
+            bool paused = false; try { paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen(); } catch { }
+            var f = MenuNav.CurrentFocus;
+            return "loadout " + (loadout ? "open" : "closed") + (paused ? " paused" : "")
+                + " curtain " + (Loading.Covering ? "on" : "off") + " blackout " + (Blackout.Showing ? "on" : Blackout.BlocksInput ? "release" : "off")
+                + " startup " + (Startup.BlocksInput ? "block" : "ok")
+                + " cursor " + Cursor.lockState + (Cursor.visible ? "/shown" : "/hidden") + " menuMode " + (MenuNav.MenuMode ? "on" : "off")
+                + " eventsys " + (es == null ? "none" : (es.transform.parent != null ? es.transform.root.name + "/" : "") + es.name + "@" + es.gameObject.scene.name + (es.isActiveAndEnabled ? "" : "(off)") + (es.currentInputModule != null ? "/" + es.currentInputModule.GetType().Name : "/no-module"))
+                + " es_list " + EventSystemGuard.Describe() + " kit " + (Kit.AnyOpen ? Kit.Top.GetType().Name : "-") + " scope " + scope
+                + " timeScale " + Time.timeScale.ToString("0.##") + " focus " + (f != null ? f.name : "-");
+        }
+        static void DeployWatch(double now)
+        {
+            try
+            {
+                string st = WatchState();
+                if (st != lastWatch) { lastWatch = st; Line(Sec(now) + " watch " + st); }
+                bool pad = Plugin.Pad != null && Plugin.Pad.AnyInput;
+                string input = null;
+                if (pad && !padWasActive) input = "pad";
+                padWasActive = pad;
+                if (Input.GetMouseButtonDown(0)) input = (input == null ? "" : input + "+") + "click";
+                else if (Input.anyKeyDown) input = (input == null ? "" : input + "+") + "key";
+                if (input == null) return;
+                string hit = "-";
+                var es = UnityEngine.EventSystems.EventSystem.current;
+                if (es != null)
+                {
+                    watchHits.Clear();
+                    es.RaycastAll(new UnityEngine.EventSystems.PointerEventData(es) { position = Input.mousePosition }, watchHits);
+                    if (watchHits.Count > 0) { var t = watchHits[0].gameObject.transform; hit = (t.parent != null ? t.parent.name + "/" : "") + t.name + " (" + watchHits.Count + " hits)"; }
+                    else hit = "nothing";
+                }
+                Line(Sec(now) + " input " + input + " under mouse: " + hit + "  frame_ms " + (Time.unscaledDeltaTime * 1000f).ToString("0"));
+            }
+            catch (Exception e) { Line(Sec(now) + " watch error " + e.Message); }
         }
 
         // ---------- file ----------

@@ -204,12 +204,15 @@ namespace RavenfieldController
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
             PerfFixes.Bind(Config);
+            MenuPreload.Bind(Config);
+            EventSystemGuard.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Diagnostics.Init();
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
             harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
+            harmony.PatchAll(typeof(MenuPreloadPatches));   // P16 menu scene loads behind the splash
             harmony.PatchAll(typeof(ExtraPatches));
             harmony.PatchAll(typeof(UiInputPatches));
             harmony.PatchAll(typeof(PauseConfirmPatches));
@@ -241,6 +244,8 @@ namespace RavenfieldController
         {
             PerfTrace.Tick();
             PerfFixes.Tick();
+            MenuPreload.Tick();
+            EventSystemGuard.Tick();
             UiDump.Tick();
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
