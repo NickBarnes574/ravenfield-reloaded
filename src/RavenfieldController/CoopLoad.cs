@@ -32,10 +32,15 @@ namespace RavenfieldController
             if (wait.Step(barrier, host, questionOpen || (Kit.AnyOpen && !asked), Time.unscaledTime)) Ask();
             if (!barrier && asked) { asked = false; if (ActionMenu.Instance.IsOpen) ActionMenu.Instance.Close(); }   // the guest made it in meanwhile
 
-            bool show = barrier && LoadoutUi.IsOpen() && !Loading.Covering;
+            // COOP-04b: the same panel shows insertion readiness in co-op Spec Ops once nobody is loading.
+            bool insert = false;
+            try { insert = !barrier && CoopInsert.Active; } catch { }
+            bool show = (barrier || insert) && LoadoutUi.IsOpen() && !Loading.Covering;
             if (!show) { if (root != null && root.activeSelf) root.SetActive(false); return; }
             if (root == null) Build();
             if (!root.activeSelf) root.SetActive(true);
+            if (insert) { ShowInsert(); return; }
+            meState.color = Theme.Success; peerState.color = Theme.TextSecondary;
             string other = CoopBridge.PeerName;
             heading.text = CoopLoadWait.Heading(host, other);
             meName.text = (string.IsNullOrEmpty(CoopBridge.LocalName) ? "You" : CoopBridge.LocalName) + (host ? " · host" : " · guest");
@@ -43,6 +48,21 @@ namespace RavenfieldController
             peerName.text = (string.IsNullOrEmpty(other) ? (host ? "Guest" : "Host") : other) + (host ? " · guest" : " · host");
             peerState.text = CoopLoadWait.PeerStatus(CoopBridge.PeerLoad, wait.Seconds(Time.unscaledTime));
             hint.text = CoopLoadWait.Hint(host);
+        }
+
+        static void ShowInsert()
+        {
+            var f = CoopInsert.Facts();
+            bool host = f.Host;
+            string other = f.PeerName;
+            heading.text = CoopInsertModel.Heading(f, CoopInsert.Remaining);
+            meName.text = (string.IsNullOrEmpty(CoopBridge.LocalName) ? "You" : CoopBridge.LocalName) + (host ? " · host" : " · guest");
+            meState.text = CoopInsertModel.LocalStatus(f);
+            meState.color = f.LocalReady ? Theme.Success : Theme.TextSecondary;
+            peerName.text = (string.IsNullOrEmpty(other) ? (host ? "Guest" : "Host") : other) + (host ? " · guest" : " · host");
+            peerState.text = CoopInsertModel.PeerStatus(f);
+            peerState.color = peerState.text == "READY" || peerState.text == "INSERTED" ? Theme.Success : Theme.TextSecondary;
+            hint.text = CoopInsertModel.Hint(f);
         }
 
         static void Ask()
