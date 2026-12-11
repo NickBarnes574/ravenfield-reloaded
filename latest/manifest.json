@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 03:13 UTC",
+  "published": "2026-12-11 03:53 UTC",
   "reloaded": {
     "version": "0.68.12",
     "commit": "43b9473"
   },
   "coop": {
-    "commit": "cdace83"
+    "commit": "ff3e08e"
   },
-  "notes": "RavenM: no freeze on quit (goodbye before Steam shuts down)",
+  "notes": "RavenM: rss_mb in diagnostics; co-op session model (not wired)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,8 +16,8 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1867264,
-      "sha256": "34ced116f1f0bd0699fc99832850b1eb55b111dcf9ddedcc47ae3b3e62b1d090"
+      "size": 1869824,
+      "sha256": "b713642d39ba63e014f45c360316f54aec8d169ffeb879a231ed0d16c7f37675"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
