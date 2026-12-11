@@ -824,7 +824,10 @@ namespace RavenfieldController
                 float w = primary ? Tokens.Metrics.PrimaryFocusGap + Tokens.Metrics.PrimaryFocusOutline : Tokens.Metrics.FocusOutline;
                 // IMGUI's y axis is top-down.
                 var g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w);
-                Color c = editing ? Theme.Success : Dimmed ? Theme.TextDisabled : Theme.Accent;
+                // UX-01: green means confirmed selection only. The edit mode that remains (screens not migrated yet, the
+                // game's own sliders) keeps the Accent ring, drawn twice as thick, and the footer says Adjust / Done.
+                Color c = Dimmed && !editing ? Theme.TextDisabled : Theme.Accent;
+                if (editing) { w *= 2f; g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w); }
                 float rad = cardRad > 0f ? cardRad + w : 0f;
                 // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
                 // draw over the header or footer.
@@ -883,6 +886,7 @@ namespace RavenfieldController
             var items = new List<KeyValuePair<string, string>>();
             bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
             bool options = Options.instance != null && Options.IsOpen();
+            if (paused && !options && Screens.PauseFooterShown) return;   // UX-01: the pause panel's own footer owns the prompts
             if (editing)
             {
                 items.Add(new KeyValuePair<string, string>("DLR", "Adjust"));

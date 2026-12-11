@@ -147,6 +147,9 @@ namespace RavenfieldController
     {
         // Aliases of the shared Theme. Card is a selectable fill (displayed as is), CardHi a raised panel.
         public static readonly Color Accent = Theme.Accent;
+        // UX-01 decision 4 (Nick 11 Dec): the current tab / category is marked neutrally (off-white underline or bar
+        // with the full-strength label). Accent means focus or the primary action only.
+        public static readonly Color CurrentMark = Theme.TextPrimary;
         public static readonly Color Bg = Theme.Background;
         public static readonly Color Card = Theme.Interactive;
         public static readonly Color CardHi = Theme.Surface;
@@ -406,7 +409,7 @@ namespace RavenfieldController
             return b;
         }
 
-        // A header tab. selected draws the accent underline (named like the game's so shared tab logic can read it).
+        // A header tab. selected draws the current-tab underline (Kit.CurrentMark, neutral since UX-01) (named like the game's so shared tab logic can read it).
         public static void Tab(RectTransform row, string label, bool selected, Action click)
         {
             var go = Child("RF Tab " + label, row);
@@ -418,7 +421,7 @@ namespace RavenfieldController
             le.preferredWidth = t.preferredWidth + 48;
             var u = Child("Selection Panel", go.transform);
             Fill(u, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));
-            Img(u, Accent, false).enabled = selected;
+            Img(u, CurrentMark, false).enabled = selected;
         }
 
         // A button prompt with no label (e.g. LB / RB beside a tab row). Redraws itself on device change.

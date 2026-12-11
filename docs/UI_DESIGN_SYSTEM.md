@@ -44,7 +44,7 @@ All colors below are sRGB HEX. Opaque unless explicitly stated. The first surfac
 | TextPrimary | `#F2F3F5` | Titles, names, main values |
 | TextSecondary | `#A1A8B3` | Labels, metadata, help |
 | TextDisabled | `#686E78` | Disabled/non-actionable text only |
-| Accent | `#FFAA2F` | Primary button, focus outline, active tab underline, tracked Spec Ops objective (filled diamond on a dark backing + CURRENT word; approved by Nick 2026-12-08, renamed from TRACKED in v0.65.2) |
+| Accent | `#FFAA2F` | Primary button, focus outline, tracked Spec Ops objective (filled diamond on a dark backing + CURRENT word; approved by Nick 2026-12-08, renamed from TRACKED in v0.65.2) |
 | OnAccent | `#171A1F` | Primary button text, marker letters |
 | Success | `#4BDA80` | Enabled, equipped, successful status |
 | Warning | `#E6B76A` | Restricted, contested, requires attention |
@@ -134,7 +134,7 @@ A focused primary button keeps its Accent `#FFAA2F` fill and OnAccent `#171A1F` 
 
 ### 6.2 Tabs, settings, lists and dialogs
 
-Tabs: uppercase label, neutral active surface and thin amber underline; inactive text secondary. LB/RB glyphs bracket the row. Scroll overflow to keep active tab visible. Settings rows: left label, right value; optional secondary description. Use explicit edit mode when directional adjustment competes with spatial navigation. Mark edited/inherited/reset states with text or an icon. Toggle: neutral OFF, restrained green ON plus written state. Persistent lists restore selection by stable item ID and preserve scroll on rebuild. Modal: title, optional summary, body, footer actions; clear cancel and confirmation; isolate underlying input. Empty states must explain what happened and offer an appropriate action. No blank detail pane when data is absent.
+Tabs: uppercase label, neutral active surface and thin off-white underline (`Kit.CurrentMark`, UX-01 decision 4, 11 Dec 2026: Accent is focus and primary only); inactive text secondary. LB/RB glyphs bracket the row. Scroll overflow to keep active tab visible. Settings rows: left label, right value; optional secondary description. UX-01 (approved 11 Dec 2026): simple rows change directly (A toggles, left/right step; see CONTROLLER_UX_SPEC 2a); explicit navigation regions, not an edit mode, keep sideways adjustment from competing with spatial navigation. Green is never an editing indicator. Mark edited/inherited/reset states with text or an icon. Toggle: neutral OFF, restrained green ON plus written state. Persistent lists restore selection by stable item ID and preserve scroll on rebuild. Modal: title, optional summary, body, footer actions; clear cancel and confirmation; isolate underlying input. Empty states must explain what happened and offer an appropriate action. No blank detail pane when data is absent.
 
 ### 6.3 Footer and prompts
 
@@ -234,7 +234,7 @@ Loading: real map art and mode/configuration context, genuine progress or an ind
 
 ## 9. Interaction and motion
 
-A confirm/select; B back/cancel; LB/RB major tabs; LT/RT secondary categories when used; View contextual actions; Menu screen primary action only when valid. X/Y are contextual but should be consistent within comparable screens. D-pad/left stick navigate; right stick scrolls where appropriate. Explicit edit mode separates adjustment from spatial navigation. Restore original focus on return; no input leakage into hidden vanilla canvases; auto-scroll focused item into view. Destructive actions require appropriate confirmation. Show actual bindings, not assumed labels.
+A confirm/select; B back/cancel; LB/RB major tabs; LT/RT secondary categories when used; View contextual actions; Menu screen primary action only when valid. X/Y are contextual but should be consistent within comparable screens. D-pad/left stick navigate; right stick scrolls where appropriate. Explicit navigation regions separate adjustment from spatial navigation (UX-01); simple values change directly. Restore original focus on return; no input leakage into hidden vanilla canvases; auto-scroll focused item into view. Destructive actions require appropriate confirmation. Show actual bindings, not assumed labels.
 
 Use short 120–160 ms fades for screen transitions if helpful (existing v0.35 used 140 ms fade/rise). Avoid gratuitous motion, repeated pulsating widgets and delayed inputs. Reduced-motion setting disables nonessential animation. Gameplay feedback should be brief and never block aim or navigation.
 

@@ -30,10 +30,18 @@ namespace RavenfieldController
         public void Set(IEnumerable<SettingDef> defs)
         {
             var focusLabel = DefOf(MenuNav.CurrentFocus)?.Label;
+            int focusIndex = Rows.IndexOf(MenuNav.CurrentFocus);
             Defs.Clear();
             Defs.AddRange(defs);
             Rows.SetCount(Defs.Count);
-            if (focusLabel != null) { int i = Defs.FindIndex(d => d.Label == focusLabel); if (i >= 0) MenuNav.RequestFocus(Rows.Row(i)); }
+            if (focusLabel != null)
+            {
+                // UX-01 focus restore: the same row by label, else the row now at the same place (never top-left).
+                var labels = new List<string>(); foreach (var d in Defs) labels.Add(d.Header ? null : d.Label);
+                int i = InteractionModel.RestoreIndex(labels, focusLabel, focusIndex);
+                while (i >= 0 && i < Defs.Count && Defs[i].Header) i = i + 1 < Defs.Count ? i + 1 : -1;
+                if (i >= 0) MenuNav.RequestFocus(Rows.Row(i));
+            }
         }
 
         public void Refresh() => Rows.Refresh();

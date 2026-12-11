@@ -119,6 +119,8 @@ namespace RavenfieldController
 
         // ---------- pause ----------
         static GameObject pauseRoot;
+        // The rebuilt pause panel (with its own prompt footer) is on screen: MenuNav draws no second hint bar (UX-01).
+        public static bool PauseFooterShown => pauseRoot != null && pauseRoot.activeInHierarchy;
         // The dark scrim over the game while paused; Pause > CAMERA clears it so the live view is true (CAM-5).
         public static Image PauseScrimImage;
         public static void ShowPauseScrim(bool on) { if (PauseScrimImage != null) PauseScrimImage.color = on ? Theme.PauseScrim : Theme.Clear; }

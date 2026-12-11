@@ -128,7 +128,7 @@ namespace RavenfieldController
                 Kit.MakeCard(go, Theme.Clear).onClick.AddListener(() => { Select(idx); FocusRows(); });
                 var bar = Kit.Child("Bar", go.transform);
                 Kit.Fill(bar, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(4, -10));
-                Kit.Img(bar, Theme.Accent, false);
+                Kit.Img(bar, Kit.CurrentMark, false);   // UX-01: current category = neutral bar (Accent = focus)
                 Kit.Label(go.transform, cats[i].Name, TS.Body, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0)).name = "Name";
                 catCards.Add(go);
             }
