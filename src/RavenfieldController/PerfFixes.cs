@@ -1,12 +1,12 @@
 // PERF-1 and PERF-2 (M04 loading performance, plan doc "Loading performance investigation").
-// Each fix sits behind its own [Settings] switch (not saved in pad profiles), off by default until Nick has
-// verified one run with them on (plan decision 2).
-//   PERF-1 LoadingPriority (Game / Normal / High): while mod content or a level loads, Unity may spend up to
-//          10 / 50 ms a frame finishing async loads instead of the 4 ms the game leaves it at (BelowNormal).
-//   PERF-1 LoadingFrameCap: frame cap while loading (0 = the game's refresh-rate cap). R2/R3 showed uncapped
-//          (-1) made content load slower (24 s vs 20 s): more loading-screen frames compete with the loader
-//          threads. The game's own cap comes back when the load ends.
-//   PERF-2 LightMenuScans: cheaper per-frame work in Reloaded's own menu code (MenuNav, Skin, Screens).
+// Each fix has its own [Settings] switch (not saved in pad profiles). Nick 11 Dec, after runs R2-R4: both on
+// by default.
+//   PERF-1 LoadingFrameCap (default 30): frame cap while mod content or a level loads (0 = the game's
+//          refresh-rate cap, -1 = uncapped). Loading is bound by the loader threads, not frames: uncapped took
+//          24 s, the game's 60 fps 20 s, 30 fps 19.1 s (laptop). The game's own cap comes back when the load ends.
+//   PERF-2 LightMenuScans (default on): cheaper per-frame work in Reloaded's own menu code (MenuNav, Skin, Screens).
+//   Dropped: raising Application.backgroundLoadingPriority (R2/R3: Unity on Linux would not take High or
+//          Normal, and loads were no faster).
 // Only Unity settings and Reloaded's own code change; no game method moves or runs on another thread.
 // Pure state: LoadBoostModel.cs (tests/PerfTests.cs).
 using System;
@@ -19,7 +19,6 @@ namespace RavenfieldController
 {
     internal static class PerfFixes
     {
-        static ConfigEntry<string> priorityCfg;
         static ConfigEntry<bool> lightCfg;
         static ConfigEntry<int> capCfg;
         static readonly LoadBoostModel boost = new LoadBoostModel();
@@ -34,14 +33,12 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            priorityCfg = c.Bind("Settings", "LoadingPriority", "Game", new ConfigDescription(
-                "Performance (PERF-1): how much of each frame Unity may spend finishing loads while mod content or a level loads. Game = unchanged (4 ms), Normal = 10 ms, High = 50 ms.",
-                new AcceptableValueList<string>("Game", "Normal", "High")));
-            capCfg = c.Bind("Settings", "LoadingFrameCap", 0, new ConfigDescription(
-                "Performance (PERF-1): frame rate cap while mod content or a level loads. 0 = the game's (screen refresh rate), -1 = uncapped, 15-120 = that cap. Uncapped made loading slower on the laptop (R2/R3): the loading screen competes with the loader threads.",
+            c.Remove(new ConfigDefinition("Settings", "LoadingPriority"));   // R2/R3: Unity on Linux would not take a higher priority, and it made no difference
+            capCfg = c.Bind("Settings", "LoadingFrameCap", 30, new ConfigDescription(
+                "Performance (PERF-1): frame rate cap while mod content or a level loads. 0 = the game's (screen refresh rate), -1 = uncapped, 15-240 = that cap. Uncapped made loading slower on the laptop (R2/R3): the loading screen competes with the loader threads.",
                 new AcceptableValueRange<int>(-1, 240)));
             c.Remove(new ConfigDefinition("Settings", "UncapLoadingFrameRate"));   // 0.73.2-0.73.3 experiment, replaced by LoadingFrameCap
-            lightCfg = c.Bind("Settings", "LightMenuScans", false, "Performance (PERF-2): cheaper per-frame menu work in Reloaded (focus scope, main menu lookup, menu restyling, hidden pause and deploy screens).");
+            lightCfg = c.Bind("Settings", "LightMenuScans", true, "Performance (PERF-2): cheaper per-frame menu work in Reloaded (focus scope, main menu lookup, menu restyling, hidden pause and deploy screens).");
         }
 
         static double Now => Time.realtimeSinceStartup * 1000.0;
@@ -64,29 +61,10 @@ namespace RavenfieldController
 
         static void Apply(string reason)
         {
-            int p = LoadBoostModel.Priority(priorityCfg.Value);
-            appliedPriority = p >= 0;
+            appliedPriority = false;
             loadCap = capCfg.Value == 0 ? 0 : capCfg.Value < 0 ? -1 : Mathf.Clamp(capCfg.Value, 15, 240);
             appliedUncap = loadCap != 0;
-            if (!appliedPriority && !appliedUncap) return;
-            if (appliedPriority)
-            {
-                savedPriority = Application.backgroundLoadingPriority;
-                Application.backgroundLoadingPriority = (ThreadPriority)p;
-                // R2 (11 Dec, Linux laptop): asking for High read back as Low, which made loading slower. Unity
-                // likely cannot raise its loading thread's OS priority without privileges and drops to Low.
-                // Fall back to Normal whenever the requested value does not stick.
-                if ((int)Application.backgroundLoadingPriority != p && p != 2)
-                {
-                    Plugin.Log.LogWarning("[Perf] loading priority " + (ThreadPriority)p + " did not stick (reads " + Application.backgroundLoadingPriority + "): using Normal");
-                    Application.backgroundLoadingPriority = ThreadPriority.Normal;
-                }
-                if ((int)Application.backgroundLoadingPriority != 2 && (int)Application.backgroundLoadingPriority != p)
-                {
-                    Plugin.Log.LogWarning("[Perf] loading priority Normal did not stick either: leaving the game's");
-                    Application.backgroundLoadingPriority = savedPriority;
-                }
-            }
+            if (!appliedUncap) return;
             if (appliedUncap) { gameFps = Application.targetFrameRate; Application.targetFrameRate = loadCap; }
             string what = "loading boost on (" + reason + "): priority " + Application.backgroundLoadingPriority + ", fps cap " + (appliedUncap ? loadCap + " (game " + gameFps + ")" : Application.targetFrameRate.ToString());
             Plugin.Log.LogInfo("[Perf] " + what);

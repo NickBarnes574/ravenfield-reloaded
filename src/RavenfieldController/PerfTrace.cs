@@ -401,7 +401,7 @@ namespace RavenfieldController
                 b.AppendLine("interface " + string.Join(" ", sw.ToArray()));
                 var fx = new List<string>();
                 foreach (var kv in config)
-                    if (kv.Key.Section == "Settings" && (kv.Key.Key == "LoadingPriority" || kv.Key.Key == "LoadingFrameCap" || kv.Key.Key == "LightMenuScans"))
+                    if (kv.Key.Section == "Settings" && (kv.Key.Key == "LoadingFrameCap" || kv.Key.Key == "LightMenuScans"))
                         fx.Add(kv.Key.Key + "=" + kv.Value.BoxedValue);
                 b.AppendLine("perf_fixes " + string.Join(" ", fx.ToArray()));
             }
