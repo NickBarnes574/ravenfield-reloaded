@@ -917,3 +917,11 @@ Death (Hud > DeathCard on):
 - [ ] Host waiting 15 s: asked "<guest> is still loading": Keep waiting asks again 15 s later; Start without <guest> lets the host deploy; the guest drops in when loaded.
 - [ ] The guest is never asked; a guest that leaves while loading lifts the wait.
 - [ ] Host End match (pause): host returns to the LOBBY tab (not the main menu), guest to its lobby; no AAR. Guest never shows "host is changing the match" while the host is on the main menu or AAR.
+
+### v0.70.0 Co-op player identification: world markers (proposal P6fmbM8QTmjhTJtkhP3PuA)
+- [ ] No green RavenM name tags anywhere. Teammate: white outlined diamond (square, not stretched at 16:9/16:10/21:9 or 1440p) over the head; none over yourself or any AI.
+- [ ] Contextual: name pill within ~20 m or when the crosshair is on them; diamond only 20-100 m; smaller + fainter 100-200 m; gone past 200 m; changes fade (no popping).
+- [ ] Behind a hill or building: no diamond (setting "through obstacles" brings it back).
+- [ ] Never over: deploy screen, loading, pause, tactical map, big map (M / wheel Map), AAR, Spec Ops intro/ending fades, any Reloaded screen.
+- [ ] Dead / not yet deployed teammate: no diamond; respawn brings it back; in a vehicle it follows the seat; guest leaving removes it; solo match: none.
+- [ ] Settings > HUD > Co-op teammates: Name tags (Contextual / Icon only / Always show names / Off), max distance, show distance, through obstacles.

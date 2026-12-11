@@ -12,7 +12,7 @@ namespace RavenfieldController
         static bool looked; static Type api; static int version;
         static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName;
         static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar, mContentDownload, mSetMatch, mWithout;
-        static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing, pPeerLoad, pBarrier;
+        static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing, pPeerLoad, pBarrier, pHumans;
 
         // RavenM with a co-op API this build understands is loaded.
         public static bool Present { get { Find(); return api != null; } }
@@ -41,6 +41,7 @@ namespace RavenfieldController
                     pIssues = t.GetProperty("ContentIssues", S); pFixable = t.GetProperty("ContentFixable", S); pDownloading = t.GetProperty("ContentDownloading", S);   // API v6
                     pFinished = t.GetProperty("ContentFinished", S); pRestart = t.GetProperty("ContentNeedsRestart", S); pContentStatus = t.GetProperty("ContentStatus", S);
                     mContentDownload = t.GetMethod("ContentDownload", S);
+                    pHumans = t.GetProperty("HumanActors", S);   // API v9
                     pPeerLoad = t.GetProperty("PeerLoad", S); pBarrier = t.GetProperty("LoadBarrier", S); mWithout = t.GetMethod("StartWithoutPeer", S);   // API v8
                     mSetMatch = t.GetMethod("SetMatchInfo", S); pMatch = t.GetProperty("MatchInfo", S); pEditing = t.GetProperty("HostEditing", S);   // API v7
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
@@ -78,6 +79,8 @@ namespace RavenfieldController
         // COOP-03 (API v7): the host publishes its next match (CoopMatchInfo text) and whether it is on the settings tabs.
         public static bool SetMatchInfo(string info, bool editing) { return Call(mSetMatch, info ?? "", editing); }
         // COOP-04a (API v8): the loading barrier before the first deploy. PeerLoad: None, Loading, Ready.
+        // API v9: the other human players' actors in this match (never AI, never the local player).
+        public static Actor[] HumanActors { get { return (Get(pHumans) as Actor[]) ?? new Actor[0]; } }
         public static string PeerLoad { get { return (Get(pPeerLoad) as string) ?? "None"; } }
         public static bool LoadBarrier { get { var v = Get(pBarrier); return v is bool && (bool)v; } }
         public static bool StartWithoutPeer() { return Call(mWithout); }

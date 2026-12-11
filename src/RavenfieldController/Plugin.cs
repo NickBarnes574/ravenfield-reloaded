@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.69.11";
+        public const string Version = "0.70.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -53,7 +53,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        static bool radioErr, coopLoadErr;
+        static bool radioErr, coopLoadErr, tagsErr;
         public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
@@ -186,6 +186,7 @@ namespace RavenfieldController
             Hud.Bind(Config);
             Objectives.Bind(Config);
             RadioComms.Bind(Config);
+            PlayerTags.Bind(Config);
             Callsign.Bind(Config);
             Tactical.Bind(Config);
             Loading.Bind(Config);
@@ -645,6 +646,7 @@ namespace RavenfieldController
             try { Extras.UpdateVehicleCamera(); }
             catch (Exception e) { Logger.LogWarning("Vehicle camera error: " + e.Message); }
             try { Objectives.LateTick(); } catch (Exception e) { Logger.LogWarning("Objective marker: " + e.Message); }
+            try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
             try { RadioComms.LateTick(); } catch (Exception e) { if (!radioErr) { radioErr = true; Logger.LogWarning("Radio comms: " + e); } }
         }
 
