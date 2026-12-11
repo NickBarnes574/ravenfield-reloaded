@@ -95,6 +95,14 @@ namespace RavenfieldController
         public RectTransform StatusRow;
         public Button Action;
 
+        // Relabels the action (e.g. Enable / Disable) through the fitted label.
+        public void SetAction(string label)
+        {
+            if (Action == null) return;
+            var t = Action.GetComponentInChildren<Text>();
+            KitFitLabel.SetText(t, label);
+        }
+
         public void Set(string title, string meta, string body, Sprite art, bool showPicture = true)
         {
             Title.text = title ?? "";
@@ -261,35 +269,57 @@ namespace RavenfieldController
         }
 
         // ---------- detail panel ----------
-        public static KitDetail DetailPanel(Transform parent, string actionLabel, Kit.Style actionStyle, Action act, bool picture = true)
+        // Detail panel. Wide: picture on top, text, then the action at the bottom. Compact (UX-03a, short
+        // screens and narrow aspects): one band, picture left, text in the middle, action on the right, so the
+        // contextual facts and the action stay on screen under a bounded list instead of below a scroll.
+        public static KitDetail DetailPanel(Transform parent, string actionLabel, Kit.Style actionStyle, Action act, bool picture = true, bool compact = false)
         {
             var d = new KitDetail();
             var go = Kit.Child("RF Detail", parent);
             d.Root = (RectTransform)go.transform;
-            Kit.Img(go, Theme.Surface, true);
-            var v = go.AddComponent<VerticalLayoutGroup>();
-            int p = (int)Tokens.Space.XL;
-            v.padding = new RectOffset(p, p, p, p); v.spacing = Tokens.Space.M;
-            v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            Kit.Round(Kit.Img(go, Theme.Surface, true), Kit.Radius.Panel);
+            int p = (int)(compact ? Tokens.Space.L : Tokens.Space.XL);
+            HorizontalOrVerticalLayoutGroup lg = compact ? (HorizontalOrVerticalLayoutGroup)go.AddComponent<HorizontalLayoutGroup>() : go.AddComponent<VerticalLayoutGroup>();
+            lg.padding = new RectOffset(p, p, p, p); lg.spacing = compact ? Tokens.Space.XL : Tokens.Space.M;
+            lg.childControlWidth = lg.childControlHeight = true; lg.childForceExpandWidth = !compact; lg.childForceExpandHeight = compact;
             if (picture)
             {
                 d.PictureBox = Kit.Child("Picture box", go.transform);
-                d.PictureBox.AddComponent<LayoutElement>().preferredHeight = 200;
+                var ple = d.PictureBox.AddComponent<LayoutElement>();
+                if (compact) { ple.preferredWidth = 16f / 9f * 150f; ple.flexibleHeight = 1; } else ple.preferredHeight = 200;
                 d.Picture = Kit.Picture(d.PictureBox.transform, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one);
                 Kit.Round(d.Picture.transform.parent.GetComponent<Image>(), Kit.Radius.Control);
                 d.Fallback = MissingArt(d.Picture.transform.parent, "");
             }
-            d.Title = Line(go.transform, "Title", TS.Heading, FontStyle.Bold, Theme.TextPrimary);
-            d.Meta = Line(go.transform, "Meta", TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
-            var sr = Kit.Child("Status", go.transform);
+            Transform info = go.transform;
+            if (compact)
+            {
+                var col = Kit.Child("Info", go.transform);
+                col.AddComponent<LayoutElement>().flexibleWidth = 1;
+                var v = col.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.S;
+                v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+                info = col.transform;
+            }
+            d.Title = Line(info, "Title", compact ? TS.ItemTitle : TS.Heading, FontStyle.Bold, Theme.TextPrimary);
+            d.Meta = Line(info, "Meta", TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
+            var sr = Kit.Child("Status", info);
             var sh = sr.AddComponent<HorizontalLayoutGroup>(); sh.spacing = Tokens.Space.L; sh.childAlignment = TextAnchor.MiddleLeft;
             sh.childControlWidth = sh.childControlHeight = true; sh.childForceExpandWidth = sh.childForceExpandHeight = false;
             d.StatusRow = (RectTransform)sr.transform;
-            d.Body = Line(go.transform, "Body", TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
-            var spacer = Kit.Child("Spacer", go.transform); spacer.AddComponent<LayoutElement>().flexibleHeight = 1;
+            d.Body = Line(info, "Body", TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
+            if (compact) { d.Body.verticalOverflow = VerticalWrapMode.Truncate; KitFitLabel.Attach(d.Body); d.Body.gameObject.AddComponent<LayoutElement>().flexibleHeight = 1; }
+            else { var spacer = Kit.Child("Spacer", go.transform); spacer.AddComponent<LayoutElement>().flexibleHeight = 1; }
             if (actionLabel != null)
             {
-                d.Action = Kit.Button(go.transform, actionLabel, actionStyle, act, 0f);
+                Transform at = go.transform;
+                if (compact)
+                {
+                    var ac = Kit.Child("Action column", go.transform);   // action bottom-right, beside the text
+                    var av = ac.AddComponent<VerticalLayoutGroup>(); av.childAlignment = TextAnchor.LowerRight;
+                    av.childControlWidth = av.childControlHeight = true; av.childForceExpandWidth = av.childForceExpandHeight = false;
+                    at = ac.transform;
+                }
+                d.Action = Kit.Button(at, actionLabel, actionStyle, act, compact ? 240f : 0f);
                 d.Action.GetComponent<LayoutElement>().preferredHeight = actionStyle == Kit.Style.Primary ? Tokens.Metrics.PrimaryButtonHeight : Tokens.Metrics.MinimumControlHeight;
             }
             return d;

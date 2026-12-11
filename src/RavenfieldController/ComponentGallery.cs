@@ -169,7 +169,9 @@ namespace RavenfieldController
                 Kit.Fill(sw, new Vector2(0, 0), new Vector2(0, 1), new Vector2(10, 10), new Vector2(82, -10));
                 Kit.Img(sw, Theme.Hex(hex), true);
                 Kit.Label(card.transform, f.Name, Tokens.TypeScale.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(94, 10), new Vector2(-8, -14));
-                Kit.Label(card.transform, "#" + hex.ToString("X6"), Tokens.TypeScale.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(94, 14), new Vector2(-8, -10));
+                // UI Kit 2.0 D1: confirmed selection is neutral; this token only fills the Match EDITING band (kept until UX-03).
+                string note = f.Name == "SelectedSurface" ? "  ·  legacy, Match band only" : "";
+                Kit.Label(card.transform, "#" + hex.ToString("X6") + note, Tokens.TypeScale.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(94, 14), new Vector2(-8, -10));
             }
             Section("SCRIMS AND BACKINGS (over a Thumbnail stripe)");
             var sr = Row(80);
@@ -383,13 +385,14 @@ namespace RavenfieldController
             var title = Kit.Txt(Kit.Child("Title", head), "SELECT BATTLEFIELD", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
             title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
             filters = KitControls.FilterPills(head, BrowserFilters, browserFilter, i => { browserFilter = i; Rebuild(); });
-            var body = compact ? (RectTransform)content : Row(660);
+            var body = compact ? Column(content, 0, CompactBody) : Row(660);
             var left = Column(body, compact ? 0 : 1140, compact ? -1 : 660);
+            if (compact) left.GetComponent<LayoutElement>().flexibleHeight = 1;
             var sr = Row(Tokens.Metrics.MinimumControlHeight, left);
             KitControls.SearchField(sr, "SEARCH MAPS", "Search maps…", () => query, s => { query = s; Rebuild(); });
             var grid = Kit.Child("Grid", left);
-            var gle = grid.AddComponent<LayoutElement>(); gle.preferredHeight = compact ? 3 * 196 : 600; gle.flexibleHeight = 1;
-            var gl = grid.AddComponent<GridLayoutGroup>(); gl.cellSize = new Vector2(compact ? 280 : 366, 188); gl.spacing = new Vector2(Tokens.Space.M, Tokens.Space.M);
+            var gle = grid.AddComponent<LayoutElement>(); gle.preferredHeight = compact ? 2 * 188 + Tokens.Space.M : 600; gle.flexibleHeight = 1;
+            var gl = grid.AddComponent<GridLayoutGroup>(); gl.cellSize = new Vector2(compact ? 240 : 366, 188); gl.spacing = new Vector2(Tokens.Space.M, Tokens.Space.M);
             var maps = BrowserMaps();
             foreach (var m in maps.Take(compact ? 9 : 9))
             {
@@ -404,9 +407,9 @@ namespace RavenfieldController
             var lng = KitControls.CardTile(grid.transform, "Example: Operation Long Custom Map Name From A Workshop Pack (Night Edition)");
             tiles[lng.gameObject] = null;
             if (maps.Count == 0) KitControls.EmptyState(grid.transform, query.Length > 0 ? EmptyKind.Filtered : EmptyKind.Empty, query.Length > 0 ? "No maps match \"" + query + "\"" : "No maps in this filter", query.Length > 0 ? "Clear the search or pick another filter." : "Pick another filter.", query.Length > 0 ? "Clear search" : null, () => { query = ""; Rebuild(); });
-            detail = KitControls.DetailPanel(body, "SELECT MAP", Kit.Style.Primary, () => Toast.Show("GALLERY: NOTHING IS CHANGED"));
+            detail = KitControls.DetailPanel(body, "SELECT MAP", Kit.Style.Primary, () => Toast.Show("GALLERY: NOTHING IS CHANGED"), true, compact);
             var dle = detail.Root.gameObject.AddComponent<LayoutElement>();
-            if (compact) dle.preferredHeight = 520; else { dle.preferredWidth = 640; dle.preferredHeight = 660; }
+            if (compact) dle.preferredHeight = CompactDetail; else { dle.preferredWidth = 640; dle.preferredHeight = 660; }
             shownFocus = null;
             ShowDetail(tiles.Keys.FirstOrDefault());
         }
@@ -452,8 +455,9 @@ namespace RavenfieldController
             title.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1;
             var cnt = Kit.Txt(Kit.Child("Count", head), localOn.Count + " enabled here (gallery only)", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight);
             cnt.gameObject.AddComponent<LayoutElement>().preferredWidth = 360;
-            var body = compact ? (RectTransform)content : Row(660);
+            var body = compact ? Column(content, 0, CompactBody) : Row(660);
             var left = Column(body, compact ? 0 : 1000, compact ? -1 : 660);
+            if (compact) left.GetComponent<LayoutElement>().flexibleHeight = 1;
             var fr = Row(Tokens.Metrics.MinimumControlHeight, left);
             filters = KitControls.FilterPills(fr, new[] { "All", "Enabled", "Disabled" }, listFilter, i => { listFilter = i; Rebuild(); });
             var sr = Row(Tokens.Metrics.MinimumControlHeight, left);
@@ -465,16 +469,18 @@ namespace RavenfieldController
                 var it = KitControls.ListItem(r, "", "x");
                 return it.gameObject;
             }, (go, i) => BindMutator(go.GetComponent<KitListItem>(), shownMutators[i]));
-            var lle = list.Rect.gameObject.AddComponent<LayoutElement>(); lle.flexibleHeight = 1; lle.preferredHeight = compact ? 360 : 500;
+            var lle = list.Rect.gameObject.AddComponent<LayoutElement>(); lle.flexibleHeight = 1; lle.preferredHeight = compact ? 240 : 500;
             list.SetCount(shownMutators.Count);
             for (int i = 0; i < list.Count; i++) items.Add(list.Row(i).GetComponent<KitListItem>());
             if (shownMutators.Count == 0)
                 KitControls.EmptyState(left, all.Count == 0 ? EmptyKind.Empty : EmptyKind.Filtered,
                     all.Count == 0 ? "No mutators installed" : "Nothing matches", all.Count == 0 ? "Mutators come with Workshop content." : "Clear the search or pick another filter.",
                     all.Count == 0 ? null : "Show all", () => { query = ""; listFilter = 0; Rebuild(); });
-            detail = KitControls.DetailPanel(body, "Configure", Kit.Style.Secondary, () => Toast.Show("GALLERY: NOTHING IS CHANGED"));
+            // The one action this gallery really supports: gallery-local on/off (nothing saved). No Configure here:
+            // mutator configuration is not part of this template.
+            detail = KitControls.DetailPanel(body, "ENABLE", Kit.Style.Secondary, () => ToggleShownMutator(), false, compact);
             var dle = detail.Root.gameObject.AddComponent<LayoutElement>();
-            if (compact) dle.preferredHeight = 520; else { dle.preferredWidth = 780; dle.preferredHeight = 660; }
+            if (compact) dle.preferredHeight = CompactDetail; else { dle.preferredWidth = 780; dle.preferredHeight = 660; }
             shownFocus = null;
             ShowMutator(items.Count > 0 ? items[0].gameObject : null);
         }
@@ -507,12 +513,23 @@ namespace RavenfieldController
             if (i < 0 || i >= shownMutators.Count) return;
             var m = shownMutators[i];
             bool on = localOn.Contains(m.name ?? "");
-            bool cfg = m.configuration != null && m.configuration.HasAnyFields();
+            shownMutator = i;
             detail.Set(m.name, m.IsOfficial() ? "Official" : (m.GetModTitle() ?? ""), string.IsNullOrEmpty(m.description) ? "No description." : m.description, null, false);
             Kit.Clear(detail.StatusRow);
             KitControls.Status(detail.StatusRow, on ? StatusKind.Confirmed : StatusKind.Info, on ? "Enabled" : "Disabled");
-            if (detail.Action != null) detail.Action.gameObject.SetActive(cfg);
+            detail.SetAction(on ? "DISABLE" : "ENABLE");
         }
+
+        int shownMutator = -1;
+        void ToggleShownMutator()
+        {
+            if (shownMutator < 0 || shownMutator >= items.Count) return;
+            items[shownMutator].Button.onClick.Invoke();   // same path as A on the row
+        }
+
+        // Compact layouts (View): the list or grid is bounded and the detail is a band under it, all inside one
+        // screen at 1080 logical height (1280x800 included), so details and the action never need a scroll.
+        const float CompactBody = 700f, CompactDetail = 200f;
 
         // Lazy art (two pictures a frame) and the detail panel following focus (focus never changes selection).
         public override void Tick()
@@ -576,7 +593,13 @@ namespace RavenfieldController
                 var hl = Kit.Child("Prompt", cell.transform);
                 Kit.Fill(hl, Vector2.zero, Vector2.one, new Vector2(12, 0), new Vector2(-8, 0));
                 var h = hl.AddComponent<HorizontalLayoutGroup>(); h.childAlignment = TextAnchor.MiddleLeft; h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = h.childForceExpandHeight = false;
-                PromptView.Make((RectTransform)hl.transform, k, k + "  (" + PromptModel.ButtonName(k, Glyphs.Device == PromptDevice.Keyboard ? PromptDevice.Xbox : Glyphs.Device) + ")");
+                // Label = the name printed on the previewed device; the Reloaded button id follows when it differs.
+                var dev = Glyphs.Device;
+                string printed = PromptModel.ButtonName(k, dev == PromptDevice.Keyboard ? PromptDevice.Xbox : dev);
+                string label = dev == PromptDevice.Keyboard ? "for " + printed : printed == k ? printed : printed + "  (" + k + ")";
+                if (PromptModel.Parts(k, dev) == null)
+                    Kit.Txt(Kit.Child("Unmapped", hl.transform), printed + "  ·  not mapped on keyboard", TS.Secondary, FontStyle.Normal, Theme.TextDisabled, TextAnchor.MiddleLeft);
+                else PromptView.Make((RectTransform)hl.transform, k, label);
             }
             row = Section("PROMPT FORMS");
             foreach (var kv in new[] { new KeyValuePair<string, string>("A", "Select"), new KeyValuePair<string, string>("LB RB", "Tabs"), new KeyValuePair<string, string>("LT+RB", "Zoomed free-look"), new KeyValuePair<string, string>("hold:B", "Hold to end the map list"), new KeyValuePair<string, string>("LS", "Not on keyboard: left out") })

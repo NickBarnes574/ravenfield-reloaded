@@ -447,6 +447,10 @@ namespace RavenfieldController
 
         // A footer/action button. Returns the Button; its label is the child Text. Height: at least
         // minimumControlHeight (48, Kit 2.0); footer action rows stretch it to their own height. icon: an IconId.
+        // Widest a label can stretch a button (logical px): about 22 Body characters. A layout value, not a token,
+        // because it only bounds preferred width; the button still fills any width its row assigns.
+        public const float MaxButtonWidth = 420f;
+
         public static Button Button(Transform parent, string label, Style style, Action click, float minWidth = 220f, string icon = null)
         {
             var go = Child("RF " + label, parent);
@@ -463,7 +467,12 @@ namespace RavenfieldController
                 ((RectTransform)go.transform.Find("RF Icon " + icon)).pivot = new Vector2(0, 0.5f);
             }
             var t = Label(go.transform, label, Tokens.TypeScale.Body, FontStyle.Bold, LabelOf(style), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.XL + lead, 0), new Vector2(-Tokens.Space.XL, 0));
-            le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56 + lead);
+            // UX-03a: a label never leaves its button. Preferred width is capped (MaxButtonWidth) so one long label
+            // cannot crowd its row; inside the button the text wraps to two lines, then ends in an ellipsis
+            // (KitFitLabel). The full label stays on the object for focus details and the UI dump.
+            le.preferredWidth = Mathf.Clamp(t.preferredWidth + 56 + lead, minWidth, Mathf.Max(minWidth, MaxButtonWidth));
+            le.minWidth = Tokens.Metrics.MinimumControlHeight * 2;   // keeps a usable hit area when a row squeezes
+            KitFitLabel.Attach(t);
             return b;
         }
 
@@ -603,6 +612,7 @@ namespace RavenfieldController
             sr = panel.AddComponent<ScrollRect>();
             sr.viewport = (RectTransform)vp.transform; sr.content = rt; sr.horizontal = false;
             sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40f;
+            panel.AddComponent<KitScrollCue>().Scroll = sr;   // UX-03a: shows that a clipped list continues
             return rt;
         }
 
@@ -719,6 +729,99 @@ namespace RavenfieldController
             if (r == null) return;
             MenuNav.RequestFocus(r);
             Kit.ScrollTo(Scroll, (RectTransform)r.transform);
+        }
+    }
+
+    // Scroll affordance for every Kit scroll area: a slim Track-colored indicator at the right edge, only while
+    // the content is taller than the viewport, sized and placed by the scroll position. Display only (no
+    // raycast), so input and focus are unchanged.
+    internal class KitScrollCue : MonoBehaviour
+    {
+        public ScrollRect Scroll;
+        RectTransform bar;
+        Image img;
+        float lastPos = -1f, lastRatio = -1f;
+
+        void LateUpdate()
+        {
+            if (Scroll == null || Scroll.content == null || Scroll.viewport == null) return;
+            float ch = Scroll.content.rect.height, vh = Scroll.viewport.rect.height;
+            bool show = ch > vh + 1f && vh > 1f;
+            if (bar == null)
+            {
+                if (!show) return;
+                var go = Kit.Child("RF Scroll cue", transform);
+                go.AddComponent<LayoutElement>().ignoreLayout = true;
+                bar = (RectTransform)go.transform;
+                bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(1, 1);
+                img = go.AddComponent<Image>(); img.sprite = Skin.Pill(); img.type = Image.Type.Sliced; img.raycastTarget = false;
+                img.pixelsPerUnitMultiplier = KitModel.PillMultiplier(Width);
+                img.color = Theme.Track;
+            }
+            if (bar.gameObject.activeSelf != show) bar.gameObject.SetActive(show);
+            if (!show) return;
+            float ratio = Mathf.Clamp(vh / ch, 0.08f, 1f);
+            float pos = Mathf.Clamp01(1f - Scroll.verticalNormalizedPosition);
+            if (Mathf.Approximately(ratio, lastRatio) && Mathf.Approximately(pos, lastPos)) return;
+            lastRatio = ratio; lastPos = pos;
+            float h = vh * ratio;
+            bar.sizeDelta = new Vector2(Width, h);
+            bar.anchoredPosition = new Vector2(-1f, -(vh - h) * pos);
+        }
+        // Thin enough to sit in the row's own corner rounding; a layout value of this cue only.
+        const float Width = 4f;
+    }
+
+    // Keeps a Text inside its rect: wraps to as many lines as fit, then shortens the last with "…".
+    // Re-fits when the rect or the text changes (cheap: compares width and text first). Full holds the
+    // untruncated label; set it through SetText so a later change is fitted too.
+    internal class KitFitLabel : MonoBehaviour
+    {
+        public string Full;
+        Text t;
+        float fittedW = -1f, fittedH = -1f;
+        string fittedFor;
+
+        public static KitFitLabel Attach(Text t)
+        {
+            var f = t.GetComponent<KitFitLabel>() ?? t.gameObject.AddComponent<KitFitLabel>();
+            f.t = t; f.Full = t.text;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = false;
+            return f;
+        }
+
+        public static void SetText(Text t, string s)
+        {
+            var f = t != null ? t.GetComponent<KitFitLabel>() : null;
+            if (f != null) { f.Full = s; f.fittedFor = null; }
+            if (t != null) t.text = s;
+        }
+
+        void LateUpdate()
+        {
+            if (t == null) t = GetComponent<Text>();
+            if (t == null) return;
+            if (t.text != Full && t.text != fittedText) { Full = t.text; fittedFor = null; }   // someone set .text directly
+            var r = t.rectTransform.rect;
+            if (fittedFor == Full && Mathf.Approximately(r.width, fittedW) && Mathf.Approximately(r.height, fittedH)) return;
+            fittedFor = Full; fittedW = r.width; fittedH = r.height;
+            if (r.width <= 1f || r.height <= 1f) return;
+            t.text = Full;
+            if (Fits(Full)) { fittedText = Full; return; }
+            int lo = 0, hi = Full.Length;   // longest prefix that fits with the ellipsis
+            while (lo < hi) { int mid = (lo + hi + 1) / 2; if (Fits(Full.Substring(0, mid).TrimEnd() + "…")) lo = mid; else hi = mid - 1; }
+            fittedText = Full.Substring(0, Mathf.Max(1, lo)).TrimEnd() + "…";
+            t.text = fittedText;
+        }
+        string fittedText;
+
+        bool Fits(string s)
+        {
+            var settings = t.GetGenerationSettings(t.rectTransform.rect.size);
+            var gen = t.cachedTextGeneratorForLayout;
+            gen.Populate(s, settings);
+            return gen.characterCountVisible >= s.Length;
         }
     }
 

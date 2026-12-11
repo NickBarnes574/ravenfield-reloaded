@@ -3,6 +3,7 @@
 // so before/after sets and resolutions never overwrite each other, and Claude reads them straight from the laptop.
 // Read-only: it never changes settings or game state. Debug.ReviewShots turns it off.
 using System;
+using System.Reflection;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
@@ -18,6 +19,7 @@ namespace RavenfieldController
         static ConfigEntry<KeyCode> key;
         static int seq;
         static string toastNext;
+        static FieldInfo orderDebug;
 
         public static bool On => on != null && on.Value;
 
@@ -44,6 +46,16 @@ namespace RavenfieldController
         {
             try
             {
+                // Ravenfield's own in-match debug views (F9 orders, F10 actors) draw over everything; name such shots
+                // so they are never mistaken for clean evidence.
+                bool dbg = false;
+                try
+                {
+                    if (orderDebug == null) orderDebug = typeof(OrderManager).GetField("debug", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);   // private in EA41
+                    dbg = (OrderManager.instance != null && orderDebug != null && (bool)orderDebug.GetValue(OrderManager.instance)) || (ActorManager.instance != null && ActorManager.instance.debug);
+                }
+                catch { }
+                if (dbg) { name += "-GAME-DEBUG-OVERLAY"; Plugin.Log.LogWarning("[ReviewShots] the game's debug overlay is on (press F9 / F10 in the match to hide it)"); }
                 string n = DateTime.Now.ToString("HHmmss") + "-" + (++seq).ToString("000") + "-" + Safe(name);
                 if (n.Length > 120) n = n.Substring(0, 120);
                 string path = Path.Combine(Dir(), n + ".png");
