@@ -1,0 +1,28 @@
+{
+  "published": "2026-12-11 00:12 UTC",
+  "reloaded": {
+    "version": "0.68.10",
+    "commit": "dc7a588"
+  },
+  "coop": {
+    "commit": "041d2b4"
+  },
+  "notes": "COOP-00 test build: renamed to Ravenfield: Reloaded, default artwork, co-op diagnostics (real account ids, link stats, lag/loss sim).",
+  "files": [
+    {
+      "name": "RavenM-LICENSE.txt",
+      "size": 1067,
+      "sha256": "1039ba759976d06e50396d143150a7d37e9182ab28497789391db08c5dc17813"
+    },
+    {
+      "name": "RavenM.dll",
+      "size": 1866240,
+      "sha256": "1b1c857dcccde0fef0279876502d6a5a474a261a6208ffe0ff32de0edf64e06b"
+    },
+    {
+      "name": "RavenfieldReloaded-linux.zip",
+      "size": 2654980,
+      "sha256": "0b0c91d9e4859a74bf577d0b31275e759ee882ff718dab7ac5fc51ec09802dfa"
+    }
+  ]
+}
