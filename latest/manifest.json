@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 15:57 UTC",
+  "published": "2026-12-11 15:59 UTC",
   "reloaded": {
-    "version": "0.71.4",
-    "commit": "6f64d7a"
+    "version": "0.73.6",
+    "commit": "47ebd90"
   },
   "coop": {
     "commit": "512aff3"
   },
-  "notes": "Co-op squad radioman relays between the two players' squads (includes cams 0.74.6)",
+  "notes": "PERF: deploy input watch (dev profiler) + in-match menu search skip; includes co-op 0.71.4",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2715524,
-      "sha256": "151745d8a6d3f1533fe649968b49db3bbd95315194ba9b218e7f7aa378163d75"
+      "size": 2716383,
+      "sha256": "30eb150f9177e006e90e6c4d015dea518a550ab400801cfec05df8e6faaac8c9"
     }
   ]
 }
