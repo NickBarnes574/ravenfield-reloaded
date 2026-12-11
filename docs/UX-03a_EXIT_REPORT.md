@@ -1,6 +1,6 @@
 # UX-03a Reloaded UI Kit 2.0: exit report
 
-Status: **READY FOR VISUAL ACCEPTANCE (after review changes).** Nick's gallery review (11 Dec 23:32 UTC) approved the visual direction and asked for P1/P2 corrections. Section 11 maps each one to its fix and evidence. Every item is Built and Automated-test verified. The final same-build captures (0.77.4.4, both resolutions) are in section 8. 0.77.4.5 adds two small fixes found in those captures, and they are not yet seen in game. Interaction behavior, Settings transactions, sliders and saved data are unchanged from UX-02. Stop at the visual acceptance gate: no merge into main, no UX-03b and no further frontend redesign until Nick accepts.
+Status: **READY FOR VISUAL ACCEPTANCE (after review changes).** Nick's gallery review (11 Dec 23:32 UTC) approved the visual direction and asked for P1/P2 corrections. Section 11 maps each one to its fix and evidence. Every item is Built and Automated-test verified. The final same-build captures (0.77.4.4, both resolutions) are in section 8. 0.77.4.5 fixes two small defects found in those captures; Nick's 0.77.4.5 run (run 5) confirms both. Interaction behavior, Settings transactions, sliders and saved data are unchanged from UX-02. Stop at the visual acceptance gate: no merge into main, no UX-03b and no further frontend redesign until Nick accepts.
 
 ## 1. Build
 
@@ -26,7 +26,7 @@ Releases on the branch:
 | 0.77.4.2 | `d37ff20` | Fix from the first capture: slider tracks and switches had pointed ends (rf_pill borders squeezed into 8 px). They are now true capsules (`KitModel.PillMultiplier`). F10 also captures the ends of the long gallery pages. |
 | 0.77.4.3 | `6444627` | The review key moves to **F6**: Ravenfield's own F10 toggles its AI debug overlay in a match, and a stored F10 migrates. The F9 gallery opens only outside a match, because the game's F9 toggles its orders debug. Long rail names shrink to fit. |
 | 0.77.4.4 | `08a1aa3` | Review fixes (section 11): button labels wrap then ellipsize inside the button, PlayStation preview art, compact detail band, scroll cue, unmapped keyboard glyphs labeled, SelectedSurface marked legacy, review shots flag the game's debug overlay. |
-| 0.77.4.5 | `f249a18` | From the 0.77.4.4 captures: a button's minimum width fits its longest word ("START" wrapped as "STAR/T"), and the scroll cue sits 4 px outside the panel edge (it touched the last button of a full row). Untested in game. |
+| 0.77.4.5 | `f249a18` | From the 0.77.4.4 captures: a button's minimum width fits its longest word ("START" wrapped as "STAR/T"), and the scroll cue sits 4 px outside the panel edge (it touched the last button of a full row). Verified in game (run 5). |
 
 ## 2. Decisions applied (Nick, 11 Dec 22:32 UTC)
 
@@ -148,6 +148,8 @@ Releases on the branch:
 - Compact browser and list (1280×800): two tile rows with a detail band that keeps the picture, title, meta, status and the SELECT MAP / ENABLE action visible. The list is bounded with the scroll cue showing.
 - Settings at 1280×800 and 1080p: rail icons, switches, sliders, "● Unsaved" row line, dirty footer and the unsaved dialog (Apply & exit / Discard & exit / Keep editing focused, popup prompts own the footer). No clipping.
 
+**Run 5 (~23:48 UTC, 0.77.4.5, both sizes):** 21 + 17 PNG (full gallery, Settings Gameplay/Audio/Graphics, Audio dirty + dialog). START is on one line at 1280×800, and the scroll cue clears the button rows at 1080p (CONTROLS-long). The other pages match 0.77.4.4. Sets: `shots/0.77.4.5-*`, `gallery/F9-gallery-0.77.4.5-*.zip`.
+
 ## 9. Screenshots
 
 1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`. Clean in-match captures (deploy, pause, weapon picker) at 0.77.4.3 1280×800: `shots/0.77.4.3-1280x800/`. **Current clean F9 gallery, 0.77.4.3 1920×1080 (16 pages and variants, including the page ends):** `shots/0.77.4.3-1920x1080/` and `gallery/F9-gallery-0.77.4.3-1920x1080.zip`. **Final same-build set, 0.77.4.4:** `shots/0.77.4.4-1920x1080/` (24) and `shots/0.77.4.4-1280x800/` (21).
@@ -162,7 +164,6 @@ Releases on the branch:
 - Deploy at 1280×800 (pre-existing, confirmed): the score pill overlaps BATTLE PLAN, point names run under chips, and the presets card covers the extra-slot row. These are UX-03b candidates.
 - The Settings Resolution row opens Ravenfield's own video screen. This is a UX-02 design decision, raised by Nick, and a UX-03b candidate.
 - No real PlayStation pad was tested. The PS preview is the forced-device art path. The fix makes the art follow the device the prompts are for, which is also the real-pad path.
-- 0.77.4.5 (longest-word button minimum, scroll cue outside the edge) is Built and Automated-test verified, not seen in game. Both are global Kit changes, and both are small.
 - Co-op lobby, 21:9 and 115% menu scale are not captured this round.
 
 ## 11. Review changes (Nick, 11 Dec 23:32 UTC)
