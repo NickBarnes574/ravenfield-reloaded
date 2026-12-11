@@ -58,6 +58,14 @@ static class RadioScriptTests
         Eq("You are Talon-1", BriefingModel.CallsignLine("TALON", 0), "callsign alone");
         Eq("3 squad members  ·  Ready", BriefingModel.SquadSummary(3, 0), "squad summary");
         Eq("You insert alone", BriefingModel.SquadSummary(0, 0), "squad alone");
+        // COOP-04c co-op callsigns: each player's squad under their own callsign, never a duplicate name.
+        Eq("BLUE-2", RadioScript.GuestAiName("RED", "BLUE", 3, 0), "guest AI 1 = BLUE-2");
+        Eq("BLUE-3", RadioScript.GuestAiName("RED", "BLUE", 3, 1), "guest AI 2 = BLUE-3");
+        Eq("BLUE-1", RadioScript.GuestSelfName("RED", "BLUE"), "guest self = BLUE-1");
+        Eq("RED-5", RadioScript.GuestAiName("RED", "", 3, 0), "guest without callsign: host numbering continues after guest (RED-4)");
+        Eq("RED-5", RadioScript.GuestAiName("RED", "RED", 3, 0), "same callsign: host numbering continues");
+        Eq(null, RadioScript.GuestSelfName("RED", "RED"), "same callsign: guest keeps its name");
+        Eq(null, RadioScript.GuestSelfName("RED", ""), "no callsign: guest keeps its name");
         Console.WriteLine("RadioScript: " + run + " checks, " + failed + " failed");
         return failed;
     }

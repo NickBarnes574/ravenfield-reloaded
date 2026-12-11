@@ -3,9 +3,9 @@
 // verified one run with them on (plan decision 2).
 //   PERF-1 LoadingPriority (Game / Normal / High): while mod content or a level loads, Unity may spend up to
 //          10 / 50 ms a frame finishing async loads instead of the 4 ms the game leaves it at (BelowNormal).
-//   PERF-1 UncapLoadingFrameRate: the game caps menus and the loading screen at the screen's refresh rate, and
-//          its content loader advances once per frame, so loads were frame-paced (baselines R1/C1). Uncapped
-//          while loading; the game's own cap comes back when the load ends.
+//   PERF-1 LoadingFrameCap: frame cap while loading (0 = the game's refresh-rate cap). R2/R3 showed uncapped
+//          (-1) made content load slower (24 s vs 20 s): more loading-screen frames compete with the loader
+//          threads. The game's own cap comes back when the load ends.
 //   PERF-2 LightMenuScans: cheaper per-frame work in Reloaded's own menu code (MenuNav, Skin, Screens).
 // Only Unity settings and Reloaded's own code change; no game method moves or runs on another thread.
 // Pure state: LoadBoostModel.cs (tests/PerfTests.cs).
@@ -20,12 +20,14 @@ namespace RavenfieldController
     internal static class PerfFixes
     {
         static ConfigEntry<string> priorityCfg;
-        static ConfigEntry<bool> uncapCfg, lightCfg;
+        static ConfigEntry<bool> lightCfg;
+        static ConfigEntry<int> capCfg;
         static readonly LoadBoostModel boost = new LoadBoostModel();
         static readonly List<string> expired = new List<string>();
         static ThreadPriority savedPriority;
         static int gameFps = int.MinValue;   // the cap the game wants (it sets it again on every scene)
-        static bool appliedPriority, appliedUncap;
+        static bool appliedPriority, appliedUncap;   // appliedUncap = our loading frame cap is in force
+        static int loadCap;
 
         public static bool LightMenus => lightCfg != null && lightCfg.Value;
         public static bool Boosting => boost.Active;
@@ -35,7 +37,10 @@ namespace RavenfieldController
             priorityCfg = c.Bind("Settings", "LoadingPriority", "Game", new ConfigDescription(
                 "Performance (PERF-1): how much of each frame Unity may spend finishing loads while mod content or a level loads. Game = unchanged (4 ms), Normal = 10 ms, High = 50 ms.",
                 new AcceptableValueList<string>("Game", "Normal", "High")));
-            uncapCfg = c.Bind("Settings", "UncapLoadingFrameRate", false, "Performance (PERF-1): no frame rate cap while mod content or a level loads, so the loader is not held to the screen's refresh rate.");
+            capCfg = c.Bind("Settings", "LoadingFrameCap", 0, new ConfigDescription(
+                "Performance (PERF-1): frame rate cap while mod content or a level loads. 0 = the game's (screen refresh rate), -1 = uncapped, 15-120 = that cap. Uncapped made loading slower on the laptop (R2/R3): the loading screen competes with the loader threads.",
+                new AcceptableValueRange<int>(-1, 240)));
+            c.Remove(new ConfigDefinition("Settings", "UncapLoadingFrameRate"));   // 0.73.2-0.73.3 experiment, replaced by LoadingFrameCap
             lightCfg = c.Bind("Settings", "LightMenuScans", false, "Performance (PERF-2): cheaper per-frame menu work in Reloaded (focus scope, main menu lookup, menu restyling, hidden pause and deploy screens).");
         }
 
@@ -61,7 +66,8 @@ namespace RavenfieldController
         {
             int p = LoadBoostModel.Priority(priorityCfg.Value);
             appliedPriority = p >= 0;
-            appliedUncap = uncapCfg.Value;
+            loadCap = capCfg.Value == 0 ? 0 : capCfg.Value < 0 ? -1 : Mathf.Clamp(capCfg.Value, 15, 240);
+            appliedUncap = loadCap != 0;
             if (!appliedPriority && !appliedUncap) return;
             if (appliedPriority)
             {
@@ -81,8 +87,8 @@ namespace RavenfieldController
                     Application.backgroundLoadingPriority = savedPriority;
                 }
             }
-            if (appliedUncap) { gameFps = Application.targetFrameRate; Application.targetFrameRate = -1; }
-            string what = "loading boost on (" + reason + "): priority " + Application.backgroundLoadingPriority + ", fps cap " + (appliedUncap ? "off (game " + gameFps + ")" : Application.targetFrameRate.ToString());
+            if (appliedUncap) { gameFps = Application.targetFrameRate; Application.targetFrameRate = loadCap; }
+            string what = "loading boost on (" + reason + "): priority " + Application.backgroundLoadingPriority + ", fps cap " + (appliedUncap ? loadCap + " (game " + gameFps + ")" : Application.targetFrameRate.ToString());
             Plugin.Log.LogInfo("[Perf] " + what);
             PerfTrace.Mark(what);
         }
@@ -91,7 +97,7 @@ namespace RavenfieldController
         {
             if (!appliedPriority && !appliedUncap) return;
             if (appliedPriority) Application.backgroundLoadingPriority = savedPriority;
-            if (appliedUncap && gameFps != int.MinValue && Application.targetFrameRate == -1) Application.targetFrameRate = gameFps;
+            if (appliedUncap && gameFps != int.MinValue && Application.targetFrameRate == loadCap) Application.targetFrameRate = gameFps;
             string what = "loading boost off (" + why + "): priority " + Application.backgroundLoadingPriority + ", fps cap " + Application.targetFrameRate;
             appliedPriority = appliedUncap = false;
             Plugin.Log.LogInfo("[Perf] " + what);
@@ -111,7 +117,7 @@ namespace RavenfieldController
         {
             if (!boost.Active || !appliedUncap) return;
             gameFps = Application.targetFrameRate;   // what the game just chose for this scene, -1 included (in game)
-            Application.targetFrameRate = -1;
+            Application.targetFrameRate = loadCap;
         }
     }
 
