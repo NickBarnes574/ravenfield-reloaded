@@ -56,6 +56,18 @@ namespace RavenfieldController
             else if (pad != null && !Kit.AnyOpen && Startup.Showing && Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
         }
 
+        // UX-01 region switching: LT / RT on the pad, Q / E on the keyboard (the keys spec section 1 gives LT/RT).
+        // -1, +1 or 0. Screens call this themselves (Q/E are not injected, so nothing acts twice).
+        public static int RegionStep(Gamepad pad)
+        {
+            if (pad != null && pad.LTPressed) return -1;
+            if (pad != null && pad.RTPressed) return 1;
+            if (Typing || RenameBox.IsTyping) return 0;
+            if (Input.GetKeyDown(KeyCode.Q)) return -1;
+            if (Input.GetKeyDown(KeyCode.E)) return 1;
+            return 0;
+        }
+
         static bool KeyboardUsed()
         {
             if (!Input.anyKeyDown) return false;

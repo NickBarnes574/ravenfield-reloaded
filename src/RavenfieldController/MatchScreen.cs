@@ -222,7 +222,7 @@ namespace RavenfieldController
             float g = Tokens.Metrics.ColumnGap / 2f;
             var leftCol = Kit.Child("Battlefield", Body);
             Kit.Fill(leftCol, new Vector2(0, 0), new Vector2(ColA, 1), Vector2.zero, new Vector2(-g, 0));
-            Kit.Label(leftCol.transform, "BATTLEFIELD", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            var leftCaption = Kit.Label(leftCol.transform, "BATTLEFIELD", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
             mapCard = Kit.Child("RF Map Card", leftCol.transform);
             Kit.Fill(mapCard, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(0, -40));
             var b = Kit.MakeCard(mapCard, Theme.Interactive);
@@ -264,6 +264,36 @@ namespace RavenfieldController
             saveBtn = Kit.Button(ActionRow, "SAVE CHANGES", Kit.Style.Primary, () => Finish(true), 280);
             // One START (Nick 9 Dec, v0.68.6): plays the queue when it has matches ("START (N)"), else the match set up here.
             startBtn = Kit.Button(ActionRow, "START", Kit.Style.Primary, () => Start(), 280);
+
+            // UX-01 Match pilot (Nick 11 Dec): three navigation regions, LT/RT (Q/E) cycle them. The footer's
+            // START / SAVE / CANCEL belong to the Queue region, so down from the queue still reaches them.
+            regions = new[] { Region(leftCol, "BATTLEFIELD", leftCaption), Region(midCol, "MATCH SETTINGS", midCaption), Region(rightCol, "QUEUE", queueCol.Caption) };
+            regions[2].Also.Add(ActionRow);
+            panel.Direct = true;   // UX-01: A toggles, left/right step (no edit mode)
+        }
+
+        NavRegion[] regions;
+        static NavRegion Region(GameObject col, string title, Text caption)
+        {
+            var r = col.AddComponent<NavRegion>();
+            r.Title = title; r.Caption = caption;
+            return r;
+        }
+
+        // LT/RT: the previous/next region, landing where its highlight was last.
+        void CycleRegion(int dir)
+        {
+            int cur = Array.IndexOf(regions, MenuNav.CurrentRegion);
+            int next = InteractionModel.CycleRegion(cur, regions.Length, dir);
+            if (next >= 0) MenuNav.FocusRegion(regions[next]);
+        }
+
+        // The active region's caption at full strength (the others stay secondary), so the shortcut has a visible target.
+        void PaintRegions()
+        {
+            if (regions == null) return;
+            var on = MenuNav.CurrentRegion;
+            foreach (var r in regions) if (r != null && r.Caption != null) r.Caption.color = r == on ? Theme.TextPrimary : Theme.TextSecondary;
         }
 
         // ---------- editing a queued match or the queue defaults in place (FE-05, v0.68.3, mock 04/05) ----------
@@ -437,7 +467,7 @@ namespace RavenfieldController
         }
 
         public override void OnHidden() { queueCol.ClearThumbs(); }
-        public override void Tick() { queueCol.Tick(); }
+        public override void Tick() { queueCol.Tick(); PaintRegions(); }
 
         void RefreshMap()
         {
@@ -448,7 +478,6 @@ namespace RavenfieldController
         }
 
         // ---------- rows ----------
-        int lastRow;
         SettingDef DefOf(GameObject go) => panel.DefOf(go);
 
         void Rebuild()
@@ -480,6 +509,7 @@ namespace RavenfieldController
             list.Add(new SettingDef
             {
                 Label = "Game mode",
+                RouteLabel = "Choose mode",
                 Value = () => scripted ? "Map's own mode" : mode.name,
                 IsOverridden = () => layered && s.Mode != null && !scripted,
                 Activate = scripted ? (Action)(() => Toast.Show("This map uses its own game mode")) : () => ModePicker.Show("For: " + context, mode.name, m =>
@@ -494,7 +524,7 @@ namespace RavenfieldController
             {
                 var labels = LengthLabels();
                 Func<int> cur = () => s.Length ?? bb.Length ?? 1;
-                list.Add(new SettingDef { Label = "Game length", Value = () => labels[Mathf.Clamp(cur(), 0, labels.Length - 1)], IsOverridden = () => layered && s.Length.HasValue, Change = d => s.Length = Wrap(cur() + d, labels.Length), Reset = () => s.Length = null });
+                list.Add(new SettingDef { Label = "Game length", Choices = () => labels, ChoiceIndex = cur, Value = () => labels[Mathf.Clamp(cur(), 0, labels.Length - 1)], IsOverridden = () => layered && s.Length.HasValue, Change = d => s.Length = Wrap(cur() + d, labels.Length), Reset = () => s.Length = null });
             }
             {
                 Func<int> cur = () => s.Team ?? bb.Team ?? 0;
@@ -518,6 +548,7 @@ namespace RavenfieldController
                     list.Add(new SettingDef
                     {
                         Label = "Bots: " + GameManager.instance.GetTeamName(tm),
+                    IsNumber = true,
                         Value = () => { int? v = eff(); return v.HasValue ? v.Value.ToString() : "Auto (" + suggested() + ")"; },
                         IsOverridden = () => layered && own().HasValue,
                         Change = d =>
@@ -533,7 +564,7 @@ namespace RavenfieldController
             if (cfg == null || cfg.showRespawnTimeConfig)
             {
                 Func<int> cur = () => Mathf.RoundToInt(s.Respawn ?? bb.Respawn ?? 5f);
-                list.Add(new SettingDef { Label = "Respawn time", Value = () => cur() + " s", IsOverridden = () => layered && s.Respawn.HasValue, Change = d => s.Respawn = Mathf.Clamp(cur() + d * Instance.Step(), 1, 120), Reset = () => s.Respawn = null });
+                list.Add(new SettingDef { Label = "Respawn time", IsNumber = true, Value = () => cur() + " s", IsOverridden = () => layered && s.Respawn.HasValue, Change = d => s.Respawn = Mathf.Clamp(cur() + d * Instance.Step(), 1, 120), Reset = () => s.Respawn = null });
             }
             bool haunted = mode.name.Equals("haunted", StringComparison.InvariantCultureIgnoreCase);
             {
@@ -543,7 +574,7 @@ namespace RavenfieldController
             if (mode.canConfigureFlags)
             {
                 Func<bool> cur = () => s.Flags ?? bb.Flags ?? false;
-                list.Add(new SettingDef { Label = "Configure flags", Value = () => cur() ? "On" : "Off", IsOverridden = () => layered && s.Flags.HasValue, Change = d => s.Flags = !cur(), Reset = () => s.Flags = null });
+                list.Add(new SettingDef { Label = "Configure flags", IsToggle = true, IsOn = cur, Value = () => cur() ? "On" : "Off", IsOverridden = () => layered && s.Flags.HasValue, Change = d => s.Flags = !cur(), Reset = () => s.Flags = null });
             }
             // Armies & mutators: its own tab (Nick 9 Dec, v0.68.6), not a row here.
 
@@ -576,14 +607,14 @@ namespace RavenfieldController
             {
                 string key = k = "i:" + f.id;
                 Func<int> cur = () => int.TryParse(get(key), NumberStyles.Integer, Inv, out int v) ? v : fi.value;
-                d = new SettingDef { Label = f.displayName, Value = () => cur().ToString(), Change = x => set(key, Mathf.Max(0, cur() + x * Instance.Step()).ToString(Inv)) };
+                d = new SettingDef { Label = f.displayName, IsNumber = true, Value = () => cur().ToString(), Change = x => set(key, Mathf.Max(0, cur() + x * Instance.Step()).ToString(Inv)) };
             }
             else if (f is FloatConfigurationField ff)
             {
                 string key = k = "f:" + f.id;
                 Func<float> cur = () => float.TryParse(get(key), NumberStyles.Float, Inv, out float v) ? v : ff.value;
                 float step = Mathf.Abs(ff.value) >= 10f ? 1f : 0.1f;
-                d = new SettingDef { Label = f.displayName, Value = () => cur().ToString("0.##", Inv), Change = x => set(key, Mathf.Max(0f, cur() + x * step * Instance.Step()).ToString(Inv)) };
+                d = new SettingDef { Label = f.displayName, IsNumber = true, Value = () => cur().ToString("0.##", Inv), Change = x => set(key, Mathf.Max(0f, cur() + x * step * Instance.Step()).ToString(Inv)) };
             }
             else if (f is RangeConfigurationField fr && fr.value != null)
             {
@@ -591,20 +622,20 @@ namespace RavenfieldController
                 var data = fr.value;
                 Func<float> cur = () => float.TryParse(get(key), NumberStyles.Float, Inv, out float v) ? v : data.value;
                 float step = data.wholeNumbers ? 1f : Mathf.Max(0.01f, (data.max - data.min) / 20f);
-                d = new SettingDef { Label = f.displayName, Value = () => data.wholeNumbers ? Mathf.RoundToInt(cur()).ToString() : cur().ToString("0.##", Inv), Change = x => set(key, Mathf.Clamp(cur() + x * step, data.min, data.max).ToString(Inv)) };
+                d = new SettingDef { Label = f.displayName, IsNumber = true, Value = () => data.wholeNumbers ? Mathf.RoundToInt(cur()).ToString() : cur().ToString("0.##", Inv), Change = x => set(key, Mathf.Clamp(cur() + x * step, data.min, data.max).ToString(Inv)) };
             }
             else if (f is BoolConfigurationField fb)
             {
                 string key = k = "b:" + f.id;
                 Func<bool> cur = () => { var v = get(key); return v != null ? v == "1" : fb.value; };
-                d = new SettingDef { Label = f.displayName, Value = () => cur() ? "On" : "Off", Change = x => set(key, cur() ? "0" : "1") };
+                d = new SettingDef { Label = f.displayName, IsToggle = true, IsOn = cur, Value = () => cur() ? "On" : "Off", Change = x => set(key, cur() ? "0" : "1") };
             }
             else if (f is DropdownConfigurationField fd && fd.value != null && fd.value.labels != null && fd.value.labels.Length > 0)
             {
                 string key = k = "d:" + f.id;
                 var labels = fd.value.labels;
                 Func<int> cur = () => int.TryParse(get(key), NumberStyles.Integer, Inv, out int v) ? v : fd.value.index;
-                d = new SettingDef { Label = f.displayName, Value = () => labels[Mathf.Clamp(cur(), 0, labels.Length - 1)], Change = x => set(key, Wrap(cur() + x, labels.Length).ToString(Inv)) };
+                d = new SettingDef { Label = f.displayName, Choices = () => labels, ChoiceIndex = cur, Value = () => labels[Mathf.Clamp(cur(), 0, labels.Length - 1)], Change = x => set(key, Wrap(cur() + x, labels.Length).ToString(Inv)) };
             }
             if (d == null) return null;
             string kk = k;
@@ -713,17 +744,12 @@ namespace RavenfieldController
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
+            int rs = UiInput.RegionStep(pad);
+            if (rs != 0 && !queueCol.Moving) { CycleRegion(rs); return true; }
             if (queueCol.OnInput(pad, focus)) return true;
             var def = DefOf(focus);
             if (def != null && pad.Pressed(Btn.X) && def.Reset != null) { def.Reset(); rows.Refresh(); Toast.Show(def.Label + " reset"); }
             if (focus == mapCard && pad.Pressed(Btn.RStick)) { ToggleFavorite(CurrentMap); RefreshMap(); }
-            // Y hops between the map side and the settings list, so left/right on a value row never
-            // has to double as "go to the map".
-            if (pad.Pressed(Btn.Y) && !queueCol.Owns(focus))
-            {
-                if (def != null) { lastRow = rows.IndexOf(focus); MenuNav.RequestFocus(mapCard); }
-                else rows.Focus(Mathf.Clamp(lastRow, 0, defs.Count - 1));
-            }
             if (pad.Pressed(Btn.Back))
             {
                 var items = new List<KeyValuePair<string, Action>>();
@@ -742,20 +768,19 @@ namespace RavenfieldController
         {
             if (queueCol.Prompts(p, focus))
             {
-                if (!queueCol.Moving) { p.Add(new KeyValuePair<string, string>("LB RB", "Tabs")); p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel edit" : "Back")); }
+                if (!queueCol.Moving) { p.Add(new KeyValuePair<string, string>("LT RT", "Region")); p.Add(new KeyValuePair<string, string>("LB RB", "Tabs")); p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel edit" : "Back")); }
                 return;
             }
             var def = DefOf(focus);
             if (focus == mapCard) { p.Add(new KeyValuePair<string, string>("A", "Change map")); p.Add(new KeyValuePair<string, string>("R3", "Favorite")); }
             else if (def != null)
             {
-                SettingsPanel.AddPrompt(p, def);
-                if (def.Activate != null) p.Add(new KeyValuePair<string, string>("A", "Choose"));
+                panel.AddPrompts(p, def);   // UX-01: only the actions this row has
                 if (def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset"));
             }
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
-            p.Add(new KeyValuePair<string, string>("Y", def != null ? "Map" : "Settings"));
             p.Add(new KeyValuePair<string, string>("View", "More"));
+            p.Add(new KeyValuePair<string, string>("LT RT", "Region"));   // UX-01 pilot (replaces the old Y map/settings hop)
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel" : "Back"));
         }

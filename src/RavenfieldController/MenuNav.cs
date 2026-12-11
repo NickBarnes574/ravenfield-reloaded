@@ -23,13 +23,13 @@ namespace RavenfieldController
         // that lands on its remembered item, else its top-left usable one.
         static readonly Dictionary<NavRegion, GameObject> regionFocus = new Dictionary<NavRegion, GameObject>();
         static NavRegion pendingRegion;
-        public static NavRegion RegionOf(GameObject go) => go != null ? go.GetComponentInParent<NavRegion>() : null;
+        public static NavRegion RegionOf(GameObject go) => NavRegion.Of(go);
         public static NavRegion CurrentRegion => RegionOf(CurrentFocus);
         public static void FocusRegion(NavRegion r)
         {
             if (r == null) return;
             GameObject last;
-            if (regionFocus.TryGetValue(r, out last) && last != null && last.activeInHierarchy && last.transform.IsChildOf(r.transform)
+            if (regionFocus.TryGetValue(r, out last) && last != null && last.activeInHierarchy && r.Holds(last)
                 && (last.GetComponent<Selectable>() == null || last.GetComponent<Selectable>().IsInteractable())) { RequestFocus(last); return; }
             pendingRegion = r;
         }
@@ -273,7 +273,7 @@ namespace RavenfieldController
             float bestScore = float.MaxValue;
             foreach (var go in Candidates())
             {
-                if (!go.transform.IsChildOf(r.transform)) continue;
+                if (!r.Holds(go)) continue;
                 Rect rr = ScreenRect(go);
                 float score = (Screen.height - rr.yMax) * 4f + rr.xMin;
                 if (score < bestScore) { bestScore = score; best = go; }
