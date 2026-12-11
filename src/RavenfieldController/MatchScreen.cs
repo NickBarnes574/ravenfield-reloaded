@@ -441,7 +441,7 @@ namespace RavenfieldController
             panel.Set(MakeDefs(Current, () => Lookup.Map(CurrentMap), () => { rows.Refresh(); }, () => Rebuild(), "Match"));
         }
 
-        static string[] LengthLabels()
+        internal static string[] LengthLabels()
         {
             var ia = InstantActionConfigMenu.instance;
             var dd = ia != null ? fLength?.GetValue(ia) as TMP_Dropdown : null;

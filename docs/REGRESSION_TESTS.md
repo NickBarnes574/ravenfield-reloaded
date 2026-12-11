@@ -902,3 +902,11 @@ Death (Hud > DeathCard on):
 - [ ] DOWNLOAD N MODS subscribes + downloads with progress; afterwards "Mods downloaded" + JOIN AGAIN joins the same host (or "restart the game" when a mod was updated).
 - [ ] A mod newer on the guest: listed as "the host must update", no download button. TRY AGAIN returns to the join form.
 - [ ] Refused after reaching the CO-OP tab: PLAY reopens the mod list (no plain error message instead).
+
+### v0.69.10 Host's match on the guest's lobby (COOP-03)
+- [ ] Guest NEXT MATCH card shows the host's map (picture when the guest has it), mode, day/night, bots, length, respawn, team; with a queue: "HOST'S QUEUE · FIRST MATCH" + "N queued matches".
+- [ ] Host on MATCH SETTINGS or ARMIES & MUTATORS: guest card says "The host is changing the match." READY still works.
+- [ ] Ready guest, host changes only bots/length/respawn/night and returns to LOBBY: guest stays READY.
+- [ ] Ready guest, host changes map, mode or team and returns to LOBBY: guest READY clears once, note "The host changed the match...". Readying again clears the note.
+- [ ] Host changes map and changes it back before returning: guest stays READY.
+- [ ] Focus ring: none over the content-loading screen; it disappears with a closing screen. Lobby player rows are not focusable.

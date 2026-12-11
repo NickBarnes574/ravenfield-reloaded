@@ -28,6 +28,7 @@ namespace RavenfieldController
         Button primary, leave;
         string sig = "", nextSig = "";
         bool seenSession; float shownAt;
+        readonly CoopReadyGuard guard = new CoopReadyGuard();
 
         protected override void Build()
         {
@@ -122,7 +123,7 @@ namespace RavenfieldController
             MatchScreen.EnsureLoaded();   // the host's draft (NEXT MATCH) when CO-OP is the first tab shown
             MatchScreen.BuildHubTabs(TabRow, this);
             sig = ""; nextSig = ""; nextAvatarTry = 0f;
-            seenSession = false; shownAt = Time.unscaledTime;
+            seenSession = false; shownAt = Time.unscaledTime; guard.Reset();
             Tick();
             MenuNav.RequestFocus(primary.gameObject.activeSelf ? primary.gameObject : leave.gameObject);
         }
@@ -153,6 +154,16 @@ namespace RavenfieldController
             string me = CoopBridge.LocalName, other = CoopBridge.PeerName;
             int rtt = CoopBridge.RoundTripMs;
             bool peerReady = CoopBridge.PeerReady, myReady = CoopBridge.LocalReady;
+            // COOP-03 (Nick 11 Dec): the guest's READY resets once when the host comes back with another map, mode or team.
+            if (!host)
+            {
+                var hi = CoopMatchInfo.Decode(CoopBridge.MatchInfo);
+                if (guard.Step(myReady, hi != null ? hi.ReadyKey : "", CoopBridge.HostEditing))
+                {
+                    CoopBridge.SetReady(false); myReady = false;
+                    Plugin.Log.LogInfo("[Coop] host changed the match: ready cleared");
+                }
+            }
             string lan = CoopEntryModel.FirstLan(CoopBridge.LanAddresses);
 
             SubText.text = CoopEntryModel.LobbySubtitle(CoopBridge.Role, peers, other);
@@ -213,37 +224,90 @@ namespace RavenfieldController
 
         void RefreshNext(bool host)
         {
-            string map = null; string line;
-            if (!host)
-            {
-                // The host's match settings reach the guest with COOP-03 (shared builder); until then say who decides.
-                line = "The host chooses the match. You join it when it starts.";
-            }
-            else if (!MatchScreen.Queue.Empty)
-            {
-                int id = MatchScreen.Queue.IdAt(0);
-                var e = MatchScreen.Queue.Entry(id); var m = MatchScreen.Queue.Effective(id);
-                map = e != null ? e.Map : null;
-                line = Describe(m) + " · " + MatchScreen.Queue.Count + (MatchScreen.Queue.Count == 1 ? " queued match" : " queued matches");
-            }
-            else { map = MatchScreen.CurrentMap; line = Describe(MatchScreen.Current); }
-            var s = host + "|" + map + "|" + line;
+            // COOP-03: both sides draw the card from the same CoopMatchInfo; the guest's comes from the host's lobby data.
+            var info = host ? HostMatchCached() : CoopMatchInfo.Decode(CoopBridge.MatchInfo);
+            string map = info != null && info.Map.Length > 0 ? info.Map : null;
+            string line = info == null ? (host ? "" : "Waiting for the host's match...") : info.Line();
+            if (info != null && info.Queued > 0) line += " · " + info.QueueLine();
+            string note = host ? "Edit in Match settings  ›" : guard.Note;
+            var s = host + "|" + (info != null ? info.Encode() : "") + "|" + note;
             if (s == nextSig) return;
             nextSig = s;
-            nextCard.transform.Find("Kicker").GetComponent<Text>().text = host ? (MatchScreen.Queue.Empty ? "MATCH SET UP" : "QUEUE · FIRST MATCH") : "HOST'S CHOICE";
-            nextTitle.text = map != null ? Lookup.MapName(map).ToUpperInvariant() : host ? "NO MAP PICKED" : "";
+            nextCard.transform.Find("Kicker").GetComponent<Text>().text = info != null ? info.Kicker(host) : host ? "MATCH SET UP" : "HOST'S CHOICE";
+            string title = info != null && info.MapName.Length > 0 ? info.MapName : map != null ? Lookup.MapName(map) : host ? "NO MAP PICKED" : "";
+            nextTitle.text = title.ToUpperInvariant();
             nextLine.text = line;
-            nextHint.text = host ? "Edit in Match tab  ›" : "";
-            var md = map != null ? Lookup.Map(map) : null;
+            nextHint.text = note;
+            // A guest note is news (the host is editing / changed the match): Warning, like other attention text.
+            nextHint.color = host ? Theme.TextPrimary : Theme.Warning;
+            MapEntryData md = null;
+            try { md = map != null ? Lookup.Map(map) : null; } catch { }
             try { Kit.SetPicture(nextPic, md != null ? md.GetOrLoadImage() : null); } catch { Kit.SetPicture(nextPic, null); }
-            nextPic.transform.parent.gameObject.SetActive(host);
+            // The guest has the same content (COOP-02b), so the picture is usually there; hide the frame when it isn't.
+            nextPic.transform.parent.gameObject.SetActive(host || md != null);
             var nb = nextCard.GetComponent<Button>(); if (nb != null) nb.interactable = host;
         }
 
-        static string Describe(MatchSettings m)
+        // Map lookups aren't free: the lobby redraws every frame, the match is rebuilt 4 times a second.
+        static CoopMatchInfo cachedMatch; static float cachedAt = -1f;
+        static CoopMatchInfo HostMatchCached()
         {
-            if (m == null) return "";
-            return (string.IsNullOrEmpty(m.Mode) ? "Battle" : m.Mode) + " · " + (m.Night == true ? "Night" : "Day");
+            if (cachedMatch == null || Time.unscaledTime - cachedAt > 0.25f) { cachedMatch = HostMatch(); cachedAt = Time.unscaledTime; }
+            return cachedMatch;
+        }
+
+        // The host's next match: the first queued match, else the draft on the Match settings tab.
+        internal static CoopMatchInfo HostMatch()
+        {
+            MatchScreen.EnsureLoaded();
+            string map; MatchSettings m; int queued = 0;
+            if (!MatchScreen.Queue.Empty)
+            {
+                int id = MatchScreen.Queue.IdAt(0);
+                var e = MatchScreen.Queue.Entry(id);
+                map = e != null ? e.Map : null; m = MatchScreen.Queue.Effective(id); queued = MatchScreen.Queue.Count;
+            }
+            else { map = MatchScreen.CurrentMap; m = MatchScreen.Current; }
+            m = m ?? new MatchSettings();
+            var info = new CoopMatchInfo { Map = map ?? "", Queued = queued };
+            try { info.MapName = map != null ? Lookup.MapName(map) : ""; } catch { }
+            MapEntryData md = null;
+            try { md = map != null ? Lookup.Map(map) : null; } catch { }
+            var mode = Lookup.Mode(m.Mode) ?? GameManager.GetDefaultGameMode();
+            var cfg = mode != null ? mode.configuration : null;
+            bool scripted = md != null && md.metaData.hasBuiltInGameMode;
+            info.Mode = scripted ? "Map's own mode" : mode != null ? mode.name : (m.Mode ?? "");
+            if (cfg == null || cfg.showBotCountConfig)
+            {
+                int auto = md != null ? md.metaData.suggestedBots / 2 : 15;
+                int b0 = m.Bots0 ?? auto, b1 = m.Bots1 ?? auto;
+                info.Bots = (m.Bots0.HasValue || m.Bots1.HasValue) ? b0 + " / " + b1 : "Auto (" + auto + ")";
+            }
+            if (cfg == null || cfg.showGameLengthConfig)
+            {
+                var labels = MatchScreen.LengthLabels();
+                info.Length = labels[Mathf.Clamp(m.Length ?? 1, 0, labels.Length - 1)];
+            }
+            if (cfg == null || cfg.showRespawnTimeConfig) info.Respawn = Mathf.RoundToInt(m.Respawn ?? 5f);
+            info.Night = (m.Night ?? false) || (mode != null && mode.name.Equals("haunted", StringComparison.InvariantCultureIgnoreCase));
+            int team = m.Team ?? 0;
+            try { info.Team = team < 0 ? "Spectate" : GameManager.instance.GetTeamName(team); } catch { }
+            return info;
+        }
+
+        // COOP-03: the host publishes its next match twice a second while the lobby is up, from any hub tab, and says
+        // whether it is editing (any Reloaded screen open other than the lobby).
+        static float publishAt;
+        internal static void HostPublish()
+        {
+            if (Time.unscaledTime < publishAt || !CoopBridge.IsHost || CoopBridge.Phase != "Lobby") return;
+            publishAt = Time.unscaledTime + 0.5f;
+            try
+            {
+                bool editing = Kit.AnyOpen && !Instance.IsOpen;
+                CoopBridge.SetMatchInfo(HostMatchCached().Encode(), editing);
+            }
+            catch (Exception e) { publishAt = Time.unscaledTime + 5f; Plugin.Log.LogWarning("[Coop] match info not sent: " + e.Message); }
         }
 
         static string Or(string a, string b) { return string.IsNullOrEmpty(a) ? b : a; }
