@@ -981,3 +981,15 @@ Death (Hud > DeathCard on):
 - [ ] Gun sights / TOW / optic views still cut in and out (exact view).
 - [ ] Aiming and firing right after a switch hit where the reticle points (blend is render-only).
 - [ ] Settings > VEHICLES > Camera: Smooth camera switches Off restores cuts. F8 camera page shows "Transitions: N (last a -> b)".
+
+### v0.74.6 Per-vehicle camera tuning (CAM-5, wireframes boards 4-6)
+- [ ] Pause menu shows CAMERA (after CONTROLS) only while in a vehicle; on foot it's hidden.
+- [ ] CAMERA opens a panel on the right; the game view stays visible beside it and changes show live (Standard, War Thunder ground, War Thunder flight, Legacy).
+- [ ] Applies to: This vehicle (default) / All <type>s. This vehicle rows read "Type (...)" until changed, then show ● and the vehicle's value; Side offset only for This vehicle.
+- [ ] Hold LT (or right mouse): the view switches to the aim view and Aim distance / Aim height rows appear; release hides them.
+- [ ] Y (or V) toggles first / third person; first-person FOV changes are visible in first person; sights keep their zoom.
+- [ ] X (or R) resets the focused row (vehicle: back to Type; type: back to default).
+- [ ] B closes; BepInEx/config/RavenfieldReloaded.vehicle-cameras.json holds the override (key vanilla/<prefab> or <workshop id>/<prefab>); log "[Camera] saved N vehicle camera override(s)".
+- [ ] Getting in the same vehicle type elsewhere / next match keeps the override; other vehicles of the type unaffected.
+- [ ] Settings > VEHICLES lists VEHICLE CAMERA OVERRIDES (n) with A = clear, plus Clear all overrides; the description says what each sets.
+- [ ] Co-op: the guest's overrides don't change the host's view.

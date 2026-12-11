@@ -15,7 +15,7 @@ namespace RavenfieldController
         // One SETTINGS entry in the pause menu: the game's OPTIONS button is hidden (its screen stays
         // reachable from Settings for key bindings and resolution) and a copy opens the Settings screen.
         static Button vanillaOptions;
-        static GameObject objectivesButton;
+        static GameObject objectivesButton, cameraButton;
         public static void EnsurePauseButton(System.Action open)
         {
             if (IngameMenuUi.instance == null || IngameMenuUi.instance.pauseMenuContainer == null) return;
@@ -48,6 +48,16 @@ namespace RavenfieldController
                 cbtn.onClick = new Button.ButtonClickedEvent();
                 cbtn.onClick.AddListener(() => ControlsScreen.Show());
 
+                // CAMERA (CAM-5): per-vehicle camera tuning, straight after CONTROLS; only shown while in a vehicle.
+                var cam = Object.Instantiate(options.gameObject, options.transform.parent);
+                cam.name = "Camera Button";
+                cam.transform.SetSiblingIndex(ctl.transform.GetSiblingIndex() + 1);
+                SetLabel(cam, "CAMERA");
+                var camb = cam.GetComponent<Button>();
+                camb.onClick = new Button.ButtonClickedEvent();
+                camb.onClick.AddListener(() => CameraTuneScreen.Show());
+                cameraButton = cam;
+
                 // OBJECTIVES (v0.55.6), straight after Settings; only shown in a Spec Ops mission.
                 var obj = Object.Instantiate(options.gameObject, options.transform.parent);
                 obj.name = "Objectives Button";
@@ -61,6 +71,9 @@ namespace RavenfieldController
             if (vanillaOptions != null && vanillaOptions.gameObject.activeSelf) vanillaOptions.gameObject.SetActive(false);
             bool spec = Objectives.Active;
             if (objectivesButton != null && objectivesButton.activeSelf != spec) objectivesButton.SetActive(spec);
+            var me = LocalPlayer.actor;
+            bool inVeh = me != null && !me.dead && me.IsSeated() && me.seat != null && me.seat.vehicle != null;
+            if (cameraButton != null && cameraButton.activeSelf != inVeh) cameraButton.SetActive(inVeh);
         }
 
         static string Label(GameObject go)
@@ -201,7 +214,7 @@ namespace RavenfieldController
                 else
                 {
                     // Legacy: the game's camera, moved by the class distance / height, with its third-person FOV.
-                    smCam = null; cam.transform.position = pos + Vector3.up * cp.ThirdHeight;
+                    smCam = null; cam.transform.position = pos + Vector3.up * cp.ThirdHeight + cam.transform.right * cp.Side;
                     if (!tpFovOrigins.ContainsKey(cam)) tpFovOrigins[cam] = cam.fieldOfView;
                     cam.fieldOfView = CameraModel.ThirdFov(cp, tpFovOrigins[cam], cam.aspect);
                 }
@@ -326,7 +339,7 @@ namespace RavenfieldController
                 float dist = offset.magnitude * Mathf.Lerp(1f, cp.AimDistance, e);
                 Vector3 back = (pos - parPos).sqrMagnitude > 1e-4f ? (pos - parPos).normalized : -(frame * Vector3.forward);
                 Vector3 camUp = frame * relRot * Vector3.up;
-                pos = parPos + back * dist + Vector3.up * cp.ThirdHeight + camUp * (cp.AimHeight * e);
+                pos = parPos + back * dist + Vector3.up * cp.ThirdHeight + camUp * (cp.AimHeight * e) + frame * relRot * Vector3.right * cp.Side;
             }
 
             // Keep the camera out of the vehicle's own body, terrain and buildings (CAM-1: sphere cast from the body

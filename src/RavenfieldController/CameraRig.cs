@@ -82,12 +82,13 @@ namespace RavenfieldController
     internal static class CamAim
     {
         public static float T;
+        public static bool Preview;   // Pause > CAMERA: LT held shows the aim view
         static Camera cam;
         public static void Tick(Camera thirdPerson, bool heli)
         {
             if (thirdPerson == null || thirdPerson != cam) { cam = thirdPerson; T = 0f; return; }
-            bool held = Plugin.AimHeld || (!MenuNav.MenuMode && SteelInput.GetButton(SteelInput.KeyBinds.Aim));
-            T = CameraModel.AimStep(T, held, heli, Time.deltaTime);
+            bool held = Preview || Plugin.AimHeld || (!MenuNav.MenuMode && SteelInput.GetButton(SteelInput.KeyBinds.Aim));
+            T = CameraModel.AimStep(T, held, heli, Time.unscaledDeltaTime);   // unscaled: the pause-menu tuning panel previews it (CAM-5)
         }
     }
 

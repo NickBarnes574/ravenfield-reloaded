@@ -194,6 +194,7 @@ namespace RavenfieldController
             var cp = CameraSettings.Of(veh);
             float ze = CameraModel.SmoothStep(CamAim.T);
             Vector3 pos = pivot + Vector3.up * (height + CameraModel.Height(cp, ze)) - fwd * dist * CameraModel.Distance(cp, ze);
+            pos += q * Vector3.right * cp.Side;   // per-vehicle side offset (CAM-5)
             if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, baseFov, c.aspect, CamAim.T);
             // Own body, terrain and buildings (CAM-1; this mode had no collision before).
             pos = CameraClearance.Resolve(c, veh, pivot, pos, "War Thunder flight");

@@ -108,7 +108,7 @@ namespace RavenfieldController
                         return l;
                     } },
                 new Cat { Name = "AIMING", Reloaded = true, Rows = () => ModRows(x => x.Category == "AIMING") },
-                new Cat { Name = "VEHICLES", Reloaded = true, Rows = () => ModRows(x => x.Category == "VEHICLES") },
+                new Cat { Name = "VEHICLES", Reloaded = true, Rows = () => { var l = ModRows(x => x.Category == "VEHICLES"); OverrideRows(l); return l; } },
                 new Cat { Name = "HUD & RETICLES", Reloaded = true, Rows = () => ModRows(x => x.Category == "HUD & RETICLES") },
                 new Cat { Name = "INTERFACE", Reloaded = true, Rows = () => ModRows(x => x.Category == "INTERFACE") },
                 new Cat { Name = "MATCHES", Reloaded = true, Rows = () => ModRows(x => x.Category == "MATCHES") },
@@ -382,6 +382,29 @@ namespace RavenfieldController
             return list;
         }
 
+        // CAM-5: the per-vehicle camera overrides made from Pause > CAMERA, each clearable here (A).
+        bool rebuildAll;
+        void OverrideRows(List<SettingDef> l)
+        {
+            int n = CameraOverrides.Count;
+            if (n == 0) return;
+            l.Add(Head("VEHICLE CAMERA OVERRIDES (" + n + ")"));
+            foreach (var kv in CameraOverrides.Entries)
+            {
+                string key = kv.Key;
+                int slash = key.IndexOf('/');
+                string name = slash >= 0 ? key.Substring(slash + 1) : key;
+                string what = CamOverrideModel.Describe(kv.Value, (f, v) => ModSettings.FormatFloat(CamOverrideModel.FormatKeys[(int)f], v));
+                var d = new SettingDef { Label = name, Value = () => "Clear", Activate = () => { CameraOverrides.Clear(key); rebuildAll = true; Toast.Show("CAMERA OVERRIDE CLEARED"); } };
+                descs[d] = name + " (" + (key.StartsWith("vanilla/") ? "Ravenfield" : "Workshop " + key.Substring(0, Mathf.Max(0, slash))) + "): " + what +
+                    ".\n\nA clears it. To change it, get in the vehicle and open Pause > CAMERA. Overrides are local: in co-op your partner never sees them.";
+                l.Add(d);
+            }
+            var all = new SettingDef { Label = "Clear all overrides", Value = () => "", Activate = () => { CameraOverrides.ClearAll(); rebuildAll = true; Toast.Show("CAMERA OVERRIDES CLEARED"); } };
+            descs[all] = "Removes every vehicle's own camera values; they follow their type's settings again.";
+            l.Add(all);
+        }
+
         // One row for any registry setting, whoever stores it.
         SettingDef Row(Setting st)
         {
@@ -446,6 +469,7 @@ namespace RavenfieldController
         public override void Tick()
         {
             if (rebuildKeep != null) { var keep = rebuildKeep; rebuildKeep = null; RebuildKeeping(keep); }
+            if (rebuildAll) { rebuildAll = false; Rebuild(); FocusRows(); }
             var f = MenuNav.CurrentFocus;
             int ci = f != null ? catCards.IndexOf(f) : -1;
             if (ci >= 0 && ci != cur) Select(ci);

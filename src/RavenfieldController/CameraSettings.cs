@@ -155,7 +155,19 @@ namespace RavenfieldController
                 AimDistance = e.AimDistance.Value, AimHeight = e.AimHeight.Value,
             };
         }
-        public static CamProfile Of(Vehicle v) => Of(CategoryOf(v));
+        // The vehicle's type settings plus its own overrides (CAM-5).
+        public static CamProfile Of(Vehicle v) => CamOverrideModel.Apply(Of(CategoryOf(v)), CameraOverrides.For(v));
+        public static ConfigEntry<float> TypeEntry(VehCategory t, CamField f)
+        {
+            var e = byType[(int)t]; if (e == null) return null;
+            switch (f)
+            {
+                case CamField.Distance: return e.Distance; case CamField.Height: return e.Height; case CamField.ThirdFov: return e.Fov;
+                case CamField.FirstFov: return e.FirstFov; case CamField.AimZoom: return e.AimZoom; case CamField.AimDistance: return e.AimDistance;
+                case CamField.AimHeight: return e.AimHeight;
+            }
+            return null;   // Side: per vehicle only
+        }
 
         // CAM-3: the four old classes' values become the six types' once (Ground -> Armored, Light, Emplacement).
         public static void MigrateTypes(ConfigFile c)

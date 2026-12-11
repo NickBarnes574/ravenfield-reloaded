@@ -31,6 +31,7 @@ namespace RavenfieldController
         public float AimZoom;                      // third-person LT zoom: share of the third-person FOV
         public float ThirdDistance, ThirdHeight;   // share of the automatic / author's distance; metres added
         public float AimDistance, AimHeight;       // while aiming: share of the third-person distance; metres added
+        public float Side;                         // metres to the right (per-vehicle override only, CAM-5)
     }
 
     internal static class CameraModel
