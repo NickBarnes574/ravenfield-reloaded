@@ -126,5 +126,5 @@ The rest of the repository's suites are unchanged and pass.
 
 ## 9. Next
 
-UX-03 doesn't start without Nick's approval of this report. UX-02 has no PR open: PR 64 merged into main with
-0.76.4.2, and 0.76.4.3 is one commit on `claude/project-thread-d9iy4p` for a new PR.
+UX-03 doesn't start without Nick's approval of this report. PR 64 merged into main with 0.76.4.2.
+[PR 65](https://github.com/NickBarnes574/ravenfield-reloaded/pull/65) holds 0.76.4.3 and this report, and is not merged.
