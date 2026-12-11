@@ -44,6 +44,13 @@ static class VehicleFrameTests
         Near(0.6f, r.Confidence, "disagree -> 0.6");
         Check(r.Notes.Count > 0, "disagreement noted");
 
+        // Wing colliders wider than the fuselage meshes (bomber in the 11 Dec report): colliders still win.
+        r = VehicleFrameModel.Measure(new List<FramePart> { C(0, 1, 0, 16.7f, 4.2f, 17.9f), M(0, 1, 0, 6.6f, 5.6f, 18.7f) });
+        Check(r.Source == "colliders", "wing colliders beat narrower meshes");
+        // Oversized effect mesh (MG vehicles): colliders win.
+        r = VehicleFrameModel.Measure(new List<FramePart> { C(0, 1, 0, 2.6f, 2.5f, 5.4f), M(0, 1, 0, 33.7f, 12f, 35.5f) });
+        Check(r.Source == "colliders", "huge effect mesh loses");
+
         // Triggers, HUD, effects, disabled never count; nothing left = invalid.
         var junk = new List<FramePart>();
         var t = C(0, 0, 0, 5, 5, 5); t.Trigger = true; junk.Add(t);

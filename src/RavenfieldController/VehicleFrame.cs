@@ -141,6 +141,8 @@ namespace RavenfieldController
             int n = 0;
             var seen = new HashSet<string>();
             var all = new List<GameObject>();
+            try { if (ActorManager.instance.defaultVehiclePrefabs != null) all.AddRange(ActorManager.instance.defaultVehiclePrefabs); } catch { }
+            try { if (ActorManager.instance.defaultTurretPrefabs != null) all.AddRange(ActorManager.instance.defaultTurretPrefabs); } catch { }
             try { all.AddRange(ModManager.AllVehiclePrefabs()); } catch { }
             try { all.AddRange(ModManager.AllTurretPrefabs()); } catch { }
             foreach (var go in all)
@@ -148,7 +150,8 @@ namespace RavenfieldController
                 if (go == null) continue;
                 var v = go.GetComponent<Vehicle>();
                 if (v == null) continue;
-                string key = VehicleFrameModel.Key(ModId(SafeMod(go)), go.name);
+                var vi = v.vehicleInfo;
+                string key = VehicleFrameModel.Key(ModId(vi != null && vi.sourceMod != null ? vi.sourceMod : SafeMod(go)), go.name);
                 if (!seen.Add(key)) continue;
                 FrameResult f;
                 if (!cache.TryGetValue(key, out f)) { f = Measure(go); cache[key] = f; }
