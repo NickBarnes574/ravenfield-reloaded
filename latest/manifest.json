@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 16:10 UTC",
+  "published": "2026-12-11 16:15 UTC",
   "reloaded": {
-    "version": "0.73.8",
-    "commit": "718d876"
+    "version": "0.73.9",
+    "commit": "1325f36"
   },
   "coop": {
     "commit": "8ebd025"
   },
-  "notes": "EventSystem diagnostics for the deploy input delay; includes co-op 0.71.6",
+  "notes": "Deploy screen input fix: drop destroyed EventSystems; includes co-op 0.71.6",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2722622,
-      "sha256": "6cbd74e9a2f5ea357ec1e29a62b6312b593fb7f3fe1340e8eabb38e6827803e1"
+      "size": 2724287,
+      "sha256": "dd437b5cd4122bec3ba3d2eb4f990f94add64c2150f18d97db8eb2dc617774f2"
     }
   ]
 }
