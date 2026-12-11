@@ -19,7 +19,9 @@ namespace RavenfieldController
 
         GameObject hostRow, guestRow, nextCard;
         Text hostName, hostSub, hostTag, guestName, guestSub, guestTag, countText;
-        GameObject guestPerson, guestPlus;
+        GameObject guestPerson, guestPlus, hostPerson;
+        RawImage hostPic, guestPic;
+        float nextAvatarTry;
         Text connValue, addrValue, teamValue, addrLabel;
         Text nextTitle, nextLine, nextHint;
         Image nextPic;
@@ -34,8 +36,9 @@ namespace RavenfieldController
             Kit.Fill(left, Vector2.zero, new Vector2(0.5f, 1), Vector2.zero, new Vector2(-Tokens.Metrics.ColumnGap / 2, 0));
             Kit.Label(left.transform, "PLAYERS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -HeadH), Vector2.zero);
             countText = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -HeadH), Vector2.zero);
-            hostRow = PlayerRow(left.transform, 0, out hostName, out hostSub, out hostTag, out _, out _);
+            hostRow = PlayerRow(left.transform, 0, out hostName, out hostSub, out hostTag, out hostPerson, out _);
             guestRow = PlayerRow(left.transform, 1, out guestName, out guestSub, out guestTag, out guestPerson, out guestPlus);
+            hostPic = AvatarPic(hostRow); guestPic = AvatarPic(guestRow);
 
             var right = Kit.Child("Session", Body);
             Kit.Fill(right, new Vector2(0.5f, 0), Vector2.one, new Vector2(Tokens.Metrics.ColumnGap / 2, 0), Vector2.zero);
@@ -88,6 +91,22 @@ namespace RavenfieldController
             return go;
         }
 
+        // The player's Steam avatar over the drawn icon (Nick 11 Dec); hidden until Steam has it.
+        static RawImage AvatarPic(GameObject row)
+        {
+            var av = row.transform.Find("Avatar");
+            var go = Kit.Child("Steam Avatar", av);
+            Kit.Fill(go, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
+            var r = go.AddComponent<RawImage>(); r.raycastTarget = false; r.enabled = false;
+            return r;
+        }
+
+        static void ShowAvatar(RawImage pic, GameObject icon, Texture2D tex)
+        {
+            pic.texture = tex; pic.enabled = tex != null;
+            if (icon != null) icon.SetActive(tex == null);
+        }
+
         Text Fact(Transform parent, int i, string label, out Text labelText)
         {
             var go = Kit.Child("Fact " + label, parent);
@@ -102,7 +121,7 @@ namespace RavenfieldController
         {
             MatchScreen.EnsureLoaded();   // the host's draft (NEXT MATCH) when CO-OP is the first tab shown
             MatchScreen.BuildHubTabs(TabRow, this);
-            sig = ""; nextSig = "";
+            sig = ""; nextSig = ""; nextAvatarTry = 0f;
             seenSession = false; shownAt = Time.unscaledTime;
             Tick();
             MenuNav.RequestFocus(primary.gameObject.activeSelf ? primary.gameObject : hostRow);
@@ -138,7 +157,7 @@ namespace RavenfieldController
             hostTag.text = "HOST"; hostTag.color = Theme.TextSecondary;
             // Guest row: the guest, or the open slot with what the guest types.
             bool guestHere = host ? peers > 0 : true;
-            guestPerson.SetActive(guestHere); guestPlus.SetActive(!guestHere);
+            guestPerson.SetActive(guestHere && !guestPic.enabled); guestPlus.SetActive(!guestHere);
             if (guestHere)
             {
                 guestName.text = host ? Or(other, "Guest") : Or(me, "You");
@@ -152,6 +171,12 @@ namespace RavenfieldController
                 guestName.text = "Open slot";
                 guestSub.text = lan.Length > 0 ? "Your guest joins with " + lan + "  port " + CoopBridge.Port : "No network address found";
                 guestTag.text = "";
+            }
+            if (Time.unscaledTime >= nextAvatarTry)
+            {
+                nextAvatarTry = Time.unscaledTime + 1f;
+                ShowAvatar(hostPic, hostPerson, CoopBridge.Avatar(!host));
+                if (guestHere) ShowAvatar(guestPic, guestPerson, CoopBridge.Avatar(host)); else { guestPic.enabled = false; }
             }
             connValue.text = "Direct · local network";
             addrLabel.text = host ? "Your address" : "Host address";

@@ -11,7 +11,7 @@ namespace RavenfieldController
         public const int MinApi = 1;
         static bool looked; static Type api; static int version;
         static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName;
-        static MethodInfo mHost, mJoin, mLeave, mSetReady;
+        static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar;
 
         // RavenM with a co-op API this build understands is loaded.
         public static bool Present { get { Find(); return api != null; } }
@@ -36,6 +36,7 @@ namespace RavenfieldController
                     pRtt = t.GetProperty("RoundTripMs", S); pAddress = t.GetProperty("LastAddress", S);
                     pPort = t.GetProperty("Port", S); pLan = t.GetProperty("LanAddresses", S);   // LanAddresses: API v2
                     pLocalReady = t.GetProperty("LocalReady", S); pPeerReady = t.GetProperty("PeerReady", S); pLocalName = t.GetProperty("LocalName", S); mSetReady = t.GetMethod("SetReady", S);   // API v3
+                    mAvatar = t.GetMethod("AvatarRgba", S);   // API v5
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
                     api = t; version = v;
@@ -69,6 +70,31 @@ namespace RavenfieldController
         public static string LocalName { get { return (Get(pLocalName) as string) ?? ""; } }
         public static bool SetReady(bool ready) { return Call(mSetReady, ready); }
         public static bool IsHost => Role == "Host";
+
+        // Steam avatar of this account (peer = false) or the other player, as a texture; null until Steam has it.
+        // Cached per player name, so the lobby can ask every second without rebuilding textures.
+        static readonly UnityEngine.Texture2D[] avatars = new UnityEngine.Texture2D[2];
+        static readonly string[] avatarFor = new string[2];
+        public static UnityEngine.Texture2D Avatar(bool peer)
+        {
+            int k = peer ? 1 : 0;
+            string who = peer ? PeerName : LocalName;
+            if (avatarFor[k] == who && avatars[k] != null) return avatars[k];
+            if (mAvatar == null || string.IsNullOrEmpty(who)) return null;
+            byte[] rgba = null;
+            try { rgba = mAvatar.Invoke(null, new object[] { peer }) as byte[]; } catch { }
+            if (rgba == null) return null;
+            int size = (int)Math.Sqrt(rgba.Length / 4);
+            if (size <= 0 || size * size * 4 != rgba.Length) return null;
+            // Steam gives the top row first; Unity textures start at the bottom.
+            var flipped = new byte[rgba.Length]; int row = size * 4;
+            for (int y = 0; y < size; y++) Buffer.BlockCopy(rgba, y * row, flipped, (size - 1 - y) * row, row);
+            var tex = avatars[k] ?? new UnityEngine.Texture2D(size, size, UnityEngine.TextureFormat.RGBA32, false);
+            if (tex.width != size) tex.Resize(size, size);
+            tex.LoadRawTextureData(flipped); tex.Apply();
+            avatars[k] = tex; avatarFor[k] = who;
+            return tex;
+        }
         // Why START can't launch now (null = go ahead).
         public static string LaunchBlock => !Present ? null : CoopEntryModel.LaunchBlock(Phase, Role, Peers, PeerReady, PeerName);
 
