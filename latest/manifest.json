@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 18:26 UTC",
+  "published": "2026-12-11 18:38 UTC",
   "reloaded": {
-    "version": "0.75.3",
-    "commit": "d2bc58f"
+    "version": "0.75.4",
+    "commit": "701f588"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-01 pilot: direct Settings/Match rows, Match LT/RT regions, neutral current tabs, one pause prompt bar",
+  "notes": "UX-01: Match section cards, Menu button = main action everywhere",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2730816,
-      "sha256": "c8923ee727ebaa55e77824b9e7517e7396d066f4538370381fc6eb98a11e0d6e"
+      "size": 2731729,
+      "sha256": "960e270849c32576780dca2468fbfa4bfa430a409a337aeab1561fca0d74b673"
     }
   ]
 }
