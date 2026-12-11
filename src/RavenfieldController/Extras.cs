@@ -272,6 +272,21 @@ namespace RavenfieldController
             {
                 Vector3 up = Vector3.Slerp(basis * Vector3.up, Vector3.up, 0.75f);
                 target = Mathf.Abs(Vector3.Dot(fwd, Vector3.up)) > 0.97f ? basis : Quaternion.LookRotation(fwd, up);
+                // Helicopters follow their travel (CAM-2.1): heading from the nose, pitch from the velocity, so a
+                // nose-down forward flight looks ahead. LT aim blends back to the nose so you can aim down it.
+                if (CameraSettings.HeliFollowTravel && veh is Helicopter && veh.rigidbody != null && Mathf.Abs(fwd.y) < 0.97f)
+                {
+                    Vector3 vel = veh.rigidbody.velocity;
+                    float speed = vel.magnitude;
+                    float nosePitch = Mathf.Asin(Mathf.Clamp(fwd.y, -1f, 1f)) * Mathf.Rad2Deg;
+                    float velPitch = speed > 0.1f ? Mathf.Asin(Mathf.Clamp(vel.y / speed, -1f, 1f)) * Mathf.Rad2Deg : 0f;
+                    float p = CameraModel.TravelPitch(nosePitch, velPitch, speed) * Mathf.Deg2Rad;
+                    Vector3 flatF = Vector3.ProjectOnPlane(fwd, Vector3.up).normalized;
+                    Vector3 dir = flatF * Mathf.Cos(p) + Vector3.up * Mathf.Sin(p);
+                    Quaternion travel = Quaternion.LookRotation(dir, Vector3.Slerp(up, Vector3.up, 0.5f));
+                    float aimE = cam == zCam ? CameraModel.SmoothStep(CamAim.T) : 0f;
+                    target = Quaternion.Slerp(travel, target, aimE);
+                }
             }
             else
             {

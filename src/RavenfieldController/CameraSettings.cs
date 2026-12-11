@@ -14,10 +14,13 @@ namespace RavenfieldController
 
         static ConfigEntry<CameraFraming> framing;
         public static CameraFraming Framing => framing != null ? framing.Value : CameraFraming.Native;
+        static ConfigEntry<bool> heliFollowTravel;
+        public static bool HeliFollowTravel => heliFollowTravel == null || heliFollowTravel.Value;
 
         public static void Bind(ConfigFile c)
         {
             framing = c.Bind("Camera", "Framing", CameraFraming.Adaptive, "Third-person vehicle cameras. Adaptive: Reloaded works out a camera distance for each vehicle from its size, so small and large vehicles look alike on screen. Native: the vehicle author's own camera positions.");
+            heliFollowTravel = c.Bind("Camera", "HeliFollowTravel", true, "Helicopters, third person: the camera looks where the helicopter is going instead of where the nose points, so flying forward doesn't stare at the ground. LT aim still looks down the nose.");
             for (int i = 0; i < 4; i++)
             {
                 var cls = (CamClass)i;

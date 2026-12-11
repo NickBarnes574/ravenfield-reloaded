@@ -955,3 +955,10 @@ Death (Hud > DeathCard on):
 - [ ] F8 while seated: "Framing: Adaptive <category> <m> @ <fov>" or "Native (setting / fallback ...)"; [Cam] enter line has category and framing.
 - [ ] Vehicles that couldn't be measured (confidence under 0.5) fall back to the native camera.
 - [ ] LT aim view, right-stick orbit, RB free-look, clearance (walls, hangars) still work in Adaptive.
+
+### v0.74.3 Helicopter camera follows travel (CAM-2.1)
+- [ ] Standard camera, helicopter, flying forward nose-down: the camera looks ahead along the flight path, not at the ground; heading still follows the nose.
+- [ ] Hovering: camera close to level; climbing or diving: camera pitches with the motion (capped at 45 degrees).
+- [ ] Holding LT: the camera blends back to the nose so the reticle and nose line up as before; releasing LT returns to travel.
+- [ ] Mod Settings > VEHICLES > Heli follow travel Off: old nose-following camera.
+- [ ] Planes, ground vehicles and War Thunder modes unchanged.

@@ -118,6 +118,17 @@ namespace RavenfieldController
         }
 
         // Adaptive only when chosen and the vehicle measured believably; otherwise the native camera stays.
+        // Helicopter follow-travel (CAM-2.1, Nick 11 Dec): the chase camera's pitch follows where the helicopter is
+        // going, not where the nose points, so flying forward nose-down doesn't stare at the ground. Hovering: mostly
+        // level (a quarter of the nose pitch); full travel pitch from TravelFullSpeed m/s. Degrees, up = positive.
+        public const float TravelStartSpeed = 3f, TravelFullSpeed = 15f, TravelMaxPitch = 45f;
+        public static float TravelPitch(float nosePitch, float velocityPitch, float speed)
+        {
+            float k = Clamp01((speed - TravelStartSpeed) / (TravelFullSpeed - TravelStartSpeed));
+            float p = nosePitch * 0.25f + (velocityPitch - nosePitch * 0.25f) * k;
+            return p < -TravelMaxPitch ? -TravelMaxPitch : p > TravelMaxPitch ? TravelMaxPitch : p;
+        }
+
         public static bool UseAdaptive(CameraFraming framing, bool frameValid, float confidence) =>
             framing == CameraFraming.Adaptive && frameValid && confidence >= MinConfidence;
 

@@ -69,6 +69,12 @@ static class CameraTests
         run++; if (CameraModel.Categorize("Helicopter", false, true) != VehCategory.Helicopter) { failed++; Console.WriteLine("FAIL Camera gunship = Helicopter"); }
         run++; if (CameraModel.Categorize("Tank", false, false) != VehCategory.Armored) { failed++; Console.WriteLine("FAIL Camera Tank type = Armored"); }
 
+        // Helicopter follow-travel.
+        Near(-5f, CameraModel.TravelPitch(-20f, 0f, 0f), "hover: quarter of nose pitch");
+        Near(0f, CameraModel.TravelPitch(-20f, 0f, 30f), "fast level flight nose down: level");
+        Near(-10f, CameraModel.TravelPitch(-20f, -10f, 15f), "full speed: velocity pitch");
+        Near(-2.5f, CameraModel.TravelPitch(-20f, 0f, 9f), "half way");
+        Near(-45f, CameraModel.TravelPitch(-80f, -80f, 40f), "clamped dive");
         Console.WriteLine("Camera: " + run + " checks, " + failed + " failed");
         return failed;
     }
