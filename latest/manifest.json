@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 15:59 UTC",
+  "published": "2026-12-11 16:04 UTC",
   "reloaded": {
-    "version": "0.73.6",
-    "commit": "47ebd90"
+    "version": "0.71.5",
+    "commit": "db1978f"
   },
   "coop": {
-    "commit": "512aff3"
+    "commit": "8ebd025"
   },
-  "notes": "PERF: deploy input watch (dev profiler) + in-match menu search skip; includes co-op 0.71.4",
+  "notes": "Co-op radio relays acknowledged by the other squad + more line variety (includes perf 0.73.6, cams 0.74.6)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1895424,
-      "sha256": "8c3fe41a59b0332ad8501bf37791ada001c7dc213dc7567a8047b99f1c5add2a"
+      "size": 1895936,
+      "sha256": "e5b95d0a37ba9ea5abcc78cb303e389923dab0155a67edf69908dba0658031dc"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2716383,
-      "sha256": "30eb150f9177e006e90e6c4d015dea518a550ab400801cfec05df8e6faaac8c9"
+      "size": 2717467,
+      "sha256": "16234e6a258a8172feba6eb26bd1ce173d84e7525de795e7d5346925bf4c3dcc"
     }
   ]
 }
