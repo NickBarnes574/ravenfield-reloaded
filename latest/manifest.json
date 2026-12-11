@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 05:16 UTC",
+  "published": "2026-12-11 05:18 UTC",
   "reloaded": {
-    "version": "0.69.7",
-    "commit": "f2faa7a"
+    "version": "0.69.8",
+    "commit": "af92e72"
   },
   "coop": {
     "commit": "6583b38"
   },
-  "notes": "Host tabs Lobby / Match Settings / Armies; guest no tabs",
+  "notes": "Solo tab renamed Match Settings",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2660235,
-      "sha256": "555c2c55a73d8e8e3fe8e25d693827f060446698dac2639af70ad56092b84bdf"
+      "size": 2660164,
+      "sha256": "96567c24b5a7f59f3dea389b9e0b5491fc41b3f824ad6a7fa809a2e7a0d073dd"
     }
   ]
 }
