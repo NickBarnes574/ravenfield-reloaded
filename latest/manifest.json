@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 20:46 UTC",
+  "published": "2026-12-11 21:11 UTC",
   "reloaded": {
-    "version": "0.76.4.2",
-    "commit": "b1fdfee"
+    "version": "0.76.4.3",
+    "commit": "dd05218"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "Tank/APC/turret views bob as a screen (on 0.76.4)",
+  "notes": "Settings review fixes: popup prompts, menu music percent",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2768349,
-      "sha256": "8e51c444a94c11e9ce48b3098a60533c33e1caf9208d72c05d200d68e4bc03aa"
+      "size": 2769907,
+      "sha256": "4b33082903f67793c8335aa39e17447f4f5618b1d8ad5ca2dbe32193859d910d"
     }
   ]
 }
