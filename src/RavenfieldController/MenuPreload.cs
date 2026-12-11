@@ -1,7 +1,7 @@
 // P16 (M04 loading performance): load the main menu scene behind the startup splash.
 // The game's intro scene (GotoMenu) waits for its timer or a key, then calls SceneManager.LoadScene(next), a
 // synchronous load: the picture froze for ~5 s on the laptop (perf logs R1-d4: one 4.5 s frame right after the
-// splash). Instead, the menu scene starts loading with LoadSceneAsync as soon as the intro starts, held at
+// splash). Instead, the menu scene starts loading with LoadSceneAsync once the intro has settled (0.73.11), held at
 // allowSceneActivation = false, and GotoNextScene only lets it activate. Frames keep running, so the splash
 // stays live and most of the load happens while it is on screen anyway.
 // [Settings] PreloadMenuScene (default on) turns it off: the game's own GotoNextScene then runs unchanged.
@@ -82,16 +82,31 @@ namespace RavenfieldController
             }
         }
 
-        static float findAt;
+        static float findAt, introSeenAt = -1f;
+        static GotoMenu intro;
+        static int smooth;
 
         public static void Tick()
         {
-            // The intro may have started before our patches were in (plugin load order): start from here then.
-            if (op == null && !activated && On && Time.realtimeSinceStartup < 60f && Time.realtimeSinceStartup >= findAt)
+            // Start once the boot burst is over: m1 (0.73.10) started at GotoMenu.Start and the whole menu load then
+            // ran inside one 4.2 s frame (something early in boot waited for it), freezing the splash and the pad's
+            // connect rumble. Wait for the intro, at least 1 s of play time and 15 smooth frames (< 50 ms) in a row.
+            if (op == null && !activated && On && Time.realtimeSinceStartup < 60f)
             {
-                findAt = Time.realtimeSinceStartup + 0.1f;
-                if (UnityEngine.Object.FindObjectOfType<GotoMenu>() != null) IntroStarted();
+                if (Time.realtimeSinceStartup >= findAt)
+                {
+                    findAt = Time.realtimeSinceStartup + 0.1f;
+                    if (intro == null) intro = UnityEngine.Object.FindObjectOfType<GotoMenu>();
+                }
+                if (intro != null)
+                {
+                    if (introSeenAt < 0f) introSeenAt = Time.realtimeSinceStartup;
+                    smooth = Time.unscaledDeltaTime < 0.05f ? smooth + 1 : 0;
+                    if (smooth >= 15 && Time.realtimeSinceStartup - introSeenAt >= 1f) IntroStarted();
+                }
             }
+            if (op != null && !doneLogged && Time.unscaledDeltaTime > 0.25f)
+                PerfTrace.Mark("menu preload: long frame " + (Time.unscaledDeltaTime * 1000f).ToString("0") + " ms at progress " + op.progress.ToString("0.00") + (activated ? " (activating)" : ""));
             if (op == null || doneLogged) return;
             try
             {
@@ -112,9 +127,6 @@ namespace RavenfieldController
 
     internal static class MenuPreloadPatches
     {
-        [HarmonyPostfix, HarmonyPatch(typeof(GotoMenu), "Start")]
-        static void Start() => MenuPreload.IntroStarted();
-
         [HarmonyPrefix, HarmonyPatch(typeof(GotoMenu), "GotoNextScene")]
         static bool GotoNextScene(GotoMenu __instance) => MenuPreload.GoNext(__instance);
     }
