@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 17:04 UTC",
+  "published": "2026-12-11 17:05 UTC",
   "reloaded": {
     "version": "0.74.8",
     "commit": "f2c11d6"
   },
   "coop": {
-    "commit": "f7dbe6c"
+    "commit": "3d023d5"
   },
-  "notes": "RavenM: guest recruits friendly bots into own squad in any mode (Reloaded unchanged 0.74.8)",
+  "notes": "RavenM: guest squad recruiting in any mode + host-arbitrated seats (Reloaded unchanged 0.74.8)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,8 +16,8 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1897984,
-      "sha256": "647d958f7056f5ac5dcad2d5b110288db8a7f5333c147b6e4d2be1ac9adaccb0"
+      "size": 1899008,
+      "sha256": "26cbc58b34cc49cfcc5a056d0ac8644cff816503a419f1e08ad1b5a188132ce8"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
