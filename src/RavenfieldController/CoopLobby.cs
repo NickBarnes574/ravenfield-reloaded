@@ -274,7 +274,7 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             p.Add(new KeyValuePair<string, string>("A", "Select"));
-            p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
+            if (CoopBridge.IsHost) p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             p.Add(new KeyValuePair<string, string>("Start", CoopBridge.IsHost ? "Start" : CoopBridge.LocalReady ? "Not ready" : "Ready"));
             p.Add(new KeyValuePair<string, string>("B", CoopBridge.IsHost ? "Close session" : "Leave session"));
         }

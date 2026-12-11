@@ -371,8 +371,12 @@ namespace RavenfieldController
 
         // ---------- the Instant Action hub: MATCH / MAP LISTS / ARMIES & MUTATORS ----------
         // COOP-02a: during a co-op session the hub gains CO-OP between MATCH and ARMIES (brief section 3); never in solo.
-        static KitScreen[] Hub => CoopBridge.Active ? new KitScreen[] { Instance, LobbyScreen.Instance, ArmiesScreen.Instance } : new KitScreen[] { Instance, ArmiesScreen.Instance };
-        static string[] HubNames => CoopBridge.Active ? new[] { "MATCH", "CO-OP (" + (1 + CoopBridge.Peers) + ")", "ARMIES & MUTATORS" } : new[] { "MATCH", "ARMIES & MUTATORS" };
+        // Nick 11 Dec: only the host changes match settings, so a guest's hub is the CO-OP tab alone (the host's
+        // match shows there read-only).
+        static KitScreen[] Hub => !CoopBridge.Active ? new KitScreen[] { Instance, ArmiesScreen.Instance }
+            : CoopBridge.IsHost ? new KitScreen[] { Instance, LobbyScreen.Instance, ArmiesScreen.Instance } : new KitScreen[] { LobbyScreen.Instance };
+        static string[] HubNames => !CoopBridge.Active ? new[] { "MATCH", "ARMIES & MUTATORS" }
+            : CoopBridge.IsHost ? new[] { "MATCH", "CO-OP (" + (1 + CoopBridge.Peers) + ")", "ARMIES & MUTATORS" } : new[] { "CO-OP (2)" };
 
         // B on MATCH / ARMIES: in a session it goes to the CO-OP tab (which offers close/leave); solo leaves the hub.
         internal static void BackFromHub(KitScreen self)
@@ -385,14 +389,14 @@ namespace RavenfieldController
         public static void BuildHubTabs(RectTransform row, KitScreen self)
         {
             Kit.Clear(row);
-            Kit.Glyph(row, "LB");
             var hub = Hub; var names = HubNames;
+            if (hub.Length > 1) Kit.Glyph(row, "LB");
             for (int i = 0; i < hub.Length; i++)
             {
                 var target = hub[i];
                 Kit.Tab(row, names[i], target == self, target == self ? (Action)null : () => Kit.Swap(self, target));
             }
-            Kit.Glyph(row, "RB");
+            if (hub.Length > 1) Kit.Glyph(row, "RB");
         }
 
         public static void HubTab(KitScreen self, int dir)
