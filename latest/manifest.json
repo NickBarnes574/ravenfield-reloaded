@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 14:46 UTC",
+  "published": "2026-12-11 14:53 UTC",
   "reloaded": {
-    "version": "0.71.2",
-    "commit": "02e1875"
+    "version": "0.74.3",
+    "commit": "8c993af"
   },
   "coop": {
     "commit": "1685021"
   },
-  "notes": "Co-op 04c: squads per player in Spec Ops + per-player callsigns (RavenM API v11); includes perf 0.73.4",
+  "notes": "CAM-2.1 helicopter camera follows travel direction (LT aim keeps nose view); includes co-op 0.71.2",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2704825,
-      "sha256": "d2d4b857e3cec2ca545c80c507c4e3e37b4a86194e0d894e5264ea8f0558cced"
+      "size": 2706850,
+      "sha256": "ca9aa28996c0d8e6982de5e5bf7eec5a5e1af72629423606aeadc4d4cd4bd0c8"
     }
   ]
 }
