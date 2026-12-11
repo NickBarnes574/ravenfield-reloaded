@@ -391,6 +391,7 @@ namespace RavenfieldController
         // The header belongs to the loadout screen only: hide it while a weapon picker covers it.
         static readonly List<GameObject> header = new List<GameObject>();
         static float pickerCheckAt; static bool pickerOpen;
+        static WeaponSelectionUi[] pickers;
         internal static bool DeployPickerOpen => pickerOpen;
         static void UpdateHeader()
         {
@@ -398,8 +399,19 @@ namespace RavenfieldController
             {
                 pickerCheckAt = Time.unscaledTime + 0.2f;
                 pickerOpen = false;
-                foreach (var w in Object.FindObjectsOfType<WeaponSelectionUi>())
+                // PERF-2 (LightMenuScans): searching every object in a match scene costs 5-10 ms (R3: most of the
+                // hidden deploy screen's cost). Closed deploy screen = no picker; open = the loadout's three pickers
+                // (the only ones the game makes; Reloaded's extra slots reuse the gear picker).
+                if (PerfFixes.LightMenus)
                 {
+                    if (!LoadoutUi.IsOpen()) { foreach (var go in header) if (go != null && !go.activeSelf) go.SetActive(true); return; }
+                    var lo = LoadoutUi.instance;
+                    if (pickers == null) pickers = new WeaponSelectionUi[3];
+                    pickers[0] = lo.primaryWeaponSelection; pickers[1] = lo.secondaryWeaponSelection; pickers[2] = lo.gearWeaponSelection;
+                }
+                foreach (var w in PerfFixes.LightMenus ? pickers : Object.FindObjectsOfType<WeaponSelectionUi>())
+                {
+                    if (w == null) continue;
                     var c = w.GetComponent<Canvas>();
                     if (c != null && c.enabled && w.gameObject.activeInHierarchy) { pickerOpen = true; break; }
                 }
