@@ -25,7 +25,7 @@ namespace RavenfieldController
         public static void OpenInstantAction()
         {
             if (!Offered) { Frontend.OpenHub(null); return; }
-            if (CoopBridge.Active) { SessionScreen.Instance.Open(); return; }
+            if (CoopBridge.Active) { if (InLobby) OpenLobby(); else SessionScreen.Instance.Open(); return; }
             PlayModeScreen.Instance.Open();
         }
 
@@ -33,6 +33,10 @@ namespace RavenfieldController
         // prior selection). Set when the hub is opened from a choice, consumed by PlayTab.
         internal enum Resume { None, PlayMode, Session }
         internal static Resume AfterHub;
+
+        // COOP-02a: the session's home is the hub's CO-OP tab (brief: Co-op initially active for host and guest).
+        public static bool InLobby { get { var p = CoopBridge.Phase; return p == "Hosting" || p == "Lobby"; } }
+        public static void OpenLobby() { AfterHub = Resume.None; Frontend.OpenHub(LobbyScreen.Instance); }
 
         public static void OpenHubFrom(Resume r) { AfterHub = r; Frontend.OpenHub(null); }
 
@@ -52,7 +56,7 @@ namespace RavenfieldController
                 Toast.Show(CoopBridge.LastError.Length > 0 ? head : "Couldn't start hosting.");
                 return;
             }
-            SessionScreen.Instance.Open();
+            OpenLobby();
         }
 
         // ---------- drawn icons (monochrome, MatchQueue's empty-queue style) ----------
@@ -273,7 +277,7 @@ namespace RavenfieldController
             peer = Kit.Label(panel.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(40, 24), new Vector2(-40, 64));
             retry = Kit.Button(ActionRow, "TRY AGAIN", Kit.Style.Primary, () => Close(), 220);
             leave = Kit.Button(ActionRow, "LEAVE", Kit.Style.Secondary, AskLeave, 240);
-            setup = Kit.Button(ActionRow, "SET UP MATCH", Kit.Style.Primary, () => CoopEntry.OpenHubFrom(CoopEntry.Resume.Session), 260);
+            setup = Kit.Button(ActionRow, "SET UP MATCH", Kit.Style.Primary, CoopEntry.OpenLobby, 260);
         }
 
         public override void OnShown() { leaving = false; sig = ""; Tick(); }
@@ -284,6 +288,8 @@ namespace RavenfieldController
             var phase = CoopBridge.Phase;
             // A Cancel/Leave we asked for: once the session is fully off, go back to where the player came from.
             if (leaving && phase == "Off") { leaving = false; Close(); return; }
+            // COOP-02a: once in the lobby, the session lives on the hub's CO-OP tab.
+            if (!leaving && CoopEntry.InLobby && Kit.Top == this) { CoopEntry.OpenLobby(); return; }
             view = CoopEntryModel.Status(phase, CoopBridge.Role, CoopBridge.Peers, CoopBridge.PeerName, CoopBridge.LastError, CoopBridge.LastAddress,
                 CoopEntryModel.FirstLan(CoopBridge.LanAddresses), CoopBridge.Port);
             title.text = view.Title; line.text = view.Line; detail.text = view.Detail;
@@ -332,7 +338,7 @@ namespace RavenfieldController
             return true;
         }
 
-        public override bool OnPrimary() { if (view.CanContinue) CoopEntry.OpenHubFrom(CoopEntry.Resume.Session); return true; }
+        public override bool OnPrimary() { if (view.CanContinue) CoopEntry.OpenLobby(); return true; }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {

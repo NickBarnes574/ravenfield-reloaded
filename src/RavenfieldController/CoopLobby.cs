@@ -1,0 +1,241 @@
+// COOP-02a (Milestone 03, brief section 4, visual 12 adapted to two players and direct LAN): the CO-OP tab of the
+// Instant Action hub. Left: the roster (host + guest: name, role, connection, readiness, or the open slot with the
+// host's address). Right: the session facts that are real today (connection, address, team) and the next match.
+// Footer: host CLOSE SESSION + START (only with a ready guest); guest LEAVE SESSION + READY / NOT READY.
+// The lobby lives as long as the session (RavenM's CoopSession); this tab only shows it.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.UI;
+using TS = RavenfieldController.Tokens.TypeScale;
+
+namespace RavenfieldController
+{
+    internal class LobbyScreen : KitScreen
+    {
+        public static readonly LobbyScreen Instance = new LobbyScreen();
+        // Row and column sizes from visual 12 at the 1920x1080 reference (no roster tokens exist).
+        const float RowH = 114f, Avatar = 80f, HeadH = 40f;
+
+        GameObject hostRow, guestRow, nextCard;
+        Text hostName, hostSub, hostTag, guestName, guestSub, guestTag, countText;
+        GameObject guestPerson, guestPlus;
+        Text connValue, addrValue, teamValue, addrLabel;
+        Text nextTitle, nextLine, nextHint;
+        Image nextPic;
+        Button primary, leave;
+        string sig = "", nextSig = "";
+
+        protected override void Build()
+        {
+            TitleText.text = "INSTANT ACTION";
+            var left = Kit.Child("Players", Body);
+            Kit.Fill(left, Vector2.zero, new Vector2(0.5f, 1), Vector2.zero, new Vector2(-Tokens.Metrics.ColumnGap / 2, 0));
+            Kit.Label(left.transform, "PLAYERS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -HeadH), Vector2.zero);
+            countText = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -HeadH), Vector2.zero);
+            hostRow = PlayerRow(left.transform, 0, out hostName, out hostSub, out hostTag, out _, out _);
+            guestRow = PlayerRow(left.transform, 1, out guestName, out guestSub, out guestTag, out guestPerson, out guestPlus);
+
+            var right = Kit.Child("Session", Body);
+            Kit.Fill(right, new Vector2(0.5f, 0), Vector2.one, new Vector2(Tokens.Metrics.ColumnGap / 2, 0), Vector2.zero);
+            Kit.Label(right.transform, "SESSION", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -HeadH), Vector2.zero);
+            // Read-only facts, not focusable: there is nothing to change about them in Milestone 03 (brief: no
+            // unsupported toggles). Visual 12's visibility / max players / join in progress / friendly fire are out of scope.
+            var facts = Kit.Child("Facts", right.transform);
+            Kit.Fill(facts, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -HeadH - 3 * 64 - 2 * Tokens.Metrics.CardGap), new Vector2(0, -HeadH));
+            connValue = Fact(facts.transform, 0, "Connection", out _);
+            addrValue = Fact(facts.transform, 1, "Host address", out addrLabel);
+            teamValue = Fact(facts.transform, 2, "Teams", out _);
+
+            float nextTop = -HeadH - 3 * 64 - 2 * Tokens.Metrics.CardGap - Tokens.Space.XXL;
+            Kit.Label(right.transform, "NEXT MATCH", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, nextTop - HeadH), new Vector2(0, nextTop));
+            nextCard = Kit.Child("RF Lobby Next", right.transform);
+            Kit.Fill(nextCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, nextTop - HeadH - 188), new Vector2(0, nextTop - HeadH));
+            var nb = Kit.MakeCard(nextCard, Theme.Interactive);
+            nb.onClick.AddListener(() => { if (CoopBridge.IsHost) Kit.Swap(this, MatchScreen.Instance); });
+            nextPic = Kit.Picture(nextCard.transform, new Vector2(16, 16), new Vector2(276, -16), new Vector2(0, 0), new Vector2(0, 1));
+            Kit.Label(nextCard.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(296, -48), new Vector2(-16, -16)).name = "Kicker";
+            nextTitle = Kit.Label(nextCard.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(296, -92), new Vector2(-16, -50));
+            nextLine = Kit.Label(nextCard.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(296, -150), new Vector2(-16, -96));
+            nextLine.horizontalOverflow = HorizontalWrapMode.Wrap;
+            nextHint = Kit.Label(nextCard.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextPrimary, TextAnchor.LowerRight, Vector2.zero, new Vector2(1, 0), new Vector2(296, 12), new Vector2(-20, 44));
+
+            leave = Kit.Button(ActionRow, "CLOSE SESSION", Kit.Style.Secondary, AskLeave, 260);
+            primary = Kit.Button(ActionRow, "START", Kit.Style.Primary, Primary, 280);
+        }
+
+        GameObject PlayerRow(Transform parent, int i, out Text name, out Text sub, out Text tag, out GameObject person, out GameObject plus)
+        {
+            var go = Kit.Child("RF Lobby Player " + i, parent);
+            float top = -HeadH - i * (RowH + Tokens.Metrics.CardGap * 2);
+            Kit.Fill(go, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, top - RowH), new Vector2(0, top));
+            Kit.MakeCard(go, Theme.Surface);   // focusable so the roster can be read with the pad; A does nothing yet
+            var av = Kit.Child("Avatar", go.transform);
+            Kit.Fill(av, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, -Avatar / 2), new Vector2(18 + Avatar, Avatar / 2));
+            Kit.Img(av, Theme.Interactive, true);
+            person = Kit.Child("Person", av.transform);
+            Kit.Fill(person, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            CoopEntry.Person(person.transform, Avatar / 2, 14, 0.72f, Theme.TextSecondary);
+            plus = Kit.Child("Plus", av.transform);
+            Kit.Fill(plus, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            CoopEntry.Bar(plus.transform, 22, 38, 36, 4, Theme.TextSecondary); CoopEntry.Bar(plus.transform, 38, 22, 4, 36, Theme.TextSecondary);
+            plus.SetActive(false);
+            name = Kit.Label(go.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(120, 2), new Vector2(-200, -10));
+            sub = Kit.Label(go.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(120, 6), new Vector2(-200, -4));
+            sub.horizontalOverflow = HorizontalWrapMode.Wrap;
+            tag = Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-220, 0), new Vector2(-24, 0));
+            return go;
+        }
+
+        Text Fact(Transform parent, int i, string label, out Text labelText)
+        {
+            var go = Kit.Child("Fact " + label, parent);
+            float top = -i * (64 + Tokens.Metrics.CardGap);
+            Kit.Fill(go, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, top - 64), new Vector2(0, top));
+            Kit.Img(go, Theme.Surface, true);
+            labelText = Kit.Label(go.transform, label, TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0.5f, 1), new Vector2(24, 0), Vector2.zero);
+            return Kit.Label(go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(0.4f, 0), Vector2.one, Vector2.zero, new Vector2(-24, 0));
+        }
+
+        public override void OnShown()
+        {
+            MatchScreen.BuildHubTabs(TabRow, this);
+            sig = ""; nextSig = "";
+            Tick();
+            MenuNav.RequestFocus(primary.gameObject.activeSelf ? primary.gameObject : hostRow);
+        }
+
+        public override void Tick()
+        {
+            if (hostRow == null) return;
+            var phase = CoopBridge.Phase;
+            // The session ended (closed, left, lost): leave the co-op hub. The reason, if any, shows as a message
+            // (CoopBridge.Tick) and the PLAY page comes back.
+            if (phase == "Off" || phase == "Closing") { if (phase == "Off") MatchScreen.LeaveHub(); return; }
+            bool host = CoopBridge.IsHost;
+            int peers = CoopBridge.Peers;
+            string me = CoopBridge.LocalName, other = CoopBridge.PeerName;
+            int rtt = CoopBridge.RoundTripMs;
+            bool peerReady = CoopBridge.PeerReady, myReady = CoopBridge.LocalReady;
+            string lan = CoopEntryModel.FirstLan(CoopBridge.LanAddresses);
+
+            SubText.text = CoopEntryModel.LobbySubtitle(CoopBridge.Role, peers, other);
+            countText.text = (peers > 0 ? 2 : 1) + " / 2";
+            // Host row: always the host.
+            hostName.text = host ? Or(me, "You") : Or(other, "Host");
+            hostSub.text = host ? "Host · you" : "Host" + (rtt >= 0 ? " · ping " + rtt + " ms" : "");
+            hostTag.text = "HOST"; hostTag.color = Theme.TextSecondary;
+            // Guest row: the guest, or the open slot with what the guest types.
+            bool guestHere = host ? peers > 0 : true;
+            guestPerson.SetActive(guestHere); guestPlus.SetActive(!guestHere);
+            if (guestHere)
+            {
+                guestName.text = host ? Or(other, "Guest") : Or(me, "You");
+                guestSub.text = host ? "Guest" + (rtt >= 0 ? " · ping " + rtt + " ms" : "") : "Guest · you";
+                bool ready = host ? peerReady : myReady;
+                guestTag.text = ready ? "READY" : "NOT READY";
+                guestTag.color = ready ? Theme.Success : Theme.TextSecondary;
+            }
+            else
+            {
+                guestName.text = "Open slot";
+                guestSub.text = lan.Length > 0 ? "Your guest joins with " + lan + "  port " + CoopBridge.Port : "No network address found";
+                guestTag.text = "";
+            }
+            connValue.text = "Direct · local network";
+            addrLabel.text = host ? "Your address" : "Host address";
+            addrValue.text = host ? (lan.Length > 0 ? lan + " : " + CoopBridge.Port : "not found") : CoopBridge.LastAddress;
+            teamValue.text = "Same team";
+            RefreshNext(host);
+
+            // Footer: only when something changed, so focus isn't moved every frame.
+            var s = host + "|" + peers + "|" + peerReady + "|" + myReady + "|" + MatchScreen.Queue.Count;
+            if (s == sig) return;
+            bool peersChanged = sig.Length > 0 && sig.Split('|')[1] != peers.ToString();
+            sig = s;
+            if (peersChanged) MatchScreen.BuildHubTabs(TabRow, this);   // "CO-OP (n)"
+            leave.GetComponentInChildren<Text>().text = host ? "CLOSE SESSION" : "LEAVE SESSION";
+            var pt = primary.GetComponentInChildren<Text>();
+            if (host)
+            {
+                pt.text = MatchScreen.Queue.Empty ? "START" : "START (" + MatchScreen.Queue.Count + ")";
+                Kit.Restyle(primary, CoopBridge.LaunchBlock == null ? Kit.Style.Primary : Kit.Style.Secondary);
+            }
+            else
+            {
+                pt.text = myReady ? "NOT READY" : "READY";
+                Kit.Restyle(primary, myReady ? Kit.Style.Secondary : Kit.Style.Primary);
+            }
+            UpdatePrompts();
+        }
+
+        void RefreshNext(bool host)
+        {
+            string map = null; string line;
+            if (!host)
+            {
+                // The host's match settings reach the guest with COOP-03 (shared builder); until then say who decides.
+                line = "The host chooses the match. You join it when it starts.";
+            }
+            else if (!MatchScreen.Queue.Empty)
+            {
+                int id = MatchScreen.Queue.IdAt(0);
+                var e = MatchScreen.Queue.Entry(id); var m = MatchScreen.Queue.Effective(id);
+                map = e != null ? e.Map : null;
+                line = Describe(m) + " · " + MatchScreen.Queue.Count + (MatchScreen.Queue.Count == 1 ? " queued match" : " queued matches");
+            }
+            else { map = MatchScreen.CurrentMap; line = Describe(MatchScreen.Current); }
+            var s = host + "|" + map + "|" + line;
+            if (s == nextSig) return;
+            nextSig = s;
+            nextCard.transform.Find("Kicker").GetComponent<Text>().text = host ? (MatchScreen.Queue.Empty ? "MATCH SET UP" : "QUEUE · FIRST MATCH") : "HOST'S CHOICE";
+            nextTitle.text = map != null ? Lookup.MapName(map).ToUpperInvariant() : host ? "NO MAP PICKED" : "";
+            nextLine.text = line;
+            nextHint.text = host ? "Edit in Match tab  ›" : "";
+            var md = map != null ? Lookup.Map(map) : null;
+            try { Kit.SetPicture(nextPic, md != null ? md.GetOrLoadImage() : null); } catch { Kit.SetPicture(nextPic, null); }
+            nextPic.transform.parent.gameObject.SetActive(host);
+            var nb = nextCard.GetComponent<Button>(); if (nb != null) nb.interactable = host;
+        }
+
+        static string Describe(MatchSettings m)
+        {
+            if (m == null) return "";
+            return (string.IsNullOrEmpty(m.Mode) ? "Battle" : m.Mode) + " · " + (m.Night == true ? "Night" : "Day");
+        }
+
+        static string Or(string a, string b) { return string.IsNullOrEmpty(a) ? b : a; }
+
+        void Primary()
+        {
+            if (CoopBridge.IsHost) { MatchScreen.EnsureLoaded(); MatchScreen.StartFromHub(); return; }
+            CoopBridge.SetReady(!CoopBridge.LocalReady);
+        }
+
+        internal static void AskLeave()
+        {
+            bool host = CoopBridge.IsHost;
+            string other = CoopBridge.PeerName;
+            ActionMenu.Show(host ? "Close the co-op session?" : "Leave the co-op session?",
+                host ? (CoopBridge.Peers > 0 ? Or(other, "Your guest") + " goes back to the main menu." : null) : "You go back to the main menu.",
+                new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Cancel", null),
+                    new KeyValuePair<string, Action>(host ? "Close session" : "Leave session", () => CoopBridge.Leave()),
+                });
+        }
+
+        public override bool OnTab(int dir) { MatchScreen.HubTab(this, dir); return true; }
+        public override bool OnPrimary() { Primary(); return true; }
+        // B on the CO-OP tab = close / leave (with a confirm). The other hub tabs' B comes here first.
+        public override bool OnBack() { AskLeave(); return true; }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            p.Add(new KeyValuePair<string, string>("A", "Select"));
+            p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
+            p.Add(new KeyValuePair<string, string>("Start", CoopBridge.IsHost ? "Start" : CoopBridge.LocalReady ? "Not ready" : "Ready"));
+            p.Add(new KeyValuePair<string, string>("B", CoopBridge.IsHost ? "Close session" : "Leave session"));
+        }
+    }
+}

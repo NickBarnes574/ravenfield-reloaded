@@ -80,6 +80,18 @@ static class CoopEntryTests
         v = CoopEntryModel.Status("Closing", "Host", 0, "", "", "", "", 27515);
         Eq("CLOSING", v.Title, "host closing");
 
+        // ---------- launch rules (COOP-02a) ----------
+        Eq(null, CoopEntryModel.LaunchBlock("Off", "None", 0, false, ""), "solo launches");
+        Eq(null, CoopEntryModel.LaunchBlock(null, null, 0, false, ""), "no RavenM launches");
+        Eq("The host starts the match.", CoopEntryModel.LaunchBlock("Lobby", "Guest", 1, true, "Jake"), "guest never launches");
+        Eq(true, CoopEntryModel.LaunchBlock("Hosting", "Host", 0, false, "").StartsWith("Waiting for a guest"), "host alone can't launch co-op");
+        Eq("Waiting for twolf to be ready.", CoopEntryModel.LaunchBlock("Lobby", "Host", 1, false, "twolf"), "unready guest blocks");
+        Eq(null, CoopEntryModel.LaunchBlock("Lobby", "Host", 1, true, "twolf"), "ready guest launches");
+        Eq(true, CoopEntryModel.LaunchBlock("Loading", "Host", 1, true, "twolf") != null, "no second launch while loading");
+        Eq("Hosting · 2 players", CoopEntryModel.LobbySubtitle("Host", 1, "twolf"), "host subtitle");
+        Eq("Hosting · waiting for a guest", CoopEntryModel.LobbySubtitle("Host", 0, ""), "host alone subtitle");
+        Eq("In Jake's session · 2 players", CoopEntryModel.LobbySubtitle("Guest", 1, "Jake"), "guest subtitle");
+
         Eq(true, CoopEntryModel.QuickPlayAllowed("Off"), "quick play when off");
         Eq(true, CoopEntryModel.QuickPlayAllowed(null), "quick play without RavenM");
         Eq(false, CoopEntryModel.QuickPlayAllowed("Lobby"), "no quick play in a session");

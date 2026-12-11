@@ -10,8 +10,8 @@ namespace RavenfieldController
     {
         public const int MinApi = 1;
         static bool looked; static Type api; static int version;
-        static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan;
-        static MethodInfo mHost, mJoin, mLeave;
+        static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName;
+        static MethodInfo mHost, mJoin, mLeave, mSetReady;
 
         // RavenM with a co-op API this build understands is loaded.
         public static bool Present { get { Find(); return api != null; } }
@@ -35,6 +35,7 @@ namespace RavenfieldController
                     pPeers = t.GetProperty("Peers", S); pError = t.GetProperty("LastError", S); pPeer = t.GetProperty("PeerName", S);
                     pRtt = t.GetProperty("RoundTripMs", S); pAddress = t.GetProperty("LastAddress", S);
                     pPort = t.GetProperty("Port", S); pLan = t.GetProperty("LanAddresses", S);   // LanAddresses: API v2
+                    pLocalReady = t.GetProperty("LocalReady", S); pPeerReady = t.GetProperty("PeerReady", S); pLocalName = t.GetProperty("LocalName", S); mSetReady = t.GetMethod("SetReady", S);   // API v3
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
                     api = t; version = v;
@@ -60,6 +61,13 @@ namespace RavenfieldController
         public static int Port { get { var v = Get(pPort); return v is int && (int)v > 0 ? (int)v : CoopEntryModel.DefaultPort; } }
         public static string LanAddresses { get { return (Get(pLan) as string) ?? ""; } }
         public static bool Active { get { return Phase != "Off"; } }
+        public static bool LocalReady { get { var v = Get(pLocalReady); return v is bool && (bool)v; } }
+        public static bool PeerReady { get { var v = Get(pPeerReady); return v is bool && (bool)v; } }
+        public static string LocalName { get { return (Get(pLocalName) as string) ?? ""; } }
+        public static bool SetReady(bool ready) { return Call(mSetReady, ready); }
+        public static bool IsHost => Role == "Host";
+        // Why START can't launch now (null = go ahead).
+        public static string LaunchBlock => !Present ? null : CoopEntryModel.LaunchBlock(Phase, Role, Peers, PeerReady, PeerName);
 
         public static bool Host() { return Call(mHost); }
         public static bool Join(string address) { return Call(mJoin, address); }
@@ -78,6 +86,12 @@ namespace RavenfieldController
             {
                 string head, advice; CoopEntryModel.Explain(LastError, Port, out head, out advice);
                 Toast.Show("Co-op: " + head, 5f);
+            }
+            // The hub drops its CO-OP tab when the session ends while MATCH or ARMIES is showing.
+            if ((p == "Off") != (lastPhase == "Off"))
+            {
+                var top = Kit.Top;
+                if (top == MatchScreen.Instance || top == ArmiesScreen.Instance) MatchScreen.BuildHubTabs(top.TabRow, top);
             }
             lastPhase = p;
         }

@@ -886,3 +886,13 @@ Death (Hud > DeathCard on):
 - [ ] Session lost while elsewhere in the menus: a "Co-op: ..." message shows for a few seconds.
 - [ ] Mouse and keyboard: cards and rows click, Esc goes back, typing works in the address keyboard.
 - [ ] Ordinary startup: nothing listens until HOST SESSION or JOIN SESSION is chosen (RavenM [DevSession] Enabled only shows the F10 diagnostics panel).
+
+### v0.69.1 Co-op lobby (COOP-02a, visual 12 adapted: two players, direct LAN)
+- [ ] HOST SESSION opens the hub on CO-OP: tabs MATCH | CO-OP (1) | ARMIES & MUTATORS; subtitle "Hosting · waiting for a guest"; open slot shows the LAN address + port.
+- [ ] Guest joins: host roster shows the guest's name, ping and NOT READY; tab reads CO-OP (2). Guest lands on its own CO-OP tab after CONNECTING.
+- [ ] Guest READY / NOT READY (button or Menu) shows on the host within a second. Host START: refused with a reason while the guest is missing or not ready; starts with a ready guest. Readiness clears when the match loads.
+- [ ] Guest START (Match / Armies tabs) is refused: "The host starts the match."
+- [ ] NEXT MATCH card (host) shows the set-up match, or the queue's first match + count; A opens MATCH.
+- [ ] B on MATCH / ARMIES goes to CO-OP; B on CO-OP asks to close (host) / leave (guest); after closing, the hub returns to PLAY and the other player gets a message.
+- [ ] Host closes the session mid-match: the match ends for both (decision 5).
+- [ ] Solo: hub has no CO-OP tab; START works as before.

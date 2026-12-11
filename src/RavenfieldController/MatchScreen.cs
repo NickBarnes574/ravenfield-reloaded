@@ -346,9 +346,20 @@ namespace RavenfieldController
         }
 
         static void Start() { if (!Queue.Empty) StartQueue(); else StartMatch(); }
+        internal static void StartFromHub() => Start();
+
+        // COOP-02a: in a co-op session only the host launches, and only with a ready guest (brief section 4).
+        static bool CoopBlocks()
+        {
+            var why = CoopBridge.LaunchBlock;
+            if (why == null) return false;
+            Toast.Show(why, 3f);
+            return true;
+        }
 
         public static bool StartQueue()
         {
+            if (CoopBlocks()) return false;
             EndEdit(false);
             if (Queue.Empty) { Toast.Show("The queue is empty"); return false; }
             if (Queue.Playable(sc => Lookup.Map(sc) != null) == 0) { Toast.Show("None of the queued maps are installed"); return false; }
@@ -359,19 +370,27 @@ namespace RavenfieldController
         }
 
         // ---------- the Instant Action hub: MATCH / MAP LISTS / ARMIES & MUTATORS ----------
-        static KitScreen[] Hub => new KitScreen[] { Instance, ArmiesScreen.Instance };
-        static readonly string[] HubNames = { "MATCH", "ARMIES & MUTATORS" };
+        // COOP-02a: during a co-op session the hub gains CO-OP between MATCH and ARMIES (brief section 3); never in solo.
+        static KitScreen[] Hub => CoopBridge.Active ? new KitScreen[] { Instance, LobbyScreen.Instance, ArmiesScreen.Instance } : new KitScreen[] { Instance, ArmiesScreen.Instance };
+        static string[] HubNames => CoopBridge.Active ? new[] { "MATCH", "CO-OP (" + (1 + CoopBridge.Peers) + ")", "ARMIES & MUTATORS" } : new[] { "MATCH", "ARMIES & MUTATORS" };
+
+        // B on MATCH / ARMIES: in a session it goes to the CO-OP tab (which offers close/leave); solo leaves the hub.
+        internal static void BackFromHub(KitScreen self)
+        {
+            if (CoopBridge.Active) { Kit.Swap(self, LobbyScreen.Instance); return; }
+            LeaveHub();
+        }
         internal static KitScreen ReopenTab;   // shown when Instant Action comes back (e.g. after the game's team editor)
 
         public static void BuildHubTabs(RectTransform row, KitScreen self)
         {
             Kit.Clear(row);
             Kit.Glyph(row, "LB");
-            var hub = Hub;
+            var hub = Hub; var names = HubNames;
             for (int i = 0; i < hub.Length; i++)
             {
                 var target = hub[i];
-                Kit.Tab(row, HubNames[i], target == self, target == self ? (Action)null : () => Kit.Swap(self, target));
+                Kit.Tab(row, names[i], target == self, target == self ? (Action)null : () => Kit.Swap(self, target));
             }
             Kit.Glyph(row, "RB");
         }
@@ -380,6 +399,7 @@ namespace RavenfieldController
         {
             var hub = Hub;
             int i = Array.IndexOf(hub, self);
+            if (i < 0) i = 0;
             Kit.Swap(self, hub[Wrap(i + dir, hub.Length)]);
         }
 
@@ -644,6 +664,7 @@ namespace RavenfieldController
 
         public static bool StartMatch()
         {
+            if (CoopBlocks()) return false;
             if (editing != null) { var keep = CurrentMap; EndEdit(false); CurrentMap = keep; }   // a start from elsewhere (Quick Play) ends an edit
             var map = Lookup.Map(CurrentMap);
             if (map == null) { Toast.Show("Choose a map first"); return false; }
@@ -667,7 +688,7 @@ namespace RavenfieldController
         // Value rows go through the shared panel (v0.63.3): with the pad, A starts editing first (Nick, 8 Dec).
         public override bool OnDirection(Vector2 d) => queueCol.OnDirection(d) || panel.Direction(MenuNav.CurrentFocus, d);
 
-        public override bool OnBack() { if (queueCol.Moving) { queueCol.Drop(); return true; } if (editing != null) { Guard(null); return true; } LeaveHub(); return true; }
+        public override bool OnBack() { if (queueCol.Moving) { queueCol.Drop(); return true; } if (editing != null) { Guard(null); return true; } BackFromHub(this); return true; }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
@@ -734,7 +755,7 @@ namespace RavenfieldController
             if (!Enabled) return;
             EnsureModernButton(ia);
             // Open the hub when Instant Action appears (unless the player chose the game's screen).
-            if (!wasActive && !classic && !Kit.AnyOpen) { wasActive = true; (ReopenTab ?? Instance).Open(); ReopenTab = null; }
+            if (!wasActive && !classic && !Kit.AnyOpen) { wasActive = true; (ReopenTab ?? (CoopBridge.Active ? (KitScreen)LobbyScreen.Instance : Instance)).Open(); ReopenTab = null; }
             wasActive = true;
         }
 

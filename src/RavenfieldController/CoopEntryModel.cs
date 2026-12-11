@@ -150,6 +150,25 @@ namespace RavenfieldController
             return v;
         }
 
+        // COOP-02a: why the host's START can't launch now (null = it can). Brief section 4 default: the connected
+        // guest must be ready for the initial launch; the guest never launches; no co-op launch without a guest.
+        public static string LaunchBlock(string phase, string role, int peers, bool peerReady, string peerName)
+        {
+            if (string.IsNullOrEmpty(phase) || phase == "Off") return null;
+            if (role != "Host") return "The host starts the match.";
+            if (phase != "Lobby" && phase != "Hosting") return "The session is busy. Try again in a moment.";
+            if (peers <= 0) return "Waiting for a guest to join. Close the session to play solo.";
+            if (!peerReady) return "Waiting for " + (string.IsNullOrEmpty(peerName) ? "your guest" : peerName) + " to be ready.";
+            return null;
+        }
+
+        // The lobby's subtitle, e.g. "Hosting · 2 players" (visual 12).
+        public static string LobbySubtitle(string role, int peers, string peerName)
+        {
+            if (role == "Host") return "Hosting · " + (peers > 0 ? (1 + peers) + " players" : "waiting for a guest");
+            return "In " + (string.IsNullOrEmpty(peerName) ? "the host" : peerName) + "'s session · 2 players";
+        }
+
         // Quick Play only launches solo: never while a session is running (brief section 3).
         public static bool QuickPlayAllowed(string phase) { return string.IsNullOrEmpty(phase) || phase == "Off"; }
     }
