@@ -1,7 +1,6 @@
 # UX-03a Reloaded UI Kit 2.0: exit report
 
-Status: **DRAFT, awaiting the in-game capture run.** Every item is Built and Automated-test verified. None is
-Manually verified in game yet. Stop at the visual approval gate: no merge into main and no UX-03b until Nick approves.
+Status: **READY FOR VISUAL REVIEW.** Every item is Built and Automated-test verified. The gallery, the Settings pilot and the adjacent screens were captured in game on 0.77.4 to 0.77.4.3 at 1920×1080 and 1280×800 (section 8). Interaction behavior is unchanged from UX-02. The visual result is what needs Nick's approval. Stop at the visual approval gate: no merge into main and no UX-03b until Nick approves.
 
 ## 1. Build
 
@@ -124,11 +123,19 @@ Releases on the branch:
 - The Settings unsaved-changes dialog works at 1280×800 (Keep editing focused, "You have 1 unsaved change"). Its visuals are judged under the overlay.
 - Deploy at 1280×800, apart from the overlay: the LOADOUT PRESETS card covers the binocular slot row, and the long "B · Power Station" wraps into its chips. Since 0.76.5 Deploy.cs has only changed corner radii, so these are most likely pre-existing 800 px height problems. They are not caused by Kit 2.0, but that is unconfirmed without a 0.76.5 capture. Recorded as UX-03b candidates.
 - The only log errors are the game's own (Destructible.Die NullReference from explosives). None come from Reloaded.
-- **Not yet covered:** before shots (Nick skipped the 0.77.0 run, so the before references are the UX-02 captures in `docs/ux/UX-02/stageD-shots/`). Also not covered: clean in-match captures (pause, deploy, weapon picker) and the co-op lobby.
+**Third run (Nick, 11 Dec ~23:19 UTC, 0.77.4.3, 1280×800, F6, no overlay):**
+- Pause: clean. 48 px rows, control radius, Accent focus ring, glyph footer and version line, with no clipping.
+- Weapon picker: clean. D1 on the equipped card (green outline and check, neutral fill) and the orange focus ring on another card read as distinct. The footer and Cancel are aligned.
+- Deploy: three layout problems at 1280×800 are confirmed, and **none is a Kit 2.0 regression**. Deploy.cs changed only corner radii since 0.76.5, and the clipped BATTLE PLAN tab was already listed in UX_CURRENT_STATE (0.74.8).
+  1. The score pill overlaps the BATTLE PLAN tab.
+  2. Deployment point names run under their chips ("A · Dam", "B · Power Station").
+  3. The LOADOUT PRESETS card covers the grenade/binoculars row.
+  These are UX-03b (deploy) items.
+- **Not yet covered:** before shots (Nick skipped the 0.77.0 run, so the before references are the UX-02 captures in `docs/ux/UX-02/stageD-shots/`). Also not covered: the co-op lobby (no co-op session this round), 21:9, and the 115% menu scale.
 
 ## 9. Screenshots
 
-1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`.
+1920×1080 (0.77.4): `/mnt/project-files/ravenfield-mod/docs/ux/UX-03a/shots/0.77.4-1920x1080/` (18 PNG, from the laptop's `BepInEx/ux03a-shots/`). 0.77.4.2 at 1280×800 and 1920×1080: `shots/0.77.4.2-1280x800/` (in-match ones carry the game's debug overlay) and `shots/0.77.4.2-1920x1080/`. Clean in-match captures (deploy, pause, weapon picker) at 0.77.4.3 1280×800: `shots/0.77.4.3-1280x800/`.
 
 ## 10. Known limitations
 
@@ -137,5 +144,5 @@ Releases on the branch:
 - `Kit.Button`'s minimum height dropped from 60 to 48 everywhere (minimumControlHeight). Rows inside layouts that force a height are unaffected. Free-standing buttons may get shorter, which is what the adjacent-screen check looks at.
 - Other screens get only the token, radius and D1 changes. Their structure is UX-03b.
 - The reticle preview's sky and ground colors are still literals (pre-existing).
-- Deploy at 1280×800 is crowded: the presets card overlaps the extra-slot row and long location names wrap into chips. This is most likely pre-existing and is a UX-03b candidate.
+- Deploy at 1280×800 (pre-existing, confirmed): the score pill overlaps BATTLE PLAN, point names run under chips, and the presets card covers the extra-slot row. These are UX-03b candidates.
 - The Settings Resolution row opens Ravenfield's own video screen. This is a UX-02 design decision, raised by Nick, and a UX-03b candidate.
