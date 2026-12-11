@@ -119,6 +119,7 @@ namespace RavenfieldController
         {
             var sw = Kit.Child("Switch", parent);
             var img = sw.AddComponent<Image>(); img.sprite = Skin.Pill(); img.type = Image.Type.Sliced; img.raycastTarget = false;
+            img.pixelsPerUnitMultiplier = KitModel.PillMultiplier(Tokens.Metrics.SwitchHeight);
             var knob = Kit.Child("Knob", sw.transform);
             var ki = knob.AddComponent<Image>(); ki.sprite = Skin.Knob(); ki.raycastTarget = false;
             SetSwitch(sw, false, false);

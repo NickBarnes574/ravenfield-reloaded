@@ -79,7 +79,7 @@ namespace RavenfieldController
                     t.SetPixel(x, y, Theme.White(Mathf.Clamp01(r - d + 0.5f)));
                 }
             t.Apply();
-            pill = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(r - 1, r - 1, r - 1, r - 1));
+            pill = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(KitModel.PillBorder, KitModel.PillBorder, KitModel.PillBorder, KitModel.PillBorder));   // r - 1
             pill.name = "rf_pill";
             return pill;
         }

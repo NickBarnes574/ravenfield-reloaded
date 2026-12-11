@@ -30,6 +30,9 @@ static class KitTests
         // A 16 high chip with radius 8: borders 11.43 each do not fit, so the corner shrinks with them.
         Near(8f * 16f / (2f * 20f / 1.75f), KitModel.DrawnCorner(1.75f, 100f, 16f), "squeezed corner");
         Near(1f, KitModel.Multiplier(0f) / 14f, "radius below 1 clamps");
+        // rf_pill end caps = half the bar height (8 px slider track, 32 px switch): no pointed ends.
+        Near(4f, KitModel.PillBorder / KitModel.PillMultiplier(Tokens.Metrics.SliderTrackHeight), "slider track caps are 4 px");
+        Near(16f, KitModel.PillBorder / KitModel.PillMultiplier(Tokens.Metrics.SwitchHeight), "switch caps are 16 px");
         // Icon registry (assets/icons/icons.json): every Reloaded id has its rendered PNG and its pinned upstream SVG,
         // IconId (the ids code uses) is exactly the registry, and the upstream licence is shipped whole.
         string root = Path.GetFullPath(Path.Combine(src, "..", ".."));

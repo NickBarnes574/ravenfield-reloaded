@@ -527,7 +527,9 @@ namespace RavenfieldController
             var f = MenuNav.CurrentFocus;
             if (tab == 3 && f != null && tiles.ContainsKey(f)) ShowDetail(f);
             if (tab == 4 && f != null && f.GetComponent<KitListItem>() != null) ShowMutator(f);
+            if (shotScroll >= 0f && scroll != null) scroll.verticalNormalizedPosition = shotScroll;   // F10 plan: hold the page at top/bottom
         }
+        float shotScroll = -1f;
 
         // ---------- DIALOGS and empty / missing / error states ----------
         void Dialogs()
@@ -594,14 +596,18 @@ namespace RavenfieldController
             for (int i = 0; i < TabNames.Length; i++)
             {
                 int idx = i;
-                p.Add(new KeyValuePair<string, Action>("gallery-" + (i + 1) + "-" + TabNames[i], () => { tab = idx; deviceMode = 0; Glyphs.ForceDevice = null; longText = false; compact = false; query = ""; Rebuild(); }));
+                p.Add(new KeyValuePair<string, Action>("gallery-" + (i + 1) + "-" + TabNames[i], () => { shotScroll = 1f; tab = idx; deviceMode = 0; Glyphs.ForceDevice = null; longText = false; compact = false; query = ""; Rebuild(); }));
             }
-            p.Add(new KeyValuePair<string, Action>("gallery-2-CONTROLS-long", () => { tab = 1; longText = true; Rebuild(); }));
+            // the long pages again, scrolled to the end (radii and icons; switches, sliders, search and tabs)
+            p.Add(new KeyValuePair<string, Action>("gallery-1-FOUNDATIONS-end", () => { tab = 0; Rebuild(); shotScroll = 0f; }));
+            p.Add(new KeyValuePair<string, Action>("gallery-2-CONTROLS-end", () => { tab = 1; Rebuild(); shotScroll = 0f; }));
+            p.Add(new KeyValuePair<string, Action>("gallery-3-STATES-end", () => { tab = 2; Rebuild(); shotScroll = 0f; }));
+            p.Add(new KeyValuePair<string, Action>("gallery-2-CONTROLS-long", () => { shotScroll = 1f; tab = 1; longText = true; Rebuild(); }));
             p.Add(new KeyValuePair<string, Action>("gallery-4-BROWSER-compact", () => { tab = 3; longText = false; compact = true; Rebuild(); }));
             p.Add(new KeyValuePair<string, Action>("gallery-5-LIST-compact", () => { tab = 4; compact = true; Rebuild(); }));
             p.Add(new KeyValuePair<string, Action>("gallery-6-DIALOG-open", () => { tab = 5; compact = false; Rebuild(); ActionMenu.Show("Unsaved changes", "Apply your pending settings before leaving?", new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Apply & exit", null), new KeyValuePair<string, Action>("Discard & exit", null), new KeyValuePair<string, Action>("Keep editing", null) }, 2); }));
             p.Add(new KeyValuePair<string, Action>("gallery-7-GLYPHS-playstation", () => { if (ActionMenu.Instance.IsOpen) ActionMenu.Instance.Close(); tab = 6; deviceMode = 2; Glyphs.ForceDevice = PromptDevice.PlayStation; Rebuild(); }));
-            p.Add(new KeyValuePair<string, Action>("gallery-7-GLYPHS-keyboard", () => { tab = 6; deviceMode = 3; Glyphs.ForceDevice = PromptDevice.Keyboard; Rebuild(); }));
+            p.Add(new KeyValuePair<string, Action>("gallery-7-GLYPHS-keyboard", () => { shotScroll = -1f; tab = 6; deviceMode = 3; Glyphs.ForceDevice = PromptDevice.Keyboard; Rebuild(); }));
             return p;
         }
 

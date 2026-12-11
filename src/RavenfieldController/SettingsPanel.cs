@@ -234,6 +234,7 @@ namespace RavenfieldController
         static Image Pill(GameObject go, Color c)
         {
             var i = go.AddComponent<Image>(); i.sprite = Skin.Pill(); i.type = Image.Type.Sliced; i.color = c; i.raycastTarget = false;
+            i.pixelsPerUnitMultiplier = KitModel.PillMultiplier(Tokens.Metrics.SliderTrackHeight);   // round caps on the 8 px track
             return i;
         }
 

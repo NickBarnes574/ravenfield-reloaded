@@ -8,6 +8,12 @@ namespace RavenfieldController
     {
         // rf_round geometry in sprite pixels (Skin.Round): 14 px corners inside a 20 px 9-slice border.
         public const float SpriteCorner = 14f, SpriteBorder = 20f;
+        // rf_pill (Skin.Pill): a 64 px disc sliced with a 31 px border.
+        public const float PillBorder = 31f;
+
+        // Image.pixelsPerUnitMultiplier that makes rf_pill's end caps exactly half of `height` (a true capsule).
+        // Without it a short bar squeezes both 31 px borders and the ends come out pointed.
+        public static float PillMultiplier(float height) => 2f * PillBorder / Math.Max(1f, height);
 
         // Image.pixelsPerUnitMultiplier that makes rf_round draw corners of `radius` canvas units.
         public static float Multiplier(float radius) => SpriteCorner / Math.Max(1f, radius);
