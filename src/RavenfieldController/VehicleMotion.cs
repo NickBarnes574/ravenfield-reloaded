@@ -1,0 +1,124 @@
+// First-person vehicle motion (Nick 11 Dec), Unity side. VehicleMotionModel does the maths; this samples the
+// vehicle's rigidbody every physics step, moves the first-person camera just before it draws (after our other camera
+// steps and CameraBlend), and puts it back at the end of the frame, after every camera (sky, view model) has drawn.
+// So aiming, physics and the game's own camera scripts never see the offset. Gun sights and optics never move.
+using System.Collections;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    internal static class VehicleMotion
+    {
+        static readonly VehicleMotionModel model = new VehicleMotionModel();
+        static Vehicle sampled; static Vector3 lastVel, lastPos; static bool haveVel;
+        static Camera appliedCam; static bool applied;
+        static Vector3 savedLocalPos, writtenLocalPos; static Quaternion savedLocalRot, writtenLocalRot;
+        static int doneFrame = -1;
+        public static MotionPose Last;
+        public static string State = "not seated";
+
+        static readonly FieldInfo mwAimField = AccessTools.Field(typeof(MountedWeapon), "aim");
+        static readonly FieldInfo fovRatioField = AccessTools.Field(typeof(PlayerFpParent), "fovRatio");
+
+        // Every physics step (Plugin.FixedUpdate).
+        public static void Sample()
+        {
+            var a = LocalPlayer.actor;
+            Vehicle v = a != null && a.IsSeated() && a.seat != null ? a.seat.vehicle : null;
+            if (v != sampled) { sampled = v; model.Reset(); haveVel = false; }
+            if (v == null || v.rigidbody == null) return;
+            var rb = v.rigidbody;
+            float dt = Time.fixedDeltaTime;
+            Vector3 pos = rb.position;
+            // Kinematic bodies (a vehicle another machine drives in co-op) report no velocity: use the movement.
+            Vector3 vel = rb.isKinematic ? (haveVel && dt > 0f ? (pos - lastPos) / dt : Vector3.zero) : rb.velocity;
+            if (haveVel && dt > 0f)
+            {
+                var t = v.transform;
+                Vector3 acc = t.InverseTransformDirection((vel - lastVel) / dt);
+                float turn = t.InverseTransformDirection(rb.angularVelocity).y;
+                model.Sample(acc.x, acc.y, acc.z, turn, vel.magnitude, dt);
+            }
+            lastVel = vel; lastPos = pos; haveVel = true;
+        }
+
+        // Camera.onPreCull, after Extras.OnPreCull and CameraBlend.PreCull (SkySync runs it early for the sky camera).
+        public static void PreCull(Camera cam)
+        {
+            try
+            {
+                var ctrl = LocalPlayer.controller; var a = LocalPlayer.actor;
+                if (ctrl == null || a == null || cam != ctrl.GetActiveCamera()) return;
+                if (Time.frameCount == doneFrame) return;
+                doneFrame = Time.frameCount;
+                if (!a.IsSeated() || a.seat == null || a.seat.vehicle == null) { State = "not seated"; return; }
+                var seat = a.seat;
+                if (cam == seat.thirdPersonCamera) { State = "third person"; return; }
+                if (cam != seat.camera && cam != ctrl.fpCamera) { State = "other camera"; return; }
+                var mw = seat.activeWeapon;
+                if (mw != null && (mw.overrideCamera == cam || (mw.aimCamera == cam && cam != seat.camera))) { State = "gun sight (still)"; return; }
+                var cp = CameraSettings.Of(seat.vehicle);
+                float strength = CameraModel.MotionStrength(cp.Motion);
+                if (strength <= 0f) { State = "off"; return; }
+                if (!model.Primed) { State = "waiting for physics"; return; }
+                var type = CameraSettings.CategoryOf(seat.vehicle);
+                float aimT = AimT(cam, mw, ctrl);
+                var p = model.Step(type, strength, aimT, Time.deltaTime);
+                Last = p;
+                State = CameraModel.TypeName(type) + ", " + cp.Motion + (aimT > 0.01f ? ", LT " + (aimT * 100f).ToString("0") + "%" : "");
+
+                Transform vt = seat.vehicle.transform, ct = cam.transform;
+                savedLocalPos = ct.localPosition; savedLocalRot = ct.localRotation;
+                Vector3 off = vt.TransformDirection(new Vector3(p.X, p.Y, p.Z));
+                // Body motion turns about the vehicle's axes (a sideways turret seat feels braking as a lean).
+                // Unity: + about right = look down; + about up = look right; lean left = - about forward.
+                Quaternion r = Quaternion.AngleAxis(p.Yaw, vt.up) * Quaternion.AngleAxis(p.Pitch, vt.right) * Quaternion.AngleAxis(-p.Roll, vt.forward);
+                ct.SetPositionAndRotation(ct.position + off, r * ct.rotation);
+                writtenLocalPos = ct.localPosition; writtenLocalRot = ct.localRotation;
+                appliedCam = cam; applied = true;
+            }
+            catch { applied = false; }
+        }
+
+        // End of frame: put the camera back where the game left it, unless something else already moved it
+        // (CameraBlend restores its own pose after drawing; then there's nothing of ours left on it).
+        public static void Restore()
+        {
+            if (!applied) return;
+            applied = false;
+            if (appliedCam == null) return;
+            var ct = appliedCam.transform;
+            if ((ct.localPosition - writtenLocalPos).sqrMagnitude < 1e-10f && Quaternion.Angle(ct.localRotation, writtenLocalRot) < 0.01f)
+            {
+                ct.localPosition = savedLocalPos; ct.localRotation = savedLocalRot;
+            }
+        }
+
+        static readonly WaitForEndOfFrame endOfFrame = new WaitForEndOfFrame();
+        public static IEnumerator EndOfFrameLoop()
+        {
+            while (true)
+            {
+                yield return endOfFrame;
+                try { Restore(); } catch { }
+            }
+        }
+
+        // First-person zoom blend: the seat camera's mounted weapon aim, or the player's own camera's zoom.
+        static float AimT(Camera cam, MountedWeapon mw, FpsActorController ctrl)
+        {
+            if (mw != null && mw.aimCamera == cam && mwAimField != null) return Mathf.Clamp01((float)mwAimField.GetValue(mw));
+            var fp = PlayerFpParent.instance;
+            if (cam == ctrl.fpCamera && fp != null && fovRatioField != null) return Mathf.Clamp01((float)fovRatioField.GetValue(fp));
+            return 0f;
+        }
+
+        public static string DiagLine()
+        {
+            var p = Last;
+            return "\nMotion: " + State + (State.Contains(",") ? "  y " + (p.Y * 100f).ToString("0.0") + " cm, pitch " + p.Pitch.ToString("0.0") + "°, roll " + p.Roll.ToString("0.0") + "°, yaw " + p.Yaw.ToString("0.0") + "°" : "");
+        }
+    }
+}

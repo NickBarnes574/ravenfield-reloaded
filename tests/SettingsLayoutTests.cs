@@ -75,7 +75,7 @@ static class SettingsLayoutTests
                 if (SettingsLayout.Relocated.ContainsKey(id)) moved++;
             }
         }
-        eq(43, typeRows, "6 types x 7 rows + heli follow travel");
+        eq(55, typeRows, "6 types x 9 rows + heli follow travel");
         eq(SettingsLayout.Relocated.Count, moved, "every relocated key exists");
         eq(true, SettingsLayout.IsCameraTypeAdvanced("Camera.HelicopterCamAimDistance"), "aim distance is advanced");
         eq(false, SettingsLayout.IsCameraTypeAdvanced("Camera.HelicopterCamDistance"), "distance is not advanced");

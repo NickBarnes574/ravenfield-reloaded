@@ -1000,3 +1000,16 @@ Death (Hud > DeathCard on):
 ### v0.74.8 Sky follows the third-person camera
 - [ ] Third person (Standard, War Thunder ground, War Thunder flight, Legacy): turning, orbiting, LT zoom and camera switches move the sky and far scenery exactly with the world (no swimming or lag), on maps with a skybox and on night maps.
 - [ ] First person and gun sights unchanged; smoothing feels the same as 0.74.7 (camera step still runs once per frame).
+
+## v0.76.3.1 First-person vehicle motion + first-person aim zoom (Nick 11 Dec)
+
+- [ ] Settings > Camera > Vehicle type tuning: each type shows "Aim zoom, third person", "Aim zoom, first person" (Native) and "First-person motion" (Medium; Emplacement Off).
+- [ ] Jeep/quad, first person, rough ground and jumps: view dips on landings, floats in the air, leans out of turns, pitches down when braking. Off = fixed view.
+- [ ] Tank: heavier, slower movement plus a faint engine rumble.
+- [ ] Plane: hard pull compresses the view down; level flight is steady.
+- [ ] Helicopter: small rotor vibration, view lags a little behind yaw.
+- [ ] Boat: heave and roll on waves.
+- [ ] Hold LT: motion eases to ~20%; gun sights / optic cameras never move.
+- [ ] Aim zoom, first person ×2: LT zooms about twice as much as before; Native = unchanged; third-person zoom unaffected.
+- [ ] Pause > CAMERA: the two first-person rows and motion are there, for this vehicle and all of the type.
+- [ ] F8: "Motion:" line shows type, level and the current offset.
