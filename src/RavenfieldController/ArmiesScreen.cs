@@ -243,8 +243,8 @@ namespace RavenfieldController
         }
 
         public override bool OnTab(int dir) { MatchScreen.HubTab(this, dir); return true; }
-        public override bool OnPrimary() { MatchScreen.EnsureLoaded(); MatchScreen.StartMatch(); return true; }
-        public override bool OnBack() { MatchScreen.LeaveHub(); return true; }
+        public override bool OnPrimary() { MatchScreen.EnsureLoaded(); MatchScreen.StartMatch(); return true; }   // StartMatch refuses in co-op unless the host has a ready guest
+        public override bool OnBack() { MatchScreen.BackFromHub(this); return true; }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {

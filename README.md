@@ -1,4 +1,4 @@
-# Ravenfield Controller
+# Ravenfield: Reloaded
 
 A BepInEx mod that gives Ravenfield (native Linux build, Unity 2020.3 Mono) full native gamepad support:
 analog gameplay, vehicles and aircraft, radial weapon/squad wheels, controller menu navigation,
@@ -10,7 +10,7 @@ controller on Ubuntu 26.04.
 
 ## Easy install
 Download the zip for your OS, extract it into the Ravenfield game folder and follow
-the included `INSTALL-RavenfieldController.txt`. Each zip contains BepInEx 5, the mod and SDL2.
+the included `INSTALL-RavenfieldReloaded.txt`. Each zip contains BepInEx 5, the mod and SDL2.
 
 To make the zips yourself: `./package.sh /path/to/Ravenfield` (needs mono-mcs, curl, unzip, zip, 7z, python3).
 
@@ -20,8 +20,8 @@ To make the zips yourself: `./package.sh /path/to/Ravenfield` (needs mono-mcs, c
    `sh ./bepinex_steam.sh %command%`. The stock `run_bepinex.sh` doesn't work inside the
    Steam Linux Runtime container; this launcher sets the doorstop environment inside it.
 3. Build (below) and copy:
-   - `RavenfieldController.dll` to `BepInEx/plugins/RavenfieldController/`
-   - `RavenfieldController.Patcher.dll` to `BepInEx/patchers/RavenfieldController/`
+   - `RavenfieldReloaded.dll` to `BepInEx/plugins/RavenfieldReloaded/`
+   - `RavenfieldReloaded.Patcher.dll` to `BepInEx/patchers/RavenfieldReloaded/`
 4. Optional: ConfigurationManager (F1) and UnityExplorer (F7). `config/com.sinai.unityexplorer.cfg`
    keeps UnityExplorer hidden on startup.
 

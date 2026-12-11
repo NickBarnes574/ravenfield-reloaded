@@ -24,7 +24,7 @@ namespace RavenfieldController
             return a != null && c.transform.IsChildOf(a.transform);
         }
         const float MaxLookUp = 82f, OrbitLowest = 12f;
-        static float roofHeight, baseDist, yaw, pitch, dist, height, baseFov = -1f, zoom;
+        static float roofHeight, baseDist, yaw, pitch, dist, height, baseFov = -1f;
         public static Vector3 AimPoint;
         public static float AimDistance;
         static float aimTime = -10f;
@@ -54,14 +54,14 @@ namespace RavenfieldController
         public static void Reset()
         {
             if (cam != null && baseFov > 0f) cam.fieldOfView = baseFov;
-            cam = null; baseFov = -1f; zoom = 0f;
+            cam = null; baseFov = -1f;
         }
 
         // Called just before the land vehicle's third-person camera renders, with the game's pose.
         public static void Apply(Camera c, Seat seat, Vector3 pos0, Quaternion rot0)
         {
             var veh = seat.vehicle;
-            Vector3 rawPivot = veh.rigidbody != null ? veh.rigidbody.worldCenterOfMass : veh.transform.position;
+            Vector3 rawPivot = VehicleFrame.SmoothCom(veh);   // interpolated (CAM-1); worldCenterOfMass follows the physics step
             if (c != cam)
             {
                 smoothPivot = rawPivot; pivotVel = Vector3.zero;
@@ -71,11 +71,27 @@ namespace RavenfieldController
                 // Use only its distance, and start level-ish looking the way the camera faced.
                 // Size the orbit from the vehicle itself so the aim line passes over the roof, like War Thunder:
                 // the vehicle sits below the reticle instead of under it.
-                Bounds bb = VehicleBounds(veh, rawPivot);
-                float roof = Mathf.Max(0.8f, bb.max.y - rawPivot.y);
-                float radius = Mathf.Max(1.5f, new Vector2(bb.extents.x, bb.extents.z).magnitude);
+                // Size from the vehicle's own space (CAM-1): no longer depends on its heading, no 12 m cap.
+                var vf = VehicleFrame.Get(veh);
+                float roof, radius;
+                if (vf.Valid)
+                {
+                    Vector3 com = veh.rigidbody != null ? veh.rigidbody.centerOfMass : Vector3.zero;
+                    roof = Mathf.Max(0.8f, (vf.Body.MaxY - com.y) * veh.transform.lossyScale.y);
+                    radius = Mathf.Max(1.5f, vf.FootprintRadius * veh.transform.lossyScale.x);
+                }
+                else
+                {
+                    Bounds bb = VehicleBounds(veh, rawPivot);
+                    roof = Mathf.Max(0.8f, bb.max.y - rawPivot.y);
+                    radius = Mathf.Max(1.5f, new Vector2(bb.extents.x, bb.extents.z).magnitude);
+                }
                 roofHeight = roof;
                 baseDist = radius * 2.3f + 1.5f;
+                // Adaptive framing (CAM-2): distance from the whole body's size and the camera FOV.
+                VehCategory catA; CategoryProfile prA;
+                float adaptive = VehicleFrame.AdaptiveDistance(veh, vf, baseFov, out catA, out prA);
+                if (adaptive > 0f) baseDist = adaptive;
                 height = roof;
                 Vector3 f = rot0 * Vector3.forward;
                 yaw = Mathf.Atan2(f.x, f.z) * Mathf.Rad2Deg;
@@ -103,32 +119,21 @@ namespace RavenfieldController
             Quaternion q = Quaternion.Euler(pitch, yaw, 0f);
             Vector3 fwd = q * Vector3.forward;
             // Per-class distance and height (v0.67.11), blended toward the aim values while LT zooms.
-            var cp = CameraSettings.Of(CameraSettings.ClassOf(veh));
-            float ze = CameraModel.SmoothStep(zoom);
+            var cp = CameraSettings.Of(veh);
+            float ze = CameraModel.SmoothStep(CamAim.T);
             height = roofHeight + CameraSettings.TankBaseHeight + CameraModel.Height(cp, ze);
             dist = baseDist * CameraModel.Distance(cp, ze); // live, so the setting applies straight away
             // Past a shallow upward angle the camera stops swinging down behind the vehicle (it would dig
             // into the ground) and just tilts up from there.
             Vector3 orbitFwd = Quaternion.Euler(Mathf.Max(pitch, -OrbitLowest), yaw, 0f) * Vector3.forward;
-            Vector3 pos = pivot + Vector3.up * height - orbitFwd * dist;
+            Vector3 pos = pivot + Vector3.up * height - orbitFwd * dist + Quaternion.Euler(0f, yaw, 0f) * Vector3.right * cp.Side;   // side: per-vehicle override (CAM-5)
 
-            // Keep the camera out of terrain and buildings.
+            // Keep the camera out of its own vehicle, terrain and buildings (CAM-1: sphere cast, pull in at once, ease out).
             Vector3 from = pivot + Vector3.up * Mathf.Max(1f, height * 0.5f);
-            Vector3 dir = pos - from; float len = dir.magnitude;
-            if (len > 0.1f)
-            {
-                float nearest = len;
-                foreach (var h in Physics.RaycastAll(from, dir / len, len, ~0, QueryTriggerInteraction.Ignore))
-                {
-                    if (IsOwn(h.collider, veh)) continue;
-                    if (h.distance < nearest) nearest = h.distance;
-                }
-                if (nearest < len) pos = from + dir / len * Mathf.Max(0.5f, nearest - 0.4f);
-            }
+            pos = CameraClearance.Resolve(c, veh, from, pos, "War Thunder");
 
             // LT zooms the camera (like War Thunder's zoom), keeping the orbit.
-            zoom = Mathf.MoveTowards(zoom, Plugin.AimHeld ? 1f : 0f, dt * 5f);
-            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, CameraSettings.ClassOf(veh), baseFov, zoom);
+            if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, baseFov, c.aspect, CamAim.T);
 
             c.transform.SetPositionAndRotation(pos, q);
 

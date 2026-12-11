@@ -1,5 +1,8 @@
-Ravenfield Controller - Windows install
+Ravenfield: Reloaded - Windows install
 =======================================
+Upgrading from "Ravenfield Controller"? Delete BepInEx/plugins/RavenfieldController and
+BepInEx/patchers/RavenfieldController first. Your settings and profiles are kept.
+
 1. In Steam, right-click Ravenfield > Manage > Browse local files.
 2. Extract everything in this zip into that folder (winhttp.dll should sit next to ravenfield.exe).
 3. Turn Steam Input off for Ravenfield: right-click Ravenfield > Properties > Controller >

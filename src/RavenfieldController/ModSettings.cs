@@ -57,6 +57,7 @@ namespace RavenfieldController
         {
             "Vehicles.CustomHelicopterFOV", "Vehicles.HelicopterFOV", "Vehicles.HelicopterZoomFOV", "Vehicles.CustomPlaneFOV", "Vehicles.PlaneFOV", "Vehicles.PlaneZoomFOV",
             "Vehicles.AircraftChaseCameraDistance", "Vehicles.LandChaseCameraDistance", "Vehicles.LandCameraHeight", "Camera.Migrated",
+            "Camera.AdaptiveMigrated", "Camera.PreAdaptive", "Camera.TypesMigrated",
         };
 
         public static string CategoryOf(string s, string k)
@@ -67,7 +68,7 @@ namespace RavenfieldController
                 case "Look": case "Sticks": return "AIMING";
                 case "Vehicles": return HiddenKeys.Contains("Vehicles." + k) ? null : "VEHICLES";
                 case "Markers": return "VEHICLES";
-                case "Camera": return HiddenKeys.Contains("Camera." + k) ? null : "VEHICLES";
+                case "Camera": return HiddenKeys.Contains("Camera." + k) || CameraModel.IsOldKey(k) ? null : "VEHICLES";
                 case "Reticles": case "Hud": return "HUD & RETICLES";
                 case "Interface": return MusicKeys.Contains(k) ? "AUDIO & MUSIC" : "INTERFACE";
                 case "MapLists": return "MATCHES";
@@ -98,8 +99,11 @@ namespace RavenfieldController
                     return "General";
                 case "Markers": return "Markers (aircraft and binoculars)";
                 case "Camera":
-                    for (int i = 0; i < CameraModel.Prefix.Length; i++) if (k.StartsWith(CameraModel.Prefix[i])) return CameraModel.GroupName[i];
-                    return "Camera";
+                    {
+                        var t = CameraModel.TypeOfKey(k);
+                        if (t != null) return CameraModel.TypeName(t.Value);
+                        return k == "ChaseLag" ? "All vehicles" : "Camera";
+                    }
                 case "Rumble": return "Vibration";
                 case "Interface": return MusicKeys.Contains(k) ? "Menu music" : "Menus";
                 case "MapLists": return "Map lists";
@@ -108,6 +112,8 @@ namespace RavenfieldController
                     if (k == "ReloadedHud") return "HUD";
                     if (k.StartsWith("Mission") || k == "RadioComms" || k == "RadioScript") return "Spec Ops objectives";
                     if (k == "DeathCard" || k == "KillCamPicture") return "Death screen";
+                    if (k.StartsWith("Coop")) return "Co-op teammates";
+                    if (k.StartsWith("Map")) return "Map markers";
                     if (k == "HudPreset" || k == "VehicleHud" || k == "HudScale" || k == "HudOpacity" || k == "SafeArea") return "HUD layout";
                     return "HUD elements";
             }
@@ -167,12 +173,24 @@ namespace RavenfieldController
                 Where = MenuOnly.Contains(id) ? SettingWhere.MenuOnly : SettingWhere.Anywhere,
                 Preview = e.Definition.Section == "Reticles" ? "reticle" : null,
             };
+            if (e.Definition.Section == "Camera")
+            {
+                // CAM-3: one vehicle type's rows at a time (the Editing row picks it); labels without the type prefix.
+                string ck = e.Definition.Key;
+                var ct = CameraModel.TypeOfKey(ck);
+                if (ct != null) { var only = ct.Value; s.Visible = () => CameraModel.EditingType() == only; }
+                if (ck == "Editing") s.Rebuilds = true;
+                string lk = ct != null && ck != "HeliFollowTravel" ? ck.Substring(ct.Value.ToString().Length) : ck;
+                string lab; if (CameraModel.Labels.TryGetValue(lk, out lab)) s.Label = lab;
+                if (lk == "CamAimDistance" || lk == "CamAimHeight") s.Advanced = true;
+            }
             if (t == typeof(bool)) { s.Kind = SettingKind.Toggle; s.Options = new object[] { false, true }; s.OptionNames = new[] { "Off", "On" }; }
             else if (t.IsEnum)
             {
                 s.Kind = SettingKind.Choice;
                 s.Options = Enum.GetValues(t).Cast<object>().ToArray();
                 s.OptionNames = s.Options.Select(o => OptionLabel(o)).ToArray();
+                if (t == typeof(VehCategory)) s.OptionNames = s.Options.Select(o => CameraModel.TypeName((VehCategory)o)).ToArray();
             }
             else
             {
@@ -197,11 +215,15 @@ namespace RavenfieldController
             if (!(o is float)) return Convert.ToString(o, CultureInfo.InvariantCulture);
             float f = (float)o;
             var c = CultureInfo.InvariantCulture;
+            if (k.EndsWith("CamSide")) return f == 0f ? "Centered" : Math.Abs(f).ToString("0.0", c) + " m " + (f > 0f ? "right" : "left");
+            if (k.EndsWith("CamFirstPersonFOV")) return f == 0f ? "Native" : "Native " + (f > 0f ? "+" : "") + f.ToString("0", c) + "°";
+            if (k.EndsWith("CamDistance") || k.EndsWith("CamAimDistance") || k.EndsWith("CamAimZoom")) return (f * 100f).ToString("0", c) + "%";
             if (f == 0f && k.EndsWith("FOV")) return "Game default";
             if (k.EndsWith("Height") && k != "LandCameraHeight") return (f > 0f ? "+" : "") + f.ToString("0.0", c) + " m";
             if (k == "MarkerLifetime") return f == 0f ? "Never" : f.ToString("0", c) + " s";
             if (k.EndsWith("FOV")) return f.ToString("0", c) + "°";
             if (k == "LandCameraHeight") return f.ToString("0.0", c) + " m";
+            if (k.EndsWith("ThirdPersonDistance") || k.EndsWith("AimDistance2") || k.EndsWith("AimDistance")) return (f * 100f).ToString("0", c) + "%";   // share of the automatic / third-person distance (CAM-2)
             if (k.Contains("Distance") && !k.Contains("Show")) return f.ToString("0.0", c) + "×";
             if (k.EndsWith("Delay") || k.EndsWith("Lag") || k.EndsWith("Time") || k.EndsWith("Ramp")) return f.ToString("0.00", c) + " s";
             if (k.Contains("Speed") && f >= 20f) return f.ToString("0", c) + "°/s";

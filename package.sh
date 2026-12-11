@@ -32,17 +32,17 @@ for os in windows macos linux; do
     case $os in windows) b=win_x64;; macos) b=macos_x64;; linux) b=linux_x64;; esac
     unzip -q "$CACHE/BepInEx_$b.zip" -d "$STAGE"
     rm -f "$STAGE/changelog.txt"
-    P="$STAGE/BepInEx/plugins/RavenfieldController"; mkdir -p "$P" "$STAGE/BepInEx/patchers/RavenfieldController"
-    cp "$ROOT/build/RavenfieldController.dll" "$P/"; cp "$ROOT/assets/CREDITS.txt" "$P/CREDITS.txt"
-    cp "$ROOT/build/RavenfieldController.Patcher.dll" "$STAGE/BepInEx/patchers/RavenfieldController/"
+    P="$STAGE/BepInEx/plugins/RavenfieldReloaded"; mkdir -p "$P" "$STAGE/BepInEx/patchers/RavenfieldReloaded"
+    cp "$ROOT/build/RavenfieldReloaded.dll" "$P/"; cp "$ROOT/assets/CREDITS.txt" "$P/CREDITS.txt"
+    cp "$ROOT/build/RavenfieldReloaded.Patcher.dll" "$STAGE/BepInEx/patchers/RavenfieldReloaded/"
     case $os in
         windows) cp "$CACHE/SDL2.dll" "$P/"; cp "$CACHE/SDL2-License.txt" "$P/" 2>/dev/null || true ;;
         macos)   cp "$CACHE/libSDL2.dylib" "$P/"; cp "$CACHE/SDL2-License.txt" "$P/"
                  python3 "$ROOT/packaging/macos_arm_patch.py" "$STAGE/run_bepinex.sh"; chmod +x "$STAGE/run_bepinex.sh" ;;
         linux)   rm -f "$STAGE/run_bepinex.sh"; cp "$ROOT/launcher/bepinex_steam.sh" "$STAGE/"; chmod +x "$STAGE/bepinex_steam.sh" ;;
     esac
-    cp "$ROOT/packaging/INSTALL-$os.txt" "$STAGE/INSTALL-RavenfieldController.txt"
-    out="$DIST/RavenfieldController-$VER-$os.zip"; rm -f "$out"
+    cp "$ROOT/packaging/INSTALL-$os.txt" "$STAGE/INSTALL-RavenfieldReloaded.txt"
+    out="$DIST/RavenfieldReloaded-$VER-$os.zip"; rm -f "$out"
     (cd "$STAGE" && zip -q -r -X "$out" .)
     echo "$out"
 done

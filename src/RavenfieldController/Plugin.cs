@@ -1,4 +1,5 @@
-// Ravenfield Controller: native gamepad gameplay for Ravenfield via SDL2 + Harmony.
+// Ravenfield: Reloaded (formerly Ravenfield Controller): controller-first overhaul for Ravenfield via SDL2 + Harmony.
+// The plugin GUID stays "nick.ravenfield.controller" so existing configs, profiles and the co-op version check keep working.
 // Gamepad values are added on top of the game's own keyboard/mouse input inside SteelInput,
 // so everything that reads SteelInput (on foot, vehicles, turrets, aircraft) sees the controller.
 using System;
@@ -11,11 +12,11 @@ using KB = SteelInput.KeyBinds;
 
 namespace RavenfieldController
 {
-    [BepInPlugin(Guid, "Ravenfield Controller", Version)]
+    [BepInPlugin(Guid, "Ravenfield: Reloaded", Version)]
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.68.9";
+        public const string Version = "0.74.8";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -52,7 +53,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        static bool radioErr;
+        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr;
         public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
@@ -62,7 +63,7 @@ namespace RavenfieldController
         ConfigEntry<float> wheelHoldTime;
         public float WheelHold => wheelHoldTime.Value;
         ConfigEntry<KeyCode> overlayKey;
-        ConfigEntry<bool> componentGallery;
+        ConfigEntry<bool> componentGallery, vehicleCameraReport;
         public bool ComponentGalleryOn => componentGallery != null && componentGallery.Value;
 
         bool sprintLatched, mapLatched;
@@ -88,7 +89,7 @@ namespace RavenfieldController
         ConfigEntry<LandMode> landMode;
         ConfigEntry<float> landLag, landDist, landCamHeight;
         public bool SmoothChaseCamera => Extras.InAircraft() ? (AirMode == LandMode.Smooth || (AirMode == LandMode.Modern && !ModernFlight.Active)) : landMode.Value == LandMode.Smooth;
-        public float ChaseLag => Extras.InAircraft() ? chaseLag.Value : landLag.Value;
+        public float ChaseLag => (Extras.InAircraft() ? chaseLag.Value : landLag.Value) * CameraSettings.LagScale;
         public float ChaseRecenterDelay => chaseRecenter.Value;
         internal static Vector2 OrbitStick;
         internal static Vector2 LookDegrees;
@@ -140,6 +141,7 @@ namespace RavenfieldController
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
             showOverlay = Config.Bind("Debug", "ShowOverlay", false, "Show controller debug info on screen.");
             overlayKey = Config.Bind("Debug", "OverlayKey", KeyCode.F8, "Key that toggles the debug overlay.");
+            vehicleCameraReport = Config.Bind("Debug", "VehicleCameraReport", true, "Developer: once per launch, at the first match, write BepInEx/vehicle-camera-report.txt with the measured size of every loaded vehicle (CAM-0).");
             componentGallery = Config.Bind("Debug", "ComponentGallery", false, "Developer only: F9 in a menu opens the UI component gallery (every component in every state).");
 
             rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
@@ -174,6 +176,8 @@ namespace RavenfieldController
             aircraftChase = Config.Bind("Vehicles", "AircraftChaseCameraDistance", 1.0f, new ConfigDescription("Third-person aircraft camera distance. 1 = normal, 1.5 = 50% further out.", new AcceptableValueRange<float>(0.5f, 3f)));
             CameraSettings.Bind(Config);
             CameraSettings.Migrate(Config, aircraftFovOn, aircraftFov, aircraftZoomFov, planeFovOn, planeFov, planeZoomFov, aircraftChase, landDist, landCamHeight);
+            CameraSettings.MigrateAdaptive(Config);
+            CameraSettings.MigrateTypes(Config);
             Reticles.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
@@ -185,6 +189,8 @@ namespace RavenfieldController
             Hud.Bind(Config);
             Objectives.Bind(Config);
             RadioComms.Bind(Config);
+            PlayerTags.Bind(Config);
+            MapMarkers.Bind(Config);
             Callsign.Bind(Config);
             Tactical.Bind(Config);
             Loading.Bind(Config);
@@ -196,11 +202,17 @@ namespace RavenfieldController
             Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
             SettingsTab.Bind(Config);
+            PerfTrace.Bind(Config);
+            PerfFixes.Bind(Config);
+            MenuPreload.Bind(Config);
+            EventSystemGuard.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
             Diagnostics.Init();
             Pad = new Gamepad(Logger);
             var harmony = new Harmony(Guid);
             harmony.PatchAll(typeof(Patches));
+            harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
+            harmony.PatchAll(typeof(MenuPreloadPatches));   // P16 menu scene loads behind the splash
             harmony.PatchAll(typeof(ExtraPatches));
             harmony.PatchAll(typeof(UiInputPatches));
             harmony.PatchAll(typeof(PauseConfirmPatches));
@@ -211,8 +223,10 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(ObjectiveMapPatch));
             harmony.PatchAll(typeof(MissionEndPatch));
             harmony.PatchAll(typeof(TacticalPatches));
+            harmony.PatchAll(typeof(MapVehiclePatch));
             harmony.PatchAll(typeof(SquadOrderPatches));
             harmony.PatchAll(typeof(LoadingPatches));
+            harmony.PatchAll(typeof(DeployCoverPatch));
             harmony.PatchAll(typeof(DeathPatches));
             harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(StartupPatches));
@@ -222,13 +236,22 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
             MapLists.Patch(harmony);
-            Logger.LogInfo("Ravenfield Controller " + Version + " loaded");
+            PerfTrace.Init(harmony);   // PERF-0: dev-only, patches nothing unless [Debug] PerfTrace is on
+            Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
         void Update()
         {
+            PerfTrace.Tick();
+            PerfFixes.Tick();
+            MenuPreload.Tick();
+            EventSystemGuard.Tick();
             UiDump.Tick();
             Skin.Tick();
+            try { CoopBridge.Tick(); } catch { }
+            try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
+            try { CoopInsert.Tick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop insert: " + e); } }
+            try { CoopLoad.Tick(); } catch (Exception e) { if (!coopLoadErr) { coopLoadErr = true; Logger.LogWarning("Coop loading: " + e); } }
             if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;
             EnsurePolled();
             UiInput.Tick(Pad);
@@ -241,14 +264,14 @@ namespace RavenfieldController
                 ComponentGallery.Tick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
-                if (!Startup.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
+                if (!Startup.BlocksInput && !Blackout.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 try { Hud.Tick(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
-                try { Loading.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
+                try { Loading.Tick(); Blackout.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
                 try { PresetStore.Tick(); } catch (Exception e) { Logger.LogWarning("Presets: " + e); }
                 // View in the pause menu also opens Settings.
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && !Kit.AnyOpen && Pad.Pressed(Btn.Back)) SettingsTab.OpenStandalone();
-                else if (!Startup.BlocksInput) menuNav.Update(Pad, Time.unscaledDeltaTime);
+                else if (!Startup.BlocksInput && !Blackout.BlocksInput) menuNav.Update(Pad, Time.unscaledDeltaTime);
             }
             catch (Exception e) { Logger.LogWarning("Menu navigation error: " + e); }
         }
@@ -435,10 +458,10 @@ namespace RavenfieldController
             SetB(KB.ThirdPersonToggle, Pad.Held(Btn.RStick));
             if (seated)
             {
-                // Tap a direction for seats 1-4 (up, right, down, left); hold up for the full seat wheel.
-                if (Pad.Pressed(Btn.DRight)) SetB(KB.Seat2, true);
-                if (Pad.Pressed(Btn.DDown)) SetB(KB.Seat3, true);
-                if (Pad.Pressed(Btn.DLeft)) SetB(KB.Seat4, true);
+                // D-pad left / right: previous / next seat you can take (Nick 11 Dec, was seat 4 / seat 2; down was seat 3).
+                // Up: tap = seat 1, hold = seat wheel (UpdateWheels).
+                if (Pad.Pressed(Btn.DRight)) SeatStep.Request(LocalPlayer.actor, 1);
+                if (Pad.Pressed(Btn.DLeft)) SeatStep.Request(LocalPlayer.actor, -1);
             }
             else if (ExtraSlots.HasBinoculars)
             {
@@ -634,20 +657,23 @@ namespace RavenfieldController
 
         void LateUpdate()
         {
-            if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; preCullHooked = true; }
+            if (!preCullHooked) { Camera.onPreCull += SkySync.PreCull; Camera.onPreCull += Extras.OnPreCull; Camera.onPreCull += CameraBlend.PreCull; Camera.onPostRender += CameraBlend.PostRender; preCullHooked = true; }
             try { Startup.LateTick(); } catch (Exception e) { Logger.LogWarning("Startup: " + e.Message); }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
             try { ExtraSlots.Tick(MenuNav.MenuMode); }
             catch (Exception e) { Logger.LogWarning("Extra slots: " + e.Message); }
+            try { VehicleFrame.TickReport(vehicleCameraReport.Value); } catch { }
             try { Extras.UpdateVehicleCamera(); }
             catch (Exception e) { Logger.LogWarning("Vehicle camera error: " + e.Message); }
             try { Objectives.LateTick(); } catch (Exception e) { Logger.LogWarning("Objective marker: " + e.Message); }
+            try { MapMarkers.Tick(); } catch (Exception e) { if (!mapErr) { mapErr = true; Logger.LogWarning("Map markers: " + e); } }
+            try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
             try { RadioComms.LateTick(); } catch (Exception e) { if (!radioErr) { radioErr = true; Logger.LogWarning("Radio comms: " + e); } }
         }
 
         void OnGUI()
         {
-            if (Loading.Covering) return;   // the loading curtain covers the screen: no wheels, markers or toasts over it
+            if (Loading.Covering || Blackout.Covering) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
             if (!MenuNav.MenuMode)
             {
@@ -664,21 +690,25 @@ namespace RavenfieldController
             Tactical.DrawGui();
             Toast.Draw();
             if (!showOverlay.Value) return;
-            string text = $"Ravenfield Controller {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +
+            string text = $"Ravenfield: Reloaded {Version}  ({overlayKey.Value} hides)\n{Pad.Status}\n" +
                 (Pad.Connected
                     ? $"{Pad.Name} [{Pad.TypeName}]\nLS {Pad.LeftStick}  RS {Pad.RightStick}  LT {Pad.LeftTrigger:0.00}  RT {Pad.RightTrigger:0.00}\nSprint latched: {sprintLatched}"
                     : "No controller connected");
             string veh = TankControls.DebugText();
+            string camText = VehicleCamDiag.Text();   // CAM-0 vehicle camera page
+            if (camText.Length > 0) veh = veh.Length > 0 ? veh + "\n" + camText : camText;
             if (veh.Length > 0) text += "\n" + veh;
             float hgt = 100 + (veh.Length > 0 ? 18 * (veh.Split('\n').Length) : 0);
+            try { VehicleCamDiag.DrawGizmos(); } catch { }
             GUI.Box(new Rect(10, 10, 720, hgt), "");
             GUI.Label(new Rect(20, 15, 700, hgt - 5), text);
+            PerfTrace.DrawOverlay();
         }
 
         void OnDestroy()
         {
             Profiles.SaveActive();
-            if (preCullHooked) Camera.onPreCull -= Extras.OnPreCull;
+            if (preCullHooked) { Camera.onPreCull -= SkySync.PreCull; Camera.onPreCull -= Extras.OnPreCull; Camera.onPreCull -= CameraBlend.PreCull; Camera.onPostRender -= CameraBlend.PostRender; }
             Pad?.Close();
         }
     }

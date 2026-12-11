@@ -1,6 +1,6 @@
 # Project overview
 
-Ravenfield: Reloaded (repo `ravenfield-controller`) is a BepInEx 5 plugin for Ravenfield (EA40, Unity 2020.3 Mono). It started as native controller support and grew into a controller-first overhaul of the game's menus and in-match screens. Mouse and keyboard keep working everywhere.
+Ravenfield: Reloaded (repo `ravenfield-reloaded`, formerly `ravenfield-controller`) is a BepInEx 5 plugin for Ravenfield (EA40, Unity 2020.3 Mono). It started as native controller support and grew into a controller-first overhaul of the game's menus and in-match screens. Mouse and keyboard keep working everywhere.
 
 - **Gameplay:** native SDL2 gamepad input through Harmony patches on the game's `SteelInput`, radial wheels, Modern (War Thunder-style) vehicle controls, markers, reticles, extra grenade and binocular slots.
 - **Frontend:** Home / Play / Content / Settings tabs, the Instant Action hub (Match, Map Lists, Armies & Mutators), team editor, map lists with per-map overrides.
@@ -11,7 +11,7 @@ Ravenfield: Reloaded (repo `ravenfield-controller`) is a BepInEx 5 plugin for Ra
 - `./build.sh <game dir>` compiles the plugin with `mcs` against the game's managed DLLs. `DEBUG_BUILD=1` adds diagnostic logging.
 - `./tests/run.sh` runs the pure-logic tests under mono (no game needed).
 - `./package.sh <game dir>` makes Windows, macOS and Linux zips with BepInEx.
-- Install: copy `RavenfieldController.dll` to `BepInEx/plugins/RavenfieldController/` in the game folder.
+- Install: copy `RavenfieldReloaded.dll` to `BepInEx/plugins/RavenfieldReloaded/` (delete an old `RavenfieldController` folder first) in the game folder.
 
 ## Documents
 

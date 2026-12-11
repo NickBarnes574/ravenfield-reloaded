@@ -119,7 +119,10 @@ namespace RavenfieldController
         KitList list;
         Text caption, detailTitle, detailLine1, detailLine2;
         RectTransform frame, legendRow, leftCol;
-        GameObject detailPanel, emptyPanel;
+        GameObject detailPanel, emptyPanel, coopPanel;
+        RectTransform squadArea;
+        readonly List<CoopRow> coopRows = new List<CoopRow>();
+        class CoopRow { public GameObject Go; public Image Arrow, Edge, Bar; public Text Name, Sub, Hp; }
         RectTransform viewport, mapBox, marks;
 
         // ---------- data ----------
@@ -136,11 +139,18 @@ namespace RavenfieldController
             var left = Kit.Child("Left", Body);
             leftCol = (RectTransform)left.transform;
             Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(ListW, 0));
-            caption = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -32), Vector2.zero);
-            list = new KitList(left.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
+            // Co-op (Nick 11 Dec): CO-OP PLAYERS sits above the squad; the squad area moves down by its height.
+            coopPanel = Kit.Child("Co-op Players", left.transform);
+            Kit.Fill(coopPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -1), Vector2.zero);
+            coopPanel.SetActive(false);
+            var sqa = Kit.Child("Squad Area", left.transform);
+            squadArea = (RectTransform)sqa.transform;
+            Kit.Fill(sqa, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            caption = Kit.Label(sqa.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -32), Vector2.zero);
+            list = new KitList(sqa.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
             Kit.Fill(list.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(0, DetailH + Tokens.Space.M), new Vector2(0, -40));
 
-            emptyPanel = Kit.Child("Empty", left.transform);
+            emptyPanel = Kit.Child("Empty", sqa.transform);
             Kit.Fill(emptyPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -40));
             Kit.Img(emptyPanel, Theme.Surface, true);
             Kit.Label(emptyPanel.transform, "No squad yet", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, -20));
@@ -420,7 +430,8 @@ namespace RavenfieldController
             frame.sizeDelta = new Vector2(fs, fs);
             frame.anchoredPosition = new Vector2(areaX + areaW / 2f, -LegendH);
             // Left column: the list only as tall as its rows (scrolls past that), the details right below it.
-            float leftH = leftCol.rect.height, rowH = 72f + Tokens.Metrics.CardGap;
+            float coopH = -squadArea.offsetMax.y;   // CO-OP PLAYERS above (0 in solo)
+            float leftH = leftCol.rect.height - coopH, rowH = 72f + Tokens.Metrics.CardGap;
             int rows = tab == TacTab.Objectives ? objs.Count : members.Count;
             float listH = Mathf.Max(0f, Mathf.Min(rows * rowH, leftH - 40f - DetailH - Tokens.Space.M));
             var lrt = list.Rect;
@@ -428,7 +439,7 @@ namespace RavenfieldController
             lrt.offsetMin = new Vector2(0, -40f - listH); lrt.offsetMax = new Vector2(0, -40f);
             var drt = (RectTransform)detailPanel.transform;
             drt.anchorMin = new Vector2(0, 1); drt.anchorMax = new Vector2(1, 1);
-            float dTop = -40f - listH - (rows > 0 ? Tokens.Space.M : 0f);
+            float dTop = -coopH - 40f - listH - (rows > 0 ? Tokens.Space.M : 0f);
             drt.offsetMin = new Vector2(0, dTop - DetailH); drt.offsetMax = new Vector2(0, dTop);
             bool showDetail = !(tab == TacTab.Squad && members.Count == 0);
             if (detailPanel.activeSelf != showDetail) detailPanel.SetActive(showDetail);
@@ -479,9 +490,75 @@ namespace RavenfieldController
             get { var sq = LocalPlayer.controller != null ? LocalPlayer.controller.playerSquad : null; return sq != null && sq.members.Count > 1; }
         }
 
+        // ---------- CO-OP PLAYERS (Nick 11 Dec): humans only, you first; never in solo ----------
+        const float CoopRowH = 60f, CoopHead = 36f;
+        void ReadCoop()
+        {
+            var me = LocalPlayer.actor;
+            var people = new List<Actor>();
+            if (CoopBridge.Active && me != null)
+            {
+                people.Add(me);
+                foreach (var a in CoopBridge.HumanActors) if (a != null && a != me) people.Add(a);
+            }
+            bool on = people.Count > 0;
+            if (coopPanel.activeSelf != on) coopPanel.SetActive(on);
+            float h = on ? CoopHead + people.Count * (CoopRowH + Tokens.Metrics.CardGap) + Tokens.Space.M : 0f;
+            ((RectTransform)coopPanel.transform).offsetMin = new Vector2(0, -h);
+            squadArea.offsetMax = new Vector2(0, -h);
+            if (!on) return;
+            if (coopRows.Count == 0)
+                Kit.Label(coopPanel.transform, "CO-OP PLAYERS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -32), Vector2.zero);
+            for (int i = 0; i < people.Count; i++)
+            {
+                if (coopRows.Count <= i) coopRows.Add(CoopRowAt(i));
+                var r = coopRows[i]; var a = people[i];
+                if (!r.Go.activeSelf) r.Go.SetActive(true);
+                bool you = a == me;
+                r.Name.text = MapMarkerModel.Label(you ? (string.IsNullOrEmpty(CoopBridge.LocalName) ? a.name : CoopBridge.LocalName) : a.name);
+                string status = a.dead ? "Dead" : a.IsSeated() && a.seat != null ? "In " + Tactical.VehicleName(a.seat.vehicle) : "On foot";
+                r.Sub.text = (you ? "YOU" : "TEAMMATE") + "  ·  " + status;
+                float max = a.maxHealth > 0f ? a.maxHealth : 100f;
+                float hp = a.dead ? 0f : Mathf.Clamp(a.health, 0f, max);
+                r.Hp.text = Mathf.CeilToInt(hp).ToString();
+                ((RectTransform)r.Bar.transform).anchorMax = new Vector2(hp / max, 1f);
+                r.Bar.color = hp / max < 0.3f ? Theme.Danger : Theme.TextPrimary;
+                r.Arrow.color = you ? Theme.TextPrimary : Tactical.TeamColor(a.team);
+                r.Edge.color = you ? Theme.Alpha(Theme.Background, 0.8f) : Theme.TextPrimary;
+                r.Go.GetComponent<CanvasGroup>().alpha = a.dead ? 0.5f : 1f;
+            }
+            for (int i = people.Count; i < coopRows.Count; i++) if (coopRows[i].Go.activeSelf) coopRows[i].Go.SetActive(false);
+        }
+
+        CoopRow CoopRowAt(int i)
+        {
+            var r = new CoopRow();
+            r.Go = Kit.Child("Player " + i, coopPanel.transform);
+            float top = -CoopHead - i * (CoopRowH + Tokens.Metrics.CardGap);
+            Kit.Fill(r.Go, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, top - CoopRowH), new Vector2(0, top));
+            Kit.Img(r.Go, Theme.Surface, true);   // information, not a button
+            r.Go.AddComponent<CanvasGroup>();
+            var ic = Kit.Child("Icon", r.Go.transform);
+            Kit.Fill(ic, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, -15), new Vector2(46, 15));
+            r.Edge = ic.AddComponent<Image>(); r.Edge.sprite = MapMarkers.ArrowEdgeSprite; r.Edge.raycastTarget = false;
+            var f = Kit.Child("Fill", ic.transform); Kit.Fill(f, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            r.Arrow = f.AddComponent<Image>(); r.Arrow.sprite = MapMarkers.ArrowSprite; r.Arrow.raycastTarget = false;
+            r.Name = Kit.Label(r.Go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(60, 0), new Vector2(-110, -6));
+            r.Sub = Kit.Label(r.Go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(60, 4), new Vector2(-110, -2));
+            r.Hp = Kit.Label(r.Go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerRight, new Vector2(1, 0.5f), new Vector2(1, 1), new Vector2(-96, 0), new Vector2(-16, -6));
+            var track = Kit.Child("Track", r.Go.transform);
+            Kit.Fill(track, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-96, -12), new Vector2(-16, -8));
+            Kit.Img(track, Theme.Thumbnail, false);
+            var bar = Kit.Child("Bar", track.transform);
+            Kit.Fill(bar, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            r.Bar = Kit.Img(bar, Theme.TextPrimary, false);
+            return r;
+        }
+
         void Read(bool rebuild)
         {
             readAt = Time.unscaledTime + 0.25f;
+            try { ReadCoop(); } catch (Exception e) { Plugin.Log.LogWarning("[Tactical] co-op players: " + e.Message); }
             int before = tab == TacTab.Objectives ? objs.Count : members.Count;
             objs.Clear();
             if (specOps) objs.AddRange(Objectives.Tracker.Items);
@@ -832,7 +909,7 @@ namespace RavenfieldController
         void UpdateLegend()
         {
             bool objTab = specOps && tab == TacTab.Objectives, squad = HasSquad, wheelOpen = ctx == TacContext.Wheel;
-            string sig = (objTab ? "o" : "s") + (squad ? "q" : "") + (wheelOpen ? "w" : "");
+            string sig = (objTab ? "o" : "s") + (squad ? "q" : "") + (wheelOpen ? "w" : "") + (CoopBridge.Active ? "c" : "") + (MapMarkers.Enabled ? "m" : "");
             if (sig == legendSig) return;
             legendSig = sig;
             Kit.Clear(legendRow);
@@ -843,8 +920,17 @@ namespace RavenfieldController
                 LegendItem(img => Objectives.SetIcon(img, ObjState.Tracked), "Current");
                 LegendItem(img => Objectives.SetIcon(img, ObjState.Complete), "Complete");
             }
-            LegendItem(img => { img.sprite = arrowSprite; img.color = Theme.TextPrimary; }, "You");
-            if (squad) LegendItem(img => { img.sprite = Skin.Knob(); img.color = Tactical.TeamColor(LocalPlayer.actor.team); }, "Squad");
+            if (MapMarkers.Enabled)
+            {
+                LegendItem(img => { img.sprite = MapMarkers.ArrowSprite; img.color = Theme.TextPrimary; }, "You");
+                if (CoopBridge.Active) LegendItem(img => { img.sprite = MapMarkers.ArrowSprite; img.color = Tactical.TeamColor(LocalPlayer.actor.team); }, "Teammate");
+                if (squad) LegendItem(img => { img.sprite = MapMarkers.DotSprite; img.color = Tactical.TeamColor(LocalPlayer.actor.team); }, "Squad");
+            }
+            else
+            {
+                LegendItem(img => { img.sprite = arrowSprite; img.color = Theme.TextPrimary; }, "You");
+                if (squad) LegendItem(img => { img.sprite = Skin.Knob(); img.color = Tactical.TeamColor(LocalPlayer.actor.team); }, "Squad");
+            }
             if (!objTab)
             {
                 LegendItem(img => { img.sprite = ringSprite; img.color = Theme.TextSecondary; }, "Capture area");
@@ -973,7 +1059,7 @@ namespace RavenfieldController
             int di = 0;
             foreach (var m in members)
             {
-                if (m.A == null || m.A.dead) continue;
+                if (m.A == null || m.A.dead || MapMarkers.Enabled) continue;   // MapMarkers draws the squad on the map itself
                 if (squadDots.Count <= di) squadDots.Add(Mark("Squad", Skin.Knob(), Theme.TeamEagle, 14));
                 var d = squadDots[di++];
                 d.color = Tactical.TeamColor(me.team);
@@ -986,7 +1072,7 @@ namespace RavenfieldController
             var cam = LocalPlayer.controller.GetActiveCamera();
             Vector3 fwd = cam != null ? cam.transform.forward : me.transform.forward; fwd.y = 0f;
             var fp = Norm(me.Position() + fwd.normalized * 20f);
-            Put(you, ToView(mp), true);
+            Put(you, ToView(mp), !MapMarkers.Enabled);   // MapMarkers draws you (same arrow on every map)
             you.transform.localEulerAngles = new Vector3(0, 0, Mathf.Atan2(fp.Y - mp.Y, fp.X - mp.X) * Mathf.Rad2Deg - 90f);
             var np = Norm(me.Position() + Vector3.forward * 50f);
             north.transform.localEulerAngles = new Vector3(0, 0, Mathf.Atan2(np.Y - mp.Y, np.X - mp.X) * Mathf.Rad2Deg - 90f);

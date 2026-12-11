@@ -13,6 +13,9 @@ namespace RavenfieldController
         static readonly List<string> problems = new List<string>();
         static float loadStart = -1f, loadSeconds = -1f;
         static int loadFiles = -1;
+        static long loadBytes;
+        public static int LoadFiles => loadFiles;
+        public static long LoadBytes => loadBytes;
 
         // Keeps the last warnings and errors from every BepInEx source (Unity's own log included when BepInEx
         // forwards it), for the problem report.
@@ -38,8 +41,8 @@ namespace RavenfieldController
         // From StartupPatches: ModManager.ReloadModContent prefix / FinalizeLoadedModContent postfix.
         public static void ContentLoadStarted()
         {
-            loadStart = Time.realtimeSinceStartup; loadSeconds = -1f; loadFiles = 0;
-            try { foreach (var m in ModManager.instance.GetActiveMods()) loadFiles += m.content.GetGameContent().Count; } catch { loadFiles = -1; }
+            loadStart = Time.realtimeSinceStartup; loadSeconds = -1f; loadFiles = 0; loadBytes = 0;
+            try { foreach (var m in ModManager.instance.GetActiveMods()) foreach (var f in m.content.GetGameContent()) { loadFiles++; loadBytes += f.Length; } } catch { loadFiles = -1; }
         }
         public static void ContentLoadDone() { if (loadStart >= 0f) loadSeconds = Time.realtimeSinceStartup - loadStart; }
 
