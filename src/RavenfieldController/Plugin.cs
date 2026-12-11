@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.74.4";
+        public const string Version = "0.74.5";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -453,10 +453,10 @@ namespace RavenfieldController
             SetB(KB.ThirdPersonToggle, Pad.Held(Btn.RStick));
             if (seated)
             {
-                // Tap a direction for seats 1-4 (up, right, down, left); hold up for the full seat wheel.
-                if (Pad.Pressed(Btn.DRight)) SetB(KB.Seat2, true);
-                if (Pad.Pressed(Btn.DDown)) SetB(KB.Seat3, true);
-                if (Pad.Pressed(Btn.DLeft)) SetB(KB.Seat4, true);
+                // D-pad left / right: previous / next seat you can take (Nick 11 Dec, was seat 4 / seat 2; down was seat 3).
+                // Up: tap = seat 1, hold = seat wheel (UpdateWheels).
+                if (Pad.Pressed(Btn.DRight)) SeatStep.Request(LocalPlayer.actor, 1);
+                if (Pad.Pressed(Btn.DLeft)) SeatStep.Request(LocalPlayer.actor, -1);
             }
             else if (ExtraSlots.HasBinoculars)
             {
@@ -652,7 +652,7 @@ namespace RavenfieldController
 
         void LateUpdate()
         {
-            if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; preCullHooked = true; }
+            if (!preCullHooked) { Camera.onPreCull += Extras.OnPreCull; Camera.onPreCull += CameraBlend.PreCull; Camera.onPostRender += CameraBlend.PostRender; preCullHooked = true; }
             try { Startup.LateTick(); } catch (Exception e) { Logger.LogWarning("Startup: " + e.Message); }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
             try { ExtraSlots.Tick(MenuNav.MenuMode); }
@@ -703,7 +703,7 @@ namespace RavenfieldController
         void OnDestroy()
         {
             Profiles.SaveActive();
-            if (preCullHooked) Camera.onPreCull -= Extras.OnPreCull;
+            if (preCullHooked) { Camera.onPreCull -= Extras.OnPreCull; Camera.onPreCull -= CameraBlend.PreCull; Camera.onPostRender -= CameraBlend.PostRender; }
             Pad?.Close();
         }
     }
