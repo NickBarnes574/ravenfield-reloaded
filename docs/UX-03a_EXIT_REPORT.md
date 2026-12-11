@@ -16,14 +16,14 @@ Releases on the branch:
 
 | Version | Commit | Content |
 |---|---|---|
-| 0.77.0 | `0239761` | F10 review captures (`BepInEx/ux03a-shots/<version>/<W>x<H>/`). No visual change. |
+| 0.77.0 | `0239761` | Review captures (F10 until 0.77.4.3, now F6) (`BepInEx/ux03a-shots/<version>/<W>x<H>/`). No visual change. |
 | 0.77.1 | `5f6c2a7` | Tokens rev 2.0, corner radii 8/12/16, D1 neutral confirmed selection. |
 | 0.77.2 | `47ec9b6` | 39 Lucide 1.90.0 icons, the icon registry and `Icons`. |
 | 0.77.3 | `d176610` | Kit 2.0 components and the production F9 gallery. |
 | 0.77.4 | `6855380` | Settings pilot. |
 | 0.77.4.1 | `6d23d91` | Fix from the first capture: 12 px gap between the rail icon and the category name (they touched). |
-| 0.77.4.3 | `6444627` | The review key moves to **F6**: Ravenfield's own F10 toggles its AI debug overlay in a match, and a stored F10 migrates. The F9 gallery opens only outside a match, because the game's F9 toggles its orders debug. Long rail names shrink to fit. |
 | 0.77.4.2 | `d37ff20` | Fix from the first capture: slider tracks and switches had pointed ends (rf_pill borders squeezed into 8 px). They are now true capsules (`KitModel.PillMultiplier`). F10 also captures the ends of the long gallery pages. |
+| 0.77.4.3 | `6444627` | The review key moves to **F6**: Ravenfield's own F10 toggles its AI debug overlay in a match, and a stored F10 migrates. The F9 gallery opens only outside a match, because the game's F9 toggles its orders debug. Long rail names shrink to fit. |
 
 ## 2. Decisions applied (Nick, 11 Dec 22:32 UTC)
 
@@ -74,7 +74,7 @@ Releases on the branch:
 **F9 gallery (production components, real data):** the tabs are FOUNDATIONS, CONTROLS, STATES, BROWSER, LIST & DETAIL, DIALOGS and GLYPHS.
 - BROWSER uses the installed maps, with two labeled fixtures (missing art, long name).
 - LIST & DETAIL uses installed mutators. Its toggles are local to the gallery and are never saved.
-- Gallery controls: View = compact, Y = long text, X = device glyphs, LT/RT = filters. F10 captures every page and variant.
+- Gallery controls: View = compact, Y = long text, X = device glyphs, LT/RT = filters. The review key (F6) captures every page and variant, plus the ends of long pages.
 
 ## 5. Settings pilot (0.77.4)
 
@@ -101,12 +101,12 @@ Releases on the branch:
 | DLL size | 2,919,936 B | 3,065,344 B (+145 KB, +5.0%; icons 76 KB) |
 | Icon textures | none | lazy, one per id used. Settings uses 7 rail + chevron + 2 status icons (≈0.9 MB VRAM) |
 | Gallery | built on F9 only | built on F9 only; map art loads 2 per frame |
-| Settings open time | PENDING (in-game run) | PENDING |
+| Settings open time | not measured | not measured (no timing hook; no visible delay in the captures) |
 
 ## 8. Verification
 
-**Automated (tests/run.sh, ALL PASSED on 6855380):**
-- Kit: 99 checks. These cover radius math, the icon registry (39 PNG and SVG files), the IconId match, the renames, the commit pin, LICENSE, CREDITS and the rail icons.
+**Automated (tests/run.sh, ALL PASSED on 6444627):**
+- Kit: 101 checks. These cover radius math, pill caps, the icon registry (39 PNG and SVG files), the IconId match, the renames, the commit pin, LICENSE, CREDITS and the rail icons.
 - Tokens sync and literal ceilings.
 - SettingsLayout: 1439 checks.
 - SettingsMeta: 64 checks (config-keys fixture 287, adding Debug.ReviewShots and ReviewShotKey).
@@ -117,12 +117,14 @@ Releases on the branch:
 - F9 gallery: all 7 pages plus the long-text, compact, dialog-open, PlayStation and keyboard variants were captured automatically. Focus ≠ selection reads as approved (D1): focused + selected shows the green outline inside the orange ring. Real map art loads, and the detail panel follows focus. The modal dialog opens with Keep editing focused.
 - Settings: the Gameplay, Controls and Support pages were captured. The rail icons, D2 switches and sliders, the route chevron and the "All changes saved" Status all render. The rail icon touching the name was fixed in 0.77.4.1. Pointed slider and switch ends were fixed in 0.77.4.2.
 - Adjacent screens: Match and Team Setup (weapons) were captured. There is no clipping, footer alignment is intact, and the D1 selection on weapon cards shows the green outline and check with the orange focus ring outside. The Match section card ring is unchanged.
+
 **Second run (Nick, 11 Dec ~23:12 UTC, 0.77.4.2, 1280×800 and 1920×1080):**
 - The menu captures are clean. Settings Graphics at 1280×800 fits with no clipping. At 1080p the rail icon gap is fixed and the slider and switch ends are round.
 - **Every in-match 1280×800 capture is contaminated:** gallery, deploy, weapon picker, pause and the unsaved dialog. Our F9 and F10 keys collide with Ravenfield's built-in debug keys (F9 = OrderManager orders debug, F10 = ActorManager debug, both only in a match). They draw a full-screen dim box and AI text over everything. This is what made deploy look wonky. It was fixed in 0.77.4.3.
 - The Settings unsaved-changes dialog works at 1280×800 (Keep editing focused, "You have 1 unsaved change"). Its visuals are judged under the overlay.
 - Deploy at 1280×800, apart from the overlay: the LOADOUT PRESETS card covers the binocular slot row, and the long "B · Power Station" wraps into its chips. Since 0.76.5 Deploy.cs has only changed corner radii, so these are most likely pre-existing 800 px height problems. They are not caused by Kit 2.0, but that is unconfirmed without a 0.76.5 capture. Recorded as UX-03b candidates.
 - The only log errors are the game's own (Destructible.Die NullReference from explosives). None come from Reloaded.
+
 **Third run (Nick, 11 Dec ~23:19 UTC, 0.77.4.3, 1280×800, F6, no overlay):**
 - Pause: clean. 48 px rows, control radius, Accent focus ring, glyph footer and version line, with no clipping.
 - Weapon picker: clean. D1 on the equipped card (green outline and check, neutral fill) and the orange focus ring on another card read as distinct. The footer and Cancel are aligned.
