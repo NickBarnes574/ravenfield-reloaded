@@ -17,7 +17,9 @@ namespace RavenfieldController
 
         static string Type => Plugin.Pad != null ? Plugin.Pad.TypeName ?? "" : "";
         public static bool PlayStation => Type.StartsWith("PS");
-        public static string Family => PlayStation ? "ps" : "xbox";
+        // Prompt art family: the device prompts show (a forced gallery preview included); keyboard keeps the pad's art
+        // for the few pad pictures still drawn then (controller layout).
+        public static string Family => Device == PromptDevice.PlayStation ? "ps" : Device == PromptDevice.Xbox ? "xbox" : PlayStation ? "ps" : "xbox";
         // What prompts show right now: keyboard keycaps after mouse/keyboard input, else the pad's family.
         // Gallery preview override (null = follow the real device).
         public static PromptDevice? ForceDevice;

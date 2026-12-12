@@ -1,0 +1,125 @@
+// UX-03a visual review aid (0.77.0, developer). F10 saves a screenshot of what is on screen; in the F9 component
+// gallery it walks every gallery page and saves one each. Files go to BepInEx/ux03a-shots/<version>/<width>x<height>/
+// so before/after sets and resolutions never overwrite each other, and Claude reads them straight from the laptop.
+// Read-only: it never changes settings or game state. Debug.ReviewShots turns it off.
+using System;
+using System.Reflection;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using BepInEx;
+using BepInEx.Configuration;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    internal static class ReviewShots
+    {
+        static ConfigEntry<bool> on;
+        static ConfigEntry<KeyCode> key;
+        static int seq;
+        static string toastNext;
+        static FieldInfo orderDebug;
+
+        public static bool On => on != null && on.Value;
+
+        public static void Bind(ConfigFile c)
+        {
+            on = c.Bind("Debug", "ReviewShots", true, "Developer (UX-03a visual review): the review key saves a screenshot of the screen (in the F9 gallery: every gallery page) to BepInEx/ux03a-shots/<version>/<width>x<height>/. Read-only; turn off after the review.");
+            // F6: Ravenfield itself uses F7-F11 in a match (F10 toggles its AI debug overlay, F9 the orders debug, F11 FPS).
+            key = c.Bind("Debug", "ReviewShotKey", KeyCode.F6, "Key for Debug.ReviewShots. Avoid F7-F11: the game uses them in a match.");
+            if (key.Value == KeyCode.F10) key.Value = KeyCode.F6;   // 0.77.0-0.77.4.2 default collided with the game's F10 debug overlay
+        }
+
+        // BepInEx/ux03a-shots/<version>/<width>x<height>/ (created on demand).
+        public static string Dir()
+        {
+            string d = Path.Combine(Path.Combine(Path.Combine(Paths.BepInExRootPath, "ux03a-shots"), Plugin.Version), Screen.width + "x" + Screen.height);
+            Directory.CreateDirectory(d);
+            return d;
+        }
+
+        public static string Safe(string s) => new string((s ?? "").Select(ch => char.IsLetterOrDigit(ch) || ch == '-' ? ch : '_').ToArray());
+
+        // Saves the frame being drawn now (ScreenCapture writes it at the end of this frame).
+        public static string Capture(string name)
+        {
+            try
+            {
+                // Ravenfield's own in-match debug views (F9 orders, F10 actors) draw over everything; name such shots
+                // so they are never mistaken for clean evidence.
+                bool dbg = false;
+                try
+                {
+                    if (orderDebug == null) orderDebug = typeof(OrderManager).GetField("debug", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);   // private in EA41
+                    dbg = (OrderManager.instance != null && orderDebug != null && (bool)orderDebug.GetValue(OrderManager.instance)) || (ActorManager.instance != null && ActorManager.instance.debug);
+                }
+                catch { }
+                if (dbg) { name += "-GAME-DEBUG-OVERLAY"; Plugin.Log.LogWarning("[ReviewShots] the game's debug overlay is on (press F9 / F10 in the match to hide it)"); }
+                string n = DateTime.Now.ToString("HHmmss") + "-" + (++seq).ToString("000") + "-" + Safe(name);
+                if (n.Length > 120) n = n.Substring(0, 120);
+                string path = Path.Combine(Dir(), n + ".png");
+                var sc = Type.GetType("UnityEngine.ScreenCapture, UnityEngine.ScreenCaptureModule");
+                var m = sc?.GetMethod("CaptureScreenshot", new[] { typeof(string) });
+                if (m == null) { Plugin.Log.LogWarning("Review shot: ScreenCapture not available"); return null; }
+                m.Invoke(null, new object[] { path });
+                Plugin.Log.LogInfo("[ReviewShots] " + path);
+                return path;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Review shot: " + e.Message); return null; }
+        }
+
+        // A capture sequence: each step puts the screen in a state, waits for it to settle (layout, fade-in), saves it.
+        static List<KeyValuePair<string, Action>> plan;
+        static int step, saved;
+        static float next;
+        static bool captured;
+        public static bool Running => plan != null;
+
+        public static void Run(List<KeyValuePair<string, Action>> p)
+        {
+            if (p == null || p.Count == 0) return;
+            plan = p; step = 0; saved = 0; captured = false;
+            Apply();
+        }
+
+        static void Apply()
+        {
+            try { plan[step].Value?.Invoke(); } catch (Exception e) { Plugin.Log.LogWarning("Review shot step " + plan[step].Key + ": " + e.Message); }
+            next = Time.unscaledTime + 0.7f;   // longer than the 140 ms screen intro and a layout pass
+            captured = false;
+        }
+
+        static string ScreenName()
+        {
+            var top = Kit.Top;
+            if (top != null) return top.GetType().Name;
+            if (InputScope.Paused) return "Pause";
+            return MenuNav.MenuMode ? "Menu" : "Game";
+        }
+
+        // Every frame from Plugin.Update.
+        public static void Tick()
+        {
+            if (toastNext != null) { Toast.Show(toastNext); toastNext = null; }
+            if (!On) { plan = null; return; }
+            if (plan != null)
+            {
+                if (Time.unscaledTime < next) return;
+                if (!captured)
+                {
+                    if (Capture(plan[step].Key) != null) saved++;
+                    captured = true; next = Time.unscaledTime + 0.2f;
+                    return;
+                }
+                step++;
+                if (step >= plan.Count) { plan = null; toastNext = "SAVED " + saved + " REVIEW SHOTS"; return; }
+                Apply();
+                return;
+            }
+            if (UiInput.Typing || !Input.GetKeyDown(key.Value)) return;
+            if (ComponentGallery.Instance.IsOpen) { Run(ComponentGallery.Instance.ShotPlan()); return; }
+            if (Capture(ScreenName()) != null) toastNext = "SAVED REVIEW SHOT";   // next frame, so the toast isn't in the picture
+        }
+    }
+}

@@ -1,0 +1,65 @@
+{
+  "lucide": {
+    "repo": "https://github.com/lucide-icons/lucide",
+    "tag": "1.90.0",
+    "commit": "a0a9aa6f81ba6d9edce3d93eef9ca1326d24b3a0",
+    "released": "2026-12-10",
+    "license": "ISC (Lucide Icons and Contributors) + MIT (Cole Bemis, Feather-derived icons); see LICENSE"
+  },
+  "size": 128,
+  "renamed": {
+    "check-circle": {
+      "upstream": "circle-check-big",
+      "note": "deprecated alias at 1.90.0; canonical file used"
+    },
+    "alert-triangle": {
+      "upstream": "triangle-exclamation-point",
+      "note": "deprecated alias at 1.90.0; canonical file used"
+    },
+    "trash-2": {
+      "upstream": "trash",
+      "note": "deprecated alias at 1.90.0; canonical file used"
+    }
+  },
+  "icons": {
+    "map": "map",
+    "users": "users",
+    "puzzle": "puzzle",
+    "list-ordered": "list-ordered",
+    "gamepad-2": "gamepad-2",
+    "monitor": "monitor",
+    "camera": "camera",
+    "volume-2": "volume-2",
+    "shield": "shield",
+    "settings": "settings",
+    "search": "search",
+    "list-filter": "list-filter",
+    "star": "star",
+    "save": "save",
+    "trash-2": "trash",
+    "rotate-ccw": "rotate-ccw",
+    "crown": "crown",
+    "check-circle": "circle-check-big",
+    "lock": "lock",
+    "info": "info",
+    "chevron-right": "chevron-right",
+    "chevron-left": "chevron-left",
+    "chevron-down": "chevron-down",
+    "plus": "plus",
+    "minus": "minus",
+    "x": "x",
+    "check": "check",
+    "play": "play",
+    "folder": "folder",
+    "external-link": "external-link",
+    "alert-triangle": "triangle-exclamation-point",
+    "clock": "clock",
+    "wifi-off": "wifi-off",
+    "grip-vertical": "grip-vertical",
+    "arrow-up": "arrow-up",
+    "arrow-down": "arrow-down",
+    "refresh-cw": "refresh-cw",
+    "image": "image",
+    "sliders-horizontal": "sliders-horizontal"
+  }
+}

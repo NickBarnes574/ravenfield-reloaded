@@ -1,6 +1,6 @@
 # Ravenfield: Reloaded — UI Design System
 
-**Revision:** 0.1 · 7 December 2026  
+**Revision:** 2.0 · 11 December 2026 (Reloaded UI Kit 2.0, UX-03a; rev 0.1 was 7 December 2026)  
 **Status:** Proposed baseline for owner approval; not a claim about the current implementation.  
 **Audience:** Reloaded developers, UI designers and AI coding agents.
 
@@ -15,6 +15,10 @@ When an approved mockup and this specification differ, flag the discrepancy and 
 ### 1.1 Historical observations
 
 The 26 screenshots in the three v0.35 archives show a coherent dark frontend, horizontal navigation tabs, persistent footer prompts, map imagery, settings rows and a useful map/mode detail pane. Preserve those structures. The historical in-game screenshots show legacy Options, IMGUI settings, pause, vanilla HUD and death presentation with different density, opacity and styling. Those are candidates for convergence, not current bug claims. The later deploy comparison shows why shared tokens matter: blue gradient, saturated team markers, oversized primary action and a distant location-details panel depart from the preferred wireframe. This review is visual; the six archived recordings and current source code were not audited for this revision.
+
+### 1.2 Reloaded UI Kit 2.0 (approved by Nick, 11 December 2026)
+
+The approved UI Kit 2.0 package (design specification, component contracts, `design-tokens.json`, HTML gallery and renders; copy in the project files `docs/ux/UX-03a/package/`) supersedes older visual targets where it is specific, and does not change accepted UX-01/UX-02 behavior. Reconciliation (UX-03a plan, decisions D1-D4 approved 11 Dec 2026): token values merged into `docs/ui-design-tokens.json` rev 2.0 (one theme, applied everywhere); D1 confirmed selection keeps a neutral surface with the green outline and check (6.1.1); D2 ordinary Settings rows keep the compact inline slider with Kit 2.0 track, thumb, fill and switch styling (a stacked slider is allowed later in specialized editors); D3 general icons are Lucide 1.90.0 through the `Icons` registry (7.5); D4 structural redesign only in the F9 gallery and the Settings pilot. Corner radii: controls 8, panels 12, dialogs 16 (`Kit.Round`).
 
 ## 2. Visual principles
 
@@ -32,15 +36,15 @@ All colors below are sRGB HEX. Opaque unless explicitly stated. The first surfac
 
 | Token | HEX | Usage |
 |---|---|---|
-| Background | `#161A1E` | Full-screen menus, deploy, solid backdrops |
+| Background | `#171A1F` | Full-screen menus, deploy, solid backdrops |
 | Surface | `#21242C` | Details panels, modal body, map frame |
-| Interactive | `#2E343D` | Standard cards, settings rows, available locations |
+| Interactive | `#2E333D` | Standard cards, settings rows, available locations |
 | InteractiveSelected | `#393E4A` | Focused/hovered/raised neutral surface (despite the name: focus, not confirmed selection) |
 | InteractiveDisabled | `#232830` | Unavailable locations and disabled rows |
-| SelectedSurface | `#243D30` | Confirmed selection fill (muted green): chosen spawn, equipped item, active skin, applied preset |
+| SelectedSurface | `#243D30` | Muted green band of the Match screen's EDITING state only (kept until UX-03). Since Kit 2.0 confirmed selection keeps the neutral fill (6.1.1) |
 | SelectedOutline | `#4BDA80` | Confirmed selection outline and checkmark (same value as Success, separate meaning) |
 | Thumbnail | `#464E59` | Neutral equipment image backing, placeholder |
-| Divider | `#343B45` | Separators, subtle panel borders |
+| Divider | `#393E4A` | Separators, subtle panel borders |
 | TextPrimary | `#F2F3F5` | Titles, names, main values |
 | TextSecondary | `#A1A8B3` | Labels, metadata, help |
 | TextDisabled | `#686E78` | Disabled/non-actionable text only |
@@ -54,7 +58,10 @@ All colors below are sRGB HEX. Opaque unless explicitly stated. The first surfac
 | TeamNeutral | `#A1A8B3` | Neutral ownership |
 | OnMarker | `#171A1F` | Objective letters on default team markers |
 | PrimaryFocusOutline | `#F2F3F5` | Outer focus ring on a focused primary (Accent-filled) button only (6.1.2) |
-| PrimaryFocusGap | `#161A1E` | Charcoal gap between a primary button and its focus ring (6.1.2) |
+| PrimaryFocusGap | `#171A1F` | Charcoal gap between a primary button and its focus ring (6.1.2) |
+| SwitchOn | `#5B9AF5` | Switch on, slider fill (Kit 2.0). Its own token: not team ownership, never focus |
+| Track | `#464E59` | Empty slider track, switch-off track (Kit 2.0) |
+| Current | `#F2F3F5` | Navigation-current underline/bar (tab, category, section); `Kit.CurrentMark` |
 
 Semantic tokens remain distinct even when values coincide (Danger and TeamRaven, TextSecondary and TeamNeutral). Custom faction colors should be resolved from game configuration where reliable, with contrast-aware marker lettering and a neutral outline when needed. Do not conflate friendly with Eagle: friendliness depends on the player's team. Use text, shapes or icons alongside color for ownership, restrictions and focus.
 
@@ -91,7 +98,7 @@ Use uppercase for screen titles, short section labels, tabs and primary actions;
 
 ## 5. Layout and sizing
 
-Use a 1920 × 1080 reference grid, responsive anchors and flexible content regions. Suggested spacing scale: 4, 8, 12, 16, 24, 32, 48. At 1080p, default page inset 48–56; column gap 24; card padding 12–16; card gap 8; panel radius 10; small controls radius 6–8; focus outline 2–3. Footer height approximately 72–84 with a consistent separator where appropriate.
+Use a 1920 × 1080 reference grid, responsive anchors and flexible content regions. Suggested spacing scale: 4, 8, 12, 16, 24, 32, 48. At 1080p, default page inset 48–56; column gap 24; card padding 12–16; card gap 8; corner radius 8 for controls, 12 for panels, 16 for dialogs (Kit 2.0; `Kit.Round` scales the one generated rounded sprite, no texture per radius); minimum control height 48; focus outline 2–3. Footer height approximately 72–84 with a consistent separator where appropriate.
 
 | Component | Reference size |
 |---|---|
@@ -119,14 +126,16 @@ Focus = where the controller/keyboard highlight is now. Selection = a confirmed 
 
 | State | Fill | Outline | Indicator | Text |
 |---|---|---|---|---|
-| Default | Interactive `#2E343D` | none | none | TextPrimary |
-| Focused | InteractiveSelected `#393E4A` | Accent `#FFAA2F`, focusOutline (3) | none | TextPrimary |
-| Selected | SelectedSurface `#243D30` | SelectedOutline `#4BDA80`, selectedOutline (2) | green checkmark (checkIndicator 20) | TextPrimary (off-white kept) |
-| Focused + selected | SelectedSurface `#243D30` | Accent focus ring (replaces the green outline) | green checkmark | TextPrimary |
+| Default | Interactive `#2E333D` | none | none | TextPrimary |
+| Focused | InteractiveSelected `#393E4A` | Accent `#FFAA2F`, focusOutline (3), outside the card | none | TextPrimary |
+| Selected | the card's own neutral fill (Kit 2.0 D1) | SelectedOutline `#4BDA80`, selectedOutline (2), inside the card edge | green checkmark (checkIndicator 20) | TextPrimary (off-white kept) |
+| Focused + selected | the card's own neutral fill | green outline inside + Accent focus ring outside (both shown) | green checkmark | TextPrimary |
+
+Revised by UI Kit 2.0 (D1, Nick 11 Dec 2026): the muted green fill of the 7 Dec decision is replaced by the neutral surface; the orange focus ring stays distinct when an item is focused and selected.
 
 - Use it for confirmed choices only: chosen deployment point, equipped weapons in a picker, active skin, chosen vehicle, applied loadout preset, the current option in a choice list. A slot showing what is equipped (deploy loadout cards) is not a selection and stays Default.
 - Battlefield markers keep their team ownership fill. The confirmed deployment point gets a small green check badge; navigation focus is an Accent outer ring.
-- No bright green fills, glows or animation. Green is only the muted fill, a thin outline and the check.
+- No green fills, glows or animation. Green is only a thin outline, the check and the confirmed-status word.
 
 ### 6.1.2 Primary button focus (owner decision, 2026-12-08)
 
@@ -134,7 +143,7 @@ A focused primary button keeps its Accent `#FFAA2F` fill and OnAccent `#171A1F` 
 
 ### 6.2 Tabs, settings, lists and dialogs
 
-Tabs: uppercase label, neutral active surface and thin off-white underline (`Kit.CurrentMark`, UX-01 decision 4, 11 Dec 2026: Accent is focus and primary only); inactive text secondary. LB/RB glyphs bracket the row. Scroll overflow to keep active tab visible. Settings rows: left label, right value; optional secondary description. UX-01 (approved 11 Dec 2026): simple rows change directly (A toggles, left/right step; see CONTROLLER_UX_SPEC 2a); explicit navigation regions, not an edit mode, keep sideways adjustment from competing with spatial navigation. Green is never an editing indicator. Mark edited/inherited/reset states with text or an icon. Toggle: neutral OFF, restrained green ON plus written state. UX-02 (approved 11 Dec 2026, Nick's clarification 4): Settings rows keep differentiated graphical variants on the same row component (`SettingsPanel` with `graphic: true`, input contract unchanged): toggle = switch (Divider track off, Success at 55% on, knob TextPrimary/TextSecondary) beside the written On/Off; bounded number = slider (revised by Nick 11 Dec 2026 after UX-02 approval, replacing the graphical stepper): 320 px Divider track, TextSecondary fill to the value, 20 px TextPrimary thumb, and the value with its unit as text beside it, no chevrons; left/right step it directly by the setting's own increment, holding repeats (0.4 s, then every 0.11 s), up/down keep navigating, the mouse clicks or drags the track (snapped to the same increments, `Setting.AtFraction`), no separate adjustment mode; disabled = whole slider dimmed plus `Locked: reason`; X resets it like any row; unbounded numbers keep `‹ value ›`; enumerated choices stay steppers and Booleans stay switches; short choice = `‹ value ›`; long choice = `‹ value ›` with A opening the list; route = `value ›`; advanced group expander = `Show n ›`; action = a Divider chip with the action word; a second line under the label carries `● Unsaved` (Warning), `Locked: reason` or context. Accent stays focus/primary only, so the visuals' orange bars and blue switches are intentionally not used. Persistent lists restore selection by stable item ID and preserve scroll on rebuild. Modal: title, optional summary, body, footer actions; clear cancel and confirmation; isolate underlying input. Empty states must explain what happened and offer an appropriate action. No blank detail pane when data is absent.
+Tabs: uppercase label, neutral active surface and thin off-white underline (`Kit.CurrentMark`, UX-01 decision 4, 11 Dec 2026: Accent is focus and primary only); inactive text secondary. LB/RB glyphs bracket the row. Scroll overflow to keep active tab visible. Settings rows: left label, right value; optional secondary description. UX-01 (approved 11 Dec 2026): simple rows change directly (A toggles, left/right step; see CONTROLLER_UX_SPEC 2a); explicit navigation regions, not an edit mode, keep sideways adjustment from competing with spatial navigation. Green is never an editing indicator. Mark edited/inherited/reset states with text or an icon. Toggle: neutral OFF, restrained green ON plus written state. UX-02 (approved 11 Dec 2026, Nick's clarification 4): Settings rows keep differentiated graphical variants on the same row component (`SettingsPanel` with `graphic: true`, input contract unchanged): toggle = switch (Kit 2.0: 58 × 32 pill, Track off, SwitchOn on, white thumb) beside the written On/Off; bounded number = slider (revised by Nick 11 Dec 2026 after UX-02 approval, replacing the graphical stepper): 320 px Track-coloured track 8 high, SwitchOn fill to the value, 22 px white thumb (Kit 2.0; was Divider/TextSecondary/20 in 0.76.5), and the value with its unit as text beside it, no chevrons; left/right step it directly by the setting's own increment, holding repeats (0.4 s, then every 0.11 s), up/down keep navigating, the mouse clicks or drags the track (snapped to the same increments, `Setting.AtFraction`), no separate adjustment mode; disabled = whole slider dimmed plus `Locked: reason`; X resets it like any row; unbounded numbers keep `‹ value ›`; enumerated choices stay steppers and Booleans stay switches; short choice = `‹ value ›`; long choice = `‹ value ›` with A opening the list; route = `value ›`; advanced group expander = `Show n ›`; action = a Divider chip with the action word; a second line under the label carries `● Unsaved` (Warning), `Locked: reason` or context. Accent stays focus/primary only. Blue (SwitchOn) is used for switch and slider fill since Kit 2.0, never for focus or team identity on controls. Persistent lists restore selection by stable item ID and preserve scroll on rebuild. Modal: title, optional summary, body, footer actions; clear cancel and confirmation; isolate underlying input. Empty states must explain what happened and offer an appropriate action. No blank detail pane when data is absent.
 
 ### 6.3 Footer and prompts
 

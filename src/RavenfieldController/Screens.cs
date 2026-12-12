@@ -82,7 +82,7 @@ namespace RavenfieldController
         static Image AddImage(GameObject go, Color c, bool rounded)
         {
             var img = go.AddComponent<Image>();
-            if (rounded) { img.sprite = Skin.Round(); img.type = Image.Type.Sliced; }
+            if (rounded) { Kit.Round(img, Kit.Radius.Control); }
             img.color = c; img.raycastTarget = false;
             return img;
         }

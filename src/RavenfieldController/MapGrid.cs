@@ -88,18 +88,21 @@ namespace RavenfieldController
             all = Lookup.Maps().OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => Lookup.MapName(m)).ToList();
             facts.Clear();
             var recent = MatchScreen.Recent;
-            for (int i = 0; i < all.Count; i++)
+            for (int i = 0; i < all.Count; i++) facts[all[i]] = FactsFor(all[i], i, recent);
+        }
+
+        // A map's facts from its own metadata (also used by the F9 gallery's browser template, read-only).
+        public static MapFacts FactsFor(MapEntryData m, int order, List<string> recent)
+        {
+            var md = m.metaData;
+            int rr = recent != null ? recent.FindIndex(sc => string.Equals(sc, m.sceneName, StringComparison.OrdinalIgnoreCase)) : -1;
+            return new MapFacts
             {
-                var m = all[i]; var md = m.metaData;
-                int rr = recent.FindIndex(sc => string.Equals(sc, m.sceneName, StringComparison.OrdinalIgnoreCase));
-                facts[m] = new MapFacts
-                {
-                    Id = m.sceneName, Name = Lookup.MapName(m), Official = m.IsOfficial(), Mod = m.IsOfficial() ? "" : (m.GetModTitle() ?? ""),
-                    Scripted = md.hasBuiltInGameMode, Ground = md.hasGroundVehicles, Air = md.hasAirVehicles, Naval = md.hasNavalVehicles,
-                    Bots = md.suggestedBots, Biome = MapQuery.Nice(md.mapBiome.ToString()), Terrain = MapQuery.Nice(md.mapTerrain.ToString()),
-                    Order = i, RecentRank = rr,
-                };
-            }
+                Id = m.sceneName, Name = Lookup.MapName(m), Official = m.IsOfficial(), Mod = m.IsOfficial() ? "" : (m.GetModTitle() ?? ""),
+                Scripted = md.hasBuiltInGameMode, Ground = md.hasGroundVehicles, Air = md.hasAirVehicles, Naval = md.hasNavalVehicles,
+                Bots = md.suggestedBots, Biome = MapQuery.Nice(md.mapBiome.ToString()), Terrain = MapQuery.Nice(md.mapTerrain.ToString()),
+                Order = order, RecentRank = rr,
+            };
         }
 
         public MapFacts FactsOf(MapEntryData m) { MapFacts f; return m != null && facts.TryGetValue(m, out f) ? f : null; }

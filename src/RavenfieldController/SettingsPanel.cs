@@ -170,29 +170,30 @@ namespace RavenfieldController
         }
 
         // Sizes in canvas units at the 1080p reference (spec 7.1 row anatomy); colors are tokens only.
-        const float SwitchW = 52, SwitchH = 28, Knob = 22, Edge = 22, Gap = 18;
+        // UI Kit 2.0 (UX-03a): switch and slider sizes are tokens now (58 x 32 switch, 8 px track, 22 px thumb).
+        const float SwitchW = Tokens.Metrics.SwitchWidth, SwitchH = Tokens.Metrics.SwitchHeight, Edge = 22, Gap = 18;
         // Slider (Nick 11 Dec, UX-02 follow-up): track, fill, thumb and the value; no chevrons. Same 1080p reference units.
-        const float TrackW = 320, TrackH = 6, Thumb = 20, SliderValueW = 110, HitH = 40;
+        const float TrackW = 320, TrackH = Tokens.Metrics.SliderTrackHeight, Thumb = Tokens.Metrics.SliderThumbDiameter, SliderValueW = 110, HitH = 40;
 
         static void AddGraphics(GameObject go)
         {
             var sub = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(Edge, 6), new Vector2(-380, -30));
             sub.name = "Sub"; sub.supportRichText = true;
-            var sw = Kit.Child("Switch", go.transform);
+            var sw = KitControls.Switch(go.transform);   // UI Kit 2.0 switch, shared with list items
             Kit.Fill(sw, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-Edge - SwitchW, -SwitchH / 2), new Vector2(-Edge, SwitchH / 2));
-            Kit.Img(sw, Theme.Divider, true);
-            var knob = Kit.Child("Knob", sw.transform);
-            Kit.Img(knob, Theme.TextSecondary, true);
             var sl = Kit.Child("Slider", go.transform);
             Kit.Fill(sl, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-Edge - SliderValueW - Gap - TrackW, -HitH / 2), new Vector2(-Edge - SliderValueW - Gap, HitH / 2));
             Kit.Img(sl, Theme.Clear, false).raycastTarget = true;   // the mouse target: taller than the track so it's easy to hit
             var track = Kit.Child("Track", sl.transform);
             Kit.Fill(track, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -TrackH / 2), new Vector2(0, TrackH / 2));
-            Kit.Img(track, Theme.Divider, true);
+            Pill(track, Theme.Track);
             var sfill = Kit.Child("Fill", track.transform);
-            Kit.Img(sfill, Theme.TextSecondary, true);
+            Pill(sfill, Theme.SwitchOn);
             var thumb = Kit.Child("Thumb", sl.transform);
-            Kit.Img(thumb, Theme.TextPrimary, true);
+            var ti = thumb.AddComponent<Image>(); ti.sprite = Skin.Knob(); ti.color = Theme.TextPrimary; ti.raycastTarget = false;
+            // Route rows: a chevron icon instead of the text "›" (Kit 2.0 route row).
+            var chev = Icons.Place(go.transform, IconId.ChevronRight, new Vector2(1, 0.5f), new Vector2(-Edge + 4, 0), 24f, Theme.TextSecondary);
+            if (chev != null) chev.gameObject.name = "Chevron";
             var ks = sl.AddComponent<KitSlider>(); ks.Track = (RectTransform)track.transform;
             sl.SetActive(false);
             var chip = Kit.Child("Chip", go.transform);
@@ -230,9 +231,17 @@ namespace RavenfieldController
             if (Graphic) BindGraphics(go, d, label, value, locked, v);
         }
 
+        static Image Pill(GameObject go, Color c)
+        {
+            var i = go.AddComponent<Image>(); i.sprite = Skin.Pill(); i.type = Image.Type.Sliced; i.color = c; i.raycastTarget = false;
+            i.pixelsPerUnitMultiplier = KitModel.PillMultiplier(Tokens.Metrics.SliderTrackHeight);   // round caps on the 8 px track
+            return i;
+        }
+
         static void HideGraphics(GameObject go, Text label, Text value)
         {
             go.transform.Find("Switch").gameObject.SetActive(false);
+            var chev = go.transform.Find("Chevron"); if (chev != null) chev.gameObject.SetActive(false);
             go.transform.Find("Slider").gameObject.SetActive(false);
             go.transform.Find("Chip").gameObject.SetActive(false);
             go.transform.Find("Sub").GetComponent<Text>().text = "";
@@ -267,15 +276,24 @@ namespace RavenfieldController
                 value.rectTransform.offsetMin = new Vector2(-Edge / 2 - w, 0); value.rectTransform.offsetMax = new Vector2(-Edge / 2, 0);
                 return;
             }
+            if (d.Activate != null && locked == null)
+            {
+                // Route (opens a page, list or editor): the value, then a chevron icon (Kit 2.0). Text "›" if no icon.
+                var chev = go.transform.Find("Chevron");
+                if (chev != null)
+                {
+                    chev.gameObject.SetActive(true);
+                    value.text = v;
+                    value.rectTransform.offsetMax = new Vector2(-Edge - 28, 0);
+                }
+                return;
+            }
             if (kind == RowKind.Toggle || (kind == RowKind.Locked && d.IsToggle))
             {
                 bool on = d.IsOn != null && d.IsOn();
                 var sw = go.transform.Find("Switch");
                 sw.gameObject.SetActive(true);
-                sw.GetComponent<Image>().color = on ? Theme.Alpha(Theme.Success, 0.55f * dim) : Theme.Alpha(Theme.Divider, dim);   // spec 7: neutral off, restrained green on
-                var knob = sw.Find("Knob");
-                Kit.Fill(knob.gameObject, new Vector2(on ? 1 : 0, 0.5f), new Vector2(on ? 1 : 0, 0.5f), new Vector2(on ? -Knob - 3 : 3, -Knob / 2), new Vector2(on ? -3 : Knob + 3, Knob / 2));
-                knob.GetComponent<Image>().color = Theme.Alpha(on ? Theme.TextPrimary : Theme.TextSecondary, dim);
+                KitControls.SetSwitch(sw.gameObject, on, locked != null);   // Kit 2.0: Track off, SwitchOn on, white thumb
                 value.text = (on ? "On" : "Off") + (locked != null ? "   ·   LOCKED" : "");
                 value.rectTransform.offsetMax = new Vector2(-Edge - SwitchW - 14, 0);
                 return;
@@ -283,16 +301,16 @@ namespace RavenfieldController
             float frac = d.Fraction != null ? d.Fraction() : -1f;
             if ((kind == RowKind.Number || (kind == RowKind.Locked && d.IsNumber)) && frac >= 0f)
             {
-                // Slider: neutral track, TextSecondary fill up to the value, TextPrimary thumb; disabled = all dimmed.
+                // Slider (Kit 2.0): Track-colored track, SwitchOn fill up to the value, white thumb; disabled = all dimmed.
                 // The value stays as text beside it (spec 6.2: not color or position alone).
                 frac = Mathf.Clamp01(frac);
                 var sl = go.transform.Find("Slider");
                 sl.gameObject.SetActive(true);
                 var track = sl.Find("Track");
-                track.GetComponent<Image>().color = Theme.Alpha(Theme.Divider, dim);
+                track.GetComponent<Image>().color = Theme.Alpha(Theme.Track, dim);
                 var fill = track.Find("Fill");
                 Kit.Fill(fill.gameObject, Vector2.zero, new Vector2(frac, 1), Vector2.zero, Vector2.zero);
-                fill.GetComponent<Image>().color = Theme.Alpha(Theme.TextSecondary, dim);
+                fill.GetComponent<Image>().color = Theme.Alpha(Theme.SwitchOn, dim);
                 fill.gameObject.SetActive(frac > 0f);
                 var thumb = sl.Find("Thumb");
                 Kit.Fill(thumb.gameObject, new Vector2(frac, 0.5f), new Vector2(frac, 0.5f), new Vector2(-Thumb / 2, -Thumb / 2), new Vector2(Thumb / 2, Thumb / 2));

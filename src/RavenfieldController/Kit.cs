@@ -191,7 +191,7 @@ namespace RavenfieldController
         public static readonly Color Accent = Theme.Accent;
         // UX-01 decision 4 (Nick 11 Dec): the current tab / category is marked neutrally (off-white underline or bar
         // with the full-strength label). Accent means focus or the primary action only.
-        public static readonly Color CurrentMark = Theme.TextPrimary;
+        public static readonly Color CurrentMark = Theme.Current;
         public static readonly Color Bg = Theme.Background;
         public static readonly Color Card = Theme.Interactive;
         public static readonly Color CardHi = Theme.Surface;
@@ -391,9 +391,32 @@ namespace RavenfieldController
         public static Image Img(GameObject go, Color c, bool rounded)
         {
             var i = go.AddComponent<Image>();
-            if (rounded) { i.sprite = Skin.Round(); i.type = Image.Type.Sliced; }
+            // UI Kit 2.0 radii: a Surface fill is a panel (12), anything else rounded is a control (8). Dialogs ask for Modal.
+            if (rounded) Round(i, c == Theme.Surface ? Radius.Panel : Radius.Control);
             i.color = c; i.raycastTarget = false;
             return i;
+        }
+
+        // ---------- corner radii (UI Kit 2.0: controls 8, panels 12, dialogs 16) ----------
+        public enum Radius { Control, Panel, Modal }
+        public static float RadiusOf(Radius r) => r == Radius.Panel ? Tokens.Metrics.PanelRadius : r == Radius.Modal ? Tokens.Metrics.ModalRadius : Tokens.Metrics.SmallRadius;
+        public static Image Round(Image img, Radius r) => Round(img, RadiusOf(r));
+        // Any corner radius from the one generated rf_round sprite (Skin.RoundCorner px corners): the pixels-per-unit
+        // multiplier scales its 9-slice corners, so no texture per radius.
+        public static Image Round(Image img, float radius)
+        {
+            if (img == null) return null;
+            img.sprite = Skin.Round(); img.type = Image.Type.Sliced;
+            img.pixelsPerUnitMultiplier = KitModel.Multiplier(radius);
+            return img;
+        }
+        // The corner radius an rf_round image draws with, in canvas units at its current size (0 if not rounded).
+        // A rect smaller than its two 9-slice borders squeezes them, and the corners with them.
+        public static float CornerOf(Image img)
+        {
+            if (img == null || img.sprite == null || img.sprite.name != "rf_round") return 0f;
+            var r = img.rectTransform.rect;
+            return KitModel.DrawnCorner(img.pixelsPerUnitMultiplier, r.width, r.height);
         }
         public static Text Txt(GameObject go, string s, int size, FontStyle style, Color c, TextAnchor a)
         {
@@ -415,21 +438,72 @@ namespace RavenfieldController
             return Theme.Block(b.colors, g != null && Theme.IsBright(g.color));
         }
 
-        public enum Style { Primary, Secondary, Danger, Ghost }
+        // UI Kit 2.0 button styles: Primary (Accent), Secondary (neutral fill), Outline (page fill + Track outline),
+        // Danger (neutral fill, Danger label), Ghost (no fill). Disabled is a state of any of them (SetEnabled).
+        public enum Style { Primary, Secondary, Danger, Ghost, Outline }
 
-        // A footer/action button. Returns the Button; its label is the child Text.
-        public static Button Button(Transform parent, string label, Style style, Action click, float minWidth = 220f)
+        static Color FillOf(Style style) => style == Style.Primary ? Theme.Accent : style == Style.Ghost ? Theme.Clear : style == Style.Outline ? Theme.Background : Theme.InteractiveSelected;   // spec 6.1: secondary/danger on InteractiveSelected
+        static Color LabelOf(Style style) => style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary;
+
+        // A footer/action button. Returns the Button; its label is the child Text. Height: at least
+        // minimumControlHeight (48, Kit 2.0); footer action rows stretch it to their own height. icon: an IconId.
+        // Widest a label can stretch a button (logical px): about 22 Body characters. A layout value, not a token,
+        // because it only bounds preferred width; the button still fills any width its row assigns.
+        public const float MaxButtonWidth = 420f;
+
+        public static Button Button(Transform parent, string label, Style style, Action click, float minWidth = 220f, string icon = null)
         {
             var go = Child("RF " + label, parent);
-            var le = go.AddComponent<LayoutElement>(); le.minHeight = 60;
-            Color bg = style == Style.Primary ? Theme.Accent : style == Style.Ghost ? Theme.Clear : Theme.InteractiveSelected;   // spec 6.1: secondary/danger on InteractiveSelected
-            var img = Img(go, bg, true); img.raycastTarget = true;
+            var le = go.AddComponent<LayoutElement>(); le.minHeight = Tokens.Metrics.MinimumControlHeight;
+            var img = Img(go, FillOf(style), true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
             if (style == Style.Primary) go.AddComponent<KitPrimary>();   // UX-01: the Menu button can find it
-            var t = Label(go.transform, label, Tokens.TypeScale.Body, FontStyle.Bold, style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, 0));
-            le.preferredWidth = Mathf.Max(minWidth, t.preferredWidth + 56);
+            if (style == Style.Outline) OutlineRing(go);
+            float lead = 0f;
+            if (icon != null && Icons.Place(go.transform, icon, new Vector2(0, 0.5f), new Vector2(Tokens.Space.L, 0), Tokens.Metrics.IconSize * 0.75f, LabelOf(style)) != null)
+            {
+                lead = Tokens.Metrics.IconSize * 0.75f + Tokens.Space.S;
+                ((RectTransform)go.transform.Find("RF Icon " + icon)).pivot = new Vector2(0, 0.5f);
+            }
+            var t = Label(go.transform, label, Tokens.TypeScale.Body, FontStyle.Bold, LabelOf(style), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.XL + lead, 0), new Vector2(-Tokens.Space.XL, 0));
+            // UX-03a: a label never leaves its button. Preferred width is capped (MaxButtonWidth) so one long label
+            // cannot crowd its row; inside the button the text wraps to two lines, then ends in an ellipsis
+            // (KitFitLabel). The full label stays on the object for focus details and the UI dump.
+            le.preferredWidth = Mathf.Clamp(t.preferredWidth + 56 + lead, minWidth, Mathf.Max(minWidth, MaxButtonWidth));
+            // A squeezed row may wrap a label between words, never inside one: the minimum fits the longest word
+            // (0.77.4.5, "START" broke as "STAR/T" in a narrow icon button). Still capped by MaxButtonWidth.
+            le.minWidth = Mathf.Max(Tokens.Metrics.MinimumControlHeight * 2, Mathf.Min(LongestWordWidth(t) + 56 + lead, MaxButtonWidth));
+            KitFitLabel.Attach(t);
             return b;
+        }
+
+        // Width of the label's widest single word at its own font settings (used for a button's minimum width).
+        static float LongestWordWidth(Text t)
+        {
+            string full = t.text; float w = 0f;
+            foreach (var word in full.Split(' ')) { if (word.Length == 0) continue; t.text = word; w = Mathf.Max(w, t.preferredWidth); }
+            t.text = full;
+            return w;
+        }
+
+        // The Outline style's ring: Track color, hugging the button's own corners from inside.
+        static void OutlineRing(GameObject go)
+        {
+            var o = Child("RF Outline", go.transform);
+            Fill(o, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            o.AddComponent<LayoutElement>().ignoreLayout = true;
+            var oi = o.AddComponent<Image>(); oi.sprite = RingSprite(1.5f, RadiusOf(Radius.Control)); oi.type = Image.Type.Sliced; oi.color = Theme.Track; oi.raycastTarget = false;
+        }
+
+        // Disabled state (any style): not focusable, InteractiveDisabled fill via the tint, TextDisabled label.
+        public static void SetEnabled(Button b, bool on, Style style)
+        {
+            if (b == null) return;
+            b.interactable = on;
+            var t = b.transform.Find("Text") != null ? b.transform.Find("Text").GetComponent<Text>() : null;
+            if (t != null) t.color = on ? LabelOf(style) : Theme.TextDisabled;
+            foreach (Transform c in b.transform) if (c.name.StartsWith("RF Icon ")) { var ic = c.GetComponent<Image>(); if (ic != null) ic.color = on ? LabelOf(style) : Theme.TextDisabled; }
         }
 
         // Switches a footer button between Primary and Secondary (e.g. START MATCH once a queue exists).
@@ -437,10 +511,10 @@ namespace RavenfieldController
         {
             if (b == null) return;
             var img = b.targetGraphic as Image;
-            if (img != null) img.color = style == Style.Primary ? Theme.Accent : style == Style.Ghost ? Theme.Clear : Theme.InteractiveSelected;
+            if (img != null) img.color = FillOf(style);
             b.colors = Colors(b);
             var t = b.GetComponentInChildren<Text>();
-            if (t != null) t.color = style == Style.Primary ? Theme.OnAccent : style == Style.Danger ? Theme.Danger : Theme.TextPrimary;
+            if (t != null) t.color = LabelOf(style);
         }
 
         // A selectable card/row background (button with no built-in label).
@@ -457,7 +531,8 @@ namespace RavenfieldController
         {
             var go = Child("RF Tab " + label, row);
             var le = go.AddComponent<LayoutElement>();
-            var img = Img(go, selected ? Theme.InteractiveSelected : Theme.Clear, true); img.raycastTarget = true;
+            // UI Kit 2.0: the current tab has no fill; the off-white underline and the bright label mark it (current != focus).
+            var img = Img(go, Theme.Clear, true); img.raycastTarget = true;
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
             var t = Label(go.transform, label, TS.ItemTitle, FontStyle.Bold, selected ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
@@ -474,19 +549,27 @@ namespace RavenfieldController
         public static GameObject Prompt(RectTransform row, string keys, string label, bool pad) => PromptView.Make(row, keys, label).gameObject;
 
         static Sprite outline;
-        static readonly Dictionary<float, Sprite> rings = new Dictionary<float, Sprite>();
         // A rounded 3 px ring (9-sliced): the focus outline drawn as uGUI, for static previews (gallery).
         public static Sprite OutlineSprite()
         {
             if (outline == null) outline = Ring(16f, Tokens.Metrics.FocusOutline);
             return outline;
         }
-        // A w px ring whose outer edge matches a Skin.Round card (corner radius 14): drawn over the card's own
-        // rect it hugs the card from inside. Used for the confirmed-selection outline.
-        public static Sprite RingSprite(float w)
+        // A w px ring whose outer edge matches a control card (corner radius SmallRadius): drawn over the card's own
+        // rect it hugs the card from inside. RingSprite(w, r) for another radius; RingFor(card, w) matches a card.
+        public static Sprite RingSprite(float w) => RingSprite(w, Tokens.Metrics.SmallRadius);
+        static readonly Dictionary<long, Sprite> radiusRings = new Dictionary<long, Sprite>();
+        public static Sprite RingSprite(float w, float r)
         {
-            if (!rings.TryGetValue(w, out var s) || s == null) rings[w] = s = Ring(14f, w);
+            r = Mathf.Clamp(Mathf.Round(r), 1f, 18f);
+            long k = (long)Mathf.Round(w * 100f) * 1000 + (long)r;
+            if (!radiusRings.TryGetValue(k, out var s) || s == null) radiusRings[k] = s = Ring(r, w);
             return s;
+        }
+        public static Sprite RingFor(GameObject card, float w)
+        {
+            float r = card != null ? CornerOf(card.GetComponent<Image>()) : 0f;
+            return RingSprite(w, r > 0f ? r : Tokens.Metrics.SmallRadius);
         }
         // A filled dot, or a ring of w px when w > 0 (seat dots, v0.67.1).
         static readonly Dictionary<float, Sprite> dots = new Dictionary<float, Sprite>();
@@ -540,6 +623,7 @@ namespace RavenfieldController
             sr = panel.AddComponent<ScrollRect>();
             sr.viewport = (RectTransform)vp.transform; sr.content = rt; sr.horizontal = false;
             sr.movementType = ScrollRect.MovementType.Clamped; sr.scrollSensitivity = 40f;
+            panel.AddComponent<KitScrollCue>().Scroll = sr;   // UX-03a: shows that a clipped list continues
             return rt;
         }
 
@@ -656,6 +740,100 @@ namespace RavenfieldController
             if (r == null) return;
             MenuNav.RequestFocus(r);
             Kit.ScrollTo(Scroll, (RectTransform)r.transform);
+        }
+    }
+
+    // Scroll affordance for every Kit scroll area: a slim Track-colored indicator at the right edge, only while
+    // the content is taller than the viewport, sized and placed by the scroll position. Display only (no
+    // raycast), so input and focus are unchanged.
+    internal class KitScrollCue : MonoBehaviour
+    {
+        public ScrollRect Scroll;
+        RectTransform bar;
+        Image img;
+        float lastPos = -1f, lastRatio = -1f;
+
+        void LateUpdate()
+        {
+            if (Scroll == null || Scroll.content == null || Scroll.viewport == null) return;
+            float ch = Scroll.content.rect.height, vh = Scroll.viewport.rect.height;
+            bool show = ch > vh + 1f && vh > 1f;
+            if (bar == null)
+            {
+                if (!show) return;
+                var go = Kit.Child("RF Scroll cue", transform);
+                go.AddComponent<LayoutElement>().ignoreLayout = true;
+                bar = (RectTransform)go.transform;
+                bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(1, 1);
+                img = go.AddComponent<Image>(); img.sprite = Skin.Pill(); img.type = Image.Type.Sliced; img.raycastTarget = false;
+                img.pixelsPerUnitMultiplier = KitModel.PillMultiplier(Width);
+                img.color = Theme.Track;
+            }
+            if (bar.gameObject.activeSelf != show) bar.gameObject.SetActive(show);
+            if (!show) return;
+            float ratio = Mathf.Clamp(vh / ch, 0.08f, 1f);
+            float pos = Mathf.Clamp01(1f - Scroll.verticalNormalizedPosition);
+            if (Mathf.Approximately(ratio, lastRatio) && Mathf.Approximately(pos, lastPos)) return;
+            lastRatio = ratio; lastPos = pos;
+            float h = vh * ratio;
+            bar.sizeDelta = new Vector2(Width, h);
+            // Sits just outside the panel's right edge (XS gap) so it never covers a row or button (0.77.4.5).
+            bar.anchoredPosition = new Vector2(Tokens.Space.XS + Width, -(vh - h) * pos);
+        }
+        // Thin enough to sit in the row's own corner rounding; a layout value of this cue only.
+        const float Width = 4f;
+    }
+
+    // Keeps a Text inside its rect: wraps to as many lines as fit, then shortens the last with "…".
+    // Re-fits when the rect or the text changes (cheap: compares width and text first). Full holds the
+    // untruncated label; set it through SetText so a later change is fitted too.
+    internal class KitFitLabel : MonoBehaviour
+    {
+        public string Full;
+        Text t;
+        float fittedW = -1f, fittedH = -1f;
+        string fittedFor;
+
+        public static KitFitLabel Attach(Text t)
+        {
+            var f = t.GetComponent<KitFitLabel>() ?? t.gameObject.AddComponent<KitFitLabel>();
+            f.t = t; f.Full = t.text;
+            t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
+            t.resizeTextForBestFit = false;
+            return f;
+        }
+
+        public static void SetText(Text t, string s)
+        {
+            var f = t != null ? t.GetComponent<KitFitLabel>() : null;
+            if (f != null) { f.Full = s; f.fittedFor = null; }
+            if (t != null) t.text = s;
+        }
+
+        void LateUpdate()
+        {
+            if (t == null) t = GetComponent<Text>();
+            if (t == null) return;
+            if (t.text != Full && t.text != fittedText) { Full = t.text; fittedFor = null; }   // someone set .text directly
+            var r = t.rectTransform.rect;
+            if (fittedFor == Full && Mathf.Approximately(r.width, fittedW) && Mathf.Approximately(r.height, fittedH)) return;
+            fittedFor = Full; fittedW = r.width; fittedH = r.height;
+            if (r.width <= 1f || r.height <= 1f) return;
+            t.text = Full;
+            if (Fits(Full)) { fittedText = Full; return; }
+            int lo = 0, hi = Full.Length;   // longest prefix that fits with the ellipsis
+            while (lo < hi) { int mid = (lo + hi + 1) / 2; if (Fits(Full.Substring(0, mid).TrimEnd() + "…")) lo = mid; else hi = mid - 1; }
+            fittedText = Full.Substring(0, Mathf.Max(1, lo)).TrimEnd() + "…";
+            t.text = fittedText;
+        }
+        string fittedText;
+
+        bool Fits(string s)
+        {
+            var settings = t.GetGenerationSettings(t.rectTransform.rect.size);
+            var gen = t.cachedTextGeneratorForLayout;
+            gen.Populate(s, settings);
+            return gen.characterCountVisible >= s.Length;
         }
     }
 

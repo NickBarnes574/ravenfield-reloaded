@@ -203,7 +203,7 @@ namespace RavenfieldController
         static Chip MakeChip(Transform parent, int size)
         {
             var go = Make("Chip", parent, false);
-            var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = Tac.CardSelected; bg.raycastTarget = false;
+            var bg = go.AddComponent<Image>(); Kit.Round(bg, Kit.Radius.Control); bg.color = Tac.CardSelected; bg.raycastTarget = false;
             var hl = go.AddComponent<HorizontalLayoutGroup>();
             hl.padding = new RectOffset(10, 10, 0, 0); hl.childAlignment = TextAnchor.MiddleCenter;
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
@@ -339,7 +339,7 @@ namespace RavenfieldController
                     // on InteractiveSelected with the Accent underline. The game drops the buttons' targetGraphic and
                     // dims the inactive tab with CrossFadeAlpha; TabsTick sets the look, the patch cancels the dimming.
                     var ti = t.GetComponent<Image>();
-                    if (ti != null) { SaveGfx(ti); ti.sprite = Skin.Round(); ti.type = Image.Type.Sliced; ti.color = Theme.Clear; ti.raycastTarget = true; }
+                    if (ti != null) { SaveGfx(ti); Kit.Round(ti, Kit.Radius.Control); ti.color = Theme.Clear; ti.raycastTarget = true; }
                     foreach (var tt in t.GetComponentsInChildren<Text>(true)) { SaveText(tt); tt.fontSize = TS.ItemTitle; tt.fontStyle = FontStyle.Bold; tt.color = Theme.TextSecondary; tt.resizeTextForBestFit = false; }
                     var u = Make("RF Tab Underline", t);
                     Stretch((RectTransform)u.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));
@@ -462,7 +462,7 @@ namespace RavenfieldController
                 SaveParent(deploy); SaveRt(deploy);
                 deploy.SetParent(cv.transform, false);
                 Place(deploy.gameObject, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-Side, 20), new Vector2(260, Tokens.Metrics.PrimaryButtonHeight));
-                if (deployBtn != null && deployBtn.targetGraphic is Image di) { SaveGfx(di); di.sprite = Skin.Round(); di.type = Image.Type.Sliced; di.color = Color.white; }
+                if (deployBtn != null && deployBtn.targetGraphic is Image di) { SaveGfx(di); Kit.Round(di, Kit.Radius.Control); di.color = Color.white; }
                 if (lo.deployText != null) { SaveText(lo.deployText); lo.deployText.enabled = false; }
                 var g = deploy.Find("RF Start Glyph") as RectTransform;
                 if (g != null) Place(g.gameObject, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(Tokens.Metrics.GlyphVisibleHeight, Tokens.Metrics.GlyphVisibleHeight));
@@ -544,7 +544,7 @@ namespace RavenfieldController
             var sel = slot != null ? slot.GetComponent<Selectable>() : null;
             if (sel == null || sel.colors.normalColor == Tac.Card) return;
             SaveSel(sel);
-            if (sel.targetGraphic is Image im) { SaveGfx(im); im.sprite = Skin.Round(); im.type = Image.Type.Sliced; im.color = Color.white; }
+            if (sel.targetGraphic is Image im) { SaveGfx(im); Kit.Round(im, Kit.Radius.Control); im.color = Color.white; }
             var cb = sel.colors;
             cb.normalColor = Tac.Card; cb.highlightedColor = Tac.CardSelected; cb.selectedColor = Tac.CardSelected;
             cb.pressedColor = Tac.Thumb; cb.disabledColor = Tac.CardUnavailable; cb.colorMultiplier = 1f; cb.fadeDuration = 0.08f;
@@ -881,7 +881,7 @@ namespace RavenfieldController
                 // List row: "B · Farm" on the left, small status pills on the right.
                 var go = Make("RF Spawn " + letters[sp], listContent, false);
                 var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = Tokens.Metrics.SettingsRowHeight;   // spec: deployment rows 58 to 64
-                var bg = go.AddComponent<Image>(); bg.sprite = Skin.Round(); bg.type = Image.Type.Sliced; bg.color = Tac.Card;
+                var bg = go.AddComponent<Image>(); Kit.Round(bg, Kit.Radius.Control); bg.color = Tac.Card;
                 var btn = go.AddComponent<Button>(); btn.targetGraphic = bg;
                 var cb = btn.colors;
                 cb.normalColor = Color.white; cb.selectedColor = Color.white; cb.highlightedColor = Color.white;   // hover/focus = InteractiveSelected, set each tick

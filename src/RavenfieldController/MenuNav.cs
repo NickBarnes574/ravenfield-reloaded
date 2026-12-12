@@ -374,9 +374,9 @@ namespace RavenfieldController
                 if (n == "rf_knob") radius = float.MaxValue;   // a disc
                 else
                 {
-                    // Corner radius in sprite pixels: Skin.Round draws 14 (its 9-slice border is 20).
-                    float corner = n == "rf_round" ? 14f : img.type == Image.Type.Sliced ? img.sprite.border.x : 0f;
-                    radius = corner / Mathf.Max(0.01f, img.pixelsPerUnit) * toScreen;
+                    // rf_round: Kit.CornerOf knows the radius it draws with (UI Kit 2.0 radii set its pixels-per-unit multiplier).
+                    if (n == "rf_round") radius = Kit.CornerOf(img) * toScreen;
+                    else radius = (img.type == Image.Type.Sliced ? img.sprite.border.x : 0f) / Mathf.Max(0.01f, img.pixelsPerUnit * img.pixelsPerUnitMultiplier) * toScreen;
                 }
             }
             radius = Mathf.Min(radius, Mathf.Min(r.width, r.height) / 2f);
@@ -816,58 +816,72 @@ namespace RavenfieldController
             // or splash, and nothing on a button whose screen is closing, hidden or fading out (the 0.25 s
             // re-validation in Update is too slow for that, and Update doesn't run under the overlay at all).
             float vis = focus != null && !Startup.Showing && !Reloaded.SplashShowing ? Visibility(focus) : 0f;
-            if (vis > 0.05f)
+            if (vis > 0.05f) Ring(focus, vis, editing, Dimmed);
+            // UX-03a gallery: static focus examples drawn by this same ring code (FocusPreview), never a lookalike.
+            for (int i = FocusPreview.All.Count - 1; i >= 0; i--)
             {
-                // Hug the visible card: the ring sits right outside its edge, concentric with its corners.
-                Image card;
-                Rect r = FocusRect(focus, out float cardRad, out card);
-                bool primary = !editing && !Dimmed && IsPrimaryCard(card);
-                // Primary (Accent-filled) buttons: charcoal gap + off-white outer ring; the gap is part of w.
-                float w = primary ? Tokens.Metrics.PrimaryFocusGap + Tokens.Metrics.PrimaryFocusOutline : Tokens.Metrics.FocusOutline;
-                // IMGUI's y axis is top-down.
-                var g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w);
-                // UX-01: green means confirmed selection only. The edit mode that remains (screens not migrated yet, the
-                // game's own sliders) keeps the Accent ring, drawn twice as thick, and the footer says Adjust / Done.
-                Color c = Dimmed && !editing ? Theme.TextDisabled : Theme.Accent;
-                if (editing) { w *= 2f; g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w); }
-                float rad = cardRad > 0f ? cardRad + w : 0f;
-                // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
-                // draw over the header or footer.
-                Rect clip = new Rect(0, 0, Screen.width, Screen.height);
-                for (var t = focus.transform.parent; t != null; t = t.parent)
-                {
-                    if (t.GetComponent<RectMask2D>() == null && t.GetComponent<Mask>() == null) continue;
-                    Rect m = ScreenRect(t.gameObject);
-                    var gm = new Rect(m.xMin - w, Screen.height - m.yMax - w, m.width + 2 * w, m.height + 2 * w);
-                    clip = Rect.MinMaxRect(Mathf.Max(clip.xMin, gm.xMin), Mathf.Max(clip.yMin, gm.yMin), Mathf.Min(clip.xMax, gm.xMax), Mathf.Min(clip.yMax, gm.yMax));
-                }
-                if (clip.width > 0 && clip.height > 0)
-                {
-                    GUI.BeginClip(clip);
-                    g.position -= clip.position;
-                    // Outline only (design system: focus = the component's InteractiveSelected fill + accent
-                    // outline). A tinted fill over the card read as brown.
-                    if (primary)
-                    {
-                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusGap, vis), w, rad);
-                        GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusOutline, vis), Tokens.Metrics.PrimaryFocusOutline, rad);
-                    }
-                    else GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(c, vis), Tokens.Metrics.FocusOutline, rad);
-                    GUI.EndClip();
-                }
+                var fp = FocusPreview.All[i];
+                if (fp == null) { FocusPreview.All.RemoveAt(i); continue; }
+                var top = Kit.Top;   // only on the screen that owns input (a dialog over the gallery hides them)
+                if (top == null || top.Root == null || !fp.transform.IsChildOf(top.Root.transform)) continue;
+                float pv = Visibility(fp.gameObject, true);
+                if (pv > 0.05f && fp.gameObject != focus) Ring(fp.gameObject, pv, false, false);
             }
             DrawHintBar();
+        }
+
+        // The focus ring around target as the player sees it (also drawn for FocusPreview examples).
+        static void Ring(GameObject target, float vis, bool editingNow, bool dimmed)
+        {
+            // Hug the visible card: the ring sits right outside its edge, concentric with its corners.
+            Image card;
+            Rect r = FocusRect(target, out float cardRad, out card);
+            bool primary = !editingNow && !dimmed && IsPrimaryCard(card);
+            // Primary (Accent-filled) buttons: charcoal gap + off-white outer ring; the gap is part of w.
+            float w = primary ? Tokens.Metrics.PrimaryFocusGap + Tokens.Metrics.PrimaryFocusOutline : Tokens.Metrics.FocusOutline;
+            // IMGUI's y axis is top-down.
+            var g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w);
+            // UX-01: green means confirmed selection only. The edit mode that remains (screens not migrated yet, the
+            // game's own sliders) keeps the Accent ring, drawn twice as thick, and the footer says Adjust / Done.
+            Color c = dimmed && !editingNow ? Theme.TextDisabled : Theme.Accent;
+            if (editingNow) { w *= 2f; g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w); }
+            float rad = cardRad > 0f ? cardRad + w : 0f;
+            // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
+            // draw over the header or footer.
+            Rect clip = new Rect(0, 0, Screen.width, Screen.height);
+            for (var t = target.transform.parent; t != null; t = t.parent)
+            {
+                if (t.GetComponent<RectMask2D>() == null && t.GetComponent<Mask>() == null) continue;
+                Rect m = ScreenRect(t.gameObject);
+                var gm = new Rect(m.xMin - w, Screen.height - m.yMax - w, m.width + 2 * w, m.height + 2 * w);
+                clip = Rect.MinMaxRect(Mathf.Max(clip.xMin, gm.xMin), Mathf.Max(clip.yMin, gm.yMin), Mathf.Min(clip.xMax, gm.xMax), Mathf.Min(clip.yMax, gm.yMax));
+            }
+            if (clip.width > 0 && clip.height > 0)
+            {
+                GUI.BeginClip(clip);
+                g.position -= clip.position;
+                // Outline only (design system: focus = the component's InteractiveSelected fill + accent
+                // outline). A tinted fill over the card read as brown.
+                if (primary)
+                {
+                    GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusGap, vis), w, rad);
+                    GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusOutline, vis), Tokens.Metrics.PrimaryFocusOutline, rad);
+                }
+                else GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(c, vis), Tokens.Metrics.FocusOutline, rad);
+                GUI.EndClip();
+            }
         }
 
         static Color Fade(Color c, float a) { c.a *= a; return c; }
 
         // How visible the focused object is right now: 0 if it is gone, inactive or under a non-interactable
         // group (a screen being closed), else the product of its CanvasGroup alphas (a screen fading out).
-        static float Visibility(GameObject go)
+        static float Visibility(GameObject go) => Visibility(go, false);
+        static float Visibility(GameObject go, bool preview)
         {
             if (go == null || !go.activeInHierarchy) return 0f;
             var sel = go.GetComponent<Selectable>();
-            if (sel != null && !sel.isActiveAndEnabled) return 0f;
+            if (!preview && sel != null && !sel.isActiveAndEnabled) return 0f;
             float a = 1f;
             foreach (var g in go.GetComponentsInParent<CanvasGroup>())
             {

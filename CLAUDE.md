@@ -22,12 +22,16 @@ The authoritative spec is [docs/UI_DESIGN_SYSTEM.md](docs/UI_DESIGN_SYSTEM.md) w
 - Token values live only in docs/ui-design-tokens.json; regenerate Tokens.cs with `python3 tools/gen_tokens.py`. Use the
   spec names on `Theme` (Background, Surface, Interactive, ...). `tests/color-literals.txt` ceilings may only go down.
 - Reuse existing components (Kit, KitList, SettingsPanel, ActionMenu, RenameBox, MapGrid) and semantic tokens.
+- UI Kit 2.0 is accepted (UX-03a, 0.77.4.5): build new interfaces from the production components (Kit, KitControls)
+  and design tokens. No per-screen styling overrides, and do not reopen the Kit 2.0 design.
 - Avoid hardcoded visual values (colors, sizes, spacing) unless technically necessary, and say why in a comment.
 - Do not introduce new colors, typography, icons or interaction conventions arbitrarily.
 - Preserve consistent controller navigation (A confirm, B back, LB/RB tabs, View actions, Menu primary).
-- Focus and confirmed selection are independent states (spec 6.1.1): focus = InteractiveSelected fill + Accent
-  ring (MenuNav); selection = SelectedSurface fill + green outline + check (`Selection.Mark`). Focused + selected
-  keeps the green fill and check with the Accent ring. Markers keep team colors: check badge + Accent ring.
+- Focus and confirmed selection are independent states (spec 6.1.1, UI Kit 2.0 D1): focus = InteractiveSelected
+  fill + Accent ring outside (MenuNav); selection = neutral fill + green outline inside + check (`Selection.Mark`).
+  Focused + selected shows both. Markers keep team colors: check badge + Accent ring.
+- Corner radii via `Kit.Round` (controls 8, panels 12, dialogs 16); general icons via `Icons` (Lucide, pinned),
+  never by upstream file name; controller glyphs stay in `Glyphs`.
 - Glyphs are monochrome and must reflect the real binding for the active device.
 - Keep presentation logic separate from game logic. Do not mix gameplay changes into a visual pass.
 - Avoid duplicating existing functionality.

@@ -18,10 +18,10 @@ for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreMod
          UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule UnityEngine.JSONSerializeModule; do
     REFS="$REFS -r:$M/$d.dll"
 done
-# Button/controller art is embedded (resource names like glyphs.xbox.A.png, pads.ps5.png).
+# Button/controller art and Lucide icons are embedded (resource names like glyphs.xbox.A.png, pads.ps5.png, icons.search.png).
 RES=""
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-for f in $(cd "$ROOT/assets" && find glyphs pads splash slots portraits art -name "*.png" -o -name "*.jpg"); do
+for f in $(cd "$ROOT/assets" && find glyphs pads splash slots portraits art icons -name "*.png" -o -name "*.jpg"); do
     RES="$RES -resource:$ROOT/assets/$f,$(echo "$f" | tr '/' '.')"
 done
 mcs -langversion:latest -nostdlib -target:library -nowarn:414 $DEFINES -out:"$OUT/RavenfieldReloaded.dll" \

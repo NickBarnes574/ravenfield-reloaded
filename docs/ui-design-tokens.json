@@ -1,21 +1,21 @@
 {
-  "revision": "0.3",
-  "status": "proposed",
+  "revision": "2.0",
+  "status": "approved (Reloaded UI Kit 2.0, Nick 11 Dec 2026; reconciled with rev 0.3 in UX-03a)",
   "colorSpace": "sRGB",
   "referenceCanvas": {
     "width": 1920,
     "height": 1080
   },
   "colors": {
-    "Background": "#161A1E",
+    "Background": "#171A1F",
     "Surface": "#21242C",
-    "Interactive": "#2E343D",
+    "Interactive": "#2E333D",
     "InteractiveSelected": "#393E4A",
     "InteractiveDisabled": "#232830",
     "SelectedSurface": "#243D30",
     "SelectedOutline": "#4BDA80",
     "Thumbnail": "#464E59",
-    "Divider": "#343B45",
+    "Divider": "#393E4A",
     "TextPrimary": "#F2F3F5",
     "TextSecondary": "#A1A8B3",
     "TextDisabled": "#686E78",
@@ -29,7 +29,10 @@
     "TeamNeutral": "#A1A8B3",
     "OnMarker": "#171A1F",
     "PrimaryFocusOutline": "#F2F3F5",
-    "PrimaryFocusGap": "#161A1E"
+    "PrimaryFocusGap": "#171A1F",
+    "SwitchOn": "#5B9AF5",
+    "Track": "#464E59",
+    "Current": "#F2F3F5"
   },
   "spacing": [
     4,
@@ -45,7 +48,7 @@
     "columnGap": 24,
     "cardPadding": 16,
     "cardGap": 8,
-    "panelRadius": 10,
+    "panelRadius": 12,
     "smallRadius": 8,
     "focusOutline": 3,
     "primaryFocusOutline": 3,
@@ -57,7 +60,16 @@
     "glyphVisibleHeight": 30,
     "mapMarkerDiameter": 42,
     "selectedOutline": 2,
-    "checkIndicator": 20
+    "checkIndicator": 20,
+    "modalRadius": 16,
+    "minimumControlHeight": 48,
+    "sliderTrackHeight": 8,
+    "sliderThumbDiameter": 22,
+    "switchWidth": 58,
+    "switchHeight": 32,
+    "iconSize": 32,
+    "iconSourceGrid": 24,
+    "iconSourceStroke": 2
   },
   "typography": {
     "family": "Roboto",

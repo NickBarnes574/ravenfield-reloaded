@@ -16,8 +16,8 @@ namespace RavenfieldController
         public static readonly Color Interactive = Hex(Tokens.Colors.Interactive);
         public static readonly Color InteractiveSelected = Hex(Tokens.Colors.InteractiveSelected);
         public static readonly Color InteractiveDisabled = Hex(Tokens.Colors.InteractiveDisabled);
-        // Confirmed selection (equipped, chosen spawn, active skin...): muted green fill, green outline, check.
-        // Independent of focus: focused + selected keeps this fill and check but shows the Accent focus ring.
+        // SelectedSurface: the muted green band of the Match screen's EDITING state (kept until UX-03, Nick 11 Dec).
+        // Confirmed selection itself (Selection.Mark) keeps the card's neutral fill since UI Kit 2.0 (D1): green outline + check.
         public static readonly Color SelectedSurface = Hex(Tokens.Colors.SelectedSurface);
         public static readonly Color SelectedOutline = Hex(Tokens.Colors.SelectedOutline);
         public static readonly Color Thumbnail = Hex(Tokens.Colors.Thumbnail);
@@ -34,6 +34,12 @@ namespace RavenfieldController
         public static readonly Color TeamRaven = Hex(Tokens.Colors.TeamRaven);
         public static readonly Color TeamNeutral = Hex(Tokens.Colors.TeamNeutral);
         public static readonly Color OnMarker = Hex(Tokens.Colors.OnMarker);
+        // UI Kit 2.0 (UX-03a): a switch that is on and a slider's filled part. Its own token, not team ownership,
+        // even though the value matches TeamEagle today. Track = the empty slider / off switch track.
+        public static readonly Color SwitchOn = Hex(Tokens.Colors.SwitchOn);
+        public static readonly Color Track = Hex(Tokens.Colors.Track);
+        // Navigation-current (current tab, category, section): neutral off-white, never the Accent (UX-01 decision 4).
+        public static readonly Color Current = Hex(Tokens.Colors.Current);
         // Focus on an Accent-filled primary button: an Accent ring would vanish against the fill, so it gets
         // an off-white outer ring separated from the button by a charcoal gap (spec 6.1.2).
         public static readonly Color PrimaryFocusOutline = Hex(Tokens.Colors.PrimaryFocusOutline);
