@@ -52,9 +52,9 @@ namespace RavenfieldController
             var s = Instance;
             s.list = l; s.changed = onChanged; s.persist = persist; s.editDefaults = editDefaults;
             s.Open();
-            s.TitleText.text = persist ? "MAP LIST SETTINGS" : "QUEUE SETTINGS";
+            s.TitleText.text = persist ? "MAP LIST SETTINGS" : "ROTATION SETTINGS";
             s.SubText.text = persist ? l.Name + "  ·  " + l.Entries.Count + (l.Entries.Count == 1 ? " map" : " maps")
-                : l.Entries.Count + (l.Entries.Count == 1 ? " match queued" : " matches queued") + "  ·  for this game session";
+                : (l.Entries.Count == 1 ? "1 match" : l.Entries.Count + " matches") + " in the working rotation  ·  kept until you quit";
             Kit.Clear(s.TabRow);
             s.Rebuild();
             s.panel.Rows.Focus(1);
@@ -102,7 +102,7 @@ namespace RavenfieldController
             {
                 d.Add(Header("NEW MATCHES"));
                 var ed = editDefaults;
-                d.Add(new SettingDef { Label = "Defaults for added maps", Value = () => QueueColumn.Summary("", list.Defaults ?? new MatchSettings()), Activate = () => ed() });
+                d.Add(new SettingDef { Label = "Defaults for added maps", Value = () => RotationScreen.Summary("", list.Defaults ?? new MatchSettings()), Activate = () => ed() });
             }
             return d;
         }

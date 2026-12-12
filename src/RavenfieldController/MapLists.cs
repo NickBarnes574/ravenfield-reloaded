@@ -253,7 +253,7 @@ namespace RavenfieldController
         {
             running = null;
             if (source != null && !string.IsNullOrEmpty(source.Name)) LastList = source.Name;
-            MatchScreen.ReopenTab = MatchScreen.Instance;   // v0.68.2: the queue lives on the Match screen
+            MatchScreen.ReopenTab = RotationScreen.Instance;   // UX-03b: the rotation has its own workspace
             GameManager.ReturnToMenu();
         }
 
@@ -267,9 +267,16 @@ namespace RavenfieldController
             Launch(running.Entries[runIndex]);
         }
 
+        // UX-03b: where Instant Action reopens after a match (a rotation run comes back to Rotation).
+        internal static bool ReturnToRotation;
+
         public static void Start(MapList l)
         {
+            // Nick 12 Dec: rotation playback is solo only for now. Enforced in the engine entry, so no path starts one
+            // in a co-op session (the Rotation tab, Menu, a saved list from elsewhere).
+            if (CoopBridge.Active) { Toast.Show(WorkspaceModel.RotationSoloOnly, 3f); return; }
             if (FirstPlayable(l, 0) < 0) { Toast.Show("None of these maps are installed"); return; }
+            ReturnToRotation = true;
             BeginSession(l);
             int first = FirstPlayable(running, 0);
             runIndex = first;

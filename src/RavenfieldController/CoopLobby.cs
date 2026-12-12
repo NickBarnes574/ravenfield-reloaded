@@ -202,7 +202,7 @@ namespace RavenfieldController
             RefreshNext(host);
 
             // Footer: only when something changed, so focus isn't moved every frame.
-            var s = host + "|" + peers + "|" + peerReady + "|" + myReady + "|" + MatchScreen.Queue.Count;
+            var s = host + "|" + peers + "|" + peerReady + "|" + myReady;
             if (s == sig) return;
             bool peersChanged = sig.Length > 0 && sig.Split('|')[1] != peers.ToString();
             sig = s;
@@ -211,7 +211,7 @@ namespace RavenfieldController
             var pt = primary.GetComponentInChildren<Text>();
             if (host)
             {
-                pt.text = MatchScreen.Queue.Empty ? "START" : "START (" + MatchScreen.Queue.Count + ")";
+                pt.text = "START MATCH";   // UX-03b (Nick 12 Dec): the lobby launches the host's standalone match only
                 Kit.Restyle(primary, CoopBridge.LaunchBlock == null ? Kit.Style.Primary : Kit.Style.Secondary);
             }
             else
@@ -229,7 +229,7 @@ namespace RavenfieldController
             string map = info != null && info.Map.Length > 0 ? info.Map : null;
             string line = info == null ? (host ? "" : "Waiting for the host's match...") : info.Line();
             if (info != null && info.Queued > 0) line += " · " + info.QueueLine();
-            string note = host ? "Edit in Match settings  ›" : guard.Note;
+            string note = host ? "Edit on the Match tab  ›" : guard.Note;
             var s = host + "|" + (info != null ? info.Encode() : "") + "|" + note;
             if (s == nextSig) return;
             nextSig = s;
@@ -256,18 +256,12 @@ namespace RavenfieldController
             return cachedMatch;
         }
 
-        // The host's next match: the first queued match, else the draft on the Match settings tab.
+        // The host's next match: the standalone match on the Match tab (UX-03b: rotation playback is solo only, so
+        // the working rotation is never what the lobby launches; it is kept untouched for after the session).
         internal static CoopMatchInfo HostMatch()
         {
             MatchScreen.EnsureLoaded();
-            string map; MatchSettings m; int queued = 0;
-            if (!MatchScreen.Queue.Empty)
-            {
-                int id = MatchScreen.Queue.IdAt(0);
-                var e = MatchScreen.Queue.Entry(id);
-                map = e != null ? e.Map : null; m = MatchScreen.Queue.Effective(id); queued = MatchScreen.Queue.Count;
-            }
-            else { map = MatchScreen.CurrentMap; m = MatchScreen.Current; }
+            string map = MatchScreen.CurrentMap; MatchSettings m = MatchScreen.Current; int queued = 0;
             m = m ?? new MatchSettings();
             var info = new CoopMatchInfo { Map = map ?? "", Queued = queued };
             try { info.MapName = map != null ? Lookup.MapName(map) : ""; } catch { }
@@ -314,7 +308,7 @@ namespace RavenfieldController
 
         void Primary()
         {
-            if (CoopBridge.IsHost) { MatchScreen.EnsureLoaded(); MatchScreen.StartFromHub(); return; }
+            if (CoopBridge.IsHost) { MatchScreen.EnsureLoaded(); MatchScreen.StartMatch(); return; }
             CoopBridge.SetReady(!CoopBridge.LocalReady);
         }
 

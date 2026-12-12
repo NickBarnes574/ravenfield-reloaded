@@ -85,7 +85,8 @@ namespace RavenfieldController
             Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -96));
 
             Kit.Button(ActionRow, "SAVE AS PRESET", Kit.Style.Secondary, SavePreset, 260);
-            Kit.Button(ActionRow, "START MATCH", Kit.Style.Primary, () => OnPrimary(), 280);
+            // UX-03b: Done returns to the workspace this was opened from; Armies & Mutators never launches.
+            Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => OnPrimary(), 220, IconId.Check);
         }
 
         public override void OnShown()
@@ -243,7 +244,7 @@ namespace RavenfieldController
         }
 
         public override bool OnTab(int dir) { MatchScreen.HubTab(this, dir); return true; }
-        public override bool OnPrimary() { MatchScreen.EnsureLoaded(); MatchScreen.StartMatch(); return true; }   // StartMatch refuses in co-op unless the host has a ready guest
+        public override bool OnPrimary() { MatchScreen.DoneFromArmies(this); return true; }
         public override bool OnBack() { MatchScreen.BackFromHub(this); return true; }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
@@ -281,7 +282,7 @@ namespace RavenfieldController
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
             p.Add(new KeyValuePair<string, string>("X", "Search"));
             p.Add(new KeyValuePair<string, string>("Y", "Sort & filter"));
-            p.Add(new KeyValuePair<string, string>("Start", "Start match"));
+            p.Add(new KeyValuePair<string, string>("Start", "Done"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
         }

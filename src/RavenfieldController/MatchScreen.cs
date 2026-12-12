@@ -1,8 +1,8 @@
-// Match tab of the Instant Action hub (v0.26): replaces the game's Instant Action form.
-// Left: the map card (A opens the map browser) and recently played maps. Right: one settings list with
-// common settings, the Armies & mutators preset and the selected mode's own settings, all changed in
-// place with left/right. Settings are remembered between sessions (BepInEx/Reloaded/last-match.txt),
-// Map Lists inherit them, and Quick Play on the main menu relaunches the last match.
+// Match workspace of Instant Action (UX-03b, 0.78.2; replaces the game's Instant Action form since v0.26).
+// Battlefield + Match Settings (MatchBuilder), common rules here and the rest on More Match Settings. The standalone
+// draft (Current/CurrentMap) is remembered between sessions (BepInEx/Reloaded/last-match.txt) and Quick Play on the
+// Play tab relaunches it. Start Match plays only this draft; the working rotation (Queue) is separate.
+// Also here: the static workspace hub (tabs, Done routing), MakeDefs (setting rows) and the Instant Action hooks.
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -44,6 +44,10 @@ namespace RavenfieldController
         public Action<float> SetFraction;   // UX-02 slider: mouse click / drag on the track (null = no slider)
         public bool IsAction;
         public Func<string> Sub;
+        // UX-03b: the row belongs to More Match Settings (less common and mode-specific rules), and whether its value
+        // differs from the game's default (counted on the More Match Settings row, marked on the row itself).
+        public bool More;
+        public Func<bool> Differs;
         public RowKind Kind
         {
             get
@@ -206,242 +210,95 @@ namespace RavenfieldController
         }
 
         // ================= screen =================
-        // Milestone 01 (FE-03, v0.68.2, mock 02/03): three columns, BATTLEFIELD | MATCH SETTINGS | MATCH QUEUE.
-        // The draft (Current/CurrentMap) and the working queue are separate: START MATCH plays the draft only,
-        // START QUEUE (N) plays exactly the queue.
+        // UX-03b (0.78.2, board 02): the Match workspace. Two regions, Battlefield and Match Settings (MatchBuilder,
+        // shared with the rotation entry editor). Start Match plays this standalone draft only, whatever the rotation
+        // holds; Add to Rotation copies it into the working rotation without leaving this tab.
         internal static readonly WorkingQueue Queue = new WorkingQueue();
-        Image mapPic;
-        Text mapName, midCaption;
-        GameObject mapCard, addToQueue, editBanner;
-        KitList rows;
-        SettingsPanel panel;
-        QueueColumn queueCol;
-        Button startBtn, saveBtn, cancelBtn;
-        List<SettingDef> defs => panel.Defs;
+        MatchBuilder builder;
+        GameObject rotationStatus;
+        Button startBtn, presetsBtn, addBtn;
         int heldSteps; float lastChange;
-
-        // Column split as the mock (~32 / 35 / 33 %), with ColumnGap gutters.
-        const float ColA = 0.32f, ColB = 0.67f;
 
         protected override void Build()
         {
             TitleText.text = "INSTANT ACTION";
-            float g = Tokens.Metrics.ColumnGap / 2f;
-            var leftCol = Kit.Child("Battlefield", Body);
-            Kit.Fill(leftCol, new Vector2(0, 0), new Vector2(ColA, 1), Vector2.zero, new Vector2(-g, 0));
-            var leftCaption = Kit.Label(leftCol.transform, "BATTLEFIELD", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
-            mapCard = Kit.Child("RF Map Card", leftCol.transform);
-            Kit.Fill(mapCard, new Vector2(0, 0), new Vector2(1, 1), Vector2.zero, new Vector2(0, -40));
-            var b = Kit.MakeCard(mapCard, Theme.Interactive);
-            b.onClick.AddListener(ChooseMap);
-            mapCard.AddComponent<KitRightClick>().action = () => { ToggleFavorite(CurrentMap); RefreshMap(); };   // = R3
-            // Tall cover-cropped art (EnvelopeParent), no metadata block (mock 02).
-            mapPic = Kit.Picture(mapCard.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
-            var strip = Kit.Child("Strip", mapCard.transform);
-            Kit.Fill(strip, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 118));
-            Kit.Img(strip, Theme.Surface, false);
-            mapName = Kit.Label(strip.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(24, 0), new Vector2(-16, -6));
-            mapName.horizontalOverflow = HorizontalWrapMode.Wrap; mapName.resizeTextForBestFit = true; mapName.resizeTextMinSize = TS.ItemTitle; mapName.resizeTextMaxSize = TS.Heading;
-            var hint = Kit.Child("Hint", strip.transform);
-            Kit.Fill(hint, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(20, 6), new Vector2(-16, -4));
-            var hl = hint.AddComponent<HorizontalLayoutGroup>(); hl.childAlignment = TextAnchor.MiddleLeft; hl.spacing = 16; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = false; hl.childForceExpandHeight = false;
-            Kit.Prompt((RectTransform)hint.transform, "A", "Change map", UiInput.UsingPad);
-            Kit.Prompt((RectTransform)hint.transform, "R3", "Favorite", UiInput.UsingPad);
-
-            var midCol = Kit.Child("Settings", Body);
-            Kit.Fill(midCol, new Vector2(ColA, 0), new Vector2(ColB, 1), new Vector2(g, 0), new Vector2(-g, 0));
-            // EDITING MATCH N: a confirmed-selection (green) band, not Accent (Nick 9 Dec pick).
-            editBanner = Kit.Child("RF Editing", midCol.transform);
-            Kit.Fill(editBanner, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -34), Vector2.zero);
-            Kit.Img(editBanner, Theme.SelectedSurface, false);
-            midCaption = Kit.Label(midCol.transform, "MATCH SETTINGS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(12, -34), new Vector2(-12, 0));
-            panel = new SettingsPanel(midCol.transform);
-            rows = panel.Rows;
-            Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 64 + Tokens.Metrics.CardGap), new Vector2(0, -40));
-            addToQueue = Kit.Child("RF Add To Queue", midCol.transform);
-            Kit.Fill(addToQueue, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 64));
-            Kit.MakeCard(addToQueue, Theme.Interactive).onClick.AddListener(() => queueCol.AddDraft(CurrentMap, Current));
-            Kit.Label(addToQueue.transform, "+  ADD TO QUEUE", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-
-            var rightCol = Kit.Child("Queue", Body);
-            Kit.Fill(rightCol, new Vector2(ColB, 0), new Vector2(1, 1), new Vector2(g, 0), Vector2.zero);
-            queueCol = new QueueColumn(this, rightCol.transform, RefreshActions);
-
-            cancelBtn = Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => Finish(false), 220);
-            saveBtn = Kit.Button(ActionRow, "SAVE CHANGES", Kit.Style.Primary, () => Finish(true), 280);
-            // One START (Nick 9 Dec, v0.68.6): plays the queue when it has matches ("START (N)"), else the match set up here.
-            startBtn = Kit.Button(ActionRow, "START", Kit.Style.Primary, () => Start(), 280);
-
-            // UX-01 Match pilot (Nick 11 Dec): three navigation regions, LT/RT (Q/E) cycle them. The footer's
-            // START / SAVE / CANCEL belong to the Queue region, so down from the queue still reaches them.
-            regions = new[] { Region(leftCol, "BATTLEFIELD", leftCaption), Region(midCol, "MATCH SETTINGS", midCaption), Region(rightCol, "QUEUE", queueCol.Caption) };
-            regions[2].Also.Add(ActionRow);
-            panel.Direct = true;   // UX-01: A toggles, left/right step (no edit mode)
-
-            // v0.75.4 (Nick 11 Dec, after trying 0.75.3): the three sections are visible cards. The D-pad moves between
-            // the cards, A enters one, B steps back out to its card; LT/RT still jump straight into the next section.
-            var sections = Kit.Child("Sections", Body).AddComponent<NavRegion>();
-            sections.Title = "SECTIONS";
-            cards = new GameObject[regions.Length];
-            for (int i = 0; i < regions.Length; i++) cards[i] = SectionCard(regions[i], sections, i);
-        }
-
-        GameObject[] cards;
-        GameObject[] activeRings;
-
-        // A Surface card behind the section (it extends 8 px past the column, inside the 24 px column gap), and the
-        // card-level focus target. Clicking its empty area enters the section too.
-        GameObject SectionCard(NavRegion r, NavRegion sections, int i)
-        {
-            var go = Kit.Child("RF Section " + r.Title, r.transform);
-            go.transform.SetAsFirstSibling();   // behind the section's own content
-            Kit.Fill(go, Vector2.zero, Vector2.one, new Vector2(-8, -8), new Vector2(8, 8));   // technically necessary: half the column gap
-            var b = Kit.MakeCard(go, Theme.Surface);
-            b.onClick.AddListener(() => EnterSection(i));
-            var link = go.AddComponent<NavRegionLink>(); link.Region = sections; link.BehindContent = true;
-            // While the highlight is inside this section: a neutral outline (Kit.CurrentMark), so "which section am
-            // I in" is visible without the orange focus ring.
-            var ring = Kit.Child("Active", go.transform);
-            Kit.Fill(ring, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var ri = ring.AddComponent<Image>(); ri.sprite = Kit.RingFor(go, 2f); ri.type = Image.Type.Sliced; ri.color = Kit.CurrentMark; ri.raycastTarget = false;
-            if (activeRings == null) activeRings = new GameObject[3];
-            activeRings[i] = ring;
-            ring.SetActive(false);
-            return go;
-        }
-
-        void EnterSection(int i) { if (i >= 0 && i < regions.Length) MenuNav.FocusRegion(regions[i]); }
-        int SectionOfCard(GameObject f) => cards == null ? -1 : Array.IndexOf(cards, f);
-        int SectionOfFocus(GameObject f) { int c = SectionOfCard(f); return c >= 0 ? c : Array.IndexOf(regions, MenuNav.RegionOf(f)); }
-        bool OnCards => SectionOfCard(MenuNav.CurrentFocus) >= 0;
-
-        NavRegion[] regions;
-        static string Title(Button b) { var t = b.GetComponentInChildren<Text>(); string s = t != null ? t.text : "Start"; return s.Length > 1 ? s.Substring(0, 1) + s.Substring(1).ToLowerInvariant() : s; }
-
-        static NavRegion Region(GameObject col, string title, Text caption)
-        {
-            var r = col.AddComponent<NavRegion>();
-            r.Title = title; r.Caption = caption;
-            return r;
-        }
-
-        // LT/RT: the previous/next region, landing where its highlight was last.
-        void CycleRegion(int dir)
-        {
-            int cur = SectionOfFocus(MenuNav.CurrentFocus);
-            int next = InteractionModel.CycleRegion(cur, regions.Length, dir);
-            if (next >= 0) MenuNav.FocusRegion(regions[next]);
-        }
-
-        // The active region's caption at full strength (the others stay secondary), so the shortcut has a visible target.
-        void PaintRegions()
-        {
-            if (regions == null) return;
-            var on = MenuNav.CurrentRegion;
-            for (int i = 0; i < regions.Length; i++)
+            builder = new MatchBuilder(this)
             {
-                var r = regions[i];
-                if (r != null && r.Caption != null) r.Caption.color = r == on || (cards != null && MenuNav.CurrentFocus == cards[i]) ? Theme.TextPrimary : Theme.TextSecondary;
-                if (activeRings != null && activeRings[i] != null && activeRings[i].activeSelf != (r == on)) activeRings[i].SetActive(r == on);
-            }
-        }
+                Settings = () => Current,
+                Map = () => CurrentMap,
+                SetMap = m => { CurrentMap = m; },
+                Context = () => "Standalone match",
+                Changed = RefreshActions,
+            };
+            // Under the list: Match Presets | Add to Rotation, then the rotation line (control height + status).
+            float btn = Tokens.Metrics.MinimumControlHeight + 8;
+            builder.Build(Body, btn + Tokens.Space.M + 28);
+            var row = Kit.Child("Buttons", builder.SettingsBottom);
+            Kit.Fill(row, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -btn), Vector2.zero);
+            var hl = row.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.M;
+            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = true;
+            presetsBtn = Kit.Button(row.transform, "MATCH PRESETS", Kit.Style.Secondary, MatchPresetsMenu, 0f, IconId.Save);
+            addBtn = Kit.Button(row.transform, "ADD TO ROTATION", Kit.Style.Secondary, AddToRotation, 0f, IconId.Plus);
+            presetsBtn.GetComponent<LayoutElement>().flexibleWidth = 1; addBtn.GetComponent<LayoutElement>().flexibleWidth = 1;
+            var st = Kit.Child("Rotation line", builder.SettingsBottom);
+            Kit.Fill(st, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 28));
+            st.AddComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft;
+            rotationStatus = KitControls.Status(st.transform, StatusKind.Info, "");
 
-        // ---------- editing a queued match or the queue defaults in place (FE-05, v0.68.3, mock 04/05) ----------
-        // The edit borrows Current/CurrentMap, so the Battlefield and Match Settings columns (and every picker and
-        // preset action) work on it unchanged; the draft waits in the stash and comes back on Save or Cancel.
-        static QueueEdit editing;
-        static MatchSettings draftStash;
-        static string draftMapStash;
-        internal static bool Editing => editing != null;
-        internal static int EditingId => editing != null ? editing.Id : -1;
-        internal static MatchSettings Draft => editing != null ? draftStash : Current;
-
-        string EditLabel => editing == null ? "" : editing.IsDefaults ? "the queue defaults" : "match " + (Queue.IndexOf(editing.Id) + 1);
-
-        internal void BeginEdit(int id)
-        {
-            if (editing != null && editing.Id == id) { rows.Focus(FirstRow()); return; }
-            EndEdit(false);
-            var ed = Queue.BeginEdit(id);
-            if (ed == null) return;
-            editing = ed; draftStash = Current; draftMapStash = CurrentMap;
-            Current = ed.Settings.Clone();
-            if (!ed.IsDefaults) CurrentMap = ed.Map;
-            RefreshAll();
-            rows.Focus(FirstRow());
-        }
-
-        int FirstRow() { for (int i = 0; i < defs.Count; i++) if (!defs[i].Header) return i; return 0; }
-
-        static void EndEdit(bool save)
-        {
-            if (editing == null) return;
-            if (save) { editing.Settings = Current; if (!editing.IsDefaults) editing.Map = CurrentMap; Queue.Commit(editing); }
-            Current = draftStash; CurrentMap = draftMapStash;
-            editing = null; draftStash = null; draftMapStash = null;
-        }
-
-        bool EditChanged()
-        {
-            if (editing == null) return false;
-            return Queue.EditChanged(new QueueEdit { Id = editing.Id, Map = editing.IsDefaults ? null : CurrentMap, Settings = Current });
-        }
-
-        void Finish(bool save)
-        {
-            if (editing == null) return;
-            int id = editing.Id; string label = EditLabel;
-            bool changed = save && EditChanged();
-            EndEdit(save);
-            RefreshAll();
-            if (changed) Toast.Show("Saved changes to " + label);
-            if (id != 0) queueCol.FocusId(id); else MenuNav.RequestFocus(queueCol.SettingsCard);
-        }
-
-        // Leave guard: anything that would end the edit asks first when it changed something.
-        internal void Guard(Action then)
-        {
-            if (editing == null) { then?.Invoke(); return; }
-            if (!EditChanged()) { Finish(false); then?.Invoke(); return; }
-            ActionMenu.Show("Save changes to " + EditLabel + "?", new List<KeyValuePair<string, Action>>
-            {
-                new KeyValuePair<string, Action>("Save changes", () => { Finish(true); then?.Invoke(); }),
-                new KeyValuePair<string, Action>("Discard changes", () => { Finish(false); then?.Invoke(); }),
-                new KeyValuePair<string, Action>("Keep editing", null),
-            });
-        }
-
-        void RefreshAll()
-        {
-            RefreshMap(); Rebuild(); queueCol.Refresh(); RefreshActions();
-        }
-
-        void UpdateEditUi()
-        {
-            bool ed = editing != null;
-            editBanner.SetActive(ed);
-            midCaption.text = !ed ? "MATCH SETTINGS" : editing.IsDefaults ? "EDITING QUEUE DEFAULTS" : "EDITING MATCH " + (Queue.IndexOf(editing.Id) + 1);
-            midCaption.color = ed ? Theme.TextPrimary : Theme.TextSecondary;
-            addToQueue.SetActive(!ed);
-            var rrt = (RectTransform)rows.Rect;
-            rrt.offsetMin = new Vector2(0, ed ? 0 : 64 + Tokens.Metrics.CardGap);
-            SubText.text = !ed ? "Set up a match and play it, or queue several. START plays the queue when it has matches."
-                : editing.IsDefaults ? "Settings that ADD MAPS gives new matches. Matches already queued keep theirs."
-                : "Changes apply to this queued match only.";
+            startBtn = Kit.Button(ActionRow, "START MATCH", Kit.Style.Primary, () => StartMatchFromUi(), 280, IconId.Play);
+            // The footer's Start Match belongs to the Match Settings region, so down from the settings reaches it.
+            builder.Regions[1].Also.Add(ActionRow);
         }
 
         void RefreshActions()
         {
-            bool q = !Queue.Empty, ed = editing != null;
-            UpdateEditUi();
-            saveBtn.gameObject.SetActive(ed); cancelBtn.gameObject.SetActive(ed);
-            startBtn.gameObject.SetActive(!ed);
-            startBtn.GetComponentInChildren<Text>().text = q ? "START (" + Queue.Count + ")" : "START";
+            var f = Facts();
+            var pa = WorkspaceModel.Primary(Workspace.Match, f);
+            Kit.SetEnabled(startBtn, pa.Enabled, Kit.Style.Primary);
+            int n = Queue.Count;
+            KitControls.SetStatus(rotationStatus, StatusKind.Info, n == 0 ? "Rotation is empty. Add to Rotation copies this match there."
+                : "Rotation: " + (n == 1 ? "1 match" : n + " matches") + ". Start Match leaves it unchanged.");
+            var m = Lookup.Map(CurrentMap);
+            string mode = m != null && m.metaData.hasBuiltInGameMode ? "Map's own mode" : (Lookup.Mode(Current.Mode) ?? GameManager.GetDefaultGameMode())?.name;
+            SubText.text = (CoopBridge.Active ? "Co-op host" : "Solo") + "  ·  " + (m != null ? Lookup.MapName(m) + "  ·  " + mode + "  ·  " + ((Current.Night ?? false) ? "Night" : "Day") : "Set up a single battle")
+                + (pa.Enabled ? "" : "  ·  " + pa.Reason);
             UpdatePrompts();
         }
 
-        static void Start() { if (!Queue.Empty) StartQueue(); else StartMatch(); }
-        internal static void StartFromHub() => Start();
+        // The facts the workspace rules read, from the live state.
+        internal static WorkspaceFacts Facts()
+        {
+            return new WorkspaceFacts
+            {
+                RotationCount = Queue.Count,
+                RotationPlayable = Queue.Playable(sc => Lookup.Map(sc) != null),
+                DraftHasMap = Lookup.Map(CurrentMap) != null,
+                CoopActive = CoopBridge.Active,
+                CoopBlock = CoopBridge.LaunchBlock,
+            };
+        }
+
+        // Add to Rotation: a copy of the configured match (pinned: later draft edits don't reach it). Stays here.
+        void AddToRotation()
+        {
+            if (Lookup.Map(CurrentMap) == null) { Toast.Show("Choose a map first"); return; }
+            Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();   // the association it always stored
+            Queue.AddDraft(CurrentMap, Current);
+            BuildHubTabs(TabRow, this);   // "ROTATION · N"
+            RefreshActions();
+            Toast.Show("Added " + Lookup.MapName(CurrentMap) + " to the rotation as match " + Queue.Count.ToString("00") + "  ·  " + Queue.Count + (Queue.Count == 1 ? " match" : " matches"));
+        }
+
+        void MatchPresetsMenu()
+        {
+            ActionMenu.Show("Match presets", "Saved maps and match settings. Armies & Mutators keep their own presets.", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Load a match preset", LoadMatchPreset),
+                new KeyValuePair<string, Action>("Save this match as a preset", SaveMatchPreset),
+            });
+        }
+
+        static void StartMatchFromUi() { StartMatch(); }
 
         // COOP-02a: in a co-op session only the host launches, and only with a ready guest (brief section 4).
         static bool CoopBlocks()
@@ -452,29 +309,42 @@ namespace RavenfieldController
             return true;
         }
 
-        public static bool StartQueue()
+        // Start Rotation: exactly the working rotation, solo only (Nick 12 Dec). Enforced here, so every entry point
+        // (footer, Menu, shortcuts) gets the same answer as the visible button.
+        public static bool StartRotation()
         {
-            if (CoopBlocks()) return false;
-            EndEdit(false);
-            if (Queue.Empty) { Toast.Show("The queue is empty"); return false; }
-            if (Queue.Playable(sc => Lookup.Map(sc) != null) == 0) { Toast.Show("None of the queued maps are installed"); return false; }
+            var why = WorkspaceModel.RotationBlock(Facts());
+            if (why != null) { Toast.Show(why, 3f); return false; }
             Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
             SaveLast();
-            MapLists.Start(Queue.ToRun("Queue"));
+            MapLists.Start(Queue.ToRun("Rotation"));
             return true;
         }
+        // ---------- the Instant Action workspaces (UX-03b): Match / Rotation · N / Armies & Mutators ----------
+        // Co-op host: Lobby first, then the same three (Rotation stays visible; Start Rotation says solo only).
+        // A guest's hub is the lobby alone (Nick 11 Dec). Order and labels come from WorkspaceModel.
+        internal static KitScreen ScreenOf(Workspace w)
+        {
+            switch (w)
+            {
+                case Workspace.Rotation: return RotationScreen.Instance;
+                case Workspace.Armies: return ArmiesScreen.Instance;
+                case Workspace.Lobby: return LobbyScreen.Instance;
+                default: return Instance;
+            }
+        }
+        internal static Workspace? WorkspaceOf(KitScreen s)
+        {
+            if (s == Instance) return Workspace.Match;
+            if (s == RotationScreen.Instance || s == RotationEntryEditor.Instance) return Workspace.Rotation;
+            if (s == ArmiesScreen.Instance) return Workspace.Armies;
+            if (s == LobbyScreen.Instance) return Workspace.Lobby;
+            return null;
+        }
+        static List<Workspace> Tabs => WorkspaceModel.Tabs(CoopBridge.Active, CoopBridge.IsHost);
+        static KitScreen[] Hub => Tabs.Select(ScreenOf).ToArray();
 
-        // ---------- the Instant Action hub: MATCH / MAP LISTS / ARMIES & MUTATORS ----------
-        // COOP-02a: during a co-op session the hub gains CO-OP between MATCH and ARMIES (brief section 3); never in solo.
-        // Nick 11 Dec: only the host changes match settings, so a guest's hub is the CO-OP tab alone (the host's
-        // match shows there read-only).
-        static KitScreen[] Hub => !CoopBridge.Active ? new KitScreen[] { Instance, ArmiesScreen.Instance }
-            : CoopBridge.IsHost ? new KitScreen[] { LobbyScreen.Instance, Instance, ArmiesScreen.Instance } : new KitScreen[] { LobbyScreen.Instance };
-        // Nick 11 Dec: host tabs LOBBY | MATCH SETTINGS | ARMIES & MUTATORS; a guest has one screen, so no tab row.
-        static string[] HubNames => !CoopBridge.Active ? new[] { "MATCH SETTINGS", "ARMIES & MUTATORS" }
-            : CoopBridge.IsHost ? new[] { "LOBBY", "MATCH SETTINGS", "ARMIES & MUTATORS" } : new[] { "LOBBY" };
-
-        // B on MATCH / ARMIES: in a session it goes to the CO-OP tab (which offers close/leave); solo leaves the hub.
+        // B on a workspace: in a session it goes to the Lobby tab (which offers close/leave); solo leaves the hub.
         internal static void BackFromHub(KitScreen self)
         {
             if (CoopBridge.Active) { Kit.Swap(self, LobbyScreen.Instance); return; }
@@ -482,58 +352,66 @@ namespace RavenfieldController
         }
         internal static KitScreen ReopenTab;   // shown when Instant Action comes back (e.g. after the game's team editor)
 
+        // The workspace Armies & Mutators was opened from (Done returns there).
+        internal static Workspace? ArmiesOrigin;
+
         public static void BuildHubTabs(RectTransform row, KitScreen self)
         {
             Kit.Clear(row);
-            var hub = Hub; var names = HubNames;
-            if (hub.Length < 2) return;   // a co-op guest: one screen, no tabs
+            var tabs = Tabs;
+            if (tabs.Count < 2) return;   // a co-op guest: one screen, no tabs
+            var me = WorkspaceOf(self);
             Kit.Glyph(row, "LB");
-            for (int i = 0; i < hub.Length; i++)
+            foreach (var w in tabs)
             {
-                var target = hub[i];
-                Kit.Tab(row, names[i], target == self, target == self ? (Action)null : () => Kit.Swap(self, target));
+                var target = ScreenOf(w);
+                bool cur = me == w;
+                Kit.Tab(row, WorkspaceModel.TabLabel(w, Queue.Count).ToUpperInvariant(), cur, cur ? (Action)null : () => SwapTo(self, w));
             }
             Kit.Glyph(row, "RB");
         }
 
-        public static void HubTab(KitScreen self, int dir)
+        // Tab switch: the editor guards its pending changes first (Save / Discard / Keep editing).
+        static void SwapTo(KitScreen self, Workspace w)
         {
-            var hub = Hub;
-            int i = Array.IndexOf(hub, self);
-            if (i < 0) i = 0;
-            Kit.Swap(self, hub[Wrap(i + dir, hub.Length)]);
+            if (self == RotationEntryEditor.Instance) { RotationEntryEditor.Instance.Guard(() => { if (Kit.Top == RotationScreen.Instance) Go(RotationScreen.Instance, w); }); return; }
+            Go(self, w);
         }
 
+        static void Go(KitScreen self, Workspace w)
+        {
+            if (w == Workspace.Armies) { var o = WorkspaceOf(self); if (o != Workspace.Armies) ArmiesOrigin = o; }
+            var target = ScreenOf(w);
+            if (target != self) Kit.Swap(self, target);
+        }
+
+        public static void HubTab(KitScreen self, int dir)
+        {
+            var tabs = Tabs;
+            var me = WorkspaceOf(self);
+            int i = me.HasValue ? tabs.IndexOf(me.Value) : 0;
+            if (i < 0) i = 0;
+            SwapTo(self, tabs[Wrap(i + dir, tabs.Count)]);
+        }
+
+        // Done on Armies & Mutators: back to the workspace it came from (Match if none). Never a launch.
+        internal static void DoneFromArmies(KitScreen self)
+        {
+            var t = WorkspaceModel.DoneTarget(ArmiesOrigin);
+            if (t == Workspace.Lobby && !CoopBridge.Active) t = Workspace.Match;
+            Kit.Swap(self, ScreenOf(t));
+        }
         public override void OnShown()
         {
             EnsureLoaded();
             if (PendingMap != null) { if (Lookup.Map(PendingMap) != null) CurrentMap = PendingMap; PendingMap = null; }
             BuildHubTabs(TabRow, this);
-            RefreshMap();
-            Rebuild();
-            queueCol.Refresh();
+            builder.Refresh();
             RefreshActions();
-            if (editing != null) rows.Focus(FirstRow()); else MenuNav.RequestFocus(cards != null ? cards[0] : mapCard);   // v0.75.4: start on the BATTLEFIELD card
+            builder.FocusStart();   // v0.75.4: start on the Battlefield panel
         }
 
-        public override void OnHidden() { queueCol.ClearThumbs(); }
-        public override void Tick() { queueCol.Tick(); PaintRegions(); }
-
-        void RefreshMap()
-        {
-            var m = Lookup.Map(CurrentMap);
-            try { Kit.SetPicture(mapPic, m != null ? m.GetOrLoadImage() : null); } catch { Kit.SetPicture(mapPic, null); }
-            mapName.text = editing != null && editing.IsDefaults ? "QUEUE DEFAULTS"
-                : (m != null ? Lookup.MapName(m) : "Choose a map").ToUpperInvariant() + (m != null && Favorites.Contains(m.sceneName) ? "  ★" : "");
-        }
-
-        // ---------- rows ----------
-        SettingDef DefOf(GameObject go) => panel.DefOf(go);
-
-        void Rebuild()
-        {
-            panel.Set(MakeDefs(Current, () => Lookup.Map(CurrentMap), () => { rows.Refresh(); }, () => Rebuild(), "Match"));
-        }
+        public override void Tick() { builder.Tick(); }
 
         internal static string[] LengthLabels()
         {
@@ -614,7 +492,8 @@ namespace RavenfieldController
             if (cfg == null || cfg.showRespawnTimeConfig)
             {
                 Func<int> cur = () => Mathf.RoundToInt(s.Respawn ?? bb.Respawn ?? 5f);
-                list.Add(new SettingDef { Label = "Respawn time", IsNumber = true, Value = () => cur() + " s", IsOverridden = () => layered && s.Respawn.HasValue, Change = d => s.Respawn = Mathf.Clamp(cur() + d * Instance.Step(), 1, 120), Reset = () => s.Respawn = null });
+                list.Add(new SettingDef { Label = "Respawn time", IsNumber = true, More = true, Differs = () => cur() != 5, Value = () => cur() + " s", IsOverridden = () => layered && s.Respawn.HasValue, Change = d => s.Respawn = Mathf.Clamp(cur() + d * Instance.Step(), 1, 120), Reset = () => s.Respawn = null,
+                    Fraction = () => (cur() - 1) / 119f, SetFraction = f => s.Respawn = Mathf.Clamp(Mathf.RoundToInt(1 + f * 119f), 1, 120) });
             }
             bool haunted = mode.name.Equals("haunted", StringComparison.InvariantCultureIgnoreCase);
             {
@@ -624,7 +503,7 @@ namespace RavenfieldController
             if (mode.canConfigureFlags)
             {
                 Func<bool> cur = () => s.Flags ?? bb.Flags ?? false;
-                list.Add(new SettingDef { Label = "Configure flags", IsToggle = true, IsOn = cur, Value = () => cur() ? "On" : "Off", IsOverridden = () => layered && s.Flags.HasValue, Change = d => s.Flags = !cur(), Reset = () => s.Flags = null });
+                list.Add(new SettingDef { Label = "Configure flags", IsToggle = true, More = true, Differs = cur, IsOn = cur, Value = () => cur() ? "On" : "Off", IsOverridden = () => layered && s.Flags.HasValue, Change = d => s.Flags = !cur(), Reset = () => s.Flags = null });
             }
             // Armies & mutators: its own tab (Nick 9 Dec, v0.68.6), not a row here.
 
@@ -635,10 +514,41 @@ namespace RavenfieldController
                 Action<IEnumerable<SortableConfigurationField>> add = fs => { if (fs != null) foreach (var f in fs) if (f != null && !string.IsNullOrEmpty(f.displayName)) fields.Add(f); };
                 add(cfg.integers); add(cfg.floats); add(cfg.ranges); add(cfg.bools); add(cfg.dropdowns);
                 fields = fields.OrderBy(f => f.orderPriority).ToList();
-                if (fields.Count > 0) list.Add(new SettingDef { Label = mode.name.ToUpperInvariant() + " SETTINGS", Header = true });
-                foreach (var f in fields) { var d = FieldDef(s, bb, layered, mode, f); if (d != null) list.Add(d); }
+                if (fields.Count > 0) list.Add(new SettingDef { Label = mode.name.ToUpperInvariant() + " RULES", Header = true, More = true });
+                foreach (var f in fields) { var d = FieldDef(s, bb, layered, mode, f); if (d != null) { d.More = true; list.Add(d); } }
             }
+            // UX-03b: rows that differ from the game's default say so on a second line (Nick 12 Dec: "indicate when
+            // additional match rules differ from their defaults").
+            foreach (var d in list) if (d.Differs != null && d.Sub == null) { var df = d.Differs; d.Sub = () => df() ? "Changed from default" : null; }
             return list;
+        }
+
+        // UX-03b: part 1 = the common rows (Match / entry editor), 2 = More Match Settings, 0 = all.
+        public static List<SettingDef> MakeDefs(MatchSettings s, Func<MapEntryData> map, Action refresh, Action rebuild, string context, MatchSettings b, int part)
+        {
+            var all = MakeDefs(s, map, refresh, rebuild, context, b);
+            if (part == 0) return all;
+            return all.Where(d => d.More == (part == 2)).ToList();
+        }
+
+        // The More Match Settings route row: mode name, how many rules and how many differ from the defaults.
+        public static SettingDef MoreRow(MatchSettings s, Func<MapEntryData> map, Action open)
+        {
+            Func<List<SettingDef>> more = () => MakeDefs(s, map, null, null, "", null, 2).Where(d => !d.Header).ToList();
+            Func<string> modeName = () =>
+            {
+                var m = map();
+                if (m != null && m.metaData.hasBuiltInGameMode) return "Map's own mode";
+                var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
+                return mode != null ? mode.name : "";
+            };
+            return new SettingDef
+            {
+                Label = "More Match Settings",
+                RouteLabel = "Open",
+                Activate = open,
+                Value = () => { var l = more(); return WorkspaceModel.MoreSummary(modeName(), l.Count, l.Count(d => d.Differs != null && d.Differs())); },
+            };
         }
 
         static SettingDef FieldDef(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, SortableConfigurationField f)
@@ -688,10 +598,28 @@ namespace RavenfieldController
                 d = new SettingDef { Label = f.displayName, Choices = () => labels, ChoiceIndex = cur, Value = () => labels[Mathf.Clamp(cur(), 0, labels.Length - 1)], Change = x => set(key, Wrap(cur() + x, labels.Length).ToString(Inv)) };
             }
             if (d == null) return null;
-            string kk = k;
+            string kk = k, def = FieldDefault(f);
+            d.Differs = () => { var v = get(kk); return v != null && def != null && WorkspaceModel.ChangedRules(new[] { new KeyValuePair<string, string>(v, def) }) > 0; };
+            if (f is RangeConfigurationField rf && rf.value != null && rf.value.max > rf.value.min)
+            {
+                var data = rf.value; string rk = kk;
+                Func<float> rc = () => float.TryParse(get(rk), NumberStyles.Float, Inv, out float v) ? v : data.value;
+                d.Fraction = () => (rc() - data.min) / (data.max - data.min);
+                d.SetFraction = x => { float v = data.min + Mathf.Clamp01(x) * (data.max - data.min); if (data.wholeNumbers) v = Mathf.Round(v); set(rk, v.ToString(Inv)); };
+            }
             d.Reset = () => set(kk, null);
             d.IsOverridden = () => layered && own(kk) != null;
             return d;
+        }
+
+        static string FieldDefault(SortableConfigurationField f)
+        {
+            if (f is IntegerConfigurationField fi) return fi.value.ToString(Inv);
+            if (f is FloatConfigurationField ff) return ff.value.ToString(Inv);
+            if (f is RangeConfigurationField fr && fr.value != null) return fr.value.value.ToString(Inv);
+            if (f is BoolConfigurationField fb) return fb.value ? "1" : "0";
+            if (f is DropdownConfigurationField fd && fd.value != null) return fd.value.index.ToString(Inv);
+            return null;
         }
 
         // Held direction speeds number changes up: 1, then 5, then 10 per step.
@@ -704,26 +632,13 @@ namespace RavenfieldController
         }
 
         // ---------- actions ----------
-        void ChooseMap()
-        {
-            if (editing != null && editing.IsDefaults) { Toast.Show("The queue defaults have no map"); return; }
-            MapBrowser.Show("CHOOSE MAP", editing != null ? "For: " + EditLabel + " in the queue  ·  replaces only its map" : "For: Standalone match", false, maps =>
-            {
-                if (maps.Count == 0) return;
-                CurrentMap = maps[0].sceneName;
-                RefreshMap(); Rebuild();
-                MenuNav.RequestFocus(mapCard);
-            }, CurrentMap, () => MenuNav.RequestFocus(mapCard), editing != null ? "REPLACE MAP" : "SELECT MAP");
-        }
-
         void RandomMap()
         {
             var maps = Lookup.Maps().ToList();
             if (maps.Count == 0) return;
             var m = maps[UnityEngine.Random.Range(0, maps.Count)];
             CurrentMap = m.sceneName;
-            RefreshMap(); Rebuild();
-            MenuNav.RequestFocus(mapCard);
+            builder.Refresh(); RefreshActions();
             Toast.Show("Random: " + Lookup.MapName(m));
         }
 
@@ -742,19 +657,38 @@ namespace RavenfieldController
         void LoadMatchPreset()
         {
             var names = MatchPresets.Names();
-            if (names.Count == 0) { Toast.Show("No match presets yet  ·  View > Save as match preset"); return; }
+            if (names.Count == 0) { Toast.Show("No match presets yet  ·  Match Presets > Save this match as a preset"); return; }
             var items = names.Select(n => new KeyValuePair<string, Action>(n, () =>
             {
                 if (!MatchPresets.Load(n, out var s, out var map)) return;
                 Current = s;
                 if (map != null && Lookup.Map(map) != null) CurrentMap = map;
                 if (!string.IsNullOrEmpty(s.Preset)) ApplyPreset(s.Preset, true);
-                RefreshMap(); Rebuild();
+                builder.Refresh(); RefreshActions();
                 Toast.Show("Loaded " + n);
             })).ToList();
             items.Add(new KeyValuePair<string, Action>("Delete a preset...", () =>
-                ActionMenu.Show("Delete which preset?", names.Select(n => new KeyValuePair<string, Action>(n, () => { MatchPresets.Delete(n); Toast.Show("Deleted " + n); })).ToList())));
+                ActionMenu.Show("Delete which preset?", names.Select(n => new KeyValuePair<string, Action>(n, () => ConfirmDeletePreset(n))).ToList())));
             ActionMenu.Show("Load match preset", items);
+        }
+
+        static void ConfirmDeletePreset(string n)
+        {
+            ActionMenu.Show("Delete match preset \"" + n + "\"?", "The preset file is removed. This can't be undone.", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Cancel", null),
+                new KeyValuePair<string, Action>("Delete preset", () => { MatchPresets.Delete(n); Toast.Show("Deleted " + n); }),
+            });
+        }
+
+        // Reset all match settings: confirmed, and only this standalone match (map and mode stay).
+        void ResetAll()
+        {
+            ActionMenu.Show("Reset all match settings?", "Every setting of this standalone match goes back to its default. The map, game mode and rotation stay as they are.", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Cancel", null),
+                new KeyValuePair<string, Action>("Reset settings", () => { var m = Current.Mode; Current = new MatchSettings { Mode = m }; builder.Refresh(); RefreshActions(); Toast.Show("Match settings reset"); }),
+            });
         }
 
         static void ClassicSetup()
@@ -764,95 +698,66 @@ namespace RavenfieldController
             Toast.Show("Game's Instant Action screen  ·  MODERN SETUP returns");
         }
 
+        // Start Match: the standalone draft only. Never touches the working rotation or saved lists.
         public static bool StartMatch()
         {
-            if (CoopBlocks()) return false;
-            if (editing != null) { var keep = CurrentMap; EndEdit(false); CurrentMap = keep; }   // a start from elsewhere (Quick Play) ends an edit
+            var why = WorkspaceModel.MatchBlock(Facts());
+            if (why != null) { Toast.Show(why, 3f); return false; }
             var map = Lookup.Map(CurrentMap);
-            if (map == null) { Toast.Show("Choose a map first"); return false; }
             Current.Preset = PresetLabel() == "DEFAULT" ? null : PresetLabel();
             SaveLast();
             PushRecent(map.sceneName);
+            MapLists.ReturnToRotation = false;
             Kit.CloseAll();
             Plugin.Log.LogInfo("Match: " + Lookup.MapName(map) + " (" + (Current.Mode ?? "default mode") + ")");
             GameManager.StartLevel(map, Current.Build(map));
             return true;
         }
 
-        public override bool OnPrimary() { if (editing != null) Finish(true); else Start(); return true; }
-        public override bool OnTab(int dir) { Guard(() => HubTab(this, dir)); return true; }
+        public override bool OnPrimary() { StartMatch(); return true; }
+        public override bool OnTab(int dir) { HubTab(this, dir); return true; }
         public static void LeaveHub()
         {
             Kit.CloseAll();
             if (MainMenu.instance != null) MainMenu.instance.GoBack();
         }
 
-        // Value rows go through the shared panel (v0.63.3): with the pad, A starts editing first (Nick, 8 Dec).
-        public override bool OnDirection(Vector2 d) => queueCol.OnDirection(d) || panel.Direction(MenuNav.CurrentFocus, d);
+        public override bool OnDirection(Vector2 d) => builder.OnDirection(d);
 
         public override bool OnBack()
         {
-            if (queueCol.Moving) { queueCol.Drop(); return true; }
-            // v0.75.4: B inside a section goes back to its card; from the cards, B leaves as before.
-            int sec = Array.IndexOf(regions, MenuNav.CurrentRegion);
-            if (sec >= 0 && cards != null) { MenuNav.RequestFocus(cards[sec]); return true; }
-            if (editing != null) { Guard(null); return true; }
+            // v0.75.4: B inside a section goes back to its panel; from the panels, B leaves as before.
+            if (builder.BackToCard()) return true;
             BackFromHub(this); return true;
         }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
-            int rs = UiInput.RegionStep(pad);
-            if (rs != 0 && !queueCol.Moving) { CycleRegion(rs); return true; }
-            if (queueCol.OnInput(pad, focus)) return true;
-            var def = DefOf(focus);
-            if (def != null && pad.Pressed(Btn.X) && def.Reset != null) { def.Reset(); rows.Refresh(); Toast.Show(def.Label + " reset"); }
-            if (focus == mapCard && pad.Pressed(Btn.RStick)) { ToggleFavorite(CurrentMap); RefreshMap(); }
+            if (builder.OnInput(pad, focus)) return true;
             if (pad.Pressed(Btn.Back))
             {
-                var items = new List<KeyValuePair<string, Action>>();
-                if (editing == null) items.Add(new KeyValuePair<string, Action>("Add to queue", () => queueCol.AddDraft(CurrentMap, Current)));
-                if (editing == null || !editing.IsDefaults) items.Add(new KeyValuePair<string, Action>("Random map", RandomMap));
-                items.Add(new KeyValuePair<string, Action>("Save as match preset", SaveMatchPreset));
-                items.Add(new KeyValuePair<string, Action>("Load match preset", LoadMatchPreset));
-                items.Add(new KeyValuePair<string, Action>("Reset all settings", () => { var m = Current.Mode; Current = new MatchSettings { Mode = m }; Rebuild(); }));
-                items.Add(new KeyValuePair<string, Action>("Edit teams and mutators (game screen)", () => Guard(ClassicSetup)));
-                ActionMenu.Show(editing != null ? "Editing " + EditLabel : "Match", items);
+                var items = new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Add to rotation (copy this match)", AddToRotation),
+                    new KeyValuePair<string, Action>("Random map", RandomMap),
+                    new KeyValuePair<string, Action>("Load a match preset", LoadMatchPreset),
+                    new KeyValuePair<string, Action>("Save this match as a preset", SaveMatchPreset),
+                    new KeyValuePair<string, Action>("Reset all match settings...", ResetAll),
+                    new KeyValuePair<string, Action>("Edit teams and mutators (game screen)", ClassicSetup),
+                };
+                ActionMenu.Show("Match", items);
             }
             return false;
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            if (queueCol.Prompts(p, focus))
-            {
-                if (!queueCol.Moving) { p.Add(new KeyValuePair<string, string>("LT RT", "Section")); p.Add(new KeyValuePair<string, string>("LB RB", "Tabs")); p.Add(new KeyValuePair<string, string>("B", "Sections")); }
-                return;
-            }
-            if (SectionOfCard(focus) >= 0)
-            {
-                p.Add(new KeyValuePair<string, string>("A", "Open"));
-                p.Add(new KeyValuePair<string, string>("View", "More"));
-                p.Add(new KeyValuePair<string, string>("LT RT", "Section"));
-                p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
-                p.Add(new KeyValuePair<string, string>("Start", startBtn != null && startBtn.gameObject.activeSelf ? Title(startBtn) : "Save"));
-                p.Add(new KeyValuePair<string, string>("B", editing != null ? "Cancel" : "Back"));
-                return;
-            }
-            var def = DefOf(focus);
-            if (focus == mapCard) { p.Add(new KeyValuePair<string, string>("A", "Change map")); p.Add(new KeyValuePair<string, string>("R3", "Favorite")); }
-            else if (def != null)
-            {
-                panel.AddPrompts(p, def);   // UX-01: only the actions this row has
-                if (def.Reset != null) p.Add(new KeyValuePair<string, string>("X", "Reset"));
-            }
-            else p.Add(new KeyValuePair<string, string>("A", "Select"));
+            if (!builder.Prompts(p, focus)) p.Add(new KeyValuePair<string, string>("A", "Select"));
             p.Add(new KeyValuePair<string, string>("View", "More"));
-            p.Add(new KeyValuePair<string, string>("LT RT", "Section"));   // UX-01 pilot (replaces the old Y map/settings hop)
-            p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
-            p.Add(new KeyValuePair<string, string>("B", "Sections"));
+            p.Add(new KeyValuePair<string, string>("LT RT", "Section"));
+            p.Add(new KeyValuePair<string, string>("LB RB", "Workspaces"));
+            p.Add(new KeyValuePair<string, string>("B", builder.InSection ? "Sections" : "Back"));
         }
-
         // ================= opening with Instant Action =================
         static bool classic;
         static bool wasActive;
@@ -871,7 +776,14 @@ namespace RavenfieldController
             // Open the hub when Instant Action appears (unless the player chose the game's screen).
             // ReopenTab set while Instant Action was already showing (a co-op guest: RavenM opened the page under the
             // CONNECTING screen) also opens the hub (COOP-02a).
-            if ((!wasActive || ReopenTab != null) && !classic && !Kit.AnyOpen) { wasActive = true; (ReopenTab ?? (CoopBridge.Active ? (KitScreen)LobbyScreen.Instance : Instance)).Open(); ReopenTab = null; }
+            // UX-03b: with no explicit tab, a rotation run comes back to Rotation, a standalone match to Match.
+            if ((!wasActive || ReopenTab != null) && !classic && !Kit.AnyOpen)
+            {
+                wasActive = true;
+                var tab = ReopenTab ?? (CoopBridge.Active ? (KitScreen)LobbyScreen.Instance : ScreenOf(WorkspaceModel.ReturnTo(MapLists.ReturnToRotation)));
+                ReopenTab = null;
+                tab.Open();
+            }
             wasActive = true;
         }
 
