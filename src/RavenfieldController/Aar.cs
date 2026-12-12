@@ -806,5 +806,11 @@ namespace RavenfieldController
             var c = LocalPlayer.controller;
             return !(Aar.Handling && type == EffectUi.FadeType.FullScreen && c != null && c.playingVictoryAnimation);
         }
+
+        // 0.79.0.1 (Nick): crashing into water as the match ended left the victory camera at the water line. The game's
+        // UnderwaterCamera.OnGUI then drew its blue full-screen IMGUI quad over the report (IMGUI draws above uGUI),
+        // popping in and out as the camera bobbed through the surface. Skip it while the report is open.
+        [HarmonyPrefix, HarmonyPatch(typeof(UnderwaterCamera), "OnGUI")]
+        static bool UnderwaterTint() => !(Aar.Handling && AarScreen.Instance.IsOpen);
     }
 }
