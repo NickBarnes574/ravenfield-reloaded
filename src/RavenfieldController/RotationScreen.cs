@@ -65,6 +65,7 @@ namespace RavenfieldController
             var dwrap = Kit.Child("Detail", detailRegionGo.transform);
             Kit.Fill(dwrap, Vector2.zero, Vector2.one, new Vector2(0, btn + gap), Vector2.zero);
             detail = KitControls.DetailPanel(dwrap.transform, "EDIT MATCH", Kit.Style.Secondary, () => { int id = Q.IdAt(Q.IndexOf(shownId)); if (id != 0) Edit(id); });
+            detail.Body.lineSpacing = 1.35f;   // four fact lines read as a list, not a block (0.78.4 shot)
             Kit.Fill(detail.Root.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var swrap = Kit.Child("Rotation settings", detailRegionGo.transform);
             Kit.Fill(swrap, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, btn));
@@ -73,7 +74,7 @@ namespace RavenfieldController
             Flex(settingsBtn);
 
             reason = KitControls.Status(ActionRow, StatusKind.Info, "");
-            startBtn = Kit.Button(ActionRow, "START ROTATION", Kit.Style.Primary, () => MatchScreen.StartRotation(), 300, IconId.Play);
+            startBtn = Kit.Button(ActionRow, "START ROTATION (00)", Kit.Style.Primary, () => MatchScreen.StartRotation(), 380, IconId.Play);   // sized for the count (0.78.4 shot: "(3)" wrapped)
 
             // Two regions (LT/RT), as Match: the list (+ its buttons) and the details (+ the footer's Start Rotation).
             listRegion = listRegionGo.AddComponent<NavRegion>(); listRegion.Title = "WORKING ROTATION"; listRegion.Caption = caption;
@@ -148,8 +149,10 @@ namespace RavenfieldController
             var pa = WorkspaceModel.Primary(Workspace.Rotation, MatchScreen.Facts());
             startBtn.GetComponentInChildren<Text>().text = pa.Label.ToUpperInvariant();
             Kit.SetEnabled(startBtn, pa.Enabled, Kit.Style.Primary);
-            KitControls.SetStatus(reason, pa.Kind == PrimaryKind.StartRotation && CoopBridge.Active ? StatusKind.Locked : StatusKind.Info, pa.Enabled ? "Plays the working rotation. Your standalone match is unchanged." : pa.Reason);
-            SubText.text = (CoopBridge.Active ? "Co-op host" : "Solo") + "  ·  Build a series of battles. Your single-match draft is preserved.";
+            // Only a disabled Start Rotation needs words beside it (its reason); the header says what it plays.
+            reason.SetActive(!pa.Enabled);
+            KitControls.SetStatus(reason, CoopBridge.Active ? StatusKind.Locked : StatusKind.Info, pa.Enabled ? "" : pa.Reason);
+            SubText.text = (CoopBridge.Active ? "Co-op host" : "Solo") + "  ·  Build a series of battles. Start Rotation plays these; your standalone match is preserved.";
             shownId = -1;
             ShowDetail();
             MatchScreen.BuildHubTabs(TabRow, this);
