@@ -114,6 +114,17 @@ namespace RavenfieldController
 
         public static float Cap(float safeWidth) => Math.Min(MaxW, MaxShare * safeWidth);
 
+        // Compass-only width (Spec Ops): the cluster stays centered, so it shrinks to clear a top-left panel
+        // (sideLimit = width that fits between that panel and its mirror; <= 0 means no panel). Never below
+        // CompassFloorW, where the 150 degree tape still reads (0.81.0.91: 1280x800 overlapped the mission panel).
+        public const float CompassFloorW = 420f;
+        public static float CompassOnlyWidth(float safeWidth, float sideLimit)
+        {
+            float w = Math.Min(CompassMinW, Cap(safeWidth));
+            if (sideLimit > 0f) w = Math.Min(w, sideLimit);
+            return Math.Max(CompassFloorW, w);
+        }
+
         // sides = width of everything left and right of the badges together (scores, reserves, gaps).
         public static ClusterPlan Plan(int flags, float sides, bool compass, float safeWidth)
         {

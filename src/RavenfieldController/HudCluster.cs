@@ -28,7 +28,7 @@ namespace RavenfieldController
         static float heading, lastStableHeading;
         static string shownHeadingText;
         static ClusterParts shownParts;
-        static int planFlags = -1, planDigits = -1; static float planSides = -1f, planSafeW = -1f; static bool planCompass;
+        static int planFlags = -1, planDigits = -1; static float planSides = -1f, planSafeW = -1f, planSide = -1f; static bool planCompass;
         static ClusterPlan plan;
         static float clusterScale = 1f, clusterH;
         static bool clusterVisible;
@@ -211,6 +211,18 @@ namespace RavenfieldController
             }
         }
 
+        // Cluster width (cluster units) that stays clear of the Spec Ops mission panel at the top left, mirrored
+        // so the cluster remains centered. 0 when no panel shows or it doesn't reach the cluster's height.
+        static float SideLimit()
+        {
+            Rect r;
+            if (clusterRt == null || !Objectives.PanelScreenRect(out r)) return 0f;
+            float scale = clusterRt.lossyScale.x;
+            if (scale <= 0f) return 0f;
+            float half = Screen.width / 2f - r.xMax - Tokens.Space.M * scale;
+            return Mathf.Max(1f, 2f * half / scale);
+        }
+
         static float TextW(Text t) => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text) ? Mathf.Ceil(t.preferredWidth) + 2f : 0f;
 
         static void LayoutCluster(BarFacts b, ClusterParts parts)
@@ -226,10 +238,11 @@ namespace RavenfieldController
                 if (b.Flags == 0) sides -= gap;
             }
             int flags = parts.Row ? b.Flags : 0;
-            if (flags == planFlags && Mathf.Approximately(sides, planSides) && Mathf.Approximately(safeW, planSafeW) && parts.Compass == planCompass && scoreDigits == planDigits) return;
-            planFlags = flags; planSides = sides; planSafeW = safeW; planCompass = parts.Compass; planDigits = scoreDigits;
+            float side = !parts.Row && parts.Compass ? SideLimit() : 0f;
+            if (flags == planFlags && Mathf.Approximately(sides, planSides) && Mathf.Approximately(safeW, planSafeW) && Mathf.Abs(side - planSide) < 1f && parts.Compass == planCompass && scoreDigits == planDigits) return;
+            planFlags = flags; planSides = sides; planSafeW = safeW; planSide = side; planCompass = parts.Compass; planDigits = scoreDigits;
             plan = ClusterModel.Plan(flags, sides, parts.Compass, safeW);
-            if (!parts.Row && parts.Compass) plan.Width = Mathf.Min(ClusterModel.CompassMinW, ClusterModel.Cap(safeW));
+            if (!parts.Row && parts.Compass) plan.Width = ClusterModel.CompassOnlyWidth(safeW, side);
             clusterH = ClusterModel.Height(parts, plan);
             clusterRt.sizeDelta = new Vector2(plan.Width, clusterH);
             if (!parts.Row) return;

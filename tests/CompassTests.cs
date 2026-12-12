@@ -71,6 +71,10 @@ static class CompassTests
         a = ClusterModel.Plan(24, sides, true, 1728);
         Eq("2 12,12", a.Rows + " " + string.Join(",", a.PerRow), "24 at 1280x800: two balanced rows");
         Eq("True", (a.Width <= ClusterModel.Cap(1728)).ToString(), "24: never wider than the cap");
+        Eq("780", F(ClusterModel.CompassOnlyWidth(1920, 0)), "compass only, no panel: full compass width");
+        Eq("780", F(ClusterModel.CompassOnlyWidth(1920, 1300)), "compass only, panel far away: unchanged");
+        Eq("670", F(ClusterModel.CompassOnlyWidth(1728, 670)), "compass only at 1280x800: shrinks to clear the mission panel");
+        Eq("420", F(ClusterModel.CompassOnlyWidth(1728, 200)), "compass only never below the readable floor");
         a = ClusterModel.Plan(25, sides, true, 1728);
         Eq("13,12", string.Join(",", a.PerRow), "odd count: first row one longer");
         int total = 0; foreach (var n in ClusterModel.Plan(40, sides, true, 1728).PerRow) total += n;
