@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-11 23:43 UTC",
+  "published": "2026-12-12 00:19 UTC",
   "reloaded": {
-    "version": "0.77.4.5",
-    "commit": "f249a18"
+    "version": "0.78.4",
+    "commit": "48f0826"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "0.77.4.5: no mid-word button wrap, scroll cue outside panel edge",
+  "notes": "0.78.4 UX-03b pilot: Match / Rotation / Armies & Mutators workspaces, entry editor (untested in game)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2858280,
-      "sha256": "ebbe25228c96d24ddf9f63cc430c35939c981aaf5a97046aeb31af414783f124"
+      "size": 2864179,
+      "sha256": "381859c3d69eaa3bca1f21058564ff4184aedde91a8e9ea14176580990eee7b4"
     }
   ]
 }
