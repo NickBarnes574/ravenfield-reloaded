@@ -182,8 +182,10 @@ namespace RavenfieldController
         {
             if (wantFirst == null) return;
             var cur = MenuNav.CurrentFocus;
-            // The mouse moving hands focus to hover (MenuNav.FollowMouse); never fight it.
-            if (cur == wantFirst || Time.unscaledTime - shownAt > 3f || !wantFirst.activeInHierarchy || Input.mousePosition != mouseAtShow) { wantFirst = null; return; }
+            // The mouse moving hands focus to hover (MenuNav.FollowMouse); never fight it. Any deliberate press after the
+            // screen opened (D-pad, stick, LB/RB, keys, clicks) means the player is navigating: stop for good (0.81.3).
+            if (cur == wantFirst || Time.unscaledTime - shownAt > 3f || !wantFirst.activeInHierarchy || Input.mousePosition != mouseAtShow
+                || MenuNav.LastUserInputAt > shownAt) { wantFirst = null; return; }
             if (cur == null || (TabRow != null && cur.transform.IsChildOf(TabRow))) MenuNav.RequestFocus(wantFirst);
             else wantFirst = null;
         }
