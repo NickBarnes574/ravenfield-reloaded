@@ -139,6 +139,7 @@ namespace RavenfieldController
                 });
                 Step(p, ReviewShots.NoShot + "play back", PlayBack);
                 Step(p, "mods", () => { Hub(MatchScreen.Instance); ModsTab.Instance.Open(); });
+                Step(p, "mods-long-name", () => { if (!ModsTab.Instance.IsOpen) { Hub(MatchScreen.Instance); ModsTab.Instance.Open(); } ModsTab.Instance.ReviewLongestName(); });
                 Step(p, ReviewShots.NoShot + "gallery", () => { Hub(MatchScreen.Instance); ComponentGallery.Instance.Open(); });
                 p.AddRange(ComponentGallery.Instance.ShotPlan());
                 Step(p, ReviewShots.NoShot + "gallery close", () => { if (ActionMenu.Instance.IsOpen) ActionMenu.Instance.Close(); ComponentGallery.Instance.Close(); });

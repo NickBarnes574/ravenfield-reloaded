@@ -140,8 +140,10 @@ namespace RavenfieldController
             Tick();
             // Start on the launch button when it can act; otherwise on the next useful control (host: Match setup,
             // guest: Leave) instead of letting focus fall onto the tab row.
-            var sb = setupRow.GetComponent<Button>();
-            GameObject first = primary.interactable ? primary.gameObject : sb != null && sb.interactable ? setupRow.gameObject : leave.gameObject;
+            // Decided from the lobby facts, not the button: on the first frame of a live lobby the button state
+            // isn't updated yet (0.80.1 live host started on the tab row).
+            var f0 = Facts();
+            GameObject first = LobbyModel.PrimaryEnabled(f0) ? primary.gameObject : f0.Host ? setupRow.gameObject : leave.gameObject;
             MenuNav.RequestFocus(first);
         }
 
@@ -354,7 +356,8 @@ namespace RavenfieldController
             var f = Facts();
             p.Add(new KeyValuePair<string, string>("A", "Select"));
             if (f.Host) p.Add(new KeyValuePair<string, string>("LB RB", "Workspaces"));
-            p.Add(new KeyValuePair<string, string>("Start", f.Host ? "Start match" : f.MyReady ? "Not ready" : "Ready up"));
+            var sp = LobbyModel.StartPrompt(f);
+            if (sp != null) p.Add(new KeyValuePair<string, string>("Start", sp));
             p.Add(new KeyValuePair<string, string>("B", f.Host ? "Close session" : "Leave session"));
         }
     }

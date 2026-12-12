@@ -311,7 +311,7 @@ namespace RavenfieldController
         {
             p.Add(new KeyValuePair<string, string>("A", a));
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
-            if (MatchScreen.HasLast && !CoopBridge.Active) p.Add(new KeyValuePair<string, string>("Start", "Quick Play"));
+            if (PlayTab.QuickReady) p.Add(new KeyValuePair<string, string>("Start", "Quick Play"));   // only when the row can launch
         }
     }
 
@@ -319,6 +319,7 @@ namespace RavenfieldController
     internal class PlayTab : FrontTab
     {
         public static readonly PlayTab Instance = new PlayTab();
+        internal static bool QuickReady;   // last Quick Play row state (footer prompt follows it)
         protected override string TabName => "PLAY";
         RectTransform row;
         GameObject first, sdlBar;
@@ -406,6 +407,7 @@ namespace RavenfieldController
             KitFitLabel.SetText(quickValue, enabled ? v + "  ›" : v);
             quickValue.color = enabled ? Theme.TextSecondary : Theme.TextDisabled;
             quickBtn.interactable = enabled;
+            QuickReady = enabled;
         }
 
         // The user's picture from BepInEx/Reloaded/Images wins over the map picture.
@@ -452,6 +454,7 @@ namespace RavenfieldController
         public static readonly ModsTab Instance = new ModsTab();
         protected override string TabName => "MODS";
         ModsView modsView;
+        internal void ReviewLongestName() { if (modsView != null) modsView.FocusLongestName(); }
         bool ltWas, rtWas;
         const float DetailsW = 440f, ToolH = 48f;   // ModsView's details width and toolbar height
 

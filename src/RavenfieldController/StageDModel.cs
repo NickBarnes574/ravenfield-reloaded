@@ -32,9 +32,11 @@ namespace RavenfieldController
         {
             var r = new List<KeyValuePair<string, string>>();
             if (a == null) return r;
-            r.Add(F("Soldiers", string.IsNullOrEmpty(a.Skin) ? "Default skin" : a.Skin));
-            r.Add(F("Weapons", a.Weapons == 0 ? "None" : a.Weapons + " enabled" + (a.WeaponsFromMods > 0 ? " · " + a.WeaponsFromMods + " from mods" : "")));
-            r.Add(F("Vehicles", a.Vehicles == 0 ? "None" : a.Vehicles + (a.SlotsTotal > 0 ? " in " + a.SlotsFilled + " of " + a.SlotsTotal + " slots" : "")));
+            // UX-03e (Nick): plain counts; the row label already says what is counted. Empty slots only when some are.
+            int empty = a.SlotsTotal - a.SlotsFilled;
+            r.Add(F("Soldiers", string.IsNullOrEmpty(a.Skin) ? "Default" : a.Skin));
+            r.Add(F("Weapons", a.Weapons == 0 ? "None" : a.Weapons + (a.WeaponsFromMods > 0 ? " · " + a.WeaponsFromMods + " from mods" : "")));
+            r.Add(F("Vehicles", a.Vehicles == 0 ? "None" : a.Vehicles + (a.SlotsTotal > 0 && empty > 0 ? " · " + empty + (empty == 1 ? " empty slot" : " empty slots") : "")));
             return r;
         }
 
@@ -169,6 +171,8 @@ namespace RavenfieldController
 
         public static string PrimaryLabel(LobbyFacts f) => f.Host ? "START MATCH" : f.MyReady ? "NOT READY" : "READY UP";
         public static bool PrimaryEnabled(LobbyFacts f) => !f.Host || f.Block == null;
+        // UX-03e: the footer names the primary only when pressing it does that; a blocked START is explained by the status line.
+        public static string StartPrompt(LobbyFacts f) => !PrimaryEnabled(f) ? null : f.Host ? "Start match" : f.MyReady ? "Not ready" : "Ready up";
         public static string SetupValue(LobbyFacts f) => f.Host ? "Edit" : "Host only";
         public static string LeaveLabel(LobbyFacts f) => f.Host ? "Close session..." : "Leave session...";
     }

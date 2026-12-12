@@ -196,6 +196,14 @@ namespace RavenfieldController
         public bool Owns(GameObject focus) => list.IndexOf(focus) >= 0;
         public GameObject FirstRow() { list.Focus(0); return MenuNav.CurrentFocus; }
 
+        // Dev capture tour: focus the shown mod with the longest name (long-name detail check, UX-03e).
+        internal void FocusLongestName()
+        {
+            int best = -1;
+            for (int i = 0; i < shown.Count; i++) if (best < 0 || shown[i].Name.Length > shown[best].Name.Length) best = i;
+            if (best >= 0) list.Focus(best);
+        }
+
         // ---------- rows ----------
         GameObject CreateRow(RectTransform parent)
         {

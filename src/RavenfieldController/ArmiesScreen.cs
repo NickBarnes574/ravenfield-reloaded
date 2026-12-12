@@ -26,7 +26,8 @@ namespace RavenfieldController
         readonly Image[] teamRule = new Image[2];
         readonly KitFacts[] teamFacts = new KitFacts[2];
         GameObject mutatorCard; Text mutatorLine;
-        Button loadBtn;
+        Button loadBtn, saveBtn;
+        bool backFromSave;   // SAVE PRESET opened the game's save page; focus returns to it
         static ConfigEntry<string> savedFilter;
         internal static ConfigEntry<string> SavedFilter => savedFilter;
         public static void Bind(ConfigFile c) { savedFilter = c.Bind("Game", "MutatorFilters", "", "Mutator sort and filters on the ARMIES tab (Y)."); }
@@ -53,7 +54,7 @@ namespace RavenfieldController
             var bh = bb.AddComponent<HorizontalLayoutGroup>(); bh.spacing = Tokens.Space.M; bh.childAlignment = TextAnchor.MiddleRight;
             bh.childControlWidth = bh.childControlHeight = true; bh.childForceExpandWidth = bh.childForceExpandHeight = true;
             loadBtn = Kit.Button(bb.transform, "LOAD PRESET", Kit.Style.Secondary, PickPreset, 0f, IconId.Folder, true);
-            Kit.Button(bb.transform, "SAVE PRESET", Kit.Style.Secondary, SaveCurrent, 0f, IconId.Save, true);
+            saveBtn = Kit.Button(bb.transform, "SAVE PRESET", Kit.Style.Secondary, SaveCurrent, 0f, IconId.Save, true);
 
             // ---------- two army cards ----------
             for (int t = 0; t < 2; t++)
@@ -129,7 +130,9 @@ namespace RavenfieldController
             SubText.text = "Configure the opposing forces and the rules every match uses.";
             MatchScreen.BuildHubTabs(TabRow, this);
             Refresh();
-            MenuNav.RequestFocus(teamCards[0]);
+            // Back from the game's save page: focus returns to SAVE PRESET (UX-03e), otherwise the first army.
+            MenuNav.RequestFocus(backFromSave && saveBtn != null ? saveBtn.gameObject : teamCards[0]);
+            backFromSave = false;
             if (OpenPresetsOnShow) { OpenPresetsOnShow = false; PickPreset(); }
         }
 
@@ -170,6 +173,7 @@ namespace RavenfieldController
             var ia = InstantActionConfigMenu.instance;
             if (ia == null) return;
             MatchScreen.ReopenTab = Instance;
+            Instance.backFromSave = true;
             Kit.CloseAll();
             ia.SaveGameConfig();
         }
@@ -211,7 +215,7 @@ namespace RavenfieldController
         KitSearch searchField;
         KitFilters pills;
         Text countLine, dName, dSource, dDesc;
-        GameObject dStatus, dNote, emptyState, detailBody, listWrap;
+        GameObject dStatus, dNote, emptyState, detailBody, listWrap, detailEmpty;
         Button configureBtn, filtersBtn;
         List<MutatorEntryData> all = new List<MutatorEntryData>(), shown = new List<MutatorEntryData>();
         string search = "";
@@ -257,6 +261,7 @@ namespace RavenfieldController
             var right = Kit.Child("Mutator details", Body);
             Kit.Fill(right, new Vector2(Split, 0), Vector2.one, new Vector2(g, 0), Vector2.zero);
             Kit.Round(Kit.Img(right, Theme.Surface, false), Kit.Radius.Panel);
+            detailEmpty = KitControls.EmptyDetail(right.transform, "No mutator selected");
             detailBody = Kit.Child("Body", right.transform);
             Kit.Fill(detailBody, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             dName = Kit.Label(detailBody.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 44), new Vector2(-pad, -pad));
@@ -347,6 +352,7 @@ namespace RavenfieldController
             if (m == detailFor && on == detailOn && detailBody.activeSelf == (m != null)) return;
             detailFor = m; detailOn = on;
             detailBody.SetActive(m != null);
+            detailEmpty.SetActive(m == null);
             if (m == null) return;
             KitFitLabel.SetText(dName, m.name);
             dSource.text = MutatorView.Source(m.IsOfficial(), m.IsOfficial() ? "" : m.GetModTitle());

@@ -21,7 +21,7 @@ namespace RavenfieldController
         KitList rows, matches;
         MapList shownList;
         Text detailTitle, detailMeta, detailNote, caption;
-        GameObject listSide, detailSide, emptyState, detailBody, updateWhy;
+        GameObject listSide, detailSide, emptyState, detailBody, updateWhy, detailEmpty;
         Button saveNewBtn, updateBtn, renameBtn, deleteBtn, loadBtn;
         NavRegion listRegion, detailRegion;
         const float Split = 0.42f;   // as visual 06
@@ -53,6 +53,7 @@ namespace RavenfieldController
             detailSide = Kit.Child("List details", Body);
             Kit.Fill(detailSide, new Vector2(Split, 0), Vector2.one, new Vector2(g, 0), Vector2.zero);
             Kit.Round(Kit.Img(detailSide, Theme.Surface, false), Kit.Radius.Panel);
+            detailEmpty = KitControls.EmptyDetail(detailSide.transform, "No list selected");
             detailBody = Kit.Child("Body", detailSide.transform);
             Kit.Fill(detailBody, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             detailTitle = Kit.Label(detailBody.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 44), new Vector2(-pad, -pad));
@@ -100,6 +101,7 @@ namespace RavenfieldController
             emptyState.SetActive(none);
             rows.Rect.gameObject.SetActive(!none);
             detailBody.SetActive(!none);
+            detailEmpty.SetActive(none);
             caption.text = "SAVED LISTS  /  " + lists.Count;
             Kit.SetEnabled(saveNewBtn, !Q.Empty, Kit.Style.Secondary);
             int i = focus != null ? lists.FindIndex(l => string.Equals(l.Name, focus, StringComparison.OrdinalIgnoreCase)) : -1;

@@ -18,7 +18,9 @@ static class StageDTests
     {
         // ---------- army cards ----------
         var a = new ArmyFactsInput { Skin = null, Weapons = 24, WeaponsFromMods = 3, Vehicles = 8, SlotsFilled = 6, SlotsTotal = 11 };
-        Eq("Soldiers=Default skin|Weapons=24 enabled · 3 from mods|Vehicles=8 in 6 of 11 slots", J(ArmyCard.Rows(a)), "army rows");
+        Eq("Soldiers=Default|Weapons=24 · 3 from mods|Vehicles=8 · 5 empty slots", J(ArmyCard.Rows(a)), "army rows");
+        var full = new ArmyFactsInput { Weapons = 148, WeaponsFromMods = 114, Vehicles = 14, SlotsFilled = 14, SlotsTotal = 14 };
+        Eq("Soldiers=Default|Weapons=148 · 114 from mods|Vehicles=14", J(ArmyCard.Rows(full)), "army rows, all slots filled: no slot wording");
         Eq("Default army", ArmyCard.Heading(a), "no team file");
         a.TeamFileChanged = true;
         Eq("Custom army", ArmyCard.Heading(a), "edited without a file");
@@ -76,11 +78,13 @@ static class StageDTests
         Eq(true, att, "blocker is attention");
         Eq(false, LobbyModel.PrimaryEnabled(h), "start blocked");
         Eq("START MATCH", LobbyModel.PrimaryLabel(h), "host primary");
+        Eq(null, LobbyModel.StartPrompt(h), "blocked START: no footer prompt");
         h.Peers = 1; h.Other = "Friend"; h.Rtt = 34; h.PeerReady = false; h.Block = "Waiting for Friend to be ready.";
         Eq("Friend|Guest|Not ready|False", string.Join("|", new[] { LobbyModel.GuestRow(h).Name, LobbyModel.GuestRow(h).Role, LobbyModel.GuestRow(h).State, LobbyModel.GuestRow(h).Ok.ToString() }), "host sees guest not ready");
         Eq("Connected · ping 34 ms", LobbyModel.Connection(h, out ok), "ping");
         h.PeerReady = true; h.Block = null;
         Eq(true, LobbyModel.PrimaryEnabled(h), "start allowed");
+        Eq("Start match", LobbyModel.StartPrompt(h), "START prompt once allowed");
         Eq("Everyone is ready. Start the match when you are.", LobbyModel.Status(h, out att), "ready status");
         Eq(false, att, "ready not attention");
         Eq("Edit", LobbyModel.SetupValue(h), "host edits setup");
@@ -89,6 +93,7 @@ static class StageDTests
         Eq("Nick", LobbyModel.HostRow(g).Name, "guest sees host name");
         Eq("Pal|Guest · you|Not ready", LobbyModel.GuestRow(g).Name + "|" + LobbyModel.GuestRow(g).Role + "|" + LobbyModel.GuestRow(g).State, "guest row");
         Eq("READY UP", LobbyModel.PrimaryLabel(g), "guest primary");
+        Eq("Ready up", LobbyModel.StartPrompt(g), "guest prompt follows the button");
         Eq(true, LobbyModel.PrimaryEnabled(g), "guest may always toggle ready");
         Eq("Host only", LobbyModel.SetupValue(g), "guest read only");
         Eq("Mark yourself ready to continue.", LobbyModel.Status(g, out att), "guest prompt");

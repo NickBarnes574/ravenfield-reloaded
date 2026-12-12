@@ -371,6 +371,19 @@ namespace RavenfieldController
         }
 
         // ---------- empty / missing / error ----------
+        // UX-03e: the understated "nothing to show" for a details pane (mutator manager, saved lists): one muted,
+        // centered line on the panel, no icon or action (the list side carries the real empty state).
+        public static GameObject EmptyDetail(Transform parent, string text)
+        {
+            var go = Kit.Child("RF Empty details", parent);
+            Kit.Fill(go, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var l = Kit.Label(go.transform, text, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter,
+                Vector2.zero, Vector2.one, new Vector2(Tokens.Space.XXL, 0), new Vector2(-Tokens.Space.XXL, 0));
+            l.horizontalOverflow = HorizontalWrapMode.Wrap;
+            go.SetActive(false);
+            return go;
+        }
+
         public static GameObject EmptyState(Transform parent, EmptyKind kind, string title, string reason, string actionLabel = null, Action act = null, string actionIcon = null, float actionWidth = 200f)
         {
             var go = Kit.Child("RF Empty " + kind, parent);
