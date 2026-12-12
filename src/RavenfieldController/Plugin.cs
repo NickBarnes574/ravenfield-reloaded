@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.79.0.1";
+        public const string Version = "0.79.0.2";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -324,8 +324,12 @@ namespace RavenfieldController
                 if (wheel.IsOpen) wheel.Close();
                 // Start closes the pause menu; on other screens it jumps to the main button (MenuNav).
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
+                if (Pad.Held(Btn.Start)) startFromMenu = true;
                 return;
             }
+            // A Start press that a menu used (DEPLOY, a screen's main action) must not reach the game's pause toggle
+            // when gameplay resumes while it is still held: it waits for the release.
+            if (startFromMenu && !Pad.Held(Btn.Start)) startFromMenu = false;
 
             Vector2 ls = Pad.LeftStick, rs = Pad.RightStick;
             if (southpaw.Value) { var t = ls; ls = rs; rs = t; }
@@ -487,7 +491,7 @@ namespace RavenfieldController
                 SetB(KB.Prone, Pad.Held(Btn.DDown));
             }
             SetB(KB.Map, mapOut);
-            SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
+            SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start) && !startFromMenu);
 
             // Sprint: click to latch, released when the stick returns to centre or you aim.
             bool sprintWant;
@@ -597,6 +601,7 @@ namespace RavenfieldController
         // the pause menu, OBJECTIVES), tap = map, toggled. Elsewhere the MapButton setting (hold or toggle) as before.
         float viewHeldFor = -1f;
         bool mapOut;
+        bool startFromMenu;   // Start went down on a menu and is still held (see Map)
         // The game's own big map, from the LB squad wheel (Nick 2026-12-08, v0.58.2: View is the tactical map).
         bool wheelMap;
         public bool GameMapOpen => wheelMap;
