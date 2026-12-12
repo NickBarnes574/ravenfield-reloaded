@@ -147,8 +147,8 @@ namespace RavenfieldController
             {
                 var info = GameManager.instance.gameInfo.team[t];
                 teamName[t].text = GameManager.instance.GetTeamName(t).ToUpperInvariant();
-                teamName[t].color = info.teamColor;
-                teamRule[t].color = info.teamColor;
+                teamName[t].color = Screens.TeamColorOf(t);   // token colors for vanilla teams (the raw game blue is unreadable on Surface)
+                teamRule[t].color = Screens.TeamColorOf(t);
                 var a = TeamEditor.FactsOf(t);
                 KitFitLabel.SetText(teamHeading[t], ArmyCard.Heading(a));
                 teamFacts[t].Set(ArmyCard.Rows(a));

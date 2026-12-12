@@ -138,7 +138,11 @@ namespace RavenfieldController
             sig = ""; nextSig = ""; nextAvatarTry = 0f;
             seenSession = false; shownAt = Time.unscaledTime; guard.Reset();
             Tick();
-            MenuNav.RequestFocus(primary.gameObject);
+            // Start on the launch button when it can act; otherwise on the next useful control (host: Match setup,
+            // guest: Leave) instead of letting focus fall onto the tab row.
+            var sb = setupRow.GetComponent<Button>();
+            GameObject first = primary.interactable ? primary.gameObject : sb != null && sb.interactable ? setupRow.gameObject : leave.gameObject;
+            MenuNav.RequestFocus(first);
         }
 
         public override void OnHidden() { Preview = null; PreviewMatch = null; }
@@ -233,7 +237,11 @@ namespace RavenfieldController
             leave.GetComponentInChildren<Text>().text = LobbyModel.LeaveLabel(f).ToUpperInvariant();
             primary.GetComponentInChildren<Text>().text = LobbyModel.PrimaryLabel(f);
             // UX-03b (Nick 12 Dec): the lobby launches the host's standalone match only; START obeys the existing gate.
-            Kit.SetEnabled(primary, LobbyModel.PrimaryEnabled(f), host || !f.MyReady ? Kit.Style.Primary : Kit.Style.Secondary);
+            // A blocked START drops to the Secondary fill: grey text on the dimmed orange fill was unreadable (0.80.0 shots).
+            bool can = LobbyModel.PrimaryEnabled(f);
+            var style = can && (host || !f.MyReady) ? Kit.Style.Primary : Kit.Style.Secondary;
+            Kit.Restyle(primary, style);
+            Kit.SetEnabled(primary, can, style);
             UpdatePrompts();
         }
 

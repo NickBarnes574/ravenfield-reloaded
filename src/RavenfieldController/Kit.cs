@@ -258,6 +258,16 @@ namespace RavenfieldController
             to.returnFocus = back;
         }
 
+        // Dev capture tour only: where a screen sits in the stack, and putting it back there afterwards
+        // (the tour raises the PLAY root for one shot and must not drop it from under Instant Action).
+        internal static int StackIndex(KitScreen s) => stack.IndexOf(s);
+        internal static void MoveTo(KitScreen s, int index)
+        {
+            if (!stack.Remove(s)) return;
+            stack.Insert(Mathf.Clamp(index, 0, stack.Count), s);
+            for (int i = 0; i < stack.Count; i++) if (stack[i].Canvas != null) stack[i].Canvas.sortingOrder = 20 + (i + 1) * 2;
+        }
+
         public static void CloseAll() { while (stack.Count > 0) Pop(stack[0]); }
 
         // Every frame (from Plugin.Update): screen ticks, keyboard shortcuts, prompts.

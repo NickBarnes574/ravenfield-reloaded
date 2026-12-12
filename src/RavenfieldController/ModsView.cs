@@ -86,6 +86,7 @@ namespace RavenfieldController
             var fit = ii.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent; fit.aspectRatio = 1f;   // mod icons are square previews
             dName = Kit.Label(Details.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -290), new Vector2(-24, -236));
             dName.horizontalOverflow = HorizontalWrapMode.Wrap; dName.resizeTextForBestFit = true; dName.resizeTextMinSize = TS.ItemTitle; dName.resizeTextMaxSize = TS.Heading;
+            dName.verticalOverflow = VerticalWrapMode.Truncate;   // best fit only shrinks when it may not overflow (0.80.0: long names ran into Source)
             dRows = Kit.Label(Details.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -460), new Vector2(-24, -300));
             dRows.supportRichText = true; dRows.lineSpacing = 1.4f; dRows.horizontalOverflow = HorizontalWrapMode.Wrap;
             dDesc = Kit.Label(Details.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(24, 24), new Vector2(-24, -470));

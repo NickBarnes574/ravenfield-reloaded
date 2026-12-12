@@ -22,6 +22,17 @@ namespace RavenfieldController
         static bool addedSamples;
         static FrontTab startFront;
         static bool live;   // a real co-op session: capture its lobby only
+        static int playIndex = -2;   // -2 = PLAY not raised by the tour
+        static CoopEntry.Resume keepResume;
+        static FrontTab keepFront;
+
+        static void PlayBack()
+        {
+            if (playIndex == -2) return;
+            if (playIndex < 0) PlayTab.Instance.Close(); else Kit.MoveTo(PlayTab.Instance, playIndex);
+            CoopEntry.AfterHub = keepResume; Frontend.Last = keepFront;
+            playIndex = -2;
+        }
 
         static WorkingQueue Q => MatchScreen.Queue;
 
@@ -117,7 +128,16 @@ namespace RavenfieldController
                     var kv = lp;
                     Step(p, "lobby-preview-" + kv.Key, () => { Hub(MatchScreen.Instance); LobbyScreen.Preview = kv.Value; LobbyScreen.PreviewMatch = LobbyScreen.HostMatch(); LobbyScreen.Instance.Open(); });
                 }
-                Step(p, "play", () => { Hub(MatchScreen.Instance); PlayTab.Instance.Open(); });
+                // PLAY is normally the root under Instant Action: raise it for the shot, then put it back in place
+                // (opening it plainly would also replay "back from the hub" and reopen the Single/Co-op choice).
+                Step(p, "play", () =>
+                {
+                    Hub(MatchScreen.Instance);
+                    playIndex = Kit.StackIndex(PlayTab.Instance); keepResume = CoopEntry.AfterHub; keepFront = Frontend.Last;
+                    CoopEntry.AfterHub = CoopEntry.Resume.None;
+                    PlayTab.Instance.Open();
+                });
+                Step(p, ReviewShots.NoShot + "play back", PlayBack);
                 Step(p, "mods", () => { Hub(MatchScreen.Instance); ModsTab.Instance.Open(); });
                 Step(p, ReviewShots.NoShot + "gallery", () => { Hub(MatchScreen.Instance); ComponentGallery.Instance.Open(); });
                 p.AddRange(ComponentGallery.Instance.ShotPlan());
@@ -166,6 +186,7 @@ namespace RavenfieldController
         {
             try
             {
+                PlayBack();
                 if (ComponentGallery.Instance.IsOpen) ComponentGallery.Instance.Close();
                 if (!live) { Hub(MatchScreen.Instance); }
                 Clear();
