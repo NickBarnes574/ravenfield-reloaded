@@ -1,9 +1,9 @@
 # UX-03b Match and Rotation pilot: review pack
 
-Status: **pilot design APPROVED by Nick (12 Dec 02:57 UTC)**, including the deviations in section 6 and the shared MenuNav focus fix. The pilot closes once Nick confirms the 0.78.6/0.78.7 verification (section 8). UX-03c starts after that. Stage D has not been started. Nothing is merged into main.
+Status: **UX-03b pilot CLOSED.** Nick approved the design on 12 Dec 02:57 UTC, including the deviations in section 6 and the shared MenuNav focus fix. He confirmed all seven section 8 checks on 0.78.7 on 12 Dec 03:04 UTC. UX-03c has started. Stage D has not been started. Nothing is merged into main.
 
 - Branch `claude/project-thread-1hxc7s` (base main 7668f61 = 0.77.4.5)
-- Pilot build **0.78.7**: commit 5fb76f3, dll sha1 4cd63080, dist 509a793. It is installed on the laptop (sha checked) and has not been run in game yet. It is 0.78.6 plus the hover guard.
+- Pilot build **0.78.7**: commit 5fb76f3, dll sha1 4cd63080, dist 509a793. It is installed on the laptop (sha checked). It is 0.78.6 plus the hover guard, and Nick verified it in game.
 - Plan: B0 plan doc (approved 12 Dec 00:09 UTC)
 - Package: `Reloaded_UX-03_Frontend_APPROVED.zip` (DESIGN_SPECIFICATION, IMPLEMENTATION_HANDOFF, ACCEPTANCE_CRITERIA, Visuals 01-14)
 
@@ -48,7 +48,7 @@ Status labels follow CLAUDE.md.
 | Armies & Mutators shows DONE | Manually verified (visual) | 1280×800 shot. DONE was not pressed, so the return to origin is untested. |
 | More Match Settings (nested rules, Configure flags, Teammates slider) | Manually verified (visual) | 1280×800 shot. Changed-from-default marking is untested in game. |
 | Logs | Clean | No Reloaded warnings or errors in either run. Only vanilla font-atlas and shader lines, plus RavenM's startup packet line. |
-| 0.78.6 and 0.78.7 fixes | Built, Untested | Nothing has been run on 0.78.6 or 0.78.7 yet. Nick's checklist is in section 8. |
+| 0.78.6 and 0.78.7 fixes, hover focus (details follow, Del on the hovered row, Undo remove, pad from hover, disabled Start Rotation, modal ownership, empty-state buttons, subtitle) | Manually verified in game | Nick confirmed all seven section 8 checks on 0.78.7 (12 Dec 03:04 UTC) |
 | Saved lists: Load / Save as / Update, with overwrite and dirty-replace confirms | Built, Untested | No saved-list action was taken in game. Use a disposable list when testing. |
 | Change map, Duplicate, Move (Y and Ctrl+Up/Down), Add Maps vs Add to Rotation toasts | Built, Untested (only partly seen) | Menu items were seen in the journey. |
 | Rotation playback end to end (Start Rotation in solo, return to the Rotation tab after the AAR) | Built, Untested | |
