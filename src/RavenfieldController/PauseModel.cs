@@ -77,6 +77,16 @@ namespace RavenfieldController
             return new[] { "End " + what + "?", "Your current " + what + " progress is lost. Your match setup and saved presets are kept.", "End " + what };
         }
 
+        // UX-03e (Nick 12 Dec): skip to the next map of a running map list; END MAP LIST stays for ending the run.
+        public const string NextLabel = "NEXT MAP";
+        public static string[] NextConfirm(PauseContext c, string nextName)
+        {
+            string what = c.SpecOps ? "mission" : "match";
+            return new[] { "Go to the next map?", "This " + what + " ends without a result and the map list moves on to "
+                + (string.IsNullOrEmpty(nextName) ? "the next map" : nextName)
+                + (c.ListCount > 0 ? " (map " + (c.ListIndex + 2) + " of " + c.ListCount + ")" : "") + ".", "Next map" };
+        }
+
         public static string[] QuitConfirm(PauseContext c)
             => new[] { "Quit Ravenfield?", "Your current " + (c.SpecOps ? "mission" : "match") + " progress is lost." + (c.ListRunning ? " The map list session ends." : ""), "Quit game" };
     
@@ -101,7 +111,8 @@ namespace RavenfieldController
                 case "Settings Button": return 2;
                 case "Objectives Button": return 3;
                 case "Restart": return 0;
-                case "Menu": return 1;
+                case "Next Map Button": return 1;
+                case "Menu": return 2;
                 default: return 5;
             }
         }
