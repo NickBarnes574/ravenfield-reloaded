@@ -2,7 +2,8 @@
 
 Build captured: **0.80.0** (branch `claude/project-thread-1hxc7s`, `966af7e`, dll sha1 2d924388, dist `65a9800`), Nick's run on 12 Dec 2026, 07:32 to 07:41 local.
 Build under review: **0.80.1** (`abf890e`, dll sha1 1573e15c, dist `c292280`). It is 0.80.0 plus five small fixes found in those shots (section 4).
-0.80.1 is installed on the laptop and the desktop (sha1 checked on both). It is **not captured yet**.
+0.80.1 is installed on the laptop and the desktop (sha1 checked on both). Nick captured it and ran his functional pass on 12 Dec, 07:58 to 08:13 local (section 7).
+Visual status: **APPROVED by Nick, 12 Dec 2026 12:55 UTC.** That covers Armies & Mutators, the mutator manager, the co-op lobby, Play and Mods, plus all six deviations in section 3. No further structural redesign. Stage D closes once Nick accepts section 7.
 Baseline: UX-03c checkpoint 0.79.1. Plan: [UX-03d_PLAN.md](UX-03d_PLAN.md). Not merged into main. UX-03e and UX-04 have not started.
 
 ## 1. Scope delivered
@@ -60,3 +61,46 @@ Baseline: UX-03c checkpoint 0.79.1. Plan: [UX-03d_PLAN.md](UX-03d_PLAN.md). Not 
 4. Co-op (laptop host, desktop guest): the guest presses READY UP, the host's START becomes orange and launches. The guest's Match setup row can't be focused.
 5. Play: the Quick Play row works after a solo match. Mods: the Workshop and Map Editor buttons open.
 6. Optional: Shift+F6 again on Instant Action (and on each lobby) to capture 0.80.1.
+
+## 7. 0.80.1 verification and Nick's functional pass (12 Dec, 07:58 to 08:13 local)
+
+Evidence:
+- Laptop journey log (three sessions, including a restart) and BepInEx logs from both machines.
+- 0.80.1 tour: 74 shots, plus live host and live guest shots at both resolutions (in `UX-03d_review_0.80.1.zip`).
+- Neither machine logged a Reloaded error or exception.
+
+### 7.1 The five 0.80.1 fixes
+
+| Fix | Result | Evidence |
+|---|---|---|
+| Army names and rules use token team colors | **Verified** | 0.80.1 armies shots at both resolutions: EAGLE #5B9AF5, RAVEN #E45454 |
+| Blocked START uses the Secondary fill | **Verified** | live host shot: "START MATCH" is readable on the grey fill; the status line says "Waiting for twolf_linz9 to be ready" |
+| Lobby first focus on a usable control | **Partly verified.** Preview lobbies start on Match setup (journey). In the live host lobby the ring sat on the LOBBY tab. Most likely the mouse was resting there after Nick clicked HOST SESSION and the LOBBY tab. Because of that, the live first-focus check still uses the button state from the first frame. | journey 232.47 and 352.83 to 353.09; carried into UX-03e (decide with LobbyModel, not with the button) |
+| Mods long names shrink | **Not seen**: the long-name mod wasn't selected in the 0.80.1 shots. Nick reported no problem. | mods shots |
+| Tour raises PLAY in place | **Verified** | play shot = PLAY tab with the Quick Play row. After the tour, Esc from Match went back one screen to the Single player / Co-op choice and then to PLAY (journey 189.80 and 199.96). On 0.80.0 it landed on no screen. |
+
+### 7.2 Functional results
+
+| Area | What happened | Result |
+|---|---|---|
+| Army editor navigation and focus restore | EAGLE card → TeamEditor → B → back on Armies with focus on EAGLE | **Manually verified** |
+| Mutator manager | Toggled rows with A. Searched through the on-screen keyboard and cleared it. CONFIGURE opened only on mutators with settings: Crosshair (Red 100 → 97 → 100) and Big Head Mode (How Big 4 → 4.4, by mouse). Done and B return to the manager, with focus on the same row, and on to Armies with focus on Mutators. In MutatorSettings the first B ends slider editing and doesn't close the screen (existing behavior). | **Manually verified** (Nick: passed) |
+| Enabled count | Updates on return to Armies | Manually verified (Nick: passed) |
+| Mutator persistence over a restart | Nick restarted and reported no problem. The restarted tour shows "None enabled of 11", but the last action before the restart was LOAD PRESET Vanilla+, which replaces the mutator set, so the shot neither confirms nor contradicts persistence. | Reported passed by Nick |
+| Presets | SAVE PRESET opened the game's own save page and returned to Armies. LOAD PRESET → ConfigPresets → Vanilla+ → back with focus on LOAD PRESET. After the restart, the bar reads "Vanilla": the game doesn't keep the loaded preset's name between runs. | **Manually verified.** Note: after SAVE PRESET focus returns to the EAGLE card instead of SAVE PRESET (UX-03e) |
+| Live co-op readiness | Guest READY UP, then NOT READY. The host changed the map (Citadel) and time (Night): the guest log shows "host changed the match: ready cleared", and the guest sees the warning "The host changed the match. Check it and ready up again." | **Manually verified** |
+| Configuration sync | The guest lobby shows Citadel, Battle, Night, bots 16/16, Short, 5 s respawn, Team EAGLE, the same as the host | **Manually verified** (live shots, both machines) |
+| Host authority | Guest Match setup row: "Host only", read-only. Guest has no hub tabs. | Manually verified (shots; Nick: passed) |
+| Launch gate | START stays blocked while the guest isn't ready (live shot). Neither log shows a match launch after the final lobby shots. | See open question |
+| Quick Play | From PLAY: Quick Play row → match → deploy | **Manually verified** |
+| Mods navigation | RB to Mods; WORKSHOP pressed; MAP EDITOR opened the game's editor and returned to Mods with focus on MAP EDITOR; B → PLAY | **Manually verified** |
+| Capture tour state | The tour rotation samples were cleared afterwards (live lobby tab "ROTATION · 0"). Resolution and screen were restored. PLAY was kept under Instant Action. | **Manually verified** |
+
+### 7.3 Carried into UX-03e (no new design cycle)
+
+- Consistent empty-details treatment for the mutator manager and saved map lists (Nick).
+- Simpler army summary wording where it repeats (Nick).
+- Footer prompts that describe a blocked primary honestly, for example the lobby "Start match" prompt while START is blocked (Nick).
+- Consistent styling, focus behavior and readable text (Nick). This includes:
+  - the live lobby first focus decided by LobbyModel;
+  - focus returning to SAVE PRESET after the game's save page.
