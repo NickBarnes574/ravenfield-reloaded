@@ -333,7 +333,7 @@ namespace RavenfieldController
         }
 
         // ---------- empty / missing / error ----------
-        public static GameObject EmptyState(Transform parent, EmptyKind kind, string title, string reason, string actionLabel = null, Action act = null)
+        public static GameObject EmptyState(Transform parent, EmptyKind kind, string title, string reason, string actionLabel = null, Action act = null, string actionIcon = null, float actionWidth = 200f)
         {
             var go = Kit.Child("RF Empty " + kind, parent);
             var v = go.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.S; v.childAlignment = TextAnchor.MiddleCenter;
@@ -345,7 +345,7 @@ namespace RavenfieldController
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.gameObject.AddComponent<LayoutElement>().preferredWidth = 520;
             var r = Kit.Txt(Kit.Child("Reason", go.transform), reason, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
             r.horizontalOverflow = HorizontalWrapMode.Wrap; r.gameObject.AddComponent<LayoutElement>().preferredWidth = 520;
-            if (actionLabel != null) Kit.Button(go.transform, actionLabel, Kit.Style.Secondary, act, 200f);
+            if (actionLabel != null) Kit.Button(go.transform, actionLabel, Kit.Style.Secondary, act, actionWidth, actionIcon);
             return go;
         }
 

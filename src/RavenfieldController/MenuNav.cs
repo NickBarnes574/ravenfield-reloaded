@@ -777,6 +777,11 @@ namespace RavenfieldController
                     {
                         if (go.GetComponent<Scrollbar>() != null) break;
                         focus = go; // the real mouse already sends hover events
+                        // 0.78.6: screens read CurrentFocus for the hovered item too (the Rotation details followed
+                        // only stick/keys and showed MATCH 01 under a ring on 02, 1280x800 capture).
+                        CurrentFocus = go;
+                        var rg = RegionOf(go);
+                        if (rg != null) regionFocus[rg] = go;
                         return;
                     }
                 }

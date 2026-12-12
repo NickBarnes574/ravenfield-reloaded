@@ -305,7 +305,7 @@ namespace RavenfieldController
             var m = map();
             var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
             string modeName = m != null && m.metaData.hasBuiltInGameMode ? "Map's own mode" : mode != null ? mode.name : "";
-            SubText.text = WorkspaceModel.MoreSummary(modeName, rows.Count, rows.Count(d => d.Differs != null && d.Differs())) + "  ·  X resets a rule";
+            SubText.text = WorkspaceModel.MoreSummary(modeName, rows.Count, rows.Count(d => d.Differs != null && d.Differs()));   // the footer names the reset key for the active device (0.78.5 showed "X" beside a Del prompt)
         }
 
         int FirstRow() { for (int k = 0; k < panel.Defs.Count; k++) if (!panel.Defs[k].Header) return k; return 0; }
@@ -329,7 +329,7 @@ namespace RavenfieldController
                 var m = map();
                 var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
                 string modeName = m != null && m.metaData.hasBuiltInGameMode ? "Map's own mode" : mode != null ? mode.name : "";
-                string t = WorkspaceModel.MoreSummary(modeName, rows.Count, changed) + "  ·  X resets a rule";
+                string t = WorkspaceModel.MoreSummary(modeName, rows.Count, changed);   // the footer names the reset key for the active device (0.78.5 showed "X" beside a Del prompt)
                 if (SubText.text != t) { SubText.text = t; panel.Refresh(); }
             }
         }

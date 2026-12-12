@@ -55,8 +55,8 @@ namespace RavenfieldController
             rows = new KitList(listPanel.transform, "Rotation", Tokens.Metrics.CardGap, CreateRow, BindRow);
             Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             // Empty (board 05): what to do next, with both ways to begin. Start Rotation is disabled with its reason.
-            emptyState = KitControls.EmptyState(listRegionGo.transform, EmptyKind.Empty, "No matches in this rotation", "Add maps, or load a saved map list to begin. Add to Rotation on the Match tab copies a configured match here.", "ADD MAPS", AddMaps);
-            Kit.Button(emptyState.transform, "LOAD SAVED LIST", Kit.Style.Secondary, LoadList, 200f, IconId.Folder);
+            emptyState = KitControls.EmptyState(listRegionGo.transform, EmptyKind.Empty, "No matches in this rotation", "Add maps, or load a saved map list to begin. Add to Rotation on the Match tab copies a configured match here.", "ADD MAPS", AddMaps, IconId.Plus, EmptyActionW);
+            Kit.Button(emptyState.transform, "LOAD SAVED LIST", Kit.Style.Secondary, LoadList, EmptyActionW, IconId.Folder);
             Kit.Fill(emptyState, Vector2.zero, Vector2.one, new Vector2(pad, pad), new Vector2(-pad, -pad - 72));
 
             // ---------- right: the focused entry ----------
@@ -82,6 +82,7 @@ namespace RavenfieldController
             detailRegion.Also.Add(ActionRow);
         }
 
+        const float EmptyActionW = 280f;   // both empty-state actions one width, with icons (0.78.5 1280x800: 200 vs 186 px, one icon)
         static void Flex(Button b) { b.GetComponent<LayoutElement>().flexibleWidth = 1; }
 
         // ---------- rows ----------
