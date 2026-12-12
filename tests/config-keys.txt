@@ -120,6 +120,7 @@ Debug.OverlayKey
 Debug.PerfStallMs
 Debug.PerfTag
 Debug.PerfTrace
+Debug.ReviewResolutions
 Debug.ReviewShotKey
 Debug.ReviewShots
 Debug.SaveScreenDumps

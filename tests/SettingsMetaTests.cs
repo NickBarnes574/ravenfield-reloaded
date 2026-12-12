@@ -17,7 +17,7 @@ static class SettingsMetaTests
         // The 0.75.8 key list (264 keys, bound + orphaned) and every literal Bind in the source.
         string fixture = Path.Combine(src, "..", "..", "tests", "config-keys.txt");
         var keys = File.ReadAllLines(fixture).Where(l => l.Length > 0 && !l.StartsWith("#")).ToList();
-        eq(287, keys.Count, "fixture size (264 at 0.75.8 + Debug.SettingsInventory + Profiles.Schema + Debug.SettingsShots + 12 first-person camera rows in 0.76.3.1 + 6 third-person motion rows in 0.76.4.1 + Debug.ReviewShots/ReviewShotKey in 0.77.0)");
+        eq(288, keys.Count, "fixture size (264 at 0.75.8 + Debug.SettingsInventory + Profiles.Schema + Debug.SettingsShots + 12 first-person camera rows in 0.76.3.1 + 6 third-person motion rows in 0.76.4.1 + Debug.ReviewShots/ReviewShotKey in 0.77.0 + Debug.ReviewResolutions in 0.79.1)");
         var known = new HashSet<string>(keys);
         var bind = new Regex("Bind(<[^>]+>)?\\(\\s*\"([A-Za-z]+)\",\\s*\"([A-Za-z0-9_]+)\"");
         foreach (var f in Directory.GetFiles(src, "*.cs"))
