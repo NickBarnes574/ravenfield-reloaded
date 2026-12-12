@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-12 03:27 UTC",
+  "published": "2026-12-12 03:31 UTC",
   "reloaded": {
-    "version": "0.79.0.1",
-    "commit": "d813de4"
+    "version": "0.79.0.2",
+    "commit": "3654c44"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "0.79.0 + AAR underwater tint fix (untested)",
+  "notes": "0.79.0.1 + Start-to-deploy no longer pauses, first-deploy cover fix (untested)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2872263,
-      "sha256": "3a80662b30244b1ec9f6c0ba606376f6346f8756d655a3ba132c60d086052c2b"
+      "size": 2872393,
+      "sha256": "94d99ee68c6d4006d27f643a2b0f2f0ce7e28bf9b7434bbaa82fb7d172f15482"
     }
   ]
 }
