@@ -151,3 +151,47 @@ namespace RavenfieldController
         }
     }
 }
+
+namespace RavenfieldController
+{
+    // UX-03c: the saved-list file operations, I/O only (no game types) so tests can run them on a temp folder.
+    // The text format is unchanged (MapListFormat). Saving writes a temp file and moves it into place, and a
+    // rename deletes the old file only after the new one exists, so a failed write never loses a list.
+    internal static class MapListFiles
+    {
+        public static string SafeName(string name)
+        {
+            var bad = System.IO.Path.GetInvalidFileNameChars();
+            string safe = new string((name ?? "").Select(ch => bad.Contains(ch) ? '_' : ch).ToArray()).Trim();
+            return safe.Length == 0 ? "Map list" : safe;
+        }
+
+        // Writes l into folder and returns the file it now lives in (also set as l.File). A different list's
+        // file is never overwritten: a taken file name gets " 2", " 3" ... (names stay as typed inside).
+        public static string Save(string folder, MapList l)
+        {
+            System.IO.Directory.CreateDirectory(folder);
+            string target = System.IO.Path.Combine(folder, SafeName(l.Name) + ".txt");
+            string old = l.File;
+            if (!string.Equals(old, target, StringComparison.OrdinalIgnoreCase))
+            {
+                int n = 2;
+                string stem = SafeName(l.Name);
+                while (System.IO.File.Exists(target) && !string.Equals(target, old, StringComparison.OrdinalIgnoreCase))
+                    target = System.IO.Path.Combine(folder, stem + " " + n++ + ".txt");
+            }
+            string tmp = target + ".tmp";
+            System.IO.File.WriteAllLines(tmp, MapListFormat.Lines(l).ToArray());
+            if (System.IO.File.Exists(target)) System.IO.File.Delete(target);
+            System.IO.File.Move(tmp, target);
+            if (old != null && !string.Equals(old, target, StringComparison.OrdinalIgnoreCase) && System.IO.File.Exists(old)) System.IO.File.Delete(old);
+            l.File = target;
+            return target;
+        }
+
+        public static void Delete(MapList l)
+        {
+            if (l != null && l.File != null && System.IO.File.Exists(l.File)) System.IO.File.Delete(l.File);
+        }
+    }
+}

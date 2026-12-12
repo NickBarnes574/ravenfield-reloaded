@@ -47,6 +47,7 @@ namespace RavenfieldController
                 SetMap = m => edit.Map = m,
                 HasMap = () => edit != null && !edit.IsDefaults,
                 Context = () => WorkspaceModel.EditContext(Index),
+                EntryIndex = () => Index,
                 Changed = RefreshState,
             };
             // Under the list: the pending count and the shared armies line (two status lines, no buttons).
@@ -59,7 +60,7 @@ namespace RavenfieldController
             shared = KitControls.Status(col.transform, StatusKind.Info, "Armies & Mutators: the current configuration, shared by all matches in the rotation.");
 
             Kit.Button(ActionRow, "CANCEL EDIT", Kit.Style.Secondary, () => Guard(null), 220);
-            Kit.Button(ActionRow, "SAVE ENTRY", Kit.Style.Primary, () => Finish(true), 260, IconId.Check);
+            Kit.Button(ActionRow, "SAVE ENTRY", Kit.Style.Primary, () => Finish(true), 260, IconId.Check, true);
             builder.Regions[1].Also.Add(ActionRow);
         }
 

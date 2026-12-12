@@ -160,11 +160,12 @@ namespace RavenfieldController
                 var pic = Kit.Picture(go.transform, new Vector2(6, 64), new Vector2(-6, -6), Vector2.zero, Vector2.one);
                 Fallback(pic.transform.parent, Lookup.MapName(m), TS.Heading);
                 images.Enqueue(new KeyValuePair<GameObject, MapEntryData>(go, m));
-                var t = Kit.Label(go.transform, Lookup.MapName(m).ToUpperInvariant(), TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 30), new Vector2(-14, 62));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Secondary;   // spec 4: nothing critical under 16
+                var t = Kit.Label(go.transform, Lookup.MapName(m), TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 30), new Vector2(-14, 62));
+                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.ItemTitle;   // spec 4: nothing critical under 16
                 // One metadata line from the map's own metadata (unknown parts left out) and the vehicle tags.
-                string meta = mf != null ? MapQuery.MetaLine(mf) : "", tags = mf != null ? MapQuery.Tags(mf) : "";
-                var ml = Kit.Label(go.transform, meta + (tags.Length > 0 ? (meta.Length > 0 ? "    " : "") + "<b>" + tags + "</b>" : ""), TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 32));
+                // UX-03c (spec 5): art and name first; one short metadata line, no abbreviations (vehicles are in the details).
+                string meta = mf != null ? MapQuery.MetaLine(mf) : "";
+                var ml = Kit.Label(go.transform, meta, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 32));
                 ml.supportRichText = true; ml.horizontalOverflow = HorizontalWrapMode.Overflow;
                 Selection.Mark(go, checkedFn != null && checkedFn(m), Theme.Interactive);   // picked maps: confirmed selection
                 var star = Kit.Child("Star", go.transform);
@@ -411,32 +412,57 @@ namespace RavenfieldController
     }
 
     // The details pane next to a map grid: picture, name (with star), info lines.
+    // Map browser details (UX-03c, visual 09): art, name, source, label/value facts, and a note on what A does
+    // to this map (focused only / current selection / marked). Facts come from the map's own metadata.
     internal class MapDetails
     {
         readonly Image pic;
-        readonly Text name, info;
+        readonly Text name, source;
+        readonly KitFacts facts;
+        readonly GameObject note;
         public MapEntryData Shown;
+        string shownNote;
 
         public MapDetails(GameObject panel, float picHeight, float bottomInset)
         {
-            Kit.Img(panel, Theme.Surface, true);
-            pic = Kit.Picture(panel.transform, new Vector2(0, -picHeight), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
+            Kit.Round(Kit.Img(panel, Theme.Surface, true), Kit.Radius.Panel);
+            float pad = Tokens.Space.XL;
+            pic = Kit.Picture(panel.transform, new Vector2(pad, -pad - picHeight), new Vector2(-pad, -pad), new Vector2(0, 1), new Vector2(1, 1));
+            Kit.Round(pic.transform.parent.GetComponent<Image>(), Kit.Radius.Control);
             MapGrid.Fallback(pic.transform.parent, "", TS.Display);
-            name = Kit.Label(panel.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -picHeight - 70), new Vector2(-26, -picHeight - 18));
-            name.resizeTextForBestFit = true; name.resizeTextMinSize = TS.ItemTitle; name.resizeTextMaxSize = TS.Heading;
-            info = Kit.Label(panel.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, bottomInset), new Vector2(-26, -picHeight - 84));
-            info.lineSpacing = 1.35f; info.supportRichText = true;
+            float y = -pad - picHeight - Tokens.Space.L;
+            name = Kit.Label(panel.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, y - 44), new Vector2(-pad, y));
+            KitFitLabel.Attach(name);
+            source = Kit.Label(panel.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, y - 74), new Vector2(-pad, y - 48));
+            KitFitLabel.Attach(source);
+            var fw = Kit.Child("Facts", panel.transform);
+            Kit.Fill(fw, new Vector2(0, 0), new Vector2(1, 1), new Vector2(pad, bottomInset + 48), new Vector2(-pad, y - 90));
+            facts = KitControls.FactRows(fw.transform);
+            var fr = facts.Root;
+            fr.anchorMin = new Vector2(0, 1); fr.anchorMax = new Vector2(1, 1); fr.pivot = new Vector2(0.5f, 1); fr.anchoredPosition = Vector2.zero;
+            fr.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            fw.AddComponent<RectMask2D>();   // a short panel (1280x800) clips the last rows instead of overlapping the note
+            var nw = Kit.Child("Note", panel.transform);
+            Kit.Fill(nw, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, bottomInset), new Vector2(-pad, bottomInset + 32));
+            note = KitControls.Status(nw.transform, StatusKind.Info, "");
+            Kit.Fill(note, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
-        public void Show(MapEntryData m, bool force = false)
+        public void Show(MapEntryData m, MapFacts f, string noteText, StatusKind noteKind, bool force = false)
         {
-            if (m == null || (m == Shown && !force)) return;
-            Shown = m;
-            var initials = pic.transform.parent.Find("Fallback");
-            if (initials != null) initials.GetComponentInChildren<Text>().text = MapQuery.Initials(Lookup.MapName(m));
-            MapGrid.ShowPicture(pic, m);
-            name.text = Lookup.MapName(m).ToUpperInvariant() + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : "");
-            info.text = Lookup.MapInfo(m);
+            if (m == null) return;
+            if (m != Shown || force)
+            {
+                Shown = m;
+                var initials = pic.transform.parent.Find("Fallback");
+                if (initials != null) initials.GetComponentInChildren<Text>().text = MapQuery.Initials(Lookup.MapName(m));
+                MapGrid.ShowPicture(pic, m);
+                KitFitLabel.SetText(name, Lookup.MapName(m) + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : ""));
+                KitFitLabel.SetText(source, f == null ? "" : (f.Official ? "Official battlefield" : "Custom battlefield") + (f.Scripted ? "  ·  plays its own mode" : ""));
+                facts.Set(f != null ? MapQuery.DetailRows(f) : null);
+            }
+            string key = noteKind + noteText;
+            if (key != shownNote) { shownNote = key; KitControls.SetStatus(note, noteKind, noteText); }
         }
     }
 }

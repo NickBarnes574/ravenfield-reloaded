@@ -118,28 +118,13 @@ namespace RavenfieldController
 
         public static void Save(MapList l, List<MapList> others)
         {
-            try
-            {
-                Directory.CreateDirectory(Folder);
-                string safe = new string(l.Name.Select(ch => Path.GetInvalidFileNameChars().Contains(ch) ? '_' : ch).ToArray()).Trim();
-                if (safe.Length == 0) safe = "Map list";
-                string target = Path.Combine(Folder, safe + ".txt");
-                if (!string.Equals(l.File, target, StringComparison.OrdinalIgnoreCase))
-                {
-                    int n = 2;
-                    while (System.IO.File.Exists(target)) target = Path.Combine(Folder, safe + " " + n++ + ".txt");
-                    if (l.File != null && System.IO.File.Exists(l.File)) System.IO.File.Delete(l.File);
-                }
-                var lines = MapListFormat.Lines(l);
-                System.IO.File.WriteAllLines(target, lines.ToArray());
-                l.File = target;
-            }
+            try { MapListFiles.Save(Folder, l); }   // UX-03c: temp file + move; a rename removes the old file last
             catch (Exception e) { Plugin.Log.LogWarning("Map list save failed: " + e.Message); }
         }
 
         public static void Delete(MapList l)
         {
-            try { if (l.File != null && System.IO.File.Exists(l.File)) System.IO.File.Delete(l.File); }
+            try { MapListFiles.Delete(l); }
             catch (Exception e) { Plugin.Log.LogWarning("Map list delete failed: " + e.Message); }
         }
 

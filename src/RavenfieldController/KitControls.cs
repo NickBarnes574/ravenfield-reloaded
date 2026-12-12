@@ -117,6 +117,44 @@ namespace RavenfieldController
         }
     }
 
+    internal class KitFacts
+    {
+        public RectTransform Root;
+        public float RowHeight = 40f;   // 40 standard; 34 where a details panel holds picture + rows + action (Rotation)
+        readonly List<GameObject> rows = new List<GameObject>();
+
+        public void Set(IList<KeyValuePair<string, string>> facts)
+        {
+            int n = facts != null ? facts.Count : 0;
+            while (rows.Count < n) rows.Add(MakeRow());
+            for (int i = 0; i < rows.Count; i++)
+            {
+                bool on = i < n;
+                if (rows[i].activeSelf != on) rows[i].SetActive(on);
+                if (!on) continue;
+                rows[i].transform.Find("Label").GetComponent<Text>().text = facts[i].Key;
+                rows[i].transform.Find("Value").GetComponent<Text>().text = facts[i].Value;
+            }
+            Root.gameObject.SetActive(n > 0);
+        }
+
+        GameObject MakeRow()
+        {
+            var go = Kit.Child("Fact", Root);
+            go.AddComponent<LayoutElement>().preferredHeight = RowHeight;
+            var line = Kit.Child("Divider", go.transform);
+            Kit.Fill(line, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 1));
+            Kit.Img(line, Theme.Divider, false).raycastTarget = false;
+            var l = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0.45f, 1), Vector2.zero, Vector2.zero);
+            l.name = "Label"; KitFitLabel.Attach(l);
+            var v = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(0.45f, 0), Vector2.one, new Vector2(Tokens.Space.S, 0), Vector2.zero);
+            v.name = "Value"; v.supportRichText = true; v.horizontalOverflow = HorizontalWrapMode.Wrap; v.verticalOverflow = VerticalWrapMode.Truncate;   // rich text (team colors): no ellipsis fitting, which could cut a tag
+            return go;
+        }
+    }
+
+    internal class KitStatusProminent : MonoBehaviour { }
+
     internal enum EmptyKind { Empty, Filtered, Missing, Failed }
     internal enum StatusKind { Confirmed, Pending, Locked, Warning, Error, Offline, Info }
 
@@ -345,25 +383,44 @@ namespace RavenfieldController
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.gameObject.AddComponent<LayoutElement>().preferredWidth = 520;
             var r = Kit.Txt(Kit.Child("Reason", go.transform), reason, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
             r.horizontalOverflow = HorizontalWrapMode.Wrap; r.gameObject.AddComponent<LayoutElement>().preferredWidth = 520;
-            if (actionLabel != null) Kit.Button(go.transform, actionLabel, Kit.Style.Secondary, act, actionWidth, actionIcon);
+            if (actionLabel != null) Kit.Button(go.transform, actionLabel, Kit.Style.Secondary, act, actionWidth, actionIcon, actionIcon != null);
             return go;
+        }
+
+        // ---------- label / value rows (UX-03c, Nick 12 Dec: details as structured rows, not lines of text) ----------
+        // Label left in TextSecondary, value right in TextPrimary (rich text allowed: team colors), one row per fact,
+        // a Divider line under the block. Rows are reused; Set hides the ones not needed.
+        public static KitFacts FactRows(Transform parent, float rowHeight = 40f)
+        {
+            var go = Kit.Child("RF Facts", parent);
+            var v = go.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.XS;
+            v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
+            return new KitFacts { Root = (RectTransform)go.transform, RowHeight = rowHeight };
         }
 
         // ---------- status ----------
-        public static GameObject Status(Transform parent, StatusKind k, string text)
+        // prominent (UX-03c, Nick 12 Dec: "make disabled launch reasons more prominent"): body size, a larger icon,
+        // and neutral kinds in TextPrimary instead of TextSecondary. Same component, same colors otherwise.
+        public static GameObject Status(Transform parent, StatusKind k, string text, bool prominent = false)
         {
             var go = Kit.Child("RF Status " + k, parent);
+            if (prominent) go.AddComponent<KitStatusProminent>();
             var h = go.AddComponent<HorizontalLayoutGroup>(); h.spacing = Tokens.Space.S; h.childAlignment = TextAnchor.MiddleLeft;
             h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = h.childForceExpandHeight = false;
-            Color c = StatusColor(k);
+            Color c = ColorOf(go, k);
             string icon = StatusIcon(k);
-            Icons.Make(go.transform, icon, 20f, c).name = "Icon";
-            var t = Kit.Txt(Kit.Child("Text", go.transform), text, TS.Secondary, FontStyle.Bold, c, TextAnchor.MiddleLeft);
+            Icons.Make(go.transform, icon, prominent ? 24f : 20f, c).name = "Icon";
+            var t = Kit.Txt(Kit.Child("Text", go.transform), text, prominent ? TS.Body : TS.Secondary, FontStyle.Bold, c, TextAnchor.MiddleLeft);
             t.gameObject.AddComponent<LayoutElement>().preferredWidth = t.preferredWidth;
-            go.AddComponent<LayoutElement>().preferredHeight = 28;
+            go.AddComponent<LayoutElement>().preferredHeight = prominent ? 32 : 28;
             return go;
         }
 
+        static Color ColorOf(GameObject status, StatusKind k)
+        {
+            bool neutral = k == StatusKind.Info || k == StatusKind.Locked || k == StatusKind.Pending;
+            return neutral && status != null && status.GetComponent<KitStatusProminent>() != null ? Theme.TextPrimary : StatusColor(k);
+        }
         static Color StatusColor(StatusKind k) => k == StatusKind.Confirmed ? Theme.Success : k == StatusKind.Warning ? Theme.Warning : k == StatusKind.Error ? Theme.Danger : Theme.TextSecondary;
         static string StatusIcon(StatusKind k) => k == StatusKind.Confirmed ? IconId.CheckCircle : k == StatusKind.Pending ? IconId.Clock : k == StatusKind.Locked ? IconId.Lock
             : k == StatusKind.Warning || k == StatusKind.Error ? IconId.AlertTriangle : k == StatusKind.Offline ? IconId.WifiOff : IconId.Info;
@@ -373,7 +430,7 @@ namespace RavenfieldController
         public static void SetStatus(GameObject status, StatusKind k, string text, Color? tint = null)
         {
             if (status == null) return;
-            Color c = tint ?? StatusColor(k);
+            Color c = tint ?? ColorOf(status, k);
             var ic = status.transform.Find("Icon");
             var img = ic != null ? ic.GetComponent<Image>() : null;
             if (img != null) { var sp = Icons.Get(StatusIcon(k)); if (img.sprite != sp) img.sprite = sp; if (img.color != c) img.color = c; }

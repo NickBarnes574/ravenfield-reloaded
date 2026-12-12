@@ -102,6 +102,39 @@ static class MapListTests
         var again = MapListFormat.Parse(outLines.ToArray(), "f.txt", "x");
         Eq(string.Join("|", outLines.ToArray()), string.Join("|", MapListFormat.Lines(again).ToArray()), "round trip is stable");
 
+        // ---------- UX-03c: file operations on a disposable folder (never the real MapLists folder) ----------
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rr-maplists-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var a = MapList.Create("Island battles", Match());
+            a.Entries.Add(new MapListEntry { Map = "Island" }); a.Entries.Add(new MapListEntry { Map = "Island" });   // duplicate maps stay two entries
+            a.Extra.Add("future=kept");
+            string fa = MapListFiles.Save(dir, a);
+            Eq(true, System.IO.File.Exists(fa), "save writes the file");
+            Eq(0, System.IO.Directory.GetFiles(dir, "*.tmp").Length, "no temp file left behind");
+            var onDisk = MapListFormat.Parse(System.IO.File.ReadAllLines(fa), fa, "x");
+            Eq(2, onDisk.Entries.Count, "duplicates kept on disk");
+            Eq(true, onDisk.Extra.Contains("future=kept"), "unknown line kept on disk");
+            // A different list with the same name never overwrites the first.
+            var b2 = MapList.Create("Island battles", Match()); b2.Entries.Add(new MapListEntry { Map = "Canyon" });
+            string fb = MapListFiles.Save(dir, b2);
+            Eq(false, fa == fb, "same name, different list: own file");
+            Eq(2, MapListFormat.Parse(System.IO.File.ReadAllLines(fa), fa, "x").Entries.Count, "first list untouched");
+            // Rename: new file written, old removed, content identical.
+            string before = string.Join("\n", System.IO.File.ReadAllLines(fa));
+            a.Name = "Islands"; string fr = MapListFiles.Save(dir, a);
+            Eq(false, System.IO.File.Exists(fa), "rename removes the old file");
+            Eq(true, System.IO.File.Exists(fr), "rename writes the new file");
+            Eq(before.Replace("Island battles", "Islands"), string.Join("\n", System.IO.File.ReadAllLines(fr)), "rename changes only the name");
+            // Saving again in place keeps one file.
+            MapListFiles.Save(dir, a);
+            Eq(2, System.IO.Directory.GetFiles(dir, "*.txt").Length, "update in place: no extra file");
+            MapListFiles.Delete(b2);
+            Eq(1, System.IO.Directory.GetFiles(dir, "*.txt").Length, "delete removes only that list");
+            Eq("a_b", MapListFiles.SafeName("a/b"), "unsafe file characters replaced");
+        }
+        finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
+
         Console.WriteLine("MapLists: " + (run - failed) + " checks passed" + (failed > 0 ? ", " + failed + " failed" : ""));
         return failed;
     }

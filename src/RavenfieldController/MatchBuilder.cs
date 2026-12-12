@@ -22,6 +22,7 @@ namespace RavenfieldController
         public Action<string> SetMap;
         public Func<string> Context;           // "Standalone match", "Rotation / Edit Match 02"
         public Func<bool> HasMap = () => true;  // false: rotation defaults (no battlefield map)
+        public Func<int> EntryIndex;             // UX-03c: the rotation entry being edited (null = the standalone match)
         public Action Changed;                 // any value or map change (owner refreshes its footer)
 
         public NavRegion[] Regions;
@@ -55,12 +56,13 @@ namespace RavenfieldController
             var bwrap = Kit.Child("Change Map", left.transform);
             Kit.Fill(bwrap, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, pad), new Vector2(-pad, pad + btn));
             var bh = bwrap.AddComponent<HorizontalLayoutGroup>(); bh.childControlWidth = bh.childControlHeight = true; bh.childForceExpandWidth = bh.childForceExpandHeight = true;
-            var cb = Kit.Button(bwrap.transform, "CHANGE MAP", Kit.Style.Secondary, ChooseMap, 0f, IconId.Map);
+            var cb = Kit.Button(bwrap.transform, "CHANGE MAP", Kit.Style.Secondary, ChooseMap, 0f, IconId.Map, true);
             cb.GetComponent<LayoutElement>().flexibleWidth = 1;
             ChangeMapButton = cb.gameObject;
             ChangeMapButton.AddComponent<KitRightClick>().action = ToggleFavorite;   // = R3
             float y = pad + btn + gap;
             mapSub = Kit.Label(left.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, y), new Vector2(-pad, y + subH));
+            KitFitLabel.Attach(mapSub);   // metadata line: wraps, then ellipsizes within the panel
             y += subH;
             mapName = Kit.Label(left.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, y), new Vector2(-pad, y + nameH));
             mapName.horizontalOverflow = HorizontalWrapMode.Wrap; mapName.verticalOverflow = VerticalWrapMode.Truncate;
@@ -188,8 +190,7 @@ namespace RavenfieldController
         {
             try
             {
-                if (m.metaData.hasBuiltInGameMode) return (m.sourceMod.isOfficialContent ? "Official map" : "Custom map") + "  ·  plays its own game mode";
-                return m.sourceMod.isOfficialContent ? "Official map" : "Custom map";
+                return MapQuery.BattlefieldLine(MapGrid.FactsFor(m, 0, null));   // UX-03c: real metadata (Nick 12 Dec)
             }
             catch { return ""; }
         }
@@ -213,15 +214,14 @@ namespace RavenfieldController
         void ChooseMap()
         {
             if (!HasMap()) return;
-            string ctx = Context();
-            bool replace = ctx != null && ctx.StartsWith("Rotation");
-            MapBrowser.Show("CHOOSE MAP", "For: " + ctx + (replace ? "  ·  replaces only this entry's map" : ""), false, maps =>
+            var caller = EntryIndex != null ? BrowserCaller.Entry : BrowserCaller.Standalone;
+            MapBrowser.ShowFor(caller, EntryIndex != null ? EntryIndex() : -1, maps =>
             {
                 if (maps.Count == 0) return;
                 SetMap(maps[0].sceneName);
                 Refresh(); Changed?.Invoke();
                 MenuNav.RequestFocus(ChangeMapButton);
-            }, Map(), () => MenuNav.RequestFocus(ChangeMapButton), replace ? "REPLACE MAP" : "SELECT MAP");
+            }, Map(), () => MenuNav.RequestFocus(ChangeMapButton));
         }
 
         public void ToggleFavorite()

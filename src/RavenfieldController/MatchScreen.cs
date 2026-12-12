@@ -237,15 +237,15 @@ namespace RavenfieldController
             Kit.Fill(row, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -btn), Vector2.zero);
             var hl = row.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.M;
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = true;
-            presetsBtn = Kit.Button(row.transform, "MATCH PRESETS", Kit.Style.Secondary, MatchPresetsMenu, 0f, IconId.Save);
-            addBtn = Kit.Button(row.transform, "ADD TO ROTATION", Kit.Style.Secondary, AddToRotation, 0f, IconId.Plus);
+            presetsBtn = Kit.Button(row.transform, "MATCH PRESETS", Kit.Style.Secondary, MatchPresetsMenu, 0f, IconId.Save, true);
+            addBtn = Kit.Button(row.transform, "ADD TO ROTATION", Kit.Style.Secondary, AddToRotation, 0f, IconId.Plus, true);
             presetsBtn.GetComponent<LayoutElement>().flexibleWidth = 1; addBtn.GetComponent<LayoutElement>().flexibleWidth = 1;
             var st = Kit.Child("Rotation line", builder.SettingsBottom);
             Kit.Fill(st, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, 28));
             st.AddComponent<HorizontalLayoutGroup>().childAlignment = TextAnchor.MiddleLeft;
             rotationStatus = KitControls.Status(st.transform, StatusKind.Info, "");
 
-            startBtn = Kit.Button(ActionRow, "START MATCH", Kit.Style.Primary, () => StartMatchFromUi(), 280, IconId.Play);
+            startBtn = Kit.Button(ActionRow, "START MATCH", Kit.Style.Primary, () => StartMatchFromUi(), 280, IconId.Play, true);
             // The footer's Start Match belongs to the Match Settings region, so down from the settings reaches it.
             builder.Regions[1].Also.Add(ActionRow);
         }
@@ -413,6 +413,54 @@ namespace RavenfieldController
 
         public override void Tick() { builder.Tick(); }
 
+        // ---------- UX-03c: shared facts (team colors, mode-relevant rules) ----------
+        // A team's name in its color (custom team colors as chosen, vanilla ones muted; as deploy and markers).
+        internal static string TeamName(int t, bool colored = true)
+        {
+            string n;
+            try { n = t < 0 ? "Spectate" : GameManager.instance.GetTeamName(t); } catch { n = t == 0 ? "Eagle" : "Raven"; }
+            if (!colored || t < 0 || t > 1) return n;
+            Color c;
+            try { c = Screens.TeamColorOf(t); } catch { return n; }
+            return "<color=#" + ColorUtility.ToHtmlStringRGB(c) + ">" + n + "</color>";
+        }
+
+        // Which common rules this mode uses (its own configuration flags; scripted maps play their own mode).
+        internal static void ModeShows(string modeName, MapEntryData map, out bool length, out bool bots, out bool respawn)
+        {
+            length = bots = respawn = true;
+            if (map != null && map.metaData.hasBuiltInGameMode) { length = bots = respawn = false; return; }
+            var mode = Lookup.Mode(modeName) ?? GameManager.GetDefaultGameMode();
+            var cfg = mode != null ? mode.configuration : null;
+            if (cfg == null) return;
+            length = cfg.showGameLengthConfig; bots = cfg.showBotCountConfig; respawn = cfg.showRespawnTimeConfig;
+        }
+
+        // A rotation entry's details as rows: only the rules its mode uses, team names in team colors.
+        internal static EntryFactsInput FactsInput(string scene, MatchSettings eff, int own)
+        {
+            var map = Lookup.Map(scene);
+            bool len, bots, resp;
+            ModeShows(eff.Mode, map, out len, out bots, out resp);
+            var labels = LengthLabels();
+            int suggested = map != null ? map.metaData.suggestedBots / 2 : 15;
+            Func<int?, string> botWord = v => v.HasValue ? v.Value.ToString() : "Auto (" + suggested + ")";
+            int team = eff.Team ?? 0;
+            return new EntryFactsInput
+            {
+                Mode = eff.Mode ?? (GameManager.GetDefaultGameMode() != null ? GameManager.GetDefaultGameMode().name : ""),
+                Scripted = map != null && map.metaData.hasBuiltInGameMode,
+                Night = eff.Night ?? false,
+                Length = labels[Mathf.Clamp(eff.Length ?? 1, 0, labels.Length - 1)],
+                Team = TeamName(team),
+                Team0Name = TeamName(0), Team1Name = TeamName(1),   // team colors
+                Bots0 = botWord(eff.Bots0), Bots1 = botWord(eff.Bots1),
+                Respawn = Mathf.RoundToInt(eff.Respawn ?? 5f) + " s",
+                ShowLength = len, ShowBots = bots, ShowRespawn = resp && eff.Respawn.HasValue && Mathf.RoundToInt(eff.Respawn.Value) != 5,
+                Own = own,
+            };
+        }
+
         internal static string[] LengthLabels()
         {
             var ia = InstantActionConfigMenu.instance;
@@ -459,7 +507,7 @@ namespace RavenfieldController
                 list.Add(new SettingDef
                 {
                     Label = "Player team",
-                    Value = () => { int t = cur(); return t < 0 ? "Spectate" : GameManager.instance.GetTeamName(t); },
+                    Value = () => TeamName(cur()),   // UX-03c: in the team's color
                     IsOverridden = () => layered && s.Team.HasValue,
                     Change = d => { int t = cur(); int idx = t < 0 ? 2 : t; idx = Wrap(idx + d, 3); s.Team = idx == 2 ? -1 : idx; },
                     Reset = () => s.Team = null,
@@ -475,7 +523,7 @@ namespace RavenfieldController
                     Func<int?> eff = () => own() ?? (tm == 0 ? bb.Bots0 : bb.Bots1);
                     list.Add(new SettingDef
                     {
-                        Label = "Bots: " + GameManager.instance.GetTeamName(tm),
+                        Label = "Bots: " + TeamName(tm),   // team color (UX-03c)
                     IsNumber = true,
                         Value = () => { int? v = eff(); return v.HasValue ? v.Value.ToString() : "Auto (" + suggested() + ")"; },
                         IsOverridden = () => layered && own().HasValue,

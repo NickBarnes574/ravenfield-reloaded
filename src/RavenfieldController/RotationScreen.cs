@@ -23,6 +23,7 @@ namespace RavenfieldController
         GameObject listPanel, emptyState, listButtons, listRegionGo, detailRegionGo;
         Text caption, stateLine;
         KitDetail detail;
+        KitFacts facts;
         Button startBtn, settingsBtn;
         GameObject reason;
         NavRegion listRegion, detailRegion;
@@ -48,15 +49,15 @@ namespace RavenfieldController
             Kit.Fill(listButtons, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, pad), new Vector2(-pad, pad + btn));
             var hl = listButtons.AddComponent<HorizontalLayoutGroup>(); hl.spacing = gap;
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = true;
-            Flex(Kit.Button(listButtons.transform, "ADD MAPS", Kit.Style.Secondary, AddMaps, 0f, IconId.Plus));
-            Flex(Kit.Button(listButtons.transform, "SAVED MAP LISTS", Kit.Style.Secondary, SavedLists, 0f, IconId.Folder));
+            Flex(Kit.Button(listButtons.transform, "ADD MAPS", Kit.Style.Secondary, AddMaps, 0f, IconId.Plus, true));
+            Flex(Kit.Button(listButtons.transform, "SAVED MAP LISTS", Kit.Style.Secondary, SavedLists, 0f, IconId.Folder, true));
             listPanel = Kit.Child("List", listRegionGo.transform);
             Kit.Fill(listPanel, Vector2.zero, Vector2.one, new Vector2(pad, pad + btn + gap), new Vector2(-pad, -pad - 72));
             rows = new KitList(listPanel.transform, "Rotation", Tokens.Metrics.CardGap, CreateRow, BindRow);
             Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             // Empty (board 05): what to do next, with both ways to begin. Start Rotation is disabled with its reason.
             emptyState = KitControls.EmptyState(listRegionGo.transform, EmptyKind.Empty, "No matches in this rotation", "Add maps, or load a saved map list to begin. Add to Rotation on the Match tab copies a configured match here.", "ADD MAPS", AddMaps, IconId.Plus, EmptyActionW);
-            Kit.Button(emptyState.transform, "LOAD SAVED LIST", Kit.Style.Secondary, LoadList, EmptyActionW, IconId.Folder);
+            Kit.Button(emptyState.transform, "LOAD SAVED LIST", Kit.Style.Secondary, SavedLists, EmptyActionW, IconId.Folder, true);
             Kit.Fill(emptyState, Vector2.zero, Vector2.one, new Vector2(pad, pad), new Vector2(-pad, -pad - 72));
 
             // ---------- right: the focused entry ----------
@@ -65,16 +66,18 @@ namespace RavenfieldController
             var dwrap = Kit.Child("Detail", detailRegionGo.transform);
             Kit.Fill(dwrap, Vector2.zero, Vector2.one, new Vector2(0, btn + gap), Vector2.zero);
             detail = KitControls.DetailPanel(dwrap.transform, "EDIT MATCH", Kit.Style.Secondary, () => { int id = Q.IdAt(Q.IndexOf(shownId)); if (id != 0) Edit(id); });
-            detail.Body.lineSpacing = 1.35f;   // four fact lines read as a list, not a block (0.78.4 shot)
+            facts = KitControls.FactRows(detail.Body.transform.parent, 34f);   // UX-03c: label/value rows under the title
+            if (detail.PictureBox != null) detail.PictureBox.GetComponent<LayoutElement>().preferredHeight = 150;   // room for the rows at 1080 logical height
+            facts.Root.SetSiblingIndex(detail.Body.transform.GetSiblingIndex() + 1);
             Kit.Fill(detail.Root.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var swrap = Kit.Child("Rotation settings", detailRegionGo.transform);
             Kit.Fill(swrap, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, btn));
             var sh = swrap.AddComponent<HorizontalLayoutGroup>(); sh.childControlWidth = sh.childControlHeight = true; sh.childForceExpandWidth = sh.childForceExpandHeight = true;
-            settingsBtn = Kit.Button(swrap.transform, "ROTATION SETTINGS", Kit.Style.Secondary, OpenSettings, 0f, IconId.SlidersHorizontal);
+            settingsBtn = Kit.Button(swrap.transform, "ROTATION SETTINGS", Kit.Style.Secondary, OpenSettings, 0f, IconId.SlidersHorizontal, true);
             Flex(settingsBtn);
 
-            reason = KitControls.Status(ActionRow, StatusKind.Info, "");
-            startBtn = Kit.Button(ActionRow, "START ROTATION (00)", Kit.Style.Primary, () => MatchScreen.StartRotation(), 380, IconId.Play);   // sized for the count (0.78.4 shot: "(3)" wrapped)
+            reason = KitControls.Status(ActionRow, StatusKind.Info, "", true);   // prominent (Nick 12 Dec)
+            startBtn = Kit.Button(ActionRow, "START ROTATION (00)", Kit.Style.Primary, () => MatchScreen.StartRotation(), 380, IconId.Play, true);   // sized for the count (0.78.4 shot: "(3)" wrapped)
 
             // Two regions (LT/RT), as Match: the list (+ its buttons) and the details (+ the footer's Start Rotation).
             listRegion = listRegionGo.AddComponent<NavRegion>(); listRegion.Title = "WORKING ROTATION"; listRegion.Caption = caption;
@@ -171,6 +174,7 @@ namespace RavenfieldController
             if (e == null)
             {
                 detail.Set("Rotation details", "", "Your standalone match is preserved. A rotation starts only after you add at least one valid entry.\n\nArmies & Mutators: the current configuration is shared by all matches in the rotation.", null, false);
+                facts.Set(null);
                 if (detail.PictureBox != null) detail.PictureBox.SetActive(false);
                 detail.Action.gameObject.SetActive(false);
                 return;
@@ -182,25 +186,9 @@ namespace RavenfieldController
             Sprite art = null;
             try { art = map != null ? map.GetOrLoadImage() : null; } catch { }
             string caption2 = "MATCH " + (Q.IndexOf(id) + 1).ToString("00") + "  /  DETAILS";
-            detail.Set(Lookup.MapName(e.Map), caption2, DetailBody(e, eff, map), art);
+            detail.Set(Lookup.MapName(e.Map), caption2, map == null ? "Not installed: this entry is skipped when the rotation plays. It is never replaced by another map." : null, art);
+            facts.Set(WorkspaceModel.EntryFacts(MatchScreen.FactsInput(e.Map, eff, e.Over.OverrideCount)));
         }
-
-        // The entry's effective settings in words, where they come from, and the shared armies (Nick 12 Dec).
-        static string DetailBody(MapListEntry e, MatchSettings eff, MapEntryData map)
-        {
-            var lines = new List<string>();
-            if (map == null) lines.Add("Not installed: this entry is skipped when the rotation plays. It is never replaced by another map.");
-            lines.Add(Summary(e.Map, eff) + "  ·  " + LengthWord(eff) + "  ·  " + TeamWord(eff));
-            lines.Add("Bots: " + BotsWord(eff.Bots0, map) + " / " + BotsWord(eff.Bots1, map));
-            int own = e.Over.OverrideCount;
-            lines.Add(own == 0 ? "Settings: the rotation defaults (added with Add Maps)." : "Settings: " + own + (own == 1 ? " own setting" : " own settings") + " over the rotation defaults.");
-            lines.Add("Armies & Mutators: the current configuration, shared by all matches in the rotation.");
-            return string.Join("\n", lines.ToArray());
-        }
-
-        static string LengthWord(MatchSettings s) { var l = MatchScreen.LengthLabels(); return l[Mathf.Clamp(s.Length ?? 1, 0, l.Length - 1)]; }
-        static string TeamWord(MatchSettings s) { int t = s.Team ?? 0; try { return t < 0 ? "Spectate" : GameManager.instance.GetTeamName(t); } catch { return ""; } }
-        static string BotsWord(int? v, MapEntryData map) => v.HasValue ? v.Value.ToString() : "Auto (" + (map != null ? map.metaData.suggestedBots / 2 : 15) + ")";
 
         public override void OnShown()
         {
@@ -246,7 +234,7 @@ namespace RavenfieldController
             }
         }
 
-        void Changed(int focusId)
+        internal void Changed(int focusId)
         {
             Refresh();
             if (focusId != 0) FocusId(focusId);
@@ -268,13 +256,13 @@ namespace RavenfieldController
 
         void AddMaps()
         {
-            MapBrowser.Show("ADD MAPS", "For: the working rotation  ·  added maps use the rotation defaults (Add to Rotation on Match copies a configured match instead)", true, maps =>
+            MapBrowser.ShowFor(BrowserCaller.Batch, -1, maps =>
             {
                 if (maps.Count == 0) return;
                 var ids = Q.AddMaps(maps.Select(m => m.sceneName), MatchScreen.Current);
                 Changed(ids.Count > 0 ? ids[ids.Count - 1] : 0);
                 Toast.Show("Added " + ids.Count + (ids.Count == 1 ? " map" : " maps") + " with the rotation defaults  ·  " + Q.Count + (Q.Count == 1 ? " match" : " matches"));
-            }, null, () => { if (!Q.Empty) rows.Focus(0); }, "ADD SELECTED");
+            }, null, () => { if (!Q.Empty) rows.Focus(0); });
         }
 
         public void Remove(int id)
@@ -308,11 +296,11 @@ namespace RavenfieldController
             var items = new List<KeyValuePair<string, Action>>
             {
                 new KeyValuePair<string, Action>("Edit match", () => Edit(id)),
-                new KeyValuePair<string, Action>("Change map", () => MapBrowser.Show("CHOOSE MAP", "For: Rotation / Match " + (Q.IndexOf(id) + 1).ToString("00") + "  ·  replaces only its map, its settings stay", false, maps =>
+                new KeyValuePair<string, Action>("Change map", () => MapBrowser.ShowFor(BrowserCaller.Entry, Q.IndexOf(id), maps =>
                 {
                     if (maps.Count == 0 || Q.Entry(id) == null) return;
                     Q.Entry(id).Map = maps[0].sceneName; Q.Dirty = true; Changed(id);
-                }, e.Map, () => FocusId(id), "REPLACE MAP")),
+                }, e.Map, () => FocusId(id))),
                 new KeyValuePair<string, Action>("Move", () => { Grab(id); FocusId(id); }),
             };
             if (i > 0) items.Add(new KeyValuePair<string, Action>("Move to top", () => { if (Q.Move(id, 0)) Changed(id); }));
@@ -342,72 +330,26 @@ namespace RavenfieldController
             closeWatch = MapListSettings.Instance;
         }
 
-        // ---------- saved map lists (UX-03b minimal: load a copy, save as, update; full management is UX-03c) ----------
-        void SavedLists()
-        {
-            var items = new List<KeyValuePair<string, Action>> { new KeyValuePair<string, Action>("Load a saved list...", LoadList) };
-            if (!Q.Empty)
-            {
-                items.Add(new KeyValuePair<string, Action>("Save as a new list...", SaveAs));
-                var src = Q.LoadedFrom != null ? MapLists.LoadAll().FirstOrDefault(l => l.Name == Q.LoadedFrom) : null;
-                if (src != null) items.Add(new KeyValuePair<string, Action>("Update \"" + src.Name + "\"...", () => ConfirmOverwrite(src)));
-            }
-            ActionMenu.Show("Saved map lists", "Loading copies a list into the working rotation. A saved list changes only when you save it.", items);
-        }
+        // ---------- saved map lists (UX-03c: the Saved Map Lists screen, visual 06) ----------
+        void SavedLists() { SavedListsScreen.Show(); closeWatch = SavedListsScreen.Instance; }   // refresh on close (rename/delete change the source name)
 
-        void LoadList()
-        {
-            var all = MapLists.LoadAll();
-            if (all.Count == 0) { Toast.Show("No saved map lists yet. Build a rotation, then Saved Map Lists > Save as a new list."); return; }
-            var items = all.Select(l => new KeyValuePair<string, Action>(l.Name + "  (" + l.Entries.Count + ")", () => ConfirmReplace(l))).ToList();
-            ActionMenu.Show("Load a saved list", "A copy goes into the working rotation; the saved list itself is not changed.", items);
-        }
-
-        void ConfirmReplace(MapList l)
+        // Load a copy of a saved list into the working rotation; confirm first if that replaces unsaved changes
+        // (Cancel is the first, focused choice). done runs after a load (the saved-lists screen closes).
+        internal void LoadCopy(MapList l, Action done)
         {
             Action load = () =>
             {
                 Q.Load(l);
+                if (done != null) done();
                 Changed(Q.Empty ? 0 : Q.IdAt(0));
                 int missing = l.Entries.Count(e => Lookup.Map(e.Map) == null);
-                Toast.Show("Loaded \"" + l.Name + "\"  ·  " + l.Entries.Count + (l.Entries.Count == 1 ? " match" : " matches") + (missing > 0 ? "  ·  " + missing + " not installed (skipped)" : ""), 3f);
+                Toast.Show("Loaded a copy of \"" + l.Name + "\"  ·  " + WorkspaceModel.ListCount(l.Entries.Count) + (missing > 0 ? "  ·  " + missing + " not installed (skipped, never replaced)" : ""), 3f);
             };
             if (!Q.NeedsReplaceWarning) { load(); return; }
-            ActionMenu.Show("Replace the working rotation?", "It has " + Q.Count + " matches with unsaved changes. They are lost unless you save them first.", new List<KeyValuePair<string, Action>>
+            ActionMenu.Show("Replace the working rotation?", "It has " + WorkspaceModel.ListCount(Q.Count) + " with unsaved changes. They are lost unless you save them first.", new List<KeyValuePair<string, Action>>
             {
                 new KeyValuePair<string, Action>("Cancel", null),
                 new KeyValuePair<string, Action>("Replace with \"" + l.Name + "\"", load),
-            });
-        }
-
-        void SaveAs()
-        {
-            RenameBox.Show("Name this map list", Q.LoadedFrom ?? "My rotation", name =>
-            {
-                name = (name ?? "").Trim();
-                if (name.Length == 0) return;
-                var existing = MapLists.LoadAll().FirstOrDefault(l => string.Equals(l.Name, name, StringComparison.OrdinalIgnoreCase));
-                if (existing != null) { ConfirmOverwrite(existing); return; }
-                var l2 = Q.SaveAs(name);
-                MapLists.Save(l2, null);
-                Refresh();
-                Toast.Show("Saved map list \"" + name + "\"");
-            });
-        }
-
-        void ConfirmOverwrite(MapList existing)
-        {
-            ActionMenu.Show("Overwrite \"" + existing.Name + "\"?", "The saved list (" + existing.Entries.Count + " maps) is replaced by the working rotation (" + Q.Count + " matches).", new List<KeyValuePair<string, Action>>
-            {
-                new KeyValuePair<string, Action>("Cancel", null),
-                new KeyValuePair<string, Action>("Overwrite \"" + existing.Name + "\"", () =>
-                {
-                    var l2 = Q.UpdateOf(existing);
-                    l2.Extra = new List<string>(existing.Extra);   // lines the file had that this version doesn't know
-                    MapLists.Save(l2, null);
-                    Refresh();
-                    Toast.Show("Updated \"" + existing.Name + "\"");
-                }),
             });
         }
 

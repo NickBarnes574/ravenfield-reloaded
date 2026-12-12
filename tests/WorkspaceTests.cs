@@ -111,6 +111,34 @@ static class WorkspaceTests
         Eq(1, q.Count, "ToRun is a copy; launching doesn't empty the rotation");
         Eq(b, q.IdAt(0), "rotation ids stable across a launch");
 
+        // ---------- UX-03c: entry facts (only the mode's rules), browser callers, saved lists ----------
+        var fi = new EntryFactsInput { Mode = "Spec Ops", Night = false, Length = "Short", Team = "TALON", Team0Name = "TALON", Team1Name = "RAVEN", Bots0 = "16", Bots1 = "16", Respawn = "5 s", Own = 8, ShowLength = true, ShowBots = false };
+        var facts = WorkspaceModel.EntryFacts(fi);
+        Eq(false, facts.Any(f => f.Key.StartsWith("Bots")), "mode without bot counts: no bot rows");
+        Eq(false, facts.Any(f => f.Key == "Respawn time"), "respawn only when the mode shows it");
+        Eq("8 own settings", facts.First(f => f.Key == "Settings").Value, "own settings counted");
+        Eq("Shared by all matches", facts.First(f => f.Key == "Armies & Mutators").Value, "armies shared, stated in details");
+        fi.ShowBots = true; fi.ShowLength = false; fi.Own = 0;
+        facts = WorkspaceModel.EntryFacts(fi);
+        Eq("TALON 16  ·  RAVEN 16", facts.First(f => f.Key == "Bots").Value, "one bots row, both teams, when the mode shows bot counts");
+        Eq(false, facts.Any(f => f.Key == "Game length"), "no length row when the mode hides it");
+        Eq("Rotation defaults", facts.First(f => f.Key == "Settings").Value, "plain Add Maps entry");
+        fi.Scripted = true;
+        Eq("Map's own mode", WorkspaceModel.EntryFacts(fi)[0].Value, "scripted map");
+        Eq("Select Map", WorkspaceModel.BrowserPrimary(BrowserCaller.Standalone, 0), "standalone primary");
+        Eq("Replace Map", WorkspaceModel.BrowserPrimary(BrowserCaller.Entry, 0), "entry primary");
+        Eq("Add Selected (2)", WorkspaceModel.BrowserPrimary(BrowserCaller.Batch, 2), "batch primary counts marked");
+        Eq(WorkspaceModel.BatchNothingMarked, WorkspaceModel.BrowserReason(BrowserCaller.Batch, 0), "batch with nothing marked is disabled with reason");
+        Eq(null, WorkspaceModel.BrowserReason(BrowserCaller.Standalone, 0), "single pick never blocked");
+        Eq(true, WorkspaceModel.BrowserSubtitle(BrowserCaller.Entry, 1).Contains("Match 02"), "entry caller named");
+        Eq(true, WorkspaceModel.NameTaken("island BATTLES", new[] { "Island battles", "Desert" }), "duplicate name, any case");
+        Eq(false, WorkspaceModel.NameTaken("Island battles", new[] { "Island battles", "Desert" }, "Island battles"), "keeping its own name is fine");
+        Eq(true, WorkspaceModel.NameTaken("Desert", new[] { "Island battles", "Desert" }, "Island battles"), "rename onto another list refused");
+        Eq(true, WorkspaceModel.CanUpdate("Desert", "desert", 3), "update the list it came from");
+        Eq(false, WorkspaceModel.CanUpdate("Desert", "Island", 3), "never update a different list");
+        Eq(false, WorkspaceModel.CanUpdate("Desert", "Desert", 0), "never update with an empty rotation");
+        Eq("1 match", WorkspaceModel.ListCount(1), "count words");
+
         Console.WriteLine("Workspace: " + run + " checks, " + failed + " failed");
         return failed;
     }

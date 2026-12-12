@@ -86,7 +86,7 @@ namespace RavenfieldController
 
             Kit.Button(ActionRow, "SAVE AS PRESET", Kit.Style.Secondary, SavePreset, 260);
             // UX-03b: Done returns to the workspace this was opened from; Armies & Mutators never launches.
-            Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => OnPrimary(), 220, IconId.Check);
+            Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => OnPrimary(), 220, IconId.Check, true);
         }
 
         public override void OnShown()

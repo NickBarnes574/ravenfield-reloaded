@@ -146,5 +146,65 @@ namespace RavenfieldController
         public static string EditContext(int index) => index < 0 ? "Rotation / Edit Defaults" : "Rotation / Edit Match " + (index + 1).ToString("00");
 
         public static string PendingChanges(int n) => n <= 0 ? "No changes yet" : n == 1 ? "Pending changes: 1" : "Pending changes: " + n;
+    
+        // ================= UX-03c =================
+
+        // Rotation details as label/value rows (Nick 12 Dec: structured rows; only the rules the entry's mode uses).
+        // Strings arrive display-ready (team names may carry the caller's team-color rich text); null = not shown.
+        public static List<KeyValuePair<string, string>> EntryFacts(EntryFactsInput f)
+        {
+            var r = new List<KeyValuePair<string, string>>();
+            Action<string, string> add = (k, v) => { if (!string.IsNullOrEmpty(v)) r.Add(new KeyValuePair<string, string>(k, v)); };
+            add("Game mode", f.Scripted ? "Map's own mode" : f.Mode);
+            add("Time of day", f.Night ? "Night" : "Day");
+            if (f.ShowLength) add("Game length", f.Length);
+            add("Player team", f.Team);
+            if (f.ShowBots && f.Bots0 != null && f.Bots1 != null) add("Bots", f.Team0Name + " " + f.Bots0 + "  ·  " + f.Team1Name + " " + f.Bots1);   // one row, both teams
+            if (f.ShowRespawn) add("Respawn time", f.Respawn);
+            add("Settings", f.Own <= 0 ? "Rotation defaults" : f.Own == 1 ? "1 own setting" : f.Own + " own settings");
+            add("Armies & Mutators", "Shared by all matches");
+            return r;
+        }
+
+        // ---------- shared map browser (one browser, three callers) ----------
+        public static string BrowserTitle(BrowserCaller c) => c == BrowserCaller.Batch ? "Add Maps to Rotation" : c == BrowserCaller.Entry ? "Replace Map" : "Select Battlefield";
+        public static string BrowserSubtitle(BrowserCaller c, int entryIndex) =>
+            c == BrowserCaller.Batch ? "Rotation defaults apply to added maps. Nothing is added until you confirm."
+            : c == BrowserCaller.Entry ? "For: Rotation / Match " + (entryIndex + 1).ToString("00") + "  ·  only this entry changes"
+            : "For: Standalone match";
+        public static string BrowserPrimary(BrowserCaller c, int marked) => c == BrowserCaller.Batch ? "Add Selected (" + marked + ")" : c == BrowserCaller.Entry ? "Replace Map" : "Select Map";
+        // Batch commits only marked maps (spec 5): nothing marked = disabled, with the reason.
+        public const string BatchNothingMarked = "Mark maps with A to add them.";
+        public static string BrowserReason(BrowserCaller c, int marked) => c == BrowserCaller.Batch && marked <= 0 ? BatchNothingMarked : null;
+        public static string FocusNote(bool focusedIsCurrent, bool batch, bool marked) =>
+            batch ? (marked ? "Marked  ·  added on confirmation" : "Not marked") : focusedIsCurrent ? "Current selection" : "Focused map  ·  selection unchanged";
+
+        // ---------- saved map lists ----------
+        public static string ListCount(int n) => n == 1 ? "1 match" : n + " matches";
+        // A name is free if no OTHER saved list uses it (case-insensitive); renaming to its own name is fine.
+        public static bool NameTaken(string name, IEnumerable<string> others, string own = null)
+        {
+            string n = (name ?? "").Trim();
+            foreach (var o in others)
+            {
+                if (o == null) continue;
+                if (own != null && string.Equals(o, own, StringComparison.OrdinalIgnoreCase) && string.Equals(n, own, StringComparison.OrdinalIgnoreCase)) continue;
+                if (string.Equals(o.Trim(), n, StringComparison.OrdinalIgnoreCase)) return true;
+            }
+            return false;
+        }
+        public static string ListMeta(int n, bool isWorkingSource, bool workingDirty) =>
+            ListCount(n) + "  ·  " + (isWorkingSource ? (workingDirty ? "loaded, working copy changed" : "loaded as the working rotation") : "Saved rotation");
+        // Update Existing is offered only for the list the working rotation came from, and only with entries.
+        public static bool CanUpdate(string listName, string loadedFrom, int workingCount) => workingCount > 0 && loadedFrom != null && string.Equals(listName, loadedFrom, StringComparison.OrdinalIgnoreCase);
+    }
+
+    internal enum BrowserCaller { Standalone, Entry, Batch }
+
+    internal class EntryFactsInput
+    {
+        public string Mode, Length, Team, Team0Name, Team1Name, Bots0, Bots1, Respawn;
+        public bool Night, Scripted, ShowLength = true, ShowBots = true, ShowRespawn;
+        public int Own;
     }
 }

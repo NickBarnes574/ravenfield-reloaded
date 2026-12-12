@@ -331,13 +331,19 @@ namespace RavenfieldController
     }
 
     // ---------- map browser (picker over other screens; grid and details from MapGrid) ----------
+    // UX-03c (visuals 09/10/14): one browser, three callers (standalone, rotation entry, batch add). Single: A
+    // chooses (the existing single-pick contract), the footer primary does the same for the focused map. Batch:
+    // A marks / unmarks, ADD SELECTED (N) commits only marked maps, in the order they were marked; nothing marked
+    // = disabled with the reason. Orange focus only previews; the green check is the committed selection.
     internal class MapBrowser : KitScreen
     {
         public static readonly MapBrowser Instance = new MapBrowser();
         bool multi;
+        BrowserCaller caller;
         MapGrid grid;
         MapDetails details;
         Button confirm;
+        GameObject reason;
         readonly List<MapEntryData> selected = new List<MapEntryData>();
         Action<List<MapEntryData>> done;
         Action cancelled;
@@ -352,28 +358,38 @@ namespace RavenfieldController
             grid.Changed = Populate;
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-590, 0), Vector2.zero);
-            details = new MapDetails(right, 330, 24);
-            confirm = Kit.Button(ActionRow, "ADD MAPS", Kit.Style.Primary, () => OnPrimary(), 260);
+            details = new MapDetails(right, 250, Tokens.Space.XL);
+            reason = KitControls.Status(ActionRow, StatusKind.Info, "", true);
+            confirm = Kit.Button(ActionRow, "ADD SELECTED (00)", Kit.Style.Primary, () => OnPrimary(), 300, IconId.Check, true);
         }
 
-        // multiSelect: A toggles maps and Start adds them all; otherwise A picks one map.
+        // The three UX-03c callers; titles, subtitle and primary come from WorkspaceModel (tested).
+        public static void ShowFor(BrowserCaller c, int entryIndex, Action<List<MapEntryData>> onDone, string current = null, Action onCancel = null)
+        {
+            Show(WorkspaceModel.BrowserTitle(c).ToUpperInvariant(), WorkspaceModel.BrowserSubtitle(c, entryIndex), c == BrowserCaller.Batch, onDone, current, onCancel,
+                WorkspaceModel.BrowserPrimary(c, 0).ToUpperInvariant());
+            Instance.caller = c;
+            Instance.UpdateConfirm();
+        }
+
+        // multiSelect: A toggles maps and the primary adds them all; otherwise A picks one map.
         // current (single pick): the map in use now, shown as the confirmed selection (spec 6.1.1).
-        // FE-05 (v0.68.4, mock 05): context says what the pick is for; pickLabel names the confirm action of a
-        // single pick (SELECT MAP / REPLACE MAP); onCancel lets the caller put focus back where it started.
+        // pickLabel names the single pick's confirm action (SELECT MAP / REPLACE MAP); null = no footer button.
         public static void Show(string heading, string context, bool multiSelect, Action<List<MapEntryData>> onDone, string current = null, Action onCancel = null, string pickLabel = null)
         {
             var b = Instance;
             b.current = current; b.cancelled = onCancel; b.pickLabel = pickLabel;
+            b.caller = multiSelect ? BrowserCaller.Batch : BrowserCaller.Standalone;
             b.Open();
             b.TitleText.text = heading;
             b.SubText.text = context;
             b.multi = multiSelect; b.done = onDone;
-            b.selected.Clear(); b.lastCard = null;
+            b.selected.Clear(); b.lastCard = null; b.details.Shown = null;
             MapGrid.Search = "";   // the search starts empty each time; sort and filters are kept
             b.grid.Load();
             b.confirm.gameObject.SetActive(multiSelect || pickLabel != null);
-            if (!multiSelect && pickLabel != null) { b.confirm.GetComponentInChildren<Text>().text = pickLabel; }
             b.BuildTabs(); b.Populate();
+            b.UpdateConfirm();
         }
 
         void BuildTabs() { grid.BuildChips(TabRow, "LB", "RB", () => { BuildTabs(); Populate(); }); }
@@ -383,34 +399,48 @@ namespace RavenfieldController
         void Populate()
         {
             details.Shown = null;
-            var first = grid.Populate(m => multi ? selected.Contains(m) : current != null && string.Equals(m.sceneName, current, StringComparison.OrdinalIgnoreCase));
-            if (!multi && current != null) { var cur = grid.Cards.FirstOrDefault(kv => string.Equals(kv.Value.sceneName, current, StringComparison.OrdinalIgnoreCase)).Key; if (cur != null) first = cur; }
-            grid.Count.text = grid.CountText(multi ? "A selects several, Start adds them" : null);
+            var keep = MenuNav.CurrentFocus != null ? grid.At(MenuNav.CurrentFocus) : null;   // keep the focused map across filters
+            var first = grid.Populate(m => multi ? selected.Contains(m) : IsCurrent(m));
+            if (!multi && current != null) { var cur = grid.Cards.FirstOrDefault(kv => IsCurrent(kv.Value)).Key; if (cur != null) first = cur; }
+            if (keep != null) { var k = grid.Find(keep); if (k != null) first = k; }
+            grid.Count.text = grid.CountText(multi ? (selected.Count == 1 ? "1 marked" : selected.Count + " marked") + "  ·  added only when you confirm" : null);
             UpdateConfirm();
-            if (Kit.Top == this) { if (first != null) MenuNav.RequestFocus(first); } else refocus = true;
+            if (Kit.Top == this) { if (first != null) { MenuNav.RequestFocus(first); Kit.ScrollTo(grid.Scroll, (RectTransform)first.transform); } } else refocus = true;
         }
         bool refocus;
+
+        bool IsCurrent(MapEntryData m) => current != null && m != null && string.Equals(m.sceneName, current, StringComparison.OrdinalIgnoreCase);
 
         void Pick(MapEntryData m)
         {
             if (!multi) { Close(); done?.Invoke(new List<MapEntryData> { m }); return; }
             if (selected.Contains(m)) selected.Remove(m); else selected.Add(m);
             grid.SetChecked(m, selected.Contains(m));
+            grid.Count.text = grid.CountText((selected.Count == 1 ? "1 marked" : selected.Count + " marked") + "  ·  added only when you confirm");
             UpdateConfirm();
+            details.Shown = null;   // the note under the details changes (marked / not marked)
         }
 
         void UpdateConfirm()
         {
-            if (!multi) return;
-            confirm.GetComponentInChildren<Text>().text = selected.Count == 0 ? "ADD HIGHLIGHTED MAP" : "ADD " + selected.Count + (selected.Count == 1 ? " MAP" : " MAPS");
+            if (confirm == null) return;
+            string r = WorkspaceModel.BrowserReason(caller, selected.Count);
+            if (multi)
+            {
+                KitFitLabel.SetText(confirm.GetComponentInChildren<Text>(), WorkspaceModel.BrowserPrimary(BrowserCaller.Batch, selected.Count).ToUpperInvariant());
+                Kit.SetEnabled(confirm, r == null, Kit.Style.Primary);
+            }
+            else if (pickLabel != null) { KitFitLabel.SetText(confirm.GetComponentInChildren<Text>(), pickLabel); Kit.SetEnabled(confirm, true, Kit.Style.Primary); }
+            reason.SetActive(r != null);
+            KitControls.SetStatus(reason, StatusKind.Info, r ?? "");
         }
 
-        // B: cancel. With maps ticked in a batch add, ask first so a stray B doesn't lose the selection.
+        // B: cancel. With maps marked in a batch add, ask first so a stray B doesn't lose the marks.
         public override bool OnBack()
         {
             if (multi && selected.Count > 0)
             {
-                ActionMenu.Show("Discard " + selected.Count + (selected.Count == 1 ? " selected map?" : " selected maps?"), "Nothing is added.", new List<KeyValuePair<string, Action>>
+                ActionMenu.Show("Discard " + selected.Count + (selected.Count == 1 ? " marked map?" : " marked maps?"), "Nothing is added.", new List<KeyValuePair<string, Action>>
                 {
                     new KeyValuePair<string, Action>("Keep choosing", null),
                     new KeyValuePair<string, Action>("Discard", Cancel),
@@ -425,32 +455,41 @@ namespace RavenfieldController
 
         public override bool OnPrimary()
         {
-            var list = new List<MapEntryData>(selected);
-            if (list.Count == 0) { var m = grid.At(MenuNav.CurrentFocus) ?? lastCard; if (m != null) list.Add(m); }
-            if (list.Count == 0) return true;
+            if (multi)
+            {
+                // Spec 5: only marked maps, never the highlighted one implicitly.
+                if (selected.Count == 0) { Toast.Show(WorkspaceModel.BatchNothingMarked); return true; }
+                var marked = new List<MapEntryData>(selected);
+                Close();
+                done?.Invoke(marked);
+                return true;
+            }
+            var m = grid.At(MenuNav.CurrentFocus) ?? lastCard;
+            if (m == null) return true;
             Close();
-            done?.Invoke(list);
+            done?.Invoke(new List<MapEntryData> { m });
             return true;
         }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
-            // v0.63.1: X search, Y sort & filter (as every browser); Random moved to View.
+            // X search, Y sort & filter (as every browser); View random (or clear all when nothing matches).
             if (pad.Pressed(Btn.X)) { grid.OpenSearch(); return true; }
             if (pad.Pressed(Btn.Y)) { grid.OpenFilters(); return true; }
             if (pad.Pressed(Btn.Back)) { if (grid.Cards.Count == 0 && grid.Narrowed) grid.ClearAll(); else PickRandom(); return true; }
             var m = grid.At(focus);
-            if (pad.Pressed(Btn.RStick) && m != null) { grid.ToggleFav(m); details.Show(m, true); }
+            if (pad.Pressed(Btn.RStick) && m != null) { grid.ToggleFav(m); details.Shown = null; }
             return false;
         }
 
+        // Random only focuses a map (and marks it in a batch); a single pick still needs A, so nothing is chosen
+        // behind the player's back.
         void PickRandom()
         {
             var m = grid.Random();
             if (m == null) return;
-            if (multi) { if (!selected.Contains(m)) Pick(m); }
-            else Pick(m);
-            Toast.Show("Random: " + Lookup.MapName(m));
+            if (multi && !selected.Contains(m)) Pick(m);
+            Toast.Show("Random: " + Lookup.MapName(m) + (multi ? "  ·  marked" : "  ·  press A to choose it"));
         }
 
         public override void Tick()
@@ -459,20 +498,24 @@ namespace RavenfieldController
             if (refocus && Kit.Top == this) { refocus = false; var f = grid.Cards.Keys.FirstOrDefault(); if (f != null) MenuNav.RequestFocus(f); }
             var at = grid.At(MenuNav.CurrentFocus);
             if (at != null) lastCard = at;   // the footer confirm (mouse) uses the last highlighted map
-            details.Show(at);
+            var show = at ?? lastCard;
+            if (show == null) return;
+            bool marked = multi && selected.Contains(show);
+            string note = WorkspaceModel.FocusNote(IsCurrent(show), multi, marked);
+            details.Show(show, grid.FactsOf(show), note, (multi ? marked : IsCurrent(show)) ? StatusKind.Confirmed : StatusKind.Info);
         }
         MapEntryData lastCard;
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            p.Add(new KeyValuePair<string, string>("A", multi ? "Select" : "Choose"));
-            if (multi) p.Add(new KeyValuePair<string, string>("Start", selected.Count > 0 ? "Add " + selected.Count : "Add"));
+            p.Add(new KeyValuePair<string, string>("A", multi ? "Mark / unmark" : "Choose"));
+            if (multi && selected.Count > 0) p.Add(new KeyValuePair<string, string>("Start", "Add " + selected.Count));
             p.Add(new KeyValuePair<string, string>("X", "Search"));
             p.Add(new KeyValuePair<string, string>("Y", "Sort & filter"));
             p.Add(new KeyValuePair<string, string>("View", grid.Cards.Count == 0 && grid.Narrowed ? "Clear all" : "Random"));
             p.Add(new KeyValuePair<string, string>("R3", "Favorite"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Category"));
-            p.Add(new KeyValuePair<string, string>("B", "Back"));
+            p.Add(new KeyValuePair<string, string>("B", "Cancel"));
         }
     }
 }

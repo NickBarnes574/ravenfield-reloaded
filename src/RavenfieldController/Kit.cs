@@ -451,7 +451,9 @@ namespace RavenfieldController
         // because it only bounds preferred width; the button still fills any width its row assigns.
         public const float MaxButtonWidth = 420f;
 
-        public static Button Button(Transform parent, string label, Style style, Action click, float minWidth = 220f, string icon = null)
+        // hug (UX-03c, Nick 12 Dec): the shared centered icon-and-label variant. The icon sits just left of the label
+        // and the pair is centered as one group, for wide buttons whose edge icon looked detached from its words.
+        public static Button Button(Transform parent, string label, Style style, Action click, float minWidth = 220f, string icon = null, bool hug = false)
         {
             var go = Child("RF " + label, parent);
             var le = go.AddComponent<LayoutElement>(); le.minHeight = Tokens.Metrics.MinimumControlHeight;
@@ -475,6 +477,13 @@ namespace RavenfieldController
             // (0.77.4.5, "START" broke as "STAR/T" in a narrow icon button). Still capped by MaxButtonWidth.
             le.minWidth = Mathf.Max(Tokens.Metrics.MinimumControlHeight * 2, Mathf.Min(LongestWordWidth(t) + 56 + lead, MaxButtonWidth));
             KitFitLabel.Attach(t);
+            if (hug && lead > 0f)
+            {
+                var h = go.AddComponent<KitIconHug>();
+                h.Label = t; h.Icon = (RectTransform)go.transform.Find("RF Icon " + icon);
+                // The label gets the whole inner width again; KitIconHug shifts the pair to the center.
+                t.rectTransform.offsetMin = new Vector2(Tokens.Space.XL + lead, 0); t.rectTransform.offsetMax = new Vector2(-Tokens.Space.XL, 0);
+            }
             return b;
         }
 
@@ -782,6 +791,38 @@ namespace RavenfieldController
         }
         // Thin enough to sit in the row's own corner rounding; a layout value of this cue only.
         const float Width = 4f;
+    }
+
+    // UX-03c centered icon-and-label button: keeps the icon one Space.S gap left of the label's visible text and
+    // centers icon + text as one group inside the button. Re-placed only when the text or the size changes.
+    internal class KitIconHug : MonoBehaviour
+    {
+        public Text Label;
+        public RectTransform Icon;
+        float lastW = -1f;
+        string lastText;
+
+        void LateUpdate()
+        {
+            if (Label == null || Icon == null) return;
+            var lr = Label.rectTransform;
+            float bw = ((RectTransform)transform).rect.width;
+            // Measure the full label (KitFitLabel may show a shortened one), so fitting and centering never chase each other.
+            var fit = Label.GetComponent<KitFitLabel>();
+            string full = fit != null && fit.Full != null ? fit.Full : Label.text;
+            if (full == lastText && Mathf.Approximately(bw, lastW)) return;
+            lastText = full; lastW = bw;
+            float iconW = Icon.rect.width, gap = Tokens.Space.S;
+            float pref = Label.cachedTextGeneratorForLayout.GetPreferredWidth(full, Label.GetGenerationSettings(Vector2.zero)) / Mathf.Max(0.01f, Label.pixelsPerUnit);
+            float textW = Mathf.Min(pref, Mathf.Max(0f, bw - 2f * Tokens.Space.XL - iconW - gap));
+            float group = iconW + gap + textW;
+            // Label: a rect exactly the text's width, right part of the centered group; icon: left part.
+            lr.anchorMin = new Vector2(0.5f, 0f); lr.anchorMax = new Vector2(0.5f, 1f); lr.pivot = new Vector2(0.5f, 0.5f);
+            lr.sizeDelta = new Vector2(textW + 2f, 0f);   // +2: a measured width can round down and wrap the last letter
+            lr.anchoredPosition = new Vector2(-group / 2f + iconW + gap + textW / 2f, 0f);
+            Icon.anchorMin = Icon.anchorMax = new Vector2(0.5f, 0.5f); Icon.pivot = new Vector2(0f, 0.5f);
+            Icon.anchoredPosition = new Vector2(-group / 2f, 0f);
+        }
     }
 
     // Keeps a Text inside its rect: wraps to as many lines as fit, then shortens the last with "…".
