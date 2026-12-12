@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-12 04:26 UTC",
+  "published": "2026-12-12 12:48 UTC",
   "reloaded": {
-    "version": "0.80.0",
-    "commit": "966af7e"
+    "version": "0.80.1",
+    "commit": "abf890e"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-03d: Armies & Mutators, mutator manager, co-op lobby, Play Quick Play row, Mods icons",
+  "notes": "UX-03d fixes: army colors, lobby START/focus, Mods long names, capture tour PLAY step",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2879829,
-      "sha256": "81279f5a8a778f9bccc9e4215a1522864d082b17bb69d5900b4024b45432027a"
+      "size": 2880152,
+      "sha256": "22a474acf649201d617b6e08103992f31af538c1c2c2733ee8f74d6620e63423"
     }
   ]
 }
