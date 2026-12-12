@@ -1,9 +1,9 @@
 # UX-03b Match and Rotation pilot: review pack
 
-Status: **pilot complete, STOPPED for Nick's review.** UX-03c, D and E have not been started. Nothing is merged into main.
+Status: **pilot design APPROVED by Nick (12 Dec 02:57 UTC)**, including the deviations in section 6 and the shared MenuNav focus fix. The pilot closes once Nick confirms the 0.78.6/0.78.7 verification (section 8). UX-03c starts after that. Stage D has not been started. Nothing is merged into main.
 
 - Branch `claude/project-thread-1hxc7s` (base main 7668f61 = 0.77.4.5)
-- Pilot build **0.78.6**: commit 60d06e0, dll sha1 af00e3cd, dist ec2125c. It is installed on the laptop (sha checked) and has not been run in game yet.
+- Pilot build **0.78.7**: commit 5fb76f3, dll sha1 4cd63080, dist 509a793. It is installed on the laptop (sha checked) and has not been run in game yet. It is 0.78.6 plus the hover guard.
 - Plan: B0 plan doc (approved 12 Dec 00:09 UTC)
 - Package: `Reloaded_UX-03_Frontend_APPROVED.zip` (DESIGN_SPECIFICATION, IMPLEMENTATION_HANDOFF, ACCEPTANCE_CRITERIA, Visuals 01-14)
 
@@ -15,6 +15,7 @@ Status: **pilot complete, STOPPED for Nick's review.** UX-03c, D and E have not 
 | 0.78.1-0.78.4 | 48f0826 | Instant Action tabs Match / Rotation · N / Armies & Mutators. Shared `MatchBuilder` (Battlefield and Match Settings regions) used by Match and the entry editor. Nested More Match Settings. Rotation workspace. Dedicated entry editor. Armies & Mutators gets DONE. `MapLists.Start` refuses in co-op. The co-op lobby START MATCH launches the standalone match only. `MatchQueue.cs` removed. |
 | 0.78.5 | b185bd2 | Fixes from the 1080p captures: Start Rotation (N) no longer wraps; the reason line shows only when Start Rotation is disabled; detail line spacing. |
 | 0.78.6 | 60d06e0 | Fixes from the 1280×800 captures (section 4). |
+| 0.78.7 | 5fb76f3 | Hover guard from the focus audit (section 7): the mouse only takes focus where the stick could. |
 
 ## 2. Captures
 
@@ -47,7 +48,7 @@ Status labels follow CLAUDE.md.
 | Armies & Mutators shows DONE | Manually verified (visual) | 1280×800 shot. DONE was not pressed, so the return to origin is untested. |
 | More Match Settings (nested rules, Configure flags, Teammates slider) | Manually verified (visual) | 1280×800 shot. Changed-from-default marking is untested in game. |
 | Logs | Clean | No Reloaded warnings or errors in either run. Only vanilla font-atlas and shader lines, plus RavenM's startup packet line. |
-| 0.78.6 fixes | Built, Untested | Nothing has been run on 0.78.6 yet. |
+| 0.78.6 and 0.78.7 fixes | Built, Untested | Nothing has been run on 0.78.6 or 0.78.7 yet. Nick's checklist is in section 8. |
 | Saved lists: Load / Save as / Update, with overwrite and dirty-replace confirms | Built, Untested | No saved-list action was taken in game. Use a disposable list when testing. |
 | Change map, Duplicate, Move (Y and Ctrl+Up/Down), Add Maps vs Add to Rotation toasts | Built, Untested (only partly seen) | Menu items were seen in the journey. |
 | Rotation playback end to end (Start Rotation in solo, return to the Rotation tab after the AAR) | Built, Untested | |
@@ -75,6 +76,47 @@ Status labels follow CLAUDE.md.
 - **Entry editor tabs.** The workspace tabs stay visible in the entry editor, and switching tabs runs the dirty guard first.
 - **The MenuNav hover fix (section 4.1)** is cross-screen behavior, needed for details panels to follow the mouse.
 
-## 7. Next
+## 7. Shared hover-focus change: audit
 
-Waiting on Nick's pilot verdict. After approval: UX-03c (map browser and saved lists), then D, then E with `UX-03_EXIT_REPORT.md`. Nothing is merged and nothing starts before that.
+**Change.** `MenuNav.FollowMouse` already moved the ring (MenuNav's own `focus`) to the selectable under a moving mouse. A uses that `focus` for Click, and `KitScreen.OnInput` receives it too. Screens that read `MenuNav.CurrentFocus` did not see the move. 0.78.6 keeps the two in step, and also records the region memory. 0.78.7 accepts a hovered item only if `IsUsable` passes, which is the test the stick uses: active, interactable, inside the open modal, visible in its scroll viewport, and non-zero size.
+
+The audit is a code read of every `MenuNav.CurrentFocus` reader (27 files). It has not been run in game yet.
+
+| Area | Before 0.78.6 (mouse hover) | Now |
+|---|---|---|
+| Contextual actions (A, Click, OnInput, right-click) | A and OnInput acted on the hovered item; `CurrentFocus` readers acted on the last stick item | All act on the item under the ring. Right-click still targets the row clicked. |
+| Keyboard shortcuts on the focused item (Del/X remove, F/Y move, Ctrl+Up/Down, R reset in Camera Tune, M More) | Could hit a different row than the ring showed | Hit the ringed row |
+| Footer prompts (`Kit` Prompts(CurrentFocus)) | Showed the stick item's prompts | Show the hovered item's prompts |
+| Details panels (Rotation, Armies, Mods, Presets, Team files, Deploy spawn, Briefing, Pickers) | Stayed on the stick item | Follow the ring |
+| `OnDirection` / `SettingsPanel.Direction` | Left/right after a hover changed the old row's value | Change the ringed row |
+| Region memory (LT/RT, Q/E) | Returned to the stick item | Returns to the hovered item |
+| Duplicate entries | Rows map to WorkingQueue ids by row index, and each duplicate has its own id. The bug was the stale `CurrentFocus`, not the identity. | Two Coastline entries resolve to their own ids (MATCH 01 / 02); tested again in section 8 |
+| Modal input ownership | A hover hit a modal's blocker first and stopped, so nothing changed | Unchanged, and doubly guarded: `IsUsable` rejects anything outside the modal root |
+| Disabled controls | A hovered disabled button took the ring, then lost it after 0.25 s to the top-left default | Hover leaves the ring where it is |
+| Controller navigation | The stick moved from the hovered item (the `focus` already followed the mouse) | Unchanged. A pad user who doesn't touch the mouse sees no difference, because hover needs mouse movement of more than 3 px or a click. |
+| AAR countdown pause | It pauses only after a click, wheel or stick move within 0.3 s, never on mouse drift | Unchanged |
+| `Kit.Push` returnFocus | Returned to the stick item | Returns to the ringed item |
+
+**Residual (accepted):** mouse movement still moves focus while a value row is in edit mode (`editing`); that was true before 0.78.6 and the edit ends as it did.
+
+## 8. Verification still needed on 0.78.7 (Nick)
+
+1. Rotation with 2 entries of the same map: hover 02 with the mouse. The details should show MATCH 02, and EDIT MATCH should open Match 02.
+2. Hover row 02, then press Del (keyboard). The toast should name 02 and the Undo hint should appear. View or M, then Undo remove, should restore it as 02.
+3. Hover a row, then use a pad (D-pad down). The ring should move from the hovered row.
+4. In the co-op lobby or with an empty rotation, hover the disabled Start Rotation. The ring must not jump.
+5. Open View/More (the ActionMenu) and move the mouse over the screen behind it. The ring must stay inside the menu.
+6. Empty rotation: ADD MAPS and LOAD SAVED LIST have the same width and both have icons.
+7. More Match Settings subtitle: no "X resets"; the footer names the reset key.
+
+## 9. Next (approved 12 Dec 02:57 UTC, after the section 8 check)
+
+UX-03c: map browser and saved map lists. It keeps the persistence formats and the standalone draft, the working rotation, saved lists and stable entry identities. It carries these approved refinements, which are not a pilot redesign:
+- **Button alignment.** A shared centered icon-and-label alignment variant.
+- **Rotation details.** Structured label/value rows.
+- **Match rules.** Only the rules relevant to the selected mode.
+- **Launch reasons.** A more prominent disabled-launch reason.
+- **Battlefield data.** Real metadata and team colors where available.
+- **Architecture.** Direct navigation and Kit 2.0 stay as they are.
+
+No Stage D and no merge without Nick's approval.
