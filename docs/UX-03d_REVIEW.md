@@ -91,7 +91,7 @@ Evidence:
 | Live co-op readiness | Guest READY UP, then NOT READY. The host changed the map (Citadel) and time (Night): the guest log shows "host changed the match: ready cleared", and the guest sees the warning "The host changed the match. Check it and ready up again." | **Manually verified** |
 | Configuration sync | The guest lobby shows Citadel, Battle, Night, bots 16/16, Short, 5 s respawn, Team EAGLE, the same as the host | **Manually verified** (live shots, both machines) |
 | Host authority | Guest Match setup row: "Host only", read-only. Guest has no hub tabs. | Manually verified (shots; Nick: passed) |
-| Launch gate | START stays blocked while the guest isn't ready (live shot). Neither log shows a match launch after the final lobby shots. | See open question |
+| Launch gate | START stays blocked while the guest isn't ready (live shot). Once the guest readied up again, the host's START launched the match (Nick checked, 12 Dec 13:19 UTC; it isn't in the staged logs because they were read before the launch). | **Manually verified** |
 | Quick Play | From PLAY: Quick Play row → match → deploy | **Manually verified** |
 | Mods navigation | RB to Mods; WORKSHOP pressed; MAP EDITOR opened the game's editor and returned to Mods with focus on MAP EDITOR; B → PLAY | **Manually verified** |
 | Capture tour state | The tour rotation samples were cleared afterwards (live lobby tab "ROTATION · 0"). Resolution and screen were restored. PLAY was kept under Instant Action. | **Manually verified** |
