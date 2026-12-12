@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-12 02:50 UTC",
+  "published": "2026-12-12 02:58 UTC",
   "reloaded": {
-    "version": "0.78.6",
-    "commit": "60d06e0"
+    "version": "0.78.7",
+    "commit": "5fb76f3"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-03b 1280x800 fixes",
+  "notes": "UX-03b hover focus guard",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2864242,
-      "sha256": "598f383628ab9370b40937888e30ab15ac5d9f73dd2df667bda45b168672f965"
+      "size": 2864251,
+      "sha256": "41a097eb71200f42c2ac6676938151bc4ff6b1e87d416f54df1264b379c6e630"
     }
   ]
 }
