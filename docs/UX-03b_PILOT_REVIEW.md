@@ -102,7 +102,7 @@ The audit is a code read of every `MenuNav.CurrentFocus` reader (27 files). It h
 ## 8. Verification still needed on 0.78.7 (Nick)
 
 1. Rotation with 2 entries of the same map: hover 02 with the mouse. The details should show MATCH 02, and EDIT MATCH should open Match 02.
-2. Hover row 02, then press Del (keyboard). The toast should name 02 and the Undo hint should appear. View or M, then Undo remove, should restore it as 02.
+2. Hover row 02, then press Del (keyboard). The toast should say "Removed match 02 (...)". More (M), then Undo remove, should put it back in place 02.
 3. Hover a row, then use a pad (D-pad down). The ring should move from the hovered row.
 4. In the co-op lobby or with an empty rotation, hover the disabled Start Rotation. The ring must not jump.
 5. Open View/More (the ActionMenu) and move the mouse over the screen behind it. The ring must stay inside the menu.
