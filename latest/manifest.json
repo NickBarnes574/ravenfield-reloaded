@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-12 12:48 UTC",
+  "published": "2026-12-12 13:28 UTC",
   "reloaded": {
-    "version": "0.80.1",
-    "commit": "abf890e"
+    "version": "0.81.0",
+    "commit": "7859191"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-03d fixes: army colors, lobby START/focus, Mods long names, capture tour PLAY step",
+  "notes": "UX-03e refinements: lobby focus, honest launch prompts, SAVE PRESET focus, empty details, army wording",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2880152,
-      "sha256": "22a474acf649201d617b6e08103992f31af538c1c2c2733ee8f74d6620e63423"
+      "size": 2880430,
+      "sha256": "fd21cad2731f41298574ad3eca26d2d799c7e48549a00703fd9a7a1798b49d81"
     }
   ]
 }
