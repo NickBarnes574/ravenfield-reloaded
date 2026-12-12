@@ -83,7 +83,7 @@ Evidence from earlier stages is reused where the code hasn't changed since. The 
 | 15 Mods: enable/disable, reload, Workshop/Editor, no data loss | **Observed** (Workshop, Map Editor, navigation; long names). Enable/disable is the existing v0.65 screen and was not re-exercised in UX-03. | UX-03d 7.2 |
 | 16 Lifecycle: rotation advance exactly once, final entry, return | **Partly.** A rotation started and END MAP LIST ended it at 1 of 2, which Nick observed. Advancing to map 2, the final entry and NEXT MAP are **untested** on the final build. The AAR list flow itself was verified on 0.62.x and is unchanged apart from the tint fix. | journey; Nick's 13:53 note |
 | 17 Controller contract, prompts, one input owner, modal isolation, mouse/keyboard parity | **Observed** | 0.78.7 hover/modal checks; UX-03d pad and mouse passes; glyph gallery shots for Xbox/PS/keyboard |
-| 18 1920×1080 and 1280×800 same build; other sizes | **Observed** for 1080p and 800p (76 tour shots + 4 live). **Untested**: 720p, 1440p, 21:9, large UI scale. | sec 6 |
+| 18 1920×1080 and 1280×800 same build; other sizes | **Observed** for 1080p and 800p (74 tour shots + 4 live). **Untested**: 720p, 1440p, 21:9, large UI scale. | sec 6 |
 | 19 UX-01/02 and UI Kit regressions | **Automated** (settings, profile, kit, token suites). No settings code changed since the 0.77.4.5 checkpoint. The HUD thread's settings captures on the same build were taken, but Apply/Discard was not re-run in UX-03e. | `git diff 7668f61..bbb4911` |
 | 20 Full suite, exact build, limitations, performance, shots, exit report, owner acceptance | **This report.** Performance was **not measured** in UX-03. Owner acceptance is pending. | |
 
@@ -100,9 +100,9 @@ Evidence from earlier stages is reused where the code hasn't changed since. The 
 
 ## 6. Final same-build screenshots
 
-The zip holds 80 shots from build 0.81.0.90:
+The zip holds 78 shots from build 0.81.0.90:
 
-- `1920x1080/` (38) and `1280x800/` (38): one capture tour run (Shift+F6). It covers Match, More Match Settings, three browser modes, Rotation, the entry editor, Saved Lists, Armies & Mutators, the mutator manager (three filter states), six lobby previews, Play, Mods (including the long name) and the Kit gallery. Numbering starts at 002 because the rotation wasn't empty, so the tour skipped the empty-rotation shot.
+- `1920x1080/` (37) and `1280x800/` (37): one capture tour run (Shift+F6). It covers Match, More Match Settings, three browser modes, Rotation, the entry editor, Saved Lists, Armies & Mutators, the mutator manager (three filter states), six lobby previews, Play, Mods (including the long name) and the Kit gallery. Numbering starts at 002 because the rotation wasn't empty, so the tour skipped the empty-rotation shot.
 - `live/`: the live host lobby (laptop) and the live guest lobby (desktop), at both resolutions.
 
 0.81.1 and 0.81.2 change no captured screen; NEXT MAP appears only in a running map list's pause menu.
