@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.77.4.5";
+        public const string Version = "0.77.4.6";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -53,7 +53,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr;
+        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr, fireDiagErr;
         public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
@@ -135,7 +135,7 @@ namespace RavenfieldController
             deadzone = Config.Bind("Sticks", "Deadzone", 0.10f, new ConfigDescription("Inner deadzone for both sticks.", new AcceptableValueRange<float>(0f, 0.5f)));
             outerDeadzone = Config.Bind("Sticks", "OuterDeadzone", 0.95f, new ConfigDescription("Stick deflection that counts as fully pushed.", new AcceptableValueRange<float>(0.6f, 1f)));
             invertFlightPitch = Config.Bind("Vehicles", "InvertFlightPitch", false, "Invert pitch for helicopters and planes.");
-            sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Controller only: Ravenfield's own Toggle Sprint now applies to the keyboard.");
+            sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving, aim or fire. Controller only: Ravenfield's own Toggle Sprint now applies to the keyboard.");
             mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Map on the View button: hold to show, or press to toggle. Only used while the tactical map (Tactical Map) is off: then View opens the tactical map.");
             leanMode = Config.Bind("Controls", "LeanButtons", PressMode.Hold, "Lean on d-pad left/right: hold, or press to toggle.");
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
@@ -219,6 +219,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
             harmony.PatchAll(typeof(MenuPreloadPatches));   // P16 menu scene loads behind the splash
             harmony.PatchAll(typeof(ExtraPatches));
+            harmony.PatchAll(typeof(FireDiagPatches));   // [Fire] log checks (0.77.4.6)
             harmony.PatchAll(typeof(UiInputPatches));
             harmony.PatchAll(typeof(PauseConfirmPatches));
             harmony.PatchAll(typeof(DeployPatches));
@@ -489,19 +490,19 @@ namespace RavenfieldController
             SetB(KB.Map, mapOut);
             SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
 
-            // Sprint: click to latch, released when the stick returns to centre or you aim.
+            // Sprint: click to latch, released when the stick returns to centre, you aim or you fire.
             bool sprintWant;
             if (sprintToggle.Value)
             {
-                if (Pad.Pressed(Btn.LStick)) sprintLatched = !sprintLatched;
-                if (ls.magnitude < 0.3f || AimHeld) sprintLatched = false;
+                // Pulling the trigger ends the latch too: the game never fires while sprinting (0.77.4.6).
+                sprintLatched = FireModel.NextSprintLatch(sprintLatched, Pad.Pressed(Btn.LStick), ls.magnitude, AimHeld, Pad.RTHeld && !seated);
                 sprintWant = sprintLatched;
             }
             else sprintWant = Pad.Held(Btn.LStick);
             if (!PadToggleSync.Drive(PadToggleSync.Sprint, OptionToggle.Id.ToggleSprint, sprintWant)) SetB(KB.Sprint, sprintWant);
             if (sprintLatched || Pad.Held(Btn.LStick)) aimLatched = false;
 
-            if (autoSprint.Value && ls.y > 0.85f && ls.magnitude > 0.95f && !AimHeld)
+            if (autoSprint.Value && ls.y > 0.85f && ls.magnitude > 0.95f && !AimHeld && !Pad.RTHeld)
             {
                 autoSprintTime += dt;
                 if (autoSprintTime > 0.25f) SetB(KB.Sprint, true);
@@ -673,6 +674,7 @@ namespace RavenfieldController
             if (!preCullHooked) { Camera.onPreCull += SkySync.PreCull; Camera.onPreCull += Extras.OnPreCull; Camera.onPreCull += CameraBlend.PreCull; Camera.onPreCull += VehicleMotion.PreCull; Camera.onPostRender += CameraBlend.PostRender; StartCoroutine(VehicleMotion.EndOfFrameLoop()); preCullHooked = true; }
             try { Startup.LateTick(); } catch (Exception e) { Logger.LogWarning("Startup: " + e.Message); }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
+            try { FireDiag.Tick(); } catch (Exception e) { if (!fireDiagErr) { fireDiagErr = true; Logger.LogWarning("Fire checks: " + e.Message); } }
             try { ExtraSlots.Tick(MenuNav.MenuMode); }
             catch (Exception e) { Logger.LogWarning("Extra slots: " + e.Message); }
             try { VehicleFrame.TickReport(vehicleCameraReport.Value); } catch { }
