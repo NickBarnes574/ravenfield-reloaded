@@ -118,6 +118,11 @@ namespace RavenfieldController
         // (sideLimit = width that fits between that panel and its mirror; <= 0 means no panel). Never below
         // CompassFloorW, where the 150 degree tape still reads (0.81.0.91: 1280x800 overlapped the mission panel).
         public const float CompassFloorW = 420f;
+        // Horizontal offset (cluster units) that keeps a compass of halfWidth clear of a panel whose right edge,
+        // gap included, sits at panelRight from the screen center (negative = left of center). 0 = stays centered.
+        // Only bites when the floor width still doesn't fit (large HUD scale on narrow screens).
+        public static float CompassShift(float panelRight, float halfWidth) => Math.Max(0f, panelRight + halfWidth);
+
         public static float CompassOnlyWidth(float safeWidth, float sideLimit)
         {
             float w = Math.Min(CompassMinW, Cap(safeWidth));

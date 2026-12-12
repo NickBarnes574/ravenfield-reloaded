@@ -8,7 +8,8 @@
 //    applies the host's owners with the same call), so no packet is needed and both read the same line;
 //  - a friendly soldier acquires an enemy tank or aircraft (AiActorController.SetTarget, after the game's own
 //    sight checks; the squad's ordered target and stealth "detecting" are skipped). Bots run on the host, so in
-//    co-op only the host hears intel;
+//    co-op only the host hears intel. TEMPORARY CO-OP LIMITATION (Nick 12 Dec): no RavenM packet for it
+//    until networking scope is approved;
 //  - a team's Battle reinforcements fall under a quarter.
 // Lines name an objective, never "your position". Developer trace: [Debug] HqRadioTrace.
 using System;

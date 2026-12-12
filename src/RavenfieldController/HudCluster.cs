@@ -39,6 +39,7 @@ namespace RavenfieldController
         const float TopInset = Tokens.Space.L;
         // Developer capture fixture: synthetic objectives for the layout boards (Debug.HudFixtureFlags, never saved).
         internal static int FixtureFlags;
+        internal static float CompassHeading => heading;   // for the HudShots heading cross-check
 
         static void BuildCluster(Transform t)
         {
@@ -212,15 +213,18 @@ namespace RavenfieldController
         }
 
         // Cluster width (cluster units) that stays clear of the Spec Ops mission panel at the top left, mirrored
-        // so the cluster remains centered. 0 when no panel shows or it doesn't reach the cluster's height.
+        // so the cluster remains centered. 0 when no panel shows. sidePanelRight = the panel's right edge plus a gap,
+        // from the screen center in cluster units (for CompassShift).
+        static float sidePanelRight;
         static float SideLimit()
         {
             Rect r;
+            sidePanelRight = float.NegativeInfinity;
             if (clusterRt == null || !Objectives.PanelScreenRect(out r)) return 0f;
             float scale = clusterRt.lossyScale.x;
             if (scale <= 0f) return 0f;
-            float half = Screen.width / 2f - r.xMax - Tokens.Space.M * scale;
-            return Mathf.Max(1f, 2f * half / scale);
+            sidePanelRight = (r.xMax - Screen.width / 2f) / scale + Tokens.Space.M;
+            return Mathf.Max(1f, -2f * sidePanelRight);
         }
 
         static float TextW(Text t) => t != null && t.gameObject.activeSelf && !string.IsNullOrEmpty(t.text) ? Mathf.Ceil(t.preferredWidth) + 2f : 0f;
@@ -239,6 +243,9 @@ namespace RavenfieldController
             }
             int flags = parts.Row ? b.Flags : 0;
             float side = !parts.Row && parts.Compass ? SideLimit() : 0f;
+            // Centered unless even the floor width would sit under the mission panel; then it moves right of it.
+            float shift = side > 0f ? ClusterModel.CompassShift(sidePanelRight, ClusterModel.CompassOnlyWidth(safeW, side) / 2f) : 0f;
+            if (Mathf.Abs(clusterRt.anchoredPosition.x - shift * clusterScale) > 0.5f) clusterRt.anchoredPosition = new Vector2(shift * clusterScale, -TopInset);
             if (flags == planFlags && Mathf.Approximately(sides, planSides) && Mathf.Approximately(safeW, planSafeW) && Mathf.Abs(side - planSide) < 1f && parts.Compass == planCompass && scoreDigits == planDigits) return;
             planFlags = flags; planSides = sides; planSafeW = safeW; planSide = side; planCompass = parts.Compass; planDigits = scoreDigits;
             plan = ClusterModel.Plan(flags, sides, parts.Compass, safeW);
