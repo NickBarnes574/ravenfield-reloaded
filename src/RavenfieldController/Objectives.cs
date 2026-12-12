@@ -440,6 +440,14 @@ namespace RavenfieldController
 
         // From Hud.ApplyLayout: the "Objectives and score" element's opacity and size.
         static float elemAlpha = 1f, elemScale = 1f; static bool elemShown = true;
+        // Arcade HUD revision: notifications sit under the top cluster (compass in Spec Ops), y from the safe-area top.
+        public static void SetNoteTop(float y)
+        {
+            if (note == null) return;
+            var rt = (RectTransform)note.transform;
+            if (!Mathf.Approximately(rt.anchoredPosition.y, -y)) rt.anchoredPosition = new Vector2(0, -y);
+        }
+
         public static void ApplyLayout(bool shown, float alpha, float scale)
         {
             elemShown = shown; elemAlpha = alpha; elemScale = scale;

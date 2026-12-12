@@ -128,7 +128,7 @@ static class HudTests
         Eq("Detailed", HudLayout.Detect(HudPreset.Detailed, on, hundred, hundred).ToString(), "Detailed kept while it matches");
         var minimal = Enumerable.Range(0, HudLayout.Count).Select(i => HudLayout.Shows(HudPreset.Minimal, (HudElement)i)).ToArray();
         Eq("Minimal", HudLayout.Detect(HudPreset.Custom, minimal, hundred, hundred).ToString(), "edited into Minimal");
-        Eq("False,True,False,False,False,True,True", string.Join(",", minimal.Select(x => x.ToString()).ToArray()), "minimal shape");
+        Eq("False,True,False,False,False,True,True,False", string.Join(",", minimal.Select(x => x.ToString()).ToArray()), "minimal shape");
         Eq("False", minimal[(int)HudElement.Health].ToString(), "minimal hides health");
         Eq("True", minimal[(int)HudElement.Weapon].ToString(), "minimal keeps ammo");
         var dim = (int[])hundred.Clone(); dim[2] = 85;
