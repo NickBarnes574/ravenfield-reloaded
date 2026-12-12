@@ -776,6 +776,10 @@ namespace RavenfieldController
                     if (go.GetComponent<Selectable>() != null || go.GetComponent<PickerEntryObject>() != null || go.GetComponent<EventTrigger>() != null)
                     {
                         if (go.GetComponent<Scrollbar>() != null) break;
+                        // 0.78.7: only what the stick could also reach (interactable, inside the open modal, visible).
+                        // A hovered disabled button (Start Rotation) used to take the ring and then lose it to the
+                        // 0.25 s validation, and anything outside a modal must never own focus.
+                        if (!IsUsable(go)) return;
                         focus = go; // the real mouse already sends hover events
                         // 0.78.6: screens read CurrentFocus for the hovered item too (the Rotation details followed
                         // only stick/keys and showed MATCH 01 under a ring on 02, 1280x800 capture).
