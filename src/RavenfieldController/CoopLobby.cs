@@ -145,6 +145,7 @@ namespace RavenfieldController
             var f0 = Facts();
             GameObject first = LobbyModel.PrimaryEnabled(f0) ? primary.gameObject : f0.Host ? setupRow.gameObject : leave.gameObject;
             MenuNav.RequestFocus(first);
+            wantFirst = first; mouseAtShow = Input.mousePosition;   // 0.81.0 live host still ended on the tab row: keep asking for a moment (see Tick)
         }
 
         public override void OnHidden() { Preview = null; PreviewMatch = null; }
@@ -172,9 +173,25 @@ namespace RavenfieldController
             };
         }
 
+        GameObject wantFirst; Vector3 mouseAtShow;
+
+        // A live lobby rebuilds parts of itself in its first second (phase Hosting -> Lobby, tab row), which could leave
+        // focus on the tab row or nowhere. Until the first focus lands (max 3 s, and only while focus is on the tab row
+        // or empty), ask again. Any focus the player moves into the body ends it.
+        void KeepFirstFocus()
+        {
+            if (wantFirst == null) return;
+            var cur = MenuNav.CurrentFocus;
+            // The mouse moving hands focus to hover (MenuNav.FollowMouse); never fight it.
+            if (cur == wantFirst || Time.unscaledTime - shownAt > 3f || !wantFirst.activeInHierarchy || Input.mousePosition != mouseAtShow) { wantFirst = null; return; }
+            if (cur == null || (TabRow != null && cur.transform.IsChildOf(TabRow))) MenuNav.RequestFocus(wantFirst);
+            else wantFirst = null;
+        }
+
         public override void Tick()
         {
             if (hostRow == null) return;
+            KeepFirstFocus();
             if (!Previewing)
             {
                 var phase = CoopBridge.Phase;
