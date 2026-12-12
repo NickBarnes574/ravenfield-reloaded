@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-12 00:31 UTC",
+  "published": "2026-12-12 02:50 UTC",
   "reloaded": {
-    "version": "0.78.5",
-    "commit": "b185bd2"
+    "version": "0.78.6",
+    "commit": "60d06e0"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "0.78.5 UX-03b pilot fixes from 1080p captures",
+  "notes": "UX-03b 1280x800 fixes",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2864186,
-      "sha256": "5b7b62da3fe6ec8d6e04e2d4c9cd4beb780134793b93e43af828bb8769525c16"
+      "size": 2864242,
+      "sha256": "598f383628ab9370b40937888e30ab15ac5d9f73dd2df667bda45b168672f965"
     }
   ]
 }
