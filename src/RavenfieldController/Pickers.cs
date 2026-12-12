@@ -421,6 +421,13 @@ namespace RavenfieldController
             details.Shown = null;   // the note under the details changes (marked / not marked)
         }
 
+        // Capture tour only (CaptureTour.cs): marks the first n maps so the batch picture shows marks and the count.
+        internal void MarkForReview(int n)
+        {
+            if (!multi) return;
+            foreach (var m in Lookup.Maps().Take(n).ToList()) if (!selected.Contains(m)) Pick(m);
+        }
+
         void UpdateConfirm()
         {
             if (confirm == null) return;

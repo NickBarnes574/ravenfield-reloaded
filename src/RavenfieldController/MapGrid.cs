@@ -440,6 +440,7 @@ namespace RavenfieldController
             facts = KitControls.FactRows(fw.transform);
             var fr = facts.Root;
             fr.anchorMin = new Vector2(0, 1); fr.anchorMax = new Vector2(1, 1); fr.pivot = new Vector2(0.5f, 1); fr.anchoredPosition = Vector2.zero;
+            fr.sizeDelta = new Vector2(0, fr.sizeDelta.y);   // Kit.Child starts at 100 x 100: without this the rows were 100 px wider than the mask and both ends were clipped (0.79.0 shots)
             fr.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             fw.AddComponent<RectMask2D>();   // a short panel (1280x800) clips the last rows instead of overlapping the note
             var nw = Kit.Child("Note", panel.transform);

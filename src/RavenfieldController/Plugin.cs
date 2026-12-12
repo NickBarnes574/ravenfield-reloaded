@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.79.0.2";
+        public const string Version = "0.79.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -147,6 +147,7 @@ namespace RavenfieldController
             SettingsInventory.Bind(Config);
             SettingsShots.Bind(Config);
             ReviewShots.Bind(Config);
+            CaptureTour.Bind(Config);
 
             rumbleOn = Config.Bind("Rumble", "Enabled", true, "Vibrate when firing, taking damage, or when your vehicle is hit.");
             rumbleStrength = Config.Bind("Rumble", "Strength", 0.8f, new ConfigDescription("Overall vibration strength.", new AcceptableValueRange<float>(0f, 1f)));
