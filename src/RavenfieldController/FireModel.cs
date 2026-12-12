@@ -1,5 +1,4 @@
-// Pure rules for the on-foot trigger (no Unity): the controller sprint latch, and why a held trigger
-// did not fire (used by FireDiag to explain "I held RT and nothing happened" in the log).
+// Pure rules for the on-foot trigger (no Unity): why a held trigger did not fire (used by FireDiag to explain "I held RT and nothing happened" in the log).
 using System.Collections.Generic;
 
 namespace RavenfieldController
@@ -19,16 +18,6 @@ namespace RavenfieldController
 
     internal static class FireModel
     {
-        // Controller sprint latch (Controls.SprintAutoHold). Clicking the left stick latches sprint; it is
-        // released when the stick returns to centre, when you aim, or (0.77.4.6) when you pull the trigger:
-        // the game never fires while sprinting, so a latched sprint used to swallow RT until you stopped.
-        public static bool NextSprintLatch(bool latched, bool clicked, float stick, bool aimHeld, bool fireHeld)
-        {
-            if (clicked) latched = !latched;
-            if (stick < 0.3f || aimHeld || fireHeld) latched = false;
-            return latched;
-        }
-
         // Why the game is not firing, in the order it checks (FpsActorController.WantsToFire, Weapon.Fire,
         // Weapon.CanFire). Empty = nothing blocks it.
         public static List<string> Blockers(FireFacts f)

@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.77.4.6";
+        public const string Version = "0.77.4.7";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -135,7 +135,7 @@ namespace RavenfieldController
             deadzone = Config.Bind("Sticks", "Deadzone", 0.10f, new ConfigDescription("Inner deadzone for both sticks.", new AcceptableValueRange<float>(0f, 0.5f)));
             outerDeadzone = Config.Bind("Sticks", "OuterDeadzone", 0.95f, new ConfigDescription("Stick deflection that counts as fully pushed.", new AcceptableValueRange<float>(0.6f, 1f)));
             invertFlightPitch = Config.Bind("Vehicles", "InvertFlightPitch", false, "Invert pitch for helicopters and planes.");
-            sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving, aim or fire. Controller only: Ravenfield's own Toggle Sprint now applies to the keyboard.");
+            sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Controller only: Ravenfield's own Toggle Sprint now applies to the keyboard.");
             mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Map on the View button: hold to show, or press to toggle. Only used while the tactical map (Tactical Map) is off: then View opens the tactical map.");
             leanMode = Config.Bind("Controls", "LeanButtons", PressMode.Hold, "Lean on d-pad left/right: hold, or press to toggle.");
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
@@ -490,19 +490,19 @@ namespace RavenfieldController
             SetB(KB.Map, mapOut);
             SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
 
-            // Sprint: click to latch, released when the stick returns to centre, you aim or you fire.
+            // Sprint: click to latch, released when the stick returns to centre or you aim.
             bool sprintWant;
             if (sprintToggle.Value)
             {
-                // Pulling the trigger ends the latch too: the game never fires while sprinting (0.77.4.6).
-                sprintLatched = FireModel.NextSprintLatch(sprintLatched, Pad.Pressed(Btn.LStick), ls.magnitude, AimHeld, Pad.RTHeld && !seated);
+                if (Pad.Pressed(Btn.LStick)) sprintLatched = !sprintLatched;
+                if (ls.magnitude < 0.3f || AimHeld) sprintLatched = false;
                 sprintWant = sprintLatched;
             }
             else sprintWant = Pad.Held(Btn.LStick);
             if (!PadToggleSync.Drive(PadToggleSync.Sprint, OptionToggle.Id.ToggleSprint, sprintWant)) SetB(KB.Sprint, sprintWant);
             if (sprintLatched || Pad.Held(Btn.LStick)) aimLatched = false;
 
-            if (autoSprint.Value && ls.y > 0.85f && ls.magnitude > 0.95f && !AimHeld && !Pad.RTHeld)
+            if (autoSprint.Value && ls.y > 0.85f && ls.magnitude > 0.95f && !AimHeld)
             {
                 autoSprintTime += dt;
                 if (autoSprintTime > 0.25f) SetB(KB.Sprint, true);

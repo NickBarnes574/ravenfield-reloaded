@@ -15,14 +15,6 @@ static class FireTests
 
     public static int Run()
     {
-        // Sprint latch: click latches, stick centre / aim / trigger release it.
-        Eq(true, FireModel.NextSprintLatch(false, true, 1f, false, false), "click latches");
-        Eq(true, FireModel.NextSprintLatch(true, false, 1f, false, false), "stays latched while running");
-        Eq(false, FireModel.NextSprintLatch(true, false, 0.1f, false, false), "stick centre releases");
-        Eq(false, FireModel.NextSprintLatch(true, false, 1f, true, false), "aim releases");
-        Eq(false, FireModel.NextSprintLatch(true, false, 1f, false, true), "trigger releases (KABAR report)");
-        Eq(false, FireModel.NextSprintLatch(false, true, 1f, false, true), "can't latch while firing");
-
         Eq(0, FireModel.Blockers(Ready()).Count, "charged launcher fires");
         var f = Ready(); f.Sprinting = true;
         Eq("sprinting", FireModel.Blockers(f)[0], "sprint blocks");

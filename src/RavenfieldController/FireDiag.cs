@@ -1,4 +1,4 @@
-// Fire checks (0.77.4.6, after the KABAR launcher report: hold RT for seconds, animation but no rocket).
+// Fire checks (0.77.4.6, geometry 0.77.4.7; after the KABAR launcher report: hold RT for seconds, animation but no rocket).
 // Always on and silent unless something looks wrong, like LoadoutDiag:
 // - "[Fire] NO SHOT ..." once per trigger pull when the trigger has been held for 0.8 s on foot with no
 //   shot, listing what the game says blocks it (FireModel.Blockers).
@@ -72,7 +72,48 @@ namespace RavenfieldController
             shotThisPull = true;
             if (!(p is ExplodingProjectile)) return;
             spawned[p.GetInstanceID()] = Time.time;
-            Plugin.Log.LogInfo("[Fire] SHOT '" + w.name + "' -> " + p.GetType().Name + " '" + p.name + "' speed " + p.configuration.speed.ToString("0") + " at " + Fmt(p.transform.position));
+            Plugin.Log.LogInfo("[Fire] SHOT '" + w.name + "' -> " + p.GetType().Name + " '" + p.name + "' speed " + p.configuration.speed.ToString("0") + " at " + Fmt(p.transform.position) + Geometry(w, p));
+        }
+
+        // The game first sweeps a player's projectile back from the weapon parent to the muzzle
+        // (Projectile.performInfantryInitialMuzzleTravel). Log that segment and what it crosses, since the
+        // KABAR rocket exploded 0.0 m from the muzzle but ~5.5 m behind it (0.81.2.92 log).
+        static readonly FieldInfo hitMaskField = AccessTools.Field(typeof(Projectile), "hitMask");
+        static string Geometry(Weapon w, Projectile p)
+        {
+            try
+            {
+                var c = w.user.controller as FpsActorController;
+                var fwd = p.transform.forward;
+                var muzzle = p.transform.position;
+                string s = "\n    muzzle-travel " + (p.performInfantryInitialMuzzleTravel ? p.initialMuzzleTravelDistance.ToString("0.00") + " m" : "off") + ", aim " + Fmt(fwd);
+                if (c != null)
+                {
+                    var wp = c.WeaponParent();
+                    if (wp != null) s += ", weaponParent " + Fmt(wp.position) + " (" + (muzzle - wp.position).magnitude.ToString("0.00") + " m from muzzle)";
+                    if (c.fpCamera != null) s += ", fpCamera " + Fmt(c.fpCamera.transform.position) + (c.fpCamera.enabled ? "" : " (off)");
+                    if (c.tpCamera != null && c.tpCamera.enabled) s += ", 3rd-person camera on";
+                }
+                var cam = Camera.main;
+                if (cam != null) s += ", main camera '" + cam.name + "' " + Fmt(cam.transform.position);
+                s += ", user at " + Fmt(w.user.transform.position) + (w.user.IsSeated() ? " seated" : "");
+                if (p.performInfantryInitialMuzzleTravel && p.initialMuzzleTravelDistance > 0f && hitMaskField != null)
+                {
+                    int mask = (int)hitMaskField.GetValue(p);
+                    float d = p.initialMuzzleTravelDistance;
+                    var hits = Physics.RaycastAll(new Ray(muzzle - fwd * d, fwd), d, mask, QueryTriggerInteraction.Ignore);
+                    System.Array.Sort(hits, (x, y) => x.distance.CompareTo(y.distance));
+                    s += "\n    sweep hits " + hits.Length + ":";
+                    for (int i = 0; i < hits.Length && i < 6; i++)
+                    {
+                        var h = hits[i];
+                        var hb = h.collider.GetComponent<Hitbox>();
+                        s += " [" + h.distance.ToString("0.00") + " m '" + h.collider.name + "' layer " + LayerMask.LayerToName(h.collider.gameObject.layer) + " root '" + h.collider.transform.root.name + "'" + (hb != null ? ((object)hb.parent == (object)w.user ? " OWN hitbox" : " hitbox") : "") + "]";
+                    }
+                }
+                return s;
+            }
+            catch (System.Exception e) { return " (geometry: " + e.Message + ")"; }
         }
 
         public static void OnExploded(ExplodingProjectile p, Vector3 at)
