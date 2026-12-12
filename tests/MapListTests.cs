@@ -86,6 +86,22 @@ static class MapListTests
         Eq(30, l.Defaults.Bots0, "clone defaults are separate");
         Eq(2, c.Version, "clone keeps version");
 
+        // UX-03b: unknown lines from a newer version survive load -> working rotation -> Update (Nick 12 Dec).
+        var fut = MapListFormat.Parse(new[] { "name=F", "version=2", "future.flag=7", "default.bots0=12", "default.newthing=x", "rule.later=1",
+            "entry=Island", "entry.night=1", "entry.newer=abc", "tag=fav", "entry=Desert" }, "f.txt", "x");
+        var wq = new WorkingQueue(); wq.Load(fut);
+        wq.Move(wq.IdAt(1), 0);
+        var outLines = MapListFormat.Lines(wq.UpdateOf(fut));
+        string all = string.Join("\n", outLines.ToArray());
+        Eq(true, all.Contains("future.flag=7"), "unknown list line kept");
+        Eq(true, all.Contains("default.newthing=x"), "unknown default kept");
+        Eq(true, all.Contains("rule.later=1"), "unknown rule kept");
+        Eq(true, all.Contains("entry.newer=abc") && all.Contains("tag=fav"), "unknown entry lines kept");
+        Eq(true, all.IndexOf("entry=Desert") < all.IndexOf("entry=Island") && all.IndexOf("entry.newer=abc") > all.IndexOf("entry=Island"), "unknown entry lines move with their entry");
+        Eq(true, all.Contains("default.bots0=12") && all.Contains("entry.night=1"), "known values kept");
+        var again = MapListFormat.Parse(outLines.ToArray(), "f.txt", "x");
+        Eq(string.Join("|", outLines.ToArray()), string.Join("|", MapListFormat.Lines(again).ToArray()), "round trip is stable");
+
         Console.WriteLine("MapLists: " + (run - failed) + " checks passed" + (failed > 0 ? ", " + failed + " failed" : ""));
         return failed;
     }

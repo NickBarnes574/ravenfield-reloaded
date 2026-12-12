@@ -13,7 +13,8 @@ namespace RavenfieldController
     {
         public string Map;
         public MatchSettings Over = new MatchSettings();
-        public MapListEntry Clone() => new MapListEntry { Map = Map, Over = Over.Clone() };
+        public List<string> Extra = new List<string>();   // UX-03b: lines this version doesn't know, written back unchanged
+        public MapListEntry Clone() => new MapListEntry { Map = Map, Over = Over.Clone(), Extra = new List<string>(Extra) };
     }
 
     // What happens after each match of a list (v0.62.6, boards Rules 1-3). Defaults play as before.
@@ -48,7 +49,7 @@ namespace RavenfieldController
         static string Key(ListStep s) => s == ListStep.Retry ? "retry" : s == ListStep.Wait ? "wait" : "next";
         static ListStep Step(string v) => v == "retry" ? ListStep.Retry : v == "wait" ? ListStep.Wait : ListStep.Next;
 
-        public void Read(string k, string v)
+        public bool Read(string k, string v)
         {
             int n;
             switch (k)
@@ -58,7 +59,9 @@ namespace RavenfieldController
                 case "loss": AfterLoss = Step(v); break;
                 case "attempts": if (int.TryParse(v, out n)) Attempts = Math.Max(2, Math.Min(9, n)); break;
                 case "end": EndToMenu = v == "menu"; break;
+                default: return false;
             }
+            return true;
         }
 
         public void Write(List<string> lines)
@@ -80,7 +83,8 @@ namespace RavenfieldController
         public List<MapListEntry> Entries = new List<MapListEntry>();
         public bool Shuffle, Repeat;
         public ListRules Rules = new ListRules();
-        public MapList Clone() => new MapList { Name = Name, File = File, Version = Version, Defaults = Defaults.Clone(), Entries = Entries.Select(e => e.Clone()).ToList(), Shuffle = Shuffle, Repeat = Repeat, Rules = Rules.Clone() };
+        public List<string> Extra = new List<string>();   // UX-03b: list-level lines this version doesn't know (kept on save)
+        public MapList Clone() => new MapList { Name = Name, File = File, Version = Version, Defaults = Defaults.Clone(), Entries = Entries.Select(e => e.Clone()).ToList(), Shuffle = Shuffle, Repeat = Repeat, Rules = Rules.Clone(), Extra = new List<string>(Extra) };
 
         // A new list starts from a copy of the current match settings.
         public static MapList Create(string name, MatchSettings match) => new MapList { Name = name, Defaults = (match ?? new MatchSettings()).Clone() };
@@ -124,12 +128,15 @@ namespace RavenfieldController
                     if (parts.Length > 1 && parts[1].Trim().Length > 0) cur.Over.Mode = parts[1].Trim();
                     l.Entries.Add(cur);
                 }
-                else if (k.StartsWith("rule.")) l.Rules.Read(k.Substring(5), v);
-                else if (k.StartsWith("default.")) l.Defaults.Read(k.Substring(8), v);
-                else if (k.StartsWith("entry.") && cur != null) cur.Over.Read(k.Substring(6), v);
+                else if (k.StartsWith("rule.")) { if (!l.Rules.Read(k.Substring(5), v)) Keep(l, cur, line); }
+                else if (k.StartsWith("default.")) { if (!l.Defaults.Read(k.Substring(8), v)) l.Extra.Add(line); }
+                else if (k.StartsWith("entry.") && cur != null) { if (!cur.Over.Read(k.Substring(6), v)) cur.Extra.Add(line); }
+                else Keep(l, cur, line);   // a key from a newer version: kept where it was, written back as is
             }
             return l;
         }
+
+        static void Keep(MapList l, MapListEntry cur, string line) { if (cur != null) cur.Extra.Add(line); else l.Extra.Add(line); }
 
         public static List<string> Lines(MapList l)
         {
@@ -138,7 +145,8 @@ namespace RavenfieldController
             if (l.Repeat) lines.Add("repeat=1");
             l.Rules.Write(lines);
             l.Defaults.Write(lines, "default.");
-            foreach (var e in l.Entries) { lines.Add("entry=" + e.Map); e.Over.Write(lines, "entry."); }
+            lines.AddRange(l.Extra);
+            foreach (var e in l.Entries) { lines.Add("entry=" + e.Map); e.Over.Write(lines, "entry."); lines.AddRange(e.Extra); }
             return lines;
         }
     }
