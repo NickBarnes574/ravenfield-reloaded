@@ -1,4 +1,4 @@
-// UX-03 capture tour (0.79.1, developer, TEMPORARY: remove after UX-03e). Nick, 12 Dec: "make a temporary button that
+// UX-03 capture tour (0.79.1, developer-only visual regression tool; Nick 12 Dec: keep it while it restores state safely). Nick, 12 Dec: "make a temporary button that
 // automates that, so that I don't have to manually click every thing". Shift + review key (Shift+F6) on any Instant
 // Action workspace screen (Match / Rotation / Armies & Mutators) walks every UX-03 screen and the F9 gallery at each
 // resolution in Debug.ReviewResolutions, saves one review shot per state (ReviewShots folders), then restores the
@@ -20,6 +20,8 @@ namespace RavenfieldController
         static FullScreenMode startMode;
         static KitScreen startHub;
         static bool addedSamples;
+        static FrontTab startFront;
+        static bool live;   // a real co-op session: capture its lobby only
 
         static WorkingQueue Q => MatchScreen.Queue;
 
@@ -30,6 +32,7 @@ namespace RavenfieldController
 
         static KitScreen OpenHub()
         {
+            if (live) return LobbyScreen.Instance.IsOpen ? LobbyScreen.Instance : null;
             if (MatchScreen.Instance.IsOpen) return MatchScreen.Instance;
             if (RotationScreen.Instance.IsOpen) return RotationScreen.Instance;
             if (ArmiesScreen.Instance.IsOpen) return ArmiesScreen.Instance;
@@ -66,14 +69,31 @@ namespace RavenfieldController
         {
             if (ReviewShots.Running) return true;
             if (GameManager.instance != null && GameManager.instance.ingame) { Toast.Show("Capture tour: open Instant Action from the main menu first"); return false; }
-            if (CoopBridge.Active) { Toast.Show("Capture tour: leave the co-op session first"); return false; }
+            live = CoopBridge.Active;
+            if (live && !LobbyScreen.Instance.IsOpen) { Toast.Show("Capture tour in a session: open the co-op lobby first"); return false; }
             startHub = OpenHub();
             if (startHub == null) { Toast.Show("Capture tour: open Instant Action (Match, Rotation or Armies) first"); return false; }
             startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
+            startFront = Frontend.Last;
             addedSamples = false;
             bool wasEmpty = Q.Empty;
 
             var p = new List<KeyValuePair<string, Action>>();
+            if (live)
+            {
+                // Real host or guest lobby (each player presses it on their own machine); nothing else is opened.
+                string role = CoopBridge.IsHost ? "host" : "guest";
+                foreach (var size in Sizes())
+                {
+                    int lw = size.Key, lh = size.Value;
+                    Step(p, ReviewShots.NoShot + "resolution " + lw + "x" + lh, () => { Hub(LobbyScreen.Instance); Screen.SetResolution(lw, lh, startMode); ReviewShots.Hold(2.5f); });
+                    Step(p, "lobby-live-" + role, () => Hub(LobbyScreen.Instance));
+                }
+                Step(p, ReviewShots.NoShot + "restore", Restore);
+                ReviewShots.Run(p, Restore);
+                Toast.Show("Capture tour started: live " + role + " lobby. Hands off until it says done");
+                return true;
+            }
             foreach (var size in Sizes())
             {
                 int w = size.Key, h = size.Value;
@@ -89,6 +109,16 @@ namespace RavenfieldController
                 Step(p, "browser-add-maps-2-marked", () => { Hub(RotationScreen.Instance); MapBrowser.ShowFor(BrowserCaller.Batch, -1, l => { }); MapBrowser.Instance.MarkForReview(2); });
                 Step(p, "saved-lists", () => { Hub(RotationScreen.Instance); SavedListsScreen.Show(); });
                 Step(p, "armies-mutators", () => Hub(ArmiesScreen.Instance));
+                Step(p, "mutators-all", () => { Hub(ArmiesScreen.Instance); MutatorsScreen.Show(null); MutatorsScreen.Instance.ReviewView(0, ""); });
+                Step(p, "mutators-enabled", () => { Hub(ArmiesScreen.Instance); MutatorsScreen.Show(null); MutatorsScreen.Instance.ReviewView(1, ""); });
+                Step(p, "mutators-filtered-empty", () => { Hub(ArmiesScreen.Instance); MutatorsScreen.Show(null); MutatorsScreen.Instance.ReviewView(0, "zzqx"); });
+                foreach (var lp in LobbyPreviews())
+                {
+                    var kv = lp;
+                    Step(p, "lobby-preview-" + kv.Key, () => { Hub(MatchScreen.Instance); LobbyScreen.Preview = kv.Value; LobbyScreen.PreviewMatch = LobbyScreen.HostMatch(); LobbyScreen.Instance.Open(); });
+                }
+                Step(p, "play", () => { Hub(MatchScreen.Instance); PlayTab.Instance.Open(); });
+                Step(p, "mods", () => { Hub(MatchScreen.Instance); ModsTab.Instance.Open(); });
                 Step(p, ReviewShots.NoShot + "gallery", () => { Hub(MatchScreen.Instance); ComponentGallery.Instance.Open(); });
                 p.AddRange(ComponentGallery.Instance.ShotPlan());
                 Step(p, ReviewShots.NoShot + "gallery close", () => { if (ActionMenu.Instance.IsOpen) ActionMenu.Instance.Close(); ComponentGallery.Instance.Close(); });
@@ -97,6 +127,22 @@ namespace RavenfieldController
             ReviewShots.Run(p, Restore);
             Toast.Show("Capture tour started: " + Sizes().Count + " resolutions. Hands off until it says done");
             return true;
+        }
+
+        // Sample lobby states (names are placeholders, not real players): host waiting / guest joined / guest ready,
+        // guest not ready / ready / host editing.
+        static List<KeyValuePair<string, LobbyFacts>> LobbyPreviews()
+        {
+            string lan = "192.168.1.20"; int port = 27015;
+            return new List<KeyValuePair<string, LobbyFacts>>
+            {
+                new KeyValuePair<string, LobbyFacts>("host-waiting", new LobbyFacts { Host = true, Peers = 0, Me = "Host player", Lan = lan, Port = port, Block = CoopEntryModel.LaunchBlock("Lobby", "Host", 0, false, null) }),
+                new KeyValuePair<string, LobbyFacts>("host-guest-not-ready", new LobbyFacts { Host = true, Peers = 1, Me = "Host player", Other = "Guest player", Rtt = 34, Block = CoopEntryModel.LaunchBlock("Lobby", "Host", 1, false, "Guest player") }),
+                new KeyValuePair<string, LobbyFacts>("host-guest-ready", new LobbyFacts { Host = true, Peers = 1, Me = "Host player", Other = "Guest player", Rtt = 34, PeerReady = true, Block = null }),
+                new KeyValuePair<string, LobbyFacts>("guest-not-ready", new LobbyFacts { Host = false, Peers = 1, Me = "Guest player", Other = "Host player", Rtt = 34, Block = CoopEntryModel.LaunchBlock("Lobby", "Guest", 1, false, null) }),
+                new KeyValuePair<string, LobbyFacts>("guest-ready", new LobbyFacts { Host = false, Peers = 1, Me = "Guest player", Other = "Host player", Rtt = 34, MyReady = true, Block = CoopEntryModel.LaunchBlock("Lobby", "Guest", 1, false, null) }),
+                new KeyValuePair<string, LobbyFacts>("guest-host-editing", new LobbyFacts { Host = false, Peers = 1, Me = "Guest player", Other = "Host player", Rtt = 34, HostEditing = true, Block = CoopEntryModel.LaunchBlock("Lobby", "Guest", 1, false, null) }),
+            };
         }
 
         static void AddSamples()
@@ -121,13 +167,15 @@ namespace RavenfieldController
             try
             {
                 if (ComponentGallery.Instance.IsOpen) ComponentGallery.Instance.Close();
+                if (!live) { Hub(MatchScreen.Instance); }
                 Clear();
                 if (startHub != null) Hub(startHub);
                 if (Screen.width != startW || Screen.height != startH || Screen.fullScreenMode != startMode) Screen.SetResolution(startW, startH, startMode);
                 ReviewShots.Hold(1.5f);
             }
             catch (Exception e) { Plugin.Log.LogWarning("Capture tour restore: " + e.Message); }
-            startHub = null;
+            if (startFront != null) Frontend.Last = startFront;
+            startHub = null; live = false;
         }
     }
 }

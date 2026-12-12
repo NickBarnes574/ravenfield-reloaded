@@ -1,7 +1,8 @@
-// ARMIES & MUTATORS tab of the Instant Action hub. Left: the game configuration preset (.rgc: teams +
-// mutators) and both teams; their weapon/vehicle editing stays on the game's own team screen. Right:
-// every mutator as one row (A toggles, View or X configures). Changes apply to the game's global game
-// info straight away, exactly like the stock screen.
+// UX-03d ARMIES & MUTATORS workspace (package visual 07, spec 6): the game configuration preset (load / save), two
+// army cards (portrait, team color, real equipment summary; the whole card opens the existing team editor) and a
+// Mutators route with the real enabled count. Done returns to the workspace it came from and never launches.
+// The mutators themselves are managed on MutatorsScreen (visual 08). Every change applies to the game's global game
+// info straight away, exactly like the stock screen (no new persistence).
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -19,214 +20,149 @@ namespace RavenfieldController
     {
         public static readonly ArmiesScreen Instance = new ArmiesScreen();
 
-        GameObject presetCard;
-        Text presetName, presetSub, mutCount, detailName, detailText;
+        Text presetName;
         readonly GameObject[] teamCards = new GameObject[2];
-        readonly Text[] teamName = new Text[2], teamSub = new Text[2];
-        readonly Image[] teamSwatch = new Image[2];
-        KitList rows;
-        List<MutatorEntryData> mutators = new List<MutatorEntryData>();   // the ones shown (search / filters applied)
-        List<MutatorEntryData> allMutators = new List<MutatorEntryData>();
-        Text searchLabel, filterLabel;
-        string search = "";
-        bool refocus;
+        readonly Text[] teamName = new Text[2], teamHeading = new Text[2];
+        readonly Image[] teamRule = new Image[2];
+        readonly KitFacts[] teamFacts = new KitFacts[2];
+        GameObject mutatorCard; Text mutatorLine;
+        Button loadBtn;
         static ConfigEntry<string> savedFilter;
-        static MutFilter filter;
-        static MutFilter Filter { get { if (filter == null) filter = MutFilter.Read(savedFilter != null ? savedFilter.Value : ""); return filter; } }
+        internal static ConfigEntry<string> SavedFilter => savedFilter;
         public static void Bind(ConfigFile c) { savedFilter = c.Bind("Game", "MutatorFilters", "", "Mutator sort and filters on the ARMIES tab (Y)."); }
         public static bool OpenPresetsOnShow;   // Content > Saved configs: open the preset screen over this tab
-        MutatorEntryData shown;
+        static readonly string[] Portraits = { "portraits.squad_blue.jpg", "portraits.squad_red.jpg" };   // Nick's art (ASSET_CREDITS)
+
+        // Layout at the 1920x1080 reference body (~770 high); no tokens exist for these blocks.
+        const float BarH = 96f, PortraitMax = 300f, Pad = 24f;
 
         protected override void Build()
         {
             TitleText.text = "INSTANT ACTION";
-            var leftCol = Kit.Child("Left", Body);
-            Kit.Fill(leftCol, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(620, 0));
-            Kit.Label(leftCol.transform, "GAME CONFIGURATION", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
-            presetCard = Kit.Child("RF Preset Card", leftCol.transform);
-            Kit.Fill(presetCard, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -150), new Vector2(0, -40));
-            Kit.MakeCard(presetCard, Theme.Interactive).onClick.AddListener(PickPreset);
-            presetName = Kit.Label(presetCard.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(24, 0), new Vector2(-24, -6));
-            presetSub = Kit.Label(presetCard.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(24, 6), new Vector2(-24, -4));
+            float gap = Tokens.Metrics.ColumnGap;
 
-            Kit.Label(leftCol.transform, "TEAMS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -200), new Vector2(0, -170));
+            // ---------- game configuration preset ----------
+            var bar = Kit.Child("Game configuration", Body);
+            Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -BarH), Vector2.zero);
+            Kit.Round(Kit.Img(bar, Theme.Surface, false), Kit.Radius.Panel);
+            Kit.Label(bar.transform, "GAME CONFIGURATION", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.6f, 1), new Vector2(Pad, 2), new Vector2(0, -10));
+            presetName = Kit.Label(bar.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(0.6f, 0.5f), new Vector2(Pad, 6), new Vector2(0, -2));
+            KitFitLabel.Attach(presetName);
+            var bb = Kit.Child("Preset actions", bar.transform);
+            Kit.Fill(bb, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-560, 16), new Vector2(-16, -16));
+            var bh = bb.AddComponent<HorizontalLayoutGroup>(); bh.spacing = Tokens.Space.M; bh.childAlignment = TextAnchor.MiddleRight;
+            bh.childControlWidth = bh.childControlHeight = true; bh.childForceExpandWidth = bh.childForceExpandHeight = true;
+            loadBtn = Kit.Button(bb.transform, "LOAD PRESET", Kit.Style.Secondary, PickPreset, 0f, IconId.Folder, true);
+            Kit.Button(bb.transform, "SAVE PRESET", Kit.Style.Secondary, SaveCurrent, 0f, IconId.Save, true);
+
+            // ---------- two army cards ----------
             for (int t = 0; t < 2; t++)
             {
                 int team = t;
-                var c = Kit.Child("RF Team " + t, leftCol.transform);
-                float top = -210 - t * 140;
-                Kit.Fill(c, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, top - 124), new Vector2(0, top));
-                Kit.MakeCard(c, Theme.Interactive).onClick.AddListener(() => EditTeam(team));
-                var sw = Kit.Child("Swatch", c.transform);
-                Kit.Fill(sw, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 12), new Vector2(8, -12));
-                teamSwatch[t] = Kit.Img(sw, Theme.TextPrimary, true);
-                teamName[t] = Kit.Label(c.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(28, 0), new Vector2(-24, -6));
-                teamSub[t] = Kit.Label(c.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(28, 6), new Vector2(-24, -4));
+                var c = Kit.Child("RF Army " + t, Body);
+                Kit.Fill(c, new Vector2(t * 0.5f, 0), new Vector2(t * 0.5f + 0.5f, 1), new Vector2(t == 0 ? 0 : gap / 2, BarH + 64 + Tokens.Space.L), new Vector2(t == 0 ? -gap / 2 : 0, -BarH - Tokens.Space.L));
+                Kit.MakeCard(c, Theme.Surface).onClick.AddListener(() => EditTeam(team));
+                Kit.Round(c.GetComponent<Image>(), Kit.Radius.Panel);
+                teamName[t] = Kit.Label(c.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Pad, -Pad - 44), new Vector2(-Pad, -Pad));
+                var rule = Kit.Child("Team rule", c.transform);
+                Kit.Fill(rule, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Pad, -Pad - 54), new Vector2(-Pad, -Pad - 51));
+                teamRule[t] = Kit.Img(rule, Theme.TextPrimary, false); teamRule[t].raycastTarget = false;
+                // Portrait: square, top left under the rule, at most PortraitMax.
+                var pw = Kit.Child("Portrait", c.transform);
+                Kit.Fill(pw, new Vector2(0, 1), new Vector2(0, 1), new Vector2(Pad, -Pad - 70 - PortraitMax), new Vector2(Pad + PortraitMax, -Pad - 70));
+                var pic = Kit.Picture(pw.transform, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one);
+                Kit.Round(pic.transform.parent.GetComponent<Image>(), Kit.Radius.Control);
+                Kit.SetPicture(pic, Kit.Sprite(Glyphs.Resource(Portraits[t])));
+                float x = Pad + PortraitMax + Pad;
+                teamHeading[t] = Kit.Label(c.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(x, -Pad - 70 - 40), new Vector2(-Pad, -Pad - 70));
+                KitFitLabel.Attach(teamHeading[t]);
+                var fw = Kit.Child("Facts", c.transform);
+                Kit.Fill(fw, new Vector2(0, 0), new Vector2(1, 1), new Vector2(x, Pad + 64), new Vector2(-Pad, -Pad - 70 - 52));
+                teamFacts[t] = KitControls.FactRows(fw.transform);
+                var fr = teamFacts[t].Root;
+                fr.anchorMin = new Vector2(0, 1); fr.anchorMax = new Vector2(1, 1); fr.pivot = new Vector2(0.5f, 1); fr.anchoredPosition = Vector2.zero;
+                fr.sizeDelta = new Vector2(0, fr.sizeDelta.y);   // Kit.Child starts 100 wide (the 0.79.0 clipping bug)
+                fr.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+                fw.AddComponent<RectMask2D>();
+                ActionStrip(c.transform, ArmyCard.Action, new Vector2(x, Pad), new Vector2(-Pad, Pad + 52));
                 teamCards[t] = c;
             }
-            var note = Kit.Label(leftCol.transform, "A on a team edits its name, color, skin, weapons and vehicles.\nA on the preset card lists, applies, renames and saves presets.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft,
-                new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -590), new Vector2(0, -510));
-            note.lineSpacing = 1.3f;
-            detailName = Kit.Label(leftCol.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 180), new Vector2(0, 220));
-            detailText = Kit.Label(leftCol.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 176));
-            detailText.lineSpacing = 1.3f;
 
-            var rightCol = Kit.Child("Mutators", Body);
-            Kit.Fill(rightCol, new Vector2(0, 0), new Vector2(1, 1), new Vector2(660, 0), Vector2.zero);
-            // v0.63.2 (board Find 2): X search and Y sort & filter, as in the map browsers.
-            var bar = Kit.Child("Toolbar", rightCol.transform);
-            Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48), Vector2.zero);
-            var bhl = bar.AddComponent<HorizontalLayoutGroup>(); bhl.spacing = Tokens.Space.S; bhl.childControlWidth = true; bhl.childControlHeight = true; bhl.childForceExpandWidth = false; bhl.childForceExpandHeight = true; bhl.childAlignment = TextAnchor.MiddleLeft;
-            searchLabel = MapGrid.ToolControl((RectTransform)bar.transform, "RF Mutator Search", "X", 340, OpenSearch);
-            filterLabel = MapGrid.ToolControl((RectTransform)bar.transform, "RF Mutator Filters", "Y", 440, OpenFilters);
-            mutCount = Kit.Label(rightCol.transform, "MUTATORS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -88), new Vector2(0, -56));
-            mutCount.supportRichText = true;
-            rows = new KitList(rightCol.transform, "Rows", 6, CreateRow, BindRow);
-            Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -96));
+            // ---------- mutators route ----------
+            mutatorCard = Kit.Child("RF Mutators", Body);
+            Kit.Fill(mutatorCard, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 40), new Vector2(0, 40 + BarH));
+            Kit.MakeCard(mutatorCard, Theme.Surface).onClick.AddListener(OpenMutators);
+            Kit.Round(mutatorCard.GetComponent<Image>(), Kit.Radius.Panel);
+            Icons.Place(mutatorCard.transform, IconId.Puzzle, new Vector2(0, 0.5f), new Vector2(Pad, 0), Tokens.Metrics.IconSize, Theme.TextSecondary);
+            float mx = Pad + Tokens.Metrics.IconSize + Tokens.Space.L;
+            Kit.Label(mutatorCard.transform, "Mutators", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.7f, 1), new Vector2(mx, 2), new Vector2(0, -10));
+            mutatorLine = Kit.Label(mutatorCard.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(0.7f, 0.5f), new Vector2(mx, 6), new Vector2(0, -2));
+            ActionStrip(mutatorCard.transform, "Manage mutators", new Vector2(-380, 20), new Vector2(-20, -20), new Vector2(1, 0), new Vector2(1, 1));
 
-            Kit.Button(ActionRow, "SAVE AS PRESET", Kit.Style.Secondary, SavePreset, 260);
+            // Scope: what these settings apply to (spec 6: explicit current configuration scope).
+            var sw = Kit.Child("Scope", Body);
+            Kit.Fill(sw, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 30));
+            Kit.Fill(KitControls.Status(sw.transform, StatusKind.Info, "Shared by the standalone match and every rotation match. Changes apply straight away."), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
             // UX-03b: Done returns to the workspace this was opened from; Armies & Mutators never launches.
             Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => OnPrimary(), 220, IconId.Check, true);
         }
 
+        // The card's action, drawn as a control strip inside the one focusable card (spec 6: no nested focus).
+        static void ActionStrip(Transform card, string label, Vector2 offMin, Vector2 offMax, Vector2? aMin = null, Vector2? aMax = null)
+        {
+            var s = Kit.Child("Action", card);
+            Kit.Fill(s, aMin ?? new Vector2(0, 0), aMax ?? new Vector2(1, 0), offMin, offMax);
+            var img = Kit.Img(s, Theme.Interactive, false); img.raycastTarget = false;
+            Kit.Round(img, Kit.Radius.Control);
+            var h = s.AddComponent<HorizontalLayoutGroup>(); h.childAlignment = TextAnchor.MiddleCenter; h.spacing = Tokens.Space.S;
+            h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = h.childForceExpandHeight = false;
+            var t = Kit.Txt(Kit.Child("Text", s.transform), label.ToUpperInvariant(), TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter);
+            t.raycastTarget = false;
+            t.gameObject.AddComponent<LayoutElement>().preferredWidth = t.preferredWidth;
+            var ic = Icons.Make(s.transform, IconId.ChevronRight, 22f, Theme.TextPrimary);
+            if (ic != null) { var ii = ic.GetComponent<Image>(); if (ii != null) ii.raycastTarget = false; }
+        }
+
         public override void OnShown()
         {
-            SubText.text = "Who fights, with what, and the rules that change the game.";
+            SubText.text = "Configure the opposing forces and the rules every match uses.";
             MatchScreen.BuildHubTabs(TabRow, this);
-            allMutators = (ModManager.instance != null && ModManager.instance.loadedMutators != null ? ModManager.instance.loadedMutators : new List<MutatorEntryData>())
-                .Where(m => m != null && m.isVisible).OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => m.name).ToList();
-            search = "";   // the search starts empty each time; sort and filters are kept
-            ApplyFind();
-            RefreshLeft();
-            MenuNav.RequestFocus(presetCard);
+            Refresh();
+            MenuNav.RequestFocus(teamCards[0]);
             if (OpenPresetsOnShow) { OpenPresetsOnShow = false; PickPreset(); }
         }
 
-        // ---------- mutator search and filters (v0.63.2) ----------
-        void ApplyFind()
+        internal static HashSet<MutatorEntryData> Active => GameManager.instance.gameInfo.activeMutators;
+        internal static List<MutatorEntryData> AllMutators()
         {
-            var act = Active;
-            var facts = allMutators.Select((m, i) => new KeyValuePair<MutRow, MutatorEntryData>(new MutRow
-            {
-                Name = m.name ?? "", Desc = m.description ?? "", Official = m.IsOfficial(), Mod = m.IsOfficial() ? "" : (m.GetModTitle() ?? ""),
-                On = act.Contains(m), HasSettings = m.configuration != null && m.configuration.HasAnyFields(), Order = i,
-            }, m)).ToList();
-            var map = facts.ToDictionary(kv => kv.Key, kv => kv.Value);
-            mutators = MutFind.Apply(map.Keys, search, Filter).Select(r => map[r]).ToList();
-            rows.SetCount(mutators.Count);
-            UpdateFindLabels();
-            if (Kit.Top != this) refocus = true;
+            return (ModManager.instance != null && ModManager.instance.loadedMutators != null ? ModManager.instance.loadedMutators : new List<MutatorEntryData>())
+                .Where(m => m != null && m.isVisible).OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => m.name).ToList();
         }
 
-        void UpdateFindLabels()
+        void Refresh()
         {
-            searchLabel.text = search.Length == 0 ? MapGrid.Dim("Search mutators") : "Search: " + search;
-            int n = Filter.Count;
-            filterLabel.text = MapGrid.Dim("Sort") + "  <b>" + MutFind.SortName(Filter.Sort) + "</b>  " + MapGrid.Dim("·  Filters") + (n > 0 ? "  <b>" + n + "</b>" : "");
-            string active = MutFind.ActiveLine(search, Filter);
-            mutCount.text = MutFind.CountLine(mutators.Count, allMutators.Count, Active.Count, active.Length > 0 ? Theme.Rich(Tokens.Colors.TextPrimary) + active + "</color>" : "");
-            if (mutators.Count == 0 && allMutators.Count > 0) mutCount.text += "  ·  nothing matches: X search, Y filters";
-        }
-
-        void OpenSearch() { RenameBox.Show("Search mutators", search, s => { search = (s ?? "").Trim(); ApplyFind(); }, 30, s => { search = s ?? ""; ApplyFind(); }); }
-
-        static SettingDef Header(string t) => new SettingDef { Label = t, Header = true };
-
-        void OpenFilters()
-        {
-            FilterPanel.Show(FilterDefs, () => { if (savedFilter != null) savedFilter.Value = Filter.Write(); ApplyFind(); },
-                () => { search = ""; filter = new MutFilter(); if (savedFilter != null) savedFilter.Value = ""; Toast.Show("Search and filters cleared"); ApplyFind(); },
-                () => mutators.Count == allMutators.Count ? allMutators.Count + " mutators" : mutators.Count + " of " + allMutators.Count + " mutators");
-        }
-
-        List<SettingDef> FilterDefs()
-        {
-            var f = Filter;
-            var sorts = (MutSort[])Enum.GetValues(typeof(MutSort));
-            var sources = FindText.WithMods(allMutators.Where(m => !m.IsOfficial()).Select(m => m.GetModTitle()));
-            return new List<SettingDef>
-            {
-                Header("SORT"),
-                new SettingDef { Label = "Sort by", Value = () => MutFind.SortName(f.Sort), Change = x => { int i = Array.IndexOf(sorts, f.Sort); f.Sort = sorts[((i + x) % sorts.Length + sorts.Length) % sorts.Length]; }, Reset = () => f.Sort = MutSort.Default, IsOverridden = () => f.Sort != MutSort.Default },
-                Header("FILTERS"),
-                new SettingDef { Label = "Source", Value = () => MutFind.SourceName(f.Source), Change = x => f.Source = FindText.Step(sources, f.Source, x), Reset = () => f.Source = "", IsOverridden = () => f.Source != "" },
-                new SettingDef { Label = "State", Value = () => MutFind.StateName(f.State), Change = x => f.State = FindText.Step(MutFind.States, f.State, x), Reset = () => f.State = "", IsOverridden = () => f.State != "" },
-                new SettingDef { Label = "Settings", Value = () => MutFind.SettingsName(f.Settings), Change = x => f.Settings = FindText.Step(MutFind.SettingsChoices, f.Settings, x), Reset = () => f.Settings = "", IsOverridden = () => f.Settings != "" },
-            };
-        }
-
-        static HashSet<MutatorEntryData> Active => GameManager.instance.gameInfo.activeMutators;
-
-        void RefreshLeft()
-        {
-            var label = MatchScreen.PresetLabel();
-            presetName.text = string.IsNullOrEmpty(label) || label == "DEFAULT" ? "Vanilla" : label;
-            presetSub.text = label != null && label.Contains("MODIFIED") ? "Changed since loading  ·  A to pick another" : "A for presets: apply, rename, save";
+            KitFitLabel.SetText(presetName, ArmyCard.PresetName(MatchScreen.PresetLabel()));
             for (int t = 0; t < 2; t++)
             {
                 var info = GameManager.instance.gameInfo.team[t];
                 teamName[t].text = GameManager.instance.GetTeamName(t).ToUpperInvariant();
-                teamSwatch[t].color = info.teamColor;
-                int w = 0, v = 0;
-                try { w = info.availableWeapons.All().Count(); v = info.AllVehicles().Count() + info.AllTurrets().Count(); } catch { }
-                string loaded = ""; bool dirty = false;
-                try { loaded = TeamConfigPanel.loadedConfigs[t]; dirty = InstantActionConfigMenu.isTeamDirty[t]; } catch { }
-                teamSub[t].text = TeamFiles.CardLine(loaded, dirty, w, v);   // v0.64.3: the team file it came from
+                teamName[t].color = info.teamColor;
+                teamRule[t].color = info.teamColor;
+                var a = TeamEditor.FactsOf(t);
+                KitFitLabel.SetText(teamHeading[t], ArmyCard.Heading(a));
+                teamFacts[t].Set(ArmyCard.Rows(a));
             }
-            UpdateFindLabels();
+            int on = 0, total = 0;
+            try { var all = AllMutators(); total = all.Count; on = all.Count(m => Active.Contains(m)); } catch { }
+            mutatorLine.text = ArmyCard.MutatorLine(on, total);
         }
 
-        GameObject CreateRow(RectTransform parent)
-        {
-            var go = Kit.Child("RF Mutator", parent);
-            go.AddComponent<LayoutElement>().preferredHeight = 76;
-            var b = Kit.MakeCard(go, Theme.Interactive);
-            Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(22, 0), new Vector2(-170, -6)).name = "Name";
-            Kit.Label(go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(22, 6), new Vector2(-170, -2)).name = "Sub";
-            var pill = Kit.Child("Pill", go.transform);
-            Kit.Fill(pill, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-140, -20), new Vector2(-22, 20));
-            Kit.Img(pill, Theme.Thumbnail, true);
-            Kit.Label(pill.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).name = "State";
-            b.onClick.AddListener(() => { int i = rows.IndexOf(go); if (i >= 0) Toggle(mutators[i]); });
-            go.AddComponent<KitRightClick>().action = () => { int i = rows.IndexOf(go); if (i >= 0) Configure(mutators[i]); };
-            return go;
-        }
-
-        void BindRow(GameObject go, int i)
-        {
-            var m = mutators[i];
-            bool on = Active.Contains(m);
-            go.transform.Find("Name").GetComponent<Text>().text = m.name;
-            bool cfg = m.configuration != null && m.configuration.HasAnyFields();
-            go.transform.Find("Sub").GetComponent<Text>().text = (m.IsOfficial() ? "Official" : m.GetModTitle()) + (cfg ? "  ·  has settings" : "");
-            // ON: written state in Success on the selected card (no green fill); OFF: neutral pill.
-            go.transform.Find("Pill").GetComponent<Image>().color = on ? Theme.Clear : Theme.Thumbnail;
-            var st = go.transform.Find("Pill/State").GetComponent<Text>();
-            st.text = on ? "ON" : "OFF"; st.color = on ? Theme.Success : Theme.TextSecondary;
-            // Active mutator = selected; the check sits left of the ON/OFF pill.
-            Selection.Mark(go, on, Theme.Interactive, new Vector2(1, 0.5f), new Vector2(-152, 0));
-        }
-
-        void Toggle(MutatorEntryData m)
-        {
-            if (Active.Contains(m)) Active.Remove(m); else Active.Add(m);
-            rows.Refresh(); RefreshLeft();   // the row stays even if an On/Off filter no longer matches it (it would jump away)
-        }
-
-        void Configure(MutatorEntryData m)
-        {
-            if (m.configuration == null || !m.configuration.HasAnyFields()) { Toast.Show(m.name + " has no settings"); return; }
-            if (!Active.Contains(m)) Toggle(m);
-            MutatorSettings.Show(m, () => rows.Refresh());
-        }
-
-        // v0.63.2 (board Find 1): the preset screen instead of a pop-up list.
+        // v0.63.2: the preset screen instead of a pop-up list.
         void PickPreset()
         {
-            ConfigPresets.Show(() => { ApplyFind(); RefreshLeft(); MenuNav.RequestFocus(presetCard); });
+            ConfigPresets.Show(() => { Refresh(); MenuNav.RequestFocus(loadBtn.gameObject); });
         }
-
-        void SavePreset() => SaveCurrent();
 
         // Saving uses the game's own save page; the hub comes back on this tab afterwards.
         internal static void SaveCurrent()
@@ -240,33 +176,295 @@ namespace RavenfieldController
 
         void EditTeam(int team)
         {
-            TeamEditor.Show(team, () => { RefreshLeft(); rows.Refresh(); });
+            TeamEditor.Show(team, () => { Refresh(); MenuNav.RequestFocus(teamCards[team]); });
+        }
+
+        void OpenMutators()
+        {
+            MutatorsScreen.Show(() => { Refresh(); MenuNav.RequestFocus(mutatorCard); });
         }
 
         public override bool OnTab(int dir) { MatchScreen.HubTab(this, dir); return true; }
         public override bool OnPrimary() { MatchScreen.DoneFromArmies(this); return true; }
         public override bool OnBack() { MatchScreen.BackFromHub(this); return true; }
 
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            if (focus == teamCards[0] || focus == teamCards[1]) p.Add(new KeyValuePair<string, string>("A", "Customize army"));
+            else if (focus == mutatorCard) p.Add(new KeyValuePair<string, string>("A", "Manage mutators"));
+            else p.Add(new KeyValuePair<string, string>("A", "Select"));
+            p.Add(new KeyValuePair<string, string>("LB RB", "Workspaces"));
+            p.Add(new KeyValuePair<string, string>("B", "Back"));
+        }
+    }
+
+    // UX-03d MUTATORS (package visual 08, spec 6): search, All / Enabled / Disabled pills, rows with the production
+    // Switch (A toggles directly, no edit mode), and a detail pane that follows focus with the real description and
+    // Configure only where the mutator has settings. Done / B return to Armies & Mutators. The enabled set is the game's
+    // own gameInfo.activeMutators (no transaction, as before); sort and the source / has-settings filters keep their
+    // stored key (Game.MutatorFilters), the pills own its State part.
+    internal class MutatorsScreen : KitScreen
+    {
+        public static readonly MutatorsScreen Instance = new MutatorsScreen();
+
+        KitList rows;
+        KitSearch searchField;
+        KitFilters pills;
+        Text countLine, dName, dSource, dDesc;
+        GameObject dStatus, dNote, emptyState, detailBody, listWrap;
+        Button configureBtn, filtersBtn;
+        List<MutatorEntryData> all = new List<MutatorEntryData>(), shown = new List<MutatorEntryData>();
+        string search = "";
+        MutatorEntryData detailFor; bool detailOn; bool refocus;
+        Action onDone;
+        static MutFilter filter;
+        static MutFilter Filter { get { if (filter == null) filter = MutFilter.Read(ArmiesScreen.SavedFilter != null ? ArmiesScreen.SavedFilter.Value : ""); return filter; } }
+        static void SaveFilter() { if (ArmiesScreen.SavedFilter != null) ArmiesScreen.SavedFilter.Value = Filter.Write(); }
+        const float Split = 0.6f;   // visual 08
+        static HashSet<MutatorEntryData> Active => ArmiesScreen.Active;
+
+        public static void Show(Action done) { Instance.onDone = done; Instance.Open(); }
+
+        protected override void Build()
+        {
+            TitleText.text = "MUTATORS";
+            float g = Tokens.Metrics.ColumnGap / 2f, pad = Tokens.Space.XL, ctl = Tokens.Metrics.MinimumControlHeight;
+
+            var left = Kit.Child("Mutator list", Body);
+            Kit.Fill(left, Vector2.zero, new Vector2(Split, 1), Vector2.zero, new Vector2(-g, 0));
+            // Pills + sort/filter on one line, search under it.
+            var top = Kit.Child("Filters", left.transform);
+            Kit.Fill(top, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -ctl), Vector2.zero);
+            var th = top.AddComponent<HorizontalLayoutGroup>(); th.spacing = Tokens.Space.S; th.childAlignment = TextAnchor.MiddleLeft;
+            th.childControlWidth = th.childControlHeight = true; th.childForceExpandWidth = th.childForceExpandHeight = false;
+            pills = KitControls.FilterPills(top.transform, MutatorView.Pills, MutatorView.PillOf(Filter.State), PickPill);
+            var spacer = Kit.Child("Spacer", top.transform); spacer.AddComponent<LayoutElement>().flexibleWidth = 1;
+            filtersBtn = Kit.Button(top.transform, "SORT & FILTER", Kit.Style.Secondary, OpenFilters, 0f, IconId.ListFilter, true);
+            var sw = Kit.Child("Search", left.transform);
+            Kit.Fill(sw, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -2 * ctl - Tokens.Space.M), new Vector2(0, -ctl - Tokens.Space.M));
+            var sh = sw.AddComponent<HorizontalLayoutGroup>(); sh.childControlWidth = sh.childControlHeight = true; sh.childForceExpandWidth = sh.childForceExpandHeight = true;
+            searchField = KitControls.SearchField(sw.transform, "Search mutators", "Search mutators", () => search, s => { search = (s ?? "").Trim(); Apply(true); });
+            countLine = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -2 * ctl - Tokens.Space.M - 40), new Vector2(0, -2 * ctl - Tokens.Space.M - 8));
+            listWrap = Kit.Child("Rows", left.transform);
+            Kit.Fill(listWrap, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -2 * ctl - Tokens.Space.M - 48));
+            Kit.Round(Kit.Img(listWrap, Theme.Surface, false), Kit.Radius.Panel);
+            var lw = Kit.Child("List", listWrap.transform);
+            Kit.Fill(lw, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.M, Tokens.Space.M), new Vector2(-Tokens.Space.M, -Tokens.Space.M));
+            rows = new KitList(lw.transform, "Mutators", Tokens.Space.S, CreateRow, BindRow);
+            Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            // ---------- detail ----------
+            var right = Kit.Child("Mutator details", Body);
+            Kit.Fill(right, new Vector2(Split, 0), Vector2.one, new Vector2(g, 0), Vector2.zero);
+            Kit.Round(Kit.Img(right, Theme.Surface, false), Kit.Radius.Panel);
+            detailBody = Kit.Child("Body", right.transform);
+            Kit.Fill(detailBody, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            dName = Kit.Label(detailBody.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 44), new Vector2(-pad, -pad));
+            KitFitLabel.Attach(dName);
+            dSource = Kit.Label(detailBody.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 76), new Vector2(-pad, -pad - 48));
+            var stw = Kit.Child("Status", detailBody.transform);
+            Kit.Fill(stw, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 120), new Vector2(-pad, -pad - 88));
+            dStatus = KitControls.Status(stw.transform, StatusKind.Confirmed, "", true);
+            Kit.Fill(dStatus, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            float btn = ctl + 8;
+            dDesc = Kit.Label(detailBody.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(pad, pad + btn + Tokens.Space.M + 40), new Vector2(-pad, -pad - 140));
+            dDesc.horizontalOverflow = HorizontalWrapMode.Wrap; dDesc.verticalOverflow = VerticalWrapMode.Truncate; dDesc.lineSpacing = 1.2f;
+            var nw = Kit.Child("Note", detailBody.transform);
+            Kit.Fill(nw, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, pad + btn + Tokens.Space.M), new Vector2(-pad, pad + btn + Tokens.Space.M + 30));
+            dNote = KitControls.Status(nw.transform, StatusKind.Info, "");
+            Kit.Fill(dNote, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var cw = Kit.Child("Configure", detailBody.transform);
+            Kit.Fill(cw, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, pad), new Vector2(-pad, pad + btn));
+            var ch = cw.AddComponent<HorizontalLayoutGroup>(); ch.childControlWidth = ch.childControlHeight = true; ch.childForceExpandWidth = ch.childForceExpandHeight = true;
+            configureBtn = Kit.Button(cw.transform, "CONFIGURE", Kit.Style.Secondary, () => Configure(detailFor), 0f, IconId.SlidersHorizontal, true);
+
+            emptyState = KitControls.EmptyState(listWrap.transform, EmptyKind.Filtered, "", "", "CLEAR SEARCH AND FILTERS", ClearAll, IconId.X, 320f);
+            Kit.Fill(emptyState, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+
+            Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => OnPrimary(), 220, IconId.Check, true);
+        }
+
+        public override void OnShown()
+        {
+            all = ArmiesScreen.AllMutators();
+            search = "";   // the search starts empty each time; pills, sort and filters are kept
+            pills.Set(MutatorView.PillOf(Filter.State), false);
+            Apply(true);
+        }
+
+        // Rebuilds the shown list. keepFocus: focus the same mutator if still shown, else the nearest row (spec 6).
+        void Apply(bool first = false, MutatorEntryData keep = null, int oldIndex = -1)
+        {
+            var facts = all.Select((m, i) => new KeyValuePair<MutRow, MutatorEntryData>(new MutRow
+            {
+                Name = m.name ?? "", Desc = m.description ?? "", Official = m.IsOfficial(), Mod = m.IsOfficial() ? "" : (m.GetModTitle() ?? ""),
+                On = Active.Contains(m), HasSettings = HasSettings(m), Order = i,
+            }, m)).ToList();
+            var map = facts.ToDictionary(kv => kv.Key, kv => kv.Value);
+            shown = MutFind.Apply(map.Keys, search, Filter).Select(r => map[r]).ToList();
+            rows.SetCount(shown.Count);
+            searchField.Refresh();
+            int other = (Filter.Source.Length > 0 ? 1 : 0) + (Filter.Settings.Length > 0 ? 1 : 0);
+            var empty = MutatorView.Empty(all.Count, shown.Count, pills.Current, !FindText.Empty(search), other);
+            bool none = empty != MutEmpty.None;
+            emptyState.SetActive(none);
+            rows.Rect.gameObject.SetActive(!none);
+            if (none) SetEmpty(empty);
+            countLine.text = MutatorView.CountLine(shown.Count, all.Count).ToUpperInvariant() + (Filter.Sort != MutSort.Default ? "  ·  " + MutFind.SortName(Filter.Sort).ToUpperInvariant() : "") + (other > 0 ? "  ·  " + other + (other == 1 ? " FILTER" : " FILTERS") : "");
+            SubText.text = MutatorView.Subtitle(all.Count(m => Active.Contains(m)));
+            int fi = keep != null ? shown.IndexOf(keep) : -1;
+            if (fi < 0) fi = MutatorView.NextFocus(first ? 0 : oldIndex, shown.Count);
+            if (Kit.Top == this)
+            {
+                if (fi >= 0) rows.Focus(fi);
+                else
+                {
+                    var eb = none && empty == MutEmpty.NoMatch ? emptyState.GetComponentInChildren<Button>() : null;
+                    MenuNav.RequestFocus(eb != null ? eb.gameObject : pills.Pills[0].gameObject);
+                }
+            }
+            else refocus = true;
+            detailFor = null;
+            ShowDetail(fi >= 0 ? shown[fi] : null);
+        }
+
+        void SetEmpty(MutEmpty e)
+        {
+            foreach (var t in emptyState.GetComponentsInChildren<Text>(true))
+            {
+                if (t.name == "Title") t.text = MutatorView.EmptyTitle(e);
+                else if (t.name == "Reason") t.text = MutatorView.EmptyBody(e);
+            }
+            var b = emptyState.GetComponentInChildren<Button>(true);
+            if (b != null) b.gameObject.SetActive(e == MutEmpty.NoMatch);
+        }
+
+        static bool HasSettings(MutatorEntryData m) => m != null && m.configuration != null && m.configuration.HasAnyFields();
+
+        void ShowDetail(MutatorEntryData m)
+        {
+            bool on = m != null && Active.Contains(m);
+            if (m == detailFor && on == detailOn && detailBody.activeSelf == (m != null)) return;
+            detailFor = m; detailOn = on;
+            detailBody.SetActive(m != null);
+            if (m == null) return;
+            KitFitLabel.SetText(dName, m.name);
+            dSource.text = MutatorView.Source(m.IsOfficial(), m.IsOfficial() ? "" : m.GetModTitle());
+            KitControls.SetStatus(dStatus, on ? StatusKind.Confirmed : StatusKind.Info, MutatorView.StatusText(on));
+            dDesc.text = MutatorView.Description(m.description);
+            bool cfg = HasSettings(m);
+            KitControls.SetStatus(dNote, StatusKind.Info, MutatorView.SettingsNote(cfg, on));
+            configureBtn.transform.parent.gameObject.SetActive(cfg);   // spec 6: Configure only when supported
+        }
+
+        GameObject CreateRow(RectTransform parent)
+        {
+            var item = KitControls.ListItem(parent, "", "meta");
+            var go = item.gameObject;
+            item.Button.onClick.AddListener(() => { int i = rows.IndexOf(go); if (i >= 0) Toggle(shown[i], i); });
+            go.AddComponent<KitRightClick>().action = () => { int i = rows.IndexOf(go); if (i >= 0) Configure(shown[i]); };
+            return go;
+        }
+
+        void BindRow(GameObject go, int i)
+        {
+            var m = shown[i];
+            var item = go.GetComponent<KitListItem>();
+            bool on = Active.Contains(m);
+            item.Title.text = m.name;
+            item.Meta.text = MutatorView.Source(m.IsOfficial(), m.IsOfficial() ? "" : m.GetModTitle()) + (HasSettings(m) ? "  ·  has settings" : "");
+            KitControls.SetTrailingSwitch(item, on, false);
+            item.Status.text = on ? "On" : "Off";   // the words beside the switch carry the state (spec 6.2)
+            item.Status.color = on ? Theme.TextPrimary : Theme.TextSecondary;
+        }
+
+        void Toggle(MutatorEntryData m, int index)
+        {
+            if (Active.Contains(m)) Active.Remove(m); else Active.Add(m);
+            // In a filtered view the toggled row may leave the list: focus the nearest remaining one (spec 6).
+            Apply(false, m, index);
+        }
+
+        void Configure(MutatorEntryData m)
+        {
+            if (m == null) return;
+            if (!HasSettings(m)) { Toast.Show(m.name + " has no settings"); return; }
+            int i = shown.IndexOf(m);
+            if (!Active.Contains(m)) Active.Add(m);
+            MutatorSettings.Show(m, () => Apply(false, m, i));
+        }
+
+        void PickPill(int p)
+        {
+            Filter.State = MutatorView.StateOf(p);
+            SaveFilter();
+            Apply(true);
+        }
+
+        void ClearAll()
+        {
+            search = ""; filter = new MutFilter(); SaveFilter();
+            pills.Set(0, false);
+            Toast.Show("Search and filters cleared");
+            Apply(true);
+        }
+
+        void OpenSearch() => searchField.Open();
+
+        static SettingDef Header(string t) => new SettingDef { Label = t, Header = true };
+
+        void OpenFilters()
+        {
+            FilterPanel.Show(FilterDefs, () => { SaveFilter(); Apply(true); }, ClearAll,
+                () => shown.Count == all.Count ? all.Count + " mutators" : shown.Count + " of " + all.Count + " mutators");
+        }
+
+        List<SettingDef> FilterDefs()
+        {
+            var f = Filter;
+            var sorts = (MutSort[])Enum.GetValues(typeof(MutSort));
+            var sources = FindText.WithMods(all.Where(m => !m.IsOfficial()).Select(m => m.GetModTitle()));
+            return new List<SettingDef>
+            {
+                Header("SORT"),
+                new SettingDef { Label = "Sort by", Value = () => MutFind.SortName(f.Sort), Change = x => { int i = Array.IndexOf(sorts, f.Sort); f.Sort = sorts[((i + x) % sorts.Length + sorts.Length) % sorts.Length]; }, Reset = () => f.Sort = MutSort.Default, IsOverridden = () => f.Sort != MutSort.Default },
+                Header("FILTERS"),
+                new SettingDef { Label = "Source", Value = () => MutFind.SourceName(f.Source), Change = x => f.Source = FindText.Step(sources, f.Source, x), Reset = () => f.Source = "", IsOverridden = () => f.Source != "" },
+                new SettingDef { Label = "Settings", Value = () => MutFind.SettingsName(f.Settings), Change = x => f.Settings = FindText.Step(MutFind.SettingsChoices, f.Settings, x), Reset = () => f.Settings = "", IsOverridden = () => f.Settings != "" },
+            };
+        }
+
+        // Capture tour only: show a pill / search without storing it (Game.MutatorFilters is left as it was).
+        string reviewKeep; bool reviewing;
+        internal void ReviewView(int pill, string q)
+        {
+            if (!reviewing) { reviewKeep = Filter.State; reviewing = true; }
+            Filter.State = MutatorView.StateOf(pill); search = q ?? "";
+            pills.Set(pill, false);
+            Apply(true);
+        }
+
+        public override bool OnPrimary() { Close(); return true; }
+        public override void OnHidden()
+        {
+            if (reviewing) { Filter.State = reviewKeep; reviewing = false; search = ""; }
+            var d = onDone; onDone = null; d?.Invoke();
+        }
+
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
-            // v0.63.2: X search and Y sort & filter; mutator settings are View only.
             if (pad.Pressed(Btn.X)) { OpenSearch(); return true; }
             if (pad.Pressed(Btn.Y)) { OpenFilters(); return true; }
             int i = rows.IndexOf(focus);
-            if (i >= 0 && pad.Pressed(Btn.Back)) Configure(mutators[i]);
-            else if (pad.Pressed(Btn.Back)) PickPreset();
+            if (i >= 0 && pad.Pressed(Btn.Back)) { Configure(shown[i]); return true; }
             return false;
         }
 
         public override void Tick()
         {
-            if (refocus && Kit.Top == this) { refocus = false; MenuNav.RequestFocus(rows.Count > 0 ? rows.Row(0) : presetCard); }
+            if (refocus && Kit.Top == this) { refocus = false; if (shown.Count > 0) rows.Focus(0); }
             int i = rows.IndexOf(MenuNav.CurrentFocus);
-            var m = i >= 0 ? mutators[i] : null;
-            if (m == shown) return;
-            shown = m;
-            detailName.text = m != null ? m.name.ToUpperInvariant() : "";
-            detailText.text = m != null ? (string.IsNullOrEmpty(m.description) ? "No description." : m.description) : "";
+            if (i >= 0 && i < shown.Count) ShowDetail(shown[i]);
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
@@ -274,16 +472,12 @@ namespace RavenfieldController
             int i = rows.IndexOf(focus);
             if (i >= 0)
             {
-                p.Add(new KeyValuePair<string, string>("A", Active.Contains(mutators[i]) ? "Turn off" : "Turn on"));
-                if (mutators[i].configuration != null && mutators[i].configuration.HasAnyFields()) p.Add(new KeyValuePair<string, string>("View", "Settings"));
+                p.Add(new KeyValuePair<string, string>("A", Active.Contains(shown[i]) ? "Turn off" : "Turn on"));
+                if (HasSettings(shown[i])) p.Add(new KeyValuePair<string, string>("View", "Configure"));
             }
-            else if (focus == presetCard) { p.Add(new KeyValuePair<string, string>("A", "Pick preset")); p.Add(new KeyValuePair<string, string>("View", "Presets")); }
-            else if (focus == teamCards[0] || focus == teamCards[1]) p.Add(new KeyValuePair<string, string>("A", "Edit team"));
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
             p.Add(new KeyValuePair<string, string>("X", "Search"));
             p.Add(new KeyValuePair<string, string>("Y", "Sort & filter"));
-            p.Add(new KeyValuePair<string, string>("Start", "Done"));
-            p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
         }
     }

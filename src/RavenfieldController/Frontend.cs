@@ -323,17 +323,30 @@ namespace RavenfieldController
         RectTransform row;
         GameObject first, sdlBar;
         Button quickBtn;
+        Text quickValue;
         // v0.66.0 (board Safe 5): "Controller support is off" when SDL2 didn't load; DISMISS hides it this session.
         static bool sdlDismissed;
         const float SdlBarH = 76f;   // two text lines + buttons (no bar-height token; same as the Mods reload bar)
+        const float QuickH = 64f;    // one control row (MinimumControlHeight + 16), as visual 01
 
         protected override void BuildTab()
         {
             row = Frontend.Row(Body, "Cards", Tokens.Metrics.ColumnGap);
-            Kit.Fill(row.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 40), new Vector2(0, -20));
+            Kit.Fill(row.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 40 + QuickH + Tokens.Metrics.CardGap * 2), new Vector2(0, -20));
             BuildSdlBar();
+            // UX-03d (visual 01, spec 2): Quick Play is an explicit, visible row with the real last solo match, or the
+            // honest reason it can't run (disabled). It replaces the footer button that appeared only after a match.
+            var q = Kit.Child("RF Quick Play", Body);
+            Kit.Fill(q, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 40), new Vector2(0, 40 + QuickH));
+            quickBtn = Kit.MakeCard(q, Theme.Interactive);
+            Kit.Round(q.GetComponent<Image>(), Kit.Radius.Control);
+            quickBtn.onClick.AddListener(Frontend.QuickPlay);
+            Icons.Place(q.transform, IconId.Play, new Vector2(0, 0.5f), new Vector2(Tokens.Space.L, 0), Tokens.Metrics.IconSize * 0.75f, Theme.TextSecondary);
+            float qx = Tokens.Space.L + Tokens.Metrics.IconSize * 0.75f + Tokens.Space.M;
+            Kit.Label(q.transform, PlayModel.QuickTitle, TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0.45f, 1), new Vector2(qx, 0), Vector2.zero);
+            quickValue = Kit.Label(q.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.45f, 0), Vector2.one, Vector2.zero, new Vector2(-Tokens.Space.L, 0));
+            KitFitLabel.Attach(quickValue);
             Kit.Button(ActionRow, "QUIT", Kit.Style.Secondary, Frontend.Quit, 200);
-            quickBtn = Kit.Button(ActionRow, "QUICK PLAY", Kit.Style.Secondary, Frontend.QuickPlay, 260);
         }
 
         void BuildSdlBar()
@@ -369,10 +382,30 @@ namespace RavenfieldController
             first = Card("INSTANT ACTION", "Configure a match or play a map rotation.", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
                 CoopEntry.OpenInstantAction, ArtSlot.InstantAction, 2f).gameObject;
             Card("CAMPAIGN", "Conquer a map, battle by battle.", "The game's campaign screens", null, () => Frontend.Go(4), ArtSlot.Campaign, 1f);
-            quickBtn.gameObject.SetActive(MatchScreen.HasLast && !CoopBridge.Active);
+            UpdateQuick(map);
             UpdateSdlBar();
             MenuNav.RequestFocus(first);
             resume = CoopEntry.AfterHub != CoopEntry.Resume.None;   // back from the hub: reopen the choice next frame
+        }
+
+        void UpdateQuick(string map)
+        {
+            string mode = null; bool installed = false; string name = null;
+            try
+            {
+                var last = MatchScreen.PeekLast(out map);
+                installed = map != null && Lookup.Map(map) != null;
+                name = map != null ? (installed ? Lookup.MapName(map) : System.IO.Path.GetFileNameWithoutExtension(map)) : null;
+                var md = installed ? Lookup.Map(map) : null;
+                var gm = last != null ? Lookup.Mode(last.Mode) : null;
+                mode = md != null && md.metaData.hasBuiltInGameMode ? "Map's own mode" : gm != null ? gm.name : last != null ? last.Mode : null;
+            }
+            catch { }
+            bool enabled;
+            string v = PlayModel.QuickPlay(MatchScreen.HasLast, name, installed, mode, CoopBridge.Active, out enabled);
+            KitFitLabel.SetText(quickValue, enabled ? v + "  ›" : v);
+            quickValue.color = enabled ? Theme.TextSecondary : Theme.TextDisabled;
+            quickBtn.interactable = enabled;
         }
 
         // The user's picture from BepInEx/Reloaded/Images wins over the map picture.
@@ -432,8 +465,9 @@ namespace RavenfieldController
             var acts = Kit.Child("Mod Actions", Body);
             Kit.Fill(acts, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-DetailsW, -ToolH), Vector2.zero);
             var hl = acts.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;
-            Kit.Button(acts.transform, "WORKSHOP  ↗", Kit.Style.Secondary, Frontend.Workshop, 200).gameObject.name = "RF Workshop";
-            Kit.Button(acts.transform, "MAP EDITOR", Kit.Style.Secondary, Frontend.MapEditor, 200).gameObject.name = "RF Map Editor";
+            // UX-03d: Lucide icons on centered icon buttons instead of a text arrow (secondary routes, visual 13).
+            Kit.Button(acts.transform, "WORKSHOP", Kit.Style.Secondary, Frontend.Workshop, 200, IconId.ExternalLink, true).gameObject.name = "RF Workshop";
+            Kit.Button(acts.transform, "MAP EDITOR", Kit.Style.Secondary, Frontend.MapEditor, 200, IconId.Map, true).gameObject.name = "RF Map Editor";
         }
 
         protected override void Shown() { modsView.SetActive(true); modsView.Load(true); }

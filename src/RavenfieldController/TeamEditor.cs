@@ -166,6 +166,28 @@ namespace RavenfieldController
             previewCaption.text = tex == null ? "No preview" : "Preview  ·  " + skin + " in " + (ci >= 0 && ci < ColorNames.Length ? ColorNames[ci] : "a custom color") + "  ·  both teams, as the game shows them";
         }
 
+        // UX-03d army cards: the same counting as this editor's SUMMARY, for any team, without opening the editor.
+        internal static ArmyFactsInput FactsOf(int t)
+        {
+            var a = new ArmyFactsInput { SlotsTotal = Slots.Count };
+            try
+            {
+                var info = Info(t);
+                a.Skin = info.skin == null ? null : info.skin.name;
+                foreach (var e in info.availableWeapons.All()) { a.Weapons++; if (e != null && e.sourceMod != null && !e.sourceMod.isOfficialContent) a.WeaponsFromMods++; }
+                foreach (var s in Slots)
+                {
+                    var si = s.turret ? info.turretSlot[s.t] : info.vehicleSlot[s.v];
+                    int n = 0;
+                    foreach (RarityTier r in RarityTierUtils.AllTiers()) n += si.GetVehiclesInTier(r).Count;
+                    a.Vehicles += n; if (n > 0) a.SlotsFilled++;
+                }
+            }
+            catch { }
+            try { a.TeamFile = TeamConfigPanel.loadedConfigs[t]; a.TeamFileChanged = InstantActionConfigMenu.isTeamDirty[t]; } catch { }
+            return a;
+        }
+
         void UpdateSummary()
         {
             int w = 0, wm = 0, v = 0, filled = 0;
