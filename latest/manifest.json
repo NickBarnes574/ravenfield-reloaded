@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-12 03:13 UTC",
+  "published": "2026-12-12 03:27 UTC",
   "reloaded": {
-    "version": "0.79.0",
-    "commit": "e8b3c57"
+    "version": "0.79.0.1",
+    "commit": "d813de4"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "UX-03c map browser + saved lists",
+  "notes": "0.79.0 + AAR underwater tint fix (untested)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2869799,
-      "sha256": "b09f62763a527b9082aee3ea72efed7246c3c4e130e24ab7069dd20259ab8687"
+      "size": 2872263,
+      "sha256": "3a80662b30244b1ec9f6c0ba606376f6346f8756d655a3ba132c60d086052c2b"
     }
   ]
 }
