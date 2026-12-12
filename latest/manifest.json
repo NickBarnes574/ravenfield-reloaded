@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-12 03:31 UTC",
+  "published": "2026-12-12 04:03 UTC",
   "reloaded": {
-    "version": "0.79.0.2",
-    "commit": "3654c44"
+    "version": "0.79.1",
+    "commit": "a64fa14"
   },
   "coop": {
     "commit": "3d023d5"
   },
-  "notes": "0.79.0.1 + Start-to-deploy no longer pauses, first-deploy cover fix (untested)",
+  "notes": "UX-03c: map browser fact rows fixed; Shift+F6 capture tour; includes AAR tint + deploy fixes",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2872393,
-      "sha256": "94d99ee68c6d4006d27f643a2b0f2f0ce7e28bf9b7434bbaa82fb7d172f15482"
+      "size": 2872819,
+      "sha256": "52bfcae3ebe47dc228a40b03aa38c0dee8b5aa95257ae8ff979aa13f864b1ae8"
     }
   ]
 }
