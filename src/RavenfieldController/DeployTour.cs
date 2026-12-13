@@ -71,9 +71,23 @@ namespace RavenfieldController
                 Step(p, mode + "deploy-loadout-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Loadout); });
                 if (Screens.BattlePlanAllowed) Step(p, mode + "battle-plan", () => { Base(); LoadoutUi.instance.ShowTacticsTab(); });
                 Step(p, ReviewShots.NoShot + "deploy tab", Base);
-                Step(p, "equipment-primary", () => { Base(); Open(0); ReviewShots.Hold(0.5f); });
-                Step(p, ReviewShots.NoShot + "cancel picker", Base);
-                Step(p, "equipment-gear", () => { Base(); Open(2); ReviewShots.Hold(0.5f); });
+                // UX-04c list browser: one slot per kind, then each list state on a fresh picker (fixtures only
+                // set in-memory flags on that picker's items; nothing is equipped, favorited or saved).
+                Step(p, "equipment-primary", () => { Base(); Open(0); ReviewShots.Hold(0.6f); });
+                Step(p, "equipment-glyphs-xbox", () => { Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.4f); });
+                Step(p, "equipment-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
+                Step(p, "equipment-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
+                Step(p, ReviewShots.NoShot + "equipment glyphs auto", () => { Glyphs.ForceDevice = null; Base(); });
+                Step(p, "equipment-secondary", () => { Base(); Open(1); ReviewShots.Hold(0.6f); });
+                Step(p, "equipment-gear", () => { Base(); Open(2); ReviewShots.Hold(0.6f); });
+                Step(p, "equipment-gear-large", () => EqState("large-gear"));
+                Step(p, "equipment-extra-grenade", () => { Base(); ExtraSlots.OpenPicker(ExtraSlots.Kind.Grenade); ReviewShots.Hold(0.6f); });
+                foreach (var st in new[] { "tag", "search", "source", "favorites", "favorites-empty", "recent", "empty", "restricted", "filter-hides-equipped", "large" })
+                {
+                    string state = st;
+                    Step(p, ReviewShots.NoShot + "open primary", () => { Base(); Open(0); ReviewShots.Hold(0.5f); });
+                    Step(p, "equipment-" + state, () => EqState(state));
+                }
                 Step(p, ReviewShots.NoShot + "cancel picker", Base);
                 Step(p, "presets", () => { Base(); PresetsScreen.Show(); });
                 Step(p, "preset-editor", () =>
@@ -82,6 +96,7 @@ namespace RavenfieldController
                     PresetStore.EnsureLoaded();
                     if (PresetStore.All.Count > 0) PresetEditor.Edit(PresetStore.All[0], null);   // closed by Base without saving
                 });
+                Step(p, "preset-slot-browser", () => { if (PresetEditor.Instance.IsOpen) PresetEditor.Instance.TourPick(0); ReviewShots.Hold(0.5f); });   // over the editor: closed by Base, never saved
                 Step(p, "preset-icon-picker", () =>
                 {
                     Base();
@@ -96,6 +111,13 @@ namespace RavenfieldController
             ReviewShots.Run(p, Restore);
             Toast.Show("Deploy capture tour started: " + CaptureTour.Sizes().Count + " resolutions. Hands off until it says done");
             return true;
+        }
+
+        static void EqState(string state)
+        {
+            if (EquipmentBrowser.Instance.IsOpen) EquipmentBrowser.Instance.View.TourState(state);
+            else Plugin.Log.LogWarning("[DeployTour] equipment browser not open for " + state);
+            ReviewShots.Hold(0.5f);
         }
 
         static void Open(int slot)

@@ -65,6 +65,94 @@ namespace RavenfieldController
             return true;
         }
 
+        // ---------- UX-04c list browser: collection and game tag are separate dimensions ----------
+        // Collection (All / Favorites / Recent) and native game tag (All tags / one tag) filter independently;
+        // source pack, search and sort stay separate controls. Tags are the game's own; none are invented.
+        public const string AllTags = "ALL TAGS";
+        public static readonly string[] Collections = { AllTab, FavTab, RecentTab };
+
+        public static string CollectionName(string c) => c == FavTab ? "Favorites" : c == RecentTab ? "Recent" : "All";
+
+        // Allowed items in a collection (what its rail row counts).
+        public static int CollectionCount(IList<EquipItem> items, string c) =>
+            items.Count(i => !i.Nothing && !i.Restricted && (c == FavTab ? i.Favorite : c == RecentTab ? i.RecentRank >= 0 : true));
+
+        // The tag rail: All tags, then each tag in the game's order that at least one item carries.
+        public static List<string> TagList(IList<EquipItem> items, IList<string> tagOrder)
+        {
+            var l = new List<string> { AllTags };
+            foreach (var t in tagOrder)
+                if (!l.Contains(t) && items.Any(i => !i.Nothing && i.Tags.Contains(t))) l.Add(t);
+            return l;
+        }
+
+        // What the list shows: NOTHING first (only in All / All tags without a search or source filter),
+        // then allowed items in the chosen order, then (showRestricted) the restricted ones last.
+        public static List<EquipItem> List(IList<EquipItem> items, string collection, string tag, string pack, string search, EquipSort sort, bool showRestricted)
+        {
+            bool anyTag = string.IsNullOrEmpty(tag) || tag == AllTags || tag == AllTab;
+            Func<EquipItem, bool> inColl = i =>
+                collection == FavTab ? i.Favorite :
+                collection == RecentTab ? i.RecentRank >= 0 : true;
+            bool anyPack = pack == AllPacks || string.IsNullOrEmpty(pack);
+            var hits = items.Where(i => !i.Nothing && inColl(i) && (anyTag || i.Tags.Contains(tag)) && (anyPack || i.Pack == pack) && Matches(i, search)).ToList();
+            var ok = Sort(hits.Where(i => !i.Restricted).ToList(), collection == RecentTab && sort == EquipSort.Default ? null : (EquipSort?)sort);
+            var list = new List<EquipItem>();
+            bool plain = string.IsNullOrEmpty(search) || search.Trim().Length == 0;
+            if (plain && anyPack && collection != FavTab && collection != RecentTab) list.AddRange(items.Where(i => i.Nothing));
+            list.AddRange(ok);
+            if (showRestricted) list.AddRange(Sort(hits.Where(i => i.Restricted).ToList(), sort));
+            return list;
+        }
+
+        // The equipped item exists but the filters hide it (the list then offers Clear filters, spec: no
+        // inaccessible filtered equipped item).
+        public static bool EquippedHidden(IList<EquipItem> items, IList<EquipItem> shown)
+        {
+            var eq = items.FirstOrDefault(i => i.Equipped);
+            return eq != null && !shown.Contains(eq);
+        }
+
+        public static bool Filtered(string collection, string tag, string pack, string search) =>
+            (collection != null && collection != AllTab) || (tag != null && tag != AllTags) || (pack != null && pack != AllPacks) || !string.IsNullOrEmpty((search ?? "").Trim());
+
+        // The list's empty state: title + reason, from the filter that emptied it (most specific first).
+        public static string[] EmptyText(string collection, string tag, string pack, string search, int restrictedHidden)
+        {
+            string s = (search ?? "").Trim();
+            if (s.Length > 0) return new[] { "Nothing matches \"" + s + "\"", "Change the search, or clear the filters." };
+            if (collection == FavTab && (tag == null || tag == AllTags) && (pack == null || pack == AllPacks))
+                return new[] { "No favorites yet", "Mark the focused item as a favorite with R3 or a right-click." };
+            if (collection == RecentTab && (tag == null || tag == AllTags) && (pack == null || pack == AllPacks))
+                return new[] { "Nothing picked recently", "Equipment you equip shows up here." };
+            if (pack != null && pack != AllPacks) return new[] { "Nothing from " + pack + " here", "Choose another source, or clear the filters." };
+            if (restrictedHidden > 0) return new[] { "Nothing allowed here", restrictedHidden + " not allowed by the team's rules. View shows them." };
+            return new[] { "Nothing here", "Clear the filters to see everything." };
+        }
+
+        // Details: the stats the weapon actually lists, label + value with units. Unknown fields are left out.
+        public static List<KeyValuePair<string, string>> Facts(EquipItem i)
+        {
+            var l = new List<KeyValuePair<string, string>>();
+            if (i == null || i.Nothing) return l;
+            Action<string, string> add = (k, v) => l.Add(new KeyValuePair<string, string>(k, v));
+            if (i.Damage.HasValue) add("Damage", Math.Round(i.Damage.Value).ToString(inv) + (i.Pellets > 1 ? " × " + i.Pellets + " pellets" : " per hit"));
+            if (i.FireRate.HasValue) add("Fire rate", Math.Round(i.FireRate.Value).ToString(inv) + " rpm");
+            if (i.Auto.HasValue && i.FireRate.HasValue) add("Fire mode", i.Auto.Value ? "Automatic" : "Semi-automatic");
+            if (i.Magazine.HasValue) add("Magazine", i.Magazine.Value.ToString(inv) + (i.Magazine.Value == 1 ? " round" : " rounds"));
+            if (i.Spare.HasValue && i.Spare.Value > 0) add("Spare ammo", i.Spare.Value.ToString(inv) + (i.Spare.Value == 1 ? " round" : " rounds"));
+            if (i.Reload.HasValue) add("Reload", i.Reload.Value.ToString("0.0", inv) + " s");
+            if (i.Zoom.HasValue) add("Zoom", i.Zoom.Value.ToString("0.0", inv) + "×");
+            return l;
+        }
+
+        // List header count: "7 items" (+ "· 2 not allowed" while those are shown).
+        public static string ItemsLine(IList<EquipItem> shown)
+        {
+            int n = shown.Count(i => !i.Nothing && !i.Restricted), r = shown.Count(i => i.Restricted);
+            return n + (n == 1 ? " item" : " items") + (r > 0 ? " · " + r + " not allowed" : "");
+        }
+
         // What the grid shows: NOTHING first (unless searching or on Favorites/Recent), then the allowed items
         // in the chosen order, then (only with showRestricted) the restricted ones, dimmed, last.
         public static List<EquipItem> Filter(IList<EquipItem> items, string tab, string pack, string search, EquipSort sort, bool showRestricted)

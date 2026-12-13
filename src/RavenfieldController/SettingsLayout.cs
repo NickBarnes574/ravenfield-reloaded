@@ -356,7 +356,7 @@ namespace RavenfieldController
                     S("Interface.ModernMatchSetup", "Reloaded match setup"),
                     S("Interface.ModernWeaponPicker", "Reloaded weapon picker"),
                     S("Interface.DeployMapLayout", "Reloaded deploy map"),
-                    S("Interface.DeploySpawnPreview", "Live spawn camera"),
+                    S("Interface.DeploySpawnPreview", "Spawn point pictures"),
                     S("Interface.AfterActionReport", "After Action Report"),
                     S("Interface.ReloadedStartup", "Reloaded startup screen"),
                     S("Interface.ReloadedSplash", "Reloaded splash"),

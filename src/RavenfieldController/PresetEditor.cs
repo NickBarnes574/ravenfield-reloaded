@@ -128,6 +128,8 @@ namespace RavenfieldController
         }
 
         // ---------- actions ----------
+        internal void TourPick(int slot) { PickFor(slot); }   // capture tour: the slot picker (B closes it, nothing saved)
+
         void PickFor(int slot)
         {
             var lo = LoadoutUi.instance;
@@ -232,23 +234,27 @@ namespace RavenfieldController
         }
     }
 
-    // The equipment browser for one preset slot: like the loadout picker, but picking only changes the
-    // preset being edited (and weapons the army doesn't allow can be picked, with a note).
+    // The equipment browser for one preset slot (UX-04c: the same list browser as the loadout picker): picking
+    // only changes the preset being edited, never the current loadout; weapons the army doesn't allow can be
+    // picked, with a note (a preset may be meant for another army). B cancels without changing the draft.
     internal class PresetSlotBrowser : KitScreen
     {
         public static readonly PresetSlotBrowser Instance = new PresetSlotBrowser();
-        EquipmentView view;
+        internal EquipmentList view;
         Action<EquipItem> picked;
         bool ltWas;
 
         protected override void Build()
         {
-            view = new EquipmentView(this, Body, TabRow);
+            view = new EquipmentList(this, Body, TabRow);
             view.SubText = SubText;
+            view.EquipVerb = "PUT IN PRESET";
+            view.Footnote = "A puts it in the preset  ·  your current loadout doesn't change";
             view.OnPick = it => { var cb = picked; Close(); cb?.Invoke(it); };
             view.OnSecondary = it => ToggleFav(it);
             view.DetailNote = it => it.Note ?? "";
             Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => Close(), 200);
+            view.EquipButton = Kit.Button(ActionRow, "PUT IN PRESET", Kit.Style.Primary, () => view.Pick(view.Current), 380);
         }
 
         public void Show(string title, string context, List<EquipItem> items, List<string> tagOrder, Action<EquipItem> onPick)
@@ -267,19 +273,9 @@ namespace RavenfieldController
             view.SetFavorite(e, WeaponPicker.IsFavorite(e));
         }
 
-        public override bool OnTab(int dir) { view.CycleTab(dir); return true; }
+        public override bool OnTab(int dir) { view.CycleTag(dir); return true; }
         public override bool OnPrimary() { var it = view.Focused(); if (it != null) view.Pick(it); return true; }
-
-        public override bool OnInput(Gamepad pad, GameObject focus)
-        {
-            bool lt = pad.LTHeld;
-            if (lt && !ltWas) view.CycleSort();
-            ltWas = lt;
-            if (pad.Pressed(Btn.X)) view.OpenSearch();
-            else if (pad.Pressed(Btn.Y)) view.CyclePack();
-            else if (pad.Pressed(Btn.RStick)) { var it = view.Focused(); if (it != null) ToggleFav(it); }
-            return false;
-        }
+        public override bool OnInput(Gamepad pad, GameObject focus) { return EquipInput.Handle(view, pad, ref ltWas, true); }
 
         public override void Tick()
         {
@@ -288,16 +284,6 @@ namespace RavenfieldController
             view.Tick();
         }
 
-        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
-        {
-            var it = view.Focused();
-            p.Add(new KeyValuePair<string, string>("A", "Put in preset"));
-            p.Add(new KeyValuePair<string, string>("X", "Search"));
-            if (view.HasPacks) p.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
-            p.Add(new KeyValuePair<string, string>("LT", "Sort"));
-            if (it != null && !it.Nothing) p.Add(new KeyValuePair<string, string>("R3", it.Favorite ? "Unfavorite" : "Favorite"));
-            p.Add(new KeyValuePair<string, string>("LB RB", "Category"));
-            p.Add(new KeyValuePair<string, string>("B", "Cancel"));
-        }
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus) { EquipInput.Prompts(view, p, "Put in preset", false); }
     }
 }
