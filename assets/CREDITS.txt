@@ -9,3 +9,4 @@ Splash and PLAY card artwork: Nick Barnes, made for this mod
 Interface icons: Lucide 1.90.0 (https://lucide.dev, https://github.com/lucide-icons/lucide), ISC License,
   Copyright (c) 2026 Lucide Icons and Contributors; Feather-derived icons MIT, Copyright (c) 2013-present Cole Bemis.
   Full text in LUCIDE-LICENSE.txt. Rendered to PNG; ids and upstream names in the source repo's assets/icons/icons.json.
+Tactical loadout and vehicle icons: drawn for Ravenfield: Reloaded by Nick Barnes (2026).
