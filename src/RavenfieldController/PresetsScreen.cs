@@ -528,7 +528,8 @@ namespace RavenfieldController
                 : n + (n == 1 ? " item is" : " items are") + " unavailable. Applying keeps your current item in " + (n == 1 ? "that slot" : "those slots") + "; the preset keeps " + (n == 1 ? "it" : "them") + ".";
             pvSummary.color = n == 0 ? Theme.TextSecondary : Theme.Warning;
             ShowButtons(true);
-            applyLbl.text = n == 0 ? "APPLY" : "REVIEW & APPLY";
+            applyLbl.text = c.InUse ? "EQUIPPED" : n == 0 ? "APPLY" : "REVIEW & APPLY";
+            Kit.SetEnabled(applyBtn, !c.InUse, Kit.Style.Primary);   // 0.84.1: nothing to apply when it is already equipped
         }
 
         void PreviewCurrent()
@@ -832,7 +833,8 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             bool onPreset = FocusedPreset() != null;
-            p.Add(new KeyValuePair<string, string>("A", onPreset ? "Apply" : focus == saveRow ? "Save current" : "Select"));
+            bool inUse = onPreset && CheckOf(FocusedPreset()).InUse;
+            if (!inUse) p.Add(new KeyValuePair<string, string>("A", onPreset ? "Apply" : focus == saveRow ? "Save current" : "Select"));
             if (onPreset)
             {
                 p.Add(new KeyValuePair<string, string>("X", "Edit"));

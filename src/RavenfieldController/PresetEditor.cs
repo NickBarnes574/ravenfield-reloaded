@@ -16,6 +16,7 @@ namespace RavenfieldController
     {
         public static readonly PresetEditor Instance = new PresetEditor();
         protected override bool Modal => true;
+        protected override bool CoversFooter => true;   // over the preset manager: only the editor's prompts show (0.84.1)
 
         LoadoutPreset target, draft;
         Action<LoadoutPreset> onSaved;

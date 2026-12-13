@@ -308,7 +308,10 @@ namespace RavenfieldController
             string n = CleanName(wanted);
             if (n.Length == 0) n = "Loadout";
             if (!names.Contains(n.ToLowerInvariant())) return n;
-            for (int k = 2; ; k++)
+            // "Alpha 2" taken -> "Alpha 3", not "Alpha 2 2" (0.84.1, seen in the UX-04d shots).
+            int start = 2, sp = n.LastIndexOf(' '), num;
+            if (sp > 0 && int.TryParse(n.Substring(sp + 1), out num) && num >= 1 && num < 1000) { n = n.Substring(0, sp); start = num + 1; }
+            for (int k = start; ; k++)
             {
                 string c = n + " " + k;
                 if (!names.Contains(c.ToLowerInvariant())) return c;

@@ -218,6 +218,10 @@ static class PresetTests
         Eq(false, Presets.EditorAccepts(2, rpg, false), "no large gear in gear 3");
         Eq(true, Presets.EditorAccepts(5, frag, false), "grenade slot takes grenades");
 
+        var numbered = new List<LoadoutPreset> { P("EAGLE loadout"), P("EAGLE loadout 2") };
+        Eq("EAGLE loadout 3", Presets.UniqueName("EAGLE loadout 2", numbered), "numbered name counts on, not 'X 2 2'");
+        Eq("EAGLE loadout 3", Presets.UniqueName("EAGLE loadout", numbered), "plain name skips taken numbers");
+
         // ---------- UX-04d: names, the one save form, overwrite, legacy files ----------
         var lib = new List<LoadoutPreset> { P("Assault", "AK-5C"), P("Recon", "SIG-AR") };
         LoadoutPreset clash;

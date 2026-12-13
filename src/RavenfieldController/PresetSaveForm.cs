@@ -20,6 +20,7 @@ namespace RavenfieldController
     {
         public static readonly PresetSaveForm Instance = new PresetSaveForm();
         protected override bool Modal => true;
+        protected override bool CoversFooter => true;   // over the preset manager: only this form's prompts show (0.84.1)
 
         LoadoutPreset equipment;
         PresetForm form, start;
@@ -85,11 +86,11 @@ namespace RavenfieldController
             Kit.Label(right.transform, "WILL BE SAVED", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p, -p - 24), new Vector2(-p, -p));
             pvIcon = Icons.Place(right.transform, TacticalIcons.CustomLoadout, new Vector2(0, 1), new Vector2(p, -p - 36 - 28), 56, Theme.TextPrimary);
             if (pvIcon != null) pvIcon.rectTransform.pivot = new Vector2(0, 0.5f);
-            pvName = Kit.Label(right.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p + 72, -p - 36 - 32), new Vector2(-p, -p - 36));
+            pvName = Kit.Label(right.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p + 72, -p - 36 - 44), new Vector2(-p, -p - 36));   // 44: a Heading line is taller than 32 and would draw nothing
             KitFitLabel.Attach(pvName);
-            pvMeta = Kit.Label(right.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p + 72, -p - 36 - 60), new Vector2(-p, -p - 36 - 32));
+            pvMeta = Kit.Label(right.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p + 72, -p - 36 - 72), new Vector2(-p, -p - 36 - 46));
             var div = Kit.Child("Divider", right.transform);
-            float y = -p - 36 - 72;
+            float y = -p - 36 - 80;
             Kit.Fill(div, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p, y - 1), new Vector2(-p, y));
             Kit.Img(div, Theme.Divider, false);
             var slots = Kit.Child("Slots", right.transform);
