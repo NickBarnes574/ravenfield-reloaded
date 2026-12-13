@@ -1,6 +1,6 @@
 # UX-04 Deployment refinement: review pack (build 0.82.22)
 
-Status: **for Nick's review. Not approved.** Work stops here before 0.83 (editor and equipment list).
+Status: **ACCEPTED by Nick, 13 Dec 2026 13:24 UTC.** All ten deployment verification tests passed on his machines; he formally approved the deployment pilot. Stable checkpoint: 0.82.22 (`ab3aca9`, tag `ux04-deploy-0.82.22`, test build dll sha1 `599b3b8a`). Next: UX-04c Loadout Editor & Equipment Browser (0.83.x).
 
 Source brief: `Reloaded_Deployment_Proposal.zip` (13 Dec 04:21 UTC), copied to `docs/ux/UX-04/deployment-proposal/`.
 Its job was to refine the deployment screen, not rebuild it. The proposal's acceptance matrix (DEP, VEH, CAM, PRE, UI, REG)
@@ -102,3 +102,19 @@ Assets: `assets/icons/loadout/*.png` (16) and `assets/icons/vehicle/*.png` (8), 
 `0.82.22/1920x1080/` and `0.82.22/1280x800/`: deploy, the Xbox / PS4 / PC glyph sets, map zoom, scroll top / middle / bottom, empty,
 vehicle overflow, Eagle, Raven, loadout region, primary and gear pickers, preset manager, preset editor, icon picker.
 `0.82.0-baseline/`: the before shots from the same tour on 0.82.0.
+
+## 8. Acceptance (13 Dec 2026)
+
+Nick ran the ten deployment verification tests on 0.82.22 and reported all passed (user-reported, manual). He formally approved the
+deployment pilot. Items in section 4 marked partial or untested are covered by his pass where his tests exercised them; the open items
+in section 6 carry forward:
+
+| Item | Carried to |
+|---|---|
+| Rename "Live spawn camera" setting to "Spawn point picture" | next UX-04c build |
+| Soldier dots replace vanilla blips on every Reloaded minimap | watch in UX-04c play; UX-05 gameplay icons |
+| Resolutions beyond 1080p / 1280x800 | UX-07 hardware and resolution validation |
+| Preview FPS / memory numbers | UX-07 |
+| Co-op on the new deploy screen | UX-04 final validation before merge |
+
+The accepted deployment screen is preserved: UX-04c changes the equipment browser and preset editor, not the deploy layout.
