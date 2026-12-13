@@ -82,7 +82,7 @@ namespace RavenfieldController
                     Base();
                     PresetStore.EnsureLoaded();
                     var pr = PresetStore.All.Count > 0 ? PresetStore.All[0] : null;
-                    PresetIconPicker.Show(pr != null ? pr.Name : "Assault", "2 / 5  ·  ACTIVE", pr != null ? pr.Icon : "loadout.recon", null);   // no callback: nothing saved
+                    PresetIconPicker.Show(pr != null ? pr.Name : "Assault", "2 / 5", pr != null ? pr.Icon : "loadout.recon", null);   // no callback: nothing saved
                     Screens.TourFocusIcon("loadout.medic");
                 });
                 Step(p, ReviewShots.NoShot + "close", Base);
