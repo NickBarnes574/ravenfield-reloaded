@@ -1,12 +1,82 @@
-# UX-04c Loadout editor & equipment browser: review (0.83.6)
+# UX-04c Loadout editor & equipment browser: review (0.83.10)
 
-Status: **built, captured in game, manually checked by Nick (except co-op), not yet accepted.** STOPPED for Nick's final
-acceptance. No UX-04d work, no merge into main.
+Status: **built, captured in game, manually checked by Nick except two-machine co-op, not yet accepted.** STOPPED for
+Nick's final acceptance. No UX-04d work, no merge into main.
 
-Updated 13 Dec after Nick's 18:12 UTC verdict, which approved the composition, the list interaction, real statistics, slot
-impact, the five deviations in section 2, direct editing through the deploy strip, and row pooling (no full
-virtualization). Section 0 covers the fixes he asked for and what the 0.83.6 run showed. Sections 1 to 9 are the
-0.83.1 review, kept for reference, with corrections marked.
+Section R covers the refinement pass Nick asked for on 13 Dec 19:00 UTC (F1 to F5 after the 0.83.6 review). Section 0
+is the 0.83.6 review, which still holds for everything R doesn't change. Sections 1 to 9 are the 0.83.1 review.
+
+## R. Refinement pass (0.83.7 to 0.83.10)
+
+**Exact build.** 0.83.10, branch `claude/project-thread-2jbwut` commit `135a62e`. Test DLL = local `testbuild-083`
+commit `70550f2` (0.83.10 + Kabar [Fire] logging only; no shader fallback code), sha1
+`757ac52cf3812aab857a4649c567b428482149c4`, `builds/0.83.10/`, installed and hash-checked on the laptop and the desktop
+13 Dec 19:4x UTC. The captures and timings are from **0.83.9** (sha1 `086af429`, laptop under Proton, 13 Dec 19:35–19:37
+UTC). 0.83.10 differs from 0.83.9 only in what Start / Enter do when focus is on the rail or a header box (R.1, F4);
+every screen looks the same.
+
+### R.1 What changed
+
+| Item | Change | Status |
+|---|---|---|
+| F1 navigation | Right from a list row does nothing. Up from the header does nothing. Left from Search goes to the rail; Left/Right otherwise stays inside the header, and Right from Sort does nothing. Rail Right / list Left return to the row you left there (or equipped, first allowed, Clear filters / the active filter). The details panel is not a navigation stop | Manually verified in game (Nick's 0.83.8 run) |
+| F2 performance | (a) Each item keeps its row while the picker is open, so a filter change re-binds nothing. (b) Hidden rows are no longer switched off (`SetActive`): they drop out of layout (`LayoutElement.ignoreLayout`) and become invisible and unfocusable (`CanvasGroup` alpha 0, not interactable; transparent meshes culled). (c) The rail is pooled too: the COLLECTION block is built once, tag rows are re-bound, counts update in place (0.83.9). Focus, scroll position and eligibility rules are unchanged | Measured (R.2) |
+| F3 source selection | Y, F or clicking Source opens a compact SOURCE popup built from Kit parts: All packs plus every source with its item count, the current one marked Selected (green outline + check), scrolling. The list only changes when a source is picked with A or a click; B / Esc closes it with nothing changed | Manually verified in game (Nick's run; shot `equipment-source-list`) |
+| F4 prompts | The A prompt names the focused action: Equip / Why not on rows, Filter on the rail, Clear filters on that button, Search / Source / Sort on the header boxes. The empty picture box is hidden when nothing is focused. 0.83.10: Start / Enter now do exactly what the EQUIP button and its footer prompt ("Enter Equip M1 GARRET") show while focus is on the rail or the header; in 0.83.9 the prompt showed but Start did nothing there. With no eligible result, Start still does nothing | Shots verified (0.83.9); the 0.83.10 Start change is built, not yet tried in game |
+| F5 thumbnails | Not changed (optional). The art keeps its own black backing; see F5 in 0.5 | Unchanged |
+
+### R.2 Performance, same collection and machine
+
+Laptop, Windows build under Proton, 475 primary / 295 gear / 118 secondary / 126 grenade items, 1920×1080 (1280×800
+within the same ranges).
+
+| Case | Target | 0.83.6 | 0.83.8 | **0.83.9** |
+|---|---|---|---|---|
+| Cold open (first open of a session, 474 rows created) | < 1 s | 1342 ms | 1607 ms | **1497 ms (missed)** |
+| Warm open, primary | < 200 ms | 180–565 ms | 54–259 ms | **62–154 ms** |
+| Warm open, other slots (secondary / gear / grenade) | < 200 ms | 170–390 ms | 134–233 ms | **56–106 ms** |
+| Filter change (tag, search, source, collection) | < 100 ms | 300–380 ms | 32–40 ms (168–199 when a favorite/recent count changed) | **34–43 ms, all cases** |
+| 600-row fixture, warm | | 140–160 ms | 6–10 ms | **6–9 ms** |
+
+- **Cold open misses the target.** All of it is creating the 474 rows once (1.28 s of the 1.5 s). The simpler
+  optimizations can't remove that. The next step, if wanted, is to create the rows a few per frame in the background
+  while the deploy screen is open, so the first open is warm. Full virtualization isn't needed for any other case.
+- The preset slot browser has its own pool, so its first open of a session is also cold (2.5 s for 468 items in the
+  tour); later opens are warm.
+- **Row pool memory.** Measured with a forced collection before and after creating 474 rows: about 50 MB managed and
+  5 MB native, roughly 100–120 KB per row. The managed figure still includes whatever else the game allocated in that
+  frame (for example lazily loaded weapon pictures), so treat it as an upper bound. Each row is 10 UI objects.
+
+### R.3 Verification
+
+| Check | Result |
+|---|---|
+| Corrected navigation routes | Passed (Nick, 0.83.8) |
+| Source selection and cancellation | Passed (Nick, journey: picked Cold War, Vietnam NATO, All packs; tour opened and cancelled it without changing the list) |
+| Contextual prompts and empty states | Passed (shots: `equipment-empty` shows "Click / A Clear filters", no picture box; `equipment-rail-focus`; header prompts) |
+| Comparable performance measurements | R.2 |
+| Controller-only search | Nick reports it works; the journey only recorded mouse and keyboard in the browser this time, so there is no pad press count for it |
+| Two-machine co-op equipment selection | **Not run** (desktop busy both times). No network code changed in UX-04c |
+| Smoke test: deployment, preset draft editing, army grid | Passed (Nick, 0.83.8) |
+| Start / Enter on the rail (0.83.10) | Built, not yet tried in game |
+
+Log on 0.83.8 and 0.83.9: no Reloaded errors. The errors present come from the game and Workshop weapons
+(`Seat.Awake` while spawning a Workshop weapon, the FRBipod Lua script). Logs kept as `log-0.83.8.txt` and
+`log-0.83.9.txt`.
+
+### R.4 Native Linux Workshop shaders
+
+Still **unresolved on native Linux.** Running the Windows build under Proton is a workaround that makes those Workshop
+shaders render; it doesn't prove native compatibility. The shader fallback branch (`claude/project-thread-6u7oxz`)
+stays unmerged and out of test builds, documented separately from UX-04c.
+
+### R.5 Still open
+
+- Cold open above 1 s (R.2).
+- Two-machine co-op equipment selection check.
+- F5 thumbnail widths / transparent art (optional).
+
+---
 
 ## 0. Final fixes (0.83.6) and same-build results
 
@@ -105,8 +175,7 @@ and no pad-only search journey was recorded (the on-screen keyboard costs severa
 
 - Co-op host and guest equipment selection (desktop busy).
 - Pad-only search with the on-screen keyboard (no journey).
-- Sections 1–9 below are the 0.83.1 review. Its limitation 1 (rail scroll) is fixed, its limitation 4 (shaders) is
-  resolved by running the Windows build under Proton, and the shader fallback is no longer in test builds.
+- Sections 1–9 below are the 0.83.1 review. Its limitation 1 (rail scroll) is fixed. Its limitation 4 (shaders) is worked around by running the Windows build under Proton; native Linux shader compatibility remains unresolved (R.4). The shader fallback is no longer in test builds.
 
 ---
 
