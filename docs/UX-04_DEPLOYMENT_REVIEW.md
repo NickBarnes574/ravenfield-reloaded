@@ -1,6 +1,6 @@
 # UX-04 Deployment refinement: review pack (build 0.82.22)
 
-Status: **ACCEPTED by Nick, 13 Dec 2026 13:24 UTC.** All ten deployment verification tests passed on his machines; he formally approved the deployment pilot. Stable checkpoint: 0.82.22 (`ab3aca9`, tag `ux04-deploy-0.82.22`, test build dll sha1 `599b3b8a`). Next: UX-04c Loadout Editor & Equipment Browser (0.83.x).
+Status: **ACCEPTED by Nick, 13 Dec 2026 13:24 UTC.** All ten deployment verification tests passed on his machines; he formally approved the deployment pilot. Stable checkpoint: 0.82.22 (`ab3aca9` on `claude/project-thread-2jbwut`, test build dll sha1 `599b3b8a`, copy in the project folder `builds/checkpoint-0.82.22/`). Next: UX-04c Loadout Editor & Equipment Browser (0.83.x).
 
 Source brief: `Reloaded_Deployment_Proposal.zip` (13 Dec 04:21 UTC), copied to `docs/ux/UX-04/deployment-proposal/`.
 Its job was to refine the deployment screen, not rebuild it. The proposal's acceptance matrix (DEP, VEH, CAM, PRE, UI, REG)
