@@ -15,11 +15,13 @@ namespace RavenfieldController
     {
         static GameObject presetCard;
         static Text presetName, presetSub;
+        static Image presetIcon;
+        static string presetIconId;
         static List<LoadoutPreset> presetList = new List<LoadoutPreset>();
         static int presetActive = -1;   // index in presetList of the equipped preset, -1 = none matches
         static float presetsReadAt;
 
-        const float PresetBlockW = 440f, PresetArrowW = 52f;   // selector width in the strip, LB / RB boxes
+        const float PresetBlockW = 400f, PresetArrowW = 52f;   // selector width in the strip, LB / RB boxes
 
         // parent = the strip panel; top = distance of the card row from the panel top (under the caption).
         static void BuildPresetSelector(Transform parent, Font font, float top, float height)
@@ -33,14 +35,18 @@ namespace RavenfieldController
             Stretch((RectTransform)presetCard.transform, Vector2.zero, Vector2.one, new Vector2(PresetArrowW + 8, 0), new Vector2(-PresetArrowW - 8, 0));
             Kit.MakeCard(presetCard, Tac.Card).onClick.AddListener(() => PresetsScreen.Show());
             Kit.Round(presetCard.GetComponent<Image>(), Kit.Radius.Control);
+            // Deployment refinement: the preset's cosmetic icon (TacticalIcons, Custom when none) left of its name.
+            presetIcon = Icons.Place(presetCard.transform, TacticalIcons.CustomLoadout, new Vector2(0, 0.5f), new Vector2(18, 0), 52, Tac.Text);
+            if (presetIcon != null) presetIcon.rectTransform.pivot = new Vector2(0, 0.5f);
+            presetIconId = TacticalIcons.CustomLoadout;
+            const float textLeft = 18 + 52 + 14;
             var n = Make("Name", presetCard.transform, false);
-            Stretch((RectTransform)n.transform, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(12, 0), new Vector2(-12, -6));
-            presetName = AddText(n, font, "", TS.Body, FontStyle.Bold, Tac.Text, TextAnchor.LowerCenter);
-            presetName.horizontalOverflow = HorizontalWrapMode.Wrap; presetName.verticalOverflow = VerticalWrapMode.Truncate;
-            presetName.resizeTextForBestFit = true; presetName.resizeTextMinSize = TS.SmallStatus; presetName.resizeTextMaxSize = TS.Body;
+            Stretch((RectTransform)n.transform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(textLeft, 0), new Vector2(-10, -10));
+            presetName = AddText(n, font, "", TS.ItemTitle, FontStyle.Bold, Tac.Text, TextAnchor.LowerLeft);
+            KitFitLabel.Attach(presetName);
             var s = Make("Sub", presetCard.transform, false);
-            Stretch((RectTransform)s.transform, new Vector2(0, 0), new Vector2(1, 0.45f), new Vector2(12, 6), new Vector2(-12, 0));
-            presetSub = AddText(s, font, "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.UpperCenter);
+            Stretch((RectTransform)s.transform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(textLeft, 10), new Vector2(-10, -2));
+            presetSub = AddText(s, font, "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.UpperLeft);
             presetsReadAt = 0f;
         }
 
@@ -75,7 +81,9 @@ namespace RavenfieldController
             for (int i = 0; i < presetList.Count; i++) if (PresetStore.Check(presetList[i]).InUse) { presetActive = i; break; }
             string name, sub;
             Presets.SelectorText(presetList.Count, presetActive, presetActive >= 0 ? presetList[presetActive].Name : null, out name, out sub);
-            if (presetName.text != name) presetName.text = name;
+            if (presetName.text != name) KitFitLabel.SetText(presetName, name);
+            string icon = TacticalIcons.Loadout(presetActive >= 0 ? presetList[presetActive].Icon : null);
+            if (presetIcon != null && icon != presetIconId) { presetIconId = icon; var sp = Icons.Get(icon); if (sp != null) presetIcon.sprite = sp; }
             if (presetSub.text != sub) presetSub.text = sub;
             var sc = presetActive >= 0 ? Theme.Success : Tac.TextSecondary;
             if (presetSub.color != sc) presetSub.color = sc;
@@ -95,7 +103,7 @@ namespace RavenfieldController
 
         static void PresetSelectorReset()
         {
-            presetCard = null; presetName = presetSub = null; presetList = new List<LoadoutPreset>(); presetActive = -1;
+            presetCard = null; presetName = presetSub = null; presetIcon = null; presetIconId = null; presetList = new List<LoadoutPreset>(); presetActive = -1;
         }
     }
 

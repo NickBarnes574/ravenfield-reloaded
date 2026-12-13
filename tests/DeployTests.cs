@@ -104,6 +104,50 @@ static class DeployTests
         Eq(false, DeployModel.ShortcutOwned(new DeployFacts { BattlePlanTab = true }), "battle plan tab");
         Eq(false, DeployModel.ShortcutOwned(new DeployFacts { Typing = true }), "typing");
 
+        // ---- tactical icon registry + vehicle summary (deployment refinement) ----
+        Eq(16, TacticalIcons.LoadoutIds.Length, "16 preset icons");
+        Eq(16, TacticalIcons.LoadoutIds.Distinct().Count(), "preset icon ids unique");
+        Eq("Anti Tank", TacticalIcons.Label("loadout.anti_tank"), "label from id");
+        Eq("Squad Leader", TacticalIcons.Label("loadout.squad_leader"), "two words");
+        Eq("loadout.medic", TacticalIcons.Loadout("loadout.medic"), "known id kept");
+        Eq("loadout.custom", TacticalIcons.Loadout(null), "null -> custom");
+        Eq("loadout.custom", TacticalIcons.Loadout("vehicle.tank"), "other namespace -> custom");
+        string[] all11 = { "Jeep", "JeepMachineGun", "Quad", "Tank", "AttackHelicopter", "AttackPlane", "Rhib", "AttackBoat", "BomberPlane", "TransportHelicopter", "Apc" };
+        Eq(0, all11.Count(t => TacticalIcons.VehicleCategory(t) == "vehicle.other"), "every EA41 spawn type has a category");
+        Eq("vehicle.other", TacticalIcons.VehicleCategory("HoverTank"), "unknown type -> other");
+        Eq("vehicle.attack_plane", TacticalIcons.VehicleCategory("BomberPlane"), "bomber is fixed wing");
+        var vs = TacticalIcons.Summarize(new[] { "Tank", "Jeep", "Tank", "Quad" });
+        Eq("vehicle.transport:2,vehicle.tank:2", string.Join(",", vs.Tiles.Select(t => t.Id + ":" + t.Count)), "grouped in fixed order");
+        Eq(4, vs.Total, "total"); Eq(0, vs.OverflowTypes, "no overflow");
+        Eq("4 total", vs.TotalText, "total text");
+        var five = TacticalIcons.Summarize(new[] { "Jeep", "Apc", "Tank", "AttackPlane", "Rhib" });
+        Eq(5, five.Tiles.Count, "five categories all show"); Eq(0, five.OverflowTypes, "five: no +N");
+        var seven = TacticalIcons.Summarize(new[] { "Jeep", "Apc", "Tank", "Tank", "AttackPlane", "TransportHelicopter", "AttackHelicopter", "Rhib", "AttackBoat" });
+        Eq(4, seven.Tiles.Count, "six or more: four tiles"); Eq(3, seven.OverflowTypes, "+3 TYPES");
+        Eq(4, seven.OverflowCount, "hidden vehicles counted"); Eq(9, seven.Total, "total includes hidden");
+        Eq(7, seven.All.Count, "tooltip lists every category");
+        Eq("vehicle.transport,vehicle.apc_ifv,vehicle.tank,vehicle.attack_plane", string.Join(",", seven.Tiles.Select(t => t.Id)), "stable order");
+        var noVeh = TacticalIcons.Summarize(null);
+        Eq(0, noVeh.Total, "none total"); Eq("No vehicles available", TacticalIcons.Describe(noVeh), "none text");
+        Eq("Light vehicle ×1  ·  Tank ×2", TacticalIcons.Describe(TacticalIcons.Summarize(new[] { "Tank", "Jeep", "Tank" })), "describe");
+
+        // ---- spawn list viewport: 3 rows, chevrons, thumb, keep focus visible ----
+        var lv = ListView.Make(2, 3, 0, 0);
+        Eq(false, lv.Overflow, "2 rows: no chrome"); Eq(false, lv.Up || lv.Down, "2 rows: no chevrons");
+        lv = ListView.Make(6, 3, 0, 0);
+        Eq(true, lv.Overflow && !lv.Up && lv.Down, "top: down only"); Eq(3, lv.Below, "3 more");
+        lv = ListView.Make(6, 3, 0, 3);
+        Eq(1, lv.Offset, "focus below scrolls one"); Eq(true, lv.Up && lv.Down, "middle: both");
+        lv = ListView.Make(6, 3, 1, 5);
+        Eq(3, lv.Offset, "focus last"); Eq(true, lv.Up && !lv.Down, "bottom: up only");
+        lv = ListView.Make(6, 3, 3, 0);
+        Eq(0, lv.Offset, "focus first scrolls up");
+        lv = ListView.Make(4, 3, 3, -1);
+        Eq(1, lv.Offset, "offset clamped after rows removed");
+        Eq(0.75f, ListView.Make(4, 3, 0, 0).ThumbSize, "thumb proportional");
+        Eq(0.5f, ListView.Make(6, 3, 3, -1).ThumbStart, "thumb start");
+        Eq(0, ListView.Make(0, 3, 2, -1).Offset, "empty list");
+
         Console.WriteLine("Deploy: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

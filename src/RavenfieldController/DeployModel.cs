@@ -160,7 +160,7 @@ namespace RavenfieldController
             bool lost;
             string dest = Destination(list, f, out lost);
             var p = dest != null ? list.FirstOrDefault(x => x.Id == dest) : null;
-            if (p == null) return "CHOOSE A SPAWN POINT";
+            if (p == null) return list == null || list.Count == 0 ? "NO SPAWN AVAILABLE" : "CHOOSE A SPAWN POINT";
             return verb + " AT " + p.Letter;
         }
 
@@ -171,6 +171,119 @@ namespace RavenfieldController
             if (blocked != null) return blocked;
             if (f.SpecOps) return "Squad inserts at the mission start";
             return f.ConfirmedId == null ? "Default spawn point (A on a row to choose)" : "Ready to deploy";
+        }
+    }
+    // Deployment refinement (13 Dec proposal): the shared tactical icon registry ids (art in assets/icons/loadout and
+    // assets/icons/vehicle, loaded through Icons like the Lucide set) and the rules that pick them. Ids are stable:
+    // presets store them ("icon=loadout.recon"), so never rename one.
+    internal sealed class VehicleTile { public string Id = "", Label = ""; public int Count; }
+    internal sealed class VehicleSummary
+    {
+        public readonly List<VehicleTile> Tiles = new List<VehicleTile>();
+        public int OverflowTypes, OverflowCount, Total;
+        public List<VehicleTile> All = new List<VehicleTile>();   // every category, for the mouse tooltip
+        public string TotalText => Total + " total";
+    }
+
+    internal static class TacticalIcons
+    {
+        public const string CustomLoadout = "loadout.custom", OtherVehicle = "vehicle.other";
+        // The picker's order (visual 04): four per row.
+        public static readonly string[] LoadoutIds = {
+            "loadout.assault", "loadout.recon", "loadout.medic", "loadout.support",
+            "loadout.engineer", "loadout.anti_tank", "loadout.demolition", "loadout.heavy",
+            "loadout.special_ops", "loadout.squad_leader", "loadout.pilot", "loadout.crewman",
+            "loadout.scout", "loadout.marksman", "loadout.custom", "loadout.infantry" };
+
+        // Proposal 7 order: ground transport, APC/IFV, tank, fixed wing, transport heli, attack heli, boat, other.
+        public static readonly string[] VehicleIds = {
+            "vehicle.transport", "vehicle.apc_ifv", "vehicle.tank", "vehicle.attack_plane",
+            "vehicle.transport_heli", "vehicle.attack_heli", "vehicle.boat", OtherVehicle };
+
+        // A stored id, or the generic Custom icon for none / unknown (old presets, typos, removed art).
+        public static string Loadout(string id) => id != null && System.Array.IndexOf(LoadoutIds, id) >= 0 ? id : CustomLoadout;
+
+        // "loadout.anti_tank" -> "Anti Tank", "vehicle.apc_ifv" -> "APC / IFV".
+        public static string Label(string id)
+        {
+            if (id == "vehicle.apc_ifv") return "APC / IFV";
+            if (id == "vehicle.attack_plane") return "Plane";
+            if (id == "vehicle.transport") return "Light vehicle";
+            if (string.IsNullOrEmpty(id)) return "";
+            int dot = id.IndexOf('.');
+            var words = id.Substring(dot + 1).Split('_');
+            for (int i = 0; i < words.Length; i++) if (words[i].Length > 0) words[i] = char.ToUpperInvariant(words[i][0]) + words[i].Substring(1);
+            return string.Join(" ", words);
+        }
+
+        // The game's VehicleSpawner.VehicleSpawnType (11 values in EA41). Modded vehicles are placed in these same
+        // slots by team files, so the type is the classification; anything else (a future value) is Other.
+        public static string VehicleCategory(string spawnType)
+        {
+            switch (spawnType)
+            {
+                case "Jeep": case "JeepMachineGun": case "Quad": return "vehicle.transport";
+                case "Apc": return "vehicle.apc_ifv";
+                case "Tank": return "vehicle.tank";
+                case "AttackPlane": case "BomberPlane": return "vehicle.attack_plane";
+                case "TransportHelicopter": return "vehicle.transport_heli";
+                case "AttackHelicopter": return "vehicle.attack_heli";
+                case "Rhib": case "AttackBoat": return "vehicle.boat";
+                default: return OtherVehicle;
+            }
+        }
+
+        // Up to maxTiles categories show; with more, maxTiles - 1 show plus "+N TYPES" (N = categories left out).
+        // Total always counts every vehicle, the hidden categories included.
+        public static VehicleSummary Summarize(IEnumerable<string> spawnTypes, int maxTiles = 5)
+        {
+            var s = new VehicleSummary();
+            var counts = new Dictionary<string, int>();
+            if (spawnTypes != null)
+                foreach (var t in spawnTypes) { var c = VehicleCategory(t); int n; counts.TryGetValue(c, out n); counts[c] = n + 1; s.Total++; }
+            foreach (var id in VehicleIds)
+            {
+                int n;
+                if (counts.TryGetValue(id, out n)) s.All.Add(new VehicleTile { Id = id, Label = Label(id), Count = n });
+            }
+            int show = s.All.Count <= maxTiles ? s.All.Count : System.Math.Max(0, maxTiles - 1);
+            for (int i = 0; i < s.All.Count; i++)
+            {
+                if (i < show) s.Tiles.Add(s.All[i]);
+                else { s.OverflowTypes++; s.OverflowCount += s.All[i].Count; }
+            }
+            return s;
+        }
+
+        // "Tank ×2  ·  Plane ×1": the mouse tooltip / accessible text for every category.
+        public static string Describe(VehicleSummary s) =>
+            s.All.Count == 0 ? "No vehicles available" : string.Join("  ·  ", s.All.Select(t => t.Label + " ×" + t.Count).ToArray());
+    }
+
+    // Spawn list viewport (proposal 5): fixed rows, offset clamped, focused row kept in view, chevrons and a
+    // proportional thumb only when rows overflow.
+    internal struct ListView
+    {
+        public int Offset, Visible, Count;
+        public bool Up => Offset > 0;
+        public bool Down => Offset + Visible < Count;
+        public bool Overflow => Count > Visible;
+        public int Below => System.Math.Max(0, Count - Offset - Visible);
+        public int Above => Offset;
+        public float ThumbSize => Count <= 0 ? 1f : System.Math.Min(1f, Visible / (float)Count);
+        public float ThumbStart => Count <= Visible ? 0f : Offset / (float)Count;
+
+        public static ListView Make(int count, int visible, int offset, int keepIndex)
+        {
+            var v = new ListView { Count = System.Math.Max(0, count), Visible = System.Math.Max(1, visible) };
+            int max = System.Math.Max(0, v.Count - v.Visible);
+            if (keepIndex >= 0 && keepIndex < v.Count)
+            {
+                if (keepIndex < offset) offset = keepIndex;
+                else if (keepIndex >= offset + v.Visible) offset = keepIndex - v.Visible + 1;
+            }
+            v.Offset = System.Math.Min(System.Math.Max(0, offset), max);
+            return v;
         }
     }
 }

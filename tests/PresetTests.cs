@@ -174,6 +174,23 @@ static class PresetTests
         Eq(32, junk.Name.Length, "long name cut");
         Eq(false, junk.Stored.Any(s => s), "junk lines ignored");
 
+        // ---- cosmetic icon (deployment refinement): optional line, backward compatible ----
+        Eq(false, Presets.Lines(mixed).Any(l => l.StartsWith("icon=")), "no icon = no icon line (old format unchanged)");
+        Eq("", back.Icon, "old file has no icon");
+        Eq("loadout.custom", TacticalIcons.Loadout(back.Icon), "no icon shows Custom");
+        mixed.Icon = "loadout.recon";
+        var withIcon = Presets.Parse(Presets.Lines(mixed), "mixed");
+        Eq("loadout.recon", withIcon.Icon, "icon round trip");
+        Eq("123", withIcon.Items[0].WorkshopId, "icon keeps the other fields");
+        Eq("file:marines", withIcon.ArmyKey, "icon keeps team scope");
+        Eq("loadout.recon", Presets.Duplicate(mixed, presets).Icon, "duplicate keeps the icon");
+        Eq("loadout.recon", mixed.Clone().Icon, "clone keeps the icon");
+        var odd = Presets.Parse(new[] { "name=Odd", "icon=loadout.laser_shark" }, "odd");
+        Eq("loadout.laser_shark", odd.Icon, "unknown icon kept as written (not overwritten)");
+        Eq("loadout.custom", TacticalIcons.Loadout(odd.Icon), "unknown icon shows Custom");
+        Eq("icon=loadout.laser_shark", Presets.Lines(odd).FirstOrDefault(l => l.StartsWith("icon=")), "unknown icon written back unchanged");
+        mixed.Icon = "";
+
         var mem = new PresetMemory();
         mem.Defaults["file:a|b"] = "kit"; mem.LastUsed["side:0"] = "kit"; mem.LastUsed["side:1"] = "other";
         var mem2 = PresetMemory.Parse(mem.Lines());

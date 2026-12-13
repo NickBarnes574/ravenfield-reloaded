@@ -66,7 +66,10 @@ namespace RavenfieldController
             { if (layer != null) layer.gameObject.SetActive(false); return; }
             var map = mm.minimap.rectTransform;
             if (layer == null || layer.parent != map) Build(map);
-            layer.SetAsLastSibling();
+            // UX-04 deployment refinement (proposal 7): on the deploy screen the objective markers draw above the
+            // vehicle icons (layer first among the map's children); elsewhere the icons stay on top as before.
+            if (Screens.DeployActive && map.parent == mm.loadoutParent) { if (layer.GetSiblingIndex() != 0) layer.SetAsFirstSibling(); }
+            else layer.SetAsLastSibling();
             if (!layer.gameObject.activeSelf) layer.gameObject.SetActive(true);
 
             // On-screen map height in canvas reference px: picks the marker size for this map.

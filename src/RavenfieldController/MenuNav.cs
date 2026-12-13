@@ -882,7 +882,9 @@ namespace RavenfieldController
             var g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w);
             // UX-01: green means confirmed selection only. The edit mode that remains (screens not migrated yet, the
             // game's own sliders) keeps the Accent ring, drawn twice as thick, and the footer says Adjust / Done.
-            Color c = dimmed && !editingNow ? Theme.TextDisabled : Theme.Accent;
+            // UX-04 (Nick 13 Dec, deploy screen only): items marked WhiteNavRing take a white outline instead of the
+            // Accent ring (documented deviation from Kit 2.0; extends the D2 white map ring).
+            Color c = dimmed && !editingNow ? Theme.TextDisabled : !editingNow && target.GetComponent<WhiteNavRing>() != null ? Theme.PrimaryFocusOutline : Theme.Accent;
             if (editingNow) { w *= 2f; g = new Rect(r.xMin - w, Screen.height - r.yMax - w, r.width + 2 * w, r.height + 2 * w); }
             float rad = cardRad > 0f ? cardRad + w : 0f;
             // Inside a scrolling list, clip to its viewport so a half-scrolled item's outline doesn't
@@ -993,6 +995,8 @@ namespace RavenfieldController
 
     // UX-04 D2: an item that draws its own focus look (deploy map markers: white ring); MenuNav draws no ring on it.
     public class NoNavRing : MonoBehaviour { }
+    // Deploy screen items: MenuNav draws their focus outline white (Nick 13 Dec).
+    public class WhiteNavRing : MonoBehaviour { }
 
     internal static class TransformExt
     {

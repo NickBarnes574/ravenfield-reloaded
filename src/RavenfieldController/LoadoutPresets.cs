@@ -24,6 +24,9 @@ namespace RavenfieldController
     {
         public const int SlotCount = 7;
         public string Id = "", Name = "", ArmyKey = "", ArmyLabel = "";
+        // Cosmetic icon id from TacticalIcons ("loadout.recon"); "" = none stored (shows loadout.custom). Optional
+        // "icon=" line: older builds ignore it, older files simply have none.
+        public string Icon = "";
         // Per slot: Stored = the preset sets this slot; Items[i] null = NOTHING. Extra slots (grenade,
         // binoculars) are only stored when they were switched on at save time.
         public readonly PresetItem[] Items = new PresetItem[SlotCount];
@@ -32,7 +35,7 @@ namespace RavenfieldController
 
         public LoadoutPreset Clone()
         {
-            var p = new LoadoutPreset { Id = Id, Name = Name, ArmyKey = ArmyKey, ArmyLabel = ArmyLabel };
+            var p = new LoadoutPreset { Id = Id, Name = Name, ArmyKey = ArmyKey, ArmyLabel = ArmyLabel, Icon = Icon };
             for (int i = 0; i < SlotCount; i++) { p.Items[i] = Items[i] != null ? Items[i].Clone() : null; p.Stored[i] = Stored[i]; }
             return p;
         }
@@ -330,6 +333,7 @@ namespace RavenfieldController
         public static List<string> Lines(LoadoutPreset p)
         {
             var l = new List<string> { "# Ravenfield: Reloaded loadout preset", "version=1", "name=" + p.Name };
+            if (!string.IsNullOrEmpty(p.Icon)) l.Add("icon=" + p.Icon);
             if (!p.Global) { l.Add("army=" + p.ArmyKey); l.Add("armyLabel=" + p.ArmyLabel); }
             for (int i = 0; i < LoadoutPreset.SlotCount; i++)
             {
@@ -355,6 +359,7 @@ namespace RavenfieldController
                 if (k == "name") p.Name = CleanName(v);
                 else if (k == "army") p.ArmyKey = v;
                 else if (k == "armyLabel") p.ArmyLabel = v;
+                else if (k == "icon") p.Icon = v;   // kept as written, even unknown: TacticalIcons.Loadout shows Custom
                 else
                 {
                     int dot = k.IndexOf('.');

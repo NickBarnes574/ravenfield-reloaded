@@ -46,6 +46,14 @@ static class KitTests
             Check(File.Exists(Path.Combine(dir, kv.Key + ".png")), "icon " + kv.Key + " has assets/icons/" + kv.Key + ".png");
             Check(File.Exists(Path.Combine(Path.Combine(dir, "src"), kv.Value + ".svg")), "icon " + kv.Key + " has its upstream svg " + kv.Value);
         }
+        // Tactical icon namespaces (deployment refinement): loadout.* / vehicle.* ids resolve to assets/icons/<ns>/<name>.png
+        // (embedded as icons.<ns>.<name>.png) with their source SVG kept in assets/icons/src-reloaded.
+        foreach (var id in TacticalIcons.LoadoutIds.Concat(TacticalIcons.VehicleIds))
+        {
+            var rel = id.Replace('.', Path.DirectorySeparatorChar);
+            Check(File.Exists(Path.Combine(dir, rel + ".png")), "tactical icon " + id + " has its png");
+            Check(File.Exists(Path.Combine(Path.Combine(dir, "src-reloaded"), rel + ".svg")), "tactical icon " + id + " has its source svg");
+        }
         var ids = typeof(IconId).GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (string)f.GetValue(null)).ToList();
         Check(ids.Count == map.Count && ids.All(map.ContainsKey), "IconId constants match the registry ids");
         Check(map["check-circle"] == "circle-check-big" && map["alert-triangle"] == "triangle-exclamation-point" && map["trash-2"] == "trash", "renamed upstream icons keep their Reloaded ids");

@@ -188,6 +188,7 @@ Hud.WeaponScale
 Interface.AfterActionReport
 Interface.CustomMenuMusic
 Interface.DeployMapLayout
+Interface.DeploySpawnPreview
 Interface.MenuAnimations
 Interface.MenuButtonPrompts
 Interface.MenuMusicVolume

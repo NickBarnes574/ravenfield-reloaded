@@ -41,7 +41,7 @@ static class SettingsLayoutTests
         "Hud.CoopMarkersThroughObstacles", "Hud.MapPlayerMarkers", "Hud.MapVehicleIcons", "Hud.DeathCard", "Hud.KillCamPicture",
         "Reticles.AimReticle", "Reticles.GunReticle", "Reticles.ReticleColor", "Reticles.ReticleSize", "Reticles.ReticleOpacity",
         "Reticles.ShowReloadProgress", "Reticles.ShowVehicleStatus", "Reticles.ShowRange", "Reticles.OnFootReticle", "Reticles.OnFootReticleWhenAiming",
-        "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.ReloadedSplash",
+        "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash",
         "Interface.SplashSeconds", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.ReloadedStartup",
         "Interface.ModernMatchSetup", "Interface.MenuAnimations", "Interface.ReloadedFrontend", "Interface.MenuScale", "Interface.ModernWeaponPicker",
         "Interface.CustomMenuMusic", "Interface.MenuMusicVolume", "MapLists.AutoAdvance", "MapLists.CountdownSeconds",
