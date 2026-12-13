@@ -144,7 +144,7 @@ namespace RavenfieldController
             { "Look.AimAssistStrength", new SettingDependency { On = "Look.AimAssist", Needs = true, Reason = "Turn on Aim assist to change its strength" } },
             { "Rumble.Strength", new SettingDependency { On = "Rumble.Enabled", Needs = true, Reason = "Turn on Vibration to change its strength" } },
             { "Controls.TacticalSnapDistance", new SettingDependency { On = "Controls.TacticalSnapping", Needs = true, Reason = "Turn on Cursor snapping to change its distance" } },
-            { "Controls.MapButton", new SettingDependency { On = "Controls.TacticalMap", Needs = false, Reason = "Reloaded's tactical map opens with a press; this applies to Ravenfield's own map (Support > compatibility)" } },
+            { "Controls.MapButton", new SettingDependency { On = "Controls.TacticalMap", Needs = false, Reason = "With the tactical map on, tap View opens it and hold View opens deployment; this applies to Ravenfield's own map (Support > compatibility)" } },
         };
 
         static PageItem H(string t) => new PageItem { Kind = PageItemKind.Header, Text = t };
@@ -185,7 +185,7 @@ namespace RavenfieldController
                     S("Controls.SprintAutoHold", "Click to keep sprinting"),
                     S("Controls.AutoSprint", "Sprint at full stick"),
                     S("Controls.LeanButtons", "Lean"),
-                    S("Controls.MapButton", "Map button"),
+                    S("Controls.MapButton", "View button (tactical map off)"),
                     X("buttons", "Advanced button timing"),
                     A("buttons", "Controls.WheelHoldTime", "Wheel hold time"),
                     H("VIBRATION"),

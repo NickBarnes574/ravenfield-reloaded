@@ -82,8 +82,9 @@ namespace RavenfieldController
                 if (specOps)
                 {
                     Step(p, tag + "tactical-objectives", () => TacticalScreen.Instance.TourState("objectives"));
-                    Step(p, tag + "objectives-panel-held", () => { Base(); Objectives.PanelHeld = true; });
                 }
+                // UX-05b: the transient hold hint, frozen halfway (D6).
+                Step(p, tag + "view-hold-hint", () => { Base(); Plugin.TourViewHold = 0.5f; });
                 Step(p, tag + "deathcard-fixture", () => { Base(); Death.TourPreview(true); ReviewShots.Hold(0.4f); });
                 Step(p, tag + "pause", () => { Base(); IngameMenuUi.Show(); ReviewShots.Hold(0.6f); });
                 foreach (RefTab t in Enum.GetValues(typeof(RefTab)))
@@ -98,6 +99,7 @@ namespace RavenfieldController
                         var d = dev;
                         string g = d == PromptDevice.Xbox ? "xbox" : d == PromptDevice.PlayStation ? "ps4" : "pc";
                         Step(p, tag + "glyphs-" + g + "-hud", () => { Base(); Glyphs.ForceDevice = d; });
+                        Step(p, tag + "glyphs-" + g + "-view-hold-hint", () => { Base(); Glyphs.ForceDevice = d; Plugin.TourViewHold = 0.5f; });
                         Step(p, tag + "glyphs-" + g + "-wheel-squad", () => { Base(); Glyphs.ForceDevice = d; OpenWheel("squad", 0); });
                         Step(p, tag + "glyphs-" + g + "-tactical", () => { Base(); Glyphs.ForceDevice = d; Tactical.Request(); ReviewShots.Hold(0.5f); });
                         Step(p, tag + "glyphs-" + g + "-deathcard", () => { Base(); Glyphs.ForceDevice = d; Death.TourPreview(true); ReviewShots.Hold(0.4f); });
@@ -131,7 +133,7 @@ namespace RavenfieldController
             if (w != null && w.IsOpen) w.Close();
             HoldsWheel = false;
             if (Plugin.Instance != null && Plugin.Instance.GameMapOpen) Plugin.Instance.ToggleGameMap();
-            Objectives.PanelHeld = false;
+            Plugin.TourViewHold = 0f;
             Death.TourPreview(false);
             int guard = 0;
             while (Kit.AnyOpen && Kit.Top != null && guard++ < 10) Kit.Top.Close();
@@ -195,6 +197,7 @@ namespace RavenfieldController
     {
         static ConfigEntry<bool> on;
         static readonly float[] downAt = new float[(int)Btn.Count];
+        static readonly bool[] consumedAtLast = new bool[(int)Btn.Count];
         static bool lt, rt;
         static float ltAt, rtAt;
         static readonly StringBuilder buf = new StringBuilder();
@@ -203,7 +206,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Debug", "InputTrace", true, "Developer (UX-05a audit): log controller button and trigger presses with hold times and context, plus wheel, tactical map, loadout and seat events, to BepInEx/ux05a/input-trace.txt. Turn off after the audit.");
+            on = c.Bind("Debug", "InputTrace", true, "Developer (UX-05a/b): log controller button and trigger presses with hold times and context, plus wheel, tactical map, loadout and seat events, to BepInEx/ux05a/input-trace.txt. Turn off after the audit.");
         }
 
         static bool On => on != null && on.Value;
@@ -230,8 +233,10 @@ namespace RavenfieldController
             for (int i = 0; i < (int)Btn.Count; i++)
             {
                 var b = (Btn)i;
-                if (pad.Pressed(b)) { downAt[i] = t; Line("down " + b); }
-                else if (pad.Released(b)) Line("up " + b + " held " + ((t - downAt[i]) * 1000f).ToString("0") + " ms");
+                // Physical edges (UX-05b): a consumed press still logs its release, marked "consumed" (no screen saw it).
+                if (pad.RawPressed(b)) { downAt[i] = t; Line("down " + b + (pad.IsConsumed(b) ? " (consumed)" : "")); }
+                else if (pad.RawReleased(b)) Line("up " + b + " held " + ((t - downAt[i]) * 1000f).ToString("0") + " ms" + (pad.IsConsumed(b) || consumedAtLast[i] ? " (consumed, swallowed)" : ""));
+                consumedAtLast[i] = pad.IsConsumed(b);
             }
             if (pad.LTHeld != lt) { lt = pad.LTHeld; if (lt) { ltAt = t; Line("down LT"); } else Line("up LT held " + ((t - ltAt) * 1000f).ToString("0") + " ms"); }
             if (pad.RTHeld != rt) { rt = pad.RTHeld; if (rt) { rtAt = t; Line("down RT"); } else Line("up RT held " + ((t - rtAt) * 1000f).ToString("0") + " ms"); }

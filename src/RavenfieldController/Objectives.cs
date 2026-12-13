@@ -32,7 +32,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            preset = c.Bind("Hud", "MissionPreset", MissionPreset.Standard, "Spec Ops objectives. Immersive: nothing on screen until you hold View / Tab. Standard: one line, expanding for a few seconds when something changes. Assisted: the full list always. Custom: your own choice below.");
+            preset = c.Bind("Hud", "MissionPreset", MissionPreset.Standard, "Spec Ops objectives. Immersive: nothing on screen until you hold Tab (keyboard) or open the tactical map (View). Standard: one line, expanding for a few seconds when something changes. Assisted: the full list always. Custom: your own choice below.");
             panelMode = c.Bind("Hud", "MissionPanel", ObjPanelMode.Dynamic, "Spec Ops objective panel. Hidden: only while View / Tab is held. Minimal: the tracked objective in one line. Expanded: the whole list. Dynamic: one line, the whole list for 5 seconds after a change.");
             notes = c.Bind("Hud", "MissionNotifications", true, "Spec Ops: show a notification when an objective is completed, failed or added.");
             autoTrack = c.Bind("Hud", "MissionAutoTrack", true, "Spec Ops: when the tracked objective is done, track the nearest one left.");

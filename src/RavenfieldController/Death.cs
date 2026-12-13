@@ -130,7 +130,7 @@ namespace RavenfieldController
             facts.SpawnOnMap = sp != null && sp.owner == GameManager.PlayerTeam();
             facts.Spawn = facts.SpawnOnMap ? (Screens.LetterOf(sp) ?? sp.shortName) : "";
             bool wasAccepted = facts.Accepted;
-            facts.Accepted = ctrl != null && ctrl.hasAcceptedLoadoutAfterDeath;
+            facts.Accepted = !preview && ctrl != null && ctrl.hasAcceptedLoadoutAfterDeath;   // the tour fixture shows the not-yet-accepted prompts (RT Redeploy)
             if (facts.Accepted && !wasAccepted && UnityEngine.Time.unscaledTime - DeployPatches.DeployedAt > 1f) UxJourney.Note("DEPLOY", "death card redeploy at " + facts.Spawn);   // UX-04 journey counts
             facts.ShowTime = gm.ShowRemainingTimeToPlayerSpawn();
             facts.Seconds = facts.ShowTime ? gm.TimeToPlayerRespawn() : 0;

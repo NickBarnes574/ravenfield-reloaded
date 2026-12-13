@@ -307,7 +307,7 @@ namespace RavenfieldController
                 return true;
             }
             // View again closes (Nick 2026-12-08); not on the frame the same press opened it.
-            if (pad.Pressed(Btn.Back) && Time.frameCount > Tactical.OpenedFrame + 1) { Close(); return true; }
+            if (pad.Pressed(Btn.Back) && Time.frameCount > Tactical.OpenedFrame + 1) { pad.Consume(Btn.Back); GameplayTrace.Note("view", "tactical close (press consumed)"); Close(); return true; }
             return ctx == TacContext.Map && pad.Pressed(Btn.A);
         }
 

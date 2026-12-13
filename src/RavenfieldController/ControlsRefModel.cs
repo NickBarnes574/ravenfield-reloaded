@@ -51,7 +51,7 @@ namespace RavenfieldController
             var d = new Dictionary<string, string>();
             d["LB"] = "Squad order (hold: wheel)";
             d["RS"] = "Wheel: flick to pick, release LB";
-            d["View"] = tactical ? "Tactical map: orders on the map" : "Map";
+            d["View"] = tactical ? "Tactical map: orders on the map (hold: deploy)" : "Map";
             return d;
         }
 
