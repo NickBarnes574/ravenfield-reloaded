@@ -17,7 +17,7 @@ namespace RavenfieldController
     internal static partial class Screens
     {
         // Row and viewport metrics (reference pixels at 1080 high). Proposal: three full rows, reserved overflow space.
-        const float SpawnRowH = 54f, SpawnRowGap = 8f, ChevronH = 18f, MoreH = 22f;
+        const float SpawnRowH = 64f, SpawnRowGap = 8f, ChevronH = 18f, MoreH = 22f;
         const int SpawnRowsShown = 3;
         const float VehTileW = 62f, VehTileH = 58f, VehTileGap = 8f;
         const int VehTilesMax = 5;

@@ -603,10 +603,22 @@ namespace RavenfieldController
         // card, the item's picture (aspect-fit) in the middle, its name under it (two lines, then an ellipsis; the
         // game writes the name, KitFitLabel fits it). Empty slots read EMPTY (SlotTextTick).
         // large = the game's gear 4 + 5 button; half = Reloaded's grenade / binocular slots (same card here).
+        // 0.82.15 (Nick: a subtle border around the preset card and the slots): a 1.5 px Divider ring on the card's edge.
+        internal static void SubtleBorder(GameObject card)
+        {
+            if (card == null || card.transform.Find("RF Border") != null) return;
+            var go = Make("RF Border", card.transform);
+            go.AddComponent<LayoutElement>().ignoreLayout = true;
+            Stretch((RectTransform)go.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var img = go.AddComponent<Image>(); img.sprite = Kit.RingFor(card, 1.5f); img.type = Image.Type.Sliced;
+            img.color = Theme.Divider; img.raycastTarget = false;
+        }
+
         static void StyleSlot(RectTransform slot, bool large, bool half)
         {
             SaveRt(slot);
             if (slot.GetComponent<WhiteNavRing>() == null) added.Add(slot.gameObject.AddComponent<WhiteNavRing>());
+            SubtleBorder(slot.gameObject);
             var img = slot.Find("Image") as RectTransform;
             if (img != null)
             {
@@ -1108,11 +1120,11 @@ namespace RavenfieldController
                 var disc = Marker(go.transform, 32, letters[sp], sp.owner, false);
                 var drt = disc.rectTransform; drt.anchorMin = drt.anchorMax = new Vector2(0, 0.5f); drt.pivot = new Vector2(0, 0.5f); drt.anchoredPosition = new Vector2(12, 0);
                 var nameGo = Make("Name", go.transform, false);
-                Stretch((RectTransform)nameGo.transform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(56, -2), new Vector2(-48, -4));
+                Stretch((RectTransform)nameGo.transform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(56, 3), new Vector2(-48, -6));   // 0.82.15: name and status 6 px apart
                 var name = AddText(nameGo, deployFont, SpawnModel.TitleCase(sp.shortName), TS.Body, FontStyle.Bold, Tac.Text, TextAnchor.LowerLeft);
                 name.horizontalOverflow = HorizontalWrapMode.Wrap; name.verticalOverflow = VerticalWrapMode.Truncate;
                 var stGo = Make("Status", go.transform, false);
-                Stretch((RectTransform)stGo.transform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(56, 4), new Vector2(-48, 2));
+                Stretch((RectTransform)stGo.transform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(56, 6), new Vector2(-48, -3));
                 var status = AddText(stGo, deployFont, "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.UpperLeft);
                 status.horizontalOverflow = HorizontalWrapMode.Wrap; status.verticalOverflow = VerticalWrapMode.Truncate;
                 var slGo = Make("SelectedLabel", go.transform, false);
