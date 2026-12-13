@@ -29,6 +29,14 @@ static class ShaderFallbackTests
         Eq(ShaderKind.Opaque, ShaderFallbackModel.Classify("", "Crate", -1, false), "missing shader");
         Eq(ShaderKind.Terrain, ShaderFallbackModel.Classify("Nature/Terrain/Standard", "Terrain", 2000, false), "terrain");
         Eq(ShaderKind.Skybox, ShaderFallbackModel.Classify("Skybox/Procedural", "Sky", 1000, false), "skybox");
+        Eq(ShaderKind.TreeLeaves, ShaderFallbackModel.Classify("Hidden/Nature/Tree Creator Leaves Optimized", "Optimized Leaf Material", 2000, false), "tree creator leaves");
+        Eq(ShaderKind.TreeBark, ShaderFallbackModel.Classify("Hidden/Nature/Tree Creator Bark Optimized", "Optimized Bark Material", 2000, false), "tree creator bark");
+        Eq(StandardMode.Cutout, ShaderFallbackModel.StandardSetup(ShaderKind.TreeLeaves), "tree leaves cut out");
+        Eq(ShaderKind.Multiply, ShaderFallbackModel.Classify("Custom/Multiply No Soft", "Decal", 3000, false), "multiply");
+        Eq(ShaderKind.ParticleAdd, ShaderFallbackModel.Classify("HUD/Light Always Visible", "LaserDot", 3000, false), "hud light glows");
+        Eq(ShaderKind.ParticleAdd, ShaderFallbackModel.Classify("UI/Addivite Maskable", "Reticle", 3000, false), "ui additive (author's spelling)");
+        Eq(ShaderKind.ParticleBlend, ShaderFallbackModel.Classify("HUD/Portal", "Scope", 3000, false), "hud portal blends");
+        Eq(ShaderKind.Transparent, ShaderFallbackModel.Classify("Custom/Transparent Double Sided VertexLit", "Glass", 3000, false), "double sided transparent");
         Eq(ShaderKind.Leave, ShaderFallbackModel.Classify("Hidden/PostProcessing/Uber", "Uber", 2000, false), "hidden shaders left alone");
         Eq("Legacy Shaders/Particles/Additive", ShaderFallbackModel.Candidates(ShaderKind.ParticleAdd)[0], "additive first choice");
         Eq(false, Array.IndexOf(ShaderFallbackModel.Candidates(ShaderKind.ParticleAdd), "Sprites/Default") >= 0, "additive never alpha-blended (black boxes)");

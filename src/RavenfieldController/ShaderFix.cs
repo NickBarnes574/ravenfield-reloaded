@@ -22,7 +22,9 @@ namespace RavenfieldController
         static int pendingFrames = -1;
         static string pendingCause = "content";
         static float rescanAt = -1f, nextCountCheck;
-        static int lastShaderCount = -1;
+        static int lastShaderCount = -1, sweepsTimed;
+        static float nextSweep;
+        static readonly HashSet<string> leftNames = new HashSet<string>();
         static readonly HashSet<int> handled = new HashSet<int>();   // material instance ids already swapped or hidden
         static readonly List<KeyValuePair<string, bool>> swaps = new List<KeyValuePair<string, bool>>();   // (source, hidden)
         static readonly HashSet<int> fixedResources = new HashSet<int>();
@@ -55,8 +57,23 @@ namespace RavenfieldController
             {
                 // New shaders mean new content (a pack loaded, a weapon bundle streamed in): scan again.
                 nextCountCheck = now + 2f;
-                int n = Resources.FindObjectsOfTypeAll<Shader>().Length;
-                if (n != lastShaderCount) { bool first = lastShaderCount < 0; lastShaderCount = n; if (!first) Run(CurrentMap()); }
+                var all = Resources.FindObjectsOfTypeAll<Shader>();
+                int n = all.Length;
+                if (n != lastShaderCount) { bool first = lastShaderCount < 0; lastShaderCount = n; if (!first) { Run(CurrentMap()); return; } }
+                // Bundle materials load on first use (a weapon drawn, a map prop spawned) without bringing new shaders,
+                // so while any DirectX-only shader is loaded, sweep the materials every few seconds.
+                if (now >= nextSweep)
+                {
+                    nextSweep = now + 4f;
+                    bool anyBroken = false;
+                    foreach (var sh in all) if (sh != null && !sh.isSupported) { anyBroken = true; break; }
+                    if (anyBroken)
+                    {
+                        var t = System.Diagnostics.Stopwatch.StartNew();
+                        try { FixMaterials(CurrentMap()); } catch (Exception e) { Plugin.Log.LogWarning("[Shaders] material sweep: " + e); }
+                        if (sweepsTimed < 3) { sweepsTimed++; Plugin.Log.LogInfo("[Shaders] material sweep took " + t.Elapsed.TotalMilliseconds.ToString("0.0") + " ms"); }
+                    }
+                }
             }
         }
 
@@ -108,7 +125,12 @@ namespace RavenfieldController
                 if (owner == null) owner = BundleOwners();
                 string oldName = sh != null ? sh.name : "";
                 var kind = ShaderFallbackModel.Classify(oldName, mat.name, mat.renderQueue, SafeHas(mat, "_TintColor"));
-                if (kind == ShaderKind.Leave) { handled.Add(mat.GetInstanceID()); continue; }
+                if (kind == ShaderKind.Leave)
+                {
+                    handled.Add(mat.GetInstanceID());
+                    if (leftNames.Add(oldName)) Plugin.Log.LogInfo("[Shaders] '" + mat.name + "' uses internal shader '" + oldName + "' that can't run here; left as is");
+                    continue;
+                }
                 string source = Source(owner, mat.name, cause);
                 Shader pick = null;
                 if (oldName != "Hidden/InternalErrorShader") pick = Usable(oldName);   // the game's own Linux copy

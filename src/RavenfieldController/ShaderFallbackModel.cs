@@ -6,7 +6,7 @@ using System.Collections.Generic;
 
 namespace RavenfieldController
 {
-    internal enum ShaderKind { ParticleAdd, ParticleBlend, Cutout, Water, Transparent, Unlit, Opaque, Terrain, Skybox, Leave }
+    internal enum ShaderKind { ParticleAdd, ParticleBlend, Multiply, Cutout, TreeLeaves, TreeBark, Water, Transparent, Unlit, Opaque, Terrain, Skybox, Leave }
 
     // How ShaderFix must set the material up after the swap, when the stand-in is the Standard shader.
     internal enum StandardMode { None, Cutout, Fade }
@@ -28,7 +28,14 @@ namespace RavenfieldController
         public static ShaderKind Classify(string shaderName, string materialName, int renderQueue, bool hasTintColor)
         {
             string s = (shaderName ?? "").ToLowerInvariant(), m = (materialName ?? "").ToLowerInvariant();
+            // Terrain trees made with Unity's Tree Creator use these hidden "optimized" shaders (Wooded Hills bushes).
+            if (s.StartsWith("hidden/nature/tree creator leaves", StringComparison.Ordinal)) return ShaderKind.TreeLeaves;
+            if (s.StartsWith("hidden/nature/tree creator bark", StringComparison.Ordinal)) return ShaderKind.TreeBark;
             if (s.StartsWith("hidden/", StringComparison.Ordinal)) return ShaderKind.Leave;   // post effects, terrain internals: not ours
+            if (Has(s, "multiply")) return ShaderKind.Multiply;
+            // HUD and UI effect shaders in weapon packs (laser dots, sight glows, scope portals) draw as glows.
+            if (s.StartsWith("hud/", StringComparison.Ordinal) || s.StartsWith("ui/", StringComparison.Ordinal))
+                return Has(s, "add", "light", "glow") ? ShaderKind.ParticleAdd : ShaderKind.ParticleBlend;
             if (Has(s, "skybox")) return ShaderKind.Skybox;
             if (Has(s, "terrain")) return ShaderKind.Terrain;
             if (Has(s, "water", "ocean") || Has(m, "water", "ocean", "lake", "river")) return ShaderKind.Water;
@@ -52,6 +59,12 @@ namespace RavenfieldController
                     return new[] { "Legacy Shaders/Particles/Additive", "Particles/Additive", "Mobile/Particles/Additive", "Legacy Shaders/Particles/Additive (Soft)" };
                 case ShaderKind.ParticleBlend:
                     return new[] { "Legacy Shaders/Particles/Alpha Blended", "Particles/Alpha Blended", "Mobile/Particles/Alpha Blended", "Legacy Shaders/Particles/Alpha Blended Premultiply", "Sprites/Default" };
+                case ShaderKind.Multiply:
+                    return new[] { "Legacy Shaders/Particles/Multiply", "Particles/Multiply", "Mobile/Particles/Multiply", "Projector/Multiply" };
+                case ShaderKind.TreeLeaves:
+                    return new[] { "Nature/Tree Creator Leaves Fast", "Legacy Shaders/Transparent/Cutout/Diffuse", "Legacy Shaders/Transparent/Cutout/VertexLit", "Unlit/Transparent Cutout", "Standard" };
+                case ShaderKind.TreeBark:
+                    return new[] { "Nature/Tree Creator Bark", "Legacy Shaders/Diffuse", "Standard" };
                 case ShaderKind.Cutout:
                     return new[] { "Legacy Shaders/Transparent/Cutout/Diffuse", "Legacy Shaders/Transparent/Cutout/VertexLit", "Unlit/Transparent Cutout", "Standard" };
                 case ShaderKind.Water:
@@ -75,13 +88,13 @@ namespace RavenfieldController
         // Additive effects drawn with an alpha-blended shader show as black boxes, so they are hidden too.
         public static bool HideWhenUnmatched(ShaderKind k)
         {
-            return k == ShaderKind.ParticleAdd || k == ShaderKind.ParticleBlend || k == ShaderKind.Cutout || k == ShaderKind.Transparent || k == ShaderKind.Water;
+            return k == ShaderKind.ParticleAdd || k == ShaderKind.ParticleBlend || k == ShaderKind.Multiply || k == ShaderKind.Cutout || k == ShaderKind.TreeLeaves || k == ShaderKind.Transparent || k == ShaderKind.Water;
         }
 
         // Standard needs its blend mode set up by hand when it stands in for see-through materials.
         public static StandardMode StandardSetup(ShaderKind k)
         {
-            if (k == ShaderKind.Cutout) return StandardMode.Cutout;
+            if (k == ShaderKind.Cutout || k == ShaderKind.TreeLeaves) return StandardMode.Cutout;
             if (k == ShaderKind.Water || k == ShaderKind.Transparent || k == ShaderKind.ParticleBlend) return StandardMode.Fade;
             return StandardMode.None;
         }
