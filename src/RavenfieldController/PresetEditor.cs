@@ -274,7 +274,7 @@ namespace RavenfieldController
         }
 
         public override bool OnTab(int dir) { view.CycleTag(dir); return true; }
-        public override bool OnPrimary() { var it = view.Focused(); if (it != null) view.Pick(it); return true; }
+        public override bool OnPrimary() { var it = view.Focused() ?? view.Current; if (it != null) view.Pick(it); return true; }   // as EquipmentBrowser (0.83.10)
         public override bool OnDirection(Vector2 d) => view.Direction(MenuNav.CurrentFocus, d);
         public override bool OnInput(Gamepad pad, GameObject focus) { return EquipInput.Handle(view, pad, ref ltWas, true); }
 

@@ -410,7 +410,9 @@ namespace RavenfieldController
         public override bool OnDirection(Vector2 d) => View.Direction(MenuNav.CurrentFocus, d);
 
         // Start / Enter: equip the focused item (A and clicks do the same through the row's button).
-        public override bool OnPrimary() { var it = View.Focused(); if (it != null) View.Pick(it); return true; }
+        // 0.83.10: Start / Enter do what the EQUIP button shows (footer "Enter Equip X"): the focused row, else the row
+        // the rail / header would return to; nothing when no eligible result is listed.
+        public override bool OnPrimary() { var it = View.Focused() ?? View.Current; if (it != null) View.Pick(it); return true; }
 
         public override bool OnInput(Gamepad pad, GameObject focus) { return EquipInput.Handle(View, pad, ref ltWas, true); }
 
