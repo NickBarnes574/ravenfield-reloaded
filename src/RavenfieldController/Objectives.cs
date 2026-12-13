@@ -128,6 +128,9 @@ namespace RavenfieldController
 
         // ---------- per frame (from Hud.Tick) ----------
         static bool dirty = true;
+        // Developer capture fixture (HudShots): a long tracked-objective name and/or the expanded list, never saved.
+        static string fixtureName; static bool fixtureExpanded;
+        internal static void SetFixture(string name, bool expanded) { fixtureName = name; fixtureExpanded = expanded; dirty = true; }
 
         public static void Tick(bool hudShown, bool mapOpen)
         {
@@ -151,6 +154,7 @@ namespace RavenfieldController
 
             bool held = Held;
             var view = mapOpen ? PanelView.None : ObjectiveModel.View(panelMode != null ? panelMode.Value : ObjPanelMode.Dynamic, held, tracker.SinceChange, tracker.Items.Count > 0);
+            if (fixtureExpanded && !mapOpen) view = PanelView.Expanded;
             bool note2 = tracker.Current != null && (notes == null || notes.Value || IsMissionNote(tracker.Current));
             Show(view, note2);
             if (dirty) { dirty = false; Refresh(view, held); }
@@ -440,6 +444,14 @@ namespace RavenfieldController
 
         // From Hud.ApplyLayout: the "Objectives and score" element's opacity and size.
         static float elemAlpha = 1f, elemScale = 1f; static bool elemShown = true;
+        // Arcade HUD revision: notifications sit under the top cluster (compass in Spec Ops), y from the safe-area top.
+        public static void SetNoteTop(float y)
+        {
+            if (note == null) return;
+            var rt = (RectTransform)note.transform;
+            if (!Mathf.Approximately(rt.anchoredPosition.y, -y)) rt.anchoredPosition = new Vector2(0, -y);
+        }
+
         public static void ApplyLayout(bool shown, float alpha, float scale)
         {
             elemShown = shown; elemAlpha = alpha; elemScale = scale;
@@ -528,7 +540,7 @@ namespace RavenfieldController
                 var s = tracker.StateOf(o);
                 bool open = s == ObjState.Pending || s == ObjState.Tracked;
                 SetIcon(r.Icon, s);
-                r.Name.text = o.Text;
+                r.Name.text = fixtureName != null && i == 0 ? fixtureName : o.Text;
                 r.Name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
                 r.Name.fontStyle = s == ObjState.Tracked ? FontStyle.Bold : FontStyle.Normal;
                 r.Dist.text = open ? ObjectiveModel.DistanceText(o.Distance) : "";
@@ -542,7 +554,7 @@ namespace RavenfieldController
             if (t != null)
             {
                 SetIcon(minDiamond, ObjState.Tracked);
-                minName.text = t.Text;
+                minName.text = fixtureName ?? t.Text;
                 string d = ObjectiveModel.DistanceText(t.Distance);
                 minLine.text = d.Length > 0 ? d + "  ·  " + prog : prog;
             }

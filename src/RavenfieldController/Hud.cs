@@ -122,7 +122,7 @@ namespace RavenfieldController
             float sH = ElementScale(HudElement.Health), sW = ElementScale(HudElement.Weapon), sO = ElementScale(HudElement.Objectives);
             Fade(healthPanel, ElementAlpha(HudElement.Health), sH);
             Fade(weaponPanel, ElementAlpha(HudElement.Weapon), sW);
-            Fade(barPanel, ElementAlpha(HudElement.Objectives), sO);
+            ApplyClusterLayout();
             Fade(capturePanel, ElementAlpha(HudElement.Objectives), sO);
             Objectives.ApplyLayout(Shown(HudElement.Objectives), HudLayout.Fraction(opacityE[(int)HudElement.Objectives] != null ? opacityE[(int)HudElement.Objectives].Value : 100), sO);
             Fade(squadPanel, ElementAlpha(HudElement.Squad), ElementScale(HudElement.Squad));
@@ -135,7 +135,6 @@ namespace RavenfieldController
             Fade(vehiclePanel, ElementAlpha(HudElement.Health), sH);
             Fade(flightPanel, ElementAlpha(HudElement.Weapon), sW);
             Fade(vehicleChips, ElementAlpha(HudElement.Extras), ElementScale(HudElement.Extras));
-            ((RectTransform)capturePanel.transform).anchoredPosition = new Vector2(0, -(Tokens.Space.L + BarH * sO + Tokens.Metrics.CardGap));
             markedUi = null;   // re-style the hitmarker with the new opacity / scale
         }
 
@@ -192,7 +191,9 @@ namespace RavenfieldController
             rects[(int)HudElement.Squad] = new Rect(safeR.x + Inset, safeR.yMax - Inset - HealthH * sH - gap - SquadH * sQ, PanelW * sQ, SquadH * sQ);
             rects[(int)HudElement.Weapon] = new Rect(safeR.xMax - Inset - WeaponW * sW, safeR.yMax - Inset - WeaponH * sW, WeaponW * sW, WeaponH * sW);
             rects[(int)HudElement.Extras] = new Rect(safeR.xMax - Inset - 300f * sE, safeR.yMax - Inset - WeaponH * sW - gap - 44f * sE, 300f * sE, 44f * sE);   // typical two-chip width
-            rects[(int)HudElement.Objectives] = new Rect(W / 2 - 280f * sO, safeR.y + Tokens.Space.L, 560f * sO, (BarH + gap + CaptureH) * sO);   // bar + capture panel
+            float sC = ElementScale(HudElement.Compass);
+            rects[(int)HudElement.Compass] = new Rect(W / 2 - ClusterModel.CompassMinW / 2f * sC, safeR.y + TopInset, ClusterModel.CompassMinW * sC, ClusterModel.CompassH * sC);   // compass part of the cluster
+            rects[(int)HudElement.Objectives] = new Rect(W / 2 - ClusterModel.CompassMinW / 2f * sO, safeR.y + TopInset + ClusterModel.CompassH * sC, ClusterModel.CompassMinW * sO, (ClusterModel.RowH + gap + CaptureH) * sO);   // score row + capture panel
             rects[(int)HudElement.Prompts] = new Rect(W / 2 - 150f * sP, safeR.yMax - PromptY - 44f * sP, 300f * sP, 44f * sP);
             rects[(int)HudElement.Hitmarker] = new Rect(W / 2 - 16f * sM, H / 2 - 16f * sM, 32f * sM, 32f * sM);
 
@@ -379,7 +380,26 @@ namespace RavenfieldController
             flagList.Sort(byLetter);
             f.Flags = flagList.Count;
             for (int i = 0; i < flagList.Count; i++) { f.Letter[i] = flagList[i].Letter; f.Owner[i] = flagList[i].Owner; f.Contested[i] = flagList[i].Contested; }
+            if (FixtureFlags > 0 && f.Bar) Fixture(f, FixtureFlags);
             MarkHere(f, cp);
+        }
+
+        // Developer capture fixture (HudShots): n synthetic objectives, Eagle / neutral / Raven thirds, one contested.
+        // Pictures only; never written anywhere and cleared when the capture run ends.
+        static readonly string[] fixtureLetters = new string[BarFacts.MaxFlags];
+        static void Fixture(BarFacts f, int n)
+        {
+            n = Math.Min(n, BarFacts.MaxFlags);
+            f.Flags = n;
+            for (int i = 0; i < n; i++)
+            {
+                if (fixtureLetters[i] == null) fixtureLetters[i] = i < 26 ? ((char)('A' + i)).ToString() : "A" + (char)('A' + i - 26);
+                f.Letter[i] = fixtureLetters[i];
+                f.Owner[i] = i < n * 5 / 12 ? 0 : i < n * 7 / 12 ? -1 : 1;
+                f.Contested[i] = i == n / 2;
+            }
+            if (f.Score[0] < 0) f.Score[0] = 312;
+            if (f.Score[1] < 0) f.Score[1] = 288;
         }
 
         static void MarkHere(BarFacts f, CapturePoint cp)
@@ -622,27 +642,8 @@ namespace RavenfieldController
             squadExtra = Kit.Txt(Kit.Child("Extra", squadRows[1].transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
             squadPanel.SetActive(false);
 
-            // Objectives bar, top center: 312 ●●○  (A)(B)(C)(D)(E)  ●●● 288
-            barPanel = Kit.Child("RF Hud Objectives", t);
-            var brt = (RectTransform)barPanel.transform;
-            brt.anchorMin = brt.anchorMax = brt.pivot = new Vector2(0.5f, 1); brt.anchoredPosition = new Vector2(0, -Tokens.Space.L); brt.sizeDelta = new Vector2(0, BarH);
-            backings.Add(Kit.Img(barPanel, Backing, true));
-            var bl = barPanel.AddComponent<HorizontalLayoutGroup>(); bl.spacing = Tokens.Space.M; bl.childAlignment = TextAnchor.MiddleCenter;
-            bl.padding = new RectOffset((int)Tokens.Space.L, (int)Tokens.Space.L, 0, 0);
-            bl.childControlWidth = bl.childControlHeight = true; bl.childForceExpandWidth = bl.childForceExpandHeight = false;
-            barPanel.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            scoreL = Kit.Txt(Kit.Child("Score L", barPanel.transform), "", TS.Heading, FontStyle.Bold, Screens.TeamColorOf(0), TextAnchor.MiddleCenter);
-            reserveL = Kit.Txt(Kit.Child("Armies L", barPanel.transform), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
-            var dr = Kit.Child("Flags", barPanel.transform);
-            dotRow = (RectTransform)dr.transform;
-            var dl = dr.AddComponent<HorizontalLayoutGroup>(); dl.spacing = Tokens.Space.S; dl.childAlignment = TextAnchor.MiddleCenter;
-            dl.childControlWidth = dl.childControlHeight = true; dl.childForceExpandWidth = dl.childForceExpandHeight = false;
-            for (int i = 0; i < dots.Length; i++) dots[i] = MakeDot(dotRow);
-            reserveR = Kit.Txt(Kit.Child("Armies R", barPanel.transform), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
-            scoreR = Kit.Txt(Kit.Child("Score R", barPanel.transform), "", TS.Heading, FontStyle.Bold, Screens.TeamColorOf(1), TextAnchor.MiddleCenter);
-            scoreL.gameObject.AddComponent<LayoutElement>(); scoreR.gameObject.AddComponent<LayoutElement>();
-            scoreDigits = 0; FitScores(3);
-            barPanel.SetActive(false);
+            // Objectives bar + compass: one top-center cluster (Arcade HUD revision, HudCluster.cs).
+            BuildCluster(t);
 
             // Capture progress, under the bar: CAPTURING C · Farm, and the control bar in the capturing team's color.
             capturePanel = Panel("RF Hud Capture", t, new Vector2(0.5f, 1), new Vector2(0, -(Tokens.Space.L + BarH + Tokens.Metrics.CardGap)), new Vector2(CaptureW, CaptureH));
@@ -752,14 +753,11 @@ namespace RavenfieldController
         {
             if (digits <= scoreDigits) return;
             scoreDigits = digits;
-            var probe = new string('8', digits);
-            foreach (var t in new[] { scoreL, scoreR })
-            {
-                string keep = t.text; t.text = probe;
-                float w = Mathf.Ceil(t.preferredWidth) + 2f;
-                t.text = keep;
-                var le = t.GetComponent<LayoutElement>(); le.minWidth = le.preferredWidth = w;
-            }
+            // Score slots are as wide as the widest score so far (probe of 8s), so the badges never shift as it counts.
+            string keep = scoreL.text; scoreL.text = new string('8', digits);
+            scoreSlotW = Mathf.Ceil(scoreL.preferredWidth) + 2f;
+            scoreL.text = keep;
+            planFlags = -1;
         }
 
         static int Digits(int n) => n < 10 ? 1 : n < 100 ? 2 : n < 1000 ? 3 : n < 10000 ? 4 : 5;
@@ -911,30 +909,7 @@ namespace RavenfieldController
 
         static void RefreshBar(BarFacts b, bool mapOpen)
         {
-            bool barOn = !mapOpen && BarModel.BarShown(b);
-            if (barOn != shownBarOn) { shownBarOn = barOn; barPanel.SetActive(barOn); }
-            if (barOn)
-            {
-                if (GameModeBase.activeGameMode != fitFor) { fitFor = GameModeBase.activeGameMode; scoreDigits = 0; FitScores(3); }
-                FitScores(Math.Max(Digits(Math.Max(b.Score[0], 0)), Digits(Math.Max(b.Score[1], 0))));
-                if (b.Score[0] != shownScoreL) { shownScoreL = b.Score[0]; scoreL.text = BarModel.ScoreText(b, 0); scoreL.gameObject.SetActive(b.Score[0] >= 0); }
-                if (b.Score[1] != shownScoreR) { shownScoreR = b.Score[1]; scoreR.text = BarModel.ScoreText(b, 1); scoreR.gameObject.SetActive(b.Score[1] >= 0); }
-                if (b.Reserve[0] != shownResL) { shownResL = b.Reserve[0]; reserveL.text = BarModel.ReserveText(b, 0); reserveL.gameObject.SetActive(b.Reserve[0] >= 0); }
-                if (b.Reserve[1] != shownResR) { shownResR = b.Reserve[1]; reserveR.text = BarModel.ReserveText(b, 1); reserveR.gameObject.SetActive(b.Reserve[1] >= 0); }
-                if (b.Flags != shownFlags) { shownFlags = b.Flags; for (int i = 0; i < dots.Length; i++) dots[i].Go.SetActive(i < b.Flags); dotRow.gameObject.SetActive(b.Flags > 0); }
-                for (int i = 0; i < b.Flags; i++)
-                {
-                    var d = dots[i];
-                    if (!ReferenceEquals(d.L, b.Letter[i])) { d.L = b.Letter[i]; d.Letter.text = b.Letter[i] ?? ""; }
-                    if (d.Owner != b.Owner[i]) { d.Owner = b.Owner[i]; d.Fill.color = Screens.TeamColorOf(b.Owner[i]); }
-                    int ring = i == b.Here ? 1 : b.Contested[i] ? 2 : 0;
-                    if (ring != d.Ring_)
-                    {
-                        d.Ring_ = ring; d.Ring.enabled = ring != 0;
-                        d.Ring.color = ring == 1 ? Theme.TextPrimary : Theme.Warning;
-                    }
-                }
-            }
+            RefreshCluster(b, facts);
 
             string label = mapOpen ? null : BarModel.CaptureLabel(b);
             bool capOn = label != null;

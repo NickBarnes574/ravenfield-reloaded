@@ -16,6 +16,8 @@ namespace RavenfieldController
     public class MenuNav
     {
         public static GameObject CurrentFocus { get; private set; }
+        // Unscaled time of the last deliberate pad, keyboard or mouse-button press seen while menus own input (0.81.3).
+        public static float LastUserInputAt { get; private set; }
         static GameObject pendingFocus; static float pendingUntil;
         public static void RequestFocus(GameObject go) { pendingFocus = go; pendingUntil = Time.unscaledTime + 1.5f; }
 
@@ -60,6 +62,7 @@ namespace RavenfieldController
             lastMouseInit();
             if (!MenuMode || EventSystem.current == null) { SetFocus(null); return; }
             UxJourney.Tick(pad, focus);
+            if ((pad != null && pad.AnyPressed) || Input.anyKeyDown) LastUserInputAt = Time.unscaledTime;
             WheelScroll();
 
             if (MainMenuPage(out var menu, out int page) && page == 0)
@@ -776,7 +779,16 @@ namespace RavenfieldController
                     if (go.GetComponent<Selectable>() != null || go.GetComponent<PickerEntryObject>() != null || go.GetComponent<EventTrigger>() != null)
                     {
                         if (go.GetComponent<Scrollbar>() != null) break;
+                        // 0.78.7: only what the stick could also reach (interactable, inside the open modal, visible).
+                        // A hovered disabled button (Start Rotation) used to take the ring and then lose it to the
+                        // 0.25 s validation, and anything outside a modal must never own focus.
+                        if (!IsUsable(go)) return;
                         focus = go; // the real mouse already sends hover events
+                        // 0.78.6: screens read CurrentFocus for the hovered item too (the Rotation details followed
+                        // only stick/keys and showed MATCH 01 under a ring on 02, 1280x800 capture).
+                        CurrentFocus = go;
+                        var rg = RegionOf(go);
+                        if (rg != null) regionFocus[rg] = go;
                         return;
                     }
                 }

@@ -185,6 +185,7 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             if (a == null || !a.dead || GameManager.IsSpectating() || Loading.Covering) return;
+            lastReason = null;
             float wait = 5f;
             try { wait = Mathf.Clamp(GameManager.GameParameters().GetRespawnTime(), 1f, 120f); } catch { }
             Blackout.Show(Owner, "Deploying", Status, Ready, wait + 10f);   // safety net: one wave plus 10 s
@@ -202,21 +203,40 @@ namespace RavenfieldController
             catch { return BlackoutModel.DeployStatus(0, false); }
         }
 
+        static string lastReason;
+
         static bool Ready()
         {
+            string why = ReadyReason();
+            if (why != null && why != lastReason) Plugin.Log.LogInfo("[Blackout] deploy ready: " + why);
+            lastReason = why;
+            return why != null;
+        }
+
+        // Why the cover may lift now, or null to keep it up.
+        static string ReadyReason()
+        {
             // Never trap the player: the pause menu, the deploy screen again, the end of the match or spectating reveal.
-            if ((IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) || (LoadoutUi.instance != null && LoadoutUi.IsOpen())
-                || GameManager.gameOver || GameManager.IsSpectating() || Kit.AnyOpen) return true;
+            if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) return "pause menu";
+            if (LoadoutUi.instance != null && LoadoutUi.IsOpen()) return "deploy screen";
+            if (GameManager.gameOver) return "game over";
+            if (GameManager.IsSpectating()) return "spectating";
+            if (Kit.AnyOpen) return "Reloaded screen";
             var a = LocalPlayer.actor;
             var c = LocalPlayer.controller as FpsActorController;
-            if (a == null || c == null) return true;
-            // A mode's own intro (Spec Ops cinematic) takes the camera: reveal onto it.
+            if (a == null || c == null) return "no player";
             var scenery = SceneryCamera.instance != null ? SceneryCamera.instance.camera : null;
             var cam = c.GetActiveCamera();
-            if (c.IsUsingOverrideCamera() && cam != null && cam != scenery) return true;
-            if (a.dead || c.IsUsingOverrideCamera()) return false;
-            if (scenery != null && scenery.enabled) return false;
-            return IngameUI.instance == null || IngameUI.IsVisible();
+            bool otherCamera = c.IsUsingOverrideCamera() && cam != null && cam != scenery;
+            // Spec Ops' own insertion cinematic takes the camera: reveal onto it. Elsewhere a camera the map itself
+            // puts over the player (AutoOverridePlayerCamera, possibly in some maps or night scenery) is not the spawn, so the
+            // cover waits for the player (0.79.0.2: it used to lift at once there).
+            if (otherCamera && GameModeBase.activeGameMode is SpecOpsMode) return "Spec Ops intro camera";
+            if (a.dead) return null;
+            if (otherCamera) return "alive, map camera";
+            if (c.IsUsingOverrideCamera()) return null;
+            if (scenery != null && scenery.enabled) return null;
+            return IngameUI.instance == null || IngameUI.IsVisible() ? "alive" : null;
         }
     }
 

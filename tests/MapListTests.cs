@@ -86,6 +86,55 @@ static class MapListTests
         Eq(30, l.Defaults.Bots0, "clone defaults are separate");
         Eq(2, c.Version, "clone keeps version");
 
+        // UX-03b: unknown lines from a newer version survive load -> working rotation -> Update (Nick 12 Dec).
+        var fut = MapListFormat.Parse(new[] { "name=F", "version=2", "future.flag=7", "default.bots0=12", "default.newthing=x", "rule.later=1",
+            "entry=Island", "entry.night=1", "entry.newer=abc", "tag=fav", "entry=Desert" }, "f.txt", "x");
+        var wq = new WorkingQueue(); wq.Load(fut);
+        wq.Move(wq.IdAt(1), 0);
+        var outLines = MapListFormat.Lines(wq.UpdateOf(fut));
+        string all = string.Join("\n", outLines.ToArray());
+        Eq(true, all.Contains("future.flag=7"), "unknown list line kept");
+        Eq(true, all.Contains("default.newthing=x"), "unknown default kept");
+        Eq(true, all.Contains("rule.later=1"), "unknown rule kept");
+        Eq(true, all.Contains("entry.newer=abc") && all.Contains("tag=fav"), "unknown entry lines kept");
+        Eq(true, all.IndexOf("entry=Desert") < all.IndexOf("entry=Island") && all.IndexOf("entry.newer=abc") > all.IndexOf("entry=Island"), "unknown entry lines move with their entry");
+        Eq(true, all.Contains("default.bots0=12") && all.Contains("entry.night=1"), "known values kept");
+        var again = MapListFormat.Parse(outLines.ToArray(), "f.txt", "x");
+        Eq(string.Join("|", outLines.ToArray()), string.Join("|", MapListFormat.Lines(again).ToArray()), "round trip is stable");
+
+        // ---------- UX-03c: file operations on a disposable folder (never the real MapLists folder) ----------
+        string dir = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "rr-maplists-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var a = MapList.Create("Island battles", Match());
+            a.Entries.Add(new MapListEntry { Map = "Island" }); a.Entries.Add(new MapListEntry { Map = "Island" });   // duplicate maps stay two entries
+            a.Extra.Add("future=kept");
+            string fa = MapListFiles.Save(dir, a);
+            Eq(true, System.IO.File.Exists(fa), "save writes the file");
+            Eq(0, System.IO.Directory.GetFiles(dir, "*.tmp").Length, "no temp file left behind");
+            var onDisk = MapListFormat.Parse(System.IO.File.ReadAllLines(fa), fa, "x");
+            Eq(2, onDisk.Entries.Count, "duplicates kept on disk");
+            Eq(true, onDisk.Extra.Contains("future=kept"), "unknown line kept on disk");
+            // A different list with the same name never overwrites the first.
+            var b2 = MapList.Create("Island battles", Match()); b2.Entries.Add(new MapListEntry { Map = "Canyon" });
+            string fb = MapListFiles.Save(dir, b2);
+            Eq(false, fa == fb, "same name, different list: own file");
+            Eq(2, MapListFormat.Parse(System.IO.File.ReadAllLines(fa), fa, "x").Entries.Count, "first list untouched");
+            // Rename: new file written, old removed, content identical.
+            string before = string.Join("\n", System.IO.File.ReadAllLines(fa));
+            a.Name = "Islands"; string fr = MapListFiles.Save(dir, a);
+            Eq(false, System.IO.File.Exists(fa), "rename removes the old file");
+            Eq(true, System.IO.File.Exists(fr), "rename writes the new file");
+            Eq(before.Replace("Island battles", "Islands"), string.Join("\n", System.IO.File.ReadAllLines(fr)), "rename changes only the name");
+            // Saving again in place keeps one file.
+            MapListFiles.Save(dir, a);
+            Eq(2, System.IO.Directory.GetFiles(dir, "*.txt").Length, "update in place: no extra file");
+            MapListFiles.Delete(b2);
+            Eq(1, System.IO.Directory.GetFiles(dir, "*.txt").Length, "delete removes only that list");
+            Eq("a_b", MapListFiles.SafeName("a/b"), "unsafe file characters replaced");
+        }
+        finally { try { System.IO.Directory.Delete(dir, true); } catch { } }
+
         Console.WriteLine("MapLists: " + (run - failed) + " checks passed" + (failed > 0 ? ", " + failed + " failed" : ""));
         return failed;
     }

@@ -195,6 +195,46 @@ namespace RavenfieldController
             return string.Join(" · ", p.ToArray());
         }
 
+        // UX-03c: vehicles in words ("Ground and air vehicles"); "" when the map's metadata lists none.
+        public static string VehicleWords(MapFacts m)
+        {
+            var p = new List<string>();
+            if (m.Ground) p.Add("ground");
+            if (m.Air) p.Add("air");
+            if (m.Naval) p.Add("sea");
+            if (p.Count == 0) return "";
+            string j = p.Count == 1 ? p[0] : string.Join(", ", p.Take(p.Count - 1).ToArray()) + " and " + p[p.Count - 1];
+            return char.ToUpperInvariant(j[0]) + j.Substring(1) + " vehicles";
+        }
+
+        // UX-03c battlefield line under the map name: real metadata only, unknown parts left out.
+        // "Official · Desert · 60 suggested bots · Ground and air vehicles"; scripted maps say so.
+        public static string BattlefieldLine(MapFacts m)
+        {
+            var p = new List<string> { m.Official ? "Official" : (m.Mod.Length > 0 ? m.Mod : "Custom") };
+            if (m.Biome.Length > 0) p.Add(m.Biome);
+            if (m.Bots > 0) p.Add(m.Bots + " suggested bots");
+            string v = VehicleWords(m);
+            if (v.Length > 0) p.Add(v);
+            if (m.Scripted) p.Add("plays its own mode");
+            return string.Join(" · ", p.ToArray());
+        }
+
+        // UX-03c map browser details: label/value rows from the map's own metadata, unknown rows left out.
+        public static List<KeyValuePair<string, string>> DetailRows(MapFacts m)
+        {
+            var r = new List<KeyValuePair<string, string>>();
+            Fact(r, "Source", m.Official ? "Official" : (m.Mod.Length > 0 ? m.Mod : "Custom"));
+            if (m.Biome.Length > 0) Fact(r, "Biome", m.Biome);
+            if (m.Terrain.Length > 0) Fact(r, "Terrain", m.Terrain);
+            if (m.Bots > 0) Fact(r, "Suggested bots", m.Bots.ToString());
+            string v = VehicleWords(m);
+            if (v.Length > 0) Fact(r, "Vehicles", v.Replace(" vehicles", ""));
+            Fact(r, "Game modes", m.Scripted ? "Map's own (scripted)" : "Any");
+            return r;
+        }
+        static void Fact(List<KeyValuePair<string, string>> r, string label, string value) { r.Add(new KeyValuePair<string, string>(label, value)); }
+
         public static string Tags(MapFacts m)
         {
             var p = new List<string>();

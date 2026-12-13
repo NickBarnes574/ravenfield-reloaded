@@ -62,6 +62,12 @@ static class PauseTests
         Eq(true, PauseModel.Order("Controls Button") < PauseModel.Order("Settings Button"), "controls before settings");
         Eq(true, PauseModel.Order("Resume") < PauseModel.Order("Controls Button"), "resume first");
         Eq(true, PauseModel.Order("Restart") < PauseModel.Order("Menu"), "restart before end");
+        Eq(true, PauseModel.Order("Next Map Button") < PauseModel.Order("Menu"), "next map before end map list");
+        Eq(1, PauseModel.Group("Next Map Button"), "next map with restart/end");
+        var nc = new PauseContext { ListRunning = true, ListIndex = 0, ListCount = 2 };
+        Eq("Go to the next map?", PauseModel.NextConfirm(nc, "Citadel")[0], "next confirm heading");
+        Eq(true, PauseModel.NextConfirm(nc, "Citadel")[1].Contains("Citadel (map 2 of 2)"), "next confirm says where");
+        Eq("Next map", PauseModel.NextConfirm(nc, "Citadel")[2], "next confirm action");
         Console.WriteLine("Pause: " + (run - failed) + " checks passed" + (failed > 0 ? ", " + failed + " failed" : ""));
         return failed;
     }

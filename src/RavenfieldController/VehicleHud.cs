@@ -290,6 +290,7 @@ namespace RavenfieldController
             if (hoverOn) { string h = VehicleModel.HoverText(v); if (hoverLabel.text != h) hoverLabel.text = h; }
 
             // Warnings: always, both modes (not while the map covers the screen).
+            ((RectTransform)warnPanel.transform).anchoredPosition = new Vector2(0, -(BelowCapture + Tokens.Space.S));   // under the top cluster + capture panel
             string warn = f.MapOpen ? null : VehicleModel.Warning(v);
             if (!ReferenceEquals(warn, shownVehWarn))
             {

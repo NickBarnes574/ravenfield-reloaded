@@ -120,6 +120,7 @@ Debug.OverlayKey
 Debug.PerfStallMs
 Debug.PerfTag
 Debug.PerfTrace
+Debug.ReviewResolutions
 Debug.ReviewShotKey
 Debug.ReviewShots
 Debug.SaveScreenDumps
@@ -286,3 +287,11 @@ Vehicles.SmoothAircraftCamera
 Vehicles.SmoothChaseCamera
 Vehicles.SmoothLandCamera
 Vehicles.ThirdPersonCrosshair
+Debug.HudShots
+Debug.HudShotKey
+Debug.HudShotResolutions
+Debug.HqRadioTrace
+Hud.HqRadio
+Hud.ShowCompass
+Hud.CompassOpacity
+Hud.CompassScale
