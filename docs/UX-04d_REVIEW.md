@@ -1,6 +1,6 @@
 # UX-04d Preset Management — review (0.84.1)
 
-Status: **awaiting Nick's review.** No UX-04e work and no merge into main before acceptance.
+Status: **APPROVED by Nick, 13 Dec 2026 21:02 UTC** (with his go for UX-05). Checkpoint 0.84.1. Not merged into main; see `docs/UX-04_EXIT_REPORT.md`.
 
 ## 1. Build, commit, rollback
 

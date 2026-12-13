@@ -9,8 +9,8 @@ Status: **Plan for approval. No code has been written.** Source: `Reloaded_UX-04
 | UX-04a plan | — | Approved 13 Dec 00:36 UTC (D0–D6) |
 | UX-04b deployment | 0.82.0–0.82.22 | **Approved** 13 Dec 13:24 UTC. Checkpoint 0.82.22, commit `ab3aca9`, DLL `builds/checkpoint-0.82.22/`. Review `docs/UX-04_DEPLOYMENT_REVIEW.md` |
 | UX-04c equipment browser | 0.83.0–0.83.10 | **Approved** 13 Dec 20:03 UTC (all checks passed incl. final Start behavior and two-machine co-op). Checkpoint 0.83.10, commit `0444ca7` (code `135a62e`), test DLL sha1 `757ac52c`, `builds/checkpoint-0.83.10/`. Review `docs/UX-04c_REVIEW.md` |
-| UX-04d preset management | 0.84.x | Review ready: 0.84.1 (2abc6d9), docs/UX-04d_REVIEW.md, awaiting Nick |
-| UX-04e regression + exit | 0.85.x | Not started; needs Nick's go after UX-04d review |
+| UX-04d preset management | 0.84.0–0.84.1 | **Approved** 13 Dec 21:02 UTC. Checkpoint 0.84.1, code `2abc6d9`, test DLL sha1 `569cb920`, `builds/checkpoint-0.84.1/`. Review `docs/UX-04d_REVIEW.md` |
+| UX-04 exit | — | **UX-04 closed** 13 Dec 21:02 UTC (Nick went straight to UX-05; no UX-04e). Exit report `docs/UX-04_EXIT_REPORT.md`. Not merged into main |
 
 Deferred from UX-04c to the Content Loading & Performance backlog (Nick, 13 Dec): equipment browser cold open (1.5 s for
 475 items), row prewarming, pool memory. Native Linux Workshop shader compatibility stays unresolved and documented
