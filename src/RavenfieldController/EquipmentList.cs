@@ -146,6 +146,7 @@ namespace RavenfieldController
             packs = EquipmentQuery.Packs(items);
             tags = EquipmentQuery.TagList(items, tagOrder);
             shownAny = false;
+            railContent.anchoredPosition = Vector2.zero;   // 0.83.1 shots: the rail kept the last picker's scroll (COLLECTION hidden)
             Rebuild(null, true);
             LastOpenMs = sw.Elapsed.TotalMilliseconds;
         }
