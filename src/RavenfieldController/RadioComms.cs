@@ -52,6 +52,8 @@ namespace RavenfieldController
 
         // Harmony prefix (IngameDialog.PrintActorText): the whole line, so the panel can size for it before it types out.
         // In Spec Ops it also swaps the words and the speaker name (the game still decides when each line plays).
+        public static bool ScriptOn => script == null || script.Value;
+
         public static void OnPrint(string actorPose, ref string text, ref string overrideName)
         {
             role = RadioRole.None;
@@ -67,6 +69,11 @@ namespace RavenfieldController
             {
                 role = RadioScript.RoleOf(actorPose, overrideName);
                 text = RadioScript.Ack(text, n => Random.Range(0, n));
+            }
+            else if (HqRadio.Speaking)
+            {
+                // Arcade HUD revision: our HQ line outside Spec Ops (already worded and named): portrait + role only.
+                role = RadioScript.RoleOf(actorPose, overrideName);
             }
             else if ((script == null || script.Value) && GameModeBase.activeGameMode is SpecOpsMode)
             {

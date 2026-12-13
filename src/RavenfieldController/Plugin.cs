@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.81.3";
+        public const string Version = "0.81.4";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -53,7 +53,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr;
+        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr, hqErr;
         public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
@@ -194,6 +194,8 @@ namespace RavenfieldController
             Hud.Bind(Config);
             Objectives.Bind(Config);
             RadioComms.Bind(Config);
+            HqRadio.Bind(Config);
+            HudShots.Bind(Config);
             PlayerTags.Bind(Config);
             MapMarkers.Bind(Config);
             Callsign.Bind(Config);
@@ -224,6 +226,8 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(PauseConfirmPatches));
             harmony.PatchAll(typeof(DeployPatches));
             harmony.PatchAll(typeof(RadioPrintPatch));
+            harmony.PatchAll(typeof(HqOwnerPatch));     // Arcade HUD revision: HQ radio objective news
+            harmony.PatchAll(typeof(HqTargetPatch));    // Arcade HUD revision: HQ radio armor / aircraft intel
             harmony.PatchAll(typeof(Callsign.SpawnPatch));
             harmony.PatchAll(typeof(ExtraSlotPatches));
             harmony.PatchAll(typeof(ObjectiveMapPatch));
@@ -255,6 +259,7 @@ namespace RavenfieldController
             UiDump.Tick();
             SettingsInventory.Tick();
             try { ReviewShots.Tick(); } catch (Exception e) { Logger.LogWarning("Review shots: " + e.Message); }
+            try { HudShots.Tick(); } catch (Exception e) { Logger.LogWarning("HUD shots: " + e.Message); }
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
             try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
@@ -275,6 +280,7 @@ namespace RavenfieldController
                 if (!Startup.BlocksInput && !Blackout.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 try { Hud.Tick(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
+                try { HqRadio.Tick(); } catch (Exception e) { if (!hqErr) { hqErr = true; Logger.LogWarning("HQ radio: " + e); } }
                 try { Loading.Tick(); Blackout.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
                 try { PresetStore.Tick(); } catch (Exception e) { Logger.LogWarning("Presets: " + e); }
                 // View in the pause menu also opens Settings.

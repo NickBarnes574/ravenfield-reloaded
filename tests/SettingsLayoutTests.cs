@@ -34,7 +34,7 @@ static class SettingsLayoutTests
         "Hud.HudScale", "Hud.HudOpacity", "Hud.SafeArea", "Hud.VehicleHud", "Hud.ShowHealth",
         "Hud.HealthOpacity", "Hud.HealthScale", "Hud.ShowWeapon", "Hud.WeaponOpacity", "Hud.WeaponScale",
         "Hud.ShowObjectives", "Hud.ObjectivesOpacity", "Hud.ObjectivesScale", "Hud.ShowSquad", "Hud.SquadOpacity",
-        "Hud.SquadScale", "Hud.ShowExtras", "Hud.ExtrasOpacity", "Hud.ExtrasScale", "Hud.ShowPrompts",
+        "Hud.SquadScale", "Hud.ShowExtras", "Hud.ExtrasOpacity", "Hud.ExtrasScale", "Hud.ShowCompass", "Hud.CompassOpacity", "Hud.CompassScale", "Hud.HqRadio", "Hud.ShowPrompts",
         "Hud.PromptsOpacity", "Hud.PromptsScale", "Hud.ShowHitmarker", "Hud.HitmarkerOpacity", "Hud.HitmarkerScale",
         "Hud.MissionPreset", "Hud.MissionPanel", "Hud.MissionNotifications", "Hud.MissionAutoTrack", "Hud.MissionMarkers",
         "Hud.RadioComms", "Hud.RadioScript", "Hud.CoopNameTags", "Hud.CoopMarkerDistance", "Hud.CoopMarkerShowDistance",
