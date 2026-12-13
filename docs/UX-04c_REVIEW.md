@@ -6,9 +6,9 @@ Status: **built, captured in game, not yet accepted.** STOPPED for Nick's review
 
 | | |
 |---|---|
-| Reviewed build | 0.83.1, branch `claude/project-thread-2jbwut` commit `0.83.1 UX-04c: pooled list rows...`. Test DLL = local `testbuild-0822` (0.83.1 + Kabar [Fire] logging + shader fallback 1cf3fa8), sha1 `5497af45`, `builds/0.83.1/`. Captured on the laptop 13 Dec 17:36 UTC |
+| Reviewed build | 0.83.1, branch `claude/project-thread-2jbwut` commit `543706b`. Test DLL = local `testbuild-0822` (0.83.1 + Kabar [Fire] logging + shader fallback 1cf3fa8), sha1 `5497af45`, `builds/0.83.1/`. Captured on the laptop 13 Dec 17:36 UTC |
 | Installed now | 0.83.2 (same browser code + shader follow-up fd672d2), sha1 `b83c0f8d`, laptop + desktop |
-| On the branch, not installed | 0.83.3: rail scroll reset on open (see 7) |
+| On the branch, not installed | 0.83.3 (`2355b64`): rail scroll reset on open (see 9) |
 | Rollback | Deployment checkpoint 0.82.22 = commit `ab3aca9`, DLL `builds/checkpoint-0.82.22/`. Rolling back the DLL doesn't touch user files. 0.83 adds no new config files and changes no file formats |
 
 ## 2. What was built, and deviations
@@ -65,7 +65,7 @@ General case on 0.83: **4 + k**, where k is the number of rows between the equip
 
 ## 5. Screenshots, 6. glyphs, 7. states, 8. filters
 
-70 shots per run at 1920×1080 and 1280×800, taken by the Shift+F6 deploy tour. The zip holds the 0.83.1 run (the reviewed build) and the 0.83.0 run (before the 0.83.1 fixes).
+70 shots per run at 1920×1080 and 1280×800, taken by the Shift+F6 deploy tour. The zip holds the 0.83.1 run (the reviewed build) and the 0.83.0 run at 1920×1080 (before the 0.83.1 fixes).
 
 - **Glyphs:** `equipment-glyphs-xbox`, `-ps4`, `-pc` (keyboard/mouse), plus the deploy-page glyph set.
 - **Slot states:** `equipment-primary`, `-secondary`, `-gear`, `-gear-large` (THUMPER focused with its slot impact), `-extra-grenade`, `preset-slot-browser`.
