@@ -21,33 +21,36 @@ namespace RavenfieldController
         static int presetActive = -1;   // index in presetList of the equipped preset, -1 = none matches
         static float presetsReadAt;
 
-        const float PresetBlockW = 400f, PresetArrowW = 52f;   // selector width in the strip, LB / RB boxes
+        const float PresetBlockW = 400f, PresetArrowW = 44f, PresetArrowH = 30f;   // selector width in the strip, LB / RB corner glyph boxes
+        const float PresetIconSize = 64f, PresetIconGap = 14f;
+        static float presetNameW = -1f;
 
         // parent = the strip panel; top = distance of the card row from the panel top (under the caption).
         static void BuildPresetSelector(Transform parent, Font font, float top, float height)
         {
             var block = Make("RF Preset Selector", parent);
             Stretch((RectTransform)block.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(PanelPad, -top - height), new Vector2(PanelPad + PresetBlockW, -top));
-            Arrow(block.transform, "LB|Z", -1, 0f);
-            Arrow(block.transform, "RB|C", 1, 1f);
-
+            // 0.82.14 (Nick): one card fills the block; LB / RB sit in its top corners, icon + name centred, "1 / 2" centred
+            // at the bottom.
             presetCard = Make("RF Preset Card", block.transform);
-            Stretch((RectTransform)presetCard.transform, Vector2.zero, Vector2.one, new Vector2(PresetArrowW + 8, 0), new Vector2(-PresetArrowW - 8, 0));
+            Stretch((RectTransform)presetCard.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.MakeCard(presetCard, Tac.Card).onClick.AddListener(() => PresetsScreen.Show());
             Kit.Round(presetCard.GetComponent<Image>(), Kit.Radius.Control);
             // Deployment refinement: the preset's cosmetic icon (TacticalIcons, Custom when none) left of its name.
-            presetIcon = Icons.Place(presetCard.transform, TacticalIcons.CustomLoadout, new Vector2(0, 0.5f), new Vector2(18, 0), 52, Tac.Text);
-            if (presetIcon != null) presetIcon.rectTransform.pivot = new Vector2(0, 0.5f);
+            presetIcon = Icons.Place(presetCard.transform, TacticalIcons.CustomLoadout, new Vector2(0.5f, 0.5f), new Vector2(0, 6), PresetIconSize, Tac.Text);
             presetIconId = TacticalIcons.CustomLoadout;
-            const float textLeft = 18 + 52 + 14;
-            // 0.82.13 (Nick): the name in the middle, "1 / 2" near the card's bottom in the slot-caption style.
             var n = Make("Name", presetCard.transform, false);
-            Stretch((RectTransform)n.transform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(textLeft, 30), new Vector2(-10, -30));
-            presetName = AddText(n, font, "", TS.ItemTitle, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
+            var nrt = (RectTransform)n.transform;
+            nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0.5f); nrt.pivot = new Vector2(0, 0.5f);
+            nrt.sizeDelta = new Vector2(100, 44); nrt.anchoredPosition = new Vector2(0, 6);
+            presetName = AddText(n, font, "", TS.ItemTitle + 6, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
             KitFitLabel.Attach(presetName);
             var s = Make("Sub", presetCard.transform, false);
-            Stretch((RectTransform)s.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(textLeft, 8), new Vector2(-10, 30));
-            presetSub = AddText(s, font, "", TS.SectionLabel - 3, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleLeft);
+            Stretch((RectTransform)s.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(10, 8), new Vector2(-10, 32));
+            presetSub = AddText(s, font, "", TS.SectionLabel - 1, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleCenter);
+            Arrow(presetCard.transform, "LB|Z", -1, 0f);
+            Arrow(presetCard.transform, "RB|C", 1, 1f);
+            presetNameW = -1f;
             presetsReadAt = 0f;
         }
 
@@ -56,9 +59,10 @@ namespace RavenfieldController
         static void Arrow(Transform parent, string spec, int dir, float x)
         {
             var go = Make("RF Preset " + (dir < 0 ? "Prev" : "Next"), parent);
-            Stretch((RectTransform)go.transform, new Vector2(x, 0), new Vector2(x, 1), new Vector2(x == 0f ? 0f : -PresetArrowW, 0), new Vector2(x == 0f ? PresetArrowW : 0f, 0));
-            var b = Kit.MakeCard(go, Tac.Card);
-            Kit.Round(go.GetComponent<Image>(), Kit.Radius.Control);
+            var art = (RectTransform)go.transform;
+            art.anchorMin = art.anchorMax = art.pivot = new Vector2(x, 1);
+            art.anchoredPosition = new Vector2(x == 0f ? 8f : -8f, -8f); art.sizeDelta = new Vector2(PresetArrowW, PresetArrowH);
+            var b = Kit.MakeCard(go, Color.clear);   // glyph only; the clear fill keeps the click target (technically necessary)
             b.onClick.AddListener(() => PresetStep(dir));
             var nav = b.navigation; nav.mode = Navigation.Mode.None; b.navigation = nav;
             go.AddComponent<NoNavRing>();
@@ -86,6 +90,7 @@ namespace RavenfieldController
             string icon = TacticalIcons.Loadout(presetActive >= 0 ? presetList[presetActive].Icon : null);
             if (presetIcon != null && icon != presetIconId) { presetIconId = icon; var sp = Icons.Get(icon); if (sp != null) presetIcon.sprite = sp; }
             if (presetSub.text != sub) presetSub.text = sub;
+            PresetCenterTick();
             var sc = Tac.TextSecondary;   // 0.82.13: same color as the slot captions
             if (presetSub.color != sc) presetSub.color = sc;
         }
@@ -100,6 +105,23 @@ namespace RavenfieldController
             PresetStore.Catalog(true);
             PresetsScreen.QuickApply(presetList[next], () => presetsReadAt = 0f);
             return true;
+        }
+
+        // Icon + name as one centred group; the name never runs under the corner glyphs.
+        static void PresetCenterTick()
+        {
+            if (presetName == null || presetCard == null) return;
+            float cardW = ((RectTransform)presetCard.transform).rect.width;
+            if (cardW <= 1f) return;
+            float maxName = Mathf.Max(60f, cardW - 2f * (PresetArrowW + 12f) - PresetIconSize - PresetIconGap);
+            float w = Mathf.Min(maxName, Mathf.Ceil(presetName.preferredWidth) + 4f);
+            if (Mathf.Abs(w - presetNameW) < 0.5f) return;
+            presetNameW = w;
+            float total = PresetIconSize + PresetIconGap + w, left = -total / 2f;
+            if (presetIcon != null) presetIcon.rectTransform.anchoredPosition = new Vector2(left + PresetIconSize / 2f, 6);
+            var nrt = presetName.rectTransform;
+            nrt.sizeDelta = new Vector2(w, nrt.sizeDelta.y);
+            nrt.anchoredPosition = new Vector2(left + PresetIconSize + PresetIconGap, 6);
         }
 
         static void PresetSelectorReset()
