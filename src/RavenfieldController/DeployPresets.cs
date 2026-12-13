@@ -1,5 +1,5 @@
 // UX-04 0.82.5 (Nick's hybrid deployment concept, 13 Dec): the LOADOUT PRESET selector at the left of the loadout
-// strip: [LB] preset name, "2 / 2 · ACTIVE" [RB]. LB / RB (keyboard Z / C, or a click on the arrows) switch to the
+// strip: [LB] preset name, "2 / 2" [RB]. LB / RB (keyboard Z / C, or a click on the arrows) switch to the
 // previous / next preset this army can use (Presets.ForDeploy) and apply it at once (PresetsScreen.QuickApply: the
 // same confirm as the manager when items are unavailable). A / click on the card opens the full manager (save,
 // edit, rename, delete, army default), as View / M does. Replaces 0.82.3's PRESETS column.
@@ -40,13 +40,14 @@ namespace RavenfieldController
             if (presetIcon != null) presetIcon.rectTransform.pivot = new Vector2(0, 0.5f);
             presetIconId = TacticalIcons.CustomLoadout;
             const float textLeft = 18 + 52 + 14;
+            // 0.82.13 (Nick): the name in the middle, "1 / 2" near the card's bottom in the slot-caption style.
             var n = Make("Name", presetCard.transform, false);
-            Stretch((RectTransform)n.transform, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(textLeft, 0), new Vector2(-10, -10));
-            presetName = AddText(n, font, "", TS.ItemTitle, FontStyle.Bold, Tac.Text, TextAnchor.LowerLeft);
+            Stretch((RectTransform)n.transform, new Vector2(0, 0), new Vector2(1, 1), new Vector2(textLeft, 30), new Vector2(-10, -30));
+            presetName = AddText(n, font, "", TS.ItemTitle, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
             KitFitLabel.Attach(presetName);
             var s = Make("Sub", presetCard.transform, false);
-            Stretch((RectTransform)s.transform, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(textLeft, 10), new Vector2(-10, -2));
-            presetSub = AddText(s, font, "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.UpperLeft);
+            Stretch((RectTransform)s.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(textLeft, 8), new Vector2(-10, 30));
+            presetSub = AddText(s, font, "", TS.SectionLabel - 3, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleLeft);
             presetsReadAt = 0f;
         }
 
@@ -85,7 +86,7 @@ namespace RavenfieldController
             string icon = TacticalIcons.Loadout(presetActive >= 0 ? presetList[presetActive].Icon : null);
             if (presetIcon != null && icon != presetIconId) { presetIconId = icon; var sp = Icons.Get(icon); if (sp != null) presetIcon.sprite = sp; }
             if (presetSub.text != sub) presetSub.text = sub;
-            var sc = presetActive >= 0 ? Theme.Success : Tac.TextSecondary;
+            var sc = Tac.TextSecondary;   // 0.82.13: same color as the slot captions
             if (presetSub.color != sc) presetSub.color = sc;
         }
 

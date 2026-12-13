@@ -133,7 +133,7 @@ static class PresetTests
         Eq("alpha,Bravo", Names(Presets.ForDeploy(presets, "side:0", null)), "deploy column: global + this army");
         string sn, ss;
         Presets.SelectorText(2, 1, "Eagle loadout 2", out sn, out ss);
-        Eq("EAGLE LOADOUT 2|2 / 2  ·  ACTIVE", sn + "|" + ss, "selector: active preset");
+        Eq("EAGLE LOADOUT 2|2 / 2", sn + "|" + ss, "selector: active preset");
         Presets.SelectorText(3, -1, null, out sn, out ss);
         Eq("Custom loadout|3 presets  ·  not saved", sn + "|" + ss, "selector: no match");
         Presets.SelectorText(0, -1, null, out sn, out ss);

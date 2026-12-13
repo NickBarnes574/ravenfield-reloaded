@@ -203,7 +203,7 @@ namespace RavenfieldController
             if (count == 0) { name = "No presets yet"; sub = "Save this loadout in Manage presets"; return; }
             if (active < 0) { name = "Custom loadout"; sub = count + (count == 1 ? " preset" : " presets") + "  ·  not saved"; return; }
             name = (activeName ?? "").ToUpperInvariant();
-            sub = (active + 1) + " / " + count + "  ·  ACTIVE";
+            sub = (active + 1) + " / " + count;
         }
 
         // LB (-1) / RB (+1) from the equipped preset, wrapping. From none: RB the first, LB the last. -1 = no presets.

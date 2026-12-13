@@ -307,6 +307,25 @@ namespace RavenfieldController
             return w;
         }
 
+        // A dark chip over the map's top corner (x 0 = left, 1 = right) that hugs its children: BATTLEFIELD and the legend.
+        // Height and inset are shared so the two line up (0.82.13).
+        const float MapChipH = 30f, MapChipInset = 8f, MapChipTop = 10f, MapChipPadX = 10f;
+        static RectTransform MapChip(string name, float x)
+        {
+            var go = Make(name, mapOverlay.transform, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(x, 1);
+            rt.anchoredPosition = new Vector2(x == 0f ? MapChipInset : -MapChipInset, -MapChipTop);
+            rt.sizeDelta = new Vector2(0, MapChipH);
+            Kit.Round(AddImage(go, Theme.Alpha(Theme.Background, 0.85f), true), Kit.Radius.Control);
+            var hl = go.AddComponent<HorizontalLayoutGroup>();
+            hl.childAlignment = TextAnchor.MiddleCenter; hl.spacing = 6;
+            hl.padding = new RectOffset((int)MapChipPadX, (int)MapChipPadX, 0, 0);
+            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            go.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            return rt;
+        }
+
         static Image Dot(Transform parent, float size, Color c)
         {
             var go = Make("Dot", parent, false);
@@ -478,14 +497,12 @@ namespace RavenfieldController
             mapOverlay = Make("RF Map Overlay", lo.minimapParent.parent);
             mapOverlay.transform.SetSiblingIndex(lo.minimapParent.GetSiblingIndex() + 1);
             var ocg = mapOverlay.AddComponent<CanvasGroup>(); ocg.blocksRaycasts = false; ocg.interactable = false;
-            var legend = Row(mapOverlay.transform, "Legend", TextAnchor.MiddleRight, 6);
-            legend.anchorMin = legend.anchorMax = new Vector2(1, 1); legend.pivot = new Vector2(1, 1);
-            legend.anchoredPosition = new Vector2(-PanelPad, -6); legend.sizeDelta = new Vector2(0, CapRowH - 6);
-            legend.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
+            // 0.82.13 (Nick): the legend gets the same dark chip as BATTLEFIELD, same height and top edge, all caps.
+            var legend = MapChip("RF Map Legend", 1f);
             foreach (var kv in new[] { new KeyValuePair<int, string>(0, TeamName(0)), new KeyValuePair<int, string>(-1, "Neutral"), new KeyValuePair<int, string>(1, TeamName(1)) })
             {
                 Dot(legend, 9, Team(kv.Key));
-                Label(legend, "Label", kv.Value + "  ", TS.SmallStatus - 1, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
+                Label(legend, "Label", kv.Value.ToUpperInvariant() + (kv.Key == 1 ? "" : "  "), TS.SectionLabel - 2, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
             }
             SaveRt(lo.minimapParent);
             mapCol = lo.minimapParent;
@@ -507,12 +524,10 @@ namespace RavenfieldController
             Stretch((RectTransform)amb.transform, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
             mapAmbient = amb.AddComponent<RawImage>(); mapAmbient.raycastTarget = false;
             mapAmbient.color = Theme.Alpha(Theme.TextSecondary, 0.3f);   // a faint echo of the map (alpha: technically necessary)
-            // Caption as a chip over the map (the map takes the whole panel).
-            var chip = Make("RF Map Chip", mapOverlay.transform, false);
-            Stretch((RectTransform)chip.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(PanelPad - 8, -CapRowH - 6), new Vector2(PanelPad + 128, -10));
-            Kit.Round(AddImage(chip, Theme.Alpha(Theme.Background, 0.85f), true), Kit.Radius.Control);
-            mapCap.SetAsLastSibling();
-            Stretch(mapCap, new Vector2(0, 1), new Vector2(0, 1), new Vector2(PanelPad, -CapRowH - 6), new Vector2(PanelPad + 128, -10));
+            // Caption as a chip over the map (the map takes the whole panel). 0.82.13: the chip hugs the text, centred.
+            var chip = MapChip("RF Map Chip", 0f);
+            mapCap.SetParent(chip, false);
+            mapCap.GetComponent<Text>().alignment = TextAnchor.MiddleCenter;
             // Zoom hint, bottom left inside the map panel: [RS] Zoom on the pad, "+ / -  Zoom" on the keyboard.
             var zt = Make("Zoom", mapPanel.transform, false);
             Place(zt, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PanelPad + 30, 8), new Vector2(260, 26));
