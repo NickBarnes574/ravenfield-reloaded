@@ -978,7 +978,8 @@ namespace RavenfieldController
                         items.Add(new KeyValuePair<string, string>("Y|F", "Edit loadout"));
                     }
                     items.Add(new KeyValuePair<string, string>("RS", "Zoom map"));
-                    items.Add(new KeyValuePair<string, string>("View", "Manage presets"));
+                    // 0.82.19: on the preset card A already says Manage presets; no second prompt for it.
+                    if (!Screens.PresetCardFocused) items.Add(new KeyValuePair<string, string>("View", "Manage presets"));
                     int bi = items.FindIndex(x => x.Key == "B");   // B last, as on the concept
                     if (bi >= 0) { var b = items[bi]; items.RemoveAt(bi); items.Add(b); }
                     ImguiKit.HintBar(items, Screens.FooterLeft, 48f);

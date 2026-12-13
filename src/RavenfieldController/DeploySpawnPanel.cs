@@ -27,7 +27,7 @@ namespace RavenfieldController
         static RectTransform scrollThumb;
         static Text moreText;
         static string keepVisibleId;
-        static RectTransform previewBox, vehRow;
+        static RectTransform previewBox, previewOuter, vehRow;
         static Text vehTotal, vehNone, previewNote;
         static RawImage previewImage;
         static readonly List<GameObject> vehTiles = new List<GameObject>();
@@ -122,7 +122,15 @@ namespace RavenfieldController
             var pf = Make("Frame", pb.transform, false);
             Stretch((RectTransform)pf.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var pfi = pf.AddComponent<Image>(); pfi.sprite = Kit.RingFor(pb, 2f); pfi.type = Image.Type.Sliced;
-            pfi.color = Theme.Background;   // 0.82.18 (Nick): page background pfi.raycastTarget = false;
+            pfi.color = Theme.Background; pfi.raycastTarget = false;   // 0.82.18 (Nick): page background, inside edge
+            // 0.82.19 (Nick): a lighter 2 px ring just outside it, to separate the picture from the panel. A sibling
+            // (the box clips its children), sized with the box in SpawnListTick.
+            var po = Make("RF Preview Outer", selPanel.transform, false);
+            previewOuter = (RectTransform)po.transform;
+            previewOuter.anchorMin = previewOuter.anchorMax = previewOuter.pivot = new Vector2(0.5f, 1);
+            previewOuter.anchoredPosition = previewBox.anchoredPosition + new Vector2(0, 2);
+            var poi = po.AddComponent<Image>(); poi.sprite = Kit.RingFor(pb, 2f); poi.type = Image.Type.Sliced;
+            poi.color = Theme.TextSecondary; poi.raycastTarget = false;
 
             // Vehicles: caption + total, then the tile row, anchored to the bottom of the block.
             var vc = Make("VehCaption", selPanel.transform, false);
@@ -145,7 +153,7 @@ namespace RavenfieldController
         {
             spawnScroll = null; chevUp = moreRow = scrollTrack = emptyNote = null; scrollThumb = null; moreText = null; keepVisibleId = null;
             fixtureRows.Clear(); TourFixture = null;
-            previewBox = vehRow = null; vehTotal = vehNone = previewNote = null; previewImage = null; vehTiles.Clear(); vehShownFor = null;
+            previewBox = previewOuter = vehRow = null; vehTotal = vehNone = previewNote = null; previewImage = null; vehTiles.Clear(); vehShownFor = null;
         }
 
         // Every frame: keep the focused (else selected) row in view when it changes, update chevrons / thumb / "N more"
@@ -194,6 +202,12 @@ namespace RavenfieldController
                 bool fits = h >= 48f;
                 SetActive(previewBox.gameObject, fits);
                 if (fits && (Mathf.Abs(previewBox.sizeDelta.x - w) > 0.5f || Mathf.Abs(previewBox.sizeDelta.y - h) > 0.5f)) previewBox.sizeDelta = new Vector2(w, h);
+                if (previewOuter != null)
+                {
+                    SetActive(previewOuter.gameObject, fits);
+                    var os = new Vector2(w + 4f, h + 4f);
+                    if (fits && (previewOuter.sizeDelta - os).sqrMagnitude > 0.25f) previewOuter.sizeDelta = os;
+                }
             }
         }
 

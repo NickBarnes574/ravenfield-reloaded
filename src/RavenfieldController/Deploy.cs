@@ -619,7 +619,6 @@ namespace RavenfieldController
         {
             SaveRt(slot);
             if (slot.GetComponent<WhiteNavRing>() == null) added.Add(slot.gameObject.AddComponent<WhiteNavRing>());
-            SubtleBorder(slot.gameObject);
             var img = slot.Find("Image") as RectTransform;
             if (img != null)
             {
@@ -1358,7 +1357,7 @@ namespace RavenfieldController
             mm.minimap.rectTransform.GetWorldCorners(c);
             Vector2 a = mapCol.InverseTransformPoint(c[0]), b = mapCol.InverseTransformPoint(c[2]);
             var mid = (a + b) * 0.5f - mapCol.rect.center;
-            var size = b - a + new Vector2(4f, 4f);   // 0.82.12 (Nick: thicker): 4 px ring, 2 px past the map on each side
+            var size = b - a;   // 0.82.19: the 4 px ring sits inside the map's edge (outside it, the panel clip hid top and bottom at full zoom-out)
             if ((rt.anchoredPosition - mid).sqrMagnitude > 0.01f) rt.anchoredPosition = mid;
             if ((rt.sizeDelta - size).sqrMagnitude > 0.01f) rt.sizeDelta = size;
         }
@@ -1470,6 +1469,7 @@ namespace RavenfieldController
             return r == DeployRegion.Loadout ? "Change" : "Deploy";
         }
 
+        internal static bool PresetCardFocused => deployBuilt && presetCard != null && MenuNav.CurrentFocus == presetCard;
         internal static bool LoadoutRegionActive => deployBuilt && loadoutRegion != null && MenuNav.CurrentRegion == loadoutRegion;
 
         // X (keyboard Tab): the next friendly spawn point, wrapping; the highlight follows when it is in the list.
