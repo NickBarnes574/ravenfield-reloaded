@@ -10,7 +10,9 @@ BepInEx/patchers/RavenfieldController first. Your settings and profiles are kept
 4. Properties > Controller > "Disable Steam Input".
 5. Start the game.
 
-If you play the Windows version through Proton instead, use the Windows zip and set the launch option
+Workshop maps and weapons built with DirectX-only shaders show pink or missing materials on the native
+build. The Windows version through Proton renders them correctly: tick Proton in Properties > Compatibility,
+use the Windows zip (or reloaded-update.sh, which handles both) and set the launch option
        WINEDLLOVERRIDES="winhttp=n,b" %command%
 
 Settings: pause the game > MOD SETTINGS (or press View/Share in the pause menu).
