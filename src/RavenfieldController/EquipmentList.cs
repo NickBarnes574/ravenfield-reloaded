@@ -52,6 +52,7 @@ namespace RavenfieldController
         Text listCaption, listCount, searchLabel, packLabel, sortLabel;
         GameObject emptyBox, clearRow;
         Image detailImage, detailBack;
+        GameObject detailArt;
         Text detailName, detailMeta, detailState, equippedName, impactLabel, impactText, compareText, footText;
         KitFacts facts;
         bool refocus;
@@ -120,7 +121,7 @@ namespace RavenfieldController
             Line(col, "FOCUSED ITEM", 26, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
             detailName = Line(col, "", 40, TS.Heading, FontStyle.Bold, Theme.TextPrimary);
             detailMeta = Line(col, "", 28, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
-            var pic = Kit.Child("Art", col.transform);
+            var pic = detailArt = Kit.Child("Art", col.transform);
             pic.AddComponent<LayoutElement>().preferredHeight = 170;
             detailBack = Kit.Img(pic, Theme.Thumbnail, true);
             var im = Kit.Child("Sprite", pic.transform);
@@ -615,10 +616,12 @@ namespace RavenfieldController
                 bool none = listed.Count == 0;
                 detailName.text = "No item selected";
                 detailMeta.text = none ? "No equipment matches these filters" : "Everything listed is not allowed here";
-                detailState.text = ""; facts.Set(null); compareText.text = ""; detailImage.enabled = false; detailBack.enabled = true;
+                detailState.text = ""; facts.Set(null); compareText.text = ""; detailImage.enabled = false;
+                detailArt.SetActive(false);   // 0.83.8 (Nick F4): no empty picture box when nothing is focused
                 impactText.text = ""; impactLabel.gameObject.SetActive(false); impactText.gameObject.SetActive(false);
                 return;
             }
+            if (!detailArt.activeSelf) detailArt.SetActive(true);
             var e = it.Ref as Entry;
             var spr = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(e);
             detailImage.sprite = spr; detailImage.enabled = spr != null;
