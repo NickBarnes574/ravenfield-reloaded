@@ -1,6 +1,115 @@
-# UX-04c Loadout editor & equipment browser: review (0.83.1)
+# UX-04c Loadout editor & equipment browser: review (0.83.6)
 
-Status: **built, captured in game, not yet accepted.** STOPPED for Nick's review. No 0.84 work, no merge.
+Status: **built, captured in game, manually checked by Nick (except co-op), not yet accepted.** STOPPED for Nick's final
+acceptance. No UX-04d work, no merge into main.
+
+Updated 13 Dec after Nick's 18:12 UTC verdict, which approved the composition, the list interaction, real statistics, slot
+impact, the five deviations in section 2, direct editing through the deploy strip, and row pooling (no full
+virtualization). Section 0 covers the fixes he asked for and what the 0.83.6 run showed. Sections 1 to 9 are the
+0.83.1 review, kept for reference, with corrections marked.
+
+## 0. Final fixes (0.83.6) and same-build results
+
+**Exact build.** 0.83.6, branch `claude/project-thread-2jbwut` commit `e0fb5f1`. Test DLL = local `testbuild-083` commit
+`5cebdff` (0.83.6 + Kabar [Fire] logging only; **no shader fallback code**), sha1 `1ad2d77c8683ea64bb952a1ae757d045ce3fa5fc`,
+`builds/0.83.6/`. Installed and hash-checked on the laptop and the desktop 13 Dec 18:19 UTC. Captured on the laptop
+(Windows build under Proton) 13 Dec 18:23–18:25 UTC: 74 shots, 37 per resolution, in `shots/0.83.6/`.
+
+### 0.1 What changed
+
+| Item | Fix | Status |
+|---|---|---|
+| P1 empty results | With no eligible result the details panel shows "No item selected" plus the reason ("No equipment matches these filters" / "Everything listed is not allowed here"), no picture, no stats, no comparison. EQUIP is disabled and reads just EQUIP; Start does nothing (it only acts on a focused, allowed row). CURRENTLY EQUIPPED stays as plain context. The EQUIP button only ever acts on an item the current filters list (`EquipmentList.Current`): the focused row, else the row the D-pad returns to. Changing a filter refocuses the last row, the equipped item, or the first allowed row, in that order | Manually verified in game (shot `equipment-empty`, `favorites-empty`; Nick's run) |
+| P1 collection rail | All / Favorites / Recent sit in a fixed block; only GAME TAGS scrolls. The 0.83.3 scroll reset stays (tags list starts at the top on every open) | Manually verified in game (`equipment-tags-scrolled` at both sizes shows COLLECTION in place with the tag list at its end) |
+| P1 navigation | Explicit D-pad rules (`EquipmentList.Direction`, called from each host's `OnDirection`): rail Right goes to the list row you left (else equipped, first allowed, or Clear filters); list Left goes to the rail row you left (else the active filter); Up from the first row or from "All" goes to Search; Down from the header goes to the list. Everything else stays spatial | Partly verified: see finding F1 |
+| P2 footnote | "Browsing does not change your equipment" / preset: "Changes only this preset, not your current loadout". The verb and glyph live only in the footer prompts, which follow the active device | Manually verified in game (shots) |
+| P2 comparisons | No comparison between different kinds of equipment. The kind comes only from the game's own type tags, i.e. tags carried by vanilla items (ASSAULT, MARKSMAN, ANTI ARMOR, EQUIPMENT, ...). Workshop pack-name tags (NATO, COLD WAR COLLECTION, ...) don't count. Two items with different type tags are not compared; an item with no type tag can't be told apart and still compares (`EquipmentQuery.TypeTags` / `Comparable`) | Automated-test verified (8 new checks) |
+| P2 thumbnails | The game's art has its own baked black background at varying aspect ratios, so a grey Thumbnail tile around it read as mixed boxes. The art is now drawn at full thumbnail height straight on the row; the Thumbnail backing only shows when there is no art (missing picture, Nothing). No new colors, no rendering | Manually verified in game; see F5 |
+| Performance logging | Every open is logged as `cold (N new rows)` or `warm`, and cold opens log the row pool's size and an approximate memory figure | Built, read from the log (0.3) |
+
+Tests: full pure suite passes; Equipment now 69 checks (was 61).
+
+### 0.2 Gameplay checks (Nick, 13 Dec ~18:25–18:30 UTC, laptop)
+
+Nick reports the checks passed except co-op (the desktop was in use). From the log and the journey:
+
+| Check | Result |
+|---|---|
+| Empty results and safe confirmation | Passed (Nick). Empty search shows the cleared panel, disabled EQUIP |
+| Filter and region navigation | Mostly passed; see F1 |
+| Real favorites and recent | Passed: Favorites (2) and Recent (8) from real picks; RK-88 equipped from Favorites |
+| Equip / cancel and focus restoration | Passed: each equip returned focus to the originating strip card (RK-88, DAGGER, SPEARHEAD ×2, Binoculars); CANCEL returned to deploy with nothing changed |
+| Multi-slot equipment | Passed: gear 4 opened and equipped (Minigun Support, then DAGGER) |
+| Grenade and binocular selection | Passed: SPEARHEAD into the grenade slot (×2), Binoculars into the binocular slot |
+| Saved preset draft isolation | Passed (Nick) |
+| Keyboard-only navigation | Passed (Nick). The journey shows keyboard search typing |
+| Host and guest co-op | **Not run** (desktop busy). No network code changed in UX-04c |
+| Deployment and army grid regression | Passed (Nick) |
+
+Log: no Reloaded errors. The only errors are the game's own particle-mesh warnings and RavenM's known one-off
+"Packet failed to send" at startup.
+
+### 0.3 Performance: cold vs warm, and the pool
+
+The laptop now runs the Windows build under Proton, which loads more of Nick's Workshop content: the primary list is
+**475 items** (was 113), gear 295, secondary 118, grenade 126.
+
+| Case (1920×1080 unless noted) | Measured |
+|---|---|
+| Cold open, primary 475 items (474 rows created) | 1342 ms (rows 1173 ms) |
+| Warm open, primary 475 items | 180–565 ms; 180–190 ms when the previous list was the same, 280–565 ms otherwise |
+| Warm open, gear 295 / secondary 118 / grenade 126 / binoculars 5 | 175–390 / 260–345 / 170–185 / 89 ms |
+| Filter or search change on the 475 list | 300–380 ms |
+| 600-row fixture, first build / warm | 737 ms / 140–160 ms (1.8 ms of row work) |
+| 1280×800, warm primary | 190–505 ms |
+
+**Row pool memory.** The log measured about 54 MB managed + 33 MB native while creating 474 rows (67 MB + 37 MB for
+599). This is an **upper bound, not a per-row cost**: the measurement counts everything allocated in that frame,
+including garbage and the game's own lazy loading of weapon pictures, and garbage isn't collected in between. Each
+pooled row is 10 objects (card, thumbnail, picture, name, source, state, lock, star, outline, check). A realistic
+uGUI cost for that is in the low tens of KB per row, so a few MB for the pool, but this run doesn't prove it.
+
+**Finding F2 (performance).** With 475 items, warm opens and filter changes take 0.2–0.5 s, which is noticeable.
+Re-binding rows is cheap (2 ms when the list is the same). The time goes on switching hundreds of pooled rows on and off
+(`SetActive`) and the full layout pass over all of them. A fix that keeps the pool and adds no virtualization: stop
+toggling rows that stay hidden, and skip the layout work for rows outside the list. Not done in 0.83.6; measured only.
+
+### 0.4 Discovery journeys (journey log, same build)
+
+| Journey | Inputs | Notes |
+|---|---|---|
+| Neighbouring weapon (reference) | 5 (Y, DRight, A, DDown, A) | unchanged; same as 0.82.0 |
+| From Favorites, any distance in the full list | 8 by pad: Y, DRight, A to open, then DLeft (rail), DDown (Favorites), A, DRight (first favorite), A (equip). +1 per row inside Favorites | RK-88 at 18:26 UTC |
+| By search, keyboard + mouse | click Search, 4 keys ("e fe"), click DONE, click the weapon (3 clicks + 4 keys after opening) | [MOD]PEW Laser Rifle out of 475 items |
+| By source, mouse | 5 clicks on Source to reach the 5th of 28 sources, then a search to narrow | Source only steps forward, one pack per press |
+
+These show the list's discovery tools reach any item in a fixed number of inputs, while the old grid's cost grew with
+distance. They don't prove an overall reduction in inputs: the neighbouring-weapon case is still 5 before and after,
+and no pad-only search journey was recorded (the on-screen keyboard costs several moves per letter).
+
+### 0.5 Findings from this run (outstanding)
+
+- **F1 Navigation.** The new rules worked (DLeft from the list landed on the rail filter, DRight returned to the row,
+  DDown from the header went to the list). Two moves stayed spatial and were unpredictable: Right from a list row went
+  to Search near the top of the list and to CANCEL near the bottom, and Up or Left from the header controls landed on an
+  arbitrary list row. Fix: Right in the list does nothing (A or Start equips; the mouse has the buttons), Up from the
+  header does nothing, Left from Search goes to the rail.
+- **F2 Performance** with a 475-item library (0.3).
+- **F3 Source stepping.** Source cycles one way through 28 packs. Y / F could step back too, or open a short pick list.
+- **F4 Prompt on the empty state.** The footer still reads "Click / A Equip" while CLEAR FILTERS is focused.
+- **F5 Thumbnails.** Most art now reads as one black tile per row, but tiles differ in width with each picture's aspect
+  ratio, and the few Workshop pictures with a transparent background (e.g. M41B in `equipment-gear`) sit straight on
+  the row with no tile. Making every tile the same would need a black backing color, which the token set doesn't have.
+
+### 0.6 Not verified
+
+- Co-op host and guest equipment selection (desktop busy).
+- Pad-only search with the on-screen keyboard (no journey).
+- Sections 1–9 below are the 0.83.1 review. Its limitation 1 (rail scroll) is fixed, its limitation 4 (shaders) is
+  resolved by running the Windows build under Proton, and the shader fallback is no longer in test builds.
+
+---
+
 
 ## 1. Build, commit, rollback
 
