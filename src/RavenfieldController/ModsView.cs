@@ -86,6 +86,7 @@ namespace RavenfieldController
             var fit = ii.AddComponent<AspectRatioFitter>(); fit.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent; fit.aspectRatio = 1f;   // mod icons are square previews
             dName = Kit.Label(Details.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -290), new Vector2(-24, -236));
             dName.horizontalOverflow = HorizontalWrapMode.Wrap; dName.resizeTextForBestFit = true; dName.resizeTextMinSize = TS.ItemTitle; dName.resizeTextMaxSize = TS.Heading;
+            dName.verticalOverflow = VerticalWrapMode.Truncate;   // best fit only shrinks when it may not overflow (0.80.0: long names ran into Source)
             dRows = Kit.Label(Details.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -460), new Vector2(-24, -300));
             dRows.supportRichText = true; dRows.lineSpacing = 1.4f; dRows.horizontalOverflow = HorizontalWrapMode.Wrap;
             dDesc = Kit.Label(Details.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(24, 24), new Vector2(-24, -470));
@@ -194,6 +195,14 @@ namespace RavenfieldController
         ModRow Focused() { int i = list.IndexOf(MenuNav.CurrentFocus); return i >= 0 && i < shown.Count ? shown[i] : null; }
         public bool Owns(GameObject focus) => list.IndexOf(focus) >= 0;
         public GameObject FirstRow() { list.Focus(0); return MenuNav.CurrentFocus; }
+
+        // Dev capture tour: focus the shown mod with the longest name (long-name detail check, UX-03e).
+        internal void FocusLongestName()
+        {
+            int best = -1;
+            for (int i = 0; i < shown.Count; i++) if (best < 0 || shown[i].Name.Length > shown[best].Name.Length) best = i;
+            if (best >= 0) list.Focus(best);
+        }
 
         // ---------- rows ----------
         GameObject CreateRow(RectTransform parent)

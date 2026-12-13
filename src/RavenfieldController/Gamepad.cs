@@ -137,6 +137,16 @@ namespace RavenfieldController
         public bool RTPressed => rtOn && !rtWas;
         public bool LTHeld => LeftTrigger > TriggerThreshold;
         public bool RTHeld => RightTrigger > TriggerThreshold;
+        // A deliberate press this frame: a new button or trigger edge, or a stick pushed well past the deadzone. Buttons still
+        // held from the press that opened a screen don't count (they have no new edge).
+        public bool AnyPressed
+        {
+            get
+            {
+                for (int i = 0; i < cur.Length; i++) if (cur[i] && !prev[i]) return true;
+                return LTPressed || RTPressed || LeftStick.sqrMagnitude > 0.25f;
+            }
+        }
         public bool AnyInput => LeftStick != Vector2.zero || RightStick != Vector2.zero || LTHeld || RTHeld || Array.IndexOf(cur, true) >= 0;
 
         public void Rumble(float lo, float hi, uint ms)

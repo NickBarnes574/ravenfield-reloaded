@@ -74,20 +74,27 @@ namespace RavenfieldController
         static int step, saved;
         static float next;
         static bool captured;
+        static float hold;
+        static Action abort;
         public static bool Running => plan != null;
+        public const string NoShot = "!";   // a step name starting with this sets up state and saves no picture
 
-        public static void Run(List<KeyValuePair<string, Action>> p)
+        // A step may ask for a longer settle (a resolution change re-lays out every canvas).
+        public static void Hold(float seconds) { hold = Mathf.Max(hold, seconds); }
+
+        public static void Run(List<KeyValuePair<string, Action>> p, Action onAbort = null)
         {
             if (p == null || p.Count == 0) return;
-            plan = p; step = 0; saved = 0; captured = false;
+            plan = p; step = 0; saved = 0; captured = false; abort = onAbort;
             Apply();
         }
 
         static void Apply()
         {
+            hold = 0f;
             try { plan[step].Value?.Invoke(); } catch (Exception e) { Plugin.Log.LogWarning("Review shot step " + plan[step].Key + ": " + e.Message); }
-            next = Time.unscaledTime + 0.7f;   // longer than the 140 ms screen intro and a layout pass
-            captured = false;
+            next = Time.unscaledTime + 0.7f + hold;   // longer than the 140 ms screen intro and a layout pass
+            captured = plan[step].Key.StartsWith(NoShot);
         }
 
         static string ScreenName()
@@ -102,7 +109,7 @@ namespace RavenfieldController
         public static void Tick()
         {
             if (toastNext != null) { Toast.Show(toastNext); toastNext = null; }
-            if (!On) { plan = null; return; }
+            if (!On) { if (plan != null && abort != null) { var a = abort; abort = null; a(); } plan = null; return; }
             if (plan != null)
             {
                 if (Time.unscaledTime < next) return;
@@ -113,11 +120,12 @@ namespace RavenfieldController
                     return;
                 }
                 step++;
-                if (step >= plan.Count) { plan = null; toastNext = "SAVED " + saved + " REVIEW SHOTS"; return; }
+                if (step >= plan.Count) { plan = null; abort = null; toastNext = "SAVED " + saved + " REVIEW SHOTS"; Plugin.Log.LogInfo("[ReviewShots] done: " + saved + " shots"); return; }
                 Apply();
                 return;
             }
             if (UiInput.Typing || !Input.GetKeyDown(key.Value)) return;
+            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { CaptureTour.TryStart(); return; }
             if (ComponentGallery.Instance.IsOpen) { Run(ComponentGallery.Instance.ShotPlan()); return; }
             if (Capture(ScreenName()) != null) toastNext = "SAVED REVIEW SHOT";   // next frame, so the toast isn't in the picture
         }

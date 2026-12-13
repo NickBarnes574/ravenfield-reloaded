@@ -107,7 +107,7 @@ namespace RavenfieldController
     // Objectives bar (v0.54.3, top center) and capture progress, as facts read off the game (Hud.ReadBar).
     internal class BarFacts
     {
-        public const int MaxFlags = 16;
+        public const int MaxFlags = 32;   // Arcade HUD revision: large Workshop maps (the cluster wraps rows)
         public bool Bar;                                 // the mode's score is ours to show (Battle, Point Match)
         public int PlayerTeam;
         public int[] Score = { -1, -1 };                 // tickets or points per team, -1 = none
@@ -262,13 +262,13 @@ namespace RavenfieldController
     }
     // HUD layout settings (v0.55): presets, per-element show / opacity / scale, global scale, safe area.
     public enum HudPreset { Minimal, Standard, Detailed, Custom }
-    internal enum HudElement { Health, Weapon, Objectives, Squad, Extras, Prompts, Hitmarker }
+    internal enum HudElement { Health, Weapon, Objectives, Squad, Extras, Prompts, Hitmarker, Compass }
 
     internal static class HudLayout
     {
-        public const int Count = 7;
-        public static readonly string[] Keys = { "Health", "Weapon", "Objectives", "Squad", "Extras", "Prompts", "Hitmarker" };
-        public static readonly string[] Names = { "Health", "Ammunition and weapon", "Objectives and score", "Squad status", "Grenade and binoculars", "Control prompts", "Hitmarker" };
+        public const int Count = 8;
+        public static readonly string[] Keys = { "Health", "Weapon", "Objectives", "Squad", "Extras", "Prompts", "Hitmarker", "Compass" };
+        public static readonly string[] Names = { "Health", "Ammunition and weapon", "Objectives and score", "Squad status", "Grenade and binoculars", "Control prompts", "Hitmarker", "Compass" };
 
         // Minimal = ammo (plus prompts and hitmarker, which only show when needed). Standard = everything we draw
         // today. Detailed = Standard (UX-02: no longer offered; a stored Detailed becomes Standard at startup).

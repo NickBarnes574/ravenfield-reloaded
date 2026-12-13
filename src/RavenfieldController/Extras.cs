@@ -15,7 +15,7 @@ namespace RavenfieldController
         // One SETTINGS entry in the pause menu: the game's OPTIONS button is hidden (its screen stays
         // reachable from Settings for key bindings and resolution) and a copy opens the Settings screen.
         static Button vanillaOptions;
-        static GameObject objectivesButton, cameraButton;
+        static GameObject objectivesButton, cameraButton, nextMapButton;
         public static void EnsurePauseButton(System.Action open)
         {
             if (IngameMenuUi.instance == null || IngameMenuUi.instance.pauseMenuContainer == null) return;
@@ -67,13 +67,36 @@ namespace RavenfieldController
                 ob.onClick = new Button.ButtonClickedEvent();
                 ob.onClick.AddListener(() => ObjectivesScreen.Show());
                 objectivesButton = obj;
+
+                // NEXT MAP (UX-03e): only while a solo map list runs and another map follows; sorted before END MAP LIST.
+                var nm = Object.Instantiate(options.gameObject, options.transform.parent);
+                nm.name = "Next Map Button";
+                SetLabel(nm, PauseModel.NextLabel);
+                var nmb = nm.GetComponent<Button>();
+                nmb.onClick = new Button.ButtonClickedEvent();
+                nmb.onClick.AddListener(AskNextMap);
+                nextMapButton = nm;
             }
             if (vanillaOptions != null && vanillaOptions.gameObject.activeSelf) vanillaOptions.gameObject.SetActive(false);
             bool spec = Objectives.Active;
             if (objectivesButton != null && objectivesButton.activeSelf != spec) objectivesButton.SetActive(spec);
+            bool next = MapLists.Running && MapLists.NextMapId() != null && !CoopBridge.Active;
+            if (nextMapButton != null && nextMapButton.activeSelf != next) nextMapButton.SetActive(next);
             var me = LocalPlayer.actor;
             bool inVeh = me != null && !me.dead && me.IsSeated() && me.seat != null && me.seat.vehicle != null;
             if (cameraButton != null && cameraButton.activeSelf != inVeh) cameraButton.SetActive(inVeh);
+        }
+
+        static void AskNextMap()
+        {
+            var id = MapLists.NextMapId();
+            if (id == null) return;
+            var q = PauseModel.NextConfirm(PauseLabels.Context(), Lookup.MapName(id));
+            ActionMenu.Show(q[0], q[1], new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, System.Action>>
+            {
+                new System.Collections.Generic.KeyValuePair<string, System.Action>("Cancel", null),
+                new System.Collections.Generic.KeyValuePair<string, System.Action>(q[2], () => { if (IngameMenuUi.IsOpen()) IngameMenuUi.Hide(); MapLists.NextMap(); }),
+            });
         }
 
         static string Label(GameObject go)

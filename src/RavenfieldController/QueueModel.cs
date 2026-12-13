@@ -77,11 +77,28 @@ namespace RavenfieldController
         {
             int i = ids.IndexOf(id);
             if (i < 0) return 0;
+            undoEntry = List.Entries[i]; undoId = id; undoIndex = i;
             List.Entries.RemoveAt(i); ids.RemoveAt(i);
             Dirty = true;
             if (Count == 0) return 0;
             return ids[Math.Min(i, Count - 1)];
         }
+
+        // UX-03b: Undo the last removal (Nick 12 Dec: welcome if straightforward). The entry comes back at its old
+        // position with its old id, so focus and edit identity survive. Anything that replaces the list forgets it.
+        MapListEntry undoEntry; int undoId, undoIndex;
+        public bool CanUndo => undoEntry != null && !ids.Contains(undoId);
+        public int UndoRemove()
+        {
+            if (!CanUndo) return 0;
+            int at = Math.Max(0, Math.Min(Count, undoIndex));
+            List.Entries.Insert(at, undoEntry); ids.Insert(at, undoId);
+            int id = undoId;
+            undoEntry = null; undoId = 0;
+            Dirty = true;
+            return id;
+        }
+        void ForgetUndo() { undoEntry = null; undoId = 0; }
 
         // Moves an entry to a new position (clamped); its id stays, so focus follows it.
         public bool Move(int id, int to)
@@ -107,7 +124,7 @@ namespace RavenfieldController
         public void Clear()
         {
             List = new MapList();
-            ids.Clear();
+            ids.Clear(); ForgetUndo();
             LoadedFrom = null; HasDefaults = false; Dirty = false;
         }
 
@@ -116,8 +133,8 @@ namespace RavenfieldController
         {
             var c = saved.Clone();
             c.File = null;
-            List = new MapList { Name = c.Name, Version = c.Version, Defaults = c.Defaults, Shuffle = c.Shuffle, Repeat = c.Repeat, Rules = c.Rules };
-            ids.Clear();
+            List = new MapList { Name = c.Name, Version = c.Version, Defaults = c.Defaults, Shuffle = c.Shuffle, Repeat = c.Repeat, Rules = c.Rules, Extra = c.Extra };
+            ids.Clear(); ForgetUndo();
             foreach (var e in c.Entries) { List.Entries.Add(e); ids.Add(++nextId); }
             LoadedFrom = saved.Name; HasDefaults = true; Dirty = false;
         }

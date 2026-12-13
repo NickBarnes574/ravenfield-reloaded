@@ -103,6 +103,13 @@ static class MapQueryTests
         Eq("Search: isl", MapQuery.ActiveLine(" isl ", new MapFilter()), "active search");
         Eq("", MapQuery.ActiveLine("", new MapFilter { Sort = MapSort.Name }), "sort is not a filter");
 
+        var bf = new MapFacts { Official = true, Biome = "Desert", Bots = 60, Ground = true, Air = true };
+        Eq("Official · Desert · 60 suggested bots · Ground and air vehicles", MapQuery.BattlefieldLine(bf), "battlefield line from metadata");
+        Eq("Custom", MapQuery.BattlefieldLine(new MapFacts()), "unknown metadata left out");
+        Eq("Ground, air and sea vehicles", MapQuery.VehicleWords(new MapFacts { Ground = true, Air = true, Naval = true }), "three vehicle kinds");
+        Eq("My Mod · plays its own mode", MapQuery.BattlefieldLine(new MapFacts { Mod = "My Mod", Scripted = true }), "custom scripted map");
+        var dr = MapQuery.DetailRows(bf);
+        Eq("Source=Official|Biome=Desert|Suggested bots=60|Vehicles=Ground and air|Game modes=Any", string.Join("|", dr.Select(k => k.Key + "=" + k.Value).ToArray()), "detail rows, unknown terrain left out");
         Console.WriteLine("MapQuery: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

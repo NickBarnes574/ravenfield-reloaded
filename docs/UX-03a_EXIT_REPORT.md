@@ -1,6 +1,6 @@
 # UX-03a Reloaded UI Kit 2.0: exit report
 
-Status: **ACCEPTED; 0.77.4.5 IS THE UX-03a CHECKPOINT (Nick, 12 Dec 00:00 UTC).** Nick approved the UI Kit 2.0 visual implementation; the P1/P2 review findings are addressed. **0.77.4.5 is the final reviewed build** and becomes the accepted UX-03a checkpoint once the remaining smoke tests (section 12) pass. The UI Kit 2.0 design is closed: new interfaces use the approved production components and tokens, with no per-screen styling overrides. No merge into main and no UX-03 frontend work until Nick's consolidated design handoff.
+Status: **ACCEPTED AND CLOSED (Nick, 12 Dec 2026 00:02 UTC).** Nick reported that all remaining UX-03a smoke tests passed on his machines, formally approved Reloaded UI Kit 2.0 and accepted **0.77.4.5** (`f249a18`, DLL sha1 `44c1613b`) as the visual foundation. PR 66 is merged into main as `7668f61`. The UI Kit 2.0 design is closed: new interfaces use the approved production components, tokens and Lucide registry, with no per-screen styling overrides. UX-03b–e (frontend redesign) proceeds from Nick's approved package `Reloaded_UX-03_Frontend_APPROVED.zip`; the limitations in section 12 stay assigned to their packages.
 
 ## 1. Build
 
@@ -193,6 +193,8 @@ Accepted by Nick on 11 Dec 23:57 UTC. 0.77.4.5 becomes the UX-03a checkpoint aft
 5. Mouse and keyboard on Settings and the pause menu.
 
 **Smoke test result (Nick, 12 Dec 00:00 UTC):** Nick confirmed the checkpoint from his earlier runs rather than a separate pass. Evidence from the 0.77.4.5 log and journey record: the log is clean (no Reloaded errors; only RavenM's startup packet line and Unity's shader line); Settings Apply & exit applied 1 change (Music volume 0 to 60% by hold repeat); keyboard (Esc, Delete) and mouse were used across Settings, the gallery and the menus. Covered on earlier builds, not re-run on 0.77.4.5: Discard & exit and slider drag (UX-02, 0.76.4.x/0.76.5), pause, weapon picker and deploy (0.77.4.3), Match and Team Setup (0.77.4). Changes after 0.77.4.3 touch only Kit.Button sizing and label fitting, the scroll cue and the glyph family, so this coverage is judged sufficient.
+
+**Formal acceptance (Nick, 12 Dec 00:02 UTC):** "All remaining UX-03a smoke tests have passed on my end. I formally approve Reloaded UI Kit 2.0 and accept 0.77.4.5 as our visual foundation." PR 66 merged into main (`7668f61`) at Nick's request. UX-03a is closed.
 
 Limitations carried forward (not UX-03a work):
 
