@@ -53,7 +53,7 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr, hqErr;
+        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr, hqErr, fireDiagErr;
         public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
@@ -222,6 +222,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
             harmony.PatchAll(typeof(MenuPreloadPatches));   // P16 menu scene loads behind the splash
             harmony.PatchAll(typeof(ExtraPatches));
+            harmony.PatchAll(typeof(FireDiagPatches));   // [Fire] log checks (0.77.4.6)
             harmony.PatchAll(typeof(UiInputPatches));
             harmony.PatchAll(typeof(PauseConfirmPatches));
             harmony.PatchAll(typeof(DeployPatches));
@@ -685,6 +686,7 @@ namespace RavenfieldController
             if (!preCullHooked) { Camera.onPreCull += SkySync.PreCull; Camera.onPreCull += Extras.OnPreCull; Camera.onPreCull += CameraBlend.PreCull; Camera.onPreCull += VehicleMotion.PreCull; Camera.onPostRender += CameraBlend.PostRender; StartCoroutine(VehicleMotion.EndOfFrameLoop()); preCullHooked = true; }
             try { Startup.LateTick(); } catch (Exception e) { Logger.LogWarning("Startup: " + e.Message); }
             try { Frontend.LateTick(); } catch (Exception e) { Logger.LogWarning("Frontend cover: " + e.Message); }
+            try { FireDiag.Tick(); } catch (Exception e) { if (!fireDiagErr) { fireDiagErr = true; Logger.LogWarning("Fire checks: " + e.Message); } }
             try { ExtraSlots.Tick(MenuNav.MenuMode); }
             catch (Exception e) { Logger.LogWarning("Extra slots: " + e.Message); }
             try { VehicleFrame.TickReport(vehicleCameraReport.Value); } catch { }
