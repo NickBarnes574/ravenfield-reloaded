@@ -22,6 +22,13 @@ static class SpawnTests
         var many = SpawnModel.Letters(Enumerable.Range(0, 28).Select(i => (float)i).ToList(), Enumerable.Repeat(0f, 28).ToList());
         Eq("Z", many[25], "26th letter");
         Eq("27", many[26], "past Z uses numbers");
+        var best = new[] { 0, 0 };
+        Near(1f, SpawnModel.ScoreBar(new[] { 60, 60 }, best, 0, true), "tickets: full at start");
+        Near(0.5f, SpawnModel.ScoreBar(new[] { 30, 45 }, best, 0, true), "tickets: half of the most seen");
+        Near(0.75f, SpawnModel.ScoreBar(new[] { 30, 45 }, best, 1, true), "tickets: other team");
+        Near(0.5f, SpawnModel.ScoreBar(new[] { 50, 100 }, null, 0, false), "points: against the leader");
+        Near(0f, SpawnModel.ScoreBar(new[] { 0, 0 }, null, 0, false), "points: none yet");
+        Near(-1f, SpawnModel.ScoreBar(null, best, 0, true), "no score: no bar");
         Near(0.2f, SpawnModel.PresetShare(1.6f), "presets column 16:10");
         Near(0.2f - (16f / 9f - 1.6f) * 0.15f, SpawnModel.PresetShare(16f / 9f), "presets column 16:9");
         Near(0.15f, SpawnModel.PresetShare(21f / 9f), "presets column 21:9 floor");

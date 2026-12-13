@@ -194,6 +194,23 @@ namespace RavenfieldController
             => all.Where(p => p.Global || p.ArmyKey == armyKey)
                   .OrderBy(p => p.Id == defaultId ? 0 : 1).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
 
+        // Deploy LOADOUT PRESET selector (0.82.5): the card's two lines. active = index of the equipped preset, -1 = none.
+        public static void SelectorText(int count, int active, string activeName, out string name, out string sub)
+        {
+            if (count == 0) { name = "No presets yet"; sub = "Save this loadout in Manage presets"; return; }
+            if (active < 0) { name = "Custom loadout"; sub = count + (count == 1 ? " preset" : " presets") + "  ·  not saved"; return; }
+            name = (activeName ?? "").ToUpperInvariant();
+            sub = (active + 1) + " / " + count + "  ·  ACTIVE";
+        }
+
+        // LB (-1) / RB (+1) from the equipped preset, wrapping. From none: RB the first, LB the last. -1 = no presets.
+        public static int StepIndex(int count, int active, int dir)
+        {
+            if (count <= 0) return -1;
+            if (active < 0 || active >= count) return dir < 0 ? count - 1 : 0;
+            return ((active + (dir < 0 ? -1 : 1)) % count + count) % count;
+        }
+
         public static string FilterTitle(PresetFilter f) => f == PresetFilter.All ? "ALL PRESETS" : f == PresetFilter.Compatible ? "COMPATIBLE" : "THIS ARMY";
 
         // ---------- applying ----------

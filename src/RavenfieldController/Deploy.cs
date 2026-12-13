@@ -53,7 +53,12 @@ namespace RavenfieldController
         static string slotLayoutKey = "";
         static RectTransform loadoutCol, mapCol, loadoutCap, mapCap;
         static float colAspect = -1f;
-        static Text pillLeft, pillRight, pillTime, selName, selStatus, selVehCap, zoomText, deployLbl;
+        static Text pillLeft, pillRight, pillTime, selName, selStatus, selVehCap, zoomText, deployLbl, teamLbl;
+        static readonly Image[] scoreFill = new Image[2];
+        static readonly RectTransform[] scoreTrack = new RectTransform[2];
+        static readonly int[] scoreBest = new int[2];
+        static object scoreFor;
+        static RawImage mapAmbient;
         static RawImage zoomLT, zoomRT;
         static readonly List<Chip> selChipList = new List<Chip>(), selChipList2 = new List<Chip>();
         static readonly List<KeyValuePair<string, bool>> vehChips2 = new List<KeyValuePair<string, bool>>();
@@ -74,9 +79,8 @@ namespace RavenfieldController
             bool kb = Glyphs.Device == PromptDevice.Keyboard;
             deployKey.SetActive(kb);
             float left = kb ? 16 + 60 + 12 : 58;
-            var lrt = deployLbl.rectTransform;   // the label itself (its parent is the button)
-            lrt.offsetMin = new Vector2(left, lrt.offsetMin.y);
-            ((RectTransform)deployBtn.transform).sizeDelta = new Vector2(left + deployLbl.preferredWidth + 32, Tokens.Metrics.PrimaryButtonHeight);
+            var lrt = deployLbl.rectTransform;   // the label itself (its parent is the button), centred between the prompts
+            lrt.offsetMin = new Vector2(left, lrt.offsetMin.y); lrt.offsetMax = new Vector2(-left, lrt.offsetMax.y);
         }
         static bool deployAlive, deployAliveKnown;
         // UX-04 B2: panels, regions (D1) and the summary's hint line.
@@ -93,9 +97,12 @@ namespace RavenfieldController
         }
         static RawImage loadoutGlyph, spawnGlyph;
 
-        const float Bottom = 96f, Side = SpawnModel.Margin;   // screen margins (reference pixels, 1080 high): footer band, sides
-        const float Body = 136f;                               // panels start under the header (title + match line)
-        const float StripH = 150f, StripGap = 16f;             // loadout strip height above the footer, gap to the panels above
+        // 0.82.5 (Nick's hybrid concept): the bottom band holds only the prompt bar; the deploy button lives in the
+        // spawn panel; the strip is preset selector + slot cards.
+        const float Bottom = 80f, Side = SpawnModel.Margin;   // screen margins (reference pixels, 1080 high): footer band, sides
+        const float Body = 124f;                               // panels start under the header (title + match line)
+        const float StripH = 122f, StripGap = 14f;             // loadout strip height above the footer, gap to the panels above
+        const float StripCardH = 64f;                          // preset card and slot cards
         const float PanelPad = 16f, CapRowH = 34f;             // padding inside the map / list / strip panels, caption row
         const float MapPad = 12f;                              // map frame padding
 
@@ -200,11 +207,12 @@ namespace RavenfieldController
             listLE = selLE = null; selectedNote = null;
             deployBuilt = false; slotOrder.Clear(); allSlots.Clear(); slotLayoutKey = "";
             loadoutCol = mapCol = loadoutCap = mapCap = null; colAspect = -1f;
-            pillLeft = pillRight = pillTime = selName = selStatus = selVehCap = zoomText = deployLbl = null;
+            pillLeft = pillRight = pillTime = selName = selStatus = selVehCap = zoomText = deployLbl = teamLbl = null;
+            scoreFill[0] = scoreFill[1] = null; scoreTrack[0] = scoreTrack[1] = null; mapAmbient = null;
             zoomLT = zoomRT = null; selChipList.Clear(); selChipList2.Clear();
             deployBtn = null; deployKey = null; deployKeyText = null; deployKeyBg = null; deployPromptFor = -1; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
             BriefReset();
-            PresetColumnReset(); regionRings.Clear();
+            PresetSelectorReset(); regionRings.Clear();
         }
 
 
@@ -328,22 +336,37 @@ namespace RavenfieldController
             // Score, top right (visual 01): "EAGLE 240   186 RAVEN" in team colours, time remaining under it. The
             // per-point dots are gone from the header (the map and the list show the points); pillDots stays for
             // code that toggles it, empty and hidden.
+            // 0.82.5 (Nick's concept): score centred in the header: a bar per team (team colours) with its number under
+            // it and the match time between; the player's team at the top right.
             pill = Make("RF Deploy Score", cv.transform);
             header.Add(pill);
-            var prt = Place(pill, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Side, -26), new Vector2(0, 40));
-            var phl = pill.AddComponent<HorizontalLayoutGroup>();
-            phl.spacing = 16; phl.childAlignment = TextAnchor.MiddleRight;
-            phl.childControlWidth = phl.childControlHeight = true; phl.childForceExpandWidth = phl.childForceExpandHeight = false;
-            pill.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
-            pillLeft = Label(pill.transform, "Left", "", TS.ItemTitle, FontStyle.Bold, Team(0), TextAnchor.MiddleRight);
+            Place(pill, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0, -30), new Vector2(560, 64));
+            for (int t = 0; t < 2; t++)
+            {
+                float x0 = t == 0 ? 0f : 0.5f, x1 = t == 0 ? 0.5f : 1f;
+                var track = Make("Track" + t, pill.transform, false);
+                Stretch((RectTransform)track.transform, new Vector2(x0, 1), new Vector2(x1, 1), new Vector2(t == 0 ? 0f : 46f, -8), new Vector2(t == 0 ? -46f : 0f, 0));
+                AddImage(track, Theme.Interactive, false);
+                var fill = Make("Fill", track.transform, false);
+                // The fill shrinks away from the centre: anchored at the inner end.
+                var frt = (RectTransform)fill.transform;
+                frt.anchorMin = new Vector2(t == 0 ? 0f : 0f, 0); frt.anchorMax = new Vector2(1, 1); frt.pivot = new Vector2(t == 0 ? 1f : 0f, 0.5f);
+                frt.offsetMin = frt.offsetMax = Vector2.zero;
+                scoreFill[t] = AddImage(fill, Team(t), false);
+                scoreTrack[t] = (RectTransform)track.transform;
+            }
+            pillLeft = Label(pill.transform, "Left", "", TS.ItemTitle, FontStyle.Bold, Team(0), TextAnchor.UpperCenter);
+            Stretch(pillLeft.rectTransform, new Vector2(0, 0), new Vector2(0.5f, 1), new Vector2(0, 0), new Vector2(-46, -16));
+            pillRight = Label(pill.transform, "Right", "", TS.ItemTitle, FontStyle.Bold, Team(1), TextAnchor.UpperCenter);
+            Stretch(pillRight.rectTransform, new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(46, 0), new Vector2(0, -16));
+            pillTime = Label(pill.transform, "Time", "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.UpperCenter);
+            Stretch(pillTime.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(-46, 0), new Vector2(46, -16));
             pillDots = Row(pill.transform, "Points", TextAnchor.MiddleCenter, 8);
             pillDots.gameObject.SetActive(false);
-            pillRight = Label(pill.transform, "Right", "", TS.ItemTitle, FontStyle.Bold, Team(1), TextAnchor.MiddleRight);
-            prt.sizeDelta = new Vector2(prt.sizeDelta.x, 40);
-            var tgo = Make("RF Deploy Time", cv.transform);
+            var tgo = Make("RF Deploy Team", cv.transform);
             header.Add(tgo);
-            Place(tgo, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Side, -68), new Vector2(420, 26));
-            pillTime = AddText(tgo, font, "", TS.Secondary, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleRight);
+            Place(tgo, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-Side, -34), new Vector2(420, 30));
+            teamLbl = AddText(tgo, font, "", TS.SectionLabel, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleRight);
 
             // The game's DEPLOYMENT / BATTLE PLAN tabs: kept (click, LB/RB), moved into the header and restyled flat.
             if (lo.tacticsButton != null && lo.deployButton != null)
@@ -390,7 +413,8 @@ namespace RavenfieldController
             SaveRt(lo.loadoutContainer);
             var lfit = lo.loadoutContainer.GetComponent<AspectRatioFitter>();
             if (lfit != null) { SaveBeh(lfit); lfit.enabled = false; }
-            Stretch(lo.loadoutContainer, Vector2.zero, Vector2.one, new Vector2(PanelPad, PanelPad), new Vector2(-PanelPad, -CapRowH - 6));
+            // 0.82.5: slot cards right of the LOADOUT PRESET selector, on the selector's row (under the caption).
+            Stretch(lo.loadoutContainer, Vector2.zero, Vector2.one, new Vector2(PanelPad + PresetBlockW + 16, StripH - CapRowH - StripCardH), new Vector2(-PanelPad, -CapRowH));
             loadoutRegion = Region(lo.loadoutContainer.gameObject, "YOUR LOADOUT");
             // All of the game's slot buttons, including the ones hidden right now: picking large gear swaps
             // gear 4 + 5 for one big button (and back), so the strip is laid out again whenever that changes.
@@ -401,15 +425,13 @@ namespace RavenfieldController
             allSlots.AddRange(ExtraSlots.MakeButtons(template, created));
             foreach (var slot in allSlots) StyleSlot(slot, slot == lo.largeGear2Button, slot.name.StartsWith("RF "));
             slotLayoutKey = "";
-            loadoutCap = Caption(stripPanel.transform, "YOUR LOADOUT", out loadoutGlyph);
+            loadoutCap = Caption(stripPanel.transform, "LOADOUT PRESET", out loadoutGlyph);
             Stretch(loadoutCap, new Vector2(0, 1), new Vector2(1, 1), new Vector2(PanelPad, -CapRowH - 2), new Vector2(-PanelPad, -2));
             loadoutRegion.Caption = loadoutCap.GetComponent<Text>();
-            // 0.82.3 (Nick's review): presets moved out of the strip caption into the PRESETS column at the left.
             ActiveRing(stripPanel, loadoutRegion);
-
-            // Left: PRESETS (DeployPresets.cs). The full manager stays on View / M.
-            BuildPresetColumn(lo.minimapParent.parent, font);
-            if (presetPanel != null) ActiveRing(presetPanel, presetRegion);
+            // LOADOUT PRESET selector (DeployPresets.cs): LB / RB switch presets; the card opens the manager.
+            BuildPresetSelector(stripPanel.transform, font, CapRowH, StripCardH);
+            if (presetCard != null) loadoutRegion.Also.Add(presetCard.transform);
 
             // Left: the map on a panel. The minimap is square (the game's map texture): it sits centred in the
             // panel at the largest size that fits; the panel keeps the visual's wide shape (technically necessary).
@@ -439,7 +461,19 @@ namespace RavenfieldController
             if (noGlyph != null) Object.Destroy(noGlyph.gameObject);
             Stretch(mapCap, new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(PanelPad, -CapRowH - 2), new Vector2(0, -2));
             mapRegion.Caption = mapCap.GetComponent<Text>();
-            ActiveRing(mapPanel, mapRegion);
+            // 0.82.5 (Nick: no blank space beside the square map): the map's own picture, scaled to cover the whole
+            // panel and dimmed, behind the real map. Zoomed in, the real map grows over the panel (clipped to it).
+            var amb = Make("RF Map Ambient", mapPanel.transform, false);
+            amb.transform.SetSiblingIndex(0);
+            Stretch((RectTransform)amb.transform, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
+            mapAmbient = amb.AddComponent<RawImage>(); mapAmbient.raycastTarget = false;
+            mapAmbient.color = Theme.Alpha(Theme.TextSecondary, 0.22f);   // a faint echo of the map (alpha: technically necessary)
+            // Caption as a chip over the map (the map takes the whole panel).
+            var chip = Make("RF Map Chip", mapPanel.transform, false);
+            Stretch((RectTransform)chip.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(PanelPad - 8, -CapRowH - 6), new Vector2(PanelPad + 128, -10));
+            Kit.Round(AddImage(chip, Theme.Alpha(Theme.Background, 0.85f), true), Kit.Radius.Control);
+            mapCap.SetAsLastSibling();
+            Stretch(mapCap, new Vector2(0, 1), new Vector2(0, 1), new Vector2(PanelPad, -CapRowH - 6), new Vector2(PanelPad + 128, -10));
             // Zoom hint, bottom left inside the map panel: [RS] Zoom on the pad, "+ / -  Zoom" on the keyboard.
             var zt = Make("Zoom", mapPanel.transform, false);
             Place(zt, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PanelPad + 30, 8), new Vector2(260, 26));
@@ -448,6 +482,7 @@ namespace RavenfieldController
             Place(zr, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PanelPad, 8), new Vector2(24, 26));
             zoomRT = zr.AddComponent<RawImage>(); zoomRT.raycastTarget = false;
             zoomLT = null;
+            zt.SetActive(false); zr.SetActive(false);   // 0.82.5: the footer says RS Zoom map
 
             // Right: SPAWN POINTS (caption + count), the list (only as tall as its rows, scrolls past what fits),
             // a divider and the selected-spawn summary, all on one panel.
@@ -455,7 +490,8 @@ namespace RavenfieldController
             AddImage(listPanel, Tac.Panel, true);
             Kit.Round(listPanel.GetComponent<Image>(), Kit.Radius.Panel);
             var col = listPanel.AddComponent<VerticalLayoutGroup>();
-            col.spacing = 10; col.childAlignment = TextAnchor.UpperCenter; col.padding = new RectOffset((int)PanelPad, (int)PanelPad, 10, (int)PanelPad);
+            // 0.82.5: room at the bottom for the deploy button (placed over it in ApplyColumns).
+            col.spacing = 10; col.childAlignment = TextAnchor.UpperCenter; col.padding = new RectOffset((int)PanelPad, (int)PanelPad, 10, (int)(PanelPad * 2 + Tokens.Metrics.PrimaryButtonHeight));
             col.childControlWidth = col.childControlHeight = true; col.childForceExpandWidth = true; col.childForceExpandHeight = false;
             listRegion = Region(listPanel, "SPAWN POINTS");
             var capRow = Make("CaptionRow", listPanel.transform, false);
@@ -521,14 +557,14 @@ namespace RavenfieldController
                 deployBtn = deploy.GetComponent<Button>();
                 SaveParent(deploy); SaveRt(deploy);
                 deploy.SetParent(cv.transform, false);
-                Place(deploy.gameObject, new Vector2(1, 0), new Vector2(1, 0), new Vector2(1, 0), new Vector2(-Side, 20), new Vector2(260, Tokens.Metrics.PrimaryButtonHeight));
+                // 0.82.5: inside the spawn panel, full width, at its bottom (ApplyColumns places it).
                 if (deployBtn != null && deployBtn.targetGraphic is Image di) { SaveGfx(di); Kit.Round(di, Kit.Radius.Control); di.color = Color.white; }
                 if (lo.deployText != null) { SaveText(lo.deployText); lo.deployText.enabled = false; }
                 var g = deploy.Find("RF Start Glyph") as RectTransform;
                 if (g != null) Place(g.gameObject, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, 0), new Vector2(Tokens.Metrics.GlyphVisibleHeight, Tokens.Metrics.GlyphVisibleHeight));
                 var dl = Make("RF Deploy Label", deploy);
-                Stretch((RectTransform)dl.transform, Vector2.zero, Vector2.one, new Vector2(58, 0), new Vector2(-20, 0));
-                deployLbl = AddText(dl, font, "DEPLOY", TS.Body, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleLeft);
+                Stretch((RectTransform)dl.transform, Vector2.zero, Vector2.one, new Vector2(58, 0), new Vector2(-58, 0));
+                deployLbl = AddText(dl, font, "DEPLOY", TS.Body, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleCenter);
                 // Keyboard prompt on the button: an "Enter" keycap in place of the Menu glyph.
                 deployKey = Make("RF Deploy Key", deploy);
                 Place(deployKey, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(60, Tokens.Metrics.GlyphVisibleHeight));
@@ -561,19 +597,20 @@ namespace RavenfieldController
             trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 1); trt.pivot = new Vector2(0.5f, 1);
             trt.anchoredPosition = new Vector2(0, -8); trt.sizeDelta = new Vector2(84, 46);
             AddImage(thumb, Tac.Thumb, true);
+            thumb.SetActive(false);   // 0.82.5 (Nick's concept): text-only slot cards, slot label over the item name
             var img = slot.Find("Image") as RectTransform;
             if (img != null)
             {
                 SaveRt(img);
                 img.anchorMin = img.anchorMax = new Vector2(0.5f, 1); img.pivot = new Vector2(0.5f, 1);
-                img.anchoredPosition = new Vector2(0, -11); img.sizeDelta = new Vector2(76, 40);
-                var im = img.GetComponent<Image>(); if (im != null) im.preserveAspect = true;
+                img.anchoredPosition = new Vector2(0, -11); img.sizeDelta = new Vector2(0, 0);
+                var im = img.GetComponent<Image>(); if (im != null) { im.preserveAspect = true; SaveBeh(im); im.enabled = false; }
             }
             var cap = slot.Find("RF Caption") as RectTransform;
             var ct = cap != null ? cap.GetComponent<Text>() : null;
             if (ct != null)
             {
-                Stretch(cap, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 28), new Vector2(-6, 46));
+                Stretch(cap, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(6, 0), new Vector2(-6, -6));
                 ct.alignment = TextAnchor.MiddleCenter; ct.fontSize = TS.SectionLabel - 4; ct.fontStyle = FontStyle.Bold; ct.color = Tac.TextSecondary;
                 ct.text = ct.text.Replace("   ", " ");
                 if (large) ct.text = "GEAR 4 + 5";
@@ -583,7 +620,7 @@ namespace RavenfieldController
             if (t != null)
             {
                 SaveRt(txt); SaveText(t);
-                Stretch(txt, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 30));
+                Stretch(txt, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(6, 6), new Vector2(-6, 0));
                 t.alignment = TextAnchor.MiddleCenter; t.resizeTextForBestFit = false; t.fontSize = TS.Body; t.fontStyle = FontStyle.Bold;
                 t.color = Tac.Text; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
             }
@@ -624,16 +661,17 @@ namespace RavenfieldController
             colAspect = aspect;
             // 0.82.3: PRESETS | BATTLEFIELD | SPAWN POINTS across (Nick's review), YOUR LOADOUT below.
             float r = 1f - SpawnModel.ListShare(aspect);
-            float l = presetPanel != null ? SpawnModel.PresetShare(aspect) : 0f;
+            float l = 0f;   // 0.82.5: no presets column (the selector is in the strip)
             const float g = 8f;   // half gutter
             float panelsBottom = Bottom + StripH + StripGap;
             float mapLeft = l > 0f ? g : Side;
             if (loadoutCol != null) Stretch(loadoutCol, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Side, Bottom), new Vector2(-Side, Bottom + StripH));
-            if (presetPanel != null) Stretch((RectTransform)presetPanel.transform, new Vector2(0, 0), new Vector2(l, 1), new Vector2(Side, panelsBottom), new Vector2(-g, -Body));
             if (mapPanel != null) Stretch((RectTransform)mapPanel.transform, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft, panelsBottom), new Vector2(-g, -Body));
             // The map's area inside its panel: under the caption row, MapPad from the other edges.
-            if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft + MapPad, panelsBottom + MapPad + 26), new Vector2(-g - MapPad, -(Body + CapRowH)));
+            if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft + MapPad, panelsBottom + MapPad), new Vector2(-g - MapPad, -(Body + MapPad)));
             if (listPanel != null) Stretch((RectTransform)listPanel.transform, new Vector2(r, 0), new Vector2(1, 1), new Vector2(g, panelsBottom), new Vector2(-Side, -Body));
+            if (deployBtn != null)
+                Stretch((RectTransform)deployBtn.transform, new Vector2(r, 0), new Vector2(1, 0), new Vector2(g + PanelPad, panelsBottom + PanelPad), new Vector2(-Side - PanelPad, panelsBottom + PanelPad + Tokens.Metrics.PrimaryButtonHeight));
             slotLayoutKey = "";
         }
 
@@ -693,8 +731,9 @@ namespace RavenfieldController
             bool show = mapShown && !pickerOpen;
             if (listPanel != null && listPanel.activeSelf != show) listPanel.SetActive(show);
             if (mapPanel != null && mapPanel.activeSelf != show) mapPanel.SetActive(show);
-            PresetColumnTick(show);
+            PresetSelectorTick();
             ApplyColumns();
+            MapAmbientTick();
             RegionRingsTick();
             BriefTick(show && open);
             UpdateDeployButton();
@@ -714,6 +753,14 @@ namespace RavenfieldController
                 var first = DeploySpawnFocus();
                 if (first != null) { MenuNav.RequestFocus(first); focusOnOpen = false; }
             }
+            // 0.82.5 (Nick's concept, D-pad "Select spawn"): with the pad, moving through the spawn list picks the point
+            // (the game's SelectSpawnPoint only stores it; nothing deploys until A / Start). Mouse hover never does.
+            if (open && show && UiInput.UsingPad && !Kit.AnyOpen && !SpecOpsDeploy && MinimapUi.instance.playerCanSelectSpawnPoint)
+            {
+                var fr = rows.FirstOrDefault(x => x.listed && x.btn != null && x.btn.gameObject == cf);
+                if (fr != null && fr.btn.interactable && fr.sp != null && fr.sp.owner == GameManager.PlayerTeam() && MinimapUi.instance.selectedSpawnPoint != fr.sp)
+                    MinimapUi.SelectSpawnPoint(fr.sp);
+            }
             if (Time.unscaledTime < deployRefreshAt) { UpdateSelection(dict); return; }
             deployRefreshAt = Time.unscaledTime + 0.25f;
 
@@ -728,10 +775,26 @@ namespace RavenfieldController
             if (loadoutSub != null) loadoutSub.text = SpawnModel.Subtitle(pf);
             if (pillLeft != null)
             {
-                pillLeft.text = SpawnModel.PillLeft(pf); pillLeft.color = Team(0);
-                pillRight.text = SpawnModel.PillRight(pf); pillRight.color = Team(1);
-                string time = PauseModel.Time(pf.Seconds);
-                pillTime.text = string.IsNullOrEmpty(time) ? "" : time + " remaining";
+                // 0.82.5: numbers under the bars; PauseFacts.Seconds is the time PLAYED (the old "remaining" was wrong).
+                var mode = GameModeBase.activeGameMode;
+                if (!ReferenceEquals(mode, scoreFor)) { scoreFor = mode; scoreBest[0] = scoreBest[1] = 0; }
+                int[] cur = null;
+                if (pf.Short != null && pf.Short.Length == 2 && int.TryParse(pf.Short[0], out int s0) && int.TryParse(pf.Short[1], out int s1)) cur = new[] { s0, s1 };
+                pillLeft.text = pf.Short != null ? pf.Short[0] : ""; pillLeft.color = Team(0);
+                pillRight.text = pf.Short != null ? pf.Short[1] : ""; pillRight.color = Team(1);
+                pillTime.text = PauseModel.Time(pf.Seconds) ?? "";
+                bool down = mode is BattleMode;
+                for (int t = 0; t < 2; t++)
+                {
+                    if (scoreTrack[t] == null) continue;
+                    float f = SpawnModel.ScoreBar(cur, scoreBest, t, down);
+                    if (scoreTrack[t].gameObject.activeSelf != (f >= 0f)) scoreTrack[t].gameObject.SetActive(f >= 0f);
+                    if (f < 0f) continue;
+                    var frt = scoreFill[t].rectTransform;
+                    frt.anchorMin = new Vector2(t == 0 ? 1f - f : 0f, 0); frt.anchorMax = new Vector2(t == 0 ? 1f : f, 1);
+                    scoreFill[t].color = Team(t);
+                }
+                if (teamLbl != null) { int pt = GameManager.PlayerTeam(); teamLbl.text = pt >= 0 && pt <= 1 ? TeamName(pt).ToUpperInvariant() + " TEAM" : ""; }
             }
 
             int team = GameManager.PlayerTeam();
@@ -765,7 +828,7 @@ namespace RavenfieldController
             // The list is only as tall as its rows (scrolls past what fits); the summary sits right under it.
             if (listLE != null && listPanel != null)
             {
-                float avail = ((RectTransform)listPanel.transform).rect.height - (selLE != null ? selLE.preferredHeight : 0f) - CapRowH - 46f;
+                float avail = ((RectTransform)listPanel.transform).rect.height - (selLE != null ? selLE.preferredHeight : 0f) - CapRowH - 46f - PanelPad - Tokens.Metrics.PrimaryButtonHeight;   // 0.82.5: minus the deploy button
                 float want = LayoutUtility.GetPreferredHeight(listContent);
                 listLE.preferredHeight = Mathf.Max(60f, Mathf.Min(want, avail));
             }
@@ -898,15 +961,16 @@ namespace RavenfieldController
                 if (r.name.color != nc) r.name.color = nc;
                 // Map marker (D2, map-only exception): white ring outside the marker when focused on either
                 // surface; a persistent white check badge on the confirmed point. Markers keep their team colour.
-                // 0.82.3: only while the map region is active, so it's clear which surface has the highlight.
-                bool ringOn = look.Focused && MapRegionActive;
+                // 0.82.5: the map follows the list (no map region): the highlighted point gets the ring and its name.
+                bool ringOn = look.Focused;
                 if (r.mapFocus != null && r.mapFocus.activeSelf != ringOn) r.mapFocus.SetActive(ringOn);
                 // Markers keep their size on screen while the map is zoomed.
                 // Spec Ops: flags are hidden on the map (nobody deploys at them there; v0.62.0 briefing).
                 if (r.marker != null) { float m = SpecOpsDeploy ? 0f : 1f / Mathf.Max(1f, zoomCur); r.marker.localScale = new Vector3(m, m, 1f); }
                 if (r.markerNote != null)
                 {
-                    string note = look.Warning ? "Contested" : "";
+                    string note = look.Focused ? (letters.TryGetValue(r.sp, out var lt) ? lt + "  ·  " : "") + SpawnModel.TitleCase(r.sp.shortName).ToUpperInvariant() + (look.Warning ? "  ·  CONTESTED" : "")
+                        : look.Warning ? "Contested" : "";
                     if (r.markerNote.text != note) r.markerNote.text = note;
                 }
             }
@@ -1020,7 +1084,14 @@ namespace RavenfieldController
                 cb.normalColor = Color.white; cb.selectedColor = Color.white; cb.highlightedColor = Color.white;   // hover/focus = InteractiveSelected, set each tick
                 cb.pressedColor = Color.white; cb.disabledColor = Color.white; cb.colorMultiplier = 1f; btn.colors = cb;
                 var target = sp;
-                btn.onClick.AddListener(() => { if (MinimapUi.instance != null && MinimapUi.instance.playerCanSelectSpawnPoint && target.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(target); });
+                // 0.82.5 (Nick's concept "A DEPLOY AT F"): on the pad the highlight already picks the point, so A deploys
+                // there in one press; a mouse click only selects (the DEPLOY button deploys).
+                btn.onClick.AddListener(() =>
+                {
+                    if (MinimapUi.instance == null || !MinimapUi.instance.playerCanSelectSpawnPoint || target.owner != GameManager.PlayerTeam()) return;
+                    MinimapUi.SelectSpawnPoint(target);
+                    if (UiInput.UsingPad) DeployStart(true);
+                });
 
                 var disc = Marker(go.transform, 36, letters[sp], sp.owner, false);
                 var drt = disc.rectTransform; drt.anchorMin = drt.anchorMax = new Vector2(0, 0.5f); drt.pivot = new Vector2(0, 0.5f); drt.anchoredPosition = new Vector2(12, 0);
@@ -1154,7 +1225,8 @@ namespace RavenfieldController
             {
                 if (zoom <= 1f) return;
                 zoomed = map; zoomBase = map.anchoredPosition;
-                var parent = (RectTransform)map.parent;
+                // 0.82.5: clipped to the whole map area of the panel (not the square), so zooming in fills it.
+                var parent = mapCol != null ? mapCol : (RectTransform)map.parent;
                 if (parent.GetComponent<RectMask2D>() == null) added.Add(parent.gameObject.AddComponent<RectMask2D>());
                 if (!zoomLogged)
                 {
@@ -1180,6 +1252,21 @@ namespace RavenfieldController
             map.anchoredPosition = zoomBase + Vector2.Scale(shift, map.rect.size);
             if (zoom <= 1f && zoomCur <= 1f) ZoomReset();
         }
+
+        // The dimmed copy of the map behind it covers the panel: crop the square picture to the panel's shape.
+        static void MapAmbientTick()
+        {
+            if (mapAmbient == null || MinimapUi.instance == null || MinimapUi.instance.minimap == null) return;
+            var tex = MinimapUi.instance.minimap.texture;
+            if (mapAmbient.texture != tex) mapAmbient.texture = tex;
+            var r = mapAmbient.rectTransform.rect;
+            if (r.width <= 1f || r.height <= 1f) return;
+            float a = r.width / r.height;
+            var uv = a >= 1f ? new Rect(0f, (1f - 1f / a) / 2f, 1f, 1f / a) : new Rect((1f - a) / 2f, 0f, a, 1f);
+            if (mapAmbient.uvRect != uv) mapAmbient.uvRect = uv;
+        }
+
+        internal static void TourZoom(float z) { zoom = z; }   // capture tour only
 
         internal static void ZoomReset()
         {
@@ -1225,7 +1312,6 @@ namespace RavenfieldController
             if (r == listRegion) return DeployRegion.List;
             if (r == loadoutRegion) return DeployRegion.Loadout;
             if (r == mapRegion) return DeployRegion.Map;
-            if (r == presetRegion) return DeployRegion.Presets;
             return null;
         }
 
@@ -1234,10 +1320,10 @@ namespace RavenfieldController
         // Focus a region: the item last focused there (MenuNav remembers per region), else its default.
         public static void DeployFocusRegion(DeployRegion region)
         {
-            var nr = region == DeployRegion.List ? listRegion : region == DeployRegion.Loadout ? loadoutRegion : region == DeployRegion.Presets ? presetRegion : mapRegion;
+            var nr = region == DeployRegion.List ? listRegion : region == DeployRegion.Loadout ? loadoutRegion : mapRegion;
             if (nr == null) return;
             GameObject fallback = region == DeployRegion.List ? DeploySpawnFocus() : region == DeployRegion.Loadout ? DeployLoadoutFocus()
-                : region == DeployRegion.Presets ? PresetFocus() : FirstMarker();
+                : FirstMarker();
             MenuNav.FocusRegionOr(nr, fallback);
         }
 
@@ -1245,7 +1331,8 @@ namespace RavenfieldController
         public static void DeployRegionStep(int dir)
         {
             int listRows = rows.Count(r => r.listed);
-            var regions = DeployModel.Regions(listRows, slotOrder.Count > 0, MapTargets(), SpecOpsDeploy, presetPanel != null && presetPanel.activeInHierarchy && presetRows.Count > 0);
+            // 0.82.5: the spawn list and the loadout strip (the map follows the list; presets are LB / RB).
+            var regions = DeployModel.Regions(listRows, slotOrder.Count > 0, 0, SpecOpsDeploy, false);
             var next = DeployModel.Cycle(regions, CurrentDeployRegion(), dir);
             if (next.HasValue) DeployFocusRegion(next.Value);
         }
@@ -1280,11 +1367,25 @@ namespace RavenfieldController
         internal static string DeployAVerb()
         {
             var r = CurrentDeployRegion();
-            if (r == DeployRegion.Presets) return PresetSaveFocused ? "Save current" : "Apply";
-            return r == DeployRegion.Loadout ? "Change" : "Select spawn";
+            if (MenuNav.CurrentFocus == (presetCard != null ? presetCard : null) && presetCard != null) return "Manage presets";
+            return r == DeployRegion.Loadout ? "Change" : "Deploy";
         }
 
-        internal static bool PresetRegionActive => deployBuilt && presetRegion != null && MenuNav.CurrentRegion == presetRegion;
+        internal static bool LoadoutRegionActive => deployBuilt && loadoutRegion != null && MenuNav.CurrentRegion == loadoutRegion;
+
+        // X (keyboard Tab): the next friendly spawn point, wrapping; the highlight follows when it is in the list.
+        internal static bool DeployCycleSpawn(int dir)
+        {
+            if (!deployBuilt || MinimapUi.instance == null || !LoadoutUi.IsOpen() || Kit.AnyOpen || SpecOpsDeploy || !MinimapUi.instance.playerCanSelectSpawnPoint) return false;
+            var list = rows.Where(x => x.listed && x.btn != null && x.btn.interactable && x.sp != null && x.sp.owner == GameManager.PlayerTeam()).ToList();
+            if (list.Count == 0) return true;
+            var curSp = MinimapUi.instance.selectedSpawnPoint;
+            int i = list.FindIndex(x => x.sp == curSp);
+            int n = i < 0 ? 0 : ((i + dir) % list.Count + list.Count) % list.Count;
+            MinimapUi.SelectSpawnPoint(list[n].sp);
+            if (MenuNav.CurrentRegion == listRegion || MenuNav.CurrentFocus == null) MenuNav.RequestFocus(list[n].btn.gameObject);
+            return true;
+        }
 
         // LB/RB (keyboard Tab) on the deploy screen: Deployment <-> Battle Plan. 0.82.2 run: MenuNav's generic tab
         // finder treated the spawn rows as a tab row, so LB/RB changed the spawn point instead.

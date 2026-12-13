@@ -50,9 +50,9 @@ namespace RavenfieldController
                 int w = size.Key, h = size.Value;
                 Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Base(); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
                 Step(p, mode + "deploy", Base);
-                Step(p, mode + "deploy-presets-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Presets); });
+                Step(p, mode + "deploy-map-zoom", () => { Base(); Screens.TourZoom(2f); ReviewShots.Hold(1.2f); });
+                Step(p, ReviewShots.NoShot + "zoom out", () => { Base(); ReviewShots.Hold(0.8f); });
                 Step(p, mode + "deploy-loadout-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Loadout); });
-                if (!Screens.SpecOpsDeploy) Step(p, "deploy-map-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Map); });
                 if (Screens.BattlePlanAllowed) Step(p, mode + "battle-plan", () => { Base(); LoadoutUi.instance.ShowTacticsTab(); });
                 Step(p, ReviewShots.NoShot + "deploy tab", Base);
                 Step(p, "equipment-primary", () => { Base(); Open(0); ReviewShots.Hold(0.5f); });
@@ -88,6 +88,7 @@ namespace RavenfieldController
             int guard = 0;
             while (Kit.Depth > startDepth && Kit.Top != null && guard++ < 10) Kit.Top.Close();
             if (TacticsShown()) LoadoutUi.instance.ShowDeploymentTab();
+            Screens.TourZoom(1f);
             var first = Screens.DeploySpawnFocus();   // back on the spawn list, as ordinary deployment opens
             if (first != null) MenuNav.RequestFocus(first);
         }

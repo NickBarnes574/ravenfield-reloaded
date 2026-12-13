@@ -171,9 +171,10 @@ namespace RavenfieldController
             if (fire) Move(dir);
 
             bool deployHere = Screens.DeployActive && InputScope.DeployOwnsInput && !Kit.AnyOpen && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
-            // 0.82.3: on deploy LB/RB switch Deployment / Battle Plan (the generic tab finder picked the spawn rows).
-            if (pad.Pressed(Btn.LB) && !(deployHere && Screens.DeployTabStep(-1))) SwitchTab(-1);
-            if (pad.Pressed(Btn.RB) && !(deployHere && Screens.DeployTabStep(1))) SwitchTab(1);
+            // 0.82.5: on deploy LB/RB switch loadout presets (Battle Plan is gone; the generic tab finder picked the
+            // spawn rows in 0.82.2).
+            if (pad.Pressed(Btn.LB) && !(deployHere && Screens.PresetStep(-1))) SwitchTab(-1);
+            if (pad.Pressed(Btn.RB) && !(deployHere && Screens.PresetStep(1))) SwitchTab(1);
             if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.Primary();
             else if (pad.Pressed(Btn.Start) && deployHere && Screens.DeployStart(true)) { }   // UX-04 D4: one-press deploy
             else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
@@ -189,8 +190,9 @@ namespace RavenfieldController
                     int rs = UiInput.RegionStep(pad);
                     if (rs != 0) Screens.DeployRegionStep(rs);
                     else if (pad.Pressed(Btn.Y)) Screens.DeployFocusRegion(DeployRegion.Loadout);
-                    // 0.82.3 PRESETS column: X edits the highlighted preset (right-click with the mouse).
-                    else if (pad.Pressed(Btn.X) && Screens.FocusedPreset() != null) { Screens.EditPreset(Screens.FocusedPreset()); return; }
+                    // 0.82.5 (Nick's concept): X cycles the spawn point; B in the loadout strip goes back to the list.
+                    else if (pad.Pressed(Btn.X) && Screens.DeployCycleSpawn(1)) { return; }
+                    else if (pad.Pressed(Btn.B) && Screens.LoadoutRegionActive) { Screens.DeployFocusRegion(DeployRegion.List); return; }
                 }
             }
 
@@ -205,7 +207,7 @@ namespace RavenfieldController
             if (!consumed && pad.Pressed(Btn.B)) Back();
 
             if (Kit.AnyOpen && Kit.Top.OwnsRightStick) return;
-            if (Screens.MapRegionActive) return;   // UX-04: the right stick zooms the deploy map while its region has focus
+            if (deployHere) return;   // UX-04 0.82.5: the right stick zooms the deploy map (ZoomTick)
             // Right stick scrolls whatever list the highlight is in (or under the screen centre).
             if (Mathf.Abs(pad.RightStick.y) > 0.05f && Mathf.Abs(pad.RightStick.y) >= Mathf.Abs(pad.RightStick.x)) Scroll(pad.RightStick.y * 1500f * dt);
             else if (Mathf.Abs(pad.RightStick.x) > 0.2f) ScrollSideways(pad.RightStick.x * 1800f * dt);
@@ -332,6 +334,7 @@ namespace RavenfieldController
             var sel = go.GetComponent<Selectable>();
             if (sel != null && (!sel.IsInteractable() || !sel.isActiveAndEnabled)) return false;
             if (sel is Scrollbar) return false;
+            if (go.GetComponent<NoNavStop>() != null) return false;   // UX-04: click-only items (deploy preset arrows)
             foreach (var g in go.GetComponentsInParent<CanvasGroup>())
             {
                 if (g.alpha < 0.05f || !g.interactable || !g.blocksRaycasts) return false;
@@ -957,16 +960,25 @@ namespace RavenfieldController
                     items[0] = new KeyValuePair<string, string>("A", Screens.DeployAVerb());
                     if (Screens.BriefRowFocused) items[0] = new KeyValuePair<string, string>("A", "Track");   // Spec Ops briefing (v0.62.0)
                     if (Screens.CallsignFocused) items[0] = new KeyValuePair<string, string>("A", "Edit callsign");   // v0.67.7
-                    if (!Screens.BattlePlanTab)
+                    // 0.82.5 (Nick's concept): D-pad select spawn, X cycle, Y edit loadout, RS zoom, View presets, B back.
+                    if (Screens.LoadoutRegionActive)
                     {
-                        if (Screens.FocusedPreset() != null) items.Add(new KeyValuePair<string, string>("X|Mouse1", "Edit preset"));
-                        items.Add(new KeyValuePair<string, string>("LT RT", "Regions"));
-                        items.Add(new KeyValuePair<string, string>("Y", "Loadout"));
-                        if (Screens.MapRegionActive) items.Add(new KeyValuePair<string, string>("RS", "Zoom"));
+                        items.Add(new KeyValuePair<string, string>("LB RB|", "Switch preset"));
+                        items.Add(new KeyValuePair<string, string>("Start", "Deploy"));
+                        items[1] = new KeyValuePair<string, string>("B", "Spawn points");
                     }
+                    else
+                    {
+                        // A deploys from the list (the deploy button shows it); only the briefing rows keep an A prompt.
+                        if (!Screens.BriefRowFocused && !Screens.CallsignFocused) items.RemoveAt(0);
+                        items.Insert(0, new KeyValuePair<string, string>("DAll|", "Select spawn"));
+                        items.Add(new KeyValuePair<string, string>("X|Tab", "Cycle spawn"));
+                        items.Add(new KeyValuePair<string, string>("Y|F", "Edit loadout"));
+                    }
+                    items.Add(new KeyValuePair<string, string>("RS", "Zoom map"));
                     items.Add(new KeyValuePair<string, string>("View", "Manage presets"));
-                    if (hasTabs && Screens.BattlePlanAllowed) items.Add(new KeyValuePair<string, string>("LB RB", Screens.BattlePlanTab ? "Deploy" : "Battle plan"));
-                    var b = items[1]; items.RemoveAt(1); items.Add(b);   // B last, as on the wireframe
+                    int bi = items.FindIndex(x => x.Key == "B");   // B last, as on the concept
+                    if (bi >= 0) { var b = items[bi]; items.RemoveAt(bi); items.Add(b); }
                     ImguiKit.HintBar(items, Screens.FooterLeft, 48f);
                     return;
                 }

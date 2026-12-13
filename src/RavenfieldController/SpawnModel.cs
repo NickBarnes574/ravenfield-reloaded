@@ -187,6 +187,18 @@ namespace RavenfieldController
             return v < 0.15f ? 0.15f : v > 0.21f ? 0.21f : v;
         }
 
+        // Header score bars (0.82.5): fill per team. Tickets count down, so a bar is the share of the most that team
+        // has had this match (best[] keeps it); scores that count up are shown against the leader. -1 = no bar.
+        public static float ScoreBar(int[] cur, int[] best, int team, bool countsDown)
+        {
+            if (cur == null || cur.Length < 2 || team < 0 || team > 1) return -1f;
+            if (best != null && best.Length >= 2) for (int t = 0; t < 2; t++) if (cur[t] > best[t]) best[t] = cur[t];
+            float den = countsDown ? (best != null ? best[team] : cur[team]) : Math.Max(cur[0], cur[1]);
+            if (den <= 0f) return countsDown ? 0f : 0f;
+            float v = cur[team] / den;
+            return v < 0f ? 0f : v > 1f ? 1f : v;
+        }
+
         public static void Columns(float aspect, out float left, out float right)
         {
             float w = 1080f * (aspect > 0.1f ? aspect : 16f / 9f);
