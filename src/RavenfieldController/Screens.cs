@@ -429,7 +429,7 @@ namespace RavenfieldController
         static void UpdateDeployGlyph()
         {
             if (deployGlyph == null) return;
-            var t = UiInput.UsingPad ? Glyphs.Get(deployBuilt ? "A" : "Start") : null;   // 0.82.5: A deploys from the spawn list
+            var t = Glyphs.Device != PromptDevice.Keyboard ? Glyphs.Get(deployBuilt ? "A" : "Start") : null;   // 0.82.5: A deploys from the spawn list (0.82.22: follows the tour's forced family)
             deployGlyph.texture = t;
             deployGlyph.enabled = t != null;
         }

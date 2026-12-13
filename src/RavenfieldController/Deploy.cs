@@ -219,6 +219,25 @@ namespace RavenfieldController
             sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; sc.matchWidthOrHeight = 1f;
             Plugin.Log.LogInfo("[Deploy] loadout canvas scaler " + scalerMode + " ref " + scalerRef + " match " + scalerMatch + " factor " + scalerFactor + (scalerAdded ? " (none: added)" : "") + " -> scale with screen height");
         }
+        // 0.82.22 (1280x800 tour): the game keeps the map / strip containers inside 16:9 aspect fitters ("Screen
+        // Fitter"), so at 16:10 they sat letterboxed while the deploy button (on the canvas) did not: the button ran
+        // into the strip and the panels left bands above and below. While the layout is up the fitters are off and
+        // their rects fill the canvas; both are restored on reset (SaveBeh / SaveRt).
+        static void DeployUnfit(Transform from, Transform canvasRoot)
+        {
+            for (var t = from != null ? from.parent : null; t != null && t != canvasRoot; t = t.parent)
+            {
+                var f = t.GetComponent<AspectRatioFitter>();
+                if (f == null || !f.enabled) continue;
+                var rt = (RectTransform)t;
+                SaveBeh(f); SaveRt(rt);
+                f.enabled = false;
+                rt.anchorMin = Vector2.zero; rt.anchorMax = Vector2.one; rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.anchoredPosition = Vector2.zero; rt.sizeDelta = Vector2.zero;
+                Plugin.Log.LogInfo("[Deploy] aspect fitter off while deploying: " + t.name + " (" + f.aspectMode + " " + f.aspectRatio + ")");
+            }
+        }
+
         static void DeployUnscale()
         {
             if (deployScaler != null)
@@ -365,6 +384,8 @@ namespace RavenfieldController
             deployFont = font;
             deployBuilt = true;
             DeployScale(cv);
+            DeployUnfit(lo.minimapParent, cv.transform);
+            DeployUnfit(lo.loadoutParent, cv.transform);
 
             // Flat charcoal background: no level, no gradient.
             var back = Make("RF Deploy Backdrop", cv.transform);
