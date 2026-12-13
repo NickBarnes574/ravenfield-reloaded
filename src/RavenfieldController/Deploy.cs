@@ -366,6 +366,14 @@ namespace RavenfieldController
                     Stretch((RectTransform)u.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));
                     AddImage(u, Kit.CurrentMark, false);   // UX-01: current tab = neutral mark
                     tabViews[i] = t;
+                    // 0.82.3 (Nick chose on the decision card): no Battle Plan on the deploy screen. Both tab buttons are
+                    // hidden (one tab alone is no tab row); removed with the other added components on reset.
+                    if (!BattlePlanAllowed)
+                    {
+                        var cg = t.gameObject.GetComponent<CanvasGroup>() ?? t.gameObject.AddComponent<CanvasGroup>();
+                        cg.alpha = 0f; cg.interactable = false; cg.blocksRaycasts = false;
+                        added.Add(cg);
+                    }
                     header.Add(t.gameObject);
                 }
             }
@@ -671,6 +679,7 @@ namespace RavenfieldController
             ModeBanner.Hide("deploy", open);
             // Ordinary deployment opens on the spawn list (D1, AC 1): every time the screen opens, after death too,
             // and when coming back from the Battle Plan tab. Not after a picker (WeaponPicker restores the slot).
+            if (open && !BattlePlanAllowed && BattlePlanTab && !DeployTour.Active) lo.ShowDeploymentTab();
             bool plan = BattlePlanTab;
             if (open && (!deployOpenWas || (planWas && !plan))) focusOnOpen = true;
             deployOpenWas = open; planWas = plan;
@@ -1286,7 +1295,9 @@ namespace RavenfieldController
             else if (BattlePlanAllowed) LoadoutUi.instance.ShowTacticsTab();
             return true;
         }
-        internal static bool BattlePlanAllowed = true;
+        // Nick 13 Dec (decision card): remove the Battle Plan tab from deployment. LB/RB then do nothing here, and
+        // anything that opens the tab anyway (the game's own spawn UI) is sent back to Deployment (DeployTick).
+        internal static bool BattlePlanAllowed = false;
 
         // Active region (0.82.3, Nick: "I can't tell when I have the battlefield region selected"): the region's
         // panel gets the neutral 2 px Active outline of the Match section cards (UX-01) and a bright caption.

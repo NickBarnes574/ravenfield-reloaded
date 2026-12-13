@@ -53,7 +53,7 @@ namespace RavenfieldController
                 Step(p, mode + "deploy-presets-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Presets); });
                 Step(p, mode + "deploy-loadout-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Loadout); });
                 if (!Screens.SpecOpsDeploy) Step(p, "deploy-map-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Map); });
-                Step(p, mode + "battle-plan", () => { Base(); LoadoutUi.instance.ShowTacticsTab(); });
+                if (Screens.BattlePlanAllowed) Step(p, mode + "battle-plan", () => { Base(); LoadoutUi.instance.ShowTacticsTab(); });
                 Step(p, ReviewShots.NoShot + "deploy tab", Base);
                 Step(p, "equipment-primary", () => { Base(); Open(0); ReviewShots.Hold(0.5f); });
                 Step(p, ReviewShots.NoShot + "cancel picker", Base);

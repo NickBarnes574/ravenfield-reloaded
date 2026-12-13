@@ -965,7 +965,7 @@ namespace RavenfieldController
                         if (Screens.MapRegionActive) items.Add(new KeyValuePair<string, string>("RS", "Zoom"));
                     }
                     items.Add(new KeyValuePair<string, string>("View", "Manage presets"));
-                    if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", Screens.BattlePlanTab ? "Deploy" : "Battle plan"));
+                    if (hasTabs && Screens.BattlePlanAllowed) items.Add(new KeyValuePair<string, string>("LB RB", Screens.BattlePlanTab ? "Deploy" : "Battle plan"));
                     var b = items[1]; items.RemoveAt(1); items.Add(b);   // B last, as on the wireframe
                     ImguiKit.HintBar(items, Screens.FooterLeft, 48f);
                     return;
