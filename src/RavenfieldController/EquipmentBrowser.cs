@@ -441,7 +441,8 @@ namespace RavenfieldController
         public static void Prompts(EquipmentList v, List<KeyValuePair<string, string>> p, string verb, bool restricted)
         {
             var it = v.Focused();
-            p.Add(new KeyValuePair<string, string>("A", v.OnRail ? "Filter" : it != null && it.Restricted ? "Why not" : verb));
+            string a = v.ALabel(verb);
+            if (a != null) p.Add(new KeyValuePair<string, string>("A", a));
             p.Add(new KeyValuePair<string, string>("X", "Search"));
             if (v.HasPacks) p.Add(new KeyValuePair<string, string>("Y", "Source"));
             p.Add(new KeyValuePair<string, string>("LT", "Sort"));

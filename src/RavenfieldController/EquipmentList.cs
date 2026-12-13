@@ -195,25 +195,36 @@ namespace RavenfieldController
             // 0.83.1: rows are pooled and re-bound (0.83.0 measured 113 rows at 120-470 ms when rebuilt from scratch).
             rows.Clear();
             if (emptyBox != null) { UnityEngine.Object.Destroy(emptyBox); emptyBox = null; }
-            LastCreated = listed.Count - pool.Count;
+            // A new item list (another picker or slot): rows are handed out again in list order.
+            if (!ReferenceEquals(boundItems, items)) { byItem.Clear(); boundItems = items; foreach (var r in pool) r.item = null; }
+            int need = 0;
+            foreach (var it in listed) if (!byItem.ContainsKey(it)) need++;
+            int free = pool.Count(r => r.item == null);
+            LastCreated = Math.Max(0, need - free);
             if (LastCreated > 0)
             {
                 // Retained pool cost (Nick 13 Dec: document it where practical). Managed heap + Unity native
                 // allocation deltas around row creation; approximate (other allocations in the same frame count too).
-                long m0 = GC.GetTotalMemory(false), n0 = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
-                while (pool.Count < listed.Count) pool.Add(MakeRow());
-                PoolManagedBytes += Math.Max(0, GC.GetTotalMemory(false) - m0);
+                long m0 = GC.GetTotalMemory(true), n0 = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+                for (int n = 0; n < LastCreated; n++) pool.Add(MakeRow());
+                PoolManagedBytes += Math.Max(0, GC.GetTotalMemory(true) - m0);
                 PoolNativeBytes += Math.Max(0, UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() - n0);
             }
-            for (int i = 0; i < pool.Count; i++)
+            int fi = 0;
+            for (int i = 0; i < listed.Count; i++)
             {
-                var r = pool[i];
-                bool on = i < listed.Count;
-                if (r.go.activeSelf != on) r.go.SetActive(on);
-                if (!on) continue;
-                Bind(r, listed[i]);
-                rows[r.go] = listed[i];
+                var it = listed[i];
+                if (!byItem.TryGetValue(it, out var r))
+                {
+                    while (pool[fi].item != null) fi++;
+                    r = pool[fi]; byItem[it] = r;
+                }
+                Bind(r, it);          // same item: Text/Selection setters are no-ops when nothing changed
+                Show(r, true);
+                if (r.go.transform.GetSiblingIndex() != i) r.go.transform.SetSiblingIndex(i);
+                rows[r.go] = it;
             }
+            foreach (var r in pool) if (r.item == null || !rows.ContainsKey(r.go)) Show(r, false);
             bool filtered = EquipmentQuery.Filtered(collection, tag, pack, search);
             if (listed.Count == 0)
             {
@@ -247,9 +258,26 @@ namespace RavenfieldController
             }
         }
 
+        // 0.83.7 (F2): the rail is rebuilt only when its rows change (new picker, counts); a filter change only moves
+        // the Selected marks (it used to destroy and recreate ~60 rows on every change).
+        string railBuiltFor;
+        readonly Dictionary<GameObject, Text> railLabels = new Dictionary<GameObject, Text>();
+
         void BuildRail()
         {
-            Kit.Clear(railTop); Kit.Clear(railContent); railRows.Clear();
+            string railKey = string.Join("|", tags.ToArray()) + "#" + string.Join(",", EquipmentQuery.Collections.Select(c => EquipmentQuery.CollectionCount(items, c).ToString()).ToArray());
+            if (railKey == railBuiltFor && railRows.Count > 0)
+            {
+                foreach (var kv in railRows)
+                {
+                    bool sel = kv.Value == "c:" + collection || kv.Value == "t:" + tag;
+                    Selection.Mark(kv.Key, sel, Theme.Surface, new Vector2(1, 0.5f), new Vector2(-10, 12));
+                    if (railLabels.TryGetValue(kv.Key, out var lt)) lt.fontStyle = sel ? FontStyle.Bold : FontStyle.Normal;
+                }
+                return;
+            }
+            railBuiltFor = railKey;
+            Kit.Clear(railTop); Kit.Clear(railContent); railRows.Clear(); railLabels.Clear();
             RailCaption(railTop, "COLLECTION");
             foreach (var c in EquipmentQuery.Collections)
             {
@@ -285,6 +313,7 @@ namespace RavenfieldController
             b.onClick.AddListener(() => click());
             var t = Kit.Label(go.transform, label, TS.Body, selected ? FontStyle.Bold : FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.M, 0), new Vector2(-84, 0));
             KitFitLabel.Attach(t);
+            railLabels[go] = t;
             if (count.Length > 0)
                 Kit.Label(go.transform, count, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-84, 0), new Vector2(-44, 0));
             Selection.Mark(go, selected, Theme.Surface, new Vector2(1, 0.5f), new Vector2(-10, 12));
@@ -294,14 +323,30 @@ namespace RavenfieldController
         class Row
         {
             public GameObject go; public Image fill, back, pic, lockIcon; public Text name, source, state, star; public EquipItem item;
+            public CanvasGroup group; public LayoutElement layout; public bool shown = true;
         }
         readonly List<Row> pool = new List<Row>();
+        // 0.83.7 (F2): each item keeps its row while the picker is open, so a filter change re-binds nothing (no text
+        // regeneration). Rows the filters hide are not deactivated (SetActive re-registers every graphic and rebuilds
+        // its mesh, which cost 60-300 ms for ~450 rows): they leave the layout and go invisible / unfocusable instead
+        // (CanvasGroup alpha 0, not interactable; MenuNav.IsUsable skips them; transparent meshes are culled).
+        readonly Dictionary<EquipItem, Row> byItem = new Dictionary<EquipItem, Row>();
+        List<EquipItem> boundItems;
+
+        static void Show(Row r, bool on)
+        {
+            if (r.shown == on) return;
+            r.shown = on;
+            r.layout.ignoreLayout = !on;
+            r.group.alpha = on ? 1f : 0f; r.group.interactable = on; r.group.blocksRaycasts = on;
+        }
 
         Row MakeRow()
         {
             var r = new Row();
             var go = r.go = Kit.Child("RF Equip Row", listContent);
-            go.AddComponent<LayoutElement>().preferredHeight = RowH;
+            r.layout = go.AddComponent<LayoutElement>(); r.layout.preferredHeight = RowH;
+            r.group = go.AddComponent<CanvasGroup>();
             var b = Kit.MakeCard(go, Theme.Interactive);
             r.fill = go.GetComponent<Image>();
             b.onClick.AddListener(() => Pick(r.item));
@@ -329,13 +374,15 @@ namespace RavenfieldController
             r.lockIcon = Icons.Place(go.transform, IconId.Lock, new Vector2(1, 0.5f), new Vector2(-30, 0), 20, Theme.Warning);
             r.star = Kit.Label(go.transform, "★", TS.ItemTitle, FontStyle.Normal, Theme.Accent, TextAnchor.MiddleCenter, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-44, 4), new Vector2(-14, 32));
             r.star.name = "Star";
+            foreach (var cr in go.GetComponentsInChildren<CanvasRenderer>(true)) cr.cullTransparentMesh = true;   // hidden rows draw nothing
             return r;
         }
 
         void Bind(Row r, EquipItem it)
         {
             r.item = it;
-            r.go.name = it.Nothing ? "RF Equip NOTHING" : "RF Equip " + it.Name;
+            string goName = it.Nothing ? "RF Equip NOTHING" : "RF Equip " + it.Name;
+            if (r.go.name != goName) r.go.name = goName;
             Color fill = it.Restricted ? Theme.InteractiveDisabled : Theme.Interactive;
             r.pic.color = Theme.White(it.Restricted ? 0.3f : 1f);
             r.pic.sprite = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(it.Ref as Entry);
@@ -379,12 +426,21 @@ namespace RavenfieldController
             RenameBox.Show("Search equipment", search, s => { search = s ?? ""; Rebuild(null); }, 30, s => { search = s ?? ""; Rebuild(null); });
         }
 
+        // 0.83.7 (F3): Y / F / clicking Source opens a list of every source with its item count (28 packs took up
+        // to 27 forward-only steps). A picks, B keeps the current source.
         public void CyclePack()
         {
             if (packs.Count < 2) return;
-            pack = packs[(packs.IndexOf(pack) + 1) % packs.Count];
-            Rebuild(Focused());
+            var names = new List<string>(); var counts = new List<int>();
+            foreach (var p in packs)
+            {
+                names.Add(p == EquipmentQuery.AllPacks ? "All packs" : p);
+                counts.Add(p == EquipmentQuery.AllPacks ? items.Count(i => !i.Nothing) : items.Count(i => !i.Nothing && i.Pack == p));
+            }
+            SourcePicker.Show(names, counts, packs.IndexOf(pack), i => { pack = packs[i]; Rebuild(null); });
         }
+
+        internal void SetPack(int index) { if (index >= 0 && index < packs.Count) { pack = packs[index]; Rebuild(null); } }
 
         public void CycleSort() { sort = EquipmentQuery.NextSort(sort); Rebuild(Focused()); }
 
@@ -415,6 +471,18 @@ namespace RavenfieldController
         public bool HasPacks => packs.Count > 1;
         public bool HasTags => tags.Count > 1;
         public bool OnRail => MenuNav.CurrentFocus != null && railRows.ContainsKey(MenuNav.CurrentFocus);
+
+        // What A does on the current focus (footer prompt). 0.83.7 (F4): CLEAR FILTERS no longer reads "Equip".
+        public string ALabel(string verb)
+        {
+            var f = MenuNav.CurrentFocus;
+            if (OnRail) return "Filter";
+            if (f != null && (f == clearRow || (emptyBox != null && f.transform.IsChildOf(emptyBox.transform)))) return "Clear filters";
+            if (IsHeader(f)) return f == searchCtl ? "Search" : f == sortLabel.transform.parent.gameObject ? "Sort" : "Source";
+            var it = Focused();
+            if (it == null) return null;
+            return it.Restricted ? "Why not" : verb;
+        }
 
         // What the EQUIP button acts on (UX-04c P1): the focused row, else (focus on the rail, the header or the
         // button itself) the row the D-pad would return to. Never an item the current filters don't list: with no
@@ -487,9 +555,16 @@ namespace RavenfieldController
             {
                 if (left) return Go(RailEntry());
                 if (up && IsFirstInList(f)) return Go(searchCtl);
+                if (right) return true;   // 0.83.7 (F1): stays put; spatially it hit Search or CANCEL by row position. A / Start equip
                 return false;
             }
-            if (IsHeader(f) && down) return Go(ListEntry());
+            if (IsHeader(f))
+            {
+                if (down) return Go(ListEntry());
+                if (up) return true;                                  // nothing above the header
+                if (left && f == searchCtl) return Go(RailEntry());   // not into an arbitrary list row
+                if (right && f == sortLabel.transform.parent.gameObject) return true;
+            }
             return false;
         }
 
@@ -645,6 +720,9 @@ namespace RavenfieldController
                     Rebuild(null);
                     Go(railRows.FirstOrDefault(kv => kv.Value == "t:" + tag).Key);
                     return;
+                case "source-list":
+                    CyclePack();   // the Source list modal; the next step's Base() closes it without picking
+                    return;
                 case "tags-scrolled":
                     // GAME TAGS scrolled to the end: COLLECTION stays in place above it.
                     var lastTag = railRows.Where(kv => kv.Value.StartsWith("t:")).Select(kv => kv.Key).LastOrDefault();
@@ -671,6 +749,58 @@ namespace RavenfieldController
             int objs = pool.Count > 0 ? pool[0].go.GetComponentsInChildren<Transform>(true).Length : 0;
             Plugin.Log.LogInfo("[Equip] row pool: " + pool.Count + " rows (" + objs + " objects each), approx managed " + (PoolManagedBytes / 1024) + " KB, native " + (PoolNativeBytes / 1024) + " KB"
                 + (pool.Count > 0 ? " (~" + ((PoolManagedBytes + PoolNativeBytes) / pool.Count / 1024f).ToString("0.0") + " KB per row)" : ""));
+        }
+    }
+
+    // Source list for the equipment browser (0.83.7, F3): a modal over the browser built from Kit parts, like ActionMenu,
+    // but scrolling, because Workshop libraries can have dozens of packs.
+    internal class SourcePicker : KitScreen
+    {
+        public static readonly SourcePicker Instance = new SourcePicker();
+        protected override bool Modal => true;
+        protected override bool CoversFooter => true;
+        RectTransform list; ScrollRect scroll;
+        Action<int> pick;
+
+        protected override void Build()
+        {
+            var p = Kit.Child("Panel", Body);
+            var rt = (RectTransform)p.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(640, 720);
+            Kit.Round(Kit.Img(p, Theme.Surface, true), Kit.Radius.Modal);
+            Kit.Label(p.transform, "SOURCE", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.XL, -64), new Vector2(-Tokens.Space.XL, -Tokens.Space.L));
+            list = Kit.VScroll(p.transform, "Sources", out scroll);
+            Kit.Fill(scroll.gameObject, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.L, Tokens.Space.L), new Vector2(-Tokens.Space.L, -72));
+            Kit.VLayout(list, Tokens.Metrics.CardGap, 4);
+        }
+
+        public static void Show(List<string> names, List<int> counts, int current, Action<int> onPick)
+        {
+            var m = Instance;
+            m.Open();
+            m.pick = onPick;
+            Kit.Clear(m.list);
+            GameObject focus = null;
+            for (int i = 0; i < names.Count; i++)
+            {
+                int idx = i;
+                var go = Kit.Child("RF Source " + names[i], m.list);
+                go.AddComponent<LayoutElement>().preferredHeight = 52;
+                Kit.MakeCard(go, Theme.Interactive).onClick.AddListener(() => { m.Close(); m.pick?.Invoke(idx); });
+                var t = Kit.Label(go.transform, names[i], TS.Body, i == current ? FontStyle.Bold : FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.L, 0), new Vector2(-120, 0));
+                KitFitLabel.Attach(t);
+                Kit.Label(go.transform, counts[i].ToString(), TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-110, 0), new Vector2(-48, 0));
+                Selection.Mark(go, i == current, Theme.Interactive, new Vector2(1, 0.5f), new Vector2(-14, 12));
+                if (i == current || focus == null) focus = go;
+            }
+            m.scroll.verticalNormalizedPosition = 1f;
+            if (focus != null) { MenuNav.RequestFocus(focus); Kit.ScrollTo(m.scroll, (RectTransform)focus.transform); }
+        }
+
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
+        {
+            p.Add(new KeyValuePair<string, string>("A", "Choose"));
+            p.Add(new KeyValuePair<string, string>("B", "Cancel"));
         }
     }
 }
