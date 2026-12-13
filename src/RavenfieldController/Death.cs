@@ -117,7 +117,7 @@ namespace RavenfieldController
             facts.Spawn = facts.SpawnOnMap ? (Screens.LetterOf(sp) ?? sp.shortName) : "";
             bool wasAccepted = facts.Accepted;
             facts.Accepted = ctrl != null && ctrl.hasAcceptedLoadoutAfterDeath;
-            if (facts.Accepted && !wasAccepted) UxJourney.Note("DEPLOY", "death card redeploy at " + facts.Spawn);   // UX-04 journey counts
+            if (facts.Accepted && !wasAccepted && UnityEngine.Time.unscaledTime - DeployPatches.DeployedAt > 1f) UxJourney.Note("DEPLOY", "death card redeploy at " + facts.Spawn);   // UX-04 journey counts
             facts.ShowTime = gm.ShowRemainingTimeToPlayerSpawn();
             facts.Seconds = facts.ShowTime ? gm.TimeToPlayerRespawn() : 0;
             string c, v;

@@ -1262,6 +1262,7 @@ namespace RavenfieldController
     internal static class DeployPatches
     {
         static bool confirmed;
+        internal static float DeployedAt = -10f;   // last deploy-screen click that went through (journey notes)
 
         // The game writes the item name into the slot's first Text in hierarchy order. On the large gear 4 + 5
         // button that is the (hidden) slot number, so the name never showed. Write it into "Text" ourselves.
@@ -1311,8 +1312,10 @@ namespace RavenfieldController
         // UX-04 journey counts: the deploy click that went through, and each confirmed spawn choice.
         [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.OnDeployClick))]
         [HarmonyLib.HarmonyPostfix]
-        static void Deployed()
+        static void Deployed(bool __runOriginal)
         {
+            if (!__runOriginal) return;   // refused (tour, blocked, co-op wait) or waiting on the Respawn confirm
+            DeployedAt = UnityEngine.Time.unscaledTime;
             var sp = MinimapUi.instance != null ? MinimapUi.instance.selectedSpawnPoint : null;
             UxJourney.Note("DEPLOY", "deploy screen" + (sp != null ? " at " + (Screens.LetterOf(sp) ?? sp.shortName) : " at default"));
         }
