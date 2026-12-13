@@ -1418,6 +1418,8 @@ namespace RavenfieldController
         {
             var nr = region == DeployRegion.List ? listRegion : region == DeployRegion.Loadout ? loadoutRegion : mapRegion;
             if (nr == null) return;
+            // 0.82.16 (Nick): Y / entering the loadout strip always starts on the current preset card, not the last slot.
+            if (region == DeployRegion.Loadout && presetCard != null && presetCard.activeInHierarchy) { MenuNav.RequestFocus(presetCard); return; }
             GameObject fallback = region == DeployRegion.List ? DeploySpawnFocus() : region == DeployRegion.Loadout ? DeployLoadoutFocus()
                 : FirstMarker();
             MenuNav.FocusRegionOr(nr, fallback);

@@ -37,6 +37,7 @@ namespace RavenfieldController
             Kit.Round(presetCard.GetComponent<Image>(), Kit.Radius.Control);
             // Deployment refinement: the preset's cosmetic icon (TacticalIcons, Custom when none) left of its name.
             SubtleBorder(presetCard);
+            presetCard.AddComponent<WhiteNavRing>();   // deploy screen focus is white (Nick 13 Dec)
             // 0.82.15 (Nick: the icon and name shouldn't move when the preset changes): fixed places, icon at the left,
             // the name in its own column after it (shrinks / ellipsis when long).
             presetIcon = Icons.Place(presetCard.transform, TacticalIcons.CustomLoadout, new Vector2(0, 0.5f), new Vector2(PresetIconLeft, 2), PresetIconSize, Tac.Text);
