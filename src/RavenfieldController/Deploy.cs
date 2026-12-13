@@ -610,9 +610,9 @@ namespace RavenfieldController
             var go = Make("RF Border", card.transform);
             go.AddComponent<LayoutElement>().ignoreLayout = true;
             Stretch((RectTransform)go.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            // 0.82.17 (Nick): darker than the card fill and thicker: 3 px Background.
+            // 0.82.18 (Nick): 3 px in the light border color (the map / preview borders went dark instead).
             var img = go.AddComponent<Image>(); img.sprite = Kit.RingFor(card, 3f); img.type = Image.Type.Sliced;
-            img.color = Theme.Background; img.raycastTarget = false;
+            img.color = Theme.TextSecondary; img.raycastTarget = false;
         }
 
         static void StyleSlot(RectTransform slot, bool large, bool half)
@@ -1348,7 +1348,7 @@ namespace RavenfieldController
                 var go = Make("RF Map Frame", mapCol, true);
                 mapFrame = go.AddComponent<Image>();
                 mapFrame.sprite = Kit.RingSprite(4f, 1f); mapFrame.type = Image.Type.Sliced;
-                mapFrame.color = Theme.TextSecondary; mapFrame.raycastTarget = false;
+                mapFrame.color = Theme.Background;   // 0.82.18 (Nick): page background mapFrame.raycastTarget = false;
                 var rt0 = (RectTransform)go.transform;
                 rt0.anchorMin = rt0.anchorMax = rt0.pivot = new Vector2(0.5f, 0.5f);
             }

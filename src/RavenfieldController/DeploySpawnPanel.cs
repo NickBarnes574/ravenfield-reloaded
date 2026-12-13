@@ -122,7 +122,7 @@ namespace RavenfieldController
             var pf = Make("Frame", pb.transform, false);
             Stretch((RectTransform)pf.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var pfi = pf.AddComponent<Image>(); pfi.sprite = Kit.RingFor(pb, 2f); pfi.type = Image.Type.Sliced;
-            pfi.color = Theme.TextSecondary; pfi.raycastTarget = false;
+            pfi.color = Theme.Background;   // 0.82.18 (Nick): page background pfi.raycastTarget = false;
 
             // Vehicles: caption + total, then the tile row, anchored to the bottom of the block.
             var vc = Make("VehCaption", selPanel.transform, false);
