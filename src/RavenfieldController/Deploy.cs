@@ -921,7 +921,7 @@ namespace RavenfieldController
             var l = new List<DeployPoint>();
             foreach (var r in rows)
                 if (r.sp != null && r.facts != null)
-                    l.Add(new DeployPoint { Id = r.id, Letter = letters.TryGetValue(r.sp, out var lt) ? lt : "", Name = r.sp.shortName, Facts = r.facts, Active = r.sp.isActiveAndEnabled });
+                    l.Add(new DeployPoint { Id = r.id, Letter = letters.TryGetValue(r.sp, out var lt) ? lt : "", Name = r.sp.shortName, Facts = r.facts, Active = r.sp.isActiveAndEnabled, X = r.sp.transform.position.x, Z = r.sp.transform.position.z });
             return DeployModel.ListPoints(l);
         }
 
@@ -945,6 +945,13 @@ namespace RavenfieldController
             };
             f.ConfirmedId = mm != null ? IdOf(mm.selectedSpawnPoint) : null;
             f.DefaultId = IdOf(NativeDefault());
+            var last = DeployPatches.LastDeployed;   // Unity null once the match that owned it is gone
+            if (last != null)
+            {
+                f.PreferredId = IdOf(last);
+                f.ConfirmedFresh = mm != null && mm.selectedSpawnPoint != null && mm.selectedSpawnPoint == DeployPatches.ChoiceSinceDeploy;
+                f.HasPreferredPos = true; f.PreferredX = last.transform.position.x; f.PreferredZ = last.transform.position.z;
+            }
             return f;
         }
 
@@ -981,8 +988,8 @@ namespace RavenfieldController
                 if (r.marker != null) { float m = SpecOpsDeploy ? 0f : 1f / Mathf.Max(1f, zoomCur); r.marker.localScale = new Vector3(m, m, 1f); }
                 if (r.markerNote != null)
                 {
-                    string note = look.Selected ? (letters.TryGetValue(r.sp, out var lt) ? lt + "  ·  " : "") + SpawnModel.TitleCase(r.sp.shortName).ToUpperInvariant() + (look.Warning ? "  ·  CONTESTED" : "")
-                        : look.Warning ? "Contested" : "";
+                    // 0.82.12 (Nick: hard to read, and the spawn list already says it): no name/status text on the map.
+                    string note = "";
                     if (r.markerNote.text != note) r.markerNote.text = note;
                 }
             }
@@ -1312,7 +1319,7 @@ namespace RavenfieldController
             {
                 var go = Make("RF Map Frame", mapCol, true);
                 mapFrame = go.AddComponent<Image>();
-                mapFrame.sprite = Kit.RingSprite(2f, 1f); mapFrame.type = Image.Type.Sliced;
+                mapFrame.sprite = Kit.RingSprite(4f, 1f); mapFrame.type = Image.Type.Sliced;
                 mapFrame.color = Theme.TextSecondary; mapFrame.raycastTarget = false;
                 var rt0 = (RectTransform)go.transform;
                 rt0.anchorMin = rt0.anchorMax = rt0.pivot = new Vector2(0.5f, 0.5f);
@@ -1323,7 +1330,7 @@ namespace RavenfieldController
             mm.minimap.rectTransform.GetWorldCorners(c);
             Vector2 a = mapCol.InverseTransformPoint(c[0]), b = mapCol.InverseTransformPoint(c[2]);
             var mid = (a + b) * 0.5f - mapCol.rect.center;
-            var size = b - a + new Vector2(2f, 2f);   // 1 px past the map on each side
+            var size = b - a + new Vector2(4f, 4f);   // 0.82.12 (Nick: thicker): 4 px ring, 2 px past the map on each side
             if ((rt.anchoredPosition - mid).sqrMagnitude > 0.01f) rt.anchoredPosition = mid;
             if ((rt.sizeDelta - size).sqrMagnitude > 0.01f) rt.sizeDelta = size;
         }
@@ -1573,6 +1580,10 @@ namespace RavenfieldController
             return false;
         }
 
+        // 0.82.12: where the player last deployed (deploy reopens there, or at the nearest point if it was lost).
+        internal static SpawnPoint LastDeployed;
+        internal static SpawnPoint ChoiceSinceDeploy;   // a different point picked after that deploy
+
         // UX-04 journey counts: the deploy click that went through, and each confirmed spawn choice.
         [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.OnDeployClick))]
         [HarmonyLib.HarmonyPostfix]
@@ -1581,12 +1592,18 @@ namespace RavenfieldController
             if (!__runOriginal) return;   // refused (tour, blocked, co-op wait) or waiting on the Respawn confirm
             DeployedAt = UnityEngine.Time.unscaledTime;
             var sp = MinimapUi.instance != null ? MinimapUi.instance.selectedSpawnPoint : null;
+            if (sp != null) { LastDeployed = sp; ChoiceSinceDeploy = null; }
             UxJourney.Note("DEPLOY", "deploy screen" + (sp != null ? " at " + (Screens.LetterOf(sp) ?? sp.shortName) : " at default"));
         }
 
         [HarmonyLib.HarmonyPatch(typeof(MinimapUi), nameof(MinimapUi.SelectSpawnPoint))]
         [HarmonyLib.HarmonyPostfix]
-        static void Chosen(SpawnPoint __0) { if (__0 != null) UxJourney.Note("SPAWN", Screens.LetterOf(__0) ?? __0.shortName); }
+        static void Chosen(SpawnPoint __0)
+        {
+            if (__0 == null) return;
+            UxJourney.Note("SPAWN", Screens.LetterOf(__0) ?? __0.shortName);
+            if (UnityEngine.Time.unscaledTime - DeployedAt > 0.5f) ChoiceSinceDeploy = __0;
+        }
 
         [HarmonyLib.HarmonyPatch(typeof(MinimapUi), nameof(MinimapUi.PinToIngameScreen))]
         [HarmonyLib.HarmonyPrefix]

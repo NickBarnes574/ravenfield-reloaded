@@ -74,6 +74,16 @@ static class DeployTests
         Eq(2, DeployModel.InitialRow(list, new DeployFacts { ConfirmedId = list[2].Id }), "initial = confirmed row");
         Eq(1, DeployModel.InitialRow(list, new DeployFacts { DefaultId = list[1].Id }), "initial = default row");
         Eq(0, DeployModel.InitialRow(listLost, new DeployFacts { ConfirmedId = "E|Depot" }), "lost: first available row");
+        {
+            var near = new List<DeployPoint> { P("A", "Alpha", 0), P("B", "Bravo", 0), P("C", "Charlie", 0) };
+            near[0].X = 0; near[1].X = 100; near[2].X = 300;
+            Eq(1, DeployModel.InitialRow(near, new DeployFacts { PreferredId = near[1].Id, DefaultId = near[0].Id }), "reopen after a spawn: last deployed point");
+            Eq(2, DeployModel.InitialRow(near, new DeployFacts { ConfirmedId = near[2].Id, ConfirmedFresh = true, PreferredId = near[1].Id }), "live choice beats last deployed");
+            Eq(2, DeployModel.InitialRow(near, new DeployFacts { ConfirmedId = "D|Delta", PreferredId = "D|Delta", HasPreferredPos = true, PreferredX = 260, DefaultId = near[0].Id }), "lost point: nearest available");
+            Eq(1, DeployModel.InitialRow(near, new DeployFacts { PreferredId = "D|Delta", HasPreferredPos = true, PreferredX = 120, DefaultId = near[0].Id }), "last point gone from list: nearest");
+            Eq(1, DeployModel.InitialRow(near, new DeployFacts { ConfirmedId = near[0].Id, PreferredId = near[1].Id }), "left-over selection: last deployed wins");
+            Eq(0, DeployModel.InitialRow(near, new DeployFacts { DefaultId = near[0].Id }), "no history: default");
+        }
         Eq(-1, DeployModel.InitialRow(list, new DeployFacts { SpecOps = true }), "Spec Ops: no row");
         Eq(-1, DeployModel.InitialRow(new List<DeployPoint>(), new DeployFacts()), "empty: no row");
         Eq(-1, DeployModel.InitialRow(list, new DeployFacts { CanPick = false }), "spawn choice locked: no row");

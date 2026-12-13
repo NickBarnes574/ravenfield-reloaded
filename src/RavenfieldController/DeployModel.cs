@@ -18,6 +18,7 @@ namespace RavenfieldController
         public string Letter = "", Name = "";
         public SpawnFacts Facts = new SpawnFacts();
         public bool Active = true;    // the game has it enabled
+        public float X, Z;            // world position (ground plane): nearest-point fallback
     }
 
     // How a list row or map marker shows (focus and confirmed selection are independent, spec 6.1.1 / D2).
@@ -37,6 +38,12 @@ namespace RavenfieldController
         public bool PickerOpen, ModalOpen, Paused, BattlePlanTab, Typing;
         public string ConfirmedId;                // the point the player chose (null = none)
         public string DefaultId;                  // the game's default destination (null = none)
+        // 0.82.12 (Nick: losing a point or pressing respawn lost his place): the point the player last deployed at,
+        // remembered by us (the game clears its selection after a spawn), and where it is.
+        public string PreferredId;
+        public bool ConfirmedFresh;               // ConfirmedId was picked after that deploy (not left over)
+        public bool HasPreferredPos;
+        public float PreferredX, PreferredZ;
     }
 
     internal static class DeployModel
@@ -106,6 +113,23 @@ namespace RavenfieldController
             if (f.SpecOps || list.Count == 0) return -1;
             bool lost;
             string dest = Destination(list, f, out lost);
+            // A live choice (still deployable) wins; otherwise the point he last deployed at, if still available.
+            if (dest != null && f.ConfirmedId != null && (f.ConfirmedFresh || f.PreferredId == null)) for (int i = 0; i < list.Count; i++) if (list[i].Id == dest) return i;
+            if (f.PreferredId != null)
+                for (int i = 0; i < list.Count; i++)
+                    if (list[i].Id == f.PreferredId && list[i].Active && Look(list[i], null, null, f.CanPick).Available) return i;
+            // That point was lost: the available point nearest to it, so he stays where he was fighting.
+            if (f.HasPreferredPos && (lost || f.PreferredId != null))
+            {
+                int best = -1; float bd = float.MaxValue;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    if (!list[i].Active || !Look(list[i], null, null, f.CanPick).Available) continue;
+                    float dx = list[i].X - f.PreferredX, dz = list[i].Z - f.PreferredZ, d = dx * dx + dz * dz;
+                    if (d < bd) { bd = d; best = i; }
+                }
+                if (best >= 0) return best;
+            }
             for (int i = 0; i < list.Count; i++) if (list[i].Id == dest) return i;
             for (int i = 0; i < list.Count; i++) if (Look(list[i], null, null, f.CanPick).Available) return i;
             return -1;
