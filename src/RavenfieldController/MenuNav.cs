@@ -36,6 +36,17 @@ namespace RavenfieldController
             pendingRegion = r;
         }
         public static void ForgetRegion(NavRegion r) { if (r != null) regionFocus.Remove(r); }
+        // UX-04: the remembered item in r if it is still usable, else fallback (a screen's documented default), else
+        // the region's first item.
+        public static void FocusRegionOr(NavRegion r, GameObject fallback)
+        {
+            if (r == null) return;
+            GameObject last;
+            if (regionFocus.TryGetValue(r, out last) && last != null && last.activeInHierarchy && r.Holds(last)
+                && (last.GetComponent<Selectable>() == null || last.GetComponent<Selectable>().IsInteractable())) { RequestFocus(last); return; }
+            if (fallback != null) { RequestFocus(fallback); return; }
+            pendingRegion = r;
+        }
 
         // Set by screens with a second input context (tactical map): the list focus ring is drawn muted.
         public static bool Dimmed;
@@ -161,15 +172,23 @@ namespace RavenfieldController
 
             if (pad.Pressed(Btn.LB)) SwitchTab(-1);
             if (pad.Pressed(Btn.RB)) SwitchTab(1);
+            bool deployHere = Screens.DeployActive && InputScope.DeployOwnsInput && !Kit.AnyOpen && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
             if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.Primary();
+            else if (pad.Pressed(Btn.Start) && deployHere && Screens.DeployStart(true)) { }   // UX-04 D4: one-press deploy
             else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
 
-            if (Screens.DeployActive && InputScope.DeployOwnsInput)
+            if (deployHere)
             {
                 // View: loadout presets (v0.50). Not while paused (View opens Settings there).
-                if (pad.Pressed(Btn.Back) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) { PresetsScreen.Show(); return; }
-                GameObject jump = pad.Pressed(Btn.X) ? Screens.DeployLoadoutFocus() : pad.Pressed(Btn.Y) ? Screens.DeploySpawnFocus() : null;
-                if (jump != null) { SetFocus(jump); ScrollIntoView(jump); }
+                if (pad.Pressed(Btn.Back)) { PresetsScreen.Show(); return; }
+                // UX-04 D1: LT/RT (Q/E) cycle Spawn list / Loadout / Map; Y goes straight to the loadout strip.
+                // Not on the Battle Plan tab (its own controls).
+                if (!Screens.BattlePlanTab)
+                {
+                    int rs = UiInput.RegionStep(pad);
+                    if (rs != 0) Screens.DeployRegionStep(rs);
+                    else if (pad.Pressed(Btn.Y)) Screens.DeployFocusRegion(DeployRegion.Loadout);
+                }
             }
 
             bool consumed = Kit.AnyOpen && Kit.Top.OnInput(pad, focus);
@@ -183,6 +202,7 @@ namespace RavenfieldController
             if (!consumed && pad.Pressed(Btn.B)) Back();
 
             if (Kit.AnyOpen && Kit.Top.OwnsRightStick) return;
+            if (Screens.MapRegionActive) return;   // UX-04: the right stick zooms the deploy map while its region has focus
             // Right stick scrolls whatever list the highlight is in (or under the screen centre).
             if (Mathf.Abs(pad.RightStick.y) > 0.05f && Mathf.Abs(pad.RightStick.y) >= Mathf.Abs(pad.RightStick.x)) Scroll(pad.RightStick.y * 1500f * dt);
             else if (Mathf.Abs(pad.RightStick.x) > 0.2f) ScrollSideways(pad.RightStick.x * 1800f * dt);
@@ -828,7 +848,8 @@ namespace RavenfieldController
             // or splash, and nothing on a button whose screen is closing, hidden or fading out (the 0.25 s
             // re-validation in Update is too slow for that, and Update doesn't run under the overlay at all).
             float vis = focus != null && !Startup.Showing && !Reloaded.SplashShowing ? Visibility(focus) : 0f;
-            if (vis > 0.05f) Ring(focus, vis, editing, Dimmed);
+            // UX-04 D2: deploy map markers draw their own white focus ring (NoNavRing).
+            if (vis > 0.05f && focus.GetComponent<NoNavRing>() == null) Ring(focus, vis, editing, Dimmed);
             // UX-03a gallery: static focus examples drawn by this same ring code (FocusPreview), never a lookalike.
             for (int i = FocusPreview.All.Count - 1; i >= 0; i--)
             {
@@ -927,13 +948,18 @@ namespace RavenfieldController
                 items.Add(new KeyValuePair<string, string>("B", paused && !options ? "Resume" : "Back"));
                 if (Screens.DeployActive && !paused)
                 {
-                    // Deploy footer (wireframe): left-aligned under the loadout; Start is on the deploy button itself.
-                    items.Add(new KeyValuePair<string, string>("X", "Loadout"));
-                    items.Add(new KeyValuePair<string, string>("Y", Screens.SpecOpsDeploy ? "Mission" : "Spawn points"));
+                    // Deploy footer (UX-04 visual 01): one prompt bar, left-aligned; Start is on the deploy button itself.
+                    items[0] = new KeyValuePair<string, string>("A", Screens.DeployAVerb());
                     if (Screens.BriefRowFocused) items[0] = new KeyValuePair<string, string>("A", "Track");   // Spec Ops briefing (v0.62.0)
                     if (Screens.CallsignFocused) items[0] = new KeyValuePair<string, string>("A", "Edit callsign");   // v0.67.7
+                    if (!Screens.BattlePlanTab)
+                    {
+                        items.Add(new KeyValuePair<string, string>("LT RT", "Regions"));
+                        items.Add(new KeyValuePair<string, string>("Y", "Loadout"));
+                        if (Screens.MapRegionActive) items.Add(new KeyValuePair<string, string>("RS", "Zoom"));
+                    }
                     items.Add(new KeyValuePair<string, string>("View", "Presets"));
-                    if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", "Battle plan"));
+                    if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", Screens.BattlePlanTab ? "Deploy" : "Battle plan"));
                     var b = items[1]; items.RemoveAt(1); items.Add(b);   // B last, as on the wireframe
                     ImguiKit.HintBar(items, Screens.FooterLeft, 48f);
                     return;
@@ -946,6 +972,9 @@ namespace RavenfieldController
             ImguiKit.HintBar(items);
         }
     }
+
+    // UX-04 D2: an item that draws its own focus look (deploy map markers: white ring); MenuNav draws no ring on it.
+    public class NoNavRing : MonoBehaviour { }
 
     internal static class TransformExt
     {
