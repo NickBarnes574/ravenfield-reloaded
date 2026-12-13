@@ -211,6 +211,8 @@ namespace RavenfieldController
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
             PerfFixes.Bind(Config);
+            ShaderFix.Bind(Config);   // Workshop DirectX-only shaders on Linux
+            ShaderFix.Init();
             MenuPreload.Bind(Config);
             EventSystemGuard.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
@@ -250,10 +252,12 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
+        static bool shaderErr;
         void Update()
         {
             PerfTrace.Tick();
             PerfFixes.Tick();
+            try { ShaderFix.Tick(); } catch (Exception e) { if (!shaderErr) { shaderErr = true; Logger.LogWarning("[Shaders] " + e); } }
             MenuPreload.Tick();
             EventSystemGuard.Tick();
             UiDump.Tick();

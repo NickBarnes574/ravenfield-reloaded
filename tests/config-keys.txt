@@ -248,6 +248,7 @@ Settings.LoadingFrameCap
 Settings.LoadingPriority
 Settings.PreloadMenuScene
 Settings.ShowAdvanced
+Settings.WorkshopShaderFallback
 Sticks.Deadzone
 Sticks.IgnoreWhenUnfocused
 Sticks.OuterDeadzone

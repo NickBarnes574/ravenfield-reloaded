@@ -474,7 +474,7 @@ namespace RavenfieldController
         static void Reload() { try { Diagnostics.ContentLoadStarted(); } catch { } PerfFixes.LoadStarted("content"); try { PerfTrace.ContentLoadStarted(Diagnostics.LoadFiles, Diagnostics.LoadBytes); } catch { } try { Startup.OnReloadContent(); } catch (Exception e) { Plugin.Log.LogWarning("[Startup] " + e.Message); } }
 
         [HarmonyPostfix, HarmonyPatch(typeof(ModManager), nameof(ModManager.FinalizeLoadedModContent))]
-        static void LoadDone() { try { Diagnostics.ContentLoadDone(); } catch { } try { PerfTrace.ContentLoadDone(); } catch { } PerfFixes.LoadEnded("content"); }   // v0.66.0 ABOUT load time
+        static void LoadDone() { try { Diagnostics.ContentLoadDone(); } catch { } try { PerfTrace.ContentLoadDone(); } catch { } PerfFixes.LoadEnded("content"); try { ShaderFix.ContentLoaded(); } catch { } }   // v0.66.0 ABOUT load time
 
         [HarmonyPostfix, HarmonyPatch(typeof(ModManager), nameof(ModManager.OnAsyncWorkerJobDone))]
         static void FileDone(FileInfo file) { try { Startup.OnFileDone(file); } catch { } }
