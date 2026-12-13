@@ -235,6 +235,28 @@ namespace RavenfieldController
             return parts.Count == 0 ? "" : "Compared with " + equipped.Name + ": " + string.Join(", ", parts.ToArray());
         }
 
+        // UX-04c P2 (Nick 13 Dec): no comparison between fundamentally different kinds of equipment (an ammo bag vs a
+        // launcher). The kind is only reliable from the game's own type tags, i.e. tags that vanilla items use (Workshop
+        // packs add pack-name tags like "NATO" that say nothing about the kind). Different type tags = incompatible;
+        // an item without any type tag can't be told apart, so it still compares.
+        public static HashSet<string> TypeTags(IEnumerable<EquipItem> items)
+        {
+            var set = new HashSet<string>();
+            foreach (var i in items) if (!i.Nothing && i.Pack == "Vanilla") foreach (var t in i.Tags) set.Add(t);
+            return set;
+        }
+
+        public static bool Comparable(EquipItem a, EquipItem b, HashSet<string> typeTags)
+        {
+            if (a == null || b == null || a.Nothing || b.Nothing) return false;
+            if (typeTags == null || typeTags.Count == 0) return true;
+            var ta = a.Tags.Where(typeTags.Contains).ToList();
+            var tb = b.Tags.Where(typeTags.Contains).ToList();
+            return ta.Count == 0 || tb.Count == 0 || ta.Intersect(tb).Any();
+        }
+
+        public static string Compare(EquipItem a, EquipItem equipped, HashSet<string> typeTags) => Comparable(a, equipped, typeTags) ? Compare(a, equipped) : "";
+
         static void Delta(List<string> parts, string what, float? a, float? b, bool lowerIsBetter)
         {
             if (!a.HasValue || !b.HasValue || b.Value <= 0f) return;

@@ -249,7 +249,7 @@ namespace RavenfieldController
             view = new EquipmentList(this, Body, TabRow);
             view.SubText = SubText;
             view.EquipVerb = "PUT IN PRESET";
-            view.Footnote = "A puts it in the preset  ·  your current loadout doesn't change";
+            view.Footnote = "Changes only this preset, not your current loadout";
             view.OnPick = it => { var cb = picked; Close(); cb?.Invoke(it); };
             view.OnSecondary = it => ToggleFav(it);
             view.DetailNote = it => it.Note ?? "";
@@ -275,6 +275,7 @@ namespace RavenfieldController
 
         public override bool OnTab(int dir) { view.CycleTag(dir); return true; }
         public override bool OnPrimary() { var it = view.Focused(); if (it != null) view.Pick(it); return true; }
+        public override bool OnDirection(Vector2 d) => view.Direction(MenuNav.CurrentFocus, d);
         public override bool OnInput(Gamepad pad, GameObject focus) { return EquipInput.Handle(view, pad, ref ltWas, true); }
 
         public override void Tick()

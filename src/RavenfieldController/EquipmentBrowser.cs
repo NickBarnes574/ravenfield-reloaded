@@ -407,6 +407,7 @@ namespace RavenfieldController
 
         public override bool OnBack() { WeaponPicker.Cancel(); return true; }
         public override bool OnTab(int dir) { View.CycleTag(dir); return true; }
+        public override bool OnDirection(Vector2 d) => View.Direction(MenuNav.CurrentFocus, d);
 
         // Start / Enter: equip the focused item (A and clicks do the same through the row's button).
         public override bool OnPrimary() { var it = View.Focused(); if (it != null) View.Pick(it); return true; }

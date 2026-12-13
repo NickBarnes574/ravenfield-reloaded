@@ -70,6 +70,20 @@ static class EquipmentTests
         Eq("Compared with 308 Jaeger: −46% damage, +2.3× fire rate, +3× magazine, −16% reload (faster)", EquipmentQuery.Compare(ak, jaeger), "compare line");
         Eq("", EquipmentQuery.Compare(jaeger, jaeger), "no compare with itself");
         Eq("", EquipmentQuery.Compare(ak, nothing), "no compare with NOTHING");
+        // Compatible kinds only (UX-04c P2): type tags come from vanilla items; pack-name tags don't count.
+        var bag = W("Ammo Bag", "Vanilla", "Equipment", 20, null, 300, 1, 2f);
+        var tube = W("Tube", "Vanilla", "Anti Armor", 21, 500, 60, 1, 4f);
+        var natoRifle = W("NATO Rifle", "Cold War", "Rifles", 22, 40, 600, 30, 2.3f); natoRifle.Tags.Add("NATO");
+        var natoTube = W("NATO Tube", "Cold War", "NATO", 23, 450, 60, 1, 4f);
+        var types = EquipmentQuery.TypeTags(new List<EquipItem> { nothing, ak, jaeger, bag, tube, natoRifle, natoTube });
+        Eq(3, types.Count, "type tags = tags on vanilla items (Rifles, Equipment, Anti Armor)");
+        Eq(false, types.Contains("NATO"), "pack tag is not a type tag");
+        Eq(true, EquipmentQuery.Comparable(ak, jaeger, types), "same type compares");
+        Eq(false, EquipmentQuery.Comparable(bag, tube, types), "ammo bag vs launcher: no comparison");
+        Eq("", EquipmentQuery.Compare(tube, bag, types), "incompatible compare line is empty");
+        Eq(true, EquipmentQuery.Comparable(natoRifle, ak, types), "Workshop rifle shares the Rifles type");
+        Eq(true, EquipmentQuery.Comparable(natoTube, tube, types), "no type tag: can't tell, still compares");
+        Eq(false, EquipmentQuery.Comparable(ak, nothing, types), "never with NOTHING");
 
         // Recent.
         Eq("b|a", EquipmentQuery.AddRecent("a", "b"), "recent: newest first");

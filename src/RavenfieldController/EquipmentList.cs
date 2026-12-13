@@ -25,12 +25,15 @@ namespace RavenfieldController
         public Func<EquipItem, string> DetailNote;       // preset editing: "Not allowed for RAVEN" notes
         public string BaseContext = "";
         public string EquipVerb = "EQUIP";               // preset editing: "PUT IN PRESET"
-        public string Footnote = "A equips  ·  browsing does not change equipment";
+        // UX-04c P2 (Nick 13 Dec): no device-specific "A equips" here; the footer prompts carry the real glyph.
+        public string Footnote = "Browsing does not change your equipment";
         public Text SubText;
         public Button EquipButton;                       // the host's primary action (label follows the focus)
 
         // Layout (reference pixels inside Body, 1080 high). Rail and details are fixed; the list takes the rest.
         const float RailW = 300f, DetailsW = 540f, RowH = 80f, RailRowH = 48f, ThumbW = 176f, Cap = 40f;
+        // Fixed COLLECTION block: caption 34 + 3 rows + divider 17 + GAME TAGS caption 34, 5 gaps of RailGap.
+        const float RailGap = 4f, RailCapH = 34f, RailDivH = 17f, RailTopH = RailCapH * 2 + RailRowH * 3 + RailDivH + RailGap * 5;
         float Gap => Tokens.Metrics.ColumnGap;
 
         List<EquipItem> items = new List<EquipItem>();
@@ -42,15 +45,19 @@ namespace RavenfieldController
         readonly Dictionary<GameObject, EquipItem> rows = new Dictionary<GameObject, EquipItem>();
         readonly Dictionary<GameObject, string> railRows = new Dictionary<GameObject, string>();   // "c:" collection, "t:" tag
         List<EquipItem> listed = new List<EquipItem>();
+        HashSet<string> typeTags = new HashSet<string>();
 
-        RectTransform railContent, listContent;
+        RectTransform railTop, railContent, listContent;   // railTop: COLLECTION (fixed), railContent: GAME TAGS (scrolls)
         ScrollRect railScroll, listScroll;
         Text listCaption, listCount, searchLabel, packLabel, sortLabel;
         GameObject emptyBox, clearRow;
-        Image detailImage;
+        Image detailImage, detailBack;
         Text detailName, detailMeta, detailState, equippedName, impactLabel, impactText, compareText, footText;
         KitFacts facts;
         bool refocus;
+        EquipItem lastList;           // the item of the last list row with focus (rail / header -> list returns here)
+        string lastRail;              // the last rail row key with focus (list -> rail returns here)
+        GameObject searchCtl;
 
         readonly KitScreen host;
 
@@ -58,6 +65,7 @@ namespace RavenfieldController
         {
             this.host = host;
             searchLabel = HeaderControl(toolbar, "RF Search", 340, () => OpenSearch());
+            searchCtl = searchLabel.transform.parent.gameObject;
             packLabel = HeaderControl(toolbar, "RF Source", 300, () => CyclePack());
             sortLabel = HeaderControl(toolbar, "RF Sort", 240, () => CycleSort());
 
@@ -65,9 +73,14 @@ namespace RavenfieldController
             var rail = Kit.Child("RF Equip Rail", body);
             Kit.Fill(rail, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(RailW, 0));
             Kit.Img(rail, Theme.Surface, true);
-            railContent = Kit.VScroll(rail.transform, "Rail", out railScroll);
-            Kit.Fill(railScroll.gameObject, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.M, Tokens.Space.M), new Vector2(-Tokens.Space.M, -Tokens.Space.M));
-            Kit.VLayout(railContent, 4, 0);
+            // UX-04c P1 (Nick 13 Dec): All / Favorites / Recent stay visible; only GAME TAGS scrolls.
+            var top = Kit.Child("RF Rail Collections", rail.transform);
+            Kit.Fill(top, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.M, -(Tokens.Space.M + RailTopH)), new Vector2(-Tokens.Space.M, -Tokens.Space.M));
+            railTop = (RectTransform)top.transform;
+            Kit.VLayout(railTop, RailGap, 0);
+            railContent = Kit.VScroll(rail.transform, "Tags", out railScroll);
+            Kit.Fill(railScroll.gameObject, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.M, Tokens.Space.M), new Vector2(-Tokens.Space.M, -(Tokens.Space.M + RailTopH + RailGap)));
+            Kit.VLayout(railContent, RailGap, 0);
 
             // Center list.
             var mid = Kit.Child("RF Equip List", body);
@@ -109,9 +122,9 @@ namespace RavenfieldController
             detailMeta = Line(col, "", 28, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
             var pic = Kit.Child("Art", col.transform);
             pic.AddComponent<LayoutElement>().preferredHeight = 170;
-            Kit.Img(pic, Theme.Thumbnail, true);
+            detailBack = Kit.Img(pic, Theme.Thumbnail, true);
             var im = Kit.Child("Sprite", pic.transform);
-            Kit.Fill(im, Vector2.zero, Vector2.one, new Vector2(24, 14), new Vector2(-24, -14));
+            Kit.Fill(im, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             detailImage = Kit.Img(im, Theme.White(), false); detailImage.preserveAspect = true;
             detailState = Line(col, "", 30, TS.Secondary, FontStyle.Bold, Theme.Success);
             facts = KitControls.FactRows(col.transform, 32);
@@ -145,13 +158,17 @@ namespace RavenfieldController
             collection = EquipmentQuery.AllTab; tag = EquipmentQuery.AllTags;
             packs = EquipmentQuery.Packs(items);
             tags = EquipmentQuery.TagList(items, tagOrder);
-            shownAny = false;
+            typeTags = EquipmentQuery.TypeTags(items);
+            shownAny = false; lastList = null; lastRail = null;
             railContent.anchoredPosition = Vector2.zero;   // 0.83.1 shots: the rail kept the last picker's scroll (COLLECTION hidden)
             Rebuild(null, true);
+            OpenCreated = LastCreated;
             LastOpenMs = sw.Elapsed.TotalMilliseconds;
         }
 
         public double LastOpenMs, LastRowsMs;
+        public int LastCreated, OpenCreated;              // rows created by the last rebuild / by the last Load
+        public long PoolManagedBytes, PoolNativeBytes;
         public List<EquipItem> Items => items;
         public int RowCount => rows.Count;
 
@@ -178,7 +195,16 @@ namespace RavenfieldController
             // 0.83.1: rows are pooled and re-bound (0.83.0 measured 113 rows at 120-470 ms when rebuilt from scratch).
             rows.Clear();
             if (emptyBox != null) { UnityEngine.Object.Destroy(emptyBox); emptyBox = null; }
-            while (pool.Count < listed.Count) pool.Add(MakeRow());
+            LastCreated = listed.Count - pool.Count;
+            if (LastCreated > 0)
+            {
+                // Retained pool cost (Nick 13 Dec: document it where practical). Managed heap + Unity native
+                // allocation deltas around row creation; approximate (other allocations in the same frame count too).
+                long m0 = GC.GetTotalMemory(false), n0 = UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong();
+                while (pool.Count < listed.Count) pool.Add(MakeRow());
+                PoolManagedBytes += Math.Max(0, GC.GetTotalMemory(false) - m0);
+                PoolNativeBytes += Math.Max(0, UnityEngine.Profiling.Profiler.GetTotalAllocatedMemoryLong() - n0);
+            }
             for (int i = 0; i < pool.Count; i++)
             {
                 var r = pool[i];
@@ -223,37 +249,37 @@ namespace RavenfieldController
 
         void BuildRail()
         {
-            Kit.Clear(railContent); railRows.Clear();
-            RailCaption("COLLECTION");
+            Kit.Clear(railTop); Kit.Clear(railContent); railRows.Clear();
+            RailCaption(railTop, "COLLECTION");
             foreach (var c in EquipmentQuery.Collections)
             {
                 string key = c;
                 int n = EquipmentQuery.CollectionCount(items, c);
-                RailRow("c:" + c, EquipmentQuery.CollectionName(c), c == EquipmentQuery.AllTab ? "" : n.ToString(), collection == c, () => { collection = key; Rebuild(null); });
+                RailRow(railTop, "c:" + c, EquipmentQuery.CollectionName(c), c == EquipmentQuery.AllTab ? "" : n.ToString(), collection == c, () => { collection = key; Rebuild(null); });
             }
-            var div = Kit.Child("Divider", railContent);
-            div.AddComponent<LayoutElement>().preferredHeight = 17;
+            var div = Kit.Child("Divider", railTop);
+            div.AddComponent<LayoutElement>().preferredHeight = RailDivH;
             var line = Kit.Child("Line", div.transform);
             Kit.Fill(line, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(Tokens.Space.S, 0), new Vector2(-Tokens.Space.S, 1));
             Kit.Img(line, Theme.Divider, false).raycastTarget = false;
-            RailCaption("GAME TAGS");
+            RailCaption(railTop, "GAME TAGS");
             foreach (var t in tags)
             {
                 string key = t;
-                RailRow("t:" + t, t == EquipmentQuery.AllTags ? "All tags" : t, "", tag == t, () => { tag = key; Rebuild(null); });
+                RailRow(railContent, "t:" + t, t == EquipmentQuery.AllTags ? "All tags" : t, "", tag == t, () => { tag = key; Rebuild(null); });
             }
         }
 
-        void RailCaption(string text)
+        static void RailCaption(Transform parent, string text)
         {
-            var go = Kit.Child("Caption", railContent);
-            go.AddComponent<LayoutElement>().preferredHeight = 34;
+            var go = Kit.Child("Caption", parent);
+            go.AddComponent<LayoutElement>().preferredHeight = RailCapH;
             Kit.Txt(go, text, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft).rectTransform.offsetMin = new Vector2(Tokens.Space.S, 6);
         }
 
-        void RailRow(string key, string label, string count, bool selected, Action click)
+        void RailRow(Transform parent, string key, string label, string count, bool selected, Action click)
         {
-            var go = Kit.Child("RF Rail " + label, railContent);
+            var go = Kit.Child("RF Rail " + label, parent);
             go.AddComponent<LayoutElement>().preferredHeight = RailRowH;
             var b = Kit.MakeCard(go, Theme.Surface);
             b.onClick.AddListener(() => click());
@@ -267,7 +293,7 @@ namespace RavenfieldController
 
         class Row
         {
-            public GameObject go; public Image fill, pic, lockIcon; public Text name, source, state, star; public EquipItem item;
+            public GameObject go; public Image fill, back, pic, lockIcon; public Text name, source, state, star; public EquipItem item;
         }
         readonly List<Row> pool = new List<Row>();
 
@@ -281,12 +307,15 @@ namespace RavenfieldController
             b.onClick.AddListener(() => Pick(r.item));
             go.AddComponent<KitRightClick>().action = () => { if (r.item != null && !r.item.Nothing && OnSecondary != null) OnSecondary(r.item); };
 
-            // Thumbnail: the game's own 2D weapon picture on the Thumbnail backing.
+            // Thumbnail: the game's own 2D weapon picture. UX-04c P2: the game's art carries its own (black) background
+            // at varying aspect ratios, so a grey Thumbnail backing around it read as mixed boxes. The art is now drawn
+            // at the full thumbnail height on the row fill; the Thumbnail backing only shows when there is no art
+            // (missing sprite, NOTHING). No new colors or rendering.
             var th = Kit.Child("Thumb", go.transform);
             Kit.Fill(th, new Vector2(0, 0), new Vector2(0, 1), new Vector2(8, 8), new Vector2(8 + ThumbW, -8));
-            Kit.Img(th, Theme.Thumbnail, true).raycastTarget = false;
+            r.back = Kit.Img(th, Theme.Thumbnail, true); r.back.raycastTarget = false;
             var pic = Kit.Child("Pic", th.transform);
-            Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(10, 6), new Vector2(-10, -6));
+            Kit.Fill(pic, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             r.pic = Kit.Img(pic, Theme.White(), false); r.pic.preserveAspect = true; r.pic.raycastTarget = false;
 
             float x = 8 + ThumbW + Tokens.Space.L;
@@ -311,6 +340,7 @@ namespace RavenfieldController
             r.pic.color = Theme.White(it.Restricted ? 0.3f : 1f);
             r.pic.sprite = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(it.Ref as Entry);
             r.pic.enabled = r.pic.sprite != null;
+            r.back.enabled = !r.pic.enabled || it.Nothing;
             r.name.text = it.Nothing ? "Nothing" : it.Name;
             r.name.color = it.Restricted ? Theme.TextDisabled : Theme.TextPrimary;
             r.source.text = it.Nothing ? "Leave the slot empty" : it.Pack;
@@ -386,8 +416,91 @@ namespace RavenfieldController
         public bool HasTags => tags.Count > 1;
         public bool OnRail => MenuNav.CurrentFocus != null && railRows.ContainsKey(MenuNav.CurrentFocus);
 
-        // What the EQUIP button acts on: the focused row, else the last one shown (the mouse left the list for the button).
-        public EquipItem Current => Focused() ?? (shownAny ? shown : null);
+        // What the EQUIP button acts on (UX-04c P1): the focused row, else (focus on the rail, the header or the
+        // button itself) the row the D-pad would return to. Never an item the current filters don't list: with no
+        // result there is nothing to equip.
+        public EquipItem Current { get { var it = Focused() ?? Target(); return it != null && !it.Restricted ? it : null; } }
+
+        // The list row Right / Down return to: the last focused row if still listed, else the equipped item if
+        // listed, else the first allowed row. Null when nothing allowed is listed.
+        GameObject TargetRow()
+        {
+            var last = lastList != null && !lastList.Restricted ? rows.FirstOrDefault(kv => kv.Value == lastList).Key : null;
+            if (last != null) return last;
+            var eq = equippedItem != null ? rows.FirstOrDefault(kv => kv.Value == equippedItem).Key : null;
+            if (eq != null) return eq;
+            return rows.FirstOrDefault(kv => !kv.Value.Restricted && !kv.Value.Nothing).Key ?? rows.FirstOrDefault(kv => !kv.Value.Restricted).Key;
+        }
+
+        EquipItem Target() { var g = TargetRow(); return g != null ? rows[g] : null; }
+
+        // Where the list area's D-pad entry lands: the target row, else Clear filters (empty result / hidden equipped).
+        GameObject ListEntry()
+        {
+            var g = TargetRow();
+            if (g != null) return g;
+            if (clearRow != null && clearRow.activeInHierarchy) return clearRow;
+            if (emptyBox != null) { var b = emptyBox.GetComponentInChildren<Button>(); if (b != null) return b.gameObject; }
+            return rows.Keys.FirstOrDefault(k => k.activeInHierarchy);
+        }
+
+        GameObject RailEntry()
+        {
+            string key = lastRail ?? (tag != EquipmentQuery.AllTags ? "t:" + tag : "c:" + collection);
+            var g = railRows.FirstOrDefault(kv => kv.Value == key).Key;
+            return g ?? railRows.FirstOrDefault(kv => kv.Value == "c:" + collection).Key;
+        }
+
+        bool InList(GameObject f)
+        {
+            if (f == null) return false;
+            if (f == clearRow) return true;
+            if (emptyBox != null && f.transform.IsChildOf(emptyBox.transform)) return true;
+            for (var t = f.transform; t != null; t = t.parent) if (rows.ContainsKey(t.gameObject)) return true;
+            return false;
+        }
+
+        bool IsHeader(GameObject f) => f != null && (f == searchCtl || f == packLabel.transform.parent.gameObject || f == sortLabel.transform.parent.gameObject);
+
+        bool IsFirstInList(GameObject f)
+        {
+            if (f == clearRow || (emptyBox != null && f.transform.IsChildOf(emptyBox.transform))) return true;
+            if (clearRow != null && clearRow.activeInHierarchy) return false;
+            return listed.Count > 0 && rows.TryGetValue(f, out var it) && it == listed[0];
+        }
+
+        // UX-04c P1 (Nick 13 Dec): predictable D-pad between the three areas without walking through unrelated
+        // items. Rail Right -> the list row you left (or equipped / first allowed / Clear filters); list Left -> the
+        // rail row you left (or the active filter); list top Up and rail top Up -> Search; header Down -> the list.
+        // Everything else stays spatial (MenuNav.Move). Hosts call this from KitScreen.OnDirection.
+        public bool Direction(GameObject f, Vector2 d)
+        {
+            if (f == null) return false;
+            bool left = d.x < -0.5f, right = d.x > 0.5f, up = d.y > 0.5f, down = d.y < -0.5f;
+            if (railRows.TryGetValue(f, out var key))
+            {
+                if (right) return Go(ListEntry());
+                if (up && key == "c:" + EquipmentQuery.Collections[0]) return Go(searchCtl);
+                return false;
+            }
+            if (InList(f))
+            {
+                if (left) return Go(RailEntry());
+                if (up && IsFirstInList(f)) return Go(searchCtl);
+                return false;
+            }
+            if (IsHeader(f) && down) return Go(ListEntry());
+            return false;
+        }
+
+        bool Go(GameObject g)
+        {
+            if (g == null) return false;
+            MenuNav.RequestFocus(g);
+            if (rows.ContainsKey(g)) Kit.ScrollTo(listScroll, (RectTransform)g.transform);
+            else if (g.transform.IsChildOf(railContent)) Kit.ScrollTo(railScroll, (RectTransform)g.transform);
+            return true;
+        }
 
         public EquipItem Focused()
         {
@@ -399,6 +512,9 @@ namespace RavenfieldController
 
         public void Tick()
         {
+            var cf = MenuNav.CurrentFocus;
+            if (cf != null && rows.TryGetValue(cf, out var li)) lastList = li;
+            else if (cf != null && railRows.TryGetValue(cf, out var rk)) lastRail = rk;
             if (refocus && Kit.Top == host) Rebuild(Focused());
             UpdateDetails();
         }
@@ -406,7 +522,9 @@ namespace RavenfieldController
         // ---------- details: the focused row, else what's equipped ----------
         void UpdateDetails()
         {
-            var it = Focused() ?? (shownAny ? shown : null) ?? equippedItem;
+            // UX-04c P1: only an item the current filters list. With no result the panel says so, the button is
+            // disabled, and CURRENTLY EQUIPPED stays as context (the old fallback kept the last weapon actionable).
+            var it = Focused() ?? Target();
             if (shownAny && it == shown) return;
             shown = it; shownAny = true;
             footText.text = Footnote;
@@ -417,10 +535,19 @@ namespace RavenfieldController
                 if (lbl != null) lbl.text = it == null ? EquipVerb : it.Restricted ? "NOT ALLOWED" : EquipVerb + " " + (it.Nothing ? "NOTHING" : it.Name.ToUpperInvariant());
                 EquipButton.interactable = it != null && !it.Restricted;
             }
-            if (it == null) { detailName.text = ""; detailMeta.text = ""; detailState.text = ""; facts.Set(null); impactText.text = ""; compareText.text = ""; detailImage.enabled = false; return; }
+            if (it == null)
+            {
+                bool none = listed.Count == 0;
+                detailName.text = "No item selected";
+                detailMeta.text = none ? "No equipment matches these filters" : "Everything listed is not allowed here";
+                detailState.text = ""; facts.Set(null); compareText.text = ""; detailImage.enabled = false; detailBack.enabled = true;
+                impactText.text = ""; impactLabel.gameObject.SetActive(false); impactText.gameObject.SetActive(false);
+                return;
+            }
             var e = it.Ref as Entry;
             var spr = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(e);
             detailImage.sprite = spr; detailImage.enabled = spr != null;
+            detailBack.enabled = spr == null || it.Nothing;   // same rule as the row thumbnails
             detailImage.color = Theme.White(it.Restricted ? 0.4f : 1f);
             detailName.text = it.Nothing ? "Nothing" : it.Name;
             if (it.Nothing)
@@ -444,7 +571,7 @@ namespace RavenfieldController
                 var f = EquipmentQuery.Facts(it);
                 if (f.Count == 0) { string k = "Stats"; f.Add(new KeyValuePair<string, string>(k, "this item lists none")); }
                 facts.Set(f);
-                compareText.text = EquipmentQuery.Compare(it, equippedItem);
+                compareText.text = EquipmentQuery.Compare(it, equippedItem, typeTags);   // "" between incompatible types (Comparable)
             }
             string impact = it.Restricted ? "" : WeaponPicker.EffectLine(e);
             impactText.text = impact;
@@ -505,11 +632,23 @@ namespace RavenfieldController
                     sw = Stopwatch.StartNew();
                     Rebuild(null, true);   // the same list again, rows already pooled (what every later open costs)
                     Plugin.Log.LogInfo("[Equip] large fixture warm: " + rows.Count + " rows re-bound in " + LastRowsMs.ToString("0.0") + " ms, total " + sw.Elapsed.TotalMilliseconds.ToString("0.0") + " ms");
+                    LogPool();
                     return;
                 case "large-gear":
                     var lg = rows.FirstOrDefault(kv => kv.Value.Ref is Entry en && en.slot == WeaponManager.WeaponSlot.LargeGear).Key;
                     if (lg != null) { MenuNav.RequestFocus(lg); Kit.ScrollTo(listScroll, (RectTransform)lg.transform); }
                     else Plugin.Log.LogInfo("[Equip] tour: no large gear in this list");
+                    return;
+                case "rail-focus":
+                    // A tag picked on the rail, focus left there: the details show the row Right returns to.
+                    if (tags.Count > 1) tag = tags[Mathf.Min(2, tags.Count - 1)];
+                    Rebuild(null);
+                    Go(railRows.FirstOrDefault(kv => kv.Value == "t:" + tag).Key);
+                    return;
+                case "tags-scrolled":
+                    // GAME TAGS scrolled to the end: COLLECTION stays in place above it.
+                    var lastTag = railRows.Where(kv => kv.Value.StartsWith("t:")).Select(kv => kv.Key).LastOrDefault();
+                    Go(lastTag);
                     return;
                 case "filter-hides-equipped":
                     if (equippedItem != null && !equippedItem.Nothing) { var other = tags.FirstOrDefault(t => t != EquipmentQuery.AllTags && !equippedItem.Tags.Contains(t)); if (other != null) tag = other; }
@@ -521,7 +660,17 @@ namespace RavenfieldController
         // Timing line the review reads ("[Equip] open").
         internal void LogOpen(string slot, double buildMs)
         {
-            Plugin.Log.LogInfo("[Equip] open " + slot + ": " + items.Count + " items (" + (packs.Count - 1) + " sources, " + (tags.Count - 1) + " tags), items " + buildMs.ToString("0.0") + " ms, view " + LastOpenMs.ToString("0.0") + " ms (rows " + LastRowsMs.ToString("0.0") + " ms)");
+            // Cold = this open had to create rows (first open, or a longer list than any before); warm = all re-bound.
+            string kind = OpenCreated > 0 ? "cold (" + OpenCreated + " new rows)" : "warm";
+            Plugin.Log.LogInfo("[Equip] open " + slot + " " + kind + ": " + items.Count + " items (" + (packs.Count - 1) + " sources, " + (tags.Count - 1) + " tags), items " + buildMs.ToString("0.0") + " ms, view " + LastOpenMs.ToString("0.0") + " ms (rows " + LastRowsMs.ToString("0.0") + " ms)");
+            if (OpenCreated > 0) LogPool();
+        }
+
+        internal void LogPool()
+        {
+            int objs = pool.Count > 0 ? pool[0].go.GetComponentsInChildren<Transform>(true).Length : 0;
+            Plugin.Log.LogInfo("[Equip] row pool: " + pool.Count + " rows (" + objs + " objects each), approx managed " + (PoolManagedBytes / 1024) + " KB, native " + (PoolNativeBytes / 1024) + " KB"
+                + (pool.Count > 0 ? " (~" + ((PoolManagedBytes + PoolNativeBytes) / pool.Count / 1024f).ToString("0.0") + " KB per row)" : ""));
         }
     }
 }

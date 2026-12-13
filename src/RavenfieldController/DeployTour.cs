@@ -82,7 +82,7 @@ namespace RavenfieldController
                 Step(p, "equipment-gear", () => { Base(); Open(2); ReviewShots.Hold(0.6f); });
                 Step(p, "equipment-gear-large", () => EqState("large-gear"));
                 Step(p, "equipment-extra-grenade", () => { Base(); ExtraSlots.OpenPicker(ExtraSlots.Kind.Grenade); ReviewShots.Hold(0.6f); });
-                foreach (var st in new[] { "tag", "search", "source", "favorites", "favorites-empty", "recent", "empty", "restricted", "filter-hides-equipped", "large" })
+                foreach (var st in new[] { "tag", "search", "source", "favorites", "favorites-empty", "recent", "empty", "restricted", "filter-hides-equipped", "rail-focus", "tags-scrolled", "large" })
                 {
                     string state = st;
                     Step(p, ReviewShots.NoShot + "open primary", () => { Base(); Open(0); ReviewShots.Hold(0.5f); });
