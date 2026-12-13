@@ -3,7 +3,9 @@
 // and Reloaded move between the corner map, the deploy map, the tactical map and the big map, so the markers follow it
 // everywhere. Local player: white arrow. Human teammates: team-colored arrow, white outline, name. AI squad: outlined
 // team dots. Vehicles: the game decides which are shown (we record its BlitVehicle calls and skip its blip) and we
-// draw our own icon per kind, in the colors of who is aboard. AI and enemy soldiers stay the game's blips.
+// draw our own icon per kind, in the colors of who is aboard. UX-04 (Nick 13 Dec): soldiers too: the game's actor blips
+// lived in their own image that wasn't clipped by the zoomed deploy map, so they are team-colored Reloaded dots now
+// (the game still decides who is visible: ActorData.visibleOnMinimap), and the game's blip images are hidden.
 // Rules: MapMarkerModel.cs (tests).
 using System;
 using System.Collections.Generic;
@@ -49,7 +51,16 @@ namespace RavenfieldController
         public static Sprite DotSprite { get { EnsureSprites(); return dotFill; } }
 
         // Reference sizes (px on a 1080-high canvas) at full size; small maps scale down (MapMarkerModel.Size).
-        const float ArrowSize = 26f, DotSize = 12f, VehicleSize = 28f;
+        const float ArrowSize = 26f, DotSize = 12f, VehicleSize = 28f, SoldierSize = 10f;
+
+        // The game's own soldier / player blip images (drawn into render textures over the map): hidden while
+        // Reloaded draws the soldiers, shown again when the markers are switched off.
+        static void HideGameBlips(MinimapUi mm, bool hide)
+        {
+            if (mm == null) return;
+            if (mm.actorBlipsImage != null && mm.actorBlipsImage.enabled == hide) mm.actorBlipsImage.enabled = !hide;
+            if (mm.playerBlipsImage != null && mm.playerBlipsImage.enabled == hide) mm.playerBlipsImage.enabled = !hide;
+        }
 
         // MinimapUi.BlitVehicle prefix: remember that the game shows this vehicle now, and skip its own blip.
         internal static bool OnBlitVehicle(Vehicle vehicle)
@@ -63,7 +74,7 @@ namespace RavenfieldController
         {
             var mm = MinimapUi.instance;
             if (!Enabled || mm == null || mm.minimap == null || !mm.minimap.gameObject.activeInHierarchy || LocalPlayer.actor == null)
-            { if (layer != null) layer.gameObject.SetActive(false); return; }
+            { if (layer != null) layer.gameObject.SetActive(false); if (mm != null && !Enabled) HideGameBlips(mm, false); return; }
             var map = mm.minimap.rectTransform;
             if (layer == null || layer.parent != map) Build(map);
             // UX-04 deployment refinement (proposal 7): on the deploy screen the objective markers draw above the
@@ -88,6 +99,7 @@ namespace RavenfieldController
             // Vehicles the game showed in the last half second (its blit pass runs spread over frames).
             if (VehiclesOn)
             {
+                RefreshSpawnTypes();
                 stale.Clear();
                 foreach (var kv in seen)
                 {
@@ -110,6 +122,27 @@ namespace RavenfieldController
                 }
                 foreach (var v in stale) seen.Remove(v);
             }
+
+            // Soldiers the game shows on its map (not your squad, not humans, not seated: those have their own marks).
+            HideGameBlips(mm, true);
+            try
+            {
+                var am = ActorManager.instance;
+                if (am != null && am.actors != null && am.actorData != null)
+                {
+                    int n = Mathf.Min(am.actors.Count, am.actorData.Count);
+                    float ds = MapMarkerModel.Size(mapPx, SoldierSize) * k;
+                    for (int i = 0; i < n; i++)
+                    {
+                        var d = am.actorData[i];
+                        if (!d.visibleOnMinimap || d.dead || d.isOnPlayerSquad) continue;
+                        var a = am.actors[i];
+                        if (a == null || a == me || a.dead || a.IsSeated() || Array.IndexOf(humans, a) >= 0) continue;
+                        Place(map, d.position, 0f, dotFill, dotEdge, ds, Screens.TeamColorOf(d.team), Theme.Alpha(Theme.Background, 0.8f), null, k);
+                    }
+                }
+            }
+            catch { }
 
             // Your squad's AI: outlined team dots (on foot; seated ones ride in their vehicle's icon).
             try
@@ -155,8 +188,24 @@ namespace RavenfieldController
             catch { return a.transform.eulerAngles.y; }
         }
 
+        // Vehicle -> its spawner's type (VehicleSpawner.lastSpawnedVehicle), refreshed every 2 s.
+        static readonly Dictionary<Vehicle, string> spawnTypeOf = new Dictionary<Vehicle, string>();
+        static VehicleSpawner[] spawners;
+        static float spawnersAt;
+        static void RefreshSpawnTypes()
+        {
+            if (Time.unscaledTime < spawnersAt) return;
+            spawnersAt = Time.unscaledTime + 2f;
+            if (spawners == null || Array.Exists(spawners, x => x == null)) spawners = UnityEngine.Object.FindObjectsOfType<VehicleSpawner>();
+            spawnTypeOf.Clear();
+            foreach (var vs in spawners)
+                if (vs != null && vs.lastSpawnedVehicle != null) spawnTypeOf[vs.lastSpawnedVehicle] = vs.typeToSpawn.ToString();
+        }
+
         static MapVehicle KindOf(Vehicle v)
         {
+            string st;
+            if (spawnTypeOf.TryGetValue(v, out st)) { var k = MapMarkerModel.KindOfSpawn(st); if (k.HasValue) return k.Value; }
             var names = new List<string>();
             for (var t = v.GetType(); t != null && t != typeof(Vehicle); t = t.BaseType) names.Add(t.Name);
             return MapMarkerModel.Kind(names.ToArray());
@@ -270,6 +319,24 @@ namespace RavenfieldController
                     break;
                 case MapVehicle.Boat:
                     shape = new[] { new[] { V(0.5f, 0.95f), V(0.70f, 0.62f), V(0.70f, 0.08f), V(0.30f, 0.08f), V(0.30f, 0.62f) } };
+                    break;
+                case MapVehicle.Apc:
+                    // Chamfered hull with wheel stubs along both sides, no long gun (a tank has the barrel).
+                    shape = new[] { new[] { V(0.30f, 0.10f), V(0.70f, 0.10f), V(0.70f, 0.74f), V(0.60f, 0.90f), V(0.40f, 0.90f), V(0.30f, 0.74f) },
+                                    Box(0.24f, 0.16f, 0.76f, 0.26f), Box(0.24f, 0.38f, 0.76f, 0.48f), Box(0.24f, 0.60f, 0.76f, 0.70f) };
+                    break;
+                case MapVehicle.TransportHeli:
+                    // Long body with a rotor at each end.
+                    shape = new[] { Box(0.43f, 0.08f, 0.57f, 0.92f),
+                                    Bar(0.18f, 0.90f, 0.82f, 0.62f, 0.04f), Bar(0.18f, 0.62f, 0.82f, 0.90f, 0.04f),
+                                    Bar(0.18f, 0.38f, 0.82f, 0.10f, 0.04f), Bar(0.18f, 0.10f, 0.82f, 0.38f, 0.04f) };
+                    break;
+                case MapVehicle.Bomber:
+                    // Wide straight wings and a broad tail.
+                    shape = new[] { Box(0.44f, 0.06f, 0.56f, 0.92f), Box(0.04f, 0.50f, 0.96f, 0.64f), Box(0.26f, 0.06f, 0.74f, 0.16f) };
+                    break;
+                case MapVehicle.AttackBoat:
+                    shape = new[] { new[] { V(0.5f, 0.96f), V(0.76f, 0.64f), V(0.76f, 0.06f), V(0.24f, 0.06f), V(0.24f, 0.64f) }, Box(0.47f, 0.60f, 0.53f, 0.90f) };
                     break;
                 case MapVehicle.Car:
                     shape = new[] { Box(0.32f, 0.10f, 0.68f, 0.84f), new[] { V(0.32f, 0.84f), V(0.68f, 0.84f), V(0.5f, 0.95f) } };

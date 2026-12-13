@@ -28,7 +28,7 @@ namespace RavenfieldController
         static Text moreText;
         static string keepVisibleId;
         static RectTransform previewBox, vehRow;
-        static Text vehTotal, vehNone, previewNote, previewTag;
+        static Text vehTotal, vehNone, previewNote;
         static RawImage previewImage;
         static readonly List<GameObject> vehTiles = new List<GameObject>();
         static string vehShownFor;
@@ -118,13 +118,6 @@ namespace RavenfieldController
             Stretch((RectTransform)pn.transform, Vector2.zero, Vector2.one, new Vector2(8, 8), new Vector2(-8, -8));
             previewNote = AddText(pn, font, "PREVIEW UNAVAILABLE", TS.SmallStatus - 2, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleCenter);
             previewNote.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var tag = Make("Tag", pb.transform, false);
-            Stretch((RectTransform)tag.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(8, -34), new Vector2(76, -8));
-            Kit.Round(AddImage(tag, Theme.Alpha(Theme.Background, 0.85f), false), Kit.Radius.Control);   // alpha: legible over any frame
-            var tt = Make("Text", tag.transform, false);
-            Stretch((RectTransform)tt.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            previewTag = AddText(tt, font, "LIVE", TS.SmallStatus - 3, FontStyle.Bold, Tac.Text, TextAnchor.MiddleCenter);
-            tag.SetActive(false);
 
             // Vehicles: caption + total, then the tile row, anchored to the bottom of the block.
             var vc = Make("VehCaption", selPanel.transform, false);
@@ -147,7 +140,7 @@ namespace RavenfieldController
         {
             spawnScroll = null; chevUp = moreRow = scrollTrack = emptyNote = null; scrollThumb = null; moreText = null; keepVisibleId = null;
             fixtureRows.Clear(); TourFixture = null;
-            previewBox = vehRow = null; vehTotal = vehNone = previewNote = previewTag = null; previewImage = null; vehTiles.Clear(); vehShownFor = null;
+            previewBox = vehRow = null; vehTotal = vehNone = previewNote = null; previewImage = null; vehTiles.Clear(); vehShownFor = null;
         }
 
         // Every frame: keep the focused (else selected) row in view when it changes, update chevrons / thumb / "N more"
@@ -186,15 +179,16 @@ namespace RavenfieldController
                 if (Mathf.Abs(scrollThumb.anchorMax.y - a1) > 0.001f || Mathf.Abs(scrollThumb.anchorMin.y - a0) > 0.001f)
                 { scrollThumb.anchorMin = new Vector2(0, a0); scrollThumb.anchorMax = new Vector2(1, a1); }
             }
-            // Preview: 16:9 of the block width, shrunk if the column is short (it never pushes the vehicles down).
+            // Preview (Nick 13 Dec): a wide picture across the whole width of the block, as tall as the space between the
+            // status line and the vehicles allows (capped at 16:9); it never pushes the vehicles down.
             if (previewBox != null && selPanel != null)
             {
                 var r = ((RectTransform)selPanel.transform).rect;
                 float w = r.width - 8f, room = r.height - 98f - (VehTileH + 44f);
                 float h = Mathf.Min(w * 9f / 16f, room);
-                bool fits = h >= 60f;
+                bool fits = h >= 48f;
                 SetActive(previewBox.gameObject, fits);
-                if (fits) { float pw = h * 16f / 9f; if (Mathf.Abs(previewBox.sizeDelta.x - pw) > 0.5f || Mathf.Abs(previewBox.sizeDelta.y - h) > 0.5f) previewBox.sizeDelta = new Vector2(pw, h); }
+                if (fits && (Mathf.Abs(previewBox.sizeDelta.x - w) > 0.5f || Mathf.Abs(previewBox.sizeDelta.y - h) > 0.5f)) previewBox.sizeDelta = new Vector2(w, h);
             }
         }
 

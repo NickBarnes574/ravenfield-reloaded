@@ -26,7 +26,7 @@ namespace RavenfieldController
         {
             deployLayout = c.Bind("Interface", "DeployMapLayout", true, "Deploy screen with a big map, lettered spawn points and a spawn list (needs Rebuilt Screens). Off keeps the game's layout.");
             deployLayout.SettingChanged += (s, e) => RestoreAll();
-            spawnPreview = c.Bind("Interface", "DeploySpawnPreview", true, "Deploy screen: a small live camera view of the selected spawn point (one extra low-resolution camera while the screen is open, at most 15 frames a second). Off shows a placeholder.");
+            spawnPreview = c.Bind("Interface", "DeploySpawnPreview", true, "Deploy screen: a wide picture of the selected spawn point (each point photographed once when the match starts). Off shows a placeholder.");
         }
 
         class Chip { public GameObject go; public Image bg; public Text text; }
@@ -842,7 +842,8 @@ namespace RavenfieldController
                 if (deployLbl != null) deployLbl.color = ink;
                 if (deployKeyText != null) deployKeyText.color = ink;
                 if (deployKeyBg != null) deployKeyBg.color = deployBlocked ? Theme.Thumbnail : Theme.Alpha(Theme.OnMarker, 0.16f);
-                if (deployGlyph != null) deployGlyph.color = ink;
+                // Nick (0.82.8): a dark glyph on the team colour was unreadable; the glyph stays white (its letter shows the fill).
+                if (deployGlyph != null) deployGlyph.color = deployBlocked ? Theme.TextDisabled : Theme.TextPrimary;
                 if (deployBtn.GetComponent<WhiteNavRing>() == null) added.Add(deployBtn.gameObject.AddComponent<WhiteNavRing>());
             }
         }
@@ -1403,6 +1404,24 @@ namespace RavenfieldController
 
         // The game writes the item name into the slot's first Text in hierarchy order. On the large gear 4 + 5
         // button that is the (hidden) slot number, so the name never showed. Write it into "Text" ourselves.
+        // 0.82.9: with Battle Plan removed from deploy (Nick 13 Dec) the tactics panel is never shown, so its TacticsPoints
+        // never ran Awake (graphic stays null) and the game's own capture colour update threw a NullReferenceException on
+        // every capture. Fill the graphic in if missing; skip when there is none.
+        static readonly System.Reflection.FieldInfo tacticsGraphic = HarmonyLib.AccessTools.Field(typeof(TacticsPoint), "graphic");
+        [HarmonyLib.HarmonyPatch(typeof(TacticsPoint), "UpdateColor")]
+        [HarmonyLib.HarmonyPrefix]
+        static bool TacticsColor(TacticsPoint __instance)
+        {
+            try
+            {
+                if (__instance == null || tacticsGraphic == null) return true;
+                var g = tacticsGraphic.GetValue(__instance) as Graphic;
+                if (g == null) { g = __instance.GetComponent<Graphic>(); if (g != null) tacticsGraphic.SetValue(__instance, g); }
+                return g != null && __instance.spawnPoint != null;
+            }
+            catch { return false; }
+        }
+
         [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.ShowDeploymentTab))]
         [HarmonyLib.HarmonyPostfix]
         static void DeployTab() => Screens.UndimTabs();

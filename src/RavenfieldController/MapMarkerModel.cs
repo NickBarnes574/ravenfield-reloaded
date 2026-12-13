@@ -8,7 +8,7 @@ using System;
 namespace RavenfieldController
 {
     public enum MapStyle { Local, Teammate, Friendly, Enemy, Neutral }
-    public enum MapVehicle { Car, Tank, Helicopter, Plane, Boat, Other }
+    public enum MapVehicle { Car, Tank, Helicopter, Plane, Boat, Other, Apc, TransportHeli, Bomber, AttackBoat }
 
     public static class MapMarkerModel
     {
@@ -23,6 +23,25 @@ namespace RavenfieldController
 
         // Compass yaw (degrees, 0 = +z, clockwise) of a direction on the ground plane.
         public static float Yaw(float x, float z) { return (float)(Math.Atan2(x, z) * 180.0 / Math.PI); }
+
+        // UX-04 (Nick 13 Dec: an icon for every kind): the spawner's VehicleSpawnType, when the vehicle came from one,
+        // is the precise kind (modded vehicles fill the same slots). null = not from a spawner (class names decide).
+        public static MapVehicle? KindOfSpawn(string spawnType)
+        {
+            switch (spawnType)
+            {
+                case "Jeep": case "JeepMachineGun": case "Quad": return MapVehicle.Car;
+                case "Apc": return MapVehicle.Apc;
+                case "Tank": return MapVehicle.Tank;
+                case "AttackHelicopter": return MapVehicle.Helicopter;
+                case "TransportHelicopter": return MapVehicle.TransportHeli;
+                case "AttackPlane": return MapVehicle.Plane;
+                case "BomberPlane": return MapVehicle.Bomber;
+                case "Rhib": return MapVehicle.Boat;
+                case "AttackBoat": return MapVehicle.AttackBoat;
+                default: return null;
+            }
+        }
 
         // The game's vehicle class name -> our icon. Subclasses are passed by their base names in order (most
         // specific first), so a modded "MyTank : Tank" still reads as a tank.

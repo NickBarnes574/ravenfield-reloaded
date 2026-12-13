@@ -1,81 +1,96 @@
-// UX-04 deployment refinement (proposal 6): live preview of the selected spawn point in the spawn panel's fixed 16:9
-// box. The game has no spawn camera, so this is one extra Unity camera, created on first use and reused: never
-// enabled (it would render every frame), rendered by hand into one 480 x 270 render texture at most 15 times a
-// second, only while the deploy screen is open and showing a destination. A new destination waits 150 ms (rapid
-// switching renders nothing) and the old frame is hidden at once, so a stale picture is never labelled LIVE.
-// Visual only: no AudioListener, no scripts, no HUD; it never moves the player's camera or touches the world.
-// Teardown: DeployReset destroys the camera and releases the texture (new map / layout off); Interface.
-// DeploySpawnPreview off, Spec Ops or no destination = the placeholder. Debug: a "[SpawnPreview]" line every 10 s
-// while the screen is open (frame time, render time, renders, live or not) for the performance comparison.
+// UX-04 deployment refinement (proposal 6), revised after Nick's 0.82.8 run (13 Dec): a still picture of each spawn
+// point, taken once per match, filling the width of the spawn panel's preview box (no LIVE label). 0.82.8's live
+// camera measured 13-15 ms of CPU per render on the laptop, so live rendering was dropped; a picture per point is
+// rendered once, one point per frame, when the deploy screen first shows the points (during the first-deploy
+// curtain), and kept for the match. One reusable camera renders into one shared texture with a depth buffer; each
+// point's picture is a copy without depth (PreviewW x PreviewH, about 0.7 MB each). Visual only: no AudioListener,
+// no scripts, never the player's camera, nothing in the world changes. Teardown: DeployReset destroys the camera and
+// releases every texture (new map / layout off). Interface.DeploySpawnPreview off, Spec Ops, no destination or a
+// failed render = the placeholder; deploying never depends on it. Log: one "[SpawnPreview]" line per batch.
+using System.Collections.Generic;
 using System.Diagnostics;
 using BepInEx.Configuration;
 using UnityEngine;
-using Tac = RavenfieldController.Theme.Tactical;
 
 namespace RavenfieldController
 {
     internal static partial class Screens
     {
         static ConfigEntry<bool> spawnPreview;
-        const int PreviewW = 480, PreviewH = 270;
-        const float PreviewInterval = 1f / 15f, PreviewDebounce = 0.15f;
+        const int PreviewW = 768, PreviewH = 256;   // 3:1 wide shot; the box shows the middle part that fits its shape
 
         static Camera previewCam;
-        static RenderTexture previewRT;
-        static SpawnPoint previewFor, previewWant;
-        static float previewWantAt, previewNextAt;
-        static bool previewFailed, previewLive;
+        static RenderTexture previewWork;
+        static readonly Dictionary<SpawnPoint, RenderTexture> previewShots = new Dictionary<SpawnPoint, RenderTexture>();
+        static readonly HashSet<SpawnPoint> previewFailedFor = new HashSet<SpawnPoint>();
+        static bool previewBroken;
         static readonly Stopwatch previewWatch = new Stopwatch();
-        static float perfAt; static int perfFrames, perfRenders; static double perfFrameMs, perfRenderMs; static int perfLiveFrames;
+        static int batchShots; static double batchMs;
 
         static void SpawnPreviewTick(SpawnPoint sp)
         {
             if (previewBox == null) return;
             bool open = LoadoutUi.IsOpen() && previewBox.gameObject.activeInHierarchy && !pickerOpen;
             bool on = spawnPreview == null || spawnPreview.Value;
-            PreviewPerf(open);
-            if (!open || !on || sp == null || previewFailed || SpecOpsDeploy)
+            if (!on || previewBroken || SpecOpsDeploy) { PreviewShow(null, !on ? "PREVIEW OFF" : "PREVIEW UNAVAILABLE"); return; }
+            // One missing picture per frame: the destination first, then the other points.
+            if (open)
             {
-                PreviewShow(false, !on ? "PREVIEW OFF" : "PREVIEW UNAVAILABLE");
-                previewFor = previewWant = null;
-                return;
+                var next = sp != null && NeedsShot(sp) ? sp : null;
+                if (next == null && ActorManager.instance != null && ActorManager.instance.spawnPoints != null)
+                    foreach (var o in ActorManager.instance.spawnPoints) if (NeedsShot(o)) { next = o; break; }
+                if (next != null) TakeShot(next);
+                else if (batchShots > 0)
+                {
+                    Plugin.Log.LogInfo("[SpawnPreview] " + batchShots + " spawn point pictures in " + batchMs.ToString("0") + " ms CPU (avg " + (batchMs / batchShots).ToString("0.0") + " ms, one per frame), " + PreviewW + "x" + PreviewH + " each");
+                    batchShots = 0; batchMs = 0;
+                }
             }
-            float now = Time.unscaledTime;
-            if (sp != previewWant) { previewWant = sp; previewWantAt = now + PreviewDebounce; PreviewShow(false, ""); return; }
-            if (now < previewWantAt) return;
-            if (previewFor != sp)
-            {
-                if (!PreviewPlace(sp)) { PreviewShow(false, "PREVIEW UNAVAILABLE"); return; }
-                previewFor = sp; previewNextAt = 0f;
-            }
-            if (now < previewNextAt) return;
-            previewNextAt = now + PreviewInterval;
+            RenderTexture shot;
+            if (sp != null && previewShots.TryGetValue(sp, out shot) && shot != null) PreviewShow(shot, "");
+            else PreviewShow(null, sp == null ? "PREVIEW UNAVAILABLE" : previewFailedFor.Contains(sp) ? "PREVIEW UNAVAILABLE" : "");
+        }
+
+        static bool NeedsShot(SpawnPoint sp) => sp != null && !previewShots.ContainsKey(sp) && !previewFailedFor.Contains(sp);
+
+        static void TakeShot(SpawnPoint sp)
+        {
             try
             {
+                if (!PreviewEnsure() || !PreviewPlace(sp)) { previewFailedFor.Add(sp); return; }
                 previewWatch.Reset(); previewWatch.Start();
                 previewCam.Render();
+                var rt = new RenderTexture(PreviewW, PreviewH, 0, RenderTextureFormat.Default) { name = "RF Spawn Picture" };
+                rt.Create();
+                Graphics.Blit(previewWork, rt);
                 previewWatch.Stop();
-                perfRenders++; perfRenderMs += previewWatch.Elapsed.TotalMilliseconds;
-                PreviewShow(true, "");
+                previewShots[sp] = rt;
+                batchShots++; batchMs += previewWatch.Elapsed.TotalMilliseconds;
             }
             catch (System.Exception e)
             {
-                previewFailed = true;   // until the next map: placeholder, deploy unaffected
-                Plugin.Log.LogWarning("[SpawnPreview] render failed, placeholder for this map: " + e.Message);
-                PreviewShow(false, "PREVIEW UNAVAILABLE");
+                previewBroken = true;   // until the next map: placeholder, deploy unaffected
+                Plugin.Log.LogWarning("[SpawnPreview] picture failed, placeholder for this map: " + e.Message);
             }
         }
 
-        static void PreviewShow(bool live, string note)
+        // The picture fills the box: cropped to the box's shape around the middle (cover), never stretched.
+        static void PreviewShow(Texture tex, string note)
         {
-            previewLive = live;
             if (previewImage != null)
             {
-                if (live && previewImage.texture != previewRT) previewImage.texture = previewRT;
-                if (previewImage.enabled != live) previewImage.enabled = live;
+                bool show = tex != null;
+                if (show && previewImage.texture != tex) previewImage.texture = tex;
+                if (show)
+                {
+                    var r = previewImage.rectTransform.rect;
+                    float box = r.height > 1f ? r.width / r.height : 3f, pic = (float)PreviewW / PreviewH;
+                    var uv = box >= pic ? new Rect(0f, 0.5f - pic / box / 2f, 1f, pic / box) : new Rect(0.5f - box / pic / 2f, 0f, box / pic, 1f);
+                    if (previewImage.uvRect != uv) previewImage.uvRect = uv;
+                }
+                if (previewImage.enabled != show) previewImage.enabled = show;
             }
             if (previewNote != null && previewNote.text != note) previewNote.text = note;
-            if (previewTag != null) SetActive(previewTag.transform.parent.gameObject, live);
         }
 
         // Camera above and behind the point, looking across it toward the middle of the battlefield (the mean of all
@@ -85,7 +100,6 @@ namespace RavenfieldController
             try
             {
                 if (sp == null || sp.transform == null) return false;
-                if (!PreviewEnsure()) return false;
                 Vector3 p = sp.transform.position;
                 Vector3 mid = Vector3.zero; int n = 0;
                 if (ActorManager.instance != null && ActorManager.instance.spawnPoints != null)
@@ -96,7 +110,7 @@ namespace RavenfieldController
                 dir.y = 0f; if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
                 dir.Normalize();
                 Vector3 look = p + dir * 18f + Vector3.up * 2f;
-                Vector3 cam = p - dir * 26f + Vector3.up * 16f;
+                Vector3 cam = p - dir * 30f + Vector3.up * 14f;
                 RaycastHit hit;
                 if (Physics.Raycast(cam + Vector3.up * 300f, Vector3.down, out hit, 600f, ~0, QueryTriggerInteraction.Ignore) && hit.point.y + 6f > cam.y)
                     cam.y = hit.point.y + 6f;
@@ -113,23 +127,25 @@ namespace RavenfieldController
 
         static bool PreviewEnsure()
         {
-            if (previewCam != null && previewRT != null && previewRT.IsCreated()) return true;
+            if (previewCam != null && previewWork != null && previewWork.IsCreated()) return true;
             var main = Camera.main;
             if (main == null) foreach (var c in Camera.allCameras) if (c != null && c.enabled && c.targetTexture == null) { main = c; break; }
-            if (previewRT == null)
+            if (previewWork == null)
             {
-                previewRT = new RenderTexture(PreviewW, PreviewH, 24, RenderTextureFormat.Default) { name = "RF Spawn Preview", antiAliasing = 1 };
-                previewRT.Create();
+                previewWork = new RenderTexture(PreviewW, PreviewH, 24, RenderTextureFormat.Default) { name = "RF Spawn Picture Work", antiAliasing = 1 };
+                previewWork.Create();
             }
-            else if (!previewRT.IsCreated()) previewRT.Create();
+            else if (!previewWork.IsCreated()) previewWork.Create();
             if (previewCam == null)
             {
-                var go = new GameObject("RF Spawn Preview Camera");
+                var go = new GameObject("RF Spawn Picture Camera");
                 previewCam = go.AddComponent<Camera>();
                 if (main != null) previewCam.CopyFrom(main);
                 previewCam.enabled = false;
-                previewCam.targetTexture = previewRT;
-                previewCam.fieldOfView = 55f; previewCam.nearClipPlane = 0.3f; previewCam.farClipPlane = Mathf.Max(800f, main != null ? Mathf.Min(main.farClipPlane, 2500f) : 1500f);
+                previewCam.targetTexture = previewWork;
+                previewCam.aspect = (float)PreviewW / PreviewH;
+                previewCam.fieldOfView = 34f;   // vertical; about 90 degrees across at 3:1
+                previewCam.nearClipPlane = 0.3f; previewCam.farClipPlane = Mathf.Max(800f, main != null ? Mathf.Min(main.farClipPlane, 2500f) : 1500f);
                 previewCam.depth = -50f; previewCam.allowHDR = false; previewCam.allowMSAA = false; previewCam.useOcclusionCulling = true;
                 // Not the player's first-person arms / weapon or any interface layer.
                 foreach (var layer in new[] { "FirstPerson", "First Person", "UI", "Weapon" })
@@ -137,33 +153,19 @@ namespace RavenfieldController
                     int l = LayerMask.NameToLayer(layer);
                     if (l >= 0) previewCam.cullingMask &= ~(1 << l);
                 }
-                Plugin.Log.LogInfo("[SpawnPreview] camera created (" + PreviewW + "x" + PreviewH + ", " + Mathf.RoundToInt(1f / PreviewInterval) + " fps max, copied from " + (main != null ? main.name : "none") + ")");
+                Plugin.Log.LogInfo("[SpawnPreview] picture camera created (" + PreviewW + "x" + PreviewH + ", copied from " + (main != null ? main.name : "none") + ")");
             }
             return true;
-        }
-
-        static void PreviewPerf(bool open)
-        {
-            if (!open) { perfAt = 0f; return; }
-            float now = Time.unscaledTime;
-            if (perfAt == 0f) { perfAt = now + 10f; perfFrames = perfRenders = perfLiveFrames = 0; perfFrameMs = perfRenderMs = 0; return; }
-            perfFrames++; perfFrameMs += Time.unscaledDeltaTime * 1000.0;
-            if (previewLive) perfLiveFrames++;
-            if (now < perfAt) return;
-            Plugin.Log.LogInfo("[SpawnPreview] 10s: setting=" + (spawnPreview == null || spawnPreview.Value ? "on" : "off") + " live frames " + perfLiveFrames + "/" + perfFrames
-                + ", frame " + (perfFrames > 0 ? perfFrameMs / perfFrames : 0).ToString("0.00") + " ms (" + (perfFrameMs > 0 ? 1000.0 * perfFrames / perfFrameMs : 0).ToString("0") + " fps)"
-                + ", renders " + perfRenders + " avg " + (perfRenders > 0 ? perfRenderMs / perfRenders : 0).ToString("0.00") + " ms CPU"
-                + ", rt " + (previewRT != null ? PreviewW + "x" + PreviewH : "none"));
-            perfAt = now + 10f; perfFrames = perfRenders = perfLiveFrames = 0; perfFrameMs = perfRenderMs = 0;
         }
 
         static void PreviewTeardown()
         {
             if (previewCam != null) { previewCam.targetTexture = null; Object.Destroy(previewCam.gameObject); }
             previewCam = null;
-            if (previewRT != null) { previewRT.Release(); Object.Destroy(previewRT); }
-            previewRT = null;
-            previewFor = previewWant = null; previewFailed = false; previewLive = false; perfAt = 0f;
+            if (previewWork != null) { previewWork.Release(); Object.Destroy(previewWork); }
+            previewWork = null;
+            foreach (var rt in previewShots.Values) if (rt != null) { rt.Release(); Object.Destroy(rt); }
+            previewShots.Clear(); previewFailedFor.Clear(); previewBroken = false; batchShots = 0; batchMs = 0;
         }
     }
 }
