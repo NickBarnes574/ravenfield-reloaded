@@ -1220,7 +1220,7 @@ namespace RavenfieldController
             {
                 if (pad.LTPressed) dir = -1;
                 else if (pad.RTPressed) dir = 1;
-                else if (pad.Pressed(Btn.R3)) { zoom = zoom >= SpawnModel.ZoomLevels[SpawnModel.ZoomLevels.Length - 1] - 0.01f ? 1f : SpawnModel.ZoomStep(zoom, 1); }
+                else if (pad.Pressed(Btn.RStick)) { zoom = zoom >= SpawnModel.ZoomLevels[SpawnModel.ZoomLevels.Length - 1] - 0.01f ? 1f : SpawnModel.ZoomStep(zoom, 1); }
             }
             if (InputScope.DeployOwnsInput && !UiInput.Typing)   // not while paused or under a Reloaded screen (v0.61.1)
             {
