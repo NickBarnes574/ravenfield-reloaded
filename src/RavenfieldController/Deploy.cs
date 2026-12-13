@@ -805,7 +805,7 @@ namespace RavenfieldController
             deployRefreshAt = Time.unscaledTime + 0.25f;
 
             foreach (var s in allSlots) SlotColors(s);
-            bool pad = UiInput.UsingPad;
+            bool pad = Glyphs.Device != PromptDevice.Keyboard;   // follows the tour's forced prompt family too
             if (loadoutGlyph != null) { loadoutGlyph.texture = pad ? Glyphs.Get("Y") : null; loadoutGlyph.enabled = loadoutGlyph.texture != null; }
             if (spawnGlyph != null) spawnGlyph.enabled = false;
             if (zoomRT != null) { zoomRT.texture = pad ? Glyphs.Get("RS") : null; zoomRT.enabled = zoomRT.texture != null; }

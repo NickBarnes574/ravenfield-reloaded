@@ -52,6 +52,11 @@ namespace RavenfieldController
                 int w = size.Key, h = size.Value;
                 Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Base(); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
                 Step(p, mode + "deploy", Base);
+                // Nick 13 Dec: every tour shows the deploy page with each prompt family (glyphs only; nothing else changes).
+                Step(p, mode + "deploy-glyphs-xbox", () => { Base(); Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.5f); });
+                Step(p, mode + "deploy-glyphs-ps4", () => { Base(); Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.5f); });
+                Step(p, mode + "deploy-glyphs-pc", () => { Base(); Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.5f); });
+                Step(p, ReviewShots.NoShot + "glyphs auto", () => { Base(); Glyphs.ForceDevice = null; });
                 Step(p, mode + "deploy-map-zoom", () => { Base(); Screens.TourZoom(2f); ReviewShots.Hold(1.2f); });
                 Step(p, ReviewShots.NoShot + "zoom out", () => { Base(); ReviewShots.Hold(0.8f); });
                 // Deployment refinement states (proposal 12): scroll top / middle / bottom (real rows, plus display-only
@@ -115,6 +120,7 @@ namespace RavenfieldController
 
         static void Restore()
         {
+            Glyphs.ForceDevice = null;
             try
             {
                 if (LoadoutUi.IsOpen())
