@@ -125,15 +125,16 @@ namespace RavenfieldController
                 if (owner == null) owner = BundleOwners();
                 string oldName = sh != null ? sh.name : "";
                 var kind = ShaderFallbackModel.Classify(oldName, mat.name, mat.renderQueue, SafeHas(mat, "_TintColor"));
-                if (kind == ShaderKind.Leave)
+                // An internal shader can still come back to the game's own copy when one is loaded.
+                Shader own = oldName != "Hidden/InternalErrorShader" ? Usable(oldName) : null;
+                if (kind == ShaderKind.Leave && own == null)
                 {
                     handled.Add(mat.GetInstanceID());
                     if (leftNames.Add(oldName)) Plugin.Log.LogInfo("[Shaders] '" + mat.name + "' uses internal shader '" + oldName + "' that can't run here; left as is");
                     continue;
                 }
                 string source = Source(owner, mat.name, cause);
-                Shader pick = null;
-                if (oldName != "Hidden/InternalErrorShader") pick = Usable(oldName);   // the game's own Linux copy
+                Shader pick = own;   // the game's own Linux copy
                 if (pick == null && kind == ShaderKind.Water && waterShaders.Count > 0) pick = waterShaders[0];
                 if (pick == null) foreach (var n in ShaderFallbackModel.Candidates(kind)) { pick = Usable(n); if (pick != null) break; }
                 bool hide = false;

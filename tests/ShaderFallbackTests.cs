@@ -32,6 +32,10 @@ static class ShaderFallbackTests
         Eq(ShaderKind.TreeLeaves, ShaderFallbackModel.Classify("Hidden/Nature/Tree Creator Leaves Optimized", "Optimized Leaf Material", 2000, false), "tree creator leaves");
         Eq(ShaderKind.TreeBark, ShaderFallbackModel.Classify("Hidden/Nature/Tree Creator Bark Optimized", "Optimized Bark Material", 2000, false), "tree creator bark");
         Eq(StandardMode.Cutout, ShaderFallbackModel.StandardSetup(ShaderKind.TreeLeaves), "tree leaves cut out");
+        Eq(ShaderKind.TerrainGrass, ShaderFallbackModel.Classify("Hidden/TerrainEngine/Details/WavingDoublePass", "Hidden/TerrainEngine/Details/WavingDoublePass", 2450, false), "terrain grass");
+        Eq(ShaderKind.TerrainGrass, ShaderFallbackModel.Classify("Hidden/TerrainEngine/Details/BillboardWavingDoublePass", "x", 2450, false), "terrain billboard grass");
+        Eq(true, ShaderFallbackModel.HideWhenUnmatched(ShaderKind.TerrainGrass), "unmatched grass hidden");
+        Eq(ShaderKind.Leave, ShaderFallbackModel.Classify("Hidden/TerrainEngine/Splatmap/Standard-BaseGen", "x", 2000, false), "terrain base map generator left");
         Eq(ShaderKind.Multiply, ShaderFallbackModel.Classify("Custom/Multiply No Soft", "Decal", 3000, false), "multiply");
         Eq(ShaderKind.ParticleAdd, ShaderFallbackModel.Classify("HUD/Light Always Visible", "LaserDot", 3000, false), "hud light glows");
         Eq(ShaderKind.ParticleAdd, ShaderFallbackModel.Classify("UI/Addivite Maskable", "Reticle", 3000, false), "ui additive (author's spelling)");

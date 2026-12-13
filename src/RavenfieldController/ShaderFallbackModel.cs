@@ -6,7 +6,7 @@ using System.Collections.Generic;
 
 namespace RavenfieldController
 {
-    internal enum ShaderKind { ParticleAdd, ParticleBlend, Multiply, Cutout, TreeLeaves, TreeBark, Water, Transparent, Unlit, Opaque, Terrain, Skybox, Leave }
+    internal enum ShaderKind { ParticleAdd, ParticleBlend, Multiply, Cutout, TreeLeaves, TreeBark, TerrainGrass, Water, Transparent, Unlit, Opaque, Terrain, Skybox, Leave }
 
     // How ShaderFix must set the material up after the swap, when the stand-in is the Standard shader.
     internal enum StandardMode { None, Cutout, Fade }
@@ -31,6 +31,9 @@ namespace RavenfieldController
             // Terrain trees made with Unity's Tree Creator use these hidden "optimized" shaders (Wooded Hills bushes).
             if (s.StartsWith("hidden/nature/tree creator leaves", StringComparison.Ordinal)) return ShaderKind.TreeLeaves;
             if (s.StartsWith("hidden/nature/tree creator bark", StringComparison.Ordinal)) return ShaderKind.TreeBark;
+            // Terrain grass and detail meshes: the terrain engine looks these up by name, and a Workshop bundle's
+            // DirectX-only copy can win, turning every grass quad pink (Wooded Hills).
+            if (s.StartsWith("hidden/terrainengine/details/", StringComparison.Ordinal)) return ShaderKind.TerrainGrass;
             if (s.StartsWith("hidden/", StringComparison.Ordinal)) return ShaderKind.Leave;   // post effects, terrain internals: not ours
             if (Has(s, "multiply")) return ShaderKind.Multiply;
             // HUD and UI effect shaders in weapon packs (laser dots, sight glows, scope portals) draw as glows.
@@ -63,6 +66,8 @@ namespace RavenfieldController
                     return new[] { "Legacy Shaders/Particles/Multiply", "Particles/Multiply", "Mobile/Particles/Multiply", "Projector/Multiply" };
                 case ShaderKind.TreeLeaves:
                     return new[] { "Nature/Tree Creator Leaves Fast", "Legacy Shaders/Transparent/Cutout/Diffuse", "Legacy Shaders/Transparent/Cutout/VertexLit", "Unlit/Transparent Cutout", "Standard" };
+                case ShaderKind.TerrainGrass:
+                    return new[] { "Legacy Shaders/Transparent/Cutout/Diffuse", "Legacy Shaders/Transparent/Cutout/VertexLit", "Unlit/Transparent Cutout", "Standard" };
                 case ShaderKind.TreeBark:
                     return new[] { "Nature/Tree Creator Bark", "Legacy Shaders/Diffuse", "Standard" };
                 case ShaderKind.Cutout:
@@ -94,7 +99,7 @@ namespace RavenfieldController
         // Standard needs its blend mode set up by hand when it stands in for see-through materials.
         public static StandardMode StandardSetup(ShaderKind k)
         {
-            if (k == ShaderKind.Cutout || k == ShaderKind.TreeLeaves) return StandardMode.Cutout;
+            if (k == ShaderKind.Cutout || k == ShaderKind.TreeLeaves || k == ShaderKind.TerrainGrass) return StandardMode.Cutout;
             if (k == ShaderKind.Water || k == ShaderKind.Transparent || k == ShaderKind.ParticleBlend) return StandardMode.Fade;
             return StandardMode.None;
         }
