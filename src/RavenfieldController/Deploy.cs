@@ -61,6 +61,9 @@ namespace RavenfieldController
         static readonly int[] scoreBest = new int[2];
         static object scoreFor;
         static RawImage mapAmbient;
+        static GameObject mapOverlay;
+        static Image mapFrame;
+        static RenderTexture ambientBlur; static Texture ambientSrc;
         static RawImage zoomLT, zoomRT;
         static readonly List<Chip> selChipList = new List<Chip>(), selChipList2 = new List<Chip>();
         static readonly List<KeyValuePair<string, bool>> vehChips2 = new List<KeyValuePair<string, bool>>();
@@ -237,7 +240,8 @@ namespace RavenfieldController
             deployBuilt = false; slotOrder.Clear(); allSlots.Clear(); slotLayoutKey = "";
             loadoutCol = mapCol = loadoutCap = mapCap = null; colAspect = -1f;
             pillLeft = pillRight = pillTime = selName = selStatus = selVehCap = zoomText = deployLbl = teamLbl = null;
-            scoreFill[0] = scoreFill[1] = null; scoreTrack[0] = scoreTrack[1] = null; mapAmbient = null;
+            scoreFill[0] = scoreFill[1] = null; scoreTrack[0] = scoreTrack[1] = null; mapAmbient = null; mapOverlay = null; mapFrame = null;
+            if (ambientBlur != null) { ambientBlur.Release(); Object.Destroy(ambientBlur); } ambientBlur = null; ambientSrc = null;
             zoomLT = zoomRT = null; selChipList.Clear(); selChipList2.Clear();
             deployBtn = null; deployKey = null; deployKeyText = null; deployKeyBg = null; deployPromptFor = -1; deployAliveKnown = false; deployTeamShown = -2; loadoutGlyph = spawnGlyph = null;
             BriefReset();
@@ -469,7 +473,12 @@ namespace RavenfieldController
             mapPanel.transform.SetSiblingIndex(lo.minimapParent.GetSiblingIndex());
             AddImage(mapPanel, Tac.Panel, true);
             Kit.Round(mapPanel.GetComponent<Image>(), Kit.Radius.Panel);
-            var legend = Row(mapPanel.transform, "Legend", TextAnchor.MiddleRight, 6);
+            // 0.82.11 (Nick: the BATTLEFIELD chip got covered by the zoomed map): the chip, caption and legend live on an
+            // overlay drawn after the map (same rect as the panel, never takes clicks).
+            mapOverlay = Make("RF Map Overlay", lo.minimapParent.parent);
+            mapOverlay.transform.SetSiblingIndex(lo.minimapParent.GetSiblingIndex() + 1);
+            var ocg = mapOverlay.AddComponent<CanvasGroup>(); ocg.blocksRaycasts = false; ocg.interactable = false;
+            var legend = Row(mapOverlay.transform, "Legend", TextAnchor.MiddleRight, 6);
             legend.anchorMin = legend.anchorMax = new Vector2(1, 1); legend.pivot = new Vector2(1, 1);
             legend.anchoredPosition = new Vector2(-PanelPad, -6); legend.sizeDelta = new Vector2(0, CapRowH - 6);
             legend.gameObject.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -487,7 +496,7 @@ namespace RavenfieldController
                 SaveFit(f); f.aspectMode = AspectRatioFitter.AspectMode.FitInParent; f.aspectRatio = 1f;
             }
             mapRegion = Region(lo.minimapParent.gameObject, "BATTLEFIELD");
-            mapCap = Caption(mapPanel.transform, "BATTLEFIELD", out var noGlyph);
+            mapCap = Caption(mapOverlay.transform, "BATTLEFIELD", out var noGlyph);
             if (noGlyph != null) Object.Destroy(noGlyph.gameObject);
             Stretch(mapCap, new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(PanelPad, -CapRowH - 2), new Vector2(0, -2));
             mapRegion.Caption = mapCap.GetComponent<Text>();
@@ -497,9 +506,9 @@ namespace RavenfieldController
             amb.transform.SetSiblingIndex(0);
             Stretch((RectTransform)amb.transform, Vector2.zero, Vector2.one, new Vector2(4, 4), new Vector2(-4, -4));
             mapAmbient = amb.AddComponent<RawImage>(); mapAmbient.raycastTarget = false;
-            mapAmbient.color = Theme.Alpha(Theme.TextSecondary, 0.22f);   // a faint echo of the map (alpha: technically necessary)
+            mapAmbient.color = Theme.Alpha(Theme.TextSecondary, 0.3f);   // a faint echo of the map (alpha: technically necessary)
             // Caption as a chip over the map (the map takes the whole panel).
-            var chip = Make("RF Map Chip", mapPanel.transform, false);
+            var chip = Make("RF Map Chip", mapOverlay.transform, false);
             Stretch((RectTransform)chip.transform, new Vector2(0, 1), new Vector2(0, 1), new Vector2(PanelPad - 8, -CapRowH - 6), new Vector2(PanelPad + 128, -10));
             Kit.Round(AddImage(chip, Theme.Alpha(Theme.Background, 0.85f), true), Kit.Radius.Control);
             mapCap.SetAsLastSibling();
@@ -669,6 +678,7 @@ namespace RavenfieldController
             float mapLeft = l > 0f ? g : Side;
             if (loadoutCol != null) Stretch(loadoutCol, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Side, Bottom), new Vector2(-Side, Bottom + StripH));
             if (mapPanel != null) Stretch((RectTransform)mapPanel.transform, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft, panelsBottom), new Vector2(-g, -Body));
+            if (mapOverlay != null) Stretch((RectTransform)mapOverlay.transform, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft, panelsBottom), new Vector2(-g, -Body));
             // The map's area inside its panel: under the caption row, MapPad from the other edges.
             if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft + MapPad, panelsBottom + MapPad), new Vector2(-g - MapPad, -(Body + MapPad)));
             if (listPanel != null) Stretch((RectTransform)listPanel.transform, new Vector2(r, 0), new Vector2(1, 1), new Vector2(g, panelsBottom), new Vector2(-Side, -Body));
@@ -1248,12 +1258,74 @@ namespace RavenfieldController
         {
             if (mapAmbient == null || MinimapUi.instance == null || MinimapUi.instance.minimap == null) return;
             var tex = MinimapUi.instance.minimap.texture;
-            if (mapAmbient.texture != tex) mapAmbient.texture = tex;
+            if (tex != null && tex != ambientSrc) { ambientSrc = tex; MakeAmbientBlur(tex); }
+            Texture show = ambientBlur != null ? (Texture)ambientBlur : tex;
+            if (mapAmbient.texture != show) mapAmbient.texture = show;
+            MapFrameTick();
             var r = mapAmbient.rectTransform.rect;
             if (r.width <= 1f || r.height <= 1f) return;
             float a = r.width / r.height;
             var uv = a >= 1f ? new Rect(0f, (1f - 1f / a) / 2f, 1f, 1f / a) : new Rect((1f - a) / 2f, 0f, a, 1f);
             if (mapAmbient.uvRect != uv) mapAmbient.uvRect = uv;
+        }
+
+        // 0.82.11 (Nick: blur the picture outside the map so it doesn't read as part of the map): halve the map down to
+        // 32 px (each bilinear blit averages four texels) and back up to 128 px; shown stretched, that is a soft blur.
+        // Made once per map picture; GPU blits only.
+        static void MakeAmbientBlur(Texture src)
+        {
+            if (ambientBlur != null) { ambientBlur.Release(); Object.Destroy(ambientBlur); ambientBlur = null; }
+            int w = Mathf.Max(1, src.width), h = Mathf.Max(1, src.height);
+            Texture cur = src; RenderTexture tmp = null;
+            while (w > 32 || h > 32)
+            {
+                w = Mathf.Max(1, w / 2); h = Mathf.Max(1, h / 2);
+                var next = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+                next.filterMode = FilterMode.Bilinear;
+                Graphics.Blit(cur, next);
+                if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
+                cur = tmp = next;
+            }
+            while (w < 128 && h < 128)
+            {
+                w *= 2; h *= 2;
+                var next = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+                next.filterMode = FilterMode.Bilinear;
+                Graphics.Blit(cur, next);
+                if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
+                cur = tmp = next;
+            }
+            ambientBlur = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "RF Map Ambient Blur" };
+            ambientBlur.Create();
+            Graphics.Blit(cur, ambientBlur);
+            if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
+            Plugin.Log.LogInfo("[Deploy] map backdrop blurred: " + src.width + "x" + src.height + " -> " + w + "x" + h);
+        }
+
+        // 0.82.11 (Nick: a border around the map): a ring over the map's on-screen square, drawn last inside the map
+        // area so the zoom mask clips it; constant width whatever the zoom.
+        static void MapFrameTick()
+        {
+            var mm = MinimapUi.instance;
+            if (mapCol == null || mm == null || mm.minimap == null) return;
+            if (mapFrame == null)
+            {
+                var go = Make("RF Map Frame", mapCol, true);
+                mapFrame = go.AddComponent<Image>();
+                mapFrame.sprite = Kit.RingSprite(2f, 1f); mapFrame.type = Image.Type.Sliced;
+                mapFrame.color = Theme.TextSecondary; mapFrame.raycastTarget = false;
+                var rt0 = (RectTransform)go.transform;
+                rt0.anchorMin = rt0.anchorMax = rt0.pivot = new Vector2(0.5f, 0.5f);
+            }
+            var rt = mapFrame.rectTransform;
+            if (rt.GetSiblingIndex() != mapCol.childCount - 1) rt.SetAsLastSibling();
+            var c = new Vector3[4];
+            mm.minimap.rectTransform.GetWorldCorners(c);
+            Vector2 a = mapCol.InverseTransformPoint(c[0]), b = mapCol.InverseTransformPoint(c[2]);
+            var mid = (a + b) * 0.5f - mapCol.rect.center;
+            var size = b - a + new Vector2(2f, 2f);   // 1 px past the map on each side
+            if ((rt.anchoredPosition - mid).sqrMagnitude > 0.01f) rt.anchoredPosition = mid;
+            if ((rt.sizeDelta - size).sqrMagnitude > 0.01f) rt.sizeDelta = size;
         }
 
         internal static void TourZoom(float z) { zoom = z; }   // capture tour only

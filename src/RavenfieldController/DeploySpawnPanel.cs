@@ -110,7 +110,7 @@ namespace RavenfieldController
             previewBox.anchorMin = previewBox.anchorMax = previewBox.pivot = new Vector2(0.5f, 1);
             previewBox.anchoredPosition = new Vector2(0, -98);
             Kit.Round(AddImage(pb, Tac.Card, false), Kit.Radius.Control);
-            pb.AddComponent<RectMask2D>();
+            pb.AddComponent<Mask>().showMaskGraphic = true;   // 0.82.11: rounded clip (RectMask2D left square corners)
             var pi = Make("Feed", pb.transform, false);
             Stretch((RectTransform)pi.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             previewImage = pi.AddComponent<RawImage>(); previewImage.raycastTarget = false; previewImage.enabled = false;
@@ -118,6 +118,11 @@ namespace RavenfieldController
             Stretch((RectTransform)pn.transform, Vector2.zero, Vector2.one, new Vector2(8, 8), new Vector2(-8, -8));
             previewNote = AddText(pn, font, "PREVIEW UNAVAILABLE", TS.SmallStatus - 2, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleCenter);
             previewNote.horizontalOverflow = HorizontalWrapMode.Wrap;
+            // 0.82.11 (Nick: a border around the preview): a 2 px ring on top, matching the box's corners.
+            var pf = Make("Frame", pb.transform, false);
+            Stretch((RectTransform)pf.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var pfi = pf.AddComponent<Image>(); pfi.sprite = Kit.RingFor(pb, 2f); pfi.type = Image.Type.Sliced;
+            pfi.color = Theme.TextSecondary; pfi.raycastTarget = false;
 
             // Vehicles: caption + total, then the tile row, anchored to the bottom of the block.
             var vc = Make("VehCaption", selPanel.transform, false);
