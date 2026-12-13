@@ -118,6 +118,8 @@ namespace RavenfieldController
         // Picking: the only path that changes the loadout (highlighting/previewing only updates the details pane).
         internal static void Confirm(Entry entry)
         {
+            if (DeployTour.Refuse("equip")) return;
+            UxJourney.Note("EQUIP", entry != null ? entry.name : "nothing");   // UX-04 journey counts
             var lo = LoadoutUi.instance;
             if (lo == null || ui == null) return;
             var extra = ExtraSlots.pending;

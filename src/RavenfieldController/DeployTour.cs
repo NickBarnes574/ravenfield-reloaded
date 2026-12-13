@@ -1,0 +1,115 @@
+// UX-04 B0 (0.82.0, developer-only): the in-match capture tour. Shift + review key (Shift+F6) while the deploy
+// screen is open walks the deploy workspace (Deploy and Battle Plan tabs, the equipment browser for the primary
+// and a gear slot, the loadout presets screen and the preset editor) at each Debug.ReviewResolutions size, saves
+// one review shot per state, then restores the resolution, the tab and the screen stack it started from.
+// Nick 13 Dec: it must never deploy, change the loadout or saved presets, or leave the player in a bad state:
+// pickers are closed through the game's own cancel, the preset editor is closed without saving, and while the
+// tour runs Active blocks the deploy click, equipping, applying and saving presets (DeployPatches,
+// WeaponPicker.Confirm, PresetStore.Apply/Save). If the deploy screen closes mid-tour it stops and restores.
+using System;
+using System.Collections.Generic;
+using System.Reflection;
+using HarmonyLib;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    internal static class DeployTour
+    {
+        static readonly MethodInfo openSelector = AccessTools.Method(typeof(LoadoutUi), "OpenWeaponSelector");
+        static int startW, startH, startDepth;
+        static FullScreenMode startMode;
+        static bool startTactics, running;
+
+        // True from start to restore: guards in the deploy, equip and preset paths refuse while it is set.
+        public static bool Active => running;
+
+        static void Step(List<KeyValuePair<string, Action>> p, string name, Action a) { p.Add(new KeyValuePair<string, Action>(name, a)); }
+
+        static bool TacticsShown()
+        {
+            var lo = LoadoutUi.instance;
+            return lo != null && BattlePlanUi.instance != null && BattlePlanUi.instance.tacticsPanel != null && BattlePlanUi.instance.tacticsPanel.gameObject.activeSelf;
+        }
+
+        public static bool TryStart()
+        {
+            if (ReviewShots.Running) return true;
+            if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) { Toast.Show("Capture tour: open the deploy screen first"); return false; }
+            if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) { Toast.Show("Capture tour: close the pause menu first"); return false; }
+            if (WeaponPicker.Active) WeaponPicker.Cancel();
+            startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
+            startTactics = TacticsShown();
+            startDepth = Kit.Depth;
+            running = true;
+            string mode = Screens.SpecOpsDeploy ? "specops-" : "";
+
+            var p = new List<KeyValuePair<string, Action>>();
+            foreach (var size in CaptureTour.Sizes())
+            {
+                int w = size.Key, h = size.Value;
+                Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Base(); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
+                Step(p, mode + "deploy", Base);
+                Step(p, mode + "battle-plan", () => { Base(); LoadoutUi.instance.ShowTacticsTab(); });
+                Step(p, ReviewShots.NoShot + "deploy tab", Base);
+                Step(p, "equipment-primary", () => { Base(); Open(0); ReviewShots.Hold(0.5f); });
+                Step(p, ReviewShots.NoShot + "cancel picker", Base);
+                Step(p, "equipment-gear", () => { Base(); Open(2); ReviewShots.Hold(0.5f); });
+                Step(p, ReviewShots.NoShot + "cancel picker", Base);
+                Step(p, "presets", () => { Base(); PresetsScreen.Show(); });
+                Step(p, "preset-editor", () =>
+                {
+                    Base();
+                    PresetStore.EnsureLoaded();
+                    if (PresetStore.All.Count > 0) PresetEditor.Edit(PresetStore.All[0], null);   // closed by Base without saving
+                });
+                Step(p, ReviewShots.NoShot + "close", Base);
+            }
+            Step(p, ReviewShots.NoShot + "restore", Restore);
+            ReviewShots.Run(p, Restore);
+            Toast.Show("Deploy capture tour started: " + CaptureTour.Sizes().Count + " resolutions. Hands off until it says done");
+            return true;
+        }
+
+        static void Open(int slot)
+        {
+            if (openSelector != null && LoadoutUi.instance != null) openSelector.Invoke(LoadoutUi.instance, new object[] { slot });
+        }
+
+        // Back to the plain Deploy tab: pickers cancelled, Reloaded screens opened by the tour closed (never saved).
+        static void Base()
+        {
+            if (!LoadoutUi.IsOpen()) { Plugin.Log.LogWarning("[DeployTour] deploy screen closed, stopping"); ReviewShots.Stop(); return; }
+            if (WeaponPicker.Active) WeaponPicker.Cancel();
+            else if (LoadoutUi.instance != null) LoadoutUi.instance.CancelWeaponSelection();
+            int guard = 0;
+            while (Kit.Depth > startDepth && Kit.Top != null && guard++ < 10) Kit.Top.Close();
+            if (TacticsShown()) LoadoutUi.instance.ShowDeploymentTab();
+        }
+
+        static void Restore()
+        {
+            try
+            {
+                if (LoadoutUi.IsOpen())
+                {
+                    Base();
+                    if (startTactics) LoadoutUi.instance.ShowTacticsTab();
+                }
+                Screens.ZoomReset();
+                if (Screen.width != startW || Screen.height != startH || Screen.fullScreenMode != startMode) Screen.SetResolution(startW, startH, startMode);
+                ReviewShots.Hold(1.5f);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("Deploy capture tour restore: " + e.Message); }
+            running = false;
+        }
+
+        // Refusal used by the guarded paths while the tour runs.
+        public static bool Refuse(string what)
+        {
+            if (!running) return false;
+            Plugin.Log.LogInfo("[DeployTour] refused during the tour: " + what);
+            return true;
+        }
+    }
+}

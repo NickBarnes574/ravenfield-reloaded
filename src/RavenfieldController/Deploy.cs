@@ -1066,6 +1066,7 @@ namespace RavenfieldController
         [HarmonyLib.HarmonyPrefix]
         static bool Deploy(LoadoutUi __instance)
         {
+            if (DeployTour.Refuse("deploy")) return false;   // UX-04 B0: the capture tour never deploys
             // COOP-04a: the first deploy waits for the other player's level (RavenM holds it); say so instead of nothing.
             if (CoopLoad.Blocking) { Toast.Show(CoopLoadWait.Heading(CoopBridge.IsHost, CoopBridge.PeerName), 3f); return false; }
             if (confirmed || !Screens.DeployConfirmRespawn) return true;
@@ -1083,6 +1084,19 @@ namespace RavenfieldController
             ActionMenu.Show("Respawn now?", items);
             return false;
         }
+
+        // UX-04 journey counts: the deploy click that went through, and each confirmed spawn choice.
+        [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.OnDeployClick))]
+        [HarmonyLib.HarmonyPostfix]
+        static void Deployed()
+        {
+            var sp = MinimapUi.instance != null ? MinimapUi.instance.selectedSpawnPoint : null;
+            UxJourney.Note("DEPLOY", "deploy screen" + (sp != null ? " at " + (Screens.LetterOf(sp) ?? sp.shortName) : " at default"));
+        }
+
+        [HarmonyLib.HarmonyPatch(typeof(MinimapUi), nameof(MinimapUi.SelectSpawnPoint))]
+        [HarmonyLib.HarmonyPostfix]
+        static void Chosen(SpawnPoint __0) { if (__0 != null) UxJourney.Note("SPAWN", Screens.LetterOf(__0) ?? __0.shortName); }
 
         [HarmonyLib.HarmonyPatch(typeof(MinimapUi), nameof(MinimapUi.PinToIngameScreen))]
         [HarmonyLib.HarmonyPrefix]

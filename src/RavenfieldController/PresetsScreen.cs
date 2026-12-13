@@ -51,6 +51,7 @@ namespace RavenfieldController
 
         public static void Save(LoadoutPreset p)
         {
+            if (DeployTour.Refuse("save preset")) return;
             try
             {
                 Directory.CreateDirectory(Folder);
@@ -197,6 +198,8 @@ namespace RavenfieldController
         public static List<int> Apply(LoadoutPreset p)
         {
             var kept = new List<int>();
+            if (DeployTour.Refuse("apply preset")) return kept;
+            UxJourney.Note("PRESET", "apply " + p.Name);   // UX-04 journey counts
             var lo = LoadoutUi.instance;
             var cur = LoadoutDiag.Current();
             if (lo == null || cur == null) return kept;

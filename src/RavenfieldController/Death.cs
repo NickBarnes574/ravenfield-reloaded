@@ -115,7 +115,9 @@ namespace RavenfieldController
             try { sp = MinimapUi.SelectedSpawnPoint(); } catch { }
             facts.SpawnOnMap = sp != null && sp.owner == GameManager.PlayerTeam();
             facts.Spawn = facts.SpawnOnMap ? (Screens.LetterOf(sp) ?? sp.shortName) : "";
+            bool wasAccepted = facts.Accepted;
             facts.Accepted = ctrl != null && ctrl.hasAcceptedLoadoutAfterDeath;
+            if (facts.Accepted && !wasAccepted) UxJourney.Note("DEPLOY", "death card redeploy at " + facts.Spawn);   // UX-04 journey counts
             facts.ShowTime = gm.ShowRemainingTimeToPlayerSpawn();
             facts.Seconds = facts.ShowTime ? gm.TimeToPlayerRespawn() : 0;
             string c, v;

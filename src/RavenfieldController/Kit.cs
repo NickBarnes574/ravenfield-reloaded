@@ -261,6 +261,7 @@ namespace RavenfieldController
         // Dev capture tour only: where a screen sits in the stack, and putting it back there afterwards
         // (the tour raises the PLAY root for one shot and must not drop it from under Instant Action).
         internal static int StackIndex(KitScreen s) => stack.IndexOf(s);
+        internal static int Depth { get { int n = 0; foreach (var s in stack) if (s.IsOpen) n++; return n; } }   // open screens (UX-04 deploy tour)
         internal static void MoveTo(KitScreen s, int index)
         {
             if (!stack.Remove(s)) return;

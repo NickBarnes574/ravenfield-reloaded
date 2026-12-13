@@ -77,6 +77,8 @@ namespace RavenfieldController
         static float hold;
         static Action abort;
         public static bool Running => plan != null;
+        // Ends a running sequence now (its abort action restores state).
+        public static void Stop() { if (plan == null) return; var a = abort; plan = null; abort = null; if (a != null) a(); }
         public const string NoShot = "!";   // a step name starting with this sets up state and saves no picture
 
         // A step may ask for a longer settle (a resolution change re-lays out every canvas).
@@ -125,7 +127,7 @@ namespace RavenfieldController
                 return;
             }
             if (UiInput.Typing || !Input.GetKeyDown(key.Value)) return;
-            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { CaptureTour.TryStart(); return; }
+            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { if (GameManager.instance != null && GameManager.instance.ingame && LoadoutUi.IsOpen()) DeployTour.TryStart(); else CaptureTour.TryStart(); return; }
             if (ComponentGallery.Instance.IsOpen) { Run(ComponentGallery.Instance.ShotPlan()); return; }
             if (Capture(ScreenName()) != null) toastNext = "SAVED REVIEW SHOT";   // next frame, so the toast isn't in the picture
         }

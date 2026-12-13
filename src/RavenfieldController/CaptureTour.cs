@@ -60,7 +60,7 @@ namespace RavenfieldController
             if (cur != want) Kit.Swap(cur, want);
         }
 
-        static List<KeyValuePair<int, int>> Sizes()
+        internal static List<KeyValuePair<int, int>> Sizes()
         {
             var l = new List<KeyValuePair<int, int>>();
             foreach (var part in (resolutions != null ? resolutions.Value : "").Split(','))
