@@ -45,7 +45,7 @@ namespace RavenfieldController
             presetIconId = TacticalIcons.CustomLoadout;
             var n = Make("Name", presetCard.transform, false);
             Stretch((RectTransform)n.transform, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(PresetIconLeft + PresetIconSize + PresetIconGap, -20), new Vector2(-24, 24));
-            presetName = AddText(n, font, "", TS.ItemTitle + 6, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
+            presetName = AddText(n, font, "", TS.ItemTitle + 6, FontStyle.Bold, Tac.Text, TextAnchor.MiddleCenter);   // 0.82.17: centred in its fixed column
             KitFitLabel.Attach(presetName);
             var s = Make("Sub", presetCard.transform, false);
             Stretch((RectTransform)s.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(10, 8), new Vector2(-10, 32));
