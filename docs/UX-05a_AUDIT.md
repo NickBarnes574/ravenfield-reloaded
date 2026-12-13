@@ -47,7 +47,11 @@ Status labels follow CLAUDE.md: Implemented / Built / Manually verified in game 
 
 ## 2. Current-state implementation assessment
 
-<!-- EVIDENCE placeholders are filled from Nick's runs -->
+**Evidence used (13 Dec 23:1x UTC run on the laptop, Proton, 0.84.1.1):** 166 tour shots in three passes (Battle on foot, Battle seated as a passenger in a 6-seat Mudskipper, Spec Ops on foot) at 1920×1080 and 1280×800, with the glyph pass (Xbox / PS4 / PC) at 1080 in each pass; `bindings-0.84.1.1.txt`; `input-trace.txt` (195 lines of real play); the BepInEx log. **No gameplay video recordings were made**: the input trace stands in for them (hold times, routing, context per press). **Co-op was not run** (desktop mount down), so section 9 is code-read.
+
+Log: Reloaded 0.84.1.1 loaded, three tours ran (58 / 60 / 62 steps), **no Reloaded warnings or errors**. The 53 exceptions are all game or Workshop code (`Seat.Awake`, `Destructible`, `ClosestPointOnSegment → GetActiveCamera`, Lua `FRBipod`).
+
+Tour artefacts (not defects): the death card is a fixture shown while alive, so the RT Redeploy prompt is missing (the game's `Accepted` flag is true while alive) and the kill-cam box is empty; the order wheel was opened with no squad; the "fullmap" shots show the HUD only (the game's big map did not open from the tour; the full map was not captured).
 
 ### 2.1 Ownership map (who owns what during gameplay)
 
@@ -227,6 +231,8 @@ These are the game's own binds, unchanged by Reloaded. The full list is in `bind
 
 In gameplay the game's **M = full map** and **Tab = scoreboard / objectives** stay. There is no tactical-map key (T5).
 
+From the bindings dump (Nick's config): Use = F, OpenLoadout = Return, Map = M, Call = G, SquadLeaderKit = B, Scoreboard = Tab, Seat 1-7 = F1-F7. **Countermeasures and FireMode are both X** (a duplicate in the game's own defaults, not caused by Reloaded). Settings: MapButton = Toggle, AimButton = Toggle, CrouchButton = Toggle, Deadzone 0.12, TacticalMap = True. Because the tactical map has no keyboard key, its footer shows Kit aliases (Del, F, Tab) that are not gameplay binds; Tab collides with the scoreboard (T5, D8).
+
 ### 3.3 Conflicts and hazards
 
 1. **Wheel input leakage** (R1).
@@ -236,6 +242,8 @@ In gameplay the game's **M = full map** and **Tab = scoreboard / objectives** st
 5. **Five hold thresholds:** 0.22 / 0.30 / 0.35 / 0.45 / 0.50 s.
 6. **Mode switches across a held button:** `startFromMenu` guards Start, and MenuNav swallows the frame the input scope changes. No general "consumed until release" latch exists. A hold that opens a screen relies on `Pressed` being a one-frame edge.
 7. **No loadout from vehicles on the pad** (C4).
+8. **Keyboard hints for pad-only surfaces** show invented keys (wheel hint bar, tactical footer). Either show real binds or hide hints that have no keyboard equivalent.
+9. **Trace timing:** hold D-pad ↑ fired OpenLoadout at ~315-350 ms and the release landed inside deploy with no action (good, but by luck of edge handling, not by a latch). Y taps of 100-166 ms switched weapon on release, so tap latency equals the press length.
 
 ---
 
@@ -269,20 +277,60 @@ Nick's proposal: **Tap View = Tactical Map (open/close); Hold View = Deployment 
 
 ## 5. Representative captures
 
-See `shots/` in the zip. Shots are named `HHMMSS-NNN-<mode>-<state>.png` under `<width>x<height>/`.
+See `shots/` in the zip. Shots are named `HHMMSS-NNN-<mode>-<state>.jpg` (converted from PNG at quality 88) under `<width>x<height>/`.
 
-<!-- EVIDENCE: list of shots per section, filled after the run -->
+| Section | Shots (1080 numbering; 1280×800 has the same states) |
+|---|---|
+| HUD per mode | 001 Battle foot, 054 Battle seated, 109 Spec Ops; 800: 035, 089, 145 |
+| Radials | 002-008, 055-062 (059 = live 6-seat wheel), 110-116 |
+| Tactical map | 010-012, 064-066, 118-121 (121 = Spec Ops OBJECTIVES) |
+| Spec Ops hold-View panel | 122, 158 |
+| Death card (fixture) | 013, 067, 123 |
+| Pause + controls reference | 014-019, 068-073, 124-129 |
+| Glyph sets | 020-034 (Battle), 074-088 (seated), 130-144 (Spec Ops) |
+
+Logs in the zip: `ux05a/bindings-0.84.1.1.txt`, `ux05a/input-trace.txt`, `log-0.84.1.1.txt`.
 
 ---
 
 ## 6. Radial states incl. seat counts
-<!-- EVIDENCE -->
+
+Observed (Manually verified in game through the tour, Nick's run):
+
+- **Weapon wheel** (002/003): text-only labels taken raw from the weapon names: "SPEC_HK417", "2 2011", "SQUAD LEADER KIT". Disabled segments are very faint. The title sits right under the top of the screen and has low contrast over bright scenery.
+- **Squad wheel** (004/005): same component, centred; center release = cancel (input trace: LB released at centre → `cancel`).
+- **Live seat wheel, 6 seats** (059, 800: 094): labels are the raw seat names: "Driver Seat", "Gunner Seat", "Passenger Seat (1)", "(2)", "(3)" and one "Passenger Seat" without a number. The current seat has a check. Labels sit straight over the vehicle with no backing, so they are hard to read against the hull.
+- **Fixtures 2 / 4 / 7** (060-062): the ring divides evenly, so slot positions move with the seat count (driver is not always in the same place); at 7 seats the labels crowd but do not overlap at 1080 or 800.
+- **Hint bar on keyboard/PC glyphs** shows invented keys for pad-only wheels ("Wheel Pick · F Release to choose · Tab Release…"). On pad glyphs the hint is correct ("Pick · ↑ Release to choose · Center = cancel").
+- Code-read issues confirmed by the trace: no B cancel, other buttons still act while a wheel is open (R1), disabled hover keeps the previous selection (R2), no hysteresis (R3), fixed 0.5 dead zone, the Y wheel picks with the left stick.
+
+These feed UX-05c (input lock, icons, fixed slots, seat role labels) and UX-05d (seat naming).
 
 ## 7. Tactical map and squad-command workflows
-<!-- EVIDENCE -->
+
+Observed:
+
+- **Battle, no squad** (010/064): left column says "No squad yet. Aim at a friendly soldier, hold LB and pick Recruit." The rest of the column is empty space. The map is the game minimap with Reloaded markers; legend "You · Capture area".
+- **Cursor and order wheel** (011/012): the order wheel opens on the target, but near the map edge it is **clipped** (label "Flag G" cut off). It opened with no squad (artefact), which shows the wheel does not check for an empty squad.
+- **Spec Ops OBJECTIVES tab** (121, 800: 157): objective list + map with objective marker; the focused objective also appears again as a details card below the list (reads as a duplicate row). Footer on keyboard: "Click Untrack · ↑↓ Select · Del Hold fire · F Follow me · Tab Order here · Esc Close · Wheel Map cursor".
+- **Keyboard prompts are pad actions with invented keys**: Del / F / Tab / Wheel are the Kit screen aliases, not real gameplay binds, and Tab is also the game's scoreboard. **View is missing from the footer** even though View closes the map.
+- **Stray white arrow** at the top-left corner of the map in every tactical shot, both modes and resolutions. Unidentified; probably a marker with no position yet. Outstanding.
+- 1280×800: the layout fits; the map stays square and centred, no clipping apart from the order wheel.
+- **Input trace:** View taps of 17-200 ms opened and closed the tactical map correctly in Battle (on press). In Spec Ops the tap opened it on release, and a 1050 ms hold showed the objectives peek and did not open the map, as code-read.
+- Battle Plan is unreachable (D4). Guest orders could not be checked (no co-op run).
 
 ## 8. Pause and HUD across modes
-<!-- EVIDENCE -->
+
+Observed:
+
+- **HUD on foot** (001/109): Arcade cluster unchanged: compass with flag strip and tickets (Battle) or objective (Spec Ops), squad + health bottom left, weapon card bottom right, Spec Ops Field Comms card top left. Good separation at 1080 and 800.
+- **HUD seated as passenger** (054/089): vehicle card "MUDSKIPPER · PASSENGER · 100%" with six seat dots (current filled); weapon card hidden as there is no weapon. Clean.
+- **Spec Ops hold-View panel** (122): mission objectives panel replaces the Field Comms card; text "Track another in the pause menu · OBJECTIVES". This is the hold that conflicts with the proposed hold View = deploy (D1).
+- **Death card** (013/067/123): killer card top left, "REDEPLOY AT E in 1 s" bottom centre, prompt "Hold [D↑] Change loadout" on pad; the D-pad glyph is tiny and dim. On keyboard it reads "Enter Change loadout". (RT Redeploy is absent only because of the fixture.)
+- **Pause** (014/124, 800: 160): left column RESUME / CONTROLS / SETTINGS / (Spec Ops: OBJECTIVES, RESTART MISSION, END MISSION) / QUIT; version footer. The scrim barely dims the game on the right. The KBM footer lacks Settings.
+- **Controls reference** (015-019): every tab renders; the pad layout still labels View as **"Map"** and D-pad ↑ hold as loadout. These are the labels UX-05b changes.
+- **Glyph sets**: Xbox and PS4 glyphs swap correctly on the HUD, wheel, tactical map, death card and controls reference. PC glyphs show the keyboard aliases noted above (wheel hint, tactical footer).
+- Co-op pause differences are code-read only (section 9).
 
 ## 9. Co-op interaction differences
 
