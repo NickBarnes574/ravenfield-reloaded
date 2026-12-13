@@ -444,9 +444,9 @@ namespace RavenfieldController
             p.Add(new KeyValuePair<string, string>("X", "Search"));
             if (v.HasPacks) p.Add(new KeyValuePair<string, string>("Y", "Source"));
             p.Add(new KeyValuePair<string, string>("LT", "Sort"));
-            if (v.HasTags) p.Add(new KeyValuePair<string, string>("LB RB", "Game tag"));
+            if (v.HasTags) p.Add(new KeyValuePair<string, string>("LB RB", "Tag"));
             if (it != null && !it.Nothing) p.Add(new KeyValuePair<string, string>("R3", it.Favorite ? "Unfavorite" : "Favorite"));
-            if (restricted && v.HasRestricted) p.Add(new KeyValuePair<string, string>("View", v.ShowingRestricted ? "Hide not allowed" : "Show not allowed"));
+            if (restricted && v.HasRestricted) p.Add(new KeyValuePair<string, string>("View", v.ShowingRestricted ? "Allowed only" : "Show all"));
             p.Add(new KeyValuePair<string, string>("B", "Cancel"));
         }
     }

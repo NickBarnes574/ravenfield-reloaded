@@ -6,7 +6,8 @@
 // separate toolbar controls. Moving focus, searching and filtering never equip: only A / click / EQUIP does,
 // once, through the host's OnPick. The team editor keeps the accepted grid (EquipmentView); both read the same
 // EquipItems and EquipmentQuery (pure, tested) and the same WeaponPicker helpers (sprites, slot impact).
-// The list draws every row: with a measured open time it can be virtualized later (log "[Equip] list").
+// Rows are pooled and re-bound (0.83.1, after 0.83.0 measured 113 rows at 120-470 ms and 600 at 740 ms when
+// rebuilt from scratch); the timing log "[Equip] list" says what each rebuild costs.
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -173,8 +174,19 @@ namespace RavenfieldController
             if (SubText != null) SubText.text = BaseContext + "  ·  " + EquipmentQuery.CountLine(EquipmentQuery.CollectionCount(items, EquipmentQuery.AllTab), restricted, showRestricted).Replace("weapon", "item");
 
             var rs = Stopwatch.StartNew();
-            Kit.Clear(listContent); rows.Clear(); emptyBox = null; clearRow = null;
-            foreach (var it in listed) AddRow(it);
+            // 0.83.1: rows are pooled and re-bound (0.83.0 measured 113 rows at 120-470 ms when rebuilt from scratch).
+            rows.Clear();
+            if (emptyBox != null) { UnityEngine.Object.Destroy(emptyBox); emptyBox = null; }
+            while (pool.Count < listed.Count) pool.Add(MakeRow());
+            for (int i = 0; i < pool.Count; i++)
+            {
+                var r = pool[i];
+                bool on = i < listed.Count;
+                if (r.go.activeSelf != on) r.go.SetActive(on);
+                if (!on) continue;
+                Bind(r, listed[i]);
+                rows[r.go] = listed[i];
+            }
             bool filtered = EquipmentQuery.Filtered(collection, tag, pack, search);
             if (listed.Count == 0)
             {
@@ -182,7 +194,10 @@ namespace RavenfieldController
                 emptyBox = KitControls.EmptyState(listContent, filtered ? EmptyKind.Filtered : EmptyKind.Empty, e[0], e[1], filtered ? "CLEAR FILTERS" : null, ClearFilters, IconId.ListFilter, 240);
                 emptyBox.AddComponent<LayoutElement>().preferredHeight = 320;
             }
-            else if (filtered && EquipmentQuery.EquippedHidden(items, listed)) AddClearRow();
+            // The equipped item hidden by the filters: a Clear filters row at the top of the list.
+            bool hidden = listed.Count > 0 && filtered && EquipmentQuery.EquippedHidden(items, listed);
+            if (hidden && clearRow == null) MakeClearRow();
+            if (clearRow != null) { clearRow.SetActive(hidden); if (hidden) clearRow.transform.SetAsFirstSibling(); }
             LastRowsMs = rs.Elapsed.TotalMilliseconds;
 
             Canvas.ForceUpdateCanvases();
@@ -249,15 +264,21 @@ namespace RavenfieldController
             railRows[go] = key;
         }
 
-        void AddRow(EquipItem it)
+        class Row
         {
-            var go = Kit.Child(it.Nothing ? "RF Equip NOTHING" : "RF Equip " + it.Name, listContent);
+            public GameObject go; public Image fill, pic, lockIcon; public Text name, source, state, star; public EquipItem item;
+        }
+        readonly List<Row> pool = new List<Row>();
+
+        Row MakeRow()
+        {
+            var r = new Row();
+            var go = r.go = Kit.Child("RF Equip Row", listContent);
             go.AddComponent<LayoutElement>().preferredHeight = RowH;
-            Color fill = it.Restricted ? Theme.InteractiveDisabled : Theme.Interactive;
-            var b = Kit.MakeCard(go, fill);
-            var item = it;
-            b.onClick.AddListener(() => Pick(item));
-            if (!it.Nothing) go.AddComponent<KitRightClick>().action = () => { if (OnSecondary != null) OnSecondary(item); };
+            var b = Kit.MakeCard(go, Theme.Interactive);
+            r.fill = go.GetComponent<Image>();
+            b.onClick.AddListener(() => Pick(r.item));
+            go.AddComponent<KitRightClick>().action = () => { if (r.item != null && !r.item.Nothing && OnSecondary != null) OnSecondary(r.item); };
 
             // Thumbnail: the game's own 2D weapon picture on the Thumbnail backing.
             var th = Kit.Child("Thumb", go.transform);
@@ -265,35 +286,42 @@ namespace RavenfieldController
             Kit.Img(th, Theme.Thumbnail, true).raycastTarget = false;
             var pic = Kit.Child("Pic", th.transform);
             Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(10, 6), new Vector2(-10, -6));
-            var img = Kit.Img(pic, Theme.White(it.Restricted ? 0.3f : 1f), false); img.preserveAspect = true; img.raycastTarget = false;
-            img.sprite = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(it.Ref as Entry);
-            img.enabled = img.sprite != null;
+            r.pic = Kit.Img(pic, Theme.White(), false); r.pic.preserveAspect = true; r.pic.raycastTarget = false;
 
             float x = 8 + ThumbW + Tokens.Space.L;
-            var name = Kit.Label(go.transform, it.Nothing ? "Nothing" : it.Name, TS.ItemTitle, FontStyle.Bold, it.Restricted ? Theme.TextDisabled : Theme.TextPrimary, TextAnchor.LowerLeft,
-                new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(x, 0), new Vector2(-210, -6));
-            KitFitLabel.Attach(name);
-            string src = it.Nothing ? "Leave the slot empty" : it.Pack;
-            var s = Kit.Label(go.transform, src, TS.Secondary, FontStyle.Normal, it.Restricted ? Theme.TextDisabled : Theme.TextSecondary, TextAnchor.UpperLeft,
-                new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(x, 6), new Vector2(-210, -2));
-            KitFitLabel.Attach(s);
-
-            // State column: Equipped (green, with the Selected check) / why not allowed / preset note; ★ favorite.
-            string state = it.Restricted ? it.RestrictReason : it.Equipped ? "Equipped" : it.Note ?? "";
-            Color sc = it.Restricted ? Theme.Warning : it.Equipped ? Theme.Success : Theme.TextSecondary;
-            if (state.Length > 0)
-            {
-                var st = Kit.Label(go.transform, state, TS.Secondary, FontStyle.Bold, sc, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-250, 0), new Vector2(-50, 0));
-                st.horizontalOverflow = HorizontalWrapMode.Wrap; st.verticalOverflow = VerticalWrapMode.Overflow;
-            }
-            if (it.Restricted) Icons.Place(go.transform, IconId.Lock, new Vector2(1, 0.5f), new Vector2(-30, 0), 20, Theme.Warning);
-            if (it.Favorite && !it.Nothing)
-                Kit.Label(go.transform, "★", TS.ItemTitle, FontStyle.Normal, Theme.Accent, TextAnchor.MiddleCenter, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-44, 4), new Vector2(-14, 32)).name = "Star";
-            Selection.Mark(go, it.Equipped, fill, Selection.TopRight, new Vector2(-10, -10));
-            rows[go] = it;
+            r.name = Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(x, 0), new Vector2(-210, -6));
+            KitFitLabel.Attach(r.name);
+            r.source = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(x, 6), new Vector2(-210, -2));
+            KitFitLabel.Attach(r.source);
+            // State column: Equipped (green, with the Selected check) / why not allowed / preset note; star = favorite.
+            r.state = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-250, 0), new Vector2(-50, 0));
+            r.state.horizontalOverflow = HorizontalWrapMode.Wrap; r.state.verticalOverflow = VerticalWrapMode.Overflow;
+            r.lockIcon = Icons.Place(go.transform, IconId.Lock, new Vector2(1, 0.5f), new Vector2(-30, 0), 20, Theme.Warning);
+            r.star = Kit.Label(go.transform, "★", TS.ItemTitle, FontStyle.Normal, Theme.Accent, TextAnchor.MiddleCenter, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-44, 4), new Vector2(-14, 32));
+            r.star.name = "Star";
+            return r;
         }
 
-        void AddClearRow()
+        void Bind(Row r, EquipItem it)
+        {
+            r.item = it;
+            r.go.name = it.Nothing ? "RF Equip NOTHING" : "RF Equip " + it.Name;
+            Color fill = it.Restricted ? Theme.InteractiveDisabled : Theme.Interactive;
+            r.pic.color = Theme.White(it.Restricted ? 0.3f : 1f);
+            r.pic.sprite = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(it.Ref as Entry);
+            r.pic.enabled = r.pic.sprite != null;
+            r.name.text = it.Nothing ? "Nothing" : it.Name;
+            r.name.color = it.Restricted ? Theme.TextDisabled : Theme.TextPrimary;
+            r.source.text = it.Nothing ? "Leave the slot empty" : it.Pack;
+            r.source.color = it.Restricted ? Theme.TextDisabled : Theme.TextSecondary;
+            r.state.text = it.Restricted ? it.RestrictReason : it.Equipped ? "Equipped" : it.Note ?? "";
+            r.state.color = it.Restricted ? Theme.Warning : it.Equipped ? Theme.Success : Theme.TextSecondary;
+            if (r.lockIcon != null) r.lockIcon.enabled = it.Restricted;
+            r.star.enabled = it.Favorite && !it.Nothing;
+            Selection.Mark(r.go, it.Equipped, fill, Selection.TopRight, new Vector2(-10, -10));   // also sets the card fill
+        }
+
+        void MakeClearRow()
         {
             clearRow = Kit.Child("RF Equip Clear", listContent);
             clearRow.AddComponent<LayoutElement>().preferredHeight = 56;
@@ -457,7 +485,10 @@ namespace RavenfieldController
                     if (EquipmentQuery.RestrictedCount(items) == 0)
                         for (int i = 0; i < real.Count && i < 3; i++) { var r = real[real.Count - 1 - i]; if (r.Equipped) continue; r.Restricted = true; r.RestrictReason = "Not allowed for this team (sample)"; }
                     showRestricted = true;
-                    break;
+                    Rebuild(null);
+                    var rr = rows.FirstOrDefault(kv => kv.Value.Restricted).Key;
+                    if (rr != null) { MenuNav.RequestFocus(rr); Kit.ScrollTo(listScroll, (RectTransform)rr.transform); }
+                    return;
                 case "large":
                     // Measurement fixture: the real items repeated to 600 rows (like a big Workshop library).
                     var big = new List<EquipItem>(items);
@@ -470,6 +501,9 @@ namespace RavenfieldController
                     items = big; packs = EquipmentQuery.Packs(items); tags = EquipmentQuery.TagList(items, tagOrder);
                     Rebuild(null, true);
                     Plugin.Log.LogInfo("[Equip] large fixture: " + items.Count + " items, " + rows.Count + " rows, rows " + LastRowsMs.ToString("0.0") + " ms, total " + sw.Elapsed.TotalMilliseconds.ToString("0.0") + " ms");
+                    sw = Stopwatch.StartNew();
+                    Rebuild(null, true);   // the same list again, rows already pooled (what every later open costs)
+                    Plugin.Log.LogInfo("[Equip] large fixture warm: " + rows.Count + " rows re-bound in " + LastRowsMs.ToString("0.0") + " ms, total " + sw.Elapsed.TotalMilliseconds.ToString("0.0") + " ms");
                     return;
                 case "large-gear":
                     var lg = rows.FirstOrDefault(kv => kv.Value.Ref is Entry en && en.slot == WeaponManager.WeaponSlot.LargeGear).Key;
