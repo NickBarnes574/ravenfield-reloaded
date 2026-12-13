@@ -179,6 +179,14 @@ namespace RavenfieldController
             return v < 0.2f ? 0.2f : v > 0.3f ? 0.3f : v;
         }
 
+        // Share of the panels' width for the PRESETS column at the left (0.82.3): a little narrower than the spawn
+        // list, narrower still on wide screens so the map keeps its height-limited square.
+        public static float PresetShare(float aspect)
+        {
+            float v = 0.2f - (aspect - 1.6f) * 0.15f;
+            return v < 0.15f ? 0.15f : v > 0.21f ? 0.21f : v;
+        }
+
         public static void Columns(float aspect, out float left, out float right)
         {
             float w = 1080f * (aspect > 0.1f ? aspect : 16f / 9f);

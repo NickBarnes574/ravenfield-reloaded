@@ -9,7 +9,7 @@ using System.Linq;
 namespace RavenfieldController
 {
     // Regions of the deployment workspace, in LT/RT order (D1).
-    internal enum DeployRegion { List, Loadout, Map }
+    internal enum DeployRegion { Presets, Map, List, Loadout }
 
     // One spawn point as the workspace sees it.
     internal class DeployPoint
@@ -113,14 +113,16 @@ namespace RavenfieldController
 
         // ---------- regions (D1) ----------
 
-        // Regions LT/RT cycle through, in order. The map is skipped when it offers nothing to do there (Spec Ops,
+        // Regions LT/RT cycle through, in screen order (0.82.3, Nick's review: PRESETS | BATTLEFIELD | SPAWN POINTS
+        // across, YOUR LOADOUT below; RT moves right). The map is skipped when it offers nothing to do there (Spec Ops,
         // no points on it); the list is skipped when it has no rows (Spec Ops shows its briefing there instead).
-        public static List<DeployRegion> Regions(int listRows, bool loadoutShown, int mapPoints, bool specOps)
+        public static List<DeployRegion> Regions(int listRows, bool loadoutShown, int mapPoints, bool specOps, bool presetsShown = false)
         {
             var r = new List<DeployRegion>();
+            if (presetsShown) r.Add(DeployRegion.Presets);
+            if (!specOps && mapPoints > 0) r.Add(DeployRegion.Map);
             if (listRows > 0 || specOps) r.Add(DeployRegion.List);
             if (loadoutShown) r.Add(DeployRegion.Loadout);
-            if (!specOps && mapPoints > 0) r.Add(DeployRegion.Map);
             return r;
         }
 

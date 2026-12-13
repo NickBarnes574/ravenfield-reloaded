@@ -188,6 +188,12 @@ namespace RavenfieldController
             return l.OrderBy(p => p.Id == defaultId ? 0 : 1).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
         }
 
+        // The deploy screen's PRESETS column (0.82.3): the presets this army can use (all-army ones and its own),
+        // in the manager's order (the army default first, then by name).
+        public static List<LoadoutPreset> ForDeploy(IEnumerable<LoadoutPreset> all, string armyKey, string defaultId)
+            => all.Where(p => p.Global || p.ArmyKey == armyKey)
+                  .OrderBy(p => p.Id == defaultId ? 0 : 1).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
+
         public static string FilterTitle(PresetFilter f) => f == PresetFilter.All ? "ALL PRESETS" : f == PresetFilter.Compatible ? "COMPATIBLE" : "THIS ARMY";
 
         // ---------- applying ----------

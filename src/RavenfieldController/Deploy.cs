@@ -204,6 +204,7 @@ namespace RavenfieldController
             zoomLT = zoomRT = null; selChipList.Clear(); selChipList2.Clear();
             deployBtn = null; deployKey = null; deployKeyText = null; deployKeyBg = null; deployPromptFor = -1; deployAliveKnown = false; loadoutGlyph = spawnGlyph = null;
             BriefReset();
+            PresetColumnReset(); regionRings.Clear();
         }
 
 
@@ -395,9 +396,12 @@ namespace RavenfieldController
             loadoutCap = Caption(stripPanel.transform, "YOUR LOADOUT", out loadoutGlyph);
             Stretch(loadoutCap, new Vector2(0, 1), new Vector2(1, 1), new Vector2(PanelPad, -CapRowH - 2), new Vector2(-PanelPad, -2));
             loadoutRegion.Caption = loadoutCap.GetComponent<Text>();
-            // Loadout presets (v0.50): View on the pad, M on the keyboard, or click PRESETS at the right of the strip caption.
-            BuildPresetsButton(stripPanel.transform, font);
-            if (presetsBtn != null) loadoutRegion.Also.Add(presetsBtn.transform);
+            // 0.82.3 (Nick's review): presets moved out of the strip caption into the PRESETS column at the left.
+            ActiveRing(stripPanel, loadoutRegion);
+
+            // Left: PRESETS (DeployPresets.cs). The full manager stays on View / M.
+            BuildPresetColumn(lo.minimapParent.parent, font);
+            if (presetPanel != null) ActiveRing(presetPanel, presetRegion);
 
             // Left: the map on a panel. The minimap is square (the game's map texture): it sits centred in the
             // panel at the largest size that fits; the panel keeps the visual's wide shape (technically necessary).
@@ -427,6 +431,7 @@ namespace RavenfieldController
             if (noGlyph != null) Object.Destroy(noGlyph.gameObject);
             Stretch(mapCap, new Vector2(0, 1), new Vector2(0.5f, 1), new Vector2(PanelPad, -CapRowH - 2), new Vector2(0, -2));
             mapRegion.Caption = mapCap.GetComponent<Text>();
+            ActiveRing(mapPanel, mapRegion);
             // Zoom hint, bottom left inside the map panel: [RS] Zoom on the pad, "+ / -  Zoom" on the keyboard.
             var zt = Make("Zoom", mapPanel.transform, false);
             Place(zt, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PanelPad + 30, 8), new Vector2(260, 26));
@@ -450,6 +455,7 @@ namespace RavenfieldController
             spawnCap = Caption(capRow.transform, "SPAWN POINTS", out spawnGlyph);
             Stretch(spawnCap, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             listRegion.Caption = spawnCap.GetComponent<Text>();
+            ActiveRing(listPanel, listRegion);
             var cnt = Make("Count", capRow.transform, false);
             Stretch((RectTransform)cnt.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             spawnCount = AddText(cnt, font, "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleRight);
@@ -608,15 +614,18 @@ namespace RavenfieldController
             float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f;
             if (Mathf.Abs(aspect - colAspect) < 0.01f) return;
             colAspect = aspect;
+            // 0.82.3: PRESETS | BATTLEFIELD | SPAWN POINTS across (Nick's review), YOUR LOADOUT below.
             float r = 1f - SpawnModel.ListShare(aspect);
+            float l = presetPanel != null ? SpawnModel.PresetShare(aspect) : 0f;
             const float g = 8f;   // half gutter
             float panelsBottom = Bottom + StripH + StripGap;
+            float mapLeft = l > 0f ? g : Side;
             if (loadoutCol != null) Stretch(loadoutCol, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Side, Bottom), new Vector2(-Side, Bottom + StripH));
-            if (mapPanel != null) Stretch((RectTransform)mapPanel.transform, new Vector2(0, 0), new Vector2(r, 1), new Vector2(Side, panelsBottom), new Vector2(-g, -Body));
+            if (presetPanel != null) Stretch((RectTransform)presetPanel.transform, new Vector2(0, 0), new Vector2(l, 1), new Vector2(Side, panelsBottom), new Vector2(-g, -Body));
+            if (mapPanel != null) Stretch((RectTransform)mapPanel.transform, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft, panelsBottom), new Vector2(-g, -Body));
             // The map's area inside its panel: under the caption row, MapPad from the other edges.
-            if (mapCol != null) Stretch(mapCol, new Vector2(0, 0), new Vector2(r, 1), new Vector2(Side + MapPad, panelsBottom + MapPad + 26), new Vector2(-g - MapPad, -(Body + CapRowH)));
+            if (mapCol != null) Stretch(mapCol, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft + MapPad, panelsBottom + MapPad + 26), new Vector2(-g - MapPad, -(Body + CapRowH)));
             if (listPanel != null) Stretch((RectTransform)listPanel.transform, new Vector2(r, 0), new Vector2(1, 1), new Vector2(g, panelsBottom), new Vector2(-Side, -Body));
-            PlacePresetsButton(0f, 0f);
             slotLayoutKey = "";
         }
 
@@ -675,7 +684,9 @@ namespace RavenfieldController
             bool show = mapShown && !pickerOpen;
             if (listPanel != null && listPanel.activeSelf != show) listPanel.SetActive(show);
             if (mapPanel != null && mapPanel.activeSelf != show) mapPanel.SetActive(show);
+            PresetColumnTick(show);
             ApplyColumns();
+            RegionRingsTick();
             BriefTick(show && open);
             UpdateDeployButton();
 
@@ -878,7 +889,9 @@ namespace RavenfieldController
                 if (r.name.color != nc) r.name.color = nc;
                 // Map marker (D2, map-only exception): white ring outside the marker when focused on either
                 // surface; a persistent white check badge on the confirmed point. Markers keep their team colour.
-                if (r.mapFocus != null && r.mapFocus.activeSelf != look.Focused) r.mapFocus.SetActive(look.Focused);
+                // 0.82.3: only while the map region is active, so it's clear which surface has the highlight.
+                bool ringOn = look.Focused && MapRegionActive;
+                if (r.mapFocus != null && r.mapFocus.activeSelf != ringOn) r.mapFocus.SetActive(ringOn);
                 // Markers keep their size on screen while the map is zoomed.
                 // Spec Ops: flags are hidden on the map (nobody deploys at them there; v0.62.0 briefing).
                 if (r.marker != null) { float m = SpecOpsDeploy ? 0f : 1f / Mathf.Max(1f, zoomCur); r.marker.localScale = new Vector3(m, m, 1f); }
@@ -1037,13 +1050,20 @@ namespace RavenfieldController
                     row.contest.raycastTarget = false; row.contest.enabled = false;
                     // D2 map-only focus: a white ring with a dark gap outside the marker (drawn here, not by MenuNav,
                     // so it also shows for the point focused in the list). MenuNav skips its own ring on markers.
+                    // 0.82.3: Nick couldn't see it on light terrain: a dark halo outside, a 6 px white ring, a dark gap.
+                    // (Sizes are offsets from the token marker diameter; technically necessary for a ring drawn
+                    // from discs.)
                     var mf = new GameObject("RF Map Focus", typeof(RectTransform));
                     mf.transform.SetParent(mb.transform, false);
-                    ((RectTransform)mf.transform).sizeDelta = new Vector2(Tokens.Metrics.MapMarkerDiameter + 12, Tokens.Metrics.MapMarkerDiameter + 12);
-                    var mfi = mf.AddComponent<Image>(); mfi.sprite = Skin.Knob(); mfi.color = Theme.TextPrimary; mfi.raycastTarget = false;
+                    ((RectTransform)mf.transform).sizeDelta = new Vector2(Tokens.Metrics.MapMarkerDiameter + 30, Tokens.Metrics.MapMarkerDiameter + 30);
+                    var halo = mf.AddComponent<Image>(); halo.sprite = Skin.Knob(); halo.color = Theme.Alpha(Theme.Background, 0.75f); halo.raycastTarget = false;
+                    var whiteRing = new GameObject("Ring", typeof(RectTransform));
+                    whiteRing.transform.SetParent(mf.transform, false);
+                    ((RectTransform)whiteRing.transform).sizeDelta = new Vector2(Tokens.Metrics.MapMarkerDiameter + 22, Tokens.Metrics.MapMarkerDiameter + 22);
+                    var mfi = whiteRing.AddComponent<Image>(); mfi.sprite = Skin.Knob(); mfi.color = Theme.TextPrimary; mfi.raycastTarget = false;
                     var gap = new GameObject("Gap", typeof(RectTransform));
                     gap.transform.SetParent(mf.transform, false);
-                    ((RectTransform)gap.transform).sizeDelta = new Vector2(Tokens.Metrics.MapMarkerDiameter + 4, Tokens.Metrics.MapMarkerDiameter + 4);
+                    ((RectTransform)gap.transform).sizeDelta = new Vector2(Tokens.Metrics.MapMarkerDiameter + 10, Tokens.Metrics.MapMarkerDiameter + 10);
                     var gi = gap.AddComponent<Image>(); gi.sprite = Skin.Knob(); gi.color = Theme.Background; gi.raycastTarget = false;
                     mf.SetActive(false);
                     row.mapFocus = mf;
@@ -1196,6 +1216,7 @@ namespace RavenfieldController
             if (r == listRegion) return DeployRegion.List;
             if (r == loadoutRegion) return DeployRegion.Loadout;
             if (r == mapRegion) return DeployRegion.Map;
+            if (r == presetRegion) return DeployRegion.Presets;
             return null;
         }
 
@@ -1204,9 +1225,10 @@ namespace RavenfieldController
         // Focus a region: the item last focused there (MenuNav remembers per region), else its default.
         public static void DeployFocusRegion(DeployRegion region)
         {
-            var nr = region == DeployRegion.List ? listRegion : region == DeployRegion.Loadout ? loadoutRegion : mapRegion;
+            var nr = region == DeployRegion.List ? listRegion : region == DeployRegion.Loadout ? loadoutRegion : region == DeployRegion.Presets ? presetRegion : mapRegion;
             if (nr == null) return;
-            GameObject fallback = region == DeployRegion.List ? DeploySpawnFocus() : region == DeployRegion.Loadout ? DeployLoadoutFocus() : FirstMarker();
+            GameObject fallback = region == DeployRegion.List ? DeploySpawnFocus() : region == DeployRegion.Loadout ? DeployLoadoutFocus()
+                : region == DeployRegion.Presets ? PresetFocus() : FirstMarker();
             MenuNav.FocusRegionOr(nr, fallback);
         }
 
@@ -1214,7 +1236,7 @@ namespace RavenfieldController
         public static void DeployRegionStep(int dir)
         {
             int listRows = rows.Count(r => r.listed);
-            var regions = DeployModel.Regions(listRows, slotOrder.Count > 0, MapTargets(), SpecOpsDeploy);
+            var regions = DeployModel.Regions(listRows, slotOrder.Count > 0, MapTargets(), SpecOpsDeploy, presetPanel != null && presetPanel.activeInHierarchy && presetRows.Count > 0);
             var next = DeployModel.Cycle(regions, CurrentDeployRegion(), dir);
             if (next.HasValue) DeployFocusRegion(next.Value);
         }
@@ -1249,7 +1271,49 @@ namespace RavenfieldController
         internal static string DeployAVerb()
         {
             var r = CurrentDeployRegion();
-            return r == DeployRegion.Loadout ? "Change" : r == DeployRegion.Map ? "Select spawn" : "Select spawn";
+            if (r == DeployRegion.Presets) return PresetSaveFocused ? "Save current" : "Apply";
+            return r == DeployRegion.Loadout ? "Change" : "Select spawn";
+        }
+
+        internal static bool PresetRegionActive => deployBuilt && presetRegion != null && MenuNav.CurrentRegion == presetRegion;
+
+        // LB/RB (keyboard Tab) on the deploy screen: Deployment <-> Battle Plan. 0.82.2 run: MenuNav's generic tab
+        // finder treated the spawn rows as a tab row, so LB/RB changed the spawn point instead.
+        internal static bool DeployTabStep(int dir)
+        {
+            if (!deployBuilt || LoadoutUi.instance == null || !LoadoutUi.IsOpen() || Kit.AnyOpen) return false;
+            if (BattlePlanTab) LoadoutUi.instance.ShowDeploymentTab();
+            else if (BattlePlanAllowed) LoadoutUi.instance.ShowTacticsTab();
+            return true;
+        }
+        internal static bool BattlePlanAllowed = true;
+
+        // Active region (0.82.3, Nick: "I can't tell when I have the battlefield region selected"): the region's
+        // panel gets the neutral 2 px Active outline of the Match section cards (UX-01) and a bright caption.
+        static readonly List<KeyValuePair<NavRegion, GameObject>> regionRings = new List<KeyValuePair<NavRegion, GameObject>>();
+
+        static void ActiveRing(GameObject panel, NavRegion region)
+        {
+            if (panel == null || region == null) return;
+            var ring = Make("RF Active", panel.transform, false);
+            var le = ring.AddComponent<LayoutElement>(); le.ignoreLayout = true;
+            Stretch((RectTransform)ring.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var ri = ring.AddComponent<Image>(); ri.sprite = Kit.RingFor(panel, 2f); ri.type = Image.Type.Sliced; ri.color = Kit.CurrentMark; ri.raycastTarget = false;
+            ring.SetActive(false);
+            regionRings.Add(new KeyValuePair<NavRegion, GameObject>(region, ring));
+        }
+
+        static void RegionRingsTick()
+        {
+            var on = Kit.AnyOpen || BattlePlanTab ? null : MenuNav.CurrentRegion;
+            foreach (var kv in regionRings)
+            {
+                if (kv.Key == null || kv.Value == null) continue;
+                bool a = kv.Key == on;
+                if (kv.Value.activeSelf != a) kv.Value.SetActive(a);
+                if (kv.Value.transform.GetSiblingIndex() != kv.Value.transform.parent.childCount - 1) kv.Value.transform.SetAsLastSibling();
+                if (kv.Key.Caption != null) { var c = a ? Tac.Text : Tac.TextSecondary; if (kv.Key.Caption.color != c) kv.Key.Caption.color = c; }
+            }
         }
 
         public static float FooterLeft => Side;
@@ -1273,6 +1337,13 @@ namespace RavenfieldController
         [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.ShowTacticsTab))]
         [HarmonyLib.HarmonyPostfix]
         static void PlanTab() => Screens.UndimTabs();
+
+        // 0.82.3 (Nick: "goes to Battle Plan whenever I open the deployment menu"): the game opens the loadout screen
+        // on its Battle Plan tab whenever you're alive (GameModeBase.OpenLoadout: Show(!actor.dead)). Ordinary
+        // deployment always opens on Deployment (D1); Battle Plan stays one LB/RB press away.
+        [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.Show))]
+        [HarmonyLib.HarmonyPrefix]
+        static void OpenOnDeployment(ref bool __0) { __0 = false; }
 
         [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), "UpdateLoadoutButton")]
         [HarmonyLib.HarmonyPostfix]

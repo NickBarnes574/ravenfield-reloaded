@@ -501,28 +501,50 @@ namespace RavenfieldController
         }
 
         // ---------- actions ----------
-        void ApplyFlow(LoadoutPreset p)
+        void ApplyFlow(LoadoutPreset p) { checks.Remove(p); QuickApply(p, () => Close()); }
+
+        // Apply from anywhere (this screen, the deploy screen's PRESETS column, 0.82.3): equipped -> says so;
+        // everything available -> applies; otherwise the confirm lists what stays. done runs after an apply.
+        internal static void QuickApply(LoadoutPreset p, Action done)
         {
-            var c = CheckOf(p);
+            if (p == null) return;
+            PresetStore.EnsureLoaded();
+            var c = PresetStore.Check(p);
             if (c.InUse) { Toast.Show("ALREADY EQUIPPED"); return; }
-            if (c.Compatible) { DoApply(p); return; }
+            Action apply = () =>
+            {
+                var kept = PresetStore.Apply(p);
+                Toast.Show(kept.Count == 0 ? "PRESET APPLIED" : "PRESET APPLIED, " + kept.Count + " KEPT");
+                if (done != null) done();
+            };
+            if (c.Compatible) { apply(); return; }
             var cur = PresetStore.CurrentSlots();
             var lines = Presets.UnavailableLines(p, c, i => cur[i] is Entry e ? e.name : "nothing");
             int avail = c.Slots.Count(s => s.Available && s.State != PresetSlotState.Equipped);
             var items = new List<KeyValuePair<string, Action>>
             {
-                new KeyValuePair<string, Action>(avail > 0 ? "Apply the " + avail + " available " + (avail == 1 ? "item" : "items") : "Apply anyway (nothing changes)", () => DoApply(p)),
-                new KeyValuePair<string, Action>("Edit preset first", () => Edit(p)),
+                new KeyValuePair<string, Action>(avail > 0 ? "Apply the " + avail + " available " + (avail == 1 ? "item" : "items") : "Apply anyway (nothing changes)", apply),
+                new KeyValuePair<string, Action>("Edit preset first", () => QuickEdit(p, null)),
                 new KeyValuePair<string, Action>("Cancel", null),
             };
             ActionMenu.Show("Apply \"" + p.Name + "\"?", string.Join("\n", lines.ToArray()) + "\n\nThe saved preset is not changed.", items);
         }
 
-        void DoApply(LoadoutPreset p)
+        // Edit a preset slot by slot (PresetEditor). Editing never applies it (D6).
+        internal static void QuickEdit(LoadoutPreset p, Action<LoadoutPreset> saved)
         {
-            var kept = PresetStore.Apply(p);
-            Toast.Show(kept.Count == 0 ? "PRESET APPLIED" : "PRESET APPLIED, " + kept.Count + " KEPT");
-            Close();
+            if (p == null) return;
+            PresetStore.EnsureLoaded();
+            PresetStore.Catalog(true);
+            if (Instance.IsOpen) { Instance.Edit(p); return; }
+            PresetEditor.Edit(p, saved);
+        }
+
+        // "+ Save current loadout" from the deploy screen: the manager opens on its save flow (one save path).
+        internal static void ShowAndSave()
+        {
+            Show();
+            if (Instance.IsOpen) Instance.SaveFlow();
         }
 
         // Save flow (wireframe LoadoutSave): name with the on-screen keyboard, Start saves. Then the optional

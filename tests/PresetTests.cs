@@ -130,6 +130,9 @@ static class PresetTests
         Eq("alpha,Bravo,Charlie", Names(Presets.Filter(presets, PresetFilter.All, "side:0", chk, null)), "all, by name");
         Eq("Charlie,alpha,Bravo", Names(Presets.Filter(presets, PresetFilter.All, "side:0", chk, "charlie")), "default first");
         Eq("Bravo", Names(Presets.Filter(presets, PresetFilter.ThisArmy, "side:0", chk, null)), "this army");
+        Eq("alpha,Bravo", Names(Presets.ForDeploy(presets, "side:0", null)), "deploy column: global + this army");
+        Eq("Charlie,alpha", Names(Presets.ForDeploy(presets, "side:1", "charlie")), "deploy column: other army, default first");
+        Eq("alpha", Names(Presets.ForDeploy(presets, "", null)), "deploy column: no army key -> global only");
         Eq("alpha,Bravo", Names(Presets.Filter(presets, PresetFilter.Compatible, "side:0", chk, null)), "compatible");
         Eq("All armies  ·  Compatible", Presets.Summary(b, chk(b), false), "summary global");
         Eq("EAGLE  ·  Default  ·  In use", Presets.Summary(a, chk(a), true), "summary default, nothing stored = in use");

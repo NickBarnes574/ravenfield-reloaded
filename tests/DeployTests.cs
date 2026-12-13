@@ -80,15 +80,21 @@ static class DeployTests
 
         // Regions (D1).
         var r = DeployModel.Regions(3, true, 6, false);
-        Eq("List,Loadout,Map", string.Join(",", r), "all regions");
+        Eq("Map,List,Loadout", string.Join(",", r), "all regions, screen order");
         Eq("List,Loadout", string.Join(",", DeployModel.Regions(2, true, 0, false)), "map skipped without points");
         Eq("List,Loadout", string.Join(",", DeployModel.Regions(0, true, 4, true)), "Spec Ops: briefing list, no map");
-        Eq("Loadout,Map", string.Join(",", DeployModel.Regions(0, true, 4, false)), "no rows: list skipped");
+        Eq("Map,Loadout", string.Join(",", DeployModel.Regions(0, true, 4, false)), "no rows: list skipped");
         Eq(DeployRegion.Loadout, DeployModel.Cycle(r, DeployRegion.List, 1), "RT: list -> loadout");
-        Eq(DeployRegion.List, DeployModel.Cycle(r, DeployRegion.Map, 1), "RT wraps map -> list");
-        Eq(DeployRegion.Map, DeployModel.Cycle(r, DeployRegion.List, -1), "LT wraps list -> map");
-        Eq(DeployRegion.List, DeployModel.Cycle(r, null, 1), "RT with no region -> first");
+        Eq(DeployRegion.Map, DeployModel.Cycle(r, DeployRegion.Loadout, 1), "RT wraps loadout -> map");
+        Eq(DeployRegion.Map, DeployModel.Cycle(r, DeployRegion.List, -1), "LT: list -> map");
+        Eq(DeployRegion.Map, DeployModel.Cycle(r, null, 1), "RT with no region -> first");
         Eq((DeployRegion?)null, DeployModel.Cycle(new List<DeployRegion>(), DeployRegion.List, 1), "no regions");
+        var rp = DeployModel.Regions(3, true, 6, false, true);
+        Eq("Presets,Map,List,Loadout", string.Join(",", rp), "presets column first (left)");
+        Eq("Presets,List,Loadout", string.Join(",", DeployModel.Regions(0, true, 4, true, true)), "Spec Ops keeps presets");
+        Eq(DeployRegion.Map, DeployModel.Cycle(rp, DeployRegion.Presets, 1), "RT: presets -> map");
+        Eq(DeployRegion.Presets, DeployModel.Cycle(rp, DeployRegion.Map, -1), "LT: map -> presets");
+        Eq(DeployRegion.Presets, DeployModel.Cycle(rp, DeployRegion.Loadout, 1), "RT wraps loadout -> presets");
 
         // Shortcut ownership (D4: no leaks into pickers, dialogs, pause, Battle Plan, typing).
         Eq(true, DeployModel.ShortcutOwned(new DeployFacts()), "plain deploy owns Start");

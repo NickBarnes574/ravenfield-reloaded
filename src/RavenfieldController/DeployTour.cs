@@ -50,6 +50,7 @@ namespace RavenfieldController
                 int w = size.Key, h = size.Value;
                 Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Base(); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
                 Step(p, mode + "deploy", Base);
+                Step(p, mode + "deploy-presets-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Presets); });
                 Step(p, mode + "deploy-loadout-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Loadout); });
                 if (!Screens.SpecOpsDeploy) Step(p, "deploy-map-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Map); });
                 Step(p, mode + "battle-plan", () => { Base(); LoadoutUi.instance.ShowTacticsTab(); });

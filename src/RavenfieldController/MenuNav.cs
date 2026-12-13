@@ -170,9 +170,10 @@ namespace RavenfieldController
             if (fire && Kit.AnyOpen && Kit.Top.OnDirection(dir)) fire = false;
             if (fire) Move(dir);
 
-            if (pad.Pressed(Btn.LB)) SwitchTab(-1);
-            if (pad.Pressed(Btn.RB)) SwitchTab(1);
             bool deployHere = Screens.DeployActive && InputScope.DeployOwnsInput && !Kit.AnyOpen && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
+            // 0.82.3: on deploy LB/RB switch Deployment / Battle Plan (the generic tab finder picked the spawn rows).
+            if (pad.Pressed(Btn.LB) && !(deployHere && Screens.DeployTabStep(-1))) SwitchTab(-1);
+            if (pad.Pressed(Btn.RB) && !(deployHere && Screens.DeployTabStep(1))) SwitchTab(1);
             if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.Primary();
             else if (pad.Pressed(Btn.Start) && deployHere && Screens.DeployStart(true)) { }   // UX-04 D4: one-press deploy
             else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
@@ -188,6 +189,8 @@ namespace RavenfieldController
                     int rs = UiInput.RegionStep(pad);
                     if (rs != 0) Screens.DeployRegionStep(rs);
                     else if (pad.Pressed(Btn.Y)) Screens.DeployFocusRegion(DeployRegion.Loadout);
+                    // 0.82.3 PRESETS column: X edits the highlighted preset (right-click with the mouse).
+                    else if (pad.Pressed(Btn.X) && Screens.FocusedPreset() != null) { Screens.EditPreset(Screens.FocusedPreset()); return; }
                 }
             }
 
@@ -930,7 +933,9 @@ namespace RavenfieldController
         // Controller prompts along the bottom of every game menu.
         void DrawHintBar()
         {
-            if (focus == null || Kit.AnyOpen || Reloaded.SplashShowing || !UiInput.UsingPad || !Skin.Enabled || !Skin.ShowMenuHints) return;
+            // 0.82.3: the deploy screen shows its prompts with the keyboard too (Nick: only Enter showed); elsewhere pad only.
+            bool deployKeys = Screens.DeployActive && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
+            if ((focus == null && !deployKeys) || Kit.AnyOpen || Reloaded.SplashShowing || (!UiInput.UsingPad && !deployKeys) || !Skin.Enabled || !Skin.ShowMenuHints) return;
             if (MainMenuPage(out _, out int page) && page == 0) return;
             var items = new List<KeyValuePair<string, string>>();
             bool paused = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
@@ -954,11 +959,12 @@ namespace RavenfieldController
                     if (Screens.CallsignFocused) items[0] = new KeyValuePair<string, string>("A", "Edit callsign");   // v0.67.7
                     if (!Screens.BattlePlanTab)
                     {
+                        if (Screens.FocusedPreset() != null) items.Add(new KeyValuePair<string, string>("X|Mouse1", "Edit preset"));
                         items.Add(new KeyValuePair<string, string>("LT RT", "Regions"));
                         items.Add(new KeyValuePair<string, string>("Y", "Loadout"));
                         if (Screens.MapRegionActive) items.Add(new KeyValuePair<string, string>("RS", "Zoom"));
                     }
-                    items.Add(new KeyValuePair<string, string>("View", "Presets"));
+                    items.Add(new KeyValuePair<string, string>("View", "Manage presets"));
                     if (hasTabs) items.Add(new KeyValuePair<string, string>("LB RB", Screens.BattlePlanTab ? "Deploy" : "Battle plan"));
                     var b = items[1]; items.RemoveAt(1); items.Add(b);   // B last, as on the wireframe
                     ImguiKit.HintBar(items, Screens.FooterLeft, 48f);
