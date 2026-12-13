@@ -102,7 +102,12 @@ namespace RavenfieldController
             var c = PresetStore.Check(draft);
             bool large = Gear2Large();
             int unavailable = c.UnavailableCount;
-            sub.text = Presets.AssociationText(draft) + "  ·  " + (unavailable == 0 ? "everything available" : unavailable + " unavailable") + "  ·  your current loadout is not changed";
+            LoadoutPreset clash;
+            bool dup = Presets.NameState(draft.Name, PresetStore.All, target.Id, out clash) == PresetNameState.Duplicate;
+            nameText.text = draft.Name + (dup ? "   ! name already used" : "");
+            nameText.color = dup ? Theme.Warning : Theme.TextPrimary;
+            sub.text = Presets.AssociationText(draft) + "  ·  " + (unavailable == 0 ? "everything available" : unavailable + " unavailable") + "  ·  your current loadout is not changed"
+                + (Presets.SameContent(draft, target) ? "" : "  ·  unsaved changes");
             foreach (var r in rows)
             {
                 int i = r.slot;
@@ -185,9 +190,26 @@ namespace RavenfieldController
             });
         }
 
+        // UX-04d: a name another preset uses is never silently changed: SAVE asks (editing never replaces another preset).
         void Save()
         {
-            draft.Name = Presets.UniqueName(draft.Name, PresetStore.All, target.Id);
+            LoadoutPreset clash;
+            if (Presets.NameState(draft.Name, PresetStore.All, target.Id, out clash) == PresetNameState.Duplicate)
+            {
+                string free = Presets.UniqueName(draft.Name, PresetStore.All, target.Id);
+                ActionMenu.Show("\"" + clash.Name + "\" already exists", "Two presets can't share a name. Saving never replaces another preset.", new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Save as \"" + free + "\"", () => { draft.Name = free; Commit(); }),
+                    new KeyValuePair<string, Action>("Keep editing", () => MenuNav.RequestFocus(nameRow)),
+                });
+                return;
+            }
+            Commit();
+        }
+
+        void Commit()
+        {
+            if (DeployTour.Refuse("save edited preset")) return;
             target.Name = draft.Name;
             target.Icon = draft.Icon;
             for (int i = 0; i < LoadoutPreset.SlotCount; i++) { target.Items[i] = draft.Items[i]; target.Stored[i] = draft.Stored[i]; }

@@ -41,6 +41,9 @@ namespace RavenfieldController
             if (WeaponPicker.Active) WeaponPicker.Cancel();
             startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
             startTactics = TacticsShown();
+            // UX-04d: Shift+F6 with the preset manager open shoots only the preset states (targeted review shots).
+            bool presetsOnly = PresetsScreen.Instance.IsOpen;
+            if (presetsOnly) PresetsScreen.Instance.Close();
             startDepth = Kit.Depth;
             startSpawn = MinimapUi.instance != null ? MinimapUi.instance.selectedSpawnPoint : null;
             running = true;
@@ -52,6 +55,12 @@ namespace RavenfieldController
                 int w = size.Key, h = size.Value;
                 Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Base(); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
                 Step(p, mode + "deploy", Base);
+                if (presetsOnly)
+                {
+                    PresetSteps(p);
+                    Step(p, ReviewShots.NoShot + "close", Base);
+                    continue;
+                }
                 // Nick 13 Dec: every tour shows the deploy page with each prompt family (glyphs only; nothing else changes).
                 Step(p, mode + "deploy-glyphs-xbox", () => { Base(); Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.5f); });
                 Step(p, mode + "deploy-glyphs-ps4", () => { Base(); Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.5f); });
@@ -89,28 +98,58 @@ namespace RavenfieldController
                     Step(p, "equipment-" + state, () => EqState(state));
                 }
                 Step(p, ReviewShots.NoShot + "cancel picker", Base);
-                Step(p, "presets", () => { Base(); PresetsScreen.Show(); });
-                Step(p, "preset-editor", () =>
-                {
-                    Base();
-                    PresetStore.EnsureLoaded();
-                    if (PresetStore.All.Count > 0) PresetEditor.Edit(PresetStore.All[0], null);   // closed by Base without saving
-                });
-                Step(p, "preset-slot-browser", () => { if (PresetEditor.Instance.IsOpen) PresetEditor.Instance.TourPick(0); ReviewShots.Hold(0.5f); });   // over the editor: closed by Base, never saved
-                Step(p, "preset-icon-picker", () =>
-                {
-                    Base();
-                    PresetStore.EnsureLoaded();
-                    var pr = PresetStore.All.Count > 0 ? PresetStore.All[0] : null;
-                    PresetIconPicker.Show(pr != null ? pr.Name : "Assault", "2 / 5", pr != null ? pr.Icon : "loadout.recon", null);   // no callback: nothing saved
-                    Screens.TourFocusIcon("loadout.medic");
-                });
+                PresetSteps(p);
                 Step(p, ReviewShots.NoShot + "close", Base);
             }
             Step(p, ReviewShots.NoShot + "restore", Restore);
             ReviewShots.Run(p, Restore);
             Toast.Show("Deploy capture tour started: " + CaptureTour.Sizes().Count + " resolutions. Hands off until it says done");
             return true;
+        }
+
+        // UX-04d preset manager states. Fixtures are display-only (PresetsScreen.TourState); the save form and the
+        // apply confirm are shown, never confirmed: saving and applying are refused while the tour runs.
+        static void PresetSteps(List<KeyValuePair<string, Action>> p)
+        {
+            Step(p, "presets", () => { Base(); PresetsScreen.Show(); ReviewShots.Hold(0.4f); });
+            Step(p, "presets-glyphs-xbox", () => { Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.4f); });
+            Step(p, "presets-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
+            Step(p, "presets-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
+            Step(p, ReviewShots.NoShot + "presets glyphs auto", () => { Glyphs.ForceDevice = null; });
+            Step(p, "presets-current-loadout", () => PsState("save-row"));
+            Step(p, ReviewShots.NoShot + "presets first row", () => { Base(); PresetsScreen.Show(); });
+            Step(p, "presets-more", () => PsState("more"));
+            Step(p, "presets-incompatible", () => { Base(); PresetsScreen.Show(); PsState("incompatible"); });
+            Step(p, "presets-apply-confirm", () => { Base(); PresetsScreen.Show(); PsState("apply-confirm"); });
+            Step(p, "presets-empty", () => { Base(); PresetsScreen.Show(); PsState("empty"); });
+            Step(p, "presets-filtered-empty", () => { Base(); PresetsScreen.Show(); PsState("filtered-empty"); });
+            Step(p, "preset-save-form", () => { Base(); PresetsScreen.Show(); PsState("save-form"); });
+            Step(p, "preset-save-form-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
+            Step(p, ReviewShots.NoShot + "save form glyphs auto", () => { Glyphs.ForceDevice = null; });
+            Step(p, "preset-save-duplicate", () => { Base(); PresetsScreen.Show(); PsState("save-duplicate"); });
+            Step(p, "preset-save-replace-confirm", () => { if (PresetSaveForm.Instance.IsOpen) PresetSaveForm.Instance.TourSave(); ReviewShots.Hold(0.4f); });
+            Step(p, "preset-editor", () =>
+            {
+                Base();
+                PresetStore.EnsureLoaded();
+                if (PresetStore.All.Count > 0) PresetEditor.Edit(PresetStore.All[0], null);   // closed by Base without saving
+            });
+            Step(p, "preset-slot-browser", () => { if (PresetEditor.Instance.IsOpen) PresetEditor.Instance.TourPick(0); ReviewShots.Hold(0.5f); });   // over the editor: closed by Base, never saved
+            Step(p, "preset-icon-picker", () =>
+            {
+                Base();
+                PresetStore.EnsureLoaded();
+                var pr = PresetStore.All.Count > 0 ? PresetStore.All[0] : null;
+                PresetIconPicker.Show(pr != null ? pr.Name : "Assault", "2 / 5", pr != null ? pr.Icon : "loadout.recon", null);   // no callback: nothing saved
+                Screens.TourFocusIcon("loadout.medic");
+            });
+        }
+
+        static void PsState(string state)
+        {
+            if (PresetsScreen.Instance.IsOpen) PresetsScreen.Instance.TourState(state);
+            else Plugin.Log.LogWarning("[DeployTour] presets screen not open for " + state);
+            ReviewShots.Hold(0.5f);
         }
 
         static void EqState(string state)

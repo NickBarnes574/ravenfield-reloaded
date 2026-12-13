@@ -75,6 +75,18 @@ namespace RavenfieldController
 
     internal enum PresetFilter { All, Compatible, ThisArmy }
 
+    internal enum PresetNameState { Ok, Empty, Duplicate }
+
+    // UX-04d: the one save form's choices (name, cosmetic icon, availability, army default). Equipment is not part
+    // of the form: it comes from the current loadout or the preset being duplicated.
+    internal sealed class PresetForm
+    {
+        public string Name = "", Icon = "";
+        public bool ForArmy, Default;
+        public PresetForm Clone() => (PresetForm)MemberwiseClone();
+        public bool SameAs(PresetForm o) => o != null && o.Name == Name && o.Icon == Icon && o.ForArmy == ForArmy && o.Default == Default;
+    }
+
     internal static class Presets
     {
         public const int Primary = 0, Secondary = 1, Gear1 = 2, Gear2 = 3, Gear3 = 4, Grenade = 5, Binoculars = 6;
@@ -301,6 +313,49 @@ namespace RavenfieldController
                 string c = n + " " + k;
                 if (!names.Contains(c.ToLowerInvariant())) return c;
             }
+        }
+
+        // UX-04d: a name is checked, never silently changed. Empty after cleaning, or used by another preset
+        // (case-insensitive; exceptId = the preset being renamed or edited) -> the form says so and SAVE asks.
+        public static PresetNameState NameState(string name, IEnumerable<LoadoutPreset> all, string exceptId, out LoadoutPreset clash)
+        {
+            clash = null;
+            string n = CleanName(name);
+            if (n.Length == 0) return PresetNameState.Empty;
+            clash = all.FirstOrDefault(p => p.Id != exceptId && string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase));
+            return clash != null ? PresetNameState.Duplicate : PresetNameState.Ok;
+        }
+
+        // UX-04d single save form: the preset it saves. equipment = the slots to store (the current loadout, or the
+        // preset being duplicated); replace = an existing preset the player chose to overwrite (its id, file and
+        // default / last-used pointers stay; name, icon, availability and equipment become the form's). Otherwise a
+        // new preset with a new id; the caller resolves a clashing name first (replace or UniqueName).
+        public static LoadoutPreset FromForm(LoadoutPreset equipment, PresetForm f, string armyKey, string armyLabel, IEnumerable<LoadoutPreset> all, LoadoutPreset replace)
+        {
+            var list = all.ToList();
+            var p = replace ?? new LoadoutPreset();
+            p.Name = CleanName(f.Name);
+            if (p.Name.Length == 0) p.Name = UniqueName("Loadout", list, replace != null ? replace.Id : null);
+            if (replace == null) p.Id = NewId(p.Name, list.Select(x => x.Id));
+            p.Icon = f.Icon ?? "";
+            bool forArmy = f.ForArmy && !string.IsNullOrEmpty(armyKey);
+            p.ArmyKey = forArmy ? armyKey : "";
+            p.ArmyLabel = forArmy ? (armyLabel ?? "") : "";
+            for (int i = 0; i < LoadoutPreset.SlotCount; i++)
+            {
+                p.Items[i] = equipment != null && equipment.Items[i] != null ? equipment.Items[i].Clone() : null;
+                p.Stored[i] = equipment != null && equipment.Stored[i];
+            }
+            return p;
+        }
+
+        // The form's DEFAULT switch for the player's army: on points the army's default at the preset; off clears it
+        // only when it pointed at this preset (another preset's default is left alone).
+        public static void ApplyDefault(PresetMemory m, string armyKey, string id, bool on)
+        {
+            if (m == null || string.IsNullOrEmpty(armyKey) || string.IsNullOrEmpty(id)) return;
+            if (on) m.Defaults[armyKey] = id;
+            else if (m.DefaultFor(armyKey) == id) m.Defaults.Remove(armyKey);
         }
 
         // File-safe id from the name, unique among the given ids.
