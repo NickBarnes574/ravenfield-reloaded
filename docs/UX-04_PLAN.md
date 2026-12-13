@@ -2,6 +2,20 @@
 
 Status: **Plan for approval. No code has been written.** Source: `Reloaded_UX-04_Controller_First_Proposal.zip` (revision 2), copied to `docs/ux/UX-04/package/`. Baseline: UX-03 branch at 0.81.3 (`1ecce7b`). The Arcade HUD (PR 68) is not merged yet.
 
+## 0. Progress (roadmap)
+
+| Stage | Builds | Status |
+|---|---|---|
+| UX-04a plan | — | Approved 13 Dec 00:36 UTC (D0–D6) |
+| UX-04b deployment | 0.82.0–0.82.22 | **Approved** 13 Dec 13:24 UTC. Checkpoint 0.82.22, commit `ab3aca9`, DLL `builds/checkpoint-0.82.22/`. Review `docs/UX-04_DEPLOYMENT_REVIEW.md` |
+| UX-04c equipment browser | 0.83.0–0.83.10 | **Approved** 13 Dec 20:03 UTC (all checks passed incl. final Start behavior and two-machine co-op). Checkpoint 0.83.10, commit `0444ca7` (code `135a62e`), test DLL sha1 `757ac52c`, `builds/checkpoint-0.83.10/`. Review `docs/UX-04c_REVIEW.md` |
+| UX-04d preset management | 0.84.x | In progress (started 13 Dec 20:05 UTC) |
+| UX-04e regression + exit | 0.85.x | Not started; needs Nick's go after UX-04d review |
+
+Deferred from UX-04c to the Content Loading & Performance backlog (Nick, 13 Dec): equipment browser cold open (1.5 s for
+475 items), row prewarming, pool memory. Native Linux Workshop shader compatibility stays unresolved and documented
+separately (Proton is a workaround).
+
 ## 1. Verdict
 
 Every part of the proposal can be built with Kit 2.0, MenuNav regions and the game's own deploy calls. Nothing needs new networking, new gameplay or a new spawning rule. Three things in the visuals clash with native rules or the accepted spec, and those are listed as decisions in section 6:

@@ -1,7 +1,9 @@
 # UX-04c Loadout editor & equipment browser: review (0.83.10)
 
-Status: **built, captured in game, manually checked by Nick except two-machine co-op, not yet accepted.** STOPPED for
-Nick's final acceptance. No UX-04d work, no merge into main.
+Status: **APPROVED by Nick, 13 Dec 20:03 UTC.** Both remaining checks passed: the 0.83.10 Start / Enter behavior and
+live two-machine co-op equipment selection. Checkpoint 0.83.10 (commit `0444ca7`, code `135a62e`), test DLL sha1
+`757ac52c`, kept in `builds/checkpoint-0.83.10/`. Cold-open time, row prewarming and pool memory move to the Content
+Loading & Performance backlog. Not merged into main (UX-04 merges after UX-04e).
 
 Section R covers the refinement pass Nick asked for on 13 Dec 19:00 UTC (F1 to F5 after the 0.83.6 review). Section 0
 is the 0.83.6 review, which still holds for everything R doesn't change. Sections 1 to 9 are the 0.83.1 review.
@@ -56,9 +58,9 @@ within the same ranges).
 | Contextual prompts and empty states | Passed (shots: `equipment-empty` shows "Click / A Clear filters", no picture box; `equipment-rail-focus`; header prompts) |
 | Comparable performance measurements | R.2 |
 | Controller-only search | Nick reports it works; the journey only recorded mouse and keyboard in the browser this time, so there is no pad press count for it |
-| Two-machine co-op equipment selection | **Not run** (desktop busy both times). No network code changed in UX-04c |
+| Two-machine co-op equipment selection | Passed (Nick, 13 Dec 20:03 UTC) |
 | Smoke test: deployment, preset draft editing, army grid | Passed (Nick, 0.83.8) |
-| Start / Enter on the rail (0.83.10) | Built, not yet tried in game |
+| Start / Enter on the rail (0.83.10) | Passed (Nick, 13 Dec 20:03 UTC) |
 
 Log on 0.83.8 and 0.83.9: no Reloaded errors. The errors present come from the game and Workshop weapons
 (`Seat.Awake` while spawning a Workshop weapon, the FRBipod Lua script). Logs kept as `log-0.83.8.txt` and
