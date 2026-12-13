@@ -93,7 +93,7 @@ namespace RavenfieldController
         // Additive effects drawn with an alpha-blended shader show as black boxes, so they are hidden too.
         public static bool HideWhenUnmatched(ShaderKind k)
         {
-            return k == ShaderKind.ParticleAdd || k == ShaderKind.ParticleBlend || k == ShaderKind.Multiply || k == ShaderKind.Cutout || k == ShaderKind.TreeLeaves || k == ShaderKind.Transparent || k == ShaderKind.Water;
+            return k == ShaderKind.ParticleAdd || k == ShaderKind.ParticleBlend || k == ShaderKind.Multiply || k == ShaderKind.Cutout || k == ShaderKind.TreeLeaves || k == ShaderKind.TerrainGrass || k == ShaderKind.Transparent || k == ShaderKind.Water;
         }
 
         // Standard needs its blend mode set up by hand when it stands in for see-through materials.
