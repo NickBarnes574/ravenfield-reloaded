@@ -146,6 +146,7 @@ namespace RavenfieldController
         static void SpawnBlocksReset()
         {
             spawnScroll = null; chevUp = moreRow = scrollTrack = emptyNote = null; scrollThumb = null; moreText = null; keepVisibleId = null;
+            fixtureRows.Clear(); TourFixture = null;
             previewBox = vehRow = null; vehTotal = vehNone = previewNote = previewTag = null; previewImage = null; vehTiles.Clear(); vehShownFor = null;
         }
 
@@ -154,15 +155,20 @@ namespace RavenfieldController
         static void SpawnListTick(string focusId, string selectedId)
         {
             if (spawnScroll == null || listContent == null) return;
-            var listed = rows.Where(r => r.listed && r.btn != null && r.btn.gameObject.activeSelf).ToList();
-            int n = listed.Count;
+            // Counted by the rows actually shown (a capture-tour fixture adds display-only copies, TourListFixture).
+            var shown = new List<GameObject>();
+            foreach (Transform ch in listContent) if (ch.gameObject.activeSelf && ch.GetComponent<Button>() != null) shown.Add(ch.gameObject);
+            int n = shown.Count;
             float step = SpawnRowH + SpawnRowGap;
             float pos = Mathf.Max(0f, listContent.anchoredPosition.y);
             int offset = Mathf.RoundToInt(pos / step);
-            string keep = focusId != null && listed.Any(r => r.id == focusId) ? focusId : selectedId;
-            int keepIndex = keep != null ? listed.FindIndex(r => r.id == keep) : -1;
+            var cf = MenuNav.CurrentFocus;
+            GameObject keepGo = cf != null && shown.Contains(cf) ? cf : null;
+            if (keepGo == null && selectedId != null) { var sr = rows.FirstOrDefault(r => r.id == selectedId); if (sr != null && sr.btn != null) keepGo = sr.btn.gameObject; }
+            string keep = keepGo != null ? keepGo.GetInstanceID().ToString() : null;
+            int keepIndex = keepGo != null ? shown.IndexOf(keepGo) : -1;
             var view = ListView.Make(n, SpawnRowsShown, offset, keep != keepVisibleId ? keepIndex : -1);
-            if (keep != keepVisibleId || view.Offset != offset || pos > (n - SpawnRowsShown) * step + 1f)
+            if (keep != keepVisibleId || view.Offset != offset || pos > Mathf.Max(0, n - SpawnRowsShown) * step + 1f)
             {
                 keepVisibleId = keep;
                 float want = view.Offset * step;
@@ -192,6 +198,45 @@ namespace RavenfieldController
             }
         }
 
+        // ---------- capture tour fixtures (display only; never touch spawn points, loadouts or presets) ----------
+        // null = real data; "list" = display-only copies of the first row so the list overflows; "empty" = rows hidden
+        // and the no-spawn state; "vehicles" = seven categories; "eagle" / "raven" = deploy button team colour.
+        internal static string TourFixture;
+        static readonly List<GameObject> fixtureRows = new List<GameObject>();
+
+        internal static void SetTourFixture(string f)
+        {
+            foreach (var g in fixtureRows) if (g != null) Object.Destroy(g);
+            fixtureRows.Clear();
+            TourFixture = f;
+            deployAliveKnown = false; vehShownFor = null; deployRefreshAt = 0f; keepVisibleId = null;
+            if (f == "list" && listContent != null)
+            {
+                var src = rows.FirstOrDefault(r => r.listed && r.btn != null);
+                if (src == null) return;
+                string[] names = { "Outpost", "Airfield", "Depot", "Hilltop", "Harbor" };
+                for (int i = 0; i < names.Length; i++)
+                {
+                    var g = Object.Instantiate(src.btn.gameObject, listContent, false);   // runtime listeners aren't copied: inert
+                    g.name = "RF Spawn Fixture " + i;
+                    var t = g.transform.Find("Name")?.GetComponent<Text>(); if (t != null) t.text = names[i] + " (fixture)";
+                    fixtureRows.Add(g);
+                }
+            }
+        }
+
+        // Tour: focus the first / middle / last shown row.
+        internal static void TourFocusRow(int where)
+        {
+            var shown = new List<GameObject>();
+            if (listContent != null) foreach (Transform ch in listContent) if (ch.gameObject.activeSelf && ch.GetComponent<Button>() != null) shown.Add(ch.gameObject);
+            if (shown.Count == 0) return;
+            int i = where < 0 ? 0 : where > 0 ? shown.Count - 1 : shown.Count / 2;
+            MenuNav.RequestFocus(shown[i]);
+        }
+
+        internal static void TourFocusIcon(string id) => PresetIconPicker.TourFocus(id);
+
         static void SetActive(GameObject go, bool on) { if (go != null && go.activeSelf != on) go.SetActive(on); }
 
         // AVAILABLE VEHICLES for the destination: up to five category tiles (icon + ×n), "+N TYPES" past that, exact
@@ -199,7 +244,9 @@ namespace RavenfieldController
         static void VehicleTilesTick(SpawnFacts f)
         {
             if (vehRow == null) return;
-            var sum = TacticalIcons.Summarize(f != null ? f.Vehicles : null, VehTilesMax);
+            IEnumerable<string> types = f != null ? f.Vehicles : null;
+            if (TourFixture == "vehicles") types = new[] { "Jeep", "Jeep", "Apc", "Tank", "Tank", "AttackPlane", "TransportHelicopter", "AttackHelicopter", "Rhib" };
+            var sum = TacticalIcons.Summarize(types, VehTilesMax);
             string key = string.Join(",", sum.Tiles.Select(t => t.Id + t.Count).ToArray()) + "|" + sum.OverflowTypes + "|" + sum.Total;
             if (key == vehShownFor) return;
             vehShownFor = key;

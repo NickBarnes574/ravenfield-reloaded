@@ -20,6 +20,7 @@ namespace RavenfieldController
         static int startW, startH, startDepth;
         static FullScreenMode startMode;
         static bool startTactics, running;
+        static SpawnPoint startSpawn;
 
         // True from start to restore: guards in the deploy, equip and preset paths refuse while it is set.
         public static bool Active => running;
@@ -41,6 +42,7 @@ namespace RavenfieldController
             startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
             startTactics = TacticsShown();
             startDepth = Kit.Depth;
+            startSpawn = MinimapUi.instance != null ? MinimapUi.instance.selectedSpawnPoint : null;
             running = true;
             string mode = Screens.SpecOpsDeploy ? "specops-" : "";
 
@@ -52,6 +54,15 @@ namespace RavenfieldController
                 Step(p, mode + "deploy", Base);
                 Step(p, mode + "deploy-map-zoom", () => { Base(); Screens.TourZoom(2f); ReviewShots.Hold(1.2f); });
                 Step(p, ReviewShots.NoShot + "zoom out", () => { Base(); ReviewShots.Hold(0.8f); });
+                // Deployment refinement states (proposal 12): scroll top / middle / bottom (real rows, plus display-only
+                // copies when the map has fewer than four friendly points), empty, vehicle overflow, both team colours.
+                Step(p, mode + "deploy-scroll-top", () => { Base(); Screens.SetTourFixture("list"); ReviewShots.Hold(0.4f); Screens.TourFocusRow(-1); ReviewShots.Hold(0.6f); });
+                Step(p, mode + "deploy-scroll-middle", () => { Screens.TourFocusRow(0); ReviewShots.Hold(0.6f); });
+                Step(p, mode + "deploy-scroll-bottom", () => { Screens.TourFocusRow(1); ReviewShots.Hold(0.6f); });
+                Step(p, mode + "deploy-empty", () => { Base(); Screens.SetTourFixture("empty"); ReviewShots.Hold(0.8f); });
+                Step(p, mode + "deploy-vehicles-overflow", () => { Base(); Screens.SetTourFixture("vehicles"); ReviewShots.Hold(0.6f); });
+                Step(p, mode + "deploy-team-eagle", () => { Base(); Screens.SetTourFixture("eagle"); ReviewShots.Hold(0.6f); });
+                Step(p, mode + "deploy-team-raven", () => { Base(); Screens.SetTourFixture("raven"); ReviewShots.Hold(0.6f); });
                 Step(p, mode + "deploy-loadout-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Loadout); });
                 if (Screens.BattlePlanAllowed) Step(p, mode + "battle-plan", () => { Base(); LoadoutUi.instance.ShowTacticsTab(); });
                 Step(p, ReviewShots.NoShot + "deploy tab", Base);
@@ -65,6 +76,14 @@ namespace RavenfieldController
                     Base();
                     PresetStore.EnsureLoaded();
                     if (PresetStore.All.Count > 0) PresetEditor.Edit(PresetStore.All[0], null);   // closed by Base without saving
+                });
+                Step(p, "preset-icon-picker", () =>
+                {
+                    Base();
+                    PresetStore.EnsureLoaded();
+                    var pr = PresetStore.All.Count > 0 ? PresetStore.All[0] : null;
+                    PresetIconPicker.Show(pr != null ? pr.Name : "Assault", "2 / 5  ·  ACTIVE", pr != null ? pr.Icon : "loadout.recon", null);   // no callback: nothing saved
+                    Screens.TourFocusIcon("loadout.medic");
                 });
                 Step(p, ReviewShots.NoShot + "close", Base);
             }
@@ -89,6 +108,7 @@ namespace RavenfieldController
             while (Kit.Depth > startDepth && Kit.Top != null && guard++ < 10) Kit.Top.Close();
             if (TacticsShown()) LoadoutUi.instance.ShowDeploymentTab();
             Screens.TourZoom(1f);
+            if (Screens.TourFixture != null) Screens.SetTourFixture(null);
             var first = Screens.DeploySpawnFocus();   // back on the spawn list, as ordinary deployment opens
             if (first != null) MenuNav.RequestFocus(first);
         }
@@ -103,6 +123,8 @@ namespace RavenfieldController
                     if (startTactics) LoadoutUi.instance.ShowTacticsTab();
                 }
                 Screens.ZoomReset();
+                Screens.SetTourFixture(null);
+                if (startSpawn != null && MinimapUi.instance != null && startSpawn.owner == GameManager.PlayerTeam()) MinimapUi.SelectSpawnPoint(startSpawn);
                 if (Screen.width != startW || Screen.height != startH || Screen.fullScreenMode != startMode) Screen.SetResolution(startW, startH, startMode);
                 ReviewShots.Hold(1.5f);
             }

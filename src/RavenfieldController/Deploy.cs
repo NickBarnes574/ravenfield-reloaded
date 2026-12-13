@@ -783,7 +783,7 @@ namespace RavenfieldController
                 r.facts = Facts(r.sp, team);
                 bool own = SpawnModel.CanDeploy(r.facts);
                 // The list holds friendly points only (D3); enemy and neutral ones stay on the map as non-actions.
-                r.listed = active && own;
+                r.listed = active && own && TourFixture != "empty";
                 if (r.listed) friendly++;
                 if (r.btn.gameObject.activeSelf != r.listed) r.btn.gameObject.SetActive(r.listed);
                 if (r.pillDot != null && r.pillDot.gameObject.activeSelf != active) r.pillDot.gameObject.SetActive(active);
@@ -816,7 +816,7 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             bool alive = a != null && !a.dead;
-            int team = GameManager.PlayerTeam();
+            int team = TourFixture == "raven" ? 1 : TourFixture == "eagle" ? 0 : GameManager.PlayerTeam();
             if (deployAliveKnown && alive == deployAlive && deployBlocked == deployBlockedShown && team == deployTeamShown) return;
             deployAliveKnown = true; deployAlive = alive; deployBlockedShown = deployBlocked; deployTeamShown = team;
             if (deployBtn != null)
@@ -911,6 +911,7 @@ namespace RavenfieldController
         static void UpdateSelection(Dictionary<SpawnPoint, Button> dict)
         {
             var pts = ModelPoints();
+            if (TourFixture == "empty") pts = new List<DeployPoint>();   // capture tour: the no-spawn state, display only
             var mf = ModelFacts();
             bool lost;
             string destId = DeployModel.Destination(pts, mf, out lost);

@@ -628,6 +628,11 @@ namespace RavenfieldController
             var items = new List<KeyValuePair<string, Action>>
             {
                 new KeyValuePair<string, Action>("Rename", () => Rename(p)),
+                new KeyValuePair<string, Action>("Change icon", () => PresetIconPicker.Show(p.Name, Presets.AssociationText(p), p.Icon, icon =>
+                {
+                    if (icon == TacticalIcons.Loadout(p.Icon) && p.Icon.Length > 0) return;
+                    p.Icon = icon; PresetStore.Save(p); Rebuild(p); Toast.Show("ICON SAVED");
+                })),
                 new KeyValuePair<string, Action>("Duplicate", () => { var d = Presets.Duplicate(p, PresetStore.All); PresetStore.Save(d); Rebuild(d); }),
                 new KeyValuePair<string, Action>("Replace with current loadout", () => { PresetStore.ReplaceWithCurrent(p); Rebuild(p); Toast.Show("PRESET UPDATED"); }),
             };

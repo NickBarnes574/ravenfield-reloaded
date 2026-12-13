@@ -23,6 +23,7 @@ namespace RavenfieldController
         const float PanelW = 1100f, RowH = 76f, Pad = 32f;
         Text title, sub;
         GameObject nameRow; Text nameText;
+        GameObject iconRow; Text iconText; Image iconImage;   // deployment refinement: cosmetic icon (PresetIconPicker)
         class Row { public GameObject go; public int slot; public Image pic; public Text label, name, state; }
         readonly List<Row> rows = new List<Row>();
 
@@ -58,6 +59,14 @@ namespace RavenfieldController
             Kit.Label(nameRow.transform, "NAME", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), new Vector2(cp + 4, 0), new Vector2(cp + 120, 0));
             nameText = Kit.Label(nameRow.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(cp + 120, 0), new Vector2(-cp, 0));
 
+            iconRow = Kit.Child("RF Preset Icon", lc.transform);
+            iconRow.AddComponent<LayoutElement>().preferredHeight = 64;
+            Kit.MakeCard(iconRow, Theme.Interactive).onClick.AddListener(() => ChooseIcon());
+            Kit.Label(iconRow.transform, "ICON", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), new Vector2(cp + 4, 0), new Vector2(cp + 120, 0));
+            iconImage = Icons.Place(iconRow.transform, TacticalIcons.CustomLoadout, new Vector2(0, 0.5f), new Vector2(cp + 120, 0), 40, Theme.TextPrimary);
+            if (iconImage != null) iconImage.rectTransform.pivot = new Vector2(0, 0.5f);
+            iconText = Kit.Label(iconRow.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(cp + 176, 0), new Vector2(-cp, 0));
+
             for (int i = 0; i < LoadoutPreset.SlotCount; i++)
             {
                 var r = new Row { slot = i };
@@ -87,6 +96,9 @@ namespace RavenfieldController
         {
             if (draft == null) return;
             nameText.text = draft.Name;
+            string icon = TacticalIcons.Loadout(draft.Icon);
+            iconText.text = TacticalIcons.Label(icon) + "  ·  cosmetic";
+            if (iconImage != null) { var sp = Icons.Get(icon); if (sp != null) iconImage.sprite = sp; }
             var c = PresetStore.Check(draft);
             bool large = Gear2Large();
             int unavailable = c.UnavailableCount;
@@ -162,10 +174,20 @@ namespace RavenfieldController
             }, Presets.MaxName);
         }
 
+        void ChooseIcon()
+        {
+            PresetIconPicker.Show(draft.Name, Presets.AssociationText(draft), draft.Icon, icon =>
+            {
+                draft.Icon = icon; Refresh();
+                MenuNav.RequestFocus(iconRow);
+            });
+        }
+
         void Save()
         {
             draft.Name = Presets.UniqueName(draft.Name, PresetStore.All, target.Id);
             target.Name = draft.Name;
+            target.Icon = draft.Icon;
             for (int i = 0; i < LoadoutPreset.SlotCount; i++) { target.Items[i] = draft.Items[i]; target.Stored[i] = draft.Stored[i]; }
             PresetStore.Save(target);
             Toast.Show("PRESET SAVED");
@@ -203,7 +225,7 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             var r = FocusedRow();
-            p.Add(new KeyValuePair<string, string>("A", r != null ? "Change" : focus == nameRow ? "Rename" : "Select"));
+            p.Add(new KeyValuePair<string, string>("A", r != null ? "Change" : focus == nameRow ? "Rename" : focus == iconRow ? "Choose icon" : "Select"));
             if (r != null) p.Add(new KeyValuePair<string, string>("X", "Empty slot"));
             p.Add(new KeyValuePair<string, string>("Start", "Save"));
             p.Add(new KeyValuePair<string, string>("B", "Cancel"));
