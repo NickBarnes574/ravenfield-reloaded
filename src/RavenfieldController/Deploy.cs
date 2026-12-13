@@ -201,8 +201,34 @@ namespace RavenfieldController
             LoadoutDiag.Log("deploy strip: " + string.Join(", ", vis.Select(r => r.name).ToArray()));
         }
 
+        // 0.82.9 (Nick's 1280x800 tour shots): the game's loadout canvas draws at a constant pixel size, so at 800 high our
+        // 1080-high layout overflowed (selected spawn under the strip). While the Reloaded deploy layout is up, the canvas
+        // scales with the screen height like every Kit screen (1920 x 1080 reference, match height); 1080p is unchanged.
+        static CanvasScaler deployScaler; static CanvasScaler.ScaleMode scalerMode; static Vector2 scalerRef; static float scalerMatch, scalerFactor; static bool scalerAdded;
+        static void DeployScale(Canvas cv)
+        {
+            var sc = cv.GetComponent<CanvasScaler>();
+            scalerAdded = sc == null;
+            if (sc == null) { sc = cv.gameObject.AddComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; sc.scaleFactor = 1f; }
+            deployScaler = sc;
+            scalerMode = sc.uiScaleMode; scalerRef = sc.referenceResolution; scalerMatch = sc.matchWidthOrHeight; scalerFactor = sc.scaleFactor;
+            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080);
+            sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; sc.matchWidthOrHeight = 1f;
+            Plugin.Log.LogInfo("[Deploy] loadout canvas scaler " + scalerMode + " ref " + scalerRef + " match " + scalerMatch + " factor " + scalerFactor + (scalerAdded ? " (none: added)" : "") + " -> scale with screen height");
+        }
+        static void DeployUnscale()
+        {
+            if (deployScaler != null)
+            {
+                if (scalerAdded) Object.Destroy(deployScaler);
+                else { deployScaler.uiScaleMode = scalerMode; deployScaler.referenceResolution = scalerRef; deployScaler.matchWidthOrHeight = scalerMatch; deployScaler.scaleFactor = scalerFactor; }
+            }
+            deployScaler = null;
+        }
+
         static void DeployReset()
         {
+            DeployUnscale();
             ZoomReset();
             ModeBanner.Hide("deploy", false);
             rows.Clear(); letters.Clear();
@@ -315,6 +341,7 @@ namespace RavenfieldController
             if (lo.loadoutParent == null || lo.minimapParent == null || lo.loadoutContainer == null) return;
             deployFont = font;
             deployBuilt = true;
+            DeployScale(cv);
 
             // Flat charcoal background: no level, no gradient.
             var back = Make("RF Deploy Backdrop", cv.transform);
@@ -525,6 +552,8 @@ namespace RavenfieldController
                 var dl = Make("RF Deploy Label", deploy);
                 Stretch((RectTransform)dl.transform, Vector2.zero, Vector2.one, new Vector2(58, 0), new Vector2(-58, 0));
                 deployLbl = AddText(dl, font, "DEPLOY", TS.Body, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleCenter);
+                deployLbl.horizontalOverflow = HorizontalWrapMode.Wrap; deployLbl.resizeTextForBestFit = true;   // long labels (NO SPAWN AVAILABLE) shrink, never under the keycap
+                deployLbl.resizeTextMinSize = TS.SmallStatus - 2; deployLbl.resizeTextMaxSize = TS.Body;
                 // Keyboard prompt on the button: an "Enter" keycap in place of the Menu glyph.
                 deployKey = Make("RF Deploy Key", deploy);
                 Place(deployKey, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(60, Tokens.Metrics.GlyphVisibleHeight));
@@ -964,7 +993,7 @@ namespace RavenfieldController
                 // Spec Ops has no deployment points: the squad inserts at the mode's insertion point (arrow blip).
                 bool specOps = GameModeBase.activeGameMode is SpecOpsMode;
                 bool none = pts.Count == 0;
-                KitFitLabel.SetText(selName, specOps ? "Insertion point" : lost ? "Spawn point lost" : none ? "No spawn available" : "No spawn point");
+                KitFitLabel.SetText(selName, specOps ? "Insertion point" : none ? "No spawn available" : lost ? "Spawn point lost" : "No spawn point");
                 selStatus.text = specOps ? "Your squad inserts at the arrow on the map" : none ? "Waiting for a friendly objective" : DeployModel.Summary(pts, mf);
                 selStatus.color = specOps ? Tac.TextSecondary : Theme.Danger;
                 VehicleTilesTick(null);
