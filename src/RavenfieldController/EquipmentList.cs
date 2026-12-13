@@ -259,44 +259,61 @@ namespace RavenfieldController
             }
         }
 
-        // 0.83.7 (F2): the rail is rebuilt only when its rows change (new picker, counts); a filter change only moves
-        // the Selected marks (it used to destroy and recreate ~60 rows on every change).
-        string railBuiltFor;
+        // 0.83.9 (F2): rail rows are pooled like the list rows. 0.83.8 measured ~140 ms whenever the rail was rebuilt
+        // (another slot, or a favorite/recent count change), so the COLLECTION block is built once and tag rows are
+        // re-bound in place; counts and the Selected marks are updated, nothing is destroyed.
+        class RailItem { public GameObject go; public Text label, count; public string key; }
+        readonly List<RailItem> collectionItems = new List<RailItem>(), tagItems = new List<RailItem>();
         readonly Dictionary<GameObject, Text> railLabels = new Dictionary<GameObject, Text>();
 
         void BuildRail()
         {
-            string railKey = string.Join("|", tags.ToArray()) + "#" + string.Join(",", EquipmentQuery.Collections.Select(c => EquipmentQuery.CollectionCount(items, c).ToString()).ToArray());
-            if (railKey == railBuiltFor && railRows.Count > 0)
+            if (collectionItems.Count == 0)
             {
-                foreach (var kv in railRows)
-                {
-                    bool sel = kv.Value == "c:" + collection || kv.Value == "t:" + tag;
-                    Selection.Mark(kv.Key, sel, Theme.Surface, new Vector2(1, 0.5f), new Vector2(-10, 12));
-                    if (railLabels.TryGetValue(kv.Key, out var lt)) lt.fontStyle = sel ? FontStyle.Bold : FontStyle.Normal;
-                }
-                return;
+                RailCaption(railTop, "COLLECTION");
+                foreach (var c in EquipmentQuery.Collections) collectionItems.Add(RailRow(railTop, "c:" + c, EquipmentQuery.CollectionName(c), c != EquipmentQuery.AllTab));
+                var div = Kit.Child("Divider", railTop);
+                div.AddComponent<LayoutElement>().preferredHeight = RailDivH;
+                var line = Kit.Child("Line", div.transform);
+                Kit.Fill(line, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(Tokens.Space.S, 0), new Vector2(-Tokens.Space.S, 1));
+                Kit.Img(line, Theme.Divider, false).raycastTarget = false;
+                RailCaption(railTop, "GAME TAGS");
             }
-            railBuiltFor = railKey;
-            Kit.Clear(railTop); Kit.Clear(railContent); railRows.Clear(); railLabels.Clear();
-            RailCaption(railTop, "COLLECTION");
-            foreach (var c in EquipmentQuery.Collections)
+            railRows.Clear();
+            for (int i = 0; i < collectionItems.Count; i++)
             {
-                string key = c;
-                int n = EquipmentQuery.CollectionCount(items, c);
-                RailRow(railTop, "c:" + c, EquipmentQuery.CollectionName(c), c == EquipmentQuery.AllTab ? "" : n.ToString(), collection == c, () => { collection = key; Rebuild(null); });
+                var ci = collectionItems[i]; var c = EquipmentQuery.Collections[i];
+                if (ci.count != null) { string n = EquipmentQuery.CollectionCount(items, c).ToString(); if (ci.count.text != n) ci.count.text = n; }
+                MarkRail(ci, collection == c);
             }
-            var div = Kit.Child("Divider", railTop);
-            div.AddComponent<LayoutElement>().preferredHeight = RailDivH;
-            var line = Kit.Child("Line", div.transform);
-            Kit.Fill(line, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(Tokens.Space.S, 0), new Vector2(-Tokens.Space.S, 1));
-            Kit.Img(line, Theme.Divider, false).raycastTarget = false;
-            RailCaption(railTop, "GAME TAGS");
-            foreach (var t in tags)
+            while (tagItems.Count < tags.Count) tagItems.Add(RailRow(railContent, "", "", false));
+            for (int i = 0; i < tagItems.Count; i++)
             {
-                string key = t;
-                RailRow(railContent, "t:" + t, t == EquipmentQuery.AllTags ? "All tags" : t, "", tag == t, () => { tag = key; Rebuild(null); });
+                var ti = tagItems[i];
+                bool on = i < tags.Count;
+                if (ti.go.activeSelf != on) ti.go.SetActive(on);
+                if (!on) continue;
+                string t = tags[i];
+                ti.key = "t:" + t;
+                string label = t == EquipmentQuery.AllTags ? "All tags" : t;
+                if (ti.go.name != "RF Rail " + label) { ti.go.name = "RF Rail " + label; KitFitLabel.SetText(ti.label, label); }
+                MarkRail(ti, tag == t);
             }
+        }
+
+        void MarkRail(RailItem ri, bool sel)
+        {
+            Selection.Mark(ri.go, sel, Theme.Surface, new Vector2(1, 0.5f), new Vector2(-10, 12));
+            var fs = sel ? FontStyle.Bold : FontStyle.Normal;
+            if (ri.label.fontStyle != fs) ri.label.fontStyle = fs;
+            railRows[ri.go] = ri.key;
+        }
+
+        void RailClick(RailItem ri)
+        {
+            if (ri.key == null) return;
+            if (ri.key.StartsWith("c:")) collection = ri.key.Substring(2); else tag = ri.key.Substring(2);
+            Rebuild(null);
         }
 
         static void RailCaption(Transform parent, string text)
@@ -306,19 +323,19 @@ namespace RavenfieldController
             Kit.Txt(go, text, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft).rectTransform.offsetMin = new Vector2(Tokens.Space.S, 6);
         }
 
-        void RailRow(Transform parent, string key, string label, string count, bool selected, Action click)
+        RailItem RailRow(Transform parent, string key, string label, bool hasCount)
         {
-            var go = Kit.Child("RF Rail " + label, parent);
+            var ri = new RailItem { key = key };
+            var go = ri.go = Kit.Child("RF Rail " + label, parent);
             go.AddComponent<LayoutElement>().preferredHeight = RailRowH;
             var b = Kit.MakeCard(go, Theme.Surface);
-            b.onClick.AddListener(() => click());
-            var t = Kit.Label(go.transform, label, TS.Body, selected ? FontStyle.Bold : FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.M, 0), new Vector2(-84, 0));
-            KitFitLabel.Attach(t);
-            railLabels[go] = t;
-            if (count.Length > 0)
-                Kit.Label(go.transform, count, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-84, 0), new Vector2(-44, 0));
-            Selection.Mark(go, selected, Theme.Surface, new Vector2(1, 0.5f), new Vector2(-10, 12));
-            railRows[go] = key;
+            b.onClick.AddListener(() => RailClick(ri));
+            ri.label = Kit.Label(go.transform, label, TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.M, 0), new Vector2(-84, 0));
+            KitFitLabel.Attach(ri.label);
+            railLabels[go] = ri.label;
+            if (hasCount)
+                ri.count = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-84, 0), new Vector2(-44, 0));
+            return ri;
         }
 
         class Row
