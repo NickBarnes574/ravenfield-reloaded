@@ -25,6 +25,7 @@ namespace RavenfieldController
     public class Wheel
     {
         public bool IsOpen { get; private set; }
+        public int Count => items.Count;
         public string Title = "";
         public string Button = "";       // prompt spec of the button that is held (release = choose)
         public int Selected = -1;
@@ -59,6 +60,7 @@ namespace RavenfieldController
             Selected = -1; hovered = -1;
             armed = false;
             IsOpen = items.Count > 0;
+            GameplayTrace.Note("wheel", "open " + title + " (" + items.Count + " items, " + button + ")");
         }
 
         public void Close()
@@ -84,6 +86,7 @@ namespace RavenfieldController
 
         public void Confirm()
         {
+            GameplayTrace.Note("wheel", "release " + Title + " -> " + (IsOpen && Selected >= 0 && Selected < items.Count ? items[Selected].Label + (items[Selected].Enabled ? "" : " (disabled)") : "cancel (centre)"));
             if (IsOpen && Selected >= 0 && Selected < items.Count && items[Selected].Enabled)
             {
                 try { items[Selected].Execute?.Invoke(); }

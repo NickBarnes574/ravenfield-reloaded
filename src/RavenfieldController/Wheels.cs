@@ -63,6 +63,24 @@ namespace RavenfieldController
             wheel.Open("Weapons", items, button);
         }
 
+        // UX-05a gameplay tour: a seat wheel with N seats, for vehicles you aren't in. Labels say it is a fixture;
+        // nothing runs (no Execute) and the wheel is closed, never confirmed, by the tour.
+        public static void TourSeatFixture(Wheel wheel, int n)
+        {
+            if (wheel == null) return;
+            var items = new List<WheelItem>();
+            for (int i = 0; i < n; i++)
+            {
+                string label = i == 0 ? "Driver" : i == 1 ? "Gunner" : "Passenger " + (i - 1);
+                bool mine = i == 0, ai = i == 1 || i == 3, human = i == 4;
+                string who = mine ? "you" : human ? "player" : ai ? "AI  ·  swap" : "free";
+                string detail = mine ? "You are here" : human ? "Taken by a player" : ai ? "Swap with the AI" : "Move to seat " + (i + 1);
+                items.Add(new WheelItem(label, null, detail + "  (fixture, " + n + " seats)") { Sub = who, Current = mine, Enabled = !human });
+            }
+            wheel.Style(220f, 0.72f, false);
+            wheel.Open("Seats (fixture " + n + ")", items, "DUp");
+        }
+
         // Contextual orders (v0.57, T03): the first item follows what you aim at when the wheel opens. An enemy or
         // neutral flag = Capture (the game's SquadOrderAttack), your own flag = Defend (SquadOrderDefend), a vehicle
         // nobody else is in = Board (SquadOrderCommandeerVehicle), ground or water = Go here (the game's own aimed order).

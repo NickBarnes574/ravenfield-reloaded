@@ -58,6 +58,7 @@ namespace RavenfieldController
         {
             if (TacticalScreen.Instance.IsOpen || !CanOpen() || (LoadoutUi.instance != null && LoadoutUi.IsOpen())) return;
             OpenedFrame = Time.frameCount;
+            GameplayTrace.Note("tactical", "open");
             try { Open(); } catch (Exception e) { Plugin.Log.LogWarning("[Tactical] open: " + e); }
         }
 
@@ -264,6 +265,15 @@ namespace RavenfieldController
             Kit.Tab(TabRow, "OBJECTIVES", tab == TacTab.Objectives, () => SetTab(TacTab.Objectives));
             Kit.Tab(TabRow, "SQUAD", tab == TacTab.Squad, () => SetTab(TacTab.Squad));
             Kit.Glyph(TabRow, "RB");
+        }
+
+        // UX-05a gameplay tour: map cursor context, the order wheel (closed by the tour, never confirmed), objectives tab.
+        internal void TourState(string s)
+        {
+            if (!IsOpen) { Plugin.Log.LogWarning("[GameplayTour] tactical map not open for " + s); return; }
+            if (s == "map") { if (wheel.IsOpen) wheel.Close(); ctx = TacContext.Map; }
+            else if (s == "wheel") { ctx = TacContext.Map; OpenWheel(false); }
+            else if (s == "objectives") { if (wheel.IsOpen) { wheel.Close(); ctx = TacContext.List; } if (specOps) SetTab(TacTab.Objectives); }
         }
 
         void SetTab(TacTab t)

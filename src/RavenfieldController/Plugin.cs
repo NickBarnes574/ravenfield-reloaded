@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.84.1";
+        public const string Version = "0.84.1.1";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -62,6 +62,7 @@ namespace RavenfieldController
         ConfigEntry<PressMode> mapMode, leanMode;
         ConfigEntry<float> wheelHoldTime;
         public float WheelHold => wheelHoldTime.Value;
+        internal Wheel GameWheel => wheel;   // UX-05a gameplay tour (GameplayTour)
         ConfigEntry<KeyCode> overlayKey;
         ConfigEntry<bool> componentGallery, vehicleCameraReport;
         public bool ComponentGalleryOn => componentGallery != null && componentGallery.Value;
@@ -196,6 +197,7 @@ namespace RavenfieldController
             RadioComms.Bind(Config);
             HqRadio.Bind(Config);
             HudShots.Bind(Config);
+            GameplayTrace.Bind(Config);
             PlayerTags.Bind(Config);
             MapMarkers.Bind(Config);
             Callsign.Bind(Config);
@@ -304,6 +306,7 @@ namespace RavenfieldController
             Pad.StickOuter = outerDeadzone.Value;
             Pad.IgnoreUnfocused = padUnfocused.Value;
             Pad.Poll();
+            GameplayTrace.Tick(Pad);
             Profiles.Tick(Pad);
             Array.Copy(Held, WasHeld, Held.Length);
             Array.Clear(Values, 0, Values.Length);
@@ -465,7 +468,7 @@ namespace RavenfieldController
                 if (Pad.Pressed(Btn.DUp)) dUpHeldFor = 0f;
                 if (dUpHeldFor >= 0f)
                 {
-                    if (Pad.Held(Btn.DUp)) { dUpHeldFor += dt; if (dUpHeldFor > 0.35f) { pulses.Add(KB.OpenLoadout); dUpHeldFor = -1f; } }
+                    if (Pad.Held(Btn.DUp)) { dUpHeldFor += dt; if (dUpHeldFor > 0.35f) { pulses.Add(KB.OpenLoadout); GameplayTrace.Note("loadout", "hold DUp -> OpenLoadout"); dUpHeldFor = -1f; } }
                     else { FireMode.Toggle(); dUpHeldFor = -1f; }
                 }
             }
@@ -548,7 +551,8 @@ namespace RavenfieldController
             Action lbTap = seated && Extras.InAircraft() && markersOn.Value ? (Action)MarkerTap : null;
             HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel, "LB"), lbTap);
 
-            if (wheel.IsOpen)
+            if (wheel.IsOpen && GameplayTour.HoldsWheel) { }   // a tour wheel: no live selection, never confirmed
+            else if (wheel.IsOpen)
             {
                 if (!canWheel) wheel.Close();
                 else if (wheel.UpdateSelection(wheel.LeftStick ? Pad.LeftStick : Pad.RightStick)) Pad.Rumble(0.15f, 0.05f, 25);
@@ -627,7 +631,7 @@ namespace RavenfieldController
                 {
                     mapLatched = false;
                     // View closes the wheel-opened map first; otherwise it opens the tactical map.
-                    if (Pad.Pressed(Btn.Back)) { if (wheelMap) wheelMap = false; else Tactical.Request(); }
+                    if (Pad.Pressed(Btn.Back)) { GameplayTrace.Note("view", wheelMap ? "close full map" : "tactical request"); if (wheelMap) wheelMap = false; else Tactical.Request(); }
                     mapOut = wheelMap;
                     return;
                 }

@@ -115,6 +115,7 @@ Controls.TacticalSnapDistance
 Controls.TacticalSnapping
 Controls.WheelHoldTime
 Debug.ComponentGallery
+Debug.InputTrace
 Debug.LoadoutDiagnostics
 Debug.OverlayKey
 Debug.PerfStallMs
