@@ -597,21 +597,22 @@ namespace RavenfieldController
             trt.anchorMin = trt.anchorMax = new Vector2(0.5f, 1); trt.pivot = new Vector2(0.5f, 1);
             trt.anchoredPosition = new Vector2(0, -8); trt.sizeDelta = new Vector2(84, 46);
             AddImage(thumb, Tac.Thumb, true);
-            thumb.SetActive(false);   // 0.82.5 (Nick's concept): text-only slot cards, slot label over the item name
+            thumb.SetActive(false);
+            // 0.82.6 (Nick): the slot label sits ABOVE the card (on the strip's caption row), the card shows only the
+            // item's picture; no item name.
             var img = slot.Find("Image") as RectTransform;
             if (img != null)
             {
                 SaveRt(img);
-                img.anchorMin = img.anchorMax = new Vector2(0.5f, 1); img.pivot = new Vector2(0.5f, 1);
-                img.anchoredPosition = new Vector2(0, -11); img.sizeDelta = new Vector2(0, 0);
-                var im = img.GetComponent<Image>(); if (im != null) { im.preserveAspect = true; SaveBeh(im); im.enabled = false; }
+                Stretch(img, Vector2.zero, Vector2.one, new Vector2(12, 8), new Vector2(-12, -8));
+                var im = img.GetComponent<Image>(); if (im != null) im.preserveAspect = true;
             }
             var cap = slot.Find("RF Caption") as RectTransform;
             var ct = cap != null ? cap.GetComponent<Text>() : null;
             if (ct != null)
             {
-                Stretch(cap, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(6, 0), new Vector2(-6, -6));
-                ct.alignment = TextAnchor.MiddleCenter; ct.fontSize = TS.SectionLabel - 4; ct.fontStyle = FontStyle.Bold; ct.color = Tac.TextSecondary;
+                Stretch(cap, new Vector2(0, 1), new Vector2(1, 1), new Vector2(2, 8), new Vector2(-2, 8 + CapRowH - 8));
+                ct.alignment = TextAnchor.LowerCenter; ct.fontSize = TS.SectionLabel - 4; ct.fontStyle = FontStyle.Bold; ct.color = Tac.TextSecondary;
                 ct.text = ct.text.Replace("   ", " ");
                 if (large) ct.text = "GEAR 4 + 5";
             }
@@ -621,6 +622,7 @@ namespace RavenfieldController
             {
                 SaveRt(txt); SaveText(t);
                 Stretch(txt, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(6, 6), new Vector2(-6, 0));
+                SaveBeh(t); t.enabled = false;   // 0.82.6: picture only
                 t.alignment = TextAnchor.MiddleCenter; t.resizeTextForBestFit = false; t.fontSize = TS.Body; t.fontStyle = FontStyle.Bold;
                 t.color = Tac.Text; t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Truncate;
             }
@@ -1206,11 +1208,20 @@ namespace RavenfieldController
             // step per push, repeating while held), + / - on the keyboard, the mouse wheel over the map.
             var pad = Plugin.Pad;
             int dir = 0;
-            float rsy = pad != null && MapRegionActive && !Kit.AnyOpen ? pad.RightStick.y : 0f;
+            // 0.82.6 (Nick: zoom didn't work; 0.82.5 still required the old map region): RS up/down anywhere on the
+            // deploy screen, R3 cycles the levels, LT / RT zoom out / in (nothing else uses them here now).
+            bool padHere = pad != null && !Kit.AnyOpen && InputScope.DeployOwnsInput;
+            float rsy = padHere ? pad.RightStick.y : 0f;
             int rsDir = rsy > 0.6f ? 1 : rsy < -0.6f ? -1 : 0;
             if (rsDir != 0 && (rsDir != rsHeld || Time.unscaledTime >= rsRepeatAt)) { dir = rsDir; rsRepeatAt = Time.unscaledTime + (rsDir != rsHeld ? 0.45f : 0.3f); }
             rsHeld = rsDir;
             prevLT = prevRT = false;
+            if (padHere)
+            {
+                if (pad.LTPressed) dir = -1;
+                else if (pad.RTPressed) dir = 1;
+                else if (pad.Pressed(Btn.R3)) { zoom = zoom >= SpawnModel.ZoomLevels[SpawnModel.ZoomLevels.Length - 1] - 0.01f ? 1f : SpawnModel.ZoomStep(zoom, 1); }
+            }
             if (InputScope.DeployOwnsInput && !UiInput.Typing)   // not while paused or under a Reloaded screen (v0.61.1)
             {
                 if (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.KeypadPlus) || Input.GetKeyDown(KeyCode.Plus)) dir = 1;

@@ -187,7 +187,7 @@ namespace RavenfieldController
                 // Not on the Battle Plan tab (its own controls).
                 if (!Screens.BattlePlanTab)
                 {
-                    int rs = UiInput.RegionStep(pad);
+                    int rs = 0;   // 0.82.6: LT / RT zoom the map on deploy (Screens.ZoomTick); Y / B move between list and loadout
                     if (rs != 0) Screens.DeployRegionStep(rs);
                     else if (pad.Pressed(Btn.Y)) Screens.DeployFocusRegion(DeployRegion.Loadout);
                     // 0.82.5 (Nick's concept): X cycles the spawn point; B in the loadout strip goes back to the list.
