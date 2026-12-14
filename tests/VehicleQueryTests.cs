@@ -93,6 +93,19 @@ static class VehicleQueryTests
         Eq(1, EquipmentQuery.Facts(items[0]).Count, "custom facts replace weapon stats");
         Eq("Nothing picked recently|Vehicles you assign show up here.", string.Join("|", EquipmentQuery.EmptyText(EquipmentQuery.RecentTab, null, null, "", 0, "Vehicles you assign show up here.")), "recent hint");
 
+        // picture crop (0.85.0.104)
+        var grey = new[] { 40, 40, 40 }; var green = new[] { 30, 120, 30 };
+        Eq(1, VehicleQuery.Background(new[] { green, grey, grey, grey }), "vehicle on a corner is not the background");
+        Eq(0, VehicleQuery.Background(new[] { grey, grey, grey, grey }), "plain background");
+        var sq = VehicleQuery.Crop(30, 30, 59, 59, 96, 1f);
+        Eq(true, Math.Abs(sq[2] - sq[3]) < 1e-4 && Math.Abs(sq[2] - 30 * 1.2f / 96) < 1e-3, "square crop with margin");
+        var wide = VehicleQuery.Crop(20, 40, 75, 55, 96, 1.5f);
+        Eq(true, Math.Abs(wide[2] / wide[3] - 1.5f) < 1e-3 && wide[0] >= 0 && wide[0] + wide[2] <= 1.0001f, "3:2 crop stays inside");
+        var tiny = VehicleQuery.Crop(47, 47, 48, 48, 96, 1f);
+        Eq(true, Math.Abs(tiny[3] - 0.25f) < 1e-3, "never zooms past 4x");
+        var tall = VehicleQuery.Crop(40, 0, 55, 95, 96, 1.5f);
+        Eq(true, tall[2] <= 1.6001f && Math.Abs(tall[2] / tall[3] - 1.5f) < 1e-3, "tall vehicle in a wide picture keeps the aspect, capped");
+
         Console.WriteLine("VehicleQuery: " + run + " checks, " + failed + " failed");
         return failed;
     }

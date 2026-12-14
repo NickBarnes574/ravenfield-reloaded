@@ -215,7 +215,7 @@ namespace RavenfieldController
 
     internal static class VehicleArt
     {
-        public const int ThumbSize = 256, DetailSize = 512, ThumbCap = 160, DetailCap = 4;
+        public const int ThumbSize = 256, DetailW = 768, DetailH = 512, ThumbCap = 160, DetailCap = 4;   // 0.85.0.104 (Nick): details are a large 3:2 picture
         class Art { public Texture2D Tex; public Sprite Sprite; public long Bytes; public float Used; }
         static readonly Dictionary<GameObject, Art> thumbs = new Dictionary<GameObject, Art>(), details = new Dictionary<GameObject, Art>();
         static readonly List<KeyValuePair<GameObject, bool>> queue = new List<KeyValuePair<GameObject, bool>>();   // prefab, detail
@@ -260,10 +260,13 @@ namespace RavenfieldController
                 var cam = GamePreview.instance.vehiclePreviewCamera.targetTexture;
                 if (cam == null) return;
                 if (staging == null || staging.width != cam.width || staging.height != cam.height)
+                {
                     staging = new Texture2D(cam.width, cam.height, TextureFormat.ARGB32, false, false);   // the game copies its camera image into this
+                    staging.wrapMode = TextureWrapMode.Clamp;   // a 3:2 crop of a tall vehicle may reach past the edge: extend the background
+                }
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 GamePreview.RenderVehiclePreview(kv.Key, -1, staging);
-                Fit();
+                Fit(kv.Key);
                 RenderMs += sw.Elapsed.TotalMilliseconds;
                 pending = kv.Key; pendingDetail = kv.Value; pendingFrame = Time.frameCount;
             }
@@ -274,42 +277,23 @@ namespace RavenfieldController
         // Land Fortress) filled the frame with a fragment. The copy just made is shrunk (preview rig only, put back
         // in Finish) until its bounds fit the camera; the crop in Finish then frames it.
         static Transform fitParent; static Vector3 fitScale;
-        public const float MinFit = 0.15f;   // never shrink further: a bad bounds read must not make the vehicle vanish
-        // 0.85.0.101 regression (most pictures blank): renderers on inactive objects (destroyed-state meshes, effects)
-        // report empty bounds at the world origin, far from the preview rig, so every vehicle was shrunk to nothing.
-        // Only visible mesh renderers count now, and the shrink has a floor.
-        static bool Counts(Renderer r) =>
-            r != null && r.enabled && r.gameObject.activeInHierarchy && (r is MeshRenderer || r is SkinnedMeshRenderer) && r.bounds.size.sqrMagnitude > 0f;
-        static void Fit()
+        // Size fit, measured on the picture itself (0.85.0.104). 0.85.0.100-0.85.0.103 estimated it from renderer
+        // bounds, which are unreliable for mod vehicles (hidden wreck meshes sit at the world origin, some vehicles
+        // carry oversized helper meshes: M1 Abrams hit the floor), so most vehicles came out tiny. Now every vehicle
+        // renders at full size first; if it touches the picture edge it is shrunk and rendered again (at most 3 times).
+        // The scale found is kept per prefab, so the larger details picture starts at the right size.
+        static readonly Dictionary<GameObject, float> fitFor = new Dictionary<GameObject, float>();
+        static readonly Dictionary<GameObject, int> fitTries = new Dictionary<GameObject, int>();
+        public const float FitStep = 0.6f; public const int FitTriesMax = 3;
+        static void Fit(GameObject prefab)
         {
             try
             {
-                var gp = GamePreview.instance; var cam = gp.vehiclePreviewCamera; var parent = gp.vehiclePreviewParent;
-                if (cam == null || parent == null || parent.childCount == 0) return;
-                var obj = parent.GetChild(parent.childCount - 1);   // the copy just made (older ones are destroyed at frame end)
-                var rs = obj.GetComponentsInChildren<Renderer>(false).Where(Counts).ToArray();
-                if (rs.Length == 0) return;
+                if (!fitFor.TryGetValue(prefab, out var f) || f >= 0.999f) return;
+                var parent = GamePreview.instance.vehiclePreviewParent;
+                if (parent == null) return;
                 fitParent = parent; fitScale = parent.localScale;
-                float total = 1f;
-                for (int pass = 0; pass < 4; pass++)
-                {
-                    var b = rs[0].bounds;
-                    for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
-                    float worst = 0f; bool behind = false;
-                    var p = cam.WorldToViewportPoint(parent.position);
-                    for (int i = 0; i < 8; i++)
-                    {
-                        var c = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                        var v = cam.WorldToViewportPoint(c);
-                        if (v.z <= cam.nearClipPlane) { behind = true; break; }
-                        worst = Mathf.Max(worst, Mathf.Abs(v.x - p.x), Mathf.Abs(v.y - p.y));
-                    }
-                    float f = behind ? 0.5f : (worst > 0.45f ? 0.45f / worst : 1f);
-                    f = Mathf.Max(f, MinFit / total);
-                    if (f >= 0.98f) break;
-                    parent.localScale *= f; total *= f;
-                }
-                if (total < 0.98f) Plugin.Log.LogInfo("[VehArt] fit " + obj.name + " x" + total.ToString("0.00") + " (" + rs.Length + " renderers)");
+                parent.localScale *= f;
             }
             catch (Exception e) { Plugin.Log.LogWarning("[VehArt] fit: " + e.Message); }
         }
@@ -319,20 +303,34 @@ namespace RavenfieldController
             if (fitParent != null) { fitParent.localScale = fitScale; fitParent = null; }
             var p = pending; bool detail = pendingDetail; pending = null;
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            int size = detail ? DetailSize : ThumbSize;
-            if (scaler == null || scaler.width != size) { if (scaler != null) scaler.Release(); scaler = new RenderTexture(size, size, 0, RenderTextureFormat.ARGB32); }
+            int w = detail ? DetailW : ThumbSize, h = detail ? DetailH : ThumbSize;
             // 0.85.0.97 shots: the game's preview camera does not frame by size (a quad bike filled ~10% of the picture).
-            // Find the vehicle's bounds on a small probe (pixels unlike the corner background) and blit only that square.
-            var crop = Bounds();
+            // Find the vehicle's bounds on a small probe (pixels unlike the background) and blit only that area.
+            bool touches;
+            var crop = Bounds(w / (float)h, out touches);
+            if (touches && p != null)
+            {
+                fitTries.TryGetValue(p, out var n);
+                if (n < FitTriesMax)
+                {
+                    fitTries[p] = n + 1;
+                    fitFor[p] = (fitFor.TryGetValue(p, out var f0) ? f0 : 1f) * FitStep;
+                    queue.Add(new KeyValuePair<GameObject, bool>(p, detail));   // again, next (last in the queue goes first)
+                    Plugin.Log.LogInfo("[VehArt] fit " + p.name + " x" + fitFor[p].ToString("0.00"));
+                    RenderMs += sw.Elapsed.TotalMilliseconds;
+                    return;
+                }
+            }
+            if (scaler == null || scaler.width != w || scaler.height != h) { if (scaler != null) scaler.Release(); scaler = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32); }
             Graphics.Blit(staging, scaler, new Vector2(crop.width, crop.height), new Vector2(crop.x, crop.y));
             var prev = RenderTexture.active; RenderTexture.active = scaler;
-            var tex = new Texture2D(size, size, TextureFormat.ARGB32, false, false);
-            tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
+            var tex = new Texture2D(w, h, TextureFormat.ARGB32, false, false);
+            tex.ReadPixels(new Rect(0, 0, w, h), 0, 0);
             tex.Apply(false, true);   // no CPU copy kept
             RenderTexture.active = prev;
-            var a = new Art { Tex = tex, Sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f)), Used = Time.unscaledTime };
+            var a = new Art { Tex = tex, Sprite = Sprite.Create(tex, new Rect(0, 0, w, h), new Vector2(0.5f, 0.5f)), Used = Time.unscaledTime };
             a.Bytes = UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(tex);
-            if (a.Bytes <= 0) a.Bytes = (long)size * size * 4;   // 0.85.0.97: the Profiler reports 0 in release players; ARGB32, no mips, GPU copy only
+            if (a.Bytes <= 0) a.Bytes = (long)w * h * 4;   // 0.85.0.97: the Profiler reports 0 in release players; ARGB32, no mips, GPU copy only
             var d = detail ? details : thumbs;
             d[p] = a;
             Trim(d, detail ? DetailCap : ThumbCap);
@@ -343,9 +341,11 @@ namespace RavenfieldController
         const int ProbeSize = 96;
         static RenderTexture probeRt; static Texture2D probeTex;
 
-        // Normalized square around the non-background pixels, 10% margin; the full picture if nothing stands out.
-        static Rect Bounds()
+        // Normalized area (aspect = output width / height in pixels) around the non-background pixels, 10% margin;
+        // the full picture if nothing stands out. touches = the vehicle reaches the picture edge (too big for the camera).
+        static Rect Bounds(float aspect, out bool touches)
         {
+            touches = false;
             try
             {
                 if (probeRt == null) { probeRt = new RenderTexture(ProbeSize, ProbeSize, 0, RenderTextureFormat.ARGB32); probeTex = new Texture2D(ProbeSize, ProbeSize, TextureFormat.ARGB32, false, false); }
@@ -354,21 +354,22 @@ namespace RavenfieldController
                 probeTex.ReadPixels(new Rect(0, 0, ProbeSize, ProbeSize), 0, 0, false);
                 RenderTexture.active = prev;
                 var px = probeTex.GetPixels32();
-                var bg = px[0];
+                int last = ProbeSize - 1;
+                var cs = new[] { px[0], px[last], px[last * ProbeSize], px[last * ProbeSize + last] };
+                var bg = cs[VehicleQuery.Background(cs.Select(c => new int[] { c.r, c.g, c.b }).ToArray())];   // a vehicle covering one corner must not become the background
                 int x0 = ProbeSize, y0 = ProbeSize, x1 = -1, y1 = -1;
                 for (int y = 0; y < ProbeSize; y++)
                     for (int x = 0; x < ProbeSize; x++)
                     {
                         var c = px[y * ProbeSize + x];
-                        if (Mathf.Abs(c.r - bg.r) + Mathf.Abs(c.g - bg.g) + Mathf.Abs(c.b - bg.b) < 24) continue;
+                        if (!VehicleQuery.Differs(c.r, c.g, c.b, bg.r, bg.g, bg.b)) continue;
                         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
                     }
                 if (x1 < 0) return new Rect(0, 0, 1, 1);
-                float side = Mathf.Max(x1 - x0 + 1, y1 - y0 + 1) * 1.2f;
-                side = Mathf.Clamp(side, ProbeSize * 0.25f, ProbeSize);   // never zoom past 4x (tiny vehicles would blur)
-                float cx = (x0 + x1 + 1) * 0.5f, cy = (y0 + y1 + 1) * 0.5f;
-                float sx = Mathf.Clamp(cx - side * 0.5f, 0, ProbeSize - side), sy = Mathf.Clamp(cy - side * 0.5f, 0, ProbeSize - side);
-                return new Rect(sx / ProbeSize, sy / ProbeSize, side / ProbeSize, side / ProbeSize);
+                touches = x0 == 0 || y0 == 0 || x1 == last || y1 == last;
+                float camAspect = staging.width / (float)staging.height;
+                var r = VehicleQuery.Crop(x0, y0, x1, y1, ProbeSize, aspect / camAspect);
+                return new Rect(r[0], r[1], r[2], r[3]);
             }
             catch (Exception e) { Plugin.Log.LogWarning("[VehArt] crop: " + e.Message); return new Rect(0, 0, 1, 1); }
         }
@@ -398,6 +399,7 @@ namespace RavenfieldController
                 d.Clear();
             }
             if (fitParent != null) { fitParent.localScale = fitScale; fitParent = null; }
+            fitFor.Clear(); fitTries.Clear();
             queue.Clear(); pending = null;
             if (staging != null) { UnityEngine.Object.Destroy(staging); staging = null; }
             if (scaler != null) { scaler.Release(); UnityEngine.Object.Destroy(scaler); scaler = null; }
@@ -415,7 +417,7 @@ namespace RavenfieldController
             FocusCaption = "FOCUSED VEHICLE", CurrentCaption = "IN THIS SLOT NOW", ImpactCaption = "This slot", CurrentWord = "In this slot",
             NoneTitle = "No vehicle selected", NoneMatch = "No vehicles match these filters",
             HiddenCurrent = "Vehicles in this slot are hidden by the filters.  Clear filters", RecentHint = "Vehicles you assign show up here.", Noun = "vehicle",
-            MetaTags = 2, HiddenRule = "locked (View shows them)", ShownRule = "locked (shown dimmed)",
+            MetaTags = 2, ArtFill = true, FactKeys = new[] { "Seats", "Mounted weapons", "Damaged by" }, HiddenRule = "locked (View shows them)", ShownRule = "locked (shown dimmed)",
         };
         static EquipSort sort = EquipSort.Default;
         public string PoolText = "";                     // the host's slot pool, for the IN THIS SLOT NOW line

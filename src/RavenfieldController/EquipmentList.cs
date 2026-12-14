@@ -127,7 +127,8 @@ namespace RavenfieldController
             detailMeta = Line(col, "", 28, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
             detailMeta.GetComponent<LayoutElement>().preferredHeight = -1;   // V01b 0.85.0.99: a long source + types wrapped over the name
             var pic = detailArt = Kit.Child("Art", col.transform);
-            pic.AddComponent<LayoutElement>().preferredHeight = 170;
+            var ple = pic.AddComponent<LayoutElement>(); ple.preferredHeight = 170;
+            if (W.ArtFill) { ple.minHeight = 170; ple.flexibleHeight = 1; }   // 0.85.0.104 (Nick): vehicles are picture first
             detailBack = Kit.Img(pic, Theme.Thumbnail, true);
             var im = Kit.Child("Sprite", pic.transform);
             Kit.Fill(im, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -676,6 +677,7 @@ namespace RavenfieldController
                 detailState.text = string.Join("  ·  ", states.ToArray());
                 detailState.color = it.Restricted ? Theme.Warning : it.Equipped ? Theme.Success : Theme.TextPrimary;
                 var f = EquipmentQuery.Facts(it);
+                if (W.FactKeys != null) f = f.Where(kv => W.FactKeys.Contains(kv.Key)).ToList();
                 if (f.Count == 0) { string k = "Stats"; f.Add(new KeyValuePair<string, string>(k, "this item lists none")); }
                 facts.Set(f);
                 compareText.text = Source.Compare(it, equippedItem, typeTags);   // "" between incompatible types (Comparable)

@@ -166,6 +166,43 @@ namespace RavenfieldController
             return l;
         }
 
+        // ---- vehicle picture crop (pure; VehicleArt feeds it the probe pixels) ----
+        public static bool Differs(int r1, int g1, int b1, int r2, int g2, int b2) => Math.Abs(r1 - r2) + Math.Abs(g1 - g2) + Math.Abs(b1 - b2) >= 24;
+
+        // Which of the 4 corner colors (r,g,b triples) is the background: the one most other corners agree with
+        // (a vehicle reaching one corner must not become the background). Ties: the first.
+        public static int Background(int[][] corners)
+        {
+            int best = 0, bestVotes = -1;
+            for (int i = 0; i < corners.Length; i++)
+            {
+                int votes = 0;
+                for (int j = 0; j < corners.Length; j++)
+                    if (!Differs(corners[i][0], corners[i][1], corners[i][2], corners[j][0], corners[j][1], corners[j][2])) votes++;
+                if (votes > bestVotes) { best = i; bestVotes = votes; }
+            }
+            return best;
+        }
+
+        // Crop {x, y, w, h} (0-1 of the probe) around pixels x0..x1, y0..y1 of a size x size probe, 10% margin, with
+        // w / h = aspect (in probe units). Never zooms past 4x (tiny vehicles would blur). May reach past 0-1 when the
+        // vehicle is tall for a wide picture (the texture clamps, extending the background); otherwise kept inside.
+        public static float[] Crop(int x0, int y0, int x1, int y1, int size, float aspect)
+        {
+            if (aspect <= 0f) aspect = 1f;
+            float w = (x1 - x0 + 1) * 1.2f, h = (y1 - y0 + 1) * 1.2f;
+            if (w / h < aspect) w = h * aspect; else h = w / aspect;
+            float minH = size * 0.25f / Math.Max(1f, aspect);
+            if (h < minH) { h = minH; w = h * aspect; }
+            float maxS = Math.Max(w, h) / (size * 1.6f);
+            if (maxS > 1f) { w /= maxS; h /= maxS; }
+            float cx = (x0 + x1 + 1) * 0.5f, cy = (y0 + y1 + 1) * 0.5f;
+            float sx = cx - w * 0.5f, sy = cy - h * 0.5f;
+            if (w <= size) sx = Math.Max(0f, Math.Min(sx, size - w));
+            if (h <= size) sy = Math.Max(0f, Math.Min(sy, size - h));
+            return new[] { sx / size, sy / size, w / size, h / size };
+        }
+
         // Favorites as a stored set ("key|key|...").
         public static HashSet<string> ParseSet(string stored) => new HashSet<string>((stored ?? "").Split(new[] { '|' }, StringSplitOptions.RemoveEmptyEntries));
         public static string Toggle(string stored, string key, bool on)

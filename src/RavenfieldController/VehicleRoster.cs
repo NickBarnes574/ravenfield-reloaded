@@ -112,7 +112,8 @@ namespace RavenfieldController
             Line(col, "FOCUSED SLOT", 26, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
             pSlot = Line(col, "", 40, TS.Heading, FontStyle.Bold, Theme.TextPrimary);
             pArtBox = Kit.Child("Art", col.transform);
-            pArtBox.AddComponent<LayoutElement>().preferredHeight = 200;
+            var ale = pArtBox.AddComponent<LayoutElement>(); ale.preferredHeight = 200; ale.minHeight = 160;
+            ale.flexibleHeight = 1;   // 0.85.0.104 (Nick): the picture takes the spare height above the buttons
             pBack = Kit.Img(pArtBox, Theme.Thumbnail, true);
             var im = Kit.Child("Sprite", pArtBox.transform);
             Kit.Fill(im, Vector2.zero, Vector2.one, new Vector2(8, 8), new Vector2(-8, -8));
@@ -123,7 +124,7 @@ namespace RavenfieldController
             pNote = Line(col, "", 30, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary);
             // 0.85.0.97 shots: a pool list of 3 overlapped the roll note; these two lines take their text's height.
             pPool.GetComponent<LayoutElement>().preferredHeight = -1; pNote.GetComponent<LayoutElement>().preferredHeight = -1;
-            var sp = Kit.Child("Space", col.transform); sp.AddComponent<LayoutElement>().flexibleHeight = 1;
+            Kit.Child("Space", col.transform).AddComponent<LayoutElement>().preferredHeight = Tokens.Space.M;
             changeBtn = Kit.Button(col.transform, "CHANGE VEHICLE", Kit.Style.Primary, () => OpenBrowser(VehicleBrowser.Mode.Assign), 300);
             manageBtn = Kit.Button(col.transform, "MANAGE POOL", Kit.Style.Secondary, ManagePool, 300);
             mixBtn = Kit.Button(col.transform, "ADD TO MIX", Kit.Style.Secondary, () => OpenBrowser(VehicleBrowser.Mode.AddToMix), 300);
