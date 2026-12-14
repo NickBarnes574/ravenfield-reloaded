@@ -15,9 +15,10 @@ namespace RavenfieldController
         enum State { Idle, Pending, Consumed }
 
         public readonly float HoldTime;
+        const float Epsilon = 0.0001f;   // float clock rounding (0.1 ms)
         State state = State.Idle;
         bool wasDown;
-        float heldFor;
+        float heldFor, downAt;
         string context;
 
         public TapHoldModel(float holdTime) { HoldTime = holdTime; }
@@ -28,9 +29,12 @@ namespace RavenfieldController
         // 0..1 while a press is pending (for a transient hold indicator).
         public float Progress => state == State.Pending && HoldTime > 0f ? System.Math.Min(1f, heldFor / HoldTime) : 0f;
         public string Context => context;
+        public float LastHeld { get; private set; }   // how long the last resolved press was held (trace)
 
-        // down = the button's level this frame; dt = seconds since the last frame; ctx = where the press is (see ViewRouting.Context).
-        public TapHoldEvent Update(bool down, float dt, string ctx)
+        // down = the button's level this frame; now = a wall clock in seconds (Time.realtimeSinceStartup: 0.85.0.2 measures
+        // the hold from the press time, because summed frame deltas ran about half of real time on the Proton laptop);
+        // ctx = where the press is (see ViewRouting.Context).
+        public TapHoldEvent Update(bool down, float now, string ctx)
         {
             bool edge = down && !wasDown;
             wasDown = down;
@@ -38,13 +42,13 @@ namespace RavenfieldController
             {
                 case State.Idle:
                     if (!edge) return TapHoldEvent.None;
-                    state = State.Pending; heldFor = 0f; context = ctx;
+                    state = State.Pending; heldFor = 0f; downAt = now; context = ctx;
                     return TapHoldEvent.None;
                 case State.Pending:
                     if (ctx != context) { state = down ? State.Consumed : State.Idle; return TapHoldEvent.Cancel; }
-                    if (!down) { state = State.Idle; return heldFor < HoldTime ? TapHoldEvent.Tap : TapHoldEvent.Hold; }
-                    heldFor += dt;
-                    if (heldFor >= HoldTime) { state = State.Consumed; return TapHoldEvent.Hold; }
+                    heldFor = now - downAt;
+                    if (!down) { state = State.Idle; LastHeld = heldFor; return heldFor < HoldTime - Epsilon ? TapHoldEvent.Tap : TapHoldEvent.Hold; }
+                    if (heldFor >= HoldTime - Epsilon) { state = State.Consumed; LastHeld = heldFor; return TapHoldEvent.Hold; }
                     return TapHoldEvent.None;
                 default:   // Consumed: wait for the release
                     if (!down) state = State.Idle;

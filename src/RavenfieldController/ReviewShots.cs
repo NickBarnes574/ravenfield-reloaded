@@ -95,6 +95,7 @@ namespace RavenfieldController
         {
             hold = 0f;
             try { plan[step].Value?.Invoke(); } catch (Exception e) { Plugin.Log.LogWarning("Review shot step " + plan[step].Key + ": " + e.Message); }
+            if (plan == null) return;   // the step stopped the run (e.g. GameplayTour: the player died)
             next = Time.unscaledTime + 0.7f + hold;   // longer than the 140 ms screen intro and a layout pass
             captured = plan[step].Key.StartsWith(NoShot);
         }

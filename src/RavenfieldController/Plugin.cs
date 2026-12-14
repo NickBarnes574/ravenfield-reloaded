@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.0.106";
+        public const string Version = "0.85.20.0";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -696,10 +696,10 @@ namespace RavenfieldController
             if (f.WheelOpen) CancelView("wheel open");
             else
             {
-                var e = viewTap.Update(Pad.Held(Btn.Back), dt, ViewRouting.Context(f));
+                var e = viewTap.Update(Pad.Held(Btn.Back), Time.realtimeSinceStartup, ViewRouting.Context(f));
                 if (e == TapHoldEvent.Tap)
                 {
-                    GameplayTrace.Note("view", "tap (" + Mathf.RoundToInt(dt * 1000f) + " ms frame) in " + viewTap.Context);
+                    GameplayTrace.Note("view", "tap after " + Mathf.RoundToInt(viewTap.LastHeld * 1000f) + " ms in " + viewTap.Context);
                     if (ViewRouting.OnTap(f) == ViewAction.OpenTactical) { GameplayTrace.Note("view", "tactical request"); Tactical.Request(); }
                     else { mapLatched = !mapLatched; GameplayTrace.Note("view", mapLatched ? "game map open" : "game map closed"); }
                 }
@@ -767,7 +767,7 @@ namespace RavenfieldController
                 Reticles.DrawOnFoot();
                 Layouts.DrawHints();
                 float vh = ViewHoldProgress;
-                if (vh > 0f) ImguiKit.HoldHint("View", "Hold: deployment", vh);
+                if (vh > 0f) ImguiKit.HoldHint("View|", "Hold: deployment", vh);   // pad only: the keyboard has no hold-View (M stays the game map)
                 TankControls.DrawAimDot();
                 ModernFlight.DrawReticle();
             }
