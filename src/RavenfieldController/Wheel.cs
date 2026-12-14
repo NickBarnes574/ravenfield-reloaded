@@ -18,6 +18,8 @@ namespace RavenfieldController
         public string Sub = "";          // small line under the label (ammo, occupant, why it is unavailable)
         public bool Enabled = true;
         public bool Current;             // the weapon or seat you have now (selection check)
+        public string Icon;              // UX-05c: Lucide id (Icons), tinted like the label
+        public Sprite Art;               // UX-05c: the game's own weapon picture (drawn untinted, above the label)
         public Action Execute;
         public WheelItem(string label, Action execute, string detail = "") { Label = label; Execute = execute; Detail = detail; }
     }
@@ -36,6 +38,8 @@ namespace RavenfieldController
         public bool LeftStick;           // picked with the left stick (the held button is under the right thumb)
         public Vector2? At;              // centre in reference 1080p GUI coordinates (default: screen centre)
         public bool ShowHints = true;    // the prompt bar (the tactical map has its own footer)
+        public bool ShowCancel = true;   // B cancels (gameplay wheels; the tactical map wheel has its own footer)
+        public static float Deadzone = WheelModel.DefaultDeadzone;   // [Controls] WheelDeadzone (Plugin), clamped
 
         // Style (reference px at 1080p). Defaults = squad wheel (board Wheel R1).
         public float Outer = 260f;
@@ -47,7 +51,7 @@ namespace RavenfieldController
         public void Style(float outer, float innerRatio, bool subs) { Outer = outer; InnerRatio = innerRatio; ShowSubs = subs; }
 
         static readonly Dictionary<string, Texture2D> wedges = new Dictionary<string, Texture2D>();
-        static Texture2D check, disc;
+        static Texture2D check, disc, white;
         static GUIStyle labelStyle, subStyle, titleStyle, detailStyle;
         const float GapDeg = 1.2f, FocusWidth = 2.5f;
 
@@ -77,11 +81,19 @@ namespace RavenfieldController
             // Left-stick wheels open while you may still be walking: wait for the stick to come back to the centre
             // once, so releasing the button right away doesn't pick whatever you were walking toward.
             if (LeftStick && !armed) { if (stick.magnitude < 0.5f) armed = true; else return false; }
-            hovered = WheelModel.IndexAt(stick.x, stick.y, items.Count);
+            hovered = WheelModel.IndexAt(stick.x, stick.y, items.Count, WheelModel.ClampDeadzone(Deadzone), hovered);
             int next = WheelModel.Select(Selected, hovered, hovered >= 0 && items[hovered].Enabled);
             if (next == Selected) return false;
             Selected = next;
             return next >= 0;
+        }
+
+        // UX-05c: B (or anything that must not pick) closes without running anything.
+        public void Cancel(string why)
+        {
+            if (!IsOpen) return;
+            GameplayTrace.Note("wheel", "cancel " + Title + " (" + why + ")");
+            Close();
         }
 
         public void Confirm()
@@ -134,22 +146,42 @@ namespace RavenfieldController
                 float a = i * Mathf.PI * 2f / items.Count;
                 var p = new Vector2(c.x + Mathf.Sin(a) * lr, c.y - Mathf.Cos(a) * lr);
                 bool sub = ShowSubs && !string.IsNullOrEmpty(it.Sub);
+                // UX-05c: weapon art (game picture) or a Lucide icon above the label; a lock on unusable items.
+                // Block = [picture] [label] [sub], centred on the ring's mid radius. Sizes in reference px (1080p).
+                Sprite pic = it.Art != null ? it.Art : !small && !string.IsNullOrEmpty(it.Icon) ? Icons.Get(it.Icon) : null;
+                float picH = pic == null ? 0f : it.Art != null ? 34f : 22f, gap = pic == null ? 0f : 2f;
+                float blockH = picH + gap + 24f + (sub ? 18f : 0f);
+                float y0 = p.y - blockH / 2f;
+                Color tint = it.Enabled ? Theme.TextPrimary : Theme.TextDisabled;
+                if (pic != null)
+                {
+                    float pw = it.Art != null ? Mathf.Min(112f, picH * pic.rect.width / Mathf.Max(1f, pic.rect.height)) : picH;
+                    var pr = new Rect(p.x - pw / 2f, y0, pw, picH);
+                    GUI.color = it.Art != null ? (it.Enabled ? Color.white : Theme.Alpha(Color.white, 0.45f)) : tint;
+                    DrawSprite(pr, pic);
+                    GUI.color = oldColor;
+                }
                 float lw = small ? 150f : 190f;
-                var lrect = new Rect(p.x - lw / 2f, p.y - (sub ? 24 : 14), lw, 28);
-                labelStyle.normal.textColor = it.Enabled ? Theme.TextPrimary : Theme.TextDisabled;
+                var lrect = new Rect(p.x - lw / 2f, y0 + picH + gap - 2f, lw, 28);
+                labelStyle.normal.textColor = tint;
                 ImguiKit.FitLabel(lrect, it.Label, labelStyle, fs, TS.SmallStatus - 2);
+                float tw = Mathf.Min(labelStyle.CalcSize(new GUIContent(it.Label)).x, lw);
                 if (it.Current)
                 {
-                    float tw = Mathf.Min(labelStyle.CalcSize(new GUIContent(it.Label)).x, lw);
                     var cr = new Rect(p.x + tw / 2f + 4, lrect.center.y - 9, 18, 18);
                     GUI.color = Theme.SelectedOutline; GUI.DrawTexture(cr, disc);
                     GUI.color = Theme.OnAccent; GUI.DrawTexture(cr, check);
                     GUI.color = oldColor;
                 }
+                else if (!it.Enabled && !small)
+                {
+                    var lk = Icons.Get("lock");
+                    if (lk != null) { GUI.color = Theme.TextDisabled; DrawSprite(new Rect(p.x + tw / 2f + 4, lrect.center.y - 8, 16, 16), lk); GUI.color = oldColor; }
+                }
                 if (sub)
                 {
                     subStyle.normal.textColor = it.Enabled ? Theme.TextSecondary : Theme.TextDisabled;
-                    GUI.Label(new Rect(p.x - lw / 2f, p.y + 2, lw, 24), it.Sub, subStyle);
+                    GUI.Label(new Rect(p.x - lw / 2f, lrect.yMax - 6, lw, 22), it.Sub, subStyle);
                 }
             }
 
@@ -158,23 +190,36 @@ namespace RavenfieldController
             string desc = hov == null ? "" : !hov.Enabled && !string.IsNullOrEmpty(hov.Sub) ? hov.Sub : string.IsNullOrEmpty(hov.Detail) ? "" : hov.Detail;
             float top = c.y - R;
             titleStyle.fontSize = small ? TS.SmallStatus - 2 : TS.SectionLabel;
-            GUI.color = Theme.Shadow(0.8f);
-            GUI.Label(new Rect(c.x - 200 + 1, top - (desc.Length > 0 && !small ? 56 : 30) + 1, 400, 24), Title.ToUpperInvariant(), titleStyle);
-            GUI.color = oldColor;
-            GUI.Label(new Rect(c.x - 200, top - (desc.Length > 0 && !small ? 56 : 30), 400, 24), Title.ToUpperInvariant(), titleStyle);
-            if (desc.Length > 0 && !small)
-            {
-                var dr = new Rect(c.x - 260, top - 32, 520, 26);
-                GUI.color = Theme.Shadow(0.8f); GUI.Label(new Rect(dr.x + 1, dr.y + 1, dr.width, dr.height), desc, detailStyle);
-                GUI.color = oldColor; GUI.Label(dr, desc, detailStyle);
-            }
+            bool showDesc = desc.Length > 0 && !small;
+            // UX-05c: title and description on one HudBacking plate (they were unreadable over bright scenery).
+            string tt = Title.ToUpperInvariant();
+            float plateW = Mathf.Max(titleStyle.CalcSize(new GUIContent(tt)).x, showDesc ? detailStyle.CalcSize(new GUIContent(desc)).x : 0f) + 32f;
+            plateW = Mathf.Min(plateW, 540f);
+            var plate = new Rect(c.x - plateW / 2f, top - (showDesc ? 62 : 36) - 4, plateW, showDesc ? 58 : 30);
+            if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
+            GUI.DrawTexture(plate, white, ScaleMode.StretchToFill, true, 0, Theme.HudBacking, 0, 12);
+            GUI.Label(new Rect(c.x - 200, top - (showDesc ? 56 : 30) - 3, 400, 24), tt, titleStyle);
+            if (showDesc) GUI.Label(new Rect(c.x - 260, top - 32 - 3, 520, 26), desc, detailStyle);
             GUI.matrix = old;
             if (!ShowHints) return;
 
-            var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>(LeftStick ? "LS" : "RS", "Pick") };
-            if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button, Selected >= 0 ? "Release to choose" : "Release to cancel"));
-            if (Selected >= 0) hints.Add(new KeyValuePair<string, string>(LeftStick ? "LS" : "RS", "Center = cancel"));
+            // Pad-only specs ("X|"): the wheels open from the pad only, so the keyboard gets no invented keys (UX-05c, D8).
+            var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>((LeftStick ? "LS" : "RS") + "|", "Pick") };
+            if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button + "|", Selected >= 0 ? "Release to choose" : "Release to cancel"));
+            if (ShowCancel) hints.Add(new KeyValuePair<string, string>("B|", "Cancel"));
             ImguiKit.HintBar(hints);
+        }
+
+        // A sprite (maybe one of an atlas) into r, keeping its aspect, tinted by GUI.color.
+        static void DrawSprite(Rect r, Sprite sp)
+        {
+            if (sp == null || sp.texture == null) return;
+            var tr = sp.textureRect; var t = sp.texture;
+            float aspect = tr.width / Mathf.Max(1f, tr.height);
+            float w = r.width, h = r.height;
+            if (w / h > aspect) w = h * aspect; else h = w / aspect;
+            var d = new Rect(r.center.x - w / 2f, r.center.y - h / 2f, w, h);
+            GUI.DrawTextureWithTexCoords(d, t, new Rect(tr.x / t.width, tr.y / t.height, tr.width / t.width, tr.height / t.height));
         }
 
         static void EnsureStyles()

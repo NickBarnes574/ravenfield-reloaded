@@ -31,10 +31,76 @@ namespace RavenfieldController
         // the right thumb free (right stick).
         public static bool PickWithLeftStick(string button) => button == "A" || button == "B" || button == "X" || button == "Y";
 
+        // UX-05c (D7): a disabled item under the stick invalidates the choice (release cancels, its reason shows); the
+        // previous item is no longer kept. current is unused and stays for call-site compatibility.
         public static int Select(int current, int hovered, bool hoveredEnabled)
         {
             if (hovered < 0) return -1;
-            return hoveredEnabled ? hovered : current;
+            return hoveredEnabled ? hovered : -1;
+        }
+
+        // ---- UX-05c selection geometry ----
+        public const float DefaultDeadzone = 0.5f, MinDeadzone = 0.3f, MaxDeadzone = 0.8f;
+        public const float HysteresisDeg = 8f;      // the pointed-at item holds until the stick is this far into a neighbour
+        public static float ClampDeadzone(float v) => float.IsNaN(v) ? DefaultDeadzone : Math.Max(MinDeadzone, Math.Min(MaxDeadzone, v));
+
+        // IndexAt with angular hysteresis: while the stick stays out of the centre, the previous item keeps the pick
+        // until the stick is HysteresisDeg past its edge, so a stick resting on a boundary doesn't flicker (and rumble).
+        public static int IndexAt(float x, float y, int count, float deadzone, int previous, float hysteresisDeg = HysteresisDeg)
+        {
+            int raw = IndexAt(x, y, count, deadzone);
+            if (raw < 0 || previous < 0 || previous >= count || raw == previous || count < 2) return raw;
+            double a = Math.Atan2(x, y) * 180.0 / Math.PI;
+            if (a < 0) a += 360.0;
+            double step = 360.0 / count;
+            double centre = previous * step;
+            double off = Math.Abs(((a - centre) % 360.0 + 540.0) % 360.0 - 180.0);   // 0..180 from the previous item's centre
+            return off <= step / 2.0 + hysteresisDeg ? previous : raw;
+        }
+
+        // ---- UX-05c seat roles (D7: role labels, driver first, ordinal fallback) ----
+        public enum SeatRole { Driver, Gunner, Passenger }
+
+        // Slot order: the driver (pilot) first, then gunners, then passengers, each in the vehicle's own seat order.
+        public static int[] SeatOrder(SeatRole[] roles)
+        {
+            var o = new System.Collections.Generic.List<int>();
+            foreach (SeatRole want in new[] { SeatRole.Driver, SeatRole.Gunner, SeatRole.Passenger })
+                for (int i = 0; i < roles.Length; i++) if (roles[i] == want) o.Add(i);
+            return o.ToArray();
+        }
+
+        // Labels by role, numbered only when a vehicle has more than one of that role: "Driver" / "Pilot",
+        // "Gunner" or "Gunner 1", "Gunner 2", "Passenger 1"...  Seats are listed in the vehicle's own order.
+        public static string[] SeatLabels(SeatRole[] roles, bool aircraft)
+        {
+            int drivers = 0, gunners = 0, passengers = 0;
+            foreach (var r in roles) { if (r == SeatRole.Driver) drivers++; else if (r == SeatRole.Gunner) gunners++; else passengers++; }
+            var l = new string[roles.Length];
+            int d = 0, g = 0, p = 0;
+            for (int i = 0; i < roles.Length; i++)
+            {
+                switch (roles[i])
+                {
+                    case SeatRole.Driver: d++; l[i] = (aircraft ? "Pilot" : "Driver") + (drivers > 1 ? " " + d : ""); break;
+                    case SeatRole.Gunner: g++; l[i] = "Gunner" + (gunners > 1 ? " " + g : ""); break;
+                    default: p++; l[i] = "Passenger" + (passengers > 1 ? " " + p : ""); break;
+                }
+            }
+            return l;
+        }
+
+        public static string SeatIcon(SeatRole r, bool aircraft) => r == SeatRole.Driver ? (aircraft ? IconId.Plane : IconId.SteeringWheel) : r == SeatRole.Gunner ? IconId.Crosshair : IconId.User;
+
+        // Weapon names as the wheel shows them: the game's display name with underscores as spaces ("SPEC_HK417" ->
+        // "SPEC HK417"), trimmed to a bounded length with an ellipsis.
+        public const int MaxLabel = 18;
+        public static string WheelLabel(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            string n = name.Replace('_', ' ').Trim();
+            while (n.Contains("  ")) n = n.Replace("  ", " ");
+            return n.Length > MaxLabel ? n.Substring(0, MaxLabel - 1).TrimEnd() + "\u2026" : n;
         }
 
         // ---- contextual squad order ----

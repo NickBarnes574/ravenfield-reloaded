@@ -225,7 +225,7 @@ namespace RavenfieldController
             }
             // Tag with RT / left click while the binoculars are up.
             var pad = Plugin.Pad;
-            bool fire = !menu && ((pad != null && pad.Connected && pad.RTHeld) || Input.GetMouseButton(0));
+            bool fire = !menu && ((pad != null && pad.Connected && pad.RTHeld && !Plugin.FireLocked) || Input.GetMouseButton(0));   // UX-05c: a trigger held over a wheel waits for its release
             if (fire && !fireWas && BinocularsUp && Plugin.MarkersEnabled) Plugin.Instance.MarkerTap();
             fireWas = fire;
         }

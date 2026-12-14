@@ -24,7 +24,33 @@ static class WheelTests
         Eq(false, WheelModel.PickWithLeftStick("LB"), "LB wheel = right stick");
         Eq(false, WheelModel.PickWithLeftStick("DUp"), "seat wheel = right stick");
         Eq(2, WheelModel.Select(1, 2, true), "enabled hovered");
-        Eq(1, WheelModel.Select(1, 2, false), "disabled hovered keeps choice");
+        Eq(-1, WheelModel.Select(1, 2, false), "UX-05c: disabled hovered invalidates the choice");
+
+        // UX-05c hysteresis: six items, 60 degree steps, edges at 30 degrees.
+        Func<double, float> sx = d => (float)Math.Sin(d * Math.PI / 180.0), sy = d => (float)Math.Cos(d * Math.PI / 180.0);
+        Eq(1, WheelModel.IndexAt(sx(32), sy(32), 6, 0.5f, -1), "no previous: plain index past the edge");
+        Eq(0, WheelModel.IndexAt(sx(32), sy(32), 6, 0.5f, 0), "2 degrees past the edge: previous holds");
+        Eq(0, WheelModel.IndexAt(sx(37), sy(37), 6, 0.5f, 0), "7 degrees past: still held");
+        Eq(1, WheelModel.IndexAt(sx(39), sy(39), 6, 0.5f, 0), "9 degrees past: neighbour");
+        Eq(5, WheelModel.IndexAt(sx(-39), sy(-39), 6, 0.5f, 0), "wraps the other way");
+        Eq(0, WheelModel.IndexAt(sx(-35), sy(-35), 6, 0.5f, 0), "wrap side held");
+        Eq(-1, WheelModel.IndexAt(0.1f, 0.1f, 6, 0.5f, 0), "centre clears even with a previous item");
+        Eq(3, WheelModel.IndexAt(0f, -1f, 6, 0.5f, 0), "a flick across lands on the new item");
+        Eq(-1, WheelModel.IndexAt(0f, 0.6f, 6, 0.7f, -1), "bigger dead zone");
+        Eq(0.3f, WheelModel.ClampDeadzone(0.1f), "dead zone lower bound");
+        Eq(0.8f, WheelModel.ClampDeadzone(2f), "dead zone upper bound");
+        Eq(0.5f, WheelModel.ClampDeadzone(float.NaN), "dead zone NaN");
+
+        // Seat roles.
+        var R = new[] { WheelModel.SeatRole.Passenger, WheelModel.SeatRole.Driver, WheelModel.SeatRole.Gunner, WheelModel.SeatRole.Passenger, WheelModel.SeatRole.Gunner, WheelModel.SeatRole.Passenger };
+        Eq("1,2,4,0,3,5", string.Join(",", WheelModel.SeatOrder(R)), "driver first, then gunners, then passengers");
+        Eq("Passenger 1|Driver|Gunner 1|Passenger 2|Gunner 2|Passenger 3", string.Join("|", WheelModel.SeatLabels(R, false)), "role labels numbered when repeated");
+        Eq("Pilot|Gunner", string.Join("|", WheelModel.SeatLabels(new[] { WheelModel.SeatRole.Driver, WheelModel.SeatRole.Gunner }, true)), "aircraft: pilot, single gunner unnumbered");
+        Eq("Passenger", string.Join("|", WheelModel.SeatLabels(new[] { WheelModel.SeatRole.Passenger }, false)), "single passenger");
+        Eq("steering-wheel", WheelModel.SeatIcon(WheelModel.SeatRole.Driver, false), "driver icon");
+        Eq("plane", WheelModel.SeatIcon(WheelModel.SeatRole.Driver, true), "pilot icon");
+        Eq("SPEC HK417", WheelModel.WheelLabel("SPEC_HK417"), "underscores to spaces");
+        Eq("A very long weapo\u2026", WheelModel.WheelLabel("A very long weapon name here"), "bounded label");
         Eq(-1, WheelModel.Select(1, -1, true), "centre clears");
 
         Eq("Capture B", WheelModel.GoLabel(SquadAim.EnemyFlag, "B"), "capture label");

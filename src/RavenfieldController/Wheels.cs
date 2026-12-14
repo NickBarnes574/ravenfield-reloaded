@@ -30,21 +30,29 @@ namespace RavenfieldController
             var items = new List<WheelItem>();
             if (actor.IsSeated() && actor.seat.vehicle != null)
             {
-                var seats = actor.seat.vehicle.seats;
-                for (int i = 0; i < seats.Count; i++)
+                // UX-05c (D7): role labels (Driver/Pilot, Gunner N, Passenger N) and icons, driver first, then gunners,
+                // then passengers; the vehicle's own seat names stay in the description for Workshop vehicles.
+                var veh = actor.seat.vehicle;
+                var seats = veh.seats;
+                bool air = veh is Airplane || veh is Plane || veh is Helicopter;
+                var roles = new WheelModel.SeatRole[seats.Count];
+                for (int i = 0; i < seats.Count; i++) roles[i] = RoleOf(seats[i]);
+                var labels = WheelModel.SeatLabels(roles, air);
+                foreach (int i in WheelModel.SeatOrder(roles))
                 {
                     int idx = i;
                     var seat = seats[i];
-                    string label = Clean(seat.gameObject.name);
-                    if (string.IsNullOrEmpty(label)) label = "Seat " + (i + 1);
                     bool mine = seat == actor.seat;
                     var occ = seat.IsOccupied() ? seat.occupant : null;
                     string who = mine ? "you" : occ == null ? "free" : occ.aiControlled ? "AI  ·  swap" : "player";
-                    string detail = mine ? "You are here" : occ == null ? "Move to seat " + (i + 1) : occ.aiControlled ? "Swap with the AI" : "Taken by a player";
-                    items.Add(new WheelItem(label, () => actor.SwitchSeat(idx, true), detail) { Sub = who, Current = mine, Enabled = mine || occ == null || occ.aiControlled });
+                    string raw = Clean(seat.gameObject.name);
+                    string detail = mine ? "You are here" : occ == null ? "Move to this seat" : occ.aiControlled ? "Swap with the AI" : "Taken by a player";
+                    if (!string.IsNullOrEmpty(raw) && raw != labels[i]) detail += "  ·  " + raw;
+                    items.Add(new WheelItem(labels[i], () => actor.SwitchSeat(idx, true), detail)
+                        { Sub = who, Current = mine, Enabled = mine || occ == null || occ.aiControlled, Icon = WheelModel.SeatIcon(roles[i], air) });
                 }
                 wheel.Style(220f, 0.72f, false);   // board Wheel R3: seat wheel, occupant in the description
-                wheel.Open("Seats", items, button);
+                wheel.Open(WheelModel.WheelLabel(VehicleName(veh)).Length > 0 ? "Seats  ·  " + VehicleName(veh) : "Seats", items, button);
                 return;
             }
             for (int i = 0; i < actor.weapons.Length; i++)
@@ -57,9 +65,11 @@ namespace RavenfieldController
                 string prefix = grenade ? "G " : bino ? "" : (i + 1) + " ";
                 string detail = equipped ? "Equipped: switch fire mode" : grenade ? "Grenade slot" : bino ? "Binoculars slot" : "Slot " + (i + 1);
                 int spare = w.HasInfiniteSpareAmmo() ? -1 : w.spareAmmo;
-                items.Add(new WheelItem(prefix + WeaponName(w), () => actor.SwitchWeapon(slot), detail) { Sub = WheelModel.AmmoLine(w.ammo, spare), Current = equipped });
+                Sprite art = null;
+                try { art = w.weaponEntry != null ? WeaponPicker.SpriteOf(w.weaponEntry) : w.uiSprite; } catch { }
+                items.Add(new WheelItem(prefix + WheelModel.WheelLabel(WeaponName(w)), () => actor.SwitchWeapon(slot), detail) { Sub = WheelModel.AmmoLine(w.ammo, spare), Current = equipped, Art = art });
             }
-            wheel.Style(260f, 0.65f, true);    // Nick 2026-12-08: thicker ring so the ammo line fits
+            wheel.Style(280f, 0.6f, true);     // Nick 2026-12-08: thicker ring so the ammo line fits; UX-05c: and the weapon art
             wheel.Open("Weapons", items, button);
         }
 
@@ -110,46 +120,57 @@ namespace RavenfieldController
                 }
                 Markers.PreviewOrdered();
                 Toast.Show("Squad: " + WheelModel.GoLabel(aim, name));
-            }, WheelModel.GoDetail(aim, name)) { Sub = hasSquad ? WheelModel.GoSub(aim) : "no squad", Enabled = WheelModel.GoEnabled(aim, hasSquad) };
+            }, WheelModel.GoDetail(aim, name)) { Sub = hasSquad ? WheelModel.GoSub(aim) : "no squad", Enabled = WheelModel.GoEnabled(aim, hasSquad),
+                Icon = aim == SquadAim.EnemyFlag || aim == SquadAim.OwnFlag ? IconId.Flag : aim == SquadAim.Vehicle ? IconId.Car : IconId.MapPin };
             items.Add(go);
             Markers.Preview(aim == SquadAim.Vehicle ? Markers.VehicleCenter(veh) : flag != null ? flag.transform.position : at, WheelModel.GoLabel(aim, name), aim != SquadAim.Nothing);
             wheel.OnClose = Markers.ClearPreview;
 
-            items.Add(new WheelItem("Follow me", () => { ctrl.SquadOrderRegroup(); Toast.Show("Squad: Follow me"); }, "Regroup on you") { Sub = hasSquad ? "regroup" : "no squad", Enabled = hasSquad });
+            items.Add(new WheelItem("Follow me", () => { ctrl.SquadOrderRegroup(); Toast.Show("Squad: Follow me"); }, "Regroup on you") { Sub = hasSquad ? "regroup" : "no squad", Enabled = hasSquad, Icon = IconId.Users });
             bool canRecruit = RecruitTarget(actor, ctrl) != null;
             items.Add(new WheelItem("Recruit", () =>
             {
                 if ((bool)Call(ctrl, "CallToSquad")) Call(ctrl, "PlayCallAnimation");
-            }, "Add the soldier you're aiming at") { Sub = canRecruit ? "the soldier you aim at" : "aim at a soldier", Enabled = canRecruit });
+            }, "Add the soldier you're aiming at") { Sub = canRecruit ? "the soldier you aim at" : "aim at a soldier", Enabled = canRecruit, Icon = IconId.UserPlus });
 
-            if (squad != null)
-            {
-                bool holding = squad.engagementRule == Squad.EngagementRule.HoldFire;
-                items.Add(new WheelItem(holding ? "Fire at will" : "Hold fire",
-                    () => squad.engagementRule = holding ? Squad.EngagementRule.FireAtWill : Squad.EngagementRule.HoldFire,
-                    holding ? "Squad is holding fire" : "Squad stops shooting") { Sub = holding ? "squad holds fire" : "squad fires at will", Enabled = hasSquad });
-            }
+            // UX-05c (D7): fixed slots. Hold fire and the vehicle order are always there (disabled with a reason when
+            // they don't apply), so every item keeps its place on the ring.
+            bool holding = squad != null && squad.engagementRule == Squad.EngagementRule.HoldFire;
+            items.Add(new WheelItem(holding ? "Fire at will" : "Hold fire",
+                () => { if (squad != null) squad.engagementRule = holding ? Squad.EngagementRule.FireAtWill : Squad.EngagementRule.HoldFire; },
+                holding ? "Squad is holding fire" : "Squad stops shooting")
+                { Sub = !hasSquad ? "no squad" : holding ? "squad holds fire" : "squad fires at will", Enabled = hasSquad, Icon = holding ? IconId.Crosshair : IconId.Hand });
 
             if (actor.IsSeated() && actor.seat.vehicle != null)
             {
                 var v = actor.seat.vehicle;
-                items.Add(new WheelItem("Get in", () => ctrl.SquadOrderEnterVehicle(v), "Squad boards your vehicle") { Sub = VehicleName(v), Enabled = hasSquad });
+                items.Add(new WheelItem("Get in", () => ctrl.SquadOrderEnterVehicle(v), "Squad boards your vehicle") { Sub = hasSquad ? VehicleName(v) : "no squad", Enabled = hasSquad, Icon = IconId.Car });
             }
             else if (squad != null && squad.squadVehicle != null)
             {
                 var v = squad.squadVehicle;
-                items.Add(new WheelItem("Get out", () => ctrl.SquadOrderExitVehicle(v), "Squad leaves its vehicle") { Sub = VehicleName(v), Enabled = hasSquad });
+                items.Add(new WheelItem("Get out", () => ctrl.SquadOrderExitVehicle(v), "Squad leaves its vehicle") { Sub = VehicleName(v), Enabled = hasSquad, Icon = IconId.Car });
             }
+            else items.Add(new WheelItem("Get in", null, "Board a vehicle first, then order the squad in") { Sub = hasSquad ? "you're on foot" : "no squad", Enabled = false, Icon = IconId.Car });
 
             // Nick 2026-12-08 (v0.58.2): View opens the tactical map, so the game's own big map lives here.
             if (Tactical.Enabled)
             {
                 bool open = Plugin.Instance.GameMapOpen;
-                items.Add(new WheelItem(open ? "Close map" : "Map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing"));
+                items.Add(new WheelItem(open ? "Close map" : "Map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing") { Icon = IconId.Map });
             }
-            items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), Tactical.Enabled ? "Objectives and squad orders (View)" : "Open the strategy map"));
+            items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), Tactical.Enabled ? "Objectives and squad orders (View)" : "Open the strategy map") { Icon = IconId.Compass });
             wheel.Style(260f, 0.72f, false);   // board Wheel R1
             wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
+        }
+
+        static WheelModel.SeatRole RoleOf(Seat seat)
+        {
+            if (seat == null) return WheelModel.SeatRole.Passenger;
+            if (seat.IsDriverSeat()) return WheelModel.SeatRole.Driver;
+            int active;
+            foreach (var m in SeatCaps.Mounted(seat, out active)) if (SeatCapsModel.Offensive(m)) return WheelModel.SeatRole.Gunner;
+            return WheelModel.SeatRole.Passenger;
         }
 
         static string VehicleName(Vehicle v)

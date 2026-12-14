@@ -20,7 +20,7 @@ static class SettingsLayoutTests
         "game.toggle.VSync", "game.toggle.HDR", "game.dropdown.AntiAliasing", "game.dropdown.DrawDistance", "game.dropdown.TerrainQuality",
         "game.dropdown.VegetationDensity", "game.dropdown.VegetationDrawDistance", "game.dropdown.MuzzleFlashLight", "game.toggle.WeatherEffects", "game.toggle.ClothPhysics",
         "game.toggle.ColorCorrection", "game.toggle.AmbientOcclusion", "game.dropdown.Bloom", "game.slider.MouseSensitivity", "game.slider.HelicopterSensitivity",
-        "game.slider.PlaneSensitivity", "Controls.SprintAutoHold", "Controls.MapButton", "Controls.LeanButtons", "Controls.WheelHoldTime",
+        "game.slider.PlaneSensitivity", "Controls.SprintAutoHold", "Controls.MapButton", "Controls.LeanButtons", "Controls.WheelHoldTime", "Controls.WheelDeadzone",
         "Controls.AimButton", "Controls.CrouchButton", "Controls.HoldCrouchForProne", "Controls.AutoSprint", "Controls.GrenadeSlot",
         "Controls.BinocularSlot", "Controls.ButtonHints", "Controls.PerControllerProfiles", "Controls.TacticalMap", "Controls.TacticalCursorSpeed",
         "Controls.TacticalCursorDeadzone", "Controls.TacticalSnapping", "Controls.TacticalSnapDistance", "Rumble.Enabled", "Rumble.Strength",

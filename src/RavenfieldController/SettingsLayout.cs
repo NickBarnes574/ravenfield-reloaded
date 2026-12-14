@@ -188,6 +188,7 @@ namespace RavenfieldController
                     S("Controls.MapButton", "View button (tactical map off)"),
                     X("buttons", "Advanced button timing"),
                     A("buttons", "Controls.WheelHoldTime", "Wheel hold time"),
+                    A("buttons", "Controls.WheelDeadzone", "Wheel pick distance"),
                     H("VIBRATION"),
                     S("Rumble.Enabled", "Vibration"),
                     S("Rumble.Strength", "Vibration strength"),
