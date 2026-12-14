@@ -1,7 +1,7 @@
 // Radial "hold and flick" menu drawn with IMGUI (fast for an overlay), on the design tokens.
 // v0.58.3 (Nick 2026-12-08, boards Wheel R1-R3): an open-centre thin ring so the reticle, the battlefield and the
 // target marker stay visible. Charcoal Surface segments at ~80% opacity with a small gap, off-white labels, the
-// highlighted segment outlined in Accent (no fill), the current weapon or seat with the green selection check,
+// highlighted segment a solid Accent fill with dark text (UX-05c 0.85.1.1, Nick 14 Dec; was an outline), the current weapon or seat with the green selection check,
 // unusable items in TextDisabled. Title and the highlighted item's one-line description sit above the ring; the
 // instructions are in the prompt bar. One component, a style per wheel (Outer, InnerRatio, ShowSubs).
 using System;
@@ -130,45 +130,84 @@ namespace RavenfieldController
                 // Not GUIUtility.RotateAroundPivot: it puts the pivot in screen pixels but rotates after our
                 // height/1080 scale, so above 1080p the segments flew apart (desktop at 1440p, COOP-00 11 Dec).
                 GUI.matrix = m * Matrix4x4.TRS(c, Quaternion.Euler(0f, 0f, i * step), Vector3.one) * Matrix4x4.TRS(-c, Quaternion.identity, Vector3.one);
-                GUI.color = Theme.Alpha(items[i].Enabled ? Theme.Surface : Theme.InteractiveDisabled, SegmentAlpha);
+                // UX-05c 0.85.1.1 (Nick 14 Dec): the chosen slot is a solid Accent fill with dark (OnAccent) text,
+                // replacing the outline-only highlight. Pointing at an unusable slot only outlines it (no choice).
+                GUI.color = i == Selected ? Theme.Accent : Theme.Alpha(items[i].Enabled ? Theme.Surface : Theme.InteractiveDisabled, SegmentAlpha);
                 GUI.DrawTexture(ring, fill);
-                if (i == Selected) { GUI.color = Theme.Accent; GUI.DrawTexture(ring, edge); }
+                if (i == hovered && i != Selected) { GUI.color = Theme.TextDisabled; GUI.DrawTexture(ring, edge); }
                 GUI.matrix = m;
             }
             GUI.color = oldColor;
 
             bool small = R < 150f;
-            int fs = small ? TS.Secondary : TS.Body;
+            int fs = small ? TS.Secondary : TS.Body, minFs = TS.SmallStatus - 2;
             float lr = (R + In) / 2f;
+            const float LineH = 22f, Margin = 6f, Mark = 20f;
             for (int i = 0; i < items.Count; i++)
             {
                 var it = items[i];
+                bool chosen = i == Selected;
                 float a = i * Mathf.PI * 2f / items.Count;
                 var p = new Vector2(c.x + Mathf.Sin(a) * lr, c.y - Mathf.Cos(a) * lr);
                 bool sub = ShowSubs && !string.IsNullOrEmpty(it.Sub);
                 // UX-05c: weapon art (game picture) or a Lucide icon above the label; a lock on unusable items.
-                // Block = [picture] [label] [sub], centred on the ring's mid radius. Sizes in reference px (1080p).
+                // Block = [picture] [label 1-2 lines] [sub], centred on the ring's mid radius. Reference px (1080p).
                 Sprite pic = it.Art != null ? it.Art : !small && !string.IsNullOrEmpty(it.Icon) ? Icons.Get(it.Icon) : null;
-                float picH = pic == null ? 0f : it.Art != null ? 34f : 22f, gap = pic == null ? 0f : 2f;
-                float blockH = picH + gap + 24f + (sub ? 18f : 0f);
+                float picH = pic == null ? 0f : it.Art != null ? 30f : 20f, gap = pic == null ? 0f : 2f;
+                bool mark = it.Current || (!it.Enabled && !small);
+                // 0.85.1.1 (Nick: "the text still doesn't fit"): size every label to its own slot. One line if it
+                // fits at >= minFs, else two balanced lines, else the second line is shortened with an ellipsis.
+                string[] lines = { it.Label };
+                int size = -1;
+                float h1 = picH + gap + LineH + (sub ? 18f : 0f);
+                float avail = WheelModel.LabelWidth(R, In, items.Count, i, h1, Margin, GapDeg);
+                size = FitSize(it.Label, fs, minFs, avail - (mark ? Mark : 0f));
+                if (size < 0)
+                {
+                    var two = WheelModel.SplitLabel(it.Label);
+                    float h2 = h1 + LineH - 2f;
+                    float avail2 = WheelModel.LabelWidth(R, In, items.Count, i, h2, Margin, GapDeg);
+                    if (two != null)
+                    {
+                        lines = two;
+                        avail = avail2;
+                        int s0 = FitSize(two[0], fs, minFs, avail2), s1 = FitSize(two[1], fs, minFs, avail2 - (mark ? Mark : 0f));
+                        size = s0 < 0 || s1 < 0 ? -1 : Mathf.Min(s0, s1);
+                    }
+                    if (size < 0)
+                    {
+                        size = minFs;
+                        for (int k = 0; k < lines.Length; k++) lines[k] = Ellipsize(lines[k], size, avail - (k == lines.Length - 1 && mark ? Mark : 0f));
+                    }
+                }
+                float blockH = picH + gap + LineH * lines.Length - (lines.Length - 1) * 2f + (sub ? 18f : 0f);
                 float y0 = p.y - blockH / 2f;
-                Color tint = it.Enabled ? Theme.TextPrimary : Theme.TextDisabled;
+                Color tint = chosen ? Theme.OnAccent : it.Enabled ? Theme.TextPrimary : Theme.TextDisabled;
                 if (pic != null)
                 {
-                    float pw = it.Art != null ? Mathf.Min(112f, picH * pic.rect.width / Mathf.Max(1f, pic.rect.height)) : picH;
+                    float pw = it.Art != null ? Mathf.Min(Mathf.Min(104f, Mathf.Max(40f, avail)), picH * pic.rect.width / Mathf.Max(1f, pic.rect.height)) : picH;
                     var pr = new Rect(p.x - pw / 2f, y0, pw, picH);
                     GUI.color = it.Art != null ? (it.Enabled ? Color.white : Theme.Alpha(Color.white, 0.45f)) : tint;
                     DrawSprite(pr, pic);
                     GUI.color = oldColor;
                 }
-                float lw = small ? 150f : 190f;
-                var lrect = new Rect(p.x - lw / 2f, y0 + picH + gap - 2f, lw, 28);
+                labelStyle.fontSize = size;
                 labelStyle.normal.textColor = tint;
-                ImguiKit.FitLabel(lrect, it.Label, labelStyle, fs, TS.SmallStatus - 2);
-                float tw = Mathf.Min(labelStyle.CalcSize(new GUIContent(it.Label)).x, lw);
+                float ly = y0 + picH + gap;
+                Rect lrect = new Rect();
+
+                for (int k = 0; k < lines.Length; k++)
+                {
+                    float lw2 = labelStyle.CalcSize(new GUIContent(lines[k])).x;
+                    lrect = new Rect(p.x - lw2 / 2f - 2f, ly, lw2 + 4f, LineH + 2f);
+                    GUI.Label(lrect, lines[k], labelStyle);
+                    ly += LineH - 2f;
+                }
+                labelStyle.fontSize = TS.Body;
+                // The check / lock sits after the last line; the line is centred without it, so shift both left.
                 if (it.Current)
                 {
-                    var cr = new Rect(p.x + tw / 2f + 4, lrect.center.y - 9, 18, 18);
+                    var cr = new Rect(lrect.xMax + 2f, lrect.center.y - 9, 18, 18);
                     GUI.color = Theme.SelectedOutline; GUI.DrawTexture(cr, disc);
                     GUI.color = Theme.OnAccent; GUI.DrawTexture(cr, check);
                     GUI.color = oldColor;
@@ -176,12 +215,13 @@ namespace RavenfieldController
                 else if (!it.Enabled && !small)
                 {
                     var lk = Icons.Get("lock");
-                    if (lk != null) { GUI.color = Theme.TextDisabled; DrawSprite(new Rect(p.x + tw / 2f + 4, lrect.center.y - 8, 16, 16), lk); GUI.color = oldColor; }
+                    if (lk != null) { GUI.color = Theme.TextDisabled; DrawSprite(new Rect(lrect.xMax + 2f, lrect.center.y - 8, 16, 16), lk); GUI.color = oldColor; }
                 }
                 if (sub)
                 {
-                    subStyle.normal.textColor = it.Enabled ? Theme.TextSecondary : Theme.TextDisabled;
-                    GUI.Label(new Rect(p.x - lw / 2f, lrect.yMax - 6, lw, 22), it.Sub, subStyle);
+                    subStyle.normal.textColor = chosen ? Theme.Alpha(Theme.OnAccent, 0.8f) : it.Enabled ? Theme.TextSecondary : Theme.TextDisabled;
+                    float sw = Mathf.Max(avail, 60f);
+                    GUI.Label(new Rect(p.x - sw / 2f, ly - 4f, sw, 22), it.Sub, subStyle);
                 }
             }
 
@@ -208,6 +248,32 @@ namespace RavenfieldController
             if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button + "|", Selected >= 0 ? "Release to choose" : "Release to cancel"));
             if (ShowCancel) hints.Add(new KeyValuePair<string, string>("B|", "Cancel"));
             ImguiKit.HintBar(hints);
+        }
+
+        // Largest font size in [min, max] at which text fits width (labelStyle); -1 if none.
+        static int FitSize(string text, int max, int min, float width)
+        {
+            var gc = new GUIContent(text);
+            int keep = labelStyle.fontSize;
+            int found = -1;
+            for (int f = max; f >= min; f--)
+            {
+                labelStyle.fontSize = f;
+                if (labelStyle.CalcSize(gc).x <= width) { found = f; break; }
+            }
+            labelStyle.fontSize = keep;
+            return found;
+        }
+
+        // Text cut with an ellipsis to fit width at font size f (labelStyle).
+        static string Ellipsize(string text, int f, float width)
+        {
+            int keep = labelStyle.fontSize;
+            labelStyle.fontSize = f;
+            string t = text;
+            while (t.Length > 1 && labelStyle.CalcSize(new GUIContent(t + (t == text ? "" : "\u2026"))).x > width) t = t.Substring(0, t.Length - 1).TrimEnd();
+            labelStyle.fontSize = keep;
+            return t == text ? t : t + "\u2026";
         }
 
         // A sprite (maybe one of an atlas) into r, keeping its aspect, tinted by GUI.color.

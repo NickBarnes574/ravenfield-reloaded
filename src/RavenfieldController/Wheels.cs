@@ -51,7 +51,7 @@ namespace RavenfieldController
                     items.Add(new WheelItem(labels[i], () => actor.SwitchSeat(idx, true), detail)
                         { Sub = who, Current = mine, Enabled = mine || occ == null || occ.aiControlled, Icon = WheelModel.SeatIcon(roles[i], air) });
                 }
-                wheel.Style(220f, 0.72f, false);   // board Wheel R3: seat wheel, occupant in the description
+                wheel.Style(270f, 0.5f, false);    // board Wheel R3: seat wheel; UX-05c 0.85.1.1: thicker ring so role labels fit
                 wheel.Open(WheelModel.WheelLabel(VehicleName(veh)).Length > 0 ? "Seats  ·  " + VehicleName(veh) : "Seats", items, button);
                 return;
             }
@@ -69,7 +69,7 @@ namespace RavenfieldController
                 try { art = w.weaponEntry != null ? WeaponPicker.SpriteOf(w.weaponEntry) : w.uiSprite; } catch { }
                 items.Add(new WheelItem(prefix + WheelModel.WheelLabel(WeaponName(w)), () => actor.SwitchWeapon(slot), detail) { Sub = WheelModel.AmmoLine(w.ammo, spare), Current = equipped, Art = art });
             }
-            wheel.Style(280f, 0.6f, true);     // Nick 2026-12-08: thicker ring so the ammo line fits; UX-05c: and the weapon art
+            wheel.Style(310f, 0.5f, true);     // Nick 2026-12-08: thicker ring so the ammo line fits; UX-05c: and the weapon art + 2-line names
             wheel.Open("Weapons", items, button);
         }
 
@@ -87,7 +87,7 @@ namespace RavenfieldController
                 string detail = mine ? "You are here" : human ? "Taken by a player" : ai ? "Swap with the AI" : "Move to seat " + (i + 1);
                 items.Add(new WheelItem(label, null, detail + "  (fixture, " + n + " seats)") { Sub = who, Current = mine, Enabled = !human });
             }
-            wheel.Style(220f, 0.72f, false);
+            wheel.Style(270f, 0.5f, false);
             wheel.Open("Seats (fixture " + n + ")", items, "DUp");
         }
 
@@ -160,7 +160,7 @@ namespace RavenfieldController
                 items.Add(new WheelItem(open ? "Close map" : "Map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing") { Icon = IconId.Map });
             }
             items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), Tactical.Enabled ? "Objectives and squad orders (View)" : "Open the strategy map") { Icon = IconId.Compass });
-            wheel.Style(260f, 0.72f, false);   // board Wheel R1
+            wheel.Style(290f, 0.52f, false);   // board Wheel R1; UX-05c 0.85.1.1: thicker ring so labels fit (Nick 14 Dec)
             wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
         }
 

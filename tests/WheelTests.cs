@@ -98,6 +98,20 @@ static class WheelTests
         Eq(MissionMarkers.Off, ObjectiveModel.MarkerOf(MissionPreset.Immersive), "immersive no markers");
         Eq(MissionMarkers.All, ObjectiveModel.MarkerOf(MissionPreset.Standard), "standard all markers");
 
+        // UX-05c 0.85.1.1: label width per slot (thin ring: side slots narrow, top wide)
+        float top = WheelModel.LabelWidth(260f, 156f, 7, 0, 24f, 6f, 1.2f);
+        float side = WheelModel.LabelWidth(260f, 156f, 4, 1, 24f, 6f, 1.2f);
+        Eq(true, side > 80f && side < 104f, "side slot ~ band width (" + side + ")");
+        Eq(true, top > side, "top slot wider than side");
+        Eq(0f, WheelModel.LabelWidth(100f, 99f, 6, 0, 24f, 6f, 1.2f), "too thin: nothing fits");
+        float l2 = WheelModel.LabelWidth(260f, 156f, 7, 2, 24f, 6f, 1.2f), r2 = WheelModel.LabelWidth(260f, 156f, 7, 5, 24f, 6f, 1.2f);
+        Eq(true, Math.Abs(l2 - r2) < 1f, "mirror slots same width");
+        var sp = WheelModel.SplitLabel("Squad leader kit");
+        Eq("Squad", sp[0], "split line 1"); Eq("leader kit", sp[1], "split line 2");
+        sp = WheelModel.SplitLabel("Tactical map");
+        Eq("Tactical", sp[0], "split 2 words"); Eq("map", sp[1], "split 2 words b");
+        Eq(true, WheelModel.SplitLabel("Passenger") == null, "one word: no split");
+
         Console.WriteLine("Wheel: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

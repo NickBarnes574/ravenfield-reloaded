@@ -103,6 +103,64 @@ namespace RavenfieldController
             return n.Length > MaxLabel ? n.Substring(0, MaxLabel - 1).TrimEnd() + "\u2026" : n;
         }
 
+        // UX-05c (0.85.1.1, Nick 14 Dec "the text still doesn't fit"): the widest label block (w x h, centred on
+        // the segment's mid radius) that stays inside segment `index` of `count`, margin m. Reference px, 0 = up,
+        // clockwise. Side segments of a thin ring are narrow, top/bottom ones wide, so this is per slot.
+        public static float LabelWidth(float outer, float inner, int count, int index, float h, float m, float gapDeg)
+        {
+            if (count < 1 || outer <= inner) return 0f;
+            float mid = (outer + inner) / 2f;
+            float a = index * (float)Math.PI * 2f / count;
+            float cx = (float)Math.Sin(a) * mid, cy = -(float)Math.Cos(a) * mid;
+            float half = (float)Math.PI / count - gapDeg * (float)Math.PI / 180f;
+            float lo = 0f, hi = outer * 2f;
+            for (int k = 0; k < 24; k++)
+            {
+                float w = (lo + hi) / 2f;
+                if (RectInside(cx, cy, w, h, inner, outer, a, half, m, count)) lo = w; else hi = w;
+            }
+            return lo;
+        }
+
+        static bool RectInside(float cx, float cy, float w, float h, float inner, float outer, float centre, float half, float m, int count)
+        {
+            const int S = 6;
+            for (int i = 0; i <= S; i++)
+            {
+                float t = (float)i / S;
+                float x = cx - w / 2f + w * t, y = cy - h / 2f + h * t;
+                if (!PointInside(x, cy - h / 2f, inner, outer, centre, half, m, count)) return false;
+                if (!PointInside(x, cy + h / 2f, inner, outer, centre, half, m, count)) return false;
+                if (!PointInside(cx - w / 2f, y, inner, outer, centre, half, m, count)) return false;
+                if (!PointInside(cx + w / 2f, y, inner, outer, centre, half, m, count)) return false;
+            }
+            return true;
+        }
+
+        static bool PointInside(float x, float y, float inner, float outer, float centre, float half, float m, int count)
+        {
+            float d = (float)Math.Sqrt(x * x + y * y);
+            if (d < inner + m || d > outer - m) return false;
+            if (count == 1) return true;
+            float ang = (float)Math.Atan2(x, -y);                       // 0 = up, clockwise (screen y grows down)
+            float diff = (float)Math.IEEERemainder(ang - centre, 2.0 * Math.PI);
+            return (half - Math.Abs(diff)) * d >= m;
+        }
+
+        // Two balanced lines split at a space ("Squad leader kit" -> "Squad leader" / "kit"); null = one word.
+        public static string[] SplitLabel(string label)
+        {
+            if (string.IsNullOrEmpty(label)) return null;
+            int best = -1, bestCost = int.MaxValue;
+            for (int i = 1; i < label.Length - 1; i++)
+            {
+                if (label[i] != ' ') continue;
+                int cost = Math.Max(i, label.Length - i - 1);
+                if (cost < bestCost) { bestCost = cost; best = i; }
+            }
+            return best < 0 ? null : new[] { label.Substring(0, best).TrimEnd(), label.Substring(best + 1).TrimStart() };
+        }
+
         // ---- contextual squad order ----
         public static string GoLabel(SquadAim aim, string name)
         {
