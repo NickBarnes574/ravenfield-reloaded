@@ -25,9 +25,15 @@ namespace RavenfieldController
         public object Ref;                                // the game entry
         public string Note;                               // overrides the card's state line (team mode: rarity)
         public float? ShotDamage => Damage.HasValue ? Damage * Math.Max(1, Pellets) : null;
+        // UX-V01b-1: browser items that are not weapons (vehicles). CustomFacts replaces the weapon stat rows;
+        // Seats / Health feed their sorts. Key = stable identity for favorites / recent (weapons keep names).
+        public List<KeyValuePair<string, string>> CustomFacts;
+        public int? Seats; public float? Health;
+        public string Key;
     }
 
-    public enum EquipSort { Default, Name, Damage, FireRate, Magazine, Reload }
+    // Weapons cycle Default..Reload (NextSort); vehicles cycle their own list (NextSort(s, cycle)).
+    public enum EquipSort { Default, Name, Damage, FireRate, Magazine, Reload, Source, Seats, Health }
 
     public static class EquipmentQuery
     {
@@ -117,14 +123,17 @@ namespace RavenfieldController
             (collection != null && collection != AllTab) || (tag != null && tag != AllTags) || (pack != null && pack != AllPacks) || !string.IsNullOrEmpty((search ?? "").Trim());
 
         // The list's empty state: title + reason, from the filter that emptied it (most specific first).
-        public static string[] EmptyText(string collection, string tag, string pack, string search, int restrictedHidden)
+        public static string[] EmptyText(string collection, string tag, string pack, string search, int restrictedHidden) =>
+            EmptyText(collection, tag, pack, search, restrictedHidden, "Equipment you equip shows up here.");
+
+        public static string[] EmptyText(string collection, string tag, string pack, string search, int restrictedHidden, string recentHint)
         {
             string s = (search ?? "").Trim();
             if (s.Length > 0) return new[] { "Nothing matches \"" + s + "\"", "Change the search, or clear the filters." };
             if (collection == FavTab && (tag == null || tag == AllTags) && (pack == null || pack == AllPacks))
                 return new[] { "No favorites yet", "Mark the focused item as a favorite with R3 or a right-click." };
             if (collection == RecentTab && (tag == null || tag == AllTags) && (pack == null || pack == AllPacks))
-                return new[] { "Nothing picked recently", "Equipment you equip shows up here." };
+                return new[] { "Nothing picked recently", recentHint };
             if (pack != null && pack != AllPacks) return new[] { "Nothing from " + pack + " here", "Choose another source, or clear the filters." };
             if (restrictedHidden > 0) return new[] { "Nothing allowed here", restrictedHidden + " not allowed by the team's rules. View shows them." };
             return new[] { "Nothing here", "Clear the filters to see everything." };
@@ -135,6 +144,7 @@ namespace RavenfieldController
         {
             var l = new List<KeyValuePair<string, string>>();
             if (i == null || i.Nothing) return l;
+            if (i.CustomFacts != null) { l.AddRange(i.CustomFacts); return l; }
             Action<string, string> add = (k, v) => l.Add(new KeyValuePair<string, string>(k, v));
             if (i.Damage.HasValue) add("Damage", Math.Round(i.Damage.Value).ToString(inv) + (i.Pellets > 1 ? " × " + i.Pellets + " pellets" : " per hit"));
             if (i.FireRate.HasValue) add("Fire rate", Math.Round(i.FireRate.Value).ToString(inv) + " rpm");
@@ -185,12 +195,21 @@ namespace RavenfieldController
                 case EquipSort.FireRate: o = l.OrderBy(i => i.FireRate.HasValue ? 0 : 1).ThenByDescending(i => i.FireRate ?? 0f); break;
                 case EquipSort.Magazine: o = l.OrderBy(i => i.Magazine.HasValue ? 0 : 1).ThenByDescending(i => i.Magazine ?? 0); break;
                 case EquipSort.Reload: o = l.OrderBy(i => i.Reload.HasValue ? 0 : 1).ThenBy(i => i.Reload ?? 0f); break;
+                case EquipSort.Source: o = l.OrderBy(i => i.Pack, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase); break;
+                case EquipSort.Seats: o = l.OrderBy(i => i.Seats.HasValue ? 0 : 1).ThenByDescending(i => i.Seats ?? 0); break;
+                case EquipSort.Health: o = l.OrderBy(i => i.Health.HasValue ? 0 : 1).ThenByDescending(i => i.Health ?? 0f); break;
                 default: o = l.OrderBy(i => i.Order); break;
             }
             return o.ThenBy(i => i.Order).ToList();
         }
 
         public static EquipSort NextSort(EquipSort s) => (EquipSort)(((int)s + 1) % 6);
+        public static EquipSort NextSort(EquipSort s, EquipSort[] cycle)
+        {
+            if (cycle == null || cycle.Length == 0) return NextSort(s);
+            int i = Array.IndexOf(cycle, s);
+            return cycle[(i + 1) % cycle.Length];
+        }
 
         public static string SortName(EquipSort s)
         {
@@ -201,6 +220,9 @@ namespace RavenfieldController
                 case EquipSort.FireRate: return "Fire rate";
                 case EquipSort.Magazine: return "Magazine";
                 case EquipSort.Reload: return "Reload";
+                case EquipSort.Source: return "Source";
+                case EquipSort.Seats: return "Seats";
+                case EquipSort.Health: return "Health";
                 default: return "Default";
             }
         }

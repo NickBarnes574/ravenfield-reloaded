@@ -133,6 +133,7 @@ Debug.UxJourneyLog
 Debug.VehicleCameraReport
 Game.DefaultConfiguration
 Game.FavoriteMaps
+Game.FavoriteVehicles
 Game.FavoriteWeapons
 Game.FavouriteWeapons
 Game.LastMapList
@@ -141,6 +142,7 @@ Game.MapFilters
 Game.ModFilters
 Game.MutatorFilters
 Game.RecentMaps
+Game.RecentVehicles
 Game.RecentWeapons
 Game.SpecOpsCallsign
 Hud.CoopMarkerDistance

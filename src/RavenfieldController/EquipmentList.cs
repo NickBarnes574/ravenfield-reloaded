@@ -39,7 +39,7 @@ namespace RavenfieldController
         List<EquipItem> items = new List<EquipItem>();
         List<string> tagOrder = new List<string>(), tags = new List<string>(), packs = new List<string>();
         string collection = EquipmentQuery.AllTab, tag = EquipmentQuery.AllTags, pack = EquipmentQuery.AllPacks, search = "";
-        static EquipSort sort = EquipSort.Default;      // remembered for the session (the only filter kept between opens)
+        EquipSort sort { get => Source.Sort; set => Source.Sort = value; }   // remembered per source for the session (the only filter kept between opens)
         bool showRestricted;
         EquipItem equippedItem, shown; bool shownAny;
         readonly Dictionary<GameObject, EquipItem> rows = new Dictionary<GameObject, EquipItem>();
@@ -61,10 +61,14 @@ namespace RavenfieldController
         GameObject searchCtl;
 
         readonly KitScreen host;
+        // UX-V01b-1: what the list shows (weapons by default; vehicles use VehicleSource). Fixed at construction.
+        public readonly IBrowserSource Source;
+        BrowserWords W => Source.Words;
 
-        public EquipmentList(KitScreen host, Transform body, RectTransform toolbar)
+        public EquipmentList(KitScreen host, Transform body, RectTransform toolbar, IBrowserSource source = null)
         {
             this.host = host;
+            Source = source ?? WeaponSource.Instance;
             searchLabel = HeaderControl(toolbar, "RF Search", 340, () => OpenSearch());
             searchCtl = searchLabel.transform.parent.gameObject;
             packLabel = HeaderControl(toolbar, "RF Source", 300, () => CyclePack());
@@ -118,7 +122,7 @@ namespace RavenfieldController
             var v = col.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.XS;
             v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
 
-            Line(col, "FOCUSED ITEM", 26, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
+            Line(col, W.FocusCaption, 26, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
             detailName = Line(col, "", 40, TS.Heading, FontStyle.Bold, Theme.TextPrimary);
             detailMeta = Line(col, "", 28, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
             var pic = detailArt = Kit.Child("Art", col.transform);
@@ -130,9 +134,9 @@ namespace RavenfieldController
             detailState = Line(col, "", 30, TS.Secondary, FontStyle.Bold, Theme.Success);
             facts = KitControls.FactRows(col.transform, 32);
             Spacer(col, 8);
-            Line(col, "CURRENTLY EQUIPPED", 24, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
+            Line(col, W.CurrentCaption, 24, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
             equippedName = Line(col, "", 30, TS.Body, FontStyle.Bold, Theme.TextPrimary);
-            impactLabel = Line(col, "Slot impact", 24, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
+            impactLabel = Line(col, W.ImpactCaption, 24, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
             impactText = Line(col, "", 30, TS.Secondary, FontStyle.Bold, Theme.Warning);
             compareText = Line(col, "", 46, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary);
             footText = Kit.Label(dp.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, Tokens.Space.L), new Vector2(-pad, Tokens.Space.L + 26));
@@ -183,14 +187,14 @@ namespace RavenfieldController
             BuildRail();
 
             string grey = "<color=#" + Tokens.Colors.TextSecondary.ToString("X6") + ">";
-            searchLabel.text = search.Length == 0 ? grey + "Search equipment</color>" : grey + "Search:</color> " + search;
+            searchLabel.text = search.Length == 0 ? grey + W.SearchPrompt + "</color>" : grey + "Search:</color> " + search;
             packLabel.text = grey + "Source:</color> " + (pack == EquipmentQuery.AllPacks ? "All packs" : pack);
             sortLabel.text = grey + "Sort:</color> " + EquipmentQuery.SortName(sort);
             listCaption.text = (collection != EquipmentQuery.AllTab ? EquipmentQuery.CollectionName(collection).ToUpperInvariant() + (tag != EquipmentQuery.AllTags ? "  ·  " : "") : "")
-                + (tag != EquipmentQuery.AllTags ? tag.ToUpperInvariant() : collection == EquipmentQuery.AllTab ? "ALL EQUIPMENT" : "");
+                + (tag != EquipmentQuery.AllTags ? tag.ToUpperInvariant() : collection == EquipmentQuery.AllTab ? W.AllCaption : "");
             listCount.text = EquipmentQuery.ItemsLine(listed);
             int restricted = EquipmentQuery.RestrictedCount(items);
-            if (SubText != null) SubText.text = BaseContext + "  ·  " + EquipmentQuery.CountLine(EquipmentQuery.CollectionCount(items, EquipmentQuery.AllTab), restricted, showRestricted).Replace("weapon", "item");
+            if (SubText != null) SubText.text = BaseContext + "  ·  " + EquipmentQuery.CountLine(EquipmentQuery.CollectionCount(items, EquipmentQuery.AllTab), restricted, showRestricted).Replace("weapon", W.Noun);
 
             var rs = Stopwatch.StartNew();
             // 0.83.1: rows are pooled and re-bound (0.83.0 measured 113 rows at 120-470 ms when rebuilt from scratch).
@@ -229,7 +233,7 @@ namespace RavenfieldController
             bool filtered = EquipmentQuery.Filtered(collection, tag, pack, search);
             if (listed.Count == 0)
             {
-                var e = EquipmentQuery.EmptyText(collection, tag, pack, search, showRestricted ? 0 : EquipmentQuery.List(items, collection, tag, pack, search, sort, true).Count(i => i.Restricted));
+                var e = EquipmentQuery.EmptyText(collection, tag, pack, search, showRestricted ? 0 : EquipmentQuery.List(items, collection, tag, pack, search, sort, true).Count(i => i.Restricted), W.RecentHint);
                 emptyBox = KitControls.EmptyState(listContent, filtered ? EmptyKind.Filtered : EmptyKind.Empty, e[0], e[1], filtered ? "CLEAR FILTERS" : null, ClearFilters, IconId.ListFilter, 240);
                 emptyBox.AddComponent<LayoutElement>().preferredHeight = 320;
             }
@@ -277,7 +281,7 @@ namespace RavenfieldController
                 var line = Kit.Child("Line", div.transform);
                 Kit.Fill(line, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(Tokens.Space.S, 0), new Vector2(-Tokens.Space.S, 1));
                 Kit.Img(line, Theme.Divider, false).raycastTarget = false;
-                RailCaption(railTop, "GAME TAGS");
+                RailCaption(railTop, W.TagsCaption);
             }
             railRows.Clear();
             for (int i = 0; i < collectionItems.Count; i++)
@@ -295,7 +299,7 @@ namespace RavenfieldController
                 if (!on) continue;
                 string t = tags[i];
                 ti.key = "t:" + t;
-                string label = t == EquipmentQuery.AllTags ? "All tags" : t;
+                string label = t == EquipmentQuery.AllTags ? W.AllTagsLabel : t;
                 if (ti.go.name != "RF Rail " + label) { ti.go.name = "RF Rail " + label; KitFitLabel.SetText(ti.label, label); }
                 MarkRail(ti, tag == t);
             }
@@ -403,14 +407,14 @@ namespace RavenfieldController
             if (r.go.name != goName) r.go.name = goName;
             Color fill = it.Restricted ? Theme.InteractiveDisabled : Theme.Interactive;
             r.pic.color = Theme.White(it.Restricted ? 0.3f : 1f);
-            r.pic.sprite = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(it.Ref as Entry);
+            r.pic.sprite = Source.Art(it);
             r.pic.enabled = r.pic.sprite != null;
             r.back.enabled = !r.pic.enabled || it.Nothing;
             r.name.text = it.Nothing ? "Nothing" : it.Name;
             r.name.color = it.Restricted ? Theme.TextDisabled : Theme.TextPrimary;
             r.source.text = it.Nothing ? "Leave the slot empty" : it.Pack;
             r.source.color = it.Restricted ? Theme.TextDisabled : Theme.TextSecondary;
-            r.state.text = it.Restricted ? it.RestrictReason : it.Equipped ? "Equipped" : it.Note ?? "";
+            r.state.text = it.Restricted ? it.RestrictReason : it.Equipped ? W.CurrentWord : it.Note ?? "";
             r.state.color = it.Restricted ? Theme.Warning : it.Equipped ? Theme.Success : Theme.TextSecondary;
             if (r.lockIcon != null) r.lockIcon.enabled = it.Restricted;
             r.star.enabled = it.Favorite && !it.Nothing;
@@ -422,7 +426,7 @@ namespace RavenfieldController
             clearRow = Kit.Child("RF Equip Clear", listContent);
             clearRow.AddComponent<LayoutElement>().preferredHeight = 56;
             Kit.MakeCard(clearRow, Theme.Surface).onClick.AddListener(() => ClearFilters());
-            Kit.Label(clearRow.transform, "The equipped item is hidden by the filters.  Clear filters", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Label(clearRow.transform, W.HiddenCurrent, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
         }
 
         // ---------- actions (none of these equip) ----------
@@ -441,7 +445,7 @@ namespace RavenfieldController
 
         public void OpenSearch()
         {
-            RenameBox.Show("Search equipment", search, s => { search = s ?? ""; Rebuild(null); }, 30, s => { search = s ?? ""; Rebuild(null); });
+            RenameBox.Show(W.SearchPrompt, search, s => { search = s ?? ""; Rebuild(null); }, 30, s => { search = s ?? ""; Rebuild(null); });
         }
 
         // 0.83.7 (F3): Y / F / clicking Source opens a list of every source with its item count (28 packs took up
@@ -460,7 +464,7 @@ namespace RavenfieldController
 
         internal void SetPack(int index) { if (index >= 0 && index < packs.Count) { pack = packs[index]; Rebuild(null); } }
 
-        public void CycleSort() { sort = EquipmentQuery.NextSort(sort); Rebuild(Focused()); }
+        public void CycleSort() { sort = EquipmentQuery.NextSort(sort, Source.Sorts); Rebuild(Focused()); }
 
         public void CycleTag(int dir)
         {
@@ -476,7 +480,9 @@ namespace RavenfieldController
             Rebuild(Focused());
         }
 
-        internal void SetFavorite(Entry e, bool fav)
+        internal void SetFavorite(Entry e, bool fav) => SetFavoriteRef(e, fav);
+
+        internal void SetFavoriteRef(object e, bool fav)
         {
             var it = items.FirstOrDefault(i => i.Ref == e);
             if (it == null) return;
@@ -621,7 +627,7 @@ namespace RavenfieldController
             if (shownAny && it == shown) return;
             shown = it; shownAny = true;
             footText.text = Footnote;
-            equippedName.text = equippedItem == null || equippedItem.Nothing ? "Nothing" : equippedItem.Name;
+            equippedName.text = Source.CurrentText(items, equippedItem);
             if (EquipButton != null)
             {
                 var lbl = EquipButton.GetComponentInChildren<Text>();
@@ -631,16 +637,15 @@ namespace RavenfieldController
             if (it == null)
             {
                 bool none = listed.Count == 0;
-                detailName.text = "No item selected";
-                detailMeta.text = none ? "No equipment matches these filters" : "Everything listed is not allowed here";
+                detailName.text = W.NoneTitle;
+                detailMeta.text = none ? W.NoneMatch : "Everything listed is not allowed here";
                 detailState.text = ""; facts.Set(null); compareText.text = ""; detailImage.enabled = false;
                 detailArt.SetActive(false);   // 0.83.8 (Nick F4): no empty picture box when nothing is focused
                 impactText.text = ""; impactLabel.gameObject.SetActive(false); impactText.gameObject.SetActive(false);
                 return;
             }
             if (!detailArt.activeSelf) detailArt.SetActive(true);
-            var e = it.Ref as Entry;
-            var spr = it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(e);
+            var spr = Source.DetailArt(it);
             detailImage.sprite = spr; detailImage.enabled = spr != null;
             detailBack.enabled = spr == null || it.Nothing;   // same rule as the row thumbnails
             detailImage.color = Theme.White(it.Restricted ? 0.4f : 1f);
@@ -648,7 +653,7 @@ namespace RavenfieldController
             if (it.Nothing)
             {
                 detailMeta.text = "Leave this slot empty";
-                detailState.text = it.Equipped ? "Equipped" : ""; detailState.color = Theme.Success;
+                detailState.text = it.Equipped ? W.CurrentWord : ""; detailState.color = Theme.Success;
                 facts.Set(null); compareText.text = "";
             }
             else
@@ -658,7 +663,7 @@ namespace RavenfieldController
                 detailMeta.text = string.Join("  ·  ", meta.ToArray());
                 var states = new List<string>();
                 if (it.Restricted) states.Add(it.RestrictReason);
-                else if (it.Equipped) states.Add("Equipped");
+                else if (it.Equipped) states.Add(W.CurrentWord);
                 if (DetailNote != null) { var n = DetailNote(it); if (!string.IsNullOrEmpty(n)) states.Add(n); }
                 if (it.Favorite) states.Add("★ Favorite");
                 detailState.text = string.Join("  ·  ", states.ToArray());
@@ -666,12 +671,36 @@ namespace RavenfieldController
                 var f = EquipmentQuery.Facts(it);
                 if (f.Count == 0) { string k = "Stats"; f.Add(new KeyValuePair<string, string>(k, "this item lists none")); }
                 facts.Set(f);
-                compareText.text = EquipmentQuery.Compare(it, equippedItem, typeTags);   // "" between incompatible types (Comparable)
+                compareText.text = Source.Compare(it, equippedItem, typeTags);   // "" between incompatible types (Comparable)
             }
-            string impact = it.Restricted ? "" : WeaponPicker.EffectLine(e);
+            string impact = it.Restricted ? "" : Source.Impact(it) ?? "";
             impactText.text = impact;
             impactLabel.gameObject.SetActive(impact.Length > 0);
             impactText.gameObject.SetActive(impact.Length > 0);
+        }
+
+        // UX-V01b-1: art that arrives later (vehicle renders) re-binds only its own row and the details.
+        public void RefreshArt(EquipItem it)
+        {
+            if (it == null || !byItem.TryGetValue(it, out var r) || r.item != it) return;
+            Bind(r, it);
+            if (shown == it) shownAny = false;
+        }
+
+        // Listed items whose rows are inside the list viewport now (render priority), top to bottom.
+        public List<EquipItem> VisibleItems()
+        {
+            var l = new List<EquipItem>();
+            if (listScroll == null) return l;
+            float top = listContent.anchoredPosition.y, h = listScroll.viewport.rect.height;
+            foreach (var it in listed)
+            {
+                if (!byItem.TryGetValue(it, out var r) || !r.shown) continue;
+                var rt = (RectTransform)r.go.transform;
+                float y = -rt.anchoredPosition.y;   // VLayout: rows go down from 0
+                if (y + rt.rect.height * 0.5f >= top && y - rt.rect.height * 0.5f <= top + h) l.Add(it);
+            }
+            return l;
         }
 
         // ---------- capture tour fixtures (display only: in-memory flags, nothing is saved) ----------

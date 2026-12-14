@@ -210,6 +210,7 @@ namespace RavenfieldController
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
+            VehicleStore.Bind(Config);   // UX-V01b-1: vehicle favorites / recent
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
             PerfFixes.Bind(Config);

@@ -32,7 +32,7 @@ namespace RavenfieldController
         static readonly HashSet<string> Stored = new HashSet<string>
         {
             "Game.DefaultConfiguration", "Game.SpecOpsCallsign", "Game.LastMapList", "Game.FavoriteMaps", "Game.RecentMaps",
-            "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.RecentWeapons",
+            "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.RecentWeapons", "Game.FavoriteVehicles", "Game.RecentVehicles",
             "Loadout.GrenadeSlotWeapon", "Loadout.BinocularSlotWeapon",
             "Camera.Migrated", "Camera.AdaptiveMigrated", "Camera.PreAdaptive", "Camera.TypesMigrated", "Profiles.Schema",   // migration markers/backup
         };
