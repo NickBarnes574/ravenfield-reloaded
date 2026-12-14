@@ -120,6 +120,10 @@ namespace RavenfieldController
             return rows;
         }
 
+        // One line for the browser's IN THIS SLOT NOW: up to two names, then "+N more".
+        public static string Short(IList<PoolEntry> pool) =>
+            pool == null || pool.Count <= 2 ? Describe(pool) : pool[0].Name + ", " + pool[1].Name + " +" + (pool.Count - 2) + " more";
+
         public static string Describe(IList<PoolEntry> pool) =>
             pool == null || pool.Count == 0 ? "None" : string.Join(", ", pool.Select(e => e.Name + (e.Tier > 0 ? " (" + TierName(e.Tier) + ")" : "")).ToArray());
 

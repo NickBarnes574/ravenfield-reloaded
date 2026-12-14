@@ -117,6 +117,8 @@ namespace RavenfieldController
             pPool = Line(col, "", 30, TS.Secondary, FontStyle.Normal, Theme.TextPrimary);
             pPool.supportRichText = true;
             pNote = Line(col, "", 30, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary);
+            // 0.85.0.97 shots: a pool list of 3 overlapped the roll note; these two lines take their text's height.
+            pPool.GetComponent<LayoutElement>().preferredHeight = -1; pNote.GetComponent<LayoutElement>().preferredHeight = -1;
             var sp = Kit.Child("Space", col.transform); sp.AddComponent<LayoutElement>().flexibleHeight = 1;
             changeBtn = Kit.Button(col.transform, "CHANGE VEHICLE", Kit.Style.Primary, () => OpenBrowser(VehicleBrowser.Mode.Assign), 300);
             manageBtn = Kit.Button(col.transform, "MANAGE POOL", Kit.Style.Secondary, ManagePool, 300);
@@ -183,7 +185,7 @@ namespace RavenfieldController
             c.pic.color = Theme.White(pool.Count == 0 ? 0.35f : 1f);
             KitFitLabel.SetText(c.vehicle, main != null ? main.Name : "Not assigned");
             c.vehicle.color = main != null ? Theme.TextPrimary : Theme.TextSecondary;
-            KitFitLabel.SetText(c.line, pool.Count <= 1 ? (pool.Count == 0 ? "None · maps spawn nothing" : "Only this vehicle") : "+" + (pool.Count - 1) + " more · " + VehicleQuery.TierCounts(pool));
+            KitFitLabel.SetText(c.line, pool.Count <= 1 ? (pool.Count == 0 ? "None · maps spawn nothing" : "Only this vehicle") : "Mix of " + pool.Count + " vehicles");
             c.line.color = pool.Count == 0 ? Theme.Danger : Theme.TextSecondary;
         }
 
@@ -430,7 +432,7 @@ namespace RavenfieldController
             view.EquipVerb = m == Mode.Assign ? "ASSIGN" : "ADD TO MIX";
             view.BaseContext = tn + "  ·  " + slot.Name + "  ·  " + (m == Mode.Assign ? "assigning replaces this slot only" : "adds to this slot's pool");
             mixBtn.gameObject.SetActive(m == Mode.Assign);
-            VehicleSource.Instance.PoolText = VehicleQuery.Describe(pool);
+            VehicleSource.Instance.PoolText = VehicleQuery.Short(pool);
             VehicleSource.Instance.ImpactOf = it => Impact(it, pool);
             var sw = System.Diagnostics.Stopwatch.StartNew();
             var items = VehicleCatalog.Items(t, slot);

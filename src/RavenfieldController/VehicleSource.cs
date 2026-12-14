@@ -175,6 +175,9 @@ namespace RavenfieldController
                     Ref = vi, Key = key, CustomFacts = VehicleQuery.Facts(f), Seats = f.Seats, Health = f.Health,
                 });
             }
+            // 0.85.0.97 shots: three different "M1 Abrams" rows from one pack looked identical; name the variant.
+            foreach (var g in items.GroupBy(i => i.Name).Where(g => g.Count() > 1))
+                foreach (var it in g) { var vi = it.Ref as VehicleInfo; if (vi != null && vi.prefab != null && vi.prefab.name != it.Name) it.Name += " (" + vi.prefab.name + ")"; }
             return items;
         }
 
@@ -272,7 +275,10 @@ namespace RavenfieldController
             var sw = System.Diagnostics.Stopwatch.StartNew();
             int size = detail ? DetailSize : ThumbSize;
             if (scaler == null || scaler.width != size) { if (scaler != null) scaler.Release(); scaler = new RenderTexture(size, size, 0, RenderTextureFormat.ARGB32); }
-            Graphics.Blit(staging, scaler);
+            // 0.85.0.97 shots: the game's preview camera does not frame by size (a quad bike filled ~10% of the picture).
+            // Find the vehicle's bounds on a small probe (pixels unlike the corner background) and blit only that square.
+            var crop = Bounds();
+            Graphics.Blit(staging, scaler, new Vector2(crop.width, crop.height), new Vector2(crop.x, crop.y));
             var prev = RenderTexture.active; RenderTexture.active = scaler;
             var tex = new Texture2D(size, size, TextureFormat.ARGB32, false, false);
             tex.ReadPixels(new Rect(0, 0, size, size), 0, 0);
@@ -280,11 +286,45 @@ namespace RavenfieldController
             RenderTexture.active = prev;
             var a = new Art { Tex = tex, Sprite = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f)), Used = Time.unscaledTime };
             a.Bytes = UnityEngine.Profiling.Profiler.GetRuntimeMemorySizeLong(tex);
+            if (a.Bytes <= 0) a.Bytes = (long)size * size * 4;   // 0.85.0.97: the Profiler reports 0 in release players; ARGB32, no mips, GPU copy only
             var d = detail ? details : thumbs;
             d[p] = a;
             Trim(d, detail ? DetailCap : ThumbCap);
             Rendered++; RenderMs += sw.Elapsed.TotalMilliseconds;
             Ready?.Invoke(p);
+        }
+
+        const int ProbeSize = 96;
+        static RenderTexture probeRt; static Texture2D probeTex;
+
+        // Normalized square around the non-background pixels, 10% margin; the full picture if nothing stands out.
+        static Rect Bounds()
+        {
+            try
+            {
+                if (probeRt == null) { probeRt = new RenderTexture(ProbeSize, ProbeSize, 0, RenderTextureFormat.ARGB32); probeTex = new Texture2D(ProbeSize, ProbeSize, TextureFormat.ARGB32, false, false); }
+                Graphics.Blit(staging, probeRt);
+                var prev = RenderTexture.active; RenderTexture.active = probeRt;
+                probeTex.ReadPixels(new Rect(0, 0, ProbeSize, ProbeSize), 0, 0, false);
+                RenderTexture.active = prev;
+                var px = probeTex.GetPixels32();
+                var bg = px[0];
+                int x0 = ProbeSize, y0 = ProbeSize, x1 = -1, y1 = -1;
+                for (int y = 0; y < ProbeSize; y++)
+                    for (int x = 0; x < ProbeSize; x++)
+                    {
+                        var c = px[y * ProbeSize + x];
+                        if (Mathf.Abs(c.r - bg.r) + Mathf.Abs(c.g - bg.g) + Mathf.Abs(c.b - bg.b) < 24) continue;
+                        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+                    }
+                if (x1 < 0) return new Rect(0, 0, 1, 1);
+                float side = Mathf.Max(x1 - x0 + 1, y1 - y0 + 1) * 1.2f;
+                side = Mathf.Clamp(side, ProbeSize * 0.25f, ProbeSize);   // never zoom past 4x (tiny vehicles would blur)
+                float cx = (x0 + x1 + 1) * 0.5f, cy = (y0 + y1 + 1) * 0.5f;
+                float sx = Mathf.Clamp(cx - side * 0.5f, 0, ProbeSize - side), sy = Mathf.Clamp(cy - side * 0.5f, 0, ProbeSize - side);
+                return new Rect(sx / ProbeSize, sy / ProbeSize, side / ProbeSize, side / ProbeSize);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[VehArt] crop: " + e.Message); return new Rect(0, 0, 1, 1); }
         }
 
         static void Trim(Dictionary<GameObject, Art> d, int cap)
@@ -314,6 +354,8 @@ namespace RavenfieldController
             queue.Clear(); pending = null;
             if (staging != null) { UnityEngine.Object.Destroy(staging); staging = null; }
             if (scaler != null) { scaler.Release(); UnityEngine.Object.Destroy(scaler); scaler = null; }
+            if (probeRt != null) { probeRt.Release(); UnityEngine.Object.Destroy(probeRt); probeRt = null; }
+            if (probeTex != null) { UnityEngine.Object.Destroy(probeTex); probeTex = null; }
         }
     }
 
@@ -326,6 +368,7 @@ namespace RavenfieldController
             FocusCaption = "FOCUSED VEHICLE", CurrentCaption = "IN THIS SLOT NOW", ImpactCaption = "This slot", CurrentWord = "In this slot",
             NoneTitle = "No vehicle selected", NoneMatch = "No vehicles match these filters",
             HiddenCurrent = "Vehicles in this slot are hidden by the filters.  Clear filters", RecentHint = "Vehicles you assign show up here.", Noun = "vehicle",
+            HiddenRule = "locked (View shows them)", ShownRule = "locked (shown dimmed)",
         };
         static EquipSort sort = EquipSort.Default;
         public string PoolText = "";                     // the host's slot pool, for the IN THIS SLOT NOW line

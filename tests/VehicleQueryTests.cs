@@ -30,6 +30,9 @@ static class VehicleQueryTests
         Eq("Only this vehicle", VehicleQuery.PoolLine(one), "single line");
         Eq("3 vehicles · 2 Common · 1 Rare", VehicleQuery.PoolLine(mix), "mixed line, no percentages");
         Eq("B", VehicleQuery.MainOf(mix).Name, "main = most common tier first, then order");
+        Eq("A, B +1 more", VehicleQuery.Short(mix), "short pool line for 3");
+        Eq("Tank", VehicleQuery.Short(one), "short pool line for 1");
+        Eq("None", VehicleQuery.Short(none), "short pool line, empty");
         Eq(null, VehicleQuery.MainOf(none), "no main");
         Eq(AssignKind.Direct, VehicleQuery.Assign(none, "x"), "empty pool: direct");
         Eq(AssignKind.Direct, VehicleQuery.Assign(one, "x"), "single pool: direct replace");

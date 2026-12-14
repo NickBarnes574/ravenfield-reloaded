@@ -17,6 +17,7 @@ namespace RavenfieldController
         public string HiddenCurrent = "The equipped item is hidden by the filters.  Clear filters";
         public string RecentHint = "Equipment you equip shows up here.";
         public string Noun = "item";
+        public string HiddenRule = "hidden by team rules", ShownRule = "not allowed (shown dimmed)";   // subtitle words for restricted items
     }
 
     internal interface IBrowserSource

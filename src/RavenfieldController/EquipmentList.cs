@@ -198,7 +198,7 @@ namespace RavenfieldController
                 + (tag != EquipmentQuery.AllTags ? tag.ToUpperInvariant() : collection == EquipmentQuery.AllTab ? W.AllCaption : "");
             listCount.text = EquipmentQuery.ItemsLine(listed);
             int restricted = EquipmentQuery.RestrictedCount(items);
-            if (SubText != null) SubText.text = BaseContext + "  ·  " + EquipmentQuery.CountLine(EquipmentQuery.CollectionCount(items, EquipmentQuery.AllTab), restricted, showRestricted).Replace("weapon", W.Noun);
+            if (SubText != null) SubText.text = BaseContext + "  ·  " + EquipmentQuery.CountLine(EquipmentQuery.CollectionCount(items, EquipmentQuery.AllTab), restricted, showRestricted).Replace("weapon", W.Noun).Replace("hidden by team rules", W.HiddenRule).Replace("not allowed (shown dimmed)", W.ShownRule);
 
             var rs = Stopwatch.StartNew();
             // 0.83.1: rows are pooled and re-bound (0.83.0 measured 113 rows at 120-470 ms when rebuilt from scratch).
