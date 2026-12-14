@@ -66,14 +66,14 @@ namespace RavenfieldController
                 Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Base(); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
                 Step(p, tag + "hud-live", Base);
                 Step(p, tag + "wheel-weapons", () => { Base(); OpenWheel("weapons", -1); });
-                Step(p, tag + "wheel-weapons-highlight", () => { if (W != null && W.IsOpen) W.Selected = Math.Min(1, W.Count - 1); });
+                Step(p, tag + "wheel-weapons-highlight", () => { if (W != null && W.IsOpen) W.Selected = W.FirstEnabledFrom(1); });
                 Step(p, tag + "wheel-squad", () => { Base(); OpenWheel("squad", -1); });
-                Step(p, tag + "wheel-squad-highlight", () => { if (W != null && W.IsOpen) W.Selected = Math.Min(1, W.Count - 1); });
+                Step(p, tag + "wheel-squad-highlight", () => { if (W != null && W.IsOpen) W.Selected = W.FirstEnabledFrom(1); });
                 if (seated) Step(p, tag + "wheel-seats-live", () => { Base(); OpenWheel("weapons", 0); });
                 foreach (int n in new[] { 2, 4, 7 })
                 {
                     int k = n;
-                    Step(p, tag + "wheel-seats-fixture" + k, () => { Base(); Wheels.TourSeatFixture(W, k); if (W != null) { HoldsWheel = true; W.Selected = k > 2 ? 2 : 1; } });
+                    Step(p, tag + "wheel-seats-fixture" + k, () => { Base(); Wheels.TourSeatFixture(W, k); if (W != null) { HoldsWheel = true; W.Selected = W.FirstEnabledFrom(k > 2 ? 2 : 1); } });
                 }
                 Step(p, tag + "fullmap", () => { Base(); if (Plugin.Instance != null && !Plugin.Instance.GameMapOpen) Plugin.Instance.ToggleGameMap(); ReviewShots.Hold(0.6f); });
                 Step(p, tag + "tactical-list", () => { Base(); Tactical.Request(); ReviewShots.Hold(0.5f); });
@@ -123,7 +123,7 @@ namespace RavenfieldController
             HoldsWheel = true;
             if (which == "squad") Wheels.BuildSquadWheel(w, "LB");
             else Wheels.BuildWeaponWheel(w, LocalPlayer.actor != null && LocalPlayer.actor.IsSeated() ? "DUp" : "Y");
-            if (w.IsOpen) w.Selected = selected;
+            if (w.IsOpen) w.Selected = w.FirstEnabledFrom(selected);
         }
 
         // Back to plain gameplay: tour wheels closed without running anything, maps and screens closed, fixtures off.

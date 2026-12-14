@@ -107,6 +107,13 @@ namespace RavenfieldController
             Close();
         }
 
+        // Tour: the first usable item from `from` on (a disabled item can't be the choice), -1 if none.
+        public int FirstEnabledFrom(int from)
+        {
+            for (int k = 0; k < items.Count; k++) { int i = (Math.Max(0, from) + k) % items.Count; if (items[i].Enabled) return i; }
+            return -1;
+        }
+
         public void Draw()
         {
             if (!IsOpen) return;
@@ -225,21 +232,23 @@ namespace RavenfieldController
                 }
             }
 
-            // Above the ring: title, then the pointed-at item's description (or why it can't be used).
+            // Below the ring: title, then the pointed-at item's description (or why it can't be used).
             var hov = hovered >= 0 && hovered < items.Count ? items[hovered] : Selected >= 0 ? items[Selected] : null;
             string desc = hov == null ? "" : !hov.Enabled && !string.IsNullOrEmpty(hov.Sub) ? hov.Sub : string.IsNullOrEmpty(hov.Detail) ? "" : hov.Detail;
-            float top = c.y - R;
+            // 0.85.1.2 (Nick 14 Dec shots): title + description go BELOW the ring. Above it, the plate covered the
+            // objective banner under the compass once the rings got thicker. Deviation from board Wheel R1 (above).
+            float top = c.y + R + 8f;
             titleStyle.fontSize = small ? TS.SmallStatus - 2 : TS.SectionLabel;
             bool showDesc = desc.Length > 0 && !small;
             // UX-05c: title and description on one HudBacking plate (they were unreadable over bright scenery).
             string tt = Title.ToUpperInvariant();
             float plateW = Mathf.Max(titleStyle.CalcSize(new GUIContent(tt)).x, showDesc ? detailStyle.CalcSize(new GUIContent(desc)).x : 0f) + 32f;
             plateW = Mathf.Min(plateW, 540f);
-            var plate = new Rect(c.x - plateW / 2f, top - (showDesc ? 62 : 36) - 4, plateW, showDesc ? 58 : 30);
+            var plate = new Rect(c.x - plateW / 2f, top, plateW, showDesc ? 58 : 30);
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
             GUI.DrawTexture(plate, white, ScaleMode.StretchToFill, true, 0, Theme.HudBacking, 0, 12);
-            GUI.Label(new Rect(c.x - 200, top - (showDesc ? 56 : 30) - 3, 400, 24), tt, titleStyle);
-            if (showDesc) GUI.Label(new Rect(c.x - 260, top - 32 - 3, 520, 26), desc, detailStyle);
+            GUI.Label(new Rect(c.x - 200, top + 3, 400, 24), tt, titleStyle);
+            if (showDesc) GUI.Label(new Rect(c.x - 260, top + 27, 520, 26), desc, detailStyle);
             GUI.matrix = old;
             if (!ShowHints) return;
 
