@@ -1,6 +1,28 @@
 # UX-V01b review: vehicle roster, shared vehicle browser, copy roster
 
-Status: **review ready, stopped before V01c** (Nick's approval, 14 Dec 03:26 UTC). Laptop only; co-op and desktop not run.
+Status: **ACCEPTED** by Nick, 14 Dec 2026 15:31 UTC: all nine verification tests passed; vehicle roster and shared vehicle
+browser formally approved (overall design, browser adapter, mixed pools, source-aware ids, copy roster, thumbnail cache,
+performance). Accepted build **0.85.0.107** (laptop). Laptop only; co-op and desktop not run. Next: V01c.
+
+## 0. Accepted checkpoint
+
+| | |
+|---|---|
+| Accepted test build | 0.85.0.107 = UX-05 0.85.0.1 (ec6b2d6) + V01b 0.85.0.106, local branch v01b-test ff7355a, dll sha1 3a3515d1, `builds/checkpoint-v01b-0.85.0.107/` |
+| V01b code | `claude/project-thread-134vyk` @ the 0.85.0.106 commit (local tag `checkpoint-v01b-0.85.0.106`), on UX-05b 0.85.0 (ab7545a) |
+| Same code on UX-05 0.85.0.2 | test build 0.85.0.108 (e76100e + V01b 0.85.0.106), sha1 254a9639, `builds/0.85.0.108-v01b/` (built, not installed) |
+| Rollback | before V01b: UX-05 0.85.0.1 (`builds/0.85.0.1`, da6f8904) or UX-05 0.85.0.2 (`builds/0.85.0.2`, 86eb859a); after V01c starts: this checkpoint |
+| Not merged | vehicle work package stays off main until Nick approves the merge (after V01c review) |
+
+Changes after the 0.85.0.99 package (all verified in Nick's capture runs 0.85.0.103 / 0.85.0.105 and the final checks on 0.85.0.107):
+- 0.85.0.100: cards keep 4 per row at 16:10, browser title = slot name, details subtitle wraps (max 2 types).
+- 0.85.0.102: fix for blank pictures in 0.85.0.101 (renderer-bounds fit counted hidden meshes).
+- 0.85.0.104 (Nick 14:33): **picture first**: browser details picture fills the spare height as a 768x512 (3:2) render;
+  facts trimmed to Seats / Mounted weapons / Damaged by; roster panel picture fills the space above the buttons. Size fit is
+  measured on the picture: render at full size, shrink x0.6 and render again while the vehicle touches the edge (max 3,
+  kept per prefab). Measured: tanks/helicopters 1.0, planes/boats 0.6, Mechs/Ratte 0.6-0.36, Land Fortress 0.22.
+- 0.85.0.106: roster render fills its box (no backing bars), category icon fallback stays inset.
+- Tests: VehicleQuery 53 checks (adds crop/background helpers).
 
 ## 1. Builds, commits, rollback
 
@@ -10,7 +32,10 @@ Status: **review ready, stopped before V01c** (Nick's approval, 14 Dec 03:26 UTC
 | 0.85.0.95 | first V01b test | v01b-test | 84cf81c4 | hand-tested by Nick |
 | 0.85.0.97 | nav + tier-menu fixes | v01b-test | 1d0f4610 | capture tour |
 | 0.85.0.99 | picture crop, panel overlap, names, wording | v01b-test | 0b2b871c | capture tour (shots in this zip) |
-| 0.85.0.101 | large-vehicle fit, 16:10 cards, short titles | v01b-test 9c3a8d7 | 6a86ffcc | built, **not verified in game** |
+| 0.85.0.101 | large-vehicle fit, 16:10 cards, short titles | v01b-test 9c3a8d7 | 6a86ffcc | most pictures blank (fixed 0.85.0.103) |
+| 0.85.0.103 | blank-picture fix | v01b-test 490a104 | 9d894577 | capture tour |
+| 0.85.0.105 | picture-first details, picture-measured fit | v01b-test 15d29e4 | 1084764e | capture tour |
+| 0.85.0.107 | roster picture fills box | v01b-test ff7355a | 3a3515d1 | **ACCEPTED** (Nick's nine checks) |
 
 Branch code: `claude/project-thread-134vyk`, 0.85.0.100 = UX-05b 0.85.0 (ab7545a) + V01b. Test builds are the same code merged onto
 UX-05 0.85.0.1 (ec6b2d6), which is what the laptop runs (the UX-05 thread agreed each install). Rollback: reinstall UX-05
@@ -130,4 +155,4 @@ Known in these shots, fixed in 0.85.0.101: the fourth roster card is cut off at 
 - Workshop "[EA38+] Vehicle & Turret Spawner" conflict check belongs to V01c (spawner).
 - V01c (pause spawner) not started. Placement evidence from Citadel: helicopters found no clear spot within 32 m.
 
-STOP: waiting for Nick's review before V01c.
+Accepted 14 Dec 15:31 UTC; V01c authorized (see Nick's V01c brief in the thread).
