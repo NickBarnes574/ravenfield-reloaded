@@ -306,31 +306,9 @@ namespace RavenfieldController
             try { var l = Field(ObjectiveUi.instance, "entries") as System.Collections.ICollection; return l != null ? l.Count.ToString() : "?"; } catch { return "?"; }
         }
 
-        // Worst distance from up to 6 authored spawn positions (or the flag itself) to the infantry navmesh. Uses the native
-        // FindClosestNode through reflection (GraphNode/Int3 live in AstarPathfindingProject, which the build doesn't reference).
-        static MethodInfo findNode;
-        static float NavGap(SpawnPoint sp)
-        {
-            try
-            {
-                if (findNode == null) findNode = typeof(PathfindingManager).GetMethod("FindClosestNode", new[] { typeof(Vector3), typeof(PathfindingBox.Type), typeof(int) });
-                var pts = new List<Vector3>();
-                if (sp.spawnpointContainer != null) for (int i = 0; i < sp.spawnpointContainer.childCount && pts.Count < 6; i++) pts.Add(sp.spawnpointContainer.GetChild(i).position);
-                if (pts.Count == 0) pts.Add(sp.transform.position);
-                float worst = 0f;
-                foreach (var p in pts)
-                {
-                    object node = findNode.Invoke(PathfindingManager.instance, new object[] { p, PathfindingBox.Type.Infantry, -1 });
-                    if (node == null) return -1f;
-                    object pos = AccessTools.Field(node.GetType(), "position").GetValue(node);
-                    var tp = pos.GetType();
-                    var v = new Vector3((int)AccessTools.Field(tp, "x").GetValue(pos), (int)AccessTools.Field(tp, "y").GetValue(pos), (int)AccessTools.Field(tp, "z").GetValue(pos)) * 0.001f;
-                    worst = Mathf.Max(worst, Vector3.Distance(p, v));
-                }
-                return worst;
-            }
-            catch { return -1f; }
-        }
+        // SO-01b fix: the clamped gap (closest point on the nearest navmesh triangle), shared with the director.
+        // SO-01a measured to the triangle's centre, which over-rejected flags on large triangles.
+        static float NavGap(SpawnPoint sp) { return So01Director.NavGap(sp); }
     }
 }
 #endif

@@ -565,6 +565,9 @@ namespace RavenfieldController
                 if (fields.Count > 0) list.Add(new SettingDef { Label = mode.name.ToUpperInvariant() + " RULES", Header = true, More = true });
                 foreach (var f in fields) { var d = FieldDef(s, bb, layered, mode, f); if (d != null) { d.More = true; list.Add(d); } }
             }
+            // SO-01b: Enhanced Spec Ops (Reloaded's own rows, stored as "x:so01.*" fields of the Spec Ops mode).
+            if (!scripted && mode.sourceMod != null && mode.sourceMod.isOfficialContent && mode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase))
+                EnhancedDefs(s, bb, layered, mode, list);
             // UX-03b: rows that differ from the game's default say so on a second line (Nick 12 Dec: "indicate when
             // additional match rules differ from their defaults").
             foreach (var d in list) if (d.Differs != null && d.Sub == null) { var df = d.Differs; d.Sub = () => df() ? "Changed from default" : null; }
@@ -658,6 +661,78 @@ namespace RavenfieldController
             d.Reset = () => set(kk, null);
             d.IsOverridden = () => layered && own(kk) != null;
             return d;
+        }
+
+        // SO-01b rows: Mission (Native default), density (Light default) and the Advanced encounter toggles + seed.
+        static void EnhancedDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So01Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KSeed })
+                { var v = get(k); if (v != null) d[k] = v; }
+                return So01Settings.From(d);
+            };
+            Func<string> coop = () => CoopBridge.Present && CoopBridge.Active ? "Native only in co-op for now" : null;
+            Func<string> needsEnhanced = () => coop() ?? (cur().Enhanced ? null : "Set Mission to Enhanced first");
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            var mission = new[] { "Native", "Enhanced" };
+            list.Add(new SettingDef { Label = "ENHANCED SPEC OPS", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Mission",
+                Choices = () => mission, ChoiceIndex = () => cur().Enhanced ? 1 : 0,
+                Value = () => mission[cur().Enhanced ? 1 : 0],
+                Change = x => set(So01Settings.KMission, cur().Enhanced ? "0" : "1"),
+                Locked = coop,
+                Differs = () => cur().Enhanced,
+                Sub = () => cur().Enhanced ? "Adds outpost garrisons and extra patrols to the game's own mission" : "The game's own mission, unchanged",
+            }, So01Settings.KMission);
+            finish(new SettingDef
+            {
+                Label = "Encounter density",
+                Choices = () => So01Settings.Densities, ChoiceIndex = () => cur().Density,
+                Value = () => So01Settings.Densities[cur().Density] + "  (up to " + So01DirectorModel.Budget(cur().Density) + " extra enemies)",
+                Change = x => set(So01Settings.KDensity, Wrap(cur().Density + x, So01Settings.Densities.Length).ToString(Inv)),
+                Locked = needsEnhanced,
+                Differs = () => cur().Density != 0,
+            }, So01Settings.KDensity);
+            list.Add(new SettingDef { Label = "ENHANCED SPEC OPS: ADVANCED", Header = true, More = true });
+            Action<string, string, Func<So01Settings, bool>> toggle = (label, key, read) => finish(new SettingDef
+            {
+                Label = label, IsToggle = true,
+                IsOn = () => read(cur()), Value = () => read(cur()) ? "On" : "Off",
+                Change = x => set(key, read(cur()) ? "0" : "1"),
+                Locked = needsEnhanced,
+                Differs = () => !read(cur()),
+            }, key);
+            toggle("Outpost garrisons", So01Settings.KGarrisons, c => c.Garrisons);
+            toggle("Extra infantry patrols", So01Settings.KPatrols, c => c.Patrols);
+            toggle("Marksmen in garrisons", So01Settings.KMarksmen, c => c.Marksmen);
+            toggle("Observers in garrisons (flares)", So01Settings.KObservers, c => c.Observers);
+            finish(new SettingDef
+            {
+                Label = "Encounter seed", IsNumber = true,
+                Value = () => cur().Seed == 0 ? "Random each match" : cur().Seed.ToString(Inv),
+                Change = x => { int v = Mathf.Clamp(cur().Seed + x * Instance.Step(), 0, 999999); set(So01Settings.KSeed, v == 0 ? null : v.ToString(Inv)); },
+                Locked = needsEnhanced,
+                Differs = () => cur().Seed != 0,
+                Sub = () => "Repeats our encounter choices only; the game's own mission stays random",
+            }, So01Settings.KSeed);
         }
 
         static string FieldDefault(SortableConfigurationField f)

@@ -1,0 +1,578 @@
+// SO-01b Enhanced Spec Ops director: runtime (single player only). Native Spec Ops is the default and stays untouched
+// unless the match was started from Reloaded's match settings with Mission = Enhanced (So01Settings, armed in
+// MatchSettings.Build and matched to the exact GameModeParameters object, so the game's own Instant Action screen and
+// any other launcher stay native).
+//
+// What it adds (SO-01b1 + b2, Nick 14 Dec 22:20), all through native calls:
+//   - outpost garrisons at unused flags: the native scenario recipe (CreateAIActor, SpawnAt at the flag's own spawn
+//     positions, slow detection, Squad with a PatrolBase order); on alert the native scenario reaction (detection 500 m,
+//     slow detection off, Defend order at the flag). No objective, not in activeScenarios/activeObjectives.
+//   - extra infantry patrols on the loops the native generator registered: new SpecOpsPatrol(...).Spawn() and
+//     activePatrols.Add (documented exception to add-only, decision D1: they follow native patrol alert rules).
+//   - roles inside garrisons: marksman (native loadout pick with Distance.Far, Veteran, longer detection) and
+//     observer (fires the native SpecOpsMode.FireFlare after the native 10 s alert delay; native cooldown/heli rules).
+// Never touched: activeObjectives, activeScenarios, insertion, exfil, attackers, navmesh, map objects.
+// One small Harmony postfix: StealthVictoryAllowed also returns false while a living enhanced garrison is alert (the
+// native rule for scenario squads, applied to garrisons).
+//
+// Safeguards: validate then create; every created actor joins a Squad or is removed (KillSilently) on failure; a runtime
+// failure disables further generation for the match; cumulative + living budgets (So01Ledger) and the total defender
+// cap are rechecked right before every creation; the plan, every creation and every skip are logged to
+// BepInEx/so01/enhanced-<scene>-<time>.txt and "[SO01]" log lines.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using HarmonyLib;
+using Ravenfield.SpecOps;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    internal static class So01Director
+    {
+        // ---------- arming (match settings -> this match) ----------
+        static GameModeParameters armedFor;
+        static So01Settings armed;
+
+        public static void Arm(GameModeParameters p, MatchSettings s)
+        {
+            try
+            {
+                bool specOps = p != null && p.gameMode != null && p.gameMode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase)
+                    && p.gameMode.sourceMod != null && p.gameMode.sourceMod.isOfficialContent;
+                bool fields = s != null && s.FieldsMode != null && p != null && p.gameMode != null && string.Equals(s.FieldsMode, p.gameMode.name, StringComparison.OrdinalIgnoreCase);
+                armedFor = specOps ? p : null;
+                armed = specOps ? So01Settings.From(fields ? s.Fields : null) : null;
+            }
+            catch (Exception e) { armedFor = null; armed = null; Plugin.Log.LogWarning("[SO01] arm failed (native): " + e.Message); }
+        }
+
+        static So01Settings ForThisMatch()
+        {
+            try { return armedFor != null && ReferenceEquals(GameManager.GameParameters(), armedFor) ? armed : null; } catch { return null; }
+        }
+
+        // ---------- state of the current match ----------
+        internal class Garrison
+        {
+            public SpawnPoint Spawn;
+            public Squad Squad;
+            public List<Actor> Actors = new List<Actor>();
+            public Actor Observer, Marksman;
+            public string Name = "", MarksmanRole = "";
+            public bool Alerted, TurretsLogged;
+            public float AlertAt;
+            public int Flares;
+            public bool Alive { get { return Squad != null && Squad.members != null && Squad.members.Count > 0; } }
+        }
+
+        static readonly List<So01Loop> loops = new List<So01Loop>();
+        static readonly List<List<Vector3>> loopPaths = new List<List<Vector3>>();
+        static float lastLoopAt;
+        static int generation;
+        static readonly List<Garrison> garrisons = new List<Garrison>();
+        static readonly List<SpecOpsPatrol> patrols = new List<SpecOpsPatrol>();
+        static readonly List<Actor> ours = new List<Actor>();
+        static So01Ledger ledger;
+        static string file;
+        static bool enhancedThisMatch;
+        static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+#if SO01_PROBE
+        public static readonly bool PerfLog = true;      // dev builds: perf windows for every Spec Ops match (Native and Enhanced)
+#else
+        public static readonly bool PerfLog = false;
+#endif
+
+        static string Dir() { return Path.Combine(BepInEx.Paths.BepInExRootPath, "so01"); }
+        static void Write(string line)
+        {
+            if (file == null) return;
+            try { Directory.CreateDirectory(Dir()); File.AppendAllText(file, line + "\n"); }
+            catch (Exception e) { Plugin.Log.LogWarning("[SO01] write failed: " + e.Message); }
+        }
+        static string Now() { return DateTime.Now.ToString("HH:mm:ss", Inv); }
+        static float Ground(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
+        static object Field(object o, string name) { try { var f = AccessTools.Field(o.GetType(), name); return f != null ? f.GetValue(o) : null; } catch { return null; } }
+        static bool Bool(object o, string name) { var v = Field(o, name); return v is bool && (bool)v; }
+
+        [HarmonyPatch]
+        internal static class Patches
+        {
+            [HarmonyPatch(typeof(SpecOpsMode), "StartGame")]
+            [HarmonyPrefix]
+            static void Before() { loops.Clear(); loopPaths.Clear(); lastLoopAt = Time.realtimeSinceStartup; }
+
+            [HarmonyPatch(typeof(SpecOpsMode), "StartGame")]
+            [HarmonyPostfix]
+            static void After(SpecOpsMode __instance)
+            {
+                generation++;
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; file = null; enhancedThisMatch = false;
+                try
+                {
+                    var s = ForThisMatch();
+                    bool enhanced = s != null && s.Enhanced;
+                    if (!enhanced && !PerfLog) return;            // release build, native match: nothing runs at all
+                    string scene = "unknown";
+                    try { var e = GameManager.instance.lastMapEntry; if (e != null) scene = e.sceneName; } catch { }
+                    foreach (var c in Path.GetInvalidFileNameChars()) scene = scene.Replace(c, '_');
+                    file = Path.Combine(Dir(), (enhanced ? "enhanced-" : "native-") + scene + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", Inv) + ".txt");
+                    Plugin.Instance.StartCoroutine(Run(__instance, generation, s));
+                }
+                catch (Exception e) { Plugin.Log.LogWarning("[SO01] director failed to start (native): " + e.Message); }
+            }
+
+            [HarmonyPatch(typeof(SpecOpsMode), nameof(SpecOpsMode.RegisterPatrol))]
+            [HarmonyPostfix]
+            static void Loop(SpecOpsMode __instance, PathfindingBox.Type type, List<Vector3> path)
+            {
+                try
+                {
+                    if (path == null) return;
+                    float len = 0f, far = 0f;
+                    for (int i = 0; i < path.Count; i++)
+                    {
+                        len += Vector3.Distance(path[i], path[(i + 1) % path.Count]);
+                        far = Mathf.Max(far, Ground(path[i], __instance.attackerSpawnPosition));
+                    }
+                    loops.Add(new So01Loop { Type = type.ToString(), Points = path.Count, Length = len, StartDistInsertion = far });
+                    loopPaths.Add(new List<Vector3>(path));
+                    lastLoopAt = Time.realtimeSinceStartup;
+                }
+                catch { }
+            }
+
+            // Native: an alert scenario squad blocks stealth victory (exfil instead). Enhanced garrisons follow that rule.
+            [HarmonyPatch(typeof(SpecOpsMode), "StealthVictoryAllowed")]
+            [HarmonyPostfix]
+            static void Stealth(SpecOpsMode __instance, ref bool __result)
+            {
+                try
+                {
+                    if (!__result || !enhancedThisMatch || garrisons.Count == 0) return;
+                    if (Field(__instance, "exfil") == null || Bool(__instance, "tinyMap")) return;   // native returns true early there too
+                    var g = garrisons.FirstOrDefault(x => x.Alive && x.Squad.isAlert);
+                    if (g != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: garrison " + g.Name + " is alert (native scenario rule) -> exfil"); }
+                }
+                catch (Exception e) { Plugin.Log.LogWarning("[SO01] stealth check failed (native result kept): " + e.Message); }
+            }
+        }
+
+        // ---------- native facts ----------
+        static MethodInfo findNode;
+        public static string GapMethod = "not run";
+        static readonly Dictionary<Type, MethodInfo> closest = new Dictionary<Type, MethodInfo>();
+
+        // Distance from p to the closest point ON the nearest infantry navmesh triangle (A* ClosestPointOnNode, through
+        // reflection: AstarPathfindingProject isn't referenced by the build). -1 = unknown. Read only.
+        public static float GapAt(Vector3 p)
+        {
+            try
+            {
+                if (findNode == null) findNode = typeof(PathfindingManager).GetMethod("FindClosestNode", new[] { typeof(Vector3), typeof(PathfindingBox.Type), typeof(int) });
+                if (findNode == null || PathfindingManager.instance == null) return -1f;
+                object node = findNode.Invoke(PathfindingManager.instance, new object[] { p, PathfindingBox.Type.Infantry, -1 });
+                if (node == null) return -1f;
+                MethodInfo m;
+                var t = node.GetType();
+                if (!closest.TryGetValue(t, out m)) { m = AccessTools.Method(t, "ClosestPointOnNode", new[] { typeof(Vector3) }); closest[t] = m; }
+                float[] q;
+                if (m != null)
+                {
+                    var v = (Vector3)m.Invoke(node, new object[] { p });
+                    q = new[] { v.x, v.y, v.z };
+                    GapMethod = "A* ClosestPointOnNode";
+                }
+                else
+                {
+                    // Fallback: the node's 3 vertices (Int3, millimetres) and the tested reference clamp.
+                    var gv = AccessTools.Method(t, "GetVertex", new[] { typeof(int) });
+                    if (gv == null) { GapMethod = "unavailable (" + t.Name + ")"; return -1f; }
+                    var c = new float[3][];
+                    for (int i = 0; i < 3; i++)
+                    {
+                        object i3 = gv.Invoke(node, new object[] { i });
+                        var it = i3.GetType();
+                        c[i] = new[] { (int)AccessTools.Field(it, "x").GetValue(i3) * 0.001f, (int)AccessTools.Field(it, "y").GetValue(i3) * 0.001f, (int)AccessTools.Field(it, "z").GetValue(i3) * 0.001f };
+                    }
+                    q = So01DirectorModel.ClosestOnTriangle(new[] { p.x, p.y, p.z }, c[0], c[1], c[2]);
+                    GapMethod = "triangle vertices + reference clamp";
+                }
+                return So01DirectorModel.WorstGap(new[] { new[] { p.x, p.y, p.z } }, new[] { q });
+            }
+            catch { return -1f; }
+        }
+
+        // Worst clamped gap over up to 6 authored spawn positions (or the flag itself).
+        public static float NavGap(SpawnPoint sp)
+        {
+            var pts = new List<Vector3>();
+            if (sp.spawnpointContainer != null) for (int i = 0; i < sp.spawnpointContainer.childCount && pts.Count < 6; i++) pts.Add(sp.spawnpointContainer.GetChild(i).position);
+            if (pts.Count == 0) pts.Add(sp.transform.position);
+            float worst = 0f;
+            foreach (var p in pts) { float g = GapAt(p); if (g < 0f) return -1f; worst = Mathf.Max(worst, g); }
+            return worst;
+        }
+
+        static bool ActiveForTeam(TurretSpawner ts, int team)
+        {
+            return ts != null && ts.spawnedTurret != null && ts.spawnedTurret.Length > team && ts.spawnedTurret[team] != null && ts.spawnedTurret[team].gameObject.activeSelf && !ts.spawnedTurret[team].dead;
+        }
+
+        public static So01Flag ReadFlag(SpecOpsMode so, SpawnPoint sp, int index, List<SpawnPoint> scenSpawns)
+        {
+            var f = new So01Flag { Index = index, Name = sp.shortName, Active = sp.isActiveAndEnabled };
+            SpecOpsScenario scen = null;
+            if (so.scenarioAtSpawn != null) so.scenarioAtSpawn.TryGetValue(sp, out scen);
+            f.IsScenario = scen != null; f.ScenarioType = scen != null ? scen.GetType().Name.Replace("Scenario", "") : "";
+            f.ContainerPoints = sp.spawnpointContainer != null ? sp.GetNSpawnPoints(sp.spawnpointContainer) : 0;
+            f.NavmeshGap = NavGap(sp);
+            f.LandToScenario = scenSpawns.Any(s => s == sp || SpawnPointNeighborManager.HasLandConnection(sp, s));
+            f.DistInsertion = Ground(sp.transform.position, so.attackerSpawnPosition);
+            f.DistScenario = scenSpawns.Count == 0 ? 99999f : scenSpawns.Min(s => Ground(sp.transform.position, s.transform.position));
+            foreach (var ts in sp.turretSpawners) { if (ts == null) continue; f.Turrets++; if (ActiveForTeam(ts, so.defendingTeam)) f.TurretsActive++; }
+            try { f.Lzs = sp.GetAllHelicopterLandingZones().Count(); } catch { }
+            return f;
+        }
+
+        static int DefendersAlive(int def) { return ActorManager.instance.actors.Count(a => a != null && a.team == def && !a.dead); }
+        static int OursAlive() { return ours.Count(a => a != null && !a.dead); }
+        static bool Coop() { try { return CoopBridge.Present && CoopBridge.Active; } catch { return false; } }
+
+        // ---------- the match ----------
+        static IEnumerator Run(SpecOpsMode so, int gen, So01Settings s)
+        {
+            bool enhanced = s != null && s.Enhanced;
+            Write("SO-01b Enhanced Spec Ops  " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", Inv) + "  Reloaded " + Plugin.Version);
+            Write("Settings: " + (s != null ? s.ToString() : "Native (match not started from Reloaded's match settings)"));
+            try
+            {
+                var gp = GameManager.GameParameters();
+                var e = GameManager.instance.lastMapEntry;
+                Write("Map: " + (e != null ? e.GetName() + "  scene=" + e.sceneName + "  official=" + e.IsOfficial() : "?")
+                    + "  | difficulty " + Options.GetDropdown(OptionDropdown.Id.Difficulty) + ", length " + gp.GetGameLength() + ", night " + gp.nightMode
+                    + "  | mutators: " + string.Join(", ", GameManager.instance.gameInfo.activeMutators.Select(m => m == null ? "?" : m.name).ToArray()));
+                Write("Defending army: " + GameManager.instance.gameInfo.team[so.defendingTeam].teamName + (ActorManager.instance.hasDefaultSkin[so.defendingTeam] ? "" : " (custom skin)"));
+            }
+            catch { }
+
+            // Wait for the native patrol generator: loops arrive over a few frames (A* callbacks). Plan once no loop has
+            // arrived for 1.5 s, at most 8 s after StartGame.
+            float t0 = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - t0 < 8f && Time.realtimeSinceStartup - Mathf.Max(lastLoopAt, t0) < 1.5f)
+            {
+                if (so == null || gen != generation) yield break;
+                yield return null;
+            }
+            if (so == null || gen != generation) yield break;
+
+            if (enhanced)
+            {
+                if (Coop()) { Write("Native: Enhanced is not available in co-op yet (SO-01d). Nothing created."); Plugin.Log.LogInfo("[SO01] co-op: native Spec Ops"); }
+                else Generate(so, s);
+            }
+            else Write("Native Spec Ops (no encounters). Perf only.");
+
+            // Live loop: garrison reactions, staggered patrols, perf windows.
+            var frames = new List<float>(4096);
+            float w0 = Time.realtimeSinceStartup, tStart = w0;
+            var all = new List<float>(65536);
+            while (so != null && gen == generation && !GameManager.gameOver)
+            {
+                try { if (enhancedThisMatch) UpdateGarrisons(so); }
+                catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
+                if (PerfLog && Time.timeScale > 0f)
+                {
+                    float ms = Time.unscaledDeltaTime * 1000f;
+                    frames.Add(ms); if (all.Count < 200000) all.Add(ms);
+                }
+                if (PerfLog && Time.realtimeSinceStartup - w0 >= 30f)
+                {
+                    try { Write("[perf +" + (Time.realtimeSinceStartup - tStart).ToString("0", Inv) + " s] " + PerfLine(So01DirectorModel.Perf(frames)) + ", " + Counts(so)); } catch { }
+                    frames.Clear(); w0 = Time.realtimeSinceStartup;
+                }
+                yield return null;
+            }
+            if (PerfLog && all.Count > 0) Write("[perf session] " + PerfLine(So01DirectorModel.Perf(all)) + " over " + (Time.realtimeSinceStartup - tStart).ToString("0", Inv) + " s");
+            Write("== end " + Now() + (GameManager.gameOver ? " (game over)" : " (level unloaded)") + Summary());
+        }
+
+        static string PerfLine(So01PerfWindow w)
+        {
+            return "fps avg " + w.AvgFps.ToString("0.0", Inv) + ", 1% low " + w.OnePctLowFps.ToString("0.0", Inv) + ", p99 frame " + w.P99Ms.ToString("0.0", Inv)
+                + " ms, worst " + w.WorstMs.ToString("0", Inv) + " ms, frames " + w.Frames;
+        }
+
+        static string Counts(SpecOpsMode so)
+        {
+            int def = so.defendingTeam, att = so.attackingTeam;
+            int defAlive = 0, defDead = 0, attAlive = 0, alertSquads = 0, inVehicles = 0;
+            foreach (var a in ActorManager.instance.actors)
+            {
+                if (a == null) continue;
+                if (a.team == def) { if (a.dead) defDead++; else { defAlive++; if (a.IsSeated()) inVehicles++; } }
+                else if (a.team == att && !a.dead) attAlive++;
+            }
+            try { alertSquads = ActorManager.GetSquadsOnTeam(def).Count(q => q != null && q.members.Count > 0 && q.isAlert); } catch { }
+            int vehicles = 0;
+            try { vehicles = ActorManager.instance.vehicles.Count(v => v != null && !v.dead); } catch { }
+            return "defenders alive " + defAlive + " (created " + (defAlive + defDead) + ", seated " + inVehicles + ", alert squads " + alertSquads + ")"
+                + ", enhanced alive " + OursAlive() + "/" + ours.Count + ", attackers alive " + attAlive + ", vehicles alive " + vehicles
+                + (alertSquads > 0 ? "  [COMBAT]" : "  [quiet]");
+        }
+
+        static string Summary()
+        {
+            if (ledger == null) return "";
+            return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "");
+        }
+
+        static void Generate(SpecOpsMode so, So01Settings s)
+        {
+            var sw = Stopwatch.StartNew();
+            int def = so.defendingTeam;
+            So01Plan plan;
+            var flags = new List<So01Flag>();
+            var spawns = ActorManager.instance.spawnPoints;
+            try
+            {
+                var scenSpawns = so.activeScenarios != null ? so.activeScenarios.Select(x => x.spawn).Where(x => x != null).ToList() : new List<SpawnPoint>();
+                for (int i = 0; i < spawns.Length; i++)
+                {
+                    try { flags.Add(ReadFlag(so, spawns[i], i, scenSpawns)); }
+                    catch (Exception e) { Write("  flag [" + i + "] read failed, skipped: " + e.Message); }
+                }
+                var team = GameManager.instance.gameInfo.team[def];
+                var ai = team.availableWeapons.All().Where(w => w != null && w.usableByAi).ToList();
+                var mission = new So01Mission
+                {
+                    TinyMap = Bool(so, "tinyMap"),
+                    Coop = Coop(),
+                    NativeDefendersAlive = DefendersAlive(def),
+                    ArmyFar = ai.Count(w => w.distance == WeaponManager.WeaponEntry.Distance.Far),
+                    ArmyFarSniper = ai.Count(w => w.distance == WeaponManager.WeaponEntry.Distance.Far && w.mainRole == Weapon.WeaponRole.Sniper),
+                };
+                int seed = s.Seed != 0 ? s.Seed : (int)((uint)Environment.TickCount % 999999u) + 1;
+                plan = So01DirectorModel.Plan(s, mission, flags, loops, seed);
+                Write("Facts: " + flags.Count + " flags (" + flags.Count(f => f.IsScenario) + " objective), " + loops.Count + " native loops ("
+                    + string.Join(", ", loops.Select(l => l.Type + " " + l.Points + " pts").ToArray()) + "), tiny " + mission.TinyMap + ", defenders alive " + mission.NativeDefendersAlive
+                    + ", army AI weapons Far " + mission.ArmyFar + " (sniper " + mission.ArmyFarSniper + ")");
+                foreach (var f in flags) Write("  " + So01ProbeModel.Garrison(f) + (f.IsScenario ? "" : "  [gap " + (f.NavmeshGap < 0 ? "n/a" : f.NavmeshGap.ToString("0.0", Inv) + " m") + ", turrets active " + f.TurretsActive + "/" + f.Turrets + "]"));
+            }
+            catch (Exception e)
+            {
+                Write("Plan failed, native Spec Ops: " + e);
+                Plugin.Log.LogWarning("[SO01] plan failed (native): " + e.Message);
+                return;
+            }
+            float planMs = (float)sw.Elapsed.TotalMilliseconds;
+            Write("Navmesh gap method: " + GapMethod);
+            Write("Encounter seed " + plan.Seed + " (our choices only; the native mission itself is not seeded). Budget " + plan.Budget + ", room under the defender cap " + plan.Room + ". Plan " + planMs.ToString("0.0", Inv) + " ms.");
+            foreach (var n in plan.Notes) Write("  skip: " + n);
+            if (plan.Native)
+            {
+                Write("Native: " + plan.NativeReason + ". Nothing created.");
+                Plugin.Log.LogInfo("[SO01] Enhanced -> native: " + plan.NativeReason);
+                return;
+            }
+            foreach (var e in plan.Encounters) Write("  plan: " + e);
+
+            ledger = new So01Ledger { Budget = plan.Budget };
+            enhancedThisMatch = true;
+            int cap = So01ProbeModel.CapSingle;
+            int patrolOrder = 0;
+            sw.Reset(); sw.Start();
+            foreach (var e in plan.Encounters)
+            {
+                if (ledger.Disabled) { Write("  skip " + e + ": " + ledger.DisabledWhy); continue; }
+                if (e.Kind == "garrison") CreateGarrison(so, spawns[e.Target], e, cap);
+                else Plugin.Instance.StartCoroutine(CreatePatrolLater(so, generation, e, cap, 2f + 30f * patrolOrder++));
+            }
+            Write("Garrisons created in " + sw.Elapsed.TotalMilliseconds.ToString("0.0", Inv) + " ms. " + Counts(so));
+            Plugin.Log.LogInfo("[SO01] Enhanced: seed " + plan.Seed + ", " + plan.Encounters.Count + " encounter(s), plan " + planMs.ToString("0.0", Inv) + " ms");
+        }
+
+        static void Fail(string what, Exception e, List<Actor> created)
+        {
+            int removed = 0;
+            foreach (var a in created)
+            {
+                try { if (a != null && !a.dead) { a.KillSilently(); removed++; } } catch { }
+            }
+            ledger.Created += created.Count;     // they were created: cumulative counts them (no silent refill)
+            ledger.Disable(what + ": " + e.GetType().Name);
+            Write("[" + Now() + "] FAILED " + what + ": " + e.Message + ". Removed " + removed + " partly created actor(s); generation disabled for this match."
+                + (ours.Count > 0 ? " Earlier encounter actors remain (" + OursAlive() + " alive): this match is NOT fully native." : " Nothing else was created: native Spec Ops."));
+            Plugin.Log.LogWarning("[SO01] " + what + " failed, generation disabled: " + e);
+        }
+
+        static void CreateGarrison(SpecOpsMode so, SpawnPoint sp, So01Encounter e, int cap)
+        {
+            int def = so.defendingTeam;
+            // Validate: spawn positions from the flag (native pick), each on the infantry navmesh (clamped gap).
+            var positions = new List<Vector3>();
+            for (int i = 0; i < e.Bots; i++)
+            {
+                Vector3 p = Vector3.zero; bool ok = false;
+                for (int tries = 0; tries < 4 && !ok; tries++)
+                {
+                    p = sp.RandomSpawnPointPosition(sp.spawnpointContainer);
+                    float g = GapAt(p);
+                    ok = g >= 0f && g <= So01ProbeModel.NavmeshTolerance && Ground(p, so.attackerSpawnPosition) >= So01ProbeModel.InsertionClear;
+                }
+                if (!ok) { Write("  skip " + e + ": no spawn position on the infantry navmesh"); return; }
+                positions.Add(p);
+            }
+            ledger.Living = OursAlive();
+            var why = ledger.Admit(e.Bots, DefendersAlive(def), cap);
+            if (why != null) { Write("  skip " + e + ": " + why); return; }
+
+            var g0 = new Garrison { Spawn = sp, Name = sp.shortName };
+            var created = new List<Actor>();
+            try
+            {
+                bool night = GameManager.GameParameters().nightMode;
+                float detect = night ? SpecOpsMode.DETECTION_DISTANCE_NIGHT : SpecOpsMode.DETECTION_DISTANCE_DAY;
+                float rate = night ? SpecOpsMode.DETECTION_RATE_NIGHT : SpecOpsMode.DETECTION_RATE_DAY;
+                for (int i = 0; i < e.Bots; i++)
+                {
+                    string role = e.Roles[i];
+                    var a = ActorManager.instance.CreateAIActor(def);
+                    created.Add(a);
+                    var ai = a.controller as AiActorController;
+                    if (role == "marksman") ai.loadoutStrategy.distance = WeaponManager.WeaponEntry.Distance.Far;   // native pick, falls back to Any
+                    a.SpawnAt(positions[i], Quaternion.identity);
+                    ai.modifier.maxDetectionDistance = role == "marksman" ? detect * So01DirectorModel.MarksmanDetection : detect;
+                    ai.ActivateSlowTargetDetection(rate);
+                    if (role == "marksman")
+                    {
+                        ai.skill = AiActorController.SkillLevel.Veteran;
+                        var w = a.weapons != null && a.weapons.Length > 0 && a.weapons[0] != null ? a.weapons[0].weaponEntry : null;
+                        g0.Marksman = a;
+                        g0.MarksmanRole = So01DirectorModel.MarksmanLabel(w != null && w.distance == WeaponManager.WeaponEntry.Distance.Far, w != null && w.mainRole == Weapon.WeaponRole.Sniper)
+                            + " (" + (w != null ? w.name : "no primary") + ")";
+                    }
+                    if (role == "observer") g0.Observer = a;
+                }
+                g0.Squad = new Squad(created, sp, new Order(Order.OrderType.PatrolBase, sp, sp, enabled: true), null, 0f);
+                g0.Squad.allowRequestNewOrders = false;
+                g0.Squad.SetNotAlert(limitSpeed: true);
+            }
+            catch (Exception ex) { Fail("garrison " + sp.shortName, ex, created); return; }
+            g0.Actors = created;
+            ours.AddRange(created);
+            ledger.Record(created.Count);
+            garrisons.Add(g0);
+            Write("  created garrison @ " + sp.shortName + ": " + created.Count + " bots" + (g0.Observer != null ? ", observer" : "") + (g0.Marksman != null ? ", " + g0.MarksmanRole : "")
+                + ", turrets active " + sp.turretSpawners.Count(t => ActiveForTeam(t, def)) + ". Ledger created " + ledger.Created + "/" + ledger.Budget);
+        }
+
+        static IEnumerator CreatePatrolLater(SpecOpsMode so, int gen, So01Encounter e, int cap, float delay)
+        {
+            // Staggered after the native patrols so patrols on one loop don't bunch (native starts all of them at the
+            // waypoint farthest from insertion). Never appears within 100 m of an attacker.
+            float t = Time.time + delay;
+            int waits = 0;
+            while (true)
+            {
+                if (so == null || gen != generation) yield break;
+                if (Time.time >= t)
+                {
+                    var path = loopPaths[e.Target];
+                    bool seen = false;
+                    try { var start = Farthest(path, so.attackerSpawnPosition); seen = so.attackerActors != null && so.attackerActors.Any(a => a != null && !a.dead && Ground(a.Position(), start) < 100f); } catch { }
+                    if (!seen) break;
+                    if (++waits >= 4) { Write("  skip " + e + ": attackers stayed near the patrol start"); yield break; }
+                    t = Time.time + 15f;
+                }
+                yield return null;
+            }
+            if (ledger == null || ledger.Disabled) { if (ledger != null) Write("  skip " + e + ": " + ledger.DisabledWhy); yield break; }
+            if (GameManager.gameOver) yield break;
+            if (Bool(so, "exfiltrationSpawned")) { Write("  skip " + e + ": exfil already called"); yield break; }
+            CreatePatrol(so, e, cap);
+        }
+
+        static Vector3 Farthest(List<Vector3> path, Vector3 from)
+        {
+            Vector3 best = path[0]; float d = -1f;
+            foreach (var p in path) { float x = Vector3.Distance(p, from); if (x > d) { d = x; best = p; } }
+            return best;
+        }
+
+        static void CreatePatrol(SpecOpsMode so, So01Encounter e, int cap)
+        {
+            int def = so.defendingTeam;
+            ledger.Living = OursAlive();
+            var why = ledger.Admit(e.Bots, DefendersAlive(def), cap);
+            if (why != null) { Write("  [" + Now() + "] skip " + e + ": " + why); return; }
+            int before = ActorManager.instance.actors.Count;
+            SpecOpsPatrol p = null;
+            try
+            {
+                p = new SpecOpsPatrol(PathfindingBox.Type.Infantry, loopPaths[e.Target], so);   // native: random direction, native start
+                p.Spawn();
+                if (p.squad == null || p.squad.members.Count == 0) throw new Exception("native patrol spawned no squad");
+                so.activePatrols.Add(p);                                                          // D1: native patrol rules
+            }
+            catch (Exception ex)
+            {
+                var created = new List<Actor>();
+                for (int i = before; i < ActorManager.instance.actors.Count; i++) { var a = ActorManager.instance.actors[i]; if (a != null && a.team == def) created.Add(a); }
+                Fail("patrol " + e.TargetName, ex, created);
+                return;
+            }
+            var members = p.squad.members.Select(m => m.actor).Where(a => a != null).ToList();
+            ours.AddRange(members);
+            ledger.Record(members.Count);
+            patrols.Add(p);
+            Write("  [" + Now() + "] created extra patrol on " + e.TargetName + ": " + members.Count + " bots. Ledger created " + ledger.Created + "/" + ledger.Budget + ". " + Counts(so));
+        }
+
+        // Native scenario reactions for garrisons, plus the observer's flare.
+        static void UpdateGarrisons(SpecOpsMode so)
+        {
+            bool exfilCalled = Bool(so, "exfiltrationSpawned");
+            foreach (var g in garrisons)
+            {
+                if (!g.Alive) continue;
+                if (!g.Alerted && g.Squad.isAlert)
+                {
+                    g.Alerted = true; g.AlertAt = Time.time;
+                    foreach (var ai in g.Squad.aiMembers)
+                    {
+                        ai.modifier.maxDetectionDistance = SpecOpsMode.ALERT_DETECTION_DISTANCE;
+                        ai.DeactivateSlowTargetDetection();
+                    }
+                    if (g.Squad.order != null && g.Squad.order.type == Order.OrderType.PatrolBase)
+                        g.Squad.AssignOrder(new Order(Order.OrderType.Defend, g.Spawn, g.Spawn, enabled: true));
+                    Write("[" + Now() + "] garrison " + g.Name + " alerted (" + g.Squad.members.Count + " alive): Defend order at the flag");
+                }
+                if (!g.Alerted) continue;
+                if (!g.TurretsLogged && Time.time - g.AlertAt >= 20f)
+                {
+                    g.TurretsLogged = true;
+                    int manned = g.Squad.members.Count(m => m.actor != null && m.actor.IsSeated() && m.actor.seat.vehicle != null && m.actor.seat.vehicle.isTurret);
+                    int active = g.Spawn.turretSpawners.Count(t => ActiveForTeam(t, so.defendingTeam));
+                    Write("[" + Now() + "] turret check " + g.Name + " 20 s after alert: " + manned + " member(s) in turrets, " + active + " active turret(s) at the flag"
+                        + (active > 0 && manned == 0 ? " -> native Defend did not man them (kept plain infantry, no custom turret AI)" : ""));
+                }
+                // Observer: the native scenario flare rule (alert for 10 s, someone has a target, native cooldown, open sky).
+                var o = g.Observer;
+                if (o != null && !o.dead && !exfilCalled && Time.time - g.AlertAt >= 10f && !so.FlareIsOnCooldown() && g.Squad.AnyMemberHasSpottedTarget()
+                    && !Physics.Raycast(o.CenterPosition(), Vector3.up, 2232321f))
+                {
+                    so.FireFlare(o, g.Spawn);
+                    g.Flares++;
+                    Write("[" + Now() + "] observer at " + g.Name + " fired a flare (native FireFlare: patrols investigate; native heli patrol rules apply)");
+                }
+            }
+        }
+    }
+}
