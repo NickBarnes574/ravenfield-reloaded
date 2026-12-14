@@ -1,6 +1,47 @@
 # UX-V01c Single-player Vehicle Spawner: review
 
-Status: **READY FOR NICK'S REVIEW** (14 Dec 2026). Stopped before V01d (co-op, host-authoritative) and before any merge into main.
+Status: **DESIGN APPROVED, FINAL VERIFICATION OPEN** (Nick, 14 Dec 20:49 UTC: architecture, Sandbox pause entry, SPAWN browser context,
+placement service, native creation, neutral ownership, lifecycle tracking and the documented deviations approved; no redesign or
+optimization requested). Not closed: the final verification list (section F) has no evidence yet. Stopped before V01d and any merge.
+
+## F. Final verification (Nick's 20:49 UTC list): status
+
+The run reported on 0.85.20.7 at 21:31 UTC left no files on the laptop: LogOutput.log, the input trace and the shot folders all
+stopped at 20:21 UTC (the 0.85.20.4 retest), so no 0.85.20.7 session was recorded there. Nick (21:32 UTC): no time to re-check,
+roll it into future updates. Every item below therefore stays **Untested** and is carried into the next combined test build.
+
+| Check | Status | Aid in the build |
+|---|---|---|
+| Final interface at 1920x1080 + 1280x800; confirmation layering fix; disabled pause entry | Untested (fix built 0.85.20.3) | Shift+F6 with the spawner open |
+| Browsing, cancelling, confirmations create no vehicles | Untested in game (by construction: no code path spawns outside SPAWN) | Spawner tour writes a no-spawn check |
+| Preview rig: no vehicle registration, scripts, audio or physics | Code guard 0.85.20.5 (copy only activated when nothing but Transform/MeshFilter/MeshRenderer/SkinnedMeshRenderer is left); 0 component errors on 0.85.20.4 | Tour writes a rig report |
+| Ten-total limit in gameplay | Unit tests only | Ctrl+Shift+F6 with the spawner open (explicit: spawns official jeeps until refused) |
+| Boat on a map with boat spawners | Untested | |
+| Helicopter + aircraft smoke on the final combined build | Verified on 0.85.20.2 only | |
+| Match end + restart ledger reset | Untested | `[Spawner] reset` log line |
+| Alongside Workshop Vehicle & Turret Spawner mutator | Untested (mutator loaded, not used) | |
+| Indoor, obstructed, unusual terrain | Wall/crowd reason confirmed by Nick on 0.85.20.4; indoor/steep untested | |
+| Army editor + equipment browser regression | Untested on 0.85.20.x | |
+| Co-op restriction, host + guest | Untested (desktop not mounted) | |
+
+### 185/194 probe count
+
+The 0.85.20.2 probe enumerated all 194 installed vehicles **including turret-slot prefabs**, which were then wrongly planned as
+ground vehicles because their `Vehicle.isTurret` was off (the browser already refused them). From 0.85.20.3 the turret slot decides
+(turrets are counted and refused); the probe now prints a summary of every not-placeable reason.
+
+### Checkpoint and relationship to other work
+
+| Build | Contents | Role |
+|---|---|---|
+| V01c code 0.85.20.5 (`claude/project-thread-134vyk`) | V01b 0.85.0.106 + UX-05b checkpoint e76100e + V01c | **What V01c acceptance covers** |
+| 0.85.20.4 (sha1 c71a9556) | UX-05c 0.85.1.3 d475bf5 + camera aim angle c4bf2f7 + V01c 0.85.20.3 | last build with in-game V01c evidence |
+| 0.85.20.7 (sha1 b0d12173, local v01c-test-2 f61292d) | UX-05c 0.85.1.5 83807b8 + c4bf2f7 + V01c 0.85.20.5 | installed 21:00 UTC; no recorded session |
+| 0.85.20.8 (sha1 c6d183d3, local v01c-test-3 14ba99e) | 0.85.20.7 + SO-01a probe a1af0f5 (SO01_PROBE=1) | next test build |
+
+The UX-05c radial work and the camera aim angle (c4bf2f7, thread "Add third-person zoom angle") only ride in the combined test
+builds so Nick can test everything in one session; **they are not accepted through V01c** and keep their own reviews. The SO-01a
+probe is developer-only and read-only.
 
 ## 1. Build, commit, rollback
 
