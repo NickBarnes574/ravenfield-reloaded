@@ -1,6 +1,32 @@
 # UX-05c Radial menus: review
 
-Status: **ready for Nick's review** (14 Dec). Proposed checkpoint **0.85.1.3**. Stop before UX-05d.
+Status: **design approved by Nick 14 Dec 20:49 UTC**; refinements in **0.85.1.5** (`83807b8`) are Built but **Untested in game**.
+Final acceptance waits for the carried-forward checks in section 0. Stop before UX-05d.
+
+## 0. Update 14 Dec (0.85.1.5)
+
+Nick's 20:49 UTC review approved the design (orange fill, open centre, role seat labels, shared Wheel, fixed squad
+slots, input lock, pick distance, hysteresis) and asked for minor refinements plus in-game checks.
+
+| | |
+|---|---|
+| Build | **0.85.1.5**, commit `83807b8` on `claude/project-thread-xli58f`, dll sha1 `929cc2dae4c054b2ec7deda1be320d72bd165818` (`builds/0.85.1.5/`). Candidate UX-05c checkpoint (wheels only) |
+| Changes | weapon art cropped to the picture and drawn 44 px tall (was 30); disabled labels/icons/locks in TextSecondary (was TextDisabled); squad "Map" renamed "Full map" ("Close full map"); Start cancels an open wheel and still opens Pause; death, leaving/losing the vehicle or another vehicle cancels an open wheel (`WheelContext`/`CancelWheel`; before, a seat wheel could stay open after an ejection); trace now says `cancel (disabled <slot>)` and logs the pick distance on open |
+| Combined builds | 0.85.20.7 (UX-V01 thread) = `83807b8` + camera aim angle `c4bf2f7` + UX-V01c; installed on the laptop 14 Dec 20:59 UTC. The laptop log/trace show **no game session after that install** (last session 0.85.20.4, ended 20:21 UTC, no wheel opened), so nothing in 0.85.1.5 is verified yet |
+| Camera aim angle | `c4bf2f7` (thread "Add third-person zoom angle for vehicles", Settings > Camera > Advanced aim camera > Aim angle, default 0 = no change) rides in the combined builds only. It is **not part of UX-05c** and not accepted through it |
+| Log errors | The 9,120 errors in the 0.85.20.2 log ("Can't remove CanvasRenderer/Canvas/Camera/AudioSource/Rigidbody because X depends on it") come from the UX-V01c in-match vehicle preview rig (`VehicleSource.Render` stripped components of an inactive prefab copy in arbitrary order). They sit next to the spawner browser/tour only and appear in none of the UX-05-only runs (0.85.0, 0.85.0.1, 0.85.1.0, 0.85.1.4: 0). Fixed by UX-V01 in `d0cf2f2` (0.85.20.3); Nick's 0.85.20.4 log has 0. Remaining errors are the game's/Workshop's (Seat.Awake NRE, particle sub-mesh, Lua) |
+
+**Carried forward (Untested, Nick 14 Dec 21:32 UTC: "roll it into the future updates")** — run on the next combined build:
+1. No squad: open the squad wheel, point at a locked slot, release (trace: `cancel (disabled …)`).
+2. Hold RT, open the weapon wheel, release the wheel, keep holding RT: no fire; same with LT: no aim.
+3. Open a wheel, press Start: wheel closes (trace `cancel … (Start)`), Pause opens.
+4. Seat wheel open, then exit with X or have the vehicle destroyed: wheel closes without a pick (trace `cancel … (context …)`).
+5. Pick distance 0.3 / 0.8 / 0.5 (trace `pick distance` on open), selection stable near slot boundaries.
+6. Multi-seat vehicle with an AI in a seat: seat wheel roles and occupied/locked seats.
+7. Shift+F6 for 1080 + 800 shots of the refined wheels.
+Co-op (host + guest) when the desktop is available, else documented for UX-05h pending Nick's approval.
+Carried to UX-05e as planned: tactical wheel positioning near map edges, no-squad order restrictions, tactical map prompts.
+
 Labels follow CLAUDE.md (Implemented / Built / Manually verified in game / Automated-test verified / Untested).
 
 ## 1. Build, commit, rollback
