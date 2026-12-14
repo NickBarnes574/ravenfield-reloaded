@@ -185,7 +185,7 @@ namespace RavenfieldController
                 if (ck == "Editing") s.Rebuilds = true;
                 string lk = ct != null && ck != "HeliFollowTravel" ? ck.Substring(ct.Value.ToString().Length) : ck;
                 string lab; if (CameraModel.Labels.TryGetValue(lk, out lab)) s.Label = lab;
-                if (lk == "CamAimDistance" || lk == "CamAimHeight") s.Advanced = true;
+                if (lk == "CamAimDistance" || lk == "CamAimHeight" || lk == "CamAimAngle") s.Advanced = true;
             }
             if (t == typeof(bool)) { s.Kind = SettingKind.Toggle; s.Options = new object[] { false, true }; s.OptionNames = new[] { "Off", "On" }; }
             else if (t.IsEnum)
@@ -224,6 +224,7 @@ namespace RavenfieldController
             if (k.EndsWith("CamSide")) return f == 0f ? "Centered" : Math.Abs(f).ToString("0.0", c) + " m " + (f > 0f ? "right" : "left");
             if (k.EndsWith("CamFirstAimZoom")) return Math.Abs(f - 1f) < 0.001f ? "Native" : "Native ×" + f.ToString("0.0", c);
             if (k.EndsWith("CamMotion") || k.EndsWith("CamThirdMotion")) { int m = (int)Math.Round(f); return m <= 0 ? "Off" : m == 1 ? "Low" : m == 2 ? "Medium" : "High"; }
+            if (k.EndsWith("CamAimAngle")) return f == 0f ? "0°" : Math.Abs(f).ToString("0", c) + "° " + (f > 0f ? "higher" : "lower");
             if (k.EndsWith("CamFirstPersonFOV")) return f == 0f ? "Native" : "Native " + (f > 0f ? "+" : "") + f.ToString("0", c) + "°";
             if (k.EndsWith("CamDistance") || k.EndsWith("CamAimDistance") || k.EndsWith("CamAimZoom")) return (f * 100f).ToString("0", c) + "%";
             if (f == 0f && k.EndsWith("FOV")) return "Game default";

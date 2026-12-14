@@ -34,6 +34,7 @@ namespace RavenfieldController
         public float AimZoom;                      // third-person LT zoom: share of the third-person FOV
         public float ThirdDistance, ThirdHeight;   // share of the automatic / author's distance; metres added
         public float AimDistance, AimHeight;       // while aiming: share of the third-person distance; metres added
+        public float AimAngle;                     // while aiming: degrees the camera swings up over the vehicle (+) or down (-); 0 = as before
         public float Side;                         // metres to the right (per-vehicle override only, CAM-5)
         public float FirstAimZoom;                 // first-person LT zoom: share of the seat's own magnification gain (1 = Native)
         public CamMotion Motion;                   // first-person G-force / bump motion
@@ -72,7 +73,7 @@ namespace RavenfieldController
             { "Framing", "Camera framing" }, { "SmoothTransitions", "Smooth camera switches" }, { "Editing", "Editing" }, { "ChaseLag", "Chase camera lag" }, { "HeliFollowTravel", "Follow travel" },
             { "CamDistance", "Third-person distance" }, { "CamHeight", "Third-person height" }, { "CamFOV", "Third-person FOV" },
             { "CamFirstPersonFOV", "First-person FOV" }, { "CamAimZoom", "Aim zoom, third person" },
-            { "CamFirstAimZoom", "Aim zoom, first person" }, { "CamMotion", "First-person motion" }, { "CamThirdMotion", "Third-person motion" }, { "CamAimDistance", "Aim distance" }, { "CamAimHeight", "Aim height" },
+            { "CamFirstAimZoom", "Aim zoom, first person" }, { "CamMotion", "First-person motion" }, { "CamThirdMotion", "Third-person motion" }, { "CamAimDistance", "Aim distance" }, { "CamAimHeight", "Aim height" }, { "CamAimAngle", "Aim angle" },
         };
 
         // The settings screen shows one type's rows at a time (CAM-3, one Editing row).
@@ -152,6 +153,10 @@ namespace RavenfieldController
         // Distance multiplier and extra height at aim blend e (already eased).
         public static float Distance(CamProfile p, float e) => p.ThirdDistance * Lerp(1f, p.AimDistance, Clamp01(e));
         public static float Height(CamProfile p, float e) => p.ThirdHeight + p.AimHeight * Clamp01(e);
+        // Aim angle (Nick 14 Dec, beside aim distance and height): degrees the camera orbits up around the vehicle at
+        // aim blend e, so it looks down on it more steeply (negative = lower, flatter). 0 by default = unchanged.
+        public const float AimAngleMin = -15f, AimAngleMax = 30f;
+        public static float Angle(CamProfile p, float e) => Math.Max(AimAngleMin, Math.Min(AimAngleMax, p.AimAngle)) * Clamp01(e);
 
         // Camera transitions (CAM-6): a seat change, first/third person toggle, getting in or out eases from the old
         // view to the new one instead of cutting. Ease-out cubic over BlendTime; skipped for teleports (respawn) and

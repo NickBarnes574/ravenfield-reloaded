@@ -29,6 +29,14 @@ static class CameraTests
         Near(30f, CameraModel.FirstFov(car, 70f, 30f, a, 1f), "first person native zoom");
         Near(1f, CameraModel.Distance(car, 1f), "distance default");
         Near(0f, CameraModel.Height(car, 1f), "height default");
+        Near(0f, CameraModel.Angle(car, 1f), "aim angle default 0 (no change)");
+        Near(0f, CameraModel.Angle(heli, 1f), "heli aim angle default 0");
+        var tilt = new CamProfile { AimAngle = 12f };
+        Near(0f, CameraModel.Angle(tilt, 0f), "aim angle only while aiming");
+        Near(6f, CameraModel.Angle(tilt, 0.5f), "aim angle blends with LT");
+        Near(12f, CameraModel.Angle(tilt, 1f), "aim angle full");
+        Near(CameraModel.AimAngleMax, CameraModel.Angle(new CamProfile { AimAngle = 90f }, 1f), "aim angle capped");
+        Near(CameraModel.AimAngleMin, CameraModel.Angle(new CamProfile { AimAngle = -90f }, 1f), "aim angle floor");
 
         // Horizontal / vertical FOV.
         Near(90f, CameraModel.HFromV(CameraModel.VFromH(90f, a), a), "h-v round trip");

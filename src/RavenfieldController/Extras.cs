@@ -370,6 +370,15 @@ namespace RavenfieldController
                 Vector3 back = (pos - parPos).sqrMagnitude > 1e-4f ? (pos - parPos).normalized : -(frame * Vector3.forward);
                 Vector3 camUp = frame * relRot * Vector3.up;
                 pos = parPos + back * dist + Vector3.up * cp.ThirdHeight + camUp * (cp.AimHeight * e) + frame * relRot * Vector3.right * cp.Side;
+                // Aim angle: orbit up (or down) around the pivot about the camera's right axis, turning the view with it
+                // so the vehicle stays framed (like the right-stick orbit). The reticle is projected from the muzzle here.
+                float ang = CameraModel.Angle(cp, e);
+                if (ang != 0f)
+                {
+                    Quaternion tilt = Quaternion.AngleAxis(ang, frame * relRot * Vector3.right);
+                    pos = parPos + tilt * (pos - parPos);
+                    frame = tilt * frame;
+                }
             }
 
             // Keep the camera out of the vehicle's own body, terrain and buildings (CAM-1: sphere cast from the body
