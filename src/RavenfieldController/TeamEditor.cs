@@ -830,6 +830,20 @@ namespace RavenfieldController
             ActionMenu.Show("Vehicles  ·  " + GameManager.instance.GetTeamName(team), items);
         }
 
+        // ================= UX-V01a capture tour (developer-only) =================
+        // Shows one VEHICLES state without changing the team: view state only (team shown, slot, view chip,
+        // search text, focus). Returns the number of cards built.
+        internal int ReviewTeam => team;
+        internal int ReviewVehicles(int t, string slotName, int view, string search, bool focusCard)
+        {
+            team = Mathf.Clamp(t, 0, 1); vehicleView = view; vehicleSearch = search ?? "";
+            int i = Slots.FindIndex(x => x.name == slotName); slot = i < 0 ? 0 : i;
+            if (tab != 2) ShowTab(2); else { UpdateSub(); ShowVehicles(false); }
+            if (focusCard && vehicleGrid.childCount > 0) FocusFirstVehicle(); else slotList.Focus(slot);
+            return vehicleCards.Count;
+        }
+        internal void ReviewBulk() => VehicleBulk();
+
         // ================= input =================
         public override bool OnTab(int dir) { ShowTab(((tab + dir) % 3 + 3) % 3); return true; }
         public override bool OnPrimary() { Close(); return true; }
