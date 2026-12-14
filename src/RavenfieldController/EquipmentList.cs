@@ -154,7 +154,10 @@ namespace RavenfieldController
         static void Spacer(GameObject col, float h) { Kit.Child("Space", col.transform).AddComponent<LayoutElement>().preferredHeight = h; }
 
         // ---------- showing ----------
-        public void Load(List<EquipItem> list, List<string> order)
+        public void Load(List<EquipItem> list, List<string> order) { Load(list, order, null); }
+
+        // UX-V01b: the vehicle browser opens on the slot's own type tag (LB/RB then walk the other types).
+        public void Load(List<EquipItem> list, List<string> order, string startTag)
         {
             var sw = Stopwatch.StartNew();
             items = list; tagOrder = order;
@@ -166,6 +169,7 @@ namespace RavenfieldController
             typeTags = EquipmentQuery.TypeTags(items);
             shownAny = false; lastList = null; lastRail = null;
             railContent.anchoredPosition = Vector2.zero;   // 0.83.1 shots: the rail kept the last picker's scroll (COLLECTION hidden)
+            if (startTag != null && tags.Contains(startTag)) tag = startTag;
             Rebuild(null, true);
             OpenCreated = LastCreated;
             LastOpenMs = sw.Elapsed.TotalMilliseconds;
@@ -747,7 +751,7 @@ namespace RavenfieldController
                     for (int n = 0; big.Count < 600 && real.Count > 0; n++)
                     {
                         var s = real[n % real.Count];
-                        big.Add(new EquipItem { Name = s.Name + " #" + (n / real.Count + 2), Pack = "Sample pack " + (n % 7 + 1), Tags = new List<string>(s.Tags), Order = 1000 + n, Ref = s.Ref, Damage = s.Damage, FireRate = s.FireRate, Magazine = s.Magazine, Reload = s.Reload, Zoom = s.Zoom, Pellets = s.Pellets, Auto = s.Auto });
+                        big.Add(new EquipItem { Name = s.Name + " #" + (n / real.Count + 2), Pack = "Sample pack " + (n % 7 + 1), Tags = new List<string>(s.Tags), Order = 1000 + n, Ref = s.Ref, Key = s.Key, CustomFacts = s.CustomFacts, Seats = s.Seats, Health = s.Health, Damage = s.Damage, FireRate = s.FireRate, Magazine = s.Magazine, Reload = s.Reload, Zoom = s.Zoom, Pellets = s.Pellets, Auto = s.Auto });
                     }
                     var sw = Stopwatch.StartNew();
                     items = big; packs = EquipmentQuery.Packs(items); tags = EquipmentQuery.TagList(items, tagOrder);

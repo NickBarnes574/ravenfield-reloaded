@@ -203,16 +203,72 @@ namespace RavenfieldController
 
         static void Step(List<KeyValuePair<string, Action>> p, string name, Action a) { p.Add(new KeyValuePair<string, Action>(name, a)); }
 
-        static void Show(int team, string slot, int view, string search, bool card, string label)
+        // UX-V01b: the roster workspace. Fixture states (single / mixed / empty) change a slot of the shown team for
+        // the shot only: the team's pools are snapshotted first and put back exactly (Restore, also on a failed run).
+        // Nothing is marked dirty and nothing is saved.
+        class Snap { public VehicleSlotDef Def; public VehicleInfo Info; public RarityTier Tier; }
+        static List<Snap> snap; static int snapTeam = -1;
+
+        static void TakeSnap(int t)
+        {
+            if (snap != null) return;
+            snap = new List<Snap>(); snapTeam = t;
+            var ti = GameManager.instance.gameInfo.team[t];
+            foreach (var d in VehicleCatalog.Slots)
+            {
+                var si = d.Turret ? ti.turretSlot[d.T] : ti.vehicleSlot[d.V];
+                foreach (RarityTier r in RarityTierUtils.AllTiers()) foreach (var v in si.GetVehiclesInTier(r).ToList()) snap.Add(new Snap { Def = d, Info = v, Tier = r });
+            }
+        }
+
+        static void PutBack()
+        {
+            if (snap == null) return;
+            try
+            {
+                var ti = GameManager.instance.gameInfo.team[snapTeam];
+                foreach (var d in VehicleCatalog.Slots) foreach (var v in VehicleCatalog.PoolInfos(snapTeam, d)) { if (d.Turret) ti.RemoveTurret(d.T, v); else ti.RemoveVehicle(d.V, v); }
+                foreach (var e in snap) { if (e.Def.Turret) ti.AddTurret(e.Def.T, e.Tier, e.Info); else ti.AddVehicle(e.Def.V, e.Tier, e.Info); }
+                Plugin.Log.LogInfo("[V01b] tour: restored " + snap.Count + " pool entries of team " + snapTeam);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[V01b] tour restore: " + e.Message); }
+            snap = null; snapTeam = -1;
+        }
+
+        // Sets one slot of team t to n vehicles (made for that kind first), tiers Common, Uncommon, Rare, ...
+        static void Fixture(int t, string slotName, int n)
+        {
+            TakeSnap(t);
+            var d = VehicleCatalog.Slots.First(x => x.Name == slotName);
+            var ti = GameManager.instance.gameInfo.team[t];
+            foreach (var v in VehicleCatalog.PoolInfos(t, d)) { if (d.Turret) ti.RemoveTurret(d.T, v); else ti.RemoveVehicle(d.V, v); }
+            var cands = VehicleCatalog.All().Where(i => !i.Locked && i.MadeFor != null && i.MadeFor.Turret == d.Turret)
+                .OrderBy(i => i.MadeFor == d ? 0 : 1).ThenBy(i => i.Order).Select(i => i.Info).Take(n).ToList();
+            for (int i = 0; i < cands.Count; i++) { var r = (RarityTier)Mathf.Min(i, 2); if (d.Turret) ti.AddTurret(d.T, r, cands[i]); else ti.AddVehicle(d.V, r, cands[i]); }
+        }
+
+        static void Base(int team, string slot, string label)
         {
             var te = TeamEditor.Instance;
             if (!te.IsOpen) return;
             while (Kit.Top != null && Kit.Top != te) Kit.Top.Close();
             var sw = Stopwatch.StartNew();
-            int cards = te.ReviewVehicles(team, slot, view, search, card);
+            te.ReviewVehicles(team, slot);
             sw.Stop();
-            timings.Add(label + ": " + cards + " cards, " + F((float)sw.Elapsed.TotalMilliseconds) + " ms @" + Screen.width + "x" + Screen.height);
-            ReviewShots.Hold(card ? 1.6f : 0.6f);   // thumbnails render one per frame
+            timings.Add(label + ": roster " + F((float)sw.Elapsed.TotalMilliseconds) + " ms @" + Screen.width + "x" + Screen.height);
+            ReviewShots.Hold(1.2f);   // card art renders progressively
+        }
+
+        static void Browser(int team, string slot, VehicleBrowser.Mode mode, string state, string label)
+        {
+            Base(team, slot, label);
+            var sw = Stopwatch.StartNew();
+            TeamEditor.Instance.Roster.ReviewBrowser(mode);
+            sw.Stop();
+            var v = VehicleBrowser.Instance.view;
+            timings.Add(label + ": browser " + (v != null ? v.Items.Count + " items, view " + F((float)v.LastOpenMs) + " ms, " : "") + "open " + F((float)sw.Elapsed.TotalMilliseconds) + " ms");
+            if (state != null && v != null) v.TourState(state);
+            ReviewShots.Hold(1.6f);
         }
 
         public static bool TryStart()
@@ -226,24 +282,37 @@ namespace RavenfieldController
             foreach (var size in CaptureTour.Sizes())
             {
                 int w = size.Key, h = size.Value;
-                Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Show(0, "Light vehicle", 0, "", false, "first"); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
-                Step(p, "veh-eagle-slots", () => Show(0, "Light vehicle", 0, "", false, "eagle light vehicle slot"));
-                Step(p, "veh-eagle-glyphs-xbox", () => { Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.4f); });
-                Step(p, "veh-eagle-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
-                Step(p, "veh-eagle-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
+                Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Base(0, "Light vehicle", "first"); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
+                Step(p, "veh-roster-missing-art", () => { PutBack(); VehicleArt.Release(); Base(0, "Light vehicle", "roster, art released"); ReviewShots.Hold(0.05f); });
+                Step(p, "veh-roster-eagle", () => { Base(0, "Light vehicle", "roster eagle"); ReviewShots.Hold(3f); });
+                Step(p, "veh-roster-glyphs-xbox", () => { Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.4f); });
+                Step(p, "veh-roster-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
+                Step(p, "veh-roster-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
                 Step(p, ReviewShots.NoShot + "glyphs auto", () => { Glyphs.ForceDevice = null; });
-                Step(p, "veh-eagle-tank-slot", () => Show(0, "Tank", 0, "", false, "eagle tank slot"));
-                Step(p, "veh-eagle-tank-card", () => Show(0, "Tank", 0, "", true, "eagle tank card"));
-                Step(p, "veh-eagle-tank-all-vehicles", () => Show(0, "Tank", 1, "", true, "eagle tank ALL VEHICLES"));
-                Step(p, "veh-eagle-tank-search-empty", () => Show(0, "Tank", 0, "zzqx", false, "eagle tank empty search"));
-                Step(p, "veh-eagle-attack-heli-card", () => Show(0, "Attack helicopter", 0, "", true, "eagle attack heli card"));
-                Step(p, "veh-eagle-small-boat-card", () => Show(0, "Small boat", 0, "", true, "eagle small boat card"));
-                Step(p, "veh-eagle-aa-turret-card", () => Show(0, "Anti-air turret", 0, "", true, "eagle AA turret card"));
-                Step(p, "veh-eagle-bulk-menu", () => { Show(0, "Tank", 0, "", true, "eagle tank (bulk)"); TeamEditor.Instance.ReviewBulk(); ReviewShots.Hold(0.6f); });
-                Step(p, "veh-raven-tank-card", () => Show(1, "Tank", 0, "", true, "raven tank card"));
-                Step(p, "veh-raven-slots", () => Show(1, "Light vehicle", 0, "", false, "raven light vehicle slot"));
+                Step(p, "veh-roster-single", () => { Fixture(0, "Tank", 1); Base(0, "Tank", "tank single"); });
+                Step(p, "veh-roster-mixed", () => { Fixture(0, "Tank", 3); Base(0, "Tank", "tank mixed"); });
+                Step(p, "veh-roster-manage-pool", () => { Base(0, "Tank", "tank mixed manage"); TeamEditor.Instance.Roster.ReviewManage(); ReviewShots.Hold(0.6f); });
+                Step(p, "veh-browser-assign-mixed", () => Browser(0, "Tank", VehicleBrowser.Mode.Assign, null, "tank mixed assign"));
+                Step(p, "veh-roster-empty", () => { Fixture(0, "Tank", 0); Base(0, "Tank", "tank empty"); });
+                Step(p, "veh-browser-assign-empty", () => Browser(0, "Tank", VehicleBrowser.Mode.Assign, null, "tank empty assign"));
+                Step(p, ReviewShots.NoShot + "restore pools", () => { PutBack(); Base(0, "Tank", "tank restored"); });
+                Step(p, "veh-roster-more", () => { Base(0, "Tank", "more"); TeamEditor.Instance.Roster.ReviewMore(); ReviewShots.Hold(0.6f); });
+                Step(p, "veh-copy-preview", () => { Base(0, "Tank", "copy"); CopyRosterDialog.Show(0, 1, (a, b, c) => { }, () => { }); ReviewShots.Hold(0.6f); });
+                Step(p, "veh-browser-assign", () => Browser(0, "Tank", VehicleBrowser.Mode.Assign, null, "tank assign"));
+                Step(p, "veh-browser-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
+                Step(p, "veh-browser-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
+                Step(p, ReviewShots.NoShot + "glyphs auto 2", () => { Glyphs.ForceDevice = null; });
+                Step(p, "veh-browser-add-to-mix", () => Browser(0, "Tank", VehicleBrowser.Mode.AddToMix, null, "tank add to mix"));
+                Step(p, "veh-browser-heli", () => Browser(0, "Attack helicopter", VehicleBrowser.Mode.Assign, null, "attack heli assign"));
+                Step(p, "veh-browser-turret", () => Browser(0, "Anti-air turret", VehicleBrowser.Mode.Assign, null, "AA turret assign"));
+                Step(p, "veh-browser-restricted", () => Browser(0, "Tank", VehicleBrowser.Mode.Assign, "restricted", "restricted"));
+                Step(p, "veh-browser-search-empty", () => Browser(0, "Tank", VehicleBrowser.Mode.Assign, "empty", "empty search"));
+                Step(p, "veh-browser-favorites", () => Browser(0, "Tank", VehicleBrowser.Mode.Assign, "favorites", "favorites fixture"));
+                Step(p, "veh-browser-source", () => Browser(0, "Tank", VehicleBrowser.Mode.Assign, "source", "source"));
+                Step(p, "veh-browser-large", () => Browser(0, "Tank", VehicleBrowser.Mode.Assign, "large", "large library 600"));
+                Step(p, "veh-roster-raven", () => Base(1, "Tank", "raven"));
             }
-            Step(p, ReviewShots.NoShot + "inventory", () => DumpInventory(timings));
+            Step(p, ReviewShots.NoShot + "inventory", () => { timings.Add("art: " + VehicleArt.Report()); DumpInventory(timings); });
             Step(p, ReviewShots.NoShot + "restore", Restore);
             ReviewShots.Run(p, Restore);
             Toast.Show("Vehicle capture tour started. Hands off until it says done");
@@ -254,8 +323,9 @@ namespace RavenfieldController
         {
             try
             {
+                PutBack();
                 Glyphs.ForceDevice = null;
-                if (TeamEditor.Instance.IsOpen) { while (Kit.Top != null && Kit.Top != TeamEditor.Instance) Kit.Top.Close(); TeamEditor.Instance.ReviewVehicles(startTeam, "Light vehicle", 0, "", false); }
+                if (TeamEditor.Instance.IsOpen) { while (Kit.Top != null && Kit.Top != TeamEditor.Instance) Kit.Top.Close(); TeamEditor.Instance.ReviewVehicles(startTeam, "Light vehicle"); }
                 if (Screen.width != startW || Screen.height != startH || Screen.fullScreenMode != startMode) Screen.SetResolution(startW, startH, startMode);
                 ReviewShots.Hold(1.5f);
             }

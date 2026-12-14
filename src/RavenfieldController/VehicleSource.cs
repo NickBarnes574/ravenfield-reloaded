@@ -184,6 +184,13 @@ namespace RavenfieldController
         {
             favorites = c.Bind("Game", "FavoriteVehicles", "", "Favorite vehicles (prefab@source keys separated by |). Toggle with R3 or right-click in the vehicle browser.");
             recent = c.Bind("Game", "RecentVehicles", "", "Recently assigned vehicles, newest first (prefab@source keys separated by |).");
+            // Every scene change (a match starting, or back to the menu) frees the vehicle pictures: they are menu-only.
+            UnityEngine.SceneManagement.SceneManager.sceneLoaded += (sc, mode) =>
+            {
+                if (mode != UnityEngine.SceneManagement.LoadSceneMode.Single) return;
+                if (VehicleArt.Rendered > 0) Plugin.Log.LogInfo(VehicleArt.Report() + " -> released (scene " + sc.name + ")");
+                VehicleArt.Release();
+            };
         }
 
         public static HashSet<string> Favorites => VehicleQuery.ParseSet(favorites != null ? favorites.Value : "");
