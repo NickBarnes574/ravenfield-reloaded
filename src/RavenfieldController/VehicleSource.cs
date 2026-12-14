@@ -274,6 +274,12 @@ namespace RavenfieldController
         // Land Fortress) filled the frame with a fragment. The copy just made is shrunk (preview rig only, put back
         // in Finish) until its bounds fit the camera; the crop in Finish then frames it.
         static Transform fitParent; static Vector3 fitScale;
+        public const float MinFit = 0.15f;   // never shrink further: a bad bounds read must not make the vehicle vanish
+        // 0.85.0.101 regression (most pictures blank): renderers on inactive objects (destroyed-state meshes, effects)
+        // report empty bounds at the world origin, far from the preview rig, so every vehicle was shrunk to nothing.
+        // Only visible mesh renderers count now, and the shrink has a floor.
+        static bool Counts(Renderer r) =>
+            r != null && r.enabled && r.gameObject.activeInHierarchy && (r is MeshRenderer || r is SkinnedMeshRenderer) && r.bounds.size.sqrMagnitude > 0f;
         static void Fit()
         {
             try
@@ -281,13 +287,14 @@ namespace RavenfieldController
                 var gp = GamePreview.instance; var cam = gp.vehiclePreviewCamera; var parent = gp.vehiclePreviewParent;
                 if (cam == null || parent == null || parent.childCount == 0) return;
                 var obj = parent.GetChild(parent.childCount - 1);   // the copy just made (older ones are destroyed at frame end)
-                var rs = obj.GetComponentsInChildren<Renderer>();
+                var rs = obj.GetComponentsInChildren<Renderer>(false).Where(Counts).ToArray();
                 if (rs.Length == 0) return;
                 fitParent = parent; fitScale = parent.localScale;
+                float total = 1f;
                 for (int pass = 0; pass < 4; pass++)
                 {
                     var b = rs[0].bounds;
-                    for (int i = 1; i < rs.Length; i++) if (rs[i] != null && rs[i].enabled) b.Encapsulate(rs[i].bounds);
+                    for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
                     float worst = 0f; bool behind = false;
                     var p = cam.WorldToViewportPoint(parent.position);
                     for (int i = 0; i < 8; i++)
@@ -298,9 +305,11 @@ namespace RavenfieldController
                         worst = Mathf.Max(worst, Mathf.Abs(v.x - p.x), Mathf.Abs(v.y - p.y));
                     }
                     float f = behind ? 0.5f : (worst > 0.45f ? 0.45f / worst : 1f);
+                    f = Mathf.Max(f, MinFit / total);
                     if (f >= 0.98f) break;
-                    parent.localScale *= f;
+                    parent.localScale *= f; total *= f;
                 }
+                if (total < 0.98f) Plugin.Log.LogInfo("[VehArt] fit " + obj.name + " x" + total.ToString("0.00") + " (" + rs.Length + " renderers)");
             }
             catch (Exception e) { Plugin.Log.LogWarning("[VehArt] fit: " + e.Message); }
         }
