@@ -418,7 +418,7 @@ namespace RavenfieldController
 
     internal class VehicleBrowser : KitScreen
     {
-        public enum Mode { Assign, AddToMix }
+        public enum Mode { Assign, AddToMix, Spawn }
         public static readonly VehicleBrowser Instance = new VehicleBrowser();
         internal EquipmentList view;
         Func<EquipItem, bool> picked; Action returned;
@@ -447,6 +447,9 @@ namespace RavenfieldController
         {
             team = t; def = slot; mode = m; picked = onPick; returned = onReturn;
             if (!IsOpen) Open();
+            view.SetCaptions("IN THIS SLOT NOW", "This slot"); view.ImpactIsGood = null;
+            VehicleSource.Instance.Words.HiddenRule = "locked (View shows them)"; VehicleSource.Instance.Words.ShownRule = "locked (shown dimmed)";
+            view.Footnote = "Browsing does not change the army";
             string tn = GameManager.instance.GetTeamName(t);
             // 0.85.0.99 shots: "SELECT VEHICLE / ATTACK HELICOPTER" ran under the toolbar at 1280x800. The slot is the
             // title; the mode is in the subtitle and on the primary button.
@@ -463,6 +466,78 @@ namespace RavenfieldController
             view.Load(items, VehicleCatalog.TagOrder(), slot.Name);
             view.LogOpen("vehicle " + slot.Name, itemsMs);
             wantFrame = 0;
+        }
+
+        // ---------- UX-V01c SPAWN context (pause > SANDBOX > VEHICLE SPAWNER) ----------
+        readonly Dictionary<GameObject, SpawnPlan> plans = new Dictionary<GameObject, SpawnPlan>();
+
+        public void ShowSpawn(Action onReturn) => ShowSpawn(onReturn, null);
+        public void ShowSpawn(Action onReturn, string startTag)
+        {
+            mode = Mode.Spawn; def = null; returned = onReturn; plans.Clear();
+            team = LocalPlayer.actor != null ? LocalPlayer.actor.team : 0;
+            picked = it => { Confirm(it); return false; };   // the browser stays open behind the confirmation
+            if (!IsOpen) Open();
+            TitleText.text = "VEHICLE SPAWNER";
+            view.EquipVerb = "SPAWN";
+            mixBtn.gameObject.SetActive(false);
+            view.Footnote = "Spawning never changes your army";
+            view.SetCaptions("SPAWNED THIS MATCH", "Spawn location");
+            VehicleSource.Instance.Words.HiddenRule = "can't be spawned (View shows them)"; VehicleSource.Instance.Words.ShownRule = "can't be spawned (shown dimmed)";
+            VehicleSource.Instance.PoolText = SandboxSpawner.LimitsLine();
+            VehicleSource.Instance.ImpactOf = it => { var p = PlanFor(it); return p == null ? "" : p.Ok ? p.Where : p.Reason; };
+            view.ImpactIsGood = it => { var p = PlanFor(it); return p != null && p.Ok; };
+            SpawnContextLine();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var items = VehicleCatalog.SpawnItems();
+            double itemsMs = sw.Elapsed.TotalMilliseconds;
+            view.Load(items, VehicleCatalog.TagOrder(), startTag);
+            view.LogOpen("vehicle spawner", itemsMs);
+            wantFrame = 0;
+        }
+
+        void SpawnContextLine()
+        {
+            var c = SandboxSpawner.Context();
+            view.BaseContext = "Sandbox  ·  " + (string.IsNullOrEmpty(c.ModeName) ? "Battle" : c.ModeName) + "  ·  " + SandboxSpawner.LimitsLine();
+        }
+
+        // Placement preview per vehicle, measured once per opening (the game is paused: nothing moves).
+        SpawnPlan PlanFor(EquipItem it)
+        {
+            var p = (it?.Ref as VehicleInfo)?.prefab;
+            if (p == null) return null;
+            if (!plans.TryGetValue(p, out var plan)) { plan = SandboxSpawner.Plan(p); plans[p] = plan; }
+            return plan;
+        }
+
+        // Capture tour: the confirmation for the first listed vehicle of a kind (display only; SPAWN is never pressed).
+        internal bool ReviewConfirm(SpawnKind kind, bool blockedFixture)
+        {
+            foreach (var it in view.Items)
+            {
+                var p = (it.Ref as VehicleInfo)?.prefab;
+                if (p == null || it.Restricted || SandboxSpawner.Kind(p) != kind) continue;
+                var plan = PlanFor(it);
+                if (blockedFixture) plan = new SpawnPlan { Prefab = p, Kind = kind, Ok = false, Reason = VehicleSpawnModel.NoSpotReason(kind, new[] { "actors" }) + " (capture fixture)" };
+                SpawnConfirmDialog.Show(it, plan, v => { });
+                return true;
+            }
+            return false;
+        }
+
+        void Confirm(EquipItem it)
+        {
+            if (it == null || it.Restricted) return;
+            var plan = PlanFor(it);
+            if (plan == null) return;
+            SpawnConfirmDialog.Show(it, plan, v =>
+            {
+                plans.Clear();   // the world changed (a vehicle stands there now)
+                VehicleStore.PushRecent(it.Key);
+                VehicleSource.Instance.PoolText = SandboxSpawner.LimitsLine();
+                Done();
+            });
         }
 
         string Impact(EquipItem it, List<PoolEntry> pool)
@@ -516,11 +591,21 @@ namespace RavenfieldController
         {
             var it = view.Current;
             var items = new List<KeyValuePair<string, Action>>();
+            if (mode == Mode.Spawn) { MoreSpawn(it); return; }
             if (mode == Mode.Assign && it != null) items.Add(new KeyValuePair<string, Action>("Add " + it.Name + " to the mix", () => PickMix(it)));
             if (view.HasRestricted) items.Add(new KeyValuePair<string, Action>(view.ShowingRestricted ? "Hide locked vehicles" : "Show locked vehicles", () => view.ToggleRestricted()));
             items.Add(new KeyValuePair<string, Action>("Search...", () => view.OpenSearch()));
             if (view.HasPacks) items.Add(new KeyValuePair<string, Action>("Choose source...", () => view.CyclePack()));
             ActionMenu.Show("Vehicles  ·  " + def.Name, items);
+        }
+
+        void MoreSpawn(EquipItem it)
+        {
+            var items = new List<KeyValuePair<string, Action>>();
+            if (view.HasRestricted) items.Add(new KeyValuePair<string, Action>(view.ShowingRestricted ? "Hide vehicles you can't spawn" : "Show vehicles you can't spawn", () => view.ToggleRestricted()));
+            items.Add(new KeyValuePair<string, Action>("Search...", () => view.OpenSearch()));
+            if (view.HasPacks) items.Add(new KeyValuePair<string, Action>("Choose source...", () => view.CyclePack()));
+            ActionMenu.Show("Vehicle spawner", items);
         }
 
         public override void Tick()
@@ -539,7 +624,7 @@ namespace RavenfieldController
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            EquipInput.Prompts(view, p, mode == Mode.Assign ? "Assign" : "Add to mix", false);
+            EquipInput.Prompts(view, p, mode == Mode.Spawn ? "Spawn" : mode == Mode.Assign ? "Assign" : "Add to mix", false);
             p.Insert(Math.Max(0, p.Count - 1), new KeyValuePair<string, string>("View", "More"));
         }
     }

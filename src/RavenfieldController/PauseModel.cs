@@ -25,8 +25,35 @@ namespace RavenfieldController
         public int ListIndex, ListCount;
     }
 
+    // UX-V01c (agreed with UX-05 14 Dec): an extra pause entry registered by a feature, placed by PauseModel, so UX-05f
+    // can move or relabel it without touching the feature. Key = the button's object name.
+    internal class PauseExtra
+    {
+        public string Key, Section;   // Section = caption above the group (e.g. "SANDBOX"), null = none
+        public int Group = PauseModel.SandboxGroup, Order;
+    }
+
     internal static class PauseModel
     {
+        // Sidebar groups, top to bottom. QUIT GAME stays last (UX-05 thread).
+        public const int MainGroup = 0, SessionGroup = 1, SandboxGroup = 2, QuitGroup = 3, GroupCount = 4;
+        static readonly List<PauseExtra> extras = new List<PauseExtra>();
+        public static IList<PauseExtra> Extras => extras;
+        public static void RegisterExtra(PauseExtra e)
+        {
+            if (e == null || string.IsNullOrEmpty(e.Key)) return;
+            extras.RemoveAll(x => x.Key == e.Key);
+            extras.Add(e);
+        }
+        public static void ClearExtras() => extras.Clear();   // tests
+        static PauseExtra Extra(string key) { foreach (var e in extras) if (e.Key == key) return e; return null; }
+
+        // Caption shown above a group (the first registered section of that group), null = none.
+        public static string Section(int group)
+        {
+            foreach (var e in extras) if (e.Group == group && !string.IsNullOrEmpty(e.Section)) return e.Section;
+            return null;
+        }
         public static string Time(float s)
         {
             if (s < 0f) return null;
@@ -91,19 +118,23 @@ namespace RavenfieldController
             => new[] { "Quit Ravenfield?", "Your current " + (c.SpecOps ? "mission" : "match") + " progress is lost." + (c.ListRunning ? " The map list session ends." : ""), "Quit game" };
     
         // Pause sidebar groups (v0.67.3, board Ref 1): 0 = Resume / Controls / Settings / Objectives,
-        // 1 = Restart / End match (and any other game button), 2 = Quit. Key = the game button's method
+        // 1 = Restart / End match (and any other game button), 2 = registered extras (SANDBOX, UX-V01c), 3 = Quit. Key = the game button's method
         // (Resume, Restart, Menu, Quit) or our button's name. Lower Order sorts first within a group.
         public static int Group(string key)
         {
+            var x = Extra(key);
+            if (x != null) return x.Group;
             switch (key)
             {
                 case "Resume": case "Controls Button": case "Settings Button": case "Objectives Button": return 0;
-                case "Quit": return 2;
-                default: return 1;
+                case "Quit": return QuitGroup;
+                default: return SessionGroup;
             }
         }
         public static int Order(string key)
         {
+            var x = Extra(key);
+            if (x != null) return x.Order;
             switch (key)
             {
                 case "Resume": return 0;

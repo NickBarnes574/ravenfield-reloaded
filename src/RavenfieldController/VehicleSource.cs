@@ -181,6 +181,30 @@ namespace RavenfieldController
             return items;
         }
 
+        // UX-V01c SPAWN context: every installed vehicle, no slot (nothing is equipped); turrets and locked vehicles
+        // stay listed but restricted with the reason (View shows them).
+        public static List<EquipItem> SpawnItems()
+        {
+            var fav = VehicleStore.Favorites; var recent = VehicleStore.Recent;
+            var items = new List<EquipItem>();
+            foreach (var x in All())
+            {
+                var vi = x.Info; string key = Key(vi);
+                var f = Facts(vi, x.MadeFor);
+                string why = x.Locked ? "Locked: unlock it in the game first" : x.MadeFor.Turret ? VehicleSpawnModel.KindUnsupported(SpawnKind.Turret) : null;
+                items.Add(new EquipItem
+                {
+                    Name = vi.name ?? vi.prefab.name, Pack = f.Source, Tags = x.Types.Select(t => t.Name).ToList(),
+                    Favorite = fav.Contains(key), RecentRank = recent.IndexOf(key), Order = x.Order,
+                    Restricted = why != null, RestrictReason = why ?? "",
+                    Ref = vi, Key = key, CustomFacts = VehicleQuery.Facts(f), Seats = f.Seats, Health = f.Health,
+                });
+            }
+            foreach (var g in items.GroupBy(i => i.Name).Where(g => g.Count() > 1))
+                foreach (var it in g) { var vi = it.Ref as VehicleInfo; if (vi != null && vi.prefab != null && vi.prefab.name != it.Name) it.Name += " (" + vi.prefab.name + ")"; }
+            return items;
+        }
+
         public static List<string> TagOrder() => Slots.Select(s => s.Name).ToList();
     }
 
@@ -198,6 +222,7 @@ namespace RavenfieldController
                 if (mode != UnityEngine.SceneManagement.LoadSceneMode.Single) return;
                 if (VehicleArt.Rendered > 0) Plugin.Log.LogInfo(VehicleArt.Report() + " -> released (scene " + sc.name + ")");
                 VehicleArt.Release();
+                SandboxSpawner.Reset("scene " + sc.name);   // UX-V01c: match end / restart: tracking starts empty
             };
         }
 
@@ -255,7 +280,25 @@ namespace RavenfieldController
                     Finish();
                     return;
                 }
-                if (queue.Count == 0 || GamePreview.instance == null || GamePreview.instance.vehiclePreviewCamera == null) return;
+                if (queue.Count == 0) return;
+                if (GamePreview.instance == null || GamePreview.instance.vehiclePreviewCamera == null)
+                {
+                    // UX-V01c: in a match the menu's preview rig is gone; Reloaded's own rig renders a stripped copy.
+                    if (!MatchPreviewRig.Usable) return;
+                    var mk = queue[queue.Count - 1]; queue.RemoveAt(queue.Count - 1);
+                    if (staging == null || staging.width != MatchPreviewRig.Size || staging.height != MatchPreviewRig.Size)
+                    {
+                        if (staging != null) UnityEngine.Object.Destroy(staging);
+                        staging = new Texture2D(MatchPreviewRig.Size, MatchPreviewRig.Size, TextureFormat.ARGB32, false, false);
+                        staging.wrapMode = TextureWrapMode.Clamp;
+                    }
+                    var msw = System.Diagnostics.Stopwatch.StartNew();
+                    bool ok = MatchPreviewRig.Render(mk.Key, staging, fitFor.TryGetValue(mk.Key, out var mf) ? mf : 1f);
+                    RenderMs += msw.Elapsed.TotalMilliseconds;
+                    if (ok) { pending = mk.Key; pendingDetail = mk.Value; pendingFrame = Time.frameCount - 1; }   // already rendered: finish this frame
+                    if (pending != null) Finish();
+                    return;
+                }
                 var kv = queue[queue.Count - 1]; queue.RemoveAt(queue.Count - 1);
                 var cam = GamePreview.instance.vehiclePreviewCamera.targetTexture;
                 if (cam == null) return;
@@ -405,6 +448,104 @@ namespace RavenfieldController
             if (scaler != null) { scaler.Release(); UnityEngine.Object.Destroy(scaler); scaler = null; }
             if (probeRt != null) { probeRt.Release(); UnityEngine.Object.Destroy(probeRt); probeRt = null; }
             if (probeTex != null) { UnityEngine.Object.Destroy(probeTex); probeTex = null; }
+            MatchPreviewRig.Release();
+        }
+    }
+
+    // UX-V01c: vehicle pictures inside a match (the spawner's browser). The menu's GamePreview rig exists only in the
+    // menu scene, so this renders a stripped copy: the prefab is copied while inactive (no Awake, nothing registers),
+    // every component except transforms and mesh renderers is removed, then the copy is shown on layer 30 to an own
+    // camera far above the map, read back synchronously and destroyed in the same frame.
+    internal static class MatchPreviewRig
+    {
+        public const int Size = 512, Layer = 30;
+        static GameObject root; static Camera cam; static RenderTexture rt;
+        static readonly Vector3 Home = new Vector3(0f, 9000f, 0f);
+
+        public static bool Usable
+        {
+            get
+            {
+                bool noGameplay;
+                return GameManager.instance != null && GameManager.IsIngame(out noGameplay);
+            }
+        }
+
+        static void Ensure()
+        {
+            if (root != null) return;
+            root = new GameObject("RF Vehicle Preview Rig");   // a scene object: unloaded with the match
+            root.transform.position = Home;
+            var cg = new GameObject("Camera"); cg.transform.SetParent(root.transform, false);
+            cam = cg.AddComponent<Camera>();
+            cam.enabled = false; cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor;
+            cam.backgroundColor = Theme.Thumbnail; cam.fieldOfView = 30f; cam.nearClipPlane = 0.1f; cam.farClipPlane = 3000f;
+            cam.allowHDR = false; cam.allowMSAA = true;
+            var lg = new GameObject("Light"); lg.transform.SetParent(root.transform, false);
+            lg.transform.rotation = Quaternion.Euler(45f, -40f, 0f);
+            var l = lg.AddComponent<Light>(); l.type = LightType.Directional; l.cullingMask = 1 << Layer; l.intensity = 1.1f; l.shadows = LightShadows.None;
+            rt = new RenderTexture(Size, Size, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 };
+        }
+
+        static readonly System.Type[] Keep = { typeof(Transform), typeof(MeshFilter), typeof(MeshRenderer), typeof(SkinnedMeshRenderer) };
+
+        public static bool Render(GameObject prefab, Texture2D dest, float scale)
+        {
+            if (prefab == null) return false;
+            Ensure();
+            GameObject copy = null;
+            bool was = prefab.activeSelf;
+            try
+            {
+                prefab.SetActive(false);
+                try { copy = UnityEngine.Object.Instantiate(prefab, root.transform); } finally { prefab.SetActive(was); }
+                // LOD groups: show only the most detailed level.
+                foreach (var g in copy.GetComponentsInChildren<LODGroup>(true))
+                {
+                    var lods = g.GetLODs();
+                    for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null) r.enabled = false;
+                }
+                for (int pass = 0; pass < 3; pass++)
+                    foreach (var c in copy.GetComponentsInChildren<Component>(true))
+                    {
+                        if (c == null || Keep.Any(k => k.IsInstanceOfType(c))) continue;
+                        try { UnityEngine.Object.DestroyImmediate(c); } catch { }   // dependents first; the next pass removes the rest
+                    }
+                foreach (var t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
+                copy.transform.localPosition = Vector3.zero;
+                copy.transform.localRotation = Quaternion.Euler(0f, 150f, 0f);   // three-quarter front view
+                copy.transform.localScale = prefab.transform.localScale;
+                copy.SetActive(true);
+                bool any = false; var b = new Bounds();
+                foreach (var r in copy.GetComponentsInChildren<Renderer>())
+                {
+                    if (!r.enabled || !r.gameObject.activeInHierarchy) continue;
+                    if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds);
+                }
+                if (!any) return false;
+                float radius = Mathf.Max(0.5f, b.extents.magnitude);
+                float dist = radius / Mathf.Sin(cam.fieldOfView * 0.5f * Mathf.Deg2Rad) / Mathf.Max(0.2f, scale);
+                cam.transform.position = b.center + new Vector3(0f, 0.38f, -1f).normalized * dist;   // in front of and above the vehicle
+                cam.transform.LookAt(b.center);
+                cam.targetTexture = rt;
+                bool fog = RenderSettings.fog;
+                RenderSettings.fog = false;
+                try { cam.Render(); } finally { RenderSettings.fog = fog; }
+                var prev = RenderTexture.active; RenderTexture.active = rt;
+                dest.ReadPixels(new Rect(0, 0, Size, Size), 0, 0, false);
+                dest.Apply(false);
+                RenderTexture.active = prev;
+                return true;
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[VehArt] match rig " + prefab.name + ": " + e.Message); return false; }
+            finally { if (copy != null) UnityEngine.Object.DestroyImmediate(copy); }
+        }
+
+        public static void Release()
+        {
+            if (rt != null) { rt.Release(); UnityEngine.Object.Destroy(rt); rt = null; }
+            if (root != null) UnityEngine.Object.Destroy(root);
+            root = null; cam = null;
         }
     }
 

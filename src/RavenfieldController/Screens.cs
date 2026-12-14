@@ -131,7 +131,16 @@ namespace RavenfieldController
         static float pauseIdleAt; static bool pauseWasOpen;
         const float PanelW = 480f;   // sidebar width: fits the longest label at TS.ItemTitle (no icons since v0.67.3)
         const float GroupGap = Tokens.Space.XL;   // v0.67.3 board Ref 1: gap between button groups
-        static GameObject[] pauseGaps;
+        static GameObject[] pauseGaps, pauseCaptions;
+        static Text[] pauseCaptionText;
+        const float CaptionH = 26f;   // one TS.SectionLabel line, as the other section captions (THIS MATCH)
+        // UX-V01c: "SANDBOX  ·  <why it is off>" (null note = just the section name).
+        internal static void SetPauseSectionNote(int group, string note)
+        {
+            if (pauseCaptionText == null || group < 0 || group >= pauseCaptionText.Length || pauseCaptionText[group] == null) return;
+            var sec = PauseModel.Section(group) ?? "";
+            pauseCaptionText[group].text = string.IsNullOrEmpty(note) ? sec : sec + "  ·  " + note.ToUpperInvariant();
+        }
         const float BtnH = Tokens.Metrics.SettingsRowHeight, BtnGap = Tokens.Metrics.CardGap;
         const float PauseInset = Tokens.Metrics.PageInset;
 
@@ -224,12 +233,24 @@ namespace RavenfieldController
                         label.rectTransform.offsetMax = new Vector2(-16, label.rectTransform.offsetMax.y);
                     }
                 }
-                pauseGaps = new GameObject[2];
-                for (int g = 0; g < 2; g++)
+                pauseGaps = new GameObject[PauseModel.GroupCount - 1];
+                for (int g = 0; g < pauseGaps.Length; g++)
                 {
                     pauseGaps[g] = Make("RF Group Gap " + (g + 1), container, false);
                     var gle = pauseGaps[g].AddComponent<LayoutElement>(); gle.minHeight = gle.preferredHeight = GroupGap - BtnGap;
                     added.Add(gle);
+                }
+                // UX-V01c: a caption above a group that has a registered section (SANDBOX); its note says why it is off.
+                pauseCaptions = new GameObject[PauseModel.GroupCount]; pauseCaptionText = new Text[PauseModel.GroupCount];
+                for (int g = 0; g < PauseModel.GroupCount; g++)
+                {
+                    var sec = PauseModel.Section(g);
+                    if (sec == null) continue;
+                    pauseCaptions[g] = Make("RF Section " + sec, container);   // tracked: RestoreAll removes it with its text
+                    var cle = pauseCaptions[g].AddComponent<LayoutElement>(); cle.minHeight = cle.preferredHeight = CaptionH;
+                    added.Add(cle);
+                    pauseCaptionText[g] = AddText(pauseCaptions[g], font, sec, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
+                    pauseCaptionText[g].horizontalOverflow = HorizontalWrapMode.Overflow;
                 }
                 layoutTicks = 0;
             }
@@ -242,12 +263,13 @@ namespace RavenfieldController
             pauseWasOpen = pauseOpen;
 
             // Layout every frame (the game re-enables things, the mod button is added later).
-            int n = PauseOrder.Apply(container, pauseGaps);
+            int n = PauseOrder.Apply(container, pauseGaps, pauseCaptions);
             container.anchorMin = container.anchorMax = new Vector2(0, 1);
             container.pivot = new Vector2(0, 1);
             container.anchoredPosition = new Vector2(PauseInset, -228);
             int gaps = 0; if (pauseGaps != null) foreach (var gp in pauseGaps) if (gp != null && gp.activeSelf) gaps++;
-            container.sizeDelta = new Vector2(PanelW - 2 * PauseInset, n * BtnH + Mathf.Max(0, n + gaps - 1) * BtnGap + gaps * (GroupGap - BtnGap));
+            int caps = 0; if (pauseCaptions != null) foreach (var cp in pauseCaptions) if (cp != null && cp.activeSelf) caps++;
+            container.sizeDelta = new Vector2(PanelW - 2 * PauseInset, n * BtnH + Mathf.Max(0, n + gaps + caps - 1) * BtnGap + gaps * (GroupGap - BtnGap) + caps * CaptionH);
             // A button added after the rebuild (mod settings) gets the same treatment on the next rebuild.
             if (layoutTicks++ == 30 && NeedsRestyle(container)) { RestoreAll(); return; }
 

@@ -128,7 +128,7 @@ namespace RavenfieldController
                 return;
             }
             if (UiInput.Typing || !Input.GetKeyDown(key.Value)) return;
-            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { if (GameManager.instance != null && GameManager.instance.ingame && LoadoutUi.IsOpen()) DeployTour.TryStart(); else if (GameManager.instance != null && GameManager.instance.ingame) { VehicleAudit.DumpMatch(); GameplayTour.TryStart(); } else if (TeamEditor.Instance.IsOpen) VehicleAudit.TryStart(); else CaptureTour.TryStart(); return; }
+            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { if (GameManager.instance != null && GameManager.instance.ingame && LoadoutUi.IsOpen()) DeployTour.TryStart(); else if (GameManager.instance != null && GameManager.instance.ingame && VehicleBrowser.Instance.IsOpen) { VehicleAudit.DumpMatch(); VehicleAudit.TryStartSpawner(); } else if (GameManager.instance != null && GameManager.instance.ingame) { VehicleAudit.DumpMatch(); GameplayTour.TryStart(); } else if (TeamEditor.Instance.IsOpen) VehicleAudit.TryStart(); else CaptureTour.TryStart(); return; }
             if (ComponentGallery.Instance.IsOpen) { Run(ComponentGallery.Instance.ShotPlan()); return; }
             if (Capture(ScreenName()) != null) toastNext = "SAVED REVIEW SHOT";   // next frame, so the toast isn't in the picture
         }

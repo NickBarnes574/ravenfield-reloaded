@@ -85,6 +85,7 @@ namespace RavenfieldController
             var me = LocalPlayer.actor;
             bool inVeh = me != null && !me.dead && me.IsSeated() && me.seat != null && me.seat.vehicle != null;
             if (cameraButton != null && cameraButton.activeSelf != inVeh) cameraButton.SetActive(inVeh);
+            SandboxPause.Ensure(IngameMenuUi.instance.pauseMenuContainer.transform, injected);   // UX-V01c: SANDBOX > VEHICLE SPAWNER
         }
 
         static void AskNextMap()

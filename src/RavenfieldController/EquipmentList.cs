@@ -53,7 +53,10 @@ namespace RavenfieldController
         GameObject emptyBox, clearRow;
         Image detailImage, detailBack;
         GameObject detailArt;
-        Text detailName, detailMeta, detailState, equippedName, impactLabel, impactText, compareText, footText;
+        Text detailName, detailMeta, detailState, equippedName, impactLabel, impactText, compareText, footText, currentCaption;
+        // UX-V01c: one browser, several contexts (the vehicle SPAWN context names these lines differently).
+        public void SetCaptions(string current, string impact) { if (currentCaption != null) currentCaption.text = current; if (impactLabel != null) impactLabel.text = impact; }
+        public Func<EquipItem, bool> ImpactIsGood;   // true = the impact line reads as a positive result (TextPrimary), else Warning
         KitFacts facts;
         bool refocus;
         EquipItem lastList;           // the item of the last list row with focus (rail / header -> list returns here)
@@ -136,7 +139,7 @@ namespace RavenfieldController
             detailState = Line(col, "", 30, TS.Secondary, FontStyle.Bold, Theme.Success);
             facts = KitControls.FactRows(col.transform, 32);
             Spacer(col, 8);
-            Line(col, W.CurrentCaption, 24, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
+            currentCaption = Line(col, W.CurrentCaption, 24, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
             equippedName = Line(col, "", 30, TS.Body, FontStyle.Bold, Theme.TextPrimary);
             impactLabel = Line(col, W.ImpactCaption, 24, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
             impactText = Line(col, "", 30, TS.Secondary, FontStyle.Bold, Theme.Warning);
@@ -684,6 +687,7 @@ namespace RavenfieldController
             }
             string impact = it.Restricted ? "" : Source.Impact(it) ?? "";
             impactText.text = impact;
+            impactText.color = ImpactIsGood != null && ImpactIsGood(it) ? Theme.TextPrimary : Theme.Warning;
             impactLabel.gameObject.SetActive(impact.Length > 0);
             impactText.gameObject.SetActive(impact.Length > 0);
         }

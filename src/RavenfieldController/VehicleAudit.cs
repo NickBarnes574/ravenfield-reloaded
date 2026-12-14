@@ -308,6 +308,88 @@ namespace RavenfieldController
             return true;
         }
 
+        // ================= UX-V01c spawner tour (Shift+F6 with the VEHICLE SPAWNER browser open in a match) =================
+        // Display only: plans are measured, confirmations shown, nothing is ever spawned and no setting is saved.
+        static void SpawnBrowser(string tag, string state, string label)
+        {
+            while (Kit.Top != null) Kit.Top.Close();
+            SandboxSpawner.TourReason = null;
+            var sw = Stopwatch.StartNew();
+            VehicleBrowser.Instance.ShowSpawn(null, tag);
+            var v = VehicleBrowser.Instance.view;
+            timings.Add(label + ": spawn browser " + (v != null ? v.Items.Count + " items, view " + F((float)v.LastOpenMs) + " ms, " : "") + "open " + F((float)sw.Elapsed.TotalMilliseconds) + " ms");
+            if (state != null && v != null) v.TourState(state);
+            ReviewShots.Hold(1.6f);
+        }
+
+        static void SpawnConfirm(string tag, SpawnKind kind, bool blocked, string label)
+        {
+            SpawnBrowser(tag, null, label);
+            var sw = Stopwatch.StartNew();
+            bool ok = VehicleBrowser.Instance.ReviewConfirm(kind, blocked);
+            timings.Add(label + ": confirm " + (ok ? "shown" : "NO " + kind + " listed") + ", plan " + F((float)sw.Elapsed.TotalMilliseconds) + " ms");
+            ReviewShots.Hold(1.2f);
+        }
+
+        static void PauseOnly(string fixtureReason)
+        {
+            while (Kit.Top != null) Kit.Top.Close();
+            SandboxSpawner.TourReason = fixtureReason;
+            ReviewShots.Hold(0.6f);
+        }
+
+        public static bool TryStartSpawner()
+        {
+            if (ReviewShots.Running) return true;
+            if (!IngameMenuUi.IsOpen()) return false;
+            startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
+            timings.Clear();
+            var p = new List<KeyValuePair<string, Action>>();
+            foreach (var size in CaptureTour.Sizes())
+            {
+                int w = size.Key, h = size.Value;
+                Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { PauseOnly(null); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
+                Step(p, "spawn-pause-entry", () => PauseOnly(null));
+                Step(p, "spawn-pause-unavailable-seated", () => PauseOnly("Leave your vehicle first"));
+                Step(p, "spawn-pause-unavailable-mode", () => PauseOnly("Only in Battle for now (this is Point Match)"));
+                Step(p, "spawn-browser-all", () => SpawnBrowser(null, null, "all"));
+                Step(p, "spawn-browser-glyphs-xbox", () => { Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.4f); });
+                Step(p, "spawn-browser-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
+                Step(p, "spawn-browser-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
+                Step(p, ReviewShots.NoShot + "glyphs auto", () => { Glyphs.ForceDevice = null; });
+                Step(p, "spawn-browser-heli", () => SpawnBrowser("Attack helicopter", null, "heli"));
+                Step(p, "spawn-browser-turret-restricted", () => SpawnBrowser("Anti-air turret", "restricted", "turrets"));
+                Step(p, "spawn-browser-search-empty", () => SpawnBrowser(null, "empty", "empty search"));
+                Step(p, "spawn-confirm-ground", () => SpawnConfirm("Tank", SpawnKind.Ground, false, "ground"));
+                Step(p, "spawn-confirm-glyphs-xbox", () => { Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.4f); });
+                Step(p, "spawn-confirm-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
+                Step(p, "spawn-confirm-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
+                Step(p, ReviewShots.NoShot + "glyphs auto 2", () => { Glyphs.ForceDevice = null; });
+                Step(p, "spawn-confirm-heli", () => SpawnConfirm("Attack helicopter", SpawnKind.Helicopter, false, "heli"));
+                Step(p, "spawn-confirm-plane", () => SpawnConfirm("Attack plane", SpawnKind.Plane, false, "plane"));
+                Step(p, "spawn-confirm-boat", () => SpawnConfirm("Attack boat", SpawnKind.Boat, false, "boat"));
+                Step(p, "spawn-confirm-blocked-fixture", () => SpawnConfirm("Tank", SpawnKind.Ground, true, "blocked fixture"));
+            }
+            Step(p, ReviewShots.NoShot + "spawner report", () => { timings.Add("art: " + VehicleArt.Report()); timings.Add("limits: " + SandboxSpawner.LimitsLine()); var sb = new StringBuilder(); foreach (var t in timings) sb.AppendLine(t); Write("spawner-tour-" + Plugin.Version + ".txt", sb); });
+            Step(p, ReviewShots.NoShot + "restore", RestoreSpawner);
+            ReviewShots.Run(p, RestoreSpawner);
+            Toast.Show("Spawner capture tour started (nothing is spawned). Hands off until it says done");
+            return true;
+        }
+
+        static void RestoreSpawner()
+        {
+            try
+            {
+                SandboxSpawner.TourReason = null;
+                Glyphs.ForceDevice = null;
+                while (Kit.Top != null) Kit.Top.Close();
+                if (Screen.width != startW || Screen.height != startH || Screen.fullScreenMode != startMode) Screen.SetResolution(startW, startH, startMode);
+                ReviewShots.Hold(1.5f);
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[V01c] restore: " + e.Message); }
+        }
+
         static void Restore()
         {
             try
@@ -444,6 +526,9 @@ namespace RavenfieldController
                 sb.AppendLine("summary of " + probes + " probes: " + string.Join("  ", ok.Select(kv => kv.Key + " " + kv.Value).ToArray()));
             }
             Write("vehicle-match-" + ReviewShots.Safe(map) + ".txt", sb);
+            // UX-V01c: where every installed vehicle would spawn from here (plans only: nothing is created).
+            try { var pr = new StringBuilder(SandboxSpawner.ProbeReport()); Write("spawn-probe-" + ReviewShots.Safe(map) + ".txt", pr); }
+            catch (Exception e) { Plugin.Log.LogWarning("[V01c] probe: " + e.Message); }
         }
     }
 }
