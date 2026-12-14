@@ -215,7 +215,7 @@ per intent; J3 stays 1; J4 reachable without typing via Favorites / Recent / Sou
 | **V01b-2** | Roster workspace in VEHICLES tab, army chips (Y), slot focus restore, MORE menu (mix, tier, remove, reset) | — |
 | **V01b-3** | Browser ASSIGN context, D1 action, D2 favorite, source popup, empty states, measured open/filter timings | — |
 | **V01b-4** | Copy roster with preview + confirm (vehicles only, turrets optional) | **Review: roster + browser pilot, shots 1080/800 + glyphs, journeys** — ACCEPTED 14 Dec 15:31 UTC, build 0.85.0.107 (docs/UX-V01b_REVIEW.md sec 0) |
-| **V01c** | Solo spawner: pause entry (with UX-05f), SPAWN context, placement service + tests, confirmation, cap, logs | **Review: spawner pilot (ground, heli, boat, plane, blocked cases, repeats, match cleanup)** — IN PROGRESS from 14 Dec 15:31 UTC |
+| **V01c** | Solo spawner: pause entry (with UX-05f), SPAWN context, placement service + tests, confirmation, cap, logs | **Review: spawner pilot (ground, heli, boat, plane, blocked cases, repeats, match cleanup)** — REVIEW READY 14 Dec 20:4x UTC (docs/UX-V01c_REVIEW.md, tested build 0.85.20.4) |
 | **V01d** (optional) | Host-only co-op feasibility on two machines (no new packets), guest shows a reason | Separate approval |
 
 Build line: V01 test builds always contain the latest UX-05 build (merge, never fork away from it) and are installed
