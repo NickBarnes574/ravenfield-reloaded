@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.0.1";
+        public const string Version = "0.85.0.2";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -695,7 +695,7 @@ namespace RavenfieldController
             if (f.WheelOpen) CancelView("wheel open");
             else
             {
-                var e = viewTap.Update(Pad.Held(Btn.Back), dt, ViewRouting.Context(f));
+                var e = viewTap.Update(Pad.Held(Btn.Back), Time.realtimeSinceStartup, ViewRouting.Context(f));
                 if (e == TapHoldEvent.Tap)
                 {
                     GameplayTrace.Note("view", "tap after " + Mathf.RoundToInt(viewTap.LastHeld * 1000f) + " ms in " + viewTap.Context);

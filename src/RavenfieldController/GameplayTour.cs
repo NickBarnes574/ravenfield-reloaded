@@ -253,7 +253,7 @@ namespace RavenfieldController
         {
             string ctx;
             try { ctx = Ctx(); } catch { ctx = "?"; }
-            buf.Append(Time.unscaledTime.ToString("0.000")).Append(" f").Append(Time.frameCount).Append(' ').Append(s).Append("  {").Append(ctx).Append("}\n");
+            buf.Append(Time.unscaledTime.ToString("0.000")).Append(" rt").Append(Time.realtimeSinceStartup.ToString("0.000")).Append(" dt").Append((Time.unscaledDeltaTime * 1000f).ToString("0")).Append(" f").Append(Time.frameCount).Append(' ').Append(s).Append("  {").Append(ctx).Append("}\n");
         }
 
         static void Flush()
