@@ -546,7 +546,7 @@ namespace RavenfieldController
         // ================= input =================
         public override bool OnTab(int dir) { ShowTab(((tab + dir) % 3 + 3) % 3); return true; }
         public override bool OnPrimary() { Close(); return true; }
-        public override bool OnDirection(Vector2 d) => tab == 0 && idRows.Direction(MenuNav.CurrentFocus, d);
+        public override bool OnDirection(Vector2 d) => (tab == 0 && idRows.Direction(MenuNav.CurrentFocus, d)) || (tab == 2 && roster.Direction(MenuNav.CurrentFocus, d));
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {

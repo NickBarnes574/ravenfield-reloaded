@@ -132,6 +132,24 @@ namespace RavenfieldController
             return t;
         }
 
+        // Pool names: two different vehicles with the same display name (the M1 Abrams pack has three) get their
+        // prefab name added, so the pool list and menus tell them apart.
+        static List<string> Names(List<PoolEntry> pool, List<VehicleInfo> infos)
+        {
+            var l = new List<string>();
+            foreach (var e in pool)
+            {
+                string n = e.Name;
+                if (pool.Count(x => x.Name == e.Name) > 1)
+                {
+                    var vi = infos.FirstOrDefault(i => VehicleCatalog.Key(i) == e.Key);
+                    if (vi != null && vi.prefab != null) n += " (" + vi.prefab.name + ")";
+                }
+                l.Add(n);
+            }
+            return l;
+        }
+
         // ---------- showing ----------
         VehicleSlotDef Def => VehicleCatalog.Slots[slot];
         string TeamName(int t) => GameManager.instance.GetTeamName(t);
@@ -183,8 +201,9 @@ namespace RavenfieldController
             pLine.text = VehicleQuery.PoolLine(pool);
             pLine.color = pool.Count == 0 ? Theme.Danger : Theme.TextPrimary;
             string sec = Theme.Rich(Tokens.Colors.TextSecondary);
+            var names = Names(pool, infos);
             pPool.text = pool.Count == 0 ? sec + "If this slot stays empty, " + TeamName(team) + " gets no " + Def.Name.ToLowerInvariant() + " on any map.</color>"
-                : string.Join("\n", pool.Select(e => e.Name + "  " + sec + VehicleQuery.TierName(e.Tier) + "</color>").ToArray());
+                : string.Join("\n", pool.Select((e, i) => names[i] + "  " + sec + VehicleQuery.TierName(e.Tier) + "</color>").ToArray());
             pNote.text = pool.Count == 1 ? "" : VehicleQuery.RollNote;
             manageBtn.interactable = true;
         }
@@ -200,6 +219,21 @@ namespace RavenfieldController
         }
 
         public bool OnCard(GameObject f) => f != null && cardIndex.ContainsKey(f);
+
+        // 0.85.0.95 run: Right on the last card of a row went up to the IDENTITY tab. Right from a row's last card
+        // goes to the slot panel's buttons, Left from a button returns to the slot.
+        public bool Direction(GameObject f, Vector2 d)
+        {
+            if (f == null) return false;
+            if (d.x > 0.5f && cardIndex.ContainsKey(f))
+            {
+                var t = f.transform; int i = t.GetSiblingIndex();
+                if (i % 4 == 3 || i == t.parent.childCount - 1) { MenuNav.RequestFocus(changeBtn.gameObject); return true; }
+                return false;
+            }
+            if (d.x < -0.5f && (f == changeBtn.gameObject || f == manageBtn.gameObject || f == mixBtn.gameObject)) { FocusSlot(); return true; }
+            return false;
+        }
 
         public void OnInput(Gamepad pad, GameObject focus)
         {
@@ -278,12 +312,15 @@ namespace RavenfieldController
             var pool = VehicleCatalog.Pool(team, d);
             var infos = VehicleCatalog.PoolInfos(team, d);
             var items = new List<KeyValuePair<string, Action>>();
-            foreach (var e in pool)
+            var names = Names(pool, infos);
+            for (int n = 0; n < pool.Count; n++)
             {
+                var e = pool[n];
                 var vi = infos.FirstOrDefault(i => VehicleCatalog.Key(i) == e.Key);
                 if (vi == null) continue;
                 var entry = e;
-                items.Add(new KeyValuePair<string, Action>(e.Name + "  ·  " + VehicleQuery.TierName(e.Tier), () => Member(s, vi, entry, pool.Count)));
+                // 0.85.0.95 run: the tier menu behind a vehicle row was not discoverable; the row says what A does.
+                items.Add(new KeyValuePair<string, Action>(names[n] + "  ·  " + VehicleQuery.TierName(e.Tier) + "  ›", () => Member(s, vi, entry, pool.Count)));
             }
             items.Add(new KeyValuePair<string, Action>("Add to mix...", () => { slot = s; OpenBrowser(VehicleBrowser.Mode.AddToMix); }));
             if (pool.Count > 0)
@@ -293,7 +330,7 @@ namespace RavenfieldController
                     Ask(q, () => { Clear(d); Toast.Show(d.Name + " cleared"); });
                 }));
             items.Add(new KeyValuePair<string, Action>("Done", null));
-            ActionMenu.Show(d.Name + "  ·  " + TeamName(team), VehicleQuery.PoolLine(pool) + (pool.Count == 1 ? "" : "\n" + VehicleQuery.RollNote), items);
+            ActionMenu.Show(d.Name + "  ·  " + TeamName(team), VehicleQuery.PoolLine(pool) + (pool.Count == 0 ? "" : "\nPick a vehicle to change how common it is, or to remove it.") + (pool.Count > 1 ? "\n" + VehicleQuery.RollNote : ""), items);
             refocus = true;
         }
 
