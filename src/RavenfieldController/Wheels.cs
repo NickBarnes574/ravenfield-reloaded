@@ -157,7 +157,7 @@ namespace RavenfieldController
             if (Tactical.Enabled)
             {
                 bool open = Plugin.Instance.GameMapOpen;
-                items.Add(new WheelItem(open ? "Close map" : "Map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing") { Icon = IconId.Map });
+                items.Add(new WheelItem(open ? "Close full map" : "Full map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing") { Icon = IconId.Map });
             }
             items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), Tactical.Enabled ? "Objectives and squad orders (View)" : "Open the strategy map") { Icon = IconId.Compass });
             wheel.Style(290f, 0.52f, false);   // board Wheel R1; UX-05c 0.85.1.1: thicker ring so labels fit (Nick 14 Dec)

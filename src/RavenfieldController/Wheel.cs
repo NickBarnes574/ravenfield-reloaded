@@ -64,7 +64,7 @@ namespace RavenfieldController
             Selected = -1; hovered = -1;
             armed = false;
             IsOpen = items.Count > 0;
-            GameplayTrace.Note("wheel", "open " + title + " (" + items.Count + " items, " + button + ")");
+            GameplayTrace.Note("wheel", "open " + title + " (" + items.Count + " items, " + button + ", pick distance " + WheelModel.ClampDeadzone(Deadzone).ToString("0.00") + ")");
         }
 
         public void Close()
@@ -98,7 +98,9 @@ namespace RavenfieldController
 
         public void Confirm()
         {
-            GameplayTrace.Note("wheel", "release " + Title + " -> " + (IsOpen && Selected >= 0 && Selected < items.Count ? items[Selected].Label + (items[Selected].Enabled ? "" : " (disabled)") : "cancel (centre)"));
+            // 0.85.1.5: say why nothing ran (centre vs a disabled slot under the stick) so the trace proves it in game.
+            string why = hovered >= 0 && hovered < items.Count && !items[hovered].Enabled ? "cancel (disabled " + items[hovered].Label + ")" : "cancel (centre)";
+            GameplayTrace.Note("wheel", "release " + Title + " -> " + (IsOpen && Selected >= 0 && Selected < items.Count ? items[Selected].Label + (items[Selected].Enabled ? "" : " (disabled)") : why));
             if (IsOpen && Selected >= 0 && Selected < items.Count && items[Selected].Enabled)
             {
                 try { items[Selected].Execute?.Invoke(); }
@@ -160,7 +162,10 @@ namespace RavenfieldController
                 // UX-05c: weapon art (game picture) or a Lucide icon above the label; a lock on unusable items.
                 // Block = [picture] [label 1-2 lines] [sub], centred on the ring's mid radius. Reference px (1080p).
                 Sprite pic = it.Art != null ? it.Art : !small && !string.IsNullOrEmpty(it.Icon) ? Icons.Get(it.Icon) : null;
-                float picH = pic == null ? 0f : it.Art != null ? 30f : 20f, gap = pic == null ? 0f : 2f;
+                // 0.85.1.5 (Nick 14 Dec "silhouettes disproportionately small"): art 44 px tall (was 30), cropped to the
+                // picture itself by WheelArt, up to the slot's width.
+                var keyed = it.Art != null ? WheelArt.Keyed(it.Art) : null;
+                float picH = pic == null ? 0f : it.Art != null ? 44f : 20f, gap = pic == null ? 0f : 2f;
                 bool mark = it.Current || (!it.Enabled && !small);
                 // 0.85.1.1 (Nick: "the text still doesn't fit"): size every label to its own slot. One line if it
                 // fits at >= minFs, else two balanced lines, else the second line is shortened with an ellipsis.
@@ -189,13 +194,15 @@ namespace RavenfieldController
                 }
                 float blockH = picH + gap + LineH * lines.Length - (lines.Length - 1) * 2f + (sub ? 18f : 0f);
                 float y0 = p.y - blockH / 2f;
-                Color tint = chosen ? Theme.OnAccent : it.Enabled ? Theme.TextPrimary : Theme.TextDisabled;
+                // 0.85.1.5 (Nick 14 Dec): disabled labels and icons in TextSecondary (TextDisabled was too faint on the ring);
+                // the lock and the outline-only hover still mark them as unusable.
+                Color tint = chosen ? Theme.OnAccent : it.Enabled ? Theme.TextPrimary : Theme.TextSecondary;
                 if (pic != null)
                 {
-                    float pw = it.Art != null ? Mathf.Min(Mathf.Min(104f, Mathf.Max(40f, avail)), picH * pic.rect.width / Mathf.Max(1f, pic.rect.height)) : picH;
+                    float aspect = keyed != null ? keyed.width / Mathf.Max(1f, keyed.height) : pic.rect.width / Mathf.Max(1f, pic.rect.height);
+                    float pw = it.Art != null ? Mathf.Min(Mathf.Min(150f, Mathf.Max(48f, avail - 8f)), picH * aspect) : picH;
                     var pr = new Rect(p.x - pw / 2f, y0, pw, picH);
                     GUI.color = it.Art != null ? (it.Enabled ? Color.white : Theme.Alpha(Color.white, 0.45f)) : tint;
-                    var keyed = it.Art != null ? WheelArt.Keyed(it.Art) : null;   // 0.85.1.3: no black box
                     if (keyed != null) DrawFit(pr, keyed); else DrawSprite(pr, pic);
                     GUI.color = oldColor;
                 }
@@ -223,11 +230,11 @@ namespace RavenfieldController
                 else if (!it.Enabled && !small)
                 {
                     var lk = Icons.Get("lock");
-                    if (lk != null) { GUI.color = Theme.TextDisabled; DrawSprite(new Rect(lrect.xMax + 2f, lrect.center.y - 8, 16, 16), lk); GUI.color = oldColor; }
+                    if (lk != null) { GUI.color = Theme.TextSecondary; DrawSprite(new Rect(lrect.xMax + 2f, lrect.center.y - 8, 16, 16), lk); GUI.color = oldColor; }
                 }
                 if (sub)
                 {
-                    subStyle.normal.textColor = chosen ? Theme.Alpha(Theme.OnAccent, 0.8f) : it.Enabled ? Theme.TextSecondary : Theme.TextDisabled;
+                    subStyle.normal.textColor = chosen ? Theme.Alpha(Theme.OnAccent, 0.8f) : Theme.TextSecondary;
                     float sw = Mathf.Max(avail, 60f);
                     GUI.Label(new Rect(p.x - sw / 2f, ly - 4f, sw, 22), it.Sub, subStyle);
                 }

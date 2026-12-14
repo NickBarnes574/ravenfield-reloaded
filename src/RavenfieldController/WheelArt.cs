@@ -49,8 +49,20 @@ namespace RavenfieldController
                     float a = WheelModel.KeyAlpha(c.r / 255f, c.g / 255f, c.b / 255f) * (c.a / 255f);
                     px[i] = new Color32(c.r, c.g, c.b, (byte)(a * 255f));
                 }
-                t.SetPixels32(px); t.Apply(false, true);
-                return t;
+                // 0.85.1.5: crop to the picture (the game's art has wide empty margins, so guns drew tiny).
+                int x0 = w, y0 = h, x1 = -1, y1 = -1;
+                for (int y = 0; y < h; y++)
+                    for (int x = 0; x < w; x++)
+                        if (px[y * w + x].a > 25) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+                if (x1 < 0) { t.SetPixels32(px); t.Apply(false, true); return t; }
+                x0 = Mathf.Max(0, x0 - 2); y0 = Mathf.Max(0, y0 - 2); x1 = Mathf.Min(w - 1, x1 + 2); y1 = Mathf.Min(h - 1, y1 + 2);
+                int cw = x1 - x0 + 1, ch = y1 - y0 + 1;
+                var crop = new Color32[cw * ch];
+                for (int y = 0; y < ch; y++) System.Array.Copy(px, (y0 + y) * w + x0, crop, y * cw, cw);
+                Object.Destroy(t);
+                var c2 = new Texture2D(cw, ch, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                c2.SetPixels32(crop); c2.Apply(false, true);
+                return c2;
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("[Wheel] art key failed: " + e.Message); return null; }
             finally { RenderTexture.active = prev; if (rt != null) RenderTexture.ReleaseTemporary(rt); }

@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.1.3";
+        public const string Version = "0.85.1.5";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -573,7 +573,7 @@ namespace RavenfieldController
             if (wheel.IsOpen && GameplayTour.HoldsWheel) { }   // a tour wheel: no live selection, never confirmed
             else if (wheel.IsOpen)
             {
-                if (!canWheel) wheel.Close();
+                if (!canWheel) CancelWheel(LocalPlayer.actor == null || LocalPlayer.actor.dead ? "dead" : "menu");
                 else if (wheel.UpdateSelection(wheel.LeftStick ? Pad.LeftStick : Pad.RightStick)) Pad.Rumble(0.15f, 0.05f, 25);
             }
         }
@@ -598,17 +598,39 @@ namespace RavenfieldController
             if (!wheel.IsOpen || GameplayTour.HoldsWheel) return;
             if (Pad.Pressed(Btn.B))
             {
-                wheel.Cancel("B");
+                CancelWheel("B");
                 Pad.Consume(Btn.B);
-                Pad.Consume(wheelButton);
-                ResetWheelHold(wheelButton);
                 Pad.Rumble(0.1f, 0.1f, 30);
             }
+            // 0.85.1.5 (Nick 14 Dec): Start cancels the wheel first; the press is not consumed, so Pause still opens.
+            else if (Pad.Pressed(Btn.Start)) CancelWheel("Start");
+            // Death, leaving or losing the vehicle, or another vehicle cancels a pending choice (no stale pick, and a
+            // seat wheel can't stay open once the D-pad up handler stops running on foot).
+            else if (WheelContext() != wheelCtx) CancelWheel("context " + wheelCtx + " -> " + WheelContext());
             else
                 foreach (var b in lockable)
                     if (b != wheelButton && Pad.Held(b)) Pad.Consume(b);
             if (Pad.RTHeld) rtLock = true;
             if (Pad.LTHeld) ltLock = true;
+        }
+
+        string wheelCtx = "";
+
+        static string WheelContext()
+        {
+            var me = LocalPlayer.actor;
+            if (me == null || me.dead) return "dead";
+            if (!me.IsSeated()) return "foot";
+            var v = me.seat != null ? me.seat.vehicle : null;
+            return v == null ? "seated" : "vehicle " + v.GetInstanceID();
+        }
+
+        // Close without running anything; the opening button's release is swallowed.
+        void CancelWheel(string why)
+        {
+            wheel.Cancel(why);
+            Pad.Consume(wheelButton);
+            ResetWheelHold(wheelButton);
         }
 
         void ResetWheelHold(Btn b)
@@ -628,6 +650,7 @@ namespace RavenfieldController
                 if (!wheel.IsOpen && canWheel && open != null && heldFor >= wheelHoldTime.Value)
                 {
                     wheelButton = b;
+                    wheelCtx = WheelContext();
                     open();
                     wheel.LeftStick = WheelModel.PickWithLeftStick(b.ToString());
                     if (wheel.IsOpen) Pad.Rumble(0.2f, 0.1f, 40);
