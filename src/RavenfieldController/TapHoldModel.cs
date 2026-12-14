@@ -28,6 +28,7 @@ namespace RavenfieldController
         // 0..1 while a press is pending (for a transient hold indicator).
         public float Progress => state == State.Pending && HoldTime > 0f ? System.Math.Min(1f, heldFor / HoldTime) : 0f;
         public string Context => context;
+        public float LastHeld { get; private set; }   // how long the last resolved press was held (trace)
 
         // down = the button's level this frame; dt = seconds since the last frame; ctx = where the press is (see ViewRouting.Context).
         public TapHoldEvent Update(bool down, float dt, string ctx)
@@ -42,9 +43,9 @@ namespace RavenfieldController
                     return TapHoldEvent.None;
                 case State.Pending:
                     if (ctx != context) { state = down ? State.Consumed : State.Idle; return TapHoldEvent.Cancel; }
-                    if (!down) { state = State.Idle; return heldFor < HoldTime ? TapHoldEvent.Tap : TapHoldEvent.Hold; }
+                    if (!down) { state = State.Idle; LastHeld = heldFor; return heldFor < HoldTime ? TapHoldEvent.Tap : TapHoldEvent.Hold; }
                     heldFor += dt;
-                    if (heldFor >= HoldTime) { state = State.Consumed; return TapHoldEvent.Hold; }
+                    if (heldFor >= HoldTime) { state = State.Consumed; LastHeld = heldFor; return TapHoldEvent.Hold; }
                     return TapHoldEvent.None;
                 default:   // Consumed: wait for the release
                     if (!down) state = State.Idle;
