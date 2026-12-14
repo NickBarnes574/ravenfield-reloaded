@@ -168,24 +168,13 @@ namespace RavenfieldController
                 sb.AppendLine((f.turret ? "T " : "V ") + f.madeFor + " | " + (f.info.name ?? "?") + " | " + (f.info.prefab != null ? f.info.prefab.name : "?") + " | " + Source(f.info) + " | " + f.origin
                     + " | " + Tier(0, f) + " | " + Tier(1, f) + " | " + Facts(f.info));
             sb.AppendLine();
-            sb.AppendLine("## Thumbnail render (GamePreview.RenderVehiclePreview, 512x512, the team editor's path)");
-            var sw = new Stopwatch();
-            int n = 0;
-            foreach (var f in all)
-            {
-                if (n >= 8 || f.info.prefab == null) break;
-                try
-                {
-                    var tex = new Texture2D(512, 512, TextureFormat.ARGB32, false, false);
-                    sw.Reset(); sw.Start();
-                    GamePreview.RenderVehiclePreview(f.info.prefab, -1, tex);
-                    sw.Stop();
-                    sb.AppendLine(F((float)sw.Elapsed.TotalMilliseconds) + " ms  " + f.info.name);
-                    UnityEngine.Object.Destroy(tex);
-                    n++;
-                }
-                catch (Exception e) { sb.AppendLine("render failed: " + e.Message); break; }
-            }
+            // 0.85.0.91 rendered here into textures destroyed before the asynchronous copy (CopyTexture null errors);
+            // the real render cost is measured by VehicleArt (staging texture kept until the copy is done).
+            sb.AppendLine("## Distinct vehicles (one browser row per prefab; mods register one prefab for several types)");
+            var cat = VehicleCatalog.All();
+            sb.AppendLine("distinct: " + cat.Count + " (vehicles " + cat.Count(c => !c.MadeFor.Turret) + ", turrets " + cat.Count(c => c.MadeFor.Turret) + "), registered for more than one type: " + cat.Count(c => c.Types.Count > 1) + ", locked: " + cat.Count(c => c.Locked));
+            sb.AppendLine("## Vehicle art cache");
+            sb.AppendLine(VehicleArt.Report());
             sb.AppendLine("RuntimePortraitGenerator present in menu: " + (RuntimePortraitGenerator.instance != null));
             if (timings != null && timings.Count > 0)
             {
@@ -243,7 +232,7 @@ namespace RavenfieldController
             var ti = GameManager.instance.gameInfo.team[t];
             foreach (var v in VehicleCatalog.PoolInfos(t, d)) { if (d.Turret) ti.RemoveTurret(d.T, v); else ti.RemoveVehicle(d.V, v); }
             var cands = VehicleCatalog.All().Where(i => !i.Locked && i.MadeFor != null && i.MadeFor.Turret == d.Turret)
-                .OrderBy(i => i.MadeFor == d ? 0 : 1).ThenBy(i => i.Order).Select(i => i.Info).Take(n).ToList();
+                .OrderBy(i => i.Types.Contains(d) ? 0 : 1).ThenBy(i => i.Order).Select(i => i.Info).Take(n).ToList();
             for (int i = 0; i < cands.Count; i++) { var r = (RarityTier)Mathf.Min(i, 2); if (d.Turret) ti.AddTurret(d.T, r, cands[i]); else ti.AddVehicle(d.V, r, cands[i]); }
         }
 

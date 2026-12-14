@@ -296,3 +296,36 @@ I then read the files from the laptop and add them, with all shots, to the revie
 - **Duplicate functionality** with the installed Workshop spawner mutator.
 - **Co-op**: guests would silently lose a locally spawned vehicle; the entry must stay off in co-op until V01d.
 - **Parallel work**: two threads, one laptop. Mitigated by D10 and the agreed overlap table.
+
+## 12. Baseline capture (0.85.0.91 on the laptop, 14 Dec 12:29 UTC)
+
+Files: `docs/ux/UX-V01/baseline-0.85.0.91/` (inventory, Citadel match facts, old VEHICLES tab shots at 1920x1080 and 1280x800).
+
+**Library.** 674 type registrations (629 vehicle, 45 turret) but only **195 distinct prefabs**: 131 prefabs are registered
+for several types (AAV Blue: 7 types, ADATS: 5). One browser row per prefab is therefore required; V01b now lists each
+prefab once and tags it with every type it was made for (0.85.0.94). Per type: Tank 91, Jeep 88, JeepMachineGun 87,
+Quad 87, Apc 85, AttackHelicopter 41, TransportHelicopter 40, BomberPlane 39, AttackPlane 38, AttackBoat 17, Rhib 16,
+each turret type 15. 20 sources (largest: M1 Abrams MBT Pack 210 registrations, SteelFront 108). 1 locked secret.
+
+**Identity (D4).** No two different prefabs share prefab name + source; the repeated keys are the same prefab under
+several types. 17 display names are shared by 2-3 different prefabs (e.g. 'M1A2 SEP Abrams' x3 in one pack,
+'RAZORBACK' x2 in Official: Jeep and Jeep MG). The browser shows source + types so these stay distinguishable;
+favorites/recent use the prefab@source key.
+
+**Old VEHICLES tab cost.** Cards rebuilt on every slot change: Tank 90 cards 350-380 ms, ALL VEHICLES 171 cards 650-660 ms,
+helicopter 41 cards 115-130 ms (both resolutions). V01b keeps 14 persistent cards and re-binds; the browser uses the pooled
+EquipmentList (UX-04c: warm opens 56-154 ms on 475 rows).
+
+**Thumbnails.** The audit's direct render timing is void: it destroyed textures before the game's end-of-frame copy
+(8 "CopyTexture null destination" errors, audit tooling only). Real per-picture cost and memory now come from VehicleArt.
+
+**Live journey (Nick, pad, old UI).** From the Tank slot: replace RHINO with KODIAK = Right, A (Rhino off), Down, A (Kodiak on)
+= 4 inputs plus reaching the slot; adding a second vehicle = 2 more (move, A). Entering the tab from IDENTITY = RB, RB.
+
+**Citadel (Battle, solo).** 8 map vehicle spawners (all "blocked" while their own vehicle sits there), 9 turret spawners,
+17 live vehicles all empty. Placement probe, 40 points at 8-32 m around the player: Jeep fits at 23, Tank 16, AttackPlane 3,
+TransportHelicopter 0, Rhib 0. Confirms D7: helicopters need a wider search for clear ground (V01c), boats and aircraft only
+at map spawners.
+
+**Log.** No Reloaded errors besides the audit render above. Game/Workshop errors as before (Seat.Awake NRE, Lua
+HelicopterLandAtAttackTarget, FRBipod).

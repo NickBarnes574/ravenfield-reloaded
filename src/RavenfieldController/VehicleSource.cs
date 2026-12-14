@@ -48,7 +48,9 @@ namespace RavenfieldController
         public static VehicleSlotDef SlotFor(bool turret, int type) =>
             Slots.FirstOrDefault(s => s.Turret == turret && (turret ? (int)s.T == type : (int)s.V == type));
 
-        internal class Installed { public VehicleInfo Info; public VehicleSlotDef MadeFor; public bool Locked; public int Order; }
+        // One row per prefab. Mods often register the same prefab for several types (inventory 14 Dec: 674 registrations,
+        // 195 distinct vehicles); MadeFor is the first, Types all of them (the browser's type tags).
+        internal class Installed { public VehicleInfo Info; public VehicleSlotDef MadeFor; public List<VehicleSlotDef> Types; public bool Locked; public int Order; }
 
         // Official defaults, secret vehicles (locked ones flagged: the game hides them until unlocked), loaded mods.
         public static List<Installed> All()
@@ -59,8 +61,10 @@ namespace RavenfieldController
             {
                 if (vi == null || vi.prefab == null) return;
                 var slot = SlotFor(turret, type);
-                if (slot == null || list.Any(x => x.Info.prefab == vi.prefab)) return;
-                list.Add(new Installed { Info = vi, MadeFor = slot, Locked = locked, Order = list.Count });
+                if (slot == null) return;
+                var had = list.FirstOrDefault(x => x.Info.prefab == vi.prefab);
+                if (had != null) { if (!had.Types.Contains(slot)) had.Types.Add(slot); return; }
+                list.Add(new Installed { Info = vi, MadeFor = slot, Types = new List<VehicleSlotDef> { slot }, Locked = locked, Order = list.Count });
             };
             try
             {
@@ -159,11 +163,12 @@ namespace RavenfieldController
                 if (x.MadeFor.Turret != slot.Turret) continue;   // native rule: vehicles and turrets never mix
                 var vi = x.Info; string key = Key(vi);
                 var f = Facts(vi, x.MadeFor);
+                if (x.Types.Count > 1) f.MadeFor = x.Types.Count <= 3 ? string.Join(", ", x.Types.Select(t => t.Name).ToArray()) : x.MadeFor.Name + " and " + (x.Types.Count - 1) + " other types";
                 bool inPool = false; RarityTier tier = RarityTier.Common;
                 try { inPool = si != null && si.IsAvailable(vi, out tier); } catch { }
                 items.Add(new EquipItem
                 {
-                    Name = vi.name ?? vi.prefab.name, Pack = f.Source, Tags = new List<string> { x.MadeFor.Name },
+                    Name = vi.name ?? vi.prefab.name, Pack = f.Source, Tags = x.Types.Select(t => t.Name).ToList(),
                     Equipped = inPool, Note = inPool ? VehicleQuery.TierName((int)tier) : null,
                     Favorite = fav.Contains(key), RecentRank = recent.IndexOf(key), Order = x.Order,
                     Restricted = x.Locked, RestrictReason = x.Locked ? "Locked: unlock it in the game first" : "",
