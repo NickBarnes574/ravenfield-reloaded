@@ -24,6 +24,10 @@ slots, input lock, pick distance, hysteresis) and asked for minor refinements pl
 5. Pick distance 0.3 / 0.8 / 0.5 (trace `pick distance` on open), selection stable near slot boundaries.
 6. Multi-seat vehicle with an AI in a seat: seat wheel roles and occupied/locked seats.
 7. Shift+F6 for 1080 + 800 shots of the refined wheels.
+Run 0.85.20.9 (14 Dec 21:45-22:07 UTC, combined build on `83807b8`; trace/log `docs/ux/UX-05/run-0.85.20.9/`): two live
+squad wheel picks with a real squad (`-> Follow me`, `-> Go here`, pick distance 0.50 logged), tactical close consumed;
+no Reloaded errors (NREs are the game's Seat.Awake / AiActorController). Checks 1-7 still not exercised (no disabled
+release, Start-with-wheel, context cancel, other pick distances, seat wheel or Shift+F6 in this run).
 Co-op (host + guest) when the desktop is available, else documented for UX-05h pending Nick's approval.
 Carried to UX-05e as planned: tactical wheel positioning near map edges, no-squad order restrictions, tactical map prompts.
 
