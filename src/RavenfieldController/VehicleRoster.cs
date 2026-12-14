@@ -116,7 +116,7 @@ namespace RavenfieldController
             ale.flexibleHeight = 1;   // 0.85.0.104 (Nick): the picture takes the spare height above the buttons
             pBack = Kit.Img(pArtBox, Theme.Thumbnail, true);
             var im = Kit.Child("Sprite", pArtBox.transform);
-            Kit.Fill(im, Vector2.zero, Vector2.one, new Vector2(8, 8), new Vector2(-8, -8));
+            Kit.Fill(im, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             pArt = Kit.Img(im, Theme.White(), false); pArt.preserveAspect = true;
             pLine = Line(col, "", 30, TS.Body, FontStyle.Bold, Theme.TextPrimary);
             pPool = Line(col, "", 30, TS.Secondary, FontStyle.Normal, Theme.TextPrimary);
@@ -205,6 +205,9 @@ namespace RavenfieldController
             if (mi != null) VehicleArt.Want(mi.prefab, true);
             pArt.sprite = art ?? Icons.Get(Def.Category);
             pArt.enabled = pArt.sprite != null; pArt.color = Theme.White(pool.Count == 0 ? 0.35f : 1f);
+            pBack.enabled = art == null;
+            float inset = art == null ? 48f : 0f;   // a category icon stays icon-sized inside the box; a render fills it
+            pArt.rectTransform.offsetMin = new Vector2(inset, inset); pArt.rectTransform.offsetMax = new Vector2(-inset, -inset);   // 0.85.0.105 shots: the render has its own backdrop; the box behind it showed as bars (same rule as the browser)
             pLine.text = VehicleQuery.PoolLine(pool);
             pLine.color = pool.Count == 0 ? Theme.Danger : Theme.TextPrimary;
             string sec = Theme.Rich(Tokens.Colors.TextSecondary);
