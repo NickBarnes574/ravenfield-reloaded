@@ -147,6 +147,16 @@ namespace RavenfieldController
             return (half - Math.Abs(diff)) * d >= m;
         }
 
+        // UX-05c 0.85.1.3: alpha that keys out the near-black background of the game's weapon pictures.
+        // Brightest channel <= KeyLo -> transparent, >= KeyHi -> opaque, smooth in between (soft edges).
+        public const float KeyLo = 0.03f, KeyHi = 0.12f;
+        public static float KeyAlpha(float r, float g, float b)
+        {
+            float m = Math.Max(r, Math.Max(g, b));
+            float a = (m - KeyLo) / (KeyHi - KeyLo);
+            return a < 0f ? 0f : a > 1f ? 1f : a;
+        }
+
         // Two balanced lines split at a space ("Squad leader kit" -> "Squad leader" / "kit"); null = one word.
         public static string[] SplitLabel(string label)
         {

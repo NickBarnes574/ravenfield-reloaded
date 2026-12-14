@@ -195,7 +195,8 @@ namespace RavenfieldController
                     float pw = it.Art != null ? Mathf.Min(Mathf.Min(104f, Mathf.Max(40f, avail)), picH * pic.rect.width / Mathf.Max(1f, pic.rect.height)) : picH;
                     var pr = new Rect(p.x - pw / 2f, y0, pw, picH);
                     GUI.color = it.Art != null ? (it.Enabled ? Color.white : Theme.Alpha(Color.white, 0.45f)) : tint;
-                    DrawSprite(pr, pic);
+                    var keyed = it.Art != null ? WheelArt.Keyed(it.Art) : null;   // 0.85.1.3: no black box
+                    if (keyed != null) DrawFit(pr, keyed); else DrawSprite(pr, pic);
                     GUI.color = oldColor;
                 }
                 labelStyle.fontSize = size;
@@ -283,6 +284,15 @@ namespace RavenfieldController
             while (t.Length > 1 && labelStyle.CalcSize(new GUIContent(t + (t == text ? "" : "\u2026"))).x > width) t = t.Substring(0, t.Length - 1).TrimEnd();
             labelStyle.fontSize = keep;
             return t == text ? t : t + "\u2026";
+        }
+
+        // A whole texture into r, keeping its aspect, tinted by GUI.color.
+        static void DrawFit(Rect r, Texture2D t)
+        {
+            float aspect = t.width / Mathf.Max(1f, t.height);
+            float w = r.width, h = r.height;
+            if (w / h > aspect) w = h * aspect; else h = w / aspect;
+            GUI.DrawTexture(new Rect(r.center.x - w / 2f, r.center.y - h / 2f, w, h), t, ScaleMode.StretchToFill, true);
         }
 
         // A sprite (maybe one of an atlas) into r, keeping its aspect, tinted by GUI.color.

@@ -112,6 +112,10 @@ static class WheelTests
         Eq("Tactical", sp[0], "split 2 words"); Eq("map", sp[1], "split 2 words b");
         Eq(true, WheelModel.SplitLabel("Passenger") == null, "one word: no split");
 
+        Eq(0f, WheelModel.KeyAlpha(0f, 0f, 0f), "black keyed out");
+        Eq(1f, WheelModel.KeyAlpha(0.5f, 0.5f, 0.5f), "grey gun opaque");
+        Eq(true, WheelModel.KeyAlpha(0.07f, 0.02f, 0.02f) > 0f && WheelModel.KeyAlpha(0.07f, 0.02f, 0.02f) < 1f, "soft edge");
+
         Console.WriteLine("Wheel: " + (run - failed) + "/" + run + " passed");
         return failed;
     }
