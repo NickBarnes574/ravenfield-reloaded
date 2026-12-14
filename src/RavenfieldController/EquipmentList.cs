@@ -125,6 +125,7 @@ namespace RavenfieldController
             Line(col, W.FocusCaption, 26, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary);
             detailName = Line(col, "", 40, TS.Heading, FontStyle.Bold, Theme.TextPrimary);
             detailMeta = Line(col, "", 28, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
+            detailMeta.GetComponent<LayoutElement>().preferredHeight = -1;   // V01b 0.85.0.99: a long source + types wrapped over the name
             var pic = detailArt = Kit.Child("Art", col.transform);
             pic.AddComponent<LayoutElement>().preferredHeight = 170;
             detailBack = Kit.Img(pic, Theme.Thumbnail, true);
@@ -663,7 +664,9 @@ namespace RavenfieldController
             else
             {
                 var meta = new List<string> { it.Pack };
-                meta.AddRange(it.Tags);
+                int mt = W.MetaTags > 0 ? W.MetaTags : int.MaxValue;
+                meta.AddRange(it.Tags.Take(mt));
+                if (it.Tags.Count > mt) meta.Add("+" + (it.Tags.Count - mt) + " more");
                 detailMeta.text = string.Join("  ·  ", meta.ToArray());
                 var states = new List<string>();
                 if (it.Restricted) states.Add(it.RestrictReason);

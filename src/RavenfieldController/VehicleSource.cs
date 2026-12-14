@@ -236,7 +236,7 @@ namespace RavenfieldController
         // Ask for pictures; later requests win (the most recently visible / focused go first).
         public static void Want(GameObject prefab, bool detail)
         {
-            if (prefab == null || (detail ? details : thumbs).ContainsKey(prefab)) return;
+            if (prefab == null || (detail ? details : thumbs).ContainsKey(prefab) || (prefab == pending && detail == pendingDetail)) return;
             queue.RemoveAll(kv => kv.Key == prefab && kv.Value == detail);
             queue.Add(new KeyValuePair<GameObject, bool>(prefab, detail));
             if (queue.Count > 64) queue.RemoveAt(0);   // only what is on screen matters
@@ -263,14 +263,51 @@ namespace RavenfieldController
                     staging = new Texture2D(cam.width, cam.height, TextureFormat.ARGB32, false, false);   // the game copies its camera image into this
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 GamePreview.RenderVehiclePreview(kv.Key, -1, staging);
+                Fit();
                 RenderMs += sw.Elapsed.TotalMilliseconds;
                 pending = kv.Key; pendingDetail = kv.Value; pendingFrame = Time.frameCount;
             }
             catch (Exception e) { Plugin.Log.LogWarning("[VehArt] render: " + e.Message); pending = null; queue.Clear(); }
         }
 
+        // 0.85.0.99 (Nick's shots): the preview camera sits at a fixed distance, so very large vehicles (Stratocrane,
+        // Land Fortress) filled the frame with a fragment. The copy just made is shrunk (preview rig only, put back
+        // in Finish) until its bounds fit the camera; the crop in Finish then frames it.
+        static Transform fitParent; static Vector3 fitScale;
+        static void Fit()
+        {
+            try
+            {
+                var gp = GamePreview.instance; var cam = gp.vehiclePreviewCamera; var parent = gp.vehiclePreviewParent;
+                if (cam == null || parent == null || parent.childCount == 0) return;
+                var obj = parent.GetChild(parent.childCount - 1);   // the copy just made (older ones are destroyed at frame end)
+                var rs = obj.GetComponentsInChildren<Renderer>();
+                if (rs.Length == 0) return;
+                fitParent = parent; fitScale = parent.localScale;
+                for (int pass = 0; pass < 4; pass++)
+                {
+                    var b = rs[0].bounds;
+                    for (int i = 1; i < rs.Length; i++) if (rs[i] != null && rs[i].enabled) b.Encapsulate(rs[i].bounds);
+                    float worst = 0f; bool behind = false;
+                    var p = cam.WorldToViewportPoint(parent.position);
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var c = b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
+                        var v = cam.WorldToViewportPoint(c);
+                        if (v.z <= cam.nearClipPlane) { behind = true; break; }
+                        worst = Mathf.Max(worst, Mathf.Abs(v.x - p.x), Mathf.Abs(v.y - p.y));
+                    }
+                    float f = behind ? 0.5f : (worst > 0.45f ? 0.45f / worst : 1f);
+                    if (f >= 0.98f) break;
+                    parent.localScale *= f;
+                }
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("[VehArt] fit: " + e.Message); }
+        }
+
         static void Finish()
         {
+            if (fitParent != null) { fitParent.localScale = fitScale; fitParent = null; }
             var p = pending; bool detail = pendingDetail; pending = null;
             var sw = System.Diagnostics.Stopwatch.StartNew();
             int size = detail ? DetailSize : ThumbSize;
@@ -351,6 +388,7 @@ namespace RavenfieldController
                 foreach (var a in d.Values) { if (a.Sprite != null) UnityEngine.Object.Destroy(a.Sprite); if (a.Tex != null) UnityEngine.Object.Destroy(a.Tex); }
                 d.Clear();
             }
+            if (fitParent != null) { fitParent.localScale = fitScale; fitParent = null; }
             queue.Clear(); pending = null;
             if (staging != null) { UnityEngine.Object.Destroy(staging); staging = null; }
             if (scaler != null) { scaler.Release(); UnityEngine.Object.Destroy(scaler); scaler = null; }
@@ -368,7 +406,7 @@ namespace RavenfieldController
             FocusCaption = "FOCUSED VEHICLE", CurrentCaption = "IN THIS SLOT NOW", ImpactCaption = "This slot", CurrentWord = "In this slot",
             NoneTitle = "No vehicle selected", NoneMatch = "No vehicles match these filters",
             HiddenCurrent = "Vehicles in this slot are hidden by the filters.  Clear filters", RecentHint = "Vehicles you assign show up here.", Noun = "vehicle",
-            HiddenRule = "locked (View shows them)", ShownRule = "locked (shown dimmed)",
+            MetaTags = 2, HiddenRule = "locked (View shows them)", ShownRule = "locked (shown dimmed)",
         };
         static EquipSort sort = EquipSort.Default;
         public string PoolText = "";                     // the host's slot pool, for the IN THIS SLOT NOW line
