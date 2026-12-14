@@ -103,6 +103,10 @@ namespace RavenfieldController
             }
         }
 
+        // Explicit dev limit test only (VehicleAudit.LimitTest): counts a test vehicle as "entered" so the 10-total
+        // cap can be reached without getting into ten vehicles by hand. The vehicle itself is a normal spawn.
+        internal static void MarkEnteredForTest(Vehicle v) { foreach (var t in ledger) if (t.V == v) t.Entered = true; }
+
         // Match end / scene change: the scene unload removes the vehicles; the ledger starts empty.
         public static void Reset(string why)
         {
@@ -353,17 +357,18 @@ namespace RavenfieldController
             sb.AppendLine("context: in match " + c.InMatch + ", co-op " + c.Coop + ", battle " + c.Battle + " (" + c.ModeName + "), alive " + c.Alive + ", on foot " + c.OnFoot + " -> " + (VehicleSpawnModel.Unavailable(c) ?? "available"));
             sb.AppendLine("limits: " + LimitsLine());
             if (LocalPlayer.actor != null) sb.AppendLine("player at " + LocalPlayer.actor.Position().ToString("F1") + ", facing " + Facing().ToString("F2") + ", team " + LocalPlayer.actor.team);
-            int ok = 0, n = 0;
+            int ok = 0, n = 0; var notOk = new Dictionary<string, int>();
             foreach (var x in VehicleCatalog.All())
             {
                 var p = x.Info.prefab; n++;
                 var sw = System.Diagnostics.Stopwatch.StartNew();
                 var plan = Plan(p);
-                if (plan.Ok) ok++;
+                if (plan.Ok) ok++; else { int k; notOk.TryGetValue(plan.Reason, out k); notOk[plan.Reason] = k + 1; }
                 sb.AppendLine(string.Format("{0,-40} {1,-10} foot {2:F1}x{3:F1}x{4:F1} {5,6:F1} ms  {6}", p.name + " @" + VehicleCatalog.Source(x.Info), plan.Kind,
                     plan.HalfExtents.x * 2, plan.HalfExtents.z * 2, plan.HalfExtents.y * 2, sw.Elapsed.TotalMilliseconds, plan.Ok ? "OK " + plan.Where : "NO " + plan.Reason));
             }
-            sb.AppendLine(ok + " of " + n + " placeable here");
+            sb.AppendLine(ok + " of " + n + " installed vehicles and turrets placeable here (turrets are counted and refused)");
+            foreach (var kv in notOk) sb.AppendLine("  not placeable: " + kv.Value + " x " + kv.Key);
             return sb.ToString();
         }
     }

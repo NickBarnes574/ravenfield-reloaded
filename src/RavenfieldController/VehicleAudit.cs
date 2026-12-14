@@ -344,6 +344,8 @@ namespace RavenfieldController
             if (!IngameMenuUi.IsOpen()) return false;
             startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
             timings.Clear();
+            int vehiclesBefore = UnityEngine.Object.FindObjectsOfType<Vehicle>().Length, spawnedBefore = SandboxSpawner.Spawned;
+            int rigBefore = MatchPreviewRig.Renders;
             var p = new List<KeyValuePair<string, Action>>();
             foreach (var size in CaptureTour.Sizes())
             {
@@ -370,11 +372,51 @@ namespace RavenfieldController
                 Step(p, "spawn-confirm-boat", () => SpawnConfirm("Attack boat", SpawnKind.Boat, false, "boat"));
                 Step(p, "spawn-confirm-blocked-fixture", () => SpawnConfirm("Tank", SpawnKind.Ground, true, "blocked fixture"));
             }
-            Step(p, ReviewShots.NoShot + "spawner report", () => { timings.Add("art: " + VehicleArt.Report()); timings.Add("limits: " + SandboxSpawner.LimitsLine()); var sb = new StringBuilder(); foreach (var t in timings) sb.AppendLine(t); Write("spawner-tour-" + Plugin.Version + ".txt", sb); });
+            Step(p, ReviewShots.NoShot + "spawner report", () => { timings.Add("art: " + VehicleArt.Report()); timings.Add("limits: " + SandboxSpawner.LimitsLine());
+                // Browsing, cancelling and confirmation dialogs must create no gameplay vehicle (Nick's V01c review).
+                int vehiclesAfter = UnityEngine.Object.FindObjectsOfType<Vehicle>().Length;
+                timings.Add("no-spawn check: vehicles in scene before " + vehiclesBefore + ", after " + vehiclesAfter + "; spawner created " + (SandboxSpawner.Spawned - spawnedBefore)
+                    + " -> " + (vehiclesAfter <= vehiclesBefore && SandboxSpawner.Spawned == spawnedBefore ? "PASS" : "CHECK (the battle itself also spawns and removes vehicles)"));
+                timings.Add(MatchPreviewRig.Report() + " (" + (MatchPreviewRig.Renders - rigBefore) + " during this tour)");
+                var sb = new StringBuilder(); foreach (var t in timings) sb.AppendLine(t); Write("spawner-tour-" + Plugin.Version + ".txt", sb); });
             Step(p, ReviewShots.NoShot + "restore", RestoreSpawner);
             ReviewShots.Run(p, RestoreSpawner);
             Toast.Show("Spawner capture tour started (nothing is spawned). Hands off until it says done");
             return true;
+        }
+
+        // Ctrl+Shift+F6 with the spawner open: the EXPLICIT limit test (Nick's V01c review: verify the ten-total limit in
+        // gameplay). It really spawns the official jeep, nearby, through the normal plan / revalidate / spawn path, and
+        // counts each one as entered so the 3-unused cap doesn't stop it first, until the spawner refuses. Nothing is
+        // removed afterwards: the jeeps stay in the match like any other spawn. Writes uxv01/limit-test-<ver>.txt.
+        public static void LimitTest()
+        {
+            var sb = new StringBuilder();
+            sb.AppendLine("UX-V01c limit test, Reloaded " + Plugin.Version + ", " + DateTime.Now.ToString("u"));
+            sb.AppendLine("before: " + SandboxSpawner.LimitsLine());
+            GameObject prefab = null;
+            var am = ActorManager.instance;
+            for (int i = 0; am != null && i < VehicleSpawner.ALL_VEHICLE_TYPES.Length && i < am.defaultVehiclePrefabs.Length; i++)
+                if (VehicleSpawner.ALL_VEHICLE_TYPES[i] == VehicleSpawner.VehicleSpawnType.Jeep) prefab = am.defaultVehiclePrefabs[i];
+            if (prefab == null) { Toast.Show("Limit test: no official jeep found"); return; }
+            int made = 0; string stop = null;
+            for (int n = 0; n < VehicleSpawnModel.MaxTotal + 2 && stop == null; n++)
+            {
+                Physics.SyncTransforms();   // the jeep just made must block its own spot for the next plan
+                var plan = SandboxSpawner.Plan(prefab);
+                if (!plan.Ok) { stop = "plan refused: " + plan.Reason; break; }
+                string why;
+                var v = SandboxSpawner.Spawn(plan, out why);
+                if (v == null) { stop = "spawn refused: " + why; break; }
+                SandboxSpawner.MarkEnteredForTest(v);
+                made++;
+                sb.AppendLine("#" + made + " " + plan.Where + " -> " + SandboxSpawner.LimitsLine());
+            }
+            sb.AppendLine("stopped after " + made + " new: " + (stop ?? "no refusal (FAIL)"));
+            sb.AppendLine("after: " + SandboxSpawner.LimitsLine());
+            Write("limit-test-" + Plugin.Version + ".txt", sb);
+            Plugin.Log.LogInfo("[Spawner] limit test: " + made + " spawned, " + (stop ?? "never refused"));
+            Toast.Show("Limit test: " + made + " jeeps spawned, then " + (stop ?? "no refusal"));
         }
 
         static void RestoreSpawner()

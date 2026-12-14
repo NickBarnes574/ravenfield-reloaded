@@ -539,6 +539,13 @@ namespace RavenfieldController
                         try { UnityEngine.Object.DestroyImmediate(c); } catch { }
                     }
                 }
+                // Safety (Nick's V01c review): the copy is only ever activated when nothing but transforms, meshes and
+                // mesh renderers is left, so no vehicle script (no Vehicle.Start registration), no audio and no physics
+                // can wake up. Anything left = skip the picture and count it.
+                int left = 0;
+                foreach (var c in copy.GetComponentsInChildren<Component>(true)) if (c != null && !Keep.Any(k => k.IsInstanceOfType(c))) left++;
+                Renders++;
+                if (left > 0) { Skipped++; Plugin.Log.LogWarning("[VehArt] match rig " + prefab.name + ": " + left + " components could not be removed; not rendered"); return false; }
                 foreach (var t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
                 copy.transform.localPosition = Vector3.zero;
                 copy.transform.localRotation = Quaternion.Euler(0f, 150f, 0f);   // three-quarter front view
@@ -568,6 +575,11 @@ namespace RavenfieldController
             catch (Exception e) { Plugin.Log.LogWarning("[VehArt] match rig " + prefab.name + ": " + e.Message); return false; }
             finally { if (copy != null) UnityEngine.Object.DestroyImmediate(copy); }
         }
+
+        public static int Renders, Skipped;
+        // Rig children left after renders (each copy is destroyed in Render's finally): the camera and the light only.
+        public static string Report() => "match rig: " + Renders + " copies stripped, " + Skipped + " skipped (components left), "
+            + (root != null ? root.transform.childCount + " objects under the rig (camera + light = 2)" : "rig not built");
 
         public static void Release()
         {
