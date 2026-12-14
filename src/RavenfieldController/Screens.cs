@@ -218,6 +218,7 @@ namespace RavenfieldController
                     cb.highlightedColor = Theme.InteractiveSelected;
                     cb.selectedColor = cb.highlightedColor;
                     cb.pressedColor = Theme.Thumbnail;
+                    cb.disabledColor = Theme.InteractiveDisabled;   // the game's light grey made a disabled entry unreadable (SANDBOX, 0.85.20.2)
                     cb.colorMultiplier = 1f;
                     btn.colors = cb;
                     if (btn.targetGraphic is Image bi) { SaveGfx(bi); bi.color = Color.white; }
@@ -279,8 +280,7 @@ namespace RavenfieldController
             // Hide behind Options / Mod Settings so they don't show through.
             // Any full-screen Reloaded screen opened from pause (Settings, Objectives) covers it; modal ones
             // (confirmations) dim it instead. The pause canvas sorts above Kit screens, so it must hide.
-            var top = Kit.Top;
-            bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen || (top != null && !top.IsModalScreen);
+            bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen || Kit.AnyFullScreenOpen;
             pauseGroup.alpha = covered ? 0f : 1f;
             pauseGroup.blocksRaycasts = IngameMenuUi.IsOpen() && !covered;
             var cg = container.GetComponent<CanvasGroup>();

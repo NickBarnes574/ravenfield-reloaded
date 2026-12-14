@@ -81,7 +81,7 @@ namespace RavenfieldController
             return SpawnKind.Ground;   // cars, tanks, amphibious vehicles (they start on land)
         }
 
-        public static string KindUnsupported(SpawnKind k) => k == SpawnKind.Turret ? "Turrets can't be spawned yet" : null;
+        public static string KindUnsupported(SpawnKind k) => k == SpawnKind.Turret ? "Turrets not supported" : null;
 
         public static bool UsesSites(SpawnKind k) => k == SpawnKind.Plane || k == SpawnKind.Boat;
 

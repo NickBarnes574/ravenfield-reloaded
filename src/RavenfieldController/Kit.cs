@@ -206,6 +206,9 @@ namespace RavenfieldController
 
         public static KitScreen Top { get { for (int i = stack.Count - 1; i >= 0; i--) if (stack[i].IsOpen) return stack[i]; return null; } }
         public static bool AnyOpen => Top != null;
+        // Any open full-screen (non-modal) screen, even under a popup: a confirmation over the spawner browser
+        // must not bring the pause panel back over the browser (Nick's 0.85.20.2 shots).
+        public static bool AnyFullScreenOpen { get { foreach (var s in stack) if (s.IsOpen && !s.IsModalScreen) return true; return false; } }
 
         public static void Push(KitScreen s)
         {

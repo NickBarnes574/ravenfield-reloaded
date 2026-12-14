@@ -45,7 +45,7 @@ static class VehicleSpawnTests
         Eq(SpawnKind.Boat, VehicleSpawnModel.KindOf(false, false, false, true, false), "boat");
         Eq(SpawnKind.Ground, VehicleSpawnModel.KindOf(false, false, false, true, true), "amphibious starts on land");
         Eq(SpawnKind.Ground, VehicleSpawnModel.KindOf(false, false, false, false, false), "car");
-        Eq("Turrets can't be spawned yet", VehicleSpawnModel.KindUnsupported(SpawnKind.Turret), "turrets unsupported");
+        Eq("Turrets not supported", VehicleSpawnModel.KindUnsupported(SpawnKind.Turret), "turrets unsupported");
         Eq(null, VehicleSpawnModel.KindUnsupported(SpawnKind.Boat), "boats supported");
         Eq(true, VehicleSpawnModel.UsesSites(SpawnKind.Plane) && VehicleSpawnModel.UsesSites(SpawnKind.Boat), "planes and boats use map spawners");
         Eq(false, VehicleSpawnModel.UsesSites(SpawnKind.Helicopter) || VehicleSpawnModel.UsesSites(SpawnKind.Ground), "ground and helicopters spawn nearby");

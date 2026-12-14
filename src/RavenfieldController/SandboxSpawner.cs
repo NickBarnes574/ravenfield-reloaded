@@ -59,10 +59,20 @@ namespace RavenfieldController
         public static string Unavailable() => TourReason ?? VehicleSpawnModel.Unavailable(Context());
         internal static string TourReason;   // capture tour fixture only (display): shows an unavailable state
 
+        static HashSet<GameObject> turretOnly;   // per scene (Reset clears it): content only reloads in the menu
+
         public static SpawnKind Kind(GameObject prefab)
         {
             var v = prefab != null ? prefab.GetComponent<Vehicle>() : null;
             if (v == null) return SpawnKind.Turret;   // not a vehicle at all: treated as unsupported
+            // Many turret prefabs leave Vehicle.isTurret off (the 0.85.20.2 probe planned "AA" as a ground vehicle);
+            // the catalog's turret slot is the same rule the browser shows.
+            if (turretOnly == null)
+            {
+                turretOnly = new HashSet<GameObject>();
+                foreach (var x in VehicleCatalog.All()) if (x.MadeFor != null && x.MadeFor.Turret) turretOnly.Add(x.Info.prefab);
+            }
+            if (turretOnly.Contains(prefab)) return SpawnKind.Turret;
             return VehicleSpawnModel.KindOf(v.isTurret, v is Helicopter, v is Airplane, v.IsWatercraft(), v.IsAmphibious());
         }
 
@@ -98,7 +108,7 @@ namespace RavenfieldController
         {
             if (ledger.Count > 0 || Spawned > 0 || Refused > 0)
                 Plugin.Log.LogInfo("[Spawner] reset (" + why + "): " + ledger.Count + " tracked, " + Spawned + " spawned, " + Refused + " refused this match");
-            ledger.Clear(); Spawned = 0; Refused = 0; spawning = false;
+            ledger.Clear(); Spawned = 0; Refused = 0; spawning = false; turretOnly = null;
         }
 
         // ---------- placement ----------

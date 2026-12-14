@@ -489,6 +489,27 @@ namespace RavenfieldController
 
         static readonly System.Type[] Keep = { typeof(Transform), typeof(MeshFilter), typeof(MeshRenderer), typeof(SkinnedMeshRenderer) };
 
+        static int StripRank(Component c)
+        {
+            if (c is MonoBehaviour) return 0;
+            if (c is Rigidbody || c is Camera || c is Canvas || c is AudioSource || c is CanvasRenderer) return 2;
+            if (c.GetType().Name == "ParticleSystem") return 2;   // ParticleSystem by name: its module is not referenced
+            return 1;
+        }
+
+        // Another script on the same object declares [RequireComponent] of this one's type (Text <- AmmoCountUiText).
+        static bool Required(Component c)
+        {
+            var t = c.GetType();
+            foreach (var o in c.GetComponents<MonoBehaviour>())
+            {
+                if (o == null || o == c) continue;
+                foreach (RequireComponent r in Attribute.GetCustomAttributes(o.GetType(), typeof(RequireComponent), true))
+                    if ((r.m_Type0 != null && r.m_Type0.IsAssignableFrom(t)) || (r.m_Type1 != null && r.m_Type1.IsAssignableFrom(t)) || (r.m_Type2 != null && r.m_Type2.IsAssignableFrom(t))) return true;
+            }
+            return false;
+        }
+
         public static bool Render(GameObject prefab, Texture2D dest, float scale)
         {
             if (prefab == null) return false;
@@ -505,12 +526,19 @@ namespace RavenfieldController
                     var lods = g.GetLODs();
                     for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null) r.enabled = false;
                 }
-                for (int pass = 0; pass < 3; pass++)
+                // Dependents first, so Unity never refuses a removal ("Can't remove X because Y depends on it" logged
+                // thousands of errors in Nick's 0.85.20.2 run): scripts, then joints/colliders/filters, then the
+                // components others hang on (Rigidbody, Camera, Canvas, AudioSource, ParticleSystem, CanvasRenderer).
+                for (int pass = 0; pass < 6; pass++)
+                {
+                    int rank = pass < 4 ? 0 : pass - 3;   // scripts get four passes: a script one of its neighbours [RequireComponent]s waits
                     foreach (var c in copy.GetComponentsInChildren<Component>(true))
                     {
-                        if (c == null || Keep.Any(k => k.IsInstanceOfType(c))) continue;
-                        try { UnityEngine.Object.DestroyImmediate(c); } catch { }   // dependents first; the next pass removes the rest
+                        if (c == null || Keep.Any(k => k.IsInstanceOfType(c)) || StripRank(c) != rank) continue;
+                        if (rank == 0 && pass < 3 && Required(c)) continue;
+                        try { UnityEngine.Object.DestroyImmediate(c); } catch { }
                     }
+                }
                 foreach (var t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
                 copy.transform.localPosition = Vector3.zero;
                 copy.transform.localRotation = Quaternion.Euler(0f, 150f, 0f);   // three-quarter front view
