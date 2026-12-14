@@ -23,7 +23,7 @@ namespace RavenfieldController
         readonly KitScreen host;
         readonly Action<int> dirty;           // team index -> the editor's Dirty for that team
         int team, slot;
-        const float CardW = 300f, CardH = 112f, ThumbW = 128f, PanelW = 530f;   // reference px; 4 cards per row fit 1280 px beside the panel
+        const float CardW = 300f, CardH = 112f, ThumbW = 96f, PanelW = 530f;   // reference px; cards narrow at 16:10 (FitGrid); square thumb (card height - 16)
 
         class Card { public GameObject go; public Image pic, back; public Text slotName, vehicle, line; public VehicleSlotDef def; public GameObject mainPrefab; }
         readonly List<Card> cards = new List<Card>();
@@ -33,6 +33,8 @@ namespace RavenfieldController
         Image pArt, pBack; GameObject pArtBox;
         Button changeBtn, manageBtn, mixBtn;
         int shownSlot = -1;
+        readonly List<GridLayoutGroup> grids = new List<GridLayoutGroup>();
+        RectTransform gridArea; float gridWidth = -1f;
         bool refocus;
 
         public VehicleRoster(KitScreen host, Transform page, Action<int> dirty)
@@ -47,6 +49,7 @@ namespace RavenfieldController
             var left = Kit.Child("RF Roster", page);
             Kit.Fill(left, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(-(PanelW + Tokens.Metrics.ColumnGap), -(48 + Tokens.Space.M)));
             var content = Kit.VScroll(left.transform, "Groups", out var sr);
+            gridArea = (RectTransform)left.transform;
             Kit.Fill(sr.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.VLayout(content, Tokens.Space.S, 0);
             string group = null; RectTransform grid = null;
@@ -62,6 +65,7 @@ namespace RavenfieldController
                     grid = (RectTransform)g.transform;
                     var gl = Kit.Grid(grid, new Vector2(CardW, CardH), Tokens.Metrics.CardGap);
                     gl.constraint = GridLayoutGroup.Constraint.FixedColumnCount; gl.constraintCount = 4;
+                    grids.Add(gl);
                     var fit = g.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
                 }
                 cards.Add(MakeCard(grid, def));
@@ -211,8 +215,21 @@ namespace RavenfieldController
         }
 
         // ---------- per frame / input ----------
+        // 0.85.0.99 shots: at 1280x800 the fourth card of a row was cut off. Cards narrow to keep 4 per row
+        // (the labels already shrink to fit); 300 px stays the width where there is room.
+        void FitGrid()
+        {
+            float w = gridArea.rect.width;
+            if (Mathf.Abs(w - gridWidth) < 1f || w <= 0f) return;
+            gridWidth = w;
+            float gap = Tokens.Metrics.CardGap, scrollbar = 24f;   // scrollbar gutter of Kit.VScroll
+            float cw = Mathf.Min(CardW, Mathf.Floor((w - scrollbar - 3 * gap) / 4f));
+            foreach (var g in grids) g.cellSize = new Vector2(cw, CardH);
+        }
+
         public void Tick()
         {
+            FitGrid();
             VehicleArt.Tick();
             var f = MenuNav.CurrentFocus;
             if (f != null && cardIndex.TryGetValue(f, out var i)) slot = i;
@@ -427,10 +444,12 @@ namespace RavenfieldController
             team = t; def = slot; mode = m; picked = onPick; returned = onReturn;
             if (!IsOpen) Open();
             string tn = GameManager.instance.GetTeamName(t);
-            TitleText.text = (m == Mode.Assign ? "SELECT VEHICLE  /  " : "ADD TO MIX  /  ") + slot.Name.ToUpperInvariant();
+            // 0.85.0.99 shots: "SELECT VEHICLE / ATTACK HELICOPTER" ran under the toolbar at 1280x800. The slot is the
+            // title; the mode is in the subtitle and on the primary button.
+            TitleText.text = slot.Name.ToUpperInvariant();
             var pool = VehicleCatalog.Pool(t, slot);
             view.EquipVerb = m == Mode.Assign ? "ASSIGN" : "ADD TO MIX";
-            view.BaseContext = tn + "  ·  " + slot.Name + "  ·  " + (m == Mode.Assign ? "assigning replaces this slot only" : "adds to this slot's pool");
+            view.BaseContext = tn + "  ·  " + slot.Name + "  ·  " + (m == Mode.Assign ? "Select vehicle: replaces this slot only" : "Add to mix: joins this slot's pool");
             mixBtn.gameObject.SetActive(m == Mode.Assign);
             VehicleSource.Instance.PoolText = VehicleQuery.Short(pool);
             VehicleSource.Instance.ImpactOf = it => Impact(it, pool);
