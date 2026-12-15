@@ -193,7 +193,10 @@ namespace RavenfieldController
             // Per-class distance, height and FOV (v0.67.11), blended toward the aim values while LT zooms.
             var cp = CameraSettings.Of(veh);
             float ze = CameraModel.SmoothStep(CamAim.T);
-            Vector3 pos = pivot + Vector3.up * (height + CameraModel.Height(cp, ze)) - fwd * dist * CameraModel.Distance(cp, ze);
+            // Aim angle swings the orbit position only; the view keeps looking along the aim (reticle at screen centre).
+            float ang = CameraModel.Angle(cp, ze);
+            Vector3 orbitFwd = ang != 0f ? Quaternion.AngleAxis(ang, q * Vector3.right) * fwd : fwd;
+            Vector3 pos = pivot + Vector3.up * (height + CameraModel.Height(cp, ze)) - orbitFwd * dist * CameraModel.Distance(cp, ze);
             pos += q * Vector3.right * cp.Side;   // per-vehicle side offset (CAM-5)
             if (baseFov > 0f) c.fieldOfView = CameraModel.ThirdAimFov(cp, baseFov, c.aspect, CamAim.T);
             // Own body, terrain and buildings (CAM-1; this mode had no collision before).

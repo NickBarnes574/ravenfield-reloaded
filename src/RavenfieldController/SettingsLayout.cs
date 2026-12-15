@@ -423,7 +423,7 @@ namespace RavenfieldController
         // Camera type rows (Camera.<Type>Cam<Row>, Camera.HeliFollowTravel): the CameraTypeRows special shows them;
         // the advanced aim rows sit under the "typeaim" expander.
         public static bool IsCameraTypeRow(string id) => id.StartsWith("Camera.") && CameraModel.TypeOfKey(id.Substring(7)) != null;
-        public static bool IsCameraTypeAdvanced(string id) => IsCameraTypeRow(id) && (id.EndsWith("CamAimDistance") || id.EndsWith("CamAimHeight"));
+        public static bool IsCameraTypeAdvanced(string id) => IsCameraTypeRow(id) && (id.EndsWith("CamAimDistance") || id.EndsWith("CamAimHeight") || id.EndsWith("CamAimAngle"));
 
         // The new category a Reloaded setting belongs to (null: not shown). oldCategory = ModSettings.CategoryOf.
         public static string CategoryFor(string id, string oldCategory)

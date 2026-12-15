@@ -10,7 +10,7 @@ namespace RavenfieldController
     {
         class Entries { public ConfigEntry<float> FirstFov, ThirdFov, AimFov, ThirdDistance, ThirdHeight, AimDistance, AimHeight; }
         static readonly Entries[] byClass = new Entries[4];   // pre-CAM-3 rows: read once by MigrateTypes, hidden
-        class TypeEntries { public ConfigEntry<float> Distance, Height, Fov, FirstFov, AimZoom, FirstAimZoom, AimDistance, AimHeight; public ConfigEntry<CamMotion> Motion, ThirdMotion; }
+        class TypeEntries { public ConfigEntry<float> Distance, Height, Fov, FirstFov, AimZoom, FirstAimZoom, AimDistance, AimHeight, AimAngle; public ConfigEntry<CamMotion> Motion, ThirdMotion; }
         static readonly TypeEntries[] byType = new TypeEntries[6];
         public const float TankBaseHeight = 1.2f;   // War Thunder ground camera: metres above the roof it aims from (old LandCameraHeight default)
 
@@ -62,6 +62,7 @@ namespace RavenfieldController
                     Motion = c.Bind("Camera", p + "Motion", d.Motion, who + ": first-person view motion. The view lifts and dips over bumps and jumps, leans in turns, pitches when braking and accelerating, and feels G-forces in aircraft. Eases off while you hold LT; gun sights never move. Off = a fixed view."),
                     AimDistance = c.Bind("Camera", p + "AimDistance", d.AimDistance, new ConfigDescription(who + ": camera distance while aiming in third person, as a share of the third-person distance. Lower = closer, like aiming down sights.", new AcceptableValueRange<float>(0.3f, 1.5f))),
                     AimHeight = c.Bind("Camera", p + "AimHeight", d.AimHeight, new ConfigDescription(who + ": raise the camera while aiming in third person, in metres, so the vehicle sits lower under the reticle.", new AcceptableValueRange<float>(-2f, 6f))),
+                    AimAngle = c.Bind("Camera", p + "AimAngle", d.AimAngle, new ConfigDescription(who + ": swing the camera up over the vehicle while aiming in third person, in degrees, so you look down on it more steeply. Negative = lower and flatter. 0 = the same angle as without aiming.", new AcceptableValueRange<float>(CameraModel.AimAngleMin, CameraModel.AimAngleMax))),
                 };
                 if (t == VehCategory.Helicopter)
                     heliFollowTravel = c.Bind("Camera", "HeliFollowTravel", true, "Helicopters, third person: the camera looks where the helicopter is going instead of where the nose points, so flying forward doesn't stare at the ground. LT aim still looks down the nose.");
@@ -156,7 +157,7 @@ namespace RavenfieldController
                 ThirdFov = e.Fov.Value, FirstFovDelta = e.FirstFov.Value, AimZoom = e.AimZoom.Value,
                 FirstAimZoom = e.FirstAimZoom.Value, Motion = e.Motion.Value, ThirdMotion = e.ThirdMotion.Value,
                 ThirdDistance = e.Distance.Value, ThirdHeight = e.Height.Value,
-                AimDistance = e.AimDistance.Value, AimHeight = e.AimHeight.Value,
+                AimDistance = e.AimDistance.Value, AimHeight = e.AimHeight.Value, AimAngle = e.AimAngle.Value,
             };
         }
         // The vehicle's type settings plus its own overrides (CAM-5).
@@ -168,7 +169,7 @@ namespace RavenfieldController
             {
                 case CamField.Distance: return e.Distance; case CamField.Height: return e.Height; case CamField.ThirdFov: return e.Fov;
                 case CamField.FirstFov: return e.FirstFov; case CamField.AimZoom: return e.AimZoom; case CamField.AimDistance: return e.AimDistance;
-                case CamField.AimHeight: return e.AimHeight; case CamField.FirstAimZoom: return e.FirstAimZoom;
+                case CamField.AimHeight: return e.AimHeight; case CamField.FirstAimZoom: return e.FirstAimZoom; case CamField.AimAngle: return e.AimAngle;
             }
             return null;   // Side: per vehicle only; Motion: an enum, see SetType
         }
