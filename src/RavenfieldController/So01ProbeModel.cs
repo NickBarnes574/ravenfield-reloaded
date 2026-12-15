@@ -30,6 +30,7 @@ namespace RavenfieldController
         public string Type = "";             // Infantry / Car / Boat (PathfindingBox.Type name)
         public int Points;
         public float Length;                 // closed loop length (m)
+        public float StartDistInsertion = 99999f;  // ground distance from insertion to the native patrol start (farthest waypoint)
     }
 
     internal class So01Mission

@@ -242,6 +242,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SquadOrderPatches));
             harmony.PatchAll(typeof(LoadingPatches));
             harmony.PatchAll(typeof(DeployCoverPatch));
+            harmony.PatchAll(typeof(So01Director.Patches));   // SO-01b Enhanced Spec Ops (inert unless armed)
 #if SO01_PROBE
             harmony.PatchAll(typeof(So01Probe.Patches));   // SO-01a dev-only native capability probe (read only)
 #endif

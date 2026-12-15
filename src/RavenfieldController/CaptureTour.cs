@@ -113,6 +113,9 @@ namespace RavenfieldController
                 Step(p, ReviewShots.NoShot + "samples", () => { Hub(MatchScreen.Instance); AddSamples(); });
                 Step(p, "match", () => Hub(MatchScreen.Instance));
                 Step(p, "match-more-settings", () => { Hub(MatchScreen.Instance); MoreMatchSettings.Show("Standalone match", MatchScreen.Current, () => Lookup.Map(MatchScreen.CurrentMap), null); });
+                // SO-01b: Spec Ops rules with the Enhanced rows, on a throwaway copy (the draft is never changed).
+                Step(p, "match-more-specops-native", () => { Hub(MatchScreen.Instance); MoreMatchSettings.Show("Standalone match", SpecOpsSample(false), () => Lookup.Map(MatchScreen.CurrentMap), null); MoreMatchSettings.FocusLabel("Mission"); });
+                Step(p, "match-more-specops-enhanced", () => { Hub(MatchScreen.Instance); MoreMatchSettings.Show("Standalone match", SpecOpsSample(true), () => Lookup.Map(MatchScreen.CurrentMap), null); MoreMatchSettings.FocusLabel("Encounter density"); });
                 Step(p, "browser-select-battlefield", () => { Hub(MatchScreen.Instance); MapBrowser.ShowFor(BrowserCaller.Standalone, -1, l => { }, MatchScreen.CurrentMap); });
                 Step(p, "rotation", () => Hub(RotationScreen.Instance));
                 Step(p, "rotation-entry-editor", () => { Hub(RotationScreen.Instance); if (!Q.Empty) RotationEntryEditor.Show(Q.IdAt(0)); });
@@ -164,6 +167,16 @@ namespace RavenfieldController
                 new KeyValuePair<string, LobbyFacts>("guest-ready", new LobbyFacts { Host = false, Peers = 1, Me = "Guest player", Other = "Host player", Rtt = 34, MyReady = true, Block = CoopEntryModel.LaunchBlock("Lobby", "Guest", 1, false, null) }),
                 new KeyValuePair<string, LobbyFacts>("guest-host-editing", new LobbyFacts { Host = false, Peers = 1, Me = "Guest player", Other = "Host player", Rtt = 34, HostEditing = true, Block = CoopEntryModel.LaunchBlock("Lobby", "Guest", 1, false, null) }),
             };
+        }
+
+        static MatchSettings SpecOpsSample(bool enhanced)
+        {
+            var t = MatchScreen.Current.Clone();
+            var m = Lookup.Modes().FirstOrDefault(x => x.sourceMod != null && x.sourceMod.isOfficialContent && x.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase));
+            if (m == null) return t;
+            t.Mode = m.name; t.FieldsMode = m.name; t.Fields = new Dictionary<string, string>();
+            if (enhanced) { t.Fields[So01Settings.KMission] = "1"; t.Fields[So01Settings.KMarksmen] = "0"; }
+            return t;
         }
 
         static void AddSamples()

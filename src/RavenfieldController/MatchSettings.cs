@@ -98,6 +98,7 @@ namespace RavenfieldController
             p.configuration.SetDropdown("gameLength", Length ?? 1);
             try { p.playerHasAllWeapons = GameManager.instance.gameInfo.activeMutators.Contains(ModManager.instance.builtInMutators[0]); } catch { }
             if (mode.sourceMod.isOfficialContent && mode.name.Equals("haunted", StringComparison.InvariantCultureIgnoreCase)) p.nightMode = true;
+            So01Director.Arm(p, this);   // SO-01b: Native/Enhanced Spec Ops for exactly this parameters object
             return p;
         }
 

@@ -76,6 +76,6 @@ static class So01ProbeTests
         Eq("0 1 4", onlyLoop.Garrisons + " " + onlyLoop.Patrols + " " + onlyLoop.ExtraBots, "patrol only when no flag qualifies");
 
         Console.WriteLine("So01Probe: " + (run - failed) + "/" + run);
-        return failed;
+        return failed + So01DirectorTests.Run();   // SO-01b director suite (chained here so tests/Main.cs stays untouched for stacked branches)
     }
 }

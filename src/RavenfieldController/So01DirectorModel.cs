@@ -1,0 +1,296 @@
+// SO-01b Enhanced Spec Ops director: the pure part (no Unity; unit tested in tests/So01DirectorTests.cs).
+// Settings (stored as Reloaded fields in the Spec Ops match settings), the encounter plan, the budget ledger, the
+// clamped navmesh gap and the perf summary. The runtime (So01Director.cs) gathers native facts, asks Plan() what to
+// create, and checks every creation against So01Ledger.Admit right before it creates anything.
+// Every number here is PROVISIONAL (Nick, 14 Dec 22:20: "Treat all proposed population limits as provisional").
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using HarmonyLib;
+
+namespace RavenfieldController
+{
+    internal class So01Settings
+    {
+        // Keys live in MatchSettings.Fields under the Spec Ops mode. The "x:" prefix is Reloaded's own: the game's
+        // ConfigurationData never sees these (MatchSettings.ApplyField ignores unknown prefixes).
+        public const string KMission = "x:so01.mission", KDensity = "x:so01.density", KGarrisons = "x:so01.garrisons",
+            KPatrols = "x:so01.patrols", KMarksmen = "x:so01.marksmen", KObservers = "x:so01.observers", KSeed = "x:so01.seed";
+        public static readonly string[] Densities = { "Light", "Standard", "Heavy" };
+
+        public bool Enhanced;                 // default Native (Nick D2)
+        public int Density;                   // 0 Light (default), 1 Standard, 2 Heavy
+        public bool Garrisons = true, Patrols = true, Marksmen = true, Observers = true;
+        public int Seed;                      // 0 = new encounter seed every match
+
+        public static So01Settings From(IDictionary<string, string> f)
+        {
+            var s = new So01Settings();
+            if (f == null) return s;
+            string v; int i;
+            if (f.TryGetValue(KMission, out v)) s.Enhanced = v == "1";
+            if (f.TryGetValue(KDensity, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Density = Math.Max(0, Math.Min(2, i));
+            if (f.TryGetValue(KGarrisons, out v)) s.Garrisons = v != "0";
+            if (f.TryGetValue(KPatrols, out v)) s.Patrols = v != "0";
+            if (f.TryGetValue(KMarksmen, out v)) s.Marksmen = v != "0";
+            if (f.TryGetValue(KObservers, out v)) s.Observers = v != "0";
+            if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
+            return s;
+        }
+
+        public override string ToString()
+        {
+            if (!Enhanced) return "Native";
+            return "Enhanced " + Densities[Density] + " (garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
+                + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
+        }
+    }
+
+    internal class So01Encounter
+    {
+        public string Kind = "";               // garrison / patrol
+        public int Target = -1;                // flag index (garrison) or loop index (patrol)
+        public string TargetName = "";
+        public int Bots;
+        public List<string> Roles = new List<string>();   // per member: rifleman / marksman / observer (garrisons)
+        public override string ToString()
+        {
+            return Kind + " @ " + TargetName + ", " + Bots + " bots" + (Roles.Any(r => r != "rifleman") ? " (" + string.Join(", ", Roles.ToArray()) + ")" : "");
+        }
+    }
+
+    internal class So01Plan
+    {
+        public int Seed;
+        public int Budget;                     // density budget: max cumulative AND living encounter actors
+        public int Room;                       // what the live defender cap leaves at plan time
+        public List<So01Encounter> Encounters = new List<So01Encounter>();
+        public List<string> Notes = new List<string>();   // why types or targets were skipped
+        public int Bots { get { return Encounters.Sum(e => e.Bots); } }
+        public bool Native { get { return Encounters.Count == 0; } }
+        public string NativeReason = "";       // set when the plan is empty
+    }
+
+    // Cumulative + living accounting. Living is refreshed by the runtime from the real actors before each Admit.
+    internal class So01Ledger
+    {
+        public int Budget, Created, Living;
+        public bool Disabled;                  // a runtime failure stops all further generation (Nick 21:20 safeguard)
+        public string DisabledWhy = "";
+
+        public string Admit(int bots, int defendersAlive, int cap)
+        {
+            if (Disabled) return "generation disabled after a failure (" + DisabledWhy + ")";
+            if (bots <= 0) return "empty encounter";
+            if (Created + bots > Budget) return "cumulative budget (" + Created + " created + " + bots + " > " + Budget + ")";
+            if (Living + bots > Budget) return "living budget (" + Living + " alive + " + bots + " > " + Budget + ")";
+            if (defendersAlive + bots > cap) return "defender cap (" + defendersAlive + " alive + " + bots + " > " + cap + ")";
+            return null;
+        }
+        public void Record(int bots) { Created += bots; Living += bots; }
+        public void Disable(string why) { if (!Disabled) { Disabled = true; DisabledWhy = why; } }
+    }
+
+    internal class So01PerfWindow
+    {
+        public int Frames;
+        public float AvgFps, WorstMs, P99Ms, OnePctLowFps;
+    }
+
+    internal static class So01DirectorModel
+    {
+        public static readonly int[] DensityBudget = { 8, 12, 20 };          // Light = 1 garrison + 1 patrol (Nick 22:20)
+        public static readonly int[] MaxPatrols = { 2, 2, 3 };               // extra infantry patrols (bunching on one loop)
+        public static readonly int[] MaxGarrisons = { 2, 3, 4 };
+        public const int GarrisonBots = So01ProbeModel.GarrisonBots;         // 3 (native Easy scenario size)
+        public const int PatrolBots = So01ProbeModel.PatrolBots;             // 4 (native SpecOpsPatrol on foot, fixed)
+        public const float MarksmanDetection = 1.5f;                         // x native maxDetectionDistance (day 150 m, night 90 m)
+
+        // Preferred composition, repeated while budget lasts. Light = garrison then patrol.
+        static readonly string[][] Preference = { new[] { "garrison", "patrol" }, new[] { "garrison", "patrol", "garrison" }, new[] { "garrison", "patrol", "garrison", "patrol" } };
+
+        public static int Budget(int density) { return DensityBudget[Math.Max(0, Math.Min(2, density))]; }
+
+        // Fisher-Yates with the encounter seed (System.Random: the native mission keeps using UnityEngine.Random).
+        static List<T> Shuffle<T>(IEnumerable<T> items, Random rng)
+        {
+            var l = items.ToList();
+            for (int i = l.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); var t = l[i]; l[i] = l[j]; l[j] = t; }
+            return l;
+        }
+
+        // Loops a patrol may use: infantry, >= 2 points, and the native start (the waypoint farthest from insertion)
+        // outside the insertion clearance.
+        public static string LoopProblem(So01Loop l)
+        {
+            if (l.Type != "Infantry") return "not an infantry loop";
+            if (l.Points < 2) return "loop has " + l.Points + " point(s)";
+            if (l.StartDistInsertion < So01ProbeModel.InsertionClear) return "loop start within " + So01ProbeModel.InsertionClear + " m of insertion";
+            return null;
+        }
+
+        public static So01Plan Plan(So01Settings s, So01Mission m, IList<So01Flag> flags, IList<So01Loop> loops, int seed)
+        {
+            var p = new So01Plan { Seed = seed, Budget = Budget(s.Density) };
+            p.Room = Math.Max(0, Math.Min(p.Budget, So01ProbeModel.Cap(m) - m.NativeDefendersAlive));
+            if (!s.Enhanced) { p.NativeReason = "Mission is Native"; return p; }
+            if (m.Coop) { p.NativeReason = "Enhanced is not available in co-op yet (SO-01d)"; return p; }
+            var rng = new Random(seed);
+
+            // Garrison flags: eligible ones, turret flags first (Nick 22:20), seeded order inside each group.
+            var eligible = flags.Where(f => So01ProbeModel.Garrison(f).Eligible).ToList();
+            var gFlags = new List<So01Flag>();
+            gFlags.AddRange(Shuffle(eligible.Where(f => f.TurretsActive > 0).OrderBy(f => f.Index), rng));
+            gFlags.AddRange(Shuffle(eligible.Where(f => f.TurretsActive <= 0).OrderBy(f => f.Index), rng));
+            int maxG = m.TinyMap ? 1 : MaxGarrisons[s.Density];
+            if (!s.Garrisons) p.Notes.Add("garrisons: off in Advanced");
+            else if (gFlags.Count == 0) p.Notes.Add("garrisons: no eligible flag" + (flags.Count > 0 ? " (" + string.Join("; ", flags.Select(f => So01ProbeModel.Garrison(f)).Where(v => !v.Eligible).Select(v => v.Target + ": " + v.Reason).Take(6).ToArray()) + ")" : ""));
+
+            // Patrol loops: usable infantry loops, seeded order, each used once before any is reused.
+            var usable = new List<int>();
+            for (int i = 0; i < loops.Count; i++)
+            {
+                var why = LoopProblem(loops[i]);
+                if (why == null) usable.Add(i);
+                else if (loops[i].Type == "Infantry") p.Notes.Add("patrol loop " + i + ": " + why);
+            }
+            usable = Shuffle(usable, rng);
+            if (!s.Patrols) p.Notes.Add("patrols: off in Advanced");
+            else if (usable.Count == 0) p.Notes.Add("patrols: no usable infantry loop from the native generator");
+
+            int left = p.Room, g = 0, pt = 0;
+            bool gOk = s.Garrisons && gFlags.Count > 0, pOk = s.Patrols && usable.Count > 0;
+            var pref = Preference[Math.Max(0, Math.Min(2, s.Density))];
+            for (int step = 0; step < 32; step++)
+            {
+                bool canG = gOk && g < gFlags.Count && g < maxG && left >= GarrisonBots;
+                bool canP = pOk && pt < MaxPatrols[s.Density] && left >= PatrolBots;
+                if (!canG && !canP) break;
+                string want = pref[step % pref.Length];
+                string kind = want == "garrison" ? (canG ? "garrison" : "patrol") : (canP ? "patrol" : "garrison");
+                if (kind == "garrison")
+                {
+                    var f = gFlags[g++];
+                    var e = new So01Encounter { Kind = "garrison", Target = f.Index, TargetName = f.Name, Bots = GarrisonBots };
+                    for (int i = 0; i < GarrisonBots; i++) e.Roles.Add("rifleman");
+                    if (s.Observers) e.Roles[0] = "observer";
+                    if (s.Marksmen) e.Roles[GarrisonBots - 1] = "marksman";
+                    p.Encounters.Add(e);
+                    left -= GarrisonBots;
+                }
+                else
+                {
+                    int li = usable[pt % usable.Count]; pt++;
+                    var e = new So01Encounter { Kind = "patrol", Target = li, TargetName = "infantry loop " + li, Bots = PatrolBots };
+                    for (int i = 0; i < PatrolBots; i++) e.Roles.Add("rifleman");
+                    p.Encounters.Add(e);
+                    left -= PatrolBots;
+                }
+            }
+            if (p.Encounters.Count == 0)
+            {
+                if (p.Room < GarrisonBots && (gOk || pOk)) p.NativeReason = "no budget: " + m.NativeDefendersAlive + " defenders alive vs cap " + So01ProbeModel.Cap(m);
+                else if (!s.Garrisons && !s.Patrols) p.NativeReason = "every encounter type is off in Advanced";
+                else p.NativeReason = "no supported encounter on this map";
+            }
+            return p;
+        }
+
+        // Clamped navmesh gap: distance from a spawn position to the closest point ON the nearest navmesh triangle
+        // (SO-01a used the triangle's centre, which over-reported gaps on large triangles). Worst over all positions;
+        // -1 when any position has no navmesh node or no clamped point.
+        public static float WorstGap(IList<float[]> positions, IList<float[]> clamped)
+        {
+            if (positions == null || clamped == null || positions.Count == 0 || positions.Count != clamped.Count) return -1f;
+            float worst = 0f;
+            for (int i = 0; i < positions.Count; i++)
+            {
+                var a = positions[i]; var b = clamped[i];
+                if (a == null || b == null) return -1f;
+                float dx = a[0] - b[0], dy = a[1] - b[1], dz = a[2] - b[2];
+                worst = Math.Max(worst, (float)Math.Sqrt(dx * dx + dy * dy + dz * dz));
+            }
+            return worst;
+        }
+
+        // Closest point on a triangle (Ericson, Real-Time Collision Detection 5.1.5). The runtime uses the native
+        // A* ClosestPointOnNode; this reference implementation lets the tests pin what "clamped" means.
+        public static float[] ClosestOnTriangle(float[] p, float[] a, float[] b, float[] c)
+        {
+            float[] ab = Sub(b, a), ac = Sub(c, a), ap = Sub(p, a);
+            float d1 = Dot(ab, ap), d2 = Dot(ac, ap);
+            if (d1 <= 0 && d2 <= 0) return a;
+            float[] bp = Sub(p, b); float d3 = Dot(ab, bp), d4 = Dot(ac, bp);
+            if (d3 >= 0 && d4 <= d3) return b;
+            float vc = d1 * d4 - d3 * d2;
+            if (vc <= 0 && d1 >= 0 && d3 <= 0) return Add(a, Mul(ab, d1 / (d1 - d3)));
+            float[] cp = Sub(p, c); float d5 = Dot(ab, cp), d6 = Dot(ac, cp);
+            if (d6 >= 0 && d5 <= d6) return c;
+            float vb = d5 * d2 - d1 * d6;
+            if (vb <= 0 && d2 >= 0 && d6 <= 0) return Add(a, Mul(ac, d2 / (d2 - d6)));
+            float va = d3 * d6 - d5 * d4;
+            if (va <= 0 && (d4 - d3) >= 0 && (d5 - d6) >= 0) return Add(b, Mul(Sub(c, b), (d4 - d3) / ((d4 - d3) + (d5 - d6))));
+            float den = 1f / (va + vb + vc), v = vb * den, w = vc * den;
+            return Add(a, Add(Mul(ab, v), Mul(ac, w)));
+        }
+        static float[] Sub(float[] a, float[] b) { return new[] { a[0] - b[0], a[1] - b[1], a[2] - b[2] }; }
+        static float[] Add(float[] a, float[] b) { return new[] { a[0] + b[0], a[1] + b[1], a[2] + b[2] }; }
+        static float[] Mul(float[] a, float s) { return new[] { a[0] * s, a[1] * s, a[2] * s }; }
+        static float Dot(float[] a, float[] b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+
+        // The role a marksman really got, from the weapon the native loadout pick gave it (truthful label).
+        public static string MarksmanLabel(bool weaponIsFar, bool weaponIsSniper)
+        {
+            if (weaponIsFar && weaponIsSniper) return "marksman";
+            if (weaponIsFar) return "long-range rifleman";
+            return "rifleman (the defending army has no long-range AI primary)";
+        }
+
+        // Frame-time window -> average fps, worst frame, 99th percentile frame time and "1% low" fps
+        // (average fps over the slowest 1% of frames, at least one frame).
+        public static So01PerfWindow Perf(IList<float> frameMs)
+        {
+            var w = new So01PerfWindow();
+            if (frameMs == null || frameMs.Count == 0) return w;
+            w.Frames = frameMs.Count;
+            double total = 0; foreach (var f in frameMs) total += f;
+            w.AvgFps = total > 0 ? (float)(frameMs.Count * 1000.0 / total) : 0f;
+            var sorted = frameMs.OrderByDescending(f => f).ToList();
+            w.WorstMs = sorted[0];
+            int n = Math.Max(1, (int)Math.Ceiling(sorted.Count * 0.01));
+            w.P99Ms = sorted[n - 1];
+            double slow = 0; for (int i = 0; i < n; i++) slow += sorted[i];
+            w.OnePctLowFps = slow > 0 ? (float)(n * 1000.0 / slow) : 0f;
+            return w;
+        }
+    }
+
+    // Exfil crash fix (15 Dec). RavenM's HostExfilWhenDeadPatch transpiles ExfilHelicopter.Update and, on EA41, points
+    // the "player not inside" branch at "call AllAttackersPickedUp" itself instead of the "ldarg.0" before it. Every frame
+    // the player is outside the exfil helicopter the call then runs without its instance: endless NullReferenceExceptions
+    // from AllAttackersPickedUp and a crash at exfil (single player too, since RavenM is always loaded). This moves any
+    // label sitting on that call to the ldarg.0 just before it, which is what RavenM meant. No label on the call (vanilla
+    // game, or a fixed RavenM) = nothing changes.
+    internal static class ExfilIlRepair
+    {
+        public static int Repair(List<CodeInstruction> codes, string calleeName)
+        {
+            int moved = 0;
+            for (int k = 1; k < codes.Count; k++)
+            {
+                var c = codes[k];
+                var m = c.operand as MethodInfo;
+                if ((c.opcode != OpCodes.Call && c.opcode != OpCodes.Callvirt) || m == null || m.Name != calleeName || m.IsStatic) continue;
+                if (c.labels == null || c.labels.Count == 0) continue;
+                if (codes[k - 1].opcode != OpCodes.Ldarg_0) continue;      // unexpected shape: leave it alone
+                codes[k - 1].labels.AddRange(c.labels);
+                moved += c.labels.Count;
+                c.labels.Clear();
+            }
+            return moved;
+        }
+    }
+}

@@ -310,6 +310,14 @@ namespace RavenfieldController
 
         int FirstRow() { for (int k = 0; k < panel.Defs.Count; k++) if (!panel.Defs[k].Header) return k; return 0; }
 
+        // Capture tour (SO-01b): focus a row by its label so the shot shows it (scrolls the list).
+        public static void FocusLabel(string label)
+        {
+            var i = Instance;
+            if (i.panel == null) return;
+            for (int k = 0; k < i.panel.Defs.Count; k++) if (!i.panel.Defs[k].Header && i.panel.Defs[k].Label == label) { i.panel.Rows.Focus(k); return; }
+        }
+
         public override bool OnDirection(Vector2 d) => panel.Direction(MenuNav.CurrentFocus, d);
 
         public override bool OnInput(Gamepad pad, GameObject focus)
