@@ -6,6 +6,10 @@
 set -e
 DEFINES=""
 [ "${DEBUG_BUILD:-0}" = "1" ] && DEFINES="-define:LOADOUT_DEBUG"
+# SO01_PROBE=1 ./build.sh ... adds the SO-01a Spec Ops capability probe (developer-only, read only, writes BepInEx/so01/).
+[ "${SO01_PROBE:-0}" = "1" ] && DEFINES="$DEFINES -define:SO01_PROBE"
+# FS01_PROBE=1 ./build.sh ... adds the FS-01a fire support capability probe (developer-only, read only, writes BepInEx/fs01/).
+[ "${FS01_PROBE:-0}" = "1" ] && DEFINES="$DEFINES -define:FS01_PROBE"
 GAME="${1:?usage: ./build.sh /path/to/Ravenfield}"
 M="$GAME/ravenfield_Data/Managed"
 B="$GAME/BepInEx/core"
