@@ -26,6 +26,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using System.Text;
 using HarmonyLib;
 using Ravenfield.SpecOps;
@@ -145,6 +146,21 @@ namespace RavenfieldController
                     lastLoopAt = Time.realtimeSinceStartup;
                 }
                 catch { }
+            }
+
+            // Exfil crash fix (RavenM transpiler label off by one on EA41): see ExfilIlRepair. Runs after RavenM's transpiler.
+            [HarmonyPatch(typeof(ExfilHelicopter), "Update")]
+            [HarmonyTranspiler, HarmonyPriority(Priority.Last)]
+            static IEnumerable<CodeInstruction> ExfilFix(IEnumerable<CodeInstruction> instructions)
+            {
+                var codes = new List<CodeInstruction>(instructions);
+                try
+                {
+                    int n = ExfilIlRepair.Repair(codes, "AllAttackersPickedUp");
+                    Plugin.Log.LogInfo("[SO01] exfil fix: " + (n > 0 ? "moved " + n + " RavenM branch label(s) onto ldarg.0" : "nothing to repair"));
+                }
+                catch (Exception e) { Plugin.Log.LogWarning("[SO01] exfil fix skipped: " + e.Message); }
+                return codes;
             }
 
             // Native: an alert scenario squad blocks stealth victory (exfil instead). Enhanced garrisons follow that rule.
@@ -437,6 +453,16 @@ namespace RavenfieldController
             var created = new List<Actor>();
             try
             {
+                // Marksman weapon: the army's own long-range AI primaries (sniper role first). The native pick with
+                // Distance.Far also draws every "Any" distance weapon, so in 0.85.20.10 no marksman ever got one.
+                List<WeaponManager.WeaponEntry> farPool = null;
+                if (e.Roles.Contains("marksman"))
+                {
+                    var prim = GameManager.instance.gameInfo.team[def].availableWeapons.All()
+                        .Where(w => w != null && w.usableByAi && w.slot == WeaponManager.WeaponSlot.Primary && w.distance == WeaponManager.WeaponEntry.Distance.Far).ToList();
+                    var snipers = prim.Where(w => w.mainRole == Weapon.WeaponRole.Sniper).ToList();
+                    farPool = snipers.Count > 0 ? snipers : prim;
+                }
                 bool night = GameManager.GameParameters().nightMode;
                 float detect = night ? SpecOpsMode.DETECTION_DISTANCE_NIGHT : SpecOpsMode.DETECTION_DISTANCE_DAY;
                 float rate = night ? SpecOpsMode.DETECTION_RATE_NIGHT : SpecOpsMode.DETECTION_RATE_DAY;
@@ -446,8 +472,14 @@ namespace RavenfieldController
                     var a = ActorManager.instance.CreateAIActor(def);
                     created.Add(a);
                     var ai = a.controller as AiActorController;
-                    if (role == "marksman") ai.loadoutStrategy.distance = WeaponManager.WeaponEntry.Distance.Far;   // native pick, falls back to Any
-                    a.SpawnAt(positions[i], Quaternion.identity);
+                    if (role == "marksman")
+                    {
+                        ai.loadoutStrategy.distance = WeaponManager.WeaponEntry.Distance.Far;
+                        var lo = ai.GetLoadout();                                    // native pick for secondary/gear
+                        if (farPool != null && farPool.Count > 0) lo.primary = farPool[UnityEngine.Random.Range(0, farPool.Count)];
+                        a.SpawnAt(positions[i], Quaternion.identity, lo);
+                    }
+                    else a.SpawnAt(positions[i], Quaternion.identity);
                     ai.modifier.maxDetectionDistance = role == "marksman" ? detect * So01DirectorModel.MarksmanDetection : detect;
                     ai.ActivateSlowTargetDetection(rate);
                     if (role == "marksman")

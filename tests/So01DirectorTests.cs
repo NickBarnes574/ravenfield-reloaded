@@ -3,10 +3,31 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using HarmonyLib;
 using RavenfieldController;
+
+class FakeExfil { public bool AllAttackersPickedUp() { return false; } public static bool Other() { return false; } }
 
 static class So01DirectorTests
 {
+    // ExfilHelicopter.Update tail on EA41, with RavenM's label wrongly on the call (index 9 after playerIsInside).
+    static List<CodeInstruction> ExfilTail(bool ravenmLabel, out Label lbl)
+    {
+        var call = typeof(FakeExfil).GetMethod("AllAttackersPickedUp");
+        lbl = default(Label);
+        var c = new List<CodeInstruction>
+        {
+            new CodeInstruction(OpCodes.Ldfld, null), new CodeInstruction(OpCodes.Brfalse_S, null),
+            new CodeInstruction(OpCodes.Ldsfld, null), new CodeInstruction(OpCodes.Ldc_I4_0), new CodeInstruction(OpCodes.Stfld, null),
+            new CodeInstruction(OpCodes.Ldsfld, null), new CodeInstruction(OpCodes.Ldc_I4_1), new CodeInstruction(OpCodes.Stfld, null),
+            new CodeInstruction(OpCodes.Ldarg_0), new CodeInstruction(OpCodes.Call, call), new CodeInstruction(OpCodes.Brfalse_S, null), new CodeInstruction(OpCodes.Ret),
+        };
+        if (ravenmLabel) { lbl = (Label)Activator.CreateInstance(typeof(Label), BindingFlags.NonPublic | BindingFlags.Instance, null, new object[] { 7 }, null); c[9].labels.Add(lbl); c[1].operand = lbl; }
+        return c;
+    }
+
     static int run, failed;
     static void Eq(string want, string got, string what)
     {
@@ -134,6 +155,19 @@ static class So01DirectorTests
         var w = So01DirectorModel.Perf(frames);
         Eq("96.2|50|50|20.0", w.AvgFps.ToString("0.0") + "|" + w.WorstMs + "|" + w.P99Ms + "|" + w.OnePctLowFps.ToString("0.0"), "perf window");
         Eq("0", So01DirectorModel.Perf(new List<float>()).Frames.ToString(), "empty window");
+
+        // Exfil IL repair: RavenM's label moves from the call to the ldarg.0 before it; nothing else changes.
+        Label lb;
+        var bad = ExfilTail(true, out lb);
+        Eq("1", ExfilIlRepair.Repair(bad, "AllAttackersPickedUp").ToString(), "one label moved");
+        Eq("1|0", bad[8].labels.Count + "|" + bad[9].labels.Count, "label now on ldarg.0");
+        Eq("True", (bad[1].operand is Label && (Label)bad[1].operand == bad[8].labels[0]).ToString(), "branch target is the ldarg.0");
+        var vanilla = ExfilTail(false, out lb);
+        Eq("0", ExfilIlRepair.Repair(vanilla, "AllAttackersPickedUp").ToString(), "vanilla IL untouched");
+        var odd = ExfilTail(true, out lb); odd[8] = new CodeInstruction(OpCodes.Nop);
+        Eq("0|1", ExfilIlRepair.Repair(odd, "AllAttackersPickedUp") + "|" + odd[9].labels.Count, "unexpected shape left alone");
+        var st = ExfilTail(true, out lb); st[9].operand = typeof(FakeExfil).GetMethod("Other");
+        Eq("0", ExfilIlRepair.Repair(st, "Other").ToString(), "static calls are never touched");
 
         Console.WriteLine("So01Director: " + (run - failed) + "/" + run + " passed");
         return failed;

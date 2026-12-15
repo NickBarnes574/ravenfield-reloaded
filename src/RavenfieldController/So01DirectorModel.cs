@@ -7,6 +7,9 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Reflection;
+using System.Reflection.Emit;
+using HarmonyLib;
 
 namespace RavenfieldController
 {
@@ -243,7 +246,7 @@ namespace RavenfieldController
         {
             if (weaponIsFar && weaponIsSniper) return "marksman";
             if (weaponIsFar) return "long-range rifleman";
-            return "rifleman (army has no long-range AI weapon)";
+            return "rifleman (the defending army has no long-range AI primary)";
         }
 
         // Frame-time window -> average fps, worst frame, 99th percentile frame time and "1% low" fps
@@ -262,6 +265,32 @@ namespace RavenfieldController
             double slow = 0; for (int i = 0; i < n; i++) slow += sorted[i];
             w.OnePctLowFps = slow > 0 ? (float)(n * 1000.0 / slow) : 0f;
             return w;
+        }
+    }
+
+    // Exfil crash fix (15 Dec). RavenM's HostExfilWhenDeadPatch transpiles ExfilHelicopter.Update and, on EA41, points
+    // the "player not inside" branch at "call AllAttackersPickedUp" itself instead of the "ldarg.0" before it. Every frame
+    // the player is outside the exfil helicopter the call then runs without its instance: endless NullReferenceExceptions
+    // from AllAttackersPickedUp and a crash at exfil (single player too, since RavenM is always loaded). This moves any
+    // label sitting on that call to the ldarg.0 just before it, which is what RavenM meant. No label on the call (vanilla
+    // game, or a fixed RavenM) = nothing changes.
+    internal static class ExfilIlRepair
+    {
+        public static int Repair(List<CodeInstruction> codes, string calleeName)
+        {
+            int moved = 0;
+            for (int k = 1; k < codes.Count; k++)
+            {
+                var c = codes[k];
+                var m = c.operand as MethodInfo;
+                if ((c.opcode != OpCodes.Call && c.opcode != OpCodes.Callvirt) || m == null || m.Name != calleeName || m.IsStatic) continue;
+                if (c.labels == null || c.labels.Count == 0) continue;
+                if (codes[k - 1].opcode != OpCodes.Ldarg_0) continue;      // unexpected shape: leave it alone
+                codes[k - 1].labels.AddRange(c.labels);
+                moved += c.labels.Count;
+                c.labels.Clear();
+            }
+            return moved;
         }
     }
 }
