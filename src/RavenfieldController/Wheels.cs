@@ -121,17 +121,17 @@ namespace RavenfieldController
                 Markers.PreviewOrdered();
                 Toast.Show("Squad: " + WheelModel.GoLabel(aim, name));
             }, WheelModel.GoDetail(aim, name)) { Sub = hasSquad ? WheelModel.GoSub(aim) : "no squad", Enabled = WheelModel.GoEnabled(aim, hasSquad),
-                Icon = aim == SquadAim.EnemyFlag || aim == SquadAim.OwnFlag ? IconId.Flag : aim == SquadAim.Vehicle ? IconId.Car : IconId.MapPin };
+                Icon = TacticalArt.Art(aim == SquadAim.EnemyFlag ? TacticalArt.Capture : aim == SquadAim.OwnFlag ? TacticalArt.Defend : aim == SquadAim.Vehicle ? TacticalArt.Board : TacticalArt.Move) };   // Lucide Tactical 2.0 orders
             items.Add(go);
             Markers.Preview(aim == SquadAim.Vehicle ? Markers.VehicleCenter(veh) : flag != null ? flag.transform.position : at, WheelModel.GoLabel(aim, name), aim != SquadAim.Nothing);
             wheel.OnClose = Markers.ClearPreview;
 
-            items.Add(new WheelItem("Follow me", () => { ctrl.SquadOrderRegroup(); Toast.Show("Squad: Follow me"); }, "Regroup on you") { Sub = hasSquad ? "regroup" : "no squad", Enabled = hasSquad, Icon = IconId.Users });
+            items.Add(new WheelItem("Follow me", () => { ctrl.SquadOrderRegroup(); Toast.Show("Squad: Follow me"); }, "Regroup on you") { Sub = hasSquad ? "regroup" : "no squad", Enabled = hasSquad, Icon = TacticalArt.Art(TacticalArt.Follow) });
             bool canRecruit = RecruitTarget(actor, ctrl) != null;
             items.Add(new WheelItem("Recruit", () =>
             {
                 if ((bool)Call(ctrl, "CallToSquad")) Call(ctrl, "PlayCallAnimation");
-            }, "Add the soldier you're aiming at") { Sub = canRecruit ? "the soldier you aim at" : "aim at a soldier", Enabled = canRecruit, Icon = IconId.UserPlus });
+            }, "Add the soldier you're aiming at") { Sub = canRecruit ? "the soldier you aim at" : "aim at a soldier", Enabled = canRecruit, Icon = TacticalArt.Art(TacticalArt.Recruit) });
 
             // UX-05c (D7): fixed slots. Hold fire and the vehicle order are always there (disabled with a reason when
             // they don't apply), so every item keeps its place on the ring.
@@ -139,19 +139,19 @@ namespace RavenfieldController
             items.Add(new WheelItem(holding ? "Fire at will" : "Hold fire",
                 () => { if (squad != null) squad.engagementRule = holding ? Squad.EngagementRule.FireAtWill : Squad.EngagementRule.HoldFire; },
                 holding ? "Squad is holding fire" : "Squad stops shooting")
-                { Sub = !hasSquad ? "no squad" : holding ? "squad holds fire" : "squad fires at will", Enabled = hasSquad, Icon = holding ? IconId.Crosshair : IconId.Hand });
+                { Sub = !hasSquad ? "no squad" : holding ? "squad holds fire" : "squad fires at will", Enabled = hasSquad, Icon = TacticalArt.Art(holding ? TacticalArt.Attack : TacticalArt.Hold) });
 
             if (actor.IsSeated() && actor.seat.vehicle != null)
             {
                 var v = actor.seat.vehicle;
-                items.Add(new WheelItem("Get in", () => ctrl.SquadOrderEnterVehicle(v), "Squad boards your vehicle") { Sub = hasSquad ? VehicleName(v) : "no squad", Enabled = hasSquad, Icon = IconId.Car });
+                items.Add(new WheelItem("Get in", () => ctrl.SquadOrderEnterVehicle(v), "Squad boards your vehicle") { Sub = hasSquad ? VehicleName(v) : "no squad", Enabled = hasSquad, Icon = TacticalArt.Art(TacticalArt.Board) });
             }
             else if (squad != null && squad.squadVehicle != null)
             {
                 var v = squad.squadVehicle;
-                items.Add(new WheelItem("Get out", () => ctrl.SquadOrderExitVehicle(v), "Squad leaves its vehicle") { Sub = VehicleName(v), Enabled = hasSquad, Icon = IconId.Car });
+                items.Add(new WheelItem("Get out", () => ctrl.SquadOrderExitVehicle(v), "Squad leaves its vehicle") { Sub = VehicleName(v), Enabled = hasSquad, Icon = TacticalArt.Art(TacticalArt.Exit) });
             }
-            else items.Add(new WheelItem("Get in", null, "Board a vehicle first, then order the squad in") { Sub = hasSquad ? "you're on foot" : "no squad", Enabled = false, Icon = IconId.Car });
+            else items.Add(new WheelItem("Get in", null, "Board a vehicle first, then order the squad in") { Sub = hasSquad ? "you're on foot" : "no squad", Enabled = false, Icon = TacticalArt.Art(TacticalArt.Board) });
 
             // Nick 2026-12-08 (v0.58.2): View opens the tactical map, so the game's own big map lives here.
             if (Tactical.Enabled)

@@ -222,13 +222,13 @@ namespace RavenfieldController
             Reticles.DrawAim(new Vector2(sp.x, Screen.height - sp.y), Screen.height / 1080f, 0f);
             // Nose marker when the seat has no gun to show.
             var a = LocalPlayer.actor;
-            if (a != null && a.seat != null && !SeatCaps.Current.MountedReticle && c == a.seat.thirdPersonCamera)
+            if (a != null && a.seat != null && !SeatCaps.Current.MountedReticle && c == a.seat.thirdPersonCamera && Reticles.ThirdPersonShown(TacticalArt.Zoomed(CamAim.T)))
             {
                 Vector3 np = c.WorldToScreenPoint(plane.transform.position + plane.transform.forward * 1000f);
                 if (np.z > 0f)
                 {
                     var gp = new Vector2(np.x, Screen.height - np.y);
-                    Reticles.DrawGun(gp, Screen.height / 1080f, 1f);
+                    Reticles.DrawGun(gp, Screen.height / 1080f, 1f, VehicleWeaponKind.Gun, TacticalArt.Zoomed(CamAim.T));
                     Reticles.DrawStatus(gp, Screen.height / 1080f, plane, null);
                 }
             }

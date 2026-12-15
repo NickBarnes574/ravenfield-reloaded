@@ -17,7 +17,7 @@ static class SettingsMetaTests
         // The 0.75.8 key list (264 keys, bound + orphaned) and every literal Bind in the source.
         string fixture = Path.Combine(src, "..", "..", "tests", "config-keys.txt");
         var keys = File.ReadAllLines(fixture).Where(l => l.Length > 0 && !l.StartsWith("#")).ToList();
-        eq(307, keys.Count, "fixture size (264 at 0.75.8 + Debug.SettingsInventory + Profiles.Schema + Debug.SettingsShots + 12 first-person camera rows in 0.76.3.1 + 6 third-person motion rows in 0.76.4.1 + Debug.ReviewShots/ReviewShotKey in 0.77.0 + Debug.ReviewResolutions in 0.79.1 + 8 compass / HQ radio / HUD shot rows in the Arcade HUD revision + Interface.DeploySpawnPreview in UX-04 + Debug.InputTrace in UX-05a + Game.FavoriteVehicles/RecentVehicles in UX-V01b + Controls.WheelDeadzone in UX-05c)");
+        eq(309, keys.Count, "fixture size (264 at 0.75.8 + Debug.SettingsInventory + Profiles.Schema + Debug.SettingsShots + 12 first-person camera rows in 0.76.3.1 + 6 third-person motion rows in 0.76.4.1 + Debug.ReviewShots/ReviewShotKey in 0.77.0 + Debug.ReviewResolutions in 0.79.1 + 8 compass / HQ radio / HUD shot rows in the Arcade HUD revision + Interface.DeploySpawnPreview in UX-04 + Debug.InputTrace in UX-05a + Game.FavoriteVehicles/RecentVehicles in UX-V01b + Controls.WheelDeadzone in UX-05c + Reticles.ThirdPersonUnzoomed/LockMarkers in Lucide Tactical 2.0)");
         var known = new HashSet<string>(keys);
         var bind = new Regex("Bind(<[^>]+>)?\\(\\s*\"([A-Za-z]+)\",\\s*\"([A-Za-z0-9_]+)\"");
         foreach (var f in Directory.GetFiles(src, "*.cs"))

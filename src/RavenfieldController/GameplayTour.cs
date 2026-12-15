@@ -65,6 +65,14 @@ namespace RavenfieldController
                 int w = sizes[si].Key, h = sizes[si].Value;
                 Step(p, ReviewShots.NoShot + "resolution " + w + "x" + h, () => { Base(); Screen.SetResolution(w, h, startMode); ReviewShots.Hold(2.5f); });
                 Step(p, tag + "hud-live", Base);
+                // Lucide Tactical 2.0 (0.85.20.12): the overlay art card; seated, the live reticle zoomed (LT preview) and
+                // with [Reticles] ThirdPersonUnzoomed off (tour override, the config is not touched).
+                Step(p, tag + "tactical-art-card", () => { Base(); Reticles.TourCard = true; });
+                if (seated)
+                {
+                    Step(p, tag + "reticle-zoomed", () => { Base(); CamAim.Preview = true; ReviewShots.Hold(1.0f); });
+                    Step(p, tag + "reticle-unzoomed-off", () => { Base(); Reticles.TourHideUnzoomed = true; ReviewShots.Hold(1.0f); });
+                }
                 Step(p, tag + "wheel-weapons", () => { Base(); OpenWheel("weapons", -1); });
                 Step(p, tag + "wheel-weapons-highlight", () => { if (W != null && W.IsOpen) W.Selected = W.FirstEnabledFrom(1); });
                 Step(p, tag + "wheel-squad", () => { Base(); OpenWheel("squad", -1); });
@@ -132,6 +140,8 @@ namespace RavenfieldController
             var w = W;
             if (w != null && w.IsOpen) w.Close();
             HoldsWheel = false;
+            Reticles.TourCard = false; Reticles.TourHideUnzoomed = false;
+            if (CamAim.Preview) { CamAim.Preview = false; }
             if (Plugin.Instance != null && Plugin.Instance.GameMapOpen) Plugin.Instance.ToggleGameMap();
             Plugin.TourViewHold = 0f;
             Death.TourPreview(false);

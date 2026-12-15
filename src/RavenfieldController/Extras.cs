@@ -413,10 +413,15 @@ namespace RavenfieldController
                 if (TankControls.IsOwn(h.collider, seat.vehicle)) continue;
                 if (h.distance < nearest) { nearest = h.distance; point = h.point; }
             }
+            Reticles.DrawLock(cam, w);
+            // Lucide Tactical 2.0 (Nick 15 Dec): the reticle for what the weapon fires, its zoomed drawing while LT zooms;
+            // unzoomed it can be turned off ([Reticles] ThirdPersonUnzoomed).
+            bool zoomed = TacticalArt.Zoomed(CamAim.T);
+            if (!Reticles.ThirdPersonShown(zoomed)) return;
             Vector3 sp = cam.WorldToScreenPoint(point);
             if (sp.z <= 0f) return;
             var gp = new Vector2(sp.x, Screen.height - sp.y);
-            Reticles.DrawGun(gp, Screen.height / 1080f, Reticles.ReadyFraction(w));
+            Reticles.DrawGun(gp, Screen.height / 1080f, Reticles.ReadyFraction(w), Reticles.KindOf(w, seat.vehicle), zoomed);
             Reticles.DrawStatus(gp, Screen.height / 1080f, seat.vehicle, w);
         }
 

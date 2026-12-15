@@ -39,7 +39,7 @@ static class SettingsLayoutTests
         "Hud.MissionPreset", "Hud.MissionPanel", "Hud.MissionNotifications", "Hud.MissionAutoTrack", "Hud.MissionMarkers",
         "Hud.RadioComms", "Hud.RadioScript", "Hud.CoopNameTags", "Hud.CoopMarkerDistance", "Hud.CoopMarkerShowDistance",
         "Hud.CoopMarkersThroughObstacles", "Hud.MapPlayerMarkers", "Hud.MapVehicleIcons", "Hud.DeathCard", "Hud.KillCamPicture",
-        "Reticles.AimReticle", "Reticles.GunReticle", "Reticles.ReticleColor", "Reticles.ReticleSize", "Reticles.ReticleOpacity",
+        "Reticles.AimReticle", "Reticles.GunReticle", "Reticles.ThirdPersonUnzoomed", "Reticles.LockMarkers", "Reticles.ReticleColor", "Reticles.ReticleSize", "Reticles.ReticleOpacity",
         "Reticles.ShowReloadProgress", "Reticles.ShowVehicleStatus", "Reticles.ShowRange", "Reticles.OnFootReticle", "Reticles.OnFootReticleWhenAiming",
         "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash",
         "Interface.SplashSeconds", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.ReloadedStartup",

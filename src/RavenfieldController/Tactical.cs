@@ -784,7 +784,7 @@ namespace RavenfieldController
             foreach (var o in TacticalModel.OrdersFor(t.Kind))
             {
                 var order = o; var tt = t;
-                items.Add(new WheelItem(TacticalModel.OrderLabel(o, t.Name), () => Issue(order, tt), "") { Sub = o == TacOrder.Board ? t.Name : "" });
+                items.Add(new WheelItem(TacticalModel.OrderLabel(o, t.Name), () => Issue(order, tt), "") { Sub = o == TacOrder.Board ? t.Name : "", Icon = TacticalArt.Art(TacticalArt.OrderArt(o)) });
             }
             wheel.Open(TacticalModel.WheelTitle(t.Kind, t.Name), items, "LB");
             wheel.LeftStick = false;

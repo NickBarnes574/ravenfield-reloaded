@@ -275,6 +275,8 @@ namespace RavenfieldController
                     H("RETICLES"),
                     S("Reticles.AimReticle", "Aircraft aim reticle"),
                     S("Reticles.GunReticle", "Gun reticle"),
+                    S("Reticles.ThirdPersonUnzoomed", "Vehicle reticle when not zoomed"),
+                    S("Reticles.LockMarkers", "Lock-on markers"),
                     S("Reticles.OnFootReticle", "On-foot reticle"),
                     S("Reticles.OnFootReticleWhenAiming", "On-foot reticle while aiming"),
                     S("Reticles.ReticleColor", "Reticle color"),

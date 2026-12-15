@@ -612,7 +612,8 @@ namespace RavenfieldController
         static Sprite Icon(EquipItem it)
         {
             var slot = it.Tags.Count > 0 ? VehicleCatalog.Slots.FirstOrDefault(s => s.Name == it.Tags[0]) : null;
-            return Icons.Get(slot != null ? slot.Category : TacticalIcons.OtherVehicle);
+            string cat = slot != null ? slot.Category : TacticalIcons.OtherVehicle;
+            return Icons.Get(TacticalArt.Large(cat)) ?? Icons.Get(cat);   // Lucide Tactical 2.0 silhouette, else the category icon
         }
         public Sprite Art(EquipItem it)
         {
