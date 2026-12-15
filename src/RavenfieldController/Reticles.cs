@@ -314,6 +314,16 @@ namespace RavenfieldController
 
         // What a seat weapon fires (cached per weapon: prefabs don't change).
         static readonly Dictionary<Weapon, VehicleWeaponKind> kinds = new Dictionary<Weapon, VehicleWeaponKind>();
+        static readonly Dictionary<Weapon, WeaponArtFacts> factsOf = new Dictionary<Weapon, WeaponArtFacts>();
+        // The facts read for the active sub weapon (projectile speed, gravity, inherit velocity), null before KindOf ran.
+        public static WeaponArtFacts FactsOf(Weapon w)
+        {
+            if (w == null) return null;
+            Weapon sw = w;
+            try { sw = w.GetActiveSubWeapon() ?? w; } catch { }
+            WeaponArtFacts f;
+            return factsOf.TryGetValue(sw, out f) ? f : null;
+        }
         public static VehicleWeaponKind KindOf(Weapon w, Vehicle v)
         {
             if (w == null) return VehicleWeaponKind.Gun;
@@ -339,8 +349,8 @@ namespace RavenfieldController
             }
             catch { }
             k = TacticalArt.Classify(f);
-            if (kinds.Count > 256) kinds.Clear();
-            kinds[sw] = k;
+            if (kinds.Count > 256) { kinds.Clear(); factsOf.Clear(); }
+            kinds[sw] = k; factsOf[sw] = f;
             Plugin.Log.LogInfo("[Reticle] " + sw.name + " -> " + k + " (projectile " + (f.ProjectileTypes.Length > 0 ? f.ProjectileTypes[0] : "none") + ", tracker " + f.HasTracker + ", bomb sight " + f.BombCamera + ")");
             return k;
         }

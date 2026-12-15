@@ -250,6 +250,7 @@ namespace RavenfieldController
                     cam.fieldOfView = CameraModel.ThirdFov(cp, tpFovOrigins[cam], cam.aspect);
                 }
                 if (zCam == cam && !(Plugin.Instance.SmoothChaseCamera && !ModernFlight.Active && !TankControls.WantsCamera(air))) ResetZoom();
+                BombSight.AimCamera(cam, seat);   // bombs: LT zoom looks at where they land (Nick 15 Dec)
             }
             catch (System.Exception e) { if (!chaseErrLogged) { chaseErrLogged = true; Plugin.Log.LogWarning("Chase camera error: " + e); } }
         }
@@ -418,10 +419,13 @@ namespace RavenfieldController
             // unzoomed it can be turned off ([Reticles] ThirdPersonUnzoomed).
             bool zoomed = TacticalArt.Zoomed(CamAim.T);
             if (!Reticles.ThirdPersonShown(zoomed)) return;
+            var kind = Reticles.KindOf(w, seat.vehicle);
+            Vector3 bomb;
+            if (kind == VehicleWeaponKind.Bomb && BombSight.Impact(seat, out bomb)) point = bomb;   // bombs: where they land
             Vector3 sp = cam.WorldToScreenPoint(point);
             if (sp.z <= 0f) return;
             var gp = new Vector2(sp.x, Screen.height - sp.y);
-            Reticles.DrawGun(gp, Screen.height / 1080f, Reticles.ReadyFraction(w), Reticles.KindOf(w, seat.vehicle), zoomed);
+            Reticles.DrawGun(gp, Screen.height / 1080f, Reticles.ReadyFraction(w), kind, zoomed);
             Reticles.DrawStatus(gp, Screen.height / 1080f, seat.vehicle, w);
         }
 

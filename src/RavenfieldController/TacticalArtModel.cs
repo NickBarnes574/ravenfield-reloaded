@@ -156,4 +156,45 @@ namespace RavenfieldController
             return px < 32f ? 32f : px;
         }
     }
+
+    // Bomb fall (Nick 15 Dec: the bomb reticle sits where the bomb lands). The game moves a projectile by
+    // velocity += gravity * multiplier * dt; position += velocity * dt (Projectile.Update), starting at the muzzle with
+    // muzzle.forward * speed plus the aircraft's velocity (inheritVelocity). BombSight steps this curve and raycasts each
+    // step against the level; FlatLandTime is the game's own BombCamera closed form (flat ground), used as a check.
+    internal static class BombFall
+    {
+        public const float Step = 0.1f, MaxTime = 30f;
+
+        // Position after t seconds (y up, gravity gy negative), exact for constant gravity.
+        public static void At(float px, float py, float pz, float vx, float vy, float vz, float gy, float t, out float x, out float y, out float z)
+        {
+            x = px + vx * t; y = py + vy * t + 0.5f * gy * t * t; z = pz + vz * t;
+        }
+
+        // Seconds until the round has fallen `height` metres below its start (gy < 0), as BombCamera computes it;
+        // -1 when it never gets there.
+        public static float FlatLandTime(float vy, float gy, float height)
+        {
+            if (gy >= 0f) return -1f;
+            float a = vy / gy, d = a * a - 2f * height / gy;
+            if (d < 0f) return -1f;
+            float t = -a + (float)System.Math.Sqrt(d);
+            return t >= 0f ? t : -1f;
+        }
+
+        // Where a segment from y0 to y1 crosses the water level (0..1 along it), or -1.
+        public static float WaterCross(float y0, float y1, float water)
+        {
+            if (y0 < water || y1 >= water || y0 == y1) return -1f;
+            return (y0 - water) / (y0 - y1);
+        }
+
+        // Camera turn toward the bomb point while zoomed: 0 unzoomed, eased to 1 at full zoom (same easing as the
+        // camera's zoom distance, CameraModel.SmoothStep).
+        public static float CameraBlend(float aimT)
+        {
+            float t = aimT < 0f ? 0f : aimT > 1f ? 1f : aimT;
+            return t * t * (3f - 2f * t);
+        }
+    }
 }

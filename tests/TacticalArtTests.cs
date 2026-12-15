@@ -88,6 +88,26 @@ static class TacticalArtTests
         Eq(94f, TacticalArt.ReticlePixels(800f, 1f), "800 high (94.8 -> 94)");
         Eq(32f, TacticalArt.ReticlePixels(400f, 0.2f), "floor 32");
 
+        // Bomb fall (game motion: v += g dt, p += v dt; closed form here) and the game's flat-ground landing time.
+        float x, y, z;
+        BombFall.At(0f, 300f, 0f, 80f, 0f, 0f, -9.81f, 2f, out x, out y, out z);
+        Eq(160f, x, "carries forward with the aircraft");
+        Eq(true, Math.Abs(y - (300f - 19.62f)) < 1e-3f, "falls 0.5 g t^2");
+        float tl = BombFall.FlatLandTime(0f, -9.81f, 300f);
+        Eq(true, Math.Abs(tl - 7.8204f) < 1e-3f, "300 m level drop lands after 7.82 s (" + tl + ")");
+        BombFall.At(0f, 300f, 0f, 80f, 0f, 0f, -9.81f, tl, out x, out y, out z);
+        Eq(true, Math.Abs(y) < 1e-2f && Math.Abs(x - 625.6f) < 0.1f, "lands 626 m ahead at 80 m/s (" + x + ", " + y + ")");
+        Eq(true, BombFall.FlatLandTime(-20f, -9.81f, 300f) < tl, "diving drop lands sooner");
+        Eq(true, BombFall.FlatLandTime(20f, -9.81f, 300f) > tl, "climbing drop lands later");
+        Eq(-1f, BombFall.FlatLandTime(0f, 0f, 300f), "no gravity never lands");
+        Eq(0.5f, BombFall.WaterCross(10f, -10f, 0f), "crosses water halfway");
+        Eq(-1f, BombFall.WaterCross(10f, 5f, 0f), "stays above water");
+        Eq(-1f, BombFall.WaterCross(-1f, -5f, 0f), "already under water");
+        Eq(0f, BombFall.CameraBlend(0f), "no zoom, no turn");
+        Eq(1f, BombFall.CameraBlend(1f), "full zoom looks at the point");
+        Eq(0.5f, BombFall.CameraBlend(0.5f), "half way eased");
+        Eq(true, BombFall.MaxTime / BombFall.Step <= 300f, "at most 300 raycasts a frame");
+
         Console.WriteLine("TacticalArt: " + run + " checks, " + failed + " failed");
         return failed;
     }
