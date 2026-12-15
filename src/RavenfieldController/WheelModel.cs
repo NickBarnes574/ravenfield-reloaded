@@ -31,10 +31,144 @@ namespace RavenfieldController
         // the right thumb free (right stick).
         public static bool PickWithLeftStick(string button) => button == "A" || button == "B" || button == "X" || button == "Y";
 
+        // UX-05c (D7): a disabled item under the stick invalidates the choice (release cancels, its reason shows); the
+        // previous item is no longer kept. current is unused and stays for call-site compatibility.
         public static int Select(int current, int hovered, bool hoveredEnabled)
         {
             if (hovered < 0) return -1;
-            return hoveredEnabled ? hovered : current;
+            return hoveredEnabled ? hovered : -1;
+        }
+
+        // ---- UX-05c selection geometry ----
+        public const float DefaultDeadzone = 0.5f, MinDeadzone = 0.3f, MaxDeadzone = 0.8f;
+        public const float HysteresisDeg = 8f;      // the pointed-at item holds until the stick is this far into a neighbour
+        public static float ClampDeadzone(float v) => float.IsNaN(v) ? DefaultDeadzone : Math.Max(MinDeadzone, Math.Min(MaxDeadzone, v));
+
+        // IndexAt with angular hysteresis: while the stick stays out of the centre, the previous item keeps the pick
+        // until the stick is HysteresisDeg past its edge, so a stick resting on a boundary doesn't flicker (and rumble).
+        public static int IndexAt(float x, float y, int count, float deadzone, int previous, float hysteresisDeg = HysteresisDeg)
+        {
+            int raw = IndexAt(x, y, count, deadzone);
+            if (raw < 0 || previous < 0 || previous >= count || raw == previous || count < 2) return raw;
+            double a = Math.Atan2(x, y) * 180.0 / Math.PI;
+            if (a < 0) a += 360.0;
+            double step = 360.0 / count;
+            double centre = previous * step;
+            double off = Math.Abs(((a - centre) % 360.0 + 540.0) % 360.0 - 180.0);   // 0..180 from the previous item's centre
+            return off <= step / 2.0 + hysteresisDeg ? previous : raw;
+        }
+
+        // ---- UX-05c seat roles (D7: role labels, driver first, ordinal fallback) ----
+        public enum SeatRole { Driver, Gunner, Passenger }
+
+        // Slot order: the driver (pilot) first, then gunners, then passengers, each in the vehicle's own seat order.
+        public static int[] SeatOrder(SeatRole[] roles)
+        {
+            var o = new System.Collections.Generic.List<int>();
+            foreach (SeatRole want in new[] { SeatRole.Driver, SeatRole.Gunner, SeatRole.Passenger })
+                for (int i = 0; i < roles.Length; i++) if (roles[i] == want) o.Add(i);
+            return o.ToArray();
+        }
+
+        // Labels by role, numbered only when a vehicle has more than one of that role: "Driver" / "Pilot",
+        // "Gunner" or "Gunner 1", "Gunner 2", "Passenger 1"...  Seats are listed in the vehicle's own order.
+        public static string[] SeatLabels(SeatRole[] roles, bool aircraft)
+        {
+            int drivers = 0, gunners = 0, passengers = 0;
+            foreach (var r in roles) { if (r == SeatRole.Driver) drivers++; else if (r == SeatRole.Gunner) gunners++; else passengers++; }
+            var l = new string[roles.Length];
+            int d = 0, g = 0, p = 0;
+            for (int i = 0; i < roles.Length; i++)
+            {
+                switch (roles[i])
+                {
+                    case SeatRole.Driver: d++; l[i] = (aircraft ? "Pilot" : "Driver") + (drivers > 1 ? " " + d : ""); break;
+                    case SeatRole.Gunner: g++; l[i] = "Gunner" + (gunners > 1 ? " " + g : ""); break;
+                    default: p++; l[i] = "Passenger" + (passengers > 1 ? " " + p : ""); break;
+                }
+            }
+            return l;
+        }
+
+        public static string SeatIcon(SeatRole r, bool aircraft) => r == SeatRole.Driver ? (aircraft ? IconId.Plane : IconId.SteeringWheel) : r == SeatRole.Gunner ? IconId.Crosshair : IconId.User;
+
+        // Weapon names as the wheel shows them: the game's display name with underscores as spaces ("SPEC_HK417" ->
+        // "SPEC HK417"), trimmed to a bounded length with an ellipsis.
+        public const int MaxLabel = 18;
+        public static string WheelLabel(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            string n = name.Replace('_', ' ').Trim();
+            while (n.Contains("  ")) n = n.Replace("  ", " ");
+            return n.Length > MaxLabel ? n.Substring(0, MaxLabel - 1).TrimEnd() + "\u2026" : n;
+        }
+
+        // UX-05c (0.85.1.1, Nick 14 Dec "the text still doesn't fit"): the widest label block (w x h, centred on
+        // the segment's mid radius) that stays inside segment `index` of `count`, margin m. Reference px, 0 = up,
+        // clockwise. Side segments of a thin ring are narrow, top/bottom ones wide, so this is per slot.
+        public static float LabelWidth(float outer, float inner, int count, int index, float h, float m, float gapDeg)
+        {
+            if (count < 1 || outer <= inner) return 0f;
+            float mid = (outer + inner) / 2f;
+            float a = index * (float)Math.PI * 2f / count;
+            float cx = (float)Math.Sin(a) * mid, cy = -(float)Math.Cos(a) * mid;
+            float half = (float)Math.PI / count - gapDeg * (float)Math.PI / 180f;
+            float lo = 0f, hi = outer * 2f;
+            for (int k = 0; k < 24; k++)
+            {
+                float w = (lo + hi) / 2f;
+                if (RectInside(cx, cy, w, h, inner, outer, a, half, m, count)) lo = w; else hi = w;
+            }
+            return lo;
+        }
+
+        static bool RectInside(float cx, float cy, float w, float h, float inner, float outer, float centre, float half, float m, int count)
+        {
+            const int S = 6;
+            for (int i = 0; i <= S; i++)
+            {
+                float t = (float)i / S;
+                float x = cx - w / 2f + w * t, y = cy - h / 2f + h * t;
+                if (!PointInside(x, cy - h / 2f, inner, outer, centre, half, m, count)) return false;
+                if (!PointInside(x, cy + h / 2f, inner, outer, centre, half, m, count)) return false;
+                if (!PointInside(cx - w / 2f, y, inner, outer, centre, half, m, count)) return false;
+                if (!PointInside(cx + w / 2f, y, inner, outer, centre, half, m, count)) return false;
+            }
+            return true;
+        }
+
+        static bool PointInside(float x, float y, float inner, float outer, float centre, float half, float m, int count)
+        {
+            float d = (float)Math.Sqrt(x * x + y * y);
+            if (d < inner + m || d > outer - m) return false;
+            if (count == 1) return true;
+            float ang = (float)Math.Atan2(x, -y);                       // 0 = up, clockwise (screen y grows down)
+            float diff = (float)Math.IEEERemainder(ang - centre, 2.0 * Math.PI);
+            return (half - Math.Abs(diff)) * d >= m;
+        }
+
+        // UX-05c 0.85.1.3: alpha that keys out the near-black background of the game's weapon pictures.
+        // Brightest channel <= KeyLo -> transparent, >= KeyHi -> opaque, smooth in between (soft edges).
+        public const float KeyLo = 0.03f, KeyHi = 0.12f;
+        public static float KeyAlpha(float r, float g, float b)
+        {
+            float m = Math.Max(r, Math.Max(g, b));
+            float a = (m - KeyLo) / (KeyHi - KeyLo);
+            return a < 0f ? 0f : a > 1f ? 1f : a;
+        }
+
+        // Two balanced lines split at a space ("Squad leader kit" -> "Squad leader" / "kit"); null = one word.
+        public static string[] SplitLabel(string label)
+        {
+            if (string.IsNullOrEmpty(label)) return null;
+            int best = -1, bestCost = int.MaxValue;
+            for (int i = 1; i < label.Length - 1; i++)
+            {
+                if (label[i] != ' ') continue;
+                int cost = Math.Max(i, label.Length - i - 1);
+                if (cost < bestCost) { bestCost = cost; best = i; }
+            }
+            return best < 0 ? null : new[] { label.Substring(0, best).TrimEnd(), label.Substring(best + 1).TrimStart() };
         }
 
         // ---- contextual squad order ----

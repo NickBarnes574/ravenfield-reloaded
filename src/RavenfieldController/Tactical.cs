@@ -111,7 +111,7 @@ namespace RavenfieldController
         int snapped = -1;
         float lbHeld = -1f;
         bool mouseWheel;
-        readonly Wheel wheel = new Wheel { Outer = 105f, InnerRatio = 0.72f, ShowHints = false };   // board Tactical R3
+        readonly Wheel wheel = new Wheel { Outer = 190f, InnerRatio = 0.5f, ShowHints = false };   // board Tactical R3; 0.85.1.2 (Nick 14 Dec): was 105 px, labels unreadable
 
         // ---------- layout ----------
         const float ListW = 500f;          // wireframe 340 of 1280
@@ -801,7 +801,9 @@ namespace RavenfieldController
             var r = viewport.rect;
             var p = ToView(wheelAt);
             float rad = wheel.Outer * (viewport.lossyScale.x > 0 ? 1080f / Screen.height / viewport.lossyScale.x : 1f);
-            var placed = TacticalModel.PlaceWheel(p.x - r.xMin, p.y - r.yMin, rad + WheelPad, r.width, r.height);
+            // + the title plate under the ring (0.85.1.2), so neither leaves the map.
+            float plate = 66f * rad / Mathf.Max(1f, wheel.Outer);
+            var placed = TacticalModel.PlaceWheel(p.x - r.xMin, p.y - r.yMin, rad + WheelPad + plate, r.width, r.height);
             var world = viewport.TransformPoint(new Vector3(r.xMin + placed.X, r.yMin + placed.Y, 0f));
             return RectTransformUtility.WorldToScreenPoint(null, world);
         }

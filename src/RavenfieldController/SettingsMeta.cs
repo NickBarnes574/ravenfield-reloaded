@@ -23,7 +23,7 @@ namespace RavenfieldController
             "Sticks.Deadzone", "Sticks.OuterDeadzone", "Sticks.SwapSticks",
             "Rumble.Enabled", "Rumble.Strength",
             "Controls.AimButton", "Controls.CrouchButton", "Controls.HoldCrouchForProne", "Controls.SprintAutoHold",
-            "Controls.AutoSprint", "Controls.LeanButtons", "Controls.MapButton", "Controls.WheelHoldTime",
+            "Controls.AutoSprint", "Controls.LeanButtons", "Controls.MapButton", "Controls.WheelHoldTime", "Controls.WheelDeadzone",
             "Controls.TacticalCursorSpeed", "Controls.TacticalCursorDeadzone", "Controls.TacticalSnapping", "Controls.TacticalSnapDistance",
             "Vehicles.InvertFlightPitch", "Vehicles.PlaneAssistStrength", "Vehicles.LandTurretTraverseSpeed", "Vehicles.LandTurretElevationSpeed",
         };

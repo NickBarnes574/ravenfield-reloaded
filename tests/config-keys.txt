@@ -114,6 +114,7 @@ Controls.TacticalMap
 Controls.TacticalSnapDistance
 Controls.TacticalSnapping
 Controls.WheelHoldTime
+Controls.WheelDeadzone
 Debug.ComponentGallery
 Debug.InputTrace
 Debug.LoadoutDiagnostics
