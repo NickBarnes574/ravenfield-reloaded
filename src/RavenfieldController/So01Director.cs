@@ -68,7 +68,9 @@ namespace RavenfieldController
             public string Name = "", MarksmanRole = "";
             public bool Alerted, TurretsLogged;
             public float AlertAt;
-            public int Flares;
+            public int Flares, GunOrders;
+            public float NextGunCheck, GunOrderAt;
+            public Actor Gunner;
             public bool Alive { get { return Squad != null && Squad.members != null && Squad.members.Count > 0; } }
         }
 
@@ -587,13 +589,43 @@ namespace RavenfieldController
                     Write("[" + Now() + "] garrison " + g.Name + " alerted (" + g.Squad.members.Count + " alive): Defend order at the flag");
                 }
                 if (!g.Alerted) continue;
+                // Mounted guns (Nick 16 Dec): native Defend only mans AA or "always man" turrets in Spec Ops (every flag is
+                // the defenders', so no turret "faces an enemy spawn"). One guard at a time takes a free turret at his own
+                // flag through the native GotoAndEnterVehicle; the native AI aims and fires. Native Defend keeps him there
+                // (IsValidDefenseTurret covers every turret of the flag).
+                if (Time.time >= g.NextGunCheck)
+                {
+                    g.NextGunCheck = Time.time + 5f;
+                    bool manned = g.Squad.members.Any(m => m.actor != null && !m.actor.dead && m.actor.IsSeated() && m.actor.seat.vehicle != null && m.actor.seat.vehicle.isTurret);
+                    bool walking = g.Gunner != null && !g.Gunner.dead && !g.Gunner.IsSeated() && Time.time - g.GunOrderAt < 30f;   // give him 30 s to get there
+                    if (!manned && !walking && g.GunOrders < 4)
+                    {
+                        Vehicle free = null;
+                        foreach (var ts in g.Spawn.turretSpawners)
+                        {
+                            if (ts == null) continue;
+                            var t = ts.GetActiveTurret();
+                            if (t != null && !t.dead && !t.IsFull() && !t.AllSeatsReserved()) { free = t; break; }
+                        }
+                        var pick = free == null ? null : g.Squad.aiMembers
+                            .Where(ai => ai != null && ai.actor != null && !ai.actor.dead && !ai.actor.IsSeated() && ai.actor != g.Observer)
+                            .OrderBy(ai => ai.actor == g.Marksman ? 1 : 0)
+                            .ThenBy(ai => Vector3.Distance(ai.actor.Position(), free.transform.position)).FirstOrDefault();
+                        if (pick != null)
+                        {
+                            pick.GotoAndEnterVehicle(free);
+                            g.Gunner = pick.actor; g.GunOrders++; g.GunOrderAt = Time.time;
+                            Write("[" + Now() + "] garrison " + g.Name + ": " + pick.actor.name + " sent to turret " + free.name + " (native GotoAndEnterVehicle, order " + g.GunOrders + ")");
+                        }
+                    }
+                }
                 if (!g.TurretsLogged && Time.time - g.AlertAt >= 20f)
                 {
                     g.TurretsLogged = true;
                     int manned = g.Squad.members.Count(m => m.actor != null && m.actor.IsSeated() && m.actor.seat.vehicle != null && m.actor.seat.vehicle.isTurret);
                     int active = g.Spawn.turretSpawners.Count(t => ActiveForTeam(t, so.defendingTeam));
                     Write("[" + Now() + "] turret check " + g.Name + " 20 s after alert: " + manned + " member(s) in turrets, " + active + " active turret(s) at the flag"
-                        + (active > 0 && manned == 0 ? " -> native Defend did not man them (kept plain infantry, no custom turret AI)" : ""));
+                        + ", gun orders " + g.GunOrders);
                 }
                 // Observer: the native scenario flare rule (alert for 10 s, someone has a target, native cooldown, open sky).
                 var o = g.Observer;
