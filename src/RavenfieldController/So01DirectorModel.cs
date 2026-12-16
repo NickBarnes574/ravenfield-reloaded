@@ -18,13 +18,14 @@ namespace RavenfieldController
         // Keys live in MatchSettings.Fields under the Spec Ops mode. The "x:" prefix is Reloaded's own: the game's
         // ConfigurationData never sees these (MatchSettings.ApplyField ignores unknown prefixes).
         public const string KMission = "x:so01.mission", KDensity = "x:so01.density", KGarrisons = "x:so01.garrisons",
-            KPatrols = "x:so01.patrols", KMarksmen = "x:so01.marksmen", KObservers = "x:so01.observers", KSeed = "x:so01.seed";
+            KPatrols = "x:so01.patrols", KMarksmen = "x:so01.marksmen", KObservers = "x:so01.observers", KSeed = "x:so01.seed", KHeli = "x:so01.heli";
         public static readonly string[] Densities = { "Light", "Standard", "Heavy" };
 
         public bool Enhanced;                 // default Native (Nick D2)
         public int Density;                   // 0 Light (default), 1 Standard, 2 Heavy
         public bool Garrisons = true, Patrols = true, Marksmen = true, Observers = true;
         public int Seed;                      // 0 = new encounter seed every match
+        public bool AttackHeli;               // attack helicopter patrol (Nick 16 Dec: Advanced toggle, default Off, Standard/Heavy)
 
         public static So01Settings From(IDictionary<string, string> f)
         {
@@ -37,6 +38,7 @@ namespace RavenfieldController
             if (f.TryGetValue(KPatrols, out v)) s.Patrols = v != "0";
             if (f.TryGetValue(KMarksmen, out v)) s.Marksmen = v != "0";
             if (f.TryGetValue(KObservers, out v)) s.Observers = v != "0";
+            if (f.TryGetValue(KHeli, out v)) s.AttackHeli = v == "1";
             if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
             return s;
         }
@@ -45,7 +47,7 @@ namespace RavenfieldController
         {
             if (!Enhanced) return "Native";
             return "Enhanced " + Densities[Density] + " (garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
-                + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
+                + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
         }
     }
 
@@ -107,7 +109,10 @@ namespace RavenfieldController
         public static readonly int[] MaxGarrisons = { 2, 3, 4 };
         public const int GarrisonBots = So01ProbeModel.GarrisonBots;         // 3 (native Easy scenario size)
         public const int PatrolBots = So01ProbeModel.PatrolBots;             // 4 (native SpecOpsPatrol on foot, fixed)
-        public const float MarksmanDetection = 1.5f;                         // x native maxDetectionDistance (day 150 m, night 90 m)
+        public const float MarksmanDetection = 1.5f;
+        public const int HeliCrewMax = 3;                                    // pilot + up to 2 gunners (budget reserve)
+        public const float HeliRoamClear = 400f;                             // roam only over flags this far from insertion
+        public const float HeliDelayMin = 180f, HeliDelayMax = 300f;         // seconds after the player takes control                         // x native maxDetectionDistance (day 150 m, night 90 m)
 
         // Preferred composition, repeated while budget lasts. Light = garrison then patrol.
         static readonly string[][] Preference = { new[] { "garrison", "patrol" }, new[] { "garrison", "patrol", "garrison" }, new[] { "garrison", "patrol", "garrison", "patrol" } };
@@ -162,6 +167,21 @@ namespace RavenfieldController
             else if (usable.Count == 0) p.Notes.Add("patrols: no usable infantry loop from the native generator");
 
             int left = p.Room, g = 0, pt = 0;
+
+            // Attack helicopter patrol: reserved first (it is the one the player opted into), once per match.
+            if (s.AttackHeli)
+            {
+                string why = HeliProblem(s, m, flags);
+                if (why != null) p.Notes.Add("attack helicopter: " + why);
+                else if (left < HeliCrewMax) p.Notes.Add("attack helicopter: budget (" + left + " left, crew needs up to " + HeliCrewMax + ")");
+                else
+                {
+                    var e = new So01Encounter { Kind = "heli", TargetName = "attack helicopter patrol", Bots = HeliCrewMax };
+                    for (int i = 0; i < HeliCrewMax; i++) e.Roles.Add(i == 0 ? "pilot" : "gunner");
+                    p.Encounters.Add(e);
+                    left -= HeliCrewMax;
+                }
+            }
             bool gOk = s.Garrisons && gFlags.Count > 0, pOk = s.Patrols && usable.Count > 0;
             var pref = Preference[Math.Max(0, Math.Min(2, s.Density))];
             for (int step = 0; step < 32; step++)
@@ -197,6 +217,31 @@ namespace RavenfieldController
                 else p.NativeReason = "no supported encounter on this map";
             }
             return p;
+        }
+
+        public static string HeliProblem(So01Settings s, So01Mission m, IList<So01Flag> flags)
+        {
+            if (s.Density < 1) return "Standard or Heavy density only";
+            if (m.TinyMap) return "tiny map";
+            if (m.ArmyAttackHelis <= 0) return "the defending army has no attack helicopter";
+            if (RoamFlags(flags).Count == 0) return "no flag " + HeliRoamClear + " m or more from insertion";
+            return null;
+        }
+
+        // Flags the helicopter may roam over (native Roam picks from the squad's roamingList; we trim it to these).
+        public static List<int> RoamFlags(IList<So01Flag> flags)
+        {
+            return flags.Where(f => f.Active && f.DistInsertion >= HeliRoamClear).Select(f => f.Index).ToList();
+        }
+
+        // Seats to crew: the pilot seat and seats with mounted weapons, at most HeliCrewMax. Passenger seats stay empty.
+        public static List<int> HeliCrew(IList<bool> seatHasWeapons)
+        {
+            var r = new List<int>();
+            if (seatHasWeapons == null || seatHasWeapons.Count == 0) return r;
+            r.Add(0);
+            for (int i = 1; i < seatHasWeapons.Count && r.Count < HeliCrewMax; i++) if (seatHasWeapons[i]) r.Add(i);
+            return r;
         }
 
         // Clamped navmesh gap: distance from a spawn position to the closest point ON the nearest navmesh triangle

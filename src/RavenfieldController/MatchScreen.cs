@@ -677,7 +677,7 @@ namespace RavenfieldController
             Func<So01Settings> cur = () =>
             {
                 var d = new Dictionary<string, string>();
-                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KSeed })
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSeed })
                 { var v = get(k); if (v != null) d[k] = v; }
                 return So01Settings.From(d);
             };
@@ -724,6 +724,16 @@ namespace RavenfieldController
             toggle("Extra infantry patrols", So01Settings.KPatrols, c => c.Patrols);
             toggle("Marksmen in garrisons", So01Settings.KMarksmen, c => c.Marksmen);
             toggle("Observers in garrisons (flares)", So01Settings.KObservers, c => c.Observers);
+            // Default Off (Nick 16 Dec), so it differs from the default when On; Standard or Heavy only.
+            finish(new SettingDef
+            {
+                Label = "Attack helicopter patrol", IsToggle = true,
+                IsOn = () => cur().AttackHeli, Value = () => cur().AttackHeli ? "On" : "Off",
+                Change = x => set(So01Settings.KHeli, cur().AttackHeli ? null : "1"),
+                Locked = () => needsEnhanced() ?? (cur().Density < 1 ? "Standard or Heavy density only" : null),
+                Differs = () => cur().AttackHeli,
+                Sub = () => "One enemy attack helicopter roams the map from 3 to 5 minutes after insertion and leaves when extraction is called",
+            }, So01Settings.KHeli);
             finish(new SettingDef
             {
                 Label = "Encounter seed", IsNumber = true,
