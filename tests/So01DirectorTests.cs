@@ -156,6 +156,29 @@ static class So01DirectorTests
         Eq("96.2|50|50|20.0", w.AvgFps.ToString("0.0") + "|" + w.WorstMs + "|" + w.P99Ms + "|" + w.OnePctLowFps.ToString("0.0"), "perf window");
         Eq("0", So01DirectorModel.Perf(new List<float>()).Frames.ToString(), "empty window");
 
+        // Attack helicopter: opt-in, Standard/Heavy, reserved first, skip reasons, roam list, crew seats.
+        var heli = On(1); heli.AttackHeli = true;
+        var hm = new So01Mission { NativeDefendersAlive = 20, ArmyAttackHelis = 2 };
+        var hp = So01DirectorModel.Plan(heli, hm, flags, loops, 7);
+        Eq("heli,garrison,patrol", Kinds(hp), "Standard + heli: heli reserved first, then garrison + patrol");
+        Eq("True", (hp.Bots <= hp.Budget).ToString(), "heli plan within budget");
+        Eq("False", So01DirectorModel.Plan(On(1), hm, flags, loops, 7).Encounters.Any(e => e.Kind == "heli").ToString(), "toggle off by default");
+        var hl = On(0); hl.AttackHeli = true;
+        var hlp = So01DirectorModel.Plan(hl, hm, flags, loops, 7);
+        Eq("False|True", hlp.Encounters.Any(e => e.Kind == "heli") + "|" + hlp.Notes.Contains("attack helicopter: Standard or Heavy density only"), "Light: no heli, reason");
+        Eq("the defending army has no attack helicopter", So01DirectorModel.HeliProblem(heli, new So01Mission(), flags), "no attack heli in the army");
+        Eq("tiny map", So01DirectorModel.HeliProblem(heli, new So01Mission { TinyMap = true, ArmyAttackHelis = 1 }, flags), "tiny map");
+        var nearFlags = new List<So01Flag> { Ok(0, 100) }; nearFlags[0].DistInsertion = 300;
+        Eq("True", So01DirectorModel.HeliProblem(heli, hm, nearFlags).StartsWith("no flag 400").ToString(), "no flag far from insertion");
+        var rf = new List<So01Flag> { Ok(0, 1), Ok(1, 1), Ok(2, 1) }; rf[1].DistInsertion = 399; rf[2].Active = false;
+        Eq("0", string.Join(",", So01DirectorModel.RoamFlags(rf).Select(i => i.ToString()).ToArray()), "roam list: far, active flags only");
+        Eq("0,2,3", string.Join(",", So01DirectorModel.HeliCrew(new[] { false, false, true, true, true }).Select(i => i.ToString()).ToArray()), "crew: pilot + 2 weapon seats");
+        Eq("0", string.Join(",", So01DirectorModel.HeliCrew(new[] { false, false, false }).Select(i => i.ToString()).ToArray()), "crew: pilot only when no weapon seats");
+        Eq("0", So01DirectorModel.HeliCrew(new bool[0]).Count.ToString(), "crew: no seats");
+        var tight = So01DirectorModel.Plan(heli, new So01Mission { NativeDefendersAlive = 38, ArmyAttackHelis = 1 }, flags, loops, 7);
+        Eq("True", tight.Notes.Any(n => n.StartsWith("attack helicopter: budget")).ToString(), "heli skipped when the cap leaves no room");
+        Eq("True", So01Settings.From(new Dictionary<string, string> { { So01Settings.KHeli, "1" } }).AttackHeli.ToString(), "heli setting parses");
+
         // Exfil IL repair: RavenM's label moves from the call to the ldarg.0 before it; nothing else changes.
         Label lb;
         var bad = ExfilTail(true, out lb);

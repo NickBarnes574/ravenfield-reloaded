@@ -81,6 +81,8 @@ namespace RavenfieldController
         static readonly List<Garrison> garrisons = new List<Garrison>();
         static readonly List<SpecOpsPatrol> patrols = new List<SpecOpsPatrol>();
         static readonly List<Actor> ours = new List<Actor>();
+        static Squad heliSquad; static SpecOpsPatrol heliPatrol; static Vehicle heliVehicle; static bool heliLeft;
+        static List<SpawnPoint> heliRoam;
         static So01Ledger ledger;
         static string file;
         static bool enhancedThisMatch;
@@ -115,7 +117,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; file = null; enhancedThisMatch = false;
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false;
                 try
                 {
                     var s = ForThisMatch();
@@ -302,7 +304,7 @@ namespace RavenfieldController
             var all = new List<float>(65536);
             while (so != null && gen == generation && !GameManager.gameOver)
             {
-                try { if (enhancedThisMatch) UpdateGarrisons(so); }
+                try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
                 catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)
                 {
@@ -375,6 +377,7 @@ namespace RavenfieldController
                     NativeDefendersAlive = DefendersAlive(def),
                     ArmyFar = ai.Count(w => w.distance == WeaponManager.WeaponEntry.Distance.Far),
                     ArmyFarSniper = ai.Count(w => w.distance == WeaponManager.WeaponEntry.Distance.Far && w.mainRole == Weapon.WeaponRole.Sniper),
+                    ArmyAttackHelis = AttackHeliCount(team),
                 };
                 int seed = s.Seed != 0 ? s.Seed : (int)((uint)Environment.TickCount % 999999u) + 1;
                 plan = So01DirectorModel.Plan(s, mission, flags, loops, seed);
@@ -410,6 +413,7 @@ namespace RavenfieldController
             {
                 if (ledger.Disabled) { Write("  skip " + e + ": " + ledger.DisabledWhy); continue; }
                 if (e.Kind == "garrison") CreateGarrison(so, spawns[e.Target], e, cap);
+                else if (e.Kind == "heli") Plugin.Instance.StartCoroutine(HeliLater(so, generation, e, cap, flags, plan.Seed));
                 else Plugin.Instance.StartCoroutine(CreatePatrolLater(so, generation, e, cap, 2f + 30f * patrolOrder++));
             }
             Write("Garrisons created in " + sw.Elapsed.TotalMilliseconds.ToString("0.0", Inv) + " ms. " + Counts(so));
@@ -567,6 +571,132 @@ namespace RavenfieldController
             ledger.Record(members.Count);
             patrols.Add(p);
             Write("  [" + Now() + "] created extra patrol on " + e.TargetName + ": " + members.Count + " bots. Ledger created " + ledger.Created + "/" + ledger.Budget + ". " + Counts(so));
+        }
+
+        // ---------- attack helicopter patrol (Nick 16 Dec: opt-in, Standard/Heavy) ----------
+        static int AttackHeliCount(TeamInfo team)
+        {
+            try { return team.vehicleSlot[VehicleSpawner.VehicleSpawnType.AttackHelicopter].All().Count(v => v != null && v.prefab != null); } catch { return 0; }
+        }
+
+        static IEnumerator HeliLater(SpecOpsMode so, int gen, So01Encounter e, int cap, List<So01Flag> flags, int seed)
+        {
+            var rng = new System.Random(seed ^ 0x5e11);
+            float delay = So01DirectorModel.HeliDelayMin + (float)rng.NextDouble() * (So01DirectorModel.HeliDelayMax - So01DirectorModel.HeliDelayMin);
+            // Wait for the player to take control (native gameIsRunning), then the delay.
+            while (so != null && gen == generation && !Bool(so, "gameIsRunning")) yield return null;
+            if (so == null || gen != generation) yield break;
+            Write("[" + Now() + "] attack helicopter patrol due in " + delay.ToString("0", Inv) + " s");
+            float t = Time.time + delay;
+            while (Time.time < t) { if (so == null || gen != generation || GameManager.gameOver) yield break; yield return null; }
+            if (ledger == null || ledger.Disabled) { if (ledger != null) Write("  skip " + e + ": " + ledger.DisabledWhy); yield break; }
+            if (Bool(so, "exfiltrationSpawned")) { Write("  skip " + e + ": exfil already called"); yield break; }
+            CreateHeli(so, e, cap, flags, rng);
+        }
+
+        static void CreateHeli(SpecOpsMode so, So01Encounter e, int cap, List<So01Flag> flags, System.Random rng)
+        {
+            int def = so.defendingTeam;
+            var spawns = ActorManager.instance.spawnPoints;
+            // Validate (dry run): slot roll, Helicopter component, seats, roam flags, budget.
+            VehicleInfo info = null;
+            try
+            {
+                RarityTier tier = Options.GetDropdown(OptionDropdown.Id.Difficulty) > 1 ? RarityTier.Uncommon : RarityTier.Common;
+                info = GameManager.instance.gameInfo.team[def].vehicleSlot[VehicleSpawner.VehicleSpawnType.AttackHelicopter].RollVehicle(tier, RarityTier.Common, RarityTier.Rare, rollHigherTiers: true);
+            }
+            catch (Exception ex) { Write("  skip " + e + ": slot roll failed (" + ex.Message + ")"); return; }
+            var heliPrefab = info != null && info.prefab != null ? info.prefab.GetComponent<Helicopter>() : null;
+            if (heliPrefab == null) { Write("  skip " + e + ": " + (info == null ? "no attack helicopter rolled" : "rolled vehicle " + (info.prefab != null ? info.prefab.name : "?") + " is not a helicopter")); return; }
+            if (heliPrefab.seats == null || heliPrefab.seats.Count == 0 || heliPrefab.seats.Any(x => x == null)) { Write("  skip " + e + ": " + info.prefab.name + " has a missing seat"); return; }
+            var crewSeats = So01DirectorModel.HeliCrew(heliPrefab.seats.Select(x => x.HasAnyMountedWeapons()).ToList());
+            var roam = So01DirectorModel.RoamFlags(flags).Where(i => i >= 0 && i < spawns.Length && spawns[i] != null).Select(i => spawns[i]).ToList();
+            if (roam.Count == 0) { Write("  skip " + e + ": no roam flag"); return; }
+            ledger.Living = OursAlive();
+            var why = ledger.Admit(crewSeats.Count, DefendersAlive(def), cap);
+            if (why != null) { Write("  [" + Now() + "] skip " + e + ": " + why); return; }
+
+            // Spawn far out at the native safe altitude, like the native flare helicopter.
+            var first = roam[rng.Next(roam.Count)];
+            float ang = (float)(rng.NextDouble() * Math.PI * 2);
+            var dir = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang));
+            var pos = first.transform.position + dir * 1500f;
+            pos.y = ExfilHelicopter.CalculateFlightAltitudeLimit(pos, first.transform.position) + 80f;
+            var rot = Quaternion.LookRotation(-dir);
+            Vehicle v = null;
+            var crew = new List<Actor>();
+            try
+            {
+                v = UnityEngine.Object.Instantiate(info.prefab, pos, rot).GetComponent<Vehicle>();
+                bool night = GameManager.GameParameters().nightMode;
+                foreach (int si in crewSeats)
+                {
+                    var a = ActorManager.instance.CreateAIActor(def);
+                    crew.Add(a);
+                    a.SpawnAt(pos, rot);
+                    if (!a.EnterSeat(v.seats[si], kickOutOccupant: false)) throw new Exception("crew could not take seat " + si);
+                    var ai = a.controller as AiActorController;
+                    ai.ActivateSlowTargetDetection(SpecOpsMode.DETECTION_RATE_HELICOPTER_PATROL);
+                    ai.targetFlightHeight = 80f;
+                    ai.modifier.canSprint = false;
+                    ai.modifier.maxDetectionDistance = night ? SpecOpsMode.DETECTION_DISTANCE_NIGHT * 2f : SpecOpsMode.DETECTION_DISTANCE_HELICOPTER_PATROL;
+                }
+                heliSquad = new Squad(crew, first, new Order(Order.OrderType.Roam, first, first, enabled: true), v, 0f);
+                heliSquad.allowRequestNewOrders = false;
+                heliSquad.SetNotAlert(limitSpeed: false);     // squads start alert; an idle patrol must not block stealth victory
+                heliPatrol = new SpecOpsPatrol(heliSquad, so);  // native patrol rules (D1): flares, search and destroy, stealth rule
+                so.activePatrols.Add(heliPatrol);
+            }
+            catch (Exception ex)
+            {
+                if (heliPatrol != null) so.activePatrols.Remove(heliPatrol);
+                heliPatrol = null; heliSquad = null;
+                try { if (v != null) UnityEngine.Object.Destroy(v.gameObject); } catch { }
+                Fail("attack helicopter", ex, crew);
+                return;
+            }
+            heliVehicle = v;
+            heliRoam = roam;
+            ours.AddRange(crew);
+            ledger.Record(crew.Count);
+            patrols.Add(heliPatrol);
+            TrimRoam();
+            Write("  [" + Now() + "] created attack helicopter patrol: " + info.prefab.name + ", crew " + crew.Count + " (seats " + string.Join(",", crewSeats.Select(i => i.ToString()).ToArray())
+                + "), roaming " + roam.Count + " flag(s) 400 m+ from insertion, spawned 1500 m from " + first.shortName + ". Ledger created " + ledger.Created + "/" + ledger.Budget);
+        }
+
+        // Native Roam rebuilds roamingList whenever the Roam order is (re)assigned: keep it to our flags.
+        static void TrimRoam()
+        {
+            if (heliSquad == null || heliSquad.roamingList == null || heliRoam == null) return;
+            if (heliSquad.roamingList.Any(sp => !heliRoam.Contains(sp)))
+            {
+                heliSquad.roamingList.RemoveAll(sp => !heliRoam.Contains(sp));
+                if (heliSquad.roamingList.Count == 0) heliSquad.roamingList.AddRange(heliRoam);
+            }
+        }
+
+        static void UpdateHeli(SpecOpsMode so)
+        {
+            if (heliSquad == null || heliLeft) return;
+            if (heliVehicle == null || heliVehicle.dead || heliSquad.members.Count == 0) return;
+            if (Time.frameCount % 30 == 0) TrimRoam();
+            if (Bool(so, "exfiltrationSpawned"))
+            {
+                // Exfil called: leave. Off the native patrol list (no flares, no search and destroy), blind, fly 3 km out.
+                heliLeft = true;
+                so.activePatrols.Remove(heliPatrol);
+                foreach (var ai in heliSquad.aiMembers) ai.modifier.maxDetectionDistance = -100000f;
+                var away = new Order(Order.OrderType.Move, null, null, enabled: true);
+                Vector3 from = so.attackerSpawnPosition;
+                try { from = LocalPlayer.actor.Position(); } catch { }
+                var d = (heliVehicle.transform.position - from).ToGround();
+                if (d.sqrMagnitude < 1f) d = Vector3.forward;
+                away.SetOverrideTargetPosition(heliVehicle.transform.position + d.normalized * 3000f);
+                heliSquad.SetNotAlert(limitSpeed: false);
+                heliSquad.AssignOrder(away);
+                Write("[" + Now() + "] exfil called: attack helicopter leaves the area");
+            }
         }
 
         // Native scenario reactions for garrisons, plus the observer's flare.

@@ -40,6 +40,7 @@ namespace RavenfieldController
         public int NativeDefendersAlive;     // defending-team actors alive when the probe ran (native scenarios + patrols + mutators)
         public int ArmyFarSniper;            // defending-army AI weapons with distance Far and role Sniper
         public int ArmyFar;                  // defending-army AI weapons with distance Far (any role)
+        public int ArmyAttackHelis;          // entries in the defending army's AttackHelicopter slot
     }
 
     internal class So01Verdict
