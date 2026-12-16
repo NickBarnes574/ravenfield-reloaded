@@ -155,6 +155,7 @@ namespace RavenfieldController
 
             // SO-02b/c (Nick 16 Dec): Spec Ops side objective rewards, aimed with the point this wheel locked on open.
             So02Rewards.AddItems(items, aim != SquadAim.Nothing, at, "squad wheel");
+            So03Drops.AddItems(items);   // SO-03: vehicle drops chosen in the Spec Ops match settings
 
             // Nick 2026-12-08 (v0.58.2): View opens the tactical map, so the game's own big map lives here.
             if (Tactical.Enabled)

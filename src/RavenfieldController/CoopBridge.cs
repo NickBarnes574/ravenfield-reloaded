@@ -15,6 +15,7 @@ namespace RavenfieldController
         static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing, pPeerLoad, pBarrier, pHumans, pGate, pInsReady, pPeerInsReady, pInserted;
         static MethodInfo mInsertNow, mSetInsReady, mSetCallsign;
         static PropertyInfo pGuestSquad, pPeerCallsign;
+        static MethodInfo mSetOwn, mPeerValue, mSetShared, mSharedValue, mVehicleId, mVehicleById;   // API v13 (SO-03)
 
         // RavenM with a co-op API this build understands is loaded.
         public static bool Present { get { Find(); return api != null; } }
@@ -48,6 +49,8 @@ namespace RavenfieldController
                     pGate = t.GetProperty("InsertGate", S); pInsReady = t.GetProperty("InsertReady", S); pPeerInsReady = t.GetProperty("PeerInsertReady", S);   // API v10
                     pInserted = t.GetProperty("Inserted", S); mInsertNow = t.GetMethod("InsertNow", S); mSetInsReady = t.GetMethod("SetInsertReady", S);
                     pGuestSquad = t.GetProperty("GuestSquad", S); pPeerCallsign = t.GetProperty("PeerCallsign", S); mSetCallsign = t.GetMethod("SetCallsign", S);   // API v11
+                    mSetOwn = t.GetMethod("SetOwnValue", S); mPeerValue = t.GetMethod("PeerValue", S); mSetShared = t.GetMethod("SetSharedValue", S);   // API v13
+                    mSharedValue = t.GetMethod("SharedValue", S); mVehicleId = t.GetMethod("VehicleId", S); mVehicleById = t.GetMethod("VehicleById", S);
                     mSetMatch = t.GetMethod("SetMatchInfo", S); pMatch = t.GetProperty("MatchInfo", S); pEditing = t.GetProperty("HostEditing", S);   // API v7
                     mHost = t.GetMethod("Host", S); mJoin = t.GetMethod("Join", S); mLeave = t.GetMethod("Leave", S);
                     if (pPhase == null || mHost == null || mJoin == null || mLeave == null) { Plugin.Log.LogWarning("[Coop] RavenM co-op API v" + v + " is missing members; co-op UI off"); return; }
@@ -146,6 +149,17 @@ namespace RavenfieldController
         }
         // Why START can't launch now (null = go ahead).
         public static string LaunchBlock => !Present ? null : CoopEntryModel.LaunchBlock(Phase, Role, Peers, PeerReady, PeerName);
+
+        // API v13 (SO-03 vehicle drops): Reloaded's own key/value mailbox ("rl_" keys). Own = this player's member data
+        // (the other player reads it as PeerValue); Shared = lobby data, written by the host, read by everyone.
+        public static bool HasMailbox { get { return Present && mSetOwn != null && mPeerValue != null && mSetShared != null && mSharedValue != null && mVehicleById != null; } }
+        static string Str(MethodInfo m, params object[] args) { if (!Present || m == null) return ""; try { return (m.Invoke(null, args) as string) ?? ""; } catch { return ""; } }
+        public static bool SetOwnValue(string key, string value) { return Call(mSetOwn, key, value ?? ""); }
+        public static string PeerValue(string key) { return Str(mPeerValue, key); }
+        public static bool SetSharedValue(string key, string value) { return Call(mSetShared, key, value ?? ""); }
+        public static string SharedValue(string key) { return Str(mSharedValue, key); }
+        public static int VehicleId(Vehicle v) { if (!Present || mVehicleId == null || v == null) return -1; try { return (int)mVehicleId.Invoke(null, new object[] { v }); } catch { return -1; } }
+        public static Vehicle VehicleById(int id) { if (!Present || mVehicleById == null) return null; try { return mVehicleById.Invoke(null, new object[] { id }) as Vehicle; } catch { return null; } }
 
         public static bool Host() { return Call(mHost); }
         public static bool Join(string address) { return Call(mJoin, address); }

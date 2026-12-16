@@ -19,7 +19,7 @@ REFS=""
 for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule \
          UnityEngine.InputLegacyModule UnityEngine.TextRenderingModule UnityEngine.UI UnityEngine.UIModule \
          Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule UnityEngine.AudioModule \
-         UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule UnityEngine.JSONSerializeModule; do
+         UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule UnityEngine.JSONSerializeModule UnityEngine.AnimationModule; do
     REFS="$REFS -r:$M/$d.dll"
 done
 # Button/controller art and Lucide icons are embedded (resource names like glyphs.xbox.A.png, pads.ps5.png, icons.search.png).

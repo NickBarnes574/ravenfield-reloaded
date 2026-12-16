@@ -251,6 +251,51 @@ namespace RavenfieldController
             return p;
         }
 
+        // ---------- SO-03 vehicle drops ----------
+        public static float FootprintRadius(GameObject prefab)
+        {
+            var v = prefab != null ? prefab.GetComponent<Vehicle>() : null;
+            if (v == null) return 3f;
+            var h = Footprint(prefab, v);
+            return Mathf.Max(v.CalculateAvoidanceRadius(), new Vector2(h.x, h.z).magnitude);
+        }
+
+        // A landing spot for a dropped vehicle at (or near) a marked point: the same footprint checks as the spawner,
+        // no line-of-sight rule, and open sky up to skyHeight (parachutes and landing helicopters come from above).
+        // The spawner's context and limits don't apply (drops have their own rules in So03Drops).
+        public static SpawnPlan PlanDrop(GameObject prefab, Vector3 point, Vector3 facing, IList<float[]> offsets, float skyHeight)
+        {
+            var plan = new SpawnPlan { Prefab = prefab, Kind = Kind(prefab) };
+            try
+            {
+                var v = prefab.GetComponent<Vehicle>();
+                if (v == null) { plan.Reason = "Not a vehicle"; return plan; }
+                plan.HalfExtents = Footprint(prefab, v);
+                facing.y = 0f; if (facing.sqrMagnitude < 0.01f) facing = Vector3.forward;
+                var rot = Quaternion.LookRotation(facing.normalized, Vector3.up);
+                var kind = plan.Kind == SpawnKind.Helicopter ? SpawnKind.Helicopter : SpawnKind.Ground;
+                var reasons = new List<string>();
+                foreach (var o in offsets)
+                {
+                    var at = new Vector3(point.x + o[0], point.y + 2f, point.z + o[1]);
+                    var probe = Probe(kind, at, rot, plan.HalfExtents, v.CalculateAvoidanceRadius(), out float groundY);
+                    probe.InSight = true;
+                    probe.SkyClear = probe.Ground && !Physics.SphereCast(new Vector3(at.x, groundY + plan.HalfExtents.y * 2f + 1f, at.z), Mathf.Min(3f, Mathf.Max(plan.HalfExtents.x, plan.HalfExtents.z)), Vector3.up, out _, skyHeight, GroundMask, QueryTriggerInteraction.Ignore);
+                    var verdict = VehicleSpawnModel.Judge(SpawnKind.Helicopter, false, probe) == "sky" ? "sky" : VehicleSpawnModel.Judge(kind, v.IsAmphibious(), probe);
+                    if (verdict != null) { reasons.Add(verdict); continue; }
+                    plan.Ok = true; plan.Rotation = rot; plan.GroundY = groundY;
+                    plan.Position = new Vector3(at.x, groundY + 0.3f, at.z);
+                    plan.Where = "";
+                    return plan;
+                }
+                plan.Reason = "No room there: " + VehicleSpawnModel.Word(VehicleSpawnModel.NoSpotReason(kind, reasons) ?? "");
+                var key = reasons.GroupBy(r => r).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault();
+                plan.Reason = "No room for it there: " + VehicleSpawnModel.Word(key);
+            }
+            catch (Exception e) { plan.Ok = false; plan.Reason = "Placement failed (see log)"; Plugin.Log.LogWarning("[SO03] plan drop " + (prefab != null ? prefab.name : "?") + ": " + e); }
+            return plan;
+        }
+
         // Aircraft and boats: only at the map's own spawners of that kind whose spawn point the player's team holds.
         static void PlanSite(SpawnPlan plan, Vehicle v)
         {

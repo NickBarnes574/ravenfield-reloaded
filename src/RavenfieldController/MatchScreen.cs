@@ -567,7 +567,10 @@ namespace RavenfieldController
             }
             // SO-01b: Enhanced Spec Ops (Reloaded's own rows, stored as "x:so01.*" fields of the Spec Ops mode).
             if (!scripted && mode.sourceMod != null && mode.sourceMod.isOfficialContent && mode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase))
+            {
                 EnhancedDefs(s, bb, layered, mode, list);
+                DropDefs(s, bb, layered, mode, list);   // SO-03 vehicle drops (Native and Enhanced, co-op too)
+            }
             // UX-03b: rows that differ from the game's default say so on a second line (Nick 12 Dec: "indicate when
             // additional match rules differ from their defaults").
             foreach (var d in list) if (d.Differs != null && d.Sub == null) { var df = d.Differs; d.Sub = () => df() ? "Changed from default" : null; }
@@ -753,6 +756,58 @@ namespace RavenfieldController
                 Differs = () => cur().Seed != 0,
                 Sub = () => "Repeats our encounter choices only; the game's own mission stays random",
             }, So01Settings.KSeed);
+        }
+
+        // SO-03 (Nick 16 Dec): vehicle drops picked per player, called in from the squad wheel with a smoke grenade.
+        // Player 1 = you (the host in co-op), Player 2 = the co-op guest. Stored as "x:so03.*" fields of Spec Ops.
+        static void DropDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (string.IsNullOrEmpty(v)) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So03Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in new[] { So03DropModel.KOn, So03DropModel.KP1, So03DropModel.KP2 }) { var v = get(k); if (v != null) d[k] = v; }
+                return So03Settings.From(d);
+            };
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            list.Add(new SettingDef { Label = "VEHICLE DROPS", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Vehicle drops", IsToggle = true,
+                IsOn = () => cur().On, Value = () => cur().On ? "On" : "Off",
+                Change = x => set(So03DropModel.KOn, cur().On ? null : "1"),
+                Differs = () => cur().On,
+                Sub = () => "Hold LB, pick a drop, throw the smoke: about 10 s later it comes down on parachutes (helicopters are flown in)",
+            }, So03DropModel.KOn);
+            Func<string> needsOn = () => cur().On ? null : "Turn Vehicle drops on first";
+            Action<int> player = p =>
+            {
+                string key = p == 2 ? So03DropModel.KP2 : So03DropModel.KP1;
+                finish(new SettingDef
+                {
+                    Label = p == 2 ? "Player 2 drops (co-op guest)" : "Player 1 drops (you / co-op host)",
+                    RouteLabel = "Choose",
+                    Value = () => So03Drops.Summary(cur().For(p)),
+                    Activate = () => So03Drops.EditSlots(p, cur().For(p), v => set(key, v)),
+                    Locked = needsOn,
+                    Differs = () => cur().Count(p) > 0,
+                    Sub = () => p == 2 ? "Used when a friend joins your co-op match" : "Up to " + So03DropModel.MaxSlots + " drops, each used once per mission",
+                }, key);
+            };
+            player(1); player(2);
         }
 
         static string FieldDefault(SortableConfigurationField f)

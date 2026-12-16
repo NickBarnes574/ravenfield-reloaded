@@ -146,6 +146,15 @@ namespace RavenfieldController
             }
         }
 
+        // SO-03: put a weapon (or nothing) in an extra slot of the player now; the new weapon, or null.
+        internal static Weapon Put(Actor a, int slot, Entry e)
+        {
+            if (a == null || slot >= a.weapons.Length) return null;
+            if (a.activeWeaponSlot == slot && a.activeWeapon == a.weapons[slot] && a.weapons[slot] != null) { int m = MainSlot(a); if (m >= 0) a.SwitchWeapon(m); }
+            Fill(a, slot, e);
+            return a.weapons[slot];
+        }
+
         public static void AfterDeath(Actor a)
         {
             if (!IsPlayer(a)) return;

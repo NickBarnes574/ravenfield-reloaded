@@ -418,7 +418,7 @@ namespace RavenfieldController
 
     internal class VehicleBrowser : KitScreen
     {
-        public enum Mode { Assign, AddToMix, Spawn }
+        public enum Mode { Assign, AddToMix, Spawn, Pick }
         public static readonly VehicleBrowser Instance = new VehicleBrowser();
         internal EquipmentList view;
         Func<EquipItem, bool> picked; Action returned;
@@ -493,6 +493,36 @@ namespace RavenfieldController
             double itemsMs = sw.Elapsed.TotalMilliseconds;
             view.Load(items, VehicleCatalog.TagOrder(), startTag);
             view.LogOpen("vehicle spawner", itemsMs);
+            wantFrame = 0;
+        }
+
+        // ---------- SO-03 PICK context (Spec Ops match settings > VEHICLE DROPS): choose a vehicle, change nothing ----------
+        // whyNot: null = can be chosen, else the reason it is shown dimmed. The browser closes on a pick.
+        public void ShowPick(string title, string context, Func<EquipItem, string> whyNot, Func<EquipItem, string> impact, Func<EquipItem, bool> onPick, Action onReturn)
+        {
+            mode = Mode.Pick; def = null; returned = onReturn; picked = onPick; team = 0;
+            if (!IsOpen) Open();
+            TitleText.text = title;
+            view.EquipVerb = "CHOOSE";
+            mixBtn.gameObject.SetActive(false);
+            view.Footnote = "Choosing a drop never changes your army";
+            view.SetCaptions("CHOSEN", "Delivery");
+            VehicleSource.Instance.Words.HiddenRule = "can't be dropped (View shows them)"; VehicleSource.Instance.Words.ShownRule = "can't be dropped (shown dimmed)";
+            VehicleSource.Instance.PoolText = "";
+            VehicleSource.Instance.ImpactOf = it => impact != null ? impact(it) ?? "" : "";
+            view.ImpactIsGood = it => it != null && !it.Restricted;
+            view.BaseContext = context;
+            var sw = System.Diagnostics.Stopwatch.StartNew();
+            var items = VehicleCatalog.SpawnItems();
+            foreach (var it in items)
+            {
+                if (it.Restricted) continue;
+                string why = whyNot != null ? whyNot(it) : null;
+                if (why != null) { it.Restricted = true; it.RestrictReason = why; }
+            }
+            double itemsMs = sw.Elapsed.TotalMilliseconds;
+            view.Load(items, VehicleCatalog.TagOrder(), null);
+            view.LogOpen("vehicle drop picker", itemsMs);
             wantFrame = 0;
         }
 
@@ -596,7 +626,7 @@ namespace RavenfieldController
             if (view.HasRestricted) items.Add(new KeyValuePair<string, Action>(view.ShowingRestricted ? "Hide locked vehicles" : "Show locked vehicles", () => view.ToggleRestricted()));
             items.Add(new KeyValuePair<string, Action>("Search...", () => view.OpenSearch()));
             if (view.HasPacks) items.Add(new KeyValuePair<string, Action>("Choose source...", () => view.CyclePack()));
-            ActionMenu.Show("Vehicles  ·  " + def.Name, items);
+            ActionMenu.Show("Vehicles" + (def != null ? "  ·  " + def.Name : ""), items);
         }
 
         void MoreSpawn(EquipItem it)
@@ -624,7 +654,7 @@ namespace RavenfieldController
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            EquipInput.Prompts(view, p, mode == Mode.Spawn ? "Spawn" : mode == Mode.Assign ? "Assign" : "Add to mix", false);
+            EquipInput.Prompts(view, p, mode == Mode.Spawn ? "Spawn" : mode == Mode.Pick ? "Choose" : mode == Mode.Assign ? "Assign" : "Add to mix", false);
             p.Insert(Math.Max(0, p.Count - 1), new KeyValuePair<string, string>("View", "More"));
         }
     }
