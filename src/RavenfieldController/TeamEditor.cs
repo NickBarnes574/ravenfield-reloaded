@@ -1,7 +1,7 @@
 // Team editor (opened from ARMIES & MUTATORS). Replaces the game's team, skin, weapon and vehicle
 // screens with one controller-first screen. LB/RB = IDENTITY / WEAPONS / VEHICLES, Y = other team.
-// Weapons: A turns a weapon on or off, X changes how common it is. Vehicles (v0.64.0, board Army 1): A on/off,
-// R3 / right-click how common, X search. View = bulk actions.
+// Weapons: A turns a weapon on or off, X changes how common it is. Vehicles (UX-V01b): VehicleRoster, slot cards
+// with pools; A change vehicle (shared vehicle browser), X manage pool, View more.
 // The WEAPONS page is the shared equipment browser (EquipmentView) in team mode.
 // Everything writes straight into GameManager.instance.gameInfo.team[...], like the stock screens.
 using System;
@@ -49,22 +49,7 @@ namespace RavenfieldController
         // ---------- vehicles ----------
         struct Slot { public bool turret; public VehicleSpawner.VehicleSpawnType v; public TurretSpawner.TurretSpawnType t; public string name; public VehKind kind; }
         static readonly List<Slot> Slots = new List<Slot>();
-        int slot;
-        KitList slotList;
-        RectTransform vehicleGrid; ScrollRect vehicleScroll;
-        Text vehicleSearchLabel, vehicleCount, vName, vMeta, vehicleEmptyTitle;
-        GameObject vehicleEmpty;
-        string vehicleSearch = "";
-        bool vehicleRefocus;
-        int vehicleView;   // v0.64.1: 0 = MADE FOR THIS SLOT (always where the tab starts), 1 = ALL VEHICLES
-        RectTransform vehicleChipRow;
-        readonly Dictionary<VehicleInfo, int> madeFor = new Dictionary<VehicleInfo, int>();   // vehicle -> index in Slots of the type it was made for
-        Text vNote; GameObject vNoteBox;
-        readonly Dictionary<VehicleInfo, VehRow> vehicleRows = new Dictionary<VehicleInfo, VehRow>();
-        RawImage vImage;
-        readonly Dictionary<GameObject, VehicleInfo> vehicleCards = new Dictionary<GameObject, VehicleInfo>();
-        static readonly Dictionary<GameObject, Texture2D> thumbs = new Dictionary<GameObject, Texture2D>();
-        readonly Queue<KeyValuePair<RawImage, VehicleInfo>> renderQueue = new Queue<KeyValuePair<RawImage, VehicleInfo>>();
+        VehicleRoster roster;   // UX-V01b: the VEHICLES tab
 
         static TeamEditor()
         {
@@ -222,64 +207,22 @@ namespace RavenfieldController
 
         void BuildVehicles(Transform p)
         {
-            var left = Kit.Child("Slots", p);
-            Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(400, 0));
-            Kit.Label(left.transform, "SLOTS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
-            slotList = new KitList(left.transform, "Rows", 6, CreateSlotRow, BindSlotRow);
-            Kit.Fill(slotList.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
-
-            var mid = Kit.Child("Vehicles", p);
-            Kit.Fill(mid, new Vector2(0, 0), new Vector2(1, 1), new Vector2(430, 0), new Vector2(-560, 0));
-            // v0.64.0 (board Army 1): X search toolbar and a count line above the cards, like the skins.
-            var bar = Kit.Child("Toolbar", mid.transform);
-            Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -48), Vector2.zero);
-            var bhl = bar.AddComponent<HorizontalLayoutGroup>(); bhl.spacing = Tokens.Space.M; bhl.childControlWidth = true; bhl.childControlHeight = true; bhl.childForceExpandWidth = false; bhl.childForceExpandHeight = true; bhl.childAlignment = TextAnchor.MiddleLeft;
-            vehicleSearchLabel = MapGrid.ToolControl((RectTransform)bar.transform, "RF Vehicle Search", "X", 300, OpenVehicleSearch);
-            var vch = Kit.Child("Chips", bar.transform);
-            var vchl = vch.AddComponent<HorizontalLayoutGroup>(); vchl.spacing = 4; vchl.childControlWidth = true; vchl.childControlHeight = true; vchl.childForceExpandWidth = false; vchl.childForceExpandHeight = true; vchl.childAlignment = TextAnchor.MiddleLeft;
-            vehicleChipRow = (RectTransform)vch.transform;
-            vehicleCount = Kit.Label(mid.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -88), new Vector2(0, -56));
-            vehicleGrid = Kit.VScroll(mid.transform, "Cards", out vehicleScroll);
-            Kit.Fill(vehicleScroll.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -96));
-            Kit.Grid(vehicleGrid, new Vector2(282, 206), 12);
-            // Empty state (search finds nothing in this slot): what happened and what to do.
-            vehicleEmpty = Kit.Child("Empty", mid.transform);
-            Kit.Fill(vehicleEmpty, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -260), new Vector2(0, -110));
-            Kit.Img(vehicleEmpty, Theme.Surface, true);
-            vehicleEmptyTitle = Kit.Label(vehicleEmpty.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(24, 0), new Vector2(-24, -12));
-            Kit.Label(vehicleEmpty.transform, VehicleFind.EmptyHint, TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(24, 12), new Vector2(-24, -4));
-            vehicleEmpty.SetActive(false);
-
-            var d = Kit.Child("Details", p);
-            Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-530, 0), Vector2.zero);
-            Kit.Img(d, Theme.Surface, true);
-            var im = Kit.Child("Image", d.transform);
-            Kit.Fill(im, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -380), new Vector2(-24, -24));
-            vImage = im.AddComponent<RawImage>(); vImage.raycastTarget = false; vImage.enabled = false;
-            vName = Kit.Label(d.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(30, -450), new Vector2(-30, -396));
-            vMeta = Kit.Label(d.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(30, 24), new Vector2(-30, -460));
-            vMeta.supportRichText = true; vMeta.lineSpacing = 1.35f;
-            // v0.64.1: what a vehicle from another type means in this slot, in plain words.
-            vNoteBox = Kit.Child("Note", d.transform);
-            Kit.Fill(vNoteBox, new Vector2(0, 0), new Vector2(1, 0), new Vector2(24, 24), new Vector2(-24, 164));
-            Kit.Img(vNoteBox, Theme.Interactive, true);
-            vNote = Kit.Label(vNoteBox.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(16, 8), new Vector2(-16, -8));
-            vNote.horizontalOverflow = HorizontalWrapMode.Wrap;
-            vNoteBox.SetActive(false);
+            roster = new VehicleRoster(this, p, VehiclesDirty);
+            roster.SwitchArmy = SwitchTeam;
         }
 
         // ================= open / switch =================
         public static void Show(int team, Action closed)
         {
             var e = Instance;
-            e.team = Mathf.Clamp(team, 0, 1); e.onClosed = closed; e.tab = 0; e.skinSearch = ""; e.vehicleSearch = ""; e.vehicleView = 0;   // searches start empty; the source chip is kept
+            e.team = Mathf.Clamp(team, 0, 1); e.onClosed = closed; e.tab = 0; e.skinSearch = "";   // searches start empty; the source chip is kept
             e.Open();
             e.ShowTab(0);
         }
 
         public override void OnHidden()
         {
-            renderQueue.Clear(); skinQueue.Clear();
+            skinQueue.Clear(); VehicleArt.ClearQueue();
             GamePreview.UpdatePreview();
             onClosed?.Invoke();
         }
@@ -295,7 +238,7 @@ namespace RavenfieldController
             UpdateSub();
             if (tab == 0) ShowIdentity();
             else if (tab == 1) ShowWeapons();
-            else ShowVehicles(true);
+            else roster.Show(team, true);
         }
 
         void UpdateSub()
@@ -578,262 +521,32 @@ namespace RavenfieldController
             ActionMenu.Show("Weapons  ·  " + GameManager.instance.GetTeamName(team), items);
         }
 
-        // ================= vehicles =================
-        // The vehicles made for a slot's type: the official default, unlocked secrets, then mods.
-        static List<VehicleInfo> OwnVehicles(Slot s)
-        {
-            var list = new List<VehicleInfo>();
-            try
-            {
-                var am = ActorManager.instance;
-                if (s.turret) { int i = Array.IndexOf(TurretSpawner.ALL_TURRET_TYPES, s.t); if (i >= 0 && i < am.defaultTurretPrefabs.Length) list.Add(VehicleInfo.GetFromPrefab(am.defaultTurretPrefabs[i])); }
-                else { int i = Array.IndexOf(VehicleSpawner.ALL_VEHICLE_TYPES, s.v); if (i >= 0 && i < am.defaultVehiclePrefabs.Length) list.Add(VehicleInfo.GetFromPrefab(am.defaultVehiclePrefabs[i])); }
-                var mm = ModManager.instance;
-                foreach (ModManager.SecretVehicleUnlocks u in Enum.GetValues(typeof(ModManager.SecretVehicleUnlocks)))
-                {
-                    if (!PlayerPrefs.HasKey(u.ToString()) || mm.secretVehicles == null || (int)u >= mm.secretVehicles.Length) continue;
-                    var e = mm.secretVehicles[(int)u];
-                    if (e != null && e.vehicle != null && e.isTurret == s.turret && (s.turret ? e.turretType == s.t : e.vehicleType == s.v)) list.Add(e.vehicle);
-                }
-                if (mm.loadedVehicleData != null)
-                    foreach (var e in mm.loadedVehicleData)
-                        if (e != null && e.vehicle != null && e.isTurret == s.turret && (s.turret ? e.turretType == s.t : e.vehicleType == s.v)) list.Add(e.vehicle);
-            }
-            catch (Exception ex) { Plugin.Log.LogWarning("Team vehicles: " + ex.Message); }
-            return list.Where(v => v != null && v.prefab != null).Distinct().ToList();
-        }
-
-        // What the grid offers for a slot. MADE FOR THIS SLOT: its own type. ALL VEHICLES: every vehicle for a
-        // vehicle slot, every turret for a turret slot (the game's own picker allows this; it never mixes the two).
-        // Either way, anything the team already has in the slot (e.g. put there with the game's screen).
-        IEnumerable<VehicleInfo> SlotVehicles(Slot s)
-        {
-            madeFor.Clear();
-            var list = new List<VehicleInfo>();
-            for (int i = 0; i < Slots.Count; i++)
-                foreach (var v in OwnVehicles(Slots[i]))
-                {
-                    if (!madeFor.ContainsKey(v)) madeFor[v] = i;
-                    if (Slots[i].name == s.name || (vehicleView == 1 && VehicleSlots.CanGo(s.kind, Slots[i].kind))) list.Add(v);
-                }
-            try
-            {
-                var info = SlotInfo(s);
-                foreach (RarityTier tier in RarityTierUtils.AllTiers()) list.AddRange(info.GetVehiclesInTier(tier));
-            }
-            catch (Exception ex) { Plugin.Log.LogWarning("Team vehicles: " + ex.Message); }
-            return list.Where(v => v != null && v.prefab != null).Distinct();
-        }
-
-        int MadeFor(VehicleInfo v) => v != null && madeFor.TryGetValue(v, out var i) ? i : -1;
-
+        // ================= vehicles (UX-V01b) =================
+        // The VEHICLES tab is VehicleRoster (VehicleRoster.cs): slot cards, pool management, the shared vehicle browser.
         VehicleSlotInfo SlotInfo(Slot s) => s.turret ? Cur.turretSlot[s.t] : Cur.vehicleSlot[s.v];
 
-        GameObject CreateSlotRow(RectTransform parent)
+        void VehiclesDirty(int t)
         {
-            var go = Kit.Child("RF Vehicle Slot", parent);
-            go.AddComponent<LayoutElement>().preferredHeight = 62;
-            var b = Kit.MakeCard(go, Theme.Interactive);
-            var stripe = Kit.Child("Stripe", go.transform);
-            Kit.Fill(stripe, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 10), new Vector2(6, -10));
-            Kit.Img(stripe, Theme.TextSecondary, true);   // the open slot: a neutral marker (focus is the Accent ring)
-            var nm = Kit.Label(go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-150, 0));
-            nm.name = "Name"; nm.resizeTextForBestFit = true; nm.resizeTextMinSize = TS.SmallStatus; nm.resizeTextMaxSize = TS.Body;   // room for "0 on · none spawn"
-            Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, Vector2.zero, Vector2.one, new Vector2(0, 0), new Vector2(-18, 0)).name = "Count";
-            b.onClick.AddListener(() => { int i = slotList.IndexOf(go); if (i >= 0) { slot = i; ShowVehicles(false); FocusFirstVehicle(); } });
-            return go;
+            try { InstantActionConfigMenu.SetTeamDirty(t, true); } catch { }
+            previewAt = Time.unscaledTime + 0.4f;
+            UpdateSub();
         }
 
-        void BindSlotRow(GameObject go, int i)
+        // ================= UX-V01 capture tour (developer-only) =================
+        internal int ReviewTeam => team;
+        internal VehicleRoster Roster => roster;
+        // Shows the VEHICLES tab for team t with slot slotName focused (view state only).
+        internal void ReviewVehicles(int t, string slotName)
         {
-            var s = Slots[i];
-            go.transform.Find("Name").GetComponent<Text>().text = s.name;
-            int n = 0;
-            try { var info = SlotInfo(s); foreach (RarityTier t in RarityTierUtils.AllTiers()) n += info.GetVehiclesInTier(t).Count; } catch { }
-            var c = go.transform.Find("Count").GetComponent<Text>();
-            c.text = VehicleFind.SlotCount(n); c.color = n == 0 ? Theme.Danger : Theme.TextSecondary;
-            go.transform.Find("Stripe").gameObject.SetActive(i == slot);
-            go.GetComponent<Image>().color = i == slot ? Theme.InteractiveSelected : Theme.Interactive;
-        }
-
-        void ShowVehicles(bool focusSlots)
-        {
-            slotList.SetCount(Slots.Count);
-            var s = Slots[slot];
-            Kit.Clear(vehicleGrid); vehicleCards.Clear(); renderQueue.Clear(); vehicleRows.Clear();
-            var all = SlotVehicles(s).ToList();
-            var facts = new Dictionary<VehRow, VehicleInfo>();
-            int onCount = 0;
-            for (int i = 0; i < all.Count; i++)
-            {
-                var vi = all[i];
-                bool official = vi.sourceMod == null || vi.sourceMod.isOfficialContent;
-                bool on = false; RarityTier tier = RarityTier.Common;
-                try { on = SlotInfo(s).IsAvailable(vi, out tier); } catch { }
-                if (on) onCount++;
-                var row = new VehRow { Name = vi.name ?? "", Official = official, Mod = official ? "" : (vi.sourceMod.title ?? ""), On = on, Tier = (int)tier, Order = VehicleSlots.SortKey(MadeFor(vi), slot, i) };
-                facts[row] = vi; vehicleRows[vi] = row;
-            }
-            var shownRows = VehicleFind.Apply(facts.Keys, vehicleSearch);
-            vehicleSearchLabel.text = FindText.Empty(vehicleSearch) ? MapGrid.Dim("Search vehicles") : "Search: " + vehicleSearch.Trim();
-            vehicleCount.text = VehicleFind.CountLine(s.name, s.turret, onCount, shownRows.Count, all.Count, vehicleSearch, vehicleView == 1);
-            Kit.Clear(vehicleChipRow);
-            Kit.Glyph(vehicleChipRow, "LT");
-            var views = VehicleSlots.ViewsFor(s.turret);
-            for (int i = 0; i < views.Length; i++) { int idx = i; Kit.Tab(vehicleChipRow, views[i], i == vehicleView, () => SetVehicleView(idx)); }
-            Kit.Glyph(vehicleChipRow, "RT");
-            vehicleEmpty.SetActive(shownRows.Count == 0);
-            if (shownRows.Count == 0) vehicleEmptyTitle.text = VehicleFind.EmptyTitle(vehicleSearch, s.name);
-            foreach (var row in shownRows)
-            {
-                var v = facts[row];
-                var veh = v;
-                var go = Kit.Child("RF Vehicle", vehicleGrid);
-                Kit.MakeCard(go, Theme.Interactive).onClick.AddListener(() => ToggleVehicle(veh));
-                go.AddComponent<KitRightClick>().action = () => CycleVehicle(veh);
-                var pic = Kit.Child("Pic", go.transform);
-                Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(6, 48), new Vector2(-6, -6));
-                var raw = pic.AddComponent<RawImage>(); raw.raycastTarget = false;
-                if (thumbs.TryGetValue(v.prefab, out var tex) && tex != null) raw.texture = tex; else { raw.color = Theme.Thumbnail; renderQueue.Enqueue(new KeyValuePair<RawImage, VehicleInfo>(raw, v)); }
-                var t = Kit.Label(go.transform, (v.name ?? "?").ToUpperInvariant(), TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(12, 4), new Vector2(-104, 44));
-                t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.SectionLabel;
-                var pill = Kit.Child("Pill", go.transform);
-                Kit.Fill(pill, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-100, 10), new Vector2(-10, 38));
-                Kit.Img(pill, Theme.TextPrimary, true);
-                Kit.Label(pill.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.OnAccent, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).name = "T";
-                int mf = MadeFor(v);
-                if (mf >= 0 && mf != slot)
-                {
-                    // MADE FOR tag (board Army 2): a neutral pill over the picture, top left.
-                    var tag = Kit.Child("MadeFor", go.transform);
-                    ((RectTransform)tag.transform).pivot = new Vector2(0, 1);   // grows rightwards from the corner
-                    Kit.Fill(tag, new Vector2(0, 1), new Vector2(0, 1), new Vector2(14, -44), new Vector2(14, -14));
-                    Kit.Img(tag, Theme.Surface, true);
-                    var thl = tag.AddComponent<HorizontalLayoutGroup>(); thl.padding = new RectOffset(8, 8, 0, 0); thl.childControlWidth = true; thl.childControlHeight = true; thl.childForceExpandWidth = false;
-                    tag.AddComponent<ContentSizeFitter>().horizontalFit = ContentSizeFitter.FitMode.PreferredSize;   // the pill hugs its words
-                    Kit.Label(tag.transform, VehicleSlots.Tag(Slots[mf].name), TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                }
-                vehicleCards[go] = v;
-                BindVehicle(go, v);
-            }
-            vehicleScroll.verticalNormalizedPosition = 1f;
-            shownVehicle = null;
-            if (focusSlots) slotList.Focus(slot);
-        }
-
-        void FocusFirstVehicle()
-        {
-            if (vehicleGrid.childCount > 0) MenuNav.RequestFocus(vehicleGrid.GetChild(0).gameObject);
-        }
-
-        void BindVehicle(GameObject go, VehicleInfo v)
-        {
-            bool on = SlotInfo(Slots[slot]).IsAvailable(v, out var tier);
-            var pill = go.transform.Find("Pill");
-            pill.GetComponent<Image>().color = Theme.Thumbnail;
-            var t = pill.Find("T").GetComponent<Text>();
-            t.text = VehicleFind.Pill(on, (int)tier); t.color = on ? Theme.TextPrimary : Theme.TextSecondary;
-            var raw = go.transform.Find("Pic").GetComponent<RawImage>();
-            if (raw.texture != null) raw.color = on ? Theme.White() : Theme.White(0.35f);
-            Selection.Mark(go, on, Theme.Interactive);   // enabled for the slot = selected
-        }
-
-        void RefreshVehicles()
-        {
-            foreach (var kv in vehicleCards) BindVehicle(kv.Key, kv.Value);
-            slotList.Refresh();
-            shownVehicle = null;
-        }
-
-        void SetVehicle(VehicleInfo v, RarityTier? tier)
-        {
-            var s = Slots[slot];
-            if (s.turret) { Cur.RemoveTurret(s.t, v); if (tier.HasValue) Cur.AddTurret(s.t, tier.Value, v); }
-            else { Cur.RemoveVehicle(s.v, v); if (tier.HasValue) Cur.AddVehicle(s.v, tier.Value, v); }
-            Dirty(); RefreshVehicles();
-            UpdateVehicleCount();
-        }
-
-        void UpdateVehicleCount()
-        {
-            var s = Slots[slot];
-            int on = 0;
-            foreach (var v in vehicleRows.Keys) { try { if (SlotInfo(s).IsAvailable(v, out _)) on++; } catch { } }
-            vehicleCount.text = VehicleFind.CountLine(s.name, s.turret, on, vehicleCards.Count, vehicleRows.Count, vehicleSearch, vehicleView == 1);
-        }
-
-        void SetVehicleView(int v)
-        {
-            vehicleView = ((v % 2) + 2) % 2;
-            ShowVehicles(false);
-            vehicleRefocus = true;
-        }
-
-        void OpenVehicleSearch()
-        {
-            RenameBox.Show("Search vehicles", vehicleSearch, v => { vehicleSearch = (v ?? "").Trim(); ShowVehicles(false); vehicleRefocus = true; }, 30,
-                v => { vehicleSearch = v ?? ""; ShowVehicles(false); });
-        }
-
-        void ToggleVehicle(VehicleInfo v) { bool on = SlotInfo(Slots[slot]).IsAvailable(v, out _); SetVehicle(v, on ? (RarityTier?)null : RarityTier.Common); }
-
-        void CycleVehicle(VehicleInfo v)
-        {
-            bool on = SlotInfo(Slots[slot]).IsAvailable(v, out var tier);
-            SetVehicle(v, (RarityTier)VehicleFind.NextTier(on, (int)tier));
-        }
-
-        VehicleInfo shownVehicle;
-        void UpdateVehicleDetails(GameObject focus)
-        {
-            VehicleInfo v = null;
-            if (focus != null) vehicleCards.TryGetValue(focus, out v);
-            if (v == null || v == shownVehicle) return;
-            shownVehicle = v;
-            vImage.texture = thumbs.TryGetValue(v.prefab, out var tex) ? tex : null; vImage.enabled = vImage.texture != null;
-            vName.text = (v.name ?? "").ToUpperInvariant();
-            bool on = SlotInfo(Slots[slot]).IsAvailable(v, out var tier);
-            string src = vehicleRows.TryGetValue(v, out var row) ? VehicleFind.Source(row) : "Official";
-            string sec = Theme.Rich(Tokens.Colors.TextSecondary);
-            int mf = MadeFor(v);
-            var also = new List<KeyValuePair<string, int>>();
-            for (int i = 0; i < Slots.Count; i++)
-            {
-                if (i == slot || Slots[i].turret != Slots[slot].turret) continue;
-                try { if (SlotInfo(Slots[i]).IsAvailable(v, out var t2)) also.Add(new KeyValuePair<string, int>(Slots[i].name, (int)t2)); } catch { }
-            }
-            string alsoIn = VehicleSlots.AlsoIn(also);
-            vMeta.text = sec + "Slot</color>   " + Slots[slot].name + "\n"
-                + (mf >= 0 ? sec + "Made for</color>   " + Slots[mf].name + "\n" : "")
-                + sec + "Source</color>   " + src + "\n"
-                + sec + "Spawns</color>   " + VehicleFind.Spawns(on, (int)tier, GameManager.instance.GetTeamName(team))
-                + (alsoIn.Length > 0 ? "\n" + sec + "Also in</color>   " + alsoIn : "")
-                + "\n\nIf a slot has nothing on, maps spawn nothing there for this team.";
-            string note = mf >= 0 ? VehicleSlots.Note(Slots[slot].name, Slots[slot].kind, Slots[mf].name, Slots[mf].kind) : null;
-            vNoteBox.SetActive(note != null);
-            vMeta.rectTransform.offsetMin = new Vector2(30, note != null ? 180 : 24);
-            if (note != null) vNote.text = note;
-        }
-
-        void VehicleBulk()
-        {
-            var s = Slots[slot];
-            var shown = vehicleCards.Values.ToList();
-            bool searching = !FindText.Empty(vehicleSearch) || vehicleView == 1;   // ALL VEHICLES: only ever "the N shown"
-            var items = new List<KeyValuePair<string, Action>>
-            {
-                new KeyValuePair<string, Action>(VehicleFind.BulkOn(s.name, shown.Count, searching), () => { foreach (var v in shown) if (!SlotInfo(s).IsAvailable(v, out _)) SetVehicle(v, RarityTier.Common); }),
-                new KeyValuePair<string, Action>(VehicleFind.BulkOff(s.name, shown.Count, searching), () => { foreach (var v in shown) SetVehicle(v, null); }),
-                new KeyValuePair<string, Action>("Reset all slots to the official vehicles", () => { Cur.AddOfficialVehicles(); Dirty(); ShowVehicles(false); FocusFirstVehicle(); }),
-                new KeyValuePair<string, Action>("Copy vehicles from " + GameManager.instance.GetTeamName(1 - team), () => CopyFromOther(false, true, false)),
-            };
-            ActionMenu.Show("Vehicles  ·  " + GameManager.instance.GetTeamName(team), items);
+            team = Mathf.Clamp(t, 0, 1);
+            if (tab != 2) ShowTab(2); else { UpdateSub(); roster.Show(team, false); }
+            roster.ReviewFocus(team, slotName);
         }
 
         // ================= input =================
         public override bool OnTab(int dir) { ShowTab(((tab + dir) % 3 + 3) % 3); return true; }
         public override bool OnPrimary() { Close(); return true; }
-        public override bool OnDirection(Vector2 d) => tab == 0 && idRows.Direction(MenuNav.CurrentFocus, d);
+        public override bool OnDirection(Vector2 d) => (tab == 0 && idRows.Direction(MenuNav.CurrentFocus, d)) || (tab == 2 && roster.Direction(MenuNav.CurrentFocus, d));
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
@@ -858,17 +571,7 @@ namespace RavenfieldController
                 if (it != null && pad.Pressed(Btn.X)) CycleWeapon(it);
                 if (pad.Pressed(Btn.Back)) WeaponBulk();
             }
-            else if (tab == 2)
-            {
-                bool lt = pad.LTHeld, rt = pad.RTHeld;
-                if (lt && !ltWas) SetVehicleView(vehicleView - 1);
-                if (rt && !rtWas) SetVehicleView(vehicleView + 1);
-                ltWas = lt; rtWas = rt;
-                // v0.64.0: X = search (every browser), R3 = how common (right-click with the mouse).
-                if (pad.Pressed(Btn.X)) { OpenVehicleSearch(); return true; }
-                if (focus != null && vehicleCards.TryGetValue(focus, out var v) && pad.Pressed(Btn.RStick)) CycleVehicle(v);
-                if (pad.Pressed(Btn.Back)) VehicleBulk();
-            }
+            else if (tab == 2) roster.OnInput(pad, focus);
             return false;
         }
 
@@ -896,41 +599,7 @@ namespace RavenfieldController
                 }
                 catch (Exception ex) { Plugin.Log.LogWarning("Skin preview: " + ex.Message); NoPreview(kv.Key); NoPreviewAll(); }
             }
-            if (tab == 2)
-            {
-                if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.Q)) SetVehicleView(vehicleView - 1);
-                else if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.E)) SetVehicleView(vehicleView + 1);
-                if (vehicleRefocus && Kit.Top == this)
-                {
-                    vehicleRefocus = false;
-                    if (vehicleGrid.childCount > 0) FocusFirstVehicle(); else slotList.Focus(slot);
-                }
-                // Highlighting a slot shows its vehicles.
-                int si = slotList.IndexOf(f);
-                if (si >= 0 && si != slot) { slot = si; ShowVehicles(false); }
-                UpdateVehicleDetails(f);
-                // Render one vehicle thumbnail per frame.
-                if (renderQueue.Count > 0)
-                {
-                    var kv = renderQueue.Dequeue();
-                    try
-                    {
-                        if (kv.Key != null && kv.Value.prefab != null)
-                        {
-                            if (!thumbs.TryGetValue(kv.Value.prefab, out var tex) || tex == null)
-                            {
-                                tex = new Texture2D(512, 512, TextureFormat.ARGB32, false, false);
-                                GamePreview.RenderVehiclePreview(kv.Value.prefab, -1, tex);
-                                thumbs[kv.Value.prefab] = tex;
-                            }
-                            kv.Key.texture = tex; kv.Key.color = Theme.TextPrimary;
-                            foreach (var c in vehicleCards) if (c.Value == kv.Value) BindVehicle(c.Key, c.Value);
-                            shownVehicle = null;
-                        }
-                    }
-                    catch (Exception ex) { Plugin.Log.LogWarning("Vehicle preview: " + ex.Message); renderQueue.Clear(); }
-                }
-            }
+            if (tab == 2) roster.Tick();
             if (previewAt > 0f && Time.unscaledTime > previewAt) { previewAt = -1f; try { GamePreview.UpdatePreview(); } catch { } }
         }
 
@@ -955,16 +624,9 @@ namespace RavenfieldController
                 else p.Add(new KeyValuePair<string, string>("A", "Select"));
                 p.Add(new KeyValuePair<string, string>("LT RT", "Category"));
             }
-            else if (tab == 2)
-            {
-                bool card = focus != null && vehicleCards.ContainsKey(focus);
-                p.Add(new KeyValuePair<string, string>("A", card ? "On/off" : "Select"));
-                p.Add(new KeyValuePair<string, string>("X", "Search"));
-                if (card) p.Add(new KeyValuePair<string, string>("R3", "How common"));
-                p.Add(new KeyValuePair<string, string>("LT RT", "Show"));
-            }
+            else if (tab == 2) roster.Prompts(p, focus);
             else p.Add(new KeyValuePair<string, string>("A", "Select"));
-            if (tab != 0) p.Add(new KeyValuePair<string, string>("View", tab == 1 ? "Search, sort, all at once" : "All at once"));
+            if (tab == 1) p.Add(new KeyValuePair<string, string>("View", "Search, sort, all at once"));
             p.Add(new KeyValuePair<string, string>("Y", "Switch team"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Tabs"));
             p.Add(new KeyValuePair<string, string>("B", "Done"));

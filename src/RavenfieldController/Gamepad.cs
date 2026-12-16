@@ -19,6 +19,14 @@ namespace RavenfieldController
 
         readonly bool[] cur = new bool[(int)Btn.Count];
         readonly bool[] prev = new bool[(int)Btn.Count];
+        // UX-05b: consumed-until-release. A press that something used (a hold that opened a screen, a View press that
+        // closed a map) reads as up everywhere until the button is physically released, so its release and the rest of
+        // the press never reach the screen that opened on top. Focus loss and a disconnect consume what was held.
+        readonly bool[] consumed = new bool[(int)Btn.Count];
+        public bool Interrupted { get; private set; }
+        readonly bool[] raw = new bool[(int)Btn.Count], rawPrev = new bool[(int)Btn.Count];   // physical state (input trace)
+        public bool RawPressed(Btn b) => raw[(int)b] && !rawPrev[(int)b];
+        public bool RawReleased(Btn b) => !raw[(int)b] && rawPrev[(int)b];   // this Poll cleared held buttons (focus loss, disconnect)
 
         IntPtr pad = IntPtr.Zero;
         float nextScan;
@@ -55,6 +63,8 @@ namespace RavenfieldController
         {
             Array.Copy(cur, prev, cur.Length);
             ltWas = ltOn; rtWas = rtOn;
+            Interrupted = false;
+            Array.Copy(raw, rawPrev, raw.Length); Array.Clear(raw, 0, raw.Length);
             if (!Available) { Array.Clear(cur, 0, cur.Length); return; }
 
             SDL.SDL_PumpEvents();
@@ -68,13 +78,16 @@ namespace RavenfieldController
             }
             if (pad == IntPtr.Zero)
             {
-                Clear();
+                Interrupt();
                 if (Time.unscaledTime >= nextScan) { nextScan = Time.unscaledTime + 1f; TryOpen(); }
                 if (pad == IntPtr.Zero) return;
             }
 
             for (int b = 0; b < (int)Btn.Count; b++)
-                cur[b] = SDL.SDL_GameControllerGetButton(pad, b) != 0;
+            {
+                cur[b] = raw[b] = SDL.SDL_GameControllerGetButton(pad, b) != 0;
+                if (consumed[b]) { if (!cur[b]) consumed[b] = false; cur[b] = false; }
+            }
 
             LeftStick = Stick(Axis(0), Axis(1));
             RightStick = Stick(Axis(2), Axis(3));
@@ -84,8 +97,28 @@ namespace RavenfieldController
             ltOn = ltOn ? LeftTrigger > 0.3f : LeftTrigger > 0.6f;
             rtOn = rtOn ? RightTrigger > 0.3f : RightTrigger > 0.6f;
             // SDL reads the pad whatever window has focus: with two game copies open both acted on it.
-            if (IgnoreUnfocused && !Application.isFocused) Clear();
+            if (IgnoreUnfocused && !Application.isFocused) Interrupt();
         }
+
+        // Held buttons are dropped without a release edge and stay consumed until they come up again.
+        void Interrupt()
+        {
+            for (int b = 0; b < cur.Length; b++)
+            {
+                if (prev[b] || cur[b]) { consumed[b] = true; Interrupted = true; }
+                prev[b] = false;
+            }
+            Clear();
+        }
+
+        // The press of b was used: it reads as up (no Held, no Pressed, no Released) until the button is released.
+        public void Consume(Btn b)
+        {
+            int i = (int)b;
+            if (!cur[i] && !prev[i]) return;
+            consumed[i] = true; cur[i] = false; prev[i] = false;
+        }
+        public bool IsConsumed(Btn b) => consumed[(int)b];
 
         public bool IgnoreUnfocused = true;
 

@@ -23,7 +23,7 @@ namespace RavenfieldController
             "Sticks.Deadzone", "Sticks.OuterDeadzone", "Sticks.SwapSticks",
             "Rumble.Enabled", "Rumble.Strength",
             "Controls.AimButton", "Controls.CrouchButton", "Controls.HoldCrouchForProne", "Controls.SprintAutoHold",
-            "Controls.AutoSprint", "Controls.LeanButtons", "Controls.MapButton", "Controls.WheelHoldTime",
+            "Controls.AutoSprint", "Controls.LeanButtons", "Controls.MapButton", "Controls.WheelHoldTime", "Controls.WheelDeadzone",
             "Controls.TacticalCursorSpeed", "Controls.TacticalCursorDeadzone", "Controls.TacticalSnapping", "Controls.TacticalSnapDistance",
             "Vehicles.InvertFlightPitch", "Vehicles.PlaneAssistStrength", "Vehicles.LandTurretTraverseSpeed", "Vehicles.LandTurretElevationSpeed",
         };
@@ -32,7 +32,7 @@ namespace RavenfieldController
         static readonly HashSet<string> Stored = new HashSet<string>
         {
             "Game.DefaultConfiguration", "Game.SpecOpsCallsign", "Game.LastMapList", "Game.FavoriteMaps", "Game.RecentMaps",
-            "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.RecentWeapons",
+            "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.RecentWeapons", "Game.FavoriteVehicles", "Game.RecentVehicles",
             "Loadout.GrenadeSlotWeapon", "Loadout.BinocularSlotWeapon",
             "Camera.Migrated", "Camera.AdaptiveMigrated", "Camera.PreAdaptive", "Camera.TypesMigrated", "Profiles.Schema",   // migration markers/backup
         };
@@ -63,7 +63,7 @@ namespace RavenfieldController
         static readonly HashSet<string> DeferredKeys = new HashSet<string>
         {
             "Interface.ReloadedFrontend", "Interface.ModernMatchSetup", "Interface.ModernMenus", "Interface.RebuiltScreens",
-            "Interface.DeployMapLayout", "Interface.ReloadedSplash", "Interface.SplashSeconds", "Interface.ReloadedLoading",
+            "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash", "Interface.SplashSeconds", "Interface.ReloadedLoading",
             "Interface.AfterActionReport", "Interface.ReloadedStartup", "Interface.StartupDetails", "Interface.ModernWeaponPicker",
             "Hud.ReloadedHud", "Hud.RadioComms", "Hud.RadioScript", "Controls.TacticalMap", "Controls.PerControllerProfiles",
             "Controls.GrenadeSlot", "Controls.BinocularSlot",

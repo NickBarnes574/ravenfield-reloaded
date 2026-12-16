@@ -98,6 +98,7 @@ namespace RavenfieldController
             Rebuild();
         }
 
+        internal void TourTab(RefTab t) { if (!IsOpen) return; tab = t; Rebuild(); }   // UX-05a gameplay tour
         public override bool OnTab(int dir) { tab = ControlsRefModel.Cycle(tab, dir); Rebuild(); return true; }
 
         public override void Tick()

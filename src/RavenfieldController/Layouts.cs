@@ -36,10 +36,10 @@ namespace RavenfieldController
                     d["A"] = "Jump"; d["B"] = "Crouch (hold: prone)";
                     d["X"] = "Reload (hold: use / get in)"; d["Y"] = "Next weapon (hold: wheel)";
                     d["LB"] = "Squad order (hold: wheel)"; d["RB"] = "Throw grenade";
-                    d["DUp"] = "Fire mode (hold: loadout)"; d["DLR"] = "Lean left / right";
+                    d["DUp"] = ViewRouting.DUpOnFootLabel(p.LegacyHoldMap); d["DLR"] = "Lean left / right";
                     d["DDown"] = ExtraSlots.BinocularsOn ? "Binoculars (hold: prone)" : "Prone";
                     if (ExtraSlots.BinocularsUp) d["RT"] = "Tag target";
-                    d["View"] = "Map"; d["Start"] = "Pause";
+                    d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
                     break;
                 case Ctx.Ground:
                     d["LS"] = "Drive"; d["RS"] = modernLand ? "Camera (turret follows)" : "Aim / look";
@@ -48,7 +48,7 @@ namespace RavenfieldController
                     d["B"] = "Countermeasures"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Squad order (hold: wheel)"; d["RB"] = "Free look";
                     d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
-                    d["View"] = "Map"; d["Start"] = "Pause";
+                    d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
                     break;
                 case Ctx.Plane:
                     if (p.PlaneModern)
@@ -65,7 +65,7 @@ namespace RavenfieldController
                     d["B"] = "Flares"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Marker (hold: squad wheel)";
                     d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
-                    d["View"] = "Map"; d["Start"] = "Pause";
+                    d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
                     break;
                 case Ctx.Helicopter:
                     if (p.HeliModern)
@@ -82,7 +82,7 @@ namespace RavenfieldController
                     d["B"] = "Flares"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Marker (hold: squad wheel)";
                     d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
-                    d["View"] = "Map"; d["Start"] = "Pause";
+                    d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
                     break;
                 case Ctx.Menus:
                     d["LS"] = "Move highlight"; d["DUp"] = "Move highlight"; d["DLR"] = "Move / change value"; d["DDown"] = "Move highlight";

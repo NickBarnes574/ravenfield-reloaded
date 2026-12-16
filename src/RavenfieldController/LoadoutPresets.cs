@@ -24,6 +24,9 @@ namespace RavenfieldController
     {
         public const int SlotCount = 7;
         public string Id = "", Name = "", ArmyKey = "", ArmyLabel = "";
+        // Cosmetic icon id from TacticalIcons ("loadout.recon"); "" = none stored (shows loadout.custom). Optional
+        // "icon=" line: older builds ignore it, older files simply have none.
+        public string Icon = "";
         // Per slot: Stored = the preset sets this slot; Items[i] null = NOTHING. Extra slots (grenade,
         // binoculars) are only stored when they were switched on at save time.
         public readonly PresetItem[] Items = new PresetItem[SlotCount];
@@ -32,7 +35,7 @@ namespace RavenfieldController
 
         public LoadoutPreset Clone()
         {
-            var p = new LoadoutPreset { Id = Id, Name = Name, ArmyKey = ArmyKey, ArmyLabel = ArmyLabel };
+            var p = new LoadoutPreset { Id = Id, Name = Name, ArmyKey = ArmyKey, ArmyLabel = ArmyLabel, Icon = Icon };
             for (int i = 0; i < SlotCount; i++) { p.Items[i] = Items[i] != null ? Items[i].Clone() : null; p.Stored[i] = Stored[i]; }
             return p;
         }
@@ -71,6 +74,18 @@ namespace RavenfieldController
     }
 
     internal enum PresetFilter { All, Compatible, ThisArmy }
+
+    internal enum PresetNameState { Ok, Empty, Duplicate }
+
+    // UX-04d: the one save form's choices (name, cosmetic icon, availability, army default). Equipment is not part
+    // of the form: it comes from the current loadout or the preset being duplicated.
+    internal sealed class PresetForm
+    {
+        public string Name = "", Icon = "";
+        public bool ForArmy, Default;
+        public PresetForm Clone() => (PresetForm)MemberwiseClone();
+        public bool SameAs(PresetForm o) => o != null && o.Name == Name && o.Icon == Icon && o.ForArmy == ForArmy && o.Default == Default;
+    }
 
     internal static class Presets
     {
@@ -188,6 +203,29 @@ namespace RavenfieldController
             return l.OrderBy(p => p.Id == defaultId ? 0 : 1).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
         }
 
+        // The deploy screen's PRESETS column (0.82.3): the presets this army can use (all-army ones and its own),
+        // in the manager's order (the army default first, then by name).
+        public static List<LoadoutPreset> ForDeploy(IEnumerable<LoadoutPreset> all, string armyKey, string defaultId)
+            => all.Where(p => p.Global || p.ArmyKey == armyKey)
+                  .OrderBy(p => p.Id == defaultId ? 0 : 1).ThenBy(p => p.Name, StringComparer.OrdinalIgnoreCase).ThenBy(p => p.Id, StringComparer.Ordinal).ToList();
+
+        // Deploy LOADOUT PRESET selector (0.82.5): the card's two lines. active = index of the equipped preset, -1 = none.
+        public static void SelectorText(int count, int active, string activeName, out string name, out string sub)
+        {
+            if (count == 0) { name = "No presets yet"; sub = "Save this loadout in Manage presets"; return; }
+            if (active < 0) { name = "Custom loadout"; sub = count + (count == 1 ? " preset" : " presets") + "  ·  not saved"; return; }
+            name = (activeName ?? "").ToUpperInvariant();
+            sub = (active + 1) + " / " + count;
+        }
+
+        // LB (-1) / RB (+1) from the equipped preset, wrapping. From none: RB the first, LB the last. -1 = no presets.
+        public static int StepIndex(int count, int active, int dir)
+        {
+            if (count <= 0) return -1;
+            if (active < 0 || active >= count) return dir < 0 ? count - 1 : 0;
+            return ((active + (dir < 0 ? -1 : 1)) % count + count) % count;
+        }
+
         public static string FilterTitle(PresetFilter f) => f == PresetFilter.All ? "ALL PRESETS" : f == PresetFilter.Compatible ? "COMPATIBLE" : "THIS ARMY";
 
         // ---------- applying ----------
@@ -270,11 +308,57 @@ namespace RavenfieldController
             string n = CleanName(wanted);
             if (n.Length == 0) n = "Loadout";
             if (!names.Contains(n.ToLowerInvariant())) return n;
-            for (int k = 2; ; k++)
+            // "Alpha 2" taken -> "Alpha 3", not "Alpha 2 2" (0.84.1, seen in the UX-04d shots).
+            int start = 2, sp = n.LastIndexOf(' '), num;
+            if (sp > 0 && int.TryParse(n.Substring(sp + 1), out num) && num >= 1 && num < 1000) { n = n.Substring(0, sp); start = num + 1; }
+            for (int k = start; ; k++)
             {
                 string c = n + " " + k;
                 if (!names.Contains(c.ToLowerInvariant())) return c;
             }
+        }
+
+        // UX-04d: a name is checked, never silently changed. Empty after cleaning, or used by another preset
+        // (case-insensitive; exceptId = the preset being renamed or edited) -> the form says so and SAVE asks.
+        public static PresetNameState NameState(string name, IEnumerable<LoadoutPreset> all, string exceptId, out LoadoutPreset clash)
+        {
+            clash = null;
+            string n = CleanName(name);
+            if (n.Length == 0) return PresetNameState.Empty;
+            clash = all.FirstOrDefault(p => p.Id != exceptId && string.Equals(p.Name, n, StringComparison.OrdinalIgnoreCase));
+            return clash != null ? PresetNameState.Duplicate : PresetNameState.Ok;
+        }
+
+        // UX-04d single save form: the preset it saves. equipment = the slots to store (the current loadout, or the
+        // preset being duplicated); replace = an existing preset the player chose to overwrite (its id, file and
+        // default / last-used pointers stay; name, icon, availability and equipment become the form's). Otherwise a
+        // new preset with a new id; the caller resolves a clashing name first (replace or UniqueName).
+        public static LoadoutPreset FromForm(LoadoutPreset equipment, PresetForm f, string armyKey, string armyLabel, IEnumerable<LoadoutPreset> all, LoadoutPreset replace)
+        {
+            var list = all.ToList();
+            var p = replace ?? new LoadoutPreset();
+            p.Name = CleanName(f.Name);
+            if (p.Name.Length == 0) p.Name = UniqueName("Loadout", list, replace != null ? replace.Id : null);
+            if (replace == null) p.Id = NewId(p.Name, list.Select(x => x.Id));
+            p.Icon = f.Icon ?? "";
+            bool forArmy = f.ForArmy && !string.IsNullOrEmpty(armyKey);
+            p.ArmyKey = forArmy ? armyKey : "";
+            p.ArmyLabel = forArmy ? (armyLabel ?? "") : "";
+            for (int i = 0; i < LoadoutPreset.SlotCount; i++)
+            {
+                p.Items[i] = equipment != null && equipment.Items[i] != null ? equipment.Items[i].Clone() : null;
+                p.Stored[i] = equipment != null && equipment.Stored[i];
+            }
+            return p;
+        }
+
+        // The form's DEFAULT switch for the player's army: on points the army's default at the preset; off clears it
+        // only when it pointed at this preset (another preset's default is left alone).
+        public static void ApplyDefault(PresetMemory m, string armyKey, string id, bool on)
+        {
+            if (m == null || string.IsNullOrEmpty(armyKey) || string.IsNullOrEmpty(id)) return;
+            if (on) m.Defaults[armyKey] = id;
+            else if (m.DefaultFor(armyKey) == id) m.Defaults.Remove(armyKey);
         }
 
         // File-safe id from the name, unique among the given ids.
@@ -307,6 +391,7 @@ namespace RavenfieldController
         public static List<string> Lines(LoadoutPreset p)
         {
             var l = new List<string> { "# Ravenfield: Reloaded loadout preset", "version=1", "name=" + p.Name };
+            if (!string.IsNullOrEmpty(p.Icon)) l.Add("icon=" + p.Icon);
             if (!p.Global) { l.Add("army=" + p.ArmyKey); l.Add("armyLabel=" + p.ArmyLabel); }
             for (int i = 0; i < LoadoutPreset.SlotCount; i++)
             {
@@ -332,6 +417,7 @@ namespace RavenfieldController
                 if (k == "name") p.Name = CleanName(v);
                 else if (k == "army") p.ArmyKey = v;
                 else if (k == "armyLabel") p.ArmyLabel = v;
+                else if (k == "icon") p.Icon = v;   // kept as written, even unknown: TacticalIcons.Loadout shows Custom
                 else
                 {
                     int dot = k.IndexOf('.');

@@ -57,6 +57,20 @@ namespace RavenfieldController
             catch (Exception e) { Plugin.Log.LogWarning("[Death] killer facts: " + e.Message); }
         }
 
+        // UX-05a gameplay tour: the card with fixture killer facts over the live game (never while really dead).
+        static bool preview;
+        internal static void TourPreview(bool show)
+        {
+            if (show == preview) return;
+            preview = show;
+            if (show)
+            {
+                facts.HasKiller = true; facts.Killer = "Raven Rifleman (fixture)"; facts.Weapon = "AK-47"; facts.Vehicle = ""; facts.Distance = 84f;
+                killerColor = Theme.TeamRaven;
+            }
+            else if (root != null) root.SetActive(false);
+        }
+
         // True while the card replaces the game's death UI (the patches keep the game's canvases off then).
         public static bool Replacing => Enabled && dying;
 
@@ -65,7 +79,7 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             if (a == null || !a.dead) dying = false;
-            bool show = Enabled && dying && a != null && !GameManager.gameOver && !GameManager.IsSpectating()
+            bool show = Enabled && (dying || preview) && a != null && !GameManager.gameOver && !GameManager.IsSpectating()
                 && !LoadoutUi.IsOpen() && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) && !Kit.AnyOpen && !Loading.Covering
                 && GameModeBase.activeGameMode != null;
             if (!show) { if (root != null && root.activeSelf) root.SetActive(false); return; }
@@ -115,7 +129,9 @@ namespace RavenfieldController
             try { sp = MinimapUi.SelectedSpawnPoint(); } catch { }
             facts.SpawnOnMap = sp != null && sp.owner == GameManager.PlayerTeam();
             facts.Spawn = facts.SpawnOnMap ? (Screens.LetterOf(sp) ?? sp.shortName) : "";
-            facts.Accepted = ctrl != null && ctrl.hasAcceptedLoadoutAfterDeath;
+            bool wasAccepted = facts.Accepted;
+            facts.Accepted = !preview && ctrl != null && ctrl.hasAcceptedLoadoutAfterDeath;   // the tour fixture shows the not-yet-accepted prompts (RT Redeploy)
+            if (facts.Accepted && !wasAccepted && UnityEngine.Time.unscaledTime - DeployPatches.DeployedAt > 1f) UxJourney.Note("DEPLOY", "death card redeploy at " + facts.Spawn);   // UX-04 journey counts
             facts.ShowTime = gm.ShowRemainingTimeToPlayerSpawn();
             facts.Seconds = facts.ShowTime ? gm.TimeToPlayerRespawn() : 0;
             string c, v;

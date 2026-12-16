@@ -20,7 +20,7 @@ static class SettingsLayoutTests
         "game.toggle.VSync", "game.toggle.HDR", "game.dropdown.AntiAliasing", "game.dropdown.DrawDistance", "game.dropdown.TerrainQuality",
         "game.dropdown.VegetationDensity", "game.dropdown.VegetationDrawDistance", "game.dropdown.MuzzleFlashLight", "game.toggle.WeatherEffects", "game.toggle.ClothPhysics",
         "game.toggle.ColorCorrection", "game.toggle.AmbientOcclusion", "game.dropdown.Bloom", "game.slider.MouseSensitivity", "game.slider.HelicopterSensitivity",
-        "game.slider.PlaneSensitivity", "Controls.SprintAutoHold", "Controls.MapButton", "Controls.LeanButtons", "Controls.WheelHoldTime",
+        "game.slider.PlaneSensitivity", "Controls.SprintAutoHold", "Controls.MapButton", "Controls.LeanButtons", "Controls.WheelHoldTime", "Controls.WheelDeadzone",
         "Controls.AimButton", "Controls.CrouchButton", "Controls.HoldCrouchForProne", "Controls.AutoSprint", "Controls.GrenadeSlot",
         "Controls.BinocularSlot", "Controls.ButtonHints", "Controls.PerControllerProfiles", "Controls.TacticalMap", "Controls.TacticalCursorSpeed",
         "Controls.TacticalCursorDeadzone", "Controls.TacticalSnapping", "Controls.TacticalSnapDistance", "Rumble.Enabled", "Rumble.Strength",
@@ -39,9 +39,9 @@ static class SettingsLayoutTests
         "Hud.MissionPreset", "Hud.MissionPanel", "Hud.MissionNotifications", "Hud.MissionAutoTrack", "Hud.MissionMarkers",
         "Hud.RadioComms", "Hud.RadioScript", "Hud.CoopNameTags", "Hud.CoopMarkerDistance", "Hud.CoopMarkerShowDistance",
         "Hud.CoopMarkersThroughObstacles", "Hud.MapPlayerMarkers", "Hud.MapVehicleIcons", "Hud.DeathCard", "Hud.KillCamPicture",
-        "Reticles.AimReticle", "Reticles.GunReticle", "Reticles.ReticleColor", "Reticles.ReticleSize", "Reticles.ReticleOpacity",
+        "Reticles.AimReticle", "Reticles.GunReticle", "Reticles.ThirdPersonUnzoomed", "Reticles.LockMarkers", "Reticles.ReticleColor", "Reticles.ReticleSize", "Reticles.ReticleOpacity",
         "Reticles.ShowReloadProgress", "Reticles.ShowVehicleStatus", "Reticles.ShowRange", "Reticles.OnFootReticle", "Reticles.OnFootReticleWhenAiming",
-        "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.ReloadedSplash",
+        "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash",
         "Interface.SplashSeconds", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.ReloadedStartup",
         "Interface.ModernMatchSetup", "Interface.MenuAnimations", "Interface.ReloadedFrontend", "Interface.MenuScale", "Interface.ModernWeaponPicker",
         "Interface.CustomMenuMusic", "Interface.MenuMusicVolume", "MapLists.AutoAdvance", "MapLists.CountdownSeconds",
@@ -103,9 +103,10 @@ static class SettingsLayoutTests
                 if (SettingsLayout.IsCameraTypeRow(id)) { typeRows++; eq(SettingsLayout.Camera, to, id + " type row in Camera"); }
             }
         }
-        eq(61, typeRows, "6 types x 10 rows + heli follow travel");
+        eq(67, typeRows, "6 types x 11 rows + heli follow travel");
         foreach (var kv in SettingsLayout.Relocated) eq(kv.Value, SettingsLayout.Root(SettingsLayout.PageOf(kv.Key) ?? "?"), kv.Key + " relocated to its page's category");
         eq(true, SettingsLayout.IsCameraTypeAdvanced("Camera.HelicopterCamAimDistance"), "aim distance is advanced");
+        eq(true, SettingsLayout.IsCameraTypeAdvanced("Camera.PlaneCamAimAngle"), "aim angle is advanced");
         eq(false, SettingsLayout.IsCameraTypeAdvanced("Camera.HelicopterCamDistance"), "distance is not advanced");
 
         // Dependencies.

@@ -22,6 +22,7 @@ namespace RavenfieldController
         static ConfigEntry<bool> reload, range, status;
         static ConfigEntry<AimReticleStyle> footStyle;
         static ConfigEntry<bool> footWhenAiming;
+        static ConfigEntry<bool> unzoomed, lockMarkers;
 
         public static void Bind(ConfigFile c)
         {
@@ -35,9 +36,63 @@ namespace RavenfieldController
             range = c.Bind("Reticles", "ShowRange", true, "Show the distance to where you're aiming next to the aim reticle.");
             footStyle = c.Bind("Reticles", "OnFootReticle", AimReticleStyle.None, "A crosshair in the middle of the screen while on foot (hip fire). None = the game's own (no crosshair). Uses the reticle color, size and opacity.");
             footWhenAiming = c.Bind("Reticles", "OnFootReticleWhenAiming", false, "Keep the on-foot crosshair while aiming down sights.");
+            unzoomed = c.Bind("Reticles", "ThirdPersonUnzoomed", true, "Show the vehicle weapon reticle in third person when you are not zoomed in. Off = it shows only while zooming (LT).");
+            lockMarkers = c.Bind("Reticles", "LockMarkers", true, "Mark the target a lock-on weapon is locking (corner brackets) and has locked (filled), in third person.");
         }
 
         public static bool GunEnabled => gunStyle != null && gunStyle.Value != GunReticleStyle.None;
+        // Third-person weapon reticle right now: zoomed (LT) always, unzoomed only with [Reticles] ThirdPersonUnzoomed.
+        public static bool ThirdPersonShown(bool zoomed) => TacticalArt.ShowWeaponReticle(zoomed, !TourHideUnzoomed && (unzoomed == null || unzoomed.Value));
+
+        // Gameplay tour (Shift+F6, developer-only): the art card, and the unzoomed-off state without touching the config.
+        public static bool TourCard, TourHideUnzoomed;
+
+        // Every Lucide Tactical 2.0 overlay drawing over the live scene, labelled: the four weapon reticles unzoomed and
+        // zoomed, the two lock markers, the aircraft/binocular markers and the objective marker, each on its backing.
+        public static void DrawTourCard()
+        {
+            if (!TourCard) return;
+            float k = Screen.height / 1080f;
+            Styles(k);
+            float cell = 150f * k, x0 = Screen.width / 2f - cell * 2.5f, y0 = Screen.height * 0.22f;
+            var kinds = new[] { VehicleWeaponKind.Gun, VehicleWeaponKind.Rocket, VehicleWeaponKind.Missile, VehicleWeaponKind.Bomb };
+            for (int z = 0; z < 2; z++)
+                for (int i = 0; i < kinds.Length; i++)
+                {
+                    var c = new Vector2(x0 + cell * (i + 0.5f), y0 + cell * (z + 0.5f));
+                    DrawTactical(c, k, 1f, TacticalArt.ReticleArt(kinds[i], z == 1), Tint());
+                    CardLabel(c, cell, kinds[i] + (z == 1 ? " zoomed" : ""), k);
+                }
+            var reload = new Vector2(x0 + cell * 4.5f, y0 + cell * 0.5f);
+            DrawTactical(reload, k, 0.6f, TacticalArt.ReticleArt(VehicleWeaponKind.Gun, false), Tint()); CardLabel(reload, cell, "Reloading 60%", k);
+            var la = new Vector2(x0 + cell * 4.5f, y0 + cell * 1.5f);
+            DrawTactical(la, k, 1f, TacticalArt.LockAcquiring, Tint()); CardLabel(la, cell, "Locking", k);
+            var ll = new Vector2(x0 + cell * 0.5f, y0 + cell * 2.5f);
+            DrawTactical(ll, k, 1f, TacticalArt.LockLocked, Theme.Alpha(Theme.Danger, opacity.Value)); CardLabel(ll, cell, "Locked", k);
+            string[] marks = { TacticalArt.Waypoint, TacticalArt.Enemy, TacticalArt.Friendly, TacticalArt.Objective };
+            Color[] cols = { Theme.TextPrimary, Theme.Danger, Theme.TeamEagle, Theme.Accent };
+            string[] names = { "Spot", "Enemy", "Friendly vehicle", "Objective" };
+            for (int i = 0; i < marks.Length; i++)
+            {
+                var c = new Vector2(x0 + cell * (i + 1.5f), y0 + cell * 2.5f);
+                float s = 30f * k;
+                var r = new Rect(c.x - s / 2, c.y - s / 2, s, s);
+                var back = Icons.Tex(TacticalArt.Backing(TacticalArt.Art(marks[i])));
+                if (back != null) GUI.DrawTexture(r, back, ScaleMode.StretchToFill, true, 0, Theme.Shadow(0.55f), 0, 0);
+                var tex = Icons.Tex(TacticalArt.Art(marks[i]));
+                if (tex != null) GUI.DrawTexture(r, tex, ScaleMode.StretchToFill, true, 0, cols[i], 0, 0);
+                CardLabel(c, cell, names[i], k);
+            }
+        }
+
+        static void CardLabel(Vector2 c, float cell, string text, float k)
+        {
+            var r = new Rect(c.x - cell / 2, c.y + cell * 0.30f, cell, 24 * k);
+            var old = rangeStyle.alignment; rangeStyle.alignment = TextAnchor.UpperCenter;
+            rangeStyle.normal.textColor = Theme.Shadow(0.8f); GUI.Label(new Rect(r.x + 1, r.y + 1, r.width, r.height), text, rangeStyle);
+            rangeStyle.normal.textColor = Theme.TextPrimary; GUI.Label(r, text, rangeStyle);
+            rangeStyle.alignment = old;
+        }
 
         static Color Tint()
         {
@@ -190,9 +245,14 @@ namespace RavenfieldController
         }
 
         // progress: 1 = ready to fire, below 1 = reloading (0..1).
-        public static void DrawGun(Vector2 c, float scale, float progress)
+        public static void DrawGun(Vector2 c, float scale, float progress) => DrawGun(c, scale, progress, VehicleWeaponKind.Gun, false);
+
+        // Modern = the Lucide Tactical 2.0 reticle for what the weapon fires (gun, rocket, missile, bomb), its zoomed
+        // drawing while zoomed; the other styles are the older drawn shapes.
+        public static void DrawGun(Vector2 c, float scale, float progress, VehicleWeaponKind kind, bool zoomed)
         {
             if (!GunEnabled) return;
+            if (gunStyle.Value == GunReticleStyle.Modern && DrawTactical(c, scale, progress, TacticalArt.ReticleArt(kind, zoomed), Tint())) return;
             var b = Get("gun" + gunStyle.Value, () => GunShape(gunStyle.Value));
             if (b == null) return;
             float px = BaseSize * size.Value * scale;
@@ -203,7 +263,28 @@ namespace RavenfieldController
             // Reloading: dim reticle plus a clockwise arc that fills from the top.
             var dim = tint; dim.a *= 0.4f;
             DrawBaked(b, c, px, dim);
-            float rad = b.RingRadius * px / 2f;
+            Arc(c, b.RingRadius * px / 2f, progress, scale, tint);
+        }
+
+        // A library reticle (128 px canvas, aim point at its centre) over its dark backing, 1:1 at 1080p and size 1.
+        // While the weapon reloads: dimmed, plus the same clockwise dot arc as the drawn styles. False = no art.
+        static bool DrawTactical(Vector2 c, float scale, float progress, string art, Color tint)
+        {
+            var tex = Icons.Tex(TacticalArt.Art(art));
+            if (tex == null) return false;
+            var back = Icons.Tex(TacticalArt.Backing(TacticalArt.Art(art)));
+            float px = TacticalArt.ReticlePixels(1080f * scale, size.Value);
+            var r = new Rect(Mathf.Round(c.x) - px / 2, Mathf.Round(c.y) - px / 2, px, px);
+            bool loading = reload.Value && progress < 0.999f;
+            var t = tint; if (loading) t.a *= 0.4f;
+            if (back != null) GUI.DrawTexture(r, back, ScaleMode.StretchToFill, true, 0, Theme.Shadow(0.55f * t.a), 0, 0);   // library: backing black at ~55 %
+            GUI.DrawTexture(r, tex, ScaleMode.StretchToFill, true, 0, t, 0, 0);
+            if (loading) Arc(c, px * 0.31f, progress, scale, tint);
+            return true;
+        }
+
+        static void Arc(Vector2 c, float rad, float progress, float scale, Color tint)
+        {
             int n = 40, lit = Mathf.FloorToInt(Mathf.Clamp01(progress) * n);
             float dot = Mathf.Max(2.5f, 4.2f * scale * size.Value);
             for (int i = 0; i < lit; i++)
@@ -213,6 +294,65 @@ namespace RavenfieldController
                 GUI.DrawTexture(new Rect(p.x - dot / 2 - 1, p.y - dot / 2 - 1, dot + 2, dot + 2), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, new Color(0, 0, 0, 0.5f * tint.a), 0, dot / 2 + 1);
                 GUI.DrawTexture(new Rect(p.x - dot / 2, p.y - dot / 2, dot, dot), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, tint, 0, dot / 2);
             }
+        }
+
+        // Lock-on markers (library reticle-lock-acquiring / -locked) on the target of a lock-on seat weapon.
+        public static void DrawLock(Camera cam, Weapon w)
+        {
+            if (lockMarkers == null || !lockMarkers.Value || cam == null || w == null) return;
+            TargetTracker tr = null;
+            try { var sw = w.GetActiveSubWeapon() ?? w; tr = sw.targetTracker != null ? sw.targetTracker : w.targetTracker; } catch { }
+            if (tr == null) return;
+            Vehicle target = null; bool locked = false;
+            try { if (tr.HasVehicleTarget()) { target = tr.vehicleTarget; locked = tr.TargetIsLocked(); } } catch { }
+            if (target == null || target.dead) return;
+            var sp = cam.WorldToScreenPoint(Markers.VehicleCenter(target));
+            if (sp.z <= 0f) return;
+            var tint = locked ? Theme.Alpha(Theme.Danger, opacity.Value) : Tint();
+            DrawTactical(new Vector2(sp.x, Screen.height - sp.y), Screen.height / 1080f, 1f, locked ? TacticalArt.LockLocked : TacticalArt.LockAcquiring, tint);
+        }
+
+        // What a seat weapon fires (cached per weapon: prefabs don't change).
+        static readonly Dictionary<Weapon, VehicleWeaponKind> kinds = new Dictionary<Weapon, VehicleWeaponKind>();
+        static readonly Dictionary<Weapon, WeaponArtFacts> factsOf = new Dictionary<Weapon, WeaponArtFacts>();
+        // The facts read for the active sub weapon (projectile speed, gravity, inherit velocity), null before KindOf ran.
+        public static WeaponArtFacts FactsOf(Weapon w)
+        {
+            if (w == null) return null;
+            Weapon sw = w;
+            try { sw = w.GetActiveSubWeapon() ?? w; } catch { }
+            WeaponArtFacts f;
+            return factsOf.TryGetValue(sw, out f) ? f : null;
+        }
+        public static VehicleWeaponKind KindOf(Weapon w, Vehicle v)
+        {
+            if (w == null) return VehicleWeaponKind.Gun;
+            Weapon sw = w;
+            try { sw = w.GetActiveSubWeapon() ?? w; } catch { }
+            VehicleWeaponKind k;
+            if (kinds.TryGetValue(sw, out k)) return k;
+            var f = new WeaponArtFacts();
+            try
+            {
+                f.HasTracker = sw.targetTracker != null;
+                f.Aircraft = v is Airplane || v is Helicopter;
+                var pf = sw.configuration.projectilePrefab;
+                var pr = pf != null ? pf.GetComponent<Projectile>() : null;
+                if (pr != null)
+                {
+                    var names = new List<string>();
+                    for (var t = pr.GetType(); t != null && t != typeof(MonoBehaviour); t = t.BaseType) names.Add(t.Name);
+                    f.ProjectileTypes = names.ToArray();
+                    f.Speed = pr.configuration.speed; f.Gravity = pr.configuration.gravityMultiplier; f.InheritVelocity = pr.configuration.inheritVelocity;
+                }
+                if (v != null) foreach (var bc in v.GetComponentsInChildren<BombCamera>(true)) if (bc != null && (bc.weapon == sw || bc.weapon == w)) f.BombCamera = true;
+            }
+            catch { }
+            k = TacticalArt.Classify(f);
+            if (kinds.Count > 256) { kinds.Clear(); factsOf.Clear(); }
+            kinds[sw] = k; factsOf[sw] = f;
+            Plugin.Log.LogInfo("[Reticle] " + sw.name + " -> " + k + " (projectile " + (f.ProjectileTypes.Length > 0 ? f.ProjectileTypes[0] : "none") + ", tracker " + f.HasTracker + ", bomb sight " + f.BombCamera + ")");
+            return k;
         }
 
         // Vehicle health bar and ammo count beside the gun reticle.
@@ -274,7 +414,7 @@ namespace RavenfieldController
             DrawAim(c, 1f, 350f);
             var g = new Vector2(c.x + Mathf.Sin(t * 0.9f) * 34f, c.y + Mathf.Sin(t * 1.7f) * 12f + 6f);
             float cycle = Mathf.Repeat(t, 4f);
-            DrawGun(g, 1f, cycle < 2.5f ? cycle / 2.5f : 1f);
+            DrawGun(g, 1f, cycle < 2.5f ? cycle / 2.5f : 1f, VehicleWeaponKind.Gun, Mathf.Repeat(t, 8f) >= 4f);
         }
 
         static GUIStyle rangeStyle;

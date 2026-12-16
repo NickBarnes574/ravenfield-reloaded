@@ -50,8 +50,8 @@ static class LoadingTests
         Eq("RAVEN  Desert Guard", LoadingModel.TeamLabel("Raven", "Desert Guard"), "team with army file");
         Eq("Map list: Weekend  ·  map 3 of 8", LoadingModel.ListLine("Weekend", 2, 8), "list line");
         Eq("", LoadingModel.ListLine("Weekend", 0, 0), "no list");
-        Eq(4, LoadingModel.Tips(false).Count, "tips");
-        Eq(5, LoadingModel.Tips(true).Count, "spec ops tip");
+        Eq(5, LoadingModel.Tips(false).Count, "tips");
+        Eq(6, LoadingModel.Tips(true).Count, "spec ops tip");
         foreach (var t in LoadingModel.Tips(true))
             Eq(null, PromptModel.Parts(t.Key, PromptDevice.Keyboard), "tip is pad only: " + t.Key);
         Eq(2, LoadingModel.PickTip(5, -3), "pick wraps negatives");
@@ -82,6 +82,8 @@ static class LoadingTests
         s.Accepted = false;
         Eq("RT|Mouse0", DeathModel.Prompts(s, "Mouse0", "L")[0].Key, "redeploy prompt");
         Eq("Deploy screen", DeathModel.Prompts(n, "Mouse0", "L")[0].Value, "no spawn points to deploy");
+        Eq("View|L", DeathModel.Prompts(s, "Mouse0", "L")[1].Key, "UX-05b: View opens deployment on the death card (keyboard keeps its key)");
+        Eq("Change loadout", DeathModel.Prompts(s, "Mouse0", "L")[1].Value, "loadout prompt label");
 
         // Shared band stage caption (v0.62.7).
         Eq("LOADING MAP", LoadingModel.Stage(false, false), "stage while the game loads");

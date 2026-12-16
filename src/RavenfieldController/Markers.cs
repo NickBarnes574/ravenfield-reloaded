@@ -1,6 +1,7 @@
 // HUD waypoint markers for aircraft. Tap X to mark what you aim at: an enemy vehicle (tracked until
 // it's destroyed) or a spot on the ground. Tap again on a marker to remove it, hold X to clear.
-// Drawn with IMGUI. v0.57 (wireframe Markers 1): one diamond family on the design tokens. Size = what it is
+// Drawn with IMGUI. v0.57 (wireframe Markers 1): one marker family on the design tokens (Lucide Tactical 2.0 since
+// 0.85.20.12: waypoint, enemy unit, friendly unit). Size = what it is
 // (spot, vehicle larger, soldier smaller), color = whose it is (your spots TextPrimary, enemies Danger, friendly
 // vehicles your team color). Off screen: a chevron at the edge pointing the way, with the label.
 using System.Collections.Generic;
@@ -234,7 +235,7 @@ namespace RavenfieldController
                 float alpha = WheelModel.LifeAlpha(life, Time.time - m.placed);
                 Vector3 pos = m.Position;
                 string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);
-                DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, alpha, text, scale, true);
+                DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, alpha, text, scale, true, TacticalArt.MarkerArt(kind));
             }
             if (previewOn) DrawPreview(cam, scale);
             GUI.color = oldC;
@@ -250,7 +251,7 @@ namespace RavenfieldController
             }
         }
 
-        static void DrawOne(Camera cam, Vector3 pos, float s, Color col, float alpha, string text, float scale, bool edge)
+        static void DrawOne(Camera cam, Vector3 pos, float s, Color col, float alpha, string text, float scale, bool edge, string art = null)
         {
             float margin = 40f * scale + s;
             Vector3 sp = cam.WorldToScreenPoint(pos);
@@ -264,8 +265,23 @@ namespace RavenfieldController
             if (on)
             {
                 p = new Vector2(Screen.width * 0.5f + x, Screen.height * 0.5f - y);
-                GUI.color = Theme.Alpha(col, alpha);
-                GUI.DrawTexture(new Rect(p.x - s / 2, p.y - s / 2, s, s), diamond);   // the texture is already a diamond
+                // Lucide Tactical 2.0 (15 Dec): waypoint pin / enemy unit / friendly unit over the library backing; the
+                // icons sit inside a 24-unit grid with a 2-unit margin, so they draw 1.2x the old diamond box.
+                var tex = art != null ? Icons.Tex(TacticalArt.Art(art)) : null;
+                if (tex != null)
+                {
+                    float ts = s * 1.2f;
+                    var ir = new Rect(p.x - ts / 2, p.y - ts / 2, ts, ts);
+                    var back = Icons.Tex(TacticalArt.Backing(TacticalArt.Art(art)));
+                    if (back != null) { GUI.color = Theme.Shadow(0.55f * alpha); GUI.DrawTexture(ir, back); }
+                    GUI.color = Theme.Alpha(col, alpha);
+                    GUI.DrawTexture(ir, tex);
+                }
+                else
+                {
+                    GUI.color = Theme.Alpha(col, alpha);
+                    GUI.DrawTexture(new Rect(p.x - s / 2, p.y - s / 2, s, s), diamond);   // the texture is already a diamond
+                }
                 labelAt = new Vector2(p.x, p.y + s * 0.8f);
             }
             else

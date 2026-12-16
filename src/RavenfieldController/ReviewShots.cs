@@ -77,6 +77,8 @@ namespace RavenfieldController
         static float hold;
         static Action abort;
         public static bool Running => plan != null;
+        // Ends a running sequence now (its abort action restores state).
+        public static void Stop() { if (plan == null) return; var a = abort; plan = null; abort = null; if (a != null) a(); }
         public const string NoShot = "!";   // a step name starting with this sets up state and saves no picture
 
         // A step may ask for a longer settle (a resolution change re-lays out every canvas).
@@ -93,6 +95,7 @@ namespace RavenfieldController
         {
             hold = 0f;
             try { plan[step].Value?.Invoke(); } catch (Exception e) { Plugin.Log.LogWarning("Review shot step " + plan[step].Key + ": " + e.Message); }
+            if (plan == null) return;   // the step stopped the run (e.g. GameplayTour: the player died)
             next = Time.unscaledTime + 0.7f + hold;   // longer than the 140 ms screen intro and a layout pass
             captured = plan[step].Key.StartsWith(NoShot);
         }
@@ -125,7 +128,9 @@ namespace RavenfieldController
                 return;
             }
             if (UiInput.Typing || !Input.GetKeyDown(key.Value)) return;
-            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { CaptureTour.TryStart(); return; }
+            bool ctrl = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl);
+            if (ctrl && (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) && GameManager.instance != null && GameManager.instance.ingame && VehicleBrowser.Instance.IsOpen) { VehicleAudit.LimitTest(); return; }   // explicit test action: spawns
+            if (Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)) { if (GameManager.instance != null && GameManager.instance.ingame && LoadoutUi.IsOpen()) DeployTour.TryStart(); else if (GameManager.instance != null && GameManager.instance.ingame && VehicleBrowser.Instance.IsOpen) { VehicleAudit.DumpMatch(); VehicleAudit.TryStartSpawner(); } else if (GameManager.instance != null && GameManager.instance.ingame) { VehicleAudit.DumpMatch(); GameplayTour.TryStart(); } else if (TeamEditor.Instance.IsOpen) VehicleAudit.TryStart(); else CaptureTour.TryStart(); return; }
             if (ComponentGallery.Instance.IsOpen) { Run(ComponentGallery.Instance.ShotPlan()); return; }
             if (Capture(ScreenName()) != null) toastNext = "SAVED REVIEW SHOT";   // next frame, so the toast isn't in the picture
         }
