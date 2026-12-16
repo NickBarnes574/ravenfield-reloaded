@@ -135,9 +135,9 @@ namespace RavenfieldController
             public int Player, Slot; public Slot Def; public Actor Requester;
             public Vector3 Point; public Quaternion Rot; public float GroundY; public float StartAt;
             public Vehicle Vehicle; public float ReleasedAt, LandY, BottomOffset, Top; public bool Down;
-            public GameObject Canopy; public float CutAt = -1f; public int Canopies; public float Diameter, Riser;
+            public GameObject Canopy; public float CutAt = -1f; public int Canopies; public float Diameter, Riser, NextLog;
             // helicopter delivery
-            public Squad Squad; public Actor Pilot; public float AltitudeLimit; public bool Approach, Landing, Landed; public float LandedAt, LastMove = -999f;
+            public Squad Squad; public Actor Pilot; public float AltitudeLimit; public bool Approach, Landing, Landed; public float LandedAt, LastMove = -999f, LowSince = -1f;
             public string Where = "";
         }
 
@@ -182,6 +182,7 @@ namespace RavenfieldController
             // Host: the guest must not see this match's drop list in the next (maybe Battle) match.
             if (!guest && Coop && CoopBridge.HasMailbox) { CoopBridge.SetSharedValue(So03DropModel.MsgConfig, ""); CoopBridge.SetSharedValue(So03DropModel.MsgFx, ""); }
             on = false; broken = false; guest = false; so = null; file = null;
+            squadlessSeen.Clear();
             lastReqRaw = null; lastAckRaw = null; waitingSeq = 0; fxSent = ""; cfgSent = ""; cfgRaw = "";
         }
 
@@ -212,7 +213,7 @@ namespace RavenfieldController
             {
                 if (guest) GuestMailbox(); else if (Coop) HostMailbox();
                 UpdatePending();
-                if (!guest) UpdateDrops();
+                if (!guest) { UpdateDrops(); SquadlessCheck(); }
                 if (guest) UpdateGuestFx();
             }
             catch (Exception e) { broken = true; Log("drops stopped for this match: " + e); Plugin.Log.LogWarning("[SO03] drops stopped: " + e.Message); }
@@ -531,15 +532,19 @@ namespace RavenfieldController
             var tilt = Quaternion.AngleAxis(sway, d.Rot * Vector3.right);
             if (pos.y <= d.LandY || since > So03DropModel.MaxDescentSeconds)
             {
-                pos.y = Mathf.Max(pos.y, d.LandY);
+                if (pos.y > d.LandY + 0.5f) Log("player " + d.Player + " " + d.Def.Name + ": descent timed out " + (pos.y - d.LandY).ToString("0.0", Inv) + " m up; set down on the spot");
+                pos.y = d.LandY;   // never a free fall: 0.85.20.17 let a stuck Razorback drop 90 m (70% health)
                 t.SetPositionAndRotation(pos, d.Rot);
                 d.Down = true; d.CutAt = Time.time;
-                if (d.Vehicle.rigidbody != null) { d.Vehicle.rigidbody.isKinematic = false; d.Vehicle.rigidbody.velocity = Vector3.down * So03DropModel.TouchSpeed; d.Vehicle.rigidbody.angularVelocity = Vector3.zero; }
+                if (d.Vehicle.rigidbody != null) { d.Vehicle.rigidbody.position = pos; d.Vehicle.rigidbody.rotation = d.Rot; d.Vehicle.rigidbody.isKinematic = false; d.Vehicle.rigidbody.velocity = Vector3.down * 0.5f; d.Vehicle.rigidbody.angularVelocity = Vector3.zero; }
                 Log("player " + d.Player + " " + d.Def.Name + " touched down at " + d.Where + " after " + since.ToString("0.0", Inv) + " s");
                 return;
             }
-            if (d.Vehicle.rigidbody != null) d.Vehicle.rigidbody.MovePosition(pos); else t.position = pos;
-            t.rotation = tilt * d.Rot;
+            // Teleport every frame (transform + body). 0.85.20.17 used MovePosition and the Razorback never moved.
+            var rot = tilt * d.Rot;
+            t.SetPositionAndRotation(pos, rot);
+            if (d.Vehicle.rigidbody != null) { d.Vehicle.rigidbody.isKinematic = true; d.Vehicle.rigidbody.position = pos; d.Vehicle.rigidbody.rotation = rot; }
+            if (Time.time >= d.NextLog) { d.NextLog = Time.time + 2f; Log("  " + d.Def.Name + " " + h.ToString("0.0", Inv) + " m up, " + sp.ToString("0.0", Inv) + " m/s"); }
             Canopy.Follow(d.Canopy, t, d.Top);
         }
 
@@ -554,6 +559,28 @@ namespace RavenfieldController
         }
         const string NoteKey = "rl_so03_note";
         static int noteSeq;
+
+        // Diagnostics (0.85.20.17 run: native AiActorController NREs reading squad.attackTarget): every 5 s, name any
+        // living AI soldier with no squad, once each, and whether it's one of ours.
+        static float squadlessAt; static readonly HashSet<Actor> squadlessSeen = new HashSet<Actor>();
+        static void SquadlessCheck()
+        {
+            if (Time.time < squadlessAt) return;
+            squadlessAt = Time.time + 5f;
+            try
+            {
+                foreach (var a in ActorManager.instance.actors)
+                {
+                    if (a == null || a.dead || !a.aiControlled) continue;
+                    var ai = a.controller as AiActorController;
+                    if (ai == null || ai.squad != null || squadlessSeen.Contains(a)) continue;
+                    squadlessSeen.Add(a);
+                    bool ours = drops.Any(d => d.Pilot == a);
+                    Log("diag: AI with no squad: " + a.name + " team " + a.team + (a.IsSeated() && a.seat.vehicle != null ? " in " + a.seat.vehicle.name : " on foot") + (ours ? " (OUR delivery pilot)" : ""));
+                }
+            }
+            catch { }
+        }
 
         // ================================================================ helicopter delivery
         static string LaunchHeli(Drop d)
@@ -632,6 +659,24 @@ namespace RavenfieldController
                     d.Squad.onLandingCompleted = OnLanded;
                     Log("player " + d.Player + " helicopter landing at " + d.Where);
                 }
+                // Native landing done but the squad callback never came (0.85.20.17 run): low, slow and settled, the
+                // pilot already out of his seat, or someone else got in = delivered.
+                if (d.Landing)
+                {
+                    RaycastHit gh; float clearance = 99f;
+                    if (Physics.Raycast(heli.transform.position + Vector3.up, Vector3.down, out gh, 60f, 1)) clearance = gh.distance - 1f;
+                    float speed = heli.rigidbody != null ? heli.rigidbody.velocity.magnitude : 0f;
+                    bool low = clearance < 3.5f && speed < 2f;
+                    if (low) { if (d.LowSince < 0f) d.LowSince = Time.time; } else d.LowSince = -1f;
+                    bool pilotOut = d.Pilot != null && !d.Pilot.dead && !d.Pilot.IsSeated();
+                    bool boarded = heli.seats.Any(x => x != null && x.IsOccupied() && x.occupant != d.Pilot);
+                    if ((d.LowSince >= 0f && Time.time - d.LowSince > 2f) || pilotOut || boarded)
+                    {
+                        Log("player " + d.Player + " helicopter delivered (" + (boarded ? "someone got in" : pilotOut ? "pilot already out" : "settled on the ground") + ")");
+                        OnLanded(d.Squad);
+                        return;
+                    }
+                }
                 if (d.Pilot == null || d.Pilot.dead || Time.time - d.ReleasedAt > So03DropModel.HeliTimeout)
                 {
                     Log("player " + d.Player + " helicopter: " + (d.Pilot == null || d.Pilot.dead ? "pilot lost" : "never landed in " + So03DropModel.HeliTimeout.ToString("0", Inv) + " s") + "; it stays where it is");
@@ -662,7 +707,7 @@ namespace RavenfieldController
                 sq.onLandingCompleted = null;
                 sq.allowAutoLeaveVehicle = true;
                 if (d.Pilot != null) { d.Pilot.isInvulnerable = false; d.Pilot.isIgnored = false; }
-                sq.ExitVehicle();
+                if (d.Pilot != null && d.Pilot.IsSeated()) sq.ExitVehicle();
                 if (d.Vehicle != null && d.Vehicle.rigidbody != null) d.Vehicle.rigidbody.velocity = Vector3.zero;
             }
             catch (Exception e) { Log("pilot exit failed: " + e.Message); }

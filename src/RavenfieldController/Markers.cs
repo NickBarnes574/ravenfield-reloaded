@@ -254,7 +254,7 @@ namespace RavenfieldController
         static void DrawOne(Camera cam, Vector3 pos, float s, Color col, float alpha, string text, float scale, bool edge, string art = null)
         {
             float margin = 40f * scale + s;
-            Vector3 sp = cam.WorldToScreenPoint(pos);
+            Vector3 sp = VehicleMotion.WorldToScreen(cam, pos);
             bool behind = sp.z < 0f;
             float x = sp.x - Screen.width * 0.5f, y = sp.y - Screen.height * 0.5f;   // y up, from the centre
             float hw = Screen.width * 0.5f - margin, hh = Screen.height * 0.5f - margin;

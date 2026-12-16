@@ -311,7 +311,7 @@ namespace RavenfieldController
                 if (cam != null)
                 {
                     Vector3 target = e.GetTargetWorldPosition();
-                    var sp = cam.WorldToScreenPoint(target);
+                    var sp = VehicleMotion.WorldToScreen(cam, target);
                     bool behind = sp.z < 0f;
                     // Screen pixels -> this box's units (the canvas scales with the screen).
                     var full = canvasRt.rect.size;
@@ -381,7 +381,7 @@ namespace RavenfieldController
                         ObjectiveEntry e;
                         if (!entryOf.TryGetValue(f.Key, out e) || e == null) continue;
                         Vector3 target = e.GetTargetWorldPosition();
-                        var sp = cam.WorldToScreenPoint(target);
+                        var sp = VehicleMotion.WorldToScreen(cam, target);
                         float x = (sp.x - Screen.width * 0.5f) * kx, y = (sp.y - Screen.height * 0.5f) * ky;
                         if (!ObjectiveModel.OnScreen(x, y, sp.z < 0f, size.x * 0.5f - SmallMarker, size.y * 0.5f - SmallMarker)) continue;
                         if (smalls.Count <= used) smalls.Add(NewSmall());

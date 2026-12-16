@@ -226,7 +226,10 @@ namespace RavenfieldController
         public const float ClearRadius = 80f;          // paratroopers follow you once no enemy is alive this close to the drop
         public const float ClearTimeout = 120f;        // or this long after landing
         public const float FollowGap = 20f;            // re-issue the follow move when farther than this from the player
-        public const float CasSeconds = 120f;          // close air support stays this long, then leaves
+        public const float CasSeconds = 120f;          // close air support stays this long on station, then leaves
+        public const float CasSpawnDistance = 800f;    // starts this far from the mark (was 1500 m: took too long to show up)
+        public const float CasOnStation = 350f;        // within this of the mark = on station (the 120 s start, radio note)
+        public const float CasMaxTransit = 75f;        // never reached the mark in this long: the 120 s start anyway
         public const float CasFlagRadius = 400f;       // attack the nearest flag this close to the mark, else fly to the mark
 
         // What completing an objective earns (call-ins only; "keep" and "recon" are applied on the spot).
@@ -234,11 +237,12 @@ namespace RavenfieldController
         {
             var r = new List<string>();
             if (kind == "steal") r.Add(Paras);
-            else if (kind == "intel") r.Add(armyHasAttackHeli ? Cas : Drop);
+            else if (kind == "intel") r.Add(armyHasAttackHeli ? Cas : Paras);   // Nick 16 Dec: no earned vehicle drop any more
             return r;
         }
 
-        // Heavy: finishing every side objective of the mission adds a vehicle drop (once).
+        // Heavy: finishing every side objective of the mission adds one more paratrooper squad (once). Was a vehicle
+        // drop until Nick removed the earned vehicle drop (16 Dec: the Spec Ops VEHICLE DROPS setting replaces it).
         public static bool AllDoneBonus(int planned, int done) { return planned >= 2 && done >= planned; }
 
         public static string Label(string r)
@@ -252,7 +256,7 @@ namespace RavenfieldController
             {
                 case Paras: return "A squad of " + ParaBots + " parachutes onto the point you mark, attacks there, then follows you. Alerts nearby enemies";
                 case Cas: return "A friendly attack helicopter attacks the area you mark for " + CasSeconds.ToString("0", CultureInfo.InvariantCulture) + " s. Alerts nearby enemies";
-                case Drop: return "One of your army's ground vehicles, placed next to you";
+                case Drop: return "No longer earned (Spec Ops VEHICLE DROPS setting instead)";
                 default: return "";
             }
         }

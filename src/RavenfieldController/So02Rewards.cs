@@ -41,6 +41,7 @@ namespace RavenfieldController
         class Air
         {
             public Squad Squad; public Vehicle Vehicle; public List<Actor> Crew; public float Until; public bool Leaving; public float LeftAt;
+            public Vector3 Mark; public float Called, NextLog; public bool OnStation;
         }
         static readonly List<Air> air = new List<Air>();
 
@@ -50,6 +51,42 @@ namespace RavenfieldController
         public static void Reset() { CombatUsed = false; ready.Clear(); drops.Clear(); air.Clear(); so = null; broken = false; bonusGiven = false; }
         public static void Bind(SpecOpsMode mode) { so = mode; }
         public static bool Any { get { return ready.Count > 0 && so != null && !broken; } }
+        public static bool AnyAimed { get { return Any && ready.Any(So02RewardModel.Aimed); } }
+
+        // Nick 16 Dec: call-ins are marked with the binoculars, not the squad wheel. Binoculars up + hold LB opens this
+        // wheel instead of the squad wheel; the point is where the binoculars look (locked when it opens).
+        public static void BuildCallInWheel(Wheel wheel, string button)
+        {
+            Vector3 at; bool hasAt = BinocularPoint(out at);
+            var items = new List<WheelItem>();
+            AddItems(items, hasAt, at, "binoculars");
+            if (hasAt) Markers.Preview(at, "Call-in", true);
+            wheel.OnClose = Markers.ClearPreview;
+            wheel.Style(270f, 0.5f, false);
+            wheel.Open("Call in", items, button);
+        }
+
+        static bool BinocularPoint(out Vector3 at)
+        {
+            at = Vector3.zero;
+            var cam = GameManager.GetMainCamera();
+            if (cam == null) return false;
+            var ray = new Ray(cam.transform.position, cam.transform.forward);
+            RaycastHit water, ground;
+            bool w = WaterLevel.Raycast(ray, out water);
+            bool g = Physics.Raycast(ray, out ground, 3000f, 1);
+            if (w && (!g || water.distance < ground.distance)) { ground = water; g = true; }
+            if (g) at = ground.point;
+            return g;
+        }
+
+        // Squad wheel: one disabled line saying where the call-ins went (they're marked with the binoculars now).
+        public static void AddHint(List<WheelItem> items)
+        {
+            if (!AnyAimed) return;
+            string names = string.Join(" + ", ready.Where(So02RewardModel.Aimed).Distinct().Select(So02RewardModel.Label).ToArray());
+            items.Add(new WheelItem(names, null, "Raise your binoculars and hold LB to mark the spot") { Sub = "binoculars + LB", Enabled = false });
+        }
 
         static bool ArmyHasAttackHeli()
         {
@@ -62,12 +99,12 @@ namespace RavenfieldController
         {
             if (so == null) return;
             var got = So02RewardModel.Earned(kind, ArmyHasAttackHeli());
-            if (!bonusGiven && So02RewardModel.AllDoneBonus(planned, done)) { got.Add(So02RewardModel.Drop); bonusGiven = true; }
+            if (!bonusGiven && So02RewardModel.AllDoneBonus(planned, done)) { got.Add(So02RewardModel.Paras); bonusGiven = true; }
             foreach (var r in got) ready.Add(r);
             if (got.Count > 0)
             {
                 string names = string.Join(" + ", got.Select(So02RewardModel.Label).ToArray());
-                Toast.Show("Reward ready: " + names + "  (hold LB)", 4f);
+                Toast.Show("Reward ready: " + names + "  (raise binoculars, then hold LB)", 4.5f);
                 Log("reward earned: " + names + " (" + kind + "); ready " + string.Join(", ", ready.ToArray()));
             }
         }
@@ -76,13 +113,14 @@ namespace RavenfieldController
         public static void AddItems(List<WheelItem> items, bool hasAt, Vector3 at, string from)
         {
             if (!Any) return;
-            foreach (var r in ready.Distinct().ToList())
+            foreach (var r in ready.Where(So02RewardModel.Aimed).Distinct().ToList())
             {
                 string reward = r;
+                int count = ready.Count(x => x == r);
                 string why = Check(reward, hasAt, at);
-                items.Add(new WheelItem(So02RewardModel.Label(reward), () => Use(reward, hasAt, at, from), So02RewardModel.Detail(reward))
+                items.Add(new WheelItem(So02RewardModel.Label(reward) + (count > 1 ? " (" + count + ")" : ""), () => Use(reward, hasAt, at, from), So02RewardModel.Detail(reward))
                 {
-                    Sub = why ?? (So02RewardModel.Aimed(reward) ? (from == "map" ? "at the map point" : "where you aim") : "next to you"),
+                    Sub = why ?? (from == "map" ? "at the map point" : "where you look"),
                     Enabled = why == null,
                 });
             }
@@ -94,7 +132,6 @@ namespace RavenfieldController
             if (a == null || a.dead) return "Deploy first";
             if (r == So02RewardModel.Paras) { Vector3 q; return ParaCheck(hasAt, at, out q); }
             if (r == So02RewardModel.Cas) return hasAt ? (ArmyHasAttackHeli() ? null : "Your army has no attack helicopter") : "Aim at the ground";
-            if (r == So02RewardModel.Drop) return a.IsSeated() ? "Leave your vehicle first" : null;
             return "Unknown reward";
         }
 
@@ -120,7 +157,6 @@ namespace RavenfieldController
             {
                 if (r == So02RewardModel.Paras) why = DropParas(at);
                 else if (r == So02RewardModel.Cas) why = CallCas(at);
-                else if (r == So02RewardModel.Drop) why = DropVehicle();
             }
             catch (Exception e) { why = "failed (see log)"; Log("reward " + r + " FAILED: " + e); Plugin.Log.LogWarning("[SO02] reward " + r + " failed: " + e); }
             if (why != null) { Toast.Show(So02RewardModel.Label(r) + ": " + why); return; }
@@ -239,7 +275,7 @@ namespace RavenfieldController
 
             var dir = (at - LocalPlayer.actor.Position()).ToGround();
             dir = dir.sqrMagnitude < 1f ? Vector3.forward : -dir.normalized;       // come in from behind the player
-            var pos = at + dir * 1500f;
+            var pos = at + dir * So02RewardModel.CasSpawnDistance;
             pos.y = ExfilHelicopter.CalculateFlightAltitudeLimit(pos, at) + 80f;
             var rot = Quaternion.LookRotation(-dir);
             Vehicle v = null; var crew = new List<Actor>();
@@ -260,7 +296,7 @@ namespace RavenfieldController
                 else { o = new Order(Order.OrderType.Move, null, null, enabled: true); o.SetOverrideTargetPosition(at); }
                 float nd; var sq = new Squad(crew, flag ?? Nearest(at, out nd), o, v, 0f);
                 sq.allowRequestNewOrders = false;
-                air.Add(new Air { Squad = sq, Vehicle = v, Crew = crew, Until = Time.time + So02RewardModel.CasSeconds });
+                air.Add(new Air { Squad = sq, Vehicle = v, Crew = crew, Mark = at, Called = Time.time, Until = float.MaxValue });
             }
             catch
             {
@@ -278,6 +314,21 @@ namespace RavenfieldController
             {
                 var h = air[i];
                 if (h.Vehicle == null || h.Vehicle.dead) { Log("close air support helicopter lost"); air.RemoveAt(i); continue; }
+                // On station once close to the mark (or after the longest transit): the 120 s start then.
+                float toMark = Ground(h.Vehicle.transform.position, h.Mark);
+                if (!h.OnStation && (toMark <= So02RewardModel.CasOnStation || Time.time - h.Called > So02RewardModel.CasMaxTransit))
+                {
+                    h.OnStation = true; h.Until = Time.time + So02RewardModel.CasSeconds;
+                    Toast.Show("Close air support on station", 3f);
+                    Log("close air support on station after " + (Time.time - h.Called).ToString("0", Inv) + " s, " + toMark.ToString("0", Inv) + " m from the mark, altitude " + h.Vehicle.transform.position.y.ToString("0", Inv));
+                }
+                if (Time.time >= h.NextLog)
+                {
+                    h.NextLog = Time.time + 10f;
+                    var pilotAi = h.Crew.Count > 0 && h.Crew[0] != null ? h.Crew[0].controller as AiActorController : null;
+                    Log("  CAS " + (h.Leaving ? "leaving" : h.OnStation ? "on station" : "inbound") + ": " + toMark.ToString("0", Inv) + " m from the mark, " + Ground(h.Vehicle.transform.position, LocalPlayer.actor != null ? LocalPlayer.actor.Position() : h.Mark).ToString("0", Inv) + " m from you, altitude " + h.Vehicle.transform.position.y.ToString("0", Inv)
+                        + ", crew alive " + h.Crew.Count(c => c != null && !c.dead) + ", seated " + h.Crew.Count(c => c != null && !c.dead && c.IsSeated()) + (pilotAi != null && pilotAi.HasTarget() ? ", has a target" : ""));
+                }
                 if (!h.Leaving && Time.time >= h.Until)
                 {
                     h.Leaving = true; h.LeftAt = Time.time;
@@ -298,34 +349,6 @@ namespace RavenfieldController
                     air.RemoveAt(i);
                 }
             }
-        }
-
-        // ---------- vehicle drop ----------
-        static string DropVehicle()
-        {
-            int att = so.attackingTeam;
-            GameObject prefab = null;
-            foreach (var slot in So02RewardModel.DropSlots)
-            {
-                var type = (VehicleSpawner.VehicleSpawnType)Enum.Parse(typeof(VehicleSpawner.VehicleSpawnType), slot);
-                try { prefab = VehicleSpawner.RollPrefab(att, type, RarityTier.Common, RarityTierFallback.LowerThenHigher, true); } catch { prefab = null; }
-                var v = prefab != null ? prefab.GetComponent<Vehicle>() : null;
-                if (v != null && !v.IsAircraft() && !v.IsWatercraft()) break;
-                prefab = null;
-            }
-            if (prefab == null) return "Your army has no ground vehicle";
-            SandboxSpawner.RewardDrop = true;
-            try
-            {
-                var plan = SandboxSpawner.Plan(prefab);
-                if (!plan.Ok) return plan.Reason.Length > 0 ? plan.Reason : "No room next to you";
-                string reason;
-                var veh = SandboxSpawner.Spawn(plan, out reason);
-                if (veh == null) return reason ?? "No room next to you";
-                Log("vehicle drop: " + prefab.name + " " + plan.Where);
-                return null;
-            }
-            finally { SandboxSpawner.RewardDrop = false; }
         }
 
         // Every frame from So01Director.Run.

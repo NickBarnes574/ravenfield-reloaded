@@ -115,7 +115,7 @@ static class So02SideTests
 
         // SO-02b/c rewards (D6 fixed, D5 combat).
         Eq("paras", string.Join(",", So02RewardModel.Earned("steal", true).ToArray()), "steal earns paratroopers");
-        Eq("cas|drop", string.Join(",", So02RewardModel.Earned("intel", true).ToArray()) + "|" + string.Join(",", So02RewardModel.Earned("intel", false).ToArray()), "intel earns CAS, drop without attack heli");
+        Eq("cas|paras", string.Join(",", So02RewardModel.Earned("intel", true).ToArray()) + "|" + string.Join(",", So02RewardModel.Earned("intel", false).ToArray()), "intel earns CAS, paratroopers without attack heli (no earned vehicle drop)");
         Eq("False|True|False", So02RewardModel.AllDoneBonus(1, 1) + "|" + So02RewardModel.AllDoneBonus(2, 2) + "|" + So02RewardModel.AllDoneBonus(2, 1), "heavy bonus");
         Eq("True|True|False", So02RewardModel.Combat("paras") + "|" + So02RewardModel.Combat("cas") + "|" + So02RewardModel.Combat("drop"), "combat rewards");
         Eq("True|False", So02RewardModel.Aimed("cas") + "|" + So02RewardModel.Aimed("drop"), "aimed rewards");

@@ -95,7 +95,7 @@ namespace RavenfieldController
             Vector3 head = a.CenterPosition() + Vector3.up * Lift + Vector3.up * 0.6f;
             Vector3 toHead = head - cam.transform.position;
             float dist = toHead.magnitude;
-            Vector3 sp = cam.WorldToScreenPoint(head);
+            Vector3 sp = VehicleMotion.WorldToScreen(cam, head);
             bool front = sp.z > 0.1f;
             if (alive && front && !throughWalls.Value && Time.unscaledTime >= t.CheckAt)
             {
