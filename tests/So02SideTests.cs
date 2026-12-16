@@ -113,6 +113,22 @@ static class So02SideTests
             So02SideModel.IntelText("F1", 0f) + "|" + So02SideModel.IntelText("F1", 6.7f) + "|" + So02SideModel.IntelText("F1", 10f), "intel texts");
         Eq("TANK|vehicle", So02SideModel.CleanName("TANK(Clone)") + "|" + So02SideModel.CleanName(""), "clean name");
 
+        // SO-02b/c rewards (D6 fixed, D5 combat).
+        Eq("paras", string.Join(",", So02RewardModel.Earned("steal", true).ToArray()), "steal earns paratroopers");
+        Eq("cas|drop", string.Join(",", So02RewardModel.Earned("intel", true).ToArray()) + "|" + string.Join(",", So02RewardModel.Earned("intel", false).ToArray()), "intel earns CAS, drop without attack heli");
+        Eq("False|True|False", So02RewardModel.AllDoneBonus(1, 1) + "|" + So02RewardModel.AllDoneBonus(2, 2) + "|" + So02RewardModel.AllDoneBonus(2, 1), "heavy bonus");
+        Eq("True|True|False", So02RewardModel.Combat("paras") + "|" + So02RewardModel.Combat("cas") + "|" + So02RewardModel.Combat("drop"), "combat rewards");
+        Eq("True|False", So02RewardModel.Aimed("cas") + "|" + So02RewardModel.Aimed("drop"), "aimed rewards");
+        Eq("Paratroopers|Close air support|Vehicle drop", So02RewardModel.Label("paras") + "|" + So02RewardModel.Label("cas") + "|" + So02RewardModel.Label("drop"), "labels");
+        Eq("Aim at the ground", So02RewardModel.ParaProblem(false, 0f, false, 0f), "para no point");
+        Eq("No walkable ground there", So02RewardModel.ParaProblem(true, -1f, false, 0f), "para no navmesh");
+        Eq("No walkable ground there", So02RewardModel.ParaProblem(true, 9f, false, 0f), "para far from navmesh");
+        Eq("That's water", So02RewardModel.ParaProblem(true, 1f, true, 0f), "para water");
+        Eq("Under a roof or overhang", So02RewardModel.ParaProblem(true, 1f, false, 6f), "para roof");
+        Eq("", So02RewardModel.ParaProblem(true, 1f, false, 2f) ?? "", "para ok");
+        Eq("False|False|True|True", So02RewardModel.FollowNow(false, 999f, 0) + "|" + So02RewardModel.FollowNow(true, 10f, 2) + "|" + So02RewardModel.FollowNow(true, 10f, 0) + "|" + So02RewardModel.FollowNow(true, 120f, 3), "follow rule");
+        Eq("True|False|False", So02RewardModel.NeedsFollowMove(30f, 9f) + "|" + So02RewardModel.NeedsFollowMove(10f, 9f) + "|" + So02RewardModel.NeedsFollowMove(30f, 2f), "follow moves");
+
         Console.WriteLine("So02Side: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

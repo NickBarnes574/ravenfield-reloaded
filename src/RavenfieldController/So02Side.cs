@@ -66,6 +66,7 @@ namespace RavenfieldController
         {
             Reset(); rolled.Clear();
             log = write ?? (x => { });
+            So02Rewards.Bind(so);
             if (s == null || !s.SideObjectives) return;
             try
             {
@@ -199,6 +200,7 @@ namespace RavenfieldController
             {
                 l.Done = true; l.Entry.SetCompleted();
                 log("[" + Now() + "] side COMPLETED: " + l.VehicleName + " stolen to " + l.PointName + " (reward: keep the vehicle)");
+                So02Rewards.Grant("steal", live.Count, live.Count(x => x.Done));
             }
         }
 
@@ -219,6 +221,7 @@ namespace RavenfieldController
                 foreach (var x in ActorManager.instance.actors)
                     if (x != null && !x.dead && x.team == so.defendingTeam) { x.Highlight(So02SideModel.ReconSeconds); n++; }
                 log("[" + Now() + "] side COMPLETED: intel at " + l.PointName + " (reward: " + n + " enemies revealed for " + So02SideModel.ReconSeconds.ToString("0", Inv) + " s)");
+                So02Rewards.Grant("intel", live.Count, live.Count(x => x.Done));
             }
         }
 

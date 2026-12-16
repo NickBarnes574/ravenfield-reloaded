@@ -352,7 +352,7 @@ namespace RavenfieldController
             if (next == TacContext.Map && ctx == TacContext.List) { ctx = TacContext.Map; mouseWheel = false; }
 
             // Hold LB = order wheel (WheelHoldTime, like the gameplay squad wheel); release = order.
-            if (pad.Pressed(Btn.LB) && HasSquad && ctx != TacContext.Wheel) lbHeld = 0f;
+            if (pad.Pressed(Btn.LB) && (HasSquad || So02Rewards.Any) && ctx != TacContext.Wheel) lbHeld = 0f;
             if (lbHeld >= 0f)
             {
                 if (pad.Held(Btn.LB))
@@ -405,7 +405,7 @@ namespace RavenfieldController
             float scroll = Input.mouseScrollDelta.y;
             if (scroll != 0f) Zoom(scroll > 0f ? 1 : -1);
             if (Input.GetMouseButtonDown(0)) { ctx = TacContext.Map; cursor = ScreenToMap(mp); MoveHere(); }
-            else if (Input.GetMouseButtonDown(1) && HasSquad) { ctx = TacContext.Map; cursor = ScreenToMap(mp); OpenWheel(true); }
+            else if (Input.GetMouseButtonDown(1) && (HasSquad || So02Rewards.Any)) { ctx = TacContext.Map; cursor = ScreenToMap(mp); OpenWheel(true); }
         }
 
         // ---------- view ----------
@@ -786,6 +786,10 @@ namespace RavenfieldController
                 var order = o; var tt = t;
                 items.Add(new WheelItem(TacticalModel.OrderLabel(o, t.Name), () => Issue(order, tt), "") { Sub = o == TacOrder.Board ? t.Name : "", Icon = TacticalArt.Art(TacticalArt.OrderArt(o)) });
             }
+            // SO-02b/c (Nick 16 Dec, D3): side objective rewards at the map point.
+            Vector3 rw;
+            bool rok = t.Kind == TacTargetKind.Objective && Objectives.TargetOf(t.ObjKey, out rw) || WorldAt(t.At, out rw);
+            So02Rewards.AddItems(items, rok, rw, "map");
             wheel.Open(TacticalModel.WheelTitle(t.Kind, t.Name), items, "LB");
             wheel.LeftStick = false;
             backCtx = ctx == TacContext.Wheel ? backCtx : ctx;

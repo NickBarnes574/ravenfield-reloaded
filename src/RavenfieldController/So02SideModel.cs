@@ -212,4 +212,77 @@ namespace RavenfieldController
             return n.Length == 0 ? "vehicle" : n;
         }
     }
+
+    // SO-02b/c call-in rewards (fixed per objective, D6). Used once each from the squad wheel (hold LB) or the tactical
+    // map wheel. Combat call-ins (paratroopers, close air support) alert nearby enemies and end stealth victory (D5).
+    internal static class So02RewardModel
+    {
+        public const string Paras = "paras", Cas = "cas", Drop = "drop";
+        public const int ParaBots = 4;
+        public const float ParaHeight = 120f;          // drop altitude above the landing point (native AI chute: 13 m/s down)
+        public const float ParaSnapMax = 8f;           // aimed point must be this close to walkable ground (clamped navmesh)
+        public const float ParaRoofMargin = 4f;        // something more than this above the landing point = roof / overhang
+        public const float AlertRadius = 150f;         // D5: enemy squads this close to a combat call-in are alerted
+        public const float ClearRadius = 80f;          // paratroopers follow you once no enemy is alive this close to the drop
+        public const float ClearTimeout = 120f;        // or this long after landing
+        public const float FollowGap = 20f;            // re-issue the follow move when farther than this from the player
+        public const float CasSeconds = 120f;          // close air support stays this long, then leaves
+        public const float CasFlagRadius = 400f;       // attack the nearest flag this close to the mark, else fly to the mark
+
+        // What completing an objective earns (call-ins only; "keep" and "recon" are applied on the spot).
+        public static List<string> Earned(string kind, bool armyHasAttackHeli)
+        {
+            var r = new List<string>();
+            if (kind == "steal") r.Add(Paras);
+            else if (kind == "intel") r.Add(armyHasAttackHeli ? Cas : Drop);
+            return r;
+        }
+
+        // Heavy: finishing every side objective of the mission adds a vehicle drop (once).
+        public static bool AllDoneBonus(int planned, int done) { return planned >= 2 && done >= planned; }
+
+        public static string Label(string r)
+        {
+            switch (r) { case Paras: return "Paratroopers"; case Cas: return "Close air support"; case Drop: return "Vehicle drop"; default: return r; }
+        }
+
+        public static string Detail(string r)
+        {
+            switch (r)
+            {
+                case Paras: return "A squad of " + ParaBots + " parachutes onto the point you mark, attacks there, then follows you. Alerts nearby enemies";
+                case Cas: return "A friendly attack helicopter attacks the area you mark for " + CasSeconds.ToString("0", CultureInfo.InvariantCulture) + " s. Alerts nearby enemies";
+                case Drop: return "One of your army's ground vehicles, placed next to you";
+                default: return "";
+            }
+        }
+
+        public static bool Aimed(string r) { return r == Paras || r == Cas; }
+        public static bool Combat(string r) { return r == Paras || r == Cas; }
+
+        // Why an aimed paratrooper drop can't land at the marked point (null = OK). snapGap < 0 = no walkable ground found.
+        public static string ParaProblem(bool hasPoint, float snapGap, bool water, float roofAbove)
+        {
+            if (!hasPoint) return "Aim at the ground";
+            if (snapGap < 0f || snapGap > ParaSnapMax) return "No walkable ground there";
+            if (water) return "That's water";
+            if (roofAbove > ParaRoofMargin) return "Under a roof or overhang";
+            return null;
+        }
+
+        // When the dropped squad switches from attacking the drop point to following the player.
+        public static bool FollowNow(bool landed, float sinceLanded, int enemiesNearDrop)
+        {
+            if (!landed) return false;
+            return enemiesNearDrop == 0 || sinceLanded >= ClearTimeout;
+        }
+
+        public static bool NeedsFollowMove(float distToPlayer, float sinceLastMove)
+        {
+            return distToPlayer > FollowGap && sinceLastMove >= 8f;
+        }
+
+        // Ground vehicle drop: the attacker army's slots in this order (first one with a vehicle wins).
+        public static readonly string[] DropSlots = { "Tank", "Apc", "JeepMachineGun", "Jeep" };
+    }
 }

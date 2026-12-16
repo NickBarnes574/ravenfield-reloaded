@@ -56,7 +56,12 @@ namespace RavenfieldController
             return c;
         }
 
-        public static string Unavailable() => TourReason ?? VehicleSpawnModel.Unavailable(Context());
+        public static string Unavailable() => TourReason ?? VehicleSpawnModel.Unavailable(RewardContext(Context()));
+
+        // SO-02c vehicle drop reward (Spec Ops): the same placement, limits and native creation, only the Battle-mode
+        // gate is lifted, and only while So02Rewards plans and spawns its one vehicle (set in a try/finally there).
+        internal static bool RewardDrop;
+        static SpawnContext RewardContext(SpawnContext c) { if (RewardDrop && c != null) c.Battle = true; return c; }
         internal static string TourReason;   // capture tour fixture only (display): shows an unavailable state
 
         static HashSet<GameObject> turretOnly;   // per scene (Reset clears it): content only reloads in the menu

@@ -94,7 +94,7 @@ namespace RavenfieldController
 #endif
 
         static string Dir() { return Path.Combine(BepInEx.Paths.BepInExRootPath, "so01"); }
-        static void Write(string line)
+        internal static void Write(string line)
         {
             if (file == null) return;
             try { Directory.CreateDirectory(Dir()); File.AppendAllText(file, line + "\n"); }
@@ -117,7 +117,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -174,8 +174,10 @@ namespace RavenfieldController
             {
                 try
                 {
-                    if (!__result || !enhancedThisMatch || garrisons.Count == 0) return;
+                    if (!__result) return;
                     if (Field(__instance, "exfil") == null || Bool(__instance, "tinyMap")) return;   // native returns true early there too
+                    if (So02Rewards.CombatUsed) { __result = false; Write("[" + Now() + "] stealth victory blocked: a combat reward was called in (SO-02, D5) -> exfil"); return; }
+                    if (!enhancedThisMatch || garrisons.Count == 0) return;
                     var g = garrisons.FirstOrDefault(x => x.Alive && x.Squad.isAlert);
                     if (g != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: garrison " + g.Name + " is alert (native scenario rule) -> exfil"); }
                 }
@@ -224,6 +226,27 @@ namespace RavenfieldController
                     GapMethod = "triangle vertices + reference clamp";
                 }
                 return So01DirectorModel.WorstGap(new[] { new[] { p.x, p.y, p.z } }, new[] { q });
+            }
+            catch { return -1f; }
+        }
+
+        // SO-02b: the closest point on the nearest infantry navmesh triangle to p (A* ClosestPointOnNode). Returns the
+        // distance from p to it, or -1 when unknown (no node, or the build's A* has no ClosestPointOnNode). Read only.
+        public static float SnapWalkable(Vector3 p, out Vector3 q)
+        {
+            q = p;
+            try
+            {
+                if (findNode == null) findNode = typeof(PathfindingManager).GetMethod("FindClosestNode", new[] { typeof(Vector3), typeof(PathfindingBox.Type), typeof(int) });
+                if (findNode == null || PathfindingManager.instance == null) return -1f;
+                object node = findNode.Invoke(PathfindingManager.instance, new object[] { p, PathfindingBox.Type.Infantry, -1 });
+                if (node == null) return -1f;
+                MethodInfo m;
+                var t = node.GetType();
+                if (!closest.TryGetValue(t, out m)) { m = AccessTools.Method(t, "ClosestPointOnNode", new[] { typeof(Vector3) }); closest[t] = m; }
+                if (m == null) return -1f;
+                q = (Vector3)m.Invoke(node, new object[] { p });
+                return Vector3.Distance(p, q);
             }
             catch { return -1f; }
         }
@@ -305,6 +328,7 @@ namespace RavenfieldController
             while (so != null && gen == generation && !GameManager.gameOver)
             {
                 So02Side.Update(so);
+                So02Rewards.Update(so);
                 try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
                 catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)

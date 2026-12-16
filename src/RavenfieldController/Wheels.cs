@@ -153,6 +153,9 @@ namespace RavenfieldController
             }
             else items.Add(new WheelItem("Get in", null, "Board a vehicle first, then order the squad in") { Sub = hasSquad ? "you're on foot" : "no squad", Enabled = false, Icon = TacticalArt.Art(TacticalArt.Board) });
 
+            // SO-02b/c (Nick 16 Dec): Spec Ops side objective rewards, aimed with the point this wheel locked on open.
+            So02Rewards.AddItems(items, aim != SquadAim.Nothing, at, "squad wheel");
+
             // Nick 2026-12-08 (v0.58.2): View opens the tactical map, so the game's own big map lives here.
             if (Tactical.Enabled)
             {
