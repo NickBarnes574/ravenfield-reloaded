@@ -117,7 +117,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false;
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -304,6 +304,7 @@ namespace RavenfieldController
             var all = new List<float>(65536);
             while (so != null && gen == generation && !GameManager.gameOver)
             {
+                So02Side.Update(so);
                 try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
                 catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)
@@ -348,9 +349,9 @@ namespace RavenfieldController
 
         static string Summary()
         {
-            if (ledger == null) return "";
+            if (ledger == null) return So02Side.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "");
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary();
         }
 
         static void Generate(SpecOpsMode so, So01Settings s)
@@ -396,6 +397,7 @@ namespace RavenfieldController
             Write("Navmesh gap method: " + GapMethod);
             Write("Encounter seed " + plan.Seed + " (our choices only; the native mission itself is not seeded). Budget " + plan.Budget + ", room under the defender cap " + plan.Room + ". Plan " + planMs.ToString("0.0", Inv) + " ms.");
             foreach (var n in plan.Notes) Write("  skip: " + n);
+            So02Side.Begin(so, s, flags, plan, plan.Seed, Bool(so, "tinyMap"), Coop(), Write);
             if (plan.Native)
             {
                 Write("Native: " + plan.NativeReason + ". Nothing created.");

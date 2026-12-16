@@ -18,7 +18,7 @@ namespace RavenfieldController
         // Keys live in MatchSettings.Fields under the Spec Ops mode. The "x:" prefix is Reloaded's own: the game's
         // ConfigurationData never sees these (MatchSettings.ApplyField ignores unknown prefixes).
         public const string KMission = "x:so01.mission", KDensity = "x:so01.density", KGarrisons = "x:so01.garrisons",
-            KPatrols = "x:so01.patrols", KMarksmen = "x:so01.marksmen", KObservers = "x:so01.observers", KSeed = "x:so01.seed", KHeli = "x:so01.heli";
+            KPatrols = "x:so01.patrols", KMarksmen = "x:so01.marksmen", KObservers = "x:so01.observers", KSeed = "x:so01.seed", KHeli = "x:so01.heli", KSide = "x:so01.side";
         public static readonly string[] Densities = { "Light", "Standard", "Heavy" };
 
         public bool Enhanced;                 // default Native (Nick D2)
@@ -26,6 +26,7 @@ namespace RavenfieldController
         public bool Garrisons = true, Patrols = true, Marksmen = true, Observers = true;
         public int Seed;                      // 0 = new encounter seed every match
         public bool AttackHeli;               // attack helicopter patrol (Nick 16 Dec: Advanced toggle, default Off, Standard/Heavy)
+        public bool SideObjectives;           // SO-02a optional side objectives (Nick 16 Dec 04:53: default Off, Standard 1 / Heavy 2)
 
         public static So01Settings From(IDictionary<string, string> f)
         {
@@ -39,6 +40,7 @@ namespace RavenfieldController
             if (f.TryGetValue(KMarksmen, out v)) s.Marksmen = v != "0";
             if (f.TryGetValue(KObservers, out v)) s.Observers = v != "0";
             if (f.TryGetValue(KHeli, out v)) s.AttackHeli = v == "1";
+            if (f.TryGetValue(KSide, out v)) s.SideObjectives = v == "1";
             if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
             return s;
         }
@@ -47,7 +49,7 @@ namespace RavenfieldController
         {
             if (!Enhanced) return "Native";
             return "Enhanced " + Densities[Density] + " (garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
-                + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
+                + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", side objectives " + (SideObjectives ? "on" : "off") + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
         }
     }
 
