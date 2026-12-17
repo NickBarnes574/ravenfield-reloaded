@@ -4,6 +4,7 @@
 // 0.85.20.12: waypoint, enemy unit, friendly unit). Size = what it is
 // (spot, vehicle larger, soldier smaller), color = whose it is (your spots TextPrimary, enemies Danger, friendly
 // vehicles your team color). Off screen: a chevron at the edge pointing the way, with the label.
+using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -20,7 +21,10 @@ namespace RavenfieldController
             public string name;
             public float placed;
             public bool mine;           // SO-04 road mine tagged through binoculars
-            public Vector3 Position => actor != null ? actor.CenterPosition() : vehicle != null ? VehicleCenter(vehicle) : point;
+            public Transform follow;    // SO-05 enemy drone (follows the drone; gone with it)
+            public bool isFollow, hostile;
+            public float until;         // SO-05 recon drone auto-tags expire on their own (0 = never)
+            public Vector3 Position => actor != null ? actor.CenterPosition() : vehicle != null ? VehicleCenter(vehicle) : isFollow && follow != null ? follow.position : point;
         }
 
         static readonly List<Marker> markers = new List<Marker>();
@@ -57,12 +61,36 @@ namespace RavenfieldController
             float life = Plugin.Instance.MarkerLifetime;
             markers.RemoveAll(m =>
                 (m.mine && !So04Encounters.MineAt(m.point)) ||
-                (m.name != null && !m.mine && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
+                (m.isFollow && m.follow == null) ||
+                (m.until > 0f && Time.time > m.until) ||
+                (m.name != null && !m.mine && !m.isFollow && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
                 (m.name != null && m.actor != null && m.actor.dead) ||
                 (life > 0f && Time.time - m.placed > life));
         }
 
         public static void Clear() { markers.Clear(); }
+
+        // SO-05 recon drone (plan 3.3): an enemy soldier or vehicle seen by the drone is tagged for `life` seconds
+        // (refreshed while it stays in view). Timed tags never push out more than `cap` of their own kind.
+        public static void TagTimed(Actor a, Vehicle v, float life, int cap)
+        {
+            Prune();
+            var old = markers.FirstOrDefault(m => (a != null && m.actor == a) || (v != null && m.vehicle == v));
+            if (old != null) { if (old.until > 0f) old.until = Time.time + life; return; }
+            int timed = markers.Count(m => m.until > 0f);
+            if (timed >= cap) { var first = markers.FirstOrDefault(m => m.until > 0f); if (first != null) markers.Remove(first); }
+            markers.Add(new Marker { actor = a, vehicle = a == null ? v : null, name = a != null ? "ENEMY" : VehicleName(v), placed = Time.time, until = Time.time + life });
+        }
+
+        // SO-05: an enemy drone you can hear and see is marked like an enemy vehicle, following it until it is gone.
+        public static void TagFollow(Transform t, string name, float life)
+        {
+            if (t == null) return;
+            Prune();
+            var old = markers.FirstOrDefault(m => m.isFollow && m.follow == t);
+            if (old != null) { old.until = life > 0f ? Time.time + life : 0f; old.name = name; return; }
+            markers.Add(new Marker { follow = t, isFollow = true, hostile = true, name = name, placed = Time.time, until = life > 0f ? Time.time + life : 0f });
+        }
 
         static Transform OwnVehicle()
         {
@@ -241,9 +269,9 @@ namespace RavenfieldController
             for (int i = 0; i < markers.Count; i++)
             {
                 var m = markers[i];
-                bool enemy = (m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team) || m.actor != null;
-                var kind = WheelModel.KindOf(m.vehicle != null, m.actor != null, enemy);
-                Color col = m.mine ? Theme.Danger : TintColor(WheelModel.TintOf(kind), m.vehicle != null ? m.vehicle.ownerTeam : team);
+                bool enemy = (m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team) || m.actor != null || m.hostile;
+                var kind = WheelModel.KindOf(m.vehicle != null || m.isFollow, m.actor != null, enemy);
+                Color col = m.mine || m.hostile ? Theme.Danger : TintColor(WheelModel.TintOf(kind), m.vehicle != null ? m.vehicle.ownerTeam : team);
                 float alpha = WheelModel.LifeAlpha(life, Time.time - m.placed);
                 Vector3 pos = m.Position;
                 string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);

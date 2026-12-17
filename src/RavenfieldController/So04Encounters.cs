@@ -548,20 +548,45 @@ namespace RavenfieldController
             float c = contact.Seconds(t);
             var why = So04EncounterModel.HunterProblem(density, set.Hunters, huntersUsed, t, hunterLastAt, c, Bool("exfiltrationSpawned"));
             if (why != null || !haveLastKnown) return;
+            Hunt(t, c.ToString("0") + " s of contact");
+        }
+
+        // SO-05 (Nick 17 Dec, D6): an enemy observation drone that spots the player reports him. Counts as contact and,
+        // where the density allows a hunter-killer team, sends one to that position now (same rules, no contact wait).
+        // A hunter team already out is moved onto the new position instead.
+        public static void DroneReport(Vector3 at)
+        {
+            if (!active || broken || set == null) return;
+            try
+            {
+                float t = Time.time;
+                lastKnown = at; haveLastKnown = true; lastPlayerSeen = t;
+                contact.Feed(t, true);
+                var out1 = groups.FirstOrDefault(g => g.Kind == "hunter" && g.Alive && !g.Returned);
+                if (out1 != null) { if (!out1.Hunting) MoveTo(out1, at); Write("[" + Now() + "] drone report: " + out1.Name + " moves on the reported position"); return; }
+                var why = So04EncounterModel.HunterProblem(density, set.Hunters, huntersUsed, t, hunterLastAt, float.MaxValue, Bool("exfiltrationSpawned"));
+                if (why != null) { Write("[" + Now() + "] drone report: no hunter-killer team (" + why + ")"); return; }
+                Hunt(t, "an enemy drone reported the player");
+            }
+            catch (Exception e) { Stop("drone report", e); }
+        }
+
+        static void Hunt(float t, string reason)
+        {
             hunterLastAt = t;            // one attempt per gap, made or skipped
             contact.Reset();
             string name = "hunter-killer " + (huntersUsed + 1);
             Vector3 from = PlayerPos();
             string w;
             var home = PickFlag(from, So04EncounterModel.HunterFlagMin, So04EncounterModel.HunterFlagMax, null, out w);
-            if (home == null) { Write("[" + Now() + "] skip " + name + " after " + c.ToString("0") + " s of contact: " + w); return; }
+            if (home == null) { Write("[" + Now() + "] skip " + name + " after " + reason + ": " + w); return; }
             var g = Response("hunter", name, home, true);
             if (g == null) return;
             huntersUsed++;
             g.Squad.SetAlert();
             MoveTo(g, lastKnown);
             g.NextRefresh = t + So04EncounterModel.HunterRefresh;
-            Write("[" + Now() + "] created " + name + " after " + c.ToString("0") + " s of contact: " + g.Actors.Count + " Veterans from " + home.shortName + " ("
+            Write("[" + Now() + "] created " + name + " after " + reason + ": " + g.Actors.Count + " Veterans from " + home.shortName + " ("
                 + So01Director.Ground(home.transform.position, from).ToString("0") + " m), moving on the last known position. Response ledger " + responseLedger.Created + "/" + responseLedger.Budget);
             Say("p eyes", "An enemy hunter team is tracking you. They're moving on your last known position.");
         }

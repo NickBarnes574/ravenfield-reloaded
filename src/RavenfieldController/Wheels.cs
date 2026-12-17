@@ -12,6 +12,7 @@ namespace RavenfieldController
             var actor = LocalPlayer.actor;
             if (actor == null || actor.dead || LocalPlayer.controller == null) return false;
             if (LoadoutUi.IsOpen() || StrategyUi.IsOpen() || IngameMenuUi.IsOpen() || Options.IsOpen()) return false;
+            if (So05Drones.Piloting) return false;   // SO-05: LB/RB fly the drone
             return true;
         }
 
@@ -99,7 +100,7 @@ namespace RavenfieldController
         {
             // Nick 16 Dec: Spec Ops call-ins (close air support, paratroopers) are marked with the binoculars: with them
             // up, LB opens the call-in wheel aimed where they look.
-            if (ExtraSlots.BinocularsUp && So02Rewards.AnyAimed) { So02Rewards.BuildCallInWheel(wheel, button); return; }
+            if (ExtraSlots.BinocularsUp && (So02Rewards.AnyAimed || So05Drones.Any)) { So02Rewards.BuildCallInWheel(wheel, button); return; }
             var ctrl = LocalPlayer.controller;
             var actor = LocalPlayer.actor;
             var squad = ctrl.playerSquad;
@@ -159,6 +160,7 @@ namespace RavenfieldController
             // SO-02b/c (Nick 16 Dec): Spec Ops side objective rewards, aimed with the point this wheel locked on open.
             So02Rewards.AddHint(items);   // call-ins moved to binoculars + LB (Nick 16 Dec): a disabled line says so
             So03Drops.AddItems(items);   // SO-03: vehicle drops chosen in the Spec Ops match settings
+            So05Drones.AddItems(items, false, Vector3.zero);   // SO-05: drones lift off over you (binoculars + LB flies them to a mark)
 
             // Nick 2026-12-08 (v0.58.2): View opens the tactical map, so the game's own big map lives here.
             if (Tactical.Enabled)

@@ -570,6 +570,7 @@ namespace RavenfieldController
             {
                 EnhancedDefs(s, bb, layered, mode, list);
                 DropDefs(s, bb, layered, mode, list);   // SO-03 vehicle drops (Native and Enhanced, co-op too)
+                DroneDefs(s, bb, layered, mode, list);  // SO-05 drones (Native and Enhanced, single player)
             }
             // UX-03b: rows that differ from the game's default say so on a second line (Nick 12 Dec: "indicate when
             // additional match rules differ from their defaults").
@@ -680,7 +681,7 @@ namespace RavenfieldController
             Func<So01Settings> cur = () =>
             {
                 var d = new Dictionary<string, string>();
-                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KSeed }.Concat(So01Settings.So04Keys))
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KSeed }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys))
                 { var v = get(k); if (v != null) d[k] = v; }
                 return So01Settings.From(d);
             };
@@ -764,6 +765,10 @@ namespace RavenfieldController
             toggle4("Counterattacks", So01Settings.KCounter, c => c.Counters, "Enemy reinforcements may retake a flag after you clear it or wipe out its garrison", null);
             toggle4("Mortar spotters", So01Settings.KSpotter, c => c.Spotters, "A garrison observer calls mortar fire on you while he can see you. Kill him to stop it", () => stdPlus() ?? (cur().Observers ? null : "Needs observers in garrisons"));
             toggle4("Exfil ambush", So01Settings.KExfil, c => c.ExfilAmbush, "Enemies hit the landing zone as the extraction helicopter comes in. The helicopter can't be shot down", stdPlus);
+            // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On with Enhanced; each follows its density table.
+            toggle4("Enemy observation drones", So01Settings.KDroneObs, c => c.DroneObs, "A drone circles a garrison or objective. If it sees you for 3 s it reports you. Shoot it down", null);
+            toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades. Standard and Heavy", stdPlus);
+            toggle4("Enemy FPV drones", So01Settings.KDroneFpv, c => c.DroneFpv, "Heavy only: explosive drones dive at you or your vehicle. Listen for the whine and shoot them", () => cur().Density < 2 ? "Heavy density only" : null);
             finish(new SettingDef
             {
                 Label = "Encounter seed", IsNumber = true,
@@ -825,6 +830,57 @@ namespace RavenfieldController
                 }, key);
             };
             player(1); player(2);
+        }
+
+        // SO-05 (Nick 17 Dec, D3): your own drones, a number of charges per type per mission, launched from the squad
+        // wheel (over you), the call-in wheel (binoculars up + LB: to the mark) or the tactical map. Native and Enhanced.
+        static void DroneDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (string.IsNullOrEmpty(v)) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So05Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in So05Settings.Keys) { var v = get(k); if (v != null) d[k] = v; }
+                return So05Settings.From(d);
+            };
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            Func<string> coop = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null;
+            list.Add(new SettingDef { Label = "DRONES", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Drones", IsToggle = true,
+                IsOn = () => cur().On, Value = () => cur().On ? "On" : "Off",
+                Change = x => set(So05Settings.KOn, cur().On ? null : "1"),
+                Locked = coop,
+                Differs = () => cur().On,
+                Sub = () => "Hold LB to launch one over you, or raise binoculars and hold LB to send it to a spot. You fly it from its camera",
+            }, So05Settings.KOn);
+            Func<string> needsOn = () => coop() ?? (cur().On ? null : "Turn Drones on first");
+            Action<string, string, DroneType, string> charges = (label, key, type, sub) => finish(new SettingDef
+            {
+                Label = label, IsNumber = true,
+                Value = () => cur().For(type) + " per mission",
+                Change = x => set(key, Mathf.Clamp(cur().For(type) + x, 0, So05Settings.MaxCharges) == So05Settings.DefaultCharges ? null : Mathf.Clamp(cur().For(type) + x, 0, So05Settings.MaxCharges).ToString(Inv)),
+                Locked = needsOn,
+                Differs = () => cur().For(type) != So05Settings.DefaultCharges,
+                Sub = () => sub,
+            }, key);
+            charges("Recon drones", So05Settings.KRecon, DroneType.Recon, "Tag enemies from the air. Keeps circling and tagging when you go back to your soldier");
+            charges("Bomb drones", So05Settings.KBomb, DroneType.Bomb, So05DroneModel.BombsPerDrone + " bombs each, dropped where the marker shows");
+            charges("FPV drones", So05Settings.KFpv, DroneType.Fpv, "Fast, one way, explodes on impact. Wrecks light vehicles, hurts armor");
         }
 
         static string FieldDefault(SortableConfigurationField f)

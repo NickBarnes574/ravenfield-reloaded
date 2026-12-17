@@ -20,8 +20,11 @@ namespace RavenfieldController
         public const string KMission = "x:so01.mission", KDensity = "x:so01.density", KGarrisons = "x:so01.garrisons",
             KPatrols = "x:so01.patrols", KMarksmen = "x:so01.marksmen", KObservers = "x:so01.observers", KSeed = "x:so01.seed", KHeli = "x:so01.heli", KSide = "x:so01.side",
             // SO-04 (Nick 17 Dec, D8): each encounter has its own Advanced toggle, default On in Enhanced ("0" = off).
-            KMines = "x:so04.mines", KAmbush = "x:so04.ambush", KHunter = "x:so04.hunter", KCounter = "x:so04.counter", KSpotter = "x:so04.spotter", KExfil = "x:so04.exfil";
+            KMines = "x:so04.mines", KAmbush = "x:so04.ambush", KHunter = "x:so04.hunter", KCounter = "x:so04.counter", KSpotter = "x:so04.spotter", KExfil = "x:so04.exfil",
+            // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On in Enhanced ("0" = off).
+            KDroneObs = "x:so05.eobs", KDroneBomb = "x:so05.ebomb", KDroneFpv = "x:so05.efpv";
         public static readonly string[] So04Keys = { KMines, KAmbush, KHunter, KCounter, KSpotter, KExfil };
+        public static readonly string[] So05Keys = { KDroneObs, KDroneBomb, KDroneFpv };
         public static readonly string[] Densities = { "Light", "Standard", "Heavy" };
 
         public bool Enhanced;                 // default Native (Nick D2)
@@ -31,6 +34,7 @@ namespace RavenfieldController
         public bool AttackHeli;               // attack helicopter patrol (Nick 16 Dec: Advanced toggle, default Off, Standard/Heavy)
         public bool SideObjectives;           // SO-02a optional side objectives (Nick 16 Dec 04:53: default Off, Standard 1 / Heavy 2)
         public bool Mines = true, Ambushes = true, Hunters = true, Counters = true, Spotters = true, ExfilAmbush = true;   // SO-04
+        public bool DroneObs = true, DroneBomb = true, DroneFpv = true;   // SO-05 enemy drones
 
         public static So01Settings From(IDictionary<string, string> f)
         {
@@ -51,6 +55,9 @@ namespace RavenfieldController
             if (f.TryGetValue(KCounter, out v)) s.Counters = v != "0";
             if (f.TryGetValue(KSpotter, out v)) s.Spotters = v != "0";
             if (f.TryGetValue(KExfil, out v)) s.ExfilAmbush = v != "0";
+            if (f.TryGetValue(KDroneObs, out v)) s.DroneObs = v != "0";
+            if (f.TryGetValue(KDroneBomb, out v)) s.DroneBomb = v != "0";
+            if (f.TryGetValue(KDroneFpv, out v)) s.DroneFpv = v != "0";
             if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
             return s;
         }
@@ -62,7 +69,8 @@ namespace RavenfieldController
             if (!Enhanced) return "Native";
             return "Enhanced " + Densities[Density] + " (garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
                 + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", side objectives " + (SideObjectives ? "on" : "off")
-                + ", mines " + On(Mines) + ", road ambush " + On(Ambushes) + ", hunter-killer " + On(Hunters) + ", counterattack " + On(Counters) + ", mortar spotters " + On(Spotters) + ", exfil ambush " + On(ExfilAmbush) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
+                + ", mines " + On(Mines) + ", road ambush " + On(Ambushes) + ", hunter-killer " + On(Hunters) + ", counterattack " + On(Counters) + ", mortar spotters " + On(Spotters) + ", exfil ambush " + On(ExfilAmbush)
+                + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
         }
     }
 

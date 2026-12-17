@@ -1,0 +1,1306 @@
+// SO-05 Spec Ops drones (Nick 17 Dec 01:34 UTC; plan docs/so-05/SO-05_DRONES_PLAN.md; 01:52 UTC "all recommended
+// with the exception that drones both player and enemy should be able to be shot down"). Rules: So05DroneModel (tested).
+//
+// The game has no drone (no class, prefab, weapon or sound in EA41), so the body, its flight and its buzz are ours:
+// a model built from Unity primitives (no asset files) and a generated rotor loop. Everything else is native:
+//   - the feed is the native camera override (FpsActorController.SetOverrideCamera, as Workshop scripts and the
+//     bomber sight use); while you fly, the soldier's SteelInput is held at zero (Plugin hooks), the soldier stays put
+//   - bombs and FPV blasts are the native Attack Boat mortar round (FS-01a allowlist) set off where the drone wants it
+//     (native damage, friendly fire, kill credit to whoever flew it, 50 m alert); enemy bomb drones drop the army's
+//     own frag grenade (native fuse, bounce, bots flee), falling back to the mortar round
+//   - a drone is shootable: a native Destructible on its collider takes rifle hits like any destructible prop, and
+//     explosions nearby damage it (ActorManager.Explode postfix)
+//   - bots never target a drone natively (the AI targets Actors only), so D5 simulates it: bots that hear a drone look
+//     at it (native SetOverrideLookTarget) and react as if under fire; alerted or hearing bots with a clear line roll
+//     a small hit chance per second. Your squad does the same against enemy drones.
+//   - tags are the existing Markers; reports reuse the SO-04 hunter-killer team; radio = the game's own dialog
+// Player drones: Native and Enhanced Spec Ops, single player (co-op later, D9). Enemy drones: Enhanced only (already
+// single player), started from So01Director. Logs: BepInEx/so05/drones-<time>.txt. A runtime exception stops the
+// part that failed for this match (logged); drones already up are removed.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+using KB = SteelInput.KeyBinds;
+
+namespace RavenfieldController
+{
+    internal static class So05Drones
+    {
+        const int Level = 4194305;                 // level geometry + terrain (native exfil mask)
+        const int Sight = Level | (1 << 23);       // + smoke occluders (FS-01a: layer 23)
+        static readonly System.Globalization.CultureInfo Inv = System.Globalization.CultureInfo.InvariantCulture;
+
+        internal class Drone
+        {
+            public DroneType Type; public bool Enemy; public DroneSpec Spec; public string Name = "";
+            public GameObject Go; public Transform Body, Cam; public Transform[] Rotors = new Transform[0]; public GameObject Payload;
+            public AudioSource Audio; public Destructible Hull; public float HullSeen;
+            public Vector3 Vel; public float Yaw, Pitch, Used, Born, Ground;
+            public bool Dead;
+            // player
+            public bool Auto, Released, Returning; public Vector3 Target, Orbit; public float OrbitAngle; public int Bombs;
+            // enemy
+            public int State; public float At, Detect, LastReport = -999f, LastDrop = -999f, FollowUntil, GiveUp; public int Drops;
+            public Actor Credit; public Vector3 Home; public bool Diving, Tagged;
+            public Vector3 Pos { get { return Go != null ? Go.transform.position : Vector3.zero; } }
+        }
+
+        // ================================================================ arming (as So03Drops.Arm)
+        static GameModeParameters armedFor; static So05Settings armed;
+        public static void Arm(GameModeParameters p, MatchSettings s)
+        {
+            try
+            {
+                bool specOps = p != null && p.gameMode != null && p.gameMode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase)
+                    && p.gameMode.sourceMod != null && p.gameMode.sourceMod.isOfficialContent;
+                bool fields = s != null && s.FieldsMode != null && p != null && p.gameMode != null && string.Equals(s.FieldsMode, p.gameMode.name, StringComparison.OrdinalIgnoreCase);
+                armedFor = specOps ? p : null;
+                armed = specOps ? So05Settings.From(fields ? s.Fields : null) : null;
+            }
+            catch (Exception e) { armedFor = null; armed = null; Plugin.Log.LogWarning("[SO05] arm failed: " + e.Message); }
+        }
+        static So05Settings ForThisMatch()
+        {
+            try { return armedFor != null && ReferenceEquals(GameManager.GameParameters(), armedFor) ? armed : null; } catch { return null; }
+        }
+
+        // ================================================================ match state
+        static SpecOpsMode match;
+        static bool playerBroken, enemyBroken;
+        static string file;
+        static So05Settings set;
+        static readonly int[] left = new int[3];
+        static Drone mine;
+        static readonly List<Drone> enemies = new List<Drone>();
+        public static bool Piloting { get; private set; }
+        public static bool FeedShowing { get { return lostUntil >= 0f; } }
+        static float pilotHp, hitFlashUntil, pullBackAt = -1f, lostUntil = -1f, takingFireUntil, nextTag, nextSim, startedAt;
+        static string lostWhy = "";
+        static Camera feedCam;
+        static readonly Dictionary<Actor, float> seen = new Dictionary<Actor, float>();
+        static readonly Dictionary<AiActorController, float> heard = new Dictionary<AiActorController, float>();
+        static readonly Dictionary<AiActorController, float> looking = new Dictionary<AiActorController, float>();
+        static readonly Dictionary<AiActorController, Drone> lookAt = new Dictionary<AiActorController, Drone>();
+
+        class Blast { public Projectile P; public Vector3 At; public int Frame; }
+        static readonly List<Blast> blasts = new List<Blast>();
+        class Falling { public GameObject Go; public Vector3 Pos, Vel; public Actor Credit; public float Born; public bool Player; }
+        static readonly List<Falling> falling = new List<Falling>();
+
+        // enemy
+        static So01Settings eset; static SpecOpsMode esetFor; static int density;
+        static bool enemyReady;
+        static readonly int[] enemyUsed = new int[3];
+        static float alertSince = -1f, lastSpotted = -999f, lastLaunch = -999f, nextLaunchCheck;
+        static Vector3 lastKnown; static bool haveLastKnown;
+        public static string StealthBlock { get; private set; }
+
+        static GameObject mortarRound, grenadeRound; static bool roundsLooked;
+        static AudioClip buzz;
+        static readonly List<KeyValuePair<string, string>> radio = new List<KeyValuePair<string, string>>();
+        static float radioQueuedAt;
+
+        static void Log(string s)
+        {
+            try
+            {
+                if (file == null)
+                {
+                    var dir = Path.Combine(BepInEx.Paths.BepInExRootPath, "so05");
+                    Directory.CreateDirectory(dir);
+                    file = Path.Combine(dir, "drones-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", Inv) + ".txt");
+                    File.AppendAllText(file, "Ravenfield: Reloaded " + Plugin.Version + " SO-05 drones, " + DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss", Inv) + "\n");
+                }
+                File.AppendAllText(file, "[" + DateTime.Now.ToString("HH:mm:ss", Inv) + "] " + s + "\n");
+            }
+            catch { }
+        }
+
+        static bool Coop() { try { return CoopBridge.Present && CoopBridge.Active; } catch { return false; } }
+
+        static void Reset()
+        {
+            StopPiloting("match ended", false);
+            if (mine != null) Remove(mine);
+            foreach (var d in enemies) Remove(d);
+            foreach (var f in falling) if (f.Go != null) UnityEngine.Object.Destroy(f.Go);
+            CancelLooks();
+            mine = null; enemies.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); heard.Clear(); radio.Clear();
+            if (feedCam != null) UnityEngine.Object.Destroy(feedCam.gameObject);
+            feedCam = null;
+            playerBroken = enemyBroken = false; set = null; file = null; lostUntil = -1f; pullBackAt = -1f;
+            for (int i = 0; i < 3; i++) { left[i] = 0; enemyUsed[i] = 0; }
+            enemyReady = false; alertSince = -1f; lastSpotted = -999f; lastLaunch = -999f; haveLastKnown = false; StealthBlock = null;
+            roundsLooked = false; mortarRound = null; grenadeRound = null;
+        }
+
+        // From So01Director.Generate (Enhanced, single player): enemy drones for this match.
+        public static void EnemyBegin(SpecOpsMode mode, So01Settings s)
+        {
+            if (mode == null || s == null || !s.Enhanced) return;
+            eset = s; esetFor = mode; density = s.Density;
+        }
+
+        // Every frame from Plugin.Update.
+        public static void Tick()
+        {
+            SpecOpsMode now = null;
+            try
+            {
+                if (GameManager.instance != null && GameManager.instance.ingame && !GameManager.IsInMainMenu())
+                    now = GameModeBase.activeGameMode as SpecOpsMode;
+            }
+            catch { now = null; }
+            if (!ReferenceEquals(now, match))
+            {
+                if (match != null) Reset();
+                match = now;
+                if (now != null) Begin(now);
+            }
+            if (match == null) return;
+            if (GameManager.gameOver) { if (Piloting) StopPiloting("match over", false); return; }
+            try
+            {
+                Blasts(); Fall();
+                if (!playerBroken) UpdatePlayer();
+            }
+            catch (Exception e) { playerBroken = true; Log("PLAYER DRONES STOPPED for this match: " + e); Plugin.Log.LogWarning("[SO05] player drones stopped: " + e.Message); StopPiloting("error", false); if (mine != null) Remove(mine); mine = null; }
+            try { if (!enemyBroken && eset != null && esetFor == match) UpdateEnemies(); }
+            catch (Exception e) { enemyBroken = true; Log("ENEMY DRONES STOPPED for this match: " + e); Plugin.Log.LogWarning("[SO05] enemy drones stopped: " + e.Message); foreach (var d in enemies) Remove(d); enemies.Clear(); }
+            try { SimFire(); Radio(Time.time); }
+            catch (Exception e) { Log("simulated fire failed: " + e.Message); CancelLooks(); }
+        }
+
+        static void Begin(SpecOpsMode mode)
+        {
+            if (esetFor != mode) eset = null;
+            set = ForThisMatch();
+            startedAt = Time.time;
+            if (set != null && set.On)
+            {
+                left[0] = set.Recon; left[1] = set.Bomb; left[2] = set.Fpv;
+                Log("Spec Ops drones (yours): " + set + (Coop() ? " | co-op: player drones are single player only for now (D9), none offered" : " | single player"));
+            }
+            if (eset != null) Log("Enemy drones (Enhanced " + So01Settings.Densities[density] + "): observation " + (eset.DroneObs ? So05DroneModel.Count(So05DroneModel.EnemyObs, density) : 0)
+                + ", bomb " + (eset.DroneBomb ? So05DroneModel.Count(So05DroneModel.EnemyBomb, density) : 0) + ", FPV " + (eset.DroneFpv ? So05DroneModel.Count(So05DroneModel.EnemyFpv, density) : 0));
+        }
+
+        public static bool Any { get { return match != null && !playerBroken && set != null && set.On && !Coop() && (left.Sum() > 0 || (mine != null && !mine.Dead)); } }
+
+        // ================================================================ wheels
+        // hasAt/at: the call-in wheel (binoculars) and the tactical map give a point the drone flies to on its own
+        // (any stick input takes over); the squad wheel launches it over you.
+        public static void AddItems(List<WheelItem> items, bool hasAt, Vector3 at)
+        {
+            if (!Any) return;
+            var a = LocalPlayer.actor;
+            if (mine != null && !mine.Dead)
+            {
+                items.Add(new WheelItem("Fly " + mine.Spec.Name.ToLowerInvariant(), () => StartPiloting(), "Back to the drone feed") { Sub = (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) * 100f).ToString("0") + "% battery", Enabled = a != null && !a.dead });
+                return;
+            }
+            foreach (DroneType t in new[] { DroneType.Recon, DroneType.Bomb, DroneType.Fpv })
+            {
+                int n = left[(int)t];
+                if (n <= 0 && set.For(t) <= 0) continue;
+                var type = t;
+                string why = So05DroneModel.Unavailable(n, a != null && !a.dead, a != null && a.IsSeated(), false, Coop());
+                if (why == null && (t != DroneType.Recon) && Round(false) == null) why = "No explosive found in this game";
+                items.Add(new WheelItem(So05DroneModel.Label(t) + " (" + n + ")", () => Launch(type, hasAt, at), So05DroneModel.Detail(t))
+                {
+                    Sub = why ?? (hasAt ? "flies to the marked point" : "lifts off over you"),
+                    Enabled = why == null,
+                });
+            }
+        }
+
+        // ================================================================ player drone
+        static void Launch(DroneType t, bool hasAt, Vector3 at)
+        {
+            var a = LocalPlayer.actor;
+            string why = So05DroneModel.Unavailable(left[(int)t], a != null && !a.dead, a != null && a.IsSeated(), mine != null && !mine.Dead, Coop());
+            if (why != null) { Toast.Show(why); return; }
+            var fwd = a.transform.forward; fwd.y = 0f; fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
+            var start = a.Position() + Vector3.up * 2.2f + fwd * 1.2f;
+            if (Physics.Linecast(a.Position() + Vector3.up * 1.6f, start, Level)) start = a.Position() + Vector3.up * 2.4f;
+            var d = Build(t, false, start, a.team);
+            d.Yaw = Quaternion.LookRotation(fwd).eulerAngles.y;
+            d.Pitch = t == DroneType.Fpv ? 10f : 25f;
+            d.Bombs = t == DroneType.Bomb ? So05DroneModel.BombsPerDrone : 0;
+            d.Auto = true;   // climbs first; with a mark, flies there; any stick takes over
+            d.Target = hasAt ? at : a.Position();
+            if (d.Payload != null) d.Payload.SetActive(d.Bombs > 0);
+            mine = d;
+            left[(int)t]--;
+            try { if (TacticalScreen.Instance.IsOpen) TacticalScreen.Instance.Close(); } catch { }   // launched from the map: straight to the feed
+            Log("launched " + d.Name + (hasAt ? " to the marked point " + Ground(start, at).ToString("0") + " m away" : " over the player") + "; " + left[(int)t] + " left");
+            StartPiloting();
+        }
+
+        static void StartPiloting()
+        {
+            var a = LocalPlayer.actor; var c = LocalPlayer.controller;
+            if (mine == null || mine.Dead || a == null || a.dead || c == null) return;
+            if (feedCam == null)
+            {
+                var go = new GameObject("Reloaded drone feed");
+                feedCam = go.AddComponent<Camera>();
+                var src = c.fpCamera != null ? c.fpCamera : Camera.main;
+                if (src != null) feedCam.CopyFrom(src);
+                feedCam.enabled = false;
+            }
+            feedCam.transform.SetParent(mine.Cam, false);
+            feedCam.transform.localPosition = Vector3.zero; feedCam.transform.localRotation = Quaternion.identity;
+            feedCam.nearClipPlane = 0.05f;
+            feedCam.fieldOfView = mine.Spec.Fov;
+            c.SetOverrideCamera(feedCam, CameraRenderOptions.DefaultThirdPerson);
+            Piloting = true; mine.Released = false;
+            pilotHp = a.health; hitFlashUntil = 0f; pullBackAt = -1f; lostUntil = -1f;
+            Log("feed on: flying " + mine.Name);
+        }
+
+        static void StopPiloting(string why, bool keepDrone)
+        {
+            if (!Piloting && lostUntil < 0f) return;
+            Piloting = false; lostUntil = -1f; pullBackAt = -1f;
+            try { if (LocalPlayer.controller != null && feedCam != null) LocalPlayer.controller.CancelOverrideCameraIfSetTo(feedCam); } catch { }
+            if (feedCam != null) { feedCam.enabled = false; feedCam.transform.SetParent(null, false); }
+            if (keepDrone && mine != null && !mine.Dead)
+            {
+                mine.Released = true; mine.Auto = false; mine.Orbit = mine.Pos; mine.OrbitAngle = 0f;
+                if (mine.Type == DroneType.Recon) { RaycastHit h; if (Physics.Raycast(mine.Pos, Vector3.down, out h, 300f, Level)) mine.Orbit = h.point; }
+            }
+            Log("feed off: " + why);
+        }
+
+        // The feed shows the last frame and static for a moment, then you're back in your soldier.
+        static void FeedLost(string why)
+        {
+            if (!Piloting) return;
+            Piloting = false;
+            lostUntil = Time.time + 0.9f; lostWhy = why;
+            if (feedCam != null) feedCam.transform.SetParent(null, true);
+        }
+
+        static void UpdatePlayer()
+        {
+            float t = Time.time, dt = Time.deltaTime;
+            if (lostUntil >= 0f && t >= lostUntil) { lostUntil = 0f; Piloting = true; StopPiloting("feed lost: " + lostWhy, false); }
+            var a = LocalPlayer.actor;
+            if (mine == null) return;
+            if (mine.Dead) { mine = null; return; }
+            if (a == null || a.dead) { Kill(mine, "you went down", false); return; }
+            if (dt <= 0f) return;
+            mine.Used += dt;
+            if (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) <= 0f) { Kill(mine, "battery empty", false); return; }
+            if (CheckHull(mine)) return;
+            float dist = Vector3.Distance(mine.Pos, a.CenterPosition());
+            if (dist >= So05DroneModel.SignalLost && !mine.Returning) { mine.Returning = true; Log(mine.Name + ": signal lost at " + dist.ToString("0") + " m, flying back"); }
+            if (mine.Returning && dist <= So05DroneModel.SignalBack) { mine.Returning = false; mine.Auto = false; Log(mine.Name + ": signal back"); }
+
+            Vector3 want;
+            if (Piloting && !InputScope.Paused)
+            {
+                // D4: your soldier is hit: the feed flashes, and you're pulled back after 2 s.
+                if (a.health < pilotHp - 0.5f) { hitFlashUntil = t + So05DroneModel.SoldierHitPullBack; if (pullBackAt < 0f) pullBackAt = t + So05DroneModel.SoldierHitPullBack; Log("your soldier was hit while flying (" + pilotHp.ToString("0") + " -> " + a.health.ToString("0") + ")"); }
+                pilotHp = a.health;
+                if (pullBackAt >= 0f && t >= pullBackAt) { StopPiloting("your soldier was hit", true); return; }
+                want = PilotInput(mine, dt, a);
+                if (mine.Dead || !Piloting) return;
+            }
+            else want = Idle(mine, dt);
+            if (mine.Returning) want = Toward(mine, a.CenterPosition() + Vector3.up * 15f, mine.Spec.Speed, false);
+            Move(mine, want, dt);
+            if (!mine.Dead && mine.Type == DroneType.Recon && t >= nextTag) { nextTag = t + 0.25f; ReconTags(mine, 0.25f); }
+        }
+
+        static Vector3 Toward(Drone d, Vector3 p, float speed, bool keepHeight)
+        {
+            var to = p - d.Pos;
+            if (keepHeight) to.y = 0f;
+            float m = to.magnitude;
+            if (m < 0.5f) return Vector3.zero;
+            return to / m * Mathf.Min(speed, m * 1.5f);
+        }
+
+        static Vector3 AutoTarget(Drone d)
+        {
+            // Climb to launch height first, then cruise over the ground towards the mark, then hold there.
+            var p = d.Target;
+            float cruise = d.Type == DroneType.Fpv ? So05DroneModel.FpvCruiseHeight : So05DroneModel.CruiseHeight;
+            if (Ground(d.Pos, p) > So05DroneModel.ArriveRadius) p.y = Mathf.Max(d.Ground + cruise, d.Target.y + cruise);
+            else p.y = Mathf.Max(d.Target.y + cruise * 0.6f, d.Ground + So05DroneModel.MinHeight);
+            if (d.Used < 2.5f) { p = d.Pos; p.y = d.Ground + So05DroneModel.LaunchHeight; }
+            return p;
+        }
+
+        static Vector3 PilotInput(Drone d, float dt, Actor a)
+        {
+            Plugin.EnsurePolled();
+            var pad = Plugin.Pad;
+            bool kb = Application.isFocused;
+            Vector2 ls = pad != null && pad.Connected ? pad.LeftStick : Vector2.zero, rs = pad != null && pad.Connected ? pad.RightStick : Vector2.zero;
+            if (kb)
+            {
+                if (Input.GetKey(KeyCode.W)) ls.y += 1f; if (Input.GetKey(KeyCode.S)) ls.y -= 1f;
+                if (Input.GetKey(KeyCode.D)) ls.x += 1f; if (Input.GetKey(KeyCode.A)) ls.x -= 1f;
+            }
+            ls = Vector2.ClampMagnitude(ls, 1f);
+            float climb = 0f;
+            if ((pad != null && pad.Held(Btn.RB)) || (kb && Input.GetKey(KeyCode.Space))) climb += 1f;
+            if ((pad != null && pad.Held(Btn.LB)) || (kb && Input.GetKey(KeyCode.LeftControl))) climb -= 1f;
+            bool zoom = (pad != null && pad.LTHeld) || (kb && Input.GetMouseButton(1));
+            float lookScale = zoom ? 0.35f : 1f;
+            d.Yaw += (rs.x * 110f * dt + (kb ? Input.GetAxis("Mouse X") * 2f : 0f)) * lookScale;
+            d.Pitch = Mathf.Clamp(d.Pitch - (rs.y * 80f * dt + (kb ? Input.GetAxis("Mouse Y") * 2f : 0f)) * lookScale, -30f, 85f);
+            if (feedCam != null) feedCam.fieldOfView = Mathf.Lerp(feedCam.fieldOfView, zoom && d.Type != DroneType.Fpv ? So05DroneModel.ZoomFov : d.Spec.Fov, 10f * dt);
+
+            bool action = (pad != null && pad.RTPressed) || (kb && Input.GetMouseButtonDown(0));
+            bool exit = (pad != null && pad.Pressed(Btn.B)) || (kb && Input.GetKeyDown(KeyCode.E));
+            bool destruct = (pad != null && pad.Pressed(Btn.Y)) || (kb && Input.GetKeyDown(KeyCode.X));
+            if (pad != null) { pad.Consume(Btn.B); pad.Consume(Btn.Y); pad.Consume(Btn.LB); pad.Consume(Btn.RB); }
+
+            if (ls.sqrMagnitude > 0.01f || Mathf.Abs(climb) > 0.01f) { if (d.Auto) Log(d.Name + ": you took over from the autopilot"); d.Auto = false; }
+            if (exit) { StopPiloting("B: back to your soldier", true); return Vector3.zero; }
+            if (destruct)
+            {
+                if (d.Type == DroneType.Fpv) Detonate(d, "self-destruct");
+                else Kill(d, "self-destruct", true);
+                return Vector3.zero;
+            }
+            if (action)
+            {
+                if (d.Type == DroneType.Recon) Markers.ToggleAtAim(Plugin.Instance.MaxMarkers);
+                else if (d.Type == DroneType.Bomb) DropBomb(d);
+                else { Detonate(d, "RT"); return Vector3.zero; }
+            }
+            if (d.Auto) return Toward(d, AutoTarget(d), d.Spec.Speed, false);
+            var yaw = Quaternion.Euler(0f, d.Yaw, 0f);
+            Vector3 v;
+            if (d.Type == DroneType.Fpv)
+            {
+                // FPV: flies where the camera points (dive by looking down), strafes sideways.
+                var look = Quaternion.Euler(d.Pitch, d.Yaw, 0f);
+                v = look * Vector3.forward * ls.y * d.Spec.Speed + yaw * Vector3.right * ls.x * d.Spec.Speed * 0.6f;
+            }
+            else v = yaw * new Vector3(ls.x, 0f, ls.y) * d.Spec.Speed;
+            v.y += climb * d.Spec.Climb;
+            return v;
+        }
+
+        // Not being flown: the recon drone orbits and keeps tagging; the others hold where you left them.
+        static Vector3 Idle(Drone d, float dt)
+        {
+            if (d.Auto) return Toward(d, AutoTarget(d), d.Spec.Speed, false);
+            if (d.Released && d.Type == DroneType.Recon)
+            {
+                d.OrbitAngle += So05DroneModel.OrbitSpeed / So05DroneModel.OrbitRadius * dt * Mathf.Rad2Deg;
+                var p = d.Orbit + Quaternion.Euler(0f, d.OrbitAngle, 0f) * Vector3.forward * So05DroneModel.OrbitRadius;
+                p.y = d.Pos.y;
+                var v = Toward(d, p, So05DroneModel.OrbitSpeed * 1.5f, true);
+                var to = d.Orbit - d.Pos; to.y = 0f;
+                if (to.sqrMagnitude > 1f) d.Yaw = Mathf.MoveTowardsAngle(d.Yaw, Quaternion.LookRotation(to).eulerAngles.y, 60f * dt);
+                d.Pitch = Mathf.MoveTowards(d.Pitch, 50f, 30f * dt);
+                return v;
+            }
+            return Vector3.zero;
+        }
+
+        static void Move(Drone d, Vector3 want, float dt)
+        {
+            float accel = d.Type == DroneType.Fpv && !d.Enemy ? 45f : 18f;
+            d.Vel = Vector3.MoveTowards(d.Vel, want, accel * dt);
+            var pos = d.Pos;
+            var step = d.Vel * dt;
+            float len = step.magnitude;
+            if (len > 0.0001f)
+            {
+                RaycastHit h;
+                if (Physics.SphereCast(pos, 0.3f, step / len, out h, len, Level, QueryTriggerInteraction.Ignore))
+                {
+                    float speed = d.Vel.magnitude;
+                    if (d.Type == DroneType.Fpv && (d.Enemy || speed > So05DroneModel.FpvArmSpeed)) { d.Go.transform.position = h.point + h.normal * 0.3f; Detonate(d, "hit " + h.collider.name + " at " + speed.ToString("0") + " m/s", -h.normal); return; }
+                    if (speed > So05DroneModel.CrashSpeed) { Kill(d, "crashed into " + h.collider.name + " at " + speed.ToString("0") + " m/s", true); return; }
+                    step = step / len * Mathf.Max(0f, h.distance - 0.05f);
+                    d.Vel = Vector3.ProjectOnPlane(d.Vel, h.normal) * 0.5f;
+                }
+            }
+            var next = pos + step;
+            RaycastHit g;
+            float groundY = Physics.Raycast(next + Vector3.up * 50f, Vector3.down, out g, 400f, Level) ? g.point.y : next.y - 50f;
+            try { groundY = Mathf.Max(groundY, WaterLevel.GetHeight()); } catch { }
+            d.Ground = groundY;
+            next.y = So05DroneModel.ClampHeight(next.y, groundY, d.Type);
+            d.Go.transform.position = next;
+            d.Go.transform.rotation = Quaternion.Euler(0f, d.Yaw, 0f);
+            // Body tilt into the motion (look only; the camera stays level on its own pivot).
+            var local = Quaternion.Inverse(d.Go.transform.rotation) * d.Vel;
+            float tilt = d.Type == DroneType.Fpv ? 1.6f : 1.2f;
+            d.Body.localRotation = Quaternion.Slerp(d.Body.localRotation, Quaternion.Euler(Mathf.Clamp(local.z * tilt, -30f, 30f), 0f, Mathf.Clamp(-local.x * tilt, -30f, 30f)), 6f * dt);
+            if (d.Cam != null) d.Cam.localRotation = Quaternion.Euler(d.Pitch, 0f, 0f);
+            float spin = 2400f + d.Vel.magnitude * 60f;
+            for (int i = 0; i < d.Rotors.Length; i++) if (d.Rotors[i] != null) d.Rotors[i].Rotate(0f, (i % 2 == 0 ? spin : -spin) * dt, 0f, Space.Self);
+            if (d.Audio != null)
+            {
+                d.Audio.pitch = 1f + Mathf.Clamp01(d.Vel.magnitude / Mathf.Max(1f, d.Spec.Speed)) * 0.35f + (d.Diving ? 0.35f : 0f);
+                if (Time.frameCount % 20 == 0)
+                {
+                    try { var cp = GameManager.GetPlayerCameraPosition(); GameManager.UpdateSoundOutputGroupCombat(d.Audio, Vector3.Distance(cp, next), !Physics.Linecast(next, cp, Level)); } catch { }
+                }
+            }
+            if (d.Type == DroneType.Fpv && !d.Dead && !d.Enemy) FpvProximity(d);
+        }
+
+        static void FpvProximity(Drone d)
+        {
+            if (d.Vel.magnitude < 4f) return;
+            var p = d.Pos;
+            foreach (var x in ActorManager.instance.actors)
+            {
+                if (x == null || x.dead || x.team == match.attackingTeam) continue;
+                if ((x.CenterPosition() - p).sqrMagnitude < 4f) { Detonate(d, "reached a soldier", x.CenterPosition() - p); return; }
+            }
+            foreach (var v in ActorManager.instance.vehicles)
+            {
+                if (v == null || v.dead || v.ownerTeam == match.attackingTeam) continue;
+                if ((Markers.VehicleCenter(v) - p).sqrMagnitude > 100f) continue;
+                foreach (var col in v.GetComponentsInChildren<Collider>())
+                    if (col != null && col.enabled && !col.isTrigger && Vector3.Distance(col.ClosestPoint(p), p) < 1.5f) { Detonate(d, "hit " + VName(v), col.ClosestPoint(p) - p); return; }
+            }
+        }
+
+        static string VName(Vehicle v) { return v == null ? "?" : v.name.Replace("(Clone)", "").Trim(); }
+
+        // Recon (plan 3.3): enemies in view for 2 s within 150 m are tagged for 20 s (refreshed while seen).
+        static void ReconTags(Drone d, float step)
+        {
+            var cam = d.Cam;
+            if (cam == null) return;
+            float half = (Piloting && feedCam != null ? feedCam.fieldOfView : 60f) * 0.5f + 5f;
+            var fwd = cam.forward;
+            var origin = cam.position;
+            var keep = new HashSet<Actor>();
+            foreach (var x in ActorManager.instance.actors)
+            {
+                if (x == null || x.dead || x.team == match.attackingTeam || x.team < 0) continue;
+                var to = x.CenterPosition() - origin;
+                if (to.magnitude > So05DroneModel.TagRange || Vector3.Angle(fwd, to) > half) continue;
+                if (Physics.Linecast(origin, x.CenterPosition(), Sight)) continue;
+                float s; seen.TryGetValue(x, out s); s += step; seen[x] = s; keep.Add(x);
+                if (s >= So05DroneModel.TagSeconds)
+                {
+                    if (x.IsSeated() && x.seat.vehicle != null) Markers.TagTimed(null, x.seat.vehicle, So05DroneModel.TagLife, So05DroneModel.TagCap);
+                    else Markers.TagTimed(x, null, So05DroneModel.TagLife, So05DroneModel.TagCap);
+                }
+            }
+            foreach (var k in seen.Keys.Where(k => !keep.Contains(k)).ToList()) seen.Remove(k);
+        }
+
+        // ================================================================ munitions
+        static GameObject Round(bool grenade)
+        {
+            if (!roundsLooked)
+            {
+                roundsLooked = true;
+                try
+                {
+                    foreach (var v in ActorManager.instance.defaultVehiclePrefabs)
+                    {
+                        if (v == null) continue;
+                        foreach (var w in v.GetComponentsInChildren<Mortar>(true))
+                            if (w != null && w.configuration != null && w.configuration.projectilePrefab != null && w.configuration.projectilePrefab.GetComponent<ExplodingProjectile>() != null)
+                            { if (mortarRound == null || w.configuration.projectilePrefab.name.IndexOf("Mortar", StringComparison.OrdinalIgnoreCase) >= 0) mortarRound = w.configuration.projectilePrefab; }
+                    }
+                }
+                catch (Exception e) { Log("no mortar round: " + e.Message); }
+                try
+                {
+                    var all = WeaponManager.instance.allWeapons.Where(x => x != null && x.prefab != null && x.prefab.GetComponent<ThrowableWeapon>() != null).ToList();
+                    var frag = all.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("frag")) ?? all.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("grenade"));
+                    var w = frag != null ? frag.prefab.GetComponent<Weapon>() : null;
+                    if (w != null && w.configuration != null && w.configuration.projectilePrefab != null && w.configuration.projectilePrefab.GetComponent<GrenadeProjectile>() != null && w.configuration.projectilePrefab.name.IndexOf("smoke", StringComparison.OrdinalIgnoreCase) < 0)
+                        grenadeRound = w.configuration.projectilePrefab;
+                }
+                catch (Exception e) { Log("no frag grenade: " + e.Message); }
+                Log("munitions: mortar round '" + (mortarRound != null ? mortarRound.name : "NONE") + "', grenade '" + (grenadeRound != null ? grenadeRound.name : "NONE") + "'");
+            }
+            return grenade ? (grenadeRound ?? mortarRound) : mortarRound;
+        }
+
+        // A native mortar round set off at a point (native explosion, sound, damage, alert, kill credit). It is fired
+        // from `at` along `dir`: against a surface it hits it natively on its first frames (proper impact); in mid air
+        // it is stopped where we want it two frames later, once its native Start has run (StopScripted = native Explode).
+        static void Airburst(Vector3 at, Vector3 dir, Actor credit)
+        {
+            var prefab = Round(false);
+            if (prefab == null) { Log("no mortar round: blast skipped at " + at); return; }
+            if (dir.sqrMagnitude < 0.01f) dir = Vector3.down;
+            var p = ProjectilePoolManager.InstantiateProjectile(prefab, at, Quaternion.LookRotation(dir));
+            if (p == null) { Log("mortar round failed to spawn"); return; }
+            p.killCredit = credit; p.sourceWeapon = null;
+            if (p.prefabInstanceId != 0) p.StartTravelling();
+            blasts.Add(new Blast { P = p, At = at, Frame = Time.frameCount });
+        }
+
+        static void Blasts()
+        {
+            for (int i = blasts.Count - 1; i >= 0; i--)
+            {
+                var b = blasts[i];
+                if (Time.frameCount < b.Frame + 2) continue;
+                blasts.RemoveAt(i);
+                if (b.P == null || !b.P.enabled) continue;   // already went off on contact
+                b.P.transform.position = b.At;
+                b.P.StopScripted(false);
+            }
+        }
+
+        static void DropBomb(Drone d)
+        {
+            if (d.Bombs <= 0) { Toast.Show("No bombs left"); return; }
+            d.Bombs--;
+            if (d.Payload != null) d.Payload.SetActive(d.Bombs > 0);
+            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Strip(go);
+            go.transform.localScale = new Vector3(0.09f, 0.11f, 0.09f);
+            Paint(go, DroneGrey);
+            var f = new Falling { Go = go, Pos = d.Pos + Vector3.down * 0.25f, Vel = d.Vel, Credit = LocalPlayer.actor, Born = Time.time, Player = true };
+            go.transform.position = f.Pos;
+            falling.Add(f);
+            float secs;
+            var imp = So05DroneModel.Impact(new[] { f.Pos.x, f.Pos.y, f.Pos.z }, new[] { f.Vel.x, f.Vel.y, f.Vel.z }, d.Ground, -Physics.gravity.y, out secs);
+            Log(d.Name + ": bomb away (" + d.Bombs + " left), " + (d.Pos.y - d.Ground).ToString("0") + " m up" + (imp != null ? ", lands in " + secs.ToString("0.0") + " s" : ""));
+            if (d.Bombs == 0) Toast.Show("Last bomb gone. B to go back to your soldier");
+        }
+
+        static void Fall()
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            for (int i = falling.Count - 1; i >= 0; i--)
+            {
+                var f = falling[i];
+                var prev = f.Pos;
+                f.Vel += Physics.gravity * dt;
+                var next = prev + f.Vel * dt;
+                RaycastHit h; Vector3 at, dir = Vector3.down; bool hit = false;
+                if (Physics.Linecast(prev, next, out h, ~((1 << 2) | (1 << 9)), QueryTriggerInteraction.Ignore) && !IsDrone(h.collider)) { at = h.point + h.normal * 0.3f; dir = -h.normal; hit = true; }
+                else
+                {
+                    float water = -9999f; try { water = WaterLevel.GetHeight(); } catch { }
+                    if (next.y <= water) { at = new Vector3(next.x, water + 0.2f, next.z); hit = true; } else at = next;
+                }
+                if (hit || Time.time - f.Born > 15f)
+                {
+                    falling.RemoveAt(i);
+                    if (f.Go != null) UnityEngine.Object.Destroy(f.Go);
+                    if (hit) { Airburst(at, dir, f.Credit); Log((f.Player ? "your" : "enemy") + " bomb hit " + (h.collider != null ? h.collider.name : "the water")); }
+                    continue;
+                }
+                f.Pos = next;
+                if (f.Go != null) { f.Go.transform.position = next; f.Go.transform.rotation = Quaternion.LookRotation(f.Vel.sqrMagnitude > 0.01f ? f.Vel : Vector3.down) * Quaternion.Euler(90f, 0f, 0f); }
+            }
+        }
+
+        static bool IsDrone(Collider c)
+        {
+            if (c == null) return false;
+            if (mine != null && mine.Go != null && c.transform.IsChildOf(mine.Go.transform)) return true;
+            foreach (var d in enemies) if (d.Go != null && c.transform.IsChildOf(d.Go.transform)) return true;
+            return false;
+        }
+
+        // FPV blast (D7): the native round where the drone is; a vehicle it hit takes the road-mine damage on top
+        // (unarmored destroyed, armored left at about 40%).
+        static void Detonate(Drone d, string why) { Detonate(d, why, Vector3.zero); }
+        static void Detonate(Drone d, string why, Vector3 toward)
+        {
+            if (d.Dead) return;
+            var at = d.Pos;
+            if (toward.sqrMagnitude < 0.01f) toward = d.Vel.sqrMagnitude > 1f ? d.Vel.normalized : Vector3.down;
+            Actor credit = d.Enemy ? d.Credit : LocalPlayer.actor;
+            Vehicle hitV = null; float best = 3f;
+            foreach (var v in ActorManager.instance.vehicles)
+            {
+                if (v == null || v.dead) continue;
+                if ((Markers.VehicleCenter(v) - at).sqrMagnitude > 144f) continue;
+                foreach (var col in v.GetComponentsInChildren<Collider>())
+                {
+                    if (col == null || !col.enabled || col.isTrigger) continue;
+                    float dd = Vector3.Distance(col.ClosestPoint(at), at);
+                    if (dd < best) { best = dd; hitV = v; }
+                }
+            }
+            Kill(d, "detonated (" + why + ")", false);
+            Airburst(at, toward, credit);
+            if (hitV != null && !hitV.dead)
+            {
+                bool armored = hitV.armorDamagedBy == Vehicle.ArmorRating.AntiTank;
+                float before = hitV.health;
+                var info = new DamageInfo(DamageInfo.DamageSourceType.Explosion, credit, null);
+                info.healthDamage = So04EncounterModel.MineDamage(hitV.health, hitV.maxHealth, armored);
+                hitV.Damage(info);
+                Log("  FPV hit " + VName(hitV) + (armored ? " (armored)" : "") + ": health " + before.ToString("0") + " -> " + (hitV.dead ? "destroyed" : hitV.health.ToString("0")) + " of " + hitV.maxHealth.ToString("0"));
+            }
+        }
+
+        // ================================================================ damage to drones
+        // True when the drone died this frame. Bullets hit the native Destructible; explosions come through OnExplosion.
+        static bool CheckHull(Drone d)
+        {
+            if (d.Hull == null) return false;
+            if (d.Hull.health < d.HullSeen - 0.01f)
+            {
+                var src = d.Hull.lastDamageEvent.sourceActor;
+                Log(d.Name + " hit by " + (src == null ? "something" : src == LocalPlayer.actor ? "you" : src.team == match.attackingTeam ? "your side" : "the enemy") + ": " + Mathf.Max(0f, d.Hull.health).ToString("0") + "/" + d.Spec.Hp.ToString("0"));
+                d.HullSeen = d.Hull.health;
+                if (!d.Enemy) takingFireUntil = Time.time + 1.5f;
+            }
+            if (d.Hull.health > 0f && !d.Hull.isDead) return false;
+            if (d.Enemy && d.Type == DroneType.Fpv) Detonate(d, "shot down");
+            else Kill(d, "shot down", true);
+            return true;
+        }
+
+        static void Hurt(Drone d, float amount, Actor src, DamageInfo.DamageSourceType type)
+        {
+            if (d.Dead || d.Hull == null || d.Hull.isDead) return;
+            var info = new DamageInfo(type, src, null);
+            info.healthDamage = amount;
+            d.Hull.Damage(info);
+        }
+
+        internal static void OnExplosion(ExplosionInfo info)
+        {
+            if (match == null) return;
+            float r = info.configuration != null ? info.configuration.damageRange * 1.2f : 6f;
+            float dmg = info.configuration != null ? info.configuration.damage : 200f;
+            foreach (var d in Live())
+            {
+                float dist = Vector3.Distance(d.Pos, info.point);
+                if (dist > r) continue;
+                Hurt(d, dmg * (1f - dist / r), info.sourceActor, DamageInfo.DamageSourceType.Explosion);
+            }
+        }
+
+        static IEnumerable<Drone> Live()
+        {
+            if (mine != null && !mine.Dead) yield return mine;
+            foreach (var d in enemies) if (!d.Dead) yield return d;
+        }
+
+        // D5: bots react to drones they can hear, and alerted or hearing bots with a clear line have a small chance per
+        // second to hit one. Defenders against yours, your side's AI against the enemy's.
+        static void SimFire()
+        {
+            float t = Time.time;
+            foreach (var k in looking.Where(x => x.Key == null || t >= x.Value || !lookAt.ContainsKey(x.Key) || lookAt[x.Key].Dead).Select(x => x.Key).ToList())
+            {
+                try { if (k != null) k.CancelOverrideLookTarget(); } catch { }
+                looking.Remove(k); lookAt.Remove(k);
+            }
+            if (t < nextSim) return;
+            nextSim = t + 1f;
+            var drones = Live().ToList();
+            if (drones.Count == 0) return;
+            foreach (var x in ActorManager.instance.actors)
+            {
+                if (x == null || x.dead || !x.aiControlled) continue;
+                var ai = x.controller as AiActorController;
+                if (ai == null) continue;
+                var eye = x.CenterPosition() + Vector3.up * 0.5f;
+                foreach (var d in drones)
+                {
+                    bool hostile = d.Enemy ? x.team == match.attackingTeam : x.team == match.defendingTeam;
+                    if (!hostile || d.Dead) continue;
+                    float dist = Vector3.Distance(eye, d.Pos);
+                    if (dist > So05DroneModel.FireRange) continue;
+                    bool hears = dist <= d.Spec.Hearing;
+                    float until;
+                    if (hears)
+                    {
+                        if (!heard.TryGetValue(ai, out until) || until < t)
+                        {
+                            try { ai.MarkTakingFireFrom((d.Pos - eye).normalized); } catch { }
+                            if (!d.Enemy) Log("an enemy heard " + d.Name + " at " + dist.ToString("0") + " m");
+                        }
+                        heard[ai] = t + So05DroneModel.NoticeSeconds;
+                    }
+                    bool engaging = (heard.TryGetValue(ai, out until) && until >= t) || (!d.Enemy && ai.IsAlert());
+                    if (!engaging) continue;
+                    if (Physics.Linecast(eye, d.Pos, Sight)) continue;
+                    if (!looking.ContainsKey(ai)) { try { ai.SetOverrideLookTarget(d.Go.transform); looking[ai] = t + So05DroneModel.LookSeconds; lookAt[ai] = d; } catch { } }
+                    float p = So05DroneModel.HitChance(dist, d.Vel.magnitude, d.Pos.y - d.Ground);
+                    if (UnityEngine.Random.value < p)
+                    {
+                        Hurt(d, So05DroneModel.HitDamage, x, DamageInfo.DamageSourceType.Projectile);
+                        Log((d.Enemy ? "your side shot " : "an enemy shot ") + d.Name + " from " + dist.ToString("0") + " m (chance " + (p * 100f).ToString("0") + "%/s)");
+                    }
+                }
+            }
+            if (mine != null && !mine.Dead) CheckHull(mine);
+            foreach (var d in enemies.ToList()) if (!d.Dead) CheckHull(d);
+        }
+
+        static void CancelLooks()
+        {
+            foreach (var k in looking.Keys.ToList()) { try { if (k != null) k.CancelOverrideLookTarget(); } catch { } }
+            looking.Clear(); lookAt.Clear();
+        }
+
+        // ================================================================ death and removal
+        static void Kill(Drone d, string why, bool fall)
+        {
+            if (d.Dead) return;
+            d.Dead = true;
+            Log(d.Name + " lost: " + why + " (" + d.Used.ToString("0") + " s up)");
+            if (d == mine)
+            {
+                if (Piloting) FeedLost(why);
+                Toast.Show(d.Spec.Name + ": " + why);
+            }
+            foreach (var k in lookAt.Where(x => x.Value == d).Select(x => x.Key).ToList())
+            { try { if (k != null) k.CancelOverrideLookTarget(); } catch { } looking.Remove(k); lookAt.Remove(k); }
+            if (d.Go == null) return;
+            if (d.Audio != null) d.Audio.Stop();
+            if (fall)
+            {
+                // Falls out of the sky: the same collider, now a real body, gone after a few seconds.
+                var rb = d.Go.GetComponent<Rigidbody>();
+                if (rb != null) { rb.isKinematic = false; rb.useGravity = true; rb.velocity = d.Vel; rb.angularVelocity = UnityEngine.Random.insideUnitSphere * 6f; }
+                if (d.Cam != null && feedCam != null && feedCam.transform.parent == d.Cam) feedCam.transform.SetParent(null, true);
+                UnityEngine.Object.Destroy(d.Go, 6f);
+            }
+            else Remove(d);
+        }
+
+        static void Remove(Drone d)
+        {
+            d.Dead = true;
+            if (feedCam != null && d.Cam != null && feedCam.transform.parent == d.Cam) feedCam.transform.SetParent(null, true);
+            if (d.Go != null) UnityEngine.Object.Destroy(d.Go);
+        }
+
+        // ================================================================ the drone body (Unity primitives, no assets)
+        // Model paint reuses the dark design tokens (no new colors): body Interactive, rotors Background.
+        static readonly Color DroneGrey = Theme.Interactive, RotorGrey = Theme.Background;
+
+        static void Strip(GameObject go) { var c = go.GetComponent<Collider>(); if (c != null) UnityEngine.Object.Destroy(c); }
+        static void Paint(GameObject go, Color c) { var r = go.GetComponent<Renderer>(); if (r != null) r.material.color = c; }
+
+        static GameObject Part(PrimitiveType t, Transform parent, Vector3 pos, Vector3 scale, Color c, Vector3 euler)
+        {
+            var go = GameObject.CreatePrimitive(t);
+            Strip(go);
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = pos; go.transform.localScale = scale; go.transform.localRotation = Quaternion.Euler(euler);
+            Paint(go, c);
+            return go;
+        }
+
+        static Drone Build(DroneType t, bool enemy, Vector3 at, int team)
+        {
+            var spec = enemy ? So05DroneModel.EnemyOf(t) : So05DroneModel.Of(t);
+            var d = new Drone { Type = t, Enemy = enemy, Spec = spec, Born = Time.time, Name = spec.Name };
+            var root = new GameObject("Reloaded " + spec.Name);
+            root.transform.position = at;
+            d.Go = root;
+            float size = enemy && t == DroneType.Recon ? 1.5f : t == DroneType.Fpv ? 0.8f : 1f;
+            var body = new GameObject("body").transform; body.SetParent(root.transform, false); body.localScale = Vector3.one * size;
+            d.Body = body;
+            Part(PrimitiveType.Cube, body, Vector3.zero, new Vector3(0.3f, 0.1f, 0.34f), DroneGrey, Vector3.zero);
+            Part(PrimitiveType.Cube, body, Vector3.zero, new Vector3(0.78f, 0.03f, 0.05f), DroneGrey, new Vector3(0f, 45f, 0f));
+            Part(PrimitiveType.Cube, body, Vector3.zero, new Vector3(0.78f, 0.03f, 0.05f), DroneGrey, new Vector3(0f, -45f, 0f));
+            var rotors = new List<Transform>();
+            foreach (var c in new[] { new Vector3(0.27f, 0.06f, 0.27f), new Vector3(-0.27f, 0.06f, 0.27f), new Vector3(0.27f, 0.06f, -0.27f), new Vector3(-0.27f, 0.06f, -0.27f) })
+            {
+                var hub = new GameObject("rotor").transform; hub.SetParent(body, false); hub.localPosition = c;
+                Part(PrimitiveType.Cube, hub, Vector3.zero, new Vector3(0.26f, 0.008f, 0.03f), RotorGrey, Vector3.zero);
+                Part(PrimitiveType.Cylinder, hub, new Vector3(0f, -0.03f, 0f), new Vector3(0.05f, 0.03f, 0.05f), RotorGrey, Vector3.zero);
+                rotors.Add(hub);
+            }
+            d.Rotors = rotors.ToArray();
+            // Team light (design tokens: team colors) at the nose, so you can tell yours from theirs.
+            var lightCol = team == 1 ? Theme.TeamRaven : team == 0 ? Theme.TeamEagle : Theme.TeamNeutral;
+            Part(PrimitiveType.Sphere, body, new Vector3(0f, 0.02f, 0.18f), Vector3.one * 0.05f, lightCol, Vector3.zero);
+            if (t == DroneType.Bomb) d.Payload = Part(PrimitiveType.Capsule, body, new Vector3(0f, -0.13f, 0f), new Vector3(0.09f, 0.11f, 0.09f), DroneGrey, Vector3.zero);
+            if (t == DroneType.Fpv) Part(PrimitiveType.Cylinder, body, new Vector3(0f, -0.02f, 0.2f), new Vector3(0.09f, 0.14f, 0.09f), RotorGrey, new Vector3(90f, 0f, 0f));   // the warhead
+            var cam = new GameObject("camera").transform; cam.SetParent(root.transform, false); cam.localPosition = new Vector3(0f, -0.08f, 0.2f) * size;
+            d.Cam = cam;
+            // Layer 1: bullets hit it (not in the projectile ignore list) but the level masks we fly by don't see it.
+            root.layer = 1;
+            var sc = root.AddComponent<SphereCollider>(); sc.radius = (enemy ? 0.6f : 0.45f) * size;
+            var rb = root.AddComponent<Rigidbody>(); rb.isKinematic = true; rb.useGravity = false; rb.mass = 2f;
+            // Native destructible: rifle hits damage it like any shootable prop (and show the native hit marker).
+            var hull = root.AddComponent<Destructible>();
+            hull.health = spec.Hp; hull.armorDamagedBy = Vehicle.ArmorRating.SmallArms; hull.smallArmsMultiplier = 1f; hull.heavyArmsMultiplier = 1f; hull.antiTankMultiplier = 1f;
+            hull.activateOnDeath = new GameObject[0]; hull.disableOnDeath = new GameObject[0]; hull.showHitIndicator = true; hull.onlyTakesDamageFromPlayer = false;
+            d.Hull = hull; d.HullSeen = spec.Hp;
+            var src = root.AddComponent<AudioSource>();
+            src.clip = Buzz(); src.loop = true; src.spatialBlend = 1f; src.rolloffMode = AudioRolloffMode.Linear;
+            src.minDistance = 2f; src.maxDistance = Mathf.Max(30f, spec.Hearing * 2.2f); src.volume = enemy && t == DroneType.Fpv ? 0.8f : 0.55f; src.dopplerLevel = 0.6f;
+            src.Play();
+            d.Audio = src;
+            return d;
+        }
+
+        // A generated rotor buzz (no asset): a few detuned saw harmonics with a little noise, one second, looped.
+        static AudioClip Buzz()
+        {
+            if (buzz != null) return buzz;
+            const int rate = 22050;
+            var data = new float[rate];
+            var rng = new System.Random(5);
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+            for (int i = 0; i < data.Length; i++)
+            {
+                p1 += 180f / rate; p2 += 184f / rate; p3 += 361f / rate;
+                float s = (p1 % 1f) * 2f - 1f + ((p2 % 1f) * 2f - 1f) * 0.8f + ((p3 % 1f) * 2f - 1f) * 0.35f;
+                s += ((float)rng.NextDouble() * 2f - 1f) * 0.12f;
+                s *= 1f + 0.15f * Mathf.Sin(2f * Mathf.PI * 30f * i / rate);   // blade beat
+                data[i] = s * 0.18f;
+            }
+            buzz = AudioClip.Create("Reloaded drone buzz", data.Length, 1, rate, false);
+            buzz.SetData(data, 0);
+            return buzz;
+        }
+
+        static float Ground(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
+
+        // ================================================================ enemy drones (Enhanced only)
+        static Vector3 PlayerAim(out Vehicle v)
+        {
+            v = null;
+            var a = LocalPlayer.actor;
+            if (a == null || a.dead) return haveLastKnown ? lastKnown : match.attackerSpawnPosition;
+            if (a.IsSeated() && a.seat.vehicle != null) { v = a.seat.vehicle; return Markers.VehicleCenter(v); }
+            return a.CenterPosition();
+        }
+
+        static bool ExfilApproach()
+        {
+            if (!So01Director.Bool(match, "exfiltrationSpawned")) return false;
+            var ex = So01Director.Field(match, "exfil");
+            var o = ex != null ? So01Director.Field(ex, "onApproach") : null;
+            return o is bool && (bool)o;
+        }
+
+        static bool NearLz(Vector3 p)
+        {
+            var ex = So01Director.Field(match, "exfil");
+            var lzo = ex != null ? So01Director.Field(ex, "landingPosition") : null;
+            return lzo is Vector3 && Ground((Vector3)lzo, p) < So05DroneModel.LzSafe;
+        }
+
+        static void UpdateEnemies()
+        {
+            float t = Time.time;
+            if (!So01Director.Bool(match, "gameIsRunning")) return;
+            if (!enemyReady) SetupEnemies();
+            // Alerted = some defender has one of the player's side spotted now (refreshes the last known position).
+            bool spottedNow = false;
+            foreach (var x in ActorManager.instance.actors)
+            {
+                if (x == null || x.dead || x.team != match.defendingTeam || !x.aiControlled) continue;
+                var ai = x.controller as AiActorController;
+                if (ai == null || ai.target == null || ai.target.team != match.attackingTeam || !ai.HasSpottedTarget()) continue;
+                spottedNow = true; lastKnown = ai.ExtrapolateLastSeenTargetPosition(0f); haveLastKnown = true;
+                break;
+            }
+            if (spottedNow) { if (alertSince < 0f) { alertSince = t; Log("enemy alerted (a defender spotted your side)"); } lastSpotted = t; }
+            else if (alertSince >= 0f && t - lastSpotted > 90f) { alertSince = -1f; Log("enemy alert faded (90 s without contact)"); }
+            if (t >= nextLaunchCheck) { nextLaunchCheck = t + 1f; TryLaunch(t, DroneType.Bomb); TryLaunch(t, DroneType.Fpv); }
+            foreach (var d in enemies.ToList())
+            {
+                if (d.Dead) continue;
+                if (CheckHull(d)) continue;
+                switch (d.Type)
+                {
+                    case DroneType.Recon: Observer(d, t); break;
+                    case DroneType.Bomb: Bomber(d, t); break;
+                    default: Kamikaze(d, t); break;
+                }
+                if (!d.Dead) Heard(d);
+            }
+            enemies.RemoveAll(d => d.Dead && d.Go == null);
+        }
+
+        static void SetupEnemies()
+        {
+            enemyReady = true;
+            int n = eset.DroneObs ? So05DroneModel.Count(So05DroneModel.EnemyObs, density) : 0;
+            var centres = new List<KeyValuePair<string, Vector3>>();
+            foreach (var g in So01Director.garrisons) if (g.Spawn != null) centres.Add(new KeyValuePair<string, Vector3>("garrison " + g.Name, g.Spawn.transform.position));
+            try { if (match.activeScenarios != null) foreach (var sc in match.activeScenarios) if (sc != null && sc.spawn != null) centres.Add(new KeyValuePair<string, Vector3>("objective " + sc.spawn.shortName, sc.spawn.transform.position)); } catch { }
+            centres = centres.Where(c => Ground(c.Value, match.attackerSpawnPosition) > 250f).ToList();
+            if (n > 0 && centres.Count == 0) { Log("skip observation drones: no garrison or objective flag more than 250 m from insertion"); n = 0; }
+            for (int i = 0; i < n; i++)
+            {
+                var c = centres[i % centres.Count];
+                var at = c.Value + Vector3.up * So05DroneModel.ObsHeight + Quaternion.Euler(0f, i * 137f, 0f) * Vector3.forward * So05DroneModel.ObsOrbit;
+                var d = Build(DroneType.Recon, true, at, match.defendingTeam);
+                d.Home = c.Value; d.OrbitAngle = i * 137f; d.State = 0;
+                enemies.Add(d); enemyUsed[0]++;
+                Log("observation drone " + (i + 1) + " up over " + c.Key);
+            }
+            Round(true);
+        }
+
+        static void Orbit(Drone d, Vector3 centre, float radius, float height, float dt)
+        {
+            d.OrbitAngle += d.Spec.Speed / radius * dt * Mathf.Rad2Deg;
+            var p = centre + Quaternion.Euler(0f, d.OrbitAngle, 0f) * Vector3.forward * radius;
+            RaycastHit g;
+            float gy = Physics.Raycast(p + Vector3.up * 200f, Vector3.down, out g, 500f, Level) ? g.point.y : centre.y;
+            p.y = Mathf.Max(gy, centre.y) + height;
+            var v = Toward(d, p, d.Spec.Speed, false);
+            if (v.sqrMagnitude > 0.1f) d.Yaw = Mathf.MoveTowardsAngle(d.Yaw, Quaternion.LookRotation(new Vector3(v.x, 0f, v.z).sqrMagnitude > 0.01f ? new Vector3(v.x, 0f, v.z) : Vector3.forward).eulerAngles.y, 90f * dt);
+            Move(d, v, dt);
+        }
+
+        // D6: an observation drone that sees you for 3 s reports you: the defenders near you are alerted, SO-04 sends its
+        // hunter-killer team (where the density allows one), stealth victory is lost. It then follows your last
+        // known position for a minute, reporting again every 20 s while it sees you.
+        static void Observer(Drone d, float t)
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            Vehicle v;
+            var aim = PlayerAim(out v);
+            bool alive = LocalPlayer.actor != null && !LocalPlayer.actor.dead;
+            bool sees = alive && So05DroneModel.ObsCanSee(V3(d.Pos), V3(aim)) && !Physics.Linecast(d.Pos + Vector3.down * 0.5f, aim, Sight);
+            d.Detect = sees ? d.Detect + dt : Mathf.Max(0f, d.Detect - dt * 0.5f);
+            if (d.Detect >= So05DroneModel.ObsDetect && t - d.LastReport >= So05DroneModel.ObsReport) Report(d, aim, t);
+            if (t < d.FollowUntil) Orbit(d, haveLastKnown ? lastKnown : aim, So05DroneModel.ObsFollowOrbit, So05DroneModel.ObsHeight * 0.8f, dt);
+            else Orbit(d, d.Home, So05DroneModel.ObsOrbit, So05DroneModel.ObsHeight, dt);
+        }
+
+        static void Report(Drone d, Vector3 at, float t)
+        {
+            d.LastReport = t; d.Detect = 0f; d.FollowUntil = t + So05DroneModel.ObsFollow;
+            lastKnown = at; haveLastKnown = true; lastSpotted = t; if (alertSince < 0f) alertSince = t;
+            int alerted = 0;
+            foreach (var x in ActorManager.instance.actors)
+            {
+                if (x == null || x.dead || x.team != match.defendingTeam || !x.aiControlled) continue;
+                var ai = x.controller as AiActorController;
+                if (ai == null || ai.squad == null || ai.squad.isAlert) continue;
+                if (Vector3.Distance(x.Position(), at) > 200f) continue;
+                try { ai.squad.SetAlert(); alerted++; } catch { }
+            }
+            if (StealthBlock == null) StealthBlock = d.Name + " reported you";
+            Log(d.Name + " REPORTED the player at " + at + ": " + alerted + " squad member(s) within 200 m alerted; stealth victory lost");
+            So04Encounters.DroneReport(at);
+            Say("p eyes", "Enemy drone overhead, it's spotted you! Expect company.");
+        }
+
+        static void TryLaunch(float t, DroneType type)
+        {
+            bool on = type == DroneType.Bomb ? eset.DroneBomb : eset.DroneFpv;
+            if (!on || So05DroneModel.Count(So05DroneModel.Table(type), density) <= enemyUsed[(int)type]) return;
+            Vehicle v;
+            var aim = PlayerAim(out v);
+            var a = LocalPlayer.actor;
+            if (a == null || a.dead) return;
+            bool exposed = v != null || !Physics.Raycast(a.CenterPosition() + Vector3.up * 0.5f, Vector3.up, 30f, Level);
+            int inAir = enemies.Count(e => !e.Dead && e.Type != DroneType.Recon);
+            var why = So05DroneModel.LaunchProblem(type, density, true, enemyUsed[(int)type], inAir, alertSince >= 0f, alertSince >= 0f ? t - alertSince : 0f, t - lastLaunch, ExfilApproach(), NearLz(aim), exposed);
+            if (why != null) return;
+            // From an alerted defender squad near the player (never out of nowhere next to him).
+            Actor from = null; float best = So05DroneModel.LaunchRange;
+            foreach (var x in ActorManager.instance.actors)
+            {
+                if (x == null || x.dead || x.team != match.defendingTeam || !x.aiControlled || x.IsSeated()) continue;
+                var ai = x.controller as AiActorController;
+                if (ai == null || ai.squad == null || !ai.squad.isAlert) continue;
+                float dd = Vector3.Distance(x.Position(), aim);
+                if (dd < 60f || dd > best) continue;
+                best = dd; from = x;
+            }
+            if (from == null) return;
+            lastLaunch = t;
+            var d = Build(type, true, from.Position() + Vector3.up * 3f, match.defendingTeam);
+            d.Credit = from; d.Home = from.Position(); d.State = 0;
+            enemies.Add(d); enemyUsed[(int)type]++;
+            Log((type == DroneType.Bomb ? "bomb" : "FPV") + " drone launched by an alerted defender " + best.ToString("0") + " m from the player (" + enemyUsed[(int)type] + "/" + So05DroneModel.Count(So05DroneModel.Table(type), density) + ")");
+            if (type == DroneType.Fpv) Say("p eyes", "FPV drone inbound! Shoot it down or get under cover!");
+            else Say("p eyes", "Enemy drone with explosives heading your way.");
+        }
+
+        static void Leave(Drone d, float t, string why)
+        {
+            if (d.State == 9) return;
+            d.State = 9; d.Diving = false;
+            Log(d.Name + " leaving: " + why);
+        }
+
+        static bool Leaving(Drone d, float dt)
+        {
+            if (d.State != 9) return false;
+            Vehicle v;
+            var away = d.Pos - PlayerAim(out v); away.y = 0f;
+            if (away.sqrMagnitude < 1f) away = Vector3.forward;
+            var target = d.Pos + away.normalized * 50f; target.y = d.Ground + 60f;
+            Move(d, Toward(d, target, d.Spec.Speed, false), dt);
+            if (Ground(d.Pos, PlayerAim(out v)) > So05DroneModel.LeaveDistance) { Log(d.Name + " left the area"); Remove(d); }
+            return true;
+        }
+
+        static void Bomber(Drone d, float t)
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            if (Leaving(d, dt)) return;
+            var a = LocalPlayer.actor;
+            if (a == null || a.dead) { Leave(d, t, "player down"); return; }
+            if (ExfilApproach()) { Leave(d, t, "extraction inbound"); return; }
+            Vehicle v;
+            var aim = PlayerAim(out v);
+            var above = aim; above.y = Mathf.Max(aim.y, d.Ground) + So05DroneModel.BombHeight;
+            float flat = Ground(d.Pos, aim);
+            bool covered = v == null && Physics.Raycast(a.CenterPosition() + Vector3.up * 0.5f, Vector3.up, 30f, Level);
+            if (flat > 4f) { Move(d, Toward(d, above, d.Spec.Speed, false), dt); d.At = t + So05DroneModel.BombHover; return; }
+            Move(d, Toward(d, above, 3f, false), dt);
+            if (covered) { d.GiveUp += dt; if (d.GiveUp > So05DroneModel.BombGiveUp) Leave(d, t, "player stayed under cover"); return; }
+            if (t < d.At || t - d.LastDrop < So05DroneModel.BombInterval) return;
+            d.LastDrop = t; d.Drops++; d.At = t + So05DroneModel.BombHover;
+            DropEnemy(d);
+            if (d.Drops >= So05DroneModel.BombDrops) Leave(d, t, "out of grenades");
+        }
+
+        static void DropEnemy(Drone d)
+        {
+            var g = Round(true);
+            if (g == null) return;
+            if (g.GetComponent<GrenadeProjectile>() != null)
+            {
+                var p = ProjectilePoolManager.InstantiateProjectile(g, d.Pos + Vector3.down * 0.4f, Quaternion.LookRotation(Vector3.down));
+                if (p == null) return;
+                p.killCredit = d.Credit != null && !d.Credit.dead ? d.Credit : null; p.sourceWeapon = null;
+                if (p.prefabInstanceId != 0) p.StartTravelling();
+                Log(d.Name + " dropped a grenade (" + d.Drops + "/" + So05DroneModel.BombDrops + ") " + (d.Pos.y - d.Ground).ToString("0") + " m up");
+            }
+            else
+            {
+                var go = GameObject.CreatePrimitive(PrimitiveType.Capsule); Strip(go); go.transform.localScale = new Vector3(0.09f, 0.11f, 0.09f); Paint(go, DroneGrey);
+                var f = new Falling { Go = go, Pos = d.Pos + Vector3.down * 0.3f, Vel = d.Vel, Credit = d.Credit, Born = Time.time, Player = false };
+                falling.Add(f);
+                Log(d.Name + " dropped a bomb (no frag grenade in this game) (" + d.Drops + "/" + So05DroneModel.BombDrops + ")");
+            }
+        }
+
+        static void Kamikaze(Drone d, float t)
+        {
+            float dt = Time.deltaTime;
+            if (dt <= 0f) return;
+            if (Leaving(d, dt)) return;
+            var a = LocalPlayer.actor;
+            if (a == null || a.dead) { Leave(d, t, "player down"); return; }
+            Vehicle v;
+            var aim = PlayerAim(out v);
+            if (ExfilApproach() || NearLz(aim)) { Leave(d, t, "extraction"); return; }
+            float dist = Vector3.Distance(d.Pos, aim);
+            if (!d.Diving && dist <= So05DroneModel.FpvDiveAt)
+            {
+                d.Diving = true;
+                Markers.TagFollow(d.Go.transform, "FPV", 0f);
+                Log(d.Name + " diving from " + dist.ToString("0") + " m (about " + (dist / So05DroneModel.FpvDiveSpeed).ToString("0.0") + " s warning)");
+            }
+            if (d.Diving)
+            {
+                Move(d, (aim - d.Pos).normalized * So05DroneModel.FpvDiveSpeed, dt);
+                if (!d.Dead && Vector3.Distance(d.Pos, aim) <= So05DroneModel.FpvBlast) Detonate(d, "reached the player" + (v != null ? " (" + VName(v) + ")" : ""), aim - d.Pos);
+                return;
+            }
+            var cruise = aim; cruise.y = Mathf.Max(aim.y, d.Ground) + So05DroneModel.FpvHeight;
+            Move(d, Toward(d, cruise, d.Spec.Speed, false), dt);
+            if (d.Vel.sqrMagnitude > 0.5f) d.Yaw = Quaternion.LookRotation(new Vector3(d.Vel.x, 0f, d.Vel.z).sqrMagnitude > 0.01f ? new Vector3(d.Vel.x, 0f, d.Vel.z) : Vector3.forward).eulerAngles.y;
+        }
+
+        // You hear it and can see it: marked like an enemy vehicle while it's near.
+        static void Heard(Drone d)
+        {
+            var c = GameManager.GetPlayerCameraPosition();
+            float dist = Vector3.Distance(c, d.Pos);
+            if (dist > d.Spec.Hearing * 1.5f || Physics.Linecast(c, d.Pos, Sight)) return;
+            if (!d.Tagged) { d.Tagged = true; Log("you can hear and see " + d.Name + " (" + dist.ToString("0") + " m): marked"); }
+            Markers.TagFollow(d.Go.transform, d.Spec.Short, 8f);
+        }
+
+        static float[] V3(Vector3 v) { return new[] { v.x, v.y, v.z }; }
+
+        // ================================================================ radio (the game's own dialog, as SO-04)
+        static void Say(string pose, string text)
+        {
+            if (radio.Count == 0) radioQueuedAt = Time.time;
+            if (radio.Count < 4) radio.Add(new KeyValuePair<string, string>(pose, text));
+        }
+
+        static void Radio(float t)
+        {
+            if (radio.Count == 0) return;
+            if (t - radioQueuedAt > 20f) { radio.RemoveAt(0); radioQueuedAt = t; return; }
+            if (IngameDialog.instance == null || IngameDialog.IsActorTalking()) return;
+            var l = radio[0]; radio.RemoveAt(0); radioQueuedAt = t;
+            string name = RadioComms.ScriptOn ? RadioScript.NameOf(RadioScript.RoleOf(l.Key, ""), "", Callsign.Value) : (l.Key == "p eyes" ? "EYES" : "HQ");
+            HqRadio.Speaking = true;
+            try { IngameDialog.PrintActorText(l.Key, l.Value, name ?? ""); }
+            finally { HqRadio.Speaking = false; }
+            IngameDialog.HideAfter(HqRadioModel.HoldSeconds(l.Value));
+            Log("radio: \"" + l.Value + "\"");
+        }
+
+        public static string Summary()
+        {
+            if (match == null) return "";
+            return "; SO-05: enemy drones " + string.Join(", ", new[] { "observation " + enemyUsed[0], "bomb " + enemyUsed[1], "FPV " + enemyUsed[2] }) + (StealthBlock != null ? ", reported the player" : "");
+        }
+
+        // ================================================================ feed HUD (IMGUI, tokens + glyph prompts)
+        static Texture2D white;
+        static GUIStyle big, small;
+        public static void DrawGui()
+        {
+            if (!Piloting && lostUntil < 0f) return;
+            if (white == null)
+            {
+                white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
+                big = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.ItemTitle, fontStyle = FontStyle.Bold };
+                big.normal.textColor = Theme.TextPrimary;
+                small = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.Secondary };
+                small.normal.textColor = Theme.TextSecondary;
+            }
+            float scale = Screen.height / Tokens.ReferenceHeight;
+            var old = GUI.matrix; var oldC = GUI.color;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale, h = Screen.height / scale;
+            var d = mine;
+            float t = Time.time;
+            if (lostUntil >= 0f)
+            {
+                Static(w, h, 0.8f);
+                Centered(new Rect(0, h / 2f - 30f, w, 60f), "SIGNAL LOST", big, Theme.Danger);
+                GUI.matrix = old; GUI.color = oldC;
+                return;
+            }
+            if (d == null) { GUI.matrix = old; return; }
+            var a = LocalPlayer.actor;
+            float dist = a != null ? Vector3.Distance(d.Pos, a.CenterPosition()) : 0f;
+            float signal = So05DroneModel.Signal(dist);
+            if (signal < 1f) Static(w, h, (1f - signal) * 0.6f);
+            // Soldier hit (D4) or the drone taking fire: a Danger edge.
+            if (t < hitFlashUntil || t < takingFireUntil)
+            {
+                float k = 0.35f + 0.25f * Mathf.Sin(t * 18f);
+                GUI.color = Theme.Alpha(Theme.Danger, k);
+                const float e = Tokens.Space.M;
+                GUI.DrawTexture(new Rect(0, 0, w, e), white); GUI.DrawTexture(new Rect(0, h - e, w, e), white);
+                GUI.DrawTexture(new Rect(0, 0, e, h), white); GUI.DrawTexture(new Rect(w - e, 0, e, h), white);
+                GUI.color = oldC;
+            }
+            // Status panel, top left (HudBacking, panel radius).
+            var panel = new Rect(Tokens.Metrics.PageInset, Tokens.Metrics.PageInset, 330f, 168f);
+            GUI.DrawTexture(panel, white, ScaleMode.StretchToFill, true, 0, Theme.HudBacking, 0, Tokens.Metrics.PanelRadius);
+            float x = panel.x + Tokens.Space.L, y = panel.y + Tokens.Space.M;
+            Label(new Rect(x, y, 300f, 30f), d.Spec.Short + " DRONE" + (d.Auto ? "  ·  AUTOPILOT" : d.Returning ? "  ·  RETURNING" : ""), big, Theme.TextPrimary); y += 36f;
+            float bat = So05DroneModel.BatteryLeft(d.Spec, d.Used);
+            Bar(new Rect(x, y + 6f, 150f, Tokens.Metrics.SliderTrackHeight), bat, bat < 0.2f ? Theme.Danger : bat < 0.4f ? Theme.Warning : Theme.Success);
+            Label(new Rect(x + 162f, y, 140f, 22f), "Battery " + (bat * 100f).ToString("0") + "%", small, Theme.TextSecondary); y += 26f;
+            Label(new Rect(x, y, 300f, 22f), "Height " + (d.Pos.y - d.Ground).ToString("0") + " m   Range " + dist.ToString("0") + " m", small, Theme.TextSecondary); y += 26f;
+            int bars = So05DroneModel.SignalBars(signal);
+            for (int i = 0; i < 4; i++)
+            {
+                GUI.color = i < bars ? (bars <= 1 ? Theme.Danger : Theme.TextPrimary) : Theme.Alpha(Theme.TextPrimary, 0.2f);
+                GUI.DrawTexture(new Rect(x + i * 10f, y + 16f - (i + 1) * 4f, 6f, (i + 1) * 4f), white);
+            }
+            GUI.color = oldC;
+            Label(new Rect(x + 48f, y, 260f, 22f), signal >= 1f ? "Signal good" : signal > 0f ? "Signal weak: turn back" : "No signal", small, signal >= 1f ? Theme.TextSecondary : Theme.Warning); y += 26f;
+            string extra = d.Type == DroneType.Bomb ? "Bombs " + d.Bombs + "/" + So05DroneModel.BombsPerDrone : d.Type == DroneType.Recon ? "Auto-tags enemies in view" : "Armed: hits at speed set it off";
+            Label(new Rect(x, y, 300f, 22f), extra, small, Theme.TextSecondary);
+            // Reticle (TextPrimary cross with a shadow, the on-foot crosshair's colors).
+            float cx = w / 2f, cy = h / 2f;
+            foreach (var r in new[] { new Rect(cx - 14f, cy - 1f, 10f, 2f), new Rect(cx + 4f, cy - 1f, 10f, 2f), new Rect(cx - 1f, cy - 14f, 2f, 10f), new Rect(cx - 1f, cy + 4f, 2f, 10f) })
+            {
+                GUI.color = Theme.Shadow(0.6f); GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), white);
+                GUI.color = Theme.TextPrimary; GUI.DrawTexture(r, white);
+            }
+            GUI.color = oldC;
+            // Bomb drone: where the bomb would land now (the native BombCamera maths).
+            if (d.Type == DroneType.Bomb && d.Bombs > 0 && feedCam != null)
+            {
+                float secs;
+                var imp = So05DroneModel.Impact(V3(d.Pos + Vector3.down * 0.25f), V3(d.Vel), d.Ground, -Physics.gravity.y, out secs);
+                if (imp != null)
+                {
+                    var sp = feedCam.WorldToScreenPoint(new Vector3(imp[0], imp[1], imp[2]));
+                    if (sp.z > 0f)
+                    {
+                        float px = sp.x / scale, py = (Screen.height - sp.y) / scale, s = 26f;
+                        GUI.DrawTexture(new Rect(px - s / 2f, py - s / 2f, s, s), white, ScaleMode.StretchToFill, true, 0, Theme.Accent, 3f, s / 2f);
+                        Label(new Rect(px + s, py - 11f, 160f, 22f), secs.ToString("0.0") + " s", small, Theme.Accent);
+                    }
+                }
+            }
+            GUI.matrix = old;
+            var hints = new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("RT|Mouse0", d.Type == DroneType.Recon ? "Tag" : d.Type == DroneType.Bomb ? "Drop" : "Detonate"),
+                new KeyValuePair<string, string>("RB|Space", "Up"),
+                new KeyValuePair<string, string>("LB|LeftControl", "Down"),
+            };
+            if (d.Type != DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("LT|Mouse1", "Zoom"));
+            hints.Add(new KeyValuePair<string, string>("Y|X", "Self-destruct"));
+            hints.Add(new KeyValuePair<string, string>("B|E", "Back to soldier"));
+            ImguiKit.HintBar(hints);
+            GUI.color = oldC;
+        }
+
+        static void Static(float w, float h, float amount)
+        {
+            if (amount <= 0f) return;
+            var rng = new System.Random(Time.frameCount);
+            for (int i = 0; i < 60; i++)
+            {
+                float y = (float)rng.NextDouble() * h, hh = 1f + (float)rng.NextDouble() * 4f;
+                GUI.color = Theme.White(amount * (float)rng.NextDouble() * 0.5f);
+                GUI.DrawTexture(new Rect(0, y, w, hh), white);
+            }
+            GUI.color = Theme.Alpha(Theme.Background, amount * 0.35f);
+            GUI.DrawTexture(new Rect(0, 0, w, h), white);
+            GUI.color = Color.white;
+        }
+
+        static void Bar(Rect r, float v, Color c)
+        {
+            GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, Theme.Track, 0, r.height / 2f);
+            if (v > 0f) GUI.DrawTexture(new Rect(r.x, r.y, r.width * Mathf.Clamp01(v), r.height), white, ScaleMode.StretchToFill, true, 0, c, 0, r.height / 2f);
+        }
+
+        static void Label(Rect r, string s, GUIStyle st, Color c)
+        {
+            var old = st.normal.textColor;
+            st.normal.textColor = Theme.Shadow(0.7f); GUI.Label(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), s, st);
+            st.normal.textColor = c; GUI.Label(r, s, st);
+            st.normal.textColor = old;
+        }
+
+        static void Centered(Rect r, string s, GUIStyle st, Color c)
+        {
+            var a = st.alignment; st.alignment = TextAnchor.MiddleCenter; Label(r, s, st, c); st.alignment = a;
+        }
+
+        [HarmonyPatch]
+        internal static class Patches
+        {
+            [HarmonyPatch(typeof(ActorManager), nameof(ActorManager.Explode), new[] { typeof(ExplosionInfo), typeof(bool) })]
+            [HarmonyPostfix]
+            static void Exploded(ExplosionInfo info)
+            {
+                try { OnExplosion(info); } catch { }
+            }
+        }
+    }
+}

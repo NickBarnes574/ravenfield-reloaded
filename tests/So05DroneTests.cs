@@ -1,0 +1,142 @@
+// SO-05 drones (So05DroneModel.cs + the So05Settings and So01Settings SO-05 keys): settings, signal, height, battery,
+// bomb impact maths, shoot-down chances (D5), enemy drone tables (D8), observation sight (D6), launch rules, wheel text.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using RavenfieldController;
+
+static class So05DroneTests
+{
+    static int run, failed;
+    static void Eq(string want, string got, string what)
+    {
+        run++;
+        if (want != got) { failed++; Console.WriteLine("FAIL So05 " + what + ": want [" + want + "] got [" + got + "]"); }
+    }
+    static void True(bool c, string what) { Eq("True", c.ToString(), what); }
+    static void Near(float want, float got, string what) { run++; if (Math.Abs(want - got) > 0.01f) { failed++; Console.WriteLine("FAIL So05 " + what + ": want " + want + " got " + got); } }
+
+    public static int Run()
+    {
+        // Player settings (D3): off by default, 2 of each, 0..5, junk falls back to the default.
+        var s = So05Settings.From(null);
+        True(!s.On && s.Recon == 2 && s.Bomb == 2 && s.Fpv == 2, "defaults: off, 2 each");
+        s = So05Settings.From(new Dictionary<string, string> { { So05Settings.KOn, "1" }, { So05Settings.KRecon, "0" }, { So05Settings.KBomb, "9" }, { So05Settings.KFpv, "x" } });
+        True(s.On, "on");
+        Eq("0", s.Recon.ToString(), "zero recon kept");
+        Eq("5", s.Bomb.ToString(), "charges clamp at 5");
+        Eq("2", s.Fpv.ToString(), "junk -> default");
+        Eq("7", s.Total.ToString(), "total");
+        Eq("5", s.For(DroneType.Bomb).ToString(), "For(bomb)");
+        True(So05Settings.Keys.All(k => k.StartsWith("x:so05.")), "player keys are Reloaded fields");
+        Eq("On (recon 0, bomb 5, FPV 2)", s.ToString(), "summary");
+
+        // Enemy toggles (D8): default On in Enhanced, "0" = off; separate keys from the player's.
+        var e = So01Settings.From(null);
+        True(e.DroneObs && e.DroneBomb && e.DroneFpv, "enemy drones default on");
+        e = So01Settings.From(new Dictionary<string, string> { { So01Settings.KMission, "1" }, { So01Settings.KDroneFpv, "0" } });
+        True(e.DroneObs && e.DroneBomb && !e.DroneFpv, "FPV off only");
+        True(e.ToString().Contains("FPV off") && e.ToString().Contains("obs on"), "summary names enemy drones");
+        Eq("3", So01Settings.So05Keys.Length.ToString(), "three enemy keys");
+        True(So01Settings.So05Keys.Intersect(So05Settings.Keys).Count() == 0, "enemy and player keys differ");
+
+        // Specs: FPV fastest and shortest battery; yours take 4 simulated hits (D5: harder to hit, not invulnerable).
+        True(So05DroneModel.Fpv.Speed > So05DroneModel.Recon.Speed && So05DroneModel.Fpv.Battery < So05DroneModel.Bomb.Battery, "FPV fast, short battery");
+        Eq("4", (So05DroneModel.Recon.Hp / So05DroneModel.HitDamage).ToString(), "recon: 4 hits");
+        Eq("2", (So05DroneModel.Fpv.Hp / So05DroneModel.HitDamage).ToString(), "your FPV: 2 hits");
+        True(So05DroneModel.Recon.Hearing < So05DroneModel.Bomb.Hearing, "recon is the quiet one");
+        True(So05DroneModel.EnemyFpvSpec.Hp <= So05DroneModel.HitDamage, "enemy FPV dies to one hit");
+
+        // Signal: full to 250 m, half at 275, none at 300; bars.
+        Near(1f, So05DroneModel.Signal(100f), "signal near");
+        Near(0.5f, So05DroneModel.Signal(275f), "signal half");
+        Near(0f, So05DroneModel.Signal(300f), "signal lost");
+        Near(0f, So05DroneModel.Signal(999f), "signal far");
+        Eq("4,3,2,1,0", string.Join(",", new[] { 1f, 0.8f, 0.5f, 0.1f, 0f }.Select(x => So05DroneModel.SignalBars(x).ToString()).ToArray()), "signal bars");
+        True(So05DroneModel.SignalBack < So05DroneModel.SignalLost, "control back inside the lost line");
+
+        // Height: 3 m floor (FPV 0.5 m), 120 m ceiling over the ground under the drone.
+        Near(13f, So05DroneModel.ClampHeight(5f, 10f, DroneType.Recon), "floor");
+        Near(10.5f, So05DroneModel.ClampHeight(5f, 10f, DroneType.Fpv), "FPV floor");
+        Near(130f, So05DroneModel.ClampHeight(500f, 10f, DroneType.Bomb), "ceiling");
+        Near(50f, So05DroneModel.ClampHeight(50f, 10f, DroneType.Bomb), "free between");
+
+        // Battery.
+        Near(1f, So05DroneModel.BatteryLeft(So05DroneModel.Recon, 0f), "full");
+        Near(0.5f, So05DroneModel.BatteryLeft(So05DroneModel.Recon, 75f), "half");
+        Near(0f, So05DroneModel.BatteryLeft(So05DroneModel.Fpv, 999f), "empty");
+
+        // Bomb impact: from 19.62 m at rest, g 9.81 -> 2 s, straight down; moving 5 m/s -> 10 m ahead.
+        float secs;
+        var p = So05DroneModel.Impact(new[] { 0f, 19.62f, 0f }, new[] { 0f, 0f, 0f }, 0f, 9.81f, out secs);
+        Near(2f, secs, "fall time");
+        Near(0f, p[0], "straight down");
+        p = So05DroneModel.Impact(new[] { 0f, 19.62f, 0f }, new[] { 0f, 0f, 5f }, 0f, 9.81f, out secs);
+        Near(10f, p[2], "leads with speed");
+        p = So05DroneModel.Impact(new[] { 0f, 10f, 0f }, new[] { 0f, 0f, 0f }, 2f, 9.81f, out secs);
+        Near(2f, p[1], "lands on the ground height");
+        True(So05DroneModel.Impact(new[] { 0f, 1f, 0f }, new[] { 0f, 0f, 0f }, 5f, 9.81f, out secs) == null, "below ground: no impact");
+        p = So05DroneModel.Impact(new[] { 0f, 10f, 0f }, new[] { 0f, 4f, 0f }, 0f, 9.81f, out secs);
+        True(secs > Math.Sqrt(2 * 10 / 9.81), "climbing drone: falls later");
+
+        // D5 shoot-down chance: small, falls with distance, halves when fast or high, zero out of range.
+        float close = So05DroneModel.HitChance(10f, 2f, 20f), far = So05DroneModel.HitChance(120f, 2f, 20f);
+        True(close > far && close <= 0.08f, "closer is likelier, never above 8%/s");
+        Near(close / 2f, So05DroneModel.HitChance(10f, 15f, 20f), "fast halves it");
+        Near(close / 2f, So05DroneModel.HitChance(10f, 2f, 80f), "high halves it");
+        Near(0f, So05DroneModel.HitChance(150f, 2f, 20f), "out of range");
+        Near(0f, So05DroneModel.HitChance(-1f, 2f, 20f), "bad distance");
+
+        // D8 enemy tables: Light obs only; Standard + bomb; Heavy 2 obs + bomb + 2 FPV; clamps.
+        Eq("1,0,0", Mix(0), "light mix");
+        Eq("1,1,0", Mix(1), "standard mix");
+        Eq("2,1,2", Mix(2), "heavy mix");
+        Eq("2,1,2", Mix(7), "density clamps high");
+        Eq("1,0,0", Mix(-2), "density clamps low");
+        Eq("2", So05DroneModel.MaxEnemyInAir.ToString(), "2 in the air at once");
+
+        // D6 observation sight: within 80 m, inside a 60-degree cone below it.
+        True(So05DroneModel.ObsCanSee(new[] { 0f, 45f, 0f }, new[] { 0f, 0f, 0f }), "straight below");
+        True(So05DroneModel.ObsCanSee(new[] { 0f, 45f, 0f }, new[] { 40f, 0f, 0f }), "41.6 degrees off: seen");
+        True(!So05DroneModel.ObsCanSee(new[] { 0f, 45f, 0f }, new[] { 79f, 0f, 0f }), "60.3 degrees off: not seen");
+        True(!So05DroneModel.ObsCanSee(new[] { 0f, 85f, 0f }, new[] { 0f, 0f, 0f }), "85 m: out of range");
+        True(!So05DroneModel.ObsCanSee(new[] { 0f, 0f, 0f }, new[] { 0f, 10f, 0f }), "above it: not seen");
+
+        // Launch rules (null = go).
+        Func<DroneType, int, int, int, bool, float, float, bool, bool, bool, string> L = (t, d, used, air, alerted, sinceAlert, sinceLast, exfil, lz, exposed) =>
+            So05DroneModel.LaunchProblem(t, d, true, used, air, alerted, sinceAlert, sinceLast, exfil, lz, exposed);
+        True(L(DroneType.Bomb, 1, 0, 0, true, 120f, 999f, false, false, true) == null, "standard bomb drone: go");
+        True(L(DroneType.Bomb, 0, 0, 0, true, 120f, 999f, false, false, true).Contains("none"), "light: no bomb drone");
+        True(L(DroneType.Fpv, 1, 0, 0, true, 120f, 999f, false, false, true).Contains("none"), "standard: no FPV");
+        True(L(DroneType.Fpv, 2, 0, 0, true, 120f, 999f, false, false, true) == null, "heavy FPV: go");
+        True(L(DroneType.Fpv, 2, 2, 0, true, 120f, 999f, false, false, true).Contains("limit"), "FPV limit");
+        True(L(DroneType.Bomb, 2, 0, 2, true, 120f, 999f, false, false, true).Contains("air"), "two in the air");
+        True(L(DroneType.Bomb, 2, 0, 0, false, 0f, 999f, false, false, true).Contains("not alerted"), "needs alert");
+        True(L(DroneType.Bomb, 2, 0, 0, true, 30f, 999f, false, false, true).Contains("waits"), "60 s after alert");
+        True(L(DroneType.Bomb, 2, 0, 0, true, 120f, 10f, false, false, true) == "cooldown", "cooldown between launches");
+        True(L(DroneType.Bomb, 2, 0, 0, true, 120f, 999f, true, false, true).Contains("extraction"), "never on the exfil approach");
+        True(L(DroneType.Bomb, 2, 0, 0, true, 120f, 999f, false, true, true).Contains("landing zone"), "never at the LZ");
+        True(L(DroneType.Fpv, 2, 0, 0, true, 120f, 999f, false, false, false).Contains("cover"), "FPV waits for you to leave cover");
+        True(L(DroneType.Bomb, 2, 0, 0, true, 120f, 999f, false, false, false) == null, "bomb drone comes anyway (then waits above)");
+        True(So05DroneModel.LaunchProblem(DroneType.Bomb, 2, false, 0, 0, true, 120f, 999f, false, false, true) == "toggle off", "toggle off");
+        True(So05DroneModel.DiveWarningSeconds >= 3.5f, "FPV dive gives about 4 s warning");
+
+        // Wheel: why a launch is greyed out.
+        True(So05DroneModel.Unavailable(2, true, false, false, false) == null, "can launch");
+        Eq("Single player only for now", So05DroneModel.Unavailable(2, true, false, false, true), "co-op");
+        Eq("None left", So05DroneModel.Unavailable(0, true, false, false, false), "none left");
+        Eq("A drone is already up", So05DroneModel.Unavailable(2, true, false, true, false), "one at a time");
+        Eq("Get out of the vehicle first", So05DroneModel.Unavailable(2, true, true, false, false), "seated");
+        Eq("You're down", So05DroneModel.Unavailable(2, false, false, false, false), "dead");
+        Eq("Launch recon drone", So05DroneModel.Label(DroneType.Recon), "label");
+        True(So05DroneModel.Detail(DroneType.Bomb).StartsWith(So05DroneModel.BombsPerDrone + " bombs"), "bomb detail");
+
+        Console.WriteLine("So05DroneTests: " + run + " run, " + failed + " failed");
+        return failed;
+    }
+
+    static string Mix(int d)
+    {
+        return So05DroneModel.Count(So05DroneModel.EnemyObs, d) + "," + So05DroneModel.Count(So05DroneModel.EnemyBomb, d) + "," + So05DroneModel.Count(So05DroneModel.EnemyFpv, d);
+    }
+}

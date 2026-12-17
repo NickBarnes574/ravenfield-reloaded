@@ -179,6 +179,7 @@ namespace RavenfieldController
                     if (So02Rewards.CombatUsed) { __result = false; Write("[" + Now() + "] stealth victory blocked: a combat reward was called in (SO-02, D5) -> exfil"); return; }
                     string so04 = So04Encounters.AlertGroup();
                     if (so04 != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + so04 + " is alert (native scenario rule) -> exfil"); return; }
+                    if (So05Drones.StealthBlock != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + So05Drones.StealthBlock + " (SO-05, D6) -> exfil"); return; }
                     if (!enhancedThisMatch || garrisons.Count == 0) return;
                     var g = garrisons.FirstOrDefault(x => x.Alive && x.Squad.isAlert);
                     if (g != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: garrison " + g.Name + " is alert (native scenario rule) -> exfil"); }
@@ -376,9 +377,9 @@ namespace RavenfieldController
 
         static string Summary()
         {
-            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary();
+            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary();
         }
 
         static void Generate(SpecOpsMode so, So01Settings s)
@@ -426,6 +427,7 @@ namespace RavenfieldController
             foreach (var n in plan.Notes) Write("  skip: " + n);
             So02Side.Begin(so, s, flags, plan, plan.Seed, Bool(so, "tinyMap"), Coop(), Write);
             So04Encounters.Begin(so, s, flags, loops, loopPaths, plan.Seed);   // SO-04: mines and road ambushes now, responses later
+            So05Drones.EnemyBegin(so, s);   // SO-05: enemy drones (observation at play start, attack drones once alerted)
             if (plan.Native)
             {
                 Write("Native: " + plan.NativeReason + ". Nothing created.");

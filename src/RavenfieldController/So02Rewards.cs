@@ -60,6 +60,7 @@ namespace RavenfieldController
             Vector3 at; bool hasAt = BinocularPoint(out at);
             var items = new List<WheelItem>();
             AddItems(items, hasAt, at, "binoculars");
+            So05Drones.AddItems(items, hasAt, at);   // SO-05: a drone flies to the marked point
             if (hasAt) Markers.Preview(at, "Call-in", true);
             wheel.OnClose = Markers.ClearPreview;
             wheel.Style(270f, 0.5f, false);

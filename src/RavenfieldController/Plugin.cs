@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.19";
+        public const string Version = "0.85.20.20";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -113,6 +113,7 @@ namespace RavenfieldController
         Btn wheelButton;
         float xHeldFor = -1f, dUpHeldFor = -1f, dDownHeldFor = -1f;
         bool grenadePad, grenadePadHeld;
+        static bool so05Err;
         float weaponHeldFor = -1f, squadHeldFor = -1f, seatHeldFor = -1f;
         internal static bool FreeLookActive;
         internal static Vector4 Flight;
@@ -245,6 +246,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(So01Director.Patches));   // SO-01b Enhanced Spec Ops (inert unless armed)
             harmony.PatchAll(typeof(So04Encounters.Patches)); // SO-04 road mines: nearby explosions set them off (inert without mines)
             harmony.PatchAll(typeof(So03Drops.Patches));      // SO-03 vehicle drops: smoke marker throw + burst hooks (inert without a pending drop)
+            harmony.PatchAll(typeof(So05Drones.Patches));     // SO-05 drones: explosions near a drone damage it (inert without drones)
 #if SO01_PROBE
             harmony.PatchAll(typeof(So01Probe.Patches));   // SO-01a dev-only native capability probe (read only)
 #endif
@@ -277,6 +279,7 @@ namespace RavenfieldController
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
             try { So03Drops.Tick(); } catch (Exception e) { if (!so03Err) { so03Err = true; Logger.LogWarning("SO-03 drops: " + e); } }
+            try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
             try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
             try { CoopInsert.Tick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop insert: " + e); } }
             try { CoopLoad.Tick(); } catch (Exception e) { if (!coopLoadErr) { coopLoadErr = true; Logger.LogWarning("Coop loading: " + e); } }
@@ -327,7 +330,7 @@ namespace RavenfieldController
             Map();
             // Quick grenade: RB on the pad or the keyboard key, on foot.
             {
-                bool kb = !MenuNav.MenuMode && Application.isFocused;
+                bool kb = !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting;
                 bool gp = grenadePad || (kb && Input.GetKeyDown(ExtraSlots.GrenadeKey));
                 bool gh = grenadePadHeld || (kb && Input.GetKey(ExtraSlots.GrenadeKey));
                 grenadePad = grenadePadHeld = false;
@@ -355,6 +358,14 @@ namespace RavenfieldController
             // A Start press that a menu used (DEPLOY, a screen's main action) must not reach the game's pause toggle
             // when gameplay resumes while it is still held: it waits for the release.
             if (startFromMenu && !Pad.Held(Btn.Start)) startFromMenu = false;
+            // SO-05: flying a drone: the drone reads the pad itself; the soldier gets nothing but Start (pause).
+            if (So05Drones.Piloting)
+            {
+                if (wheel.IsOpen) wheel.Close();
+                CancelView("drone");
+                SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start) && !startFromMenu);
+                return;
+            }
 
             Vector2 ls = Pad.LeftStick, rs = Pad.RightStick;
             if (southpaw.Value) { var t = ls; ls = rs; rs = t; }
@@ -842,7 +853,13 @@ namespace RavenfieldController
         {
             if (Loading.Covering || Blackout.Covering) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
-            if (!MenuNav.MenuMode)
+            if (!MenuNav.MenuMode && (So05Drones.Piloting || So05Drones.FeedShowing))
+            {
+                // SO-05: flying a drone: the feed HUD replaces the soldier's overlays (markers stay: the recon drone tags).
+                So05Drones.DrawGui();
+                Markers.Draw(markerDistance.Value);
+            }
+            else if (!MenuNav.MenuMode)
             {
                 Markers.Draw(markerDistance.Value);
                 Extras.DrawVehicleCrosshair();
@@ -936,6 +953,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if ((Plugin.SuppressLook || ModernFlight.SuppressLook) && (input == KB.AimX || input == KB.AimY)) { __result = 0f; return; }
+            if (So05Drones.Piloting) { __result = 0f; return; }   // SO-05: the soldier stands still while you fly a drone
             __result += Plugin.Values[(int)input];
         }
 
@@ -945,6 +963,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
+            if (So05Drones.Piloting && input != KB.TogglePauseMenu) { __result = false; return; }
             __result |= Plugin.Held[(int)input];
         }
 
@@ -954,6 +973,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
+            if (So05Drones.Piloting && input != KB.TogglePauseMenu) { __result = false; return; }
             int i = (int)input;
             __result |= Plugin.Held[i] && !Plugin.WasHeld[i];
         }
@@ -964,6 +984,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
+            if (So05Drones.Piloting && input != KB.TogglePauseMenu) { __result = false; return; }
             int i = (int)input;
             __result |= !Plugin.Held[i] && Plugin.WasHeld[i];
         }
