@@ -19,6 +19,7 @@ namespace RavenfieldController
             public Actor actor;
             public string name;
             public float placed;
+            public bool mine;           // SO-04 road mine tagged through binoculars
             public Vector3 Position => actor != null ? actor.CenterPosition() : vehicle != null ? VehicleCenter(vehicle) : point;
         }
 
@@ -55,7 +56,8 @@ namespace RavenfieldController
             if (h != sceneHandle) { sceneHandle = h; markers.Clear(); }
             float life = Plugin.Instance.MarkerLifetime;
             markers.RemoveAll(m =>
-                (m.name != null && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
+                (m.mine && !So04Encounters.MineAt(m.point)) ||
+                (m.name != null && !m.mine && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
                 (m.name != null && m.actor != null && m.actor.dead) ||
                 (life > 0f && Time.time - m.placed > life));
         }
@@ -85,6 +87,16 @@ namespace RavenfieldController
                 if (a < bestAngle) { bestAngle = a; best = i; }
             }
             if (best >= 0) { markers.RemoveAt(best); Plugin.Rumble(0.2f, 0.2f, 60); return; }
+
+            // SO-04: a road mine near the aim line (on foot) is tagged like an enemy.
+            Vector3 minePos;
+            if (OwnVehicle() == null && So04Encounters.MineInCone(ray, out minePos))
+            {
+                markers.RemoveAll(m => m.mine && (m.point - minePos).sqrMagnitude < 0.25f);
+                markers.Add(new Marker { point = minePos, name = "MINE", mine = true, placed = Time.time });
+                while (markers.Count > Mathf.Max(1, max)) markers.RemoveAt(0);
+                return;
+            }
 
             // First thing hit that isn't our own aircraft.
             Transform own = OwnVehicle();
@@ -231,7 +243,7 @@ namespace RavenfieldController
                 var m = markers[i];
                 bool enemy = (m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team) || m.actor != null;
                 var kind = WheelModel.KindOf(m.vehicle != null, m.actor != null, enemy);
-                Color col = TintColor(WheelModel.TintOf(kind), m.vehicle != null ? m.vehicle.ownerTeam : team);
+                Color col = m.mine ? Theme.Danger : TintColor(WheelModel.TintOf(kind), m.vehicle != null ? m.vehicle.ownerTeam : team);
                 float alpha = WheelModel.LifeAlpha(life, Time.time - m.placed);
                 Vector3 pos = m.Position;
                 string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);

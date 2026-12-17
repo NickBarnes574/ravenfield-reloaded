@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.18";
+        public const string Version = "0.85.20.19";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -243,6 +243,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(LoadingPatches));
             harmony.PatchAll(typeof(DeployCoverPatch));
             harmony.PatchAll(typeof(So01Director.Patches));   // SO-01b Enhanced Spec Ops (inert unless armed)
+            harmony.PatchAll(typeof(So04Encounters.Patches)); // SO-04 road mines: nearby explosions set them off (inert without mines)
             harmony.PatchAll(typeof(So03Drops.Patches));      // SO-03 vehicle drops: smoke marker throw + burst hooks (inert without a pending drop)
 #if SO01_PROBE
             harmony.PatchAll(typeof(So01Probe.Patches));   // SO-01a dev-only native capability probe (read only)

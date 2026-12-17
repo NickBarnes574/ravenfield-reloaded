@@ -78,7 +78,7 @@ namespace RavenfieldController
         static readonly List<List<Vector3>> loopPaths = new List<List<Vector3>>();
         static float lastLoopAt;
         static int generation;
-        static readonly List<Garrison> garrisons = new List<Garrison>();
+        internal static readonly List<Garrison> garrisons = new List<Garrison>();
         static readonly List<SpecOpsPatrol> patrols = new List<SpecOpsPatrol>();
         static readonly List<Actor> ours = new List<Actor>();
         static Squad heliSquad; static SpecOpsPatrol heliPatrol; static Vehicle heliVehicle; static bool heliLeft;
@@ -100,10 +100,10 @@ namespace RavenfieldController
             try { Directory.CreateDirectory(Dir()); File.AppendAllText(file, line + "\n"); }
             catch (Exception e) { Plugin.Log.LogWarning("[SO01] write failed: " + e.Message); }
         }
-        static string Now() { return DateTime.Now.ToString("HH:mm:ss", Inv); }
-        static float Ground(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
-        static object Field(object o, string name) { try { var f = AccessTools.Field(o.GetType(), name); return f != null ? f.GetValue(o) : null; } catch { return null; } }
-        static bool Bool(object o, string name) { var v = Field(o, name); return v is bool && (bool)v; }
+        internal static string Now() { return DateTime.Now.ToString("HH:mm:ss", Inv); }
+        internal static float Ground(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
+        internal static object Field(object o, string name) { try { var f = AccessTools.Field(o.GetType(), name); return f != null ? f.GetValue(o) : null; } catch { return null; } }
+        internal static bool Bool(object o, string name) { var v = Field(o, name); return v is bool && (bool)v; }
 
         [HarmonyPatch]
         internal static class Patches
@@ -117,7 +117,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -177,6 +177,8 @@ namespace RavenfieldController
                     if (!__result) return;
                     if (Field(__instance, "exfil") == null || Bool(__instance, "tinyMap")) return;   // native returns true early there too
                     if (So02Rewards.CombatUsed) { __result = false; Write("[" + Now() + "] stealth victory blocked: a combat reward was called in (SO-02, D5) -> exfil"); return; }
+                    string so04 = So04Encounters.AlertGroup();
+                    if (so04 != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + so04 + " is alert (native scenario rule) -> exfil"); return; }
                     if (!enhancedThisMatch || garrisons.Count == 0) return;
                     var g = garrisons.FirstOrDefault(x => x.Alive && x.Squad.isAlert);
                     if (g != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: garrison " + g.Name + " is alert (native scenario rule) -> exfil"); }
@@ -283,7 +285,7 @@ namespace RavenfieldController
             return f;
         }
 
-        static int DefendersAlive(int def) { return ActorManager.instance.actors.Count(a => a != null && a.team == def && !a.dead); }
+        internal static int DefendersAlive(int def) { return ActorManager.instance.actors.Count(a => a != null && a.team == def && !a.dead); }
         static int OursAlive() { return ours.Count(a => a != null && !a.dead); }
         static bool Coop() { try { return CoopBridge.Present && CoopBridge.Active; } catch { return false; } }
 
@@ -329,6 +331,7 @@ namespace RavenfieldController
             {
                 So02Side.Update(so);
                 So02Rewards.Update(so);
+                So04Encounters.Update(so);
                 try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
                 catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)
@@ -373,9 +376,9 @@ namespace RavenfieldController
 
         static string Summary()
         {
-            if (ledger == null) return So02Side.Summary();
+            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary();
         }
 
         static void Generate(SpecOpsMode so, So01Settings s)
@@ -422,6 +425,7 @@ namespace RavenfieldController
             Write("Encounter seed " + plan.Seed + " (our choices only; the native mission itself is not seeded). Budget " + plan.Budget + ", room under the defender cap " + plan.Room + ". Plan " + planMs.ToString("0.0", Inv) + " ms.");
             foreach (var n in plan.Notes) Write("  skip: " + n);
             So02Side.Begin(so, s, flags, plan, plan.Seed, Bool(so, "tinyMap"), Coop(), Write);
+            So04Encounters.Begin(so, s, flags, loops, loopPaths, plan.Seed);   // SO-04: mines and road ambushes now, responses later
             if (plan.Native)
             {
                 Write("Native: " + plan.NativeReason + ". Nothing created.");

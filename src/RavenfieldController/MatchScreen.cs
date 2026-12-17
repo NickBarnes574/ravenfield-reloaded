@@ -680,7 +680,7 @@ namespace RavenfieldController
             Func<So01Settings> cur = () =>
             {
                 var d = new Dictionary<string, string>();
-                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KSeed })
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KSeed }.Concat(So01Settings.So04Keys))
                 { var v = get(k); if (v != null) d[k] = v; }
                 return So01Settings.From(d);
             };
@@ -747,6 +747,23 @@ namespace RavenfieldController
                 Differs = () => cur().SideObjectives,
                 Sub = () => "Steal a vehicle or grab intel for a reward. Standard adds 1, Heavy 2. They never block the mission",
             }, So01Settings.KSide);
+            // SO-04 enemy encounters (Nick 17 Dec, D8): own toggles, default On with Enhanced; each still follows its density table.
+            Action<string, string, Func<So01Settings, bool>, string, Func<string>> toggle4 = (label, key, read, sub, lockWhy) => finish(new SettingDef
+            {
+                Label = label, IsToggle = true,
+                IsOn = () => read(cur()), Value = () => read(cur()) ? "On" : "Off",
+                Change = x => set(key, read(cur()) ? "0" : null),
+                Locked = () => needsEnhanced() ?? (lockWhy != null ? lockWhy() : null),
+                Differs = () => !read(cur()),
+                Sub = () => sub,
+            }, key);
+            Func<string> stdPlus = () => cur().Density < 1 ? "Standard or Heavy density only" : null;
+            toggle4("Road mines", So01Settings.KMines, c => c.Mines, "Enemy mines on the roads. Only vehicles carrying your team set them off; explosions nearby clear them", null);
+            toggle4("Road ambushes", So01Settings.KAmbush, c => c.Ambushes, "Enemies hidden beside a road open fire on passing vehicles. Standard adds 1, Heavy 2", stdPlus);
+            toggle4("Hunter-killer team", So01Settings.KHunter, c => c.Hunters, "Stay in contact too long and veterans move on your last known position", stdPlus);
+            toggle4("Counterattacks", So01Settings.KCounter, c => c.Counters, "Enemy reinforcements may retake a flag after you clear it or wipe out its garrison", null);
+            toggle4("Mortar spotters", So01Settings.KSpotter, c => c.Spotters, "A garrison observer calls mortar fire on you while he can see you. Kill him to stop it", () => stdPlus() ?? (cur().Observers ? null : "Needs observers in garrisons"));
+            toggle4("Exfil ambush", So01Settings.KExfil, c => c.ExfilAmbush, "Enemies hit the landing zone as the extraction helicopter comes in. The helicopter can't be shot down", stdPlus);
             finish(new SettingDef
             {
                 Label = "Encounter seed", IsNumber = true,

@@ -40,6 +40,8 @@ namespace RavenfieldController
 
         public static void Reset() { live.Clear(); broken = false; }
         public static bool Running { get { return live.Count > 0 && !broken; } }
+        // SO-04: where the steal-objective vehicles start (no mines are laid near them).
+        public static List<Vector3> StealStarts() { return live.Where(l => l.Plan.Kind == "steal" && l.Vehicle != null).Select(l => l.Vehicle.transform.position).ToList(); }
 
         static float Ground(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
         static string Now() { return DateTime.Now.ToString("HH:mm:ss", Inv); }
