@@ -50,6 +50,13 @@ namespace RavenfieldController
         static string lastLoadName = "";
 
         static double Now => clock.Elapsed.TotalMilliseconds;
+        // For LoadProfile and PerfBench (PERF-01a): one clock, and their files next to this log.
+        internal static double NowMs => Now;
+        internal static string Stem => filePath.EndsWith(".log") ? filePath.Substring(0, filePath.Length - 4) : filePath;
+        internal static void Note(string line) { if (On) { Line(line); Flush(); } }
+        internal static int Over100 => model.Over100;
+        internal static int Over250 => model.Over250;
+        internal static double LongestFrameMs => model.LongestFrameMs;
         static bool Main => System.Threading.Thread.CurrentThread.ManagedThreadId == mainThread;
 
         public static void Bind(ConfigFile c)
@@ -62,13 +69,14 @@ namespace RavenfieldController
 
         public static void Init(Harmony h)
         {
-            if (enabled == null || !enabled.Value) return;
+            bool bench = PerfBench.Claim();   // PERF-01a: a benchmark launch is profiled whatever the setting says
+            if (!bench && (enabled == null || !enabled.Value)) return;
             try
             {
                 mainThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
                 clock.Start();
                 model = new PerfModel { StallMs = stallMs.Value };
-                tag = PerfModel.TagFrom(Environment.GetCommandLineArgs(), tagCfg.Value);
+                tag = bench ? PerfBench.Plan.Tag : PerfModel.TagFrom(Environment.GetCommandLineArgs(), tagCfg.Value);
                 var dir = Path.Combine(Path.Combine(Paths.BepInExRootPath, "Reloaded"), "perf");
                 Directory.CreateDirectory(dir);
                 filePath = Path.Combine(dir, PerfModel.FileName(DateTime.Now, tag));
@@ -79,6 +87,8 @@ namespace RavenfieldController
                 ApplyProbes(GameProbes());
                 ApplyProbes(ReloadedProbes());
                 PatchStages();
+                LoadProfile.Init(h);   // PERF-01a: per-file rows and once-a-second samples
+                PerfBench.Init(h);
                 SceneManager.sceneLoaded += OnSceneLoaded;
                 SceneManager.activeSceneChanged += OnActiveScene;
                 Application.quitting += OnQuit;
@@ -110,6 +120,22 @@ namespace RavenfieldController
             yield return P(mm, "RequestBundleLoad");
             yield return P(mm, "ReleaseBundleLoadAndAssignRSBundleID");
             yield return P(mm, "OnWorkerContentObjectReady");
+            // PERF-01a: discovery, icons, Steam query and the parts of registering a file.
+            yield return P(mm, "AddWorkshopItemAsMod");
+            yield return P(mm, "QueryWorkshopItemInformation");
+            yield return P(mm, "OnItemInfoQueryDone");
+            yield return P(mm, "LoadTextureFile");
+            yield return P(mm, "LoadWeaponContent");
+            yield return P(mm, "LoadVehicleContent");
+            yield return P(mm, "LoadSkinContent");
+            yield return P(mm, "LoadMutatorContent");
+            yield return P(mm, "PreprocessContentModPrefab");
+            yield return P(mm, "SortContent");
+            yield return P(typeof(SteamworksWrapper), "FetchSubscribedItems");
+            yield return P(typeof(Ravenfield.Sanitization.PrefabSanitizer), "SanitizePrefabContainer");
+            yield return P(typeof(WeaponManager), "CalculateWeaponNameHashes");
+            yield return P(typeof(GameManager), "SetupVehiclePrefab");
+            yield return P(typeof(GameManager), "SetupWeaponPrefab");
             yield return P(mm, "LoadModContentFromObject");
             yield return P(mm, "FinalizeLoadedModContent");
             yield return P(mm, "SetupLoadedMaps");
@@ -304,10 +330,12 @@ namespace RavenfieldController
         {
             if (!On) return;
             Begin("ContentLoad", "files " + files + "  MB " + (bytes / 1000000) + "  " + LoadSettings());
+            LoadProfile.Begin();
         }
         public static void ContentLoadDone()
         {
             if (!On) return;
+            LoadProfile.End();
             double w = End("ContentLoad");
             if (w >= 0) { lastLoadMs = w; lastLoadName = "Content load"; }
             End("Boot");
@@ -336,6 +364,7 @@ namespace RavenfieldController
             if (!On) return;
             Mark("quit");
             WriteSummary();
+            LoadProfile.Close();
             try { file.Flush(); file.Close(); } catch { }
             On = false;
         }
@@ -355,7 +384,10 @@ namespace RavenfieldController
                 double frame = now - lastFrameAt;
                 if (settleMenu && frame < 34) { settleMenu = false; End("ReturnToMenu"); WriteSummary(); }
             }
+            double frameMs = lastFrameAt >= 0 ? now - lastFrameAt : 0;
             lastFrameAt = now;
+            LoadProfile.Tick(now, frameMs);
+            PerfBench.Tick(now);
             if (!lateProbesDone && Time.frameCount > 2) { lateProbesDone = true; ApplyProbes(RavenMProbes()); Mark("probes " + patched + " (RavenM " + (AccessTools.TypeByName("RavenM.IngameNetManager") != null ? "found" : "not loaded") + ")"); try { Mark("plugins " + string.Join(", ", Chainloader.PluginInfos.Values.Select(p => p.Metadata.Name + " " + p.Metadata.Version).ToArray())); } catch { } }
             if (model.IsOpen("LevelLoad") || (model.IsOpen("DeployScreen") && now - deployStartedAt < 20000)) DeployWatch(now);
             if (model.IsOpen("DeployScreen"))
@@ -531,7 +563,7 @@ namespace RavenfieldController
             GUI.Label(new Rect(r.x + 10 * s, r.y + 28 * s, r.width - 20 * s, 30 * s), value, label);
         }
 
-        static void Fill(Rect r, Color c)
+        internal static void Fill(Rect r, Color c)
         {
             var old = GUI.color; GUI.color = c;
             GUI.DrawTexture(r, Texture2D.whiteTexture);

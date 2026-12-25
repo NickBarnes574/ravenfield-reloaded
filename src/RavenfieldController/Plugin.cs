@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.21";
+        public const string Version = "0.85.20.22";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -851,6 +851,7 @@ namespace RavenfieldController
 
         void OnGUI()
         {
+            PerfBench.DrawBanner();   // PERF-01a: only in a benchmark launch
             if (Loading.Covering || Blackout.Covering) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
             if (!MenuNav.MenuMode && (So05Drones.Piloting || So05Drones.FeedShowing))

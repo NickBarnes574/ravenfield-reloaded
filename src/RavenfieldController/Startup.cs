@@ -146,7 +146,8 @@ namespace RavenfieldController
                 return;
             }
             Refresh(now);
-            if (stage == StartupStage.Problems) ProblemInput(dlg);
+            if (stage == StartupStage.Problems && PerfBench.Running && !acked) { PerfBench.Problems = errorLines.Count; Continue(dlg); }   // nobody is there to press Continue
+            else if (stage == StartupStage.Problems) ProblemInput(dlg);
             else DetailsInput();
             bool showDetails = detailsOpen && stage == StartupStage.Loading;
             if (detailsBox.activeSelf != showDetails) detailsBox.SetActive(showDetails);
