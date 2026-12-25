@@ -108,7 +108,7 @@ namespace RavenfieldController
             so = mode; set = s; density = s.Density; rng = new System.Random(seed ^ 0x504);
             active = true;
             setupLedger = new So01Ledger { Budget = So07Threat.Ambushes(So04EncounterModel.Of(So04EncounterModel.AmbushMax, density)) * So04EncounterModel.SquadBots };
-            responseLedger = new So01Ledger { Budget = So04EncounterModel.Of(So04EncounterModel.ResponseBudget, density) };
+            responseLedger = new So01Ledger { Budget = So04EncounterModel.Of(So04EncounterModel.ResponseBudget, density) + So07Threat.ExtraResponse * So04EncounterModel.SquadBots };
             Write("SO-04 encounters: setup budget +" + setupLedger.Budget + " (road ambushes), response budget " + responseLedger.Budget
                 + "; mine lines up to " + (s.Mines ? So07Threat.MineLines(So04EncounterModel.Of(So04EncounterModel.MineLines, density)) : 0)
                 + ", ambushes up to " + (s.Ambushes ? So07Threat.Ambushes(So04EncounterModel.Of(So04EncounterModel.AmbushMax, density)) : 0)

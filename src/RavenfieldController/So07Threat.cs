@@ -71,6 +71,8 @@ namespace RavenfieldController
         public static int MineLines(int table) { return So07ThreatModel.Count(table, St.MineLines, density); }
         public static int Ambushes(int table) { return So07ThreatModel.Count(table, St.Ambushes, density); }
         public static int Hunters(int table) { return table + So07ThreatModel.ExtraHunters(Level, density); }
+        // Room for the extra hunter team a full alert allows, so it never takes the exfil ambush's place.
+        public static int ExtraResponse { get { return Live && set.Alert ? So07ThreatModel.ExtraHunters(3, density) : 0; } }
         public static float HunterContactScale { get { return So07ThreatModel.HunterContactScale(Level, officerState); } }
         public static float CounterChance(float table) { return So07ThreatModel.CounterChance(table, Level); }
         public static int Drones(DroneType t, int table) { return So07ThreatModel.Count(table, t == DroneType.Recon ? St.Obs : t == DroneType.Bomb ? St.Bomb : St.Fpv, density); }
