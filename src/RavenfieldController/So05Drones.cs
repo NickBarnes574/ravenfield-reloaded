@@ -476,10 +476,10 @@ namespace RavenfieldController
         }
 
         // ================================================================ SO-05d: hand-flown FPV (our own flight model)
-        // Thrust along the body's up axis, gravity, quadratic drag. Helicopter mode (default): our helicopter scheme,
-        // LS collective + yaw, RS pitch/roll rates, holds height at centre stick, no self-levelling. Acro: full rotation,
+        // Thrust along the body's up axis, gravity, body-axis drag. Helicopter mode (default): our helicopter scheme,
+        // LS collective + yaw, RS pitch/roll rates, no triggers, no height hold, no self-levelling. Acro: full rotation,
         // RT raw throttle, LT air brake, RS pitch+roll, LS X yaw, LS Y pitch too. Keyboard: Acro = W/S throttle, A/D yaw,
-        // mouse pitch+roll (like the Workshop mod); Helicopter = W/S pitch, A/D roll, mouse X yaw, Space/Left Ctrl climb.
+        // mouse pitch+roll (like the Workshop mod); Helicopter = W/S pitch, A/D roll, mouse X yaw, Space/Left Ctrl collective.
         static void FpvFly(Drone d, float dt)
         {
             var pad = Plugin.Pad;
@@ -511,32 +511,32 @@ namespace RavenfieldController
             }
             else
             {
-                // Helicopter mode (Nick, 25 Dec: like our helicopter controls, no spring back to level): LS up/down =
-                // collective (holds height at centre), LS left/right = yaw, RS = pitch and roll rates; the tilt stays
-                // where you leave it. RT/LT also climb/descend. Invert flight pitch follows the vehicle setting.
+                // Helicopter mode (Nick, 25 Dec: the thumbsticks fly it, like our helicopters; no triggers, no height
+                // hold): LS up/down = collective, LS left/right = yaw, RS = pitch and roll rates, the tilt stays where
+                // you leave it. Pitch down dives and speeds up, pitch up brakes and climbs (body drag, below).
                 pitchIn = rs.y * (Plugin.Instance.InvertFlightPitch ? -1f : 1f);
-                float climbIn = ls.y + rt - lt;
+                float collective = ls.y;
                 if (kb)
                 {
                     if (Input.GetKey(KeyCode.W)) pitchIn += 1f; if (Input.GetKey(KeyCode.S)) pitchIn -= 1f;
                     if (Input.GetKey(KeyCode.D)) rollIn += 1f; if (Input.GetKey(KeyCode.A)) rollIn -= 1f;
                     yawIn += Input.GetAxis("Mouse X") * 0.4f;
-                    if (Input.GetKey(KeyCode.Space)) climbIn += 1f; if (Input.GetKey(KeyCode.LeftControl)) climbIn -= 1f;
+                    if (Input.GetKey(KeyCode.Space)) collective += 1f; if (Input.GetKey(KeyCode.LeftControl)) collective -= 1f;
                 }
                 pitchIn = Mathf.Clamp(pitchIn, -1f, 1f); rollIn = Mathf.Clamp(rollIn, -1f, 1f); yawIn = Mathf.Clamp(yawIn, -1f, 1f);
-                climbIn = Mathf.Clamp(climbIn, -1f, 1f);
                 float pr = So05DroneModel.Expo(pitchIn, 0.35f) * So05DroneModel.FpvHeliRate * dt;
                 float rr = So05DroneModel.Expo(rollIn, 0.35f) * So05DroneModel.FpvHeliRate * dt;
                 float yr = yawIn * So05DroneModel.FpvYawRate * dt;
                 d.Q = Quaternion.Euler(0f, yr, 0f) * d.Q * Quaternion.Euler(pr, 0f, -rr);   // yaw about world up, like a helicopter
                 d.Yaw = d.Q.eulerAngles.y;
-                float tilt = Vector3.Angle(d.Q * Vector3.up, Vector3.up);
-                thrust = So05DroneModel.AngleThrust(climbIn * So05DroneModel.FpvAngleClimb, d.Vel.y, tilt, g);
+                thrust = So05DroneModel.Collective(collective, g);
                 d.Throttle = thrust / So05DroneModel.FpvMaxThrust;
             }
             if (acro) d.Yaw = d.Q.eulerAngles.y;
 
-            var acc = d.Q * Vector3.up * thrust + Vector3.down * g - d.Vel * d.Vel.magnitude * So05DroneModel.FpvDrag;
+            var lv = Quaternion.Inverse(d.Q) * d.Vel;
+            var bd = So05DroneModel.BodyDrag(new[] { lv.x, lv.y, lv.z });
+            var acc = d.Q * Vector3.up * thrust + Vector3.down * g + d.Q * new Vector3(bd[0], bd[1], bd[2]);
             if (acro && lt > 0.05f) acc -= d.Vel * So05DroneModel.FpvAirBrake * lt;
             d.Vel += acc * dt;
 
@@ -1370,9 +1370,7 @@ namespace RavenfieldController
             }
             else if (hand)
             {
-                // LS (collective + yaw) has no prompt key under UiRules; the triggers climb/descend too, so they are shown.
-                hints.Add(new KeyValuePair<string, string>("RT|Space", "Climb"));
-                hints.Add(new KeyValuePair<string, string>("LT|LeftControl", "Descend"));
+                // LS (collective + yaw) has no prompt key under UiRules (it is the game's own helicopter left stick).
                 hints.Add(new KeyValuePair<string, string>("RS|W", "Pitch / roll"));
             }
             else

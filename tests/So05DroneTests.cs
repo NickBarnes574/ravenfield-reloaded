@@ -141,6 +141,13 @@ static class So05DroneTests
         True(So05DroneModel.Rssi(1f) == 99 && So05DroneModel.Rssi(0f) == 0, "RSSI 0-99");
         True(So05DroneModel.Lq(1f) == "9:99" && So05DroneModel.Lq(0f) == "0:00", "LQ");
         True(So05DroneModel.LowBattery(0.15f) && !So05DroneModel.LowBattery(0.5f), "low battery under 20 %");
+        // 0.85.20.31 Helicopter mode: collective on the left stick, flare and dive from body drag.
+        True(Math.Abs(So05DroneModel.Collective(0f, 9.81f) - 9.81f) < 1e-4f, "centred collective = 1 g (no height hold)");
+        True(So05DroneModel.Collective(1f, 9.81f) == So05DroneModel.FpvMaxThrust && So05DroneModel.Collective(-1f, 9.81f) == 0f, "full up = max thrust, full down = none");
+        var flare = So05DroneModel.BodyDrag(new[] { 0f, -15f, 26f });
+        True(flare[1] > 0f && flare[2] < 0f, "nose up at speed: air under the frame pushes it up and brakes it");
+        var dive = So05DroneModel.BodyDrag(new[] { 0f, 15f, 26f });
+        True(Math.Abs(dive[1]) < Math.Abs(flare[1]), "nose down: plate edge-on, much less drag than a flare");
         var acro = So05Settings.From(new Dictionary<string, string> { { So05Settings.KAcro, "1" } });
         True(acro.Acro && !So05Settings.From(null).Acro, "FPV flight mode: Helicopter by default, Acro when set");
         True(So05DroneModel.FpvHeliRate >= 150f && So05DroneModel.FpvHeliRate < So05DroneModel.FpvAcroRate, "helicopter mode rotates briskly, slower than acro");

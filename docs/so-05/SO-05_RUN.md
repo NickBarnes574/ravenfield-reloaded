@@ -1,7 +1,16 @@
-# SO-05 drones: test run for 0.85.20.30
+# SO-05 drones: test run for 0.85.20.31
 
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.31
+
+- **FPV: the thumbsticks fly it, like our helicopters** (Nick, 25 Dec: triggers for height felt awkward, no way to
+  dive). For the FPV only, RT/LT no longer do anything and there is no height hold: **LS up/down = collective**
+  (centre = hover power when level, up = more to full, down = less to none), LS left/right = turn, RS = pitch and
+  roll, the tilt stays. Pitch down to speed up and dive; pitch up to brake and climb (the frame flares like a flat
+  plate when air hits its underside). Full collective at a steep tilt cruises near 39 m/s. Bomb and recon drones
+  still use RT up / LT down. Keyboard: W/S pitch, A/D roll, mouse yaw, Space/Left Ctrl collective.
 
 ## What changed in 0.85.20.30
 

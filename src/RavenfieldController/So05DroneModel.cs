@@ -214,6 +214,26 @@ namespace RavenfieldController
         public const float FpvCamTilt = 20f;          // camera tilted up like a real FPV
         public const float FpvAirBrake = 2.5f;        // LT in Acro: extra linear drag (1/s)
 
+        // Helicopter mode (0.85.20.31): the left stick is the collective. Centre = exactly 1 g of thrust along the body's
+        // up axis (not tilt compensated, as the game's own helicopters), up = more to full power, down = less to zero.
+        public static float Collective(float stick, float g)
+        {
+            stick = Math.Max(-1f, Math.Min(1f, stick));
+            return stick >= 0f ? g + stick * (FpvMaxThrust - g) : g * (1f + stick);
+        }
+
+        // Drag in body axes (local x right, y up, z forward): all-round quadratic drag, plus a flat-plate term when air
+        // hits the underside (moving against the body's up axis). So pitching up at speed flares: it brakes and climbs;
+        // pitching down keeps the plate edge-on and dives fast. Full collective at about 70° tilt cruises near 39 m/s.
+        public const float FpvDragPlate = 0.10f;
+        public static float[] BodyDrag(float[] v)
+        {
+            float m = (float)Math.Sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+            var a = new[] { -FpvDrag * v[0] * m, -FpvDrag * v[1] * m, -FpvDrag * v[2] * m };
+            if (v[1] < 0f) a[1] -= FpvDragPlate * v[1] * m;
+            return a;
+        }
+
         // Stick expo: fine control near centre, full rate at the edge.
         public static float Expo(float x, float e) { return (1f - e) * x + e * x * x * x; }
 
