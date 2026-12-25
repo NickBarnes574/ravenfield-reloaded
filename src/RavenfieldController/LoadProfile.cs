@@ -37,6 +37,7 @@ namespace RavenfieldController
         public static void Init(Harmony h)
         {
             active = true;
+            WatchForFreeze();
             try
             {
                 ProcessToPluginMs = (DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds;
@@ -132,6 +133,7 @@ namespace RavenfieldController
         public static void Tick(double now, double frameMs)
         {
             if (!active) return;
+            lastTick = Environment.TickCount;
             if (waitingForHeaders && headersRead) { waitingForHeaders = false; WriteFiles(); }
             if (HomeAt < 0 && Model.EndMs >= 0 && Kit.AnyOpen && !Startup.Showing)
             {
@@ -154,6 +156,36 @@ namespace RavenfieldController
             FilesWritten = true;
         }
 
+        // ---------- freezes ----------
+        // On 25 Dec a benchmark launch stopped for good on the splash and left nothing that said where. A thread that only
+        // sleeps and looks at the clock writes perf-<time>-freeze.txt when no frame has run for FreezeSeconds, with the
+        // timed methods that were open. No Unity calls on it.
+        const int FreezeSeconds = 15;
+        static volatile int lastTick;
+        static volatile bool watching;
+
+        static void WatchForFreeze()
+        {
+            lastTick = Environment.TickCount;
+            watching = true;
+            string file = PerfTrace.Stem + "-freeze.txt";
+            new Thread(() =>
+            {
+                bool written = false;
+                while (watching)
+                {
+                    Thread.Sleep(1000);
+                    int still = unchecked(Environment.TickCount - lastTick) / 1000;
+                    if (still < FreezeSeconds) { if (written) { written = false; Append(file, "frames run again"); } continue; }
+                    if (written) continue;
+                    written = true;
+                    Append(file, "no frame for " + still + " s at " + PerfModel.Sec(PerfTrace.NowMs) + " s, inside: " + PerfTrace.OpenProbes());
+                }
+            }) { IsBackground = true, Name = "Reloaded freeze watch" }.Start();
+        }
+
+        static void Append(string file, string line) { try { File.AppendAllText(file, line + "\n"); } catch { } }
+
         // ---------- once a second: CPU, memory, frames ----------
         static StreamWriter samples;
         static double sampleAt = -1, sampleCpu, longest;
@@ -173,14 +205,12 @@ namespace RavenfieldController
             {
                 double cpu = CpuSeconds(), cores = sampleAt >= 0 && cpu >= 0 ? (cpu - sampleCpu) / ((now - sampleAt) / 1000) : 0;
                 double alloc = Profiler.GetTotalAllocatedMemoryLong() / 1e6;
-                long set = 0;
-                try { using (var p = Process.GetCurrentProcess()) set = p.WorkingSet64; } catch { }
                 if (samples == null)
                 {
                     samples = new StreamWriter(PerfTrace.Stem + "-samples.csv", false, new UTF8Encoding(false));
-                    samples.WriteLine("t_ms,cpu_s,cores_busy,unity_allocated_mb,unity_reserved_mb,managed_mb,working_set_mb,frames,longest_frame_ms,focused");
+                    samples.WriteLine("t_ms,cpu_s,cores_busy,unity_allocated_mb,unity_reserved_mb,managed_mb,frames,longest_frame_ms,focused");
                 }
-                samples.WriteLine(Csv.Line(now, cpu, Math.Round(cores, 2), alloc, Profiler.GetTotalReservedMemoryLong() / 1e6, GC.GetTotalMemory(false) / 1e6, set / 1e6, frames, longest, Application.isFocused));
+                samples.WriteLine(Csv.Line(now, cpu, Math.Round(cores, 2), alloc, Profiler.GetTotalReservedMemoryLong() / 1e6, GC.GetTotalMemory(false) / 1e6, frames, longest, Application.isFocused));
                 samples.Flush();
                 if (alloc > PeakAllocatedMb) PeakAllocatedMb = alloc;
                 Samples++; if (!Application.isFocused) UnfocusedSamples++;
@@ -190,6 +220,6 @@ namespace RavenfieldController
             sampleAt = now; frames = 0; longest = 0;
         }
 
-        public static void Close() { try { if (samples != null) samples.Close(); } catch { } samples = null; }
+        public static void Close() { watching = false; try { if (samples != null) samples.Close(); } catch { } samples = null; }
     }
 }

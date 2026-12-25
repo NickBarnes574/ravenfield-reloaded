@@ -5,8 +5,10 @@
     python3 reloaded-bench.py --quick    your own mods only, 1 cold and 2 warm launches, then the bundle test
     python3 reloaded-bench.py --list     show the planned launches and exit
 
-Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.23 or newer, Linux and Steam.
+Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.24 or newer, Linux and Steam.
 Ctrl+C stops it at any time; if the game is open then, it finishes its run and closes by itself.
+If the game freezes (nothing written for 90 seconds; it normally writes every second), the script closes that game
+and tries the launch once more.
 
 For each launch it writes next-run.txt, which the game reads once and deletes. The game picks the mods in memory, so
 your switches on the Mods page are never touched. Files under BepInEx/config and BepInEx/Reloaded are copied first,
@@ -14,11 +16,12 @@ and any the launches changed are put back. Workshop and game files are only read
 "Cold" asks Linux to forget its cached copies of the Workshop and game files, so they really come from the disk.
 Results: runs.csv, open-tests.csv, conditions.csv and one set of perf-* files per launch, all in this folder.
 """
-import argparse, csv, os, shutil, subprocess, sys, time
+import argparse, csv, os, shutil, signal, subprocess, sys, time
 from pathlib import Path
 
 APP = "636480"
 START_LIMIT, RUN_LIMIT, OPEN_LIMIT = 300, 17 * 60, 45 * 60    # seconds; the game stops itself a little earlier
+FREEZE = 90
 SETS = ["current", "0", "25", "75", "all"]
 
 
@@ -53,6 +56,27 @@ def game_running():
         if any(w.endswith((b"ravenfield.exe", b"ravenfield.x86_64")) for w in words):
             return True
     return False
+
+
+def close_frozen_game():
+    """Ends the game process itself (its own name comes first in its command line), not Steam or Proton around it.
+    Only called for a game this script launched: it refuses to start while another one is open."""
+    for p in Path("/proc").glob("[0-9]*/cmdline"):
+        try:
+            if p.read_bytes().lower().split(b"\0")[0].endswith((b"ravenfield.exe", b"ravenfield.x86_64")):
+                os.kill(int(p.parent.name), signal.SIGKILL)
+        except OSError:
+            continue
+
+
+def last_written(perf, tag):
+    times = []
+    for f in perf.glob(f"perf-*{tag}*"):
+        try:
+            times.append(f.stat().st_mtime)
+        except OSError:
+            pass
+    return max(times, default=0)
 
 
 def wait_for(test, limit, step=1.0):
@@ -173,9 +197,17 @@ def launch(perf, session, number, total, p):
     try:
         subprocess.Popen(["steam", "-applaunch", APP], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         if not wait_for(lambda: not order.exists(), START_LIMIT):
-            return "the game did not pick up the run (is Reloaded 0.85.20.23 installed, and is Steam showing a question?)"
-        if not wait_for(lambda: not game_running(), OPEN_LIMIT if p["mode"] == "open" else RUN_LIMIT):
+            return "the game did not pick up the run (is Reloaded 0.85.20.24 installed, and is Steam showing a question?)"
+        claimed, tag = time.time(), f"{session}-{p['run']}"
+        frozen = lambda: time.time() - max(claimed, last_written(perf, tag)) > FREEZE
+        if not wait_for(lambda: not game_running() or frozen(), OPEN_LIMIT if p["mode"] == "open" else RUN_LIMIT):
             return "the game is still open; please close it"
+        if game_running():
+            close_frozen_game()
+            if not wait_for(lambda: not game_running(), 60):
+                return "the game froze and did not close; please close it"
+            if not any(r["run"] == p["run"] for r in rows(perf / "runs.csv", session)):
+                return "froze"
     finally:
         order.unlink(missing_ok=True)
     done = [r for r in rows(perf / "runs.csv", session) if r["run"] == p["run"]]
@@ -248,6 +280,13 @@ def main():
             t = time.monotonic()
             result = launch(perf, session, i, len(plan), p)
             print(f"{result} ({time.monotonic() - t:.0f} s)", flush=True)
+            if result == "froze":
+                time.sleep(8)
+                p["run"] += "-again"
+                print("      closed it, trying once more ...", end=" ", flush=True)
+                t = time.monotonic()
+                result = launch(perf, session, i, len(plan), p)
+                print(f"{result} ({time.monotonic() - t:.0f} s)", flush=True)
             misses = 0 if result == "ok" else misses + 1
             if misses == 2 or game_running():
                 print("Stopping here.")

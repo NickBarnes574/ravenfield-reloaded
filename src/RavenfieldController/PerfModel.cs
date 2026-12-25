@@ -69,12 +69,19 @@ namespace RavenfieldController
         public PerfStageStat Stage(string name) { PerfStageStat s; return stages.TryGetValue(name, out s) ? s : null; }
         public PerfStat Probe(string name) { PerfStat s; return probes.TryGetValue(name, out s) ? s : null; }
         public int ProbeDepth => probeStack.Count;
+        // The timed methods running right now, outermost first.
+        public string OpenProbes()
+        {
+            var n = new List<string>();
+            foreach (var p in probeStack) n.Add(p.Key);
+            return n.Count > 0 ? string.Join(" > ", n.ToArray()) : "nothing timed";
+        }
 
         // Lines for the log file since the last call.
         public List<string> Drain() { var l = new List<string>(lines); lines.Clear(); return l; }
 
         public static string Ms(double ms) { return ms.ToString(ms >= 100 ? "0" : "0.0", CultureInfo.InvariantCulture); }
-        static string Sec(double ms) { return (ms / 1000.0).ToString("0.000", CultureInfo.InvariantCulture); }
+        public static string Sec(double ms) { return (ms / 1000.0).ToString("0.000", CultureInfo.InvariantCulture); }
 
         public void BeginStage(string name, double now, string detail = null)
         {

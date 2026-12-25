@@ -8,6 +8,7 @@ Loading itself is unchanged. With `[Debug] PerfTrace` off and no benchmark order
 2. In a terminal:
    `python3 ~/.steam/debian-installation/steamapps/common/Ravenfield/BepInEx/Reloaded/perf/reloaded-bench.py --quick`
 3. Leave the laptop alone. The game opens and closes by itself; Ctrl+C stops at any time.
+   If the game freezes, the script closes it after 90 seconds and tries that launch once more.
 
 `--quick` is 4 launches: your own mods once cold and twice warm, then the bundle test. Without it there are 21:
 no mods, 25, your own, 75 and all installed, each 1 cold and 3 warm, then the bundle test.

@@ -44,6 +44,10 @@ A simple model of the loader, fed with these per-file times, gives 110 s for tod
 - Whether it can is unknown. Unity's loader is held to a time slice per frame at the current priority; giving it more is cheap to try.
 
 ## Still open
-- The bundle test in 0.85.20.23 measures the open points: opening 1, 4 and 8 at a time with asset loads one at a time, more loader time per frame, and LZ4 copies.
+- The bundle test in 0.85.20.24 measures the open points: opening 1, 4 and 8 at a time with asset loads one at a time, more loader time per frame, and LZ4 copies.
 - On 17 Dec the same content took 63 s. The cause of the difference is not known. This processor mixes fast and slow cores, so where Linux places the unpacking thread is one candidate.
 - The sets of 0, 25, 75 and all mods have not been run as load runs.
+
+## Second bundle test, 25 Dec 11:58 UTC (0.85.20.23): froze, no results
+The game stopped 9 to 10 seconds after Reloaded started, on the splash, before the menu scene began to load and before any bundle test code ran. The four launches before it passed the same point. No error was logged, and the logs do not show what it was doing. The part of 0.85.20.23 that differs from 0.85.20.22 had not run yet, so this can be a rare freeze of the profiler, of another plugin or of the game under Proton; one case cannot tell.
+0.85.20.24 writes `perf-*-freeze.txt` when no frame runs for 15 seconds, the script closes a frozen game after 90 seconds and retries once.

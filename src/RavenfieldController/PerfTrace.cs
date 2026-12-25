@@ -54,6 +54,8 @@ namespace RavenfieldController
         internal static double NowMs => Now;
         internal static string Stem => filePath.EndsWith(".log") ? filePath.Substring(0, filePath.Length - 4) : filePath;
         internal static void Note(string line) { if (On) { Line(line); Flush(); } }
+        // Called by the freeze watch from its own thread while the main thread stands still.
+        internal static string OpenProbes() { try { return model.OpenProbes(); } catch (Exception e) { return "unknown (" + e.GetType().Name + ")"; } }
         internal static int Over100 => model.Over100;
         internal static int Over250 => model.Over250;
         internal static double LongestFrameMs => model.LongestFrameMs;
