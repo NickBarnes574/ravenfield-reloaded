@@ -24,6 +24,10 @@ namespace RavenfieldController
     {
         public const float SpawnRange = 400f;       // soldiers appear once you are this close (audit: "about 350")
         public const float SpawnClear = 150f;       // never closer to you than this
+        // Nick's 0.85.20.43 run: three garrisons filled the whole limit at the start, so the convoy, the patrol, hunters and most
+        // flares never came. A garrison farther than SureRange now leaves this much room; a closer one always comes.
+        public const float SureRange = 250f;
+        public const int KeepFree = 8;
         public const float WithdrawRange = 550f;    // well beyond SpawnRange, so a post doesn't flicker at the edge
         public const float WithdrawSeconds = 10f;   // all withdraw conditions must hold this long
         public const float ReachRange = 150f;       // "you reached this flag": the result is logged here
@@ -73,11 +77,12 @@ namespace RavenfieldController
         }
 
         // Should a planned post fill now? null = yes. "far" is not a reason worth logging.
-        public static string FillProblem(float distance, int nativeNear)
+        public static string FillProblem(float distance, int nativeNear, int room = 99, int bots = 0)
         {
             if (distance > SpawnRange) return "far";
             if (distance < SpawnClear) return "you were already within " + SpawnClear + " m";
             if (nativeNear >= NativeSquad) return "an enemy squad is already there";
+            if (distance > SureRange && room - bots < KeepFree) return "waits until you are within " + SureRange + " m, to leave room for patrols and support";
             return null;
         }
 

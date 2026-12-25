@@ -184,7 +184,7 @@ namespace RavenfieldController
                     break;
                 }
             reached += who.Count;
-            Log(r.Contact + (r.Confirmed ? "" : ", only heard or glimpsed,") + " reported: " + (who.Count == 0 ? "nobody new within " + M.Reach + " m" : string.Join(", ", who.ToArray())));
+            Log((r.Confirmed ? r.Contact.ToString() : "contact " + r.Contact.Id + " (only heard or glimpsed)") + " reported: " + (who.Count == 0 ? "nobody new within " + M.Reach + " m" : string.Join(", ", who.ToArray())));
         }
 
         // IM-02: soldiers who appear at a flag near a live contact have heard about it.

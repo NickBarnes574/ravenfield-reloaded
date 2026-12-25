@@ -39,6 +39,7 @@ static class ImGarrisonTests
         Eq("False", over.ToString(), "no combination breaks a limit");
 
         // Filling and taking away.
+        Eq("True,True,False,True", string.Join(",", new[] { M.FillProblem(300f, 0, 12, 4) == null, M.FillProblem(200f, 0, 5, 5) == null, M.FillProblem(300f, 0, 11, 4) == null, M.FillProblem(250f, 0, 0, 4) == null }.Select(x => x.ToString()).ToArray()), "far garrisons leave room for 8 others, near ones come anyway");
         Eq("far||you were already within 150 m|an enemy squad is already there", string.Join("|", new[] { M.FillProblem(401f, 0), M.FillProblem(300f, 1), M.FillProblem(149f, 0), M.FillProblem(300f, 2) }), "when a post is filled");
         Eq("null", M.WithdrawProblem(false, false, false, 600f, false) ?? "null", "far, unaware, unhurt, unseen: taken away");
         Eq("fixed post|alerted|someone was hurt|you are near|in view", string.Join("|", new[] { M.WithdrawProblem(true, false, false, 600f, false), M.WithdrawProblem(false, true, false, 600f, false),

@@ -1,4 +1,4 @@
-# IM-04 recon and drones: test run for 0.85.20.44
+# IM-04 recon and drones: test run for 0.85.20.45
 
 Status: Built, Automated-test verified (rules only). **Untested in game.** Single player, **Mission = Enhanced**. Everything in
 0.85.20.43 is included. Co-op and Native: enemy drones and the helicopter don't run there. Your own drones get the new hit rules in Native too.
@@ -21,6 +21,10 @@ Status: Built, Automated-test verified (rules only). **Untested in game.** Singl
 - If a drone or helicopter sees you and no enemy squad is within 250 m, the nearest free foot patrol within 500 m comes looking.
 - The helicopter patrol loses you after 20 seconds out of its sight. It checks the last place for 45 seconds, then goes back to its rounds.
 
+**Garrison fix from your 0.85.20.43 mission**
+- Three garrisons filled the enemy limit (54 of 56) at the start. The convoy, the extra patrol, a hunter team and most flares had no room.
+- Garrisons farther than 250 m away now wait until at least 8 places stay free. Garrisons within 250 m still appear.
+
 **Settings**
 - One row, "Enemy aerial reconnaissance" (Off, Drones, Drones and helicopter), replaces the separate observation drone and attack helicopter
   switches. Your saved choices carry over. Bomb and FPV drones keep their own switches.
@@ -41,6 +45,7 @@ Please tell me if enemy drones are now annoying to hit. That is the main thing I
 | `an enemy shot ...` | Never more than two soldiers in the same moment |
 | `leaving: damaged`, `left the area` | Appears after hits |
 | `contact N (drone or helicopter) reported: ...` | At least one unit, or "nobody new within 250 m" |
+| `convoy: waiting` | No longer repeats for the whole mission |
 | `attack helicopter lost the team`, `went back to its rounds` | Appears when you hide |
 
 ## Worth knowing
