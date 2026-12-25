@@ -29,7 +29,7 @@ namespace RavenfieldController
         static Color killerColor;
         static bool dying;           // set by the death, cleared when you are alive again
 
-        static GameObject root, card, camBox, countBox;
+        static GameObject root, scrim, card, camBox, countBox;
         static Image bar;
         static RawImage cam;
         static Text caption, title, detail, countCap, countValue;
@@ -123,7 +123,12 @@ namespace RavenfieldController
         {
             var gm = GameModeBase.activeGameMode;
             bool respawn = gm.allowDefaultRespawn;
-            if (countBox.activeSelf != respawn) countBox.SetActive(respawn);
+            // Spec Ops squad takeover: the same panel says who takes command; the card steps aside once the view moves to him.
+            facts.TakeoverBy = SquadTakeover.NextName;
+            bool takeover = facts.TakeoverBy.Length > 0, clear = takeover && SquadTakeover.Viewing;
+            if (card.activeSelf == clear) { card.SetActive(!clear); scrim.SetActive(!clear); }
+            bool count = respawn || takeover;
+            if (countBox.activeSelf != count) countBox.SetActive(count);
             var ctrl = LocalPlayer.controller as FpsActorController;
             SpawnPoint sp = null;
             try { sp = MinimapUi.SelectedSpawnPoint(); } catch { }
@@ -153,7 +158,7 @@ namespace RavenfieldController
             root = Kit.MakeCanvas("RF Death", 4);   // under the Reloaded HUD (5): the objectives bar stays above the scrim
             Kit.TrackMenuScale(root.GetComponent<CanvasScaler>());
             root.GetComponent<GraphicRaycaster>().enabled = false;
-            var scrim = Kit.Place(Kit.Child("Scrim", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            scrim = Kit.Place(Kit.Child("Scrim", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(scrim, Theme.PauseScrim, false);
 
             // Card, top-left: team-colored bar, kill cam picture, caption / killer / detail.
