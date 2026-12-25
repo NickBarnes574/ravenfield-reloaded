@@ -58,6 +58,9 @@ namespace RavenfieldController
             try { return armedFor != null && ReferenceEquals(GameManager.GameParameters(), armedFor) ? armed : null; } catch { return null; }
         }
 
+        // SquadTakeover's switch. A Spec Ops match not started from Reloaded's settings uses the default (On).
+        internal static bool TakeoverOn { get { var s = ForThisMatch(); return s == null || s.Takeover; } }
+
         // ---------- state of the current match ----------
         internal class Garrison
         {

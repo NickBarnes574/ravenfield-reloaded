@@ -35,6 +35,7 @@ namespace RavenfieldController
         public static readonly string[] So07Keys = { KStyle, KAlert, KSearch, KExfilMoves, KIntel, KOfficer };
         public static readonly string[] Densities = { "Light", "Standard", "Heavy" };
 
+        public bool Takeover = true;          // take over a squadmate when killed (Nick 25 Dec): Native and Enhanced, default On
         public bool Enhanced;                 // default Native (Nick D2)
         public int Density;                   // 0 Light (default), 1 Standard, 2 Heavy
         public bool Garrisons = true, Patrols = true, Marksmen = true, Observers = true;
@@ -53,6 +54,7 @@ namespace RavenfieldController
             var s = new So01Settings();
             if (f == null) return s;
             string v; int i;
+            if (f.TryGetValue(SquadTakeoverModel.KOn, out v)) s.Takeover = v != "0";
             if (f.TryGetValue(KMission, out v)) s.Enhanced = v == "1";
             if (f.TryGetValue(KDensity, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Density = Math.Max(0, Math.Min(2, i));
             if (f.TryGetValue(KGarrisons, out v)) s.Garrisons = v != "0";
@@ -88,12 +90,12 @@ namespace RavenfieldController
 
         public override string ToString()
         {
-            if (!Enhanced) return "Native";
+            if (!Enhanced) return Takeover ? "Native" : "Native, squad takeover off";
             return "Enhanced " + Densities[Density] + " (garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
                 + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", side objectives " + (SideObjectives ? "on" : "off")
                 + ", mines " + On(Mines) + ", road ambush " + On(Ambushes) + ", hunter-killer " + On(Hunters) + ", counterattack " + On(Counters) + ", mortar spotters " + On(Spotters) + ", exfil ambush " + On(ExfilAmbush)
                 + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", flares paras " + On(FlareParas) + " vehicles " + On(FlareVehicles) + " air " + On(FlareAir) + ", convoy " + On(Convoy)
-                + ", style " + Style + ", rising alert " + On(Alert) + ", search " + On(Search) + ", moving exfil " + On(ExfilMoves) + ", unreliable intel " + On(Intel) + ", officer " + On(Officer) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
+                + ", style " + Style + ", rising alert " + On(Alert) + ", search " + On(Search) + ", moving exfil " + On(ExfilMoves) + ", unreliable intel " + On(Intel) + ", officer " + On(Officer) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")" + (Takeover ? "" : ", squad takeover off");
         }
     }
 

@@ -568,6 +568,7 @@ namespace RavenfieldController
             // SO-01b: Enhanced Spec Ops (Reloaded's own rows, stored as "x:so01.*" fields of the Spec Ops mode).
             if (!scripted && mode.sourceMod != null && mode.sourceMod.isOfficialContent && mode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase))
             {
+                TakeoverDef(s, bb, layered, mode, list); // squad takeover (Native and Enhanced, single player)
                 EnhancedDefs(s, bb, layered, mode, list);
                 DropDefs(s, bb, layered, mode, list);   // SO-03 vehicle drops (Native and Enhanced, co-op too)
                 DroneDefs(s, bb, layered, mode, list);  // SO-05 drones (Native and Enhanced, single player)
@@ -665,6 +666,32 @@ namespace RavenfieldController
             d.Reset = () => set(kk, null);
             d.IsOverridden = () => layered && own(kk) != null;
             return d;
+        }
+
+        // Squad takeover (Nick 25 Dec): killed in Spec Ops = you take over the next soldier of your squad. Default On.
+        static void TakeoverDef(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            const string key = SquadTakeoverModel.KOn;
+            Func<string> own = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<bool> on = () => (own() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null)) != "0";
+            Action<string> set = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef { Label = "YOUR SQUAD", Header = true, More = true });
+            list.Add(new SettingDef
+            {
+                Label = "Take over a squadmate when killed", IsToggle = true, More = true,
+                IsOn = on, Value = () => on() ? "On" : "Off",
+                Change = x => set(on() ? "0" : "1"),
+                Reset = () => set(null),
+                IsOverridden = () => layered && own() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !on(),
+                Sub = () => on() ? "The next soldier takes command. The mission fails when nobody is left" : "The mission fails when you are killed",
+            });
         }
 
         // SO-01b rows: Mission (Native default), density (Light default) and the Advanced encounter toggles + seed.

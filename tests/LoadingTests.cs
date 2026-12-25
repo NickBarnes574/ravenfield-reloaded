@@ -67,6 +67,8 @@ static class LoadingTests
         Eq("You died", DeathModel.Caption(n), "no killer caption");
         Eq("No killer reported", DeathModel.Detail(n), "no killer detail");
         string cap, val;
+        DeathModel.Countdown(new DeathFacts { TakeoverBy = "TALON-2" }, out cap, out val);
+        Eq("Taking command|TALON-2", cap + "|" + val, "Spec Ops squad takeover");
         DeathModel.Countdown(n, out cap, out val);
         Eq("No spawn chosen|Open the deploy screen", cap + "|" + val, "no spawn");
         var s = new DeathFacts { SpawnOnMap = true, Spawn = "B" };
