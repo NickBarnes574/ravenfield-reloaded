@@ -2,7 +2,7 @@
 // The game opens (unpacks) its content files one after another, and that is most of the loading time. Here the next
 // files are opened early, and the game's own loader gets the finished request when it asks for a file. Everything
 // after that is the game's code: one asset load at a time, registration in the game's order, its error messages.
-//   Off switch: [Interface] FasterModLoading (Settings, Advanced, STARTUP). Read when a load starts.
+//   Off switch: [Interface] FasterModLoading (Settings, Support & Troubleshooting, STARTUP). Read when a load starts.
 //   Falls back to the game's own way for one file (not opened yet, not readable, opening failed, or it shares inner files with
 //   another mod) or for the whole load (switched off, the game's code changed, or the previous load never finished).
 //   All Unity calls are on the main thread; only file headers are read on a worker thread. Files are only read.

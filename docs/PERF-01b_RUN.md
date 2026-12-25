@@ -3,7 +3,7 @@ Status: Implemented, Built, pure rules Automated-test verified (LoadAhead 238/23
 
 **What changes.** While the game loads custom content, up to 4 files are unpacked at once (fewer on small processors) and at most 8 files, or 400 MB of Workshop files (less with little memory), wait opened. The game's own loader then takes them one by one in its own order, loads one file's assets at a time and registers them itself.
 
-**Off switch.** Settings, Advanced, STARTUP, "Faster mod loading" (`Interface.FasterModLoading`, on by default). Used at the next launch or content reload.
+**Off switch.** Settings, Support & Troubleshooting, STARTUP, "Faster mod loading" (`Interface.FasterModLoading`, on by default). Used at the next launch or content reload.
 
 **When the game's own loading is used instead**
 - One file: not opened yet, header not readable, opening it early failed, or it contains the same inner file as another active mod.
