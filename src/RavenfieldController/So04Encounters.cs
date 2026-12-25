@@ -47,7 +47,8 @@ namespace RavenfieldController
             public Vector3 Spot;
             public int Line = -1;
             public bool Triggered, Hunting, Returned, Defending;
-            public float NextRefresh;
+            public float NextRefresh, Turn;
+            public int Step;           // SO-07: search point around the last known position
             public bool Alive { get { return Squad != null && Squad.members != null && Squad.members.Count > 0; } }
         }
 
@@ -106,11 +107,11 @@ namespace RavenfieldController
             if (mode == null || s == null || !s.Enhanced) return;
             so = mode; set = s; density = s.Density; rng = new System.Random(seed ^ 0x504);
             active = true;
-            setupLedger = new So01Ledger { Budget = So04EncounterModel.Of(So04EncounterModel.AmbushBudget, density) };
-            responseLedger = new So01Ledger { Budget = So04EncounterModel.Of(So04EncounterModel.ResponseBudget, density) };
+            setupLedger = new So01Ledger { Budget = So07Threat.Ambushes(So04EncounterModel.Of(So04EncounterModel.AmbushMax, density)) * So04EncounterModel.SquadBots };
+            responseLedger = new So01Ledger { Budget = So04EncounterModel.Of(So04EncounterModel.ResponseBudget, density) + So07Threat.ExtraResponse * So04EncounterModel.SquadBots };
             Write("SO-04 encounters: setup budget +" + setupLedger.Budget + " (road ambushes), response budget " + responseLedger.Budget
-                + "; mine lines up to " + (s.Mines ? So04EncounterModel.Of(So04EncounterModel.MineLines, density) : 0)
-                + ", ambushes up to " + (s.Ambushes ? So04EncounterModel.Of(So04EncounterModel.AmbushMax, density) : 0)
+                + "; mine lines up to " + (s.Mines ? So07Threat.MineLines(So04EncounterModel.Of(So04EncounterModel.MineLines, density)) : 0)
+                + ", ambushes up to " + (s.Ambushes ? So07Threat.Ambushes(So04EncounterModel.Of(So04EncounterModel.AmbushMax, density)) : 0)
                 + ", hunter-killers " + (s.Hunters ? So04EncounterModel.Of(So04EncounterModel.HunterMax, density) : 0)
                 + ", counterattacks " + (s.Counters ? So04EncounterModel.Of(So04EncounterModel.CounterMax, density) : 0)
                 + ", exfil ambush " + (s.ExfilAmbush ? So04EncounterModel.Of(So04EncounterModel.ExfilMax, density) : 0)
@@ -121,8 +122,8 @@ namespace RavenfieldController
 
         static void Road(List<So01Flag> flags, List<So01Loop> loops, List<List<Vector3>> loopPaths)
         {
-            int lines = set.Mines ? So04EncounterModel.Of(So04EncounterModel.MineLines, density) : 0;
-            int ambushes = set.Ambushes ? So04EncounterModel.Of(So04EncounterModel.AmbushMax, density) : 0;
+            int lines = set.Mines ? So07Threat.MineLines(So04EncounterModel.Of(So04EncounterModel.MineLines, density)) : 0;
+            int ambushes = set.Ambushes ? So07Threat.Ambushes(So04EncounterModel.Of(So04EncounterModel.AmbushMax, density)) : 0;
             if (Bool("tinyMap")) { Write("  road: tiny map, no mines or road ambushes"); return; }
             int n = Math.Max(lines, ambushes);
             if (n == 0) { Write("  road: mines and road ambushes off (or none at this density)"); return; }
@@ -544,9 +545,10 @@ namespace RavenfieldController
             bool spotted = AnySpotted();
             if (spotted) lastPlayerSeen = t;
             contact.Feed(t, spotted);
-            if (!set.Hunters || So04EncounterModel.Of(So04EncounterModel.HunterMax, density) <= huntersUsed) return;
+            int max = So07Threat.Hunters(So04EncounterModel.Of(So04EncounterModel.HunterMax, density));
+            if (!set.Hunters || max <= huntersUsed) return;
             float c = contact.Seconds(t);
-            var why = So04EncounterModel.HunterProblem(density, set.Hunters, huntersUsed, t, hunterLastAt, c, Bool("exfiltrationSpawned"));
+            var why = So04EncounterModel.HunterProblem(density, set.Hunters, huntersUsed, t, hunterLastAt, c, Bool("exfiltrationSpawned"), max, So07Threat.HunterContactScale);
             if (why != null || !haveLastKnown) return;
             Hunt(t, c.ToString("0") + " s of contact");
         }
@@ -564,7 +566,7 @@ namespace RavenfieldController
                 contact.Feed(t, true);
                 var out1 = groups.FirstOrDefault(g => g.Kind == "hunter" && g.Alive && !g.Returned);
                 if (out1 != null) { if (!out1.Hunting) MoveTo(out1, at); Write("[" + Now() + "] drone report: " + out1.Name + " moves on the reported position"); return; }
-                var why = So04EncounterModel.HunterProblem(density, set.Hunters, huntersUsed, t, hunterLastAt, float.MaxValue, Bool("exfiltrationSpawned"));
+                var why = So04EncounterModel.HunterProblem(density, set.Hunters, huntersUsed, t, hunterLastAt, float.MaxValue, Bool("exfiltrationSpawned"), So07Threat.Hunters(So04EncounterModel.Of(So04EncounterModel.HunterMax, density)));
                 if (why != null) { Write("[" + Now() + "] drone report: no hunter-killer team (" + why + ")"); return; }
                 Hunt(t, "an enemy drone reported the player");
             }
@@ -608,7 +610,11 @@ namespace RavenfieldController
         {
             foreach (var g in groups)
             {
+                if (So07Threat.Searching && g.Kind == "ambush" && g.Triggered && g.Alive) { SprungAmbush(g, t); continue; }
                 if (g.Kind != "hunter" || !g.Alive || g.Returned) continue;
+                // SO-07: native search and destroy always knows where the team is. Once nobody sees it any more they
+                // search around the last known position instead.
+                if (So07Threat.Searching && g.Hunting && t - lastPlayerSeen > So07ThreatModel.LoseSight) LoseSight(g, t);
                 if (!g.Hunting && g.Squad.AnyMemberHasSpottedTarget()) { SearchAndDestroy(g); Write("[" + Now() + "] " + g.Name + " found the player: native search and destroy"); continue; }
                 if (t < g.NextRefresh) continue;
                 g.NextRefresh = t + So04EncounterModel.HunterRefresh;
@@ -619,8 +625,38 @@ namespace RavenfieldController
                     g.Squad.SetNotAlert(limitSpeed: true);
                     Write("[" + Now() + "] " + g.Name + " lost the player for " + So04EncounterModel.HunterLose + " s: back to " + g.Home.shortName + " (defends it)");
                 }
-                else if (!g.Hunting && haveLastKnown) MoveTo(g, lastKnown);
+                else if (!g.Hunting && haveLastKnown)
+                {
+                    if (!So07Threat.Searching || t - lastPlayerSeen < 3f) { MoveTo(g, lastKnown); g.Step = 0; }
+                    else { NextSearch(g, t); }
+                }
             }
+        }
+
+        static void LoseSight(Group g, float t)
+        {
+            g.Hunting = false; g.Step = 0; g.Turn = (float)(rng.NextDouble() * 6.28); g.NextRefresh = t + So07ThreatModel.SearchStep;
+            MoveTo(g, So07Threat.SearchPoint(lastKnown, 0, g.Turn));
+            Write("[" + Now() + "] " + g.Name + " lost the team: searching the last known position");
+        }
+
+        static void NextSearch(Group g, float t)
+        {
+            g.Step = g.Step % (So07ThreatModel.SearchSteps - 1) + 1; g.NextRefresh = t + So07ThreatModel.SearchStep;
+            MoveTo(g, So07Threat.SearchPoint(lastKnown, g.Step, g.Turn));
+        }
+
+        // A road ambush that has been sprung: chases, searches when it loses the team, then goes back to its spot.
+        static void SprungAmbush(Group g, float t)
+        {
+            if (g.Hunting) { if (t - lastPlayerSeen > So07ThreatModel.LoseSight) LoseSight(g, t); return; }
+            if (g.Squad.AnyMemberHasSpottedTarget()) { g.Returned = false; SearchAndDestroy(g); Write("[" + Now() + "] " + g.Name + " found the team again"); return; }
+            if (g.Returned || t < g.NextRefresh) return;
+            if (g.Step < So07ThreatModel.SearchSteps - 1) { NextSearch(g, t); return; }
+            g.Returned = true;
+            g.Squad.SetNotAlert(limitSpeed: true);
+            MoveTo(g, g.Spot);
+            Write("[" + Now() + "] " + g.Name + " gave up the search: back to the road");
         }
 
         static bool Endgame()
@@ -676,7 +712,7 @@ namespace RavenfieldController
         {
             if (target == null) return;
             if (countersUsed + pending.Count >= So04EncounterModel.Of(So04EncounterModel.CounterMax, density)) { Write("[" + Now() + "] " + why + ": counterattack limit reached"); return; }
-            float chance = So04EncounterModel.Of(So04EncounterModel.CounterChance, density);
+            float chance = So07Threat.CounterChance(So04EncounterModel.Of(So04EncounterModel.CounterChance, density));
             if (rng.NextDouble() >= chance) { Write("[" + Now() + "] " + why + ": no counterattack (chance " + (chance * 100f).ToString("0") + "%)"); return; }
             float delay = So04EncounterModel.CounterDelayMin + (float)rng.NextDouble() * (So04EncounterModel.CounterDelayMax - So04EncounterModel.CounterDelayMin);
             pending.Add(new PendingCounter { Target = target, At = t + delay, Why = why });
@@ -685,7 +721,7 @@ namespace RavenfieldController
 
         static void Exfil()
         {
-            if (exfilDone || !Bool("exfiltrationSpawned")) return;
+            if (exfilDone || !Bool("exfiltrationSpawned") || So07Threat.ExfilRerouted) return;
             var ex = So01Director.Field(so, "exfil");
             if (ex == null) return;
             var onApproach = So01Director.Field(ex, "onApproach");
@@ -808,6 +844,9 @@ namespace RavenfieldController
         }
 
         // ---------- radio (the game's own dialog, our words; never over a native line) ----------
+        // A line that is out of date before it was spoken (SO-06: the flare was stopped or already went up).
+        internal static void Unsay(string text) { radio.RemoveAll(l => l.Value == text); }
+
         internal static void Say(string pose, string text)
         {
             if (radio.Count == 0) radioQueuedAt = Time.time;
@@ -827,6 +866,11 @@ namespace RavenfieldController
             IngameDialog.HideAfter(HqRadioModel.HoldSeconds(l.Value));
             Write("[" + Now() + "] radio: \"" + l.Value + "\"");
         }
+
+        // SO-07 reads the shared sighting: where any defender last saw the team, and when.
+        internal static bool HasLastKnown { get { return active && !broken && haveLastKnown; } }
+        internal static Vector3 LastKnown { get { return lastKnown; } }
+        internal static float LastSeen { get { return lastPlayerSeen; } }
 
         // ---------- queries for the director, stealth rule and markers ----------
         public static string AlertGroup()
@@ -875,7 +919,7 @@ namespace RavenfieldController
             [HarmonyPostfix]
             static void Exploded(ExplosionInfo info)
             {
-                try { OnExplosion(info.point); } catch { }
+                try { OnExplosion(info.point); So07Threat.OnExplosion(info.sourceActor); } catch { }
             }
         }
     }

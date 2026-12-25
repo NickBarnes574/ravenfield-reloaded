@@ -37,6 +37,8 @@ static class So08ConvoyTests
         Eq("1", So08ConvoyModel.Chance(2, 5f).ToString(), "clamped at 1");
         Eq("0", So08ConvoyModel.Chance(2, 0f).ToString(), "style can rule it out");
 
+        True(So08ConvoyModel.Chance(1, So07ThreatModel.ConvoyWeight(EnemyStyle.Armored)) > So08ConvoyModel.Chance(1, So07ThreatModel.ConvoyWeight(EnemyStyle.Airborne)), "armored style more often than airborne");
+
         // Routes: flags on a line, index * 400 m apart.
         Func<int, int, float> dist = (a, b) => Math.Abs(a - b) * 400f;
         Func<int, int, bool> yes = (a, b) => true;

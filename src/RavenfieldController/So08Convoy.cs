@@ -227,7 +227,7 @@ namespace RavenfieldController
             RaycastHit hit;
             if (Physics.Raycast(pos + Vector3.up * 5f, Vector3.down, out hit, 15f, 4194305)) pos = hit.point;   // level + terrain (native exfil mask)
             if (WaterLevel.IsInWater(pos)) return false;
-            pos += Vector3.up * 0.2f;
+            pos += Vector3.up * 0.5f;
             return !Physics.CheckSphere(pos, prefab.CalculateAvoidanceRadius(), 5376);                          // native VehicleSpawner.SpawnIsBlocked mask
         }
 

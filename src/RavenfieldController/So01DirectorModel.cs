@@ -23,10 +23,16 @@ namespace RavenfieldController
             KMines = "x:so04.mines", KAmbush = "x:so04.ambush", KHunter = "x:so04.hunter", KCounter = "x:so04.counter", KSpotter = "x:so04.spotter", KExfil = "x:so04.exfil",
             // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On in Enhanced ("0" = off).
             KDroneObs = "x:so05.eobs", KDroneBomb = "x:so05.ebomb", KDroneFpv = "x:so05.efpv",
+            // SO-06 support flares (Nick 25 Dec): one toggle per special flare, default On in Enhanced ("0" = off).
+            KFlareParas = "x:so06.paras", KFlareVehicles = "x:so06.vehicles", KFlareAir = "x:so06.air",
+            // SO-07 threat (Nick 25 Dec): enemy style (0 = random each mission) and one toggle per idea, default On in Enhanced.
+            KStyle = "x:so07.style", KAlert = "x:so07.alert", KSearch = "x:so07.search", KExfilMoves = "x:so07.exfil", KIntel = "x:so07.intel", KOfficer = "x:so07.officer",
             // SO-08 enemy convoy (Nick 25 Dec): own toggle, default On in Enhanced ("0" = off), Standard/Heavy.
             KConvoy = "x:so08.convoy";
         public static readonly string[] So04Keys = { KMines, KAmbush, KHunter, KCounter, KSpotter, KExfil };
         public static readonly string[] So05Keys = { KDroneObs, KDroneBomb, KDroneFpv };
+        public static readonly string[] So06Keys = { KFlareParas, KFlareVehicles, KFlareAir };
+        public static readonly string[] So07Keys = { KStyle, KAlert, KSearch, KExfilMoves, KIntel, KOfficer };
         public static readonly string[] Densities = { "Light", "Standard", "Heavy" };
 
         public bool Enhanced;                 // default Native (Nick D2)
@@ -37,6 +43,9 @@ namespace RavenfieldController
         public bool SideObjectives;           // SO-02a optional side objectives (Nick 16 Dec 04:53: default Off, Standard 1 / Heavy 2)
         public bool Mines = true, Ambushes = true, Hunters = true, Counters = true, Spotters = true, ExfilAmbush = true;   // SO-04
         public bool DroneObs = true, DroneBomb = true, DroneFpv = true;   // SO-05 enemy drones
+        public bool FlareParas = true, FlareVehicles = true, FlareAir = true;   // SO-06 support flares
+        public EnemyStyle Style;              // SO-07: Random = a different one each mission
+        public bool Alert = true, Search = true, ExfilMoves = true, Intel = true, Officer = true;   // SO-07
         public bool Convoy = true;            // SO-08 enemy convoy
 
         public static So01Settings From(IDictionary<string, string> f)
@@ -61,6 +70,15 @@ namespace RavenfieldController
             if (f.TryGetValue(KDroneObs, out v)) s.DroneObs = v != "0";
             if (f.TryGetValue(KDroneBomb, out v)) s.DroneBomb = v != "0";
             if (f.TryGetValue(KDroneFpv, out v)) s.DroneFpv = v != "0";
+            if (f.TryGetValue(KFlareParas, out v)) s.FlareParas = v != "0";
+            if (f.TryGetValue(KFlareVehicles, out v)) s.FlareVehicles = v != "0";
+            if (f.TryGetValue(KFlareAir, out v)) s.FlareAir = v != "0";
+            if (f.TryGetValue(KStyle, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Style = (EnemyStyle)Math.Max(0, Math.Min((int)EnemyStyle.Ambush, i));
+            if (f.TryGetValue(KAlert, out v)) s.Alert = v != "0";
+            if (f.TryGetValue(KSearch, out v)) s.Search = v != "0";
+            if (f.TryGetValue(KExfilMoves, out v)) s.ExfilMoves = v != "0";
+            if (f.TryGetValue(KIntel, out v)) s.Intel = v != "0";
+            if (f.TryGetValue(KOfficer, out v)) s.Officer = v != "0";
             if (f.TryGetValue(KConvoy, out v)) s.Convoy = v != "0";
             if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
             return s;
@@ -74,7 +92,8 @@ namespace RavenfieldController
             return "Enhanced " + Densities[Density] + " (garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
                 + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", side objectives " + (SideObjectives ? "on" : "off")
                 + ", mines " + On(Mines) + ", road ambush " + On(Ambushes) + ", hunter-killer " + On(Hunters) + ", counterattack " + On(Counters) + ", mortar spotters " + On(Spotters) + ", exfil ambush " + On(ExfilAmbush)
-                + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", convoy " + On(Convoy) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
+                + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", flares paras " + On(FlareParas) + " vehicles " + On(FlareVehicles) + " air " + On(FlareAir) + ", convoy " + On(Convoy)
+                + ", style " + Style + ", rising alert " + On(Alert) + ", search " + On(Search) + ", moving exfil " + On(ExfilMoves) + ", unreliable intel " + On(Intel) + ", officer " + On(Officer) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")";
         }
     }
 
@@ -164,7 +183,7 @@ namespace RavenfieldController
             return null;
         }
 
-        public static So01Plan Plan(So01Settings s, So01Mission m, IList<So01Flag> flags, IList<So01Loop> loops, int seed)
+        public static So01Plan Plan(So01Settings s, So01Mission m, IList<So01Flag> flags, IList<So01Loop> loops, int seed, int patrolChange = 0)
         {
             var p = new So01Plan { Seed = seed, Budget = Budget(s.Density) };
             p.Room = Math.Max(0, Math.Min(p.Budget, So01ProbeModel.Cap(m) - m.NativeDefendersAlive));
@@ -214,7 +233,7 @@ namespace RavenfieldController
             for (int step = 0; step < 32; step++)
             {
                 bool canG = gOk && g < gFlags.Count && g < maxG && left >= GarrisonBots;
-                bool canP = pOk && pt < MaxPatrols[s.Density] && left >= PatrolBots;
+                bool canP = pOk && pt < Math.Max(0, MaxPatrols[s.Density] + patrolChange) && left >= PatrolBots;
                 if (!canG && !canP) break;
                 string want = pref[step % pref.Length];
                 string kind = want == "garrison" ? (canG ? "garrison" : "patrol") : (canP ? "patrol" : "garrison");
