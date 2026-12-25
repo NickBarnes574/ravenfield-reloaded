@@ -117,7 +117,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -179,6 +179,8 @@ namespace RavenfieldController
                     if (So02Rewards.CombatUsed) { __result = false; Write("[" + Now() + "] stealth victory blocked: a combat reward was called in (SO-02, D5) -> exfil"); return; }
                     string so04 = So04Encounters.AlertGroup();
                     if (so04 != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + so04 + " is alert (native scenario rule) -> exfil"); return; }
+                    string so06 = So06Support.AlertGroup();
+                    if (so06 != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + so06 + " is alert (native scenario rule) -> exfil"); return; }
                     if (So05Drones.StealthBlock != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + So05Drones.StealthBlock + " (SO-05, D6) -> exfil"); return; }
                     if (!enhancedThisMatch || garrisons.Count == 0) return;
                     var g = garrisons.FirstOrDefault(x => x.Alive && x.Squad.isAlert);
@@ -333,6 +335,7 @@ namespace RavenfieldController
                 So02Side.Update(so);
                 So02Rewards.Update(so);
                 So04Encounters.Update(so);
+                So06Support.Update(so);
                 try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
                 catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)
@@ -377,9 +380,9 @@ namespace RavenfieldController
 
         static string Summary()
         {
-            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary();
+            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary() + So06Support.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary() + So06Support.Summary();
         }
 
         static void Generate(SpecOpsMode so, So01Settings s)
@@ -428,6 +431,7 @@ namespace RavenfieldController
             So02Side.Begin(so, s, flags, plan, plan.Seed, Bool(so, "tinyMap"), Coop(), Write);
             So04Encounters.Begin(so, s, flags, loops, loopPaths, plan.Seed);   // SO-04: mines and road ambushes now, responses later
             So05Drones.EnemyBegin(so, s);   // SO-05: enemy drones (observation at play start, attack drones once alerted)
+            So06Support.Begin(so, s, loops, loopPaths, plan.Seed);   // SO-06: what an enemy flare calls (color = kind of support)
             if (plan.Native)
             {
                 Write("Native: " + plan.NativeReason + ". Nothing created.");
@@ -708,6 +712,8 @@ namespace RavenfieldController
             }
         }
 
+        internal static bool HeliUp { get { return heliVehicle != null && !heliVehicle.dead && !heliLeft; } }
+
         static void UpdateHeli(SpecOpsMode so)
         {
             if (heliSquad == null || heliLeft) return;
@@ -791,12 +797,12 @@ namespace RavenfieldController
                 }
                 // Observer: the native scenario flare rule (alert for 10 s, someone has a target, native cooldown, open sky).
                 var o = g.Observer;
-                if (o != null && !o.dead && !exfilCalled && Time.time - g.AlertAt >= 10f && !so.FlareIsOnCooldown() && g.Squad.AnyMemberHasSpottedTarget()
+                if (o != null && !o.dead && !exfilCalled && Time.time - g.AlertAt >= 10f && !So06Support.Busy && !so.FlareIsOnCooldown() && g.Squad.AnyMemberHasSpottedTarget()
                     && !Physics.Raycast(o.CenterPosition(), Vector3.up, 2232321f))
                 {
                     so.FireFlare(o, g.Spawn);
                     g.Flares++;
-                    Write("[" + Now() + "] observer at " + g.Name + " fired a flare (native FireFlare: patrols investigate; native heli patrol rules apply)");
+                    Write("[" + Now() + "] observer at " + g.Name + " fires a flare (FireFlare; SO-06 decides what it calls when support flares are on)");
                 }
             }
         }

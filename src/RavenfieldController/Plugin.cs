@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.32";
+        public const string Version = "0.85.20.33";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -249,6 +249,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(So04Encounters.Patches)); // SO-04 road mines: nearby explosions set them off (inert without mines)
             harmony.PatchAll(typeof(So03Drops.Patches));      // SO-03 vehicle drops: smoke marker throw + burst hooks (inert without a pending drop)
             harmony.PatchAll(typeof(So05Drones.Patches));     // SO-05 drones: explosions near a drone damage it (inert without drones)
+            harmony.PatchAll(typeof(So06Support.Patches));    // SO-06 enemy support flares: FireFlare wind-up and kinds (inert unless Enhanced)
 #if SO01_PROBE
             harmony.PatchAll(typeof(So01Probe.Patches));   // SO-01a dev-only native capability probe (read only)
 #endif
