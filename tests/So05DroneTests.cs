@@ -120,6 +120,10 @@ static class So05DroneTests
         True(L(DroneType.Bomb, 2, 0, 0, true, 120f, 999f, false, false, false) == null, "bomb drone comes anyway (then waits above)");
         True(So05DroneModel.LaunchProblem(DroneType.Bomb, 2, false, 0, 0, true, 120f, 999f, false, false, true) == "toggle off", "toggle off");
         True(So05DroneModel.DiveWarningSeconds >= 3.5f, "FPV dive gives about 4 s warning");
+        True(So05DroneModel.FpvKills(2f, false), "FPV detonating at 2 m kills a soldier on foot");
+        True(!So05DroneModel.FpvKills(2f, true), "seated soldiers are covered by vehicle damage, not the direct hit");
+        True(!So05DroneModel.FpvKills(4f, false), "beyond 3 m only the blast applies");
+        True(So05DroneModel.FpvKillRadius > So05DroneModel.FpvBlast, "the dive detonates inside the kill radius");
 
         // Wheel: why a launch is greyed out.
         True(So05DroneModel.Unavailable(2, true, false, false, false) == null, "can launch");

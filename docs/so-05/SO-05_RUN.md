@@ -1,7 +1,15 @@
-# SO-05 drones: test run for 0.85.20.21
+# SO-05 drones: test run for 0.85.20.28
 
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.28 (on 0.85.20.27, faster loading)
+
+- **Enemy drones are no longer marked for you.** 0.85.20.20 marked any enemy drone you could hear and see, and an
+  FPV when it dived. Now you spot them yourself: aim at one and tag it as usual (binoculars or the spot button); the
+  marker follows it until it dies. Listen for the buzz and the FPV whine.
+- **An FPV detonating within 3 m of a soldier on foot kills outright** (you, your squad or enemies, so your own FPV
+  too), on top of the blast. Vehicle damage is unchanged.
 
 ## What changed in 0.85.20.21
 
@@ -49,9 +57,10 @@ Logs write themselves to `BepInEx/so05/drones-*.txt`. I read them from the lapto
   alerted, the hunter-killer team comes (Standard and Heavy), no stealth victory. Shoot it (about 2 rifle hits).
 - **Bomb drone** (Standard and Heavy) comes about a minute after the enemy is alerted, hovers over you and drops
   grenades. Get under a roof or shoot it.
-- **FPV** (Heavy) dives at you or your vehicle from about 70 m. Listen for the whine; the red marker appears when
-  it dives. One hit kills it (it explodes where it is).
+- **FPV** (Heavy) dives at you or your vehicle from about 70 m. Listen for the whine; no marker unless you tag it.
+  A hit on you on foot is lethal. One shot kills it (it explodes where it is).
 - You and your squad can shoot enemy drones; your squad only notices the ones close enough to hear.
+- Tag an enemy drone by aiming at it and spotting; it isn't marked automatically.
 
 ## Please try
 

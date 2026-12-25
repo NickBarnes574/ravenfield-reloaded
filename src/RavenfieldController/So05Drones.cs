@@ -648,6 +648,19 @@ namespace RavenfieldController
             }
             Kill(d, "detonated (" + why + ")", false);
             Airburst(at, toward, credit);
+            // Direct hit on soldiers on foot: lethal (the mortar airburst alone left the player at about half health).
+            foreach (var x in ActorManager.instance.actors.ToList())
+            {
+                try
+                {
+                    if (x == null || x.dead || !So05DroneModel.FpvKills(Vector3.Distance(x.CenterPosition(), at), x.IsSeated())) continue;
+                    var kill = new DamageInfo(DamageInfo.DamageSourceType.Explosion, credit, null);
+                    kill.healthDamage = 10000f; kill.point = x.CenterPosition(); kill.direction = toward.normalized;
+                    x.Damage(kill);
+                    Log("  FPV direct hit: " + (x == LocalPlayer.actor ? "you" : x.name) + (x.dead ? " killed" : " survived"));
+                }
+                catch (Exception e) { Log("  FPV direct hit failed: " + e.Message); }
+            }
             if (hitV != null && !hitV.dead)
             {
                 bool armored = hitV.armorDamagedBy == Vehicle.ArmorRating.AntiTank;
@@ -935,7 +948,6 @@ namespace RavenfieldController
                     case DroneType.Bomb: Bomber(d, t); break;
                     default: Kamikaze(d, t); break;
                 }
-                if (!d.Dead) Heard(d);
             }
             enemies.RemoveAll(d => d.Dead && d.Go == null);
         }
@@ -1117,8 +1129,7 @@ namespace RavenfieldController
             float dist = Vector3.Distance(d.Pos, aim);
             if (!d.Diving && dist <= So05DroneModel.FpvDiveAt)
             {
-                d.Diving = true;
-                Markers.TagFollow(d.Go.transform, "FPV", 0f);
+                d.Diving = true;   // no automatic marker (Nick, 25 Dec: enemy drones must be spotted by you, not for you)
                 Log(d.Name + " diving from " + dist.ToString("0") + " m (about " + (dist / So05DroneModel.FpvDiveSpeed).ToString("0.0") + " s warning)");
             }
             if (d.Diving)
@@ -1132,14 +1143,24 @@ namespace RavenfieldController
             if (d.Vel.sqrMagnitude > 0.5f) d.Yaw = Quaternion.LookRotation(new Vector3(d.Vel.x, 0f, d.Vel.z).sqrMagnitude > 0.01f ? new Vector3(d.Vel.x, 0f, d.Vel.z) : Vector3.forward).eulerAngles.y;
         }
 
-        // You hear it and can see it: marked like an enemy vehicle while it's near.
-        static void Heard(Drone d)
+        // Spotting: enemy drones are never marked automatically (0.85.20.20 marked any you could hear and see; Nick,
+        // 25 Dec: they showed up already spotted). Your normal tag (aim + spot, binoculars) marks one close to the aim line.
+        public static bool EnemyDroneInCone(Ray ray, float maxDist, float coneDeg, out Transform t, out string name)
         {
-            var c = GameManager.GetPlayerCameraPosition();
-            float dist = Vector3.Distance(c, d.Pos);
-            if (dist > d.Spec.Hearing * 1.5f || Physics.Linecast(c, d.Pos, Sight)) return;
-            if (!d.Tagged) { d.Tagged = true; Log("you can hear and see " + d.Name + " (" + dist.ToString("0") + " m): marked"); }
-            Markers.TagFollow(d.Go.transform, d.Spec.Short, 8f);
+            t = null; name = null;
+            if (match == null) return false;
+            float best = coneDeg;
+            foreach (var d in enemies)
+            {
+                if (d.Dead || d.Go == null) continue;
+                var to = d.Pos - ray.origin;
+                if (to.magnitude > maxDist + 2f) continue;
+                float a = Vector3.Angle(ray.direction, to);
+                if (a >= best || Physics.Linecast(ray.origin, d.Pos, Sight, QueryTriggerInteraction.Ignore)) continue;
+                best = a; t = d.Go.transform; name = d.Spec.Short;
+            }
+            if (t != null) Log("you tagged " + name + " drone");
+            return t != null;
         }
 
         static float[] V3(Vector3 v) { return new[] { v.x, v.y, v.z }; }

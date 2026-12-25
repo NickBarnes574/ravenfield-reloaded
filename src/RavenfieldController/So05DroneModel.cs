@@ -139,6 +139,9 @@ namespace RavenfieldController
         public const float BombHeight = 30f, BombHover = 2f, BombInterval = 8f, BombGiveUp = 20f;
         public const int BombDrops = 4;
         public const float FpvHeight = 20f, FpvDiveAt = 70f, FpvDiveSpeed = 18f, FpvBlast = 2f;
+        // An FPV detonating this close to a soldier on foot is a direct hit: lethal (Nick, 25 Dec), on top of the blast.
+        public const float FpvKillRadius = 3f;
+        public static bool FpvKills(float distance, bool seated) { return !seated && distance <= FpvKillRadius; }
         public const float LaunchRange = 300f, LaunchCooldown = 45f, FirstAttackDelay = 60f, LzSafe = 40f, LeaveDistance = 250f;
 
         // Observation drone: can it see the player? Within range, below the drone in its cone (line of sight checked

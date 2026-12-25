@@ -143,6 +143,15 @@ namespace RavenfieldController
                 else target = EnemyVehicleInCone(ray, spot.HasValue ? nearest : MaxRange);
             }
 
+            // SO-05: an enemy drone close to the aim line (in view, nearer than what the ray hit) is tracked until it dies.
+            Transform droneT; string droneName;
+            if (target == null && So05Drones.EnemyDroneInCone(ray, spot.HasValue ? nearest : MaxRange, VehicleConeAngle, out droneT, out droneName))
+            {
+                TagFollow(droneT, droneName, 0f);
+                Plugin.Rumble(0.15f, 0.35f, 60);
+                return;
+            }
+
             // On foot (binoculars): an enemy soldier close to the aim line is tracked too.
             Actor soldier = target == null && OwnVehicle() == null ? EnemySoldierInCone(ray, spot.HasValue ? nearest : MaxRange) : null;
             if (soldier != null)
