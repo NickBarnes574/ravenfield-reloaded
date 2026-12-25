@@ -95,7 +95,7 @@ namespace RavenfieldController
         internal static readonly List<Garrison> garrisons = new List<Garrison>();
         static readonly List<SpecOpsPatrol> patrols = new List<SpecOpsPatrol>();
         static readonly List<Actor> ours = new List<Actor>();
-        static Squad heliSquad; static SpecOpsPatrol heliPatrol; static Vehicle heliVehicle; static bool heliLeft;
+        static Squad heliSquad; static SpecOpsPatrol heliPatrol; static Vehicle heliVehicle; static bool heliLeft; static float heliSearchUntil;
         static List<SpawnPoint> heliRoam;
         static So01Ledger ledger;
         static string file;
@@ -131,7 +131,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset(); ImAwareness.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset(); ImAwareness.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -789,6 +789,29 @@ namespace RavenfieldController
             if (heliSquad == null || heliLeft) return;
             if (heliVehicle == null || heliVehicle.dead || heliSquad.members.Count == 0) return;
             if (Time.frameCount % 30 == 0) TrimRoam();
+            // IM-04: out of sight for 20 s it looks at the last place it knows, then goes back to its rounds.
+            if (Time.frameCount % 30 == 0 && !Bool(so, "exfiltrationSpawned"))
+            {
+                Vector3 last;
+                if (So07Threat.LostSight(heliPatrol, out last))
+                {
+                    heliSearchUntil = Time.time + So01DirectorModel.HeliSearch;
+                    var look = new Order(Order.OrderType.Move, null, null, enabled: true);
+                    look.SetOverrideTargetPosition(last);
+                    heliSquad.AssignOrder(look);
+                    Write("[" + Now() + "] attack helicopter lost the team: checking the last known position");
+                }
+                else if (heliSearchUntil > 0f && So07Threat.ChasingNow(heliPatrol)) heliSearchUntil = 0f;
+                else if (heliSearchUntil > 0f && Time.time > heliSearchUntil)
+                {
+                    heliSearchUntil = 0f;
+                    foreach (var ai in heliSquad.aiMembers) ai.ActivateSlowTargetDetection(SpecOpsMode.DETECTION_RATE_HELICOPTER_PATROL);
+                    heliSquad.SetNotAlert(limitSpeed: false);
+                    heliSquad.AssignOrder(heliPatrol.patrolOrder);
+                    TrimRoam();
+                    Write("[" + Now() + "] attack helicopter gave up and went back to its rounds");
+                }
+            }
             if (Bool(so, "exfiltrationSpawned"))
             {
                 // Exfil called: leave. Off the native patrol list (no flares, no search and destroy), blind, fly 3 km out.

@@ -382,6 +382,22 @@ namespace RavenfieldController
             }
         }
 
+        // IM-04: the helicopter patrol lost the team. The native attack order would keep telling it where the team is.
+        public static bool LostSight(SpecOpsPatrol p, out Vector3 last)
+        {
+            last = Vector3.zero;
+            if (!Searching || sad == null || p == null || p.squad == null) return false;
+            var h = HuntOf(p);
+            bool chasing = (bool)sad.GetValue(p);
+            if (chasing && !h.Chasing) h.ChaseAt = Time.time;
+            h.Chasing = chasing;
+            float at;
+            if (!chasing || !ImAwareness.Knows(p.squad, out last, out at) || Time.time - Mathf.Max(at, h.ChaseAt) <= So07ThreatModel.LoseSight) return false;
+            sad.SetValue(p, false); h.Chasing = false;
+            return true;
+        }
+        public static bool ChasingNow(SpecOpsPatrol p) { return sad != null && (bool)sad.GetValue(p); }
+
         // IM-03: a report reached an unaware foot patrol: it goes there and searches. False = it is busy.
         public static bool Investigate(SpecOpsPatrol p, Vector3 at)
         {

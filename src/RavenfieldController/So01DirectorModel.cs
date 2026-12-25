@@ -49,6 +49,12 @@ namespace RavenfieldController
         public bool Alert = true, Search = true, ExfilMoves = true, Intel = true, Officer = true;   // SO-07
         public bool Convoy = true;            // SO-08 enemy convoy
 
+        // IM-04: one row for enemy eyes in the air. It writes the two older switches, so saved settings keep working. The last
+        // choice only shows for an old setup with the helicopter on and the observation drones off.
+        public static readonly string[] AirRecon = { "Off", "Drones", "Drones and helicopter", "Helicopter only" };
+        public int AirReconIndex { get { return DroneObs ? (AttackHeli ? 2 : 1) : (AttackHeli ? 3 : 0); } }
+        public static int NextAirRecon(int now, int step) { return now == 3 ? (step > 0 ? 0 : 2) : ((now + step) % 3 + 3) % 3; }
+
         public static So01Settings From(IDictionary<string, string> f)
         {
             var s = new So01Settings();
@@ -160,6 +166,7 @@ namespace RavenfieldController
         public const float MarksmanDetection = 1.5f;
         public const int HeliCrewMax = 3;                                    // pilot + up to 2 gunners (budget reserve)
         public const float HeliRoamClear = 400f;                             // roam only over flags this far from insertion
+        public const float HeliSearch = 45f;            // IM-04: seconds at the last known position
         public const float HeliDelayMin = 180f, HeliDelayMax = 300f;         // seconds after the player takes control                         // x native maxDetectionDistance (day 150 m, night 90 m)
 
         // The most extra enemies alive at once that the density setting promises (patrols + posts).

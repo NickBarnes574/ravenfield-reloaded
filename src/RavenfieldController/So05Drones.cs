@@ -45,6 +45,9 @@ namespace RavenfieldController
             // enemy
             public int State; public float At, Detect, LastReport = -999f, LastDrop = -999f, FollowUntil, GiveUp; public int Drops;
             public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed;
+            // IM-04: who has noticed it (until when) and who is shooting (since when), both sides
+            public readonly Dictionary<AiActorController, float> Noticed = new Dictionary<AiActorController, float>(), Track = new Dictionary<AiActorController, float>();
+            public float DodgeUntil, DodgeSide = 1f, LegAngle, LegEnd, PauseEnd = -1f, LoopEnd = -1f; public So05DroneModel.Leg Leg; public bool LegFollow;
             // SO-05d FPV flight (player FPV, hand flown)
             public bool Flying; public Quaternion Q = Quaternion.identity; public float Throttle;
             // 0.85.20.41: launch from your hands (third person, 10 ft climb); FPV hover/flight modes and arming
@@ -87,7 +90,6 @@ namespace RavenfieldController
         static bool zoomToggle;
         static Camera feedCam;
         static readonly Dictionary<Actor, float> seen = new Dictionary<Actor, float>();
-        static readonly Dictionary<AiActorController, float> heard = new Dictionary<AiActorController, float>();
         static readonly Dictionary<AiActorController, float> looking = new Dictionary<AiActorController, float>();
         static readonly Dictionary<AiActorController, Drone> lookAt = new Dictionary<AiActorController, Drone>();
 
@@ -137,7 +139,7 @@ namespace RavenfieldController
             foreach (var d in enemies) { try { Remove(d); } catch { } }
             foreach (var f in falling) { try { if (f.Go != null) UnityEngine.Object.Destroy(f.Go); } catch { } }
             try { CancelLooks(); } catch { looking.Clear(); lookAt.Clear(); }
-            mine = null; enemies.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); heard.Clear(); radio.Clear();
+            mine = null; enemies.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); radio.Clear();
             try { if (feedCam != null) UnityEngine.Object.Destroy(feedCam.gameObject); } catch { }
             feedCam = null;
             playerBroken = enemyBroken = false; zoomToggle = false; set = null; file = null; lostUntil = -1f; pullBackAt = -1f;
@@ -888,11 +890,35 @@ namespace RavenfieldController
                 Log(d.Name + " hit by " + (src == null ? "something" : src == LocalPlayer.actor ? "you" : src.team == match.attackingTeam ? "your side" : "the enemy") + ": " + Mathf.Max(0f, d.Hull.health).ToString("0") + "/" + d.Spec.Hp.ToString("0"));
                 d.HullSeen = d.Hull.health;
                 if (!d.Enemy) takingFireUntil = Time.time + 1.5f;
+                else if (d.Hull.health > 0f && !d.Hull.isDead) React(d, src);
             }
             if (d.Hull.health > 0f && !d.Hull.isDead) return false;
             if (d.Enemy && d.Type == DroneType.Fpv) Detonate(d, "shot down");
             else Kill(d, "shot down", true);
             return true;
+        }
+
+        // IM-04: an enemy drone that is hit jinks and climbs. Badly damaged, it goes home. An FPV just keeps coming.
+        static void React(Drone d, Actor src)
+        {
+            if (d.Type == DroneType.Fpv) return;
+            d.DodgeUntil = Time.time + So05DroneModel.DodgeSeconds; d.DodgeSide = UnityEngine.Random.value < 0.5f ? -1f : 1f;
+            if (!So05DroneModel.Leaves(d.Type, d.Hull.health, d.Spec.Hp)) return;
+            d.Goal = src != null ? src.Position() : haveLastKnown ? lastKnown : d.Home;       // it flies away from there
+            Leave(d, Time.time, "damaged");
+        }
+
+        // Every enemy movement except the FPV dive goes through here.
+        static void Fly(Drone d, Vector3 v, float dt)
+        {
+            float t = Time.time;
+            if (t < d.DodgeUntil)
+            {
+                var ahead = new Vector3(v.x, 0f, v.z); ahead = ahead.sqrMagnitude > 0.1f ? ahead.normalized : Quaternion.Euler(0f, d.Yaw, 0f) * Vector3.forward;
+                float side = d.DodgeSide * ((int)((d.DodgeUntil - t) / So05DroneModel.DodgeFlip) % 2 == 0 ? 1f : -1f);
+                v = Vector3.ClampMagnitude(v + Vector3.Cross(Vector3.up, ahead) * side * d.Spec.Speed + Vector3.up * d.Spec.Climb, d.Spec.Speed * 1.3f);
+            }
+            Move(d, v, dt);
         }
 
         static void Hurt(Drone d, float amount, Actor src, DamageInfo.DamageSourceType type)
@@ -933,42 +959,51 @@ namespace RavenfieldController
                 looking.Remove(k); lookAt.Remove(k);
             }
             if (t < nextSim) return;
-            nextSim = t + 1f;
-            var drones = Live().ToList();
-            if (drones.Count == 0) return;
-            foreach (var x in ActorManager.instance.actors)
+            nextSim = t + So05DroneModel.FireTick;
+            var busy = new HashSet<AiActorController>();         // one drone per soldier at a time
+            foreach (var d in Live().ToList())
             {
-                if (x == null || x.dead || !x.aiControlled) continue;
-                var ai = x.controller as AiActorController;
-                if (ai == null) continue;
-                var eye = x.CenterPosition() + Vector3.up * 0.5f;
-                foreach (var d in drones)
+                if (d.Dead) continue;
+                var near = new List<KeyValuePair<float, AiActorController>>();
+                foreach (var x in ActorManager.instance.actors)
                 {
-                    bool hostile = d.Enemy ? x.team == match.attackingTeam : x.team == match.defendingTeam;
-                    if (!hostile || d.Dead) continue;
+                    if (x == null || x.dead || !x.aiControlled || x.team != (d.Enemy ? match.attackingTeam : match.defendingTeam)) continue;
+                    var ai = x.controller as AiActorController;
+                    if (ai == null || busy.Contains(ai)) continue;
+                    var eye = x.CenterPosition() + Vector3.up * 0.5f;
                     float dist = Vector3.Distance(eye, d.Pos);
                     if (dist > So05DroneModel.FireRange) continue;
-                    bool hears = dist <= d.Spec.Hearing;
-                    float until;
-                    if (hears)
+                    bool hears = dist <= d.Spec.Hearing, knows = d.Noticed.ContainsKey(ai) && d.Noticed[ai] >= t, clear = false;
+                    if (!hears && !knows)
                     {
-                        if (!heard.TryGetValue(ai, out until) || until < t)
-                        {
-                            try { ai.MarkTakingFireFrom((d.Pos - eye).normalized); } catch { }
-                            if (!d.Enemy) Log("an enemy heard " + d.Name + " at " + dist.ToString("0") + " m");
-                        }
-                        heard[ai] = t + So05DroneModel.NoticeSeconds;
+                        // The roll comes first: most soldiers then need no line check.
+                        if (UnityEngine.Random.value >= So05DroneModel.NoticeChance(dist, d.Spec.Hearing, ai.IsAlert()) * So05DroneModel.FireTick) continue;
+                        if (Physics.Linecast(eye, d.Pos, Sight)) continue;
+                        clear = true;
                     }
-                    bool engaging = (heard.TryGetValue(ai, out until) && until >= t) || (!d.Enemy && ai.IsAlert());
-                    if (!engaging) continue;
-                    if (Physics.Linecast(eye, d.Pos, Sight)) continue;
+                    if (!knows)
+                    {
+                        if (hears) try { ai.MarkTakingFireFrom((d.Pos - eye).normalized); } catch { }
+                        if (!d.Enemy) Log("an enemy " + (hears ? "heard " : "saw ") + d.Name + " at " + dist.ToString("0") + " m");
+                    }
+                    if (hears || !knows) d.Noticed[ai] = t + So05DroneModel.NoticeSeconds;
+                    if (clear || !Physics.Linecast(eye, d.Pos, Sight)) near.Add(new KeyValuePair<float, AiActorController>(dist, ai));
+                }
+                near.Sort((a, b) => a.Key.CompareTo(b.Key));
+                var shooters = So05DroneModel.Shooters(near.Select(n => n.Value), d.Track.Keys);
+                foreach (var gone in d.Track.Keys.Where(k => !shooters.Contains(k)).ToList()) d.Track.Remove(gone);
+                foreach (var ai in shooters)
+                {
+                    busy.Add(ai);
+                    if (!d.Track.ContainsKey(ai)) d.Track[ai] = t;
                     if (!looking.ContainsKey(ai)) { try { ai.SetOverrideLookTarget(d.Go.transform); looking[ai] = t + So05DroneModel.LookSeconds; lookAt[ai] = d; } catch { } }
+                    if (d.Dead || t - d.Track[ai] < So05DroneModel.TrackSeconds) continue;
+                    float dist = near.First(n => n.Value == ai).Key;
                     float p = So05DroneModel.HitChance(dist, d.Vel.magnitude, d.Pos.y - d.Ground);
-                    if (UnityEngine.Random.value < p)
-                    {
-                        Hurt(d, So05DroneModel.HitDamage, x, DamageInfo.DamageSourceType.Projectile);
-                        Log((d.Enemy ? "your side shot " : "an enemy shot ") + d.Name + " from " + dist.ToString("0") + " m (chance " + (p * 100f).ToString("0") + "%/s)");
-                    }
+                    if (UnityEngine.Random.value >= p * So05DroneModel.FireTick) continue;
+                    d.Noticed[ai] = t + So05DroneModel.NoticeSeconds;
+                    Hurt(d, So05DroneModel.HitDamage, ai.actor, DamageInfo.DamageSourceType.Projectile);
+                    Log((d.Enemy ? "your side shot " : "an enemy shot ") + d.Name + " from " + dist.ToString("0") + " m (chance " + (p * 100f).ToString("0") + "%/s, " + d.Vel.magnitude.ToString("0") + " m/s)");
                 }
             }
             if (mine != null && !mine.Dead) CheckHull(mine);
@@ -1152,7 +1187,7 @@ namespace RavenfieldController
                 var c = centres[i % centres.Count];
                 var at = c.Value + Vector3.up * So05DroneModel.ObsHeight + Quaternion.Euler(0f, i * 137f, 0f) * Vector3.forward * So05DroneModel.ObsOrbit;
                 var d = Build(DroneType.Recon, true, at, match.defendingTeam);
-                d.Home = c.Value; d.OrbitAngle = i * 137f; d.State = 0;
+                d.Home = c.Value; d.OrbitAngle = i * 137f; d.State = 0; d.LegAngle = i * 137f;
                 enemies.Add(d); enemyUsed[0]++;
                 Log("observation drone " + (i + 1) + " up over " + c.Key);
             }
@@ -1168,7 +1203,35 @@ namespace RavenfieldController
             p.y = Mathf.Max(gy, centre.y) + height;
             var v = Toward(d, p, d.Spec.Speed, false);
             if (v.sqrMagnitude > 0.1f) d.Yaw = Mathf.MoveTowardsAngle(d.Yaw, Quaternion.LookRotation(new Vector3(v.x, 0f, v.z).sqrMagnitude > 0.01f ? new Vector3(v.x, 0f, v.z) : Vector3.forward).eulerAngles.y, 90f * dt);
-            Move(d, v, dt);
+            Fly(d, v, dt);
+        }
+
+        // IM-04: an observation drone flies changing legs across its area, with short loops and pauses of at most 3 s.
+        static void Roam(Drone d, Vector3 centre, bool follow, float t, float dt)
+        {
+            if (d.Leg == null || d.LegFollow != follow || t > d.LegEnd)
+            {
+                d.Leg = So05DroneModel.NextLeg(d.LegAngle, follow, new[] { UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value, UnityEngine.Random.value });
+                d.LegAngle = d.Leg.Angle; d.LegFollow = follow; d.LegEnd = t + So05DroneModel.LegLimit; d.PauseEnd = d.LoopEnd = -1f;
+            }
+            if (t < d.LoopEnd) { Orbit(d, centre, d.Leg.Radius, d.Leg.Height, dt); return; }
+            if (t < d.PauseEnd) { Fly(d, Vector3.zero, dt); return; }
+            if (d.LoopEnd > 0f || d.PauseEnd > 0f) { d.LegEnd = 0f; Fly(d, d.Vel, dt); return; }        // done here: next leg
+            var p = centre + Quaternion.Euler(0f, d.Leg.Angle, 0f) * Vector3.forward * d.Leg.Radius;
+            RaycastHit g;
+            float gy = Physics.Raycast(p + Vector3.up * 200f, Vector3.down, out g, 500f, Level) ? g.point.y : centre.y;
+            p.y = Mathf.Max(gy, centre.y) + d.Leg.Height;
+            if (Ground(d.Pos, p) < So05DroneModel.LegReached)
+            {
+                if (d.Leg.Loop > 0f) { d.LoopEnd = t + d.Leg.Loop; d.OrbitAngle = d.Leg.Angle; }
+                else d.PauseEnd = t + d.Leg.Pause;
+                d.LegEnd = t + So05DroneModel.LegLimit;
+            }
+            var v = Toward(d, p, d.Spec.Speed, false);
+            if (d.Pos.y - d.Ground < 20f) v.y = Mathf.Max(v.y, d.Spec.Climb);                            // a hill in the way
+            var flat = new Vector3(v.x, 0f, v.z);
+            if (flat.sqrMagnitude > 0.1f) d.Yaw = Mathf.MoveTowardsAngle(d.Yaw, Quaternion.LookRotation(flat).eulerAngles.y, 90f * dt);
+            Fly(d, v, dt);
         }
 
         // D6: an observation drone that sees you for 3 s reports you: the defenders near you are alerted, SO-04 sends its
@@ -1178,6 +1241,7 @@ namespace RavenfieldController
         {
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
+            if (Leaving(d, dt)) return;
             Vehicle v;
             var aim = PlayerAim(out v);
             bool alive = LocalPlayer.actor != null && !LocalPlayer.actor.dead;
@@ -1186,8 +1250,8 @@ namespace RavenfieldController
             // IM-03: a short look is only a rough hint. Guards nearby get suspicious, nobody is alerted.
             if (!sees) d.Glimpsed = false; else if (d.Detect >= 1f && !d.Glimpsed) { d.Glimpsed = true; ImAwareness.Glimpse(aim); }
             if (d.Detect >= So05DroneModel.ObsDetect && t - d.LastReport >= So05DroneModel.ObsReport) Report(d, aim, t);
-            if (t < d.FollowUntil) Orbit(d, haveLastKnown ? lastKnown : aim, So05DroneModel.ObsFollowOrbit, So05DroneModel.ObsHeight * 0.8f, dt);
-            else Orbit(d, d.Home, So05DroneModel.ObsOrbit, So05DroneModel.ObsHeight, dt);
+            if (t < d.FollowUntil && haveLastKnown) Roam(d, lastKnown, true, t, dt);
+            else Roam(d, d.Home, false, t, dt);
         }
 
         static void Report(Drone d, Vector3 at, float t)
@@ -1256,7 +1320,7 @@ namespace RavenfieldController
             var away = d.Pos - d.Goal; away.y = 0f;
             if (away.sqrMagnitude < 1f) away = Vector3.forward;
             var target = d.Pos + away.normalized * 50f; target.y = d.Ground + 60f;
-            Move(d, Toward(d, target, d.Spec.Speed, false), dt);
+            Fly(d, Toward(d, target, d.Spec.Speed, false), dt);
             if (Ground(d.Pos, PlayerAim(out v)) > So05DroneModel.LeaveDistance) { Log(d.Name + " left the area"); Remove(d); }
             return true;
         }
@@ -1289,10 +1353,13 @@ namespace RavenfieldController
             if (d.State == 9) return;
             if (!sees && Ground(d.Pos, d.Goal) < ImAwarenessModel.Same) { d.At = t + So05DroneModel.BombHover; Orbit(d, d.Goal, 15f, So05DroneModel.BombHeight, dt); return; }
             aim = d.Goal;
+            // IM-04: between drops it circles instead of waiting above you.
+            if (d.Drops > 0 && t - d.LastDrop < So05DroneModel.BombInterval - So05DroneModel.BombReturn) { d.At = t + So05DroneModel.BombHover; Orbit(d, aim, So05DroneModel.BombLoop, So05DroneModel.BombHeight + 5f, dt); return; }
             var above = aim; above.y = Mathf.Max(aim.y, d.Ground) + So05DroneModel.BombHeight;
             float flat = Ground(d.Pos, aim);
-            if (flat > 4f) { Move(d, Toward(d, above, d.Spec.Speed, false), dt); d.At = t + So05DroneModel.BombHover; return; }
-            Move(d, Toward(d, above, 3f, false), dt);
+            if (flat > So05DroneModel.WeaveFrom) above += Vector3.Cross(Vector3.up, (aim - d.Pos).normalized) * Mathf.Sin((t - d.Born) * 0.9f) * So05DroneModel.WeaveWidth;
+            if (flat > 4f) { Fly(d, Toward(d, above, d.Spec.Speed, false), dt); d.At = t + So05DroneModel.BombHover; return; }
+            Fly(d, Toward(d, above, 3f, false), dt);
             if (!sees) return;
             if (t < d.At || t - d.LastDrop < So05DroneModel.BombInterval) return;
             d.LastDrop = t; d.Drops++; d.At = t + So05DroneModel.BombHover;

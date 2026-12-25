@@ -82,7 +82,37 @@ static class So05DroneTests
         // D5 shoot-down chance: small, falls with distance, halves when fast or high, zero out of range.
         float close = So05DroneModel.HitChance(10f, 2f, 20f), far = So05DroneModel.HitChance(120f, 2f, 20f);
         True(close > far && close <= 0.08f, "closer is likelier, never above 8%/s");
-        Near(close / 2f, So05DroneModel.HitChance(10f, 15f, 20f), "fast halves it");
+        Near(So05DroneModel.HitChance(10f, 0f, 20f) / 2f, So05DroneModel.HitChance(10f, 10f, 20f), "the bomb drone's top speed halves it");
+        True(So05DroneModel.HitChance(10f, 5f, 20f) < So05DroneModel.HitChance(10f, 0f, 20f), "any speed helps");
+        True(So05DroneModel.HitChance(10f, 40f, 20f) > 0.02f, "never untouchable");
+
+        // IM-04: noticing, two shooters, and what that does to a drone's life.
+        Near(1f, So05DroneModel.NoticeChance(40f, 40f, false), "heard: noticed");
+        True(So05DroneModel.NoticeChance(60f, 40f, true) > So05DroneModel.NoticeChance(60f, 40f, false) && So05DroneModel.NoticeChance(60f, 40f, false) > 0f, "alert soldiers spot it sooner");
+        Near(0f, So05DroneModel.NoticeChance(80f, 40f, true), "too far to notice");
+        Eq("c,a", string.Join(",", So05DroneModel.Shooters(new[] { "a", "b", "c", "d" }, new List<string> { "c", "x" }).ToArray()), "keeps who follows it, then the nearest");
+        Eq("1", So05DroneModel.Shooters(new[] { "a" }, new List<string>()).Count.ToString(), "one soldier, one shooter");
+        float hover = Life(5, 0f), moving = Life(5, 8f), one = Life(1, 0f);
+        Console.WriteLine("So05 bomb drone at 50 m, average life: hover " + hover.ToString("0") + " s, at 8 m/s " + moving.ToString("0") + " s (before IM-04: 15 s with 5 soldiers); one soldier " + one.ToString("0") + " s");
+        True(hover > 33f && hover < 48f, "hovering near five soldiers: about 40 s");
+        True(moving > hover * 1.4f, "moving lasts clearly longer");
+        True(hover < 90f, "it can still be shot down");
+
+        // IM-04: flying.
+        True(So05DroneModel.Leaves(DroneType.Recon, 10f, 60f) && So05DroneModel.Leaves(DroneType.Bomb, 40f, 90f), "badly damaged: goes home");
+        True(!So05DroneModel.Leaves(DroneType.Recon, 35f, 60f) && !So05DroneModel.Leaves(DroneType.Fpv, 5f, 20f) && !So05DroneModel.Leaves(DroneType.Bomb, 0f, 90f), "first hit, FPV and wreck: no");
+        var rnd = new Random(7); float ang = 0f; bool ok = true, loops = false, pauses = false;
+        for (int i = 0; i < 500; i++)
+        {
+            bool fol = i % 2 == 0;
+            var leg = So05DroneModel.NextLeg(ang, fol, new[] { (float)rnd.NextDouble(), (float)rnd.NextDouble(), (float)rnd.NextDouble(), (float)rnd.NextDouble() });
+            float turn = ((leg.Angle - ang) % 360f + 360f) % 360f;
+            if (turn < 99f || turn > 261f || leg.Height < 40f || leg.Height > 70f || leg.Pause > 3f || leg.Radius > 85f || (leg.Pause > 0f && leg.Loop > 0f)) ok = false;
+            if (fol && !So05DroneModel.ObsCanSee(new[] { leg.Radius, leg.Height, 0f }, new[] { 0f, 0f, 0f })) ok = false;
+            loops |= leg.Loop > 0f; pauses |= leg.Pause > 0f; ang = leg.Angle;
+        }
+        True(ok && loops && pauses, "legs: 40-70 m up, pauses of 3 s at most, and following it can see the contact");
+        True(So05DroneModel.BombHover <= 2f && So05DroneModel.BombReturn < So05DroneModel.BombInterval, "bomb drone: short stop above you");
         Near(close / 2f, So05DroneModel.HitChance(10f, 2f, 80f), "high halves it");
         Near(0f, So05DroneModel.HitChance(150f, 2f, 20f), "out of range");
         Near(0f, So05DroneModel.HitChance(-1f, 2f, 20f), "bad distance");
@@ -169,6 +199,20 @@ static class So05DroneTests
 
         Console.WriteLine("So05DroneTests: " + run + " run, " + failed + " failed");
         return failed;
+    }
+
+    // Average seconds until a drone with 100 health is down, 50 m from n soldiers who hear it at once.
+    static float Life(int n, float speed)
+    {
+        var r = new Random(11); double sum = 0; const int Runs = 4000;
+        int shooters = So05DroneModel.Shooters(Enumerable.Range(0, n), new List<int>()).Count;
+        for (int k = 0; k < Runs; k++)
+        {
+            float hp = 100f, t = So05DroneModel.TrackSeconds;
+            while (hp > 0f) { for (int i = 0; i < shooters; i++) if (r.NextDouble() < So05DroneModel.HitChance(50f, speed, 30f) * So05DroneModel.FireTick) hp -= So05DroneModel.HitDamage; t += So05DroneModel.FireTick; }
+            sum += t;
+        }
+        return (float)(sum / Runs);
     }
 
     static string Mix(int d)

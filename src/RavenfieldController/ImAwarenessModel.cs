@@ -14,13 +14,13 @@ namespace RavenfieldController
         public int Id;
         public float[] Pos;
         public float FirstAt, SeenAt;
-        public string Source = "";            // sight / drone / noise
+        public string Source = "";            // sight / drone / helicopter / noise
         public bool Confirmed;                // noise alone isn't
         public float[] SentPos; public float SentAt = -999f; public bool SentConfirmed;
         public override string ToString() { return "contact " + Id + " (" + Source + ")"; }
     }
 
-    internal class ImReport { public ImContact Contact; public float[] Pos; public float SeenAt, At; public bool Confirmed; }
+    internal class ImReport { public ImContact Contact; public float[] Pos; public float SeenAt, At; public bool Confirmed, Air; }
 
     internal class ImContacts
     {
@@ -58,7 +58,7 @@ namespace RavenfieldController
             {
                 if (!ImAwarenessModel.ReportDue(c, t)) continue;
                 c.SentAt = t; c.SentPos = c.Pos; c.SentConfirmed = c.Confirmed;
-                Pending.Add(new ImReport { Contact = c, Pos = c.Pos, SeenAt = c.SeenAt, At = t + delay(), Confirmed = c.Confirmed });
+                Pending.Add(new ImReport { Contact = c, Pos = c.Pos, SeenAt = c.SeenAt, At = t + delay(), Confirmed = c.Confirmed, Air = c.Source == "drone" || c.Source == "helicopter" });
             }
         }
 
@@ -90,6 +90,7 @@ namespace RavenfieldController
         public const float Same = 40f;                 // a sighting this close to a contact is the same contact
         public const float Gap = 15f;                  // at least this long between two reports of one contact
         public const float Reach = 250f;               // a report reaches squads this close to the contact
+        public const float AirReach = 500f;            // IM-04: when nobody is closer, a drone or helicopter report sends one patrol from this far
         public const float DelayMin = 5f, DelayMax = 10f;
         public const float LifeConfirmed = 120f, LifeNoise = 45f;
         public const float NoiseBlur = 20f;            // a shot is heard, not located: up to this far off. At most half of Same, or one shooter makes two contacts

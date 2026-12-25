@@ -115,14 +115,35 @@ namespace RavenfieldController
         public const float NoticeSeconds = 10f;         // a bot that heard a drone engages it this long
         public const float LookSeconds = 4f;
 
-        // Chance per second that one bot engaging a drone hits it.
+        // Chance per second that one bot engaging a drone hits it. IM-04: any speed helps now (was: half above 10 m/s, which
+        // the bomb drone's top speed never reached), so hovering is the risk.
         public static float HitChance(float distance, float speed, float heightAboveGround)
         {
             if (distance >= FireRange || distance < 0f) return 0f;
             float p = 0.08f * (1f - distance / FireRange);   // Nick 17 Dec: hitting your drone should be hard
-            if (speed > 10f) p *= 0.5f;
+            p *= Math.Max(0.35f, 1f - 0.05f * Math.Max(0f, speed));
             if (heightAboveGround > 60f) p *= 0.5f;
             return p;
+        }
+
+        // IM-04 (both sides, same rules): at most two soldiers shoot at one drone, each has to notice it first and then
+        // follow it for a moment. Before, everyone alert within 150 m rolled every second.
+        public const float FireTick = 0.5f;
+        public const int MaxShooters = 2;
+        public const float TrackSeconds = 1.5f;
+        public const float SightFactor = 2f;            // seen up to this many times the distance it is heard at
+        public static float NoticeChance(float distance, float hearing, bool alert)   // per second, with a clear line
+        {
+            if (distance <= hearing) return 1f;
+            float far = hearing * SightFactor;
+            return distance >= far ? 0f : (alert ? 0.25f : 0.08f) * (1f - (distance - hearing) / (far - hearing));
+        }
+
+        // Who shoots: those already following it keep doing so, the nearest others fill up.
+        public static List<T> Shooters<T>(IEnumerable<T> nearestFirst, ICollection<T> now)
+        {
+            var all = nearestFirst.ToList();
+            return all.Where(x => now.Contains(x)).Concat(all.Where(x => !now.Contains(x))).Take(MaxShooters).ToList();
         }
 
         // ---------- enemy drones (plan section 4, D6 and D8) ----------
@@ -139,13 +160,32 @@ namespace RavenfieldController
         public static DroneSpec EnemyOf(DroneType t) { return t == DroneType.Recon ? EnemyObsSpec : t == DroneType.Bomb ? EnemyBombSpec : EnemyFpvSpec; }
 
         public const float ObsHeight = 45f, ObsOrbit = 60f, ObsSight = 80f, ObsCone = 60f, ObsDetect = 3f, ObsFollow = 60f, ObsReport = 20f, ObsFollowOrbit = 40f;
-        public const float BombHeight = 30f, BombHover = 2f, BombInterval = 8f;
+        public const float BombHeight = 30f, BombHover = 1.2f, BombInterval = 8f;
         public const int BombDrops = 4;
         public const float FpvHeight = 20f, FpvDiveAt = 70f, FpvDiveSpeed = 18f, FpvBlast = 2f;
         // An FPV detonating this close to a soldier on foot is a direct hit: lethal (Nick, 25 Dec), on top of the blast.
         public const float FpvKillRadius = 3f;
         public static bool FpvKills(float distance, bool seated) { return !seated && distance <= FpvKillRadius; }
         public const float LaunchRange = 300f, LaunchCooldown = 45f, FirstAttackDelay = 60f, LzSafe = 40f, LeaveDistance = 250f;
+
+        // ---------- IM-04 flying: varied legs and loops, reactions to hits ----------
+        public const float DodgeSeconds = 2.5f, DodgeFlip = 0.8f;       // hit: jink sideways and climb
+        public const float LeaveHealth = 0.5f;                          // below this share an observation or bomb drone goes home
+        public const float LegReached = 6f, LegLimit = 25f;
+        public const float BombLoop = 25f, BombReturn = 3f;             // between drops it circles, and starts back this long before the next
+        public const float WeaveFrom = 40f, WeaveWidth = 8f;            // approach: not a straight line
+
+        public static bool Leaves(DroneType t, float hp, float full) { return t != DroneType.Fpv && hp > 0f && hp < full * LeaveHealth; }
+
+        public class Leg { public float Angle, Radius, Height, Pause, Loop; }
+        // The next stretch of an observation drone around its flag, or closer around a contact. r = four random numbers 0..1.
+        // The angle jumps well over a quarter turn, so a leg usually crosses the area. One in three ends in a short loop.
+        public static Leg NextLeg(float lastAngle, bool follow, float[] r)
+        {
+            var g = new Leg { Angle = (lastAngle + 100f + 160f * r[0]) % 360f, Radius = follow ? 15f + 30f * r[1] : 25f + 60f * r[1], Height = follow ? 40f + 15f * r[2] : 40f + 30f * r[2] };
+            if (r[3] < 0.33f) g.Loop = 6f + 18f * r[3]; else if (r[3] > 0.6f) g.Pause = 3f * (r[3] - 0.6f) / 0.4f;
+            return g;
+        }
 
         // Observation drone: can it see the player? Within range, below the drone in its cone (line of sight checked
         // by the runtime, smoke included).

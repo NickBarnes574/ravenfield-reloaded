@@ -167,6 +167,8 @@ static class So01DirectorTests
         Eq("heli,patrol", Kinds(hp), "Standard + heli: heli reserved first, then the patrol");
         Eq("True", (hp.Bots <= hp.Budget).ToString(), "heli plan within budget");
         Eq("False", So01DirectorModel.Plan(On(1), hm, flags, loops, 7).Encounters.Any(e => e.Kind == "heli").ToString(), "toggle off by default");
+        Eq("1,2,0,1", string.Join(",", new[] { new So01Settings().AirReconIndex, So01Settings.NextAirRecon(1, 1), So01Settings.NextAirRecon(2, 1), So01Settings.NextAirRecon(2, -1) }.Select(x => x.ToString()).ToArray()), "aerial recon row: drones by default, three choices");
+        Eq("3,0,2", new So01Settings { AttackHeli = true, DroneObs = false }.AirReconIndex + "," + So01Settings.NextAirRecon(3, 1) + "," + So01Settings.NextAirRecon(3, -1), "aerial recon row: an old helicopter-only setup");
         var hl = On(0); hl.AttackHeli = true;
         var hlp = So01DirectorModel.Plan(hl, hm, flags, loops, 7);
         Eq("False|True", hlp.Encounters.Any(e => e.Kind == "heli") + "|" + hlp.Notes.Contains("attack helicopter: Standard or Heavy density only"), "Light: no heli, reason");

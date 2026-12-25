@@ -31,11 +31,12 @@ namespace RavenfieldController
         static bool broken;
         static float nextTick;
         static int reports, reached, stoodDown;
+        static bool airSaid;
 
         public static void Reset()
         {
             contacts.Clear(); know.Clear(); suspicious.Clear(); seeing.Clear();
-            so = null; broken = false; nextTick = 0f; reports = reached = stoodDown = 0;
+            so = null; broken = false; nextTick = 0f; airSaid = false; reports = reached = stoodDown = 0;
             SpottedNow = HasLastKnown = false; LastSeen = -999f; LastKnown = Vector3.zero;
         }
 
@@ -103,7 +104,9 @@ namespace RavenfieldController
                 if (ai == null || ai.target == null || ai.target.team != so.attackingTeam || !ai.HasSpottedTarget()) continue;
                 var at = ai.ExtrapolateLastSeenTargetPosition(0f);
                 SpottedNow = true;
-                contacts.Sense(F(at), t, "sight");
+                bool air = a.IsSeated() && a.seat.vehicle != null && a.seat.vehicle.IsAircraft();
+                contacts.Sense(F(at), t, air ? "helicopter" : "sight");
+                if (air && !airSaid) { airSaid = true; So04Encounters.Say("p eyes", "That helicopter has seen you. Get out of its sight and move."); }
                 if (ai.squad == null) continue;
                 seeing.Add(ai.squad);
                 Learn(ai.squad, at, t, true);
@@ -168,6 +171,18 @@ namespace RavenfieldController
                 if (what == "search" && So07Threat.Investigate(patrol, at)) who.Add("patrol " + d.ToString("0") + " m searches");
                 else if (what == "suspicious") { Suspect(s, at, t); who.Add((s.order.source != null ? s.order.source.shortName : "guards") + " " + d.ToString("0") + " m suspicious"); }
             }
+            // IM-04: seen from the air with nobody around: the nearest free foot patrol is sent.
+            if (r.Air && r.Confirmed && search && who.Count == 0)
+                foreach (var p in so.activePatrols.Where(p => p != null && p.squad != null && p.squad.members.Count > 0 && p.squad.squadVehicle == null && !p.squad.isAlert)
+                    .OrderBy(p => So01Director.Ground(p.squad.Leader().actor.Position(), at)).ToList())
+                {
+                    float d = So01Director.Ground(p.squad.Leader().actor.Position(), at);
+                    if (d > M.AirReach) break;
+                    if (!So07Threat.Investigate(p, at)) continue;
+                    Learn(p.squad, at, r.SeenAt, false);
+                    who.Add("patrol " + d.ToString("0") + " m sent by the " + r.Contact.Source);
+                    break;
+                }
             reached += who.Count;
             Log(r.Contact + (r.Confirmed ? "" : ", only heard or glimpsed,") + " reported: " + (who.Count == 0 ? "nobody new within " + M.Reach + " m" : string.Join(", ", who.ToArray())));
         }

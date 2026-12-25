@@ -49,6 +49,10 @@ static class ImAwarenessTests
         var due = c.Due(5f);
         Eq("1|0|0", due.Count + "|" + due[0].Pos[0] + "|" + c.Pending.Count, "arrives once, with the old place");
 
+        c.Clear(); c.Sense(P(0f), 0f, "drone"); c.Sense(P(300f), 0f, "helicopter"); c.Sense(P(600f), 0f, "sight"); c.Step(0f, d5);
+        Eq("True,True,False", string.Join(",", c.Pending.Select(r => r.Air.ToString()).ToArray()), "reports from the air");
+        Eq("True", (M.AirReach > M.Reach).ToString(), "they reach a patrol farther away");
+
         // Sounds.
         c.Clear(); c.Sense(P(0f), 0f, "noise"); c.Step(0f, d5);
         Eq("False|False", c.All[0].Confirmed + "|" + c.Pending[0].Confirmed, "a sound is not confirmed");

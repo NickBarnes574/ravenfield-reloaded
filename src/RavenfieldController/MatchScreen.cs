@@ -755,16 +755,25 @@ namespace RavenfieldController
             toggle("Extra infantry patrols", So01Settings.KPatrols, c => c.Patrols);
             toggle("Marksmen in garrisons", So01Settings.KMarksmen, c => c.Marksmen);
             toggle("Observers in garrisons (flares)", So01Settings.KObservers, c => c.Observers);
-            // Default Off (Nick 16 Dec), so it differs from the default when On; Standard or Heavy only.
+            // IM-04: enemy eyes in the air, one row for the observation drones (default On) and the helicopter patrol (Nick 16 Dec: default Off).
             finish(new SettingDef
             {
-                Label = "Attack helicopter patrol", IsToggle = true,
-                IsOn = () => cur().AttackHeli, Value = () => cur().AttackHeli ? "On" : "Off",
-                Change = x => set(So01Settings.KHeli, cur().AttackHeli ? null : "1"),
-                Locked = () => needsEnhanced() ?? (cur().Density < 1 ? "Standard or Heavy density only" : null),
-                Differs = () => cur().AttackHeli,
-                Sub = () => "One enemy attack helicopter roams the map from 3 to 5 minutes after insertion and leaves when extraction is called",
-            }, So01Settings.KHeli);
+                Label = "Enemy aerial reconnaissance",
+                Choices = () => cur().AirReconIndex == 3 ? So01Settings.AirRecon : So01Settings.AirRecon.Take(3).ToArray(), ChoiceIndex = () => cur().AirReconIndex,
+                Value = () => So01Settings.AirRecon[cur().AirReconIndex],
+                Change = x =>
+                {
+                    int i = So01Settings.NextAirRecon(cur().AirReconIndex, x);
+                    set(So01Settings.KDroneObs, i == 0 ? "0" : null); set(So01Settings.KHeli, i == 2 ? "1" : null);
+                },
+                Locked = needsEnhanced,
+                Differs = () => cur().AirReconIndex != 1,
+                Sub = () => cur().AttackHeli && cur().Density < 1 ? "The helicopter needs Standard or Heavy density"
+                    : "They report you after 3 s in view, and patrols come looking. Shoot the drones down or stay under cover",
+            }, So01Settings.KDroneObs);
+            var air = list[list.Count - 1];
+            air.Reset = () => { set(So01Settings.KDroneObs, null); set(So01Settings.KHeli, null); };
+            air.IsOverridden = () => layered && (own(So01Settings.KDroneObs) != null || own(So01Settings.KHeli) != null);
             // SO-02 (Nick 16 Dec): default Off; Standard = 1, Heavy = 2 optional objectives with fixed rewards.
             finish(new SettingDef
             {
@@ -795,7 +804,6 @@ namespace RavenfieldController
             // SO-08 (Nick 25 Dec): optional objective, own toggle.
             toggle4("Enemy convoy", So01Settings.KConvoy, c => c.Convoy, "Some missions have a cargo convoy circling the map. Destroy it for a reward. It never fails the mission", stdPlus);
             // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On with Enhanced; each follows its density table.
-            toggle4("Enemy observation drones", So01Settings.KDroneObs, c => c.DroneObs, "A drone circles a garrison or objective. If it sees you for 3 s it reports you. Shoot it down", null);
             toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades. Standard and Heavy", stdPlus);
             toggle4("Enemy FPV drones", So01Settings.KDroneFpv, c => c.DroneFpv, "Heavy only: explosive drones dive at you or your vehicle. Listen for the whine and shoot them", () => cur().Density < 2 ? "Heavy density only" : null);
             // SO-06 support flares (Nick 25 Dec): the flare color tells what is coming. Red stays the game's own reaction.
