@@ -5,9 +5,10 @@
     python3 reloaded-bench.py --quick    your own mods only, 1 cold and 2 warm launches, then the bundle test
     python3 reloaded-bench.py --compare  your own mods, the game's own loading against faster mod loading, 4 launches
     python3 reloaded-bench.py --freeze   find the splash freeze: 30 short launches without mods, in three kinds
+    python3 reloaded-bench.py --freeze-check  12 short launches of the kinds that froze or stalled
     python3 reloaded-bench.py --list     show the planned launches and exit
 
-Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.26 or newer, Linux and Steam.
+Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.27 or newer, Linux and Steam.
 Ctrl+C stops it at any time; if the game is open then, it finishes its run and closes by itself.
 If the game freezes (nothing written for 90 seconds; it normally writes every second), the script closes that game
 and tries the launch once more.
@@ -65,14 +66,16 @@ def make_comparison(sets):
 FREEZE_KINDS = ["normal", "no-explorer", "no-probes"]
 
 
-def make_freeze_test(rounds):
+def make_freeze_test(rounds, check=False):
     """The same short launch in three kinds, in turn: as in the earlier benchmarks, without UnityExplorer, and without
     the timing patches (close to a normal launch)."""
-    plan = []
+    kinds = []
     for r in range(rounds):
         k = r % len(FREEZE_KINDS)
-        for kind in FREEZE_KINDS[k:] + FREEZE_KINDS[:k]:
-            plan.append(dict(set="0", temp="warm", mode="load", probes=int(kind != "no-probes"), kind=kind))
+        kinds += FREEZE_KINDS[k:] + FREEZE_KINDS[:k]
+    if check:
+        kinds = ["no-probes"] + ["normal"] * 10 + ["no-probes"]
+    plan = [dict(set="0", temp="warm", mode="load", probes=int(kind != "no-probes"), kind=kind) for kind in kinds]
     for i, p in enumerate(plan, 1):
         p["run"] = f"{i:02d}-{p['kind']}"
     return plan
@@ -275,7 +278,7 @@ def launch(perf, session, number, total, p):
     try:
         subprocess.Popen(["steam", "-applaunch", APP], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         if not wait_for(lambda: not order.exists(), START_LIMIT):
-            return "the game did not pick up the run (is Reloaded 0.85.20.26 installed, and is Steam showing a question?)"
+            return "the game did not pick up the run (is Reloaded 0.85.20.27 installed, and is Steam showing a question?)"
         claimed, tag = time.time(), f"{session}-{p['run']}"
         frozen = lambda: (time.time() - max(claimed, last_written(perf, tag)) > FREEZE
                           or ("kind" in p and any(perf.glob(f"perf-*{tag}-freeze.txt"))))
@@ -325,6 +328,7 @@ def main():
     a.add_argument("--quick", action="store_true", help="your own mods only, 1 cold and 2 warm launches, then the bundle test")
     a.add_argument("--compare", action="store_true", help="your own mods: the game's own loading against faster mod loading")
     a.add_argument("--freeze", action="store_true", help="find the splash freeze: short launches without mods, in three kinds")
+    a.add_argument("--freeze-check", action="store_true", help="after a fix: 12 short launches of the kinds that froze or stalled")
     a.add_argument("--rounds", type=int, default=10, help="launches of each kind for --freeze (10)")
     a.add_argument("--sets", help="comma-separated: current, all, or a number of mods")
     a.add_argument("--cold", type=int)
@@ -340,8 +344,10 @@ def main():
     cold = 1 if o.cold is None else o.cold
     warm = (2 if o.quick else 3) if o.warm is None else o.warm
     plan = make_plan(sets, 0 if o.only_open else cold, 0 if o.only_open else warm, not o.no_open)
+    if o.freeze_check:
+        o.freeze = True
     if o.freeze:
-        plan = make_freeze_test(o.rounds)
+        plan = make_freeze_test(o.rounds, o.freeze_check)
     if o.compare:
         plan = make_comparison(sets)
     if o.list:
@@ -406,7 +412,8 @@ def main():
         for kind in FREEZE_KINDS:
             of = [r["result"] for r in done if r["kind"] == kind]
             if of:
-                print(f"  {kind:12} froze {of.count('froze')} of {len(of)}")
+                longest = [float(r["longest_frame_ms"]) / 1000 for r in rows(perf / "runs.csv", session) if kind in r["run"]]
+                print(f"  {kind:12} froze {of.count('froze')} of {len(of)}" + (f", longest pause {max(longest):.1f} s" if longest else ""))
     else:
         report(perf, session)
 
