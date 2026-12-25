@@ -4,9 +4,10 @@
     python3 reloaded-bench.py            every mod set, 1 cold and 3 warm launches each, then the bundle test
     python3 reloaded-bench.py --quick    your own mods only, 1 cold and 2 warm launches, then the bundle test
     python3 reloaded-bench.py --compare  your own mods, the game's own loading against faster mod loading, 4 launches
+    python3 reloaded-bench.py --freeze   find the splash freeze: 30 short launches without mods, in three kinds
     python3 reloaded-bench.py --list     show the planned launches and exit
 
-Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.25 or newer, Linux and Steam.
+Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.26 or newer, Linux and Steam.
 Ctrl+C stops it at any time; if the game is open then, it finishes its run and closes by itself.
 If the game freezes (nothing written for 90 seconds; it normally writes every second), the script closes that game
 and tries the launch once more.
@@ -14,6 +15,7 @@ and tries the launch once more.
 For each launch it writes next-run.txt, which the game reads once and deletes. The game picks the mods in memory, so
 your switches on the Mods page are never touched. Files under BepInEx/config and BepInEx/Reloaded are copied first,
 and any the launches changed are put back. Workshop and game files are only read.
+--freeze also switches UnityExplorer off for a third of its launches, by renaming its DLL, and back on afterwards.
 "Cold" asks Linux to forget its cached copies of the Workshop and game files, so they really come from the disk.
 Results: runs.csv, open-tests.csv, conditions.csv and one set of perf-* files per launch, all in this folder.
 """
@@ -58,6 +60,69 @@ def make_comparison(sets):
     for i, p in enumerate(plan, 1):
         p["run"] = f"{i:02d}-{p['set']}-{p['temp']}-{WAYS[str(p['ahead'])]}"
     return plan
+
+
+FREEZE_KINDS = ["normal", "no-explorer", "no-probes"]
+
+
+def make_freeze_test(rounds):
+    """The same short launch in three kinds, in turn: as in the earlier benchmarks, without UnityExplorer, and without
+    the timing patches (close to a normal launch)."""
+    plan = []
+    for r in range(rounds):
+        k = r % len(FREEZE_KINDS)
+        for kind in FREEZE_KINDS[k:] + FREEZE_KINDS[:k]:
+            plan.append(dict(set="0", temp="warm", mode="load", probes=int(kind != "no-probes"), kind=kind))
+    for i, p in enumerate(plan, 1):
+        p["run"] = f"{i:02d}-{p['kind']}"
+    return plan
+
+
+def switch_explorer(game, on):
+    """Renames UnityExplorer's DLL, which BepInEx then does not find. Returns True if it is there."""
+    found = False
+    for f in list((game / "BepInEx/plugins/sinai-dev-UnityExplorer").glob("UnityExplorer*.dll*")):
+        live = f.name.endswith(".dll")
+        if live or f.name.endswith(".dll.off-for-test"):
+            found = True
+        if on and f.name.endswith(".dll.off-for-test"):
+            f.rename(f.with_name(f.name[:-len(".off-for-test")]))
+        elif not on and live:
+            f.rename(f.with_name(f.name + ".off-for-test"))
+    return found
+
+
+def frozen_details(game, perf, tag):
+    """What a frozen game is doing: processor time used by each of its threads over 3 seconds, and its logs."""
+    out = perf / f"freeze-{tag}"
+    out.mkdir(exist_ok=True)
+
+    def threads():
+        got = {}
+        for c in Path("/proc").glob("[0-9]*/cmdline"):
+            try:
+                if not c.read_bytes().lower().split(b"\0")[0].endswith((b"ravenfield.exe", b"ravenfield.x86_64")):
+                    continue
+                for t in (c.parent / "task").iterdir():
+                    name, rest = (t / "stat").read_text().split("(", 1)[1].rsplit(") ", 1)
+                    v = rest.split()
+                    got[t.name] = (name, v[0], int(v[11]) + int(v[12]), first_line(t / "wchan"))
+            except OSError:
+                continue
+        return got
+
+    before = threads()
+    time.sleep(3)
+    after = threads()
+    lines = ["thread,name,state,cpu_total_ticks,cpu_in_3_s_ticks,waiting_in"]
+    lines += [f"{i},{n},{st},{cpu},{cpu - before.get(i, (0, 0, cpu))[2]},{w}" for i, (n, st, cpu, w) in after.items()]
+    (out / "threads.csv").write_text("\n".join(lines) + "\n")
+    unity = game.parents[1] / f"compatdata/{APP}/pfx/drive_c/users/steamuser/AppData/LocalLow/SteelRaven7/RavenfieldSteam/Player.log"
+    for f in (unity, game / "BepInEx/LogOutput.log"):
+        try:
+            shutil.copy2(f, out / f.name)
+        except OSError:
+            pass
 
 
 def game_running():
@@ -210,12 +275,15 @@ def launch(perf, session, number, total, p):
     try:
         subprocess.Popen(["steam", "-applaunch", APP], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         if not wait_for(lambda: not order.exists(), START_LIMIT):
-            return "the game did not pick up the run (is Reloaded 0.85.20.25 installed, and is Steam showing a question?)"
+            return "the game did not pick up the run (is Reloaded 0.85.20.26 installed, and is Steam showing a question?)"
         claimed, tag = time.time(), f"{session}-{p['run']}"
-        frozen = lambda: time.time() - max(claimed, last_written(perf, tag)) > FREEZE
+        frozen = lambda: (time.time() - max(claimed, last_written(perf, tag)) > FREEZE
+                          or ("kind" in p and any(perf.glob(f"perf-*{tag}-freeze.txt"))))
         if not wait_for(lambda: not game_running() or frozen(), OPEN_LIMIT if p["mode"] == "open" else RUN_LIMIT):
             return "the game is still open; please close it"
         if game_running():
+            if "kind" in p:
+                frozen_details(perf.parents[2], perf, tag)
             close_frozen_game()
             if not wait_for(lambda: not game_running(), 60):
                 return "the game froze and did not close; please close it"
@@ -256,6 +324,8 @@ def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--quick", action="store_true", help="your own mods only, 1 cold and 2 warm launches, then the bundle test")
     a.add_argument("--compare", action="store_true", help="your own mods: the game's own loading against faster mod loading")
+    a.add_argument("--freeze", action="store_true", help="find the splash freeze: short launches without mods, in three kinds")
+    a.add_argument("--rounds", type=int, default=10, help="launches of each kind for --freeze (10)")
     a.add_argument("--sets", help="comma-separated: current, all, or a number of mods")
     a.add_argument("--cold", type=int)
     a.add_argument("--warm", type=int)
@@ -270,6 +340,8 @@ def main():
     cold = 1 if o.cold is None else o.cold
     warm = (2 if o.quick else 3) if o.warm is None else o.warm
     plan = make_plan(sets, 0 if o.only_open else cold, 0 if o.only_open else warm, not o.no_open)
+    if o.freeze:
+        plan = make_freeze_test(o.rounds)
     if o.compare:
         plan = make_comparison(sets)
     if o.list:
@@ -281,6 +353,9 @@ def main():
     if game_running():
         sys.exit("Ravenfield is open. Close it first, then run this again.")
     keep_awake()
+    has_explorer = switch_explorer(game, True)    # also repairs a test that was cut off
+    if o.freeze and not has_explorer:
+        plan = [p for p in plan if p["kind"] != "no-explorer"]
 
     perf = game / "BepInEx/Reloaded/perf"
     perf.mkdir(parents=True, exist_ok=True)
@@ -298,16 +373,20 @@ def main():
             append_csv(perf / "conditions.csv", dict(session=session, run=p["run"], time=time.strftime("%Y-%m-%d %H:%M:%S"), **conditions()))
             print(f"[{i}/{len(plan)}] {p['run']} ...", end=" ", flush=True)
             t = time.monotonic()
+            if o.freeze:
+                switch_explorer(game, p["kind"] != "no-explorer")
             result = launch(perf, session, i, len(plan), p)
             print(f"{result} ({time.monotonic() - t:.0f} s)", flush=True)
-            if result == "froze":
+            if o.freeze:
+                append_csv(perf / "freeze-tests.csv", dict(session=session, run=p["run"], kind=p["kind"], result=result))
+            if result == "froze" and not o.freeze:
                 time.sleep(8)
                 p["run"] += "-again"
                 print("      closed it, trying once more ...", end=" ", flush=True)
                 t = time.monotonic()
                 result = launch(perf, session, i, len(plan), p)
                 print(f"{result} ({time.monotonic() - t:.0f} s)", flush=True)
-            misses = 0 if result == "ok" else misses + 1
+            misses = 0 if result == "ok" or (o.freeze and result == "froze") else misses + 1
             if misses == 2 or game_running():
                 print("Stopping here.")
                 break
@@ -316,12 +395,20 @@ def main():
         print("\nStopped.")
         wait_for(lambda: not game_running(), 180)
     finally:
+        switch_explorer(game, True)
         if game_running():
             print(f"The game is still open, so your settings were not checked. The copy is in {settings.copy}")
         else:
             changed = settings.put_back()
             print("Settings put back: " + ", ".join(changed) if changed else "Your settings are unchanged.")
-    report(perf, session)
+    if o.freeze:
+        done = rows(perf / "freeze-tests.csv", session)
+        for kind in FREEZE_KINDS:
+            of = [r["result"] for r in done if r["kind"] == kind]
+            if of:
+                print(f"  {kind:12} froze {of.count('froze')} of {len(of)}")
+    else:
+        report(perf, session)
 
 
 if __name__ == "__main__":

@@ -302,6 +302,7 @@ namespace RavenfieldController
         public const int MaxAgeSeconds = 600;
         public string Session = "", Run = "", Set = "current", Temp = "warm", Mode = "load";
         public int Number, Of;
+        public bool Probes = true;   // false: no timing patches in the game, RavenM or Reloaded
         public int Ahead = -1;   // PERF-01b: 1 = open files ahead, 0 = the game's own loading, -1 = as set in Settings
 
         public bool OpenTest => Mode == "open";
@@ -326,6 +327,7 @@ namespace RavenfieldController
                     case "temp": p.Temp = v; break;
                     case "mode": p.Mode = v; break;
                     case "number": int.TryParse(v, out p.Number); break;
+                    case "probes": p.Probes = v != "0"; break;
                     case "ahead": if (!int.TryParse(v, out p.Ahead)) p.Ahead = -1; break;
                     case "of": int.TryParse(v, out p.Of); break;
                 }

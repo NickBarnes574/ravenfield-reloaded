@@ -86,9 +86,15 @@ namespace RavenfieldController
                 harmony = h;
                 On = true;
                 WriteHeader();
-                ApplyProbes(GameProbes());
-                ApplyProbes(ReloadedProbes());
-                PatchStages();
+                bool probes = !bench || PerfBench.Plan.Probes;   // off: a benchmark launch that patches nothing for timing
+                if (probes)
+                {
+                    ApplyProbes(GameProbes());
+                    ApplyProbes(ReloadedProbes());
+                    PatchStages();
+                }
+                else lateProbesDone = true;
+                if (bench) try { FramePhase.Install(); } catch (Exception e) { Plugin.Log.LogWarning("[Perf] frame steps: " + e.Message); }
                 LoadProfile.Init(h);   // PERF-01a: per-file rows and once-a-second samples
                 PerfBench.Init(h);
                 SceneManager.sceneLoaded += OnSceneLoaded;

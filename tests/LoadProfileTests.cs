@@ -116,7 +116,7 @@ static class LoadProfileTests
         string why;
         string ok = "created=1000\r\nsession=20261225-1200\nrun=03-25-warm\nset=25\ntemp=warm\nnumber=3\nof=20\n";
         var p = BenchPlan.Parse(ok, 1100, out why);
-        Eq("", why, "good plan"); Eq("25", p.Set, "set"); Eq(3, p.Number, "number"); Eq(false, p.OpenTest, "load mode is the default"); Eq(-1, p.Ahead, "loading as set");
+        Eq("", why, "good plan"); Eq("25", p.Set, "set"); Eq(3, p.Number, "number"); Eq(false, p.OpenTest, "load mode is the default"); Eq(-1, p.Ahead, "loading as set"); Eq(true, p.Probes, "probes are the default"); Eq(false, BenchPlan.Parse(ok + "probes=0\n", 1100, out why).Probes, "no probes");
         Eq(0, BenchPlan.Parse(ok + "ahead=0\n", 1100, out why).Ahead, "the game's own loading");
         Eq("20261225-1200-03-25-warm", p.Tag, "tag");
         Eq(true, BenchPlan.Parse(ok, 1601, out why) == null, "too old"); Eq("written 601 s ago", why, "says how old");

@@ -179,7 +179,7 @@ namespace RavenfieldController
                     if (still < FreezeSeconds) { if (written) { written = false; Append(file, "frames run again"); } continue; }
                     if (written) continue;
                     written = true;
-                    Append(file, "no frame for " + still + " s at " + PerfModel.Sec(PerfTrace.NowMs) + " s, inside: " + PerfTrace.OpenProbes());
+                    Append(file, "no frame for " + still + " s at " + PerfModel.Sec(PerfTrace.NowMs) + " s, inside: " + PerfTrace.OpenProbes() + ", Unity step: " + FramePhase.Where);
                 }
             }) { IsBackground = true, Name = "Reloaded freeze watch" }.Start();
         }
