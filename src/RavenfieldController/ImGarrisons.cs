@@ -84,7 +84,7 @@ namespace RavenfieldController
             }
             if (next == null || So01Director.Stopped) return;
             string why;
-            int n = M.Fit(next.Post.Bots, PostedAlive(), density, So01Director.DefendersAlive(so.defendingTeam), cap, out why);
+            int n = M.Fit(next.Post.Bots, PostedAlive(), density, So01Director.DefendersCounted(so.defendingTeam), cap, out why);
             if (n == 0) { Hold(next, why); return; }
             fillingPost = next; fresh = new List<Actor>();
             filling = Fill(next, n);
@@ -95,7 +95,7 @@ namespace RavenfieldController
 
         static bool Allowed(So01Director.Garrison g, float d)
         {
-            var why = M.FillProblem(d, d <= M.SpawnRange && d >= M.SpawnClear ? NativeNear(g.Spawn.transform.position) : 0, cap - So01Director.DefendersAlive(so.defendingTeam), g.Post.Bots);
+            var why = M.FillProblem(d, d <= M.SpawnRange && d >= M.SpawnClear ? NativeNear(g.Spawn.transform.position) : 0, cap - So01Director.DefendersCounted(so.defendingTeam), g.Post.Bots);
             if (why == null) return true;
             if (why != "far") Hold(g, why);
             return false;
@@ -177,7 +177,7 @@ namespace RavenfieldController
             var far = So01Director.FarPrimaries(so.defendingTeam);
             foreach (var p in spots)
             {
-                if (So01Director.DefendersAlive(so.defendingTeam) >= cap) break;   // someone else used the room meanwhile
+                if (So01Director.DefendersCounted(so.defendingTeam) >= cap) break;   // someone else used the room meanwhile
                 Look();
                 if (Near(p) < M.SpawnClear || Seen(p)) continue;                  // you moved in the last few frames
                 string role = g.Post.Roles[fresh.Count];

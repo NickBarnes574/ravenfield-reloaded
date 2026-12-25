@@ -99,6 +99,7 @@ static class So05DroneTests
         True(hover < 90f, "it can still be shot down");
 
         // IM-04: flying.
+        True(So05DroneModel.ObsLooks(300f, 10f) && !So05DroneModel.ObsLooks(400f, 10f) && !So05DroneModel.ObsLooks(300f, 60f), "looks at fresh contacts in its area only");
         True(So05DroneModel.Leaves(DroneType.Recon, 10f, 60f) && So05DroneModel.Leaves(DroneType.Bomb, 40f, 90f), "badly damaged: goes home");
         True(!So05DroneModel.Leaves(DroneType.Recon, 35f, 60f) && !So05DroneModel.Leaves(DroneType.Fpv, 5f, 20f) && !So05DroneModel.Leaves(DroneType.Bomb, 0f, 90f), "first hit, FPV and wreck: no");
         var rnd = new Random(7); float ang = 0f; bool ok = true, loops = false, pauses = false;

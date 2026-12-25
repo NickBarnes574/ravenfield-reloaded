@@ -267,7 +267,7 @@ namespace RavenfieldController
         {
             ledger.Budget = M.Budget(density, Extra);
             ledger.Living = Living();
-            return ledger.Admit(bots, So01Director.DefendersAlive(so.defendingTeam), So01ProbeModel.CapSingle);
+            return ledger.Admit(bots, So01Director.DefendersCounted(so.defendingTeam), So01ProbeModel.CapSingle);
         }
 
         static List<string> Eligible(List<string> notes)

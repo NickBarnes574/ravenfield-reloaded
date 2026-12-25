@@ -285,7 +285,7 @@ namespace RavenfieldController
                 at.Add(g >= 0f && g < 3f ? s2 : q);
             }
             setupLedger.Living = Living(x => x.Kind == "ambush");
-            var why = setupLedger.Admit(at.Count, So01Director.DefendersAlive(so.defendingTeam), So01ProbeModel.CapSingle);
+            var why = setupLedger.Admit(at.Count, So01Director.DefendersCounted(so.defendingTeam), So01ProbeModel.CapSingle);
             if (why != null) { Write("  skip " + name + ": " + why); return; }
             var grp = new Group { Kind = "ambush", Name = name, Spot = q, Line = paired ? i : -1 };
             List<Actor> made; string atNote;
@@ -367,7 +367,7 @@ namespace RavenfieldController
             var at = FlagPositions(home, So04EncounterModel.SquadBots);
             if (at == null) { Write("[" + Now() + "] skip " + name + ": " + home.shortName + " has no spawn position on the infantry navmesh"); return null; }
             responseLedger.Living = Living(x => x.Kind != "ambush");
-            var why = responseLedger.Admit(at.Count, So01Director.DefendersAlive(so.defendingTeam), So01ProbeModel.CapSingle);
+            var why = responseLedger.Admit(at.Count, So01Director.DefendersCounted(so.defendingTeam), So01ProbeModel.CapSingle);
             if (why != null) { Write("[" + Now() + "] skip " + name + ": " + why); return null; }
             var grp = new Group { Kind = kind, Name = name, Home = home };
             string note;
@@ -760,7 +760,7 @@ namespace RavenfieldController
             foreach (var g in So01Director.garrisons)
             {
                 if (spotters.Count >= spotterMax) return;
-                if (g.Observer == null || g.Observer.dead || spotters.Any(s => s.G == g)) continue;
+                if (g.Squad == null || g.Observer == null || g.Observer.dead || spotters.Any(s => s.G == g)) continue;
                 spotters.Add(new Spotter { G = g });
                 Write("[" + Now() + "] mortar spotter at " + g.Name);
             }

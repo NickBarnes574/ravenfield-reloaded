@@ -185,7 +185,7 @@ namespace RavenfieldController
         {
             nextTry = t + So08ConvoyModel.Retry;
             if (So01Director.Bool(so, "exfiltrationSpawned") || t - playStart > So08ConvoyModel.GiveUp) { on = false; Write(Now() + "none, " + (t - playStart > So08ConvoyModel.GiveUp ? "no room or no clear start in time" : "exfil already called")); return; }
-            int alive = So01Director.DefendersAlive(so.defendingTeam), cap = So01ProbeModel.CapSingle;
+            int alive = So01Director.DefendersCounted(so.defendingTeam), cap = So01ProbeModel.CapSingle;
             int want = So08ConvoyModel.Escorts[set.Density];
             int escorts = So08ConvoyModel.EscortsThatFit(want, alive, cap);
             // Wait for at least one escort during the first two minutes, then go with the cargo vehicle alone.

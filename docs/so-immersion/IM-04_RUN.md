@@ -1,4 +1,4 @@
-# IM-04 recon and drones: test run for 0.85.20.45
+# IM-04 recon and drones: test run for 0.85.20.46
 
 Status: Built, Automated-test verified (rules only). **Untested in game.** Single player, **Mission = Enhanced**. Everything in
 0.85.20.43 is included. Co-op and Native: enemy drones and the helicopter don't run there. Your own drones get the new hit rules in Native too.
@@ -25,6 +25,11 @@ Status: Built, Automated-test verified (rules only). **Untested in game.** Singl
 - Three garrisons filled the enemy limit (54 of 56) at the start. The convoy, the extra patrol, a hunter team and most flares had no room.
 - Garrisons farther than 250 m away now wait until at least 8 places stay free. Garrisons within 250 m still appear.
 
+**Fixes from your three 0.85.20.45 missions**
+- The helicopter patrol waits for room instead of being cancelled when the enemy limit is full at that moment.
+- Observation drones also fly to a fresh contact within 350 m of their flag. Before, they only watched the flag and never saw you.
+- The log no longer repeats a garrison's mortar spotter, and an old sound report no longer arrives after a sighting.
+
 **Settings**
 - One row, "Enemy aerial reconnaissance" (Off, Drones, Drones and helicopter), replaces the separate observation drone and attack helicopter
   switches. Your saved choices carry over. Bomb and FPV drones keep their own switches.
@@ -45,6 +50,8 @@ Please tell me if enemy drones are now annoying to hit. That is the main thing I
 | `an enemy shot ...` | Never more than two soldiers in the same moment |
 | `leaving: damaged`, `left the area` | Appears after hits |
 | `contact N (drone or helicopter) reported: ...` | At least one unit, or "nobody new within 250 m" |
+| `goes to look at a contact`, `REPORTED the player` | At least one per mission in which you are seen near a flag with a drone |
+| `attack helicopter patrol waits for room`, `created attack helicopter patrol` | The second follows the first |
 | `convoy: waiting` | No longer repeats for the whole mission |
 | `attack helicopter lost the team`, `went back to its rounds` | Appears when you hide |
 

@@ -64,6 +64,7 @@ namespace RavenfieldController
 
         public List<ImReport> Due(float t)
         {
+            Pending.RemoveAll(p => !p.Confirmed && p.Contact.Confirmed);      // seen meanwhile: the vague report is old news
             var r = Pending.Where(p => t >= p.At).ToList();
             Pending.RemoveAll(p => t >= p.At);
             return r;

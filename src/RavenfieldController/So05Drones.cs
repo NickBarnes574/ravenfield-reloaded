@@ -44,7 +44,7 @@ namespace RavenfieldController
             public bool Auto, Released, Returning; public Vector3 Target, Orbit; public float OrbitAngle; public int Bombs;
             // enemy
             public int State; public float At, Detect, LastReport = -999f, LastDrop = -999f, FollowUntil, GiveUp; public int Drops;
-            public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed;
+            public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed, Looking;
             // IM-04: who has noticed it (until when) and who is shooting (since when), both sides
             public readonly Dictionary<AiActorController, float> Noticed = new Dictionary<AiActorController, float>(), Track = new Dictionary<AiActorController, float>();
             public float DodgeUntil, DodgeSide = 1f, LegAngle, LegEnd, PauseEnd = -1f, LoopEnd = -1f; public So05DroneModel.Leg Leg; public bool LegFollow;
@@ -1021,7 +1021,7 @@ namespace RavenfieldController
         {
             if (d.Dead) return;
             d.Dead = true;
-            Log(d.Name + " lost: " + why + " (" + d.Used.ToString("0") + " s up)");
+            Log(d.Name + " lost: " + why + " (" + (d.Enemy ? Time.time - d.Born : d.Used).ToString("0") + " s up)");
             if (d == mine)
             {
                 if (Piloting) FeedLost(why);
@@ -1251,7 +1251,12 @@ namespace RavenfieldController
             if (!sees) d.Glimpsed = false; else if (d.Detect >= 1f && !d.Glimpsed) { d.Glimpsed = true; ImAwareness.Glimpse(aim); }
             if (d.Detect >= So05DroneModel.ObsDetect && t - d.LastReport >= So05DroneModel.ObsReport) Report(d, aim, t);
             if (t < d.FollowUntil && haveLastKnown) Roam(d, lastKnown, true, t, dt);
-            else Roam(d, d.Home, false, t, dt);
+            else if (haveLastKnown && So05DroneModel.ObsLooks(Ground(d.Home, lastKnown), t - ImAwareness.LastSeen))
+            {
+                if (!d.Looking) { d.Looking = true; Log(d.Name + " goes to look at a contact " + Ground(d.Pos, lastKnown).ToString("0") + " m away"); }
+                Roam(d, lastKnown, true, t, dt);
+            }
+            else { d.Looking = false; Roam(d, d.Home, false, t, dt); }
         }
 
         static void Report(Drone d, Vector3 at, float t)

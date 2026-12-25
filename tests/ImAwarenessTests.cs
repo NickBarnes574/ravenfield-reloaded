@@ -59,6 +59,7 @@ static class ImAwarenessTests
         Eq("null", c.Primary(0f) == null ? "null" : "x", "response forces don't chase sounds");
         c.Sense(P(10f), 3f, "sight"); c.Step(3f, d5);
         Eq("True|2", c.All[0].Confirmed + "|" + c.Pending.Count, "seen now: reported again at once");
+        Eq("1|True", c.Due(20f).Count + "|" + (c.Pending.Count == 0), "only the sighting arrives, not the old sound");
         c.Sense(P(25f), 4f, "noise");
         Eq("10|3", c.All[0].Pos[0] + "|" + c.All[0].SeenAt, "a sound doesn't move or refresh a sighting");
 

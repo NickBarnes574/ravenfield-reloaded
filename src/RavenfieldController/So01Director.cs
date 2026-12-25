@@ -131,7 +131,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset(); ImAwareness.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliSeats = 0; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset(); ImAwareness.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -304,6 +304,9 @@ namespace RavenfieldController
             return f;
         }
 
+        // Everyone who wants to add defenders asks this: the living plus the seats of a helicopter that is waiting for room.
+        static int heliSeats;
+        internal static int DefendersCounted(int def) { return DefendersAlive(def) + heliSeats; }
         internal static int DefendersAlive(int def) { return ActorManager.instance.actors.Count(a => a != null && a.team == def && !a.dead); }
         static int OursAlive() { return ours.Count(a => a != null && !a.dead); }
         static bool Coop() { try { return CoopBridge.Present && CoopBridge.Active; } catch { return false; } }
@@ -591,7 +594,7 @@ namespace RavenfieldController
                 positions.Add(ok ? p : any);
             }
             ledger.Living = SetupAlive();
-            var why = ledger.Admit(e.Bots, DefendersAlive(def), cap);
+            var why = ledger.Admit(e.Bots, DefendersCounted(def), cap);
             if (why != null) { Write("  skip " + e + ": " + why); return; }
 
             var g0 = new Garrison { Spawn = sp, Name = sp.shortName, Keep = true };
@@ -654,7 +657,7 @@ namespace RavenfieldController
         {
             int def = so.defendingTeam;
             ledger.Living = SetupAlive();
-            var why = ledger.Admit(e.Bots, DefendersAlive(def), cap);
+            var why = ledger.Admit(e.Bots, DefendersCounted(def), cap);
             if (why != null) { Write("  [" + Now() + "] skip " + e + ": " + why); return; }
             int before = ActorManager.instance.actors.Count;
             SpecOpsPatrol p = null;
@@ -697,6 +700,18 @@ namespace RavenfieldController
             while (Time.time < t) { if (so == null || gen != generation || GameManager.gameOver) yield break; yield return null; }
             if (ledger == null || ledger.Disabled) { if (ledger != null) Write("  skip " + e + ": " + ledger.DisabledWhy); yield break; }
             if (Bool(so, "exfiltrationSpawned")) { Write("  skip " + e + ": exfil already called"); yield break; }
+            // 0.85.20.46: it used to be cancelled when the enemy limit was full at that moment. Now it waits for room, and nobody
+            // else takes the places that come free.
+            if (DefendersAlive(so.defendingTeam) + So01DirectorModel.HeliCrewMax > cap)
+            {
+                heliSeats = So01DirectorModel.HeliCrewMax;
+                Write("[" + Now() + "] attack helicopter patrol waits for room (" + DefendersAlive(so.defendingTeam) + " of " + cap + " defenders alive)");
+                while (so != null && gen == generation && !GameManager.gameOver && !Bool(so, "exfiltrationSpawned") && DefendersAlive(so.defendingTeam) + So01DirectorModel.HeliCrewMax > cap) yield return new WaitForSeconds(1f);
+                if (so == null || gen != generation || GameManager.gameOver) yield break;
+                heliSeats = 0;
+                if (ledger == null || ledger.Disabled) yield break;
+                if (Bool(so, "exfiltrationSpawned")) { Write("  skip " + e + ": exfil called while it waited"); yield break; }
+            }
             CreateHeli(so, e, cap, flags, rng);
         }
 

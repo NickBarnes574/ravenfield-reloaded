@@ -177,6 +177,11 @@ namespace RavenfieldController
 
         public static bool Leaves(DroneType t, float hp, float full) { return t != DroneType.Fpv && hp > 0f && hp < full * LeaveHealth; }
 
+        // 0.85.20.46: in three missions no observation drone ever came near the player, because they only watched their own flag.
+        // Now they also look at a fresh contact in their area. They still have to see you themselves to report.
+        public const float ObsLookRange = 350f, ObsLookSeconds = 45f;
+        public static bool ObsLooks(float fromHome, float sinceSeen) { return fromHome <= ObsLookRange && sinceSeen <= ObsLookSeconds; }
+
         public class Leg { public float Angle, Radius, Height, Pause, Loop; }
         // The next stretch of an observation drone around its flag, or closer around a contact. r = four random numbers 0..1.
         // The angle jumps well over a quarter turn, so a leg usually crosses the area. One in three ends in a short loop.
