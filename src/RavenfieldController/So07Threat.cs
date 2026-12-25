@@ -27,7 +27,7 @@ namespace RavenfieldController
 {
     internal static class So07Threat
     {
-        class Hunt { public bool Searching; public Vector3 Around; public int Step; public float Next, Turn; }
+        class Hunt { public bool Searching, Chasing; public float ChaseAt, OrderedAt; public Vector3 Around; public int Step; public float Next, Turn; }
         internal class IntelMark { public Vector3 Pos; public string Name = ""; public bool Real, Confirmed; public So01Director.Garrison G; }
 
         static SpecOpsMode so;
@@ -41,7 +41,7 @@ namespace RavenfieldController
         static readonly So07Alert alert = new So07Alert();
         static int level, objectivesSeen, saidUp;
         static bool saidDown;
-        static float playStart = -1f, nextTick, lastBlast, seenSince = -1f, lastSend = -999f;
+        static float playStart = -1f, nextTick, lastBlast;
         static readonly HashSet<So01Director.Garrison> watchful = new HashSet<So01Director.Garrison>();
         static readonly Dictionary<SpecOpsPatrol, Hunt> hunts = new Dictionary<SpecOpsPatrol, Hunt>();
         static Actor officer; static string officerWhere = ""; static int officerState; static bool officerSaid;
@@ -58,7 +58,7 @@ namespace RavenfieldController
             UnhookSupport();
             so = null; set = null; on = begun = broken = false; style = EnemyStyle.Regular; Seed = 0;
             alert.Floor = alert.Heat = 0f; alert.LastEvent = -999f; level = objectivesSeen = saidUp = 0; saidDown = false;
-            playStart = -1f; nextTick = lastBlast = 0f; seenSince = -1f; lastSend = -999f;
+            playStart = -1f; nextTick = lastBlast = 0f;
             watchful.Clear(); hunts.Clear(); marks.Clear(); intelLine = null;
             officer = null; officerWhere = ""; officerState = 0; officerSaid = false;
             diverted = divertDone = arriving = false; nextLz = 0f; lzWhy = "";
@@ -215,8 +215,7 @@ namespace RavenfieldController
                 if (t < nextTick) return;
                 float dt = Mathf.Clamp(t - nextTick + 0.5f, 0f, 2f);
                 nextTick = t + 0.5f;
-                bool contact = So04Encounters.HasLastKnown && t - So04Encounters.LastSeen < 1.6f;
-                if (!contact) seenSince = -1f; else if (seenSince < 0f) seenSince = t;
+                bool contact = t - ImAwareness.LastSeen < 1.6f;
                 bool exfil = So01Director.Bool(so, "exfiltrationSpawned");
                 Talk(t);
                 OfficerTick();
@@ -329,33 +328,39 @@ namespace RavenfieldController
             s.AssignOrder(o);
         }
 
-        static void StartSearch(SpecOpsPatrol p, Hunt h, float t)
+        static void StartSearch(SpecOpsPatrol p, Hunt h, Vector3 around, float t)
         {
-            h.Searching = true; h.Around = So04Encounters.LastKnown; h.Step = 0; h.Turn = (float)(rng.NextDouble() * 6.28); h.Next = t + So07ThreatModel.SearchStep;
+            h.Searching = true; h.Around = around; h.OrderedAt = t; h.Step = 0; h.Turn = (float)(rng.NextDouble() * 6.28); h.Next = t + So07ThreatModel.SearchStep;
             Move(p.squad, SearchPoint(h.Around, 0, h.Turn));
         }
 
         static void Search(float t, bool exfil)
         {
-            if (sad == null || !So04Encounters.HasLastKnown) return;
-            float unseen = t - So04Encounters.LastSeen;
+            if (sad == null) return;
             foreach (var p in so.activePatrols)
             {
                 if (p == null || p.squad == null || p.squad.members.Count == 0 || p.squad.squadVehicle != null) continue;
                 var h = HuntOf(p);
                 bool chasing = (bool)sad.GetValue(p);
+                if (chasing && !h.Chasing) h.ChaseAt = t;
+                h.Chasing = chasing;
+                // IM-03: what this patrol saw itself or was told, not what anyone anywhere knows.
+                Vector3 pos; float at;
+                if (!ImAwareness.Knows(p.squad, out pos, out at)) pos = p.squad.Leader().actor.Position();
+                float unseen = t - Mathf.Max(at, h.ChaseAt);
                 if (!h.Searching)
                 {
                     if (chasing && unseen > So07ThreatModel.LoseSight && !exfil)
                     {
                         sad.SetValue(p, false);          // the native patrol goes back to search and destroy by itself when it sees the team
-                        StartSearch(p, h, t);
+                        h.Chasing = false;
+                        StartSearch(p, h, pos, t);
                         Write("[" + Now() + "] a patrol lost the team: searching the last known position");
                     }
                     continue;
                 }
                 if (chasing || (p.investigateOrder != null && p.squad.order == p.investigateOrder)) { h.Searching = false; continue; }   // found the team again, or answers a flare (native)
-                if (unseen < 2f && So01Director.Ground(h.Around, So04Encounters.LastKnown) > 30f) { StartSearch(p, h, t); continue; }   // seen somewhere else
+                if (at > h.OrderedAt && t - h.OrderedAt >= ImAwarenessModel.Gap && So01Director.Ground(h.Around, pos) > ImAwarenessModel.Same) { StartSearch(p, h, pos, t); continue; }   // seen somewhere else
                 if (t < h.Next) continue;
                 h.Step++;
                 if (h.Step >= So07ThreatModel.SearchSteps)
@@ -375,21 +380,17 @@ namespace RavenfieldController
                 h.Next = t + So07ThreatModel.SearchStep;
                 Move(p.squad, SearchPoint(h.Around, h.Step, h.Turn));
             }
+        }
 
-            // A sighting brings the closest idle patrol to where the team was seen.
-            if (seenSince < 0f || So07ThreatModel.SendProblem(Level, t - seenSince, t - lastSend, exfil) != null) return;
-            SpecOpsPatrol best = null; float bd = So07ThreatModel.SendRange;
-            foreach (var p in so.activePatrols)
-            {
-                if (p == null || p.squad == null || p.squad.members.Count == 0 || p.squad.squadVehicle != null || p.squad.isAlert || HuntOf(p).Searching || (bool)sad.GetValue(p)) continue;
-                float d = So01Director.Ground(p.squad.Leader().actor.Position(), So04Encounters.LastKnown);
-                if (d < bd) { bd = d; best = p; }
-            }
-            lastSend = t;                                // one try per gap, found or not
-            if (best == null) return;
-            best.squad.SetAlert();
-            StartSearch(best, HuntOf(best), t);
-            Write("[" + Now() + "] a patrol " + bd.ToString("0") + " m away was sent to where the team was seen");
+        // IM-03: a report reached an unaware foot patrol: it goes there and searches. False = it is busy.
+        public static bool Investigate(SpecOpsPatrol p, Vector3 at)
+        {
+            if (!Searching || sad == null || p == null || p.squad == null || p.squad.members.Count == 0) return false;
+            var h = HuntOf(p);
+            if (h.Searching || (bool)sad.GetValue(p) || (p.investigateOrder != null && p.squad.order == p.investigateOrder)) return false;
+            p.squad.SetAlert();
+            StartSearch(p, h, at, Time.time);
+            return true;
         }
 
         // ---------- moving extraction ----------

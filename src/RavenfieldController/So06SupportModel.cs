@@ -79,7 +79,7 @@ namespace RavenfieldController
         public const float VehicleMin = 200f, VehicleMaxDist = 700f, VehicleIdeal = 320f;
         public static readonly float[] ApcChance = { 0f, 0.35f, 0.60f };
         public const float AirDistance = 1000f, AirStation = 90f, AirOnStation = 250f, AirMaxTransit = 90f;
-        public const float Refresh = 10f, Lose = 150f;
+        public const float Refresh = 15f, Lose = 150f;
 
         static int D(int density) { return Math.Max(0, Math.Min(2, density)); }
         public static int Of(int[] t, int density) { return t[D(density)]; }

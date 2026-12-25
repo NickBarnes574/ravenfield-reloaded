@@ -55,12 +55,12 @@ namespace RavenfieldController
             Watch(h, typeof(So01Director), "UpdateGarrisons", "SO-01 garrisons");
             Watch(h, typeof(So02Side), "Update", "SO-02 side objectives");
             Watch(h, typeof(So04Encounters), "Update", "SO-04 encounters");
-            Watch(h, typeof(So04Encounters), "AnySpotted", "  part: SO-04 soldier scan");
+            Watch(h, typeof(ImAwareness), "Update", "IM-03 awareness with the one soldier scan");
             Watch(h, typeof(So05Drones), "Tick", "SO-05 drones");
-            Watch(h, typeof(So05Drones), "UpdateEnemies", "  part: SO-05 enemy drones with soldier scan");
+            Watch(h, typeof(So05Drones), "UpdateEnemies", "  part: SO-05 enemy drones");
             Watch(h, typeof(So05Drones), "SimFire", "  part: SO-05 fire at drones");
             Watch(h, typeof(So06Support), "Update", "SO-06 flares");
-            Watch(h, typeof(So06Support), "Scan", "  part: SO-06 soldier scan");
+            Watch(h, typeof(So06Support), "Scan", "  part: SO-06 flare callers");
             Watch(h, typeof(So07Threat), "Update", "SO-07 alert level");
             Watch(h, typeof(So08Convoy), "Update", "SO-08 convoy");
             Plugin.Log.LogInfo("[IM01] probe build: timing " + costs.Count + " systems; F5 twice in a Spec Ops mission runs the tests");

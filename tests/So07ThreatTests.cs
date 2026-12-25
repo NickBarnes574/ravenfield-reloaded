@@ -82,9 +82,6 @@ static class So07ThreatTests
         float far = 0f; bool wider = true;
         for (int i = 1; i < So07ThreatModel.SearchSteps; i++) { float d = So04EncounterModel.Ground(So07ThreatModel.SearchPoint(last, i, 1f), last); if (d <= far) wider = false; far = d; }
         True(wider && far < 100f, "then wider, within 100 m: " + far);
-        True(So07ThreatModel.SendProblem(0, 60f, 999f, false) != null, "quiet: nobody sent");
-        Eq("", So07ThreatModel.SendProblem(1, 6f, 999f, false) ?? "", "suspicious: a patrol goes");
-        True(So07ThreatModel.SendProblem(3, 60f, 10f, false) != null && So07ThreatModel.SendProblem(3, 60f, 999f, true) != null, "gap and exfil");
 
         // Extraction.
         Eq("", So07ThreatModel.DivertProblem(false, false, false, 400f, 3, 200f) ?? "", "hot LZ moves");

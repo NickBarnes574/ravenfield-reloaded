@@ -146,7 +146,6 @@ namespace RavenfieldController
         public const float LoseSight = 20f;                // nobody has seen you this long: they stop knowing where you are
         public const float SearchStep = 18f;               // time at one search point before the next
         public const int SearchSteps = 6;
-        public const float SendRange = 400f, SendGap = 45f, SendAfter = 6f;   // a patrol sent to a sighting
 
         // Search point i: the last known position first, then a widening spiral around it.
         public static float[] SearchPoint(float[] last, int i, float turn)
@@ -155,16 +154,6 @@ namespace RavenfieldController
             double a = turn + i * 2.4;                     // golden angle: spreads the points without repeating a side
             float r = 15f + 12f * i;
             return new[] { last[0] + (float)Math.Cos(a) * r, last[1], last[2] + (float)Math.Sin(a) * r };
-        }
-
-        // Why no idle patrol is sent to a sighting now (null = send).
-        public static string SendProblem(int level, float seenFor, float sinceLast, bool exfilCalled)
-        {
-            if (level < 1) return "enemy still quiet";
-            if (exfilCalled) return "exfil called";
-            if (seenFor < SendAfter) return "seen for " + seenFor.ToString("0") + " s";
-            if (sinceLast < SendGap) return "sent one " + sinceLast.ToString("0") + " s ago";
-            return null;
         }
 
         // ---------- extraction that can move ----------

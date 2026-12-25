@@ -196,6 +196,7 @@ namespace RavenfieldController
             foreach (var a in fresh) { posted.Add(a); So01Director.Own(a); }
             filled++; g.Fills++; g.HeldWhy = null; g.FarSince = -1f;
             for (int i = 0; i < fresh.Count; i++) if (g.Post.Roles[i] == "gunner") g.Gunners.Add(fresh[i]);
+            ImAwareness.Arrived(g.Squad, g.Spawn.transform.position);
             Look();
             int seated = 0; foreach (var a in g.Gunners) if (Man(g, a)) seated++;
             Write(Stamp + "post " + g.Name + " filled" + (g.Fills > 1 ? " again" : "") + ": " + fresh.Count + " of " + g.Post.Bots + " (" + g.Post.Size + "), " + N(Near(g.Spawn.transform.position)) + " m from you"

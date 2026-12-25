@@ -52,8 +52,10 @@ namespace RavenfieldController
         static bool active, broken, passing, prefabLooked;
         static So01Ledger ledger;
         static WindUp wind;
-        static float holdUntil, playStart = -1f, nextScan, nextCue, lastSeen = -1f;
-        static Vector3 lastKnown;
+        static float holdUntil, playStart = -1f, nextScan, nextCue;
+        // IM-03: the shared sighting (ImAwareness). lastSeen < 0 = nobody has seen the team yet.
+        static float lastSeen { get { return ImAwareness.LastSeen; } }
+        static Vector3 lastKnown { get { return ImAwareness.LastKnown; } }
         static string lastKind;
         static GameObject plane;
         static readonly List<Pending> pending = new List<Pending>();
@@ -78,7 +80,7 @@ namespace RavenfieldController
             if (wind != null && wind.Cue != null) UnityEngine.Object.Destroy(wind.Cue);
             so = null; set = null; active = broken = passing = prefabLooked = false; ledger = null; wind = null; plane = null;
             pending.Clear(); drops.Clear(); groups.Clear(); used.Clear(); explained.Clear(); contactSince.Clear(); roads.Clear();
-            callsUp = stopped = unanswered = CallsMade = 0; holdUntil = nextScan = nextCue = 0f; playStart = lastSeen = -1f; lastKind = null;
+            callsUp = stopped = unanswered = CallsMade = 0; holdUntil = nextScan = nextCue = 0f; playStart = -1f; lastKind = null;
         }
 
         public static void Begin(SpecOpsMode mode, So01Settings s, List<So01Loop> loops, List<List<Vector3>> loopPaths, int seed)
@@ -321,15 +323,7 @@ namespace RavenfieldController
         // Last seen position, and patrols or encounter squads that have been in contact long enough to call support.
         static void Scan(float t)
         {
-            var inContact = new HashSet<Squad>();
-            foreach (var a in ActorManager.instance.actors)
-            {
-                if (a == null || a.dead || a.team != so.defendingTeam || !a.aiControlled) continue;
-                var ai = a.controller as AiActorController;
-                if (!Sees(ai)) continue;
-                lastKnown = ai.ExtrapolateLastSeenTargetPosition(0f); lastSeen = t;
-                if (ai.squad != null) inContact.Add(ai.squad);
-            }
+            var inContact = ImAwareness.Seeing;
             foreach (var s in contactSince.Keys.ToList()) if (!inContact.Contains(s)) contactSince.Remove(s);
             foreach (var s in inContact) if (!contactSince.ContainsKey(s)) contactSince[s] = t;
             if (Busy || t < nextCue || t - playStart < M.FirstMinute || Exfil || so.FlareIsOnCooldown()) return;
@@ -423,7 +417,7 @@ namespace RavenfieldController
             // SO-07: the native attack order always knows where the team is. Unseen for a while, they search instead.
             if (g.Hunting && g.Kind != M.Air && So07Threat.Searching && t - lastSeen > So07ThreatModel.LoseSight && !g.Squad.AnyMemberHasSpottedTarget())
             {
-                g.Hunting = false; g.OrderSeenAt = lastSeen; g.Step = 0; g.Turn = (float)(rng.NextDouble() * 6.28); g.NextRefresh = t + So07ThreatModel.SearchStep;
+                g.Hunting = false; g.OrderSeenAt = lastSeen; g.Aim = lastKnown; g.Step = 0; g.Turn = (float)(rng.NextDouble() * 6.28); g.NextRefresh = t + So07ThreatModel.SearchStep;
                 g.Squad.AssignOrder(MoveOrder(lastKnown));
                 Log(g.Kind + " support lost sight of the player: searching the last known position");
                 return;
@@ -438,7 +432,7 @@ namespace RavenfieldController
                 g.Squad.SetNotAlert(limitSpeed: true);
                 Log(g.Kind + " support lost the player for " + M.Lose + " s: defends " + f.shortName);
             }
-            else if (!g.Hunting && lastSeen > g.OrderSeenAt) { g.OrderSeenAt = lastSeen; g.Aim = lastKnown; g.Step = 0; g.Squad.AssignOrder(MoveOrder(lastKnown)); }
+            else if (!g.Hunting && lastSeen > g.OrderSeenAt && (Ground(lastKnown, g.Aim) > ImAwarenessModel.Same || t - lastSeen < 3f && g.Squad.OrderIsDone())) { g.OrderSeenAt = lastSeen; g.Aim = lastKnown; g.Step = 0; g.Squad.AssignOrder(MoveOrder(lastKnown)); }
             else if (!g.Hunting && g.Kind == M.Paras && So07Threat.Searching && lastSeen > 0f && g.Step < So07ThreatModel.SearchSteps - 1)
             {
                 g.NextRefresh = t + So07ThreatModel.SearchStep;

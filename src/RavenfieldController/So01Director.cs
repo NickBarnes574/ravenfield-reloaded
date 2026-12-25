@@ -80,6 +80,9 @@ namespace RavenfieldController
             public string HeldWhy;                              // why it isn't filled yet
             public float NextTry, NextCalmGun, FarSince = -1f;
             public int Fills;
+            // IM-03
+            public bool StoodDown;                              // was alerted once: stealth victory stays lost (native scenario rule)
+            public float NextLook, FightAt, LookTurn; public int LookStep = -1;
             public List<Actor> Gunners = new List<Actor>();
             public Dictionary<Actor, int> GunTries = new Dictionary<Actor, int>();
             public bool Alive { get { return Squad != null && Squad.members != null && Squad.members.Count > 0; } }
@@ -128,7 +131,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset(); ImAwareness.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -196,8 +199,8 @@ namespace RavenfieldController
                     if (So08Convoy.AlertCrew) { __result = false; Write("[" + Now() + "] stealth victory blocked: the convoy is alert (native patrol rule) -> exfil"); return; }
                     if (So05Drones.StealthBlock != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + So05Drones.StealthBlock + " (SO-05, D6) -> exfil"); return; }
                     if (!enhancedThisMatch || garrisons.Count == 0) return;
-                    var g = garrisons.FirstOrDefault(x => x.Alive && x.Squad.isAlert);
-                    if (g != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: garrison " + g.Name + " is alert (native scenario rule) -> exfil"); }
+                    var g = garrisons.FirstOrDefault(x => x.Alive && (x.Squad.isAlert || x.StoodDown));
+                    if (g != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: garrison " + g.Name + (g.StoodDown ? " was alerted" : " is alert") + " (native scenario rule) -> exfil"); }
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[SO01] stealth check failed (native result kept): " + e.Message); }
             }
@@ -345,6 +348,7 @@ namespace RavenfieldController
             var all = new List<float>(65536);
             while (so != null && gen == generation && !GameManager.gameOver)
             {
+                ImAwareness.Update();             // IM-03: first, everyone below reads it
                 So02Side.Update(so);
                 So02Rewards.Update(so);
                 So04Encounters.Update(so);
@@ -397,7 +401,7 @@ namespace RavenfieldController
         {
             if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + ImGarrisons.Summary() + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + ImGarrisons.Summary() + ImAwareness.Summary() + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
         }
 
         static readonly List<So01Flag> flags = new List<So01Flag>();   // read once per match, shared with SO-07
@@ -446,6 +450,7 @@ namespace RavenfieldController
             Write("Encounter seed " + plan.Seed + " (our choices only; the native mission itself is not seeded). Budget " + plan.Budget + ", room under the defender cap " + plan.Room + ". Plan " + planMs.ToString("0.0", Inv) + " ms.");
             foreach (var n in plan.Notes) Write("  skip: " + n);
             So02Side.Begin(so, s, flags, plan, plan.Seed, Bool(so, "tinyMap"), Coop(), Write);
+            ImAwareness.Begin(so, plan.Seed);   // IM-03: who knows where you are
             So04Encounters.Begin(so, s, flags, loops, loopPaths, plan.Seed);   // SO-04: mines and road ambushes now, responses later
             So08Convoy.Begin(so, s, flags, loops, loopPaths, plan.Seed, Bool(so, "tinyMap"), Coop());   // SO-08: loop now, vehicles once there is room
             So05Drones.EnemyBegin(so, s);   // SO-05: enemy drones (observation at play start, attack drones once alerted)
@@ -502,8 +507,6 @@ namespace RavenfieldController
         // One garrison soldier: native spawn and loadout, slow detection, and what his role needs.
         internal static void Guard(Actor a, string role, Vector3 at, List<WeaponManager.WeaponEntry> farPool, Garrison g)
         {
-            bool night = GameManager.GameParameters().nightMode;
-            float detect = night ? SpecOpsMode.DETECTION_DISTANCE_NIGHT : SpecOpsMode.DETECTION_DISTANCE_DAY;
             var ai = a.controller as AiActorController;
             if (role == "marksman")
             {
@@ -513,8 +516,7 @@ namespace RavenfieldController
                 a.SpawnAt(at, Quaternion.identity, lo);
             }
             else a.SpawnAt(at, Quaternion.identity);
-            ai.modifier.maxDetectionDistance = role == "marksman" ? detect * So01DirectorModel.MarksmanDetection : detect;
-            ai.ActivateSlowTargetDetection(night ? SpecOpsMode.DETECTION_RATE_NIGHT : SpecOpsMode.DETECTION_RATE_DAY);
+            Unaware(ai, role == "marksman");
             if (role == "marksman")
             {
                 ai.skill = AiActorController.SkillLevel.Veteran;
@@ -524,6 +526,25 @@ namespace RavenfieldController
                     + " (" + (w != null ? w.name : "no primary") + ")";
             }
             if (role == "observer") g.Observer = a;
+        }
+
+        // Eyesight of a guard who doesn't know about you (native scenario values).
+        static void Unaware(AiActorController ai, bool marksman)
+        {
+            bool night = GameManager.GameParameters().nightMode;
+            float detect = night ? SpecOpsMode.DETECTION_DISTANCE_NIGHT : SpecOpsMode.DETECTION_DISTANCE_DAY;
+            ai.modifier.maxDetectionDistance = marksman ? detect * So01DirectorModel.MarksmanDetection : detect;
+            ai.ActivateSlowTargetDetection(night ? SpecOpsMode.DETECTION_RATE_NIGHT : SpecOpsMode.DETECTION_RATE_DAY);
+        }
+
+        // IM-03: an alerted garrison that found nobody goes back to walking its flag.
+        internal static void Calm(Garrison g)
+        {
+            g.Alerted = false; g.StoodDown = true; g.TurretsLogged = false; g.LookStep = -1; g.GunOrders = 0; g.Gunner = null;
+            foreach (var ai in g.Squad.aiMembers) Unaware(ai, ai.actor == g.Marksman);
+            g.Squad.SetNotAlert(limitSpeed: true);
+            g.Squad.AssignOrder(new Order(Order.OrderType.PatrolBase, g.Spawn, g.Spawn, enabled: true));
+            So07Threat.Forget(g);
         }
 
         // An unaware squad walking its flag (native PatrolBase).
@@ -806,6 +827,7 @@ namespace RavenfieldController
                         g.Squad.AssignOrder(new Order(Order.OrderType.Defend, g.Spawn, g.Spawn, enabled: true));
                     Write("[" + Now() + "] garrison " + g.Name + " alerted (" + g.Squad.members.Count + " alive): Defend order at the flag");
                 }
+                ImAwareness.Garrison(g);          // IM-03: may stand down again
                 if (!g.Alerted) continue;
                 // Mounted guns (Nick 16 Dec): native Defend only mans AA or "always man" turrets in Spec Ops (every flag is
                 // the defenders', so no turret "faces an enemy spawn"). One guard at a time takes a free turret at his own

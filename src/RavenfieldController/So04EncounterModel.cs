@@ -71,7 +71,7 @@ namespace RavenfieldController
 
         // ---------- responses ----------
         public const float ContactGap = 20f;            // native: a defender drops alert 20 s after his last target
-        public const float HunterFlagMin = 300f, HunterFlagMax = 600f, HunterRefresh = 10f, HunterLose = 120f, HunterGap = 300f;
+        public const float HunterFlagMin = 300f, HunterFlagMax = 600f, HunterRefresh = 15f, HunterLose = 120f, HunterGap = 300f;
         public const float CounterDelayMin = 45f, CounterDelayMax = 90f, CounterFlagMin = 250f, CounterFlagMax = 700f;
         public const float ExfilFlagMax = 450f;
         public const float FirstMinute = 60f, InsertionClear = 150f;

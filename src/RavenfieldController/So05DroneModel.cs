@@ -139,7 +139,7 @@ namespace RavenfieldController
         public static DroneSpec EnemyOf(DroneType t) { return t == DroneType.Recon ? EnemyObsSpec : t == DroneType.Bomb ? EnemyBombSpec : EnemyFpvSpec; }
 
         public const float ObsHeight = 45f, ObsOrbit = 60f, ObsSight = 80f, ObsCone = 60f, ObsDetect = 3f, ObsFollow = 60f, ObsReport = 20f, ObsFollowOrbit = 40f;
-        public const float BombHeight = 30f, BombHover = 2f, BombInterval = 8f, BombGiveUp = 20f;
+        public const float BombHeight = 30f, BombHover = 2f, BombInterval = 8f;
         public const int BombDrops = 4;
         public const float FpvHeight = 20f, FpvDiveAt = 70f, FpvDiveSpeed = 18f, FpvBlast = 2f;
         // An FPV detonating this close to a soldier on foot is a direct hit: lethal (Nick, 25 Dec), on top of the blast.

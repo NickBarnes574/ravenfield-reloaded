@@ -44,10 +44,10 @@ namespace RavenfieldController
             public Squad Squad;
             public List<Actor> Actors = new List<Actor>();
             public SpawnPoint Home, Target;
-            public Vector3 Spot;
+            public Vector3 Spot, Ordered;   // Ordered = the contact they were last sent to
             public int Line = -1;
             public bool Triggered, Hunting, Returned, Defending;
-            public float NextRefresh, Turn;
+            public float NextRefresh, Turn, HuntAt;
             public int Step;           // SO-07: search point around the last known position
             public bool Alive { get { return Squad != null && Squad.members != null && Squad.members.Count > 0; } }
         }
@@ -77,14 +77,16 @@ namespace RavenfieldController
         static readonly So04Contact contact = new So04Contact();
         static readonly List<Vector3> sympathetic = new List<Vector3>();
         static readonly List<KeyValuePair<string, string>> radio = new List<KeyValuePair<string, string>>();
-        static float radioQueuedAt, nextContactCheck, nextMineCheck, playStart = -1f, hunterLastAt = -1f, lastPlayerSeen;
+        static float radioQueuedAt, nextContactCheck, nextMineCheck, playStart = -1f, hunterLastAt = -1f;
         static int huntersUsed, countersUsed, exfilUsed, detonations;
         static bool exfilDone, minesWarned, spottersReady, detonating;
         static int spotterMax;
         static GameObject mortarRound;
         static string mortarWhy = "";
-        static Vector3 lastKnown;
-        static bool haveLastKnown;
+        // IM-03: one shared look over the defenders (ImAwareness) instead of a scan of our own.
+        static Vector3 lastKnown { get { return ImAwareness.LastKnown; } }
+        static bool haveLastKnown { get { return ImAwareness.HasLastKnown; } }
+        static float lastPlayerSeen { get { return ImAwareness.LastSeen; } }
         static readonly Dictionary<Vehicle, Collider[]> hulls = new Dictionary<Vehicle, Collider[]>();
 
         static void Write(string s) { So01Director.Write(s); }
@@ -98,7 +100,7 @@ namespace RavenfieldController
             mines.Clear(); groups.Clear(); spotters.Clear(); pending.Clear(); clearsSeen.Clear(); wipesSeen.Clear(); contact.Reset();
             sympathetic.Clear(); radio.Clear(); hulls.Clear();
             playStart = -1f; hunterLastAt = -1f; huntersUsed = countersUsed = exfilUsed = detonations = 0;
-            exfilDone = minesWarned = spottersReady = detonating = false; haveLastKnown = false; spotterMax = 0;
+            exfilDone = minesWarned = spottersReady = detonating = false; spotterMax = 0;
             mortarRound = null; mortarWhy = "";
         }
 
@@ -383,6 +385,7 @@ namespace RavenfieldController
 
         static void SearchAndDestroy(Group g)
         {
+            g.HuntAt = Time.time;
             // The native patrol reaction (SpecOpsPatrol.SearchAndDestroy): attack the player's squad, sprinting, alert.
             var order = new Order(Order.OrderType.Attack, null, null, enabled: true);
             order.targetSquad = so.attackerSquad;
@@ -525,27 +528,9 @@ namespace RavenfieldController
             }
         }
 
-        // Any defender with an attacker spotted right now; also refreshes the last known position.
-        static bool AnySpotted()
-        {
-            bool any = false;
-            foreach (var a in ActorManager.instance.actors)
-            {
-                if (a == null || a.dead || a.team != so.defendingTeam || !a.aiControlled) continue;
-                var ai = a.controller as AiActorController;
-                if (ai == null || ai.target == null || ai.target.team != so.attackingTeam || !ai.HasSpottedTarget()) continue;
-                lastKnown = ai.ExtrapolateLastSeenTargetPosition(0f);
-                haveLastKnown = true;
-                any = true;
-            }
-            return any;
-        }
-
         static void Contact(float t)
         {
-            bool spotted = AnySpotted();
-            if (spotted) lastPlayerSeen = t;
-            contact.Feed(t, spotted);
+            contact.Feed(t, ImAwareness.SpottedNow);
             int max = So07Threat.Hunters(So04EncounterModel.Of(So04EncounterModel.HunterMax, density));
             if (!set.Hunters || max <= huntersUsed) return;
             float c = contact.Seconds(t);
@@ -563,10 +548,10 @@ namespace RavenfieldController
             try
             {
                 float t = Time.time;
-                lastKnown = at; haveLastKnown = true; lastPlayerSeen = t;
+                if (!haveLastKnown) return;              // awareness stopped
                 contact.Feed(t, true);
                 var out1 = groups.FirstOrDefault(g => g.Kind == "hunter" && g.Alive && !g.Returned);
-                if (out1 != null) { if (!out1.Hunting) MoveTo(out1, at); Write("[" + Now() + "] drone report: " + out1.Name + " moves on the reported position"); return; }
+                if (out1 != null) { if (!out1.Hunting) { MoveTo(out1, at); out1.Ordered = at; } Write("[" + Now() + "] drone report: " + out1.Name + " moves on the reported position"); return; }
                 var why = So04EncounterModel.HunterProblem(density, set.Hunters, huntersUsed, t, hunterLastAt, float.MaxValue, Bool("exfiltrationSpawned"), So07Threat.Hunters(So04EncounterModel.Of(So04EncounterModel.HunterMax, density)));
                 if (why != null) { Write("[" + Now() + "] drone report: no hunter-killer team (" + why + ")"); return; }
                 Hunt(t, "an enemy drone reported the player");
@@ -579,7 +564,7 @@ namespace RavenfieldController
             hunterLastAt = t;            // one attempt per gap, made or skipped
             contact.Reset();
             string name = "hunter-killer " + (huntersUsed + 1);
-            Vector3 from = PlayerPos();
+            Vector3 from = lastKnown;           // where you were last seen, not where you are
             string w;
             var home = PickFlag(from, So04EncounterModel.HunterFlagMin, So04EncounterModel.HunterFlagMax, null, out w);
             if (home == null) { Write("[" + Now() + "] skip " + name + " after " + reason + ": " + w); return; }
@@ -587,17 +572,11 @@ namespace RavenfieldController
             if (g == null) return;
             huntersUsed++;
             g.Squad.SetAlert();
-            MoveTo(g, lastKnown);
+            MoveTo(g, lastKnown); g.Ordered = lastKnown;
             g.NextRefresh = t + So04EncounterModel.HunterRefresh;
             Write("[" + Now() + "] created " + name + " after " + reason + ": " + g.Actors.Count + " Veterans from " + home.shortName + " ("
                 + So01Director.Ground(home.transform.position, from).ToString("0") + " m), moving on the last known position. Response ledger " + responseLedger.Created + "/" + responseLedger.Budget);
             Say("p eyes", "An enemy hunter team is tracking you. They're moving on your last known position.");
-        }
-
-        static Vector3 PlayerPos()
-        {
-            try { if (LocalPlayer.actor != null && !LocalPlayer.actor.dead) return LocalPlayer.actor.Position(); } catch { }
-            return haveLastKnown ? lastKnown : so.attackerSpawnPosition;
         }
 
         static void MoveTo(Group g, Vector3 p)
@@ -615,7 +594,7 @@ namespace RavenfieldController
                 if (g.Kind != "hunter" || !g.Alive || g.Returned) continue;
                 // SO-07: native search and destroy always knows where the team is. Once nobody sees it any more they
                 // search around the last known position instead.
-                if (So07Threat.Searching && g.Hunting && t - lastPlayerSeen > So07ThreatModel.LoseSight) LoseSight(g, t);
+                if (So07Threat.Searching && g.Hunting && Unseen(g, t) > So07ThreatModel.LoseSight) LoseSight(g, t);
                 if (!g.Hunting && g.Squad.AnyMemberHasSpottedTarget()) { SearchAndDestroy(g); Write("[" + Now() + "] " + g.Name + " found the player: native search and destroy"); continue; }
                 if (t < g.NextRefresh) continue;
                 g.NextRefresh = t + So04EncounterModel.HunterRefresh;
@@ -628,29 +607,35 @@ namespace RavenfieldController
                 }
                 else if (!g.Hunting && haveLastKnown)
                 {
-                    if (!So07Threat.Searching || t - lastPlayerSeen < 3f) { MoveTo(g, lastKnown); g.Step = 0; }
-                    else { NextSearch(g, t); }
+                    // IM-03: no second order for the same contact. They search once they have arrived.
+                    if ((!So07Threat.Searching || t - lastPlayerSeen < 3f) && So01Director.Ground(lastKnown, g.Ordered) > ImAwarenessModel.Same) { MoveTo(g, lastKnown); g.Ordered = lastKnown; g.Step = 0; }
+                    else if (So07Threat.Searching && (t - lastPlayerSeen >= 3f || g.Squad.OrderIsDone())) NextSearch(g, t);
                 }
             }
         }
 
+        // A sprung ambush may hunt before anyone has seen the team: its clock starts at the order then.
+        static float Unseen(Group g, float t) { return t - Mathf.Max(lastPlayerSeen, g.HuntAt); }
+        static Vector3 Around(Group g) { return haveLastKnown ? lastKnown : g.Squad.Leader().actor.Position(); }
+
         static void LoseSight(Group g, float t)
         {
+            g.Ordered = Around(g);
             g.Hunting = false; g.Step = 0; g.Turn = (float)(rng.NextDouble() * 6.28); g.NextRefresh = t + So07ThreatModel.SearchStep;
-            MoveTo(g, So07Threat.SearchPoint(lastKnown, 0, g.Turn));
+            MoveTo(g, So07Threat.SearchPoint(g.Ordered, 0, g.Turn));
             Write("[" + Now() + "] " + g.Name + " lost the team: searching the last known position");
         }
 
         static void NextSearch(Group g, float t)
         {
             g.Step = g.Step % (So07ThreatModel.SearchSteps - 1) + 1; g.NextRefresh = t + So07ThreatModel.SearchStep;
-            MoveTo(g, So07Threat.SearchPoint(lastKnown, g.Step, g.Turn));
+            MoveTo(g, So07Threat.SearchPoint(Around(g), g.Step, g.Turn));
         }
 
         // A road ambush that has been sprung: chases, searches when it loses the team, then goes back to its spot.
         static void SprungAmbush(Group g, float t)
         {
-            if (g.Hunting) { if (t - lastPlayerSeen > So07ThreatModel.LoseSight) LoseSight(g, t); return; }
+            if (g.Hunting) { if (Unseen(g, t) > So07ThreatModel.LoseSight) LoseSight(g, t); return; }
             if (g.Squad.AnyMemberHasSpottedTarget()) { g.Returned = false; SearchAndDestroy(g); Write("[" + Now() + "] " + g.Name + " found the team again"); return; }
             if (g.Returned || t < g.NextRefresh) return;
             if (g.Step < So07ThreatModel.SearchSteps - 1) { NextSearch(g, t); return; }
@@ -877,11 +862,6 @@ namespace RavenfieldController
             IngameDialog.HideAfter(HqRadioModel.HoldSeconds(l.Value));
             Write("[" + Now() + "] radio: \"" + l.Value + "\"");
         }
-
-        // SO-07 reads the shared sighting: where any defender last saw the team, and when.
-        internal static bool HasLastKnown { get { return active && !broken && haveLastKnown; } }
-        internal static Vector3 LastKnown { get { return lastKnown; } }
-        internal static float LastSeen { get { return lastPlayerSeen; } }
 
         // ---------- queries for the director, stealth rule and markers ----------
         public static string AlertGroup()
