@@ -1,5 +1,5 @@
 # Splash freeze
-Status 25 Dec: trigger found with 0.85.20.26, fix in 0.85.20.27 Implemented and Built, **untested in game**.
+Status 25 Dec: trigger found with 0.85.20.26, fix in 0.85.20.27 verified in game by the check run. Starting UnityExplorer with F7 is **untested**.
 
 **Seen:** 3 of 12 benchmark launches (0.85.20.23, .24, .25) stopped for good about 10 s after Reloaded started. No error is logged and no timed method is running. In all three the same things had just happened:
 1. The profiler had patched RavenM's methods while the game was running (benchmark launches only).
@@ -38,3 +38,11 @@ UnityExplorer no longer starts by itself. It waits until F7 (its own key) is pre
 The second problem's root cause, in the graphics layer or desktop, is outside the mod. The fix removes what triggered it here.
 
 **Check:** `reloaded-bench.py --freeze-check`, 12 short launches, about 10 minutes: ten of the kind that froze and two of the everyday kind. At the old rate (7 of 22), ten launches without a freeze would happen by luck about 2% of the time.
+
+## Result of the check, 25 Dec 14:32-14:41 UTC (0.85.20.27)
+| Kind | Froze for good | Longest single frame | Start to Home without mods |
+|---|---|---|---|
+| normal, before / after | 4 of 10 / **0 of 10** | 2.1 s / 1.4 s | 34 s / 32 s |
+| no-probes (everyday), before / after | 0 of 10 / 0 of 2 | 8.6 s / **1.4 s** | 30 s / 27 s |
+
+The remaining 1.4 s pause is the menu scene becoming active.
