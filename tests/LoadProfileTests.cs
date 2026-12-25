@@ -27,11 +27,13 @@ static class LoadProfileTests
         return b.ToArray();
     }
 
-    static byte[] Bundle(uint version, uint indexKind, bool atEnd, params ushort[] blockFlags)
+    static byte[] Bundle(uint version, uint indexKind, bool atEnd, params ushort[] blockFlags) { return Bundle(null, version, indexKind, atEnd, blockFlags); }
+    static byte[] Bundle(string[] inner, uint version, uint indexKind, bool atEnd, params ushort[] blockFlags)
     {
         var ix = new List<byte>(new byte[16]);
         BE(ix, (uint)blockFlags.Length);
         foreach (var f in blockFlags) { BE(ix, 1000); BE(ix, 400); ix.Add((byte)(f >> 8)); ix.Add((byte)f); }
+        if (inner != null) { BE(ix, (uint)inner.Length); foreach (var n in inner) { for (int k = 0; k < 5; k++) BE(ix, 7); Str(ix, n); } }
         byte[] raw = ix.ToArray(), packed = indexKind == 0 ? raw : Lz4Store(raw);
         var b = new List<byte>();
         Str(b, "UnityFS"); BE(b, version); Str(b, "5.x.x"); Str(b, "2020.3.49f1");
@@ -54,6 +56,9 @@ static class LoadProfileTests
         Eq("LZMA", Read(Bundle(8, 2, true, 0x41)).Format, "index at the end");
         Eq("LZMA+none", Read(Bundle(8, 2, false, 0x41, 0x40)).Format, "mixed");
         Eq("unknown (LZMA index)", Read(Bundle(8, 1, false, 0x41)).Format, "LZMA index is not decoded");
+        string cab = "CAB-0123456789abcdef0123456789abcdef";
+        Eq(cab + "," + cab + ".resS", string.Join(",", Read(Bundle(new[] { cab, cab + ".resS" }, 7, 3, false, 0x41)).Files.ToArray()), "names inside");
+        Eq(true, Read(Bundle(7, 3, false, 0x41)).Files == null, "no names");
         Eq("not UnityFS", Read(Encoding.ASCII.GetBytes("{\"version\":3}\0")).Format, "JSON map");
         Eq("unreadable (EndOfStreamException)", Read(new byte[0]).Format, "empty file");
         Eq("unreadable (EndOfStreamException)", Read(Bundle(7, 3, false, 0x41).Take(50).ToArray()).Format, "cut short");
@@ -111,7 +116,8 @@ static class LoadProfileTests
         string why;
         string ok = "created=1000\r\nsession=20261225-1200\nrun=03-25-warm\nset=25\ntemp=warm\nnumber=3\nof=20\n";
         var p = BenchPlan.Parse(ok, 1100, out why);
-        Eq("", why, "good plan"); Eq("25", p.Set, "set"); Eq(3, p.Number, "number"); Eq(false, p.OpenTest, "load mode is the default");
+        Eq("", why, "good plan"); Eq("25", p.Set, "set"); Eq(3, p.Number, "number"); Eq(false, p.OpenTest, "load mode is the default"); Eq(-1, p.Ahead, "loading as set");
+        Eq(0, BenchPlan.Parse(ok + "ahead=0\n", 1100, out why).Ahead, "the game's own loading");
         Eq("20261225-1200-03-25-warm", p.Tag, "tag");
         Eq(true, BenchPlan.Parse(ok, 1601, out why) == null, "too old"); Eq("written 601 s ago", why, "says how old");
         Eq(true, BenchPlan.Parse(ok, 900, out why) == null, "from the future");

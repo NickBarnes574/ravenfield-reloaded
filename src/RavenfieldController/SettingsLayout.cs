@@ -373,6 +373,7 @@ namespace RavenfieldController
                     S("Controls.TacticalMap", "Reloaded tactical map"),
                     S("game.toggle.AutoLoadLastVehicleMod", "Auto load last vehicle mod"),
                     H("STARTUP"),
+                    S("Interface.FasterModLoading", "Faster mod loading"),
                     X("startup", "Startup details"),
                     A("startup", "Interface.SplashSeconds", "Splash length"),
                     A("startup", "Interface.StartupDetails", "Startup details"),

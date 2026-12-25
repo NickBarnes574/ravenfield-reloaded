@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.24";
+        public const string Version = "0.85.20.25";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -217,6 +217,7 @@ namespace RavenfieldController
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
             PerfFixes.Bind(Config);
+            LoadAhead.Bind(Config);
             MenuPreload.Bind(Config);
             EventSystemGuard.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
@@ -262,6 +263,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
             MapLists.Patch(harmony);
+            LoadAhead.Patch(harmony);   // PERF-01b: unpack several content files at once
             PerfTrace.Init(harmony);   // PERF-0: dev-only, patches nothing unless [Debug] PerfTrace is on
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
@@ -270,6 +272,7 @@ namespace RavenfieldController
         {
             PerfTrace.Tick();
             PerfFixes.Tick();
+            LoadAhead.Tick();
             MenuPreload.Tick();
             EventSystemGuard.Tick();
             UiDump.Tick();

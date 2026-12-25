@@ -20,6 +20,7 @@ namespace RavenfieldController
         public string Engine = "";
         public long RawBytes = -1;    // unpacked size of the data blocks, -1 = unknown
         public int Blocks;
+        public List<string> Files;    // names of the files inside, null = not readable
     }
 
     internal static class BundleHeader
@@ -60,19 +61,33 @@ namespace RavenfieldController
                 }
                 r.Blocks = (int)n; r.RawBytes = total;
                 r.Format = kinds.Count == 0 ? "empty" : string.Join("+", kinds.ToArray());
+                r.Files = Inner(m);
             }
             catch (Exception e) { r.Format = "unreadable (" + e.GetType().Name + ")"; }
             return r;
+        }
+
+        // The list after the blocks: offset, size, flags and name of each file inside.
+        static List<string> Inner(Stream m)
+        {
+            try
+            {
+                uint n = U32(m);
+                var names = new List<string>();
+                for (uint i = 0; i < n; i++) { for (int k = 0; k < 5; k++) U32(m); names.Add(CString(m, 1024)); }
+                return names.Count > 0 && names.TrueForAll(x => x.Length > 0) ? names : null;
+            }
+            catch (EndOfStreamException) { return null; }
         }
 
         static string Name(uint k) { return k < Names.Length ? Names[k] : "type " + k; }
 
         static int Byte(Stream s) { int b = s.ReadByte(); if (b < 0) throw new EndOfStreamException(); return b; }
         static uint U32(Stream s) { uint v = 0; for (int i = 0; i < 4; i++) v = v << 8 | (uint)Byte(s); return v; }
-        static string CString(Stream s)
+        static string CString(Stream s, int longest = 64)
         {
             var b = new StringBuilder();
-            for (int c = Byte(s); c != 0; c = Byte(s)) { b.Append((char)c); if (b.Length > 64) return ""; }
+            for (int c = Byte(s); c != 0; c = Byte(s)) { b.Append((char)c); if (b.Length > longest) return ""; }
             return b.ToString();
         }
         static byte[] Bytes(Stream s, int n)
@@ -287,6 +302,7 @@ namespace RavenfieldController
         public const int MaxAgeSeconds = 600;
         public string Session = "", Run = "", Set = "current", Temp = "warm", Mode = "load";
         public int Number, Of;
+        public int Ahead = -1;   // PERF-01b: 1 = open files ahead, 0 = the game's own loading, -1 = as set in Settings
 
         public bool OpenTest => Mode == "open";
         public string Tag => Session + "-" + Run;
@@ -310,6 +326,7 @@ namespace RavenfieldController
                     case "temp": p.Temp = v; break;
                     case "mode": p.Mode = v; break;
                     case "number": int.TryParse(v, out p.Number); break;
+                    case "ahead": if (!int.TryParse(v, out p.Ahead)) p.Ahead = -1; break;
                     case "of": int.TryParse(v, out p.Of); break;
                 }
             }

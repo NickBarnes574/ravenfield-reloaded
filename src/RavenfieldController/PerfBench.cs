@@ -55,6 +55,7 @@ namespace RavenfieldController
         public static void Init(Harmony h)
         {
             if (!Running) return;
+            ContentPrint.Init(h);
             h.Patch(AccessTools.Method(typeof(ModManager), nameof(ModManager.SetupModInformationList)), postfix: new HarmonyMethod(typeof(PerfBench), nameof(UseSet)));
         }
 
@@ -105,7 +106,7 @@ namespace RavenfieldController
         }
 
         const string RunHeader = "session,run,number,set,temp,mode,version,mods,files,complete_rows,mb,process_to_plugin_ms,content_start_ms,content_end_ms,home_ms,content_wall_ms,process_to_home_ms,"
-            + "open_busy_pct,open_gap_pct,load_busy_pct,load_gap_pct,open_sum_ms,load_sum_ms,register_sum_ms,frames_over_100,frames_over_250,longest_frame_ms,cpu_s,peak_allocated_mb,problems,samples,unfocused_samples,result";
+            + "open_busy_pct,open_gap_pct,load_busy_pct,load_gap_pct,open_sum_ms,load_sum_ms,register_sum_ms,frames_over_100,frames_over_250,longest_frame_ms,cpu_s,peak_allocated_mb,problems,samples,unfocused_samples,ahead,order,content,result";
 
         static void Finish(string result)
         {
@@ -119,7 +120,8 @@ namespace RavenfieldController
                 Append("runs.csv", RunHeader, Csv.Line(Plan.Session, Plan.Run, Plan.Number, Plan.Set, Plan.Temp, Plan.Mode, Plugin.Version, modsOn, m.Rows.Count, m.CompleteRows, m.Rows.Sum(r => r.Bytes) / 1e6,
                     p, m.StartMs, m.EndMs, home, m.WallMs, p >= 0 && home >= 0 ? p + home : -1,
                     m.Percent(o.BusyMs), m.Percent(o.GapMs), m.Percent(l.BusyMs), m.Percent(l.GapMs), o.SumMs, m.Rows.Sum(r => Math.Max(0, r.Load)), m.Rows.Sum(r => Math.Max(0, r.Register)),
-                    PerfTrace.Over100, PerfTrace.Over250, PerfTrace.LongestFrameMs, LoadProfile.CpuSeconds(), LoadProfile.PeakAllocatedMb, Problems, LoadProfile.Samples, LoadProfile.UnfocusedSamples, result));
+                    PerfTrace.Over100, PerfTrace.Over250, PerfTrace.LongestFrameMs, LoadProfile.CpuSeconds(), LoadProfile.PeakAllocatedMb, Problems, LoadProfile.Samples, LoadProfile.UnfocusedSamples,
+                    LoadAhead.UsedInLastLoad, LoadAhead.LastResult, ContentPrint.Write(PerfTrace.Stem + "-content.txt"), result));
             }
             catch (Exception e) { Plugin.Log.LogWarning("[Perf] benchmark result: " + e.Message); }
             PerfTrace.Mark("benchmark run finished: " + result);
@@ -129,6 +131,8 @@ namespace RavenfieldController
         static void Append(string name, string header, string line)
         {
             string f = Path.Combine(Dir, name);
+            if (File.Exists(f) && File.ReadLines(f).FirstOrDefault() != header)   // written by an older build with other columns
+                File.Move(f, Path.Combine(Dir, Path.GetFileNameWithoutExtension(name) + "-before-" + Plan.Session + ".csv"));
             File.AppendAllText(f, (File.Exists(f) ? "" : header + "\n") + line + "\n", new UTF8Encoding(false));
         }
 

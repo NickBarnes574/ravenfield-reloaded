@@ -199,6 +199,7 @@ Interface.AfterActionReport
 Interface.CustomMenuMusic
 Interface.DeployMapLayout
 Interface.DeploySpawnPreview
+Interface.FasterModLoading
 Interface.MenuAnimations
 Interface.MenuButtonPrompts
 Interface.MenuMusicVolume

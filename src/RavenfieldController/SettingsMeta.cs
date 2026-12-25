@@ -64,7 +64,7 @@ namespace RavenfieldController
         {
             "Interface.ReloadedFrontend", "Interface.ModernMatchSetup", "Interface.ModernMenus", "Interface.RebuiltScreens",
             "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash", "Interface.SplashSeconds", "Interface.ReloadedLoading",
-            "Interface.AfterActionReport", "Interface.ReloadedStartup", "Interface.StartupDetails", "Interface.ModernWeaponPicker",
+            "Interface.AfterActionReport", "Interface.ReloadedStartup", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.ModernWeaponPicker",
             "Hud.ReloadedHud", "Hud.RadioComms", "Hud.RadioScript", "Controls.TacticalMap", "Controls.PerControllerProfiles",
             "Controls.GrenadeSlot", "Controls.BinocularSlot",
         };

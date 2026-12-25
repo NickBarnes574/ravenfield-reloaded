@@ -3,9 +3,10 @@
 
     python3 reloaded-bench.py            every mod set, 1 cold and 3 warm launches each, then the bundle test
     python3 reloaded-bench.py --quick    your own mods only, 1 cold and 2 warm launches, then the bundle test
+    python3 reloaded-bench.py --compare  your own mods, the game's own loading against faster mod loading, 4 launches
     python3 reloaded-bench.py --list     show the planned launches and exit
 
-Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.24 or newer, Linux and Steam.
+Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.25 or newer, Linux and Steam.
 Ctrl+C stops it at any time; if the game is open then, it finishes its run and closes by itself.
 If the game freezes (nothing written for 90 seconds; it normally writes every second), the script closes that game
 and tries the launch once more.
@@ -22,6 +23,7 @@ from pathlib import Path
 APP = "636480"
 START_LIMIT, RUN_LIMIT, OPEN_LIMIT = 300, 17 * 60, 45 * 60    # seconds; the game stops itself a little earlier
 FREEZE = 90
+WAYS = {"0": "own", "1": "faster"}    # how mods are loaded: the game's own way, or several files unpacked at once
 SETS = ["current", "0", "25", "75", "all"]
 
 
@@ -44,6 +46,17 @@ def make_plan(sets, cold, warm, open_test):
         plan.append(dict(set="0", temp="warm", mode="open"))
     for i, p in enumerate(plan, 1):
         p["run"] = f"{i:02d}-{'open' if p['mode'] == 'open' else p['set']}-{p['temp']}"
+    return plan
+
+
+def make_comparison(sets):
+    """The game's own loading (ahead=0) and faster mod loading (ahead=1) in turn, each once cold and once warm. The
+    order is mirrored, so that a laptop getting hotter does not favor one of them."""
+    plan = []
+    for s in sets:
+        plan += [dict(set=s, temp=t, mode="load", ahead=a) for t, a in (("cold", 0), ("cold", 1), ("warm", 1), ("warm", 0))]
+    for i, p in enumerate(plan, 1):
+        p["run"] = f"{i:02d}-{p['set']}-{p['temp']}-{WAYS[str(p['ahead'])]}"
     return plan
 
 
@@ -197,7 +210,7 @@ def launch(perf, session, number, total, p):
     try:
         subprocess.Popen(["steam", "-applaunch", APP], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         if not wait_for(lambda: not order.exists(), START_LIMIT):
-            return "the game did not pick up the run (is Reloaded 0.85.20.24 installed, and is Steam showing a question?)"
+            return "the game did not pick up the run (is Reloaded 0.85.20.25 installed, and is Steam showing a question?)"
         claimed, tag = time.time(), f"{session}-{p['run']}"
         frozen = lambda: time.time() - max(claimed, last_written(perf, tag)) > FREEZE
         if not wait_for(lambda: not game_running() or frozen(), OPEN_LIMIT if p["mode"] == "open" else RUN_LIMIT):
@@ -217,16 +230,20 @@ def launch(perf, session, number, total, p):
 def report(perf, session):
     got = [r for r in rows(perf / "runs.csv", session) if r["mode"] == "load" and r["result"] == "ok"]
     if got:
-        print(f"\n{'mods':>5} {'files':>6} {'MB':>6}  {'launch':6} {'runs':>4}  {'content load':>22}  {'start to Home':>14}")
-    for s in SETS:
+        print(f"\n{'mods':>5} {'files':>6} {'MB':>6}  {'launch':6} {'loading':7} {'runs':>4}  {'content load':>22}  {'start to Home':>14}")
+    for s in dict.fromkeys(r["set"] for r in got):
         for temp in ("cold", "warm"):
-            g = [r for r in got if r["set"] == s and r["temp"] == temp]
-            if not g:
-                continue
-            load = sorted(float(r["content_wall_ms"]) / 1000 for r in g)
-            home = sorted(float(r["process_to_home_ms"]) / 1000 for r in g)
-            print(f"{g[0]['mods']:>5} {g[0]['files']:>6} {float(g[0]['mb']):6.0f}  {temp:6} {len(g):>4}  "
-                  f"{load[len(load) // 2]:6.1f} s ({load[0]:.1f}-{load[-1]:.1f})".ljust(56) + f"  {home[len(home) // 2]:8.1f} s")
+            for way in WAYS:
+                g = [r for r in got if r["set"] == s and r["temp"] == temp and r["ahead"] == way]
+                if not g:
+                    continue
+                load = sorted(float(r["content_wall_ms"]) / 1000 for r in g)
+                home = sorted(float(r["process_to_home_ms"]) / 1000 for r in g)
+                print(f"{g[0]['mods']:>5} {g[0]['files']:>6} {float(g[0]['mb']):6.0f}  {temp:6} {WAYS[way]:7} {len(g):>4}  "
+                      f"{load[len(load) // 2]:6.1f} s ({load[0]:.1f}-{load[-1]:.1f})".ljust(64) + f"  {home[len(home) // 2]:8.1f} s")
+        if {r["ahead"] for r in got if r["set"] == s} == set(WAYS):
+            prints = {r["content"] for r in got if r["set"] == s}
+            print("      loaded content: " + ("identical in every launch" if len(prints) == 1 and "" not in prints else "DIFFERENT between launches"))
     passes = rows(perf / "open-tests.csv", session)
     if passes:
         print("\nbundle test")
@@ -238,6 +255,7 @@ def report(perf, session):
 def main():
     a = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     a.add_argument("--quick", action="store_true", help="your own mods only, 1 cold and 2 warm launches, then the bundle test")
+    a.add_argument("--compare", action="store_true", help="your own mods: the game's own loading against faster mod loading")
     a.add_argument("--sets", help="comma-separated: current, all, or a number of mods")
     a.add_argument("--cold", type=int)
     a.add_argument("--warm", type=int)
@@ -246,12 +264,14 @@ def main():
     a.add_argument("--list", action="store_true", help="show the planned launches and exit")
     a.add_argument("--game", type=Path)
     o = a.parse_args()
-    sets = o.sets.split(",") if o.sets else ["current"] if o.quick else SETS
+    sets = o.sets.split(",") if o.sets else ["current"] if o.quick or o.compare else SETS
     if bad := [s for s in sets if s not in ("current", "all") and not s.isdigit()]:
         a.error(f"unknown set: {', '.join(bad)}")
     cold = 1 if o.cold is None else o.cold
     warm = (2 if o.quick else 3) if o.warm is None else o.warm
     plan = make_plan(sets, 0 if o.only_open else cold, 0 if o.only_open else warm, not o.no_open)
+    if o.compare:
+        plan = make_comparison(sets)
     if o.list:
         print("\n".join(p["run"] for p in plan))
         return
