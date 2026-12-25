@@ -190,9 +190,9 @@ namespace RavenfieldController
         {
             switch (t)
             {
-                case DroneType.Recon: return "Fly it, RT tags what you see; it keeps orbiting and tagging when you leave it";
-                case DroneType.Bomb: return BombsPerDrone + " bombs, dropped with RT where the marker shows";
-                default: return "Fast and one way: RT or a hit at speed sets it off";
+                case DroneType.Recon: return "Fly it, RB tags what you see; it keeps orbiting and tagging when you leave it";
+                case DroneType.Bomb: return BombsPerDrone + " bombs, dropped with RB where the marker shows";
+                default: return "Fast and one way: RB or a hit at speed sets it off";
             }
         }
     }

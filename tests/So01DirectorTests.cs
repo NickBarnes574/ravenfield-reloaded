@@ -103,9 +103,11 @@ static class So01DirectorTests
         Eq("True", (heavy.Bots <= 20 && heavy.Encounters.Count(e => e.Kind == "patrol") <= 3).ToString(), "Heavy within budget and patrol max");
 
         // Live cap shrinks the plan; tiny map = 1 garrison.
-        var full = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 36 }, flags, loops, 7);
-        Eq("4|garrison", full.Room + "|" + Kinds(full), "only 4 room under the 40 cap");
-        var capped = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 39 }, flags, loops, 7);
+        var full = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 52 }, flags, loops, 7);
+        Eq("4|garrison", full.Room + "|" + Kinds(full), "only 4 room under the 56 cap");
+        var longMission = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 37 }, flags, loops, 7);
+        Eq("False|8", longMission.Native + "|" + longMission.Room, "long mission (37 native defenders) still gets the full Light budget");
+        var capped = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 55 }, flags, loops, 7);
         Eq("True", (capped.Native && capped.NativeReason.StartsWith("no budget")).ToString(), "no room -> native, reason");
         var tiny = So01DirectorModel.Plan(On(2), new So01Mission { TinyMap = true }, flags, new List<So01Loop>(), 7);
         Eq("garrison", Kinds(tiny), "tiny map: one garrison");
@@ -175,7 +177,7 @@ static class So01DirectorTests
         Eq("0,2,3", string.Join(",", So01DirectorModel.HeliCrew(new[] { false, false, true, true, true }).Select(i => i.ToString()).ToArray()), "crew: pilot + 2 weapon seats");
         Eq("0", string.Join(",", So01DirectorModel.HeliCrew(new[] { false, false, false }).Select(i => i.ToString()).ToArray()), "crew: pilot only when no weapon seats");
         Eq("0", So01DirectorModel.HeliCrew(new bool[0]).Count.ToString(), "crew: no seats");
-        var tight = So01DirectorModel.Plan(heli, new So01Mission { NativeDefendersAlive = 38, ArmyAttackHelis = 1 }, flags, loops, 7);
+        var tight = So01DirectorModel.Plan(heli, new So01Mission { NativeDefendersAlive = 54, ArmyAttackHelis = 1 }, flags, loops, 7);
         Eq("True", tight.Notes.Any(n => n.StartsWith("attack helicopter: budget")).ToString(), "heli skipped when the cap leaves no room");
         Eq("True", So01Settings.From(new Dictionary<string, string> { { So01Settings.KHeli, "1" } }).AttackHeli.ToString(), "heli setting parses");
 

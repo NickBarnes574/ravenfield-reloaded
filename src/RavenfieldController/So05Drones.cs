@@ -79,6 +79,7 @@ namespace RavenfieldController
         public static bool FeedShowing { get { return lostUntil >= 0f; } }
         static float pilotHp, hitFlashUntil, pullBackAt = -1f, lostUntil = -1f, takingFireUntil, nextTag, nextSim, startedAt;
         static string lostWhy = "";
+        static bool zoomToggle;
         static Camera feedCam;
         static readonly Dictionary<Actor, float> seen = new Dictionary<Actor, float>();
         static readonly Dictionary<AiActorController, float> heard = new Dictionary<AiActorController, float>();
@@ -123,15 +124,16 @@ namespace RavenfieldController
 
         static void Reset()
         {
-            StopPiloting("match ended", false);
-            if (mine != null) Remove(mine);
-            foreach (var d in enemies) Remove(d);
-            foreach (var f in falling) if (f.Go != null) UnityEngine.Object.Destroy(f.Go);
-            CancelLooks();
+            // Scene objects may already be destroyed here; cleanup failures must never stop the state reset below.
+            try { StopPiloting("match ended", false); } catch { Piloting = false; }
+            try { if (mine != null) Remove(mine); } catch { }
+            foreach (var d in enemies) { try { Remove(d); } catch { } }
+            foreach (var f in falling) { try { if (f.Go != null) UnityEngine.Object.Destroy(f.Go); } catch { } }
+            try { CancelLooks(); } catch { looking.Clear(); lookAt.Clear(); }
             mine = null; enemies.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); heard.Clear(); radio.Clear();
-            if (feedCam != null) UnityEngine.Object.Destroy(feedCam.gameObject);
+            try { if (feedCam != null) UnityEngine.Object.Destroy(feedCam.gameObject); } catch { }
             feedCam = null;
-            playerBroken = enemyBroken = false; set = null; file = null; lostUntil = -1f; pullBackAt = -1f;
+            playerBroken = enemyBroken = false; zoomToggle = false; set = null; file = null; lostUntil = -1f; pullBackAt = -1f;
             for (int i = 0; i < 3; i++) { left[i] = 0; enemyUsed[i] = 0; }
             enemyReady = false; alertSince = -1f; lastSpotted = -999f; lastLaunch = -999f; haveLastKnown = false; StealthBlock = null;
             roundsLooked = false; mortarRound = null; grenadeRound = null;
@@ -156,7 +158,9 @@ namespace RavenfieldController
             catch { now = null; }
             if (!ReferenceEquals(now, match))
             {
-                if (match != null) Reset();
+                // ReferenceEquals, not !=: by now the old SpecOpsMode is a destroyed Unity object and Unity's == calls it null,
+                // which skipped Reset and carried enemy drone state into every later match (0.85.20.20 bug, fixed 0.85.20.21).
+                if (!ReferenceEquals(match, null)) Reset();
                 match = now;
                 if (now != null) Begin(now);
             }
@@ -349,19 +353,27 @@ namespace RavenfieldController
                 if (Input.GetKey(KeyCode.D)) ls.x += 1f; if (Input.GetKey(KeyCode.A)) ls.x -= 1f;
             }
             ls = Vector2.ClampMagnitude(ls, 1f);
+            // Vertical: RT up, LT down, analog (Nick, 25 Dec: same on every drone). Read as trigger values, never consumed:
+            // 0.85.20.20 used held RB/LB and consumed them each frame, so a held bumper read as up after one frame.
             float climb = 0f;
-            if ((pad != null && pad.Held(Btn.RB)) || (kb && Input.GetKey(KeyCode.Space))) climb += 1f;
-            if ((pad != null && pad.Held(Btn.LB)) || (kb && Input.GetKey(KeyCode.LeftControl))) climb -= 1f;
-            bool zoom = (pad != null && pad.LTHeld) || (kb && Input.GetMouseButton(1));
+            if (pad != null && pad.Connected) climb += pad.RightTrigger - pad.LeftTrigger;
+            if (kb && Input.GetKey(KeyCode.Space)) climb += 1f;
+            if (kb && Input.GetKey(KeyCode.LeftControl)) climb -= 1f;
+            climb = Mathf.Clamp(climb, -1f, 1f);
+            if (Mathf.Abs(climb) < 0.08f) climb = 0f;   // trigger rest noise; not a visual value
+            // Zoom moved off LT (now down) to R3, a toggle; mouse keeps RMB hold.
+            if (pad != null && pad.Pressed(Btn.RStick) && d.Type != DroneType.Fpv) zoomToggle = !zoomToggle;
+            if (d.Type == DroneType.Fpv) zoomToggle = false;
+            bool zoom = zoomToggle || (kb && Input.GetMouseButton(1));
             float lookScale = zoom ? 0.35f : 1f;
             d.Yaw += (rs.x * 110f * dt + (kb ? Input.GetAxis("Mouse X") * 2f : 0f)) * lookScale;
             d.Pitch = Mathf.Clamp(d.Pitch - (rs.y * 80f * dt + (kb ? Input.GetAxis("Mouse Y") * 2f : 0f)) * lookScale, -30f, 85f);
             if (feedCam != null) feedCam.fieldOfView = Mathf.Lerp(feedCam.fieldOfView, zoom && d.Type != DroneType.Fpv ? So05DroneModel.ZoomFov : d.Spec.Fov, 10f * dt);
 
-            bool action = (pad != null && pad.RTPressed) || (kb && Input.GetMouseButtonDown(0));
+            bool action = (pad != null && pad.Pressed(Btn.RB)) || (kb && Input.GetMouseButtonDown(0));   // RB: tag / drop / detonate
             bool exit = (pad != null && pad.Pressed(Btn.B)) || (kb && Input.GetKeyDown(KeyCode.E));
             bool destruct = (pad != null && pad.Pressed(Btn.Y)) || (kb && Input.GetKeyDown(KeyCode.X));
-            if (pad != null) { pad.Consume(Btn.B); pad.Consume(Btn.Y); pad.Consume(Btn.LB); pad.Consume(Btn.RB); }
+            if (pad != null) { pad.Consume(Btn.B); pad.Consume(Btn.Y); pad.Consume(Btn.RB); pad.Consume(Btn.RStick); }
 
             if (ls.sqrMagnitude > 0.01f || Mathf.Abs(climb) > 0.01f) { if (d.Auto) Log(d.Name + ": you took over from the autopilot"); d.Auto = false; }
             if (exit) { StopPiloting("B: back to your soldier", true); return Vector3.zero; }
@@ -375,7 +387,7 @@ namespace RavenfieldController
             {
                 if (d.Type == DroneType.Recon) Markers.ToggleAtAim(Plugin.Instance.MaxMarkers);
                 else if (d.Type == DroneType.Bomb) DropBomb(d);
-                else { Detonate(d, "RT"); return Vector3.zero; }
+                else { Detonate(d, "RB"); return Vector3.zero; }
             }
             if (d.Auto) return Toward(d, AutoTarget(d), d.Spec.Speed, false);
             var yaw = Quaternion.Euler(0f, d.Yaw, 0f);
@@ -1247,11 +1259,11 @@ namespace RavenfieldController
             GUI.matrix = old;
             var hints = new List<KeyValuePair<string, string>>
             {
-                new KeyValuePair<string, string>("RT|Mouse0", d.Type == DroneType.Recon ? "Tag" : d.Type == DroneType.Bomb ? "Drop" : "Detonate"),
-                new KeyValuePair<string, string>("RB|Space", "Up"),
-                new KeyValuePair<string, string>("LB|LeftControl", "Down"),
+                new KeyValuePair<string, string>("RB|Mouse0", d.Type == DroneType.Recon ? "Tag" : d.Type == DroneType.Bomb ? "Drop" : "Detonate"),
+                new KeyValuePair<string, string>("RT|Space", "Up"),
+                new KeyValuePair<string, string>("LT|LeftControl", "Down"),
             };
-            if (d.Type != DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("LT|Mouse1", "Zoom"));
+            if (d.Type != DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("R3|Mouse1", "Zoom"));
             hints.Add(new KeyValuePair<string, string>("Y|X", "Self-destruct"));
             hints.Add(new KeyValuePair<string, string>("B|E", "Back to soldier"));
             ImguiKit.HintBar(hints);

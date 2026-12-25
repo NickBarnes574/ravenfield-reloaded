@@ -59,8 +59,8 @@ static class So01ProbeTests
         // Budgets: live cap and co-op scaling.
         Eq("6", So01ProbeModel.LiveBudget(new So01Mission { NativeDefendersAlive = 20 }, 6).ToString(), "Light budget single player");
         Eq("4", So01ProbeModel.LiveBudget(new So01Mission { NativeDefendersAlive = 20, Coop = true }, 6).ToString(), "co-op x0.75 floors");
-        Eq("2", So01ProbeModel.LiveBudget(new So01Mission { NativeDefendersAlive = 38 }, 6).ToString(), "cap leaves room for 2");
-        Eq("0", So01ProbeModel.LiveBudget(new So01Mission { NativeDefendersAlive = 45 }, 6).ToString(), "over cap = 0, never negative");
+        Eq("2", So01ProbeModel.LiveBudget(new So01Mission { NativeDefendersAlive = 54 }, 6).ToString(), "cap leaves room for 2");
+        Eq("0", So01ProbeModel.LiveBudget(new So01Mission { NativeDefendersAlive = 61 }, 6).ToString(), "over cap = 0, never negative");
 
         // Light preview: nearest garrisons first, then patrols, within budget.
         var flags = new List<So01Flag> { Ok(1, 500), Ok(2, 100), Ok(3, 300), s };
@@ -70,8 +70,8 @@ static class So01ProbeTests
         Eq("1 0 3", tiny.Garrisons + " " + tiny.Patrols + " " + tiny.ExtraBots, "tiny map: one garrison");
         var none = So01ProbeModel.PreviewLight(new So01Mission { NativeDefendersAlive = 20 }, new List<So01Flag> { s }, new List<So01Loop>());
         Eq("nothing eligible: map stays native", none.Note, "nothing eligible");
-        var full = So01ProbeModel.PreviewLight(new So01Mission { NativeDefendersAlive = 50 }, flags, loops);
-        Eq("no budget: 50 defenders alive vs cap 40", full.Note, "no budget note");
+        var full = So01ProbeModel.PreviewLight(new So01Mission { NativeDefendersAlive = 60 }, flags, loops);
+        Eq("no budget: 60 defenders alive vs cap 56", full.Note, "no budget note");
         var onlyLoop = So01ProbeModel.PreviewLight(new So01Mission { NativeDefendersAlive = 10 }, new List<So01Flag>(), loops);
         Eq("0 1 4", onlyLoop.Garrisons + " " + onlyLoop.Patrols + " " + onlyLoop.ExtraBots, "patrol only when no flag qualifies");
 

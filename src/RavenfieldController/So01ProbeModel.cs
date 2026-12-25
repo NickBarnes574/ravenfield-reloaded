@@ -73,7 +73,7 @@ namespace RavenfieldController
         public const int PatrolBots = 4;
         public const int MaxExtraPatrols = 2;
         public const int LightExtra = 6;              // Light density: at most this many extra defenders
-        public const int CapSingle = 40;              // total living defender cap, single player
+        public const int CapSingle = 56;              // total living defender cap, single player (was 40 until 0.85.20.21: long native missions start with 31-37 defenders, which left Enhanced no room)
         public const int CapCoop = 32;                // total living defender cap, co-op host
 
         public static So01Verdict Garrison(So01Flag f)

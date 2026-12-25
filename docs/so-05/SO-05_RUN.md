@@ -1,7 +1,21 @@
-# SO-05 drones: test run for 0.85.20.20
+# SO-05 drones: test run for 0.85.20.21
 
-Build: 0.85.20.20 = 0.85.20.19 (road mines and encounters) + SO-05 drones. Everything in 0.85.20.19 is still there.
-Status: Built, Automated-test verified (77 new model checks, all suites pass). **Untested in game.**
+Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
+Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.21
+
+- **Enemy drones in every match.** In 0.85.20.20 they only worked in the first match after starting the game (the
+  mod never reset between matches; the second match's observation drone hit a NullReferenceException and enemy
+  drones stayed off until a restart). Check: two or more Enhanced matches in a row, enemy drones in each.
+- **Defender limit 40 -> 56** (single player; co-op stays 32). Long missions start with 31 to 37 native defenders,
+  which left no room for garrisons, mortar spotters, road ambushes, response squads or the attack helicopter.
+  Light/Standard/Heavy budgets (8/12/20) are unchanged. Check: "skip garrison ... defender cap" should be gone
+  from long missions, and fps should stay playable (perf lines are in the enhanced log).
+- **Drone controls** (your call): **RT up, LT down** on every drone (analog: press harder to climb faster),
+  **RB = action** (tag / drop bomb / detonate), **R3 = zoom toggle** (recon and bomb; zoom had to leave LT).
+  Holding RB/LB to climb didn't work in 0.85.20.20 at all: the mod consumed the button each frame, so a held
+  bumper only counted for one frame. The trigger axes are read directly now.
 Logs write themselves to `BepInEx/so05/drones-*.txt`. I read them from the laptop, no need to copy anything.
 
 ## Settings (Instant Action, Spec Ops, More match settings)
@@ -16,13 +30,13 @@ Logs write themselves to `BepInEx/so05/drones-*.txt`. I read them from the lapto
 1. Hold **LB** (squad wheel): "Launch recon drone (2)" etc. It lifts off over you and the view switches to its camera.
    Or raise binoculars and hold LB (call-in wheel): it flies itself to where you looked. Keyboard and mouse: right
    click on the tactical map. Any stick input takes over from the autopilot.
-2. Flying: LS move, RS look, RB up, LB down, LT zoom, RT action, Y self-destruct, B back to your soldier.
+2. Flying: LS move, RS look, RT up, LT down, RB action, R3 zoom, Y self-destruct, B back to your soldier.
    Keyboard: WASD, mouse, Space up, Left Ctrl down, right mouse zoom, left mouse action, X self-destruct, E back.
 3. Check:
-   - **Recon**: RT tags what's under the reticle; enemies in view for 2 s get tagged for 20 s. Press B: it keeps
+   - **Recon**: RB tags what's under the reticle; enemies in view for 2 s get tagged for 20 s. Press B: it keeps
      circling that spot and tagging until the battery runs out. Hold LB again: "Fly recon drone" takes you back.
-   - **Bomb**: the orange ring shows where a bomb would land. RT drops one (2 per drone).
-   - **FPV**: fast; flies where you look. Crash it into an enemy or vehicle, or RT. Light vehicles should die,
+   - **Bomb**: the orange ring shows where a bomb would land. RB drops one (2 per drone).
+   - **FPV**: fast; flies where you look. Crash it into an enemy or vehicle, or RB. Light vehicles should die,
      armor should drop to about 40%.
    - Battery and signal: the panel top left. Past 250 m static grows; at 300 m it flies itself back.
    - Your soldier stays put. If your soldier is hit, the edges flash red and you're pulled back after 2 s.
@@ -49,5 +63,5 @@ Logs write themselves to `BepInEx/so05/drones-*.txt`. I read them from the lapto
 
 Launches, autopilot hand-over, tags, bomb hits, FPV detonations and vehicle damage, simulated shots, reports, launch
 skips with reasons, and any "STOPPED" line. Known unknowns: whether rifle bullets actually hit the drone collider,
-whether the mortar round detonates cleanly in mid air (FPV RT), how the feed camera looks (sky, post-processing),
+whether the mortar round detonates cleanly in mid air (FPV RB), how the feed camera looks (sky, post-processing),
 and whether the bomb drone's grenade is the army's frag.

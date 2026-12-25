@@ -56,8 +56,9 @@ drones are Enhanced only, use the SO-01 director budget and each have their own 
 - **Charges per mission:** set in the Spec Ops config next to the vehicle drops (D3). One drone in the air per player.
 
 ### 3.2 Flying (piloted)
-- **Controller:** LS = move, RS = turn and tilt camera, RB = climb, LB = descend, RT = action (tag / drop / dive),
-  LT = zoom (recon), B = back to your soldier, Y = self-destruct. Glyphs come from the real bindings.
+- **Controller:** LS = move, RS = turn and tilt camera, RT = climb, LT = descend, RB = action (tag / drop / dive),
+  R3 = zoom toggle (recon, bomb), B = back to your soldier, Y = self-destruct. (Changed in 0.85.20.21 at Nick's ask,
+  25 Dec: triggers for up/down on every drone, RB drops bombs. Was RB/LB climb, RT action, LT zoom.) Glyphs come from the real bindings.
 - **Keyboard and mouse:** WASD move, mouse look, Space climb, Ctrl descend, left click action, right click zoom,
   F back to soldier, X self-destruct. Rebindable like the rest.
 - **Limits:** battery (recon 150 s, bomb 120 s, FPV 60 s), signal range 300 m from you (static grows past 250 m,
@@ -67,11 +68,11 @@ drones are Enhanced only, use the SO-01 director budget and each have their own 
 - **Your soldier:** stays where you left it, crouched, and can be shot. D4 decides what happens when he takes damage.
 
 ### 3.3 The three types
-| Type | Action (RT) | Notes |
+| Type | Action (RB) | Notes |
 |---|---|---|
 | **Recon** (observation) | Tag the enemy or vehicle under the reticle; anything in view for 2 s within 150 m is auto-tagged (existing tag markers, same duration as binocular tags). | When you press B it keeps orbiting the last point and keeps auto-tagging until the battery runs out. Quiet: heard at 25 m. |
 | **Bomb drone** | Drop one bomb (2 per drone). Native impact marker from the `BombCamera` maths. | Loud: heard at 40 m. Returns to you after the last bomb, or B. |
-| **FPV** (explosive) | Fast, agile; RT = detonate, or hit something at speed. | One way: the feed ends at the blast. Very loud close up. Damage D7. |
+| **FPV** (explosive) | Fast, agile; RB = detonate, or hit something at speed. | One way: the feed ends at the blast. Very loud close up. Damage D7. |
 
 Kills from drones are credited to you, with a drone kill feed icon (Lucide `plane` stand-in until an icon is approved),
 not to your binoculars or grenade.
