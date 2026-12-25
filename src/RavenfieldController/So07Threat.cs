@@ -138,7 +138,15 @@ namespace RavenfieldController
             var real = new Dictionary<int, So01Director.Garrison>();
             foreach (var g in So01Director.garrisons) { int i = Array.IndexOf(spawns, g.Spawn); if (i >= 0) real[i] = g; }
             var empty = flags.Where(f => f.Active && !f.IsScenario && !real.ContainsKey(f.Index) && f.DistInsertion >= So01ProbeModel.InsertionClear && f.Index < spawns.Length && spawns[f.Index] != null).Select(f => f.Index).ToList();
+            // IM-02 plans a post at every usable flag, so the flag the intel can be wrong about is one of them, left empty.
+            So01Director.Garrison spareFlag = null;
+            if (empty.Count == 0 && real.Count >= 3)
+            {
+                var i = real.Keys.OrderBy(x => x).ElementAt(rng.Next(real.Count));
+                spareFlag = real[i]; real.Remove(i); empty.Add(i);
+            }
             var p = So07ThreatModel.Intel(real.Keys.OrderBy(x => x).ToList(), empty, rng);
+            if (spareFlag != null && p.False >= 0) So01Director.garrisons.Remove(spareFlag);   // no soldiers there this mission
             foreach (var i in p.Reported)
             {
                 So01Director.Garrison g; real.TryGetValue(i, out g);
@@ -178,12 +186,12 @@ namespace RavenfieldController
                     var a = g.Actors.FirstOrDefault(x => x != null && !x.dead && x != g.Observer && x != g.Marksman);
                     if (a != null) cands.Add(new KeyValuePair<string, Actor>("garrison " + g.Name, a));
                 }
-                if (cands.Count == 0)
-                    foreach (var sc in so.activeScenarios ?? new List<SpecOpsScenario>())
-                    {
-                        var a = sc.actors != null ? sc.actors.FirstOrDefault(x => x != null && !x.dead) : null;
-                        if (a != null) cands.Add(new KeyValuePair<string, Actor>("objective " + sc.spawn.shortName, a));
-                    }
+                // Objective soldiers too: most garrisons have no soldiers yet at the mission start (IM-02).
+                foreach (var sc in so.activeScenarios ?? new List<SpecOpsScenario>())
+                {
+                    var a = sc.actors != null ? sc.actors.FirstOrDefault(x => x != null && !x.dead) : null;
+                    if (a != null) cands.Add(new KeyValuePair<string, Actor>("objective " + sc.spawn.shortName, a));
+                }
                 if (cands.Count == 0) { Write("SO-07 officer: nobody to promote"); return; }
                 var c = cands[rng.Next(cands.Count)];
                 officer = c.Value; officerWhere = c.Key;
@@ -267,6 +275,9 @@ namespace RavenfieldController
                         foreach (var ai in g.Squad.aiMembers) ai.modifier.maxDetectionDistance *= So07ThreatModel.WatchfulDetection;
         }
 
+        // IM-02: the garrison was taken away; new soldiers start with normal eyesight again.
+        internal static void Forget(So01Director.Garrison g) { watchful.Remove(g); }
+
         static void OfficerTick()
         {
             if (officerState != 1 || (officer != null && !officer.dead)) return;
@@ -283,7 +294,7 @@ namespace RavenfieldController
             for (int i = marks.Count - 1; i >= 0; i--)
             {
                 var m = marks[i];
-                if (m.Real && !m.G.Alive) { marks.RemoveAt(i); continue; }
+                if (m.Real && m.G.Cleared) { marks.RemoveAt(i); continue; }
                 if (m.Confirmed || !alive || So01Director.Ground(a.Position(), m.Pos) > So07ThreatModel.ConfirmRadius) continue;
                 if (m.Real) { m.Confirmed = true; continue; }
                 marks.RemoveAt(i);

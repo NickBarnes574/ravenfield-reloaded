@@ -197,6 +197,7 @@ namespace RavenfieldController
         // ---------- unreliable intel ----------
         public const float MissChance = 0.35f, FalseChance = 0.6f, StrongholdChance = 0.6f;
         public const int StrongholdBots = 4;
+        public const int MaxReported = 4;                  // with a garrison at every flag (IM-02) the radio line would list half the map
         public const float ConfirmRadius = 70f;
 
         public static So07IntelPick Intel(IList<int> garrisons, IList<int> empty, Random rng)
@@ -207,6 +208,12 @@ namespace RavenfieldController
             {
                 p.False = empty[rng.Next(empty.Count)];
                 p.Reported.Add(p.False);
+            }
+            while (p.Reported.Count > MaxReported)
+            {
+                int k = rng.Next(p.Reported.Count);
+                if (p.Reported[k] == p.False) continue;
+                p.Missing.Add(p.Reported[k]); p.Reported.RemoveAt(k);
             }
             // The order must not give the false one away.
             for (int i = p.Reported.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); int t = p.Reported[i]; p.Reported[i] = p.Reported[j]; p.Reported[j] = t; }

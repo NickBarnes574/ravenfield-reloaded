@@ -63,15 +63,16 @@ static class So01DirectorTests
         var pc = So01DirectorModel.Plan(On(), new So01Mission { Coop = true }, flags, loops, 1);
         Eq("True", (pc.Native && pc.NativeReason.Contains("co-op")).ToString(), "co-op stays native");
 
-        // Light = 1 garrison + 1 patrol inside 8.
+        // Light = 1 patrol, and a garrison post at every eligible flag (IM-02).
         var pl = So01DirectorModel.Plan(On(), mission, flags, loops, 7);
-        Eq("garrison,patrol", Kinds(pl), "Light preferred composition");
-        Eq("7|8", pl.Bots + "|" + pl.Budget, "Light uses 7 of 8");
-        Eq("observer,rifleman,marksman", string.Join(",", pl.Encounters[0].Roles.ToArray()), "garrison roles");
+        Eq("patrol|3", Kinds(pl) + "|" + pl.Posts.Count, "Light: 1 patrol, a post at every flag");
+        Eq("4|4", pl.Bots + "|" + pl.Budget, "Light patrol budget");
+        Eq("10,13,20", string.Join(",", new[] { 0, 1, 2 }.Select(x => So01DirectorModel.Budget(x).ToString()).ToArray()), "extra enemies alive at once by density");
+        Eq("observer,rifleman,marksman", string.Join(",", pl.Posts[0].Roles.ToArray()), "garrison roles");
 
         // Only garrisons supported -> more garrisons within budget; only patrols -> more patrols; neither -> native.
         var pg = So01DirectorModel.Plan(On(), mission, flags, new List<So01Loop>(), 7);
-        Eq("garrison,garrison", Kinds(pg), "garrisons fill when no loop");
+        Eq("|3|False", Kinds(pg) + "|" + pg.Posts.Count + "|" + pg.Native, "posts without any patrol loop");
         Eq("True", (pg.Bots <= pg.Budget).ToString(), "garrison fill within budget");
         var pp = So01DirectorModel.Plan(On(), mission, new List<So01Flag>(), loops, 7);
         Eq("patrol,patrol", Kinds(pp), "patrols fill when no flag");
@@ -82,41 +83,41 @@ static class So01DirectorTests
 
         // Toggles.
         var noG = On(); noG.Garrisons = false;
-        Eq("patrol,patrol", Kinds(So01DirectorModel.Plan(noG, mission, flags, loops, 7)), "garrisons off");
+        Eq("patrol,patrol|0", Kinds(So01DirectorModel.Plan(noG, mission, flags, loops, 7)) + "|" + So01DirectorModel.Plan(noG, mission, flags, loops, 7).Posts.Count, "garrisons off");
         var allOff = On(); allOff.Garrisons = false; allOff.Patrols = false;
         Eq("every encounter type is off in Advanced", So01DirectorModel.Plan(allOff, mission, flags, loops, 7).NativeReason, "all off");
         var noRoles = On(); noRoles.Marksmen = false; noRoles.Observers = false;
-        Eq("rifleman,rifleman,rifleman", string.Join(",", So01DirectorModel.Plan(noRoles, mission, flags, loops, 7).Encounters[0].Roles.ToArray()), "roles off");
+        Eq("rifleman,rifleman,rifleman", string.Join(",", So01DirectorModel.Plan(noRoles, mission, flags, loops, 7).Posts[0].Roles.ToArray()), "roles off");
 
         // Any near flag can come first, with or without turrets; a far one only when no near flag is left.
         var tflags = new List<So01Flag> { Ok(0, 100), Ok(1, 500, 2), Ok(2, 120), Ok(3, 900, 4) };
         var first = new HashSet<int>();
-        for (int seed = 1; seed < 60; seed++) first.Add(So01DirectorModel.Plan(On(), mission, tflags, loops, seed).Encounters[0].Target);
+        for (int seed = 1; seed < 60; seed++) first.Add(So01DirectorModel.Plan(On(), mission, tflags, loops, seed).Posts[0].Flag);
         Eq("0,1,2", string.Join(",", first.OrderBy(x => x).Select(x => x.ToString()).ToArray()), "garrison flags vary, far flag not first");
-        Eq("3", So01DirectorModel.Plan(On(), mission, new List<So01Flag> { Ok(3, 900) }, loops, 5).Encounters[0].Target.ToString(), "far flag used when it is the only one");
+        Eq("3", So01DirectorModel.Plan(On(), mission, new List<So01Flag> { Ok(3, 900) }, loops, 5).Posts[0].Flag.ToString(), "far flag used when it is the only one");
 
         // Same seed, same plan; garrison targets are always distinct.
         Eq(string.Join(";", So01DirectorModel.Plan(On(2), mission, flags, loops, 99).Encounters.Select(e => e.ToString()).ToArray()),
            string.Join(";", So01DirectorModel.Plan(On(2), mission, flags, loops, 99).Encounters.Select(e => e.ToString()).ToArray()), "seeded plan is repeatable");
         var heavy = So01DirectorModel.Plan(On(2), mission, flags, loops, 3);
-        var gt = heavy.Encounters.Where(e => e.Kind == "garrison").Select(e => e.Target).ToList();
+        var gt = heavy.Posts.Select(e => e.Flag).ToList();
         Eq(gt.Count.ToString(), gt.Distinct().Count().ToString(), "one garrison per flag");
         Eq("True", (heavy.Bots <= 20 && heavy.Encounters.Count(e => e.Kind == "patrol") <= 3).ToString(), "Heavy within budget and patrol max");
 
         // Live cap shrinks the plan; tiny map = 1 garrison.
         var full = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 52 }, flags, loops, 7);
-        Eq("4|garrison", full.Room + "|" + Kinds(full), "only 4 room under the 56 cap");
+        Eq("4|patrol", full.Room + "|" + Kinds(full), "only 4 room under the 56 cap");
         var longMission = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 37 }, flags, loops, 7);
-        Eq("False|8", longMission.Native + "|" + longMission.Room, "long mission (37 native defenders) still gets the full Light budget");
-        var capped = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 55 }, flags, loops, 7);
+        Eq("False|4", longMission.Native + "|" + longMission.Room, "long mission (37 native defenders) still gets the Light patrol");
+        var capped = So01DirectorModel.Plan(On(), new So01Mission { NativeDefendersAlive = 55 }, new List<So01Flag>(), loops, 7);
         Eq("True", (capped.Native && capped.NativeReason.StartsWith("no budget")).ToString(), "no room -> native, reason");
         var tiny = So01DirectorModel.Plan(On(2), new So01Mission { TinyMap = true }, flags, new List<So01Loop>(), 7);
-        Eq("garrison", Kinds(tiny), "tiny map: one garrison");
+        Eq("1", tiny.Posts.Count.ToString(), "tiny map: one garrison");
 
         // Loops near insertion or too short are skipped with a reason.
         var near = new So01Loop { Type = "Infantry", Points = 5, StartDistInsertion = 90 };
         Eq("loop start within 150 m of insertion", So01DirectorModel.LoopProblem(near), "loop start near insertion");
-        Eq("garrison,garrison", Kinds(So01DirectorModel.Plan(On(), mission, flags, new List<So01Loop> { near, Inf(1) }, 7)), "bad loops -> garrisons only");
+        Eq("", Kinds(So01DirectorModel.Plan(On(), mission, flags, new List<So01Loop> { near, Inf(1) }, 7)), "bad loops -> garrisons only");
 
         // Ledger: cumulative and living limits, defender cap, disable after failure.
         var l = new So01Ledger { Budget = 8 };
@@ -163,7 +164,7 @@ static class So01DirectorTests
         var heli = On(1); heli.AttackHeli = true;
         var hm = new So01Mission { NativeDefendersAlive = 20, ArmyAttackHelis = 2 };
         var hp = So01DirectorModel.Plan(heli, hm, flags, loops, 7);
-        Eq("heli,garrison,patrol", Kinds(hp), "Standard + heli: heli reserved first, then garrison + patrol");
+        Eq("heli,patrol", Kinds(hp), "Standard + heli: heli reserved first, then the patrol");
         Eq("True", (hp.Bots <= hp.Budget).ToString(), "heli plan within budget");
         Eq("False", So01DirectorModel.Plan(On(1), hm, flags, loops, 7).Encounters.Any(e => e.Kind == "heli").ToString(), "toggle off by default");
         var hl = On(0); hl.AttackHeli = true;
@@ -196,6 +197,6 @@ static class So01DirectorTests
         Eq("0", ExfilIlRepair.Repair(st, "Other").ToString(), "static calls are never touched");
 
         Console.WriteLine("So01Director: " + (run - failed) + "/" + run + " passed");
-        return failed + So02SideTests.Run() + So03DropTests.Run() + So04EncounterTests.Run() + So05DroneTests.Run() + So06SupportTests.Run() + So07ThreatTests.Run() + SquadTakeoverTests.Run() + So08ConvoyTests.Run() + ImProbeTests.Run();   // SO-02a side objectives, SO-03 vehicle drops (chained: tests/Main.cs stays untouched)
+        return failed + So02SideTests.Run() + So03DropTests.Run() + So04EncounterTests.Run() + So05DroneTests.Run() + So06SupportTests.Run() + So07ThreatTests.Run() + SquadTakeoverTests.Run() + ImGarrisonTests.Run() + So08ConvoyTests.Run() + ImProbeTests.Run();   // SO-02a side objectives, SO-03 vehicle drops (chained: tests/Main.cs stays untouched)
     }
 }

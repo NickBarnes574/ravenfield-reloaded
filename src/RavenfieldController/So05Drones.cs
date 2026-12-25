@@ -76,6 +76,7 @@ namespace RavenfieldController
         static So05Settings set;
         static readonly int[] left = new int[3];
         static Drone mine;
+        internal static Transform PlayerDrone { get { return mine != null && !mine.Dead && mine.Go != null ? mine.Go.transform : null; } }   // IM-02: garrisons also react to it
         static readonly List<Drone> enemies = new List<Drone>();
         public static bool Piloting { get; private set; }
         public static bool FeedShowing { get { return lostUntil >= 0f; } }

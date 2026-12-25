@@ -411,3 +411,6 @@ in single player first and enabling co-op as one step after IM-04. Then co-op in
 | D7 | Play 0.85.20.38 first? | Yes, one or two missions. It gives the baseline and tests four unplayed features this work builds on |
 
 Only D1 is needed to continue. The others can be answered with IM-02.
+
+**Update, 25 December 21:00 UTC:** Nick approved IM-01 at 20:20 and, after its results, IM-02 with garrisons that appear out of sight
+(D3) and calm gunners, one per garrison or two at strongpoints (D4). D2, D5, D6 and D7 are open.

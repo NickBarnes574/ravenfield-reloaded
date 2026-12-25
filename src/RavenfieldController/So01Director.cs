@@ -4,7 +4,7 @@
 // any other launcher stay native).
 //
 // What it adds (SO-01b1 + b2, Nick 14 Dec 22:20), all through native calls:
-//   - outpost garrisons at unused flags: the native scenario recipe (CreateAIActor, SpawnAt at the flag's own spawn
+//   - outpost garrisons at unused flags (since IM-02 filled when you come near, see ImGarrisons.cs): the native scenario recipe (CreateAIActor, SpawnAt at the flag's own spawn
 //     and contested spawn positions, indoors where the map has them; no building or prop is ever added; slow detection, Squad with a PatrolBase order); on alert the native scenario reaction (detection 500 m,
 //     slow detection off, Defend order at the flag). No objective, not in activeScenarios/activeObjectives.
 //   - extra infantry patrols on the loops the native generator registered: new SpecOpsPatrol(...).Spawn() and
@@ -74,6 +74,14 @@ namespace RavenfieldController
             public int Flares, GunOrders;
             public float NextGunCheck, GunOrderAt;
             public Actor Gunner;
+            // IM-02 posts (Post null = the fixed extra guards at an objective, created at the mission start)
+            public ImPost Post;
+            public bool Keep, Cleared, Reached;                 // never taken away / wiped out / you were there
+            public string HeldWhy;                              // why it isn't filled yet
+            public float NextTry, NextCalmGun, FarSince = -1f;
+            public int Fills;
+            public List<Actor> Gunners = new List<Actor>();
+            public Dictionary<Actor, int> GunTries = new Dictionary<Actor, int>();
             public bool Alive { get { return Squad != null && Squad.members != null && Squad.members.Count > 0; } }
         }
 
@@ -120,7 +128,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -344,7 +352,7 @@ namespace RavenfieldController
                 So08Convoy.Update(so);
                 So07Threat.Update(so);
                 try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
-                catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
+                catch (Exception e) { foreach (var a in ImGarrisons.Unfinished()) try { if (a != null && !a.dead) a.KillSilently(); } catch { } ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)
                 {
                     float ms = Time.unscaledDeltaTime * 1000f;
@@ -389,7 +397,7 @@ namespace RavenfieldController
         {
             if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + ImGarrisons.Summary() + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
         }
 
         static readonly List<So01Flag> flags = new List<So01Flag>();   // read once per match, shared with SO-07
@@ -449,21 +457,22 @@ namespace RavenfieldController
                 return;
             }
             foreach (var e in plan.Encounters) Write("  plan: " + e);
+            foreach (var q in plan.Posts) Write("  post: " + q);
 
-            ledger = new So01Ledger { Budget = plan.Budget };
+            ledger = new So01Ledger { Budget = plan.Budget + (s.Density > 0 ? So07ThreatModel.StrongholdBots : 0) };   // + SO-07's extra objective guards
             enhancedThisMatch = true;
             int cap = So01ProbeModel.CapSingle;
             int patrolOrder = 0;
-            sw.Reset(); sw.Start();
+            ImGarrisons.Begin(so, s.Density, cap);
+            foreach (var q in plan.Posts) garrisons.Add(new Garrison { Spawn = spawns[q.Flag], Name = q.Name, Post = q });
             foreach (var e in plan.Encounters)
             {
                 if (ledger.Disabled) { Write("  skip " + e + ": " + ledger.DisabledWhy); continue; }
-                if (e.Kind == "garrison") CreateGarrison(so, spawns[e.Target], e, cap);
-                else if (e.Kind == "heli") Plugin.Instance.StartCoroutine(HeliLater(so, generation, e, cap, flags, plan.Seed));
+                if (e.Kind == "heli") Plugin.Instance.StartCoroutine(HeliLater(so, generation, e, cap, flags, plan.Seed));
                 else Plugin.Instance.StartCoroutine(CreatePatrolLater(so, generation, e, cap, 2f + 30f * patrolOrder++));
             }
-            Write("Garrisons created in " + sw.Elapsed.TotalMilliseconds.ToString("0.0", Inv) + " ms. " + Counts(so));
-            Plugin.Log.LogInfo("[SO01] Enhanced: seed " + plan.Seed + ", " + plan.Encounters.Count + " encounter(s), plan " + planMs.ToString("0.0", Inv) + " ms");
+            Write(plan.Posts.Count + " garrison post(s) planned: soldiers appear within " + ImGarrisonModel.SpawnRange + " m of you, at most " + ImGarrisonModel.Living[s.Density] + " alive at once. " + Counts(so));
+            Plugin.Log.LogInfo("[SO01] Enhanced: seed " + plan.Seed + ", " + plan.Encounters.Count + " encounter(s), " + plan.Posts.Count + " post(s), plan " + planMs.ToString("0.0", Inv) + " ms");
         }
 
         static void Fail(string what, Exception e, List<Actor> created)
@@ -479,6 +488,57 @@ namespace RavenfieldController
                 + (ours.Count > 0 ? " Earlier encounter actors remain (" + OursAlive() + " alive): this match is NOT fully native." : " Nothing else was created: native Spec Ops."));
             Plugin.Log.LogWarning("[SO01] " + what + " failed, generation disabled: " + e);
         }
+
+        // Marksman weapon: the army's own long-range AI primaries (sniper role first). The native pick with Distance.Far also
+        // draws every "Any" distance weapon, so in 0.85.20.10 no marksman ever got one.
+        internal static List<WeaponManager.WeaponEntry> FarPrimaries(int def)
+        {
+            var prim = GameManager.instance.gameInfo.team[def].availableWeapons.All()
+                .Where(w => w != null && w.usableByAi && w.slot == WeaponManager.WeaponSlot.Primary && w.distance == WeaponManager.WeaponEntry.Distance.Far).ToList();
+            var snipers = prim.Where(w => w.mainRole == Weapon.WeaponRole.Sniper).ToList();
+            return snipers.Count > 0 ? snipers : prim;
+        }
+
+        // One garrison soldier: native spawn and loadout, slow detection, and what his role needs.
+        internal static void Guard(Actor a, string role, Vector3 at, List<WeaponManager.WeaponEntry> farPool, Garrison g)
+        {
+            bool night = GameManager.GameParameters().nightMode;
+            float detect = night ? SpecOpsMode.DETECTION_DISTANCE_NIGHT : SpecOpsMode.DETECTION_DISTANCE_DAY;
+            var ai = a.controller as AiActorController;
+            if (role == "marksman")
+            {
+                ai.loadoutStrategy.distance = WeaponManager.WeaponEntry.Distance.Far;
+                var lo = ai.GetLoadout();                                    // native pick for secondary/gear
+                if (farPool.Count > 0) lo.primary = farPool[UnityEngine.Random.Range(0, farPool.Count)];
+                a.SpawnAt(at, Quaternion.identity, lo);
+            }
+            else a.SpawnAt(at, Quaternion.identity);
+            ai.modifier.maxDetectionDistance = role == "marksman" ? detect * So01DirectorModel.MarksmanDetection : detect;
+            ai.ActivateSlowTargetDetection(night ? SpecOpsMode.DETECTION_RATE_NIGHT : SpecOpsMode.DETECTION_RATE_DAY);
+            if (role == "marksman")
+            {
+                ai.skill = AiActorController.SkillLevel.Veteran;
+                var w = a.weapons != null && a.weapons.Length > 0 && a.weapons[0] != null ? a.weapons[0].weaponEntry : null;
+                g.Marksman = a;
+                g.MarksmanRole = So01DirectorModel.MarksmanLabel(w != null && w.distance == WeaponManager.WeaponEntry.Distance.Far, w != null && w.mainRole == Weapon.WeaponRole.Sniper)
+                    + " (" + (w != null ? w.name : "no primary") + ")";
+            }
+            if (role == "observer") g.Observer = a;
+        }
+
+        // An unaware squad walking its flag (native PatrolBase).
+        internal static Squad Post(List<Actor> who, SpawnPoint sp)
+        {
+            var q = new Squad(who, sp, new Order(Order.OrderType.PatrolBase, sp, sp, enabled: true), null, 0f);
+            q.allowRequestNewOrders = false;
+            q.SetNotAlert(limitSpeed: true);
+            return q;
+        }
+
+        internal static bool Stopped { get { return ledger == null || ledger.Disabled; } }
+        internal static void Own(Actor a) { if (!ours.Contains(a)) ours.Add(a); }
+        // Patrols, helicopter and the extra objective guards. Post soldiers have their own limit (ImGarrisonModel.Living).
+        static int SetupAlive() { return ours.Count(a => a != null && !a.dead && !ImGarrisons.IsPosted(a)); }
 
         // SO-07: extra guards at an objective flag. Same budget, cap, rules and reactions as every garrison.
         internal static void AddGarrison(SpecOpsMode so, SpawnPoint sp, So01Encounter e)
@@ -509,56 +569,22 @@ namespace RavenfieldController
                 if (!ok) offMesh++;
                 positions.Add(ok ? p : any);
             }
-            ledger.Living = OursAlive();
+            ledger.Living = SetupAlive();
             var why = ledger.Admit(e.Bots, DefendersAlive(def), cap);
             if (why != null) { Write("  skip " + e + ": " + why); return; }
 
-            var g0 = new Garrison { Spawn = sp, Name = sp.shortName };
+            var g0 = new Garrison { Spawn = sp, Name = sp.shortName, Keep = true };
             var created = new List<Actor>();
             try
             {
-                // Marksman weapon: the army's own long-range AI primaries (sniper role first). The native pick with
-                // Distance.Far also draws every "Any" distance weapon, so in 0.85.20.10 no marksman ever got one.
-                List<WeaponManager.WeaponEntry> farPool = null;
-                if (e.Roles.Contains("marksman"))
-                {
-                    var prim = GameManager.instance.gameInfo.team[def].availableWeapons.All()
-                        .Where(w => w != null && w.usableByAi && w.slot == WeaponManager.WeaponSlot.Primary && w.distance == WeaponManager.WeaponEntry.Distance.Far).ToList();
-                    var snipers = prim.Where(w => w.mainRole == Weapon.WeaponRole.Sniper).ToList();
-                    farPool = snipers.Count > 0 ? snipers : prim;
-                }
-                bool night = GameManager.GameParameters().nightMode;
-                float detect = night ? SpecOpsMode.DETECTION_DISTANCE_NIGHT : SpecOpsMode.DETECTION_DISTANCE_DAY;
-                float rate = night ? SpecOpsMode.DETECTION_RATE_NIGHT : SpecOpsMode.DETECTION_RATE_DAY;
+                var farPool = FarPrimaries(def);
                 for (int i = 0; i < e.Bots; i++)
                 {
-                    string role = e.Roles[i];
                     var a = ActorManager.instance.CreateAIActor(def);
                     created.Add(a);
-                    var ai = a.controller as AiActorController;
-                    if (role == "marksman")
-                    {
-                        ai.loadoutStrategy.distance = WeaponManager.WeaponEntry.Distance.Far;
-                        var lo = ai.GetLoadout();                                    // native pick for secondary/gear
-                        if (farPool != null && farPool.Count > 0) lo.primary = farPool[UnityEngine.Random.Range(0, farPool.Count)];
-                        a.SpawnAt(positions[i], Quaternion.identity, lo);
-                    }
-                    else a.SpawnAt(positions[i], Quaternion.identity);
-                    ai.modifier.maxDetectionDistance = role == "marksman" ? detect * So01DirectorModel.MarksmanDetection : detect;
-                    ai.ActivateSlowTargetDetection(rate);
-                    if (role == "marksman")
-                    {
-                        ai.skill = AiActorController.SkillLevel.Veteran;
-                        var w = a.weapons != null && a.weapons.Length > 0 && a.weapons[0] != null ? a.weapons[0].weaponEntry : null;
-                        g0.Marksman = a;
-                        g0.MarksmanRole = So01DirectorModel.MarksmanLabel(w != null && w.distance == WeaponManager.WeaponEntry.Distance.Far, w != null && w.mainRole == Weapon.WeaponRole.Sniper)
-                            + " (" + (w != null ? w.name : "no primary") + ")";
-                    }
-                    if (role == "observer") g0.Observer = a;
+                    Guard(a, e.Roles[i], positions[i], farPool, g0);
                 }
-                g0.Squad = new Squad(created, sp, new Order(Order.OrderType.PatrolBase, sp, sp, enabled: true), null, 0f);
-                g0.Squad.allowRequestNewOrders = false;
-                g0.Squad.SetNotAlert(limitSpeed: true);
+                g0.Squad = Post(created, sp);
             }
             catch (Exception ex) { Fail("garrison " + sp.shortName, ex, created); return; }
             g0.Actors = created;
@@ -606,7 +632,7 @@ namespace RavenfieldController
         static void CreatePatrol(SpecOpsMode so, So01Encounter e, int cap)
         {
             int def = so.defendingTeam;
-            ledger.Living = OursAlive();
+            ledger.Living = SetupAlive();
             var why = ledger.Admit(e.Bots, DefendersAlive(def), cap);
             if (why != null) { Write("  [" + Now() + "] skip " + e + ": " + why); return; }
             int before = ActorManager.instance.actors.Count;
@@ -671,7 +697,7 @@ namespace RavenfieldController
             var crewSeats = So01DirectorModel.HeliCrew(heliPrefab.seats.Select(x => x.HasAnyMountedWeapons()).ToList());
             var roam = So01DirectorModel.RoamFlags(flags).Where(i => i >= 0 && i < spawns.Length && spawns[i] != null).Select(i => spawns[i]).ToList();
             if (roam.Count == 0) { Write("  skip " + e + ": no roam flag"); return; }
-            ledger.Living = OursAlive();
+            ledger.Living = SetupAlive();
             var why = ledger.Admit(crewSeats.Count, DefendersAlive(def), cap);
             if (why != null) { Write("  [" + Now() + "] skip " + e + ": " + why); return; }
 
@@ -763,6 +789,7 @@ namespace RavenfieldController
         // Native scenario reactions for garrisons, plus the observer's flare.
         static void UpdateGarrisons(SpecOpsMode so)
         {
+            ImGarrisons.Update();
             bool exfilCalled = Bool(so, "exfiltrationSpawned");
             foreach (var g in garrisons)
             {

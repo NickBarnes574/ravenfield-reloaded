@@ -12,6 +12,6 @@ Settings: More Match Settings, Enhanced Spec Ops: Advanced. All on by default, E
 5. Extraction: with enemies on the landing zone, the helicopter may switch to another one. Check that the Exfiltrate marker moves and that it lands there.
 6. Play three missions: the enemy style should differ each time. To see one on purpose, pick it in Enemy style.
 7. Flares: Airborne should bring mostly green, Armored mostly yellow. Called squads should also search where you were last seen instead of following you.
-8. Garrisons (0.85.20.38): 3 soldiers at any of the map's own flags, not only the ones with mounted guns, and inside buildings where the map has spawn points there. The mod adds no buildings. If one looks out of place, note the map and take a screenshot.
+8. Garrisons (0.85.20.38, replaced by IM-02 in 0.85.20.40, see docs/so-immersion/IM-02_RUN.md): 3 soldiers at any of the map's own flags, not only the ones with mounted guns, and inside buildings where the map has spawn points there. The mod adds no buildings. If one looks out of place, note the map and take a screenshot.
 
 Logs: BepInEx/so01/enhanced-*.txt (lines with SO-07, ALERT, OFFICER, EXTRACTION, patrol search). Claude reads these from the laptop.

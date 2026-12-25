@@ -737,7 +737,7 @@ namespace RavenfieldController
             {
                 Label = "Encounter density",
                 Choices = () => So01Settings.Densities, ChoiceIndex = () => cur().Density,
-                Value = () => So01Settings.Densities[cur().Density] + "  (up to " + So01DirectorModel.Budget(cur().Density) + " extra enemies)",
+                Value = () => So01Settings.Densities[cur().Density] + "  (up to " + So01DirectorModel.Budget(cur().Density) + " extra enemies at once)",
                 Change = x => set(So01Settings.KDensity, Wrap(cur().Density + x, So01Settings.Densities.Length).ToString(Inv)),
                 Locked = needsEnhanced,
                 Differs = () => cur().Density != 0,

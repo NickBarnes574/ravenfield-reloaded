@@ -80,6 +80,7 @@ namespace RavenfieldController
         static float radioQueuedAt, nextContactCheck, nextMineCheck, playStart = -1f, hunterLastAt = -1f, lastPlayerSeen;
         static int huntersUsed, countersUsed, exfilUsed, detonations;
         static bool exfilDone, minesWarned, spottersReady, detonating;
+        static int spotterMax;
         static GameObject mortarRound;
         static string mortarWhy = "";
         static Vector3 lastKnown;
@@ -97,7 +98,7 @@ namespace RavenfieldController
             mines.Clear(); groups.Clear(); spotters.Clear(); pending.Clear(); clearsSeen.Clear(); wipesSeen.Clear(); contact.Reset();
             sympathetic.Clear(); radio.Clear(); hulls.Clear();
             playStart = -1f; hunterLastAt = -1f; huntersUsed = countersUsed = exfilUsed = detonations = 0;
-            exfilDone = minesWarned = spottersReady = detonating = false; haveLastKnown = false;
+            exfilDone = minesWarned = spottersReady = detonating = false; haveLastKnown = false; spotterMax = 0;
             mortarRound = null; mortarWhy = "";
         }
 
@@ -303,11 +304,11 @@ namespace RavenfieldController
                 + ". Setup ledger " + setupLedger.Created + "/" + setupLedger.Budget);
         }
 
-        // A flag a response may come from: no objective, no garrison, no other live group's home, in the band, unseen.
+        // A flag a response may come from: no objective, no garrison there now or wiped out there, no other live group's home, in the band, unseen.
         static SpawnPoint PickFlag(Vector3 from, float min, float max, SpawnPoint landTo, out string why)
         {
             why = null;
-            var used = new HashSet<SpawnPoint>(So01Director.garrisons.Select(g => g.Spawn));
+            var used = new HashSet<SpawnPoint>(So01Director.garrisons.Where(g => g.Squad != null).Select(g => g.Spawn));
             foreach (var g in groups) if (g.Home != null) used.Add(g.Home);
             var cands = new List<SpawnPoint>();
             int band = 0, seen = 0, land = 0;
@@ -762,13 +763,22 @@ namespace RavenfieldController
             }
             catch (Exception e) { mortarWhy = e.Message; }
             if (mortarRound == null) { Write("  skip mortar spotters: no vanilla mortar round found" + (mortarWhy != "" ? " (" + mortarWhy + ")" : "")); return; }
+            spotterMax = n;
+            Write("  mortar spotters: up to " + n + ", the observers of the garrisons near you, round '" + mortarRound.name + "'");
+        }
+
+        // IM-02: garrisons come and go with you, so their observers take and give back the spotter places as they do.
+        static void FindSpotters()
+        {
+            spotters.RemoveAll(s => s.G.Squad == null);
+            if (spotters.Count >= spotterMax) return;
             foreach (var g in So01Director.garrisons)
             {
-                if (spotters.Count >= n) break;
-                if (g.Observer != null && !g.Observer.dead) spotters.Add(new Spotter { G = g });
+                if (spotters.Count >= spotterMax) return;
+                if (g.Observer == null || g.Observer.dead || spotters.Any(s => s.G == g)) continue;
+                spotters.Add(new Spotter { G = g });
+                Write("[" + Now() + "] mortar spotter at " + g.Name);
             }
-            Write("  mortar spotters: " + spotters.Count + " (" + string.Join(", ", spotters.Select(x => x.G.Name).ToArray()) + "), round '" + mortarRound.name + "'"
-                + (spotters.Count < n ? "; wanted " + n + ", only " + spotters.Count + " garrison observer(s)" : ""));
         }
 
         static AiActorController SpotterSees(Spotter s)
@@ -782,6 +792,7 @@ namespace RavenfieldController
 
         static void Spotters(float t)
         {
+            FindSpotters();
             foreach (var s in spotters)
             {
                 var o = s.G.Observer;

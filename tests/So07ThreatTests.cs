@@ -108,6 +108,13 @@ static class So07ThreatTests
             if (p.Missing.Count > 0) anyMissing = true;
         }
         True(ok && anyFalse && anyMissing, "intel adds up");
+        bool few = true;
+        for (int i = 0; i < 200; i++)
+        {
+            var p = So07ThreatModel.Intel(Enumerable.Range(1, 12).ToArray(), new[] { 20 }, new Random(i));
+            if (p.Reported.Count > So07ThreatModel.MaxReported || p.Reported.Count + p.Missing.Count - (p.False >= 0 ? 1 : 0) != 12 || (p.False >= 0 && !p.Reported.Contains(p.False))) few = false;
+        }
+        True(few, "at most 4 flags in the radio line, none lost, the false one stays");
         Eq("0", So07ThreatModel.Intel(new int[0], new[] { 7 }, new Random(1)).Reported.Count.ToString(), "no garrisons: nothing made up");
         True(So07ThreatModel.IntelLine(new[] { "A", "B", "C" }).Contains("A, B and C") && So07ThreatModel.IntelLine(new[] { "A" }).Contains("at A."), "intel line");
 
