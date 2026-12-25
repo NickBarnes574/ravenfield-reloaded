@@ -193,11 +193,12 @@ namespace RavenfieldController
             if (m.Coop) { p.NativeReason = "Enhanced is not available in co-op yet (SO-01d)"; return p; }
             var rng = new Random(seed);
 
-            // Garrison flags: eligible ones, turret flags first (Nick 22:20), seeded order inside each group.
+            // Garrison flags: any eligible flag in seeded order (Nick 25 Dec: less predictable, so no turret flags first any
+            // more). Flags far from every objective only when the closer ones are used up.
             var eligible = flags.Where(f => So01ProbeModel.Garrison(f).Eligible).ToList();
             var gFlags = new List<So01Flag>();
-            gFlags.AddRange(Shuffle(eligible.Where(f => f.TurretsActive > 0).OrderBy(f => f.Index), rng));
-            gFlags.AddRange(Shuffle(eligible.Where(f => f.TurretsActive <= 0).OrderBy(f => f.Index), rng));
+            gFlags.AddRange(Shuffle(eligible.Where(f => !So01ProbeModel.Far(f)).OrderBy(f => f.Index), rng));
+            gFlags.AddRange(Shuffle(eligible.Where(So01ProbeModel.Far).OrderBy(f => f.Index), rng));
             int maxG = m.TinyMap ? 1 : MaxGarrisons[s.Density];
             if (!s.Garrisons) p.Notes.Add("garrisons: off in Advanced");
             else if (gFlags.Count == 0) p.Notes.Add("garrisons: no eligible flag" + (flags.Count > 0 ? " (" + string.Join("; ", flags.Select(f => So01ProbeModel.Garrison(f)).Where(v => !v.Eligible).Select(v => v.Target + ": " + v.Reason).Take(6).ToArray()) + ")" : ""));

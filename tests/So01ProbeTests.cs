@@ -31,10 +31,10 @@ static class So01ProbeTests
         var l = Ok(5, 200); l.LandToScenario = false;
         Eq("no land connection to an objective flag", So01ProbeModel.Garrison(l).Reason, "island / water flag");
         var m = Ok(6, 200); m.NavmeshGap = 7.5f;
-        Eq("spawn positions off the infantry navmesh (7.5 m)", So01ProbeModel.Garrison(m).Reason, "off navmesh");
+        Eq("True|some spawn positions 7.5 m off the infantry navmesh", So01ProbeModel.Garrison(m).Eligible + "|" + So01ProbeModel.Garrison(m).Reason, "off navmesh is fine, Battle spawns there too");
         var u = Ok(7, 200); u.NavmeshGap = -1f;
-        Eq("navmesh unknown", So01ProbeModel.Garrison(u).Reason, "unknown navmesh is not eligible");
-        Eq("False", So01ProbeModel.Garrison(Ok(8, 900)).Eligible.ToString(), "far from every objective");
+        Eq("True", So01ProbeModel.Garrison(u).Eligible.ToString(), "unknown navmesh is fine");
+        Eq("True", (So01ProbeModel.Garrison(Ok(8, 900)).Eligible && So01ProbeModel.Far(Ok(8, 900))).ToString(), "far flags are allowed, but last");
         var t = Ok(9, 200); t.TurretsActive = 2; t.ContainerPoints = 0;
         Eq("no authored spawn positions, native random capture-zone points; 2 active turret(s) to man", So01ProbeModel.Garrison(t).Reason, "eligible notes");
 

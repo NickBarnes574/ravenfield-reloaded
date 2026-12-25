@@ -1,4 +1,4 @@
-// SO-01b director (So01DirectorModel.cs): settings, composition preference + fallbacks, turret preference, budgets,
+// SO-01b director (So01DirectorModel.cs): settings, composition preference + fallbacks, flag choice, budgets,
 // ledger (cumulative + living), clamped navmesh gap, marksman labels, perf summary.
 using System;
 using System.Collections.Generic;
@@ -88,11 +88,12 @@ static class So01DirectorTests
         var noRoles = On(); noRoles.Marksmen = false; noRoles.Observers = false;
         Eq("rifleman,rifleman,rifleman", string.Join(",", So01DirectorModel.Plan(noRoles, mission, flags, loops, 7).Encounters[0].Roles.ToArray()), "roles off");
 
-        // Turret flags first, whatever the seed.
-        var tflags = new List<So01Flag> { Ok(0, 100), Ok(1, 500, 2), Ok(2, 120) };
-        for (int seed = 1; seed < 30; seed++)
-            if (So01DirectorModel.Plan(On(), mission, tflags, loops, seed).Encounters[0].Target != 1) { Eq("1", "other", "turret flag preferred, seed " + seed); break; }
-        Eq("True", true.ToString(), "turret preference checked over 29 seeds");
+        // Any near flag can come first, with or without turrets; a far one only when no near flag is left.
+        var tflags = new List<So01Flag> { Ok(0, 100), Ok(1, 500, 2), Ok(2, 120), Ok(3, 900, 4) };
+        var first = new HashSet<int>();
+        for (int seed = 1; seed < 60; seed++) first.Add(So01DirectorModel.Plan(On(), mission, tflags, loops, seed).Encounters[0].Target);
+        Eq("0,1,2", string.Join(",", first.OrderBy(x => x).Select(x => x.ToString()).ToArray()), "garrison flags vary, far flag not first");
+        Eq("3", So01DirectorModel.Plan(On(), mission, new List<So01Flag> { Ok(3, 900) }, loops, 5).Encounters[0].Target.ToString(), "far flag used when it is the only one");
 
         // Same seed, same plan; garrison targets are always distinct.
         Eq(string.Join(";", So01DirectorModel.Plan(On(2), mission, flags, loops, 99).Encounters.Select(e => e.ToString()).ToArray()),

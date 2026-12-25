@@ -5,7 +5,7 @@
 //
 // What it adds (SO-01b1 + b2, Nick 14 Dec 22:20), all through native calls:
 //   - outpost garrisons at unused flags: the native scenario recipe (CreateAIActor, SpawnAt at the flag's own spawn
-//     positions, slow detection, Squad with a PatrolBase order); on alert the native scenario reaction (detection 500 m,
+//     and contested spawn positions, indoors where the map has them; no building or prop is ever added; slow detection, Squad with a PatrolBase order); on alert the native scenario reaction (detection 500 m,
 //     slow detection off, Defend order at the flag). No objective, not in activeScenarios/activeObjectives.
 //   - extra infantry patrols on the loops the native generator registered: new SpecOpsPatrol(...).Spawn() and
 //     activePatrols.Add (documented exception to add-only, decision D1: they follow native patrol alert rules).
@@ -491,19 +491,24 @@ namespace RavenfieldController
         static void CreateGarrison(SpecOpsMode so, SpawnPoint sp, So01Encounter e, int cap)
         {
             int def = so.defendingTeam;
-            // Validate: spawn positions from the flag (native pick), each on the infantry navmesh (clamped gap).
-            var positions = new List<Vector3>();
+            // The map's own positions at the flag, the ones Battle uses: spawn points and contested spawn points, which are
+            // often inside buildings (native RandomPatrolPosition, also where the native PatrolBase order sends them).
+            // On the infantry navmesh when a few tries find one; otherwise the native position as it is, like Battle.
+            var positions = new List<Vector3>(); int offMesh = 0;
             for (int i = 0; i < e.Bots; i++)
             {
-                Vector3 p = Vector3.zero; bool ok = false;
-                for (int tries = 0; tries < 4 && !ok; tries++)
+                Vector3 p = Vector3.zero, any = Vector3.zero; bool ok = false, some = false;
+                for (int tries = 0; tries < 6 && !ok; tries++)
                 {
-                    p = sp.RandomSpawnPointPosition(sp.spawnpointContainer);
+                    p = sp.RandomPatrolPosition();
+                    if (Ground(p, so.attackerSpawnPosition) < So01ProbeModel.InsertionClear) continue;
+                    any = p; some = true;
                     float g = GapAt(p);
-                    ok = g >= 0f && g <= So01ProbeModel.NavmeshTolerance && Ground(p, so.attackerSpawnPosition) >= So01ProbeModel.InsertionClear;
+                    ok = g >= 0f && g <= So01ProbeModel.NavmeshTolerance;
                 }
-                if (!ok) { Write("  skip " + e + ": no spawn position on the infantry navmesh"); return; }
-                positions.Add(p);
+                if (!some) { Write("  skip " + e + ": every spawn position is within " + So01ProbeModel.InsertionClear + " m of insertion"); return; }
+                if (!ok) offMesh++;
+                positions.Add(ok ? p : any);
             }
             ledger.Living = OursAlive();
             var why = ledger.Admit(e.Bots, DefendersAlive(def), cap);
@@ -562,6 +567,7 @@ namespace RavenfieldController
             ledger.Record(created.Count);
             garrisons.Add(g0);
             Write("  created garrison @ " + sp.shortName + ": " + created.Count + " bots" + (g0.Observer != null ? ", observer" : "") + (g0.Marksman != null ? ", " + g0.MarksmanRole : "")
+                + ", under a roof " + positions.Count(p => Physics.Raycast(p + Vector3.up, Vector3.up, 12f, 2232321)) + ", off the navmesh " + offMesh
                 + ", turrets active " + sp.turretSpawners.Count(t => ActiveForTeam(t, def)) + ". Ledger created " + ledger.Created + "/" + ledger.Budget);
         }
 

@@ -67,14 +67,16 @@ namespace RavenfieldController
         // Provisional values (SO-01 doc sec 2 and 3; Nick: "treat caps as provisional").
         public const float InsertionClear = 150f;     // no encounter this close to insertion
         public const float QrfMinInsertion = 200f;    // a QRF source flag must be at least this far from insertion
-        public const float RelevantRange = 600f;      // a garrison farther than this from every scenario adds nothing
-        public const float NavmeshTolerance = 3f;     // spawn positions must sit on / next to the infantry navmesh
+        public const float RelevantRange = 600f;      // flags farther than this from every scenario are used last
+        public const float NavmeshTolerance = 3f;     // a spawn position this close to the infantry navmesh is preferred
         public const int GarrisonBots = 3;
         public const int PatrolBots = 4;
         public const int MaxExtraPatrols = 2;
         public const int LightExtra = 6;              // Light density: at most this many extra defenders
         public const int CapSingle = 56;              // total living defender cap, single player (was 40 until 0.85.20.21: long native missions start with 31-37 defenders, which left Enhanced no room)
         public const int CapCoop = 32;                // total living defender cap, co-op host
+
+        public static bool Far(So01Flag f) { return f.DistScenario > RelevantRange; }
 
         public static So01Verdict Garrison(So01Flag f)
         {
@@ -83,13 +85,13 @@ namespace RavenfieldController
             else if (f.IsScenario) v.Reason = "native objective flag (" + f.ScenarioType + ")";
             else if (f.DistInsertion < InsertionClear) v.Reason = "within " + InsertionClear + " m of insertion (" + f.DistInsertion.ToString("0") + " m)";
             else if (!f.LandToScenario) v.Reason = "no land connection to an objective flag";
-            else if (f.NavmeshGap < 0f) v.Reason = "navmesh unknown";
-            else if (f.NavmeshGap > NavmeshTolerance) v.Reason = "spawn positions off the infantry navmesh (" + f.NavmeshGap.ToString("0.0") + " m)";
-            else if (f.DistScenario > RelevantRange) v.Reason = "far from every objective (" + f.DistScenario.ToString("0") + " m)";
             else
             {
                 v.Eligible = true;
                 var notes = new List<string>();
+                // Nick 25 Dec: any flag soldiers can spawn at in Battle, inside buildings too. Battle checks neither of these.
+                if (f.NavmeshGap > NavmeshTolerance) notes.Add("some spawn positions " + f.NavmeshGap.ToString("0.0") + " m off the infantry navmesh");
+                if (Far(f)) notes.Add("far from every objective (" + f.DistScenario.ToString("0") + " m): only after the closer flags");
                 if (f.ContainerPoints == 0) notes.Add("no authored spawn positions, native random capture-zone points");
                 if (f.TurretsActive > 0) notes.Add(f.TurretsActive + " active turret(s) to man");
                 v.Reason = string.Join("; ", notes.ToArray());
