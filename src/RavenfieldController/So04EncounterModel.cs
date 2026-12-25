@@ -159,13 +159,14 @@ namespace RavenfieldController
         }
 
         // ---------- response eligibility (null = go) ----------
-        public static string HunterProblem(int density, bool on, int used, float t, float lastAt, float contact, bool exfilCalled)
+        public static string HunterProblem(int density, bool on, int used, float t, float lastAt, float contact, bool exfilCalled, int max = -1, float contactScale = 1f)
         {
             if (!on) return "off in Advanced";
-            if (Of(HunterMax, density) <= used) return "limit " + Of(HunterMax, density) + " reached";
+            if (max < 0) max = Of(HunterMax, density);      // SO-07 raises it with the alert level
+            if (max <= used) return "limit " + max + " reached";
             if (exfilCalled) return "exfil called";
             if (lastAt >= 0f && t - lastAt < HunterGap) return "less than " + HunterGap + " s since the last one";
-            if (contact < Of(HunterContact, density)) return "contact " + contact.ToString("0") + " s";
+            if (contact < Of(HunterContact, density) * contactScale) return "contact " + contact.ToString("0") + " s";
             return null;
         }
 

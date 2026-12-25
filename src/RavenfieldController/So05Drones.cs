@@ -190,8 +190,8 @@ namespace RavenfieldController
                 left[0] = set.Recon; left[1] = set.Bomb; left[2] = set.Fpv;
                 Log("Spec Ops drones (yours): " + set + (Coop() ? " | co-op: player drones are single player only for now (D9), none offered" : " | single player"));
             }
-            if (eset != null) Log("Enemy drones (Enhanced " + So01Settings.Densities[density] + "): observation " + (eset.DroneObs ? So05DroneModel.Count(So05DroneModel.EnemyObs, density) : 0)
-                + ", bomb " + (eset.DroneBomb ? So05DroneModel.Count(So05DroneModel.EnemyBomb, density) : 0) + ", FPV " + (eset.DroneFpv ? So05DroneModel.Count(So05DroneModel.EnemyFpv, density) : 0));
+            if (eset != null) Log("Enemy drones (Enhanced " + So01Settings.Densities[density] + "): observation " + (eset.DroneObs ? EnemyMax(DroneType.Recon) : 0)
+                + ", bomb " + (eset.DroneBomb ? EnemyMax(DroneType.Bomb) : 0) + ", FPV " + (eset.DroneFpv ? EnemyMax(DroneType.Fpv) : 0));
         }
 
         public static bool Any { get { return match != null && !playerBroken && set != null && set.On && !Coop() && (left.Sum() > 0 || (mine != null && !mine.Dead)); } }
@@ -1057,10 +1057,12 @@ namespace RavenfieldController
             enemies.RemoveAll(d => d.Dead && d.Go == null);
         }
 
+        static int EnemyMax(DroneType type) { return So07Threat.Drones(type, So05DroneModel.Count(So05DroneModel.Table(type), density)); }
+
         static void SetupEnemies()
         {
             enemyReady = true;
-            int n = eset.DroneObs ? So05DroneModel.Count(So05DroneModel.EnemyObs, density) : 0;
+            int n = eset.DroneObs ? EnemyMax(DroneType.Recon) : 0;
             var centres = new List<KeyValuePair<string, Vector3>>();
             foreach (var g in So01Director.garrisons) if (g.Spawn != null) centres.Add(new KeyValuePair<string, Vector3>("garrison " + g.Name, g.Spawn.transform.position));
             try { if (match.activeScenarios != null) foreach (var sc in match.activeScenarios) if (sc != null && sc.spawn != null) centres.Add(new KeyValuePair<string, Vector3>("objective " + sc.spawn.shortName, sc.spawn.transform.position)); } catch { }
@@ -1129,14 +1131,14 @@ namespace RavenfieldController
         static void TryLaunch(float t, DroneType type)
         {
             bool on = type == DroneType.Bomb ? eset.DroneBomb : eset.DroneFpv;
-            if (!on || So05DroneModel.Count(So05DroneModel.Table(type), density) <= enemyUsed[(int)type]) return;
+            if (!on || EnemyMax(type) <= enemyUsed[(int)type]) return;
             Vehicle v;
             var aim = PlayerAim(out v);
             var a = LocalPlayer.actor;
             if (a == null || a.dead) return;
             bool exposed = v != null || !Physics.Raycast(a.CenterPosition() + Vector3.up * 0.5f, Vector3.up, 30f, Level);
             int inAir = enemies.Count(e => !e.Dead && e.Type != DroneType.Recon);
-            var why = So05DroneModel.LaunchProblem(type, density, true, enemyUsed[(int)type], inAir, alertSince >= 0f, alertSince >= 0f ? t - alertSince : 0f, t - lastLaunch, ExfilApproach(), NearLz(aim), exposed);
+            var why = So05DroneModel.LaunchProblem(type, density, true, enemyUsed[(int)type], inAir, alertSince >= 0f, alertSince >= 0f ? t - alertSince : 0f, t - lastLaunch, ExfilApproach(), NearLz(aim), exposed, EnemyMax(type), So07Threat.DroneCooldown);
             if (why != null) return;
             // From an alerted defender squad near the player (never out of nowhere next to him).
             Actor from = null; float best = So05DroneModel.LaunchRange;
@@ -1154,7 +1156,7 @@ namespace RavenfieldController
             var d = Build(type, true, from.Position() + Vector3.up * 3f, match.defendingTeam);
             d.Credit = from; d.Home = from.Position(); d.State = 0;
             enemies.Add(d); enemyUsed[(int)type]++;
-            Log((type == DroneType.Bomb ? "bomb" : "FPV") + " drone launched by an alerted defender " + best.ToString("0") + " m from the player (" + enemyUsed[(int)type] + "/" + So05DroneModel.Count(So05DroneModel.Table(type), density) + ")");
+            Log((type == DroneType.Bomb ? "bomb" : "FPV") + " drone launched by an alerted defender " + best.ToString("0") + " m from the player (" + enemyUsed[(int)type] + "/" + EnemyMax(type) + ")");
             if (type == DroneType.Fpv) Say("p eyes", "FPV drone inbound! Shoot it down or get under cover!");
             else Say("p eyes", "Enemy drone with explosives heading your way.");
         }

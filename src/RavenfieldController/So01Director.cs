@@ -117,7 +117,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So07Threat.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -127,6 +127,7 @@ namespace RavenfieldController
                     try { var e = GameManager.instance.lastMapEntry; if (e != null) scene = e.sceneName; } catch { }
                     foreach (var c in Path.GetInvalidFileNameChars()) scene = scene.Replace(c, '_');
                     file = Path.Combine(Dir(), (enhanced ? "enhanced-" : "native-") + scene + "-" + DateTime.Now.ToString("yyyyMMdd-HHmmss", Inv) + ".txt");
+                    if (enhanced) try { So07Threat.Early(__instance, s, Coop()); } catch (Exception e) { Plugin.Log.LogWarning("[SO07] start failed (neutral): " + e); }
                     Plugin.Instance.StartCoroutine(Run(__instance, generation, s));
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[SO01] director failed to start (native): " + e.Message); }
@@ -320,7 +321,7 @@ namespace RavenfieldController
             if (enhanced)
             {
                 if (Coop()) { Write("Native: Enhanced is not available in co-op yet (SO-01d). Nothing created."); Plugin.Log.LogInfo("[SO01] co-op: native Spec Ops"); }
-                else Generate(so, s);
+                else { Generate(so, s); So07Threat.Begin(flags); }
             }
             else Write("Native Spec Ops (no encounters). Perf only.");
 
@@ -333,6 +334,7 @@ namespace RavenfieldController
                 So02Side.Update(so);
                 So02Rewards.Update(so);
                 So04Encounters.Update(so);
+                So07Threat.Update(so);
                 try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
                 catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)
@@ -377,17 +379,19 @@ namespace RavenfieldController
 
         static string Summary()
         {
-            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary();
+            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary() + So07Threat.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary() + So07Threat.Summary();
         }
+
+        static readonly List<So01Flag> flags = new List<So01Flag>();   // read once per match, shared with SO-07
 
         static void Generate(SpecOpsMode so, So01Settings s)
         {
             var sw = Stopwatch.StartNew();
             int def = so.defendingTeam;
             So01Plan plan;
-            var flags = new List<So01Flag>();
+            flags.Clear();
             var spawns = ActorManager.instance.spawnPoints;
             try
             {
@@ -408,8 +412,8 @@ namespace RavenfieldController
                     ArmyFarSniper = ai.Count(w => w.distance == WeaponManager.WeaponEntry.Distance.Far && w.mainRole == Weapon.WeaponRole.Sniper),
                     ArmyAttackHelis = AttackHeliCount(team),
                 };
-                int seed = s.Seed != 0 ? s.Seed : (int)((uint)Environment.TickCount % 999999u) + 1;
-                plan = So01DirectorModel.Plan(s, mission, flags, loops, seed);
+                int seed = So07Threat.Seed != 0 ? So07Threat.Seed : s.Seed != 0 ? s.Seed : (int)((uint)Environment.TickCount % 999999u) + 1;
+                plan = So01DirectorModel.Plan(s, mission, flags, loops, seed, So07Threat.PatrolChange);
                 Write("Facts: " + flags.Count + " flags (" + flags.Count(f => f.IsScenario) + " objective), " + loops.Count + " native loops ("
                     + string.Join(", ", loops.Select(l => l.Type + " " + l.Points + " pts").ToArray()) + "), tiny " + mission.TinyMap + ", defenders alive " + mission.NativeDefendersAlive
                     + ", army AI weapons Far " + mission.ArmyFar + " (sniper " + mission.ArmyFarSniper + ")");
@@ -464,6 +468,13 @@ namespace RavenfieldController
             Write("[" + Now() + "] FAILED " + what + ": " + e.Message + ". Removed " + removed + " partly created actor(s); generation disabled for this match."
                 + (ours.Count > 0 ? " Earlier encounter actors remain (" + OursAlive() + " alive): this match is NOT fully native." : " Nothing else was created: native Spec Ops."));
             Plugin.Log.LogWarning("[SO01] " + what + " failed, generation disabled: " + e);
+        }
+
+        // SO-07: extra guards at an objective flag. Same budget, cap, rules and reactions as every garrison.
+        internal static void AddGarrison(SpecOpsMode so, SpawnPoint sp, So01Encounter e)
+        {
+            if (ledger == null || ledger.Disabled) { Write("  skip " + e + ": " + (ledger == null ? "no encounter budget this match" : ledger.DisabledWhy)); return; }
+            CreateGarrison(so, sp, e, So01ProbeModel.CapSingle);
         }
 
         static void CreateGarrison(SpecOpsMode so, SpawnPoint sp, So01Encounter e, int cap)

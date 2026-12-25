@@ -144,6 +144,12 @@ namespace RavenfieldController
             }
             catch { }
 
+            // SO-07: outposts HQ reported (they may be wrong). Tactical 2.0 unknown contact until you have been there.
+            var intel = So07Threat.Marks.Count > 0 ? Icons.Get(TacticalIcons.OtherVehicle) : null;
+            if (intel != null)
+                foreach (var im in So07Threat.Marks)
+                    Place(map, im.Pos, 0f, intel, null, MapMarkerModel.Size(mapPx, VehicleSize) * k, Theme.Danger, Theme.Clear, im.Confirmed ? "Outpost" : "Reported", k);
+
             // Your squad's AI: outlined team dots (on foot; seated ones ride in their vehicle's icon).
             try
             {

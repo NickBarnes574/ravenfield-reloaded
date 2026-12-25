@@ -161,17 +161,17 @@ namespace RavenfieldController
 
         // Why an enemy attack drone (bomb or FPV) may not launch now (null = go).
         public static string LaunchProblem(DroneType t, int density, bool on, int used, int inAir, bool alerted, float sinceAlert, float sinceLast,
-            bool exfilApproach, bool playerNearLz, bool playerExposed)
+            bool exfilApproach, bool playerNearLz, bool playerExposed, int limit = -1, float cooldownScale = 1f)
         {
             if (!on) return "toggle off";
             if (t == DroneType.Recon) return "observation drones launch at the start";
-            int max = Count(Table(t), density);
+            int max = limit >= 0 ? limit : Count(Table(t), density);   // SO-07: the enemy style changes the limits
             if (max == 0) return "none at this density";
             if (used >= max) return "limit reached (" + max + ")";
             if (inAir >= MaxEnemyInAir) return MaxEnemyInAir + " enemy drones already in the air";
             if (!alerted) return "the enemy is not alerted";
             if (sinceAlert < FirstAttackDelay) return "alerted " + sinceAlert.ToString("0", CultureInfo.InvariantCulture) + " s ago (waits " + FirstAttackDelay.ToString("0", CultureInfo.InvariantCulture) + " s)";
-            if (sinceLast < LaunchCooldown) return "cooldown";
+            if (sinceLast < LaunchCooldown * cooldownScale) return "cooldown";
             if (exfilApproach) return "extraction helicopter inbound";
             if (playerNearLz) return "player at the landing zone";
             if (t == DroneType.Fpv && !playerExposed) return "player under cover";
