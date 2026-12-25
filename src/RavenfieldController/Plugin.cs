@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.29";
+        public const string Version = "0.85.20.30";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -80,6 +80,7 @@ namespace RavenfieldController
         ConfigEntry<float> flightAssist;
         public bool PlaneModern => planeMode.Value == LandMode.Modern;
         public bool HeliModern => heliMode.Value == LandMode.Modern;
+        public bool InvertFlightPitch => invertFlightPitch.Value;   // SO-05d: the FPV's Helicopter mode follows it
         // Style for the aircraft the player is in now.
         LandMode AirMode => Extras.InPlane() ? planeMode.Value : heliMode.Value;
         public bool AircraftModern => AirMode == LandMode.Modern;

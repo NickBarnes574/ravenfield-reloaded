@@ -22,7 +22,7 @@ namespace RavenfieldController
 
         public bool On;                                   // D3: off by default, like vehicle drops
         public int Recon = DefaultCharges, Bomb = DefaultCharges, Fpv = DefaultCharges;
-        public bool Acro;                                 // SO-05d: FPV flight mode, Angle (default) or Acro
+        public bool Acro;                                 // SO-05d: FPV flight mode, Helicopter (default) or Acro
 
         public static So05Settings From(IDictionary<string, string> f)
         {
@@ -206,8 +206,9 @@ namespace RavenfieldController
         // ---------- SO-05d FPV flight (our own model; the Workshop mod was a reference for feel only) ----------
         public const float FpvMaxThrust = 32f;        // m/s² at full throttle (about 3.3 g)
         public const float FpvDrag = 0.02f;           // quadratic drag: full throttle level flight tops out near 40 m/s
-        public const float FpvAngleTilt = 65f;        // Angle mode: full stick tilts this far, and it levels when you let go
-        public const float FpvAngleClimb = 12f;       // Angle mode: RT/LT climb and descend rate (m/s); hover in between
+        public const float FpvAngleTilt = 65f;        // reference tilt for the cruise-speed check (tests)
+        public const float FpvAngleClimb = 12f;       // Helicopter mode: full collective climb/descend rate (m/s); holds height at centre
+        public const float FpvHeliRate = 200f;        // Helicopter mode: full stick pitch/roll rate (°/s); the tilt stays where you leave it
         public const float FpvAcroRate = 420f;        // Acro mode: full stick rotation rate (°/s)
         public const float FpvYawRate = 220f;         // both modes (°/s)
         public const float FpvCamTilt = 20f;          // camera tilted up like a real FPV

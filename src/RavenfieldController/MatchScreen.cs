@@ -884,12 +884,12 @@ namespace RavenfieldController
             finish(new SettingDef
             {
                 Label = "FPV flight mode", IsToggle = true,
-                IsOn = () => cur().Acro, Value = () => cur().Acro ? "Acro" : "Angle",
+                IsOn = () => cur().Acro, Value = () => cur().Acro ? "Acro" : "Helicopter",
                 Change = x => set(So05Settings.KAcro, cur().Acro ? null : "1"),
                 Locked = needsOn,
                 Differs = () => cur().Acro,
                 Sub = () => cur().Acro ? "Acro: full rotation, no self-levelling. RT is raw throttle, LT an air brake"
-                                       : "Angle: levels itself when you let go. RT climbs, LT descends, hover in between",
+                                       : "Helicopter: like our helicopter controls. LS climbs and turns, RS pitches and rolls, and the tilt stays where you leave it",
             }, So05Settings.KAcro);
         }
 

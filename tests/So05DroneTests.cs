@@ -142,7 +142,8 @@ static class So05DroneTests
         True(So05DroneModel.Lq(1f) == "9:99" && So05DroneModel.Lq(0f) == "0:00", "LQ");
         True(So05DroneModel.LowBattery(0.15f) && !So05DroneModel.LowBattery(0.5f), "low battery under 20 %");
         var acro = So05Settings.From(new Dictionary<string, string> { { So05Settings.KAcro, "1" } });
-        True(acro.Acro && !So05Settings.From(null).Acro, "FPV flight mode: Angle by default, Acro when set");
+        True(acro.Acro && !So05Settings.From(null).Acro, "FPV flight mode: Helicopter by default, Acro when set");
+        True(So05DroneModel.FpvHeliRate >= 150f && So05DroneModel.FpvHeliRate < So05DroneModel.FpvAcroRate, "helicopter mode rotates briskly, slower than acro");
         True(So05DroneModel.FpvKills(2f, false), "FPV detonating at 2 m kills a soldier on foot");
         True(!So05DroneModel.FpvKills(2f, true), "seated soldiers are covered by vehicle damage, not the direct hit");
         True(!So05DroneModel.FpvKills(4f, false), "beyond 3 m only the blast applies");

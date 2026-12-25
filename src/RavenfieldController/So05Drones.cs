@@ -476,10 +476,10 @@ namespace RavenfieldController
         }
 
         // ================================================================ SO-05d: hand-flown FPV (our own flight model)
-        // Thrust along the body's up axis, gravity, quadratic drag. Angle mode self-levels and holds height between the
-        // triggers; Acro is full rotation with raw throttle. Pad: RT throttle/climb, LT air brake/descend, RS pitch+roll,
-        // LS X yaw, LS Y pitch too. Keyboard: Acro = W/S throttle, A/D yaw, mouse pitch+roll (like the Workshop mod);
-        // Angle = W/S pitch, A/D roll, mouse X yaw, Space/Left Ctrl climb/descend.
+        // Thrust along the body's up axis, gravity, quadratic drag. Helicopter mode (default): our helicopter scheme,
+        // LS collective + yaw, RS pitch/roll rates, holds height at centre stick, no self-levelling. Acro: full rotation,
+        // RT raw throttle, LT air brake, RS pitch+roll, LS X yaw, LS Y pitch too. Keyboard: Acro = W/S throttle, A/D yaw,
+        // mouse pitch+roll (like the Workshop mod); Helicopter = W/S pitch, A/D roll, mouse X yaw, Space/Left Ctrl climb.
         static void FpvFly(Drone d, float dt)
         {
             var pad = Plugin.Pad;
@@ -491,7 +491,7 @@ namespace RavenfieldController
             float g = -Physics.gravity.y;
             if (!d.Flying) { d.Flying = true; d.Q = Quaternion.Euler(0f, d.Yaw, 0f); d.Throttle = 0.35f; }
 
-            float pitchIn = Mathf.Clamp(rs.y + ls.y, -1f, 1f), rollIn = rs.x, yawIn = ls.x;
+            float pitchIn = Mathf.Clamp(rs.y + ls.y, -1f, 1f), rollIn = rs.x, yawIn = ls.x;   // Acro: LS Y pitches too
             float thrust;
             if (acro)
             {
@@ -511,19 +511,25 @@ namespace RavenfieldController
             }
             else
             {
+                // Helicopter mode (Nick, 25 Dec: like our helicopter controls, no spring back to level): LS up/down =
+                // collective (holds height at centre), LS left/right = yaw, RS = pitch and roll rates; the tilt stays
+                // where you leave it. RT/LT also climb/descend. Invert flight pitch follows the vehicle setting.
+                pitchIn = rs.y * (Plugin.Instance.InvertFlightPitch ? -1f : 1f);
+                float climbIn = ls.y + rt - lt;
                 if (kb)
                 {
                     if (Input.GetKey(KeyCode.W)) pitchIn += 1f; if (Input.GetKey(KeyCode.S)) pitchIn -= 1f;
                     if (Input.GetKey(KeyCode.D)) rollIn += 1f; if (Input.GetKey(KeyCode.A)) rollIn -= 1f;
                     yawIn += Input.GetAxis("Mouse X") * 0.4f;
+                    if (Input.GetKey(KeyCode.Space)) climbIn += 1f; if (Input.GetKey(KeyCode.LeftControl)) climbIn -= 1f;
                 }
                 pitchIn = Mathf.Clamp(pitchIn, -1f, 1f); rollIn = Mathf.Clamp(rollIn, -1f, 1f); yawIn = Mathf.Clamp(yawIn, -1f, 1f);
-                d.Yaw += yawIn * So05DroneModel.FpvYawRate * dt;
-                var target = Quaternion.Euler(0f, d.Yaw, 0f) * Quaternion.Euler(So05DroneModel.Expo(pitchIn, 0.2f) * So05DroneModel.FpvAngleTilt, 0f, -rollIn * So05DroneModel.FpvAngleTilt);
-                d.Q = Quaternion.Slerp(d.Q, target, 1f - Mathf.Exp(-10f * dt));
-                float climbIn = rt - lt;
-                if (kb && Input.GetKey(KeyCode.Space)) climbIn += 1f; if (kb && Input.GetKey(KeyCode.LeftControl)) climbIn -= 1f;
                 climbIn = Mathf.Clamp(climbIn, -1f, 1f);
+                float pr = So05DroneModel.Expo(pitchIn, 0.35f) * So05DroneModel.FpvHeliRate * dt;
+                float rr = So05DroneModel.Expo(rollIn, 0.35f) * So05DroneModel.FpvHeliRate * dt;
+                float yr = yawIn * So05DroneModel.FpvYawRate * dt;
+                d.Q = Quaternion.Euler(0f, yr, 0f) * d.Q * Quaternion.Euler(pr, 0f, -rr);   // yaw about world up, like a helicopter
+                d.Yaw = d.Q.eulerAngles.y;
                 float tilt = Vector3.Angle(d.Q * Vector3.up, Vector3.up);
                 thrust = So05DroneModel.AngleThrust(climbIn * So05DroneModel.FpvAngleClimb, d.Vel.y, tilt, g);
                 d.Throttle = thrust / So05DroneModel.FpvMaxThrust;
@@ -1362,11 +1368,17 @@ namespace RavenfieldController
                 hints.Add(new KeyValuePair<string, string>("LT|", "Air brake"));
                 hints.Add(new KeyValuePair<string, string>("RS|", "Pitch and roll"));
             }
+            else if (hand)
+            {
+                // LS (collective + yaw) has no prompt key under UiRules; the triggers climb/descend too, so they are shown.
+                hints.Add(new KeyValuePair<string, string>("RT|Space", "Climb"));
+                hints.Add(new KeyValuePair<string, string>("LT|LeftControl", "Descend"));
+                hints.Add(new KeyValuePair<string, string>("RS|W", "Pitch / roll"));
+            }
             else
             {
-                hints.Add(new KeyValuePair<string, string>("RT|Space", hand ? "Climb" : "Up"));
-                hints.Add(new KeyValuePair<string, string>("LT|LeftControl", hand ? "Descend" : "Down"));
-                if (hand) hints.Add(new KeyValuePair<string, string>("RS|", "Pitch and roll"));
+                hints.Add(new KeyValuePair<string, string>("RT|Space", "Up"));
+                hints.Add(new KeyValuePair<string, string>("LT|LeftControl", "Down"));
             }
             if (d.Type != DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("R3|Mouse1", "Zoom"));
             hints.Add(new KeyValuePair<string, string>("Y|X", "Self-destruct"));
@@ -1444,7 +1456,7 @@ namespace RavenfieldController
             foreach (var o in new[] { new Vector2(-24f, 0f), new Vector2(-16f, 0f), new Vector2(16f, 0f), new Vector2(24f, 0f), new Vector2(0f, -16f), new Vector2(0f, 16f) }) Dot(new Vector2(cx, cy) + o, 5f, 5f);
 
             // Mode and warnings.
-            string mode = d.Returning ? "RTH" : d.Auto ? "AUTO" : d.Type == DroneType.Fpv ? (set != null && set.Acro ? "ACRO" : "ANGLE") : "HOLD";
+            string mode = d.Returning ? "RTH" : d.Auto ? "AUTO" : d.Type == DroneType.Fpv ? (set != null && set.Acro ? "ACRO" : "HELI") : "HOLD";
             Osd(cx, h * 0.79f, mode, cell * 1.15f, true);
             string warn = d.Used < 3f ? "ARMED" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY" : signal < 0.6f ? "RSSI LOW" : null;
             if (warn != null && (blink || d.Used < 3f)) Osd(cx, h * 0.58f, warn, cell * 1.15f, true);

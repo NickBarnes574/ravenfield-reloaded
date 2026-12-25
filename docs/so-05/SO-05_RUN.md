@@ -1,7 +1,15 @@
-# SO-05 drones: test run for 0.85.20.29
+# SO-05 drones: test run for 0.85.20.30
 
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.30
+
+- **FPV flies like our helicopters** (Nick, 25 Dec: the self-levelling "springing back to centre" felt weird). The
+  Angle mode is replaced by **Helicopter** (default), the same scheme as Reloaded's Standard helicopter controls:
+  LS up/down = climb/descend (holds height when centred), LS left/right = turn, RS = pitch and roll, and the tilt
+  **stays where you leave it**. RT/LT also climb/descend. Invert flight pitch (Vehicles setting) applies.
+  Keyboard: W/S pitch, A/D roll, mouse yaw, Space/Left Ctrl climb/descend. Acro unchanged. OSD mode shows HELI.
 
 ## What changed in 0.85.20.29 (SO-05d: models, feed screen, FPV flight)
 
@@ -15,8 +23,7 @@ Status: Built, Automated-test verified (100 drone model checks, all suites pass)
   signal fades. The bomb impact ring and the hint bar stay.
 - **FPV flight**: hand flown with momentum and gravity, up to about 40 m/s (was 28), link range 600 m (others 300 m),
   battery 75 s (was 60).
-  - **Angle** (default): RS tilts (pitch/roll) and it levels itself when you let go, LS left/right yaws, LS up/down
-    pitches too, RT climbs, LT descends, hover in between. Keyboard: W/S/A/D tilt, mouse yaw, Space/Left Ctrl.
+  - **Angle** (0.85.20.29 only; replaced by Helicopter in 0.85.20.30, see above).
   - **Acro** (More match settings > DRONES > FPV flight mode): full rotation, no levelling, RT is raw throttle, LT an
     air brake. Keyboard like the Workshop mod: W/S throttle, A/D yaw, mouse pitch and roll.
   - RB detonates, B back, Y self-destruct, as before. Bomb and recon controls are unchanged.
