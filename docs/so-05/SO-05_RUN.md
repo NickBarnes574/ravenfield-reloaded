@@ -1,7 +1,24 @@
-# SO-05 drones: test run for 0.85.20.41
+# SO-05 drones: test run for 0.85.20.42
 
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.42
+
+On top of 0.85.20.41 (Nick, 25 Dec). Status: Built, Automated-test verified (all suites pass). **Untested in game.**
+
+- **Mode switches ease in and out.** Into flight, the FPV starts from the speed it had and builds up over about
+  3 seconds, with the pitch and roll rates growing from 40 % to full. Back to hover, it slows down over about
+  2 seconds instead of stopping dead.
+- **Range doubled for every drone:** recon and bomb 600 m (static from 500 m), FPV 1200 m (static from 1000 m).
+  Also fixed: the FPV feed showed static from 250 m even though its link reached further.
+- **FPV hover camera is fixed** (10° down). RS left/right still turns; RS up/down no longer tilts the camera.
+
+### Check
+1. FPV: press X in a hover. It should pick up speed smoothly, not jump. Press X at full speed: it should slow down
+   over a couple of seconds.
+2. In hover, push RS up and down: the view shouldn't tilt.
+3. Fly a bomb drone about 500 m out: static starts there, not at 250 m.
 
 ## What changed in 0.85.20.41
 

@@ -80,7 +80,8 @@ namespace RavenfieldController
             return 1f - (distance - SignalFull) / (SignalLost - SignalFull);
         }
         // SO-05d: the FPV flies at 40 m/s, so its link reaches twice as far (600 m); others keep 300 m.
-        public static float RangeScale(DroneType t) { return t == DroneType.Fpv ? 2f : 1f; }
+        // 0.85.20.42 (Nick, 25 Dec: range far too short): doubled for every drone. Recon/bomb 600 m, FPV 1200 m.
+        public static float RangeScale(DroneType t) { return t == DroneType.Fpv ? 4f : 2f; }
         public static int SignalBars(float signal) { return signal >= 0.99f ? 4 : signal > 0.66f ? 3 : signal > 0.33f ? 2 : signal > 0f ? 1 : 0; }
 
         // Height the drone may fly at, given the ground under it (y) and the wanted height.
@@ -227,7 +228,13 @@ namespace RavenfieldController
         public const float FpvSpeedAccel = 9f;          // m/s² towards the throttle's speed
         public const float FpvStall = 10f;              // below this the nose drops
         public const float FpvTopSpeed = 55f;           // a long dive tops out here
-        public const float FpvCamTilt = 20f;            // hover: the camera tilted up like a real FPV
+        public const float FpvHoverPitch = 10f;         // hover: the camera is fixed, slightly down (Nick, 25 Dec: it shouldn't move)
+        // Switching modes eases the speed in and out (Nick, 25 Dec: the jump made it easy to lose control).
+        public const float FpvModeEase = 3f;            // s after a switch
+        public const float FpvModeAccel = 5f;           // m/s² while easing (normal: FpvSpeedAccel in flight, 45 in hover)
+        public static bool Easing(float sinceSwitch) { return sinceSwitch >= 0f && sinceSwitch < FpvModeEase; }
+        // Rotation rates build up over the ease too, from 40 %.
+        public static float RateScale(float sinceSwitch) { return sinceSwitch < 0f ? 1f : 0.4f + 0.6f * Math.Min(1f, sinceSwitch / FpvModeEase); }
         public const float FpvFlightBodyTilt = 25f;     // flight: the frame leans nose down along its path (look only)
         // Throttle stick: centre = cruise, up = full speed, down = slow.
         public static float FlightTargetSpeed(float stick)
@@ -237,10 +244,12 @@ namespace RavenfieldController
         }
         // Airspeed: eases towards the throttle's speed, and gravity along the path speeds a dive and slows a climb.
         // pitchDeg: nose below the horizon is positive.
-        public static float FlightSpeedStep(float speed, float target, float pitchDeg, float g, float dt)
+        public static float FlightSpeedStep(float speed, float target, float pitchDeg, float g, float dt) { return FlightSpeedStep(speed, target, pitchDeg, g, dt, FpvSpeedAccel, 1f); }
+        // accel: the most the throttle changes speed (m/s²); gravity: share of the dive/climb effect (eased in after a switch).
+        public static float FlightSpeedStep(float speed, float target, float pitchDeg, float g, float dt, float accel, float gravity)
         {
-            float a = Math.Max(-FpvSpeedAccel, Math.Min(FpvSpeedAccel, (target - speed) * 1.5f));
-            a += g * (float)Math.Sin(pitchDeg * Math.PI / 180.0);
+            float a = Math.Max(-accel, Math.Min(accel, (target - speed) * 1.5f));
+            a += gravity * g * (float)Math.Sin(pitchDeg * Math.PI / 180.0);
             return Math.Max(0f, Math.Min(FpvTopSpeed, speed + a * dt));
         }
         // Banked turn (coordinated): yaw rate in °/s from bank angle and airspeed.

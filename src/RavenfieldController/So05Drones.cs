@@ -48,7 +48,7 @@ namespace RavenfieldController
             // SO-05d FPV flight (player FPV, hand flown)
             public bool Flying; public Quaternion Q = Quaternion.identity; public float Throttle;
             // 0.85.20.41: launch from your hands (third person, 10 ft climb); FPV hover/flight modes and arming
-            public bool Launching, FpvFlight, Armed; public float LaunchT, Air, ArmedAt = -999f; public Vector3 LaunchFrom, LaunchFwd;
+            public bool Launching, FpvFlight, Armed; public float LaunchT, Air, ArmedAt = -999f, ModeAt = -999f; public Vector3 LaunchFrom, LaunchFwd;
             public Vector3 Pos { get { return Go != null ? Go.transform.position : Vector3.zero; } }
         }
 
@@ -238,7 +238,7 @@ namespace RavenfieldController
             if (Physics.Linecast(a.Position() + Vector3.up * 1.35f, start + fwd * 0.3f, Level)) start = a.Position() + Vector3.up * 1.35f + fwd * 0.3f;
             var d = Build(t, false, start, a.team);
             d.Yaw = Quaternion.LookRotation(fwd).eulerAngles.y;
-            d.Pitch = t == DroneType.Fpv ? 10f : 25f;
+            d.Pitch = t == DroneType.Fpv ? So05DroneModel.FpvHoverPitch : 25f;
             d.Bombs = t == DroneType.Bomb ? So05DroneModel.BombsPerDrone : 0;
             // Bomb/recon: the autopilot climbs, then flies to the mark or holds; any stick takes over. FPV: starts in hover
             // (Nick, 25 Dec), unless launched at a marked point.
@@ -371,7 +371,7 @@ namespace RavenfieldController
             if (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) <= 0f) { Kill(mine, "battery empty", false); return; }
             if (CheckHull(mine)) return;
             float dist = Vector3.Distance(mine.Pos, a.CenterPosition()) / So05DroneModel.RangeScale(mine.Type);   // in signal units
-            if (dist >= So05DroneModel.SignalLost && !mine.Returning) { mine.Returning = true; Log(mine.Name + ": signal lost at " + dist.ToString("0") + " m, flying back"); }
+            if (dist >= So05DroneModel.SignalLost && !mine.Returning) { mine.Returning = true; Log(mine.Name + ": signal lost at " + (dist * So05DroneModel.RangeScale(mine.Type)).ToString("0") + " m, flying back"); }
             if (mine.Returning && dist <= So05DroneModel.SignalBack) { mine.Returning = false; mine.Auto = false; Log(mine.Name + ": signal back"); }
             if (mine.Type == DroneType.Fpv && !mine.Armed && So05DroneModel.FpvArmed(false, Vector3.Distance(mine.Pos, a.CenterPosition())))
             { mine.Armed = true; mine.ArmedAt = t; Log(mine.Name + ": armed (" + So05DroneModel.FpvSafeDistance.ToString("0") + " m from you)"); }
@@ -448,7 +448,9 @@ namespace RavenfieldController
             if (!handFpv)
             {
                 d.Yaw += (rs.x * 110f * dt + (kb ? Input.GetAxis("Mouse X") * 2f : 0f)) * lookScale;
-                d.Pitch = Mathf.Clamp(d.Pitch - (rs.y * 80f * dt + (kb ? Input.GetAxis("Mouse Y") * 2f : 0f)) * lookScale, -30f, 85f);
+                // FPV hover: the camera is fixed (Nick, 25 Dec); RS only turns it.
+                if (d.Type == DroneType.Fpv) d.Pitch = So05DroneModel.FpvHoverPitch;
+                else d.Pitch = Mathf.Clamp(d.Pitch - (rs.y * 80f * dt + (kb ? Input.GetAxis("Mouse Y") * 2f : 0f)) * lookScale, -30f, 85f);
             }
             if (feedCam != null) feedCam.fieldOfView = Mathf.Lerp(feedCam.fieldOfView, zoom && d.Type != DroneType.Fpv ? So05DroneModel.ZoomFov : d.Spec.Fov, 10f * dt);
 
@@ -506,7 +508,7 @@ namespace RavenfieldController
         static void Move(Drone d, Vector3 want, float dt)
         {
             d.Flying = false;
-            float accel = d.Type == DroneType.Fpv && !d.Enemy ? 45f : 18f;
+            float accel = d.Type == DroneType.Fpv && !d.Enemy ? (So05DroneModel.Easing(Time.time - d.ModeAt) ? So05DroneModel.FpvModeAccel * 1.6f : 45f) : 18f;
             d.Vel = Vector3.MoveTowards(d.Vel, want, accel * dt);
             var pos = d.Pos;
             var step = d.Vel * dt;
@@ -558,13 +560,14 @@ namespace RavenfieldController
         {
             if (d.FpvFlight == flight) return;
             d.FpvFlight = flight;
-            if (flight) SetFpvFlightInit(d);   // along the camera's view, near cruise so it never starts in a stall
+            d.ModeAt = Time.time;
+            if (flight) SetFpvFlightInit(d);   // along the camera's view, from its current speed
             else
             {
                 var e = d.Q.eulerAngles;
                 d.Yaw = e.y;
-                d.Pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x), -30f, 60f);
-                d.Flying = false;   // Move brakes it to a hover
+                d.Pitch = So05DroneModel.FpvHoverPitch;
+                d.Flying = false;   // Move eases it to a hover
             }
             Log(d.Name + ": " + (flight ? "flight" : "hover") + " mode");
         }
@@ -591,20 +594,25 @@ namespace RavenfieldController
             var e = d.Q.eulerAngles;
             float bank = Mathf.DeltaAngle(0f, e.z);           // left wing up = positive (Unity z)
             float noseDown = Mathf.DeltaAngle(0f, e.x);       // nose below the horizon = positive
-            float pr = So05DroneModel.Expo(pitchIn, 0.3f) * So05DroneModel.FpvPitchRate * dt;
-            float rr = So05DroneModel.Expo(rollIn, 0.3f) * So05DroneModel.FpvRollRate * dt;
-            float yr = rudder * So05DroneModel.FpvRudderRate * dt - So05DroneModel.TurnRate(bank, d.Air, g) * dt;
-            // Slow: the nose sinks towards the ground until it has speed again.
-            if (d.Air < So05DroneModel.FpvStall) pr += (So05DroneModel.FpvStall - d.Air) * 6f * dt;
+            float since = Time.time - d.ModeAt;
+            bool easing = So05DroneModel.Easing(since);
+            float rate = So05DroneModel.RateScale(since);
+            float pr = So05DroneModel.Expo(pitchIn, 0.3f) * So05DroneModel.FpvPitchRate * rate * dt;
+            float rr = So05DroneModel.Expo(rollIn, 0.3f) * So05DroneModel.FpvRollRate * rate * dt;
+            float yr = rudder * So05DroneModel.FpvRudderRate * rate * dt - So05DroneModel.TurnRate(bank, Mathf.Max(d.Air, So05DroneModel.FpvStall), g) * dt;
+            // Slow: the nose sinks towards the ground until it has speed again (not while it is still speeding up after a switch).
+            if (d.Air < So05DroneModel.FpvStall && !easing) pr += (So05DroneModel.FpvStall - d.Air) * 6f * dt;
             d.Q = Quaternion.Euler(0f, yr, 0f) * d.Q * Quaternion.Euler(pr, 0f, -rr);
             e = d.Q.eulerAngles; noseDown = Mathf.DeltaAngle(0f, e.x);
             d.Yaw = e.y;
 
-            d.Air = So05DroneModel.FlightSpeedStep(d.Air, So05DroneModel.FlightTargetSpeed(throttle), noseDown, g, dt);
+            float k = Mathf.Clamp01(since / So05DroneModel.FpvModeEase);
+            d.Air = So05DroneModel.FlightSpeedStep(d.Air, So05DroneModel.FlightTargetSpeed(throttle), noseDown, g, dt,
+                easing ? So05DroneModel.FpvModeAccel : So05DroneModel.FpvSpeedAccel, easing ? k : 1f);
             var fwd = d.Q * Vector3.forward;
             // The path follows the nose quickly (an arcade plane); below stall speed it also sinks.
-            var wantVel = fwd * d.Air + Vector3.down * Mathf.Max(0f, So05DroneModel.FpvStall - d.Air) * 0.8f;
-            d.Vel = Vector3.Lerp(d.Vel, wantVel, 1f - Mathf.Exp(-6f * dt));
+            var wantVel = fwd * d.Air + (easing ? Vector3.zero : Vector3.down * Mathf.Max(0f, So05DroneModel.FpvStall - d.Air) * 0.8f);
+            d.Vel = Vector3.Lerp(d.Vel, wantVel, 1f - Mathf.Exp(-(easing ? 2f + 4f * k : 6f) * dt));
             d.Throttle = Mathf.Clamp01((throttle + 1f) * 0.5f);
 
             // Move with the same collision rules as every drone: armed and fast detonates, otherwise it slides.
@@ -644,7 +652,7 @@ namespace RavenfieldController
         {
             d.Q = Quaternion.Euler(Mathf.Clamp(d.Pitch, -30f, 45f), d.Yaw, 0f);
             var hv = d.Vel; hv.y = 0f;
-            d.Air = Mathf.Max(hv.magnitude, So05DroneModel.FpvFlightCruise * 0.8f);
+            d.Air = Mathf.Max(hv.magnitude, d.Vel.magnitude * 0.8f);   // 0.85.20.42: from its current speed, eased up (was a jump to 21 m/s)
             d.Flying = true;
         }
 
@@ -1405,7 +1413,8 @@ namespace RavenfieldController
             }
             if (d == null || d.Launching) { GUI.matrix = old; return; }   // the launch is a plain third-person shot
             var a = LocalPlayer.actor;
-            float dist = a != null ? Vector3.Distance(d.Pos, a.CenterPosition()) : 0f;
+            float home = a != null ? Vector3.Distance(d.Pos, a.CenterPosition()) : 0f;
+            float dist = home / So05DroneModel.RangeScale(d.Type);   // signal units (the FPV's static used to start at 250 m, not its own range)
             float signal = So05DroneModel.Signal(dist);
             if (signal < 1f) Static(w, h, (1f - signal) * 0.6f);
             // Soldier hit (D4) or the drone taking fire: a Danger edge.

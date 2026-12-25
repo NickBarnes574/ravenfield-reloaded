@@ -124,7 +124,11 @@ static class So05DroneTests
         True(Math.Abs(So05DroneModel.Expo(1f, 0.45f) - 1f) < 1e-4f && Math.Abs(So05DroneModel.Expo(-1f, 0.45f) + 1f) < 1e-4f, "expo keeps full rate at full stick");
         True(So05DroneModel.Expo(0.3f, 0.45f) < 0.3f, "expo softens small inputs");
         True(So05DroneModel.Fpv.Speed >= 40f, "FPV autopilot speed matches the new flight model");
-        True(So05DroneModel.RangeScale(DroneType.Fpv) == 2f && So05DroneModel.RangeScale(DroneType.Bomb) == 1f, "FPV link reaches twice as far");
+        True(So05DroneModel.RangeScale(DroneType.Fpv) == 4f && So05DroneModel.RangeScale(DroneType.Bomb) == 2f && So05DroneModel.RangeScale(DroneType.Recon) == 2f, "0.85.20.42: every link reaches twice as far (FPV 1200 m, others 600 m)");
+        True(So05DroneModel.Easing(0f) && So05DroneModel.Easing(2.9f) && !So05DroneModel.Easing(3f) && !So05DroneModel.Easing(-1f), "a mode switch eases for 3 s");
+        True(So05DroneModel.RateScale(0f) < 0.5f && So05DroneModel.RateScale(3f) == 1f && So05DroneModel.RateScale(-1f) == 1f, "rotation rates build up after a switch");
+        float ez = 16f; for (int i = 0; i < 50; i++) ez = So05DroneModel.FlightSpeedStep(ez, 26f, 0f, 9.81f, 0.02f, So05DroneModel.FpvModeAccel, 0f);
+        True(ez > 16f && ez < 22f, "into flight: speed builds gradually (" + ez.ToString("0.0") + " m/s after 1 s)");
         True(Math.Abs(So05DroneModel.CellVolts(1f, 0f) - 4.2f) < 0.01f, "full LiPo cell 4.20 V");
         True(So05DroneModel.CellVolts(0.1f, 0f) < 3.7f && So05DroneModel.CellVolts(0f, 1f) >= 3.0f, "near empty sags, floor 3.0 V");
         True(So05DroneModel.CellVolts(0.5f, 1f) < So05DroneModel.CellVolts(0.5f, 0f), "load sags the voltage");
