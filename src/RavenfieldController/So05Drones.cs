@@ -45,6 +45,8 @@ namespace RavenfieldController
             // enemy
             public int State; public float At, Detect, LastReport = -999f, LastDrop = -999f, FollowUntil, GiveUp; public int Drops;
             public Actor Credit; public Vector3 Home; public bool Diving, Tagged;
+            // SO-05d FPV flight (player FPV, hand flown)
+            public bool Flying; public Quaternion Q = Quaternion.identity; public float Throttle;
             public Vector3 Pos { get { return Go != null ? Go.transform.position : Vector3.zero; } }
         }
 
@@ -301,7 +303,7 @@ namespace RavenfieldController
             mine.Used += dt;
             if (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) <= 0f) { Kill(mine, "battery empty", false); return; }
             if (CheckHull(mine)) return;
-            float dist = Vector3.Distance(mine.Pos, a.CenterPosition());
+            float dist = Vector3.Distance(mine.Pos, a.CenterPosition()) / So05DroneModel.RangeScale(mine.Type);   // in signal units
             if (dist >= So05DroneModel.SignalLost && !mine.Returning) { mine.Returning = true; Log(mine.Name + ": signal lost at " + dist.ToString("0") + " m, flying back"); }
             if (mine.Returning && dist <= So05DroneModel.SignalBack) { mine.Returning = false; mine.Auto = false; Log(mine.Name + ": signal back"); }
 
@@ -314,6 +316,7 @@ namespace RavenfieldController
                 if (pullBackAt >= 0f && t >= pullBackAt) { StopPiloting("your soldier was hit", true); return; }
                 want = PilotInput(mine, dt, a);
                 if (mine.Dead || !Piloting) return;
+                if (mine.Type == DroneType.Fpv && !mine.Auto && !mine.Returning) { FpvFly(mine, dt); return; }
             }
             else want = Idle(mine, dt);
             if (mine.Returning) want = Toward(mine, a.CenterPosition() + Vector3.up * 15f, mine.Spec.Speed, false);
@@ -366,8 +369,12 @@ namespace RavenfieldController
             if (d.Type == DroneType.Fpv) zoomToggle = false;
             bool zoom = zoomToggle || (kb && Input.GetMouseButton(1));
             float lookScale = zoom ? 0.35f : 1f;
-            d.Yaw += (rs.x * 110f * dt + (kb ? Input.GetAxis("Mouse X") * 2f : 0f)) * lookScale;
-            d.Pitch = Mathf.Clamp(d.Pitch - (rs.y * 80f * dt + (kb ? Input.GetAxis("Mouse Y") * 2f : 0f)) * lookScale, -30f, 85f);
+            bool handFpv = d.Type == DroneType.Fpv && !d.Auto && !d.Returning;   // SO-05d: FpvFly reads the sticks itself
+            if (!handFpv)
+            {
+                d.Yaw += (rs.x * 110f * dt + (kb ? Input.GetAxis("Mouse X") * 2f : 0f)) * lookScale;
+                d.Pitch = Mathf.Clamp(d.Pitch - (rs.y * 80f * dt + (kb ? Input.GetAxis("Mouse Y") * 2f : 0f)) * lookScale, -30f, 85f);
+            }
             if (feedCam != null) feedCam.fieldOfView = Mathf.Lerp(feedCam.fieldOfView, zoom && d.Type != DroneType.Fpv ? So05DroneModel.ZoomFov : d.Spec.Fov, 10f * dt);
 
             bool action = (pad != null && pad.Pressed(Btn.RB)) || (kb && Input.GetMouseButtonDown(0));   // RB: tag / drop / detonate
@@ -375,7 +382,7 @@ namespace RavenfieldController
             bool destruct = (pad != null && pad.Pressed(Btn.Y)) || (kb && Input.GetKeyDown(KeyCode.X));
             if (pad != null) { pad.Consume(Btn.B); pad.Consume(Btn.Y); pad.Consume(Btn.RB); pad.Consume(Btn.RStick); }
 
-            if (ls.sqrMagnitude > 0.01f || Mathf.Abs(climb) > 0.01f) { if (d.Auto) Log(d.Name + ": you took over from the autopilot"); d.Auto = false; }
+            if (ls.sqrMagnitude > 0.01f || Mathf.Abs(climb) > 0.01f || (d.Type == DroneType.Fpv && rs.sqrMagnitude > 0.04f)) { if (d.Auto) Log(d.Name + ": you took over from the autopilot"); d.Auto = false; }
             if (exit) { StopPiloting("B: back to your soldier", true); return Vector3.zero; }
             if (destruct)
             {
@@ -390,6 +397,7 @@ namespace RavenfieldController
                 else { Detonate(d, "RB"); return Vector3.zero; }
             }
             if (d.Auto) return Toward(d, AutoTarget(d), d.Spec.Speed, false);
+            if (d.Type == DroneType.Fpv) return Vector3.zero;   // hand flown: FpvFly
             var yaw = Quaternion.Euler(0f, d.Yaw, 0f);
             Vector3 v;
             if (d.Type == DroneType.Fpv)
@@ -423,6 +431,7 @@ namespace RavenfieldController
 
         static void Move(Drone d, Vector3 want, float dt)
         {
+            d.Flying = false;
             float accel = d.Type == DroneType.Fpv && !d.Enemy ? 45f : 18f;
             d.Vel = Vector3.MoveTowards(d.Vel, want, accel * dt);
             var pos = d.Pos;
@@ -464,6 +473,96 @@ namespace RavenfieldController
                 }
             }
             if (d.Type == DroneType.Fpv && !d.Dead && !d.Enemy) FpvProximity(d);
+        }
+
+        // ================================================================ SO-05d: hand-flown FPV (our own flight model)
+        // Thrust along the body's up axis, gravity, quadratic drag. Angle mode self-levels and holds height between the
+        // triggers; Acro is full rotation with raw throttle. Pad: RT throttle/climb, LT air brake/descend, RS pitch+roll,
+        // LS X yaw, LS Y pitch too. Keyboard: Acro = W/S throttle, A/D yaw, mouse pitch+roll (like the Workshop mod);
+        // Angle = W/S pitch, A/D roll, mouse X yaw, Space/Left Ctrl climb/descend.
+        static void FpvFly(Drone d, float dt)
+        {
+            var pad = Plugin.Pad;
+            bool kb = Application.isFocused;
+            bool padOk = pad != null && pad.Connected;
+            Vector2 ls = padOk ? pad.LeftStick : Vector2.zero, rs = padOk ? pad.RightStick : Vector2.zero;
+            float rt = padOk ? pad.RightTrigger : 0f, lt = padOk ? pad.LeftTrigger : 0f;
+            bool acro = set != null && set.Acro;
+            float g = -Physics.gravity.y;
+            if (!d.Flying) { d.Flying = true; d.Q = Quaternion.Euler(0f, d.Yaw, 0f); d.Throttle = 0.35f; }
+
+            float pitchIn = Mathf.Clamp(rs.y + ls.y, -1f, 1f), rollIn = rs.x, yawIn = ls.x;
+            float thrust;
+            if (acro)
+            {
+                float mx = kb ? Input.GetAxis("Mouse X") : 0f, my = kb ? Input.GetAxis("Mouse Y") : 0f;
+                if (kb && Input.GetKey(KeyCode.A)) yawIn -= 1f; if (kb && Input.GetKey(KeyCode.D)) yawIn += 1f;
+                float pr = So05DroneModel.Expo(pitchIn, 0.45f) * So05DroneModel.FpvAcroRate * dt - my * 2.5f;   // mouse forward = nose up, as in the Workshop mod
+                float rr = So05DroneModel.Expo(rollIn, 0.45f) * So05DroneModel.FpvAcroRate * dt + mx * 2.5f;
+                float yr = Mathf.Clamp(yawIn, -1f, 1f) * So05DroneModel.FpvYawRate * dt;
+                d.Q = d.Q * Quaternion.Euler(pr, yr, -rr);
+                // Throttle: the trigger is the throttle; the keyboard ramps it (W/S) and it stays where you leave it.
+                if (kb && Input.GetKey(KeyCode.W)) d.Throttle = Mathf.Min(1f, d.Throttle + 0.8f * dt);
+                if (kb && Input.GetKey(KeyCode.S)) d.Throttle = Mathf.Max(0f, d.Throttle - 0.8f * dt);
+                float th = padOk && rt > 0.02f ? rt : d.Throttle;
+                if (padOk && rt > 0.02f) d.Throttle = rt;
+                else if (padOk && !kb) d.Throttle = 0f;
+                thrust = th * So05DroneModel.FpvMaxThrust;
+            }
+            else
+            {
+                if (kb)
+                {
+                    if (Input.GetKey(KeyCode.W)) pitchIn += 1f; if (Input.GetKey(KeyCode.S)) pitchIn -= 1f;
+                    if (Input.GetKey(KeyCode.D)) rollIn += 1f; if (Input.GetKey(KeyCode.A)) rollIn -= 1f;
+                    yawIn += Input.GetAxis("Mouse X") * 0.4f;
+                }
+                pitchIn = Mathf.Clamp(pitchIn, -1f, 1f); rollIn = Mathf.Clamp(rollIn, -1f, 1f); yawIn = Mathf.Clamp(yawIn, -1f, 1f);
+                d.Yaw += yawIn * So05DroneModel.FpvYawRate * dt;
+                var target = Quaternion.Euler(0f, d.Yaw, 0f) * Quaternion.Euler(So05DroneModel.Expo(pitchIn, 0.2f) * So05DroneModel.FpvAngleTilt, 0f, -rollIn * So05DroneModel.FpvAngleTilt);
+                d.Q = Quaternion.Slerp(d.Q, target, 1f - Mathf.Exp(-10f * dt));
+                float climbIn = rt - lt;
+                if (kb && Input.GetKey(KeyCode.Space)) climbIn += 1f; if (kb && Input.GetKey(KeyCode.LeftControl)) climbIn -= 1f;
+                climbIn = Mathf.Clamp(climbIn, -1f, 1f);
+                float tilt = Vector3.Angle(d.Q * Vector3.up, Vector3.up);
+                thrust = So05DroneModel.AngleThrust(climbIn * So05DroneModel.FpvAngleClimb, d.Vel.y, tilt, g);
+                d.Throttle = thrust / So05DroneModel.FpvMaxThrust;
+            }
+            if (acro) d.Yaw = d.Q.eulerAngles.y;
+
+            var acc = d.Q * Vector3.up * thrust + Vector3.down * g - d.Vel * d.Vel.magnitude * So05DroneModel.FpvDrag;
+            if (acro && lt > 0.05f) acc -= d.Vel * So05DroneModel.FpvAirBrake * lt;
+            d.Vel += acc * dt;
+
+            // Move with the same collision rules as every drone: fast contact detonates, slow contact slides.
+            var pos = d.Pos; var step = d.Vel * dt; float len = step.magnitude;
+            if (len > 0.0001f)
+            {
+                RaycastHit h;
+                if (Physics.SphereCast(pos, 0.3f, step / len, out h, len, Level, QueryTriggerInteraction.Ignore))
+                {
+                    float speed = d.Vel.magnitude;
+                    if (speed > So05DroneModel.FpvArmSpeed) { d.Go.transform.position = h.point + h.normal * 0.3f; Detonate(d, "hit " + h.collider.name + " at " + speed.ToString("0") + " m/s", -h.normal); return; }
+                    step = step / len * Mathf.Max(0f, h.distance - 0.05f);
+                    d.Vel = Vector3.ProjectOnPlane(d.Vel, h.normal) * 0.5f;
+                }
+            }
+            var next = pos + step;
+            RaycastHit gr;
+            float groundY = Physics.Raycast(next + Vector3.up * 50f, Vector3.down, out gr, 400f, Level) ? gr.point.y : next.y - 50f;
+            try { groundY = Mathf.Max(groundY, WaterLevel.GetHeight()); } catch { }
+            d.Ground = groundY;
+            float clamped = So05DroneModel.ClampHeight(next.y, groundY, d.Type);
+            if (clamped != next.y && ((clamped > next.y && d.Vel.y < 0f) || (clamped < next.y && d.Vel.y > 0f))) d.Vel.y = 0f;
+            next.y = clamped;
+            d.Go.transform.position = next;
+            d.Go.transform.rotation = d.Q;
+            d.Body.localRotation = Quaternion.identity;
+            if (d.Cam != null) d.Cam.localRotation = Quaternion.Euler(-So05DroneModel.FpvCamTilt, 0f, 0f);
+            float spin = 1500f + d.Throttle * 3500f;
+            for (int i = 0; i < d.Rotors.Length; i++) if (d.Rotors[i] != null) d.Rotors[i].Rotate(0f, (i % 2 == 0 ? spin : -spin) * dt, 0f, Space.Self);
+            if (d.Audio != null) d.Audio.pitch = 0.85f + d.Throttle * 0.75f;
+            if (!d.Dead) FpvProximity(d);
         }
 
         static void FpvProximity(Drone d)
@@ -574,11 +673,22 @@ namespace RavenfieldController
         {
             if (d.Bombs <= 0) { Toast.Show("No bombs left"); return; }
             d.Bombs--;
-            if (d.Payload != null) d.Payload.SetActive(d.Bombs > 0);
-            var go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
-            Strip(go);
-            go.transform.localScale = new Vector3(0.09f, 0.11f, 0.09f);
-            Paint(go, DroneGrey);
+            GameObject go;
+            if (d.Payload != null)
+            {
+                // The model's own bomb falls (a copy at the same size), then the rack shows empty when none are left.
+                go = UnityEngine.Object.Instantiate(d.Payload);
+                go.SetActive(true);
+                go.transform.localScale = d.Body.lossyScale;
+                d.Payload.SetActive(d.Bombs > 0);
+            }
+            else
+            {
+                go = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+                Strip(go);
+                go.transform.localScale = new Vector3(0.09f, 0.11f, 0.09f);
+                Paint(go, DroneGrey);
+            }
             var f = new Falling { Go = go, Pos = d.Pos + Vector3.down * 0.25f, Vel = d.Vel, Credit = LocalPlayer.actor, Born = Time.time, Player = true };
             go.transform.position = f.Pos;
             falling.Add(f);
@@ -613,7 +723,7 @@ namespace RavenfieldController
                     continue;
                 }
                 f.Pos = next;
-                if (f.Go != null) { f.Go.transform.position = next; f.Go.transform.rotation = Quaternion.LookRotation(f.Vel.sqrMagnitude > 0.01f ? f.Vel : Vector3.down) * Quaternion.Euler(90f, 0f, 0f); }
+                if (f.Go != null) { f.Go.transform.position = next; f.Go.transform.rotation = Quaternion.LookRotation(f.Vel.sqrMagnitude > 0.01f ? f.Vel : Vector3.down) * Quaternion.Euler(-90f, 0f, 0f); }   // nose (-Y) leads
             }
         }
 
@@ -833,28 +943,15 @@ namespace RavenfieldController
             var root = new GameObject("Reloaded " + spec.Name);
             root.transform.position = at;
             d.Go = root;
-            float size = enemy && t == DroneType.Recon ? 1.5f : t == DroneType.Fpv ? 0.8f : 1f;
-            var body = new GameObject("body").transform; body.SetParent(root.transform, false); body.localScale = Vector3.one * size;
-            d.Body = body;
-            Part(PrimitiveType.Cube, body, Vector3.zero, new Vector3(0.3f, 0.1f, 0.34f), DroneGrey, Vector3.zero);
-            Part(PrimitiveType.Cube, body, Vector3.zero, new Vector3(0.78f, 0.03f, 0.05f), DroneGrey, new Vector3(0f, 45f, 0f));
-            Part(PrimitiveType.Cube, body, Vector3.zero, new Vector3(0.78f, 0.03f, 0.05f), DroneGrey, new Vector3(0f, -45f, 0f));
-            var rotors = new List<Transform>();
-            foreach (var c in new[] { new Vector3(0.27f, 0.06f, 0.27f), new Vector3(-0.27f, 0.06f, 0.27f), new Vector3(0.27f, 0.06f, -0.27f), new Vector3(-0.27f, 0.06f, -0.27f) })
-            {
-                var hub = new GameObject("rotor").transform; hub.SetParent(body, false); hub.localPosition = c;
-                Part(PrimitiveType.Cube, hub, Vector3.zero, new Vector3(0.26f, 0.008f, 0.03f), RotorGrey, Vector3.zero);
-                Part(PrimitiveType.Cylinder, hub, new Vector3(0f, -0.03f, 0f), new Vector3(0.05f, 0.03f, 0.05f), RotorGrey, Vector3.zero);
-                rotors.Add(hub);
-            }
-            d.Rotors = rotors.ToArray();
-            // Team light (design tokens: team colors) at the nose, so you can tell yours from theirs.
-            var lightCol = team == 1 ? Theme.TeamRaven : team == 0 ? Theme.TeamEagle : Theme.TeamNeutral;
-            Part(PrimitiveType.Sphere, body, new Vector3(0f, 0.02f, 0.18f), Vector3.one * 0.05f, lightCol, Vector3.zero);
-            if (t == DroneType.Bomb) d.Payload = Part(PrimitiveType.Capsule, body, new Vector3(0f, -0.13f, 0f), new Vector3(0.09f, 0.11f, 0.09f), DroneGrey, Vector3.zero);
-            if (t == DroneType.Fpv) Part(PrimitiveType.Cylinder, body, new Vector3(0f, -0.02f, 0.2f), new Vector3(0.09f, 0.14f, 0.09f), RotorGrey, new Vector3(90f, 0f, 0f));   // the warhead
-            var cam = new GameObject("camera").transform; cam.SetParent(root.transform, false); cam.localPosition = new Vector3(0f, -0.08f, 0.2f) * size;
+            // SO-05d: our own code-built models (DroneMeshes). Slightly larger than life so they read at game distances.
+            float size = t == DroneType.Fpv ? 1.6f : t == DroneType.Bomb ? 1.15f : enemy ? 2.4f : 1.9f;
+            var lightCol = team == 1 ? Theme.TeamRaven : team == 0 ? Theme.TeamEagle : Theme.TeamNeutral;   // team light: yours vs theirs
+            var parts = DroneMeshes.Build(t, root.transform, size, lightCol);
+            d.Body = parts.Body; d.Rotors = parts.Rotors; d.Payload = parts.Payload;
+            // The camera pivot sits on the root (not the tilting body) at the model's camera position.
+            var cam = new GameObject("camera").transform; cam.SetParent(root.transform, false); cam.localPosition = parts.CamMount.localPosition * size;
             d.Cam = cam;
+            size = t == DroneType.Fpv ? 0.8f : enemy && t == DroneType.Recon ? 1.5f : 1f;   // collider scale as before
             // Layer 1: bullets hit it (not in the projectile ignore list) but the level masks we fly by don't see it.
             root.layer = 1;
             var sc = root.AddComponent<SphereCollider>(); sc.radius = (enemy ? 0.6f : 0.45f) * size;
@@ -1234,33 +1331,9 @@ namespace RavenfieldController
                 GUI.DrawTexture(new Rect(0, 0, e, h), white); GUI.DrawTexture(new Rect(w - e, 0, e, h), white);
                 GUI.color = oldC;
             }
-            // Status panel, top left (HudBacking, panel radius).
-            var panel = new Rect(Tokens.Metrics.PageInset, Tokens.Metrics.PageInset, 330f, 168f);
-            GUI.DrawTexture(panel, white, ScaleMode.StretchToFill, true, 0, Theme.HudBacking, 0, Tokens.Metrics.PanelRadius);
-            float x = panel.x + Tokens.Space.L, y = panel.y + Tokens.Space.M;
-            Label(new Rect(x, y, 300f, 30f), d.Spec.Short + " DRONE" + (d.Auto ? "  ·  AUTOPILOT" : d.Returning ? "  ·  RETURNING" : ""), big, Theme.TextPrimary); y += 36f;
-            float bat = So05DroneModel.BatteryLeft(d.Spec, d.Used);
-            Bar(new Rect(x, y + 6f, 150f, Tokens.Metrics.SliderTrackHeight), bat, bat < 0.2f ? Theme.Danger : bat < 0.4f ? Theme.Warning : Theme.Success);
-            Label(new Rect(x + 162f, y, 140f, 22f), "Battery " + (bat * 100f).ToString("0") + "%", small, Theme.TextSecondary); y += 26f;
-            Label(new Rect(x, y, 300f, 22f), "Height " + (d.Pos.y - d.Ground).ToString("0") + " m   Range " + dist.ToString("0") + " m", small, Theme.TextSecondary); y += 26f;
-            int bars = So05DroneModel.SignalBars(signal);
-            for (int i = 0; i < 4; i++)
-            {
-                GUI.color = i < bars ? (bars <= 1 ? Theme.Danger : Theme.TextPrimary) : Theme.Alpha(Theme.TextPrimary, 0.2f);
-                GUI.DrawTexture(new Rect(x + i * 10f, y + 16f - (i + 1) * 4f, 6f, (i + 1) * 4f), white);
-            }
-            GUI.color = oldC;
-            Label(new Rect(x + 48f, y, 260f, 22f), signal >= 1f ? "Signal good" : signal > 0f ? "Signal weak: turn back" : "No signal", small, signal >= 1f ? Theme.TextSecondary : Theme.Warning); y += 26f;
-            string extra = d.Type == DroneType.Bomb ? "Bombs " + d.Bombs + "/" + So05DroneModel.BombsPerDrone : d.Type == DroneType.Recon ? "Auto-tags enemies in view" : "Armed: hits at speed set it off";
-            Label(new Rect(x, y, 300f, 22f), extra, small, Theme.TextSecondary);
-            // Reticle (TextPrimary cross with a shadow, the on-foot crosshair's colors).
-            float cx = w / 2f, cy = h / 2f;
-            foreach (var r in new[] { new Rect(cx - 14f, cy - 1f, 10f, 2f), new Rect(cx + 4f, cy - 1f, 10f, 2f), new Rect(cx - 1f, cy - 14f, 2f, 10f), new Rect(cx - 1f, cy + 4f, 2f, 10f) })
-            {
-                GUI.color = Theme.Shadow(0.6f); GUI.DrawTexture(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), white);
-                GUI.color = Theme.TextPrimary; GUI.DrawTexture(r, white);
-            }
-            GUI.color = oldC;
+            // SO-05d feed screen: an FPV-style on-screen display (OSD), drawn live. Diegetic exception to the Kit styling
+            // (it is the drone's camera picture): white monospace characters with a dark outline, no panels.
+            DrawOsd(d, w, h, dist, signal, t);
             // Bomb drone: where the bomb would land now (the native BombCamera maths).
             if (d.Type == DroneType.Bomb && d.Bombs > 0 && feedCam != null)
             {
@@ -1281,14 +1354,148 @@ namespace RavenfieldController
             var hints = new List<KeyValuePair<string, string>>
             {
                 new KeyValuePair<string, string>("RB|Mouse0", d.Type == DroneType.Recon ? "Tag" : d.Type == DroneType.Bomb ? "Drop" : "Detonate"),
-                new KeyValuePair<string, string>("RT|Space", "Up"),
-                new KeyValuePair<string, string>("LT|LeftControl", "Down"),
             };
+            bool hand = d.Type == DroneType.Fpv && !d.Auto && !d.Returning;
+            if (hand && set != null && set.Acro)
+            {
+                hints.Add(new KeyValuePair<string, string>("RT|W", "Throttle"));
+                hints.Add(new KeyValuePair<string, string>("LT|", "Air brake"));
+                hints.Add(new KeyValuePair<string, string>("RS|", "Pitch and roll"));
+            }
+            else
+            {
+                hints.Add(new KeyValuePair<string, string>("RT|Space", hand ? "Climb" : "Up"));
+                hints.Add(new KeyValuePair<string, string>("LT|LeftControl", hand ? "Descend" : "Down"));
+                if (hand) hints.Add(new KeyValuePair<string, string>("RS|", "Pitch and roll"));
+            }
             if (d.Type != DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("R3|Mouse1", "Zoom"));
             hints.Add(new KeyValuePair<string, string>("Y|X", "Self-destruct"));
             hints.Add(new KeyValuePair<string, string>("B|E", "Back to soldier"));
             ImguiKit.HintBar(hints);
             GUI.color = oldC;
+        }
+
+        static GUIStyle osd;
+        static void DrawOsd(Drone d, float w, float h, float dist, float signal, float t)
+        {
+            if (osd == null)
+            {
+                osd = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.Heading, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow };
+            }
+            var oldC = GUI.color;
+            // Analog look: faint scanlines (render-to-texture low-res was dropped: it would misplace every world marker).
+            GUI.color = Theme.Shadow(0.07f);
+            for (float y = 0f; y < h; y += 4f) GUI.DrawTexture(new Rect(0f, y, w, 1f), white);
+            if (signal < 1f || (Time.frameCount % 240) < 3) Glitch(w, h, signal);
+            GUI.color = oldC;
+
+            float cell = osd.fontSize * 1.2f;   // fixed advance: OSD characters sit on a wide grid, as on a real OSD
+            float lx = w * 0.09f, rx = w * 0.70f;
+            float bat = So05DroneModel.BatteryLeft(d.Spec, d.Used);
+            float load = d.Type == DroneType.Fpv ? d.Throttle : Mathf.Clamp01(d.Vel.magnitude / Mathf.Max(1f, d.Spec.Speed)) * 0.6f + 0.3f;
+            float cellV = So05DroneModel.CellVolts(bat, load);
+            float height = d.Pos.y - d.Ground, kmh = d.Vel.magnitude * 3.6f;
+            bool blink = ((int)(t * 2.5f)) % 2 == 0;
+
+            Osd(lx, h * 0.18f, "FLY " + So05DroneModel.Clock(d.Used), cell, false);
+            Osd(lx, h * 0.46f, d.Type == DroneType.Fpv ? "THR " + Mathf.RoundToInt(d.Throttle * 100f).ToString("0") : "ALT " + height.ToString("0") + "M", cell, false);
+            Osd(lx, h * 0.53f, d.Type == DroneType.Fpv ? "ALT " + height.ToString("0") + "M" : "SPD " + kmh.ToString("0"), cell, false);
+            Osd(lx, h * 0.64f, So05DroneModel.MahUsed(d.Type, bat).ToString("0") + " MAH", cell, false);
+            if (d.Type == DroneType.Fpv) Osd(lx, h * 0.71f, "SPD " + kmh.ToString("0"), cell, false);
+            Osd(lx, h * 0.78f, (cellV * So05DroneModel.Cells(d.Type)).ToString("0.0", Inv) + "V", cell, false);
+            Osd(lx, h * 0.85f, cellV.ToString("0.00", Inv) + "V", cell, false);
+
+            Osd(rx, h * 0.12f, "RSSI " + So05DroneModel.Rssi(signal).ToString("00"), cell, false);
+            Osd(rx, h * 0.19f, "LQ " + So05DroneModel.Lq(signal), cell, false);
+            Osd(rx, h * 0.26f, "HOME " + (dist * So05DroneModel.RangeScale(d.Type)).ToString("0") + "M", cell, false);
+            if (d.Type == DroneType.Bomb) Osd(rx, h * 0.33f, "BOMB " + d.Bombs + "/" + So05DroneModel.BombsPerDrone, cell, false);
+            else if (d.Type == DroneType.Recon) Osd(rx, h * 0.33f, "TAG AUTO", cell, false);
+
+            // Horizon: two far points on the true horizon ahead, projected; the dotted line rolls and pitches with the view.
+            if (feedCam != null)
+            {
+                var ct = feedCam.transform;
+                var flat = ct.forward; flat.y = 0f;
+                if (flat.sqrMagnitude > 0.01f)
+                {
+                    flat.Normalize();
+                    var right = Vector3.Cross(Vector3.up, flat);
+                    float scale = Screen.height / h;
+                    var a = feedCam.WorldToScreenPoint(ct.position + (flat - right * 0.35f) * 1000f);
+                    var b = feedCam.WorldToScreenPoint(ct.position + (flat + right * 0.35f) * 1000f);
+                    if (a.z > 0f && b.z > 0f)
+                    {
+                        var pa = new Vector2(a.x / scale, h - a.y / scale); var pb = new Vector2(b.x / scale, h - b.y / scale);
+                        var mid = (pa + pb) / 2f; var dir = (pb - pa).normalized;
+                        float half = Mathf.Min(w * 0.16f, 320f);
+                        for (float s = -half; s <= half; s += 34f)
+                        {
+                            if (Mathf.Abs(s) < 70f) continue;   // the centre stays clear for the crosshair
+                            var q = mid + dir * s;
+                            if (q.y < 0f || q.y > h) continue;
+                            Dot(q, 7f, 4f);
+                        }
+                    }
+                }
+            }
+            // Centre crosshair (the OSD's small cross with a ring).
+            float cx = w / 2f, cy = h / 2f;
+            Dot(new Vector2(cx, cy), 10f, 10f, true);
+            foreach (var o in new[] { new Vector2(-24f, 0f), new Vector2(-16f, 0f), new Vector2(16f, 0f), new Vector2(24f, 0f), new Vector2(0f, -16f), new Vector2(0f, 16f) }) Dot(new Vector2(cx, cy) + o, 5f, 5f);
+
+            // Mode and warnings.
+            string mode = d.Returning ? "RTH" : d.Auto ? "AUTO" : d.Type == DroneType.Fpv ? (set != null && set.Acro ? "ACRO" : "ANGLE") : "HOLD";
+            Osd(cx, h * 0.79f, mode, cell * 1.15f, true);
+            string warn = d.Used < 3f ? "ARMED" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY" : signal < 0.6f ? "RSSI LOW" : null;
+            if (warn != null && (blink || d.Used < 3f)) Osd(cx, h * 0.58f, warn, cell * 1.15f, true);
+            GUI.color = oldC;
+        }
+
+        // One OSD line: characters on a fixed grid with a dark outline. centred = x is the line's centre.
+        static void Osd(float x, float y, string text, float cell, bool centred)
+        {
+            float x0 = centred ? x - text.Length * cell / 2f : x;
+            var old = osd.normal.textColor;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (text[i] == ' ') continue;
+                var r = new Rect(x0 + i * cell, y - cell, cell, cell * 2f);
+                string ch = text[i].ToString();
+                osd.normal.textColor = Theme.Shadow(0.85f);
+                GUI.Label(new Rect(r.x - 1.5f, r.y, r.width, r.height), ch, osd); GUI.Label(new Rect(r.x + 1.5f, r.y, r.width, r.height), ch, osd);
+                GUI.Label(new Rect(r.x, r.y - 1.5f, r.width, r.height), ch, osd); GUI.Label(new Rect(r.x, r.y + 1.5f, r.width, r.height), ch, osd);
+                osd.normal.textColor = Theme.TextPrimary;
+                GUI.Label(r, ch, osd);
+            }
+            osd.normal.textColor = old;
+        }
+
+        // A small outlined square (horizon dots, crosshair pixels); ring = hollow.
+        static void Dot(Vector2 c, float w, float h, bool ring = false)
+        {
+            var r = new Rect(c.x - w / 2f, c.y - h / 2f, w, h);
+            GUI.color = Theme.Shadow(0.85f);
+            GUI.DrawTexture(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), white);
+            GUI.color = Theme.TextPrimary;
+            if (!ring) GUI.DrawTexture(r, white);
+            else
+            {
+                GUI.DrawTexture(new Rect(r.x, r.y, r.width, 2f), white); GUI.DrawTexture(new Rect(r.x, r.yMax - 2f, r.width, 2f), white);
+                GUI.DrawTexture(new Rect(r.x, r.y, 2f, r.height), white); GUI.DrawTexture(new Rect(r.xMax - 2f, r.y, 2f, r.height), white);
+            }
+        }
+
+        // Analog video break-up: a few dark horizontal tears, more as the signal fades.
+        static void Glitch(float w, float h, float signal)
+        {
+            var rng = new System.Random(Time.frameCount / 2);
+            int n = 1 + (int)((1f - Mathf.Clamp01(signal)) * 6f);
+            for (int i = 0; i < n; i++)
+            {
+                float y = (float)rng.NextDouble() * h, x = (float)rng.NextDouble() * w * 0.5f, len = w * (0.2f + 0.6f * (float)rng.NextDouble());
+                GUI.color = Theme.Shadow(0.35f + 0.3f * (float)rng.NextDouble());
+                GUI.DrawTexture(new Rect(x, y, len, 2f + 3f * (float)rng.NextDouble()), white);
+            }
         }
 
         static void Static(float w, float h, float amount)

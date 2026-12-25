@@ -1,7 +1,27 @@
-# SO-05 drones: test run for 0.85.20.28
+# SO-05 drones: test run for 0.85.20.29
 
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.29 (SO-05d: models, feed screen, FPV flight)
+
+Status: Built, Automated-test verified (100 drone model checks, all suites pass). **Untested in game.**
+- **New models** for all three drones, ours, built in code (no Workshop files): FPV = 7-inch X quad with the battery
+  on top and an RPG-style warhead slung underneath; Bomb = heavy hexacopter on skids with the bomb on a rack (the bomb
+  you see is the one that drops); Recon = compact folding-arm quad with a gimbal camera. Enemy drones use them too.
+- **Feed screen**: an FPV-style OSD instead of the panel: flight time, throttle or height, mAh used, speed, pack and
+  cell voltage, RSSI, LQ, distance home, bomb count, a horizon line that rolls and pitches, centre crosshair, mode
+  (ANGLE / ACRO / AUTO / RTH / HOLD), blinking ARMED / LOW BATTERY / RSSI LOW, scanlines and video tears as the
+  signal fades. The bomb impact ring and the hint bar stay.
+- **FPV flight**: hand flown with momentum and gravity, up to about 40 m/s (was 28), link range 600 m (others 300 m),
+  battery 75 s (was 60).
+  - **Angle** (default): RS tilts (pitch/roll) and it levels itself when you let go, LS left/right yaws, LS up/down
+    pitches too, RT climbs, LT descends, hover in between. Keyboard: W/S/A/D tilt, mouse yaw, Space/Left Ctrl.
+  - **Acro** (More match settings > DRONES > FPV flight mode): full rotation, no levelling, RT is raw throttle, LT an
+    air brake. Keyboard like the Workshop mod: W/S throttle, A/D yaw, mouse pitch and roll.
+  - RB detonates, B back, Y self-destruct, as before. Bomb and recon controls are unchanged.
+- Check: fly each model past a friend and look at it from outside; read the OSD numbers; try the FPV in both modes,
+  fast passes, a dive onto a vehicle and a crash into the ground; does the camera see the warhead tip at the bottom.
 
 ## What changed in 0.85.20.28 (on 0.85.20.27, faster loading)
 

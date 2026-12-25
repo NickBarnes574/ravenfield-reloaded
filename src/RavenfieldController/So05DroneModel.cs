@@ -16,12 +16,13 @@ namespace RavenfieldController
     // Player drone settings: the "DRONES" section of the Spec Ops match settings (Native and Enhanced).
     internal class So05Settings
     {
-        public const string KOn = "x:so05.on", KRecon = "x:so05.recon", KBomb = "x:so05.bomb", KFpv = "x:so05.fpv";
-        public static readonly string[] Keys = { KOn, KRecon, KBomb, KFpv };
+        public const string KOn = "x:so05.on", KRecon = "x:so05.recon", KBomb = "x:so05.bomb", KFpv = "x:so05.fpv", KAcro = "x:so05.acro";
+        public static readonly string[] Keys = { KOn, KRecon, KBomb, KFpv, KAcro };
         public const int MaxCharges = 5, DefaultCharges = 2;
 
         public bool On;                                   // D3: off by default, like vehicle drops
         public int Recon = DefaultCharges, Bomb = DefaultCharges, Fpv = DefaultCharges;
+        public bool Acro;                                 // SO-05d: FPV flight mode, Angle (default) or Acro
 
         public static So05Settings From(IDictionary<string, string> f)
         {
@@ -29,6 +30,7 @@ namespace RavenfieldController
             if (f == null) return s;
             string v;
             if (f.TryGetValue(KOn, out v)) s.On = v == "1";
+            if (f.TryGetValue(KAcro, out v)) s.Acro = v == "1";
             s.Recon = Charges(f, KRecon); s.Bomb = Charges(f, KBomb); s.Fpv = Charges(f, KFpv);
             return s;
         }
@@ -42,7 +44,7 @@ namespace RavenfieldController
 
         public int For(DroneType t) { return t == DroneType.Recon ? Recon : t == DroneType.Bomb ? Bomb : Fpv; }
         public int Total { get { return Recon + Bomb + Fpv; } }
-        public override string ToString() { return (On ? "On" : "Off") + " (recon " + Recon + ", bomb " + Bomb + ", FPV " + Fpv + ")"; }
+        public override string ToString() { return (On ? "On" : "Off") + " (recon " + Recon + ", bomb " + Bomb + ", FPV " + Fpv + (Acro ? ", FPV Acro" : "") + ")"; }
     }
 
     internal class DroneSpec
@@ -56,7 +58,7 @@ namespace RavenfieldController
         // ---------- player drones (plan section 3) ----------
         public static readonly DroneSpec Recon = new DroneSpec { Name = "Recon drone", Short = "RECON", Battery = 150f, Speed = 12f, Climb = 6f, Hp = 100f, Hearing = 25f, Fov = 70f };
         public static readonly DroneSpec Bomb = new DroneSpec { Name = "Bomb drone", Short = "BOMB", Battery = 120f, Speed = 10f, Climb = 5f, Hp = 100f, Hearing = 40f, Fov = 70f };
-        public static readonly DroneSpec Fpv = new DroneSpec { Name = "FPV drone", Short = "FPV", Battery = 60f, Speed = 28f, Climb = 10f, Hp = 50f, Hearing = 40f, Fov = 95f };
+        public static readonly DroneSpec Fpv = new DroneSpec { Name = "FPV drone", Short = "FPV", Battery = 75f, Speed = 40f, Climb = 10f, Hp = 50f, Hearing = 40f, Fov = 110f };   // SO-05d: fast and nimble (was 60 s, 28 m/s, 95°)
         public static DroneSpec Of(DroneType t) { return t == DroneType.Recon ? Recon : t == DroneType.Bomb ? Bomb : Fpv; }
 
         public const int BombsPerDrone = 2;
@@ -79,6 +81,8 @@ namespace RavenfieldController
             if (distance >= SignalLost) return 0f;
             return 1f - (distance - SignalFull) / (SignalLost - SignalFull);
         }
+        // SO-05d: the FPV flies at 40 m/s, so its link reaches twice as far (600 m); others keep 300 m.
+        public static float RangeScale(DroneType t) { return t == DroneType.Fpv ? 2f : 1f; }
         public static int SignalBars(float signal) { return signal >= 0.99f ? 4 : signal > 0.66f ? 3 : signal > 0.33f ? 2 : signal > 0f ? 1 : 0; }
 
         // Height the drone may fly at, given the ground under it (y) and the wanted height.
@@ -198,5 +202,45 @@ namespace RavenfieldController
                 default: return "Fast and one way: RB or a hit at speed sets it off";
             }
         }
+
+        // ---------- SO-05d FPV flight (our own model; the Workshop mod was a reference for feel only) ----------
+        public const float FpvMaxThrust = 32f;        // m/s² at full throttle (about 3.3 g)
+        public const float FpvDrag = 0.02f;           // quadratic drag: full throttle level flight tops out near 40 m/s
+        public const float FpvAngleTilt = 65f;        // Angle mode: full stick tilts this far, and it levels when you let go
+        public const float FpvAngleClimb = 12f;       // Angle mode: RT/LT climb and descend rate (m/s); hover in between
+        public const float FpvAcroRate = 420f;        // Acro mode: full stick rotation rate (°/s)
+        public const float FpvYawRate = 220f;         // both modes (°/s)
+        public const float FpvCamTilt = 20f;          // camera tilted up like a real FPV
+        public const float FpvAirBrake = 2.5f;        // LT in Acro: extra linear drag (1/s)
+
+        // Stick expo: fine control near centre, full rate at the edge.
+        public static float Expo(float x, float e) { return (1f - e) * x + e * x * x * x; }
+
+        // Angle mode thrust: hold the asked climb rate at the current tilt. tiltDeg = angle between body up and world up.
+        public static float AngleThrust(float wantVy, float vy, float tiltDeg, float g)
+        {
+            float need = (wantVy - vy) * 3f + g;
+            float c = (float)Math.Cos(Math.Min(80.0, Math.Abs(tiltDeg)) * Math.PI / 180.0);
+            return Math.Max(0f, Math.Min(FpvMaxThrust, need / Math.Max(0.17f, c)));
+        }
+
+        // Terminal speed for a horizontal thrust component (level flight): a = k v².
+        public static float TerminalSpeed(float horizontalAccel) { return (float)Math.Sqrt(Math.Max(0f, horizontalAccel) / FpvDrag); }
+
+        // ---------- SO-05d feed screen (OSD) values ----------
+        public static float Capacity(DroneType t) { return t == DroneType.Fpv ? 1300f : t == DroneType.Bomb ? 5200f : 3850f; }   // mAh
+        public static int Cells(DroneType t) { return t == DroneType.Fpv ? 6 : t == DroneType.Bomb ? 6 : 4; }
+        // Cell voltage from charge left (LiPo: 4.20 V full, steep tail near empty); sag under load.
+        public static float CellVolts(float left, float load)
+        {
+            left = Math.Max(0f, Math.Min(1f, left));
+            float v = 3.3f + 0.9f * (float)Math.Pow(left, 0.6) - 0.25f * Math.Max(0f, Math.Min(1f, load));
+            return Math.Max(3.0f, v);
+        }
+        public static int MahUsed(DroneType t, float left) { return (int)Math.Round(Capacity(t) * (1f - Math.Max(0f, Math.Min(1f, left)))); }
+        public static string Clock(float seconds) { int s = Math.Max(0, (int)seconds); return (s / 60).ToString("00") + ":" + (s % 60).ToString("00"); }
+        public static int Rssi(float signal) { return (int)Math.Round(Math.Max(0f, Math.Min(1f, signal)) * 99f); }
+        public static string Lq(float signal) { int q = (int)Math.Round(Math.Max(0f, Math.Min(1f, signal)) * 99f); return (signal > 0.5f ? "9" : signal > 0f ? "4" : "0") + ":" + q.ToString("00"); }
+        public static bool LowBattery(float left) { return left < 0.2f; }
     }
 }

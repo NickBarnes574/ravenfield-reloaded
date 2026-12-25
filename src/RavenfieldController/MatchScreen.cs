@@ -881,6 +881,16 @@ namespace RavenfieldController
             charges("Recon drones", So05Settings.KRecon, DroneType.Recon, "Tag enemies from the air. Keeps circling and tagging when you go back to your soldier");
             charges("Bomb drones", So05Settings.KBomb, DroneType.Bomb, So05DroneModel.BombsPerDrone + " bombs each, dropped where the marker shows");
             charges("FPV drones", So05Settings.KFpv, DroneType.Fpv, "Fast, one way, explodes on impact. Wrecks light vehicles, hurts armor");
+            finish(new SettingDef
+            {
+                Label = "FPV flight mode", IsToggle = true,
+                IsOn = () => cur().Acro, Value = () => cur().Acro ? "Acro" : "Angle",
+                Change = x => set(So05Settings.KAcro, cur().Acro ? null : "1"),
+                Locked = needsOn,
+                Differs = () => cur().Acro,
+                Sub = () => cur().Acro ? "Acro: full rotation, no self-levelling. RT is raw throttle, LT an air brake"
+                                       : "Angle: levels itself when you let go. RT climbs, LT descends, hover in between",
+            }, So05Settings.KAcro);
         }
 
         static string FieldDefault(SortableConfigurationField f)
