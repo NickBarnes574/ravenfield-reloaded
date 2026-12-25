@@ -29,25 +29,43 @@ Inside the content load (warm runs):
 | 4 | 28.2 s | 135 s |
 
 Every file opened in all three passes. (`open-passes.csv` says 67 failed: that was a counting mistake, fixed in 0.85.20.23. The per-file rows are right.)
-The game was closed from its Quit menu during the next pass, so the rest is missing: a repeat, assets loaded without other work alongside, and LZ4 copies.
+The game was closed from its Quit menu during the next pass. The missing parts were measured later, below.
 
-## What it means (estimates)
-A simple model of the loader, fed with these per-file times, gives 110 s for today's behavior against 109 s measured. With the same model:
+## Opening several files and loading their assets (measured, 0.85.20.24, one pass each)
+Asset loads one at a time, as the game must. All 67 files opened and loaded in every pass.
 
-| Change | Content load | Assumes |
+| Source | Files open at once | Loader settings | All 67 files | Asset loads alone |
+|---|---|---|---|---|
+| Workshop files | 1 | game's | 155.4 s | 50.5 s |
+| Workshop files | 4 | game's | 60.4 s | 50.6 s |
+| Workshop files | 4 | fast | 55.7 s | 47.5 s |
+| Workshop files | 8 | fast | 49.4 s | 48.0 s |
+| LZ4 copies | 1 | game's | 53.0 s | 50.6 s |
+| LZ4 copies | 4 | fast | 46.9 s | 46.0 s |
+
+- The first row is slower than the game's own 109 s because it does not load one file while opening the next.
+- "Fast" = loading priority High, 8 ms upload slice, 64 MB upload buffer (game: BelowNormal, 2 ms, 4 MB). It saved about 3 to 5 s.
+- Making the LZ4 copies took 105 s and 1.5 GB (the Workshop files are 1.0 GB). They were deleted afterwards.
+- Asset loading takes 46 to 51 s whatever the source, so it is the floor for any fix that keeps one asset load at a time.
+- These passes do not register content and load assets in whatever order files finish opening.
+
+## What it means for the real loader (estimates)
+In all three load runs the game loaded and registered files in exactly the same order, largest first. That order has to stay (feasibility report, section 2), so a file that opens slowly holds up the ones behind it. A model with the measured times, that fixed order and registering, which matches the measured x4 and x8 passes within 5 s when run without the fixed order:
+
+| Change | Mod loading | Start to Home |
 |---|---|---|
-| Today | 109 s | measured |
-| Open 4 at a time | about 69 s | asset loads as slow as today |
-| Opening nearly free (LZ4 cache) | about 55 s | same |
+| Today (measured) | 109 s | 143 s |
+| PERF-01b: several files at once, same order | 62 to 69 s | about 100 s |
+| PERF-01b plus LZ4 cache | about 55 s | about 90 s |
 
-- Once files open in parallel, loading assets one at a time (51 s) is the next limit. It must stay one at a time (feasibility report, section 2), so it has to get faster, not wider.
-- Whether it can is unknown. Unity's loader is held to a time slice per frame at the current priority; giving it more is cheap to try.
+**Recommendation: PERF-01b first, without a cache.** It gives most of the gain and needs no disk space, first-time conversion or cache invalidation. The cache would add roughly 10 s and can be decided after 01b has been measured in the game.
+
+## Freezes on the splash: 2 of 7 benchmark launches
+25 Dec 11:58 UTC (0.85.20.23) and 12:36 UTC (0.85.20.24) both stopped about 9 s after Reloaded started, before the menu scene began to load. The second was closed and retried by the script, and the retry finished normally.
+- The freeze record says no timed method was running, so the game was not inside Reloaded's or RavenM's timed update methods. Other threads still ran.
+- Nothing is logged at that moment. The bundle test had not started in either case.
+- Not known: whether it needs the profiler, or can happen in a normal launch too. Nick has not reported one from normal launches.
 
 ## Still open
-- The bundle test in 0.85.20.24 measures the open points: opening 1, 4 and 8 at a time with asset loads one at a time, more loader time per frame, and LZ4 copies.
 - On 17 Dec the same content took 63 s. The cause of the difference is not known. This processor mixes fast and slow cores, so where Linux places the unpacking thread is one candidate.
 - The sets of 0, 25, 75 and all mods have not been run as load runs.
-
-## Second bundle test, 25 Dec 11:58 UTC (0.85.20.23): froze, no results
-The game stopped 9 to 10 seconds after Reloaded started, on the splash, before the menu scene began to load and before any bundle test code ran. The four launches before it passed the same point. No error was logged, and the logs do not show what it was doing. The part of 0.85.20.23 that differs from 0.85.20.22 had not run yet, so this can be a rare freeze of the profiler, of another plugin or of the game under Proton; one case cannot tell.
-0.85.20.24 writes `perf-*-freeze.txt` when no frame runs for 15 seconds, the script closes a frozen game after 90 seconds and retries once.
