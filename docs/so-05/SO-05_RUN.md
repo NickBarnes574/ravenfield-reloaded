@@ -1,7 +1,13 @@
-# SO-05 drones: test run for 0.85.20.31
+# SO-05 drones: test run for 0.85.20.32
 
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.32
+
+- **An enemy FPV hit now really kills you.** 25 Dec logs: your FPV killed three soldiers outright, but an enemy FPV
+  reaching you logged "you survived": the Spec Ops player has the game's hero armor, which caps any one hit at 40.
+  The direct hit is now scripted damage, which skips that cap (real invulnerability still applies).
 
 ## What changed in 0.85.20.31
 

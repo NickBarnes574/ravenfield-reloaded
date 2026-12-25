@@ -770,7 +770,9 @@ namespace RavenfieldController
                 try
                 {
                     if (x == null || x.dead || !So05DroneModel.FpvKills(Vector3.Distance(x.CenterPosition(), at), x.IsSeated())) continue;
-                    var kill = new DamageInfo(DamageInfo.DamageSourceType.Explosion, credit, null);
+                    // Scripted: the Spec Ops player's hero armor caps any one hit at 40 (0.85.20.28-31 left you alive); Scripted skips
+                    // that cap but still respects real invulnerability.
+                    var kill = new DamageInfo(DamageInfo.DamageSourceType.Scripted, credit, null);
                     kill.healthDamage = 10000f; kill.point = x.CenterPosition(); kill.direction = toward.normalized;
                     x.Damage(kill);
                     Log("  FPV direct hit: " + (x == LocalPlayer.actor ? "you" : x.name) + (x.dead ? " killed" : " survived"));
