@@ -123,14 +123,6 @@ static class So05DroneTests
         // SO-05d: FPV flight model and the feed screen values.
         True(Math.Abs(So05DroneModel.Expo(1f, 0.45f) - 1f) < 1e-4f && Math.Abs(So05DroneModel.Expo(-1f, 0.45f) + 1f) < 1e-4f, "expo keeps full rate at full stick");
         True(So05DroneModel.Expo(0.3f, 0.45f) < 0.3f, "expo softens small inputs");
-        True(Math.Abs(So05DroneModel.AngleThrust(0f, 0f, 0f, 9.81f) - 9.81f) < 0.01f, "angle mode hovers level at 1 g");
-        True(So05DroneModel.AngleThrust(0f, 0f, 60f, 9.81f) > 19f, "tilted: more thrust to hold height");
-        True(So05DroneModel.AngleThrust(12f, 0f, 0f, 9.81f) <= So05DroneModel.FpvMaxThrust, "thrust never above the motors' maximum");
-        True(So05DroneModel.AngleThrust(-12f, 0f, 0f, 9.81f) == 0f, "descending hard cuts thrust, never negative");
-        float tiltT = So05DroneModel.AngleThrust(0f, 0f, So05DroneModel.FpvAngleTilt, 9.81f);
-        float angleTop = So05DroneModel.TerminalSpeed(tiltT * (float)Math.Sin(So05DroneModel.FpvAngleTilt * Math.PI / 180.0));
-        True(angleTop > 28f && angleTop < 40f, "angle mode full tilt cruises at 28-40 m/s (" + angleTop.ToString("0.0") + ")");
-        True(So05DroneModel.TerminalSpeed(So05DroneModel.FpvMaxThrust * 0.94f) > 38f && So05DroneModel.TerminalSpeed(So05DroneModel.FpvMaxThrust * 0.94f) < 42f, "acro full throttle tops out near 40 m/s (Workshop mod: 42)");
         True(So05DroneModel.Fpv.Speed >= 40f, "FPV autopilot speed matches the new flight model");
         True(So05DroneModel.RangeScale(DroneType.Fpv) == 2f && So05DroneModel.RangeScale(DroneType.Bomb) == 1f, "FPV link reaches twice as far");
         True(Math.Abs(So05DroneModel.CellVolts(1f, 0f) - 4.2f) < 0.01f, "full LiPo cell 4.20 V");
@@ -141,16 +133,21 @@ static class So05DroneTests
         True(So05DroneModel.Rssi(1f) == 99 && So05DroneModel.Rssi(0f) == 0, "RSSI 0-99");
         True(So05DroneModel.Lq(1f) == "9:99" && So05DroneModel.Lq(0f) == "0:00", "LQ");
         True(So05DroneModel.LowBattery(0.15f) && !So05DroneModel.LowBattery(0.5f), "low battery under 20 %");
-        // 0.85.20.31 Helicopter mode: collective on the left stick, flare and dive from body drag.
-        True(Math.Abs(So05DroneModel.Collective(0f, 9.81f) - 9.81f) < 1e-4f, "centred collective = 1 g (no height hold)");
-        True(So05DroneModel.Collective(1f, 9.81f) == So05DroneModel.FpvMaxThrust && So05DroneModel.Collective(-1f, 9.81f) == 0f, "full up = max thrust, full down = none");
-        var flare = So05DroneModel.BodyDrag(new[] { 0f, -15f, 26f });
-        True(flare[1] > 0f && flare[2] < 0f, "nose up at speed: air under the frame pushes it up and brakes it");
-        var dive = So05DroneModel.BodyDrag(new[] { 0f, 15f, 26f });
-        True(Math.Abs(dive[1]) < Math.Abs(flare[1]), "nose down: plate edge-on, much less drag than a flare");
-        var acro = So05Settings.From(new Dictionary<string, string> { { So05Settings.KAcro, "1" } });
-        True(acro.Acro && !So05Settings.From(null).Acro, "FPV flight mode: Helicopter by default, Acro when set");
-        True(So05DroneModel.FpvHeliRate >= 150f && So05DroneModel.FpvHeliRate < So05DroneModel.FpvAcroRate, "helicopter mode rotates briskly, slower than acro");
+        // 0.85.20.41: launch from your hands, FPV hover + flight modes.
+        True(So05DroneModel.LaunchOffset(0f) == 0f && So05DroneModel.LaunchOffset(So05DroneModel.LaunchHold) == 0f, "the drone stays in your hands during the throw");
+        True(Math.Abs(So05DroneModel.LaunchOffset(So05DroneModel.LaunchSeconds) - 3.05f) < 1e-3f, "it rises 10 ft before the feed");
+        True(So05DroneModel.LaunchOffset(1f) > 0f && So05DroneModel.LaunchOffset(1f) < 3.05f, "rises smoothly");
+        True(So05DroneModel.LaunchHold + So05DroneModel.LaunchClimb <= So05DroneModel.LaunchSeconds, "the feed starts after the climb");
+        True(!So05DroneModel.FpvArmed(false, 3f) && So05DroneModel.FpvArmed(false, 10f) && So05DroneModel.FpvArmed(true, 2f), "FPV arms 10 m from you and stays armed");
+        True(So05DroneModel.FlightTargetSpeed(0f) == So05DroneModel.FpvFlightCruise, "centred throttle = cruise");
+        True(So05DroneModel.FlightTargetSpeed(1f) == So05DroneModel.Fpv.Speed && So05DroneModel.FlightTargetSpeed(-1f) == So05DroneModel.FpvFlightMin, "full throttle = top speed, back = slow");
+        float sp = 26f; for (int i = 0; i < 300; i++) sp = So05DroneModel.FlightSpeedStep(sp, 40f, 0f, 9.81f, 0.02f);
+        True(Math.Abs(sp - 40f) < 0.5f, "level flight settles at the throttle's speed");
+        True(So05DroneModel.FlightSpeedStep(30f, 30f, 45f, 9.81f, 1f) > 30f && So05DroneModel.FlightSpeedStep(30f, 30f, -45f, 9.81f, 1f) < 30f, "a dive speeds up, a climb slows down");
+        True(So05DroneModel.FlightSpeedStep(54f, 40f, 90f, 9.81f, 5f) <= So05DroneModel.FpvTopSpeed, "a dive tops out");
+        True(So05DroneModel.TurnRate(0f, 30f, 9.81f) == 0f && So05DroneModel.TurnRate(45f, 26f, 9.81f) > 15f && So05DroneModel.TurnRate(-45f, 26f, 9.81f) < -15f, "banking turns it");
+        True(So05DroneModel.TurnRate(45f, 15f, 9.81f) > So05DroneModel.TurnRate(45f, 35f, 9.81f), "turns tighter when slow");
+        True(So05DroneModel.FpvHoverSpeed < So05DroneModel.Fpv.Speed && So05DroneModel.FpvHoverSpeed > So05DroneModel.Bomb.Speed, "hover is slower than flight, quicker than the bomb drone");
         True(So05DroneModel.FpvKills(2f, false), "FPV detonating at 2 m kills a soldier on foot");
         True(!So05DroneModel.FpvKills(2f, true), "seated soldiers are covered by vehicle damage, not the direct hit");
         True(!So05DroneModel.FpvKills(4f, false), "beyond 3 m only the blast applies");

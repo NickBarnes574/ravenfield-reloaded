@@ -47,6 +47,8 @@ namespace RavenfieldController
             public Actor Credit; public Vector3 Home; public bool Diving, Tagged;
             // SO-05d FPV flight (player FPV, hand flown)
             public bool Flying; public Quaternion Q = Quaternion.identity; public float Throttle;
+            // 0.85.20.41: launch from your hands (third person, 10 ft climb); FPV hover/flight modes and arming
+            public bool Launching, FpvFlight, Armed; public float LaunchT, Air, ArmedAt = -999f; public Vector3 LaunchFrom, LaunchFwd;
             public Vector3 Pos { get { return Go != null ? Go.transform.position : Vector3.zero; } }
         }
 
@@ -231,34 +233,97 @@ namespace RavenfieldController
             string why = So05DroneModel.Unavailable(left[(int)t], a != null && !a.dead, a != null && a.IsSeated(), mine != null && !mine.Dead, Coop());
             if (why != null) { Toast.Show(why); return; }
             var fwd = a.transform.forward; fwd.y = 0f; fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
-            var start = a.Position() + Vector3.up * 2.2f + fwd * 1.2f;
-            if (Physics.Linecast(a.Position() + Vector3.up * 1.6f, start, Level)) start = a.Position() + Vector3.up * 2.4f;
+            // 0.85.20.41: it leaves your hands (chest height, just in front), then climbs 10 ft before the feed starts.
+            var start = a.Position() + Vector3.up * 1.35f + fwd * 0.75f;
+            if (Physics.Linecast(a.Position() + Vector3.up * 1.35f, start + fwd * 0.3f, Level)) start = a.Position() + Vector3.up * 1.35f + fwd * 0.3f;
             var d = Build(t, false, start, a.team);
             d.Yaw = Quaternion.LookRotation(fwd).eulerAngles.y;
             d.Pitch = t == DroneType.Fpv ? 10f : 25f;
             d.Bombs = t == DroneType.Bomb ? So05DroneModel.BombsPerDrone : 0;
-            d.Auto = true;   // climbs first; with a mark, flies there; any stick takes over
+            // Bomb/recon: the autopilot climbs, then flies to the mark or holds; any stick takes over. FPV: starts in hover
+            // (Nick, 25 Dec), unless launched at a marked point.
+            d.Auto = t != DroneType.Fpv || hasAt;
             d.Target = hasAt ? at : a.Position();
             if (d.Payload != null) d.Payload.SetActive(d.Bombs > 0);
             mine = d;
             left[(int)t]--;
             try { if (TacticalScreen.Instance.IsOpen) TacticalScreen.Instance.Close(); } catch { }   // launched from the map: straight to the feed
             Log("launched " + d.Name + (hasAt ? " to the marked point " + Ground(start, at).ToString("0") + " m away" : " over the player") + "; " + left[(int)t] + " left");
-            StartPiloting();
+            BeginLaunch(d, fwd);
+        }
+
+        static Camera FeedCam()
+        {
+            if (feedCam == null)
+            {
+                var go = new GameObject("Reloaded drone feed");
+                feedCam = go.AddComponent<Camera>();
+                var c = LocalPlayer.controller;
+                var src = c != null && c.fpCamera != null ? c.fpCamera : Camera.main;
+                if (src != null) feedCam.CopyFrom(src);
+                feedCam.enabled = false;
+            }
+            return feedCam;
+        }
+
+        // 0.85.20.41 (Nick, 25 Dec): you see your soldier release the drone in third person and watch it rise 10 ft,
+        // then the feed starts. Your soldier stands still meanwhile (Piloting blocks the soldier's input).
+        static void BeginLaunch(Drone d, Vector3 fwd)
+        {
+            var a = LocalPlayer.actor; var c = LocalPlayer.controller;
+            if (a == null || a.dead || c == null) return;
+            d.Launching = true; d.LaunchT = 0f; d.LaunchFrom = d.Pos; d.LaunchFwd = fwd;
+            try { a.EmoteThrow(); } catch { }
+            var cam = FeedCam();
+            cam.transform.SetParent(null, false);
+            cam.nearClipPlane = 0.1f;
+            cam.fieldOfView = LaunchFov;
+            LaunchCamera(d, a);
+            c.SetOverrideCamera(cam, CameraRenderOptions.DefaultThirdPerson);
+            Piloting = true; d.Released = false;
+            pilotHp = a.health; hitFlashUntil = 0f; pullBackAt = -1f; lostUntil = -1f;
+            Log(d.Name + ": launching from your hands");
+        }
+
+        const float LaunchFov = 60f;   // the launch shot: a plain third-person view (the game's default field of view)
+
+        // Over the soldier's shoulder, looking at the drone as it rises; pulled in if a wall is behind you.
+        static void LaunchCamera(Drone d, Actor a)
+        {
+            var right = Vector3.Cross(Vector3.up, d.LaunchFwd).normalized;
+            var head = a.Position() + Vector3.up * 1.7f;
+            var want = head - d.LaunchFwd * 3.2f + right * 0.9f + Vector3.up * 0.4f;
+            RaycastHit h;
+            if (Physics.SphereCast(head, 0.2f, (want - head).normalized, out h, Vector3.Distance(head, want), Level, QueryTriggerInteraction.Ignore))
+                want = head + (want - head).normalized * Mathf.Max(0.4f, h.distance - 0.1f);
+            feedCam.transform.position = want;
+            feedCam.transform.rotation = Quaternion.LookRotation(Vector3.Lerp(head, d.Pos, 0.65f) - want);
+        }
+
+        static void LaunchStep(Drone d, Actor a, float dt)
+        {
+            d.LaunchT += dt;
+            d.Go.transform.position = d.LaunchFrom + Vector3.up * So05DroneModel.LaunchOffset(d.LaunchT);
+            d.Go.transform.rotation = Quaternion.Euler(0f, d.Yaw, 0f);
+            d.Vel = Vector3.zero;
+            float spin = d.LaunchT < So05DroneModel.LaunchHold ? 900f : 2600f;
+            for (int i = 0; i < d.Rotors.Length; i++) if (d.Rotors[i] != null) d.Rotors[i].Rotate(0f, (i % 2 == 0 ? spin : -spin) * dt, 0f, Space.Self);
+            if (d.Audio != null) d.Audio.pitch = d.LaunchT < So05DroneModel.LaunchHold ? 0.7f : 1f;
+            if (feedCam != null) LaunchCamera(d, a);
+            if (d.LaunchT >= So05DroneModel.LaunchSeconds)
+            {
+                d.Launching = false;
+                RaycastHit g;
+                d.Ground = Physics.Raycast(d.Pos + Vector3.up * 2f, Vector3.down, out g, 400f, Level) ? g.point.y : d.Pos.y - 3f;
+                StartPiloting();
+            }
         }
 
         static void StartPiloting()
         {
             var a = LocalPlayer.actor; var c = LocalPlayer.controller;
             if (mine == null || mine.Dead || a == null || a.dead || c == null) return;
-            if (feedCam == null)
-            {
-                var go = new GameObject("Reloaded drone feed");
-                feedCam = go.AddComponent<Camera>();
-                var src = c.fpCamera != null ? c.fpCamera : Camera.main;
-                if (src != null) feedCam.CopyFrom(src);
-                feedCam.enabled = false;
-            }
+            FeedCam();
             feedCam.transform.SetParent(mine.Cam, false);
             feedCam.transform.localPosition = Vector3.zero; feedCam.transform.localRotation = Quaternion.identity;
             feedCam.nearClipPlane = 0.05f;
@@ -273,6 +338,7 @@ namespace RavenfieldController
         {
             if (!Piloting && lostUntil < 0f) return;
             Piloting = false; lostUntil = -1f; pullBackAt = -1f;
+            if (mine != null) mine.Launching = false;
             try { if (LocalPlayer.controller != null && feedCam != null) LocalPlayer.controller.CancelOverrideCameraIfSetTo(feedCam); } catch { }
             if (feedCam != null) { feedCam.enabled = false; feedCam.transform.SetParent(null, false); }
             if (keepDrone && mine != null && !mine.Dead)
@@ -307,6 +373,14 @@ namespace RavenfieldController
             float dist = Vector3.Distance(mine.Pos, a.CenterPosition()) / So05DroneModel.RangeScale(mine.Type);   // in signal units
             if (dist >= So05DroneModel.SignalLost && !mine.Returning) { mine.Returning = true; Log(mine.Name + ": signal lost at " + dist.ToString("0") + " m, flying back"); }
             if (mine.Returning && dist <= So05DroneModel.SignalBack) { mine.Returning = false; mine.Auto = false; Log(mine.Name + ": signal back"); }
+            if (mine.Type == DroneType.Fpv && !mine.Armed && So05DroneModel.FpvArmed(false, Vector3.Distance(mine.Pos, a.CenterPosition())))
+            { mine.Armed = true; mine.ArmedAt = t; Log(mine.Name + ": armed (" + So05DroneModel.FpvSafeDistance.ToString("0") + " m from you)"); }
+            if (mine.Launching)
+            {
+                if (Piloting && !InputScope.Paused) LaunchStep(mine, a, dt);
+                else if (!Piloting) mine.Launching = false;
+                return;
+            }
 
             Vector3 want;
             if (Piloting && !InputScope.Paused)
@@ -317,7 +391,7 @@ namespace RavenfieldController
                 if (pullBackAt >= 0f && t >= pullBackAt) { StopPiloting("your soldier was hit", true); return; }
                 want = PilotInput(mine, dt, a);
                 if (mine.Dead || !Piloting) return;
-                if (mine.Type == DroneType.Fpv && !mine.Auto && !mine.Returning) { FpvFly(mine, dt); return; }
+                if (mine.Type == DroneType.Fpv && mine.FpvFlight && !mine.Auto && !mine.Returning) { FpvFly(mine, dt); return; }
             }
             else want = Idle(mine, dt);
             if (mine.Returning) want = Toward(mine, a.CenterPosition() + Vector3.up * 15f, mine.Spec.Speed, false);
@@ -370,7 +444,7 @@ namespace RavenfieldController
             if (d.Type == DroneType.Fpv) zoomToggle = false;
             bool zoom = zoomToggle || (kb && Input.GetMouseButton(1));
             float lookScale = zoom ? 0.35f : 1f;
-            bool handFpv = d.Type == DroneType.Fpv && !d.Auto && !d.Returning;   // SO-05d: FpvFly reads the sticks itself
+            bool handFpv = d.Type == DroneType.Fpv && d.FpvFlight && !d.Auto && !d.Returning;   // flight mode: FpvFly reads the sticks itself
             if (!handFpv)
             {
                 d.Yaw += (rs.x * 110f * dt + (kb ? Input.GetAxis("Mouse X") * 2f : 0f)) * lookScale;
@@ -381,13 +455,16 @@ namespace RavenfieldController
             bool action = (pad != null && pad.Pressed(Btn.RB)) || (kb && Input.GetMouseButtonDown(0));   // RB: tag / drop / detonate
             bool exit = (pad != null && pad.Pressed(Btn.B)) || (kb && Input.GetKeyDown(KeyCode.E));
             bool destruct = (pad != null && pad.Pressed(Btn.Y)) || (kb && Input.GetKeyDown(KeyCode.X));
-            if (pad != null) { pad.Consume(Btn.B); pad.Consume(Btn.Y); pad.Consume(Btn.RB); pad.Consume(Btn.RStick); }
+            // FPV: X (keyboard Q) switches between hover and flight (Nick, 25 Dec).
+            bool modeSwitch = d.Type == DroneType.Fpv && ((pad != null && pad.Pressed(Btn.X)) || (kb && Input.GetKeyDown(KeyCode.Q)));
+            if (pad != null) { pad.Consume(Btn.B); pad.Consume(Btn.Y); pad.Consume(Btn.RB); pad.Consume(Btn.RStick); pad.Consume(Btn.X); }
 
-            if (ls.sqrMagnitude > 0.01f || Mathf.Abs(climb) > 0.01f || (d.Type == DroneType.Fpv && rs.sqrMagnitude > 0.04f)) { if (d.Auto) Log(d.Name + ": you took over from the autopilot"); d.Auto = false; }
+            if (ls.sqrMagnitude > 0.01f || Mathf.Abs(climb) > 0.01f || modeSwitch) { if (d.Auto) Log(d.Name + ": you took over from the autopilot"); d.Auto = false; }
+            if (modeSwitch && !d.Returning) SetFpvFlight(d, !d.FpvFlight);
             if (exit) { StopPiloting("B: back to your soldier", true); return Vector3.zero; }
             if (destruct)
             {
-                if (d.Type == DroneType.Fpv) Detonate(d, "self-destruct");
+                if (d.Type == DroneType.Fpv && d.Armed) Detonate(d, "self-destruct");
                 else Kill(d, "self-destruct", true);
                 return Vector3.zero;
             }
@@ -395,20 +472,16 @@ namespace RavenfieldController
             {
                 if (d.Type == DroneType.Recon) Markers.ToggleAtAim(Plugin.Instance.MaxMarkers);
                 else if (d.Type == DroneType.Bomb) DropBomb(d);
-                else { Detonate(d, "RB"); return Vector3.zero; }
+                else if (d.Armed) { Detonate(d, "RB"); return Vector3.zero; }
+                else Toast.Show("Not armed yet: fly " + So05DroneModel.FpvSafeDistance.ToString("0") + " m from your soldier");
             }
             if (d.Auto) return Toward(d, AutoTarget(d), d.Spec.Speed, false);
-            if (d.Type == DroneType.Fpv) return Vector3.zero;   // hand flown: FpvFly
+            if (handFpv) return Vector3.zero;   // flight mode: FpvFly
+            // Hover (every drone, and the FPV's starting mode): LS moves, RS looks, RT/LT up and down.
             var yaw = Quaternion.Euler(0f, d.Yaw, 0f);
-            Vector3 v;
-            if (d.Type == DroneType.Fpv)
-            {
-                // FPV: flies where the camera points (dive by looking down), strafes sideways.
-                var look = Quaternion.Euler(d.Pitch, d.Yaw, 0f);
-                v = look * Vector3.forward * ls.y * d.Spec.Speed + yaw * Vector3.right * ls.x * d.Spec.Speed * 0.6f;
-            }
-            else v = yaw * new Vector3(ls.x, 0f, ls.y) * d.Spec.Speed;
-            v.y += climb * d.Spec.Climb;
+            bool fpv = d.Type == DroneType.Fpv;
+            var v = yaw * new Vector3(ls.x, 0f, ls.y) * (fpv ? So05DroneModel.FpvHoverSpeed : d.Spec.Speed);
+            v.y += climb * (fpv ? So05DroneModel.FpvHoverClimb : d.Spec.Climb);
             return v;
         }
 
@@ -444,8 +517,8 @@ namespace RavenfieldController
                 if (Physics.SphereCast(pos, 0.3f, step / len, out h, len, Level, QueryTriggerInteraction.Ignore))
                 {
                     float speed = d.Vel.magnitude;
-                    if (d.Type == DroneType.Fpv && (d.Enemy || speed > So05DroneModel.FpvArmSpeed)) { d.Go.transform.position = h.point + h.normal * 0.3f; Detonate(d, "hit " + h.collider.name + " at " + speed.ToString("0") + " m/s", -h.normal); return; }
-                    if (speed > So05DroneModel.CrashSpeed) { Kill(d, "crashed into " + h.collider.name + " at " + speed.ToString("0") + " m/s", true); return; }
+                    if (d.Type == DroneType.Fpv && (d.Enemy || (d.Armed && speed > So05DroneModel.FpvArmSpeed))) { d.Go.transform.position = h.point + h.normal * 0.3f; Detonate(d, "hit " + h.collider.name + " at " + speed.ToString("0") + " m/s", -h.normal); return; }
+                    if (speed > So05DroneModel.CrashSpeed && d.Type != DroneType.Fpv) { Kill(d, "crashed into " + h.collider.name + " at " + speed.ToString("0") + " m/s", true); return; }
                     step = step / len * Mathf.Max(0f, h.distance - 0.05f);
                     d.Vel = Vector3.ProjectOnPlane(d.Vel, h.normal) * 0.5f;
                 }
@@ -473,75 +546,68 @@ namespace RavenfieldController
                     try { var cp = GameManager.GetPlayerCameraPosition(); GameManager.UpdateSoundOutputGroupCombat(d.Audio, Vector3.Distance(cp, next), !Physics.Linecast(next, cp, Level)); } catch { }
                 }
             }
-            if (d.Type == DroneType.Fpv && !d.Dead && !d.Enemy) FpvProximity(d);
+            if (d.Type == DroneType.Fpv && !d.Dead && !d.Enemy && d.Armed) FpvProximity(d);
         }
 
-        // ================================================================ SO-05d: hand-flown FPV (our own flight model)
-        // Thrust along the body's up axis, gravity, body-axis drag. Helicopter mode (default): our helicopter scheme,
-        // LS collective + yaw, RS pitch/roll rates, no triggers, no height hold, no self-levelling. Acro: full rotation,
-        // RT raw throttle, LT air brake, RS pitch+roll, LS X yaw, LS Y pitch too. Keyboard: Acro = W/S throttle, A/D yaw,
-        // mouse pitch+roll (like the Workshop mod); Helicopter = W/S pitch, A/D roll, mouse X yaw, Space/Left Ctrl collective.
+        // ================================================================ 0.85.20.41: FPV hover and flight modes
+        // Nick, 25 Dec: two modes rather than one combined scheme. Hover (the start) is the bomb drone's scheme (Move).
+        // Flight flies like our planes (Standard scheme): LS up/down throttle (centre = cruise), LS left/right rudder,
+        // RS pitch and roll; banking turns it, a dive speeds it up and a climb slows it. Keyboard: W/S throttle,
+        // A/D roll, mouse pitch and rudder.
+        static void SetFpvFlight(Drone d, bool flight)
+        {
+            if (d.FpvFlight == flight) return;
+            d.FpvFlight = flight;
+            if (flight) SetFpvFlightInit(d);   // along the camera's view, near cruise so it never starts in a stall
+            else
+            {
+                var e = d.Q.eulerAngles;
+                d.Yaw = e.y;
+                d.Pitch = Mathf.Clamp(Mathf.DeltaAngle(0f, e.x), -30f, 60f);
+                d.Flying = false;   // Move brakes it to a hover
+            }
+            Log(d.Name + ": " + (flight ? "flight" : "hover") + " mode");
+        }
+
         static void FpvFly(Drone d, float dt)
         {
             var pad = Plugin.Pad;
             bool kb = Application.isFocused;
             bool padOk = pad != null && pad.Connected;
             Vector2 ls = padOk ? pad.LeftStick : Vector2.zero, rs = padOk ? pad.RightStick : Vector2.zero;
-            float rt = padOk ? pad.RightTrigger : 0f, lt = padOk ? pad.LeftTrigger : 0f;
-            bool acro = set != null && set.Acro;
             float g = -Physics.gravity.y;
-            if (!d.Flying) { d.Flying = true; d.Q = Quaternion.Euler(0f, d.Yaw, 0f); d.Throttle = 0.35f; }
+            if (!d.Flying) SetFpvFlightInit(d);
 
-            float pitchIn = Mathf.Clamp(rs.y + ls.y, -1f, 1f), rollIn = rs.x, yawIn = ls.x;   // Acro: LS Y pitches too
-            float thrust;
-            if (acro)
+            float pitchIn = rs.y * (Plugin.Instance.InvertFlightPitch ? -1f : 1f), rollIn = rs.x, rudder = ls.x, throttle = ls.y;
+            if (kb)
             {
-                float mx = kb ? Input.GetAxis("Mouse X") : 0f, my = kb ? Input.GetAxis("Mouse Y") : 0f;
-                if (kb && Input.GetKey(KeyCode.A)) yawIn -= 1f; if (kb && Input.GetKey(KeyCode.D)) yawIn += 1f;
-                float pr = So05DroneModel.Expo(pitchIn, 0.45f) * So05DroneModel.FpvAcroRate * dt - my * 2.5f;   // mouse forward = nose up, as in the Workshop mod
-                float rr = So05DroneModel.Expo(rollIn, 0.45f) * So05DroneModel.FpvAcroRate * dt + mx * 2.5f;
-                float yr = Mathf.Clamp(yawIn, -1f, 1f) * So05DroneModel.FpvYawRate * dt;
-                d.Q = d.Q * Quaternion.Euler(pr, yr, -rr);
-                // Throttle: the trigger is the throttle; the keyboard ramps it (W/S) and it stays where you leave it.
-                if (kb && Input.GetKey(KeyCode.W)) d.Throttle = Mathf.Min(1f, d.Throttle + 0.8f * dt);
-                if (kb && Input.GetKey(KeyCode.S)) d.Throttle = Mathf.Max(0f, d.Throttle - 0.8f * dt);
-                float th = padOk && rt > 0.02f ? rt : d.Throttle;
-                if (padOk && rt > 0.02f) d.Throttle = rt;
-                else if (padOk && !kb) d.Throttle = 0f;
-                thrust = th * So05DroneModel.FpvMaxThrust;
+                if (Input.GetKey(KeyCode.W)) throttle += 1f; if (Input.GetKey(KeyCode.S)) throttle -= 1f;
+                if (Input.GetKey(KeyCode.D)) rollIn += 1f; if (Input.GetKey(KeyCode.A)) rollIn -= 1f;
+                pitchIn -= Input.GetAxis("Mouse Y") * 0.5f;   // mouse forward = nose down, as the stick
+                rudder += Input.GetAxis("Mouse X") * 0.4f;
             }
-            else
-            {
-                // Helicopter mode (Nick, 25 Dec: the thumbsticks fly it, like our helicopters; no triggers, no height
-                // hold): LS up/down = collective, LS left/right = yaw, RS = pitch and roll rates, the tilt stays where
-                // you leave it. Pitch down dives and speeds up, pitch up brakes and climbs (body drag, below).
-                pitchIn = rs.y * (Plugin.Instance.InvertFlightPitch ? -1f : 1f);
-                float collective = ls.y;
-                if (kb)
-                {
-                    if (Input.GetKey(KeyCode.W)) pitchIn += 1f; if (Input.GetKey(KeyCode.S)) pitchIn -= 1f;
-                    if (Input.GetKey(KeyCode.D)) rollIn += 1f; if (Input.GetKey(KeyCode.A)) rollIn -= 1f;
-                    yawIn += Input.GetAxis("Mouse X") * 0.4f;
-                    if (Input.GetKey(KeyCode.Space)) collective += 1f; if (Input.GetKey(KeyCode.LeftControl)) collective -= 1f;
-                }
-                pitchIn = Mathf.Clamp(pitchIn, -1f, 1f); rollIn = Mathf.Clamp(rollIn, -1f, 1f); yawIn = Mathf.Clamp(yawIn, -1f, 1f);
-                float pr = So05DroneModel.Expo(pitchIn, 0.35f) * So05DroneModel.FpvHeliRate * dt;
-                float rr = So05DroneModel.Expo(rollIn, 0.35f) * So05DroneModel.FpvHeliRate * dt;
-                float yr = yawIn * So05DroneModel.FpvYawRate * dt;
-                d.Q = Quaternion.Euler(0f, yr, 0f) * d.Q * Quaternion.Euler(pr, 0f, -rr);   // yaw about world up, like a helicopter
-                d.Yaw = d.Q.eulerAngles.y;
-                thrust = So05DroneModel.Collective(collective, g);
-                d.Throttle = thrust / So05DroneModel.FpvMaxThrust;
-            }
-            if (acro) d.Yaw = d.Q.eulerAngles.y;
+            pitchIn = Mathf.Clamp(pitchIn, -1f, 1f); rollIn = Mathf.Clamp(rollIn, -1f, 1f); rudder = Mathf.Clamp(rudder, -1f, 1f);
 
-            var lv = Quaternion.Inverse(d.Q) * d.Vel;
-            var bd = So05DroneModel.BodyDrag(new[] { lv.x, lv.y, lv.z });
-            var acc = d.Q * Vector3.up * thrust + Vector3.down * g + d.Q * new Vector3(bd[0], bd[1], bd[2]);
-            if (acro && lt > 0.05f) acc -= d.Vel * So05DroneModel.FpvAirBrake * lt;
-            d.Vel += acc * dt;
+            var e = d.Q.eulerAngles;
+            float bank = Mathf.DeltaAngle(0f, e.z);           // left wing up = positive (Unity z)
+            float noseDown = Mathf.DeltaAngle(0f, e.x);       // nose below the horizon = positive
+            float pr = So05DroneModel.Expo(pitchIn, 0.3f) * So05DroneModel.FpvPitchRate * dt;
+            float rr = So05DroneModel.Expo(rollIn, 0.3f) * So05DroneModel.FpvRollRate * dt;
+            float yr = rudder * So05DroneModel.FpvRudderRate * dt - So05DroneModel.TurnRate(bank, d.Air, g) * dt;
+            // Slow: the nose sinks towards the ground until it has speed again.
+            if (d.Air < So05DroneModel.FpvStall) pr += (So05DroneModel.FpvStall - d.Air) * 6f * dt;
+            d.Q = Quaternion.Euler(0f, yr, 0f) * d.Q * Quaternion.Euler(pr, 0f, -rr);
+            e = d.Q.eulerAngles; noseDown = Mathf.DeltaAngle(0f, e.x);
+            d.Yaw = e.y;
 
-            // Move with the same collision rules as every drone: fast contact detonates, slow contact slides.
+            d.Air = So05DroneModel.FlightSpeedStep(d.Air, So05DroneModel.FlightTargetSpeed(throttle), noseDown, g, dt);
+            var fwd = d.Q * Vector3.forward;
+            // The path follows the nose quickly (an arcade plane); below stall speed it also sinks.
+            var wantVel = fwd * d.Air + Vector3.down * Mathf.Max(0f, So05DroneModel.FpvStall - d.Air) * 0.8f;
+            d.Vel = Vector3.Lerp(d.Vel, wantVel, 1f - Mathf.Exp(-6f * dt));
+            d.Throttle = Mathf.Clamp01((throttle + 1f) * 0.5f);
+
+            // Move with the same collision rules as every drone: armed and fast detonates, otherwise it slides.
             var pos = d.Pos; var step = d.Vel * dt; float len = step.magnitude;
             if (len > 0.0001f)
             {
@@ -549,9 +615,10 @@ namespace RavenfieldController
                 if (Physics.SphereCast(pos, 0.3f, step / len, out h, len, Level, QueryTriggerInteraction.Ignore))
                 {
                     float speed = d.Vel.magnitude;
-                    if (speed > So05DroneModel.FpvArmSpeed) { d.Go.transform.position = h.point + h.normal * 0.3f; Detonate(d, "hit " + h.collider.name + " at " + speed.ToString("0") + " m/s", -h.normal); return; }
+                    if (d.Armed && speed > So05DroneModel.FpvArmSpeed) { d.Go.transform.position = h.point + h.normal * 0.3f; Detonate(d, "hit " + h.collider.name + " at " + speed.ToString("0") + " m/s", -h.normal); return; }
                     step = step / len * Mathf.Max(0f, h.distance - 0.05f);
                     d.Vel = Vector3.ProjectOnPlane(d.Vel, h.normal) * 0.5f;
+                    d.Air = d.Vel.magnitude;
                 }
             }
             var next = pos + step;
@@ -564,12 +631,21 @@ namespace RavenfieldController
             next.y = clamped;
             d.Go.transform.position = next;
             d.Go.transform.rotation = d.Q;
-            d.Body.localRotation = Quaternion.identity;
-            if (d.Cam != null) d.Cam.localRotation = Quaternion.Euler(-So05DroneModel.FpvCamTilt, 0f, 0f);
+            // Look only: the quad frame leans nose down along its path; the camera looks along the path.
+            d.Body.localRotation = Quaternion.Slerp(d.Body.localRotation, Quaternion.Euler(So05DroneModel.FpvFlightBodyTilt, 0f, 0f), 6f * dt);
+            if (d.Cam != null) d.Cam.localRotation = Quaternion.identity;
             float spin = 1500f + d.Throttle * 3500f;
             for (int i = 0; i < d.Rotors.Length; i++) if (d.Rotors[i] != null) d.Rotors[i].Rotate(0f, (i % 2 == 0 ? spin : -spin) * dt, 0f, Space.Self);
-            if (d.Audio != null) d.Audio.pitch = 0.85f + d.Throttle * 0.75f;
-            if (!d.Dead) FpvProximity(d);
+            if (d.Audio != null) d.Audio.pitch = 0.85f + Mathf.Clamp01(d.Air / So05DroneModel.Fpv.Speed) * 0.75f;
+            if (!d.Dead && d.Armed) FpvProximity(d);
+        }
+
+        static void SetFpvFlightInit(Drone d)
+        {
+            d.Q = Quaternion.Euler(Mathf.Clamp(d.Pitch, -30f, 45f), d.Yaw, 0f);
+            var hv = d.Vel; hv.y = 0f;
+            d.Air = Mathf.Max(hv.magnitude, So05DroneModel.FpvFlightCruise * 0.8f);
+            d.Flying = true;
         }
 
         static void FpvProximity(Drone d)
@@ -1327,7 +1403,7 @@ namespace RavenfieldController
                 GUI.matrix = old; GUI.color = oldC;
                 return;
             }
-            if (d == null) { GUI.matrix = old; return; }
+            if (d == null || d.Launching) { GUI.matrix = old; return; }   // the launch is a plain third-person shot
             var a = LocalPlayer.actor;
             float dist = a != null ? Vector3.Distance(d.Pos, a.CenterPosition()) : 0f;
             float signal = So05DroneModel.Signal(dist);
@@ -1366,22 +1442,18 @@ namespace RavenfieldController
             {
                 new KeyValuePair<string, string>("RB|Mouse0", d.Type == DroneType.Recon ? "Tag" : d.Type == DroneType.Bomb ? "Drop" : "Detonate"),
             };
-            bool hand = d.Type == DroneType.Fpv && !d.Auto && !d.Returning;
-            if (hand && set != null && set.Acro)
+            bool flight = d.Type == DroneType.Fpv && d.FpvFlight && !d.Auto && !d.Returning;
+            if (flight)
             {
-                hints.Add(new KeyValuePair<string, string>("RT|W", "Throttle"));
-                hints.Add(new KeyValuePair<string, string>("LT|", "Air brake"));
-                hints.Add(new KeyValuePair<string, string>("RS|", "Pitch and roll"));
-            }
-            else if (hand)
-            {
-                // LS (collective + yaw) has no prompt key under UiRules (it is the game's own helicopter left stick).
-                hints.Add(new KeyValuePair<string, string>("RS|W", "Pitch / roll"));
+                // LS (throttle + rudder) has no prompt key under UiRules (it is the game's own aircraft left stick).
+                hints.Add(new KeyValuePair<string, string>("RS|A", "Pitch / roll"));
+                hints.Add(new KeyValuePair<string, string>("X|Q", "Hover mode"));
             }
             else
             {
                 hints.Add(new KeyValuePair<string, string>("RT|Space", "Up"));
                 hints.Add(new KeyValuePair<string, string>("LT|LeftControl", "Down"));
+                if (d.Type == DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("X|Q", "Flight mode"));
             }
             if (d.Type != DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("R3|Mouse1", "Zoom"));
             hints.Add(new KeyValuePair<string, string>("Y|X", "Self-destruct"));
@@ -1459,10 +1531,11 @@ namespace RavenfieldController
             foreach (var o in new[] { new Vector2(-24f, 0f), new Vector2(-16f, 0f), new Vector2(16f, 0f), new Vector2(24f, 0f), new Vector2(0f, -16f), new Vector2(0f, 16f) }) Dot(new Vector2(cx, cy) + o, 5f, 5f);
 
             // Mode and warnings.
-            string mode = d.Returning ? "RTH" : d.Auto ? "AUTO" : d.Type == DroneType.Fpv ? (set != null && set.Acro ? "ACRO" : "HELI") : "HOLD";
+            string mode = d.Returning ? "RTH" : d.Auto ? "AUTO" : d.Type == DroneType.Fpv ? (d.FpvFlight ? "FLIGHT" : "HOVER") : "HOLD";
             Osd(cx, h * 0.79f, mode, cell * 1.15f, true);
-            string warn = d.Used < 3f ? "ARMED" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY" : signal < 0.6f ? "RSSI LOW" : null;
-            if (warn != null && (blink || d.Used < 3f)) Osd(cx, h * 0.58f, warn, cell * 1.15f, true);
+            bool fpvSafe = d.Type == DroneType.Fpv && !d.Armed, justArmed = d.Type == DroneType.Fpv && t - d.ArmedAt < 2.5f;
+            string warn = fpvSafe ? "SAFE" : justArmed ? "ARMED" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY" : signal < 0.6f ? "RSSI LOW" : null;
+            if (warn != null && (blink || fpvSafe || justArmed)) Osd(cx, h * 0.58f, warn, cell * 1.15f, true);
             GUI.color = oldC;
         }
 

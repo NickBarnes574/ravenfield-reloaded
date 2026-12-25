@@ -16,13 +16,12 @@ namespace RavenfieldController
     // Player drone settings: the "DRONES" section of the Spec Ops match settings (Native and Enhanced).
     internal class So05Settings
     {
-        public const string KOn = "x:so05.on", KRecon = "x:so05.recon", KBomb = "x:so05.bomb", KFpv = "x:so05.fpv", KAcro = "x:so05.acro";
-        public static readonly string[] Keys = { KOn, KRecon, KBomb, KFpv, KAcro };
+        public const string KOn = "x:so05.on", KRecon = "x:so05.recon", KBomb = "x:so05.bomb", KFpv = "x:so05.fpv";
+        public static readonly string[] Keys = { KOn, KRecon, KBomb, KFpv };
         public const int MaxCharges = 5, DefaultCharges = 2;
 
         public bool On;                                   // D3: off by default, like vehicle drops
         public int Recon = DefaultCharges, Bomb = DefaultCharges, Fpv = DefaultCharges;
-        public bool Acro;                                 // SO-05d: FPV flight mode, Helicopter (default) or Acro
 
         public static So05Settings From(IDictionary<string, string> f)
         {
@@ -30,7 +29,6 @@ namespace RavenfieldController
             if (f == null) return s;
             string v;
             if (f.TryGetValue(KOn, out v)) s.On = v == "1";
-            if (f.TryGetValue(KAcro, out v)) s.Acro = v == "1";
             s.Recon = Charges(f, KRecon); s.Bomb = Charges(f, KBomb); s.Fpv = Charges(f, KFpv);
             return s;
         }
@@ -44,7 +42,7 @@ namespace RavenfieldController
 
         public int For(DroneType t) { return t == DroneType.Recon ? Recon : t == DroneType.Bomb ? Bomb : Fpv; }
         public int Total { get { return Recon + Bomb + Fpv; } }
-        public override string ToString() { return (On ? "On" : "Off") + " (recon " + Recon + ", bomb " + Bomb + ", FPV " + Fpv + (Acro ? ", FPV Acro" : "") + ")"; }
+        public override string ToString() { return (On ? "On" : "Off") + " (recon " + Recon + ", bomb " + Bomb + ", FPV " + Fpv + ")"; }
     }
 
     internal class DroneSpec
@@ -199,54 +197,61 @@ namespace RavenfieldController
             {
                 case DroneType.Recon: return "Fly it, RB tags what you see; it keeps orbiting and tagging when you leave it";
                 case DroneType.Bomb: return BombsPerDrone + " bombs, dropped with RB where the marker shows";
-                default: return "Fast and one way: RB or a hit at speed sets it off";
+                default: return "Fast and one way: starts hovering, X switches to flight; RB or a hit at speed sets it off";
             }
         }
 
-        // ---------- SO-05d FPV flight (our own model; the Workshop mod was a reference for feel only) ----------
-        public const float FpvMaxThrust = 32f;        // m/s² at full throttle (about 3.3 g)
-        public const float FpvDrag = 0.02f;           // quadratic drag: full throttle level flight tops out near 40 m/s
-        public const float FpvAngleTilt = 65f;        // reference tilt for the cruise-speed check (tests)
-        public const float FpvAngleClimb = 12f;       // Helicopter mode: full collective climb/descend rate (m/s); holds height at centre
-        public const float FpvHeliRate = 200f;        // Helicopter mode: full stick pitch/roll rate (°/s); the tilt stays where you leave it
-        public const float FpvAcroRate = 420f;        // Acro mode: full stick rotation rate (°/s)
-        public const float FpvYawRate = 220f;         // both modes (°/s)
-        public const float FpvCamTilt = 20f;          // camera tilted up like a real FPV
-        public const float FpvAirBrake = 2.5f;        // LT in Acro: extra linear drag (1/s)
+        // ---------- launch (0.85.20.41): every player drone leaves your hands in third person ----------
+        // Nick, 25 Dec: show the soldier releasing it in third person, let it climb about 10 feet, then the feed. It also
+        // keeps an FPV from blowing you up at your own height.
+        public const float LaunchRise = 3.05f;          // 10 ft
+        public const float LaunchHold = 0.4f;           // the throw, before it rises (s)
+        public const float LaunchClimb = 1.2f;          // the rise (s)
+        public const float LaunchSeconds = 1.9f;        // then the feed
+        public static float LaunchOffset(float t)
+        {
+            float k = Math.Max(0f, Math.Min(1f, (t - LaunchHold) / LaunchClimb));
+            return LaunchRise * k * k * (3f - 2f * k);   // smoothstep
+        }
+        // Player FPV safety: it arms only once it has been FpvSafeDistance from you (no contact or RB detonation before).
+        public const float FpvSafeDistance = 10f;
+        public static bool FpvArmed(bool wasArmed, float distFromYou) { return wasArmed || distFromYou >= FpvSafeDistance; }
 
-        // Helicopter mode (0.85.20.31): the left stick is the collective. Centre = exactly 1 g of thrust along the body's
-        // up axis (not tilt compensated, as the game's own helicopters), up = more to full power, down = less to zero.
-        public static float Collective(float stick, float g)
+        // ---------- FPV hover and flight modes (0.85.20.41) ----------
+        // Nick, 25 Dec: two modes instead of one combined scheme. Hover (the start) flies like the bomb drone; X
+        // switches to flight, which flies like our planes (Standard): LS up/down throttle, LS left/right rudder,
+        // RS pitch and roll, and banking turns it.
+        public const float FpvHoverSpeed = 16f, FpvHoverClimb = 8f;
+        public const float FpvFlightMin = 14f, FpvFlightCruise = 26f;   // max = Fpv.Speed (40)
+        public const float FpvPitchRate = 110f, FpvRollRate = 220f, FpvRudderRate = 45f;   // °/s at full stick
+        public const float FpvSpeedAccel = 9f;          // m/s² towards the throttle's speed
+        public const float FpvStall = 10f;              // below this the nose drops
+        public const float FpvTopSpeed = 55f;           // a long dive tops out here
+        public const float FpvCamTilt = 20f;            // hover: the camera tilted up like a real FPV
+        public const float FpvFlightBodyTilt = 25f;     // flight: the frame leans nose down along its path (look only)
+        // Throttle stick: centre = cruise, up = full speed, down = slow.
+        public static float FlightTargetSpeed(float stick)
         {
             stick = Math.Max(-1f, Math.Min(1f, stick));
-            return stick >= 0f ? g + stick * (FpvMaxThrust - g) : g * (1f + stick);
+            return stick >= 0f ? FpvFlightCruise + stick * (Fpv.Speed - FpvFlightCruise) : FpvFlightCruise + stick * (FpvFlightCruise - FpvFlightMin);
         }
-
-        // Drag in body axes (local x right, y up, z forward): all-round quadratic drag, plus a flat-plate term when air
-        // hits the underside (moving against the body's up axis). So pitching up at speed flares: it brakes and climbs;
-        // pitching down keeps the plate edge-on and dives fast. Full collective at about 70° tilt cruises near 39 m/s.
-        public const float FpvDragPlate = 0.10f;
-        public static float[] BodyDrag(float[] v)
+        // Airspeed: eases towards the throttle's speed, and gravity along the path speeds a dive and slows a climb.
+        // pitchDeg: nose below the horizon is positive.
+        public static float FlightSpeedStep(float speed, float target, float pitchDeg, float g, float dt)
         {
-            float m = (float)Math.Sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
-            var a = new[] { -FpvDrag * v[0] * m, -FpvDrag * v[1] * m, -FpvDrag * v[2] * m };
-            if (v[1] < 0f) a[1] -= FpvDragPlate * v[1] * m;
-            return a;
+            float a = Math.Max(-FpvSpeedAccel, Math.Min(FpvSpeedAccel, (target - speed) * 1.5f));
+            a += g * (float)Math.Sin(pitchDeg * Math.PI / 180.0);
+            return Math.Max(0f, Math.Min(FpvTopSpeed, speed + a * dt));
+        }
+        // Banked turn (coordinated): yaw rate in °/s from bank angle and airspeed.
+        public static float TurnRate(float bankDeg, float speed, float g)
+        {
+            double b = Math.Max(-80.0, Math.Min(80.0, bankDeg)) * Math.PI / 180.0;
+            return (float)(g * Math.Tan(b) / Math.Max(6.0, speed) * 180.0 / Math.PI);
         }
 
         // Stick expo: fine control near centre, full rate at the edge.
         public static float Expo(float x, float e) { return (1f - e) * x + e * x * x * x; }
-
-        // Angle mode thrust: hold the asked climb rate at the current tilt. tiltDeg = angle between body up and world up.
-        public static float AngleThrust(float wantVy, float vy, float tiltDeg, float g)
-        {
-            float need = (wantVy - vy) * 3f + g;
-            float c = (float)Math.Cos(Math.Min(80.0, Math.Abs(tiltDeg)) * Math.PI / 180.0);
-            return Math.Max(0f, Math.Min(FpvMaxThrust, need / Math.Max(0.17f, c)));
-        }
-
-        // Terminal speed for a horizontal thrust component (level flight): a = k v².
-        public static float TerminalSpeed(float horizontalAccel) { return (float)Math.Sqrt(Math.Max(0f, horizontalAccel) / FpvDrag); }
 
         // ---------- SO-05d feed screen (OSD) values ----------
         public static float Capacity(DroneType t) { return t == DroneType.Fpv ? 1300f : t == DroneType.Bomb ? 5200f : 3850f; }   // mAh

@@ -1,7 +1,29 @@
-# SO-05 drones: test run for 0.85.20.32
+# SO-05 drones: test run for 0.85.20.41
 
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.41
+
+Built on top of the garrison build 0.85.20.40 (IM-02), so it has everything in that build too. Status: Built,
+Automated-test verified (all suites pass). **Untested in game.**
+
+- **Launch, every drone:** you see your soldier toss the drone in third person and watch it climb 10 ft (3 m), about
+  2 seconds in all, then the feed starts. Your soldier stands still during it.
+- **FPV safety:** the FPV arms once it is 10 m from you. Until then the feed shows SAFE, bumping into things only
+  slides, and RB tells you it isn't armed yet. Y before arming drops it without a blast.
+- **FPV hover mode (the start):** flies like the bomb drone. LS moves, RS looks, RT up, LT down. 16 m/s.
+- **FPV flight mode:** X (keyboard Q) switches between the modes. Flight flies like our planes: LS up/down is the
+  throttle (centre = cruise 26 m/s, up = 40, down = 14), LS left/right the rudder, RS pitch and roll, and banking
+  turns it. A dive speeds it up (to 55 m/s), a climb slows it, and when it gets too slow the nose drops.
+  Keyboard: W/S throttle, A/D roll, mouse pitch and rudder.
+- The "FPV flight mode" setting (Helicopter/Acro) is gone: the two in-flight modes replace it.
+
+### Check
+1. Launch each drone type: soldier in third person, the drone rises about head height above you, then the feed.
+2. FPV: it starts hovering (HOVER on the feed). Press RB right away: "not armed yet". Fly 10 m away: ARMED.
+3. Press X: FLIGHT. Throttle up, bank and pull to turn, dive at a target. Press X again: it brakes to a hover.
+4. Launch an FPV and hit a wall next to you on purpose: it should slide, not explode.
 
 ## What changed in 0.85.20.32
 
