@@ -4,10 +4,11 @@
 // Without that file nothing here runs and nothing is patched.
 //   The mod set lives only in memory for this launch: ModInformation.enabled is set after the game lists its mods and
 //   no preference is written, so the player's own setup needs no restoring.
-//   The open test (mode=open) measures bundles without the game's loader: open and close every active file 1, 2 and 4
-//   at a time, then open one and load its main asset without registering it, first from the Workshop files, then from
-//   LZ4 copies in perf/tmp-lz4 that are deleted afterwards. LZ4 bundles are only unpacked when an asset is
-//   read, so opening alone would flatter them; that is why the load pass is there.
+//   The open test (mode=open) measures bundles without the game's loader: open every active file 1, 4 or 8 at a time
+//   and load its main asset, always one asset load at a time as the game must, without registering anything. First from
+//   the Workshop files, then from LZ4 copies in perf/tmp-lz4 that are deleted afterwards. "fast" passes also give
+//   Unity's loader more time per frame. Opening alone was measured on 25 Dec with 0.85.20.22 (104, 53 and 28 s at
+//   1, 2 and 4 at a time); it would flatter LZ4, which is only unpacked when an asset is read.
 //   Workshop files are only ever read.
 // Pure parts: BenchPlan and ModSets in LoadProfileModel.cs.
 using System;
@@ -133,9 +134,10 @@ namespace RavenfieldController
 
         // ---------- open test ----------
         sealed class Item { public string Name, Path; public long Bytes; }
-        sealed class Lane { public Item Item; public AssetBundleCreateRequest Open; public AssetBundle Bundle; public AssetBundleRequest Load; public double Start, Opened; }
+        sealed class Lane { public Item Item; public AssetBundleCreateRequest Open; public AssetBundle Bundle; public AssetBundleRequest Load; public double Start, Opened = -1, LoadStart; }
 
-        const string PassHeader = "session,pass,source,lanes,loads_asset,files,failed,mb,wall_ms,open_sum_ms,load_sum_ms,longest_frame_ms,cpu_s";
+        const string PassFile = "open-tests.csv";
+        const string PassHeader = "session,pass,source,lanes,fast,files,failed,mb,wall_ms,open_sum_ms,load_sum_ms,longest_frame_ms,cpu_s";
         const string ItemHeader = "pass,source,lanes,file,bytes,open_ms,load_ms,result";
         static StreamWriter items;
         static int pass;
@@ -149,19 +151,16 @@ namespace RavenfieldController
             PerfTrace.Mark("open test: " + files.Count + " files, " + files.Sum(f => f.Bytes) / 1000000 + " MB");
             yield return ReadAll(files, "workshop");
             yield return Pass(files, "workshop", 1, false);
-            yield return Pass(files, "workshop", 2, false);
             yield return Pass(files, "workshop", 4, false);
-            yield return Pass(files, "workshop", 1, false);   // again: shows drift (heat, other programs)
-            yield return Pass(files, "workshop", 1, true);
+            yield return Pass(files, "workshop", 4, true);
+            yield return Pass(files, "workshop", 8, true);
             var copies = new List<Item>();
             yield return MakeCopies(files, copies);
             if (copies.Count > 0)
             {
                 yield return ReadAll(copies, "lz4");
                 yield return Pass(copies, "lz4", 1, false);
-                yield return Pass(copies, "lz4", 2, false);
-                yield return Pass(copies, "lz4", 4, false);
-                yield return Pass(copies, "lz4", 1, true);
+                yield return Pass(copies, "lz4", 4, true);
             }
             DeleteCopies();
             PerfFixes.LoadEnded("bench");
@@ -183,60 +182,75 @@ namespace RavenfieldController
             PerfTrace.Mark("open test: read " + source + " files in " + PerfModel.Ms(PerfTrace.NowMs - t) + " ms");
         }
 
-        static IEnumerator Pass(List<Item> files, string source, int lanes, bool loadAsset)
+        static string step = "";   // for the banner
+
+        static IEnumerator Pass(List<Item> files, string source, int lanes, bool fast)
         {
             pass++;
-            string stage = "Bench " + pass + " " + source + " x" + lanes + (loadAsset ? " open+load" : " open");
+            string stage = "Bench " + pass + " " + source + " x" + lanes + (fast ? " fast" : "");
             yield return Resources.UnloadUnusedAssets();
             PerfFixes.LoadStarted("bench");   // the same frame cap as a real content load
+            var priority = Application.backgroundLoadingPriority;
+            int slice = QualitySettings.asyncUploadTimeSlice, buffer = QualitySettings.asyncUploadBufferSize;
+            if (fast)
+            {
+                Application.backgroundLoadingPriority = UnityEngine.ThreadPriority.High;
+                QualitySettings.asyncUploadTimeSlice = 8; QualitySettings.asyncUploadBufferSize = 64;
+            }
             yield return null;
-            PerfTrace.Begin(stage);
+            PerfTrace.Begin(stage, "priority " + Application.backgroundLoadingPriority + "  upload slice " + QualitySettings.asyncUploadTimeSlice + " ms  buffer " + QualitySettings.asyncUploadBufferSize + " MB  fps cap " + Application.targetFrameRate);
             double t0 = PerfTrace.NowMs, cpu = LoadProfile.CpuSeconds(), openSum = 0, loadSum = 0, longest = 0;
             int next = 0, done = 0, failed = 0;
+            bool loading = false;   // one asset load at a time, like the game (Lua script and co-op ownership depend on it)
             var work = new Lane[lanes];
             while (done < files.Count)
             {
                 for (int i = 0; i < lanes; i++)
                 {
                     var l = work[i];
-                    if (l != null && l.Load == null && l.Open.isDone)
+                    string result = null; double loadMs = -1;
+                    if (l != null && l.Load == null)
                     {
-                        l.Opened = PerfTrace.NowMs;
-                        openSum += l.Opened - l.Start;
-                        l.Bundle = l.Open.assetBundle;
-                        var names = loadAsset && l.Bundle != null ? l.Bundle.GetAllAssetNames() : null;
-                        if (names != null && names.Length > 0) { l.Load = l.Bundle.LoadAssetAsync<GameObject>(names[0]); continue; }
-                        Close(l, source, l.Bundle == null ? "could not open" : loadAsset ? "no assets" : "ok", -1);
-                        if (l.Bundle == null) failed++;
-                        done++; work[i] = l = null;
+                        if (l.Opened < 0 && l.Open.isDone) { l.Opened = PerfTrace.NowMs; openSum += l.Opened - l.Start; l.Bundle = l.Open.assetBundle; }
+                        if (l.Opened < 0) continue;
+                        if (l.Bundle == null) result = "could not open";
+                        else if (loading) continue;
+                        else
+                        {
+                            var names = l.Bundle.GetAllAssetNames();
+                            if (names.Length == 0) result = "no assets";
+                            else { loading = true; l.LoadStart = PerfTrace.NowMs; l.Load = l.Bundle.LoadAssetAsync<GameObject>(names[0]); continue; }
+                        }
                     }
-                    else if (l != null && l.Load != null && l.Load.isDone)
+                    else if (l != null)
                     {
-                        double ms = PerfTrace.NowMs - l.Opened;
-                        loadSum += ms;
-                        bool ok = l.Load.asset != null;
-                        if (!ok) failed++;
-                        Close(l, source, ok ? "ok" : "no main asset", ms);
-                        done++; work[i] = l = null;
+                        if (!l.Load.isDone) continue;
+                        loading = false;
+                        loadMs = PerfTrace.NowMs - l.LoadStart; loadSum += loadMs;
+                        result = l.Load.asset != null ? "ok" : "no main asset";
                     }
-                    if (l == null && next < files.Count)
+                    if (result != null)
+                    {
+                        if (result != "ok") failed++;
+                        items.WriteLine(Csv.Line(pass, source, lanes, l.Item.Name, l.Item.Bytes, l.Opened - l.Start, loadMs, result));
+                        if (l.Bundle != null) l.Bundle.Unload(true);
+                        done++; work[i] = null;
+                    }
+                    if (next < files.Count)
                     {
                         var f = files[next++];
                         work[i] = new Lane { Item = f, Start = PerfTrace.NowMs, Open = AssetBundle.LoadFromFileAsync(f.Path) };
                     }
                 }
+                step = "test " + pass + " of 6, file " + done + " of " + files.Count;
                 yield return null;
                 longest = Math.Max(longest, Time.unscaledDeltaTime * 1000.0);
             }
             double wall = PerfTrace.NowMs - t0;
+            Application.backgroundLoadingPriority = priority;
+            QualitySettings.asyncUploadTimeSlice = slice; QualitySettings.asyncUploadBufferSize = buffer;
             PerfTrace.End(stage, "files " + files.Count + "  failed " + failed);
-            Append("open-passes.csv", PassHeader, Csv.Line(Plan.Session, pass, source, lanes, loadAsset, files.Count, failed, files.Sum(f => f.Bytes) / 1e6, wall, openSum, loadSum, longest, LoadProfile.CpuSeconds() - cpu));
-        }
-
-        static void Close(Lane l, string source, string result, double loadMs)
-        {
-            if (l.Bundle != null) l.Bundle.Unload(true);
-            items.WriteLine(Csv.Line(pass, source, l.Load != null ? "load" : "open", l.Item.Name, l.Item.Bytes, l.Opened - l.Start, loadMs, result));
+            Append(PassFile, PassHeader, Csv.Line(Plan.Session, pass, source, lanes, fast, files.Count, failed, files.Sum(f => f.Bytes) / 1e6, wall, openSum, loadSum, longest, LoadProfile.CpuSeconds() - cpu));
         }
 
         static IEnumerator MakeCopies(List<Item> files, List<Item> copies)
@@ -255,16 +269,17 @@ namespace RavenfieldController
             PerfTrace.Begin("Bench make LZ4 copies");
             for (int i = 0; i < files.Count; i++)
             {
+                step = "copy " + (i + 1) + " of " + files.Count;
                 string to = Path.Combine(TempDir, i.ToString("000") + ".bundle");
                 double t = PerfTrace.NowMs;
                 var op = AssetBundle.RecompressAssetBundleAsync(files[i].Path, to, BuildCompression.LZ4Runtime, 0, UnityEngine.ThreadPriority.Low);
                 yield return op;
                 long size = op.success && File.Exists(to) ? new FileInfo(to).Length : -1;
-                items.WriteLine(Csv.Line("copy", "lz4", "copy", files[i].Name, size, PerfTrace.NowMs - t, -1, op.success ? "ok" : op.result + " " + op.humanReadableResult));
+                items.WriteLine(Csv.Line("copy", "lz4", 1, files[i].Name, size, PerfTrace.NowMs - t, -1, op.success ? "ok" : op.result + " " + op.humanReadableResult));
                 if (size > 0) copies.Add(new Item { Name = files[i].Name, Path = to, Bytes = size });
             }
             PerfTrace.End("Bench make LZ4 copies", copies.Count + " of " + files.Count + " files, " + copies.Sum(c => c.Bytes) / 1000000 + " MB");
-            Append("open-passes.csv", PassHeader, Csv.Line(Plan.Session, "copy", "lz4", 1, false, files.Count, files.Count - copies.Count, copies.Sum(c => c.Bytes) / 1e6, PerfTrace.NowMs - t0, -1, -1, -1, LoadProfile.CpuSeconds() - cpu));
+            Append(PassFile, PassHeader, Csv.Line(Plan.Session, "copy", "lz4", 1, false, files.Count, files.Count - copies.Count, copies.Sum(c => c.Bytes) / 1e6, PerfTrace.NowMs - t0, -1, -1, -1, LoadProfile.CpuSeconds() - cpu));
         }
 
         // Only this file's own folder, and only the files it made there.
@@ -289,7 +304,7 @@ namespace RavenfieldController
             style.fontSize = Mathf.RoundToInt(TS.Body * s); style.normal.textColor = Theme.TextPrimary;
             var r = new Rect((Screen.width - 720 * s) / 2, 20 * s, 720 * s, 44 * s);
             PerfTrace.Fill(r, Theme.HudBacking);
-            GUI.Label(r, "Loading benchmark, run " + Plan.Number + " of " + Plan.Of + ". The game closes by itself.", style);
+            GUI.Label(r, "Loading benchmark, run " + Plan.Number + " of " + Plan.Of + " (" + (step.Length > 0 ? step : "loading") + "). The game closes by itself.", style);
         }
     }
 }

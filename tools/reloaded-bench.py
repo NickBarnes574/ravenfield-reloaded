@@ -5,14 +5,14 @@
     python3 reloaded-bench.py --quick    your own mods only, 1 cold and 2 warm launches, then the bundle test
     python3 reloaded-bench.py --list     show the planned launches and exit
 
-Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.22 or newer, Linux and Steam.
+Lives in <game>/BepInEx/Reloaded/perf/. Needs Ravenfield: Reloaded 0.85.20.23 or newer, Linux and Steam.
 Ctrl+C stops it at any time; if the game is open then, it finishes its run and closes by itself.
 
 For each launch it writes next-run.txt, which the game reads once and deletes. The game picks the mods in memory, so
 your switches on the Mods page are never touched. Files under BepInEx/config and BepInEx/Reloaded are copied first,
 and any the launches changed are put back. Workshop and game files are only read.
 "Cold" asks Linux to forget its cached copies of the Workshop and game files, so they really come from the disk.
-Results: runs.csv, open-passes.csv, conditions.csv and one set of perf-* files per launch, all in this folder.
+Results: runs.csv, open-tests.csv, conditions.csv and one set of perf-* files per launch, all in this folder.
 """
 import argparse, csv, os, shutil, subprocess, sys, time
 from pathlib import Path
@@ -173,7 +173,7 @@ def launch(perf, session, number, total, p):
     try:
         subprocess.Popen(["steam", "-applaunch", APP], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         if not wait_for(lambda: not order.exists(), START_LIMIT):
-            return "the game did not pick up the run (is Reloaded 0.85.20.22 installed, and is Steam showing a question?)"
+            return "the game did not pick up the run (is Reloaded 0.85.20.23 installed, and is Steam showing a question?)"
         if not wait_for(lambda: not game_running(), OPEN_LIMIT if p["mode"] == "open" else RUN_LIMIT):
             return "the game is still open; please close it"
     finally:
@@ -195,11 +195,11 @@ def report(perf, session):
             home = sorted(float(r["process_to_home_ms"]) / 1000 for r in g)
             print(f"{g[0]['mods']:>5} {g[0]['files']:>6} {float(g[0]['mb']):6.0f}  {temp:6} {len(g):>4}  "
                   f"{load[len(load) // 2]:6.1f} s ({load[0]:.1f}-{load[-1]:.1f})".ljust(56) + f"  {home[len(home) // 2]:8.1f} s")
-    passes = rows(perf / "open-passes.csv", session)
+    passes = rows(perf / "open-tests.csv", session)
     if passes:
         print("\nbundle test")
     for r in passes:
-        what = "make LZ4 copies" if r["pass"] == "copy" else f"{r['source']}, {r['lanes']} at a time" + (", with assets" if r["loads_asset"] == "1" else "")
+        what = "make LZ4 copies" if r["pass"] == "copy" else f"{r['source']}, {r['lanes']} at a time" + (", fast settings" if r["fast"] == "1" else "")
         print(f"  {what:34} {float(r['wall_ms']) / 1000:7.1f} s" + (f"  ({r['failed']} failed)" if r["failed"] != "0" else ""))
 
 
