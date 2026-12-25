@@ -237,6 +237,7 @@ namespace RavenfieldController
         {
             var r = new List<string>();
             if (kind == "steal") r.Add(Paras);
+            else if (kind == "convoy") r.Add(armyHasAttackHeli ? Cas : Paras);   // SO-08
             else if (kind == "intel") r.Add(armyHasAttackHeli ? Cas : Paras);   // Nick 16 Dec: no earned vehicle drop any more
             return r;
         }

@@ -117,7 +117,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So08Convoy.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -179,6 +179,7 @@ namespace RavenfieldController
                     if (So02Rewards.CombatUsed) { __result = false; Write("[" + Now() + "] stealth victory blocked: a combat reward was called in (SO-02, D5) -> exfil"); return; }
                     string so04 = So04Encounters.AlertGroup();
                     if (so04 != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + so04 + " is alert (native scenario rule) -> exfil"); return; }
+                    if (So08Convoy.AlertCrew) { __result = false; Write("[" + Now() + "] stealth victory blocked: the convoy is alert (native patrol rule) -> exfil"); return; }
                     if (So05Drones.StealthBlock != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + So05Drones.StealthBlock + " (SO-05, D6) -> exfil"); return; }
                     if (!enhancedThisMatch || garrisons.Count == 0) return;
                     var g = garrisons.FirstOrDefault(x => x.Alive && x.Squad.isAlert);
@@ -235,14 +236,15 @@ namespace RavenfieldController
 
         // SO-02b: the closest point on the nearest infantry navmesh triangle to p (A* ClosestPointOnNode). Returns the
         // distance from p to it, or -1 when unknown (no node, or the build's A* has no ClosestPointOnNode). Read only.
-        public static float SnapWalkable(Vector3 p, out Vector3 q)
+        public static float SnapWalkable(Vector3 p, out Vector3 q) { return SnapTo(p, PathfindingBox.Type.Infantry, out q); }
+        public static float SnapTo(Vector3 p, PathfindingBox.Type type, out Vector3 q)
         {
             q = p;
             try
             {
                 if (findNode == null) findNode = typeof(PathfindingManager).GetMethod("FindClosestNode", new[] { typeof(Vector3), typeof(PathfindingBox.Type), typeof(int) });
                 if (findNode == null || PathfindingManager.instance == null) return -1f;
-                object node = findNode.Invoke(PathfindingManager.instance, new object[] { p, PathfindingBox.Type.Infantry, -1 });
+                object node = findNode.Invoke(PathfindingManager.instance, new object[] { p, type, -1 });
                 if (node == null) return -1f;
                 MethodInfo m;
                 var t = node.GetType();
@@ -333,6 +335,7 @@ namespace RavenfieldController
                 So02Side.Update(so);
                 So02Rewards.Update(so);
                 So04Encounters.Update(so);
+                So08Convoy.Update(so);
                 try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
                 catch (Exception e) { ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)
@@ -377,9 +380,9 @@ namespace RavenfieldController
 
         static string Summary()
         {
-            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary();
+            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary() + So05Drones.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary();
         }
 
         static void Generate(SpecOpsMode so, So01Settings s)
@@ -427,6 +430,7 @@ namespace RavenfieldController
             foreach (var n in plan.Notes) Write("  skip: " + n);
             So02Side.Begin(so, s, flags, plan, plan.Seed, Bool(so, "tinyMap"), Coop(), Write);
             So04Encounters.Begin(so, s, flags, loops, loopPaths, plan.Seed);   // SO-04: mines and road ambushes now, responses later
+            So08Convoy.Begin(so, s, flags, plan.Seed, Bool(so, "tinyMap"), Coop());   // SO-08: route now, vehicles once there is room
             So05Drones.EnemyBegin(so, s);   // SO-05: enemy drones (observation at play start, attack drones once alerted)
             if (plan.Native)
             {

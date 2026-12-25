@@ -326,7 +326,7 @@ namespace RavenfieldController
         }
 
         // Native searchlight-style eye line: any living attacker within 300 m with a clear line to the point.
-        static bool Seen(Vector3 p)
+        internal static bool Seen(Vector3 p)
         {
             if (so.attackerActors == null) return false;
             var at = p + Vector3.up * 1.5f;
@@ -808,7 +808,7 @@ namespace RavenfieldController
         }
 
         // ---------- radio (the game's own dialog, our words; never over a native line) ----------
-        static void Say(string pose, string text)
+        internal static void Say(string pose, string text)
         {
             if (radio.Count == 0) radioQueuedAt = Time.time;
             if (radio.Count < 4) radio.Add(new KeyValuePair<string, string>(pose, text));
