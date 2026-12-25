@@ -565,6 +565,13 @@ namespace RavenfieldController
                 if (fields.Count > 0) list.Add(new SettingDef { Label = mode.name.ToUpperInvariant() + " RULES", Header = true, More = true });
                 foreach (var f in fields) { var d = FieldDef(s, bb, layered, mode, f); if (d != null) { d.More = true; list.Add(d); } }
             }
+            // SO-01b: Enhanced Spec Ops (Reloaded's own rows, stored as "x:so01.*" fields of the Spec Ops mode).
+            if (!scripted && mode.sourceMod != null && mode.sourceMod.isOfficialContent && mode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase))
+            {
+                EnhancedDefs(s, bb, layered, mode, list);
+                DropDefs(s, bb, layered, mode, list);   // SO-03 vehicle drops (Native and Enhanced, co-op too)
+                DroneDefs(s, bb, layered, mode, list);  // SO-05 drones (Native and Enhanced, single player)
+            }
             // UX-03b: rows that differ from the game's default say so on a second line (Nick 12 Dec: "indicate when
             // additional match rules differ from their defaults").
             foreach (var d in list) if (d.Differs != null && d.Sub == null) { var df = d.Differs; d.Sub = () => df() ? "Changed from default" : null; }
@@ -658,6 +665,222 @@ namespace RavenfieldController
             d.Reset = () => set(kk, null);
             d.IsOverridden = () => layered && own(kk) != null;
             return d;
+        }
+
+        // SO-01b rows: Mission (Native default), density (Light default) and the Advanced encounter toggles + seed.
+        static void EnhancedDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So01Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KSeed }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys))
+                { var v = get(k); if (v != null) d[k] = v; }
+                return So01Settings.From(d);
+            };
+            Func<string> coop = () => CoopBridge.Present && CoopBridge.Active ? "Native only in co-op for now" : null;
+            Func<string> needsEnhanced = () => coop() ?? (cur().Enhanced ? null : "Set Mission to Enhanced first");
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            var mission = new[] { "Native", "Enhanced" };
+            list.Add(new SettingDef { Label = "ENHANCED SPEC OPS", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Mission",
+                Choices = () => mission, ChoiceIndex = () => cur().Enhanced ? 1 : 0,
+                Value = () => mission[cur().Enhanced ? 1 : 0],
+                Change = x => set(So01Settings.KMission, cur().Enhanced ? "0" : "1"),
+                Locked = coop,
+                Differs = () => cur().Enhanced,
+                Sub = () => cur().Enhanced ? "Adds outpost garrisons and extra patrols to the game's own mission" : "The game's own mission, unchanged",
+            }, So01Settings.KMission);
+            finish(new SettingDef
+            {
+                Label = "Encounter density",
+                Choices = () => So01Settings.Densities, ChoiceIndex = () => cur().Density,
+                Value = () => So01Settings.Densities[cur().Density] + "  (up to " + So01DirectorModel.Budget(cur().Density) + " extra enemies)",
+                Change = x => set(So01Settings.KDensity, Wrap(cur().Density + x, So01Settings.Densities.Length).ToString(Inv)),
+                Locked = needsEnhanced,
+                Differs = () => cur().Density != 0,
+            }, So01Settings.KDensity);
+            list.Add(new SettingDef { Label = "ENHANCED SPEC OPS: ADVANCED", Header = true, More = true });
+            Action<string, string, Func<So01Settings, bool>> toggle = (label, key, read) => finish(new SettingDef
+            {
+                Label = label, IsToggle = true,
+                IsOn = () => read(cur()), Value = () => read(cur()) ? "On" : "Off",
+                Change = x => set(key, read(cur()) ? "0" : "1"),
+                Locked = needsEnhanced,
+                Differs = () => !read(cur()),
+            }, key);
+            toggle("Outpost garrisons", So01Settings.KGarrisons, c => c.Garrisons);
+            toggle("Extra infantry patrols", So01Settings.KPatrols, c => c.Patrols);
+            toggle("Marksmen in garrisons", So01Settings.KMarksmen, c => c.Marksmen);
+            toggle("Observers in garrisons (flares)", So01Settings.KObservers, c => c.Observers);
+            // Default Off (Nick 16 Dec), so it differs from the default when On; Standard or Heavy only.
+            finish(new SettingDef
+            {
+                Label = "Attack helicopter patrol", IsToggle = true,
+                IsOn = () => cur().AttackHeli, Value = () => cur().AttackHeli ? "On" : "Off",
+                Change = x => set(So01Settings.KHeli, cur().AttackHeli ? null : "1"),
+                Locked = () => needsEnhanced() ?? (cur().Density < 1 ? "Standard or Heavy density only" : null),
+                Differs = () => cur().AttackHeli,
+                Sub = () => "One enemy attack helicopter roams the map from 3 to 5 minutes after insertion and leaves when extraction is called",
+            }, So01Settings.KHeli);
+            // SO-02 (Nick 16 Dec): default Off; Standard = 1, Heavy = 2 optional objectives with fixed rewards.
+            finish(new SettingDef
+            {
+                Label = "Optional side objectives", IsToggle = true,
+                IsOn = () => cur().SideObjectives, Value = () => cur().SideObjectives ? "On" : "Off",
+                Change = x => set(So01Settings.KSide, cur().SideObjectives ? null : "1"),
+                Locked = () => needsEnhanced() ?? (cur().Density < 1 ? "Standard or Heavy density only" : null),
+                Differs = () => cur().SideObjectives,
+                Sub = () => "Steal a vehicle or grab intel for a reward. Standard adds 1, Heavy 2. They never block the mission",
+            }, So01Settings.KSide);
+            // SO-04 enemy encounters (Nick 17 Dec, D8): own toggles, default On with Enhanced; each still follows its density table.
+            Action<string, string, Func<So01Settings, bool>, string, Func<string>> toggle4 = (label, key, read, sub, lockWhy) => finish(new SettingDef
+            {
+                Label = label, IsToggle = true,
+                IsOn = () => read(cur()), Value = () => read(cur()) ? "On" : "Off",
+                Change = x => set(key, read(cur()) ? "0" : null),
+                Locked = () => needsEnhanced() ?? (lockWhy != null ? lockWhy() : null),
+                Differs = () => !read(cur()),
+                Sub = () => sub,
+            }, key);
+            Func<string> stdPlus = () => cur().Density < 1 ? "Standard or Heavy density only" : null;
+            toggle4("Road mines", So01Settings.KMines, c => c.Mines, "Enemy mines on the roads. Only vehicles carrying your team set them off; explosions nearby clear them", null);
+            toggle4("Road ambushes", So01Settings.KAmbush, c => c.Ambushes, "Enemies hidden beside a road open fire on passing vehicles. Standard adds 1, Heavy 2", stdPlus);
+            toggle4("Hunter-killer team", So01Settings.KHunter, c => c.Hunters, "Stay in contact too long and veterans move on your last known position", stdPlus);
+            toggle4("Counterattacks", So01Settings.KCounter, c => c.Counters, "Enemy reinforcements may retake a flag after you clear it or wipe out its garrison", null);
+            toggle4("Mortar spotters", So01Settings.KSpotter, c => c.Spotters, "A garrison observer calls mortar fire on you while he can see you. Kill him to stop it", () => stdPlus() ?? (cur().Observers ? null : "Needs observers in garrisons"));
+            toggle4("Exfil ambush", So01Settings.KExfil, c => c.ExfilAmbush, "Enemies hit the landing zone as the extraction helicopter comes in. The helicopter can't be shot down", stdPlus);
+            // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On with Enhanced; each follows its density table.
+            toggle4("Enemy observation drones", So01Settings.KDroneObs, c => c.DroneObs, "A drone circles a garrison or objective. If it sees you for 3 s it reports you. Shoot it down", null);
+            toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades. Standard and Heavy", stdPlus);
+            toggle4("Enemy FPV drones", So01Settings.KDroneFpv, c => c.DroneFpv, "Heavy only: explosive drones dive at you or your vehicle. Listen for the whine and shoot them", () => cur().Density < 2 ? "Heavy density only" : null);
+            finish(new SettingDef
+            {
+                Label = "Encounter seed", IsNumber = true,
+                Value = () => cur().Seed == 0 ? "Random each match" : cur().Seed.ToString(Inv),
+                Change = x => { int v = Mathf.Clamp(cur().Seed + x * Instance.Step(), 0, 999999); set(So01Settings.KSeed, v == 0 ? null : v.ToString(Inv)); },
+                Locked = needsEnhanced,
+                Differs = () => cur().Seed != 0,
+                Sub = () => "Repeats our encounter choices only; the game's own mission stays random",
+            }, So01Settings.KSeed);
+        }
+
+        // SO-03 (Nick 16 Dec): vehicle drops picked per player, called in from the squad wheel with a smoke grenade.
+        // Player 1 = you (the host in co-op), Player 2 = the co-op guest. Stored as "x:so03.*" fields of Spec Ops.
+        static void DropDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (string.IsNullOrEmpty(v)) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So03Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in new[] { So03DropModel.KOn, So03DropModel.KP1, So03DropModel.KP2 }) { var v = get(k); if (v != null) d[k] = v; }
+                return So03Settings.From(d);
+            };
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            list.Add(new SettingDef { Label = "VEHICLE DROPS", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Vehicle drops", IsToggle = true,
+                IsOn = () => cur().On, Value = () => cur().On ? "On" : "Off",
+                Change = x => set(So03DropModel.KOn, cur().On ? null : "1"),
+                Differs = () => cur().On,
+                Sub = () => "Hold LB, pick a drop, throw the smoke: about 10 s later it comes down on parachutes (helicopters are flown in)",
+            }, So03DropModel.KOn);
+            Func<string> needsOn = () => cur().On ? null : "Turn Vehicle drops on first";
+            Action<int> player = p =>
+            {
+                string key = p == 2 ? So03DropModel.KP2 : So03DropModel.KP1;
+                finish(new SettingDef
+                {
+                    Label = p == 2 ? "Player 2 drops (co-op guest)" : "Player 1 drops (you / co-op host)",
+                    RouteLabel = "Choose",
+                    Value = () => So03Drops.Summary(cur().For(p)),
+                    Activate = () => So03Drops.EditSlots(p, cur().For(p), v => set(key, v)),
+                    Locked = needsOn,
+                    Differs = () => cur().Count(p) > 0,
+                    Sub = () => p == 2 ? "Used when a friend joins your co-op match" : "Up to " + So03DropModel.MaxSlots + " drops, each used once per mission",
+                }, key);
+            };
+            player(1); player(2);
+        }
+
+        // SO-05 (Nick 17 Dec, D3): your own drones, a number of charges per type per mission, launched from the squad
+        // wheel (over you), the call-in wheel (binoculars up + LB: to the mark) or the tactical map. Native and Enhanced.
+        static void DroneDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (string.IsNullOrEmpty(v)) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So05Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in So05Settings.Keys) { var v = get(k); if (v != null) d[k] = v; }
+                return So05Settings.From(d);
+            };
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            Func<string> coop = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null;
+            list.Add(new SettingDef { Label = "DRONES", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Drones", IsToggle = true,
+                IsOn = () => cur().On, Value = () => cur().On ? "On" : "Off",
+                Change = x => set(So05Settings.KOn, cur().On ? null : "1"),
+                Locked = coop,
+                Differs = () => cur().On,
+                Sub = () => "Hold LB to launch one over you, or raise binoculars and hold LB to send it to a spot. You fly it from its camera",
+            }, So05Settings.KOn);
+            Func<string> needsOn = () => coop() ?? (cur().On ? null : "Turn Drones on first");
+            Action<string, string, DroneType, string> charges = (label, key, type, sub) => finish(new SettingDef
+            {
+                Label = label, IsNumber = true,
+                Value = () => cur().For(type) + " per mission",
+                Change = x => set(key, Mathf.Clamp(cur().For(type) + x, 0, So05Settings.MaxCharges) == So05Settings.DefaultCharges ? null : Mathf.Clamp(cur().For(type) + x, 0, So05Settings.MaxCharges).ToString(Inv)),
+                Locked = needsOn,
+                Differs = () => cur().For(type) != So05Settings.DefaultCharges,
+                Sub = () => sub,
+            }, key);
+            charges("Recon drones", So05Settings.KRecon, DroneType.Recon, "Tag enemies from the air. Keeps circling and tagging when you go back to your soldier");
+            charges("Bomb drones", So05Settings.KBomb, DroneType.Bomb, So05DroneModel.BombsPerDrone + " bombs each, dropped where the marker shows");
+            charges("FPV drones", So05Settings.KFpv, DroneType.Fpv, "Fast, one way, explodes on impact. Wrecks light vehicles, hurts armor");
         }
 
         static string FieldDefault(SortableConfigurationField f)

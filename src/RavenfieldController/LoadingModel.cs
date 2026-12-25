@@ -90,9 +90,10 @@ namespace RavenfieldController
                 new KeyValuePair<string, string>("hold:LB|", "Squad orders. A ring on the ground shows where they will go."),
                 new KeyValuePair<string, string>("View|", "Tactical map: objectives, your squad and orders on the map."),
                 new KeyValuePair<string, string>("hold:Y|", "Weapon wheel. Pick with the left stick, release to equip."),
-                new KeyValuePair<string, string>("hold:DUp|", "In a vehicle: seat wheel. On foot: change loadout."),
+                new KeyValuePair<string, string>("hold:View|", "Deployment and loadout, on foot or in a vehicle."),
+                new KeyValuePair<string, string>("hold:DUp|", "In a vehicle: seat wheel."),
             };
-            if (specOps) l.Add(new KeyValuePair<string, string>("hold:View|", "Shows every objective marker while held."));
+            if (specOps) l.Add(new KeyValuePair<string, string>("View|", "In a mission the tactical map opens on your objectives."));
             return l;
         }
 
@@ -138,11 +139,12 @@ namespace RavenfieldController
         }
 
         // Prompts: [spec, label] pairs; spec pad side + the player's key.
+        // UX-05b: View opens deployment at once on the death card (the pad side; the keyboard keeps the game's own key).
         public static List<KeyValuePair<string, string>> Prompts(DeathFacts f, string fireKey, string loadoutKey)
         {
             var l = new List<KeyValuePair<string, string>>();
             if (f.SpawnOnMap && !f.Accepted) l.Add(new KeyValuePair<string, string>("RT|" + (fireKey ?? ""), "Redeploy"));
-            l.Add(new KeyValuePair<string, string>("hold:DUp|" + (loadoutKey ?? ""), f.SpawnOnMap ? "Change loadout" : "Deploy screen"));
+            l.Add(new KeyValuePair<string, string>(ViewRouting.DeployPad(false, true) + "|" + (loadoutKey ?? ""), f.SpawnOnMap ? "Change loadout" : "Deploy screen"));
             return l;
         }
     }

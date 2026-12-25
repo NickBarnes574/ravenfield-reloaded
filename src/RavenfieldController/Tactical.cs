@@ -58,6 +58,7 @@ namespace RavenfieldController
         {
             if (TacticalScreen.Instance.IsOpen || !CanOpen() || (LoadoutUi.instance != null && LoadoutUi.IsOpen())) return;
             OpenedFrame = Time.frameCount;
+            GameplayTrace.Note("tactical", "open");
             try { Open(); } catch (Exception e) { Plugin.Log.LogWarning("[Tactical] open: " + e); }
         }
 
@@ -110,7 +111,7 @@ namespace RavenfieldController
         int snapped = -1;
         float lbHeld = -1f;
         bool mouseWheel;
-        readonly Wheel wheel = new Wheel { Outer = 105f, InnerRatio = 0.72f, ShowHints = false };   // board Tactical R3
+        readonly Wheel wheel = new Wheel { Outer = 190f, InnerRatio = 0.5f, ShowHints = false };   // board Tactical R3; 0.85.1.2 (Nick 14 Dec): was 105 px, labels unreadable
 
         // ---------- layout ----------
         const float ListW = 500f;          // wireframe 340 of 1280
@@ -266,6 +267,15 @@ namespace RavenfieldController
             Kit.Glyph(TabRow, "RB");
         }
 
+        // UX-05a gameplay tour: map cursor context, the order wheel (closed by the tour, never confirmed), objectives tab.
+        internal void TourState(string s)
+        {
+            if (!IsOpen) { Plugin.Log.LogWarning("[GameplayTour] tactical map not open for " + s); return; }
+            if (s == "map") { if (wheel.IsOpen) wheel.Close(); ctx = TacContext.Map; }
+            else if (s == "wheel") { ctx = TacContext.Map; OpenWheel(false); }
+            else if (s == "objectives") { if (wheel.IsOpen) { wheel.Close(); ctx = TacContext.List; } if (specOps) SetTab(TacTab.Objectives); }
+        }
+
         void SetTab(TacTab t)
         {
             if (tab == t) return;
@@ -297,7 +307,7 @@ namespace RavenfieldController
                 return true;
             }
             // View again closes (Nick 2026-12-08); not on the frame the same press opened it.
-            if (pad.Pressed(Btn.Back) && Time.frameCount > Tactical.OpenedFrame + 1) { Close(); return true; }
+            if (pad.Pressed(Btn.Back) && Time.frameCount > Tactical.OpenedFrame + 1) { pad.Consume(Btn.Back); GameplayTrace.Note("view", "tactical close (press consumed)"); Close(); return true; }
             return ctx == TacContext.Map && pad.Pressed(Btn.A);
         }
 
@@ -342,7 +352,7 @@ namespace RavenfieldController
             if (next == TacContext.Map && ctx == TacContext.List) { ctx = TacContext.Map; mouseWheel = false; }
 
             // Hold LB = order wheel (WheelHoldTime, like the gameplay squad wheel); release = order.
-            if (pad.Pressed(Btn.LB) && HasSquad && ctx != TacContext.Wheel) lbHeld = 0f;
+            if (pad.Pressed(Btn.LB) && (HasSquad || So02Rewards.Any || So05Drones.Any) && ctx != TacContext.Wheel) lbHeld = 0f;
             if (lbHeld >= 0f)
             {
                 if (pad.Held(Btn.LB))
@@ -395,7 +405,7 @@ namespace RavenfieldController
             float scroll = Input.mouseScrollDelta.y;
             if (scroll != 0f) Zoom(scroll > 0f ? 1 : -1);
             if (Input.GetMouseButtonDown(0)) { ctx = TacContext.Map; cursor = ScreenToMap(mp); MoveHere(); }
-            else if (Input.GetMouseButtonDown(1) && HasSquad) { ctx = TacContext.Map; cursor = ScreenToMap(mp); OpenWheel(true); }
+            else if (Input.GetMouseButtonDown(1) && (HasSquad || So02Rewards.Any || So05Drones.Any)) { ctx = TacContext.Map; cursor = ScreenToMap(mp); OpenWheel(true); }
         }
 
         // ---------- view ----------
@@ -774,8 +784,13 @@ namespace RavenfieldController
             foreach (var o in TacticalModel.OrdersFor(t.Kind))
             {
                 var order = o; var tt = t;
-                items.Add(new WheelItem(TacticalModel.OrderLabel(o, t.Name), () => Issue(order, tt), "") { Sub = o == TacOrder.Board ? t.Name : "" });
+                items.Add(new WheelItem(TacticalModel.OrderLabel(o, t.Name), () => Issue(order, tt), "") { Sub = o == TacOrder.Board ? t.Name : "", Icon = TacticalArt.Art(TacticalArt.OrderArt(o)) });
             }
+            // SO-02b/c (Nick 16 Dec, D3): side objective rewards at the map point.
+            Vector3 rw;
+            bool rok = t.Kind == TacTargetKind.Objective && Objectives.TargetOf(t.ObjKey, out rw) || WorldAt(t.At, out rw);
+            So02Rewards.AddItems(items, rok, rw, "map");
+            So05Drones.AddItems(items, rok, rw);   // SO-05: launch a drone to the map point
             wheel.Open(TacticalModel.WheelTitle(t.Kind, t.Name), items, "LB");
             wheel.LeftStick = false;
             backCtx = ctx == TacContext.Wheel ? backCtx : ctx;
@@ -791,7 +806,9 @@ namespace RavenfieldController
             var r = viewport.rect;
             var p = ToView(wheelAt);
             float rad = wheel.Outer * (viewport.lossyScale.x > 0 ? 1080f / Screen.height / viewport.lossyScale.x : 1f);
-            var placed = TacticalModel.PlaceWheel(p.x - r.xMin, p.y - r.yMin, rad + WheelPad, r.width, r.height);
+            // + the title plate under the ring (0.85.1.2), so neither leaves the map.
+            float plate = 66f * rad / Mathf.Max(1f, wheel.Outer);
+            var placed = TacticalModel.PlaceWheel(p.x - r.xMin, p.y - r.yMin, rad + WheelPad + plate, r.width, r.height);
             var world = viewport.TransformPoint(new Vector3(r.xMin + placed.X, r.yMin + placed.Y, 0f));
             return RectTransformUtility.WorldToScreenPoint(null, world);
         }

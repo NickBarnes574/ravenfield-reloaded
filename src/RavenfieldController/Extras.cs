@@ -85,6 +85,7 @@ namespace RavenfieldController
             var me = LocalPlayer.actor;
             bool inVeh = me != null && !me.dead && me.IsSeated() && me.seat != null && me.seat.vehicle != null;
             if (cameraButton != null && cameraButton.activeSelf != inVeh) cameraButton.SetActive(inVeh);
+            SandboxPause.Ensure(IngameMenuUi.instance.pauseMenuContainer.transform, injected);   // UX-V01c: SANDBOX > VEHICLE SPAWNER
         }
 
         static void AskNextMap()
@@ -249,6 +250,7 @@ namespace RavenfieldController
                     cam.fieldOfView = CameraModel.ThirdFov(cp, tpFovOrigins[cam], cam.aspect);
                 }
                 if (zCam == cam && !(Plugin.Instance.SmoothChaseCamera && !ModernFlight.Active && !TankControls.WantsCamera(air))) ResetZoom();
+                BombSight.AimCamera(cam, seat);   // bombs: LT zoom looks at where they land (Nick 15 Dec)
             }
             catch (System.Exception e) { if (!chaseErrLogged) { chaseErrLogged = true; Plugin.Log.LogWarning("Chase camera error: " + e); } }
         }
@@ -370,6 +372,15 @@ namespace RavenfieldController
                 Vector3 back = (pos - parPos).sqrMagnitude > 1e-4f ? (pos - parPos).normalized : -(frame * Vector3.forward);
                 Vector3 camUp = frame * relRot * Vector3.up;
                 pos = parPos + back * dist + Vector3.up * cp.ThirdHeight + camUp * (cp.AimHeight * e) + frame * relRot * Vector3.right * cp.Side;
+                // Aim angle: orbit up (or down) around the pivot about the camera's right axis, turning the view with it
+                // so the vehicle stays framed (like the right-stick orbit). The reticle is projected from the muzzle here.
+                float ang = CameraModel.Angle(cp, e);
+                if (ang != 0f)
+                {
+                    Quaternion tilt = Quaternion.AngleAxis(ang, frame * relRot * Vector3.right);
+                    pos = parPos + tilt * (pos - parPos);
+                    frame = tilt * frame;
+                }
             }
 
             // Keep the camera out of the vehicle's own body, terrain and buildings (CAM-1: sphere cast from the body
@@ -403,10 +414,18 @@ namespace RavenfieldController
                 if (TankControls.IsOwn(h.collider, seat.vehicle)) continue;
                 if (h.distance < nearest) { nearest = h.distance; point = h.point; }
             }
+            Reticles.DrawLock(cam, w);
+            // Lucide Tactical 2.0 (Nick 15 Dec): the reticle for what the weapon fires, its zoomed drawing while LT zooms;
+            // unzoomed it can be turned off ([Reticles] ThirdPersonUnzoomed).
+            bool zoomed = TacticalArt.Zoomed(CamAim.T);
+            if (!Reticles.ThirdPersonShown(zoomed)) return;
+            var kind = Reticles.KindOf(w, seat.vehicle);
+            Vector3 bomb;
+            if (kind == VehicleWeaponKind.Bomb && BombSight.Impact(seat, out bomb)) point = bomb;   // bombs: where they land
             Vector3 sp = cam.WorldToScreenPoint(point);
             if (sp.z <= 0f) return;
             var gp = new Vector2(sp.x, Screen.height - sp.y);
-            Reticles.DrawGun(gp, Screen.height / 1080f, Reticles.ReadyFraction(w));
+            Reticles.DrawGun(gp, Screen.height / 1080f, Reticles.ReadyFraction(w), kind, zoomed);
             Reticles.DrawStatus(gp, Screen.height / 1080f, seat.vehicle, w);
         }
 

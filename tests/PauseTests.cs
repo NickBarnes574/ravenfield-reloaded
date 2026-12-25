@@ -58,7 +58,21 @@ static class PauseTests
         Eq(1, PauseModel.Group("Restart"), "restart group");
         Eq(1, PauseModel.Group("Menu"), "end match group");
         Eq(1, PauseModel.Group("SomethingNew"), "unknown game button: middle group");
-        Eq(2, PauseModel.Group("Quit"), "quit group");
+        Eq(PauseModel.QuitGroup, PauseModel.Group("Quit"), "quit group");
+        // UX-V01c extra-section provider: SANDBOX sits after the session group and before QUIT GAME
+        PauseModel.ClearExtras();
+        Eq(null, PauseModel.Section(PauseModel.SandboxGroup), "no extras, no caption");
+        PauseModel.RegisterExtra(new PauseExtra { Key = "Vehicle Spawner Button", Section = "SANDBOX" });
+        Eq(PauseModel.SandboxGroup, PauseModel.Group("Vehicle Spawner Button"), "spawner in the sandbox group");
+        Eq(true, PauseModel.Group("Menu") < PauseModel.Group("Vehicle Spawner Button") && PauseModel.Group("Vehicle Spawner Button") < PauseModel.Group("Quit"), "after END, before QUIT");
+        Eq("SANDBOX", PauseModel.Section(PauseModel.SandboxGroup), "sandbox caption");
+        Eq(null, PauseModel.Section(PauseModel.SessionGroup), "no caption elsewhere");
+        PauseModel.RegisterExtra(new PauseExtra { Key = "Vehicle Spawner Button", Section = "SANDBOX", Group = PauseModel.MainGroup, Order = 9 });
+        Eq(1, PauseModel.Extras.Count, "re-register replaces (UX-05f can move it)");
+        Eq(PauseModel.MainGroup, PauseModel.Group("Vehicle Spawner Button"), "moved group");
+        Eq(9, PauseModel.Order("Vehicle Spawner Button"), "moved order");
+        Eq(PauseModel.SessionGroup, PauseModel.Group("SomethingNew"), "unregistered keys unchanged");
+        PauseModel.ClearExtras();
         Eq(true, PauseModel.Order("Controls Button") < PauseModel.Order("Settings Button"), "controls before settings");
         Eq(true, PauseModel.Order("Resume") < PauseModel.Order("Controls Button"), "resume first");
         Eq(true, PauseModel.Order("Restart") < PauseModel.Order("Menu"), "restart before end");

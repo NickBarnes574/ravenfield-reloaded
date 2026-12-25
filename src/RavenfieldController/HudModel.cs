@@ -193,6 +193,8 @@ namespace RavenfieldController
 
     internal static class GamePrompt
     {
+        internal static bool LegacyHoldMap;   // set by Plugin: TacticalMap off + MapButton Hold (ViewRouting)
+
         // Pad button for a game bind under the mod's fixed on-foot layout (Layouts.For(OnFoot)); null = not on the pad.
         public static string PadFor(string bind)
         {
@@ -203,7 +205,7 @@ namespace RavenfieldController
                 case "Aim": return "LT";
                 case "Reload": return "X";
                 case "FireMode": return "DUp";
-                case "OpenLoadout": return "hold:DUp";
+                case "OpenLoadout": return ViewRouting.DeployPad(LegacyHoldMap, false);   // UX-05b: hold View (legacy hold-map mode: hold D-pad up)
                 case "Kick": return "R3";
                 case "Jump": return "A";
                 case "Crouch": return "B";

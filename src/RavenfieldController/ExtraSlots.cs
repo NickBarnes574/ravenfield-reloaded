@@ -146,6 +146,15 @@ namespace RavenfieldController
             }
         }
 
+        // SO-03: put a weapon (or nothing) in an extra slot of the player now; the new weapon, or null.
+        internal static Weapon Put(Actor a, int slot, Entry e)
+        {
+            if (a == null || slot >= a.weapons.Length) return null;
+            if (a.activeWeaponSlot == slot && a.activeWeapon == a.weapons[slot] && a.weapons[slot] != null) { int m = MainSlot(a); if (m >= 0) a.SwitchWeapon(m); }
+            Fill(a, slot, e);
+            return a.weapons[slot];
+        }
+
         public static void AfterDeath(Actor a)
         {
             if (!IsPlayer(a)) return;
@@ -225,7 +234,7 @@ namespace RavenfieldController
             }
             // Tag with RT / left click while the binoculars are up.
             var pad = Plugin.Pad;
-            bool fire = !menu && ((pad != null && pad.Connected && pad.RTHeld) || Input.GetMouseButton(0));
+            bool fire = !menu && ((pad != null && pad.Connected && pad.RTHeld && !Plugin.FireLocked) || Input.GetMouseButton(0));   // UX-05c: a trigger held over a wheel waits for its release
             if (fire && !fireWas && BinocularsUp && Plugin.MarkersEnabled) Plugin.Instance.MarkerTap();
             fireWas = fire;
         }

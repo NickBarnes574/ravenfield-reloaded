@@ -60,6 +60,16 @@
     "arrow-down": "arrow-down",
     "refresh-cw": "refresh-cw",
     "image": "image",
-    "sliders-horizontal": "sliders-horizontal"
+    "sliders-horizontal": "sliders-horizontal",
+    "flag": "flag",
+    "compass": "compass",
+    "plane": "plane",
+    "steering-wheel": "steering-wheel",
+    "crosshair": "crosshair",
+    "user": "user",
+    "user-plus": "user-plus",
+    "hand": "hand",
+    "car": "car",
+    "map-pin": "map-pin"
   }
 }

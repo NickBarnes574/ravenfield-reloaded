@@ -1,8 +1,10 @@
 // HUD waypoint markers for aircraft. Tap X to mark what you aim at: an enemy vehicle (tracked until
 // it's destroyed) or a spot on the ground. Tap again on a marker to remove it, hold X to clear.
-// Drawn with IMGUI. v0.57 (wireframe Markers 1): one diamond family on the design tokens. Size = what it is
+// Drawn with IMGUI. v0.57 (wireframe Markers 1): one marker family on the design tokens (Lucide Tactical 2.0 since
+// 0.85.20.12: waypoint, enemy unit, friendly unit). Size = what it is
 // (spot, vehicle larger, soldier smaller), color = whose it is (your spots TextPrimary, enemies Danger, friendly
 // vehicles your team color). Off screen: a chevron at the edge pointing the way, with the label.
+using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -18,7 +20,11 @@ namespace RavenfieldController
             public Actor actor;
             public string name;
             public float placed;
-            public Vector3 Position => actor != null ? actor.CenterPosition() : vehicle != null ? VehicleCenter(vehicle) : point;
+            public bool mine;           // SO-04 road mine tagged through binoculars
+            public Transform follow;    // SO-05 enemy drone (follows the drone; gone with it)
+            public bool isFollow, hostile;
+            public float until;         // SO-05 recon drone auto-tags expire on their own (0 = never)
+            public Vector3 Position => actor != null ? actor.CenterPosition() : vehicle != null ? VehicleCenter(vehicle) : isFollow && follow != null ? follow.position : point;
         }
 
         static readonly List<Marker> markers = new List<Marker>();
@@ -54,12 +60,37 @@ namespace RavenfieldController
             if (h != sceneHandle) { sceneHandle = h; markers.Clear(); }
             float life = Plugin.Instance.MarkerLifetime;
             markers.RemoveAll(m =>
-                (m.name != null && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
+                (m.mine && !So04Encounters.MineAt(m.point)) ||
+                (m.isFollow && m.follow == null) ||
+                (m.until > 0f && Time.time > m.until) ||
+                (m.name != null && !m.mine && !m.isFollow && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
                 (m.name != null && m.actor != null && m.actor.dead) ||
                 (life > 0f && Time.time - m.placed > life));
         }
 
         public static void Clear() { markers.Clear(); }
+
+        // SO-05 recon drone (plan 3.3): an enemy soldier or vehicle seen by the drone is tagged for `life` seconds
+        // (refreshed while it stays in view). Timed tags never push out more than `cap` of their own kind.
+        public static void TagTimed(Actor a, Vehicle v, float life, int cap)
+        {
+            Prune();
+            var old = markers.FirstOrDefault(m => (a != null && m.actor == a) || (v != null && m.vehicle == v));
+            if (old != null) { if (old.until > 0f) old.until = Time.time + life; return; }
+            int timed = markers.Count(m => m.until > 0f);
+            if (timed >= cap) { var first = markers.FirstOrDefault(m => m.until > 0f); if (first != null) markers.Remove(first); }
+            markers.Add(new Marker { actor = a, vehicle = a == null ? v : null, name = a != null ? "ENEMY" : VehicleName(v), placed = Time.time, until = Time.time + life });
+        }
+
+        // SO-05: an enemy drone you can hear and see is marked like an enemy vehicle, following it until it is gone.
+        public static void TagFollow(Transform t, string name, float life)
+        {
+            if (t == null) return;
+            Prune();
+            var old = markers.FirstOrDefault(m => m.isFollow && m.follow == t);
+            if (old != null) { old.until = life > 0f ? Time.time + life : 0f; old.name = name; return; }
+            markers.Add(new Marker { follow = t, isFollow = true, hostile = true, name = name, placed = Time.time, until = life > 0f ? Time.time + life : 0f });
+        }
 
         static Transform OwnVehicle()
         {
@@ -84,6 +115,16 @@ namespace RavenfieldController
                 if (a < bestAngle) { bestAngle = a; best = i; }
             }
             if (best >= 0) { markers.RemoveAt(best); Plugin.Rumble(0.2f, 0.2f, 60); return; }
+
+            // SO-04: a road mine near the aim line (on foot) is tagged like an enemy.
+            Vector3 minePos;
+            if (OwnVehicle() == null && So04Encounters.MineInCone(ray, out minePos))
+            {
+                markers.RemoveAll(m => m.mine && (m.point - minePos).sqrMagnitude < 0.25f);
+                markers.Add(new Marker { point = minePos, name = "MINE", mine = true, placed = Time.time });
+                while (markers.Count > Mathf.Max(1, max)) markers.RemoveAt(0);
+                return;
+            }
 
             // First thing hit that isn't our own aircraft.
             Transform own = OwnVehicle();
@@ -228,13 +269,13 @@ namespace RavenfieldController
             for (int i = 0; i < markers.Count; i++)
             {
                 var m = markers[i];
-                bool enemy = (m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team) || m.actor != null;
-                var kind = WheelModel.KindOf(m.vehicle != null, m.actor != null, enemy);
-                Color col = TintColor(WheelModel.TintOf(kind), m.vehicle != null ? m.vehicle.ownerTeam : team);
+                bool enemy = (m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team) || m.actor != null || m.hostile;
+                var kind = WheelModel.KindOf(m.vehicle != null || m.isFollow, m.actor != null, enemy);
+                Color col = m.mine || m.hostile ? Theme.Danger : TintColor(WheelModel.TintOf(kind), m.vehicle != null ? m.vehicle.ownerTeam : team);
                 float alpha = WheelModel.LifeAlpha(life, Time.time - m.placed);
                 Vector3 pos = m.Position;
                 string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);
-                DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, alpha, text, scale, true);
+                DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, alpha, text, scale, true, TacticalArt.MarkerArt(kind));
             }
             if (previewOn) DrawPreview(cam, scale);
             GUI.color = oldC;
@@ -250,10 +291,10 @@ namespace RavenfieldController
             }
         }
 
-        static void DrawOne(Camera cam, Vector3 pos, float s, Color col, float alpha, string text, float scale, bool edge)
+        static void DrawOne(Camera cam, Vector3 pos, float s, Color col, float alpha, string text, float scale, bool edge, string art = null)
         {
             float margin = 40f * scale + s;
-            Vector3 sp = cam.WorldToScreenPoint(pos);
+            Vector3 sp = VehicleMotion.WorldToScreen(cam, pos);
             bool behind = sp.z < 0f;
             float x = sp.x - Screen.width * 0.5f, y = sp.y - Screen.height * 0.5f;   // y up, from the centre
             float hw = Screen.width * 0.5f - margin, hh = Screen.height * 0.5f - margin;
@@ -264,8 +305,23 @@ namespace RavenfieldController
             if (on)
             {
                 p = new Vector2(Screen.width * 0.5f + x, Screen.height * 0.5f - y);
-                GUI.color = Theme.Alpha(col, alpha);
-                GUI.DrawTexture(new Rect(p.x - s / 2, p.y - s / 2, s, s), diamond);   // the texture is already a diamond
+                // Lucide Tactical 2.0 (15 Dec): waypoint pin / enemy unit / friendly unit over the library backing; the
+                // icons sit inside a 24-unit grid with a 2-unit margin, so they draw 1.2x the old diamond box.
+                var tex = art != null ? Icons.Tex(TacticalArt.Art(art)) : null;
+                if (tex != null)
+                {
+                    float ts = s * 1.2f;
+                    var ir = new Rect(p.x - ts / 2, p.y - ts / 2, ts, ts);
+                    var back = Icons.Tex(TacticalArt.Backing(TacticalArt.Art(art)));
+                    if (back != null) { GUI.color = Theme.Shadow(0.55f * alpha); GUI.DrawTexture(ir, back); }
+                    GUI.color = Theme.Alpha(col, alpha);
+                    GUI.DrawTexture(ir, tex);
+                }
+                else
+                {
+                    GUI.color = Theme.Alpha(col, alpha);
+                    GUI.DrawTexture(new Rect(p.x - s / 2, p.y - s / 2, s, s), diamond);   // the texture is already a diamond
+                }
                 labelAt = new Vector2(p.x, p.y + s * 0.8f);
             }
             else

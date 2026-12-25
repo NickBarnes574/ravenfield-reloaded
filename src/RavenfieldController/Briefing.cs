@@ -34,22 +34,23 @@ namespace RavenfieldController
         const int MaxBriefRows = 8;
 
         // LOADOUT PRESETS: a full-width card at the bottom of the loadout column (Nick 2026-12-08), all modes.
+        // UX-04 B2: PRESETS sits at the right end of the YOUR LOADOUT caption row (visual 01), all modes.
         static void BuildPresetsButton(Transform parent, Font font)
         {
             presetsBtn = Make("RF Loadout Presets", parent);
             Kit.MakeCard(presetsBtn, Tac.Card).onClick.AddListener(() => PresetsScreen.Show());
-            var lt = Make("Label", presetsBtn.transform, false);
-            Stretch((RectTransform)lt.transform, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-60, 0));
-            AddText(lt, font, "LOADOUT PRESETS", TS.SectionLabel, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
             var g = Make("Glyph", presetsBtn.transform, false);
-            Place(g, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(30, 30));
+            Place(g, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(24, 24));
             presetsGlyph = g.AddComponent<RawImage>(); presetsGlyph.raycastTarget = false;
+            var lt = Make("Label", presetsBtn.transform, false);
+            Stretch((RectTransform)lt.transform, Vector2.zero, Vector2.one, new Vector2(40, 0), new Vector2(-12, 0));
+            AddText(lt, font, "PRESETS", TS.SectionLabel, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
         }
 
         static void PlacePresetsButton(float l, float g)
         {
             if (presetsBtn == null) return;
-            Stretch((RectTransform)presetsBtn.transform, new Vector2(0, 0), new Vector2(l, 0), new Vector2(Side, Bottom), new Vector2(-g, Bottom + 56f));
+            Place(presetsBtn, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-PanelPad, -4), new Vector2(150, 30));
         }
 
         static void BuildBriefing(Font font)
@@ -170,7 +171,8 @@ namespace RavenfieldController
                 if (listBox != null) listBox.gameObject.SetActive(!spec);
                 if (selPanel != null) selPanel.SetActive(!spec);
                 SetText(mapCap, spec ? "AREA OF OPERATIONS" : "BATTLEFIELD");
-                SetText(spawnCap, spec ? "MISSION OBJECTIVES" : "DEPLOYMENT POINTS");
+                SetText(spawnCap, spec ? "MISSION OBJECTIVES" : "SPAWN POINTS");
+                if (spawnCount != null) spawnCount.gameObject.SetActive(!spec);
                 var legend = mapPanel != null ? mapPanel.transform.Find("Legend") : null;
                 if (legend != null) legend.gameObject.SetActive(!spec);
                 if (pillLeft != null) pillLeft.gameObject.SetActive(!spec);

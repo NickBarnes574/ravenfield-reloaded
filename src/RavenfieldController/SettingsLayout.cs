@@ -144,7 +144,7 @@ namespace RavenfieldController
             { "Look.AimAssistStrength", new SettingDependency { On = "Look.AimAssist", Needs = true, Reason = "Turn on Aim assist to change its strength" } },
             { "Rumble.Strength", new SettingDependency { On = "Rumble.Enabled", Needs = true, Reason = "Turn on Vibration to change its strength" } },
             { "Controls.TacticalSnapDistance", new SettingDependency { On = "Controls.TacticalSnapping", Needs = true, Reason = "Turn on Cursor snapping to change its distance" } },
-            { "Controls.MapButton", new SettingDependency { On = "Controls.TacticalMap", Needs = false, Reason = "Reloaded's tactical map opens with a press; this applies to Ravenfield's own map (Support > compatibility)" } },
+            { "Controls.MapButton", new SettingDependency { On = "Controls.TacticalMap", Needs = false, Reason = "With the tactical map on, tap View opens it and hold View opens deployment; this applies to Ravenfield's own map (Support > compatibility)" } },
         };
 
         static PageItem H(string t) => new PageItem { Kind = PageItemKind.Header, Text = t };
@@ -185,9 +185,10 @@ namespace RavenfieldController
                     S("Controls.SprintAutoHold", "Click to keep sprinting"),
                     S("Controls.AutoSprint", "Sprint at full stick"),
                     S("Controls.LeanButtons", "Lean"),
-                    S("Controls.MapButton", "Map button"),
+                    S("Controls.MapButton", "View button (tactical map off)"),
                     X("buttons", "Advanced button timing"),
                     A("buttons", "Controls.WheelHoldTime", "Wheel hold time"),
+                    A("buttons", "Controls.WheelDeadzone", "Wheel pick distance"),
                     H("VIBRATION"),
                     S("Rumble.Enabled", "Vibration"),
                     S("Rumble.Strength", "Vibration strength"),
@@ -274,6 +275,8 @@ namespace RavenfieldController
                     H("RETICLES"),
                     S("Reticles.AimReticle", "Aircraft aim reticle"),
                     S("Reticles.GunReticle", "Gun reticle"),
+                    S("Reticles.ThirdPersonUnzoomed", "Vehicle reticle when not zoomed"),
+                    S("Reticles.LockMarkers", "Lock-on markers"),
                     S("Reticles.OnFootReticle", "On-foot reticle"),
                     S("Reticles.OnFootReticleWhenAiming", "On-foot reticle while aiming"),
                     S("Reticles.ReticleColor", "Reticle color"),
@@ -356,6 +359,7 @@ namespace RavenfieldController
                     S("Interface.ModernMatchSetup", "Reloaded match setup"),
                     S("Interface.ModernWeaponPicker", "Reloaded weapon picker"),
                     S("Interface.DeployMapLayout", "Reloaded deploy map"),
+                    S("Interface.DeploySpawnPreview", "Spawn point pictures"),
                     S("Interface.AfterActionReport", "After Action Report"),
                     S("Interface.ReloadedStartup", "Reloaded startup screen"),
                     S("Interface.ReloadedSplash", "Reloaded splash"),
@@ -421,7 +425,7 @@ namespace RavenfieldController
         // Camera type rows (Camera.<Type>Cam<Row>, Camera.HeliFollowTravel): the CameraTypeRows special shows them;
         // the advanced aim rows sit under the "typeaim" expander.
         public static bool IsCameraTypeRow(string id) => id.StartsWith("Camera.") && CameraModel.TypeOfKey(id.Substring(7)) != null;
-        public static bool IsCameraTypeAdvanced(string id) => IsCameraTypeRow(id) && (id.EndsWith("CamAimDistance") || id.EndsWith("CamAimHeight"));
+        public static bool IsCameraTypeAdvanced(string id) => IsCameraTypeRow(id) && (id.EndsWith("CamAimDistance") || id.EndsWith("CamAimHeight") || id.EndsWith("CamAimAngle"));
 
         // The new category a Reloaded setting belongs to (null: not shown). oldCategory = ModSettings.CategoryOf.
         public static string CategoryFor(string id, string oldCategory)

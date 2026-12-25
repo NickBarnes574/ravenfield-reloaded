@@ -239,7 +239,10 @@ namespace RavenfieldController
     internal static class PauseOrder
     {
         static readonly List<KeyValuePair<long, Transform>> items = new List<KeyValuePair<long, Transform>>();
-        internal static int Apply(Transform container, GameObject[] gaps)
+        internal static int Apply(Transform container, GameObject[] gaps) => Apply(container, gaps, null);
+
+        // UX-V01c: captions[g] (may be null) sits right after the gap above group g while that group has a visible button.
+        internal static int Apply(Transform container, GameObject[] gaps, GameObject[] captions)
         {
             items.Clear();
             int idx = 0;
@@ -255,6 +258,7 @@ namespace RavenfieldController
             items.Sort((a, b) => a.Key.CompareTo(b.Key));
             int n = 0, sib = 0, lastGroup = -1, gapUsed = 0;
             bool[] gapOn = new bool[gaps != null ? gaps.Length : 0];
+            bool[] capOn = new bool[captions != null ? captions.Length : 0];
             foreach (var it in items)
             {
                 int g = (int)(it.Key / 10000L);
@@ -264,12 +268,19 @@ namespace RavenfieldController
                     if (gaps[gapUsed].transform.GetSiblingIndex() != sib) gaps[gapUsed].transform.SetSiblingIndex(sib);
                     gapOn[gapUsed] = true; gapUsed++; sib++;
                 }
+                if (active && g != lastGroup && captions != null && g < captions.Length && captions[g] != null)
+                {
+                    if (captions[g].transform.GetSiblingIndex() != sib) captions[g].transform.SetSiblingIndex(sib);
+                    capOn[g] = true; sib++;
+                }
                 if (it.Value.GetSiblingIndex() != sib) it.Value.SetSiblingIndex(sib);
                 sib++;
                 if (active) { n++; lastGroup = g; }
             }
             for (int i = 0; i < gapOn.Length; i++)
                 if (gaps[i] != null && gaps[i].activeSelf != gapOn[i]) gaps[i].SetActive(gapOn[i]);
+            for (int i = 0; i < capOn.Length; i++)
+                if (captions[i] != null && captions[i].activeSelf != capOn[i]) captions[i].SetActive(capOn[i]);
             return n;
         }
     }

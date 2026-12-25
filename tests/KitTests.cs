@@ -1,5 +1,6 @@
 // UI Kit 2.0 pure rules (KitModel.cs): corner radii from the one rounded sprite. Run: ./tests/run.sh
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -46,6 +47,32 @@ static class KitTests
             Check(File.Exists(Path.Combine(dir, kv.Key + ".png")), "icon " + kv.Key + " has assets/icons/" + kv.Key + ".png");
             Check(File.Exists(Path.Combine(Path.Combine(dir, "src"), kv.Value + ".svg")), "icon " + kv.Key + " has its upstream svg " + kv.Value);
         }
+        // Tactical icon namespaces (deployment refinement): loadout.* / vehicle.* ids resolve (TacticalArt) to Lucide
+        // Tactical 2.0 art in assets/icons/tactical (embedded as icons.tactical.<name>.png) rendered from assets/tactical/SVG,
+        // or to a Lucide interface icon for the library's gaps.
+        foreach (var id in TacticalIcons.LoadoutIds.Concat(TacticalIcons.VehicleIds))
+        {
+            var art = TacticalArt.Resolve(id);
+            Check(art != id, "tactical icon " + id + " resolves to art (" + art + ")");
+            if (art.StartsWith(TacticalArt.Prefix))
+            {
+                var n = art.Substring(TacticalArt.Prefix.Length);
+                Check(File.Exists(Path.Combine(dir, "tactical", n + ".png")), "tactical icon " + id + " has assets/icons/tactical/" + n + ".png");
+                Check(Directory.GetFiles(Path.Combine(root, "assets", "tactical", "SVG"), n + ".svg", SearchOption.AllDirectories).Length == 1, "tactical icon " + id + " has its library svg " + n);
+            }
+            else Check(map.ContainsKey(art), "tactical icon " + id + " falls back to a registry icon (" + art + ")");
+        }
+        // Every library drawing code names (markers, orders, reticles + backings) is rendered.
+        var named = new List<string> { TacticalArt.Objective, TacticalArt.Waypoint, TacticalArt.Enemy, TacticalArt.Friendly, TacticalArt.Move, TacticalArt.Follow,
+            TacticalArt.Capture, TacticalArt.Defend, TacticalArt.Board, TacticalArt.Exit, TacticalArt.Attack, TacticalArt.Hold, TacticalArt.Recruit, TacticalArt.LockAcquiring, TacticalArt.LockLocked };
+        foreach (VehicleWeaponKind k in Enum.GetValues(typeof(VehicleWeaponKind))) { named.Add(TacticalArt.ReticleArt(k, false)); named.Add(TacticalArt.ReticleArt(k, true)); }
+        foreach (var n in named)
+        {
+            Check(File.Exists(Path.Combine(dir, "tactical", n + ".png")), "library art " + n + " rendered");
+            Check(File.Exists(Path.Combine(dir, "tactical", "backing", n + ".png")), "library art " + n + " has a backing");
+        }
+        Check(!Directory.Exists(Path.Combine(dir, "loadout")) && !Directory.Exists(Path.Combine(dir, "vehicle")), "old tactical drafts removed (replaced by Lucide Tactical 2.0)");
+        Check(File.ReadAllText(Path.Combine(root, "assets", "CREDITS.txt")).Contains("Lucide Tactical 2.0"), "CREDITS.txt credits Lucide Tactical 2.0");
         var ids = typeof(IconId).GetFields(BindingFlags.Public | BindingFlags.Static).Select(f => (string)f.GetValue(null)).ToList();
         Check(ids.Count == map.Count && ids.All(map.ContainsKey), "IconId constants match the registry ids");
         Check(map["check-circle"] == "circle-check-big" && map["alert-triangle"] == "triangle-exclamation-point" && map["trash-2"] == "trash", "renamed upstream icons keep their Reloaded ids");

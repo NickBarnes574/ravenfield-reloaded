@@ -85,6 +85,29 @@ namespace RavenfieldController
             GUI.matrix = old;
         }
 
+        // UX-05b (D6): a transient hold hint, one prompt in the HintBar pill with the hold progress filling its lower
+        // edge. Shown only while a hold is under way (Plugin.ViewHoldProgress), never as permanent HUD.
+        internal static void HoldHint(string spec, string text, float progress)
+        {
+            Styles();
+            var parts = PromptModel.Parts(spec, Glyphs.Device);
+            if (parts == null) return;
+            float scale = Screen.height / 1080f;
+            var old = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale, h = Screen.height / scale;
+            const float pad = 16f;
+            float total = PromptWidth(parts, text) + 2 * pad;
+            var bar = new Rect((w - total) / 2f, h - 64, total, 46);
+            Round(bar, Theme.HudBacking, 23);
+            // Progress track: 4 px (the focus ring width, Tokens) along the pill's lower edge, inset by its radius.
+            var track = new Rect(bar.x + 23, bar.yMax - 8, bar.width - 46, 4);
+            Round(track, Theme.Alpha(Theme.TextPrimary, 0.18f), 2);
+            Round(new Rect(track.x, track.y, track.width * Mathf.Clamp01(progress), track.height), Theme.Accent, 2);
+            Hint(bar.x + pad, bar.center.y - 2, parts, text);
+            GUI.matrix = old;
+        }
+
         static void Styles()
         {
             if (white != null) return;

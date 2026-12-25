@@ -32,11 +32,11 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            preset = c.Bind("Hud", "MissionPreset", MissionPreset.Standard, "Spec Ops objectives. Immersive: nothing on screen until you hold View / Tab. Standard: one line, expanding for a few seconds when something changes. Assisted: the full list always. Custom: your own choice below.");
+            preset = c.Bind("Hud", "MissionPreset", MissionPreset.Standard, "Spec Ops objectives. Immersive: nothing on screen until you hold Tab (keyboard) or open the tactical map (View). Standard: one line, expanding for a few seconds when something changes. Assisted: the full list always. Custom: your own choice below.");
             panelMode = c.Bind("Hud", "MissionPanel", ObjPanelMode.Dynamic, "Spec Ops objective panel. Hidden: only while View / Tab is held. Minimal: the tracked objective in one line. Expanded: the whole list. Dynamic: one line, the whole list for 5 seconds after a change.");
             notes = c.Bind("Hud", "MissionNotifications", true, "Spec Ops: show a notification when an objective is completed, failed or added.");
             autoTrack = c.Bind("Hud", "MissionAutoTrack", true, "Spec Ops: when the tracked objective is done, track the nearest one left.");
-            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange diamond with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small off-white outline diamond on the other objectives left, while View is held. Off: none.");
+            marker = c.Bind("Hud", "MissionMarkers", MissionMarkers.All, "Spec Ops world markers. Tracked: an orange objective marker with the distance on the tracked objective, and an arrow at the screen edge when it is off screen. All: also a small off-white objective marker on the other objectives left, while View is held. Off: none.");
             marker.SettingChanged += PartChanged;
             preset.SettingChanged += PresetChanged;
             panelMode.SettingChanged += PartChanged; notes.SettingChanged += PartChanged; autoTrack.SettingChanged += PartChanged;
@@ -199,7 +199,7 @@ namespace RavenfieldController
             smalls.Clear();
             Kit.Fill(root, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             float pad = Tokens.Metrics.CardPadding;
-            if (solid == null) { solid = Kit.Sprite(MakeDiamond(true)); outline = Kit.Sprite(MakeDiamond(false)); }
+            if (solid == null) { solid = ObjArt(true); outline = ObjArt(false); }
 
             // Expanded list, top left.
             panel = Kit.Child("RF Hud Mission List", root.transform);
@@ -267,7 +267,7 @@ namespace RavenfieldController
             var wrt = (RectTransform)worldMarker.transform;
             wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0.5f, 0.5f); wrt.sizeDelta = new Vector2(MarkerSize, MarkerSize);
             // v0.65.2 (Nick): solid Accent diamond on the same dark diamond backing as the untracked markers.
-            if (smallBack == null) smallBack = Kit.Sprite(MakeDiamond(true));
+            if (smallBack == null) smallBack = ObjBacking();
             var wback = Kit.Child("Backing", worldMarker.transform);
             var wbrt = (RectTransform)wback.transform;
             wbrt.anchorMin = Vector2.zero; wbrt.anchorMax = Vector2.one; wbrt.offsetMin = new Vector2(-BackingPad, -BackingPad); wbrt.offsetMax = new Vector2(BackingPad, BackingPad);
@@ -289,7 +289,7 @@ namespace RavenfieldController
         }
 
         // ---------- world marker (every frame, after the cameras moved) ----------
-        const float MarkerSize = 26f, ArrowSize = 36f;
+        const float MarkerSize = 30f, ArrowSize = 36f;   // 0.85.20.12: 30 (was 26) for the library icon's 2-unit margin
         const float EdgeInset = 90f;        // chevron distance from the screen edge (clear of the HUD's 32 px panels' corners)
         static GameObject worldMarker, edgeArrow;
         static Image markerDiamond;
@@ -311,7 +311,7 @@ namespace RavenfieldController
                 if (cam != null)
                 {
                     Vector3 target = e.GetTargetWorldPosition();
-                    var sp = cam.WorldToScreenPoint(target);
+                    var sp = VehicleMotion.WorldToScreen(cam, target);
                     bool behind = sp.z < 0f;
                     // Screen pixels -> this box's units (the canvas scales with the screen).
                     var full = canvasRt.rect.size;
@@ -351,11 +351,11 @@ namespace RavenfieldController
         // A small TextPrimary outline diamond on every other pending objective with a world target, on screen only
         // (no chevrons: only the tracked one points the way). The name and distance show while it is near the crosshair.
         // v0.58.2 (Nick: the 16 px grey diamond was nearly invisible on rock): 22 px off-white outline on a dark backing.
-        const float SmallMarker = 22f;
+        const float SmallMarker = 26f;   // 0.85.20.12: 26 (was 22), library icon margin
         // Dark diamond behind a marker so it reads on rock and snow: 4 px wider all round, 55 % shadow (no token
         // for marker backings; same values as v0.58.2). The current marker's solid fill sits 2 px inside its box
         // so the dark rim shows around it like the untracked outline.
-        const float BackingPad = 4f, BackingAlpha = 0.55f, BackingInset = 2f;
+        const float BackingPad = 0f, BackingAlpha = 0.55f, BackingInset = 0f;   // 0.85.20.12: the library backing carries its own margin
         static Sprite smallBack;
         class Small { public GameObject Go; public Text Label; }
         static readonly List<Small> smalls = new List<Small>();
@@ -381,7 +381,7 @@ namespace RavenfieldController
                         ObjectiveEntry e;
                         if (!entryOf.TryGetValue(f.Key, out e) || e == null) continue;
                         Vector3 target = e.GetTargetWorldPosition();
-                        var sp = cam.WorldToScreenPoint(target);
+                        var sp = VehicleMotion.WorldToScreen(cam, target);
                         float x = (sp.x - Screen.width * 0.5f) * kx, y = (sp.y - Screen.height * 0.5f) * ky;
                         if (!ObjectiveModel.OnScreen(x, y, sp.z < 0f, size.x * 0.5f - SmallMarker, size.y * 0.5f - SmallMarker)) continue;
                         if (smalls.Count <= used) smalls.Add(NewSmall());
@@ -402,7 +402,7 @@ namespace RavenfieldController
             go.transform.SetSiblingIndex(worldMarker.transform.GetSiblingIndex());   // under the tracked marker
             var rt = (RectTransform)go.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(SmallMarker, SmallMarker);
-            if (smallBack == null) smallBack = Kit.Sprite(MakeDiamond(true));
+            if (smallBack == null) smallBack = ObjBacking();
             var back = Kit.Child("Backing", go.transform);
             var brt = (RectTransform)back.transform;
             brt.anchorMin = Vector2.zero; brt.anchorMax = Vector2.one; brt.offsetMin = new Vector2(-BackingPad, -BackingPad); brt.offsetMax = new Vector2(BackingPad, BackingPad);
@@ -486,7 +486,7 @@ namespace RavenfieldController
         static Sprite iconSolid, iconOutline, iconCross;
         internal static void SetIcon(Image img, ObjState s)
         {
-            if (iconSolid == null) { iconSolid = Kit.Sprite(MakeDiamond(true)); iconOutline = Kit.Sprite(MakeDiamond(false)); iconCross = Kit.Sprite(MakeCross()); }
+            if (iconSolid == null) { iconSolid = ObjArt(true); iconOutline = ObjArt(false); iconCross = Kit.Sprite(MakeCross()); }
             switch (s)
             {
                 case ObjState.Tracked: img.sprite = iconSolid; img.color = Theme.Accent; break;
@@ -579,7 +579,15 @@ namespace RavenfieldController
             }
         }
 
-        // Placeholder icon: a diamond, solid or 3 px outline, anti-aliased (until the final art exists).
+        // Lucide Tactical 2.0 (Nick 15 Dec): the library's primary objective (ring + centre dot) replaces the placeholder
+        // diamond everywhere; tracked vs pending is the tint (Accent vs TextPrimary) plus CURRENT where text is shown.
+        // The diamond stays as the fallback if the art were missing.
+        internal static Sprite ObjArt(bool filled) { var sp = Icons.Get(TacticalArt.Art(TacticalArt.Objective)); return sp != null ? sp : Kit.Sprite(MakeDiamond(filled)); }
+        // The library backing (the icon grown 7 px of 128) on the same box as the icon; the old diamond backing was
+        // drawn 4 px wider (BackingPad) because the diamond had none of its own.
+        static Sprite ObjBacking() { var sp = Icons.Get(TacticalArt.Backing(TacticalArt.Art(TacticalArt.Objective))); return sp != null ? sp : Kit.Sprite(MakeDiamond(true)); }
+
+        // Placeholder icon: a diamond, solid or 3 px outline, anti-aliased (fallback; Markers.cs uses its chevron).
         internal static Texture2D DiamondTex(bool filled) => MakeDiamond(filled);
         internal static Texture2D ChevronTex() => MakeChevron();
         static Texture2D MakeDiamond(bool filled)
@@ -617,7 +625,7 @@ namespace RavenfieldController
         protected override void Build()
         {
             TitleText.text = "OBJECTIVES";
-            if (solid == null) { solid = Kit.Sprite(Objectives.DiamondTex(true)); outline = Kit.Sprite(Objectives.DiamondTex(false)); }
+            if (solid == null) { solid = Objectives.ObjArt(true); outline = Objectives.ObjArt(false); }
             var col = Kit.Child("List", Body);
             Kit.Fill(col, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(1000, 0));   // one readable column (no wider list token)
             count = Kit.Label(col.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);

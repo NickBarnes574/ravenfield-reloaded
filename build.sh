@@ -6,6 +6,10 @@
 set -e
 DEFINES=""
 [ "${DEBUG_BUILD:-0}" = "1" ] && DEFINES="-define:LOADOUT_DEBUG"
+# SO01_PROBE=1 ./build.sh ... adds the SO-01a Spec Ops capability probe (developer-only, read only, writes BepInEx/so01/).
+[ "${SO01_PROBE:-0}" = "1" ] && DEFINES="$DEFINES -define:SO01_PROBE"
+# FS01_PROBE=1 ./build.sh ... adds the FS-01a fire support capability probe (developer-only, read only, writes BepInEx/fs01/).
+[ "${FS01_PROBE:-0}" = "1" ] && DEFINES="$DEFINES -define:FS01_PROBE"
 GAME="${1:?usage: ./build.sh /path/to/Ravenfield}"
 M="$GAME/ravenfield_Data/Managed"
 B="$GAME/BepInEx/core"
@@ -15,7 +19,7 @@ REFS=""
 for d in mscorlib netstandard System System.Core UnityEngine UnityEngine.CoreModule UnityEngine.IMGUIModule \
          UnityEngine.InputLegacyModule UnityEngine.TextRenderingModule UnityEngine.UI UnityEngine.UIModule \
          Unity.TextMeshPro Assembly-CSharp UnityEngine.PhysicsModule UnityEngine.AudioModule \
-         UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule UnityEngine.JSONSerializeModule; do
+         UnityEngine.UnityWebRequestModule UnityEngine.UnityWebRequestAudioModule UnityEngine.JSONSerializeModule UnityEngine.AnimationModule; do
     REFS="$REFS -r:$M/$d.dll"
 done
 # Button/controller art and Lucide icons are embedded (resource names like glyphs.xbox.A.png, pads.ps5.png, icons.search.png).

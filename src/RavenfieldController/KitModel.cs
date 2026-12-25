@@ -74,5 +74,16 @@ namespace RavenfieldController
         public const string RefreshCw = "refresh-cw";
         public const string Image = "image";
         public const string SlidersHorizontal = "sliders-horizontal";
+        // UX-05c wheel orders and seat roles
+        public const string Flag = "flag";
+        public const string Compass = "compass";
+        public const string Plane = "plane";
+        public const string SteeringWheel = "steering-wheel";
+        public const string Crosshair = "crosshair";
+        public const string User = "user";
+        public const string UserPlus = "user-plus";
+        public const string Hand = "hand";
+        public const string Car = "car";
+        public const string MapPin = "map-pin";
     }
 }
