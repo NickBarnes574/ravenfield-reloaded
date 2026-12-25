@@ -3,10 +3,13 @@
 // and escort to use, and what the objective line says.
 //
 // Rules:
-//   - Optional: never in SpecOpsMode.activeObjectives. Missing the convoy fails only its own line, never the mission.
+//   - Optional: never in SpecOpsMode.activeObjectives, and it can't be missed: the convoy keeps driving (Nick 25 Dec 18:56).
 //   - Own Advanced toggle, default On in Enhanced; Standard and Heavy, single player, not on tiny maps. At most one per
 //     mission, by chance, so it isn't in every mission.
-//   - The convoy is parked at its start flag when it is announced and leaves after a delay, so there is time to get there.
+//   - It drives a loop around the map again and again: past every flag a car can reach (not ships, islands, underground
+//     or far from any road), in an order that doesn't cross itself, with a short halt at some of them. Maps with fewer
+//     than two such flags use the game's own car patrol loop.
+//   - It is parked at its first stop when it is announced and leaves after about two minutes.
 //   - Done when the cargo vehicle is destroyed or someone on the player's team takes it. The escort doesn't count.
 // Every number is PROVISIONAL.
 using System;
@@ -16,11 +19,12 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal class So08Route
+    internal class So08Stop
     {
-        public int From, To;
-        public string FromName = "", ToName = "";
-        public bool ToScenario;            // destination is a main objective flag (only when nothing else fits)
+        public string Name = "";
+        public float[] Pos;                // on the car navmesh
+        public uint Area;                  // connected part of the car navmesh
+        public bool Start;                 // the convoy may form up here
     }
 
     internal class So08Vehicle
@@ -31,21 +35,24 @@ namespace RavenfieldController
         public bool Armed;
     }
 
-    internal enum So08State { Parked, Moving, Destroyed, Captured, Arrived }
+    internal enum So08State { Parked, Moving, Halted, Destroyed, Captured }
 
     internal static class So08ConvoyModel
     {
         public static readonly float[] BaseChance = { 0f, 0.7f, 0.85f };      // Light none
         public static readonly int[] Escorts = { 0, 1, 2 };                   // escort vehicles per density
         public const int CargoCrew = 2, EscortCrew = 3;
-        public const float StartInsertion = 300f, EndInsertion = 150f;        // flag distances from insertion
-        public const float RouteMin = 500f, RouteMax = 3000f;                 // driven length (m)
-        public const int MaxPairs = 10;                                       // routes asked from the pathfinder
-        public const float SnapMax = 40f;                                     // flag to the nearest point of the car navmesh
+        public const float StartInsertion = 300f, StopInsertion = 150f;       // flag distances from insertion
+        public const float SnapMax = 40f, SnapHeight = 10f;                   // flag to the nearest car navmesh: ground, height
+        public const float StopSpacing = 120f;
+        public const int MaxStops = 8;
+        public const float LegMax = 5000f, LoopMin = 600f;                    // driven length (m)
+        public const float HaltSeconds = 45f;
         public const float FirstTry = 25f, Retry = 20f, GiveUp = 600f;        // seconds after the player takes control
         public const float ParkedMin = 100f, ParkedMax = 160f;                // announced and parked this long
         public const float VehicleGap = 16f;                                  // between vehicles along the route
         public const float ArriveRadius = 35f;
+        public const float CalmSeconds = 90f;                                 // nobody seen this long: back to the loop
         public const float AlertSpeed = 0.7f;                                 // share of top speed once under attack
         public static readonly string[] Cargoes = { "ammunition", "fuel", "missile parts", "radio equipment" };
 
@@ -65,20 +72,19 @@ namespace RavenfieldController
         // mult = the enemy style's multiplier (1 = neutral).
         public static float Chance(int density, float mult) { return Math.Max(0f, Math.Min(1f, BaseChance[D(density)] * mult)); }
 
-        public static string StartProblem(So01Flag f)
+        // Why the convoy can't drive past a flag (null = it can). ground/height = from the flag to the nearest point a car
+        // can drive on; a ship or island is too far out, a bunker or cave has its road high above it.
+        public static string StopProblem(So01Flag f, float ground, float height)
         {
             if (!f.Active) return "inactive flag";
-            if (f.IsScenario) return "main objective flag";
-            if (f.DistInsertion < StartInsertion) return "within " + N(StartInsertion) + " m of insertion";
+            if (f.DistInsertion < StopInsertion) return "within " + N(StopInsertion) + " m of insertion";
+            if (ground < 0f) return "no car navmesh";
+            if (ground > SnapMax) return "no road within " + N(SnapMax) + " m";
+            if (Math.Abs(height) > SnapHeight) return "road " + N(Math.Abs(height)) + " m above or below";
             return null;
         }
 
-        public static string EndProblem(So01Flag f)
-        {
-            if (!f.Active) return "inactive flag";
-            if (f.DistInsertion < EndInsertion) return "within " + N(EndInsertion) + " m of insertion";
-            return null;
-        }
+        public static bool CanStart(So01Flag f) { return !f.IsScenario && f.DistInsertion >= StartInsertion; }
 
         static List<T> Shuffle<T>(IEnumerable<T> items, Random rng)
         {
@@ -87,28 +93,60 @@ namespace RavenfieldController
             return l;
         }
 
-        // Seeded order of flag pairs to try; destinations without a main objective come first. dist = ground distance
-        // between two flags, road = both on the same car navmesh with a native land connection.
-        public static List<So08Route> Routes(IList<So01Flag> flags, Func<int, int, float> dist, Func<int, int, bool> road, Random rng, List<string> notes)
+        // The loop: the connected area with the most stops that also has a start, at most MaxStops of them, ordered so the
+        // loop doesn't cross itself, first stop = the start. Empty = no loop.
+        public static List<So08Stop> Loop(IList<So08Stop> stops, Random rng)
         {
-            var all = new List<So08Route>();
-            int tooClose = 0, tooFar = 0, noRoad = 0;
-            foreach (var a in flags.Where(f => StartProblem(f) == null))
-                foreach (var b in flags.Where(f => f.Index != a.Index && EndProblem(f) == null))
-                {
-                    float d = dist(a.Index, b.Index);
-                    if (d > RouteMax) { tooFar++; continue; }
-                    // A road can be much longer than the straight line, so only clearly short pairs are dropped here.
-                    if (d < RouteMin * 0.6f) { tooClose++; continue; }
-                    if (!road(a.Index, b.Index)) { noRoad++; continue; }
-                    all.Add(new So08Route { From = a.Index, To = b.Index, FromName = a.Name, ToName = b.Name, ToScenario = b.IsScenario });
-                }
-            if (all.Count == 0 && notes != null)
-                notes.Add("no route: " + flags.Count(f => StartProblem(f) == null) + " start flag(s), pairs too close " + tooClose + ", too far " + tooFar + ", no road " + noRoad);
-            var r = Shuffle(all.Where(x => !x.ToScenario), rng);
-            r.AddRange(Shuffle(all.Where(x => x.ToScenario), rng));
-            return r.Take(MaxPairs).ToList();
+            List<So08Stop> best = null;
+            foreach (var g in stops.GroupBy(s => s.Area).OrderBy(g => g.Key))
+            {
+                var start = Shuffle(g.Where(s => s.Start), rng).FirstOrDefault();
+                if (start == null) continue;
+                var pick = new List<So08Stop> { start };
+                foreach (var s in Shuffle(g, rng))
+                    if (pick.Count < MaxStops && pick.All(x => Dist(x.Pos, s.Pos) >= StopSpacing)) pick.Add(s);
+                if (pick.Count >= 2 && (best == null || pick.Count > best.Count)) best = pick;
+            }
+            if (best == null) return new List<So08Stop>();
+            var first = best[0];
+            var o = Order(best);
+            if (rng.Next(2) == 0) o.Reverse();
+            int at = o.IndexOf(first);
+            return o.Skip(at).Concat(o.Take(at)).ToList();
         }
+
+        // Around the middle, then 2-opt until no swap shortens the loop (a shortest loop never crosses itself).
+        static List<So08Stop> Order(List<So08Stop> l)
+        {
+            float cx = l.Average(s => s.Pos[0]), cz = l.Average(s => s.Pos[2]);
+            var o = l.OrderBy(s => Math.Atan2(s.Pos[2] - cz, s.Pos[0] - cx)).ToList();
+            int n = o.Count;
+            bool better = n > 3;
+            for (int round = 0; better && round < 50; round++)
+            {
+                better = false;
+                for (int i = 0; i < n - 1; i++)
+                    for (int k = i + 1; k < n; k++)
+                    {
+                        var a = o[(i + n - 1) % n]; var d = o[(k + 1) % n];
+                        if (a == o[k] || d == o[i]) continue;
+                        if (Dist(a.Pos, o[k].Pos) + Dist(o[i].Pos, d.Pos) >= Dist(a.Pos, o[i].Pos) + Dist(o[k].Pos, d.Pos) - 0.01f) continue;
+                        o.Reverse(i, k - i + 1);
+                        better = true;
+                    }
+            }
+            return o;
+        }
+
+        public static string LegProblem(IList<float[]> path)
+        {
+            if (path == null || path.Count < 2) return "no road";
+            float l = Length(path);
+            return l > LegMax ? "a " + N(l) + " m detour" : null;
+        }
+
+        // The convoy halts at every stop of a short loop and at every second one of a longer loop.
+        public static bool HaltsAt(int stop, int stops) { return stops <= 3 || stop % 2 == 0; }
 
         static float Dist(float[] a, float[] b) { float dx = a[0] - b[0], dz = a[2] - b[2]; return (float)Math.Sqrt(dx * dx + dz * dz); }
 
@@ -117,15 +155,6 @@ namespace RavenfieldController
             float l = 0f;
             for (int i = 1; i < path.Count; i++) l += Dist(path[i - 1], path[i]);
             return l;
-        }
-
-        public static string PathProblem(IList<float[]> path)
-        {
-            if (path == null || path.Count < 2) return "no path";
-            float l = Length(path);
-            if (l < RouteMin) return "route only " + N(l) + " m";
-            if (l > RouteMax) return "route " + N(l) + " m";
-            return null;
         }
 
         // Point and ground direction at a driven distance from the start of the path.
@@ -206,28 +235,35 @@ namespace RavenfieldController
             return (s / 60).ToString(CultureInfo.InvariantCulture) + ":" + (s % 60).ToString("00", CultureInfo.InvariantCulture);
         }
 
-        public static string Text(So08State st, string from, string to, float leavesIn, float metersLeft, bool crewDown)
+        // stop = where it is parked or halted, or the next stop while it drives.
+        public static string Text(So08State st, string stop, float leavesIn, float metersLeft, bool crewDown)
         {
-            switch (st)
-            {
-                case So08State.Destroyed: return "Optional: Enemy convoy destroyed";
-                case So08State.Captured: return "Optional: Convoy cargo captured";
-                case So08State.Arrived: return "Optional: The convoy reached " + to;
-            }
+            if (st == So08State.Destroyed) return "Optional: Enemy convoy destroyed";
+            if (st == So08State.Captured) return "Optional: Convoy cargo captured";
             if (crewDown) return "Optional: Destroy or take the convoy's cargo vehicle";
-            if (st == So08State.Parked) return "Optional: Destroy the convoy, leaves " + from + " in " + Clock(leavesIn);
+            if (st == So08State.Parked) return "Optional: Destroy the convoy, leaves " + stop + " in " + Clock(leavesIn);
+            if (st == So08State.Halted) return "Optional: Destroy the convoy, stopped at " + stop;
             int m = (int)Math.Ceiling(Math.Max(0f, metersLeft) / 50f) * 50;
-            return "Optional: Destroy the convoy, " + m.ToString(CultureInfo.InvariantCulture) + " m from " + to;
+            return "Optional: Destroy the convoy, " + m.ToString(CultureInfo.InvariantCulture) + " m from " + stop;
         }
 
-        // What the convoy's cargo vehicle is doing now.
-        public static So08State Next(So08State now, bool gone, bool ours, bool crewAlive, bool departed, float toEnd)
+        // What the cargo vehicle is doing now. halts = the stop it drives to is one it halts at; haltOver = the halt is up
+        // (or the convoy is under attack). Leaving a stop, or passing one, comes back as passed = true.
+        public static So08State Next(So08State now, bool gone, bool ours, bool crewAlive, bool departed, float toStop, bool halts, bool haltOver, out bool passed)
         {
+            passed = false;
             if (now >= So08State.Destroyed) return now;
             if (gone) return So08State.Destroyed;
             if (ours) return So08State.Captured;
-            if (departed && crewAlive && toEnd <= ArriveRadius) return So08State.Arrived;
-            return departed ? So08State.Moving : So08State.Parked;
+            if (!departed) return So08State.Parked;
+            if (!crewAlive) return now == So08State.Halted ? now : So08State.Moving;
+            if (now == So08State.Halted) { passed = haltOver; return haltOver ? So08State.Moving : So08State.Halted; }
+            if (now == So08State.Moving && toStop <= ArriveRadius)
+            {
+                if (halts && !haltOver) return So08State.Halted;
+                passed = true;
+            }
+            return So08State.Moving;
         }
     }
 }

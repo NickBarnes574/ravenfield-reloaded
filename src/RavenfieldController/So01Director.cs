@@ -242,15 +242,14 @@ namespace RavenfieldController
 
         // SO-02b: the closest point on the nearest infantry navmesh triangle to p (A* ClosestPointOnNode). Returns the
         // distance from p to it, or -1 when unknown (no node, or the build's A* has no ClosestPointOnNode). Read only.
-        public static float SnapWalkable(Vector3 p, out Vector3 q) { return SnapTo(p, PathfindingBox.Type.Infantry, out q); }
-        public static float SnapTo(Vector3 p, PathfindingBox.Type type, out Vector3 q)
+        public static float SnapWalkable(Vector3 p, out Vector3 q)
         {
             q = p;
             try
             {
                 if (findNode == null) findNode = typeof(PathfindingManager).GetMethod("FindClosestNode", new[] { typeof(Vector3), typeof(PathfindingBox.Type), typeof(int) });
                 if (findNode == null || PathfindingManager.instance == null) return -1f;
-                object node = findNode.Invoke(PathfindingManager.instance, new object[] { p, type, -1 });
+                object node = findNode.Invoke(PathfindingManager.instance, new object[] { p, PathfindingBox.Type.Infantry, -1 });
                 if (node == null) return -1f;
                 MethodInfo m;
                 var t = node.GetType();
@@ -440,7 +439,7 @@ namespace RavenfieldController
             foreach (var n in plan.Notes) Write("  skip: " + n);
             So02Side.Begin(so, s, flags, plan, plan.Seed, Bool(so, "tinyMap"), Coop(), Write);
             So04Encounters.Begin(so, s, flags, loops, loopPaths, plan.Seed);   // SO-04: mines and road ambushes now, responses later
-            So08Convoy.Begin(so, s, flags, plan.Seed, Bool(so, "tinyMap"), Coop());   // SO-08: route now, vehicles once there is room
+            So08Convoy.Begin(so, s, flags, loops, loopPaths, plan.Seed, Bool(so, "tinyMap"), Coop());   // SO-08: loop now, vehicles once there is room
             So05Drones.EnemyBegin(so, s);   // SO-05: enemy drones (observation at play start, attack drones once alerted)
             So06Support.Begin(so, s, loops, loopPaths, plan.Seed);   // SO-06: what an enemy flare calls (color = kind of support)
             if (plan.Native)
