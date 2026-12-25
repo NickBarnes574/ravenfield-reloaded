@@ -10,6 +10,8 @@ DEFINES=""
 [ "${SO01_PROBE:-0}" = "1" ] && DEFINES="$DEFINES -define:SO01_PROBE"
 # FS01_PROBE=1 ./build.sh ... adds the FS-01a fire support capability probe (developer-only, read only, writes BepInEx/fs01/).
 [ "${FS01_PROBE:-0}" = "1" ] && DEFINES="$DEFINES -define:FS01_PROBE"
+# IM01_PROBE=1 ./build.sh ... adds the IM-01 battlefield immersion probes (developer-only: timing always, tests on F5 twice; writes BepInEx/so01/im01-*.txt).
+[ "${IM01_PROBE:-0}" = "1" ] && DEFINES="$DEFINES -define:IM01_PROBE"
 GAME="${1:?usage: ./build.sh /path/to/Ravenfield}"
 M="$GAME/ravenfield_Data/Managed"
 B="$GAME/BepInEx/core"

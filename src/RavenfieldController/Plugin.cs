@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.38";
+        public const string Version = "0.85.20.39";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -115,6 +115,9 @@ namespace RavenfieldController
         float xHeldFor = -1f, dUpHeldFor = -1f, dDownHeldFor = -1f;
         bool grenadePad, grenadePadHeld;
         static bool so05Err;
+#if IM01_PROBE
+        bool im01Err;
+#endif
         float weaponHeldFor = -1f, squadHeldFor = -1f, seatHeldFor = -1f;
         internal static bool FreeLookActive;
         internal static Vector4 Flight;
@@ -253,6 +256,10 @@ namespace RavenfieldController
 #if SO01_PROBE
             harmony.PatchAll(typeof(So01Probe.Patches));   // SO-01a dev-only native capability probe (read only)
 #endif
+#if IM01_PROBE
+            // IM-01 dev-only immersion probes (timing; tests on F5 twice). A failure here must never stop the mod from loading.
+            try { ImProbe.Init(harmony); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }
+#endif
 #if FS01_PROBE
             harmony.PatchAll(typeof(FsProbe.Patches));     // FS-01a dev-only fire support capability probe (read only)
 #endif
@@ -288,6 +295,9 @@ namespace RavenfieldController
             try { CoopBridge.Tick(); } catch { }
             try { So03Drops.Tick(); } catch (Exception e) { if (!so03Err) { so03Err = true; Logger.LogWarning("SO-03 drops: " + e); } }
             try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
+#if IM01_PROBE
+            if (!im01Err) try { ImProbe.Tick(); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }
+#endif
             try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
             try { CoopInsert.Tick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop insert: " + e); } }
             try { CoopLoad.Tick(); } catch (Exception e) { if (!coopLoadErr) { coopLoadErr = true; Logger.LogWarning("Coop loading: " + e); } }
