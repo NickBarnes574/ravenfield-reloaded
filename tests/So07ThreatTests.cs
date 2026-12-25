@@ -48,6 +48,9 @@ static class So07ThreatTests
         True(So07ThreatModel.Weight(EnemyStyle.Armored, "vehicle", 0) > So07ThreatModel.Weight(EnemyStyle.Armored, "paras", 0), "armored likes vehicles");
         True(So07ThreatModel.Weight(EnemyStyle.Regular, "air", 3) > So07ThreatModel.Weight(EnemyStyle.Regular, "air", 0), "alert brings support");
         Eq("1", So07ThreatModel.Weight(EnemyStyle.Regular, "something new", 3).ToString(), "unknown kinds stay neutral");
+        foreach (var k in So06SupportModel.Specials)
+            True(So07ThreatModel.Weight(EnemyStyle.Regular, k, 3) > 1f, "SO-06 kind id is known here: " + k);
+        True(So07ThreatModel.Weight(EnemyStyle.Ambush, So06SupportModel.Patrols, 0) > 1f, "SO-06 patrols id is known here");
 
         // Alert: quiet play stays low, a loud fight climbs, the floor never fades, no flicker at a boundary.
         var a = new So07Alert(); float t = 0f;

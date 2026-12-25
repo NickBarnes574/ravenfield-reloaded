@@ -681,7 +681,7 @@ namespace RavenfieldController
             Func<So01Settings> cur = () =>
             {
                 var d = new Dictionary<string, string>();
-                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KSeed }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So07Keys))
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KSeed }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
                 { var v = get(k); if (v != null) d[k] = v; }
                 return So01Settings.From(d);
             };
@@ -769,6 +769,10 @@ namespace RavenfieldController
             toggle4("Enemy observation drones", So01Settings.KDroneObs, c => c.DroneObs, "A drone circles a garrison or objective. If it sees you for 3 s it reports you. Shoot it down", null);
             toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades. Standard and Heavy", stdPlus);
             toggle4("Enemy FPV drones", So01Settings.KDroneFpv, c => c.DroneFpv, "Heavy only: explosive drones dive at you or your vehicle. Listen for the whine and shoot them", () => cur().Density < 2 ? "Heavy density only" : null);
+            // SO-06 support flares (Nick 25 Dec): the flare color tells what is coming. Red stays the game's own reaction.
+            toggle4("Paratrooper flares (green)", So01Settings.KFlareParas, c => c.FlareParas, "A plane drops a squad near where you were last seen. Kill the soldier before he fires the flare to stop it", null);
+            toggle4("Vehicle flares (yellow)", So01Settings.KFlareVehicles, c => c.FlareVehicles, "A crewed jeep or APC drives in from out of sight. Kill the soldier before he fires the flare to stop it", stdPlus);
+            toggle4("Air support flares (purple)", So01Settings.KFlareAir, c => c.FlareAir, "An attack helicopter hunts you for a while, then leaves. Kill the soldier before he fires the flare to stop it", stdPlus);
             // SO-07 (Nick 25 Dec): what makes missions less predictable. Default Random / On with Enhanced.
             var styles = So07ThreatModel.Styles.Select(z => z.Label).ToArray();
             finish(new SettingDef

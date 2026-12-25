@@ -55,6 +55,7 @@ namespace RavenfieldController
 
         public static void Reset()
         {
+            UnhookSupport();
             so = null; set = null; on = begun = broken = false; style = EnemyStyle.Regular; Seed = 0;
             alert.Floor = alert.Heat = 0f; alert.LastEvent = -999f; level = objectivesSeen = saidUp = 0; saidDown = false;
             playStart = -1f; nextTick = lastBlast = 0f; seenSince = -1f; lastSend = -999f;
@@ -91,11 +92,31 @@ namespace RavenfieldController
             style = So07ThreatModel.Pick(s.Style, Seed, s.Seed != 0, lastStyle, FlaresOn(s));
             lastStyle = style;
             on = true;
+            HookSupport();
             if (St.Apc) { mode.patrolUseApc = true; mode.patrolUseAttackBoat = true; }
             Write("SO-07 threat: enemy style " + St.Label + (s.Style == EnemyStyle.Random ? " (random)" : " (chosen)") + ", seed " + Seed);
         }
 
-        static bool FlaresOn(So01Settings s) { return false; }
+        // Airborne needs something that comes from the air: paratroopers (every density) or helicopters (not on Light).
+        static bool FlaresOn(So01Settings s) { return s.FlareParas || (s.FlareAir && s.Density > 0); }
+
+        // SO-06 creates the support; the style and the alert level only decide what comes and how often.
+        static void HookSupport()
+        {
+            So06Support.KindWeight = kind => Live ? So07ThreatModel.Weight(style, kind, Level) : 1f;
+            So06Support.CooldownScale = () => Live ? So07ThreatModel.Cooldown(Level, officerState) : 1f;
+            So06Support.ExtraCalls = () => So07ThreatModel.ExtraCalls(Level, density);
+            So06Support.CallSucceeded -= OnSupport;
+            So06Support.CallSucceeded += OnSupport;
+        }
+
+        static void UnhookSupport()
+        {
+            So06Support.KindWeight = null; So06Support.CooldownScale = null; So06Support.ExtraCalls = null;
+            So06Support.CallSucceeded -= OnSupport;
+        }
+
+        static void OnSupport(string kind) { if (Live && begun && set.Alert) alert.Add(So07ThreatModel.Report, Time.time); }
 
         // ---------- after the SO-01 / SO-04 / SO-05 setup ----------
         public static void Begin(List<So01Flag> flags)
