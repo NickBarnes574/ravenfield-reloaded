@@ -254,6 +254,7 @@ namespace RavenfieldController
         // ================================================================ squad wheel
         public static void AddItems(List<WheelItem> items)
         {
+            if (ImInsertion.Riding) return;           // IM-05a: not before the mission is live
             if (match == null || broken || !on) return;
             var a = LocalPlayer.actor;
             if (pending != null && pending.ThrownAt < 0f)

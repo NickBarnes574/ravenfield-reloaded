@@ -208,6 +208,7 @@ namespace RavenfieldController
         // (any stick input takes over); the squad wheel launches it over you.
         public static void AddItems(List<WheelItem> items, bool hasAt, Vector3 at)
         {
+            if (ImInsertion.Riding) return;           // IM-05a: not before the mission is live
             if (!Any) return;
             var a = LocalPlayer.actor;
             if (mine != null && !mine.Dead)

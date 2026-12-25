@@ -48,6 +48,7 @@ namespace RavenfieldController
         public EnemyStyle Style;              // SO-07: Random = a different one each mission
         public bool Alert = true, Search = true, ExfilMoves = true, Intel = true, Officer = true;   // SO-07
         public bool Convoy = true;            // SO-08 enemy convoy
+        public int Insertion;                 // IM-05a: 0 on foot (default until the landings are proven, D5), 1 helicopter
 
         // IM-04: one row for enemy eyes in the air. It writes the two older switches, so saved settings keep working. The last
         // choice only shows for an old setup with the helicopter on and the observation drones off.
@@ -88,6 +89,7 @@ namespace RavenfieldController
             if (f.TryGetValue(KIntel, out v)) s.Intel = v != "0";
             if (f.TryGetValue(KOfficer, out v)) s.Officer = v != "0";
             if (f.TryGetValue(KConvoy, out v)) s.Convoy = v != "0";
+            if (f.TryGetValue(ImInsertionModel.Key, out v)) s.Insertion = v == "1" ? 1 : 0;
             if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
             return s;
         }
@@ -97,7 +99,7 @@ namespace RavenfieldController
         public override string ToString()
         {
             if (!Enhanced) return Takeover ? "Native" : "Native, squad takeover off";
-            return "Enhanced " + Densities[Density] + " (garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
+            return "Enhanced " + Densities[Density] + " (insertion " + ImInsertionModel.Methods[Insertion] + ", garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
                 + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", side objectives " + (SideObjectives ? "on" : "off")
                 + ", mines " + On(Mines) + ", road ambush " + On(Ambushes) + ", hunter-killer " + On(Hunters) + ", counterattack " + On(Counters) + ", mortar spotters " + On(Spotters) + ", exfil ambush " + On(ExfilAmbush)
                 + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", flares paras " + On(FlareParas) + " vehicles " + On(FlareVehicles) + " air " + On(FlareAir) + ", convoy " + On(Convoy)

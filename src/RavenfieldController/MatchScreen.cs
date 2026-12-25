@@ -708,7 +708,7 @@ namespace RavenfieldController
             Func<So01Settings> cur = () =>
             {
                 var d = new Dictionary<string, string>();
-                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KSeed }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KSeed, ImInsertionModel.Key }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
                 { var v = get(k); if (v != null) d[k] = v; }
                 return So01Settings.From(d);
             };
@@ -742,6 +742,18 @@ namespace RavenfieldController
                 Locked = needsEnhanced,
                 Differs = () => cur().Density != 0,
             }, So01Settings.KDensity);
+            // IM-05a (D5: on foot until the landings are proven).
+            finish(new SettingDef
+            {
+                Label = "Insertion method",
+                Choices = () => ImInsertionModel.Methods, ChoiceIndex = () => cur().Insertion,
+                Value = () => ImInsertionModel.Methods[cur().Insertion],
+                Change = x => set(ImInsertionModel.Key, cur().Insertion == 1 ? null : "1"),
+                Locked = needsEnhanced,
+                Differs = () => cur().Insertion != 0,
+                Sub = () => cur().Insertion == 1 ? "Your squad flies in and lands near the objectives. You can skip the flight. Without a safe landing zone you start on foot"
+                    : "You start on the ground, as in the game's own mission",
+            }, ImInsertionModel.Key);
             list.Add(new SettingDef { Label = "ENHANCED SPEC OPS: ADVANCED", Header = true, More = true });
             Action<string, string, Func<So01Settings, bool>> toggle = (label, key, read) => finish(new SettingDef
             {

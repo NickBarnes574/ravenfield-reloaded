@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.46";
+        public const string Version = "0.85.20.47";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -249,6 +249,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(LoadingPatches));
             harmony.PatchAll(typeof(DeployCoverPatch));
             harmony.PatchAll(typeof(So01Director.Patches));   // SO-01b Enhanced Spec Ops (inert unless armed)
+            harmony.PatchAll(typeof(ImInsertion.Patches));    // IM-05a helicopter insertion (inert unless chosen in Enhanced)
             harmony.PatchAll(typeof(So04Encounters.Patches)); // SO-04 road mines: nearby explosions set them off (inert without mines)
             harmony.PatchAll(typeof(So03Drops.Patches));      // SO-03 vehicle drops: smoke marker throw + burst hooks (inert without a pending drop)
             harmony.PatchAll(typeof(So05Drones.Patches));     // SO-05 drones: explosions near a drone damage it (inert without drones)
@@ -884,6 +885,7 @@ namespace RavenfieldController
                 Extras.DrawVehicleCrosshair();
                 Reticles.DrawTourCard();
                 Reticles.DrawOnFoot();
+                ImInsertion.DrawGui();
                 Layouts.DrawHints();
                 float vh = ViewHoldProgress;
                 if (vh > 0f) ImguiKit.HoldHint("View|", "Hold: deployment", vh);   // pad only: the keyboard has no hold-View (M stays the game map)
