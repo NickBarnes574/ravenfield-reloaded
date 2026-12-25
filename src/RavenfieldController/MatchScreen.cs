@@ -793,7 +793,7 @@ namespace RavenfieldController
             toggle4("Mortar spotters", So01Settings.KSpotter, c => c.Spotters, "A garrison observer calls mortar fire on you while he can see you. Kill him to stop it", () => stdPlus() ?? (cur().Observers ? null : "Needs observers in garrisons"));
             toggle4("Exfil ambush", So01Settings.KExfil, c => c.ExfilAmbush, "Enemies hit the landing zone as the extraction helicopter comes in. The helicopter can't be shot down", stdPlus);
             // SO-08 (Nick 25 Dec): optional objective, own toggle.
-            toggle4("Enemy convoy", So01Settings.KConvoy, c => c.Convoy, "Some missions have a cargo convoy on the road. Destroy it for a reward. Missing it never fails the mission", stdPlus);
+            toggle4("Enemy convoy", So01Settings.KConvoy, c => c.Convoy, "Some missions have a cargo convoy circling the map. Destroy it for a reward. It never fails the mission", stdPlus);
             // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On with Enhanced; each follows its density table.
             toggle4("Enemy observation drones", So01Settings.KDroneObs, c => c.DroneObs, "A drone circles a garrison or objective. If it sees you for 3 s it reports you. Shoot it down", null);
             toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades. Standard and Heavy", stdPlus);
