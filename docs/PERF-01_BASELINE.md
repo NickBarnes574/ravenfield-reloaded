@@ -29,7 +29,7 @@ Inside the content load (warm runs):
 | 4 | 28.2 s | 135 s |
 
 Every file opened in all three passes. (`open-passes.csv` says 67 failed: that was a counting mistake, fixed in 0.85.20.23. The per-file rows are right.)
-The game was closed normally during the next pass, so the rest is missing: a repeat, assets loaded without other work alongside, and LZ4 copies.
+The game was closed from its Quit menu during the next pass, so the rest is missing: a repeat, assets loaded without other work alongside, and LZ4 copies.
 
 ## What it means (estimates)
 A simple model of the loader, fed with these per-file times, gives 110 s for today's behavior against 109 s measured. With the same model:
