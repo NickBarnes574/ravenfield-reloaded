@@ -152,6 +152,18 @@ namespace RavenfieldController
         public static readonly int[] EnemyFpv = { 0, 0, 2 };
         public const int MaxEnemyInAir = 2;
         public static int Count(int[] table, int density) { return table[Math.Max(0, Math.Min(table.Length - 1, density))]; }
+        // Drone operators (Nick, 26 Dec): enemy drones come only from a few dedicated soldiers, not from anyone alerted.
+        // Each flies one drone at a time; once killed, an operator's drone in the air falls and they launch no more.
+        public static readonly int[] Operators = { 1, 2, 3 };   // Light, Standard, Heavy
+        public const float OperatorRange = 450f;                // an operator launches at contacts up to this far away
+        public const float OperatorMinRange = 60f;
+        public const float OperatorFromInsertion = 250f;       // never picked near your start
+        // Which operator flies observation drone i (round robin; more drones than operators = some wait).
+        public static int ObsOperator(int i, int operators) { return operators <= 0 ? -1 : i < operators ? i : -1; }
+        public static bool OperatorCanLaunch(bool alive, bool busy, float distToContact)
+        {
+            return alive && !busy && distToContact >= OperatorMinRange && distToContact <= OperatorRange;
+        }
         public static int[] Table(DroneType t) { return t == DroneType.Recon ? EnemyObs : t == DroneType.Bomb ? EnemyBomb : EnemyFpv; }
 
         public static readonly DroneSpec EnemyObsSpec = new DroneSpec { Name = "Enemy observation drone", Short = "DRONE", Speed = 8f, Climb = 5f, Hp = 60f, Hearing = 35f };

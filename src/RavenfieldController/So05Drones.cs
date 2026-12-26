@@ -44,7 +44,7 @@ namespace RavenfieldController
             public bool Auto, Released, Returning; public Vector3 Target, Orbit; public float OrbitAngle; public int Bombs;
             // enemy
             public int State; public float At, Detect, LastReport = -999f, LastDrop = -999f, FollowUntil, GiveUp; public int Drops;
-            public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed, Looking; public int Reports; public float BreakUntil = -999f;
+            public int Op = -1; public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed, Looking; public int Reports; public float BreakUntil = -999f;
             // IM-04: who has noticed it (until when) and who is shooting (since when), both sides
             public readonly Dictionary<AiActorController, float> Noticed = new Dictionary<AiActorController, float>(), Track = new Dictionary<AiActorController, float>();
             public float DodgeUntil, DodgeSide = 1f, LegAngle, LegEnd, PauseEnd = -1f, LoopEnd = -1f; public So05DroneModel.Leg Leg; public bool LegFollow;
@@ -139,7 +139,7 @@ namespace RavenfieldController
             foreach (var d in enemies) { try { Remove(d); } catch { } }
             foreach (var f in falling) { try { if (f.Go != null) UnityEngine.Object.Destroy(f.Go); } catch { } }
             try { CancelLooks(); } catch { looking.Clear(); lookAt.Clear(); }
-            mine = null; lastObsReport = -999f; enemies.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); radio.Clear();
+            mine = null; lastObsReport = -999f; enemies.Clear(); operators.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); radio.Clear();
             try { if (feedCam != null) UnityEngine.Object.Destroy(feedCam.gameObject); } catch { }
             feedCam = null;
             playerBroken = enemyBroken = false; zoomToggle = false; set = null; file = null; lostUntil = -1f; pullBackAt = -1f;
@@ -1160,7 +1160,13 @@ namespace RavenfieldController
             float unseen = t - ImAwareness.LastSeen;
             if (alertSince < 0f && unseen < 1f) { alertSince = t; Log("enemy alerted (a defender spotted your side)"); }
             else if (alertSince >= 0f && unseen > 90f) { alertSince = -1f; Log("enemy alert faded (90 s without contact)"); }
-            if (t >= nextLaunchCheck) { nextLaunchCheck = t + 1f; TryLaunch(t, DroneType.Bomb); TryLaunch(t, DroneType.Fpv); }
+            CheckOperators();
+            if (t >= nextLaunchCheck)
+            {
+                nextLaunchCheck = t + 1f;
+                if (operators.Any(o => !o.Lost && (o.A == null || o.A.dead))) AssignOperators(haveLastKnown ? lastKnown : match.attackerSpawnPosition);
+                TryLaunch(t, DroneType.Bomb); TryLaunch(t, DroneType.Fpv);
+            }
             foreach (var d in enemies.ToList())
             {
                 if (d.Dead) continue;
@@ -1175,11 +1181,66 @@ namespace RavenfieldController
             enemies.RemoveAll(d => d.Dead && d.Go == null);
         }
 
+        // ---------------------------------------------------------------- drone operators (26 Dec)
+        // Nick: dedicated drone operators instead of every enemy having drones. A few native defenders (never garrison
+        // soldiers, which can be taken away while unseen) are operators. Each flies one drone at a time; when one dies,
+        // their drone in the air falls and they launch no more.
+        internal class Operator { public Actor A; public string Name = ""; public bool Lost; public int Index; }
+        static readonly List<Operator> operators = new List<Operator>();
+
+        static bool Busy(Operator o) { return enemies.Any(e => !e.Dead && e.Op == o.Index); }
+
+        static bool InGarrison(Actor x)
+        {
+            foreach (var g in So01Director.garrisons) if (g.Actors != null && g.Actors.Contains(x)) return true;
+            return false;
+        }
+
+        // Unassigned slots take the defender closest to where drones are wanted, from different squads where possible.
+        static void AssignOperators(Vector3 near)
+        {
+            foreach (var o in operators)
+            {
+                if (o.Lost || (o.A != null && !o.A.dead)) continue;
+                Actor best = null; float bd = float.MaxValue;
+                foreach (var x in ActorManager.instance.actors)
+                {
+                    if (x == null || x.dead || x.team != match.defendingTeam || !x.aiControlled || x.IsSeated()) continue;
+                    if (operators.Any(q => q.A == x) || InGarrison(x)) continue;
+                    if (Ground(x.Position(), match.attackerSpawnPosition) < So05DroneModel.OperatorFromInsertion) continue;
+                    var ai = x.controller as AiActorController;
+                    if (ai == null || ai.squad == null) continue;
+                    float dd = Ground(x.Position(), near);
+                    if (operators.Any(q => q.A != null && !q.A.dead && (q.A.controller as AiActorController) != null && (q.A.controller as AiActorController).squad == ai.squad)) dd += 400f;
+                    if (dd < bd) { bd = dd; best = x; }
+                }
+                if (best == null) return;
+                o.A = best; o.Name = best.name;
+                Log("drone operator " + (o.Index + 1) + ": " + o.Name + " (" + Ground(best.Position(), match.attackerSpawnPosition).ToString("0") + " m from your insertion)");
+            }
+        }
+
+        static void CheckOperators()
+        {
+            foreach (var o in operators)
+            {
+                if (o.Lost || o.A == null || !o.A.dead) continue;
+                o.Lost = true;
+                Log("drone operator " + (o.Index + 1) + " " + o.Name + " killed: no more drones from them");
+                foreach (var d in enemies.ToList()) if (!d.Dead && d.Op == o.Index) Kill(d, "its operator was killed", true);
+                Say("p eyes", "Their drone operator is down.");
+            }
+        }
+
         static int EnemyMax(DroneType type) { return So07Threat.Drones(type, So05DroneModel.Count(So05DroneModel.Table(type), density)); }
 
         static void SetupEnemies()
         {
             enemyReady = true;
+            int ops = So05DroneModel.Count(So05DroneModel.Operators, density);
+            bool any = (eset.DroneObs && EnemyMax(DroneType.Recon) > 0) || (eset.DroneBomb && EnemyMax(DroneType.Bomb) > 0) || (eset.DroneFpv && EnemyMax(DroneType.Fpv) > 0);
+            operators.Clear();
+            if (any) for (int i = 0; i < ops; i++) operators.Add(new Operator { Index = i });
             int n = eset.DroneObs ? EnemyMax(DroneType.Recon) : 0;
             var centres = new List<KeyValuePair<string, Vector3>>();
             foreach (var g in So01Director.garrisons) if (g.Spawn != null) centres.Add(new KeyValuePair<string, Vector3>("garrison " + g.Name, g.Spawn.transform.position));
@@ -1188,12 +1249,17 @@ namespace RavenfieldController
             if (n > 0 && centres.Count == 0) { Log("skip observation drones: no garrison or objective flag more than 250 m from insertion"); n = 0; }
             for (int i = 0; i < n; i++)
             {
+                int op = So05DroneModel.ObsOperator(i, operators.Count);
+                if (op < 0) { Log("observation drone " + (i + 1) + " stays grounded: every operator already flies one"); continue; }
                 var c = centres[i % centres.Count];
+                AssignOperators(c.Value);
+                if (operators[op].A == null) { Log("observation drone " + (i + 1) + " stays grounded: no defender to fly it"); continue; }
                 var at = c.Value + Vector3.up * So05DroneModel.ObsHeight + Quaternion.Euler(0f, i * 137f, 0f) * Vector3.forward * So05DroneModel.ObsOrbit;
                 var d = Build(DroneType.Recon, true, at, match.defendingTeam);
                 d.Home = c.Value; d.OrbitAngle = i * 137f; d.State = 0; d.LegAngle = i * 137f;
+                d.Op = op; d.Credit = operators[op].A;
                 enemies.Add(d); enemyUsed[0]++;
-                Log("observation drone " + (i + 1) + " up over " + c.Key);
+                Log("observation drone " + (i + 1) + " up over " + c.Key + ", flown by " + operators[op].Name);
             }
             Round(true);
         }
@@ -1303,23 +1369,22 @@ namespace RavenfieldController
             int inAir = enemies.Count(e => !e.Dead && e.Type != DroneType.Recon);
             var why = So05DroneModel.LaunchProblem(type, density, true, enemyUsed[(int)type], inAir, alertSince >= 0f, alertSince >= 0f ? t - alertSince : 0f, t - lastLaunch, ExfilApproach(), NearLz(aim), exposed, EnemyMax(type), So07Threat.DroneCooldown);
             if (why != null) return;
-            // From an alerted defender squad near the player (never out of nowhere next to him).
-            Actor from = null; float best = So05DroneModel.LaunchRange;
-            foreach (var x in ActorManager.instance.actors)
+            // Only from a drone operator (26 Dec), the closest free one in range of the contact.
+            Operator op = null; float best = float.MaxValue;
+            foreach (var o in operators)
             {
-                if (x == null || x.dead || x.team != match.defendingTeam || !x.aiControlled || x.IsSeated()) continue;
-                var ai = x.controller as AiActorController;
-                if (ai == null || ai.squad == null || !ai.squad.isAlert) continue;
-                float dd = Vector3.Distance(x.Position(), aim);
-                if (dd < 60f || dd > best) continue;
-                best = dd; from = x;
+                if (o.Lost || o.A == null || o.A.dead || o.A.IsSeated()) continue;
+                float dd = Vector3.Distance(o.A.Position(), aim);
+                if (!So05DroneModel.OperatorCanLaunch(true, Busy(o), dd) || dd >= best) continue;
+                best = dd; op = o;
             }
-            if (from == null) return;
+            if (op == null) return;
+            var from = op.A;
             lastLaunch = t;
             var d = Build(type, true, from.Position() + Vector3.up * 3f, match.defendingTeam);
-            d.Credit = from; d.Home = from.Position(); d.State = 0; d.Goal = aim; d.GoalAt = ImAwareness.LastSeen;
+            d.Credit = from; d.Op = op.Index; d.Home = from.Position(); d.State = 0; d.Goal = aim; d.GoalAt = ImAwareness.LastSeen;
             enemies.Add(d); enemyUsed[(int)type]++;
-            Log((type == DroneType.Bomb ? "bomb" : "FPV") + " drone launched by an alerted defender " + best.ToString("0") + " m from the last contact (" + enemyUsed[(int)type] + "/" + EnemyMax(type) + ")");
+            Log((type == DroneType.Bomb ? "bomb" : "FPV") + " drone launched by operator " + op.Name + " " + best.ToString("0") + " m from the last contact (" + enemyUsed[(int)type] + "/" + EnemyMax(type) + ")");
             if (type == DroneType.Fpv) Say("p eyes", "FPV drone inbound! Shoot it down or get under cover!");
             else Say("p eyes", "Enemy drone with explosives heading your way.");
         }

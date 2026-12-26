@@ -185,6 +185,12 @@ static class So05DroneTests
         True(So05DroneModel.TurnRate(0f, 30f, 9.81f) == 0f && So05DroneModel.TurnRate(45f, 26f, 9.81f) > 15f && So05DroneModel.TurnRate(-45f, 26f, 9.81f) < -15f, "banking turns it");
         True(So05DroneModel.TurnRate(45f, 15f, 9.81f) > So05DroneModel.TurnRate(45f, 35f, 9.81f), "turns tighter when slow");
         True(So05DroneModel.FpvHoverSpeed < So05DroneModel.Fpv.Speed && So05DroneModel.FpvHoverSpeed > So05DroneModel.Bomb.Speed, "hover is slower than flight, quicker than the bomb drone");
+        // 26 Dec: dedicated drone operators.
+        True(So05DroneModel.Count(So05DroneModel.Operators, 0) == 1 && So05DroneModel.Count(So05DroneModel.Operators, 1) == 2 && So05DroneModel.Count(So05DroneModel.Operators, 2) == 3, "1/2/3 drone operators (Light/Standard/Heavy)");
+        True(So05DroneModel.ObsOperator(0, 2) == 0 && So05DroneModel.ObsOperator(1, 2) == 1 && So05DroneModel.ObsOperator(2, 2) == -1 && So05DroneModel.ObsOperator(0, 0) == -1, "one observation drone per operator, extras stay grounded");
+        True(So05DroneModel.OperatorCanLaunch(true, false, 200f), "a free operator in range launches");
+        True(!So05DroneModel.OperatorCanLaunch(false, false, 200f) && !So05DroneModel.OperatorCanLaunch(true, true, 200f), "dead or busy operators don't");
+        True(!So05DroneModel.OperatorCanLaunch(true, false, 30f) && !So05DroneModel.OperatorCanLaunch(true, false, 600f), "not right next to the contact, not too far away");
         True(So05DroneModel.FpvKills(2f, false), "FPV detonating at 2 m kills a soldier on foot");
         True(!So05DroneModel.FpvKills(2f, true), "seated soldiers are covered by vehicle damage, not the direct hit");
         True(!So05DroneModel.FpvKills(4f, false), "beyond 3 m only the blast applies");

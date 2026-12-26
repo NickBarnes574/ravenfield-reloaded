@@ -1,7 +1,26 @@
-# SO-05 drones: test run for 0.85.20.42
+# SO-05 drones: test run for 0.85.20.52
 
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
+
+## What changed in 0.85.20.52: enemy drone operators
+
+On top of 0.85.20.51. Status: Built, Automated-test verified (all suites pass). **Untested in game.**
+
+Nick, 26 Dec: dedicated drone operators instead of every enemy having drones.
+- Each mission has 1, 2 or 3 enemy drone operators (Light, Standard, Heavy). They are ordinary defenders, picked
+  from the native defenders (never garrison soldiers) more than 250 m from your insertion. Nothing marks them.
+- Every enemy drone comes from an operator, observation drones included. An operator flies one drone at a time and
+  launches bomb and FPV drones at contacts 60-450 m away from where they stand (before: any alerted soldier within
+  300 m). The drone takes off from the operator, so you can trace where it came from.
+- Kill an operator and their drone in the air falls, they launch no more, and the radio says "Their drone operator
+  is down." When an operator's observation drone is shot down, they can launch an attack drone instead.
+- The limits per mission (observation, bomb, FPV) are unchanged.
+- Log lines: "drone operator N: <name>", "... flown by <name>", "launched by operator <name>", "operator ... killed".
+
+### Check
+1. In the drones log, find the operator names at the start of the match.
+2. When a bomb or FPV drone comes at you, look where it came from. Kill that soldier: the drone should fall.
 
 ## What changed in 0.85.20.42
 
