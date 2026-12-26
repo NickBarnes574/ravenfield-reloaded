@@ -72,6 +72,13 @@ namespace RavenfieldController
                 try { art = w.weaponEntry != null ? WeaponPicker.SpriteOf(w.weaponEntry) : w.uiSprite; } catch { }
                 items.Add(new WheelItem(prefix + WheelModel.WheelLabel(WeaponName(w)), () => actor.SwitchWeapon(slot), detail) { Sub = WheelModel.AmmoLine(w.ammo, spare), Current = equipped, Art = art });
             }
+            // Always there and always last, so the weapons keep their places.
+            if (Silencers.On)
+            {
+                var w = Silencers.InHand; bool on = Silencers.IsFitted(w); string no = Silencers.Blocked(w);
+                items.Add(new WheelItem(on ? "Remove silencer" : "Silencer", Silencers.Toggle, w == null ? "Take a gun in hand first" : no != null ? WeaponName(w) + ": " + no : on ? "Loud again, full damage far away" : "Enemies won't hear you, less damage far away")
+                    { Sub = no ?? WheelModel.WheelLabel(WeaponName(w)), Enabled = no == null, Icon = IconId.VolumeX });
+            }
             wheel.Style(310f, 0.5f, true);     // Nick 2026-12-08: thicker ring so the ammo line fits; UX-05c: and the weapon art + 2-line names
             wheel.Open("Weapons", items, button);
         }

@@ -230,6 +230,7 @@ namespace RavenfieldController
                     it.Pellets = Mathf.Max(1, c.projectilesPerShot);
                     if (c.cooldown > 0.001f) it.FireRate = 60f / c.cooldown;
                     it.Auto = c.auto;
+                    it.Sound = SilencerModel.EquipmentLine(Silencers.Fit(wp), Silencers.IsGun(wp));
                     if (c.ammo > 0) it.Magazine = c.ammo;
                     if (c.spareAmmo > 0) it.Spare = c.spareAmmo;
                     if (c.reloadTime > 0f) it.Reload = c.reloadTime;

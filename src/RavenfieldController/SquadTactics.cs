@@ -663,8 +663,8 @@ namespace RavenfieldController
             var e = w.weaponEntry;
             return e == null || (e.type == EntryType.Normal || e.type == EntryType.Stealth) && !w.IsMeleeWeapon() && e.slot != WeaponManager.WeaponSlot.Gear && e.slot != WeaponManager.WeaponSlot.LargeGear;
         }
-        static bool Silent(Weapon w) { return !w.configuration.loud && Gun(w); }
-        static void TryFit(Actor a) { }
+        static bool Silent(Weapon w) { return Silencers.IsSilenced(w) && Gun(w); }
+        static void TryFit(Actor a) { Silencers.TryFit(a); }
 
         // May be used under the order: silenced guns, blades, and bags, tools and smoke.
         static bool Quiet(Weapon w)

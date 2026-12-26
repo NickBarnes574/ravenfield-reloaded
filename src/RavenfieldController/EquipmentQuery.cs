@@ -22,6 +22,7 @@ namespace RavenfieldController
         public int? Magazine, Spare;
         public int Pellets = 1;
         public bool? Auto;
+        public string Sound;                              // "Silenced", "Loud, takes a silencer", "Loud"; null = no gun
         public object Ref;                                // the game entry
         public string Note;                               // overrides the card's state line (team mode: rarity)
         public float? ShotDamage => Damage.HasValue ? Damage * Math.Max(1, Pellets) : null;
@@ -149,6 +150,7 @@ namespace RavenfieldController
             if (i.Damage.HasValue) add("Damage", Math.Round(i.Damage.Value).ToString(inv) + (i.Pellets > 1 ? " × " + i.Pellets + " pellets" : " per hit"));
             if (i.FireRate.HasValue) add("Fire rate", Math.Round(i.FireRate.Value).ToString(inv) + " rpm");
             if (i.Auto.HasValue && i.FireRate.HasValue) add("Fire mode", i.Auto.Value ? "Automatic" : "Semi-automatic");
+            if (!string.IsNullOrEmpty(i.Sound)) add("Sound", i.Sound);
             if (i.Magazine.HasValue) add("Magazine", i.Magazine.Value.ToString(inv) + (i.Magazine.Value == 1 ? " round" : " rounds"));
             if (i.Spare.HasValue && i.Spare.Value > 0) add("Spare ammo", i.Spare.Value.ToString(inv) + (i.Spare.Value == 1 ? " round" : " rounds"));
             if (i.Reload.HasValue) add("Reload", i.Reload.Value.ToString("0.0", inv) + " s");

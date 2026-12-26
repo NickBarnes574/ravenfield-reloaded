@@ -142,6 +142,7 @@ Game.DefaultConfiguration
 Game.FavoriteMaps
 Game.FavoriteVehicles
 Game.FavoriteWeapons
+Game.SilencedWeapons
 Game.FavouriteWeapons
 Game.LastMapList
 Game.LastPlaylist
@@ -220,6 +221,7 @@ Keyboard.GrenadeKey
 Keyboard.SendSoldierKey
 Keyboard.SquadTacticsKey
 Keyboard.SwitchSoldierKey
+Keyboard.SilencerKey
 Loadout.BinocularSlotWeapon
 Loadout.GrenadeSlotWeapon
 Look.AimAssist

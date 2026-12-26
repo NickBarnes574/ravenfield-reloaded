@@ -34,7 +34,7 @@ namespace RavenfieldController
                     d["LS"] = "Move"; d["L3"] = "Sprint"; d["RS"] = "Look"; d["R3"] = "Kick";
                     d["LT"] = "Aim"; d["RT"] = "Fire";
                     d["A"] = "Jump"; d["B"] = "Crouch (hold: prone)";
-                    d["X"] = "Reload (hold: use / get in)"; d["Y"] = "Next weapon (hold: wheel)";
+                    d["X"] = "Reload (hold: use / get in)"; d["Y"] = "Next weapon (hold: wheel, silencer)";
                     d["LB"] = "Squad order (hold: wheel)"; d["RB"] = "Throw grenade";
                     d["DUp"] = ViewRouting.DUpOnFootLabel(p.LegacyHoldMap); d["DLR"] = "Lean left / right";
                     d["DDown"] = ExtraSlots.BinocularsOn ? "Binoculars (hold: prone)" : "Prone";

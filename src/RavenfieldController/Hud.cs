@@ -268,12 +268,13 @@ namespace RavenfieldController
                 f.Mag = w.ammo; f.Spare = w.spareAmmo; f.InfiniteSpare = w.HasInfiniteSpareAmmo();
                 f.MagSize = w.configuration != null ? w.configuration.ammo : 0;
                 f.Auto = w.configuration != null && w.configuration.auto;
+                f.Silenced = Silencers.IsSilenced(w);
                 var sightOwner = w.useParentWeaponSightModes && w.parentWeapon != null ? w.parentWeapon : w;
                 f.Sight = sightOwner.GetSightModeIndex() >= 0 ? sightOwner.GetSightMode().name : null;
                 f.Reloading = w.reloading && w.configuration != null && !w.configuration.advancedReload;
                 f.ReloadProgress = f.Reloading ? w.GetReloadProgress() : 0f;
             }
-            else { f.Weapon = ""; f.Mag = 0; f.MagSize = 0; f.Spare = 0; f.InfiniteSpare = false; f.Sight = null; f.Reloading = false; }
+            else { f.Weapon = ""; f.Mag = 0; f.MagSize = 0; f.Spare = 0; f.InfiniteSpare = false; f.Silenced = false; f.Sight = null; f.Reloading = false; }
         }
 
         static void ReadSlots(HudFacts f, Actor a)
@@ -458,7 +459,7 @@ namespace RavenfieldController
 
         // Cached shown values: texts change only when these do.
         static int shownHealth = int.MinValue, shownMag = int.MinValue, shownSpare = int.MinValue, shownSlot = -2, shownGrenades = int.MinValue, shownMagSize = -1;
-        static bool shownLow, shownInf, shownAuto, shownGrenadeOn;
+        static bool shownLow, shownInf, shownAuto, shownSilenced, shownGrenadeOn;
         static string shownWeapon, shownSight, shownGrenadeName;
         static readonly string[] shownSlots = new string[5];
 
@@ -937,9 +938,9 @@ namespace RavenfieldController
         // Weapon panel contents (on foot, and the mounted weapon when seated).
         static void RefreshWeapon(HudFacts f)
         {
-            if (!ReferenceEquals(f.Weapon, shownWeapon) || !ReferenceEquals(f.Sight, shownSight) || f.Auto != shownAuto || f.MagSize != shownMagSize)
+            if (!ReferenceEquals(f.Weapon, shownWeapon) || !ReferenceEquals(f.Sight, shownSight) || f.Auto != shownAuto || f.Silenced != shownSilenced || f.MagSize != shownMagSize)
             {
-                shownWeapon = f.Weapon; shownSight = f.Sight; shownAuto = f.Auto; shownMagSize = f.MagSize;
+                shownWeapon = f.Weapon; shownSight = f.Sight; shownAuto = f.Auto; shownSilenced = f.Silenced; shownMagSize = f.MagSize;
                 weaponName.text = HudModel.Short(f.Weapon, 18);
                 mode.text = HudModel.ModeText(f);
                 shownMag = int.MinValue;

@@ -182,8 +182,10 @@ namespace RavenfieldController
                 if (LoadoutUi.IsOpen()) LoadoutUi.Hide();
                 FpsActorController.ReleaseThirdPersonCameraControl();
                 taken.isInvulnerable = false;
+                var silencers = Silencers.Read(taken);
                 ActorManager.PlayerTakeOverBot(taken);        // logs its own exceptions instead of throwing
                 if (player.dead) { Stop("the game's takeover failed"); return false; }
+                Silencers.Apply(player, silencers);
                 SquadRoles.OnTakeover(taken, player);         // a specialist's job comes along
 
                 var squad = LocalPlayer.squad;
