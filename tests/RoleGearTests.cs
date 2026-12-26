@@ -42,8 +42,8 @@ static class RoleGearTests
         return GearSkin.From(v, t, b, Bones());
     }
 
-    static readonly GearRole[] packOnly = { GearRole.AntiTank, GearRole.Medic, GearRole.Ammo };   // told by what they carry
-    static readonly GearRole[] All = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer };
+    static readonly GearRole[] packOnly = { GearRole.AntiTank, GearRole.Support, GearRole.Gunner };   // told by what they carry
+    static readonly GearRole[] All = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer };
 
     public static int Run()
     {
@@ -88,7 +88,7 @@ static class RoleGearTests
             True(inside < m.V.Count * 0.25f, role + ": " + inside + " of " + m.V.Count + " points inside a bulky skin");
         }
         // Surfaces face outward (closed shapes have a positive volume).
-        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer })
+        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer })
         {
             var m = RoleGearModel.Build(role, thin); double vol = 0;
             for (int i = 0; i < m.T.Count; i += 3) vol += V3.Dot(m.V[m.T[i]], V3.Cross(m.V[m.T[i + 1]], m.V[m.T[i + 2]])) / 6.0;
@@ -118,7 +118,7 @@ static class RoleGearTests
         Near(-0.22f, new GearFit(old).Back(0.1f, 0.3f, 0.6f), 0.005f, "older rig: same measurements");
 
         // ---------- packs: large enough to tell apart, high on the back ----------
-        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer })
+        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer })
             foreach (var body in new[] { thin, bulky })
             {
                 var m = RoleGearModel.Build(role, body); float back = body.Back(0.1f, 0.38f, 0.70f);

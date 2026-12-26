@@ -13,7 +13,7 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Medic, Ammo, Engineer }
+    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Support, Gunner, Engineer }
 
     // Paint of the gear: one row of texels in RoleGear's palette texture, same order.
     internal enum GearPaint { Black, Dark, Metal, Olive, OliveDark, Tan, Brown, Glass, Shell, Signal, White, Green }
@@ -333,8 +333,8 @@ namespace RavenfieldController
                 case GearRole.Pilot: Pilot(m, f); break;
                 case GearRole.AntiTank: AntiTank(m, f); break;
                 case GearRole.Radio: Radio(m, f); break;
-                case GearRole.Medic: Medic(m, f); break;
-                case GearRole.Ammo: Ammo(m, f); break;
+                case GearRole.Support: Support(m, f); break;
+                case GearRole.Gunner: Gunner(m, f); break;
                 case GearRole.Engineer: Engineer(m, f); break;
             }
             return m;
@@ -768,15 +768,21 @@ namespace RavenfieldController
         }
 
         // Large first aid pack with the sign on its back, a smaller bag with a sign on the chest.
-        static void Medic(GearMesh m, GearFit f)
+        static void Support(GearMesh m, GearFit f)
         {
             m.On = GearFit.Chest;
             int pack = m.V.Count; float back = PackBack(f), z = back - 0.075f;
             var bk = Axes.Look(Behind, Up);
-            m.Box(new V3(0f, 0.43f, z), 0.30f, 0.36f, 0.15f, bk, GearPaint.Tan, 0.94f);
-            m.Box(new V3(0f, 0.615f, z), 0.285f, 0.035f, 0.14f, GearPaint.Brown);
-            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.168f, 0.36f, z), 0.05f, 0.17f, 0.10f, GearPaint.Brown);
-            AidSign(m, new V3(0f, 0.45f, z - 0.078f), bk, 0.20f);
+            // Medic pack on top, ammo box strapped under it.
+            m.Box(new V3(0f, 0.505f, z), 0.30f, 0.20f, 0.15f, bk, GearPaint.Tan, 0.94f);
+            m.Box(new V3(0f, 0.612f, z), 0.285f, 0.025f, 0.14f, GearPaint.Brown);
+            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.168f, 0.485f, z), 0.05f, 0.12f, 0.10f, GearPaint.Brown);
+            AidSign(m, new V3(0f, 0.505f, z - 0.078f), bk, 0.17f);
+            var c = new V3(0f, 0.325f, back - 0.080f);
+            m.Box(c, 0.34f, 0.115f, 0.14f, GearPaint.OliveDark);
+            m.Box(c + new V3(0f, 0.062f, 0f), 0.35f, 0.014f, 0.15f, GearPaint.Olive);
+            m.Box(c + new V3(0f, -0.005f, -0.073f), 0.22f, 0.04f, 0.004f, GearPaint.Signal);             // stencil band: ammunition
+            foreach (float s in new[] { 1f, -1f }) m.Box(c + new V3(s * 0.175f, 0.02f, 0f), 0.012f, 0.05f, 0.05f, GearPaint.Metal);
             HangPack(m, pack, back);
             PackStraps(m, f, 0.38f, GearPaint.Brown);
             float fz = f.Front(0.10f, 0.26f, 0.38f) + 0.03f;
@@ -785,19 +791,18 @@ namespace RavenfieldController
         }
 
         // Two ammunition boxes on a pack frame, a cartridge belt across the chest.
-        static void Ammo(GearMesh m, GearFit f)
+        static void Gunner(GearMesh m, GearFit f)
         {
             m.On = GearFit.Chest;
+            // One big round drum: nobody else has a round shape on the back.
             int pack = m.V.Count; float back = PackBack(f);
-            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.13f, 0.45f, back - 0.010f), 0.022f, 0.44f, 0.022f, GearPaint.Metal);
-            foreach (float y in new[] { 0.36f, 0.555f })
-            {
-                var c = new V3(0f, y, back - 0.091f);
-                m.Box(c, 0.32f, 0.165f, 0.14f, GearPaint.OliveDark);
-                m.Box(c + new V3(0f, 0.088f, 0f), 0.33f, 0.016f, 0.15f, GearPaint.Olive);
-                m.Box(c + new V3(0f, 0.01f, -0.073f), 0.20f, 0.045f, 0.004f, GearPaint.Signal);      // stencil band: explosives
-                foreach (float s in new[] { 1f, -1f }) m.Box(c + new V3(s * 0.165f, 0.055f, 0f), 0.012f, 0.05f, 0.05f, GearPaint.Metal);
-            }
+            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.09f, 0.45f, back - 0.010f), 0.022f, 0.36f, 0.022f, GearPaint.Metal);
+            const float Y = 0.445f, R = 0.175f;
+            m.Rod(new V3(0f, Y, back - 0.022f), new V3(0f, Y, back - 0.150f), R, R, 24, GearPaint.OliveDark);
+            foreach (float z in new[] { 0.026f, 0.134f }) m.Rod(new V3(0f, Y, back - z), new V3(0f, Y, back - z - 0.012f), R + 0.008f, R + 0.008f, 24, GearPaint.Olive);
+            m.Rod(new V3(0f, Y, back - 0.150f), new V3(0f, Y, back - 0.156f), 0.115f, 0.115f, 24, GearPaint.Black);
+            m.Rod(new V3(0f, Y, back - 0.156f), new V3(0f, Y, back - 0.162f), 0.092f, 0.092f, 24, GearPaint.Signal);
+            m.Rod(new V3(0f, Y, back - 0.162f), new V3(0f, Y, back - 0.174f), 0.060f, 0.048f, 16, GearPaint.Metal);
             HangPack(m, pack, back);
             PackStraps(m, f, 0.38f, GearPaint.OliveDark);
             // Belt from the left shoulder to the right hip, rounds side by side.
