@@ -352,13 +352,14 @@ namespace RavenfieldController
             }
         }
 
-        // Packs are drawn around y 0.44 at full size, then made smaller and hung high between the shoulders (Nick, 26 Dec:
-        // too large, too low). On a skin that already wears a backpack they lie flatter, strapped to that one.
-        const float PackLow = 0.38f, PackHigh = 0.70f, PackScale = 0.80f, PackRaise = 0.10f, OwnPack = 0.24f;
+        // Large on purpose: the size Nick saw in 0.85.20.55 and wants to keep, so that roles can be told apart from a distance
+        // (26 Dec). Packs are drawn around y 0.44, then enlarged and hung with the top edge at the shoulders.
+        const float Large = 1.85f;
+        const float PackLow = 0.12f, PackHigh = 0.72f, PackRaise = -0.02f, OwnPack = 0.24f;
         static float PackBack(GearFit f) { return f.Back(0.10f, PackLow, PackHigh); }
         static void HangPack(GearMesh m, int from, float back)
         {
-            m.Refit(from, new V3(0f, 0.44f, back), new V3(PackScale, PackScale, back < -OwnPack ? 0.62f : PackScale), new V3(0f, PackRaise, 0f));
+            m.Refit(from, new V3(0f, 0.44f, back), new V3(Large, Large, Large), new V3(0f, PackRaise, 0f));
         }
 
         // Shoulder straps from the pack over the shoulder to the lower chest.
@@ -408,7 +409,7 @@ namespace RavenfieldController
             var at = f.C + GearFit.Dir(az, -8f) * r;
             var o = new V3(side, 0f, 0f);
             m.Rod(at - o * 0.01f, at + o * 0.014f, radius * 1.08f, radius * 1.08f, 12, pad);
-            m.Rod(at + o * 0.014f, at + o * 0.028f, radius, radius * 0.72f, 12, col);
+            m.Rod(at + o * 0.014f, at + o * (0.014f + radius * 0.6f), radius, radius * 0.72f, 12, col);
         }
 
         static void Mic(GearMesh m, GearFit f, float side, GearPaint col)
@@ -451,17 +452,25 @@ namespace RavenfieldController
             }
         }
 
+        // Centre of a wide item on the brow, sunk in until its outer edges touch the helmet: nothing floats.
+        static V3 Rest(GearFit f, float el, float width, float depth)
+        {
+            float r = f.HeadR(0f, el), half = Math.Min(width / 2f, r * 0.9f);
+            return f.C + GearFit.Dir(0f, el) * ((float)Math.Sqrt(r * r - half * half) + depth / 2f - 0.004f);
+        }
+
         static void Goggles(GearMesh m, GearFit f, float el, float off, GearPaint frame)
         {
-            var a = OnHead(0f, el); var at = f.OnHead(0f, el, off);
+            var a = OnHead(0f, el);
             foreach (float s in new[] { 1f, -1f })
             {
-                var side = Axes.Look((a.F + a.R * (s * 0.35f)).Unit, a.U);
-                var c = at + a.R * (s * 0.034f) - a.F * 0.004f;
-                m.Box(c, 0.064f, 0.042f, 0.024f, side, frame, 0.9f);
-                m.Box(c + side.F * 0.013f, 0.048f, 0.028f, 0.004f, side, GearPaint.Glass);
+                // One lens left, one right of the middle, each flat on the helmet.
+                var side = Axes.Look((a.F + a.R * (s * 0.42f)).Unit, a.U);
+                var c = Rest(f, el, 0.10f, 0.03f * Large) + a.R * (s * 0.068f) - a.F * 0.014f + a.F * off;
+                m.Box(c, 0.078f * Large, 0.052f * Large, 0.03f * Large, side, frame, 0.9f);
+                m.Box(c + side.F * (0.016f * Large), 0.06f * Large, 0.036f * Large, 0.004f, side, GearPaint.Glass);
             }
-            HeadBand(m, f, el, 6f, 0.018f, off * 0.5f + 0.002f, GearPaint.Black);
+            HeadBand(m, f, el, 6f, 0.04f, off + 0.005f, GearPaint.Black);
         }
 
         // ---------- the roles ----------
@@ -469,17 +478,17 @@ namespace RavenfieldController
         static void DroneOperator(GearMesh m, GearFit f)
         {
             m.On = GearFit.Head;
-            var a = OnHead(0f, 34f); var at = f.OnHead(0f, 34f, 0.016f);
-            m.Box(at, 0.135f, 0.064f, 0.05f, a, GearPaint.Shell, 0.88f);
-            m.Box(at + a.F * 0.0265f, 0.10f, 0.038f, 0.004f, a, GearPaint.Glass);
+            var a = OnHead(0f, 34f); var at = Rest(f, 34f, 0.165f * Large, 0.075f * Large);
+            m.Box(at, 0.165f * Large, 0.085f * Large, 0.075f * Large, a, GearPaint.Shell, 0.88f);
+            m.Box(at + a.F * (0.039f * Large), 0.125f * Large, 0.05f * Large, 0.004f, a, GearPaint.Glass);
             foreach (float s in new[] { 1f, -1f })
             {
-                var foot = at + a.R * (s * 0.054f) + a.U * 0.026f;
-                var tip = foot + (Up + new V3(s * 0.35f, 0f, 0f)).Unit * 0.05f;
-                m.Rod(foot, tip, 0.004f, 0.004f, 5, GearPaint.Black);
-                m.Rod(tip, tip + (tip - foot).Unit * 0.012f, 0.009f, 0.009f, 8, GearPaint.Black);
+                var foot = at + (a.R * (s * 0.066f) + a.U * 0.035f) * Large;
+                var tip = foot + (Up + new V3(s * 0.35f, 0f, 0f)).Unit * (0.075f * Large);
+                m.Rod(foot, tip, 0.007f, 0.007f, 5, GearPaint.Black);
+                m.Rod(tip, tip + (tip - foot).Unit * 0.03f, 0.024f, 0.024f, 8, GearPaint.Black);
             }
-            HeadBand(m, f, 32f, 4f, 0.022f, 0.004f, GearPaint.Black);
+            HeadBand(m, f, 32f, 4f, 0.05f, 0.005f, GearPaint.Black);
 
             m.On = GearFit.Chest;
             int pack = m.V.Count; float back = PackBack(f), z = back - 0.065f;
@@ -525,7 +534,7 @@ namespace RavenfieldController
         static void Observer(GearMesh m, GearFit f)
         {
             m.On = GearFit.Head;
-            EarCup(m, f, -1f, 0.031f, GearPaint.Dark, GearPaint.Black);
+            EarCup(m, f, -1f, 0.036f * Large, GearPaint.Dark, GearPaint.Black);
             HeadBandOver(m, f, GearPaint.Black);
             Mic(m, f, -1f, GearPaint.Black);
 
@@ -573,9 +582,9 @@ namespace RavenfieldController
             {
                 float t = -5f + i * 23.75f;                                        // 0 = left ear, 90 = top, 185 = right
                 float el = t <= 90f ? t : 180f - t, az = t <= 90f ? -92f : 92f;
-                p.Add(f.OnHead(az, Math.Min(88f, el), 0.007f)); n.Add(GearFit.Dir(az, el));
+                p.Add(f.OnHead(az, Math.Min(88f, el), 0.005f)); n.Add(GearFit.Dir(az, el));
             }
-            m.Strap(p, n, 0.018f, 0.008f, col);
+            m.Strap(p, n, 0.04f, 0.014f, col);
         }
 
         // Camouflage strips over helmet, shoulders and back.
@@ -647,7 +656,7 @@ namespace RavenfieldController
             }
             foreach (float s in new[] { 1f, -1f }) EarCup(m, f, s, 0.05f, GearPaint.Black, GearPaint.Dark);
             Mic(m, f, 1f, GearPaint.Metal);
-            Goggles(m, f, 44f, 0.036f, GearPaint.Tan);
+            Goggles(m, f, 44f, 0.018f, GearPaint.Tan);
 
             m.On = GearFit.Chest;
             float z = f.FrontSpot(0.075f, 0.50f, 0.58f);
@@ -707,7 +716,7 @@ namespace RavenfieldController
         static void Headset(GearMesh m, GearFit f)
         {
             m.On = GearFit.Head;
-            foreach (float s in new[] { 1f, -1f }) EarCup(m, f, s, 0.031f, GearPaint.Dark, GearPaint.Black);
+            foreach (float s in new[] { 1f, -1f }) EarCup(m, f, s, 0.036f * Large, GearPaint.Dark, GearPaint.Black);
             HeadBandOver(m, f, GearPaint.Black);
             Mic(m, f, -1f, GearPaint.Black);
         }
@@ -780,10 +789,10 @@ namespace RavenfieldController
         {
             m.On = GearFit.Chest;
             int pack = m.V.Count; float back = PackBack(f);
-            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.13f, 0.45f, back - 0.02f), 0.022f, 0.44f, 0.022f, GearPaint.Metal);
+            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.13f, 0.45f, back - 0.010f), 0.022f, 0.44f, 0.022f, GearPaint.Metal);
             foreach (float y in new[] { 0.36f, 0.555f })
             {
-                var c = new V3(0f, y, back - 0.105f);
+                var c = new V3(0f, y, back - 0.091f);
                 m.Box(c, 0.32f, 0.165f, 0.14f, GearPaint.OliveDark);
                 m.Box(c + new V3(0f, 0.088f, 0f), 0.33f, 0.016f, 0.15f, GearPaint.Olive);
                 m.Box(c + new V3(0f, 0.01f, -0.073f), 0.20f, 0.045f, 0.004f, GearPaint.Signal);      // stencil band: explosives
@@ -814,7 +823,7 @@ namespace RavenfieldController
         static void Engineer(GearMesh m, GearFit f)
         {
             m.On = GearFit.Head;
-            Goggles(m, f, 44f, 0.014f, GearPaint.Signal);
+            Goggles(m, f, 44f, 0f, GearPaint.Signal);
             m.On = GearFit.Chest;
             int pack = m.V.Count; float back = PackBack(f), z = back - 0.055f;
             m.Box(new V3(0f, 0.42f, z), 0.30f, 0.30f, 0.11f, GearPaint.Dark);
