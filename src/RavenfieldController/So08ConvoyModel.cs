@@ -175,6 +175,11 @@ namespace RavenfieldController
             }
         }
 
+        // 0.85.20.51: a convoy jammed at one spot stayed there for the whole mission (Eclipse Fortress), whatever stop it was sent to.
+        // It is put back on the road a little farther on, but only where nobody can notice.
+        public const float FreeAhead = 25f, FreeClear = 150f;
+        public static bool CanFree(float playerDistance, bool seen, float left, int vehicles) { return !seen && playerDistance > FreeClear && left > FreeAhead + vehicles * VehicleGap + ArriveRadius; }
+
         // Metres left to drive from the point of the path closest to p.
         public static float Remaining(IList<float[]> path, float[] p)
         {

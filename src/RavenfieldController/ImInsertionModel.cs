@@ -29,13 +29,14 @@ namespace RavenfieldController
         };
         public static int Read(string v) { int i; return int.TryParse(v, out i) && i >= 0 && i < Methods.Length ? i : OnFoot; }
         // What this mission uses. roll: 0 to 1.
-        public static int Resolve(int setting, bool zone, bool plane, bool road, double roll)
+        public static int Resolve(int setting, bool zone, bool plane, bool road, double roll, int last = OnFoot)
         {
             if (setting != Automatic) return setting;
             var l = new List<int>();
             if (zone) l.Add(Helicopter);
             if (zone && plane) l.Add(Parachute);
             if (road) l.Add(Vehicle);
+            if (l.Count > 1) l.Remove(last);             // never the same way twice in a row
             return l.Count == 0 ? OnFoot : l[Math.Min(l.Count - 1, (int)(roll * l.Count))];
         }
 

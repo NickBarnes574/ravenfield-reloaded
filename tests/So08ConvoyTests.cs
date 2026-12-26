@@ -123,6 +123,7 @@ static class So08ConvoyTests
         Eq("2", So08ConvoyModel.EscortsThatFit(2, 40, 56).ToString(), "all fit");
         Eq("1", So08ConvoyModel.EscortsThatFit(2, 50, 56).ToString(), "6 free: cargo + 1 escort");
         Eq("0", So08ConvoyModel.EscortsThatFit(2, 54, 56).ToString(), "cargo alone");
+        Eq("True,False,False,False", string.Join(",", new[] { So08ConvoyModel.CanFree(200f, false, 250f, 3), So08ConvoyModel.CanFree(100f, false, 250f, 3), So08ConvoyModel.CanFree(200f, true, 250f, 3), So08ConvoyModel.CanFree(200f, false, 60f, 3) }.Select(x => x.ToString()).ToArray()), "a jammed convoy is only moved unnoticed");
         Eq("-1", So08ConvoyModel.EscortsThatFit(2, 55, 56).ToString(), "no room");
 
         // States: now, gone, ours, crew alive, departed, to the stop, halts there, halt over.

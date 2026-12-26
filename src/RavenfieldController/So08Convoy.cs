@@ -236,7 +236,7 @@ namespace RavenfieldController
             for (int i = order.Count - 1; i >= 0; i--)
             {
                 bool ok = false;
-                for (; along < end && !ok; along += ok ? So08ConvoyModel.VehicleGap : 4f) ok = Spot(prefabs[order[i]], along, out pos[i], out rot[i]);
+                for (; along < end && !ok; along += ok ? So08ConvoyModel.VehicleGap : 4f) ok = Spot(legs[0], prefabs[order[i]], along, out pos[i], out rot[i]);
                 if (!ok) { Wait("road", "the road at " + stops[0].Name + " is blocked"); return; }
             }
 
@@ -270,10 +270,10 @@ namespace RavenfieldController
             So04Encounters.Say("p advisor", "Enemy convoy forming up at " + stops[0].Name + ", carrying " + cargoName + ". It moves out in about two minutes and circles the area. Take it out if you get the chance.");
         }
 
-        static bool Spot(Vehicle prefab, float along, out Vector3 pos, out Quaternion rot)
+        static bool Spot(List<float[]> road, Vehicle prefab, float along, out Vector3 pos, out Quaternion rot)
         {
             float[] p, d;
-            So08ConvoyModel.At(legs[0], along, out p, out d);
+            So08ConvoyModel.At(road, along, out p, out d);
             pos = V(p); rot = Quaternion.LookRotation(V(d));
             RaycastHit hit;
             if (Physics.Raycast(pos + Vector3.up * 5f, Vector3.down, out hit, 15f, 4194305)) pos = hit.point;   // level + terrain (native exfil mask)
@@ -394,7 +394,37 @@ namespace RavenfieldController
             stuckFrom = p;
             string note = "cargo vehicle has not moved for 30 s (" + left.ToString("0") + " m from " + Target.Name + "): ";
             if (++stuck < 2) { Drive(); Write(Now() + note + "new Move orders"); }
+            else if (Free(left)) { stuck = 0; Drive(); Write(Now() + note + "put back on the road " + So08ConvoyModel.FreeAhead + " m farther on, out of sight"); }
             else { NextLeg(t); Write(Now() + note + "skipping to " + Target.Name); }
+        }
+
+        static bool Free(float left)
+        {
+            var me = LocalPlayer.actor;
+            var moving = cars.Where(c => Living(c) && !c.Hunting && c.Vehicle != null && !c.Vehicle.dead).ToList();
+            if (me == null || moving.Count == 0) return false;
+            float near = moving.Min(c => So01Director.Ground(c.Vehicle.transform.position, me.Position()));
+            if (!So08ConvoyModel.CanFree(near, moving.Any(c => So04Encounters.Seen(c.Vehicle.transform.position)), left, moving.Count)) return false;
+            // The first vehicle farthest ahead. All spots first, then all moves.
+            var road = legs[leg];
+            float along = So08ConvoyModel.Length(road) - left + So08ConvoyModel.FreeAhead, end = So08ConvoyModel.Length(road) - So08ConvoyModel.ArriveRadius;
+            var pos = new Vector3[moving.Count]; var rot = new Quaternion[moving.Count];
+            for (int i = moving.Count - 1; i >= 0; i--)
+            {
+                bool ok = false;
+                for (; along < end && !ok; along += ok ? So08ConvoyModel.VehicleGap : 4f) ok = Spot(road, moving[i].Vehicle, along, out pos[i], out rot[i]) && So01Director.Ground(pos[i], me.Position()) > So08ConvoyModel.FreeClear && !So04Encounters.Seen(pos[i]);
+                if (!ok) return false;
+            }
+            for (int i = 0; i < moving.Count; i++)
+            {
+                var v = moving[i].Vehicle;
+                v.transform.SetPositionAndRotation(pos[i], rot[i]);
+                if (v.rigidbody == null) continue;
+                v.rigidbody.position = pos[i]; v.rigidbody.rotation = rot[i]; v.rigidbody.velocity = Vector3.zero; v.rigidbody.angularVelocity = Vector3.zero;
+            }
+            Physics.SyncTransforms();
+            stuckFrom = cars.First(c => c.Cargo).Vehicle.transform.position;
+            return true;
         }
 
         static bool Living(Car c) { return c.Squad != null && c.Squad.members != null && c.Squad.members.Count > 0; }

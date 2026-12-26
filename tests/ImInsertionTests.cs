@@ -24,6 +24,7 @@ static class ImInsertionTests
         Eq("2,3", So01Settings.From(new Dictionary<string, string> { { M.Key, "2" } }).Insertion + "," + So01Settings.From(new Dictionary<string, string> { { M.Key, "3" } }).Insertion, "parachute and automatic");
         Eq(M.Methods.Length.ToString(), M.About.Length.ToString(), "every method is explained");
         Eq("1,2,4,1,4,0,2", string.Join(",", new[] { M.Resolve(3, true, true, true, 0.1), M.Resolve(3, true, true, true, 0.5), M.Resolve(3, true, true, true, 1.0), M.Resolve(3, true, false, false, 0.9), M.Resolve(3, false, true, true, 0.1), M.Resolve(3, false, true, false, 0.5), M.Resolve(2, true, true, true, 0.9) }.Select(x => x.ToString()).ToArray()), "automatic: only what the map allows");
+        Eq("2,4,1,1", string.Join(",", new[] { M.Resolve(3, true, true, true, 0.1, 1), M.Resolve(3, true, true, true, 0.9, 1), M.Resolve(3, true, true, true, 0.1, 4), M.Resolve(3, true, false, false, 0.5, 1) }.Select(x => x.ToString()).ToArray()), "automatic: not the same twice in a row unless it is the only one");
         True(M.Order.OrderBy(x => x).SequenceEqual(Enumerable.Range(0, M.Methods.Length)), "every method is listed once");
 
         // Drive-in.

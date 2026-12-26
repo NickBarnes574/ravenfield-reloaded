@@ -40,7 +40,7 @@ namespace RavenfieldController
         // From boarding until the mission is live: no wheels, no support calls.
         public static bool Riding { get { return riding && match != null; } }    // leaving the match mid-flight ends it too
         static bool riding, inAir, film;
-        static int method;
+        static int method, lastMethod;
 
         static void Log(string s) { So01Director.Write("[" + So01Director.Now() + "] insertion: " + s); Plugin.Log.LogInfo("[IM05] " + s); }
         static string N(float v) { return v.ToString("0", System.Globalization.CultureInfo.InvariantCulture); }
@@ -579,7 +579,8 @@ namespace RavenfieldController
                         Vector3 stop = spawnPosition; p = spawnPosition;
                         bool air = setting != M.Vehicle && Pick(__instance, spawnPosition, out p);
                         bool byRoad = (setting == M.Vehicle || setting == M.Automatic) && PlanRoad(__instance, spawnPosition, out stop);
-                        method = M.Resolve(setting, air, So06Support.Plane() != null, byRoad, UnityEngine.Random.value);
+                        method = M.Resolve(setting, air, So06Support.Plane() != null, byRoad, UnityEngine.Random.value, lastMethod);
+                        lastMethod = method;
                         notes.Add("method " + M.Methods[method] + (setting == M.Automatic ? " (automatic)" : ""));
                         planned = method == M.Vehicle ? byRoad : method != M.OnFoot && air;
                         if (planned) spawnPosition = zone = method == M.Vehicle ? stop : p;
