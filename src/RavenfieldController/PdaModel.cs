@@ -25,6 +25,13 @@ namespace RavenfieldController
         public const float HalfMin = 18f, HalfStart = 60f, HalfMaxLimit = 450f;
         public const float ZoomPerSecond = 1.6f;     // e-folds per second at full trigger
         public const float PanPerSecond = 1.15f;     // screen half heights per second at full stick
+        // Scan lines: every period (whole pixels, about 4 at 1080p) has a dark half. Light enough to read text through.
+        public const int ScanTexels = 8;
+        public const float ScanAlpha = 0.28f, BandAlpha = 0.05f, BandHeight = 0.18f, BandSeconds = 7f;
+        public static int ScanPeriod(int screenHeight) { int p = (int)System.Math.Round(screenHeight / 270.0 / 2.0) * 2; return p < 2 ? 2 : p; }
+        // Top of the rolling band as a part of the screen height: starts above the top edge, ends below the bottom.
+        public static float BandTop(float time) { float t = time / BandSeconds; t -= (float)System.Math.Floor(t); return t * (1f + BandHeight) - BandHeight; }
+
         public const float Fov = 30f;                // narrow: buildings lean very little
 
         public static float HalfMax(float mapHalf) { return Clamp(mapHalf, 80f, HalfMaxLimit); }

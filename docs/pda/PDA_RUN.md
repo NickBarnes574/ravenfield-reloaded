@@ -1,12 +1,12 @@
-# PDA command view and fire support: test run for 0.85.20.61
+# PDA command view and fire support: test run for 0.85.20.62
 
 Spec Ops, single player, Native and Enhanced. Status: Implemented, Built, Automated-test verified (rules only). **Untested in game.**
 
 **Before you start:** in More Match Settings, **PDA command view** is on by default. **Fire support is off by default**: turn it on for
 artillery, smoke lines and the guided strike. The budget is 1, 2 and 1 per mission (0 to 5 each, never unlimited).
 
-**Open it:** tap View on foot, or hold LB and pick PDA. On the keyboard use the squad map key. It needs a living radio operator (or
-whoever picked up the radio). Without one, View opens the tactical map as before. The tactical map is also still on the LB wheel.
+**Open it:** D-pad right on foot, or hold LB and pick PDA. On the keyboard press P (`PdaKey`). It needs a living radio operator (or
+whoever picked up the radio). View is the tactical map again (hold: deploy), as before the PDA. The D-pad no longer leans; the keyboard still does.
 
 | Controller | Keyboard and mouse | What it does |
 |---|---|---|
@@ -19,7 +19,7 @@ whoever picked up the radio). Without one, View opens the tactical map as before
 | Hold LB | Hold right click | Orders: capture or board, overwatch, surround, suppress, split, fall back, on my shot, silenced only, hold fire, mark |
 | Hold RB | Hold R | Support: artillery, smoke line, vehicle drops, drones, earned call-ins |
 | R3 | C | Center on you |
-| B or View | E | Put it away (B first cancels a half-finished order) |
+| B or D-pad right | E or P | Put it away (B first cancels a half-finished order) |
 
 Overwatch, surround and smoke lines take two points: pick the order, move the view, press A.
 

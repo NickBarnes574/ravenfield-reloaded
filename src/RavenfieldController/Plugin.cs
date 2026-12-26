@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.61";
+        public const string Version = "0.85.20.62";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -59,7 +59,7 @@ namespace RavenfieldController
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
         ConfigEntry<bool> padUnfocused;
         ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
-        ConfigEntry<PressMode> mapMode, leanMode;
+        ConfigEntry<PressMode> mapMode;
         ConfigEntry<float> wheelHoldTime, wheelDeadzone;
         public float WheelHold => wheelHoldTime.Value;
         internal Wheel GameWheel => wheel;   // UX-05a gameplay tour (GameplayTour)
@@ -122,7 +122,6 @@ namespace RavenfieldController
         internal static bool FreeLookActive;
         internal static Vector4 Flight;
         readonly List<KB> pulses = new List<KB>();
-        float leanLatched;
         float fullYawTime;
 
         void Awake()
@@ -143,7 +142,6 @@ namespace RavenfieldController
             invertFlightPitch = Config.Bind("Vehicles", "InvertFlightPitch", false, "Invert pitch for helicopters and planes.");
             sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Controller only: Ravenfield's own Toggle Sprint now applies to the keyboard.");
             mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Only used while the tactical map (Tactical Map) is off. Toggle: tap View shows or hides Ravenfield's map, hold View opens deployment. Hold (legacy): the map shows while View is held, and hold D-pad up opens deployment.");
-            leanMode = Config.Bind("Controls", "LeanButtons", PressMode.Hold, "Lean on d-pad left/right: hold, or press to toggle.");
             wheelDeadzone = Config.Bind("Controls", "WheelDeadzone", WheelModel.DefaultDeadzone, new ConfigDescription("How far to push the stick before a wheel item is picked (the centre cancels). Bounded so a wheel can always be cancelled and always be picked.", new AcceptableValueRange<float>(WheelModel.MinDeadzone, WheelModel.MaxDeadzone)));
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
             showOverlay = Config.Bind("Debug", "ShowOverlay", false, "Show controller debug info on screen.");
@@ -194,6 +192,7 @@ namespace RavenfieldController
             RoleGear.Bind(Config);
             SquadSwitch.Bind(Config);
             SquadTactics.Bind(Config);
+            Pda.Bind(Config);
             Silencers.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
@@ -484,16 +483,8 @@ namespace RavenfieldController
             bool orbitFree = seated && !Extras.InAircraft() && !SeatCaps.Current.ActiveOffensive;   // a horn is not a gun (v0.67.0)
             OrbitStick = seated && !wheel.IsOpen && (FreeLookActive || orbitFree) ? rs : Vector2.zero;
 
-            // Lean on the d-pad (left = positive in the game's convention). In vehicles the d-pad picks seats.
-            if (seated) { }
-            else if (leanMode.Value == PressMode.Toggle)
-            {
-                if (Pad.Pressed(Btn.DLeft)) leanLatched = leanLatched > 0f ? 0f : 1f;
-                if (Pad.Pressed(Btn.DRight)) leanLatched = leanLatched < 0f ? 0f : -1f;
-                if (ls.magnitude > 0.9f && sprintLatched) leanLatched = 0f;
-                Set(KB.Lean, leanLatched);
-            }
-            else Set(KB.Lean, (Pad.Held(Btn.DLeft) ? 1f : 0f) - (Pad.Held(Btn.DRight) ? 1f : 0f));
+            // D-pad right on foot = the PDA (Nick 26 Dec; the D-pad no longer leans, the keyboard still does). In vehicles it picks seats.
+            if (!seated && !wheel.IsOpen && Pad.Pressed(Btn.DRight) && Pda.TryOpen()) Pad.Consume(Btn.DRight);
 
             // Triggers and buttons.
             SetB(KB.Fire, RtFree);
@@ -873,7 +864,7 @@ namespace RavenfieldController
                 if (e == TapHoldEvent.Tap)
                 {
                     GameplayTrace.Note("view", "tap after " + Mathf.RoundToInt(viewTap.LastHeld * 1000f) + " ms in " + viewTap.Context);
-                    if (ViewRouting.OnTap(f) == ViewAction.OpenTactical) { GameplayTrace.Note("view", "tactical request"); if (!Pda.TryOpen()) Tactical.Request(); }
+                    if (ViewRouting.OnTap(f) == ViewAction.OpenTactical) { GameplayTrace.Note("view", "tactical request"); Tactical.Request(); }
                     else { mapLatched = !mapLatched; GameplayTrace.Note("view", mapLatched ? "game map open" : "game map closed"); }
                 }
                 else if (e == TapHoldEvent.Hold) OpenDeployFromView("hold " + Mathf.RoundToInt(ViewRouting.HoldSeconds * 1000f) + " ms in " + viewTap.Context);

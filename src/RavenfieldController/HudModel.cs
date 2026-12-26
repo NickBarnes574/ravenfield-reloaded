@@ -223,7 +223,6 @@ namespace RavenfieldController
                 case "AimX": case "AimY": return "RS";
                 case "Horizontal": case "Vertical": return "LS";
                 case "Map": return "View";
-                case "Lean": return "DLR";
                 case "Call": return "LB";
             }
             return null;

@@ -8,7 +8,7 @@
 //   - Not free reconnaissance: enemies your side doesn't see are left out of the picture (the game's minimap rule, plus
 //     whoever your squad is aiming at and whoever is tagged).
 //   - The battle goes on: your soldier stands still, and a hit drops you back into him at once.
-//   - View opens the tactical map instead when the PDA can't be used. Single player.
+//   - D-pad right or P opens it and puts it away (Nick, 26 Dec 23:43 UTC); View stays the tactical map. Single player.
 // A runtime exception closes it and turns it off for the match (logged). Log: BepInEx/pda/.
 using System;
 using System.Collections.Generic;
@@ -40,7 +40,14 @@ namespace RavenfieldController
             return M.Block(Configured, Coop, alive, alive && a.IsSeated(), awkward, SquadRoles.Block(SquadJob.Radio));
         }
 
-        // True = it is open now. False = the caller goes on with the tactical map.
+        static BepInEx.Configuration.ConfigEntry<KeyCode> openKey;
+        public static void Bind(BepInEx.Configuration.ConfigFile c)
+        {
+            openKey = c.Bind("Keyboard", "PdaKey", KeyCode.P, "Keyboard, Spec Ops: raise the PDA or put it away.");
+        }
+        internal static KeyCode Key { get { return openKey != null ? openKey.Value : KeyCode.None; } }
+
+        // True = it is open now. False = it can't be used here.
         public static bool TryOpen()
         {
             if (Showing) return true;
@@ -128,6 +135,13 @@ namespace RavenfieldController
             var r = screen.GetComponent<Renderer>();
             if (sh != null) r.material = new Material(sh);
             r.material.mainTexture = picture;
+            // The same scan lines as the live view, so they don't pop in when the camera reaches the screen.
+            var glass = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
+            if (glass != null)
+            {
+                var g = Part(PrimitiveType.Quad, new Vector3(0f, 0f, -0.0005f), new Vector3(w, H, 1f)).GetComponent<Renderer>();
+                g.material = new Material(glass) { mainTexture = Lines(), color = Theme.Shadow(M.ScanAlpha), mainTextureScale = new Vector2(1f, (float)Screen.height / M.ScanPeriod(Screen.height)) };
+            }
             viewDistance = H / 2f / Mathf.Tan(30f * Mathf.Deg2Rad);         // the 60 degree shot is filled by the screen from here
 
             grip = new GameObject("grip").transform; grip.SetParent(tablet.transform, false);
@@ -341,7 +355,7 @@ namespace RavenfieldController
             try
             {
                 Routes();
-                if (!Showing) return;
+                if (!Showing) { if (Application.isFocused && Key != KeyCode.None && Input.GetKeyDown(Key) && Wheels.CanOpen()) TryOpen(); return; }
                 var a = LocalPlayer.actor; var c = LocalPlayer.controller;
                 if (!(GameModeBase.activeGameMode is SpecOpsMode) || a == null || c == null || a.dead || GameManager.gameOver) { Close(null); return; }
                 if (a.health < hp - 0.5f) { Close("You're hit!"); return; }
@@ -355,7 +369,7 @@ namespace RavenfieldController
                 {
                     raised += Time.deltaTime;
                     Shot(M.Dolly(raised));
-                    if (Pressed(Btn.B, KeyCode.E)) { Close(null); return; }
+                    if (Pressed(Btn.B, KeyCode.E) || Pressed(Btn.DRight, Key)) { Close(null); return; }
                     if (raised >= M.OpenSeconds) GoLive();
                     return;
                 }
@@ -378,7 +392,7 @@ namespace RavenfieldController
         {
             var pad = Plugin.Pad; bool on = pad != null && pad.Connected, kb = Application.isFocused;
             if (WheelInput(pad, on, kb)) return;
-            if (Pressed(Btn.Back, KeyCode.None)) { Close(null); return; }
+            if (Pressed(Btn.DRight, Key) || Pressed(Btn.Back, KeyCode.None)) { Close(null); return; }
             if (Pressed(Btn.B, KeyCode.E))
             {
                 if (step != PdaTwoStep.None || down) { step = PdaTwoStep.None; down = false; return; }
@@ -662,6 +676,33 @@ namespace RavenfieldController
             Text(r, s, note, c, TextAnchor.UpperCenter);
         }
 
+        // Scan lines (Nick, 26 Dec 23:43 UTC): dark lines on whole screen pixels, and a faint band that rolls down.
+        static Texture2D lines, band;
+        static Texture2D Lines()
+        {
+            if (lines != null) return lines;
+            lines = new Texture2D(1, M.ScanTexels, TextureFormat.RGBA32, true) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Bilinear };   // mipmaps: no shimmer while the tablet is still far away
+            for (int i = 0; i < M.ScanTexels; i++) lines.SetPixel(0, i, i < M.ScanTexels / 2 ? Color.white : Color.clear);
+            lines.Apply(true);
+            return lines;
+        }
+        static void Scan()
+        {
+            if (band == null)
+            {
+                band = new Texture2D(1, 32, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp };
+                for (int i = 0; i < 32; i++) { var c = Color.white; c.a = Mathf.Sin(Mathf.PI * i / 31f); band.SetPixel(0, i, c); }
+                band.Apply();
+            }
+            var m = GUI.matrix; var old = GUI.color; GUI.matrix = Matrix4x4.identity;
+            float w = Screen.width, h = Screen.height, tall = h * M.BandHeight;
+            GUI.color = Theme.Shadow(M.ScanAlpha);
+            GUI.DrawTextureWithTexCoords(new Rect(0f, 0f, w, h), Lines(), new Rect(0f, 0f, 1f, h / M.ScanPeriod(Screen.height)));
+            GUI.color = Theme.Alpha(Theme.TextPrimary, M.BandAlpha);
+            GUI.DrawTexture(new Rect(0f, M.BandTop(Time.unscaledTime) * h, w, tall), band);
+            GUI.matrix = m; GUI.color = old;
+        }
+
         public static void DrawGui()
         {
             if (!Showing || !live || map == null || Event.current.type != EventType.Repaint) return;
@@ -739,6 +780,8 @@ namespace RavenfieldController
             Line(you, P(me.Position() + fwd * (half * 0.09f)), 3f, Theme.TextPrimary);
             Icon(you, TacticalArt.Friendly, Theme.TextPrimary, IconS);
             Label(new Vector2(you.x, you.y + IconS * 0.5f), "You", Theme.TextPrimary);
+
+            Scan();                                  // over the picture and its icons, under the crosshair and the panels
 
             // What is being drawn right now, then the crosshair.
             var mid = new Vector2(w / 2f, h / 2f);
@@ -846,7 +889,7 @@ namespace RavenfieldController
             l.Add(new KeyValuePair<string, string>("RB|R", "Support"));
             l.Add(new KeyValuePair<string, string>("DUp DDown|Q", "Who"));
             l.Add(new KeyValuePair<string, string>("LT RT|Scroll", "Zoom"));
-            l.Add(new KeyValuePair<string, string>("B|E", "Close"));
+            l.Add(new KeyValuePair<string, string>("B DRight|E", "Close"));
             return l;
         }
     }

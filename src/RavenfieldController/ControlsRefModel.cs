@@ -53,7 +53,8 @@ namespace RavenfieldController
             d["DUp"] = "Switch soldier (Spec Ops, hold: wheel)";
             d["RB"] = "Wheel: next page (Spec Ops squad tactics)";
             d["RS"] = "Wheel: flick to pick, release to choose";
-            d["View"] = tactical ? "PDA in Spec Ops, else tactical map (hold: deploy)" : "Map";
+            d["DLR"] = "Right: PDA (Spec Ops)";
+            d["View"] = tactical ? "Tactical map: orders on the map (hold: deploy)" : "Map";
             return d;
         }
 

@@ -71,6 +71,10 @@ static class PdaTests
         Eq("no radio", F.Problem(FireKind.Smoke, true, 1, "no radio", true, true, false, false), "needs the radio"); Eq(true, F.Problem(FireKind.Smoke, true, 1, null, false, true, false, false) != null, "no ground");
         Eq("True,False,True", string.Join(",", new[] { F.Combat(FireKind.Artillery), F.Combat(FireKind.Smoke), F.Combat(FireKind.Strike) }.Select(x => x.ToString()).ToArray()), "smoke keeps a stealth win possible");
 
+        // Scan lines sit on whole pixels, and the band starts and ends out of sight.
+        Eq("2,2,4,4,6,8", string.Join(",", new[] { 480, 720, 1080, 1200, 1600, 2160 }.Select(h => PdaModel.ScanPeriod(h).ToString()).ToArray()), "scan line period");
+        Eq(true, Near(PdaModel.BandTop(0f), -PdaModel.BandHeight, 0.001f) && PdaModel.BandTop(PdaModel.BandSeconds * 0.999f) > 0.99f, "band rolls off the screen");
+
         Console.WriteLine("Pda: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

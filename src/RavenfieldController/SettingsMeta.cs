@@ -23,7 +23,7 @@ namespace RavenfieldController
             "Sticks.Deadzone", "Sticks.OuterDeadzone", "Sticks.SwapSticks",
             "Rumble.Enabled", "Rumble.Strength",
             "Controls.AimButton", "Controls.CrouchButton", "Controls.HoldCrouchForProne", "Controls.SprintAutoHold",
-            "Controls.AutoSprint", "Controls.LeanButtons", "Controls.MapButton", "Controls.WheelHoldTime", "Controls.WheelDeadzone",
+            "Controls.AutoSprint", "Controls.MapButton", "Controls.WheelHoldTime", "Controls.WheelDeadzone",
             "Controls.TacticalCursorSpeed", "Controls.TacticalCursorDeadzone", "Controls.TacticalSnapping", "Controls.TacticalSnapDistance",
             "Vehicles.InvertFlightPitch", "Vehicles.PlaneAssistStrength", "Vehicles.LandTurretTraverseSpeed", "Vehicles.LandTurretElevationSpeed",
         };
@@ -47,7 +47,7 @@ namespace RavenfieldController
             "Vehicles.SmoothAircraftCamera", "Vehicles.SmoothLandCamera", "Vehicles.LandWarThunderCamera",
             "Vehicles.LandWarThunderAiming", "Vehicles.LandWarThunderDriving", "Vehicles.ThirdPersonCrosshair",
             "Vehicles.SmoothChaseCamera", "Vehicles.ChaseCameraLag", "Vehicles.CustomAircraftFOV", "Vehicles.AircraftFOV",
-            "Vehicles.AircraftZoomFOV",
+            "Vehicles.AircraftZoomFOV", "Controls.LeanButtons",
         };
 
         // Bound and read only to carry old values into their replacements (hidden rows).

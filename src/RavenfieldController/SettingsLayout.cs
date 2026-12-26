@@ -184,7 +184,6 @@ namespace RavenfieldController
                     S("Controls.HoldCrouchForProne", "Hold crouch to go prone"),
                     S("Controls.SprintAutoHold", "Click to keep sprinting"),
                     S("Controls.AutoSprint", "Sprint at full stick"),
-                    S("Controls.LeanButtons", "Lean"),
                     S("Controls.MapButton", "View button (tactical map off)"),
                     X("buttons", "Advanced button timing"),
                     A("buttons", "Controls.WheelHoldTime", "Wheel hold time"),
