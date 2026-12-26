@@ -64,7 +64,7 @@ namespace RavenfieldController
         {
             run++;
             Chance = null;
-            so = null; set = null; on = broken = alerted = false; cars.Clear(); entry = null;
+            waitKind = ""; planning = false; so = null; set = null; on = broken = alerted = false; cars.Clear(); entry = null;
             stops = new List<So08Stop>(); legs = new List<List<float[]>>(); leg = laps = stuck = 0; haltUntil = lastContact = 0f;
             state = So08State.Parked; last = cargoName = ""; playStart = -1f; nextTry = leaveAt = nextStuckCheck = 0f;
         }
@@ -94,6 +94,7 @@ namespace RavenfieldController
                 Write("Convoy (SO-08): " + found.Count + " flag(s) a car can reach" + (skipped.Count > 0 ? ", skipped " + string.Join(", ", skipped.ToArray()) : ""));
                 var tries = new List<List<So08Stop>> { So08ConvoyModel.Loop(found, rng) };
                 for (int i = 0; i < loops.Count && i < loopPaths.Count; i++) if (loops[i].Type == "Car") tries.Add(So08ConvoyModel.Loop(Native(loopPaths[i]), rng));
+                planning = true;
                 Plugin.Instance.StartCoroutine(FindLoop(tries.Where(x => x.Count >= 2).ToList(), run));
             }
             catch (Exception e) { Stop("setup", e); }
@@ -148,16 +149,17 @@ namespace RavenfieldController
                 }
                 float length = got.Sum(x => So08ConvoyModel.Length(x));
                 if (l.Count < 2 || got.Count < l.Count || length < So08ConvoyModel.LoopMin) continue;
-                stops = l; legs = got; on = true;
+                stops = l; legs = got; on = true; planning = false;
                 Write("Convoy (SO-08): loop " + string.Join(" -> ", l.Select(x => x.Name).ToArray()) + " -> back, " + length.ToString("0") + " m by road" + (plan == tries[0] ? "" : " (alternative loop)"));
                 yield break;
             }
+            planning = false;
             Write("Convoy (SO-08): none, no loop a car can drive on this map");
         }
 
         static void Stop(string what, Exception e)
         {
-            broken = true;
+            broken = true; planning = false;
             Write(Now() + "FAILED in " + what + ", stopped for this match: " + e);
             Plugin.Log.LogWarning("[SO08] " + what + " failed, convoy stopped: " + e.Message);
             // An objective nobody updates any more must not stay open. Not Remove(): the game keeps removed entries in its
@@ -165,6 +167,14 @@ namespace RavenfieldController
             try { if (entry != null && !entry.isCompleted && !entry.isFailed) { entry.SetText("Optional: The convoy is gone"); entry.SetFailed(); entry.DropWorldTarget(); } } catch { }
             entry = null;
         }
+
+        // Planned for this mission (or its road still being looked for), but not on the map yet.
+        public static bool Coming { get { return (on || planning) && !broken && so != null && cars.Count == 0; } }
+
+        // Each new reason once: it used to write the same line every 20 s.
+        static void Wait(string kind, string text) { if (waitKind == kind) return; waitKind = kind; Write(Now() + "waiting, " + text); }
+        static string waitKind = "";
+        static bool planning;
 
         // Every frame from So01Director.Run.
         public static void Update(SpecOpsMode mode)
@@ -188,9 +198,9 @@ namespace RavenfieldController
             int alive = So01Director.DefendersCounted(so.defendingTeam), cap = So01ProbeModel.CapSingle;
             int want = So08ConvoyModel.Escorts[set.Density];
             int escorts = So08ConvoyModel.EscortsThatFit(want, alive, cap);
-            // Wait for at least one escort during the first two minutes, then go with the cargo vehicle alone.
-            if (escorts < 0 || (escorts == 0 && t - playStart < 120f)) { Write(Now() + "waiting, " + alive + " defenders alive of " + cap); return; }
-            if (So04Encounters.Seen(V(legs[0][0]))) { Write(Now() + "waiting, the start is in the player's sight"); return; }
+            // Wait for at least one escort during the first minute, then go with the cargo vehicle alone.
+            if (escorts < 0 || (escorts == 0 && t - playStart < So08ConvoyModel.EscortWait)) { Wait("room", alive + " defenders alive of " + cap); return; }
+            if (So04Encounters.Seen(V(legs[0][0]))) { Wait("seen", "the start is in the player's sight"); return; }
             Create(t, escorts);
         }
 
@@ -227,7 +237,7 @@ namespace RavenfieldController
             {
                 bool ok = false;
                 for (; along < end && !ok; along += ok ? So08ConvoyModel.VehicleGap : 4f) ok = Spot(prefabs[order[i]], along, out pos[i], out rot[i]);
-                if (!ok) { Write(Now() + "waiting, the road at " + stops[0].Name + " is blocked"); return; }
+                if (!ok) { Wait("road", "the road at " + stops[0].Name + " is blocked"); return; }
             }
 
             float wait = So08ConvoyModel.ParkedMin + (float)rng.NextDouble() * (So08ConvoyModel.ParkedMax - So08ConvoyModel.ParkedMin);

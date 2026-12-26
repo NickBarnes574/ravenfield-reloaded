@@ -100,6 +100,8 @@ static class So05DroneTests
 
         // IM-04: flying.
         True(So05DroneModel.ObsLooks(300f, 10f) && !So05DroneModel.ObsLooks(400f, 10f) && !So05DroneModel.ObsLooks(300f, 60f), "looks at fresh contacts in its area only");
+        True(!So05DroneModel.ObsBreaksOff(2) && So05DroneModel.ObsBreaksOff(3), "breaks off after three reports in a row");
+        True(!So05DroneModel.ObsCalls(20f) && So05DroneModel.ObsCalls(1000f), "the radio call is for a new sighting");
         True(So05DroneModel.Leaves(DroneType.Recon, 10f, 60f) && So05DroneModel.Leaves(DroneType.Bomb, 40f, 90f), "badly damaged: goes home");
         True(!So05DroneModel.Leaves(DroneType.Recon, 35f, 60f) && !So05DroneModel.Leaves(DroneType.Fpv, 5f, 20f) && !So05DroneModel.Leaves(DroneType.Bomb, 0f, 90f), "first hit, FPV and wreck: no");
         var rnd = new Random(7); float ang = 0f; bool ok = true, loops = false, pauses = false;

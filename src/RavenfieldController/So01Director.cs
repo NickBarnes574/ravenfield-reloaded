@@ -628,12 +628,19 @@ namespace RavenfieldController
             // Staggered after the native patrols so patrols on one loop don't bunch (native starts all of them at the
             // waypoint farthest from insertion). Never appears within 100 m of an attacker.
             float t = Time.time + delay;
-            int waits = 0;
+            int waits = 0; float roomBy = -1f;
             while (true)
             {
                 if (so == null || gen != generation) yield break;
                 if (Time.time >= t)
                 {
+                    // 0.85.20.48: skipped for good when the enemy limit was full at that moment, as the helicopter was before .46.
+                    if (GameManager.gameOver || ledger == null || ledger.Disabled || Bool(so, "exfiltrationSpawned")) break;
+                    if (DefendersCounted(so.defendingTeam) + e.Bots > cap && (roomBy < 0f || Time.time < roomBy))
+                    {
+                        if (roomBy < 0f) { roomBy = Time.time + So01DirectorModel.PatrolWait; Write("  [" + Now() + "] " + e + " waits for room (" + DefendersCounted(so.defendingTeam) + " of " + cap + " defenders alive)"); }
+                        t = Time.time + 2f; yield return null; continue;
+                    }
                     var path = loopPaths[e.Target];
                     bool seen = false;
                     try { var start = Farthest(path, so.attackerSpawnPosition); seen = so.attackerActors != null && so.attackerActors.Any(a => a != null && !a.dead && Ground(a.Position(), start) < 100f); } catch { }

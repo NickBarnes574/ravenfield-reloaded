@@ -95,7 +95,7 @@ namespace RavenfieldController
 
         static bool Allowed(So01Director.Garrison g, float d)
         {
-            var why = M.FillProblem(d, d <= M.SpawnRange && d >= M.SpawnClear ? NativeNear(g.Spawn.transform.position) : 0, cap - So01Director.DefendersCounted(so.defendingTeam), g.Post.Bots);
+            var why = M.FillProblem(d, d <= M.SpawnRange && d >= M.SpawnClear ? NativeNear(g.Spawn.transform.position) : 0, cap - So01Director.DefendersCounted(so.defendingTeam), g.Post.Bots, So08Convoy.Coming);
             if (why == null) return true;
             if (why != "far") Hold(g, why);
             return false;

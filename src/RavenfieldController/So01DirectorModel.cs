@@ -166,6 +166,7 @@ namespace RavenfieldController
         public static readonly int[] PatrolsWithPosts = { 1, 1, 2 }, PatrolsAlone = { 2, 2, 3 };
         public const int PatrolBots = So01ProbeModel.PatrolBots;             // 4 (native SpecOpsPatrol on foot, fixed)
         public const float MarksmanDetection = 1.5f;
+        public const float PatrolWait = 300f;                                // an extra patrol waits this long for room under the enemy limit
         public const int HeliCrewMax = 3;                                    // pilot + up to 2 gunners (budget reserve)
         public const float HeliRoamClear = 400f;                             // roam only over flags this far from insertion
         public const float HeliSearch = 45f;            // IM-04: seconds at the last known position

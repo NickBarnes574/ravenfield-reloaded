@@ -44,7 +44,7 @@ namespace RavenfieldController
             public bool Auto, Released, Returning; public Vector3 Target, Orbit; public float OrbitAngle; public int Bombs;
             // enemy
             public int State; public float At, Detect, LastReport = -999f, LastDrop = -999f, FollowUntil, GiveUp; public int Drops;
-            public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed, Looking;
+            public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed, Looking; public int Reports; public float BreakUntil = -999f;
             // IM-04: who has noticed it (until when) and who is shooting (since when), both sides
             public readonly Dictionary<AiActorController, float> Noticed = new Dictionary<AiActorController, float>(), Track = new Dictionary<AiActorController, float>();
             public float DodgeUntil, DodgeSide = 1f, LegAngle, LegEnd, PauseEnd = -1f, LoopEnd = -1f; public So05DroneModel.Leg Leg; public bool LegFollow;
@@ -139,7 +139,7 @@ namespace RavenfieldController
             foreach (var d in enemies) { try { Remove(d); } catch { } }
             foreach (var f in falling) { try { if (f.Go != null) UnityEngine.Object.Destroy(f.Go); } catch { } }
             try { CancelLooks(); } catch { looking.Clear(); lookAt.Clear(); }
-            mine = null; enemies.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); radio.Clear();
+            mine = null; lastObsReport = -999f; enemies.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); radio.Clear();
             try { if (feedCam != null) UnityEngine.Object.Destroy(feedCam.gameObject); } catch { }
             feedCam = null;
             playerBroken = enemyBroken = false; zoomToggle = false; set = null; file = null; lostUntil = -1f; pullBackAt = -1f;
@@ -1143,6 +1143,9 @@ namespace RavenfieldController
 
         static bool NearLz(Vector3 p)
         {
+            // Before the extraction is called its landing place is still (0, 0, 0): anyone near the middle of the map counted
+            // as "at the landing zone", and attack drones turned back right after launch (0.85.20.47 log).
+            if (!So01Director.Bool(match, "exfiltrationSpawned")) return false;
             var ex = So01Director.Field(match, "exfil");
             var lzo = ex != null ? So01Director.Field(ex, "landingPosition") : null;
             return lzo is Vector3 && Ground((Vector3)lzo, p) < So05DroneModel.LzSafe;
@@ -1246,13 +1249,13 @@ namespace RavenfieldController
             Vehicle v;
             var aim = PlayerAim(out v);
             bool alive = LocalPlayer.actor != null && !LocalPlayer.actor.dead;
-            bool sees = alive && So05DroneModel.ObsCanSee(V3(d.Pos), V3(aim)) && !Physics.Linecast(d.Pos + Vector3.down * 0.5f, aim, Sight);
+            bool sees = alive && t >= d.BreakUntil && So05DroneModel.ObsCanSee(V3(d.Pos), V3(aim)) && !Physics.Linecast(d.Pos + Vector3.down * 0.5f, aim, Sight);
             d.Detect = sees ? d.Detect + dt : Mathf.Max(0f, d.Detect - dt * 0.5f);
             // IM-03: a short look is only a rough hint. Guards nearby get suspicious, nobody is alerted.
             if (!sees) d.Glimpsed = false; else if (d.Detect >= 1f && !d.Glimpsed) { d.Glimpsed = true; ImAwareness.Glimpse(aim); }
             if (d.Detect >= So05DroneModel.ObsDetect && t - d.LastReport >= So05DroneModel.ObsReport) Report(d, aim, t);
             if (t < d.FollowUntil && haveLastKnown) Roam(d, lastKnown, true, t, dt);
-            else if (haveLastKnown && So05DroneModel.ObsLooks(Ground(d.Home, lastKnown), t - ImAwareness.LastSeen))
+            else if (haveLastKnown && t >= d.BreakUntil && So05DroneModel.ObsLooks(Ground(d.Home, lastKnown), t - ImAwareness.LastSeen))
             {
                 if (!d.Looking) { d.Looking = true; Log(d.Name + " goes to look at a contact " + Ground(d.Pos, lastKnown).ToString("0") + " m away"); }
                 Roam(d, lastKnown, true, t, dt);
@@ -1260,9 +1263,13 @@ namespace RavenfieldController
             else { d.Looking = false; Roam(d, d.Home, false, t, dt); }
         }
 
+        static float lastObsReport = -999f;
         static void Report(Drone d, Vector3 at, float t)
         {
-            d.LastReport = t; d.Detect = 0f; d.FollowUntil = t + So05DroneModel.ObsFollow;
+            bool call = So05DroneModel.ObsCalls(t - lastObsReport);
+            lastObsReport = t;
+            if (t - d.LastReport > So05DroneModel.ObsFollow) d.Reports = 0;
+            d.LastReport = t; d.Detect = 0f; d.FollowUntil = t + So05DroneModel.ObsFollow; d.Reports++;
             ImAwareness.DroneSighting(at);
             if (alertSince < 0f) alertSince = t;
             int alerted = 0;
@@ -1277,7 +1284,12 @@ namespace RavenfieldController
             if (StealthBlock == null) StealthBlock = d.Name + " reported you";
             Log(d.Name + " REPORTED the player at " + at + ": " + alerted + " squad member(s) within 200 m alerted; stealth victory lost");
             So04Encounters.DroneReport(at);
-            Say("p eyes", "Enemy drone overhead, it's spotted you! Expect company.");
+            if (call) Say("p eyes", "Enemy drone overhead, it's spotted you! Expect company.");
+            if (So05DroneModel.ObsBreaksOff(d.Reports))
+            {
+                d.Reports = 0; d.FollowUntil = t; d.BreakUntil = t + So05DroneModel.ObsBreak;
+                Log(d.Name + " breaks off to its own flag for " + So05DroneModel.ObsBreak.ToString("0") + " s after " + So05DroneModel.ObsReportsInARow + " reports");
+            }
         }
 
         static void TryLaunch(float t, DroneType type)
@@ -1401,7 +1413,7 @@ namespace RavenfieldController
             if (Leaving(d, dt)) return;
             var a = LocalPlayer.actor;
             if (a == null || a.dead) { Leave(d, t, "player down"); return; }
-            Vehicle v;
+            Vehicle v; RaycastHit rise;
             var aim = PlayerAim(out v);
             if (ExfilApproach() || NearLz(aim)) { Leave(d, t, "extraction"); return; }
             bool sees = Find(d, aim, t, dt);
@@ -1421,7 +1433,11 @@ namespace RavenfieldController
             }
             if (!sees && Ground(d.Pos, d.Goal) < ImAwarenessModel.Same) { Orbit(d, d.Goal, 25f, So05DroneModel.FpvHeight, dt); return; }
             var cruise = aim; cruise.y = Mathf.Max(aim.y, d.Ground) + So05DroneModel.FpvHeight;
-            Move(d, Toward(d, cruise, d.Spec.Speed, false), dt);
+            var go = Toward(d, cruise, d.Spec.Speed, false);
+            // Rising ground ahead: climb first (0.85.20.47: two flew into a slope within 5 s of launch).
+            var ahead = new Vector3(go.x, 0f, go.z);
+            if (ahead.sqrMagnitude > 1f && Physics.SphereCast(d.Pos, 0.5f, ahead, out rise, So05DroneModel.RiseAhead, Level)) go = new Vector3(ahead.x * 0.2f, d.Spec.Climb, ahead.z * 0.2f);
+            Move(d, go, dt);
             if (d.Vel.sqrMagnitude > 0.5f) d.Yaw = Quaternion.LookRotation(new Vector3(d.Vel.x, 0f, d.Vel.z).sqrMagnitude > 0.01f ? new Vector3(d.Vel.x, 0f, d.Vel.z) : Vector3.forward).eulerAngles.y;
         }
 

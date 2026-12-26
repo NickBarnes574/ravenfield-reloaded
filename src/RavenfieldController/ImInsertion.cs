@@ -89,6 +89,7 @@ namespace RavenfieldController
             for (int pass = 0; pass < 2; pass++)
             {
                 var why = new Dictionary<string, int>(); int tested = 0;
+                var good = new List<KeyValuePair<Vector3, ImZone>>();
                 var list = (pass == 0 ? known : around).Select(p => new KeyValuePair<Vector3, ImZone>(p, new ImZone
                 {
                     Objective = goals.Count > 0 ? goals.Min(g => Flat(g, p)) : 250f,
@@ -97,17 +98,22 @@ namespace RavenfieldController
                 })).OrderByDescending(x => M.ZoneScore(x.Value));
                 foreach (var c in list)
                 {
-                    var p = c.Key; tested++;
+                    var p = c.Key;
+                    if (good.Count >= M.Choices || (good.Count > 0 && M.ZoneScore(c.Value) < M.ZoneScore(good[0].Value) - M.ScoreSlack)) break;
+                    if (good.Count > 0 && !M.AlsoGood(M.ZoneScore(good[0].Value), M.ZoneScore(c.Value), good.Min(g => Flat(g.Key, p)))) continue;
+                    tested++;
                     if (M.DistanceProblem(c.Value) == null) Measure(c.Value, ref p, area);
                     var problem = M.ZoneProblem(c.Value);
-                    if (problem == null)
-                    {
-                        best = p;
-                        notes.Add("landing zone " + p.ToString("0") + " (" + (pass == 0 ? "a zone the game knows" : "found near the game's own start") + "), " + N(c.Value.Objective) + " m from the nearest objective, "
-                            + N(c.Value.Flag) + " m from the nearest flag, " + N(c.Value.Native) + " m from the game's own start; " + tested + " of " + (pass == 0 ? known : around).Count + " looked at");
-                        return true;
-                    }
+                    if (problem == null) { good.Add(new KeyValuePair<Vector3, ImZone>(p, c.Value)); continue; }
                     int n; why.TryGetValue(problem, out n); why[problem] = n + 1;
+                }
+                if (good.Count > 0)
+                {
+                    var g = good[UnityEngine.Random.Range(0, good.Count)];
+                    best = g.Key;
+                    notes.Add("landing zone " + best.ToString("0") + " (" + (pass == 0 ? "a zone the game knows" : "found near the game's own start") + ", one of " + good.Count + " good ones), " + N(g.Value.Objective) + " m from the nearest objective, "
+                        + N(g.Value.Flag) + " m from the nearest flag, " + N(g.Value.Native) + " m from the game's own start; " + tested + " of " + (pass == 0 ? known : around).Count + " looked at");
+                    return true;
                 }
                 notes.Add((pass == 0 ? "zones the game knows: " : "own search: ") + tested + " looked at, none fits (" + string.Join(", ", why.Select(w => w.Value + " " + w.Key).ToArray()) + ")");
             }
@@ -350,6 +356,14 @@ namespace RavenfieldController
             if (!boarded || heli == null) Remove(); else so.StartCoroutine(Leave());
         }
 
+        static bool InView(Vector3 at)
+        {
+            var cam = Camera.main;
+            if (cam == null) return false;
+            var to = at - cam.transform.position;
+            return Vector3.Angle(cam.transform.forward, to) < cam.fieldOfView && !Physics.Linecast(cam.transform.position, at, GroundMask);
+        }
+
         static IEnumerator Leave()
         {
             yield return new WaitForSeconds(M.LeaveAfter);
@@ -359,16 +373,28 @@ namespace RavenfieldController
                 var o = new Order(Order.OrderType.Move, null, null, enabled: true);
                 o.SetOverrideTargetPosition(zone + inbound * 5000f);             // back over the ground it came in over
                 crew.AssignOrder(o);
-                ((AiActorController)pilot.controller).targetFlightHeight = 80f;
+                samples.Clear(); nextSample = 0f;
             });
             float t0 = Time.time;
-            while (heli != null && !heli.dead && LocalPlayer.actor != null && !M.Gone(Flat(heli.transform.position, LocalPlayer.actor.Position()), Time.time - t0))
+            while (heli != null && !heli.dead && LocalPlayer.actor != null && !M.Gone(Flat(heli.transform.position, LocalPlayer.actor.Position()), Time.time - t0, Time.time - t0 > M.GoneSeconds && InView(heli.transform.position)))
             {
+                // Above the hills on its way, as on the way in: a fixed 80 m over the ground below can stop at a slope.
+                Safe(() =>
+                {
+                    var at = heli.transform.position; float t = Time.time - t0;
+                    if (pilot != null && !pilot.dead) ((AiActorController)pilot.controller).targetFlightHeight = M.HoldHeight(limit, GroundAt(at));
+                    if (t < nextSample) return;
+                    nextSample = t + 5f; samples.Add("+" + N(t) + " s: " + N(Flat(at, zone)) + " m away, " + N(at.y - zone.y) + " m up");
+                });
                 // Someone climbed back in: he stays here.
                 if (Time.time - t0 < 10f) Safe(() => { foreach (var s in heli.seats) if (s.IsOccupied() && s.occupant != pilot) s.occupant.LeaveSeat(forcedByFallingOver: false); });
                 yield return null;
             }
-            if (heli != null) Log("the helicopter left, " + N(Time.time - t0) + " s after take-off");
+            if (heli != null)
+            {
+                Log("the helicopter left, " + N(Time.time - t0) + " s after take-off, " + N(Flat(heli.transform.position, zone)) + " m away" + (heli.dead ? ", destroyed" : ""));
+                if (Time.time - t0 > M.GoneSeconds) foreach (var s in samples) So01Director.Write("      " + s);
+            }
             Remove();
         }
 

@@ -49,6 +49,7 @@ namespace RavenfieldController
         public const float LegMax = 5000f, LoopMin = 600f;                    // driven length (m)
         public const float HaltSeconds = 45f;
         public const float FirstTry = 25f, Retry = 20f, GiveUp = 600f;        // seconds after the player takes control
+        public const float EscortWait = 60f;                                  // then it goes with the cargo vehicle alone
         public const float ParkedMin = 100f, ParkedMax = 160f;                // announced and parked this long
         public const float VehicleGap = 16f;                                  // between vehicles along the route
         public const float ArriveRadius = 35f;

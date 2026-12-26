@@ -48,6 +48,10 @@ namespace RavenfieldController
         {
             return Clamp01((z.Objective - 100f) / 100f) - Clamp01((z.Objective - 300f) / 2700f) + 0.2f * Clamp01(z.Flag / 200f) - z.Native / 2000f;
         }
+        // 0.85.20.48: the best zone alone meant the same landing on every mission. Now one of up to four about as good ones.
+        public const int Choices = 4;
+        public const float ScoreSlack = 0.12f, Apart = 60f;
+        public static bool AlsoGood(float best, float score, float nearestChosen) { return score >= best - ScoreSlack && nearestChosen >= Apart; }
         static float Clamp01(float v) { return v < 0f ? 0f : v > 1f ? 1f : v; }
 
         // Points around the game's start, nearest first.
@@ -108,7 +112,8 @@ namespace RavenfieldController
         public const float OffSpot = 30f, OffHeight = 4f;                  // farther from the zone than this: put down properly
         public static bool Misplaced(float flat, float height) { return flat > OffSpot || Math.Abs(height) > OffHeight; }
 
-        public const float LeaveAfter = 3f, GoneAt = 700f, GoneSeconds = 90f;
-        public static bool Gone(float distance, float t) { return distance > GoneAt || t > GoneSeconds; }
+        // Removed when far away. One that got stuck goes after 90 s, but not in front of you, and after 180 s in any case.
+        public const float LeaveAfter = 3f, GoneAt = 700f, GoneSeconds = 90f, GoneAnyway = 180f;
+        public static bool Gone(float distance, float t, bool seen = false) { return distance > GoneAt || t > (seen ? GoneAnyway : GoneSeconds); }
     }
 }

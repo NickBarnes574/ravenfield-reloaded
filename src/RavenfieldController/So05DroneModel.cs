@@ -180,6 +180,14 @@ namespace RavenfieldController
         // 0.85.20.46: in three missions no observation drone ever came near the player, because they only watched their own flag.
         // Now they also look at a fresh contact in their area. They still have to see you themselves to report.
         public const float ObsLookRange = 350f, ObsLookSeconds = 45f;
+        // 0.85.20.48: one that kept you in sight reported you every 20 s until it was shot down, each time with the same call.
+        // After three reports in a row it breaks off to its own flag for a while; the call comes only for a new sighting.
+        public const float RiseAhead = 25f;            // an attack drone looks this far ahead for a slope
+        public const int ObsReportsInARow = 3;
+        public const float ObsBreak = 75f, ObsCallGap = 90f;
+        public static bool ObsBreaksOff(int reports) { return reports >= ObsReportsInARow; }
+        public static bool ObsCalls(float sinceLastReport) { return sinceLastReport >= ObsCallGap; }
+
         public static bool ObsLooks(float fromHome, float sinceSeen) { return fromHome <= ObsLookRange && sinceSeen <= ObsLookSeconds; }
 
         public class Leg { public float Angle, Radius, Height, Pause, Loop; }

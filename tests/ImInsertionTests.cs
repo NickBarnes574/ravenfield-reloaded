@@ -56,6 +56,8 @@ static class ImInsertionTests
         True(M.GiveUp(111f, 90f, 0f) != null, "never longer than 110 s");
         True(M.Misplaced(200f, 0f) && M.Misplaced(5f, 60f) && !M.Misplaced(8f, 1f), "who is put down again");
         True(!M.Gone(200f, 20f) && M.Gone(701f, 20f) && M.Gone(100f, 91f), "helicopter removed far away or after 90 s");
+        True(!M.Gone(100f, 91f, true) && M.Gone(100f, 181f, true), "a stuck one does not vanish in view, but goes in the end");
+        True(M.AlsoGood(1f, 0.95f, 80f) && !M.AlsoGood(1f, 0.8f, 80f) && !M.AlsoGood(1f, 1f, 30f), "landing varies between about equal zones that are apart");
 
         Console.WriteLine("ImInsertion: " + (run - failed) + "/" + run + " passed");
         return failed;

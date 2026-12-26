@@ -28,6 +28,10 @@ namespace RavenfieldController
         // flares never came. A garrison farther than SureRange now leaves this much room; a closer one always comes.
         public const float SureRange = 250f;
         public const int KeepFree = 8;
+        // 0.85.20.48: on a crowded map two close posts took the last places before the convoy could start. Until it has, posts
+        // farther than NearRange leave it room for the cargo vehicle and one escort.
+        public const float NearRange = 180f;
+        public const int ConvoyFree = 4;
         public const float WithdrawRange = 550f;    // well beyond SpawnRange, so a post doesn't flicker at the edge
         public const float WithdrawSeconds = 10f;   // all withdraw conditions must hold this long
         public const float ReachRange = 150f;       // "you reached this flag": the result is logged here
@@ -77,12 +81,13 @@ namespace RavenfieldController
         }
 
         // Should a planned post fill now? null = yes. "far" is not a reason worth logging.
-        public static string FillProblem(float distance, int nativeNear, int room = 99, int bots = 0)
+        public static string FillProblem(float distance, int nativeNear, int room = 99, int bots = 0, bool convoyComing = false)
         {
             if (distance > SpawnRange) return "far";
             if (distance < SpawnClear) return "you were already within " + SpawnClear + " m";
             if (nativeNear >= NativeSquad) return "an enemy squad is already there";
             if (distance > SureRange && room - bots < KeepFree) return "waits until you are within " + SureRange + " m, to leave room for patrols and support";
+            if (convoyComing && distance > NearRange && room - bots < ConvoyFree) return "waits until you are within " + NearRange + " m, to leave room for the convoy";
             return null;
         }
 
