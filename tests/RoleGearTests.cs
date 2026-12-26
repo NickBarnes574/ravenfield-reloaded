@@ -15,7 +15,7 @@ static class RoleGearTests
     static V3[] Bones()
     {
         var b = new V3[GearFit.Bones];
-        b[GearFit.Head] = new V3(0f, GearFit.HipsToHead, 0f); b[GearFit.Chest] = new V3(0f, 0.448f, 0f);
+        b[GearFit.Head] = new V3(0f, GearFit.HipsToHead, 0f); b[GearFit.Spine] = new V3(0f, 0.200f, 0f); b[GearFit.Chest] = new V3(0f, 0.448f, 0f);
         b[GearFit.ArmR] = new V3(0.162f, 0.706f, 0f); b[GearFit.ArmL] = new V3(-0.162f, 0.706f, 0f);
         return b;
     }
@@ -109,6 +109,25 @@ static class RoleGearTests
         True(other != null, "other rig accepted"); Near(100f, other.Unit, 0.01f, "unit");
         Near(-0.22f, new GearFit(other).Back(0.1f, 0.3f, 0.6f), 0.001f, "same measurements");
         var q0 = new V3(0.1f, 0.5f, -0.3f); True((other.ToMesh(q0) - to(q0)).Length < 0.01f, "and back to its own space");
+        // An older Workshop skin: the game adds the hips bone with an empty bind pose, so it reads as the mesh origin on the
+        // ground. Reading it as the hips made the gear almost twice too large and too low (0.85.20.53 to .55).
+        Func<V3, V3> feet = p => new V3(p.X, p.Z, p.Y + 0.688f);
+        var oldBones = Bones().Select(feet).ToArray(); oldBones[GearFit.Hips] = new V3();
+        var old = GearSkin.From(v.Select(feet).ToArray(), t, bn, oldBones);
+        Near(1f, old.Unit, 0.01f, "older rig: true size"); True((old.Origin - new V3(0f, 0f, 0.688f)).Length < 0.01f, "older rig: hips found");
+        Near(-0.22f, new GearFit(old).Back(0.1f, 0.3f, 0.6f), 0.005f, "older rig: same measurements");
+
+        // ---------- packs: high, small, on the back ----------
+        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer })
+            foreach (var body in new[] { thin, bulky })
+            {
+                var m = RoleGearModel.Build(role, body); float back = body.Back(0.1f, 0.38f, 0.70f);
+                var pack = m.V.Where((p, i) => m.Bone[i] == GearFit.Chest && p.Z < back - 0.02f).ToList();
+                True(pack.Min(p => p.Y) > 0.22f, role + ": the pack hangs too low, " + pack.Min(p => p.Y));
+                True(pack.Min(p => p.Z) > back - 0.20f, role + ": the pack sticks out too far, " + (back - pack.Min(p => p.Z)));
+                True(pack.Max(p => Math.Abs(p.X)) < 0.23f, role + ": the pack is too wide");
+            }
+
         True(GearSkin.From(v, t, bn, new V3[4]) == null, "a foreign rig is refused");
         True(GearSkin.From(v, t, bn, new V3[GearFit.Bones]) == null, "an empty rig is refused");
 

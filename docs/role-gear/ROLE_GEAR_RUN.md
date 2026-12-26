@@ -29,3 +29,12 @@ The BepInEx log has `[Gear]` lines: the first soldier of each role, whether his 
 - A Workshop skin whose mesh is locked against reading gets the default soldier's fit. The log says so.
 - Under night vision the gear stays dark while the uniform glows.
 - Gear is rigid: straps and strips don't sway, and the ghillie cape follows the chest, not the arms.
+
+## 0.85.20.56: fit and size (Nick, 26 Dec: too large, doesn't fit right, packs too low)
+Cause: older Workshop skins (Vanilla+ among them) were made without the hips bone. The game adds one with an empty bind
+pose, so the gear took the ground between the feet for the hips and came out 1.85 times too large and too low. The offline
+preview only used the game's own skins, which have the bone. The hips are now worked out from the spine and head.
+Packs are also 20% smaller, hang 10 cm higher, and lie flatter without extra straps on a skin that has its own backpack;
+goggles and headsets are smaller. `gear-fit-before-after.png` shows it on the Vanilla+ Eagle soldier.
+Look at: a squad specialist from behind and from the side, standing and crouched; the drone operator's goggles; an enemy
+officer's radio pack. Status: Built, Automated-test verified, Untested in game.
