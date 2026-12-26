@@ -66,6 +66,7 @@ namespace RavenfieldController
 
         // SquadRoles: the switch, and whether this match can earn call-ins at all (side objectives, convoy).
         internal static bool RolesOn { get { var s = ForThisMatch(); return s == null || s.Roles; } }
+        internal static bool SwitchOn { get { var s = ForThisMatch(); return s == null || s.Switch; } }   // SquadSwitch
         internal static bool SupportPossible { get { var s = ForThisMatch(); return s != null && s.Enhanced && (s.SideObjectives || s.Convoy) && !Coop(); } }
 
         // ---------- state of the current match ----------

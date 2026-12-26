@@ -117,6 +117,6 @@ namespace RavenfieldController
             return legacyHoldMap ? "Map (while held)" : "Map (hold: deploy)";
         }
 
-        public static string DUpOnFootLabel(bool legacyHoldMap) => legacyHoldMap ? "Fire mode (hold: deploy)" : "Fire mode";
+        public static string DUpOnFootLabel(bool legacyHoldMap) => legacyHoldMap ? "Fire mode (hold: deploy)" : "Fire mode (Spec Ops, hold: switch soldier)";
     }
 }

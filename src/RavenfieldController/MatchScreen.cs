@@ -713,6 +713,27 @@ namespace RavenfieldController
                 Differs = () => !ron(),
                 Sub = () => ron() ? "Drones, radio and launcher can be picked up when their carrier falls. Medic, ammo and repairs can't" : "Every soldier is the same, and call-ins always work",
             });
+            // Squad switch (Nick 26 Dec). Default On.
+            const string sk = SquadSwitchModel.KOn;
+            Func<string> sown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(sk, out var v) ? v : null;
+            Func<bool> son = () => (sown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(sk, out var v) ? v : null)) != "0";
+            Action<string> sset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(sk); else s.Fields[sk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Switch between squadmates", IsToggle = true, More = true,
+                IsOn = son, Value = () => son() ? "On" : "Off",
+                Change = x => sset(son() ? "0" : "1"),
+                Reset = () => sset(null),
+                IsOverridden = () => layered && sown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !son(),
+                Sub = () => son() ? "On foot, hold D-pad up (keyboard: " + SquadSwitch.Key + ") and pick a soldier" : "You stay the soldier you start as",
+            });
         }
 
         // SO-01b rows: Mission (Native default), density (Light default) and the Advanced encounter toggles + seed.

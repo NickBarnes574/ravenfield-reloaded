@@ -35,6 +35,7 @@ namespace RavenfieldController
         readonly List<WheelItem> items = new List<WheelItem>();
         public Action OnClose;
         bool armed;
+        public string Key = "";          // opened from the keyboard with this key: the mouse picks (SquadSwitch)
         public bool LeftStick;           // picked with the left stick (the held button is under the right thumb)
         public Vector2? At;              // centre in reference 1080p GUI coordinates (default: screen centre)
         public bool ShowHints = true;    // the prompt bar (the tactical map has its own footer)
@@ -58,7 +59,7 @@ namespace RavenfieldController
         public void Open(string title, List<WheelItem> newItems, string button = "")
         {
             Title = title;
-            Button = button;
+            Button = button; Key = "";
             items.Clear();
             items.AddRange(newItems);
             Selected = -1; hovered = -1;
@@ -260,6 +261,12 @@ namespace RavenfieldController
             GUI.matrix = old;
             if (!ShowHints) return;
 
+            if (Key.Length > 0)
+            {
+                ImguiKit.HintBar(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("RS|Mouse", "Pick"),
+                    new KeyValuePair<string, string>("DUp|" + Key, Selected >= 0 ? "Release to choose" : "Release to cancel") });
+                return;
+            }
             // Pad-only specs ("X|"): the wheels open from the pad only, so the keyboard gets no invented keys (UX-05c, D8).
             var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>((LeftStick ? "LS" : "RS") + "|", "Pick") };
             if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button + "|", Selected >= 0 ? "Release to choose" : "Release to cancel"));

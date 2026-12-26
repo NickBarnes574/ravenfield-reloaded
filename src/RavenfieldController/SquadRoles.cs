@@ -75,6 +75,10 @@ namespace RavenfieldController
             return M.Block(j, inPlay[(int)j], a != null, ai && a.IsSeated(), ai && (a.fallenOver || a.IsSwimming() || a.IsOnLadder()));
         }
 
+        internal static bool Active { get { return On; } }
+        // "Medic", or null for a plain soldier. You count too.
+        internal static string JobName(Actor a) { if (!On || a == null) return null; var j = ShownJob(a); return j.HasValue ? M.Name(j.Value) : null; }
+
         static SquadJob? ShownJob(Actor a)
         {
             List<SquadJob> mine = null;
@@ -371,7 +375,7 @@ namespace RavenfieldController
             return e;
         }
 
-        static void Release(AiActorController ai, Vehicle reboard)
+        internal static void Release(AiActorController ai, Vehicle reboard)
         {
             ai.ReleaseDefaultMovementOverride();
             ai.CancelPath();

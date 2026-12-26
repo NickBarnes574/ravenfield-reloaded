@@ -105,7 +105,7 @@ static class TapHoldTests
         Eq("Tactical map (hold: deploy)", ViewRouting.LayoutLabel(true, false), "layout label");
         Eq("Map (hold: deploy)", ViewRouting.LayoutLabel(false, false), "layout label, tactical off");
         Eq("Map (while held)", ViewRouting.LayoutLabel(false, true), "layout label, legacy");
-        Eq("Fire mode", ViewRouting.DUpOnFootLabel(false), "D-pad up label");
+        Eq("Fire mode (Spec Ops, hold: switch soldier)", ViewRouting.DUpOnFootLabel(false), "D-pad up label");
 
         Console.WriteLine("TapHold: " + run + " run, " + failed + " failed");
         return failed;

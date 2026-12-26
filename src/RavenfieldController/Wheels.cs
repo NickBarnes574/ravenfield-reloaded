@@ -14,6 +14,7 @@ namespace RavenfieldController
             if (LoadoutUi.IsOpen() || StrategyUi.IsOpen() || IngameMenuUi.IsOpen() || Options.IsOpen()) return false;
             if (ImInsertion.Riding) return false;     // IM-05a: no squad orders or support calls before the mission is live
             if (So05Drones.Piloting) return false;   // SO-05: LB/RB fly the drone
+            if (SquadSwitch.Gliding) return false;   // on the way to another soldier
             return true;
         }
 

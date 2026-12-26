@@ -45,6 +45,9 @@ namespace RavenfieldController
             return ReferenceEquals(so, match) && numbers != null && slot < numbers.Length ? numbers[slot] : slot;
         }
 
+        // SquadSwitch: you and the soldier in that slot trade names, so also roster numbers.
+        public static void TradeNumbers(SpecOpsMode so, int slot) { Begin(so); SquadTakeoverModel.Swap(numbers, slot); }
+
         static void Begin(SpecOpsMode so)
         {
             if (ReferenceEquals(so, match)) return;

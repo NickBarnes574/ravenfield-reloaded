@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.54";
+        public const string Version = "0.85.20.55";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -192,6 +192,7 @@ namespace RavenfieldController
             CameraSettings.MigrateTypes(Config);
             Reticles.Bind(Config);
             RoleGear.Bind(Config);
+            SquadSwitch.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
@@ -266,6 +267,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(FsProbe.Patches));     // FS-01a dev-only fire support capability probe (read only)
 #endif
             harmony.PatchAll(typeof(DeathPatches));
+            harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
             harmony.PatchAll(typeof(SquadTakeover.Patches));  // Spec Ops: take over the next squadmate when killed
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
@@ -282,6 +284,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
+        bool switchErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -299,6 +302,7 @@ namespace RavenfieldController
             try { So03Drops.Tick(); } catch (Exception e) { if (!so03Err) { so03Err = true; Logger.LogWarning("SO-03 drops: " + e); } }
             try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
             SquadRoles.Tick();   // before the gear: it says who wears what
+            try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }
             RoleGear.Tick();
 #if IM01_PROBE
             if (!im01Err) try { ImProbe.Tick(); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }
@@ -351,6 +355,7 @@ namespace RavenfieldController
             Array.Clear(Values, 0, Values.Length);
             Flight = Vector4.zero;
             Map();
+            UpdateSoldierKey();
             // Quick grenade: RB on the pad or the keyboard key, on foot.
             {
                 bool kb = !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting;
@@ -534,7 +539,8 @@ namespace RavenfieldController
                 else
                 {
                     dUpHeldFor = -1f;
-                    if (Pad.Pressed(Btn.DUp)) { FireMode.Toggle(); GameplayTrace.Note("firemode", "DUp press"); }
+                    // Spec Ops with squadmates: tap = fire mode on release, hold = soldier wheel (UpdateWheels).
+                    if (Pad.Pressed(Btn.DUp) && !SquadSwitch.Available) { FireMode.Toggle(); GameplayTrace.Note("firemode", "DUp press"); }
                 }
             }
             UpdateWheels(hdt);
@@ -611,12 +617,15 @@ namespace RavenfieldController
             {
                 seatHeldFor = -1f;
                 HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
+                if (!ViewRouting.DUpHoldDeploys(LegacyHoldMap) && (SquadSwitch.Available || soldierHeldFor >= 0f))
+                    HandleWheelButton(Btn.DUp, ref soldierHeldFor, dt, canWheel && SquadSwitch.Available, KB.FireMode, () => SquadSwitch.BuildWheel(wheel, "DUp"), FireMode.Toggle);
             }
+            if (seated) soldierHeldFor = -1f;
             // In aircraft, tapping LB spots: place/remove a marker (double-tap clears all). Hold still opens the squad wheel.
             Action lbTap = seated && Extras.InAircraft() && markersOn.Value ? (Action)MarkerTap : null;
             HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel, "LB"), lbTap);
 
-            if (wheel.IsOpen && GameplayTour.HoldsWheel) { }   // a tour wheel: no live selection, never confirmed
+            if (wheel.IsOpen && (GameplayTour.HoldsWheel || SoldierKeyWheel)) { }   // a tour wheel: no live selection, never confirmed
             else if (wheel.IsOpen)
             {
                 if (!canWheel) CancelWheel(LocalPlayer.actor == null || LocalPlayer.actor.dead ? "dead" : "menu");
@@ -679,11 +688,36 @@ namespace RavenfieldController
             ResetWheelHold(wheelButton);
         }
 
+        // Keyboard: hold SquadSwitch.Key = the soldier wheel, the mouse points, release = switch. Runs without a pad too.
+        float soldierHeldFor = -1f;
+        bool soldierKey; Vector2 soldierAim;
+        internal static bool SoldierKeyWheel => Instance != null && Instance.soldierKey && Instance.wheel.IsOpen;
+        void UpdateSoldierKey()
+        {
+            var k = SquadSwitch.Key;
+            if (soldierKey && !wheel.IsOpen) soldierKey = false;          // closed by something else (B, a menu)
+            if (soldierKey)
+            {
+                if (!Application.isFocused || MenuNav.MenuMode || !Wheels.CanOpen() || WheelContext() != wheelCtx) { wheel.Cancel("keyboard"); soldierKey = false; return; }
+                soldierAim = Vector2.ClampMagnitude(soldierAim + new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 0.15f, 1f);
+                wheel.UpdateSelection(soldierAim);
+                if (!Input.GetKey(k)) { wheel.Confirm(); soldierKey = false; }
+                return;
+            }
+            if (k == KeyCode.None || wheel.IsOpen || MenuNav.MenuMode || !Application.isFocused || !Input.GetKeyDown(k)) return;
+            var me = LocalPlayer.actor;
+            if (!Wheels.CanOpen() || !SquadSwitch.Available || me == null || me.IsSeated()) return;
+            SquadSwitch.BuildWheel(wheel, "");
+            if (!wheel.IsOpen) return;
+            wheel.Key = k.ToString(); wheel.LeftStick = false;
+            soldierAim = Vector2.zero; soldierKey = true; wheelCtx = WheelContext();
+        }
+
         void ResetWheelHold(Btn b)
         {
             if (b == Btn.Y || b == Btn.RB) weaponHeldFor = -1f;
             else if (b == Btn.LB) squadHeldFor = -1f;
-            else if (b == Btn.DUp) seatHeldFor = -1f;
+            else if (b == Btn.DUp) seatHeldFor = soldierHeldFor = -1f;
         }
 
         void HandleWheelButton(Btn b, ref float heldFor, float dt, bool canWheel, KB tapBind, Action open, Action tapAction = null)
