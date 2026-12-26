@@ -32,3 +32,10 @@ Rule (Nick, 26 Dec): equipment can be picked up, skills can't.
 `[Roles]` lines in BepInEx/LogOutput.log say who has which job, what was dropped, picked up, thrown and repaired.
 
 ![Gear on the default and TALON soldiers](squad-roles.png)
+
+## Changed in 0.85.20.57 (after Nick's two missions on 0.85.20.55). Untested in game
+
+- Medic and ammo carrier stayed away whenever an enemy was in sight, which in a fight is always, and the game itself never throws bags then either. They now go to anyone within 20 m during a fight (40 m when it is quiet) and look away from the enemy for the throw.
+- The mechanic could stop just short of the vehicle and wait there until 20 seconds were up. He now starts work from as near as the ground allows, and has 40 seconds to walk there. A fight still calls him off, unless you asked for the repair.
+- The radio and launcher lying unused was no fault: in the first mission everybody was dead seconds later, in the second only the last 40 seconds of the ambush were left. Walk over them or use the squad wheel.
+- New `[Roles]` lines say why a medic or ammo carrier doesn't go, and how far the mechanic got.

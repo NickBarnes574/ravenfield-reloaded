@@ -50,7 +50,7 @@ namespace RavenfieldController
         static Launcher launcher;
         static AiActorController waiting;                       // the operator, standing still while the drone is up
         static float next; static int heldSerial;
-        static readonly AccessTools.FieldRef<Weapon, float> lastFired = AccessTools.FieldRefAccess<Weapon, float>("lastFiredTimestamp");
+        static readonly System.Reflection.FieldInfo lastFired = AccessTools.Field(typeof(Weapon), "lastFiredTimestamp");
         static readonly System.Reflection.MethodInfo primary = AccessTools.Method(typeof(AiActorController), "SwitchToPrimaryWeapon");
 
         static bool Coop { get { return CoopBridge.Present && CoopBridge.Active; } }
@@ -505,7 +505,7 @@ namespace RavenfieldController
                 if (!errands.Any(e => e.Ai == ai)) ai.LeaveCover();
                 Plugin.Log.LogInfo("[Roles] " + a.name + " gets out " + Bag(job) + " for " + t.Who);
             }
-            bool thrown = t.Bag != null && lastFired(t.Bag) > t.Since;
+            bool thrown = t.Bag != null && (float)lastFired.GetValue(t.Bag) > t.Since;
             bool gaveUp = Time.time - t.Since > M.TossPatience;
             if (cooling && t.ThrownAt < 0f) t.ThrownAt = Time.time;
             bool settled = t.ThrownAt >= 0f && Time.time - t.ThrownAt > M.TossSettle;
