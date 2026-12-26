@@ -21,7 +21,9 @@ namespace RavenfieldController
         public const float Hurt = 80f;               // the game's own "needs health" line
         public const float RepairBelow = 0.95f, RepairNear = 25f, RepairFromYou = 40f, RepairAsked = 80f, RepairSpeed = 1f;
         public const float RepairAmount = 50f, RepairEvery = 1.5f, RepairPatience = 4f;   // wrench out of reach of the hull: same amount by hand
-        public const float ErrandSeconds = 20f, AskedSeconds = 60f, RestSeconds = 12f;
+        public const float CombatRange = 20f;        // in a fight they only go to someone this close
+        public const float TossPatience = 6f, TossSettle = 1.5f;   // the game's throw hasn't come: we throw it; then let the throw finish
+        public const float ErrandSeconds = 40f, AskedSeconds = 60f, RestSeconds = 12f;
 
         // Equipment lies by the body; a skill dies with its owner.
         public static bool Recoverable(SquadJob j) { return j == SquadJob.Drone || j == SquadJob.Radio || j == SquadJob.AntiTank; }
@@ -147,6 +149,20 @@ namespace RavenfieldController
         public static bool Repairable(bool dead, bool turret, float health, float max, float speed, bool enemyOwned, bool driverOther)
         {
             return !dead && !turret && !enemyOwned && !driverOther && max > 0f && health < max * RepairBelow && speed < RepairSpeed;
+        }
+
+        // How far a medic or ammo carrier goes for someone in need.
+        public static bool InRange(float distance, bool following, bool fighting)
+        {
+            return distance <= (fighting ? CombatRange : following ? FollowRange : HoldRange);
+        }
+
+        // Close enough to work on the vehicle: the hull within reach, or as near as the ground allows (where he was sent,
+        // which can be a few meters off next to water, rocks or a wall). 0.85.20.55 only took the first and waited there
+        // until the time was up.
+        public static bool AtVehicle(float hull, float toSpot)
+        {
+            return hull <= 2.2f || toSpot <= 1.6f && hull <= 6f;
         }
 
         // A soldier who leaves on their own business goes back to the squad when things change.

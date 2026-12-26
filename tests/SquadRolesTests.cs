@@ -63,7 +63,16 @@ static class SquadRolesTests
         Eq(true, SquadRolesModel.Cancel(false, true, false, false, 1f), "new order: back to the squad");
         Eq(false, SquadRolesModel.Cancel(true, true, false, true, 30f), "what you asked for goes on");
         Eq(true, SquadRolesModel.Cancel(true, false, true, false, 1f), "everybody aboard");
-        Eq(true, SquadRolesModel.Cancel(false, false, false, false, 21f), "taking too long");
+        Eq(true, SquadRolesModel.Cancel(false, false, false, false, 41f), "taking too long");
+
+        Eq(true, SquadRolesModel.InRange(35f, true, false), "medic: the whole squad when it's quiet");
+        Eq(false, SquadRolesModel.InRange(35f, false, false), "holding a position: not that far");
+        Eq(true, SquadRolesModel.InRange(15f, true, true), "in a fight: someone close");
+        Eq(false, SquadRolesModel.InRange(35f, true, true), "in a fight: not across the field");
+        Eq(true, SquadRolesModel.AtVehicle(2f, 5f), "hull within reach");
+        Eq(true, SquadRolesModel.AtVehicle(3.5f, 1f), "as near as the ground allows (0.85.20.55 waited here until the time was up)");
+        Eq(false, SquadRolesModel.AtVehicle(3.5f, 6f), "still walking");
+        Eq(false, SquadRolesModel.AtVehicle(9f, 0f), "nowhere near it");
 
         Eq(true, So01Settings.From(null).Roles, "default on");
         Eq(false, So01Settings.From(new Dictionary<string, string> { { SquadRolesModel.KOn, "0" } }).Roles, "off");

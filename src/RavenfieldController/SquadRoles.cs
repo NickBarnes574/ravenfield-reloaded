@@ -43,9 +43,14 @@ namespace RavenfieldController
         static readonly List<Errand> errands = new List<Errand>();
         static readonly Dictionary<Actor, float> rest = new Dictionary<Actor, float>();
         static readonly HashSet<AiActorController> repairing = new HashSet<AiActorController>();
+        class Toss { public AiActorController Ai; public Weapon Bag; public string Who; public float Since, ThrownAt = -1f; }
+        static readonly Toss[] tosses = new Toss[M.Count];      // a bag about to be thrown, per job
+        static readonly HashSet<AiActorController> calm = new HashSet<AiActorController>();   // throwing: the enemy waits a moment
+        static readonly string[] idle = new string[M.Count];    // last logged reason for not going
         static Launcher launcher;
         static AiActorController waiting;                       // the operator, standing still while the drone is up
         static float next; static int heldSerial;
+        static readonly AccessTools.FieldRef<Weapon, float> lastFired = AccessTools.FieldRefAccess<Weapon, float>("lastFiredTimestamp");
         static readonly System.Reflection.MethodInfo primary = AccessTools.Method(typeof(AiActorController), "SwitchToPrimaryWeapon");
 
         static bool Coop { get { return CoopBridge.Present && CoopBridge.Active; } }
@@ -107,8 +112,8 @@ namespace RavenfieldController
         {
             foreach (var k in kits) if (k.Go != null) UnityEngine.Object.Destroy(k.Go);
             kits.Clear(); falling.Clear(); errands.Clear(); rest.Clear(); repairing.Clear();
-            for (int i = 0; i < M.Count; i++) { holders[i] = null; inPlay[i] = false; }
-            launcher = null; waiting = null; match = null; active = broken = false;
+            for (int i = 0; i < M.Count; i++) { holders[i] = null; inPlay[i] = false; tosses[i] = null; idle[i] = null; }
+            calm.Clear(); launcher = null; waiting = null; match = null; active = broken = false;
         }
 
         static void Assign(SpecOpsMode so)
@@ -217,7 +222,7 @@ namespace RavenfieldController
                 Plugin.Log.LogWarning("[Roles] stopped for this match: " + e);
                 foreach (var x in errands.ToList()) { try { x.Ai.ReleaseDefaultMovementOverride(); } catch { } }
                 if (waiting != null) { try { waiting.ReleaseDefaultMovementOverride(); } catch { } }
-                errands.Clear(); repairing.Clear(); waiting = null;
+                errands.Clear(); repairing.Clear(); calm.Clear(); waiting = null;
             }
         }
 
@@ -371,6 +376,7 @@ namespace RavenfieldController
             var ai = (AiActorController)a.controller;
             var e = new Errand { Task = task, Job = job, Ai = ai, Goal = goal, Asked = asked, Since = Time.time, Serial = SquadOrders.Serial };
             ai.OverrideDefaultMovement();
+            ai.LeaveCover();                                  // a cover spot he was heading for would keep him from throwing
             errands.Add(e);
             return e;
         }
@@ -410,13 +416,15 @@ namespace RavenfieldController
             if (a == null || a.dead) { End(e, "down"); return; }
             float age = Time.time - e.Since;
             if (M.Cancel(e.Asked, SquadOrders.Serial != e.Serial,
-                SquadOrders.Kind == OrderKind.Board && SquadOrders.Serial != e.Serial || InAircraft(e.Vehicle), Fighting(ai), age))
+                SquadOrders.Kind == OrderKind.Board && SquadOrders.Serial != e.Serial || InAircraft(e.Vehicle),
+                e.Task != Task.Care && (e.InPlace ? ai.IsTakingFire() : Fighting(ai)), age))
             {
                 if (e.Asked && age > M.AskedSeconds) Toast.Show(a.name + (e.Task == Task.Fetch ? " can't get to the " + M.Kit(e.Job) : " can't get to the vehicle"), 3f);
-                End(e, "called off after " + age.ToString("0") + " s");
+                End(e, "called off after " + age.ToString("0") + " s, " + Flat(a.Position(), e.Goal).ToString("0.0") + " m from where he was going" + (e.Vehicle != null ? ", hull " + Hull(a, e.Vehicle).ToString("0.0") + " m" : "")
+                    + (Fighting(ai) ? ", enemy in sight or under fire" : "") + (SquadOrders.Serial != e.Serial ? ", new order" : "") + (e.InPlace ? ", was working" : ""));
                 return;
             }
-            float reach = 1.5f;
+            float reach = e.Task == Task.Repair ? 0.8f : 1.5f;
             switch (e.Task)
             {
                 case Task.Care:
@@ -441,7 +449,7 @@ namespace RavenfieldController
         static void Care(SquadJob job)
         {
             var a = Holder(job);
-            if (a == null || !a.aiControlled) return;
+            if (a == null || !a.aiControlled) { if (tosses[(int)job] != null) { calm.Remove(tosses[(int)job].Ai); tosses[(int)job] = null; } return; }
             var ai = (AiActorController)a.controller;
             var sq = ai.squad;
             int slot = ToolSlot(a, job == SquadJob.Medic ? EntryType.ResupplyHealth : EntryType.ResupplyAmmo);
@@ -458,21 +466,67 @@ namespace RavenfieldController
                 }
             }
             bool near = patient != null && best <= M.CareRange;
-            if (near)
-            {
-                // The squad's bags don't run out: the game's own 30 s between throws is the limit.
-                var w = a.weapons[slot];
-                if (w.ammo < w.configuration.ammo) w.ammo = w.configuration.ammo;
-            }
+            if (near && a.weapons[slot].ammo < a.weapons[slot].configuration.ammo)
+                a.weapons[slot].ammo = a.weapons[slot].configuration.ammo;   // the squad's bags don't run out: the game's own 30 s between throws is the limit
+            Throw(job, a, ai, slot, near ? patient : null, cooling);
             if (job == SquadJob.Medic) { a.hasMedipack = near; if (near) a.medipackSlot = slot; }
             else { a.hasAmmoBox = near; if (near) a.ammoBoxSlot = slot; }
 
             var mine = errands.FirstOrDefault(e => e.Ai == ai && e.Task == Task.Care && e.Job == job);
             if (mine != null) { if (cooling) End(mine, "bag thrown"); return; }
-            if (near || patient == null || !Free(a) || Fighting(ai) || !Rested(a) || Boarding()) return;
-            if (best > (SquadOrders.GameState() == 0 ? M.FollowRange : M.HoldRange)) return;
+            if (near || patient == null) { if (patient == null) idle[(int)job] = null; return; }
+            bool fighting = Fighting(ai);
+            string why = !Free(a) ? "busy" : !Rested(a) ? "just back" : Boarding() ? "the squad is getting in"
+                : !M.InRange(best, SquadOrders.GameState() == 0, fighting) ? (fighting ? "too far in a fight" : "too far") : null;
+            if (why != null)
+            {
+                if (idle[(int)job] != why) Plugin.Log.LogInfo("[Roles] " + a.name + " doesn't go to " + patient.name + " (" + best.ToString("0") + " m): " + why);
+                idle[(int)job] = why;
+                return;
+            }
+            idle[(int)job] = null;
             Start(Task.Care, job, a, patient.Position(), false).Patient = patient;
-            Plugin.Log.LogInfo("[Roles] " + a.name + " brings " + (job == SquadJob.Medic ? "a medic bag" : "an ammo bag") + " to " + patient.name + " (" + best.ToString("0") + " m)");
+            Plugin.Log.LogInfo("[Roles] " + a.name + " brings " + Bag(job) + " to " + patient.name + " (" + best.ToString("0") + " m" + (fighting ? ", in a fight)" : ")"));
+        }
+
+        static string Bag(SquadJob job) { return job == SquadJob.Medic ? "a medic bag" : "an ammo bag"; }
+
+        // The throw itself is the game's. We keep it from being blocked, and throw the bag ourselves when it doesn't come:
+        // the game starts its 30 s pause on the trigger pull, even if the bag was still being drawn and never left the hand.
+        static void Throw(SquadJob job, Actor a, AiActorController ai, int slot, Actor patient, bool cooling)
+        {
+            var t = tosses[(int)job];
+            if (t != null && t.Ai != ai) { calm.Remove(t.Ai); t = tosses[(int)job] = null; }
+            if (t == null)
+            {
+                if (patient == null || a.fallenOver || a.IsSwimming() || a.IsOnLadder() || !a.HasUnholsteredWeapon() || !Rested(a) && Fighting(ai)) return;
+                t = tosses[(int)job] = new Toss { Ai = ai, Bag = a.weapons[slot], Who = patient.name, Since = Time.time };
+                calm.Add(ai);
+                if (!errands.Any(e => e.Ai == ai)) ai.LeaveCover();
+                Plugin.Log.LogInfo("[Roles] " + a.name + " gets out " + Bag(job) + " for " + t.Who);
+            }
+            bool thrown = t.Bag != null && lastFired(t.Bag) > t.Since;
+            bool gaveUp = Time.time - t.Since > M.TossPatience;
+            if (cooling && t.ThrownAt < 0f) t.ThrownAt = Time.time;
+            bool settled = t.ThrownAt >= 0f && Time.time - t.ThrownAt > M.TossSettle;
+            if (!thrown && t.Bag != null && (settled || gaveUp && patient != null) && !a.fallenOver)
+            {
+                if (a.activeWeapon != t.Bag && gaveUp && Time.time - t.Since < M.TossPatience + 1.5f) { a.SwitchWeapon(t.Bag.slot); return; }
+                if (a.activeWeapon == t.Bag)
+                {
+                    if (t.Bag.ammo < 1) t.Bag.ammo = 1;
+                    t.Bag.Fire(ai.FacingDirection(), false, true);
+                    if (!cooling) { if (job == SquadJob.Medic) ai.squad.OnMedipackThrown(); else ai.squad.OnResupplyThrown(); }
+                    t.ThrownAt = Time.time;
+                    Plugin.Log.LogInfo("[Roles] " + a.name + " throws it by hand");
+                    return;
+                }
+            }
+            if (!settled && !(gaveUp && patient == null) && !(patient == null && !cooling) && Time.time - t.Since < M.TossPatience + 4f) return;
+            Plugin.Log.LogInfo("[Roles] " + a.name + (thrown ? " threw " : " didn't throw ") + Bag(job) + " for " + t.Who);
+            tosses[(int)job] = null; calm.Remove(ai);
+            if (!thrown) rest[a] = Time.time + M.RestSeconds;
+            if (a.activeWeapon == t.Bag) primary.Invoke(ai, null);
         }
 
         // ---------- mechanic ----------
@@ -537,13 +591,14 @@ namespace RavenfieldController
             float hull = Hull(a, v);
             if (!e.InPlace)
             {
-                if (a.IsSeated() || hull > 2.2f) return true;
+                if (a.IsSeated() || !M.AtVehicle(hull, Flat(a.Position(), e.Goal))) return true;
                 e.InPlace = true; e.GainAt = Time.time; e.Health = v.health; e.Since = Time.time;   // arrived: a fresh clock for the work itself
                 e.Ai.CancelPath(true);
                 repairing.Add(e.Ai);
+                Plugin.Log.LogInfo("[Roles] " + a.name + " at the vehicle, hull " + hull.ToString("0.0") + " m");
                 return true;
             }
-            if (hull > 3f) { e.InPlace = false; repairing.Remove(e.Ai); return true; }
+            if (hull > 7f) { e.InPlace = false; repairing.Remove(e.Ai); return true; }
             // The clock runs only while nothing gets better.
             if (v.health > e.Health + 0.5f) { e.GainAt = Time.time; e.Since = Time.time; }
             else if (Time.time - e.GainAt > M.RepairPatience && Time.time >= e.NextHand)
@@ -643,6 +698,14 @@ namespace RavenfieldController
                 if (e == null || e.Vehicle == null || !__instance.actor.HasUnholsteredWeapon()) return;
                 __instance.targetRepairVehicle = e.Vehicle;
                 __result = true;
+            }
+
+            // The game never throws a bag with an enemy in sight, which in a fight is always. Ours looks away for the throw.
+            [HarmonyPatch(typeof(AiActorController), "HasSpottedTarget")]
+            [HarmonyPostfix]
+            static void Spotted(AiActorController __instance, ref bool __result)
+            {
+                if (__result && calm.Count > 0 && calm.Contains(__instance)) __result = false;
             }
         }
     }
