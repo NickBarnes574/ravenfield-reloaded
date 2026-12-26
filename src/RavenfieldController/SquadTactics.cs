@@ -493,7 +493,7 @@ namespace RavenfieldController
             {
                 if (d < 20f) { if (!ai.EnterCover(p.Cover)) p.Cover = null; }      // claims it; somebody else was there first = stay in the open
             }
-            if (last && d <= M.Arrive)
+            if (last && d <= M.Arrive && Mathf.Abs(a.Position().y - goal.y) < 2.5f)      // not on the floor below
             {
                 if (p.Cover == null) ai.CancelPath(true); else if (ai.HasPath()) return;   // in cover the game finishes the path itself
                 if (p.Cover != null && !ai.InCover()) { ai.GotoDirect(p.At, true); return; }
