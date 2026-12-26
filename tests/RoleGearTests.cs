@@ -134,10 +134,11 @@ static class RoleGearTests
             foreach (var body in new[] { thin, bulky })
             {
                 var m = RoleGearModel.Build(role, body); float r = body.HeadR(0f, 34f);
-                var goggles = m.V.Where((p, i) => m.Bone[i] == GearFit.Head && m.Paint[i] != GearPaint.Black && m.Paint[i] != GearPaint.Dark && p.Z > 0.03f && p.Y > body.C.Y).ToList();
+                var goggles = m.V.Where((p, i) => m.Bone[i] == GearFit.Head && m.Paint[i] != GearPaint.Black && m.Paint[i] != GearPaint.Dark && V3.Dot(p - body.C, GearFit.Dir(0f, 34f)) > 0.02f).ToList();
                 True(goggles.Min(p => V3.Dot(p - body.C, GearFit.Dir(0f, 34f))) < r, role + ": goggles float in front of the helmet");
-                // On a helmet as wide as the goggles their outer edges touch it too (a bare head is narrower than they are).
-                if (body == bulky) True(goggles.Where(p => Math.Abs(p.X) > 0.09f).Any(p => (p - body.C).Length < r + 0.03f), role + ": the edges of the goggles stand off the helmet");
+                // On a helmet as wide as the goggles their outer edges touch it too (a bare head is narrower than they are;
+                // the tank crew's sit on its padded helmet, a little further out).
+                if (body == bulky) True(goggles.Where(p => Math.Abs(p.X) > 0.09f).Any(p => (p - body.C).Length < r + (role == GearRole.Crew ? 0.05f : 0.03f)), role + ": the edges of the goggles stand off the helmet");
             }
 
         True(GearSkin.From(v, t, bn, new V3[4]) == null, "a foreign rig is refused");
