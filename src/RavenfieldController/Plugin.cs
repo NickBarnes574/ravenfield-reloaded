@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.52";
+        public const string Version = "0.85.20.53";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -191,6 +191,7 @@ namespace RavenfieldController
             CameraSettings.MigrateAdaptive(Config);
             CameraSettings.MigrateTypes(Config);
             Reticles.Bind(Config);
+            RoleGear.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
@@ -296,6 +297,7 @@ namespace RavenfieldController
             try { CoopBridge.Tick(); } catch { }
             try { So03Drops.Tick(); } catch (Exception e) { if (!so03Err) { so03Err = true; Logger.LogWarning("SO-03 drops: " + e); } }
             try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
+            RoleGear.Tick();
 #if IM01_PROBE
             if (!im01Err) try { ImProbe.Tick(); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }
 #endif

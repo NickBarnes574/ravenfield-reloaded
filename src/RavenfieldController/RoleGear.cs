@@ -1,0 +1,273 @@
+// Role gear, the running part (rules and shapes: RoleGearModel.cs). Purely visual: no colliders, no change to how a
+// soldier sees, fights or gets hit, and no new soldiers. Twice a second every soldier's job is read from the systems that
+// own it, and what he wears is brought in line:
+//   - drone operator (So05Drones), garrison observer / mortar spotter and marksman (So01Director) in Enhanced Spec Ops;
+//   - armored vehicle crews and aircrew of both teams in every mode, from the moment they take a crew seat;
+//   - the officer and the Comm. Officer target already wear the game's own radio pack; it is only moved back when a skin
+//     is so thick that the pack would sit inside it.
+// Your own squad is left alone. The gear is an extra skinned mesh on the soldier's skeleton, listed as one of the game's
+// actor accessories, so the game itself swaps it to the ragdoll when he falls.
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using BepInEx.Configuration;
+using UnityEngine;
+
+namespace RavenfieldController
+{
+    internal static class RoleGear
+    {
+        class Worn { public GearRole Role; public Mesh Skin; public Renderer Body, Rag; public bool Died; }
+
+        // World paint (matte cloth, rubber, metal): the design tokens describe UI surfaces, not 3D props. Order = GearPaint.
+        static readonly int[] Paint = { 0x16181A, 0x2B2F31, 0x6E7376, 0x5C5F3B, 0x3B4029, 0x9C8259, 0x5A4632, 0x1C3A4A, 0xB9BDB4, 0xC8641E };
+        static readonly GearRole[] Roles = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot };
+
+        static ConfigEntry<bool> on;
+        static readonly Dictionary<Actor, Worn> worn = new Dictionary<Actor, Worn>();
+        static readonly Dictionary<Actor, GearRole> jobs = new Dictionary<Actor, GearRole>();
+        static readonly Dictionary<Mesh, GearSkin> skins = new Dictionary<Mesh, GearSkin>();
+        static readonly Dictionary<Mesh, GearFit> fits = new Dictionary<Mesh, GearFit>();
+        static readonly Dictionary<Mesh, Dictionary<GearRole, Mesh>> built = new Dictionary<Mesh, Dictionary<GearRole, Mesh>>();
+        static readonly Dictionary<Mesh, Mesh> packs = new Dictionary<Mesh, Mesh>();        // skin -> radio pack moved back (null = fits)
+        static readonly HashSet<Mesh> movedPacks = new HashSet<Mesh>();
+        static readonly int[] given = new int[6];
+        static Material material;
+        static GameModeBase match;
+        static float next;
+        static bool broken;
+
+        public static void Bind(ConfigFile c)
+        {
+            on = c.Bind("Interface", "RoleGear", true, "Soldiers with a special job wear matching gear on top of their skin: enemy drone operators, observers and marksmen, vehicle crews and pilots. Looks only.");
+        }
+
+        public static void Tick()
+        {
+            if (broken || on == null) return;
+            if (Time.time < next && Time.time > next - 5f) return;
+            next = Time.time + RoleGearModel.TickSeconds;
+            try
+            {
+                var now = GameModeBase.activeGameMode;
+                if (!ReferenceEquals(now, match)) { Summary(); match = now; Forget(); }
+                if (match == null || ActorManager.instance == null || ActorManager.instance.actors == null) return;
+                if (!on.Value) { if (worn.Count > 0) { foreach (var p in worn) if (p.Key != null) Strip(p.Key, p.Value); worn.Clear(); } return; }
+                Jobs();
+                foreach (var a in ActorManager.instance.actors) if (a != null) Dress(a);
+            }
+            catch (Exception e) { broken = true; Plugin.Log.LogWarning("[Gear] stopped: " + e); }
+        }
+
+        // ---------- who does what ----------
+        static void Jobs()
+        {
+            jobs.Clear();
+            if (!(match is SpecOpsMode)) return;
+            foreach (var g in So01Director.garrisons)
+            {
+                if (g.Marksman != null) jobs[g.Marksman] = GearRole.Marksman;
+                if (g.Observer != null) jobs[g.Observer] = GearRole.Observer;
+            }
+            foreach (var a in So05Drones.OperatorActors()) if (a != null) jobs[a] = GearRole.DroneOperator;
+        }
+
+        static GearRole Seat(Actor a)
+        {
+            if (!a.IsSeated()) return GearRole.None;
+            var s = a.seat; var v = s.vehicle;
+            if (v == null) return GearRole.None;
+            return RoleGearModel.CrewRole(s.IsDriverSeat() || s.HasAnyMountedWeapons(), v.isTurret, v.IsAircraft(), v.targetType == Actor.TargetType.Armored);
+        }
+
+        static void Dress(Actor a)
+        {
+            if (!a.aiControlled) return;
+            Worn w; worn.TryGetValue(a, out w);
+            if (a.dead)
+            {
+                // The body keeps its gear until the game takes the body away.
+                if (w == null) return;
+                w.Died = true;
+                if (!a.ragdoll.ragdollObject.activeInHierarchy) { Strip(a, w); worn.Remove(a); }
+                return;
+            }
+            if (w != null && w.Died) { Strip(a, w); worn.Remove(a); w = null; }      // the same soldier object, a new life
+            if (!a.isRendered || a.skinnedRenderer == null) { if (w != null) { Strip(a, w); worn.Remove(a); } return; }
+
+            GearRole job; jobs.TryGetValue(a, out job);
+            bool mine = LocalPlayer.controller != null && LocalPlayer.squad != null && a.controller.GetSquad() == LocalPlayer.squad;
+            var role = mine ? GearRole.None : RoleGearModel.Pick(job, Seat(a), w != null ? w.Role : GearRole.None);
+            if (a.accessoryRenderer.Count > 0) FitRadioPack(a);
+            if (w != null && w.Role == role && w.Skin == a.skinnedRenderer.sharedMesh) return;
+            if (w != null) { Strip(a, w); worn.Remove(a); }
+            if (role != GearRole.None) Wear(a, role);
+        }
+
+        // ---------- on and off ----------
+        static void Wear(Actor a, GearRole role)
+        {
+            var skin = a.skinnedRenderer.sharedMesh;
+            var mesh = Gear(skin, role);
+            var w = new Worn { Role = role, Skin = skin };
+            if (mesh != null)
+            {
+                a.AddAccessory(new ActorAccessory(mesh, new[] { Mat() }));
+                w.Body = Finish(a.accessoryRenderer); w.Rag = Finish(a.accessoryRagdollRenderer);
+                if (given[(int)role]++ == 0)
+                    Plugin.Log.LogInfo("[Gear] first " + role + ": " + a.name + ", team " + a.team + ", skin mesh '" + (skin != null ? skin.name : "none") + "'" + (Own(skin) ? "" : " can't be measured, default soldier's fit"));
+            }
+            worn[a] = w;
+        }
+
+        static Renderer Finish(List<Renderer> list)
+        {
+            var r = (SkinnedMeshRenderer)list[list.Count - 1];
+            r.name = "Reloaded role gear";
+            r.sharedMaterials = new[] { Mat() };                                      // one shared material instead of a copy per soldier
+            var b = r.localBounds; b.Expand(0.6f); r.localBounds = b;                 // antennas and tripods reach past the body
+            return r;
+        }
+
+        static void Strip(Actor a, Worn w)
+        {
+            if (w.Body != null) { a.accessoryRenderer.Remove(w.Body); UnityEngine.Object.Destroy(w.Body.gameObject); }
+            if (w.Rag != null) { a.accessoryRagdollRenderer.Remove(w.Rag); UnityEngine.Object.Destroy(w.Rag.gameObject); }
+            w.Body = w.Rag = null;
+        }
+
+        // ---------- the game's radio pack ----------
+        static ActorAccessory RadioPack { get { var so = match as SpecOpsMode; return so != null ? so.commOfficerAccessory : null; } }
+
+        public static bool HasRadioPack(Actor a)
+        {
+            var p = (GameModeBase.activeGameMode as SpecOpsMode)?.commOfficerAccessory;
+            return p != null && p.mesh != null && a.accessoryRenderer != null
+                && a.accessoryRenderer.Any(r => { var s = r as SkinnedMeshRenderer; return s != null && (s.sharedMesh == p.mesh || movedPacks.Contains(s.sharedMesh)); });
+        }
+
+        static void FitRadioPack(Actor a)
+        {
+            var pack = RadioPack;
+            if (pack == null || pack.mesh == null) return;
+            foreach (var r in a.accessoryRenderer.Concat(a.accessoryRagdollRenderer))
+            {
+                var s = r as SkinnedMeshRenderer;
+                if (s == null || s.sharedMesh != pack.mesh) continue;
+                var moved = MovedPack(a.skinnedRenderer.sharedMesh, pack.mesh);
+                if (moved != null) s.sharedMesh = moved;
+            }
+        }
+
+        static Mesh MovedPack(Mesh skin, Mesh pack)
+        {
+            Mesh m;
+            if (skin == null || packs.TryGetValue(skin, out m)) return skin == null ? null : packs[skin];
+            packs[skin] = null;
+            if (!pack.isReadable || !Own(skin)) return null;
+            float d = RoleGearModel.PackShift(Fit(skin), Fit(Default));
+            var rig = Rig(pack);
+            if (d <= 0f || rig == null) return null;
+            m = UnityEngine.Object.Instantiate(pack);
+            m.name = pack.name + " (moved back)";
+            var by = U(rig.DirToMesh(new V3(0f, 0f, -1f))) * (d * rig.Unit);
+            m.vertices = pack.vertices.Select(v => v + by).ToArray();
+            m.RecalculateBounds();
+            movedPacks.Add(m);
+            Plugin.Log.LogInfo("[Gear] radio pack moved back " + (d * 100f).ToString("0") + " cm for skin mesh '" + skin.name + "'");
+            return packs[skin] = m;
+        }
+
+        // ---------- meshes ----------
+        static Vector3 U(V3 v) { return new Vector3(v.X, v.Y, v.Z); }
+        static V3 G(Vector3 v) { return new V3(v.x, v.y, v.z); }
+        static Mesh Default { get { var s = ActorManager.instance.defaultActorSkin; return s != null && s.characterSkin != null ? s.characterSkin.mesh : null; } }
+
+        // The skin itself can be measured (readable mesh on the soldier rig).
+        static bool Own(Mesh skin) { return Skin(skin) != null; }
+
+        static GearSkin Rig(Mesh mesh)
+        {
+            var bones = mesh.bindposes.Select(b => G(b.inverse.MultiplyPoint3x4(Vector3.zero))).ToArray();
+            return GearSkin.From(mesh.vertices.Select(G).ToArray(), mesh.triangles,
+                mesh.boneWeights.Select(Main).ToArray(), bones);
+        }
+        static int Main(BoneWeight w)
+        {
+            int i = w.boneIndex0; float best = w.weight0;
+            if (w.weight1 > best) { best = w.weight1; i = w.boneIndex1; }
+            if (w.weight2 > best) { best = w.weight2; i = w.boneIndex2; }
+            return w.weight3 > best ? w.boneIndex3 : i;
+        }
+
+        static GearSkin Skin(Mesh mesh)
+        {
+            if (mesh == null) return null;
+            GearSkin s;
+            if (skins.TryGetValue(mesh, out s)) return s;
+            try { s = mesh.isReadable ? Rig(mesh) : null; } catch (Exception e) { Plugin.Log.LogInfo("[Gear] skin mesh '" + mesh.name + "': " + e.Message); s = null; }
+            return skins[mesh] = s;
+        }
+
+        static GearFit Fit(Mesh mesh)
+        {
+            GearFit f;
+            if (mesh == null) return new GearFit(null);
+            if (!fits.TryGetValue(mesh, out f)) fits[mesh] = f = new GearFit(Skin(mesh));
+            return f;
+        }
+
+        static Mesh Gear(Mesh skin, GearRole role)
+        {
+            var source = Own(skin) ? skin : Default;             // same skeleton either way, only the thickness differs
+            var rig = Skin(source);
+            if (rig == null) return null;
+            Dictionary<GearRole, Mesh> set;
+            if (!built.TryGetValue(source, out set)) built[source] = set = new Dictionary<GearRole, Mesh>();
+            Mesh m;
+            if (set.TryGetValue(role, out m) && m != null) return m;
+            var g = RoleGearModel.Build(role, Fit(source));
+            m = new Mesh { name = "Reloaded gear " + role };
+            m.vertices = g.V.Select(v => U(rig.ToMesh(v))).ToArray();
+            m.normals = g.N.Select(v => U(rig.DirToMesh(v))).ToArray();
+            m.uv = g.Paint.Select(p => new Vector2(((int)p + 0.5f) / Paint.Length, 0.5f)).ToArray();
+            m.boneWeights = g.Bone.Select(b => new BoneWeight { boneIndex0 = b, weight0 = 1f }).ToArray();
+            m.bindposes = source.bindposes;
+            m.triangles = g.T.ToArray();
+            m.RecalculateBounds();
+            return set[role] = m;
+        }
+
+        static Material Mat()
+        {
+            if (material != null) return material;
+            // The built-in primitive's lit material, as for the drones: no asset loading.
+            var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            material = new Material(tmp.GetComponent<Renderer>().sharedMaterial) { name = "Reloaded role gear", color = Color.white };
+            UnityEngine.Object.Destroy(tmp);
+            var tex = new Texture2D(Paint.Length, 1, TextureFormat.RGBA32, false) { name = "Reloaded role gear", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+            for (int i = 0; i < Paint.Length; i++) tex.SetPixel(i, 0, Theme.Hex(Paint[i]));
+            tex.Apply(false, true);
+            material.mainTexture = tex;
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", 0.15f);
+            return material;
+        }
+
+        // ---------- between matches ----------
+        static void Summary()
+        {
+            if (given.Sum() > 0) Plugin.Log.LogInfo("[Gear] last match: " + string.Join(", ", Roles.Select(r => r + " " + given[(int)r]).ToArray()));
+            Array.Clear(given, 0, given.Length);
+        }
+
+        static void Forget()
+        {
+            worn.Clear(); jobs.Clear();
+            // Skins of mods that were unloaded.
+            foreach (var k in built.Keys.Where(k => k == null).ToList()) { foreach (var m in built[k].Values) if (m != null) UnityEngine.Object.Destroy(m); built.Remove(k); }
+            foreach (var k in packs.Keys.Where(k => k == null).ToList()) { if (packs[k] != null) { movedPacks.Remove(packs[k]); UnityEngine.Object.Destroy(packs[k]); } packs.Remove(k); }
+            foreach (var k in skins.Keys.Where(k => k == null).ToList()) skins.Remove(k);
+            foreach (var k in fits.Keys.Where(k => k == null).ToList()) fits.Remove(k);
+        }
+    }
+}

@@ -1188,6 +1188,8 @@ namespace RavenfieldController
         internal class Operator { public Actor A; public string Name = ""; public bool Lost; public int Index; }
         static readonly List<Operator> operators = new List<Operator>();
 
+        internal static IEnumerable<Actor> OperatorActors() { foreach (var o in operators) if (o.A != null) yield return o.A; }   // for their gear
+
         static bool Busy(Operator o) { return enemies.Any(e => !e.Dead && e.Op == o.Index); }
 
         static bool InGarrison(Actor x)
@@ -1206,7 +1208,7 @@ namespace RavenfieldController
                 foreach (var x in ActorManager.instance.actors)
                 {
                     if (x == null || x.dead || x.team != match.defendingTeam || !x.aiControlled || x.IsSeated()) continue;
-                    if (operators.Any(q => q.A == x) || InGarrison(x)) continue;
+                    if (operators.Any(q => q.A == x) || InGarrison(x) || RoleGear.HasRadioPack(x)) continue;     // the officer has his own job (and pack)
                     if (Ground(x.Position(), match.attackerSpawnPosition) < So05DroneModel.OperatorFromInsertion) continue;
                     var ai = x.controller as AiActorController;
                     if (ai == null || ai.squad == null) continue;

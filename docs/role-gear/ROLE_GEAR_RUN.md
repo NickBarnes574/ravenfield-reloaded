@@ -1,0 +1,31 @@
+# Role gear: test run for 0.85.20.53
+
+Soldiers with a special job wear matching gear on top of whatever skin their team uses. Looks only: nobody sees, shoots
+or survives differently. Status: Implemented, Built, Automated-test verified. **Untested in game.**
+
+| Who | Where | Look |
+|---|---|---|
+| Drone operator | Enhanced Spec Ops, enemy | Light video goggles with two antennas on the brow, quadcopter strapped to a backpack, controller on the chest |
+| Observer (flares, mortar spotter) | Enhanced Spec Ops, garrisons | Tripod and tan spotting scope across the back, binoculars on the chest, headset |
+| Marksman | Enhanced Spec Ops, garrisons | Camouflage strips on helmet, shoulders and back |
+| Officer, Comm. Officer target | Spec Ops | The game's own radio backpack with the tall antenna, moved back if the skin is thick |
+| Armored vehicle crew | Every mode, both teams | Black padded helmet with ear cups, goggles, intercom box. Driver and gunners; they keep it when they bail out |
+| Aircrew | Every mode, both teams | Light helmet with dark visor, life vest with orange tabs. Pilots and gunners, not passengers |
+
+Your own squad and you never get gear. Switch: Settings, Gameplay, GENERAL, **Soldier role gear** (default On).
+
+## What to look at
+
+1. Enhanced Spec Ops, Heavy: with binoculars or a scope, look over garrisons and patrols. Can you tell the roles apart at a distance?
+2. Helicopter insertion or extraction: look at the pilot.
+3. Battle with tanks: look at a crew that bails out or a body next to a wreck.
+4. One match with a custom team skin: does anything float or sink into the body?
+5. Kill one of them: the gear should fall with the body.
+
+The BepInEx log has `[Gear]` lines: the first soldier of each role, whether his skin could be measured, and totals per match.
+
+## Known limits
+
+- A Workshop skin whose mesh is locked against reading gets the default soldier's fit. The log says so.
+- Under night vision the gear stays dark while the uniform glows.
+- Gear is rigid: straps and strips don't sway, and the ghillie cape follows the chest, not the arms.

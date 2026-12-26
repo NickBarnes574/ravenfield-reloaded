@@ -224,6 +224,7 @@ namespace RavenfieldController
                     S("game.dropdown.Difficulty", "Bot difficulty"),
                     S("game.dropdown.BotNames", "Bot names"),
                     S("game.toggle.AutoReload", "Auto reload"),
+                    S("Interface.RoleGear", "Soldier role gear"),
                     H("EQUIPMENT"),
                     S("Controls.GrenadeSlot", "Grenade slot"),
                     S("Controls.BinocularSlot", "Binocular slot"),

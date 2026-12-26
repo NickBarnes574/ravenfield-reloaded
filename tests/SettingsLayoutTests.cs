@@ -42,7 +42,7 @@ static class SettingsLayoutTests
         "Reticles.AimReticle", "Reticles.GunReticle", "Reticles.ThirdPersonUnzoomed", "Reticles.LockMarkers", "Reticles.ReticleColor", "Reticles.ReticleSize", "Reticles.ReticleOpacity",
         "Reticles.ShowReloadProgress", "Reticles.ShowVehicleStatus", "Reticles.ShowRange", "Reticles.OnFootReticle", "Reticles.OnFootReticleWhenAiming",
         "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash",
-        "Interface.SplashSeconds", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.ReloadedStartup",
+        "Interface.SplashSeconds", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.RoleGear", "Interface.ReloadedStartup",
         "Interface.ModernMatchSetup", "Interface.MenuAnimations", "Interface.ReloadedFrontend", "Interface.MenuScale", "Interface.ModernWeaponPicker",
         "Interface.CustomMenuMusic", "Interface.MenuMusicVolume", "MapLists.AutoAdvance", "MapLists.CountdownSeconds",
     };

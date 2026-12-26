@@ -200,6 +200,7 @@ Interface.CustomMenuMusic
 Interface.DeployMapLayout
 Interface.DeploySpawnPreview
 Interface.FasterModLoading
+Interface.RoleGear
 Interface.MenuAnimations
 Interface.MenuButtonPrompts
 Interface.MenuMusicVolume
