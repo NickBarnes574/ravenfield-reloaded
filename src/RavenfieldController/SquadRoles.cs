@@ -1,12 +1,15 @@
 // Spec Ops squad specialists, the running part (Nick, 26 Dec; rules in SquadRolesModel.cs). Single player, Native and Enhanced.
-//   - Jobs are handed out when the game spawns the squad. The launcher stays with the soldier the game gives one; the medic,
-//     ammo carrier and mechanic get the game's own Medic Bag, Ammo Bag and Wrench.
+//   - Jobs are handed out when the game spawns the squad. The launcher stays with the soldier the game gives one; the support
+//     soldier gets the game's own Medic Bag and Ammo Bag, the mechanic its Wrench, the machine gunner a belt-fed gun and the
+//     marksman a long-range rifle, both from your army's weapons where it has one.
 //   - Bags are thrown by the game's own AI (Actor.hasMedipack / hasAmmoBox). It ignores distance, so the flag is only up
 //     while the carrier is close to someone in need, and the carrier walks over first.
 //   - Repairs are the game's own wrench swing: AiActorController.IsRepairing answers yes for our mechanic at the vehicle.
 //   - Walking over uses the movement override the game has for scripts; it is always handed back.
 //   - The drone kit, radio and launcher lie next to the body until someone takes them. So05Drones, So03Drops and
 //     So02Rewards ask Block() before they offer anything.
+//   - Rounds from the machine gunner that pass close to an enemy pin him: he takes cover, stays low and shoots worse.
+//   - The marksman marks enemies he can see from far away, like the recon drone does.
 // A runtime exception stops the roles for this match and unblocks everything (logged).
 using System;
 using System.Collections.Generic;
@@ -22,6 +25,7 @@ namespace RavenfieldController
     {
         const int Level = 4194305;        // level geometry + terrain (native exfil mask)
         const int VehicleLayer = 1 << 12;
+        const int Sight = Level | 1 << 23;   // + smoke
 
         class Kit { public SquadJob Job; public Vector3 Pos; public float Since; public GameObject Go; public ObjectiveEntry Line; public bool Told; }
         class Launcher { public WeaponManager.WeaponEntry Entry; public int Ammo, Spare; }
@@ -30,7 +34,7 @@ namespace RavenfieldController
         enum Task { Care, Repair, Fetch }
         class Errand
         {
-            public Task Task; public SquadJob Job; public AiActorController Ai; public Vector3 Goal; public bool Asked, InPlace, Reboard;
+            public Task Task; public SquadJob Job; public SquadBag Bag; public AiActorController Ai; public Vector3 Goal; public bool Asked, InPlace, Reboard;
             public Vehicle Vehicle; public Actor Patient; public Kit Kit; public float Since, NextGoto, NextHand, GainAt, Health; public int Serial;
         }
 
@@ -44,12 +48,16 @@ namespace RavenfieldController
         static readonly Dictionary<Actor, float> rest = new Dictionary<Actor, float>();
         static readonly HashSet<AiActorController> repairing = new HashSet<AiActorController>();
         class Toss { public AiActorController Ai; public Weapon Bag; public string Who; public float Since, ThrownAt = -1f; }
-        static readonly Toss[] tosses = new Toss[M.Count];      // a bag about to be thrown, per job
+        static readonly Toss[] tosses = new Toss[2];            // a bag about to be thrown, per bag
         static readonly HashSet<AiActorController> calm = new HashSet<AiActorController>();   // throwing: the enemy waits a moment
-        static readonly string[] idle = new string[M.Count];    // last logged reason for not going
+        static readonly string[] idle = new string[2];          // last logged reason for not going
         static Launcher launcher;
         static AiActorController waiting;                       // the operator, standing still while the drone is up
         static float next; static int heldSerial;
+        static readonly Dictionary<AiActorController, M.Pin> pins = new Dictionary<AiActorController, M.Pin>();
+        static readonly Dictionary<Actor, float> watched = new Dictionary<Actor, float>();   // the marksman: seconds in view
+        static float nextSpot; static int pinned, spotted;
+        static readonly System.Reflection.MethodInfo takeCover = AccessTools.Method(typeof(AiActorController), "FindTemporaryCoverTowardsDirection");
         static readonly System.Reflection.FieldInfo lastFired = AccessTools.Field(typeof(Weapon), "lastFiredTimestamp");
         static readonly System.Reflection.MethodInfo primary = AccessTools.Method(typeof(AiActorController), "SwitchToPrimaryWeapon");
 
@@ -85,15 +93,16 @@ namespace RavenfieldController
         internal static bool StandsStill(AiActorController ai) { return ai != null && waiting == ai; }
         internal static bool Busy(AiActorController ai) { return StandsStill(ai) || errands.Any(e => e.Ai == ai); }
         internal static void StopErrands(Actor a, string why) { foreach (var e in errands.Where(x => x.Ai.actor == a).ToList()) End(e, why); }
-        // "Medic", or null for a plain soldier. You count too.
-        internal static string JobName(Actor a) { if (!On || a == null) return null; var j = ShownJob(a); return j.HasValue ? M.Name(j.Value) : null; }
+        // "Mechanic", or null for a plain soldier. You count too.
+        internal static string JobName(Actor a) { return On && a != null ? M.Label(JobsOf(a)) : null; }
 
-        static SquadJob? ShownJob(Actor a)
+        static List<SquadJob> JobsOf(Actor a)
         {
-            List<SquadJob> mine = null;
-            for (int i = 0; i < M.Count; i++) if (holders[i] == a) (mine ?? (mine = new List<SquadJob>())).Add((SquadJob)i);
-            return mine != null ? M.Shown(mine) : null;
+            var mine = new List<SquadJob>();
+            for (int i = 0; i < M.Count; i++) if (holders[i] == a) mine.Add((SquadJob)i);
+            return mine;
         }
+        static SquadJob? ShownJob(Actor a) { return M.Shown(JobsOf(a)); }
 
         // Squad panel: the specialist's icon id, null for everyone else.
         public static string IconOf(Actor a)
@@ -116,7 +125,10 @@ namespace RavenfieldController
         {
             foreach (var k in kits) if (k.Go != null) UnityEngine.Object.Destroy(k.Go);
             kits.Clear(); falling.Clear(); errands.Clear(); rest.Clear(); repairing.Clear();
-            for (int i = 0; i < M.Count; i++) { holders[i] = null; inPlay[i] = false; tosses[i] = null; idle[i] = null; }
+            if (active) Plugin.Log.LogInfo("[Roles] this match: enemies pinned " + pinned + " times, marked by the marksman " + spotted + " times");
+            for (int i = 0; i < M.Count; i++) { holders[i] = null; inPlay[i] = false; }
+            for (int i = 0; i < 2; i++) { tosses[i] = null; idle[i] = null; }
+            pins.Clear(); watched.Clear(); pinned = spotted = 0; nextSpot = 0f;
             calm.Clear(); launcher = null; waiting = null; match = null; active = broken = false;
         }
 
@@ -130,9 +142,11 @@ namespace RavenfieldController
             var r = M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), So05Drones.Configured, So03Drops.Configured || So01Director.SupportPossible || FireSupport.Configured || Pda.Configured);
             for (int i = 0; i < M.Count; i++) if (r[i] >= 0) { holders[i] = mates[r[i]]; inPlay[i] = true; }
             foreach (var a in mates) { a.hasMedipack = false; a.hasAmmoBox = false; }   // only the specialists throw bags
-            GiveTool(SquadJob.Medic, EntryType.ResupplyHealth);
-            GiveTool(SquadJob.Ammo, EntryType.ResupplyAmmo);
-            GiveTool(SquadJob.Engineer, EntryType.Repair);
+            bool medic = GiveTool(SquadJob.Support, EntryType.ResupplyHealth), ammo = GiveTool(SquadJob.Support, EntryType.ResupplyAmmo);
+            if (!medic && !ammo) Without(SquadJob.Support);
+            if (!GiveTool(SquadJob.Engineer, EntryType.Repair)) Without(SquadJob.Engineer);
+            GiveGun(so.attackingTeam);
+            GiveRifle(so.attackingTeam);
             RecordLauncher();
             Log("specialists: " + string.Join(", ", Enumerable.Range(0, M.Count).Where(i => inPlay[i]).Select(i => (SquadJob)i + " = " + holders[i].name).ToArray()) + " (" + mates.Count + " squadmates)");
         }
@@ -145,20 +159,67 @@ namespace RavenfieldController
 
         static List<bool> Used(Actor a) { return Enumerable.Range(0, 5).Select(i => a.weapons[i] != null).ToList(); }
 
-        static void GiveTool(SquadJob job, EntryType type)
+        static void Without(SquadJob job) { inPlay[(int)job] = false; holders[(int)job] = null; }
+
+        // The gunner: a machine gun from your army's weapons, else any installed one, else he keeps his own weapon.
+        static void GiveGun(int team)
+        {
+            var a = holders[(int)SquadJob.Gunner];
+            if (a == null) return;
+            string from = "the army";
+            var entry = Gun(Primaries(GameManager.instance.gameInfo.team[team].availableWeapons.All()));
+            if (entry == null) { from = "all installed weapons"; entry = Gun(Primaries(WeaponManager.instance.allWeapons)); }
+            if (entry == null) { Plugin.Log.LogInfo("[Roles] no machine gun installed: " + a.name + " keeps his weapon"); return; }
+            Rearm(a, entry, from);
+        }
+        static WeaponManager.WeaponEntry Gun(List<WeaponManager.WeaponEntry> all)
+        {
+            var guns = all.Select(w => w.prefab.GetComponent<Weapon>()).ToList();
+            int i = M.PickGun(guns.Select(g => g != null && g.configuration.auto).ToList(), guns.Select(g => g != null ? g.configuration.ammo : 0).ToList());
+            return i >= 0 ? all[i] : null;
+        }
+        static List<WeaponManager.WeaponEntry> Primaries(IEnumerable<WeaponManager.WeaponEntry> all)
+        {
+            return all.Where(w => w != null && w.prefab != null && w.usableByAi && !w.hidden && w.slot == WeaponManager.WeaponSlot.Primary && w.type != EntryType.AntiArmor).ToList();
+        }
+
+        // The marksman: a sniper or other long-range rifle, a quiet one if you brought a quiet weapon.
+        static void GiveRifle(int team)
+        {
+            var a = holders[(int)SquadJob.Marksman];
+            if (a == null) return;
+            var pool = So01Director.FarPrimaries(team).Where(w => w.prefab != null).ToList();
+            if (pool.Count == 0) { Plugin.Log.LogInfo("[Roles] no long-range rifle in this army: " + a.name + " keeps his weapon"); return; }
+            var mine = LocalPlayer.actor != null ? LocalPlayer.actor.weapons[0] : null;
+            var quiet = mine != null && !mine.configuration.loud ? pool.Where(Quiet).ToList() : null;
+            if (quiet != null && quiet.Count > 0) pool = quiet;
+            Rearm(a, pool[UnityEngine.Random.Range(0, pool.Count)], "the army");
+        }
+        static bool Quiet(WeaponManager.WeaponEntry e) { var w = e.prefab.GetComponent<Weapon>(); return w != null && !w.configuration.loud; }
+
+        static void Rearm(Actor a, WeaponManager.WeaponEntry entry, string from)
+        {
+            if (a.weapons[0] != null && a.weapons[0].weaponEntry == entry) { Plugin.Log.LogInfo("[Roles] " + a.name + " already has " + entry.name); return; }
+            var w = a.EquipNewWeaponEntry(entry, 0, false);
+            Plugin.Log.LogInfo("[Roles] " + a.name + " gets " + entry.name + " from " + from + (w != null ? " (" + w.ammo + "+" + w.spareAmmo + (w.configuration.loud ? ")" : ", quiet)") : " FAILED"));
+        }
+
+        // False = this game has no such item.
+        static bool GiveTool(SquadJob job, EntryType type)
         {
             var a = holders[(int)job];
-            if (a == null) return;
+            if (a == null) return true;
             if (ToolSlot(a, type) < 0)
             {
                 var entry = FindTool(type);
-                if (entry == null) { inPlay[(int)job] = false; holders[(int)job] = null; Plugin.Log.LogWarning("[Roles] no " + type + " item in this game: no " + M.Name(job).ToLowerInvariant()); return; }
+                if (entry == null) { Plugin.Log.LogWarning("[Roles] no " + type + " item in this game for the " + M.Name(job).ToLowerInvariant()); return false; }
                 int slot = M.FreeSlot(Used(a), 4, 3, 2);
-                if (slot < 0) slot = LauncherSlot(a) == 2 ? 4 : 2;
+                if (slot < 0) slot = SpareGear(a, 2, 4, 3);
                 var w = a.EquipNewWeaponEntry(entry, slot, false);
                 Plugin.Log.LogInfo("[Roles] " + a.name + " gets " + entry.name + " in slot " + slot + (w != null ? " (" + w.ammo + "+" + w.spareAmmo + ")" : " FAILED"));
             }
             a.hasMedipack = false; a.hasAmmoBox = false;            // the errands raise these when it's time to throw
+            return true;
         }
 
         static int ToolSlot(Actor a, EntryType type)
@@ -217,7 +278,8 @@ namespace RavenfieldController
                 Kits();
                 if (ImInsertion.Riding) return;
                 foreach (var e in errands.ToList()) Step(e);
-                Care(SquadJob.Medic); Care(SquadJob.Ammo);
+                Care(SquadBag.Medic); Care(SquadBag.Ammo);
+                Spot();
                 LookForRepairs();
             }
             catch (Exception e)
@@ -226,13 +288,15 @@ namespace RavenfieldController
                 Plugin.Log.LogWarning("[Roles] stopped for this match: " + e);
                 foreach (var x in errands.ToList()) { try { x.Ai.ReleaseDefaultMovementOverride(); } catch { } }
                 if (waiting != null) { try { waiting.ReleaseDefaultMovementOverride(); } catch { } }
-                errands.Clear(); repairing.Clear(); calm.Clear(); waiting = null;
+                errands.Clear(); repairing.Clear(); calm.Clear(); pins.Clear(); waiting = null;
             }
         }
 
         // ---------- someone falls ----------
         static void Losses()
         {
+            Actor drone = holders[(int)SquadJob.Drone], far = holders[(int)SquadJob.Marksman];
+            bool both = !ReferenceEquals(drone, null) && ReferenceEquals(drone, far);
             for (int i = 0; i < M.Count; i++)
             {
                 var a = holders[i];
@@ -241,10 +305,11 @@ namespace RavenfieldController
                 holders[i] = null;
                 Log(M.Name(job) + " down" + (a != null ? " (" + a.name + ")" : ""));
                 bool you = a == LocalPlayer.actor;
-                if (!you)
+                if (!you && !(both && job == SquadJob.Marksman))      // the drone operator's message covers it
                 {
-                    Toast.Show(M.Lost(job), 4.5f);
-                    if (a != null) So05Drones.Say("p eyes", M.LostRadio(job, a.name));
+                    bool two = both && job == SquadJob.Drone;
+                    Toast.Show(M.Lost(job, two), 4.5f);
+                    if (a != null) So05Drones.Say("p eyes", M.LostRadio(job, a.name, two));
                 }
                 if (M.Recoverable(job) && a != null && (job != SquadJob.AntiTank || launcher != null)) falling.Add(new Fallen { Job = job, Body = a, At = Time.time });
             }
@@ -298,7 +363,16 @@ namespace RavenfieldController
         {
             int s = M.FreeSlot(Used(a), 3, 4, 2);
             if (s >= 0) return s;
-            foreach (int i in new[] { 3, 2, 4 }) { var e = a.weapons[i].weaponEntry; if (e == null || e.type != EntryType.Repair && e.type != EntryType.ResupplyAmmo && e.type != EntryType.ResupplyHealth) return i; }
+            return SpareGear(a, 3, 2, 4);
+        }
+        // Small gear he can do without, else the sidearm.
+        static int SpareGear(Actor a, params int[] prefer)
+        {
+            foreach (int i in prefer)
+            {
+                var e = a.weapons[i].weaponEntry;
+                if (e == null || e.type != EntryType.Repair && e.type != EntryType.ResupplyAmmo && e.type != EntryType.ResupplyHealth && e.type != EntryType.AntiArmor) return i;
+            }
             return 1;
         }
 
@@ -400,14 +474,14 @@ namespace RavenfieldController
             else if (state > 0 && SquadOrders.Kind != OrderKind.None && SquadOrders.Kind != OrderKind.Follow) ai.Goto(SquadOrders.Where());
         }
 
-        static void End(Errand e, string why)
+        static void End(Errand e, string why, float pause = M.RestSeconds)
         {
             if (!errands.Remove(e)) return;
             var ai = e.Ai;
             repairing.Remove(ai);
             if (ai == null || ai.actor == null || ai.actor.dead) return;
             var a = ai.actor;
-            rest[a] = Time.time + M.RestSeconds;
+            rest[a] = Time.time + pause;
             if (e.Task == Task.Repair && a.HasUnholsteredWeapon() && a.activeWeapon.CanRepair()) primary.Invoke(ai, null);
             Release(ai, e.Reboard && !e.Vehicle.dead ? e.Vehicle : null);
             Plugin.Log.LogInfo("[Roles] " + a.name + " " + e.Task + " over: " + why);
@@ -432,7 +506,7 @@ namespace RavenfieldController
             switch (e.Task)
             {
                 case Task.Care:
-                    if (e.Patient == null || e.Patient.dead || e.Patient.IsSeated() || !Needs(e.Job, e.Patient)) { End(e, "helped"); return; }
+                    if (e.Patient == null || e.Patient.dead || e.Patient.IsSeated() || !Needs(e.Bag, e.Patient)) { End(e, "helped", M.HelpedSeconds); return; }
                     e.Goal = e.Patient.Position(); reach = M.CareRange * 0.7f;
                     break;
                 case Task.Repair:
@@ -447,19 +521,22 @@ namespace RavenfieldController
             if (Time.time >= e.NextGoto) { e.NextGoto = Time.time + 1.5f; ai.Goto(e.Goal, true); }
         }
 
-        // ---------- medic and ammo carrier ----------
-        static bool Needs(SquadJob job, Actor a) { return job == SquadJob.Medic ? a.health < M.Hurt : a.needsResupply; }
+        // ---------- support soldier: both bags, one at a time ----------
+        static bool Needs(SquadBag bag, Actor a) { return bag == SquadBag.Medic ? a.health < M.Hurt : a.needsResupply; }
 
-        static void Care(SquadJob job)
+        static void Care(SquadBag job)
         {
-            var a = Holder(job);
+            var a = Holder(SquadJob.Support);
             if (a == null || !a.aiControlled) { if (tosses[(int)job] != null) { calm.Remove(tosses[(int)job].Ai); tosses[(int)job] = null; } return; }
             var ai = (AiActorController)a.controller;
             var sq = ai.squad;
-            int slot = ToolSlot(a, job == SquadJob.Medic ? EntryType.ResupplyHealth : EntryType.ResupplyAmmo);
-            bool cooling = sq == null || (job == SquadJob.Medic ? sq.MedipackCoolingDown() : sq.ResupplyCoolingDown());
+            int slot = ToolSlot(a, job == SquadBag.Medic ? EntryType.ResupplyHealth : EntryType.ResupplyAmmo);
+            bool cooling = sq == null || (job == SquadBag.Medic ? sq.MedipackCoolingDown() : sq.ResupplyCoolingDown());
+            // The other bag is on its way: finish that first.
+            var other = job == SquadBag.Medic ? SquadBag.Ammo : SquadBag.Medic;
+            bool busy = tosses[(int)other] != null || errands.Any(e => e.Ai == ai && e.Task == Task.Care && e.Bag == other);
             Actor patient = null; float best = float.MaxValue;
-            if (!cooling && slot >= 0 && !a.IsSeated() && sq == LocalPlayer.squad)
+            if (!cooling && !busy && slot >= 0 && !a.IsSeated() && sq == LocalPlayer.squad)
             {
                 var me = LocalPlayer.actor;
                 foreach (var c in Mates().Concat(new[] { me }))
@@ -473,11 +550,11 @@ namespace RavenfieldController
             if (near && a.weapons[slot].ammo < a.weapons[slot].configuration.ammo)
                 a.weapons[slot].ammo = a.weapons[slot].configuration.ammo;   // the squad's bags don't run out: the game's own 30 s between throws is the limit
             Throw(job, a, ai, slot, near ? patient : null, cooling);
-            if (job == SquadJob.Medic) { a.hasMedipack = near; if (near) a.medipackSlot = slot; }
+            if (job == SquadBag.Medic) { a.hasMedipack = near; if (near) a.medipackSlot = slot; }
             else { a.hasAmmoBox = near; if (near) a.ammoBoxSlot = slot; }
 
-            var mine = errands.FirstOrDefault(e => e.Ai == ai && e.Task == Task.Care && e.Job == job);
-            if (mine != null) { if (cooling) End(mine, "bag thrown"); return; }
+            var mine = errands.FirstOrDefault(e => e.Ai == ai && e.Task == Task.Care && e.Bag == job);
+            if (mine != null) { if (cooling) End(mine, "bag thrown", M.HelpedSeconds); return; }
             if (near || patient == null) { if (patient == null) idle[(int)job] = null; return; }
             bool fighting = Fighting(ai);
             string why = !Free(a) ? "busy" : !Rested(a) ? "just back" : Boarding() ? "the squad is getting in"
@@ -489,15 +566,16 @@ namespace RavenfieldController
                 return;
             }
             idle[(int)job] = null;
-            Start(Task.Care, job, a, patient.Position(), false).Patient = patient;
+            var go = Start(Task.Care, SquadJob.Support, a, patient.Position(), false);
+            go.Patient = patient; go.Bag = job;
             Plugin.Log.LogInfo("[Roles] " + a.name + " brings " + Bag(job) + " to " + patient.name + " (" + best.ToString("0") + " m" + (fighting ? ", in a fight)" : ")"));
         }
 
-        static string Bag(SquadJob job) { return job == SquadJob.Medic ? "a medic bag" : "an ammo bag"; }
+        static string Bag(SquadBag job) { return job == SquadBag.Medic ? "a medic bag" : "an ammo bag"; }
 
         // The throw itself is the game's. We keep it from being blocked, and throw the bag ourselves when it doesn't come:
         // the game starts its 30 s pause on the trigger pull, even if the bag was still being drawn and never left the hand.
-        static void Throw(SquadJob job, Actor a, AiActorController ai, int slot, Actor patient, bool cooling)
+        static void Throw(SquadBag job, Actor a, AiActorController ai, int slot, Actor patient, bool cooling)
         {
             var t = tosses[(int)job];
             if (t != null && t.Ai != ai) { calm.Remove(t.Ai); t = tosses[(int)job] = null; }
@@ -520,7 +598,7 @@ namespace RavenfieldController
                 {
                     if (t.Bag.ammo < 1) t.Bag.ammo = 1;
                     t.Bag.Fire(ai.FacingDirection(), false, true);
-                    if (!cooling) { if (job == SquadJob.Medic) ai.squad.OnMedipackThrown(); else ai.squad.OnResupplyThrown(); }
+                    if (!cooling) { if (job == SquadBag.Medic) ai.squad.OnMedipackThrown(); else ai.squad.OnResupplyThrown(); }
                     t.ThrownAt = Time.time;
                     Plugin.Log.LogInfo("[Roles] " + a.name + " throws it by hand");
                     return;
@@ -531,6 +609,64 @@ namespace RavenfieldController
             tosses[(int)job] = null; calm.Remove(ai);
             if (!thrown) rest[a] = Time.time + M.RestSeconds;
             if (a.activeWeapon == t.Bag) primary.Invoke(ai, null);
+        }
+
+        // ---------- marksman ----------
+        // You mark by aiming when you are him yourself.
+        static void Spot()
+        {
+            if (Time.time < nextSpot) return;
+            nextSpot = Time.time + M.SpotEvery;
+            var a = Holder(SquadJob.Marksman);
+            if (a == null || !a.aiControlled || a.IsSeated() || a.fallenOver || a.IsSwimming()) { watched.Clear(); return; }
+            var eye = a.CenterPosition() + Vector3.up * 0.4f; var facing = a.controller.FacingDirection();
+            var keep = new HashSet<Actor>();
+            foreach (var x in ActorManager.instance.actors)
+            {
+                if (x == null || x.dead || x.team < 0 || x.team == a.team) continue;
+                var to = x.CenterPosition() - eye; float d = to.magnitude;
+                if (d > M.SpotRange || Vector3.Angle(facing, to) > M.SpotAngle || Physics.Linecast(eye, x.CenterPosition(), Sight)) continue;
+                float s; bool before = watched.TryGetValue(x, out s); s += M.SpotEvery; watched[x] = s; keep.Add(x);
+                float need = M.SpotSeconds(d);
+                if (s < need) continue;
+                if (before && s - M.SpotEvery < need) { if (spotted++ == 0) Log("marksman " + a.name + " marks the first enemy, " + d.ToString("0") + " m away"); }
+                var v = x.IsSeated() ? x.seat.vehicle : null;
+                Markers.TagTimed(v == null ? x : null, v, M.SpotLife, So05DroneModel.TagCap);
+            }
+            foreach (var k in watched.Keys.Where(k => !keep.Contains(k)).ToList()) watched.Remove(k);
+        }
+
+        // ---------- machine gunner ----------
+        // Every round he fires (or you, when you are him): who does it pass close to? Same path the game uses for its own
+        // "taking fire", which only makes them look that way.
+        static void Round(Projectile p)
+        {
+            var a = Holder(SquadJob.Gunner);
+            if (a == null || p.killCredit != a || a.IsSeated() || a.weapons[0] == null || p.sourceWeapon != a.weapons[0]) return;
+            var from = p.transform.position; var dir = p.velocity.normalized;
+            if (dir == Vector3.zero) return;
+            RaycastHit h;
+            float reach = Physics.Raycast(from, dir, out h, 800f, Level, QueryTriggerInteraction.Ignore) ? h.distance + 3f : 800f;
+            foreach (var x in ActorManager.instance.actors)
+            {
+                if (x == null || x.dead || !x.aiControlled || x.team < 0 || x.team == a.team || x.IsSeated() && x.seat.enclosed) continue;
+                var to = x.CenterPosition() - from; float along = Vector3.Dot(to, dir);
+                if (along < 0f || along > reach || (to - dir * along).sqrMagnitude > M.PinNear * M.PinNear) continue;
+                var ai = x.controller as AiActorController;
+                if (ai == null) continue;
+                M.Pin pin;
+                if (!pins.TryGetValue(ai, out pin)) pins[ai] = pin = new M.Pin();
+                if (!pin.Round(Time.time)) continue;
+                if (pinned++ == 0) Log("machine gunner pins the first enemy, " + along.ToString("0") + " m away");
+                if (!x.IsSeated() && !ai.isDefaultMovementOverridden && !ai.HasCover()) takeCover.Invoke(ai, new object[] { -dir });
+            }
+        }
+
+        // An enemy with his head down because of the machine gunner.
+        internal static bool Pinned(AiActorController ai)
+        {
+            M.Pin p;
+            return pins.Count > 0 && ai != null && pins.TryGetValue(ai, out p) && p.Down(Time.time);
         }
 
         // ---------- mechanic ----------
@@ -703,6 +839,27 @@ namespace RavenfieldController
                 if (e == null || e.Vehicle == null || !__instance.actor.HasUnholsteredWeapon()) return;
                 __instance.targetRepairVehicle = e.Vehicle;
                 __result = true;
+            }
+
+            [HarmonyPatch(typeof(ActorManager), "RegisterProjectile")]
+            [HarmonyPostfix]
+            static void Fired(Projectile p)
+            {
+                if (!On || p == null) return;
+                try { Round(p); }
+                catch (Exception e) { broken = true; Plugin.Log.LogWarning("[Roles] stopped for this match (machine gunner): " + e); }
+            }
+
+            // Pinned: the aim wanders, and he stays low.
+            [HarmonyPatch(typeof(AiActorController), "GetSwingMagnitude")]
+            [HarmonyPostfix]
+            static void Swing(AiActorController __instance, ref float __result) { if (Pinned(__instance)) __result += M.PinSwing; }
+
+            [HarmonyPatch(typeof(AiActorController), "GetWantsToCrouch")]
+            [HarmonyPostfix]
+            static void Low(AiActorController __instance, ref bool __result)
+            {
+                if (!__result && Pinned(__instance)) __result = !__instance.InCover() || M.HeadDown(Time.time, __instance.GetInstanceID());
             }
 
             // The game never throws a bag with an enemy in sight, which in a fight is always. Ours looks away for the throw.

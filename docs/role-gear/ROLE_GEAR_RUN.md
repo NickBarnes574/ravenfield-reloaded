@@ -38,3 +38,8 @@ Packs are also 20% smaller, hang 10 cm higher, and lie flatter without extra str
 goggles and headsets are smaller. `gear-fit-before-after.png` shows it on the Vanilla+ Eagle soldier.
 Look at: a squad specialist from behind and from the side, standing and crouched; the drone operator's goggles; an enemy
 officer's radio pack. Status: Built, Automated-test verified, Untested in game.
+
+## 0.85.20.58: big packs again, raised (Nick, 26 Dec: he liked the size and style, they are easy to tell apart)
+Packs and headgear have the size they had in 0.85.20.55 on the Vanilla+ skins, now on every skin. Packs hang with their top
+at the shoulders instead of behind the hips; goggles and headsets rest on the helmet. This replaces the smaller sizes of
+0.85.20.56. Includes the specialist fixes of 0.85.20.57. Status: Built, Automated-test verified, Untested in game.

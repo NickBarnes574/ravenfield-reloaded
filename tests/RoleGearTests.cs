@@ -42,8 +42,8 @@ static class RoleGearTests
         return GearSkin.From(v, t, b, Bones());
     }
 
-    static readonly GearRole[] packOnly = { GearRole.AntiTank, GearRole.Medic, GearRole.Ammo };   // told by what they carry
-    static readonly GearRole[] All = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer };
+    static readonly GearRole[] packOnly = { GearRole.AntiTank, GearRole.Support, GearRole.Gunner };   // told by what they carry
+    static readonly GearRole[] All = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer };
 
     public static int Run()
     {
@@ -75,7 +75,7 @@ static class RoleGearTests
                 var m = RoleGearModel.Build(role, body.Value); string n = role + " on " + body.Key;
                 True(m.T.Count > 300 && m.T.Count / 3 < 3000, n + ": size " + m.T.Count / 3);
                 True(m.V.Count == m.N.Count && m.V.Count == m.Paint.Count && m.V.Count == m.Bone.Count && m.T.All(i => i >= 0 && i < m.V.Count), n + ": lists match");
-                True(m.V.All(p => !float.IsNaN(p.X + p.Y + p.Z) && Math.Abs(p.X) < 0.45f && p.Y > 0f && p.Y < (role == GearRole.Radio ? 1.6f : 1.4f) && Math.Abs(p.Z) < 0.6f), n + ": within reach of the body");
+                True(m.V.All(p => !float.IsNaN(p.X + p.Y + p.Z) && Math.Abs(p.X) < 0.52f && p.Y > -0.35f && p.Y < (role == GearRole.Radio ? 2.6f : 1.5f) && Math.Abs(p.Z) < 0.75f), n + ": within reach of the body");
                 True(m.N.All(p => Math.Abs(p.Length - 1f) < 0.001f), n + ": normals");
                 True(m.Bone.All(b => b == GearFit.Head || b == GearFit.Chest), n + ": bones");
                 True(m.Bone.Contains(GearFit.Chest) && (m.Bone.Contains(GearFit.Head) || packOnly.Contains(role)), n + ": something on the head and on the body");
@@ -88,7 +88,7 @@ static class RoleGearTests
             True(inside < m.V.Count * 0.25f, role + ": " + inside + " of " + m.V.Count + " points inside a bulky skin");
         }
         // Surfaces face outward (closed shapes have a positive volume).
-        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer })
+        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer })
         {
             var m = RoleGearModel.Build(role, thin); double vol = 0;
             for (int i = 0; i < m.T.Count; i += 3) vol += V3.Dot(m.V[m.T[i]], V3.Cross(m.V[m.T[i + 1]], m.V[m.T[i + 2]])) / 6.0;
@@ -117,15 +117,28 @@ static class RoleGearTests
         Near(1f, old.Unit, 0.01f, "older rig: true size"); True((old.Origin - new V3(0f, 0f, 0.688f)).Length < 0.01f, "older rig: hips found");
         Near(-0.22f, new GearFit(old).Back(0.1f, 0.3f, 0.6f), 0.005f, "older rig: same measurements");
 
-        // ---------- packs: high, small, on the back ----------
-        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer })
+        // ---------- packs: large enough to tell apart, high on the back ----------
+        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer })
             foreach (var body in new[] { thin, bulky })
             {
                 var m = RoleGearModel.Build(role, body); float back = body.Back(0.1f, 0.38f, 0.70f);
-                var pack = m.V.Where((p, i) => m.Bone[i] == GearFit.Chest && p.Z < back - 0.02f).ToList();
-                True(pack.Min(p => p.Y) > 0.22f, role + ": the pack hangs too low, " + pack.Min(p => p.Y));
-                True(pack.Min(p => p.Z) > back - 0.20f, role + ": the pack sticks out too far, " + (back - pack.Min(p => p.Z)));
-                True(pack.Max(p => Math.Abs(p.X)) < 0.23f, role + ": the pack is too wide");
+                var pack = m.V.Where((p, i) => m.Bone[i] == GearFit.Chest && p.Z < back + 0.005f).ToList();
+                float lo = pack.Min(p => p.Y), hi = pack.Max(p => p.Y), wide = pack.Max(p => p.X) - pack.Min(p => p.X);
+                True(hi > 0.68f && (lo + hi) / 2f > 0.35f, role + ": the pack hangs too low, " + lo + " to " + hi);
+                True(wide > 0.42f, role + ": the pack is too small to recognize, " + wide);
+                True(pack.Max(p => p.Z) > back - 0.03f, role + ": a gap behind the back");
+            }
+
+        // Headgear rests on the helmet: every item's nearest point is on or inside the head surface.
+        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Engineer, GearRole.Crew })
+            foreach (var body in new[] { thin, bulky })
+            {
+                var m = RoleGearModel.Build(role, body); float r = body.HeadR(0f, 34f);
+                var goggles = m.V.Where((p, i) => m.Bone[i] == GearFit.Head && m.Paint[i] != GearPaint.Black && m.Paint[i] != GearPaint.Dark && V3.Dot(p - body.C, GearFit.Dir(0f, 34f)) > 0.02f).ToList();
+                True(goggles.Min(p => V3.Dot(p - body.C, GearFit.Dir(0f, 34f))) < r, role + ": goggles float in front of the helmet");
+                // On a helmet as wide as the goggles their outer edges touch it too (a bare head is narrower than they are;
+                // the tank crew's sit on its padded helmet, a little further out).
+                if (body == bulky) True(goggles.Where(p => Math.Abs(p.X) > 0.09f).Any(p => (p - body.C).Length < r + (role == GearRole.Crew ? 0.05f : 0.03f)), role + ": the edges of the goggles stand off the helmet");
             }
 
         True(GearSkin.From(v, t, bn, new V3[4]) == null, "a foreign rig is refused");

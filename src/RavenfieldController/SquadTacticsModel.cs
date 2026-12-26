@@ -24,6 +24,7 @@ namespace RavenfieldController
         public const float SuppressSeconds = 20f, BurstCycle = 2f, BurstOn = 1.3f, SuppressSpread = 1.6f, SuppressClose = 20f;
         public const float SplitCover = 10f, SplitPatience = 60f;     // covering half: cover this near; the other half gets this long
         public const float VolleySeconds = 5f, MarkRange = 200f;
+        public const float MarksmanFirst = 250f;                      // overwatch is his job
         public const int MaxListed = 10;                               // soldiers per wheel page
 
         // ---------- surround ----------

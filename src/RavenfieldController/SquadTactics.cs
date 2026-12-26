@@ -185,7 +185,7 @@ namespace RavenfieldController
             if (!Ready()) return false;
             var who = Mates().Where(a => Why(a) == null && !a.IsSeated()).ToList();
             if (who.Count < 2) return false;
-            var cover = M.Covers(who.Select(a => a == Heavy() || Reach(a) >= 300f).ToList());
+            var cover = M.Covers(who.Select(a => a == Heavy() || a == SquadRoles.Holder(SquadJob.Marksman)).ToList());
             var mid = Vector3.zero; foreach (var a in who) mid += a.Position() / who.Count;
             var dir = point - mid;
             var places = new Dictionary<Actor, Vector3>();
@@ -303,7 +303,7 @@ namespace RavenfieldController
         public static Actor BestShooter(Vector3 watch)
         {
             return Mates().Where(a => Why(a) == null && Reach(a) > 0f)
-                .OrderByDescending(a => M.Shooter(Reach(a), Mathf.Min(Flat(a.Position(), watch), 200f), PostOf(a) != null, SquadRoles.JobName(a) != null)).FirstOrDefault();
+                .OrderByDescending(a => M.Shooter(Reach(a), Mathf.Min(Flat(a.Position(), watch), 200f), PostOf(a) != null, SquadRoles.JobName(a) != null) + (a == SquadRoles.Holder(SquadJob.Marksman) ? M.MarksmanFirst : 0f)).FirstOrDefault();
         }
 
         // A place with a view of the target: high, near where he is, in cover if there is some.
@@ -347,7 +347,8 @@ namespace RavenfieldController
         }
         public static Actor Heavy()
         {
-            return Mates().Where(a => HeavySlot(a) >= 0 && Why(a) == null).OrderByDescending(a => a.weapons[HeavySlot(a)].configuration.ammo).FirstOrDefault();
+            var g = SquadRoles.Holder(SquadJob.Gunner);           // his rounds pin the enemy down (SquadRoles)
+            return Mates().Where(a => HeavySlot(a) >= 0 && Why(a) == null).OrderByDescending(a => a == g).ThenByDescending(a => a.weapons[HeavySlot(a)].configuration.ammo).FirstOrDefault();
         }
 
         // Next to each other at point, across the way they are looking.
@@ -493,7 +494,7 @@ namespace RavenfieldController
             {
                 if (d < 20f) { if (!ai.EnterCover(p.Cover)) p.Cover = null; }      // claims it; somebody else was there first = stay in the open
             }
-            if (last && d <= M.Arrive)
+            if (last && d <= M.Arrive && Mathf.Abs(a.Position().y - goal.y) < 2.5f)      // not on the floor below
             {
                 if (p.Cover == null) ai.CancelPath(true); else if (ai.HasPath()) return;   // in cover the game finishes the path itself
                 if (p.Cover != null && !ai.InCover()) { ai.GotoDirect(p.At, true); return; }
