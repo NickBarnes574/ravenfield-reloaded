@@ -48,8 +48,22 @@ static class TacticalArtTests
         Eq(null, TacticalArt.Large("vehicle.other"), "no silhouette for other");
         Eq(null, TacticalArt.Large("loadout.medic"), "no silhouette for presets");
 
-        Eq("map-enemy-unit", TacticalArt.MarkerArt(MarkerKind.EnemySoldier), "enemy soldier marker");
+        Eq("marker-enemy", TacticalArt.MarkerArt(MarkerKind.EnemySoldier), "enemy soldier marker");
         Eq("map-enemy-unit", TacticalArt.MarkerArt(MarkerKind.EnemyVehicle), "enemy vehicle marker");
+        Eq("vehicle-apc", TacticalArt.VehicleArt(VehCategory.Armored, true, "Apc", "Tank"), "made for beats the slot");
+        Eq("vehicle-main-battle-tank", TacticalArt.VehicleArt(VehCategory.Armored, true, null, "Tank"), "slot when not known");
+        Eq("vehicle-attack-helicopter", TacticalArt.VehicleArt(VehCategory.Helicopter, true, "Jeep", "Quad"), "names that contradict the class are skipped");
+        Eq("vehicle-transport-helicopter", TacticalArt.VehicleArt(VehCategory.Helicopter, false, null, null), "unarmed helicopter");
+        Eq("vehicle-bomber", TacticalArt.VehicleArt(VehCategory.Plane, true, "BomberPlane", null), "bomber");
+        Eq("vehicle-emplacement", TacticalArt.VehicleArt(VehCategory.Emplacement, true, null, null), "turret");
+        Eq("vehicle-armed-jeep", TacticalArt.VehicleArt(VehCategory.Light, true, null, null), "car with a gun");
+        Eq("vehicle-landing-craft", TacticalArt.VehicleArt(VehCategory.Boat, false, "Rhib", null), "small boat");
+        var names = new[] { "Jeep", "JeepMachineGun", "Quad", "Tank", "Apc", "AttackHelicopter", "TransportHelicopter", "AttackPlane", "BomberPlane", "AttackBoat", "Rhib" };
+        foreach (var c in (VehCategory[])Enum.GetValues(typeof(VehCategory)))
+            foreach (var n in names.Concat(new string[] { null }))
+                Eq(true, System.IO.File.Exists("assets/icons/tactical/" + TacticalArt.VehicleArt(c, false, n, null) + ".png"), "art file for " + c + " " + n);
+        foreach (var n in new[] { TacticalArt.EnemySoldier, TacticalArt.Drone, TacticalArt.Mine })
+            Eq(true, System.IO.File.Exists("assets/icons/tactical/" + n + ".png") && System.IO.File.Exists("assets/icons/tactical/backing/" + n + ".png"), "art file " + n);
         Eq("map-friendly-unit", TacticalArt.MarkerArt(MarkerKind.FriendlyVehicle), "friendly vehicle marker");
         Eq("map-waypoint", TacticalArt.MarkerArt(MarkerKind.Spot), "spot marker");
         Eq("command-capture", TacticalArt.OrderArt(TacOrder.Capture), "capture order");

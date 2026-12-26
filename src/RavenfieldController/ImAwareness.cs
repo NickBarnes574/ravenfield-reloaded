@@ -195,6 +195,8 @@ namespace RavenfieldController
             if (c != null) Suspect(s, V(c.Pos), Time.time);
         }
 
+        public static bool IsSuspicious(Squad s) { return s != null && suspicious.ContainsKey(s); }     // tag color (Markers)
+
         // ---------- suspicious guards ----------
         static void Suspect(Squad s, Vector3 at, float t)
         {

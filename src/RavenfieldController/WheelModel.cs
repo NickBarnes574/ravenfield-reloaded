@@ -11,6 +11,9 @@ namespace RavenfieldController
     internal enum MarkerKind { Spot, EnemyVehicle, FriendlyVehicle, EnemySoldier }
     internal enum MarkerTint { Primary, Danger, Team }
 
+    // What a tagged enemy is up to (Nick 26 Dec, as in Sniper Elite 4 and 5): white, amber, red.
+    internal enum EnemyAlert { Unaware, Wary, Fighting }
+
     // Spec Ops world markers (Hud.MissionMarkers).
     internal enum MissionMarkers { Off, Tracked, All }
 
@@ -233,7 +236,7 @@ namespace RavenfieldController
             switch (k)
             {
                 case MarkerKind.EnemyVehicle: case MarkerKind.FriendlyVehicle: return 28f;
-                case MarkerKind.EnemySoldier: return 16f;
+                case MarkerKind.EnemySoldier: return 18f;
                 default: return 22f;
             }
         }
@@ -253,6 +256,16 @@ namespace RavenfieldController
             if (isSoldier) return MarkerKind.EnemySoldier;
             if (isVehicle) return enemy ? MarkerKind.EnemyVehicle : MarkerKind.FriendlyVehicle;
             return MarkerKind.Spot;
+        }
+
+        // alert = the soldier's own alert flag; noticing = he is making something out, or his squad went to look; fighting =
+        // he has a target or is being shot at. sinceFight = seconds since he last was (the tag color holds a moment so it doesn't blink
+        // while he changes targets).
+        public const float FightHold = 1.5f;
+        public static EnemyAlert AlertOf(bool alert, bool noticing, bool fighting, float sinceFight)
+        {
+            if (fighting || alert && sinceFight < FightHold) return EnemyAlert.Fighting;
+            return alert || noticing ? EnemyAlert.Wary : EnemyAlert.Unaware;
         }
 
         // "name  ·  320 m"; distance alone when there is no name; the name alone when distance is off.

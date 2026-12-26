@@ -7,6 +7,7 @@ game embeds (assets/icons/tactical/, resource icons.tactical.<name>.png, loaded 
 
 - Tier 1 icons (24 x 24 grid): 128 px, plus a backing (the icon grown 7 px, white) in backing/ for markers drawn over
   the world (tinted dark at 55 %, like the reticle backings).
+- reloaded/: two markers the library lacks (enemy triangle; drone = Lucide 1.90.0 "drone"), rendered like Tier 1.
 - Reticles: 128 px, drawn 1:1 at 1080p (library rule), with the library's own backing files.
 - Tier 2 vehicle silhouettes: 256 x 128 (vehicle browser fallback when a vehicle has no rendered picture).
 cairosvg matches the library's own PNG exports (checked 15 Dec: alpha difference 0 on Tier 1, at most 29/255 on edges).
@@ -28,7 +29,7 @@ def save(im, path):
     return os.path.getsize(path)
 
 total = n = 0
-for coll in ("tier1-icons/vehicles", "tier1-icons/loadout", "tier1-icons/tactical"):
+for coll in ("tier1-icons/vehicles", "tier1-icons/loadout", "tier1-icons/tactical", "reloaded"):
     d = os.path.join(src, coll)
     for f in sorted(os.listdir(d)):
         if not f.endswith(".svg"): continue

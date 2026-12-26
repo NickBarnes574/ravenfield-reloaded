@@ -2,8 +2,11 @@
 // it's destroyed) or a spot on the ground. Tap again on a marker to remove it, hold X to clear.
 // Drawn with IMGUI. v0.57 (wireframe Markers 1): one marker family on the design tokens (Lucide Tactical 2.0 since
 // 0.85.20.12: waypoint, enemy unit, friendly unit). Size = what it is
-// (spot, vehicle larger, soldier smaller), color = whose it is (your spots TextPrimary, enemies Danger, friendly
-// vehicles your team color). Off screen: a chevron at the edge pointing the way, with the label.
+// (spot, vehicle larger, soldier smaller). Your spots TextPrimary, friendly vehicles your team color, both with a label.
+// Tagged enemies (Nick 26 Dec, as in Sniper Elite 4 and 5) have no text: a soldier is a downward triangle above his head, a
+// vehicle, turret or drone the icon of its type above it, a mine the danger sign. The color is what they are up to: white =
+// hasn't noticed anything (or nobody aboard), amber = on alert or looking, red = fighting. Off screen: a chevron at the edge
+// pointing the way in the same color.
 using System.Linq;
 using System.Collections.Generic;
 using UnityEngine;
@@ -22,7 +25,7 @@ namespace RavenfieldController
             public float placed;
             public bool mine;           // SO-04 road mine tagged through binoculars
             public Transform follow;    // SO-05 enemy drone (follows the drone; gone with it)
-            public bool isFollow, hostile;
+            public bool isFollow;
             public float until;         // SO-05 recon drone auto-tags expire on their own (0 = never)
             public Vector3 Position => actor != null ? actor.CenterPosition() : vehicle != null ? VehicleCenter(vehicle) : isFollow && follow != null ? follow.position : point;
         }
@@ -57,7 +60,7 @@ namespace RavenfieldController
         static void Prune()
         {
             int h = SceneManager.GetActiveScene().handle;
-            if (h != sceneHandle) { sceneHandle = h; markers.Clear(); }
+            if (h != sceneHandle) { sceneHandle = h; markers.Clear(); kinds.Clear(); lastFight.Clear(); }
             float life = Plugin.Instance.MarkerLifetime;
             markers.RemoveAll(m =>
                 (m.mine && !So04Encounters.MineAt(m.point)) ||
@@ -79,7 +82,7 @@ namespace RavenfieldController
             if (old != null) { if (old.until > 0f) old.until = Time.time + life; return; }
             int timed = markers.Count(m => m.until > 0f);
             if (timed >= cap) { var first = markers.FirstOrDefault(m => m.until > 0f); if (first != null) markers.Remove(first); }
-            markers.Add(new Marker { actor = a, vehicle = a == null ? v : null, name = a != null ? "ENEMY" : VehicleName(v), placed = Time.time, until = Time.time + life });
+            markers.Add(new Marker { actor = a, vehicle = a == null ? v : null, name = a != null ? "ENEMY" : VehicleName(v), placed = Time.time, until = Time.time + life });     // enemy names are never drawn
         }
 
         // PDA: a spot to find again on foot, and whether an enemy is tagged.
@@ -99,7 +102,7 @@ namespace RavenfieldController
             Prune();
             var old = markers.FirstOrDefault(m => m.isFollow && m.follow == t);
             if (old != null) { old.until = life > 0f ? Time.time + life : 0f; old.name = name; return; }
-            markers.Add(new Marker { follow = t, isFollow = true, hostile = true, name = name, placed = Time.time, until = life > 0f ? Time.time + life : 0f });
+            markers.Add(new Marker { follow = t, isFollow = true, name = name, placed = Time.time, until = life > 0f ? Time.time + life : 0f });
         }
 
         static Transform OwnVehicle()
@@ -285,16 +288,27 @@ namespace RavenfieldController
             int team = MyTeam();
             var oldC = GUI.color;
 
+            drawn.Clear();
             for (int i = 0; i < markers.Count; i++)
             {
                 var m = markers[i];
-                bool enemy = (m.vehicle != null && m.vehicle.ownerTeam >= 0 && m.vehicle.ownerTeam != team) || m.actor != null || m.hostile;
-                var kind = WheelModel.KindOf(m.vehicle != null || m.isFollow, m.actor != null, enemy);
-                Color col = m.mine || m.hostile ? Theme.Danger : TintColor(WheelModel.TintOf(kind), m.vehicle != null ? m.vehicle.ownerTeam : team);
-                float alpha = WheelModel.LifeAlpha(life, Time.time - m.placed);
+                float fade = WheelModel.LifeAlpha(life, Time.time - m.placed);
+                // Two tags on one crew are one icon.
+                var veh = m.vehicle != null ? m.vehicle : m.actor != null ? Aboard(m.actor) : null;
+                if (m.actor != null || m.mine || m.isFollow || veh != null && veh.ownerTeam != team)
+                {
+                    if (veh != null && !drawn.Add(veh)) continue;
+                    var art = m.mine ? TacticalArt.Mine : m.isFollow ? TacticalArt.Drone : veh != null ? ArtOf(veh) : TacticalArt.EnemySoldier;
+                    var tint = m.mine || m.isFollow ? Theme.Danger : veh != null ? VehicleColor(veh) : AlertColor(AlertOf(m.actor));
+                    var at = veh != null ? VehicleCenter(veh) + Vector3.up * kinds[veh].Top : m.actor != null ? HeadOf(m.actor) : m.Position;
+                    DrawOne(cam, at, WheelModel.MarkerSize(m.actor != null && veh == null ? MarkerKind.EnemySoldier : MarkerKind.EnemyVehicle) * scale, tint, fade, null, scale, true, art, true);
+                    continue;
+                }
+                var kind = WheelModel.KindOf(m.vehicle != null, false, false);      // your spot or a friendly vehicle
+                Color col = TintColor(WheelModel.TintOf(kind), team);
                 Vector3 pos = m.Position;
                 string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);
-                DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, alpha, text, scale, true, TacticalArt.MarkerArt(kind));
+                DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, fade, text, scale, true, TacticalArt.MarkerArt(kind));
             }
             if (SquadTactics.Showing)      // soldier orders wheel open: who is posted where
                 foreach (var post in SquadTactics.Posts)
@@ -302,6 +316,80 @@ namespace RavenfieldController
                         WheelModel.MarkerLabel(post.Actor.name, Vector3.Distance(cam.transform.position, post.At), showDistance), scale, true, TacticalArt.Friendly);
             if (previewOn) DrawPreview(cam, scale);
             GUI.color = oldC;
+        }
+
+        static readonly HashSet<Vehicle> drawn = new HashSet<Vehicle>();
+        static readonly Dictionary<Actor, float> lastFight = new Dictionary<Actor, float>();
+
+        static Vehicle Aboard(Actor a) { return a.IsSeated() ? a.seat.vehicle : null; }
+
+        // Icon and color for an enemy, the same everywhere he is shown (tags, PDA).
+        internal static void LookOf(Actor a, out string art, out Color col)
+        {
+            var v = Aboard(a);
+            art = v != null ? ArtOf(v) : TacticalArt.EnemySoldier;
+            col = v != null ? VehicleColor(v) : AlertColor(AlertOf(a));
+        }
+
+        static EnemyAlert AlertOf(Actor a)
+        {
+            var ai = a.controller as AiActorController;
+            if (ai == null) return EnemyAlert.Fighting;                  // another player
+            bool alert = ai.IsAlert();
+            // A co-op guest only has the host's alert flag: RavenM's copies answer "has a target" with yes, always.
+            bool real = ai.GetType() == typeof(AiActorController);
+            bool noticing = ai.targetDetectionProgress > 0f && (!real || ai.slowTargetDetection) || ImAwareness.IsSuspicious(ai.squad);
+            bool fighting = real && (ai.HasSpottedTarget() || ai.IsTakingFire());
+            float at;
+            if (fighting) lastFight[a] = Time.time;
+            return WheelModel.AlertOf(alert, noticing, fighting, lastFight.TryGetValue(a, out at) ? Time.time - at : float.MaxValue);
+        }
+
+        // Accent, not Warning, for the middle step: Warning disappears against sand and dry grass at this size.
+        static Color AlertColor(EnemyAlert s) { return s == EnemyAlert.Fighting ? Theme.Danger : s == EnemyAlert.Wary ? Theme.Accent : Theme.TextPrimary; }
+
+        // The most alert soldier aboard. Nobody's vehicle is gray, as elsewhere.
+        static Color VehicleColor(Vehicle v)
+        {
+            if (v.ownerTeam < 0) return Theme.TeamNeutral;
+            var s = EnemyAlert.Unaware;
+            foreach (var seat in v.seats)
+            {
+                if (seat == null || !seat.IsOccupied() || seat.occupant.dead) continue;
+                var x = AlertOf(seat.occupant);
+                if (x > s) s = x;
+            }
+            return AlertColor(s);
+        }
+
+        static Vector3 HeadOf(Actor a)
+        {
+            var head = a.ragdoll != null ? a.ragdoll.HumanBoneTransformActive(HumanBodyBones.Head) : null;
+            return head != null ? head.position + Vector3.up * 0.4f : a.CenterPosition() + Vector3.up * 1.1f;
+        }
+
+        class Kind { public string Art; public float Top; }     // Top: from the vehicle's centre to just above its roof
+        static readonly Dictionary<Vehicle, Kind> kinds = new Dictionary<Vehicle, Kind>();
+        static string ArtOf(Vehicle v)
+        {
+            Kind k;
+            if (kinds.TryGetValue(v, out k)) return k.Art;
+            kinds[v] = k = new Kind { Art = TacticalArt.Enemy, Top = 2f };
+            try
+            {
+                var cat = CameraSettings.CategoryOf(v);
+                bool armed = false;
+                for (int i = 0; i < v.seats.Count; i++)
+                    if ((i == 0 || cat == VehCategory.Light) && v.seats[i] != null && v.seats[i].HasAnyMountedWeapons()) armed = true;
+                k.Art = TacticalArt.VehicleArt(cat, armed, VehicleCatalog.MadeForOf(v), MapMarkers.SpawnTypeOf(v));
+                float y = VehicleCenter(v).y, top = y + 1f;
+                foreach (var c in v.GetComponentsInChildren<Collider>())
+                    if (c.enabled && !c.isTrigger && c.GetComponentInParent<Actor>() == null) top = Mathf.Max(top, c.bounds.max.y);
+                k.Top = Mathf.Min(top - y, 8f) + 0.5f;         // a mod's stray collider must not send the icon into the sky
+                Plugin.Log.LogInfo("[Tags] " + VehicleName(v) + ": " + k.Art);
+            }
+            catch (System.Exception e) { Plugin.Log.LogWarning("[Tags] " + VehicleName(v) + ": " + e.Message); }
+            return k.Art;
         }
 
         static Color TintColor(MarkerTint t, int team)
@@ -314,7 +402,7 @@ namespace RavenfieldController
             }
         }
 
-        static void DrawOne(Camera cam, Vector3 pos, float s, Color col, float alpha, string text, float scale, bool edge, string art = null)
+        static void DrawOne(Camera cam, Vector3 pos, float s, Color col, float alpha, string text, float scale, bool edge, string art = null, bool above = false)
         {
             float margin = 40f * scale + s;
             Vector3 sp = VehicleMotion.WorldToScreen(cam, pos);
@@ -328,6 +416,7 @@ namespace RavenfieldController
             if (on)
             {
                 p = new Vector2(Screen.width * 0.5f + x, Screen.height * 0.5f - y);
+                if (above) p.y -= s * 0.6f;       // stands on the point instead of covering it
                 // Lucide Tactical 2.0 (15 Dec): waypoint pin / enemy unit / friendly unit over the library backing; the
                 // icons sit inside a 24-unit grid with a 2-unit margin, so they draw 1.2x the old diamond box.
                 var tex = art != null ? Icons.Tex(TacticalArt.Art(art)) : null;

@@ -90,6 +90,26 @@ namespace RavenfieldController
             return list;
         }
 
+        // Spawned vehicles keep their prefab's name: name -> the type it was made for ("" = two vehicles with the same name
+        // and different types). Read once per level; mods don't change during a match.
+        static Dictionary<string, string> madeFor; static int madeForScene = -1;
+        public static string MadeForOf(Vehicle v)
+        {
+            int scene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
+            if (madeFor == null || madeForScene != scene)
+            {
+                madeForScene = scene; madeFor = new Dictionary<string, string>();
+                foreach (var x in All())
+                {
+                    if (x.MadeFor.Turret) continue;
+                    string t = x.MadeFor.V.ToString(), had;
+                    madeFor[x.Info.prefab.name] = madeFor.TryGetValue(x.Info.prefab.name, out had) && had != t ? "" : t;
+                }
+            }
+            string r;
+            return madeFor.TryGetValue(v.gameObject.name.Replace("(Clone)", "").Trim(), out r) && r.Length > 0 ? r : null;
+        }
+
         static bool Official(VehicleInfo vi) => vi.sourceMod == null || vi.sourceMod.isOfficialContent;
 
         public static string Source(VehicleInfo vi) => Official(vi) ? "Official" : (string.IsNullOrEmpty(vi.sourceMod.title) ? "Mod" : vi.sourceMod.title);
