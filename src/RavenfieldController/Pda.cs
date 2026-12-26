@@ -350,7 +350,7 @@ namespace RavenfieldController
         static Actor who;                         // null = the whole squad
         static PdaTwoStep step; static Vector3 first; static bool down; static float downAt; static Vector3 downPoint;
         static readonly Wheel wheel = new Wheel();
-        static Btn button = Btn.Count; static KeyCode key; static Vector2 aim;
+        static Btn button = Btn.Count; static KeyCode key; static Vector2 aim; static bool held;
 
         public static void Tick()
         {
@@ -442,16 +442,21 @@ namespace RavenfieldController
                 bool ordersKey = kb && Input.GetMouseButtonDown(1), supportKey = kb && Input.GetKeyDown(KeyCode.R);
                 if (!(orders || support || ordersKey || supportKey)) return false;
                 button = orders ? Btn.LB : support ? Btn.RB : Btn.Count; key = ordersKey ? KeyCode.Mouse1 : supportKey ? KeyCode.R : KeyCode.None;
-                aim = Vector2.zero;
+                aim = Vector2.zero; held = true;
                 if (orders || ordersKey) Orders(button != Btn.Count ? "LB" : ""); else Support(button != Btn.Count ? "RB" : "");
                 if (button == Btn.Count) wheel.Key = key.ToString();
                 return true;
             }
-            if (Pressed(Btn.B, KeyCode.E)) { wheel.Cancel("B"); if (on && button != Btn.Count) pad.Consume(button); return true; }
-            if (button != Btn.Count) aim = pad.RightStick;
+            // B: out of a sub-wheel first, then close. A or a click opens the group you point at, and chooses in a wheel left open.
+            if (Pressed(Btn.B, KeyCode.E)) { if (!wheel.Back()) { wheel.Cancel("B"); if (on && button != Btn.Count) pad.Consume(button); } return true; }
+            if (Pressed(Btn.A, KeyCode.Mouse0)) { if (wheel.Press()) Click(); return true; }
+            if (wheel.TakeRecentre()) aim = Vector2.zero;
+            if (button != Btn.Count) aim = on ? pad.RightStick : Vector2.zero;
             else aim = Vector2.ClampMagnitude(aim + new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 0.15f, 1f);
             if (wheel.UpdateSelection(aim)) Click();
-            if (!(button != Btn.Count ? on && pad.Held(button) : Input.GetKey(key))) wheel.Confirm();
+            bool now = button != Btn.Count ? on && pad.Held(button) : Input.GetKey(key);
+            if (held && !now) wheel.Confirm();                     // only as it goes up: letting go on a group leaves its wheel open
+            held = now;
             return true;
         }
 
@@ -534,56 +539,62 @@ namespace RavenfieldController
 
         static void Orders(string b)
         {
-            var c = LocalPlayer.controller; var squad = c.playerSquad; var here = at;
+            var c = LocalPlayer.controller; var here = at;
             var mates = SquadTactics.Mates(); bool any = mates.Count > 0;
-            string none = any ? null : "nobody left";
+            string none = any ? null : "Nobody left";
             var items = new List<WheelItem>();
             var veh = VehicleAt(here); var flag = veh == null ? FlagAt(here) : null;
             bool own = flag != null && flag.owner == LocalPlayer.actor.team;
             string name = flag != null ? SquadOrders.FlagName(flag) : veh != null ? Tactical.VehicleName(veh) : "";
-            items.Add(new WheelItem(veh != null ? "Board" : own ? "Defend" : "Capture", () =>
+            string word = veh != null ? "Board" : own ? "Defend" : "Capture";
+            items.Add(new WheelItem(word, () =>
             {
                 routes.RemoveAll(r => r.Who == null);
                 if (veh != null) c.SquadOrderCommandeerVehicle(veh); else if (own) c.SquadOrderDefend(flag); else c.SquadOrderAttack(flag);
-                Toast.Show("Squad: " + (veh != null ? "Board " : own ? "Defend " : "Capture ") + name);
+                Toast.Show("Squad: " + word + " " + name);
             }, veh != null ? "The squad gets into " + name : "The squad takes and holds " + name)
-            { Sub = none ?? (name.Length > 0 ? name : "crosshair on a flag or vehicle"), Enabled = any && name.Length > 0, Icon = TacticalArt.Art(veh != null ? TacticalArt.Board : own ? TacticalArt.Defend : TacticalArt.Capture) });
+            { Name = name.Length > 0 ? word + " " + name : word, Sub = none ?? "Put the crosshair on a flag or a vehicle", Enabled = any && name.Length > 0, Icon = TacticalArt.Art(veh != null ? TacticalArt.Board : own ? TacticalArt.Defend : TacticalArt.Capture) });
             items.Add(new WheelItem("Overwatch", () => Start(PdaTwoStep.Overwatch), (who != null ? who.name : "Your best shot") + " takes this spot, then you pick what to watch")
-            { Sub = none ?? "spot, then target", Enabled = any, Icon = TacticalArt.Art("role-sniper") });
-            items.Add(new WheelItem("Surround", () => Start(PdaTwoStep.Surround), "The squad closes a ring around this spot. You keep your side")
-            { Sub = none ?? (mates.Count < 2 ? "needs two soldiers" : "you set how wide"), Enabled = mates.Count >= 2, Icon = TacticalArt.Art("map-danger-zone") });
+            { Sub = none ?? "", Enabled = any, Icon = TacticalArt.Art("map-observation-point") });
             var heavy = SquadTactics.Heavy();
-            items.Add(new WheelItem("Suppress", () => Tell(SquadTactics.Suppress(here), "Suppressing", "No line of fire to that"), "Keeps firing at this spot so they stay down")
-            { Sub = heavy != null ? heavy.name : SquadTactics.SilencedOnly ? "silenced only is on" : "nobody with an automatic", Enabled = heavy != null, Icon = TacticalArt.Art("role-heavy-weapons") });
-            items.Add(new WheelItem("Split in two", () => { routes.RemoveAll(r => r.Who == null); Tell(SquadTactics.Split(here), "Squad: half moves, half covers", "The squad can't get there"); }, "One half covers while the other moves here, then they close up")
-            { Sub = none ?? (mates.Count < 2 ? "needs two on foot" : "cover and move"), Enabled = mates.Count >= 2, Icon = TacticalArt.Art(TacticalArt.Move) });
-            items.Add(new WheelItem("Fall back", () => { routes.Clear(); Tell(SquadTactics.FallBack(here), "Squad: falling back", "The squad can't get there"); }, "Everybody runs here without stopping to fight")
-            { Sub = none ?? "break contact", Enabled = any, Icon = TacticalArt.Art("command-rally-point") });
-            bool wait = SquadTactics.OnMyShot;
-            items.Add(new WheelItem(wait ? "Call it off" : "On my shot", () => { SquadTactics.OnMyShot = !wait; Toast.Show(wait ? "Squad: as you were" : "Squad: waiting for your shot", 3f); }, wait ? "The squad fires by the usual rules again" : "Everybody picks an enemy and fires when you do")
-            { Sub = none ?? (wait ? SquadTactics.MarkedCount + " have a target" : "hold fire until then"), Enabled = any, Icon = TacticalArt.Art(wait ? TacticalArt.Hold : TacticalArt.Attack) });
-            bool quiet = SquadTactics.SilencedOnly;
-            items.Add(new WheelItem(quiet ? "Weapons free" : "Silenced only", () => { SquadTactics.SilencedOnly = !quiet; Toast.Show(quiet ? "Squad: weapons free" : SquadTacticsModel.QuietToast(SquadTactics.QuietCount(), SquadTactics.Mates().Count), 3f); }, quiet ? "The squad may use every weapon again" : "Only silenced weapons. Whoever has none holds fire")
-            { Sub = none ?? SquadTacticsModel.QuietSub(quiet, SquadTactics.QuietCount(), mates.Count), Enabled = any, Icon = TacticalArt.Art(quiet ? TacticalArt.Attack : TacticalArt.Hold) });
-            bool hold = squad != null && squad.engagementRule == Squad.EngagementRule.HoldFire;
-            items.Add(new WheelItem(hold ? "Fire at will" : "Hold fire", () => { squad.engagementRule = hold ? Squad.EngagementRule.FireAtWill : Squad.EngagementRule.HoldFire; Toast.Show(hold ? "Squad: fire at will" : "Squad: holding fire"); }, hold ? "The squad is holding fire" : "The squad stops shooting")
-            { Sub = none ?? "", Enabled = any && squad != null, Icon = TacticalArt.Art(hold ? TacticalArt.Attack : TacticalArt.Hold) });
-            items.Add(new WheelItem("Mark for me", () => { Markers.PlaceAt(here, Plugin.Instance.MaxMarkers); Toast.Show("Marked"); }, "A marker you see when you put the PDA away")
-            { Sub = Flat(here, LocalPlayer.actor.Position()).ToString("0") + " m away", Enabled = hasAt, Icon = TacticalArt.Art(TacticalArt.Waypoint) });
-            wheel.Style(300f, 0.5f, true);
+            items.Add(new WheelItem("Suppress", () => Tell(SquadTactics.Suppress(here), "Suppressing", "No line of fire to that"), (heavy != null ? heavy.name : "Your gunner") + " keeps firing at this spot so they stay down")
+            { Sub = none ?? (SquadTactics.SilencedOnly ? "Silenced only is on" : "Nobody with an automatic"), Enabled = heavy != null, Icon = TacticalArt.Art("role-assault") });
+            items.Add(new WheelItem("Surround", () => Start(PdaTwoStep.Surround), "The squad closes a ring around this spot, you set how wide. You keep your side")
+            { Sub = none ?? "Needs two soldiers", Enabled = mates.Count >= 2, Icon = TacticalArt.Art("command-rally-point") });
+            items.Add(new WheelItem("Split", () => { routes.RemoveAll(r => r.Who == null); Tell(SquadTactics.Split(here), "Squad: half moves, half covers", "The squad can't get there"); }, "One half covers while the other moves here, then they close up")
+            { Name = "Split in two", Sub = none ?? "Needs two on foot", Enabled = mates.Count >= 2, Icon = IconId.Split });
+            items.Add(new WheelItem("Retreat", () => { routes.Clear(); Tell(SquadTactics.FallBack(here), "Squad: falling back", "The squad can't get there"); }, "Everybody runs here without stopping to fight")
+            { Name = "Fall back", Sub = none ?? "", Enabled = any, Icon = IconId.Undo2 });
+            items.Add(WheelItem.Group("Fire", TacticalArt.Art(TacticalArt.Attack), "Hold fire, wait for your shot, silenced weapons", FireRules(any, mates.Count)));
+            items.Add(new WheelItem("Mark", () => { Markers.PlaceAt(here, Plugin.Instance.MaxMarkers); Toast.Show("Marked"); }, "A marker you see when you put the PDA away, " + Flat(here, LocalPlayer.actor.Position()).ToString("0") + " m from you")
+            { Name = "Mark for me", Sub = "Nothing here", Enabled = hasAt, Icon = TacticalArt.Art(TacticalArt.Waypoint) });
+            wheel.StyleIcons();
             wheel.Open(who != null ? "Orders  ·  " + who.name : "Orders", items, b);
+        }
+
+        // When and with what the squad may shoot: the sub-wheel of Orders. The words are those of the command wheel.
+        static List<WheelItem> FireRules(bool any, int count)
+        {
+            bool wait = SquadTactics.OnMyShot, quiet = SquadTactics.SilencedOnly;
+            var l = new List<WheelItem> { Wheels.FireItem() };
+            l.Add(new WheelItem("Ambush", () => { SquadTactics.OnMyShot = !wait; Toast.Show(wait ? "Squad: as you were" : "Squad: waiting for your shot", 3f); }, wait ? "On now, " + SquadTactics.MarkedCount + " of " + count + " have a target. Choose it again to call it off" : "Everybody picks an enemy and fires when you do, or when they shoot first")
+            { Name = "Fire on my shot", Sub = "Nobody left", Enabled = any, Current = wait, Icon = TacticalArt.Art("role-sniper") });
+            l.Add(new WheelItem("Quiet", () => { SquadTactics.SilencedOnly = !quiet; Toast.Show(quiet ? "Squad: weapons free" : SquadTacticsModel.QuietToast(SquadTactics.QuietCount(), SquadTactics.Mates().Count), 3f); }, quiet ? "On now, " + SquadTacticsModel.QuietSub(true, SquadTactics.QuietCount(), count) + ". Choose it again for weapons free" : "The squad fires only silenced weapons. Whoever has none holds fire")
+            { Name = "Silenced weapons only", Sub = "Nobody left", Enabled = any, Current = quiet, Icon = TacticalArt.Art("role-special-operations") });
+            return l;
         }
 
         static void Support(string b)
         {
-            var items = new List<WheelItem>();
+            var items = new List<WheelItem>(); var drones = new List<WheelItem>();
             FireSupport.AddItems(items, hasAt, at, false);
             So03Drops.AddPointItems(items, at);
             So02Rewards.AddItems(items, hasAt, at, "PDA");
-            So05Drones.AddItems(items, hasAt, at);
-            if (items.Count == 0) items.Add(new WheelItem("No support", null, "Turn on fire support, vehicle drops or drones in the match settings") { Sub = "none in this mission", Enabled = false });
-            wheel.Style(300f, 0.5f, true);
-            wheel.Open("Support", items, b);
+            So05Drones.AddItems(drones, hasAt, at);
+            if (items.Count == 0) items = drones; else if (drones.Count > 0) items.Insert(0, Wheels.Drones(drones));   // first, so it never folds into "More"
+            if (items.Count == 0) items.Add(new WheelItem("None", null, "") { Name = "No support in this mission", Sub = "Turn on fire support, vehicle drops or drones in the match settings", Enabled = false, Icon = IconId.X });
+            wheel.StyleIcons();
+            wheel.Open("Support", WheelItem.Fold(items), b);
         }
 
         // ================================================================ routes (they go on after you put it away)
