@@ -23,7 +23,22 @@ static class ImInsertionTests
         Eq("0", So01Settings.From(new Dictionary<string, string> { { M.Key, "7" } }).Insertion.ToString(), "unknown value = on foot");
         Eq("2,3", So01Settings.From(new Dictionary<string, string> { { M.Key, "2" } }).Insertion + "," + So01Settings.From(new Dictionary<string, string> { { M.Key, "3" } }).Insertion, "parachute and automatic");
         Eq(M.Methods.Length.ToString(), M.About.Length.ToString(), "every method is explained");
-        Eq("2,1,1,0,2", string.Join(",", new[] { M.Resolve(3, true, 0.2), M.Resolve(3, true, 0.7), M.Resolve(3, false, 0.2), M.Resolve(0, true, 0.2), M.Resolve(2, true, 0.9) }.Select(x => x.ToString()).ToArray()), "automatic: either one, helicopter without a plane");
+        Eq("1,2,4,1,4,0,2", string.Join(",", new[] { M.Resolve(3, true, true, true, 0.1), M.Resolve(3, true, true, true, 0.5), M.Resolve(3, true, true, true, 1.0), M.Resolve(3, true, false, false, 0.9), M.Resolve(3, false, true, true, 0.1), M.Resolve(3, false, true, false, 0.5), M.Resolve(2, true, true, true, 0.9) }.Select(x => x.ToString()).ToArray()), "automatic: only what the map allows");
+        True(M.Order.OrderBy(x => x).SequenceEqual(Enumerable.Range(0, M.Methods.Length)), "every method is listed once");
+
+        // Drive-in.
+        int cars;
+        Eq("1x1", M.Cars(new List<int> { 3, 8, 12 }, 7, out cars) + "x" + cars, "one vehicle when it fits, the smallest");
+        Eq("1x2", M.Cars(new List<int> { 3, 4 }, 7, out cars) + "x" + cars, "two when needed");
+        Eq("-1x0", M.Cars(new List<int> { 1, 2 }, 7, out cars) + "x" + cars, "too many people");
+        Eq("0:0 0:1 0:2 0:3 1:0 1:1 1:2", string.Join(" ", M.Fill(4, 7).Select(x => x[0] + ":" + x[1]).ToArray()), "you in the first vehicle");
+        var none = new List<float[]>(); var way = new List<float[]> { new[] { 0f, 0f, 0f }, new[] { 300f, 0f, 0f } };
+        True(M.RoadProblem(way, none, none) == null, "a good road");
+        True(M.RoadProblem(null, none, none) != null && M.RoadProblem(new List<float[]> { new[] { 0f, 0f, 0f }, new[] { 50f, 0f, 0f } }, none, none) != null, "no road or hardly any");
+        True(M.RoadProblem(way, new List<float[]> { new[] { 150f, 0f, 50f } }, none) != null && M.RoadProblem(way, none, new List<float[]> { new[] { 150f, 0f, 110f } }) != null, "not past a flag or an objective");
+        True(M.Arrived(8f, 9f) && M.Arrived(25f, 0f) && !M.Arrived(25f, 5f), "there, or standing close by");
+        True(M.DriveGiveUp(20f, 3f, 300f) == null && M.DriveGiveUp(20f, 16f, 300f) != null && M.DriveGiveUp(131f, 1f, 300f) != null, "stuck or too slow");
+        True(!M.CarGone(50f, 20f, false) && M.CarGone(130f, 20f, false) && !M.CarGone(130f, 60f, true) && M.CarGone(50f, 151f, true), "vehicles vanish out of sight");
 
         // Parachute.
         Eq("0|50|100", M.Higher(20f, 10f) + "|" + M.Higher(120f, 10f) + "|" + M.Higher(900f, 10f), "the plane climbs over hills, within reason");

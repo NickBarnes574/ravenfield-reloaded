@@ -33,6 +33,13 @@ namespace RavenfieldController
         public bool Interrupted;       // died or the gun was destroyed: says nothing about manning
     }
 
+    // P6: one boat run to a shore.
+    internal class ImShoreRun
+    {
+        public string Where = "", Boat = ""; public int People, Ashore;
+        public bool Reached, Lost; public float Stopped = -1f, Seconds;       // metres from the shore point where it stopped
+    }
+
     internal class ImWithdrawRun
     {
         public float WorstCreateMs, WorstRemoveMs;
@@ -141,6 +148,17 @@ namespace RavenfieldController
         }
 
         public static bool FlightOk(ImFlight f) { return !f.Lost && !f.Flipped && !f.Water && (f.NativeLanded || (f.Landing && Settled(f.Samples))); }
+
+        public const int ShoreRuns = 5, ShorePeople = 4;
+        public const float ShoreTimeout = 70f, WalkTimeout = 25f, ShoreReach = 25f, ShoreGap = 20f, ShoreStep = 3f, AshoreWithin = 20f;
+        public static bool ShoreOk(ImShoreRun r) { return !r.Lost && r.Reached && r.People > 0 && r.Ashore == r.People; }
+        public static string ShoreSummary(IList<ImShoreRun> all, int shores)
+        {
+            if (shores == 0) return "P6 shores: this map has none a boat can reach";
+            if (all.Count == 0) return "P6 shores: NO DATA";
+            int ok = all.Count(ShoreOk);
+            return "P6 shores: " + ok + " of " + all.Count + " runs put everybody ashore" + (all.Count < ShoreRuns ? " (fewer than " + ShoreRuns + " runs)" : ok * 10 >= all.Count * 9 ? ": PASS on this map" : ": FAIL on this map");
+        }
 
         public static List<string> FlightSummary(IList<ImFlight> all)
         {

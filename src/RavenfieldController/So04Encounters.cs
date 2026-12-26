@@ -441,7 +441,7 @@ namespace RavenfieldController
         // Ground vehicles (not aircraft, boats or turrets) with someone of the player's team aboard.
         static bool Ours(Vehicle v)
         {
-            if (v == null || v.dead || v.isTurret || v is Helicopter || v is Airplane || v is Plane || v is Boat) return false;
+            if (v == null || v.dead || ImInsertion.Owns(v) || v.isTurret || v is Helicopter || v is Airplane || v is Plane || v is Boat) return false;
             foreach (var s in v.seats) if (s != null && s.occupant != null && !s.occupant.dead && s.occupant.team == so.attackingTeam) return true;
             return false;
         }

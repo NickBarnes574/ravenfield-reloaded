@@ -69,6 +69,9 @@ internal static class ImProbeTests
         var ten = Enumerable.Range(0, 10).Select(i => Flight(true, i == 0 ? 12f : 1f, 2f, i == 0 ? 6f : 0f)).ToList();
         Eq("True", ImProbeModel.FlightSummary(ten)[0].Contains("PASS, 9 of 10").ToString(), "9 of 10 passes");
         Eq("True", ImProbeModel.FlightSummary(ten.Take(4).ToList())[0].Contains("TOO FEW").ToString(), "four flights prove nothing");
+        var dry = new ImShoreRun { People = 4, Ashore = 4, Reached = true }; var wet = new ImShoreRun { People = 4, Ashore = 3, Reached = true };
+        Eq("True,True,True,True", string.Join(",", new[] { ImProbeModel.ShoreSummary(new List<ImShoreRun>(), 0).Contains("none"), ImProbeModel.ShoreSummary(new List<ImShoreRun>(), 2).Contains("NO DATA"),
+            ImProbeModel.ShoreSummary(Enumerable.Repeat(dry, 5).ToList(), 2).Contains("PASS"), ImProbeModel.ShoreSummary(new List<ImShoreRun> { dry, dry, dry, dry, wet }, 2).Contains("FAIL") }.Select(x => x.ToString()).ToArray()), "boats must put everybody ashore");
         Eq("0 1 0 1", string.Join(" ", ImProbeModel.FlightOrder(2, 2).Select(i => i.ToString()).ToArray()), "helicopters in turn");
 
         Console.WriteLine("ImProbeTests: " + run + " run, " + failed + " failed");

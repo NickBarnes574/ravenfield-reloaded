@@ -16,22 +16,76 @@ namespace RavenfieldController
     internal static class ImInsertionModel
     {
         public const string Key = "x:im05.insertion";
-        public const int OnFoot = 0, Helicopter = 1, Parachute = 2, Automatic = 3;    // the saved values: only add at the end
-        public static readonly string[] Methods = { "On foot", "Helicopter", "Parachute", "Automatic" };
+        public const int OnFoot = 0, Helicopter = 1, Parachute = 2, Automatic = 3, Vehicle = 4;    // the saved values: only add at the end
+        public static readonly string[] Methods = { "On foot", "Helicopter", "Parachute", "Automatic", "Vehicle" };
+        public static readonly int[] Order = { OnFoot, Helicopter, Parachute, Vehicle, Automatic };     // as listed on the Match screen
         public static readonly string[] About =
         {
             "You start on the ground, as in the game's own mission",
             "Your squad flies in and lands near the objectives. You can skip the flight. Without a safe landing zone you start on foot",
             "Your squad jumps from a plane and you steer your own parachute. Without a safe landing zone you start on foot",
-            "Helicopter or parachute, a different surprise each mission. Without a safe landing zone you start on foot",
+            "Helicopter, parachute or vehicle, whatever the map allows. Without any of them you start on foot",
+            "Your squad is driven in and gets out near the objectives. You can skip the drive. Without a road you start on foot",
         };
         public static int Read(string v) { int i; return int.TryParse(v, out i) && i >= 0 && i < Methods.Length ? i : OnFoot; }
         // What this mission uses. roll: 0 to 1.
-        public static int Resolve(int setting, bool plane, double roll)
+        public static int Resolve(int setting, bool zone, bool plane, bool road, double roll)
         {
-            if (setting == Automatic) return plane && roll < 0.5 ? Parachute : Helicopter;
-            return setting;
+            if (setting != Automatic) return setting;
+            var l = new List<int>();
+            if (zone) l.Add(Helicopter);
+            if (zone && plane) l.Add(Parachute);
+            if (road) l.Add(Vehicle);
+            return l.Count == 0 ? OnFoot : l[Math.Min(l.Count - 1, (int)(roll * l.Count))];
         }
+
+        // ---------- drive-in (IM-05b) ----------
+        public const int DriveStops = 6, DrivePaths = 24, DriveHeadings = 8, MaxCars = 3;
+        public const long DriveSearchMs = 1500;
+        public static readonly float[] DriveRadii = { 350f, 250f, 450f };
+        public const float RoadSnap = 40f, StopsApart = 45f, CarGap = 14f;
+        public const float RoadMin = 180f, RoadMax = 900f, PassFlag = 60f, PassObjective = 120f;
+        public const float UnloadLimit = 9f, StandSpeed = 2f;
+
+        // Which vehicle, and how many of it. passengers: seats without the driver's. The fewest vehicles, then the smallest fit. -1 = none.
+        public static int Cars(IList<int> passengers, int people, out int count)
+        {
+            for (count = 1; count <= MaxCars; count++)
+            {
+                int n = count;
+                var fit = Enumerable.Range(0, passengers.Count).Where(i => passengers[i] * n >= people).OrderBy(i => passengers[i]).ToList();
+                if (fit.Count > 0) return fit[0];
+            }
+            count = 0;
+            return -1;
+        }
+        // Vehicle and passenger number for each person, you first.
+        public static List<int[]> Fill(int perCar, int people) { return Enumerable.Range(0, people).Select(i => new[] { i / perCar, i % perCar }).ToList(); }
+
+        // null = a road worth driving: long enough to be a ride, not past anyone's front door.
+        public static string RoadProblem(IList<float[]> way, IList<float[]> flags, IList<float[]> objectives)
+        {
+            if (way == null || way.Count < 2) return "no road";
+            float l = So08ConvoyModel.Length(way);
+            if (l < RoadMin) return "too short";
+            if (l > RoadMax) return "a long detour";
+            for (float a = 0f; a <= l; a += 10f)
+            {
+                float[] p, d; So08ConvoyModel.At(way, a, out p, out d);
+                if (flags.Any(f => Flat(f, p) < PassFlag) || objectives.Any(o => Flat(o, p) < PassObjective)) return "it passes a flag";
+            }
+            return null;
+        }
+        static float Flat(float[] a, float[] b) { float x = a[0] - b[0], z = a[2] - b[2]; return (float)Math.Sqrt(x * x + z * z); }
+
+        public static bool Arrived(float flat, float speed) { return flat < 10f || (flat < 30f && speed < 1f); }
+        public static string DriveGiveUp(float t, float sinceProgress, float length)
+        {
+            if (sinceProgress > 15f) return "stuck on the road";
+            if (t > 30f + length / 3f) return "too slow";
+            return null;
+        }
+        public static bool CarGone(float distance, float t, bool seen) { return distance > 300f || (!seen && (distance > 120f || t > 45f)) || t > 150f; }
 
         // ---------- parachute (IM-05b) ----------
         // The plane is the one of the game's Skirmish mode. It has no seats: it is shown for its approach, then the jump begins in the air.

@@ -746,9 +746,9 @@ namespace RavenfieldController
             finish(new SettingDef
             {
                 Label = "Insertion method",
-                Choices = () => ImInsertionModel.Methods, ChoiceIndex = () => cur().Insertion,
+                Choices = () => ImInsertionModel.Order.Select(i => ImInsertionModel.Methods[i]).ToArray(), ChoiceIndex = () => Array.IndexOf(ImInsertionModel.Order, cur().Insertion),
                 Value = () => ImInsertionModel.Methods[cur().Insertion],
-                Change = x => { int m = Wrap(cur().Insertion + x, ImInsertionModel.Methods.Length); set(ImInsertionModel.Key, m == ImInsertionModel.OnFoot ? null : m.ToString(Inv)); },
+                Change = x => { int m = ImInsertionModel.Order[Wrap(Array.IndexOf(ImInsertionModel.Order, cur().Insertion) + x, ImInsertionModel.Order.Length)]; set(ImInsertionModel.Key, m == ImInsertionModel.OnFoot ? null : m.ToString(Inv)); },
                 Locked = needsEnhanced,
                 Differs = () => cur().Insertion != 0,
                 Sub = () => ImInsertionModel.About[cur().Insertion],

@@ -21,7 +21,7 @@ using M = RavenfieldController.ImInsertionModel;
 
 namespace RavenfieldController
 {
-    internal static class ImInsertion
+    internal static partial class ImInsertion
     {
         const int SolidMask = 2232321, ClearMask = 3280897, GroundMask = 4194305;   // the game's own masks: standing, landing zone sky, flight
 
@@ -543,9 +543,9 @@ namespace RavenfieldController
         static IEnumerator OnFoot(IEnumerator native)
         {
             foreach (var n in notes) Log(n);
-            Log("on foot: no safe landing zone on this map");
+            Log("on foot: no " + (method == M.Vehicle ? "road in" : "safe landing zone") + " on this map");
             while (native.MoveNext()) yield return native.Current;
-            Toast.Show("No safe landing zone here. You start on foot", 5f);
+            Toast.Show(method == M.Vehicle ? "No road in on this map. You start on foot" : "No safe landing zone here. You start on foot", 5f);
         }
 
         public static void DrawGui()
@@ -553,7 +553,7 @@ namespace RavenfieldController
             if (film && Riding && Time.time - startedAt >= M.SkipAfter)
                 ImguiKit.HintBar(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("A|" + Hud.KeyFor(SteelInput.KeyBinds.Jump), "Jump now") });
             if (!inAir || !Riding || Time.time - startedAt < M.SkipAfter) return;
-            ImguiKit.HintBar(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("A|" + Hud.KeyFor(SteelInput.KeyBinds.Jump), "Skip flight") });
+            ImguiKit.HintBar(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("A|" + Hud.KeyFor(SteelInput.KeyBinds.Jump), method == M.Vehicle ? "Skip drive" : "Skip flight") });
         }
 
         [HarmonyPatch]
@@ -563,19 +563,28 @@ namespace RavenfieldController
             [HarmonyPrefix]
             static void Before(SpecOpsMode __instance, ref Vector3 spawnPosition)
             {
-                match = __instance; wanted = planned = riding = inAir = film = false; notes.Clear(); heli = null; pilot = null; crew = null;
+                match = __instance; wanted = planned = riding = inAir = film = false; notes.Clear(); cars.Clear(); road = null; heli = null; pilot = null; crew = null;
                 try
                 {
                     int setting = So01Director.Insertion;
                     if (setting == M.OnFoot || GameManager.IsSpectating()) return;
-                    method = M.Resolve(setting, setting != M.Automatic || So06Support.Plane() != null, UnityEngine.Random.value);
-                    notes.Add("method " + M.Methods[method] + (setting == M.Automatic ? " (automatic)" : ""));
+                    method = setting;
                     wanted = true;
                     var sw = System.Diagnostics.Stopwatch.StartNew();
                     Vector3 p;
                     if (So01Director.Bool(__instance, "tinyMap")) notes.Add("the flags of this map are too close together");
-                    else if (Pick(__instance, spawnPosition, out p)) { spawnPosition = zone = p; planned = true; }
-                    notes.Add("landing zone search took " + sw.ElapsedMilliseconds + " ms");
+                    else
+                    {
+                        // Every place is looked for only when the setting may use it.
+                        Vector3 stop = spawnPosition; p = spawnPosition;
+                        bool air = setting != M.Vehicle && Pick(__instance, spawnPosition, out p);
+                        bool byRoad = (setting == M.Vehicle || setting == M.Automatic) && PlanRoad(__instance, spawnPosition, out stop);
+                        method = M.Resolve(setting, air, So06Support.Plane() != null, byRoad, UnityEngine.Random.value);
+                        notes.Add("method " + M.Methods[method] + (setting == M.Automatic ? " (automatic)" : ""));
+                        planned = method == M.Vehicle ? byRoad : method != M.OnFoot && air;
+                        if (planned) spawnPosition = zone = method == M.Vehicle ? stop : p;
+                    }
+                    notes.Add("search took " + sw.ElapsedMilliseconds + " ms");
                 }
                 catch (Exception e) { planned = false; notes.Add("landing zone search failed: " + e.Message); Plugin.Log.LogWarning("[IM05] " + e); }
             }
@@ -590,7 +599,7 @@ namespace RavenfieldController
             static void Sequence(SpecOpsMode __instance, ref IEnumerator __result)
             {
                 if (!wanted || __instance != match) return;
-                __result = planned ? (method == M.Parachute ? Jump(__instance) : Ride(__instance)) : OnFoot(__result);
+                __result = planned ? (method == M.Parachute ? Jump(__instance) : method == M.Vehicle ? DriveIn(__instance) : Ride(__instance)) : OnFoot(__result);
             }
         }
     }

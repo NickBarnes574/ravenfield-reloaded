@@ -3,6 +3,7 @@
 //   Cost (P7), always on in a Spec Ops match, READ ONLY: time per frame in our systems and in the game's soldier code,
 //     memory, and in co-op RavenM's traffic, every 30 s with the living defenders of that moment.
 //   Tests (P1 guns, P2 withdrawal, P3 helicopter landings), only after pressing F5 twice in a live single-player mission.
+//     Since 0.85.20.50 F5 runs only P6, the shore test for boats: P1 to P3 have their answers (IM-01_RESULTS.md).
 //     They create and remove soldiers and helicopters, so that mission is a test mission: the player's squad can't be seen
 //     or hurt while they run, and everything they made is removed at the end or when the mission ends.
 // Verdicts are in ImProbeModel (unit tested). The key is fixed, not a setting: this file is never in a release build.
@@ -155,10 +156,10 @@ namespace RavenfieldController
             if (Time.unscaledTime > armedUntil) { armedUntil = Time.unscaledTime + 6f; Toast.Show("Immersion tests turn this into a test mission. Press F5 again to start", 6f); return; }
             armedUntil = -1f;
             Log("TESTS STARTED. " + So01Director.DefendersAlive(match.defendingTeam) + " defenders alive");
-            startedAt = Time.time; guns.Clear(); rounds.Clear(); flights.Clear();
+            startedAt = Time.time; shoreRuns.Clear(); shores = 0; guns.Clear(); rounds.Clear(); flights.Clear();
             SaveGuard();
             running = new Stack<IEnumerator>(); running.Push(AllTests());
-            Toast.Show("Tests running, about 30 minutes at most. Just leave the game open. F5 stops them", 6f);
+            Toast.Show("Boat test running, about 8 minutes at most. Just leave the game open. F5 stops it", 6f);
         }
 
         // ================================================================ test runner
@@ -201,9 +202,13 @@ namespace RavenfieldController
             foreach (var g in guard) { try { if (g.Key != null) { g.Key.isIgnored = g.Value.Key; g.Key.isInvulnerable = g.Value.Value; } } catch { } }
             guard.Clear();
             Log("TESTS " + why + " after " + N((Time.time - startedAt) / 60f) + " min; removed " + left + " leftover soldier(s)");
-            Write("  " + ImProbeModel.GunSummary(guns));
-            Write("  " + ImProbeModel.WithdrawSummary(rounds));
-            foreach (var l in ImProbeModel.FlightSummary(flights)) Write("  " + l);
+            if (OldTests)
+            {
+                Write("  " + ImProbeModel.GunSummary(guns));
+                Write("  " + ImProbeModel.WithdrawSummary(rounds));
+                foreach (var l in ImProbeModel.FlightSummary(flights)) Write("  " + l);
+            }
+            Write("  " + ImProbeModel.ShoreSummary(shoreRuns, shores));
             Plugin.Log.LogInfo("[IM01] tests " + why + " -> " + file);
             Toast.Show(why == "finished" ? "Tests finished. You can leave this mission" : "Tests ended: " + why, 8f);
         }
@@ -220,11 +225,127 @@ namespace RavenfieldController
 
         static IEnumerator AllTests()
         {
-            yield return Guns();
-            yield return Wait(3f);
-            yield return Withdrawals();
-            yield return Wait(3f);
-            yield return Landings();
+            if (OldTests)
+            {
+                yield return Guns();
+                yield return Wait(3f);
+                yield return Withdrawals();
+                yield return Wait(3f);
+                yield return Landings();
+            }
+            yield return Shores();
+        }
+        static readonly bool OldTests = false;       // P1 to P3 are answered
+
+        // ---------------------------------------------------------------- P6 shores
+        static readonly List<ImShoreRun> shoreRuns = new List<ImShoreRun>();
+        static int shores;
+
+        static IEnumerator Shores()
+        {
+            stage = "looking for shores";
+            var infantry = PathfindingBox.Type.Infantry; var boat = PathfindingBox.Type.Boat;
+            var flags = ActorManager.instance.spawnPoints.Where(s => s != null && s.gameObject.activeInHierarchy).Select(s => s.transform.position).ToList();
+            if (flags.Count == 0 || PathfindingManager.boatGraphMask == 0) { Log("P6 shores: no boat navigation on this map"); yield break; }
+            float x0 = flags.Min(f => f.x) - 250f, x1 = flags.Max(f => f.x) + 250f, z0 = flags.Min(f => f.z) - 250f, z1 = flags.Max(f => f.z) + 250f;
+            float step = Mathf.Max(30f, Mathf.Sqrt((x1 - x0) * (z1 - z0) / 3000f)), sea = WaterLevel.GetHeight();
+            uint home = 0; Vector3 q; So08Road.Snap(match.attackerSpawnPosition, infantry, -13, out q, out home);
+            var found = new List<KeyValuePair<Vector3, Vector3>>(); var nets = new List<uint>(); int looked = 0;     // where the boat stops, where they walk
+            for (float x = x0; x <= x1; x += step)
+                for (float z = z0; z <= z1; z += step)
+                {
+                    if (++looked % 40 == 0) yield return null;
+                    Vector3 water, land; uint net, area;
+                    if (!So08Road.Snap(new Vector3(x, sea, z), boat, -1, out water, out net) || Flat(water, new Vector3(x, sea, z)) > step) continue;
+                    if (!So08Road.Snap(water, infantry, -13, out land, out area) || area != home || WaterLevel.IsInWater(land + Vector3.up * 0.3f)) continue;
+                    // The nearest water to that piece of land.
+                    if (!So08Road.Snap(land, boat, -1, out water, out net)) continue;
+                    if (Flat(water, land) > ImProbeModel.ShoreGap || Mathf.Abs(land.y - water.y) > ImProbeModel.ShoreStep) continue;
+                    if (found.Any(f => Flat(f.Key, water) < 120f)) continue;
+                    found.Add(new KeyValuePair<Vector3, Vector3>(water, land)); nets.Add(net);
+                }
+            shores = found.Count;
+            Log("P6 shores: " + looked + " points looked at, " + found.Count + " shore(s) reachable by boat and connected to the start on foot");
+            GameObject prefab = null;
+            foreach (var slot in new[] { VehicleSpawner.VehicleSpawnType.Rhib, VehicleSpawner.VehicleSpawnType.AttackBoat })
+                foreach (var info in GameManager.instance.gameInfo.team[match.attackingTeam].vehicleSlot[slot].All())
+                {
+                    var v = info != null && info.prefab != null ? info.prefab.GetComponent<Vehicle>() : null;
+                    if (prefab == null && v != null && v.seats != null && v.seats.Count >= 2 && v.seats.All(s => s != null)) prefab = info.prefab;
+                }
+            if (prefab == null) { Log("P6 shores: the army has no boat"); yield break; }
+            var order = Enumerable.Range(0, found.Count).OrderBy(i => UnityEngine.Random.value).ToList();
+            for (int run = 0; run < ImProbeModel.ShoreRuns && order.Count > 0; run++)
+            {
+                stage = "boat run " + (run + 1) + " of " + ImProbeModel.ShoreRuns;
+                int i = order[run % order.Count];
+                yield return OneShore(prefab, found[i].Key, found[i].Value, nets[i]);
+                yield return Wait(2f);
+            }
+            Log(ImProbeModel.ShoreSummary(shoreRuns, shores));
+        }
+
+        static IEnumerator OneShore(GameObject prefab, Vector3 water, Vector3 land, uint net)
+        {
+            var r = new ImShoreRun { Where = water.ToString("0"), Boat = prefab.name };
+            // Open water 120 to 250 m out, on the same water.
+            var start = water; bool ok = false;
+            for (int k = 0; k < 40 && !ok; k++)
+            {
+                float a = UnityEngine.Random.value * Mathf.PI * 2f, d = UnityEngine.Random.Range(120f, 250f); Vector3 s; uint other;
+                if (!So08Road.Snap(water + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * d, PathfindingBox.Type.Boat, -1, out s, out other) || other != net || Flat(s, water) < 90f) continue;
+                if (Physics.CheckSphere(s + Vector3.up * 2f, 4f, 5376)) continue;
+                start = s; ok = true;
+            }
+            if (!ok) { Log("  shore " + r.Where + ": no open water to start from"); yield break; }
+            start.y = WaterLevel.GetHeight() + 1f;
+            var v = UnityEngine.Object.Instantiate(prefab, start, Quaternion.LookRotation((water - start).ToGround())).GetComponent<Vehicle>();
+            madeHelis.Add(v);
+            v.isInvulnerable = true; v.canBeTakenOverByPlayerSquad = false;
+            var crew = new List<Actor>();
+            for (int i = 0; i < Mathf.Min(ImProbeModel.ShorePeople, v.seats.Count); i++)
+            {
+                var a = ActorManager.instance.CreateAIActor(match.attackingTeam);
+                made.Add(a); crew.Add(a);
+                a.SpawnAt(start + Vector3.up * 2f, Quaternion.identity);
+                a.isInvulnerable = true; a.isIgnored = true;
+                ((AiActorController)a.controller).modifier.canJoinPlayerSquad = false;
+                if (!a.EnterSeat(v.seats[i], kickOutOccupant: false)) r.Lost = true;
+            }
+            r.People = crew.Count;
+            var o = new Order(Order.OrderType.Move, null, null, enabled: true); o.SetOverrideTargetPosition(water);
+            var squad = new Squad(crew, null, o, v, 0f) { allowRequestNewOrders = false, allowAutoLeaveVehicle = false };
+            float t0 = Time.time, slowSince = -1f;
+            while (!r.Lost && Time.time - t0 < ImProbeModel.ShoreTimeout)
+            {
+                if (v == null || v.dead || !In(crew[0], v)) { r.Lost = v == null || v.dead; break; }       // the game itself lets them out when the boat runs aground
+                float speed = v.rigidbody != null ? v.rigidbody.velocity.magnitude : 0f;
+                r.Stopped = Flat(v.transform.position, water);
+                if (r.Stopped < ImProbeModel.ShoreReach && speed < 2f) { if (slowSince < 0f) slowSince = Time.time; if (Time.time - slowSince > 1f) break; }
+                else slowSince = -1f;
+                yield return null;
+            }
+            if (!r.Lost && v != null) r.Stopped = Flat(v.transform.position, water);
+            r.Reached = !r.Lost && r.Stopped < ImProbeModel.ShoreReach; r.Seconds = Time.time - t0;
+            if (!r.Lost)
+            {
+                squad.allowAutoLeaveVehicle = true;
+                squad.ExitVehicle();
+                var walk = new Order(Order.OrderType.Move, null, null, enabled: true); walk.SetOverrideTargetPosition(land);
+                squad.AssignOrder(walk);
+                float t1 = Time.time;
+                while (Time.time - t1 < ImProbeModel.WalkTimeout)
+                {
+                    r.Ashore = crew.Count(a => a != null && !a.dead && !a.IsSeated() && !WaterLevel.IsInWater(a.Position() + Vector3.up * 0.3f) && Flat(a.Position(), land) < ImProbeModel.AshoreWithin);
+                    if (r.Ashore == r.People) break;
+                    yield return null;
+                }
+            }
+            shoreRuns.Add(r);
+            Log("  shore run " + shoreRuns.Count + " " + r.Boat + " to " + r.Where + ": " + (ImProbeModel.ShoreOk(r) ? "OK" : "FAILED") + ", " + (r.Lost ? "boat or seats lost" : "stopped " + N(r.Stopped) + " m from the shore point after " + N(r.Seconds) + " s, " + r.Ashore + " of " + r.People + " ashore")
+                + " (from " + N(Flat(start, water)) + " m out, land " + N(Flat(water, land)) + " m from the water point and " + N(land.y - water.y) + " m higher)");
+            foreach (var a in crew) Remove(a);
+            RemoveHeli(v);
         }
 
         static float Flat(Vector3 a, Vector3 b) { return So01Director.Ground(a, b); }

@@ -15,12 +15,13 @@ namespace RavenfieldController
         const int CarTags = -9;
 
         // The nearest point a car can drive on and the connected area it belongs to.
-        public static bool Snap(Vector3 p, out Vector3 q, out uint area)
+        public static bool Snap(Vector3 p, out Vector3 q, out uint area) { return Snap(p, PathfindingBox.Type.Car, CarTags, out q, out area); }
+        public static bool Snap(Vector3 p, PathfindingBox.Type type, int tags, out Vector3 q, out uint area)
         {
             q = p; area = 0;
             var find = typeof(PathfindingManager).GetMethod("FindClosestNode", new[] { typeof(Vector3), typeof(PathfindingBox.Type), typeof(int) });
             if (find == null || PathfindingManager.instance == null) return false;
-            object node = find.Invoke(PathfindingManager.instance, new object[] { p, PathfindingBox.Type.Car, CarTags });
+            object node = find.Invoke(PathfindingManager.instance, new object[] { p, type, tags });
             if (node == null) return false;
             var closest = AccessTools.Method(node.GetType(), "ClosestPointOnNode", new[] { typeof(Vector3) });
             var ar = AccessTools.Property(node.GetType(), "Area");
@@ -39,6 +40,8 @@ namespace RavenfieldController
             // Claimed: the pathfinder recycles a path nobody has claimed as soon as it is finished.
             public Request(object path) { this.path = path; type = path.GetType(); AccessTools.Method(type, "Claim").Invoke(path, new object[] { this }); }
             public bool Done { get { return (bool)AccessTools.Method(type, "IsDone").Invoke(path, null); } }
+
+            public void Block() { AccessTools.Method(Lib("AstarPath"), "BlockUntilCalculated").Invoke(null, new[] { path }); }
 
             // The road, or null when there is none (or it isn't finished yet).
             public List<Vector3> Take()
@@ -88,6 +91,14 @@ namespace RavenfieldController
             var r = new Request(path);
             AccessTools.Method(Lib("AstarPath"), "StartPath").Invoke(null, new[] { path, (object)false });
             return r;
+        }
+
+        // The same, waiting for the answer (a few ms). For the loading screen only.
+        public static List<Vector3> Now(Vector3 from, Vector3 to, uint area)
+        {
+            var r = Ask(from, to, area);
+            r.Block();
+            return r.Take();
         }
 
         static void Set(object o, string field, object value) { AccessTools.Field(o.GetType(), field).SetValue(o, value); }
