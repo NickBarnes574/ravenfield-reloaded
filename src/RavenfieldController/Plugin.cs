@@ -194,6 +194,7 @@ namespace RavenfieldController
             RoleGear.Bind(Config);
             SquadSwitch.Bind(Config);
             SquadTactics.Bind(Config);
+            Silencers.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
@@ -268,6 +269,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(FsProbe.Patches));     // FS-01a dev-only fire support capability probe (read only)
 #endif
             harmony.PatchAll(typeof(DeathPatches));
+            harmony.PatchAll(typeof(Silencers.Patches));      // silencers: your kept ones come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
             harmony.PatchAll(typeof(SquadTakeover.Patches));  // Spec Ops: take over the next squadmate when killed
@@ -286,7 +288,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
-        bool switchErr;
+        bool switchErr, silencerErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -308,6 +310,7 @@ namespace RavenfieldController
             SquadRoles.Tick();   // before the gear: it says who wears what
             try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }
             try { SquadTactics.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Soldier orders: " + e); } }
+            try { Silencers.Tick(); } catch (Exception e) { if (!silencerErr) { silencerErr = true; Logger.LogWarning("Silencers: " + e); } }
             RoleGear.Tick();
 #if IM01_PROBE
             if (!im01Err) try { ImProbe.Tick(); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }

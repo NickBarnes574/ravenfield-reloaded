@@ -17,6 +17,7 @@ namespace RavenfieldController
         public int Mag, MagSize, Spare;     // ammo < 0 = infinite (the game's convention)
         public bool InfiniteSpare;          // configuration.spareAmmo == -2
         public bool Auto;
+        public bool Silenced;               // the shot stays quiet: the game's own silenced guns or a silencer (Silencers)
         public string Sight;                // alternative sight mode name, null when the weapon has none
         public bool Reloading;
         public float ReloadProgress;        // 0..1, only meaningful while Reloading
@@ -52,6 +53,12 @@ namespace RavenfieldController
 
         // Right-hand caption: the sight mode when the weapon has several, else AUTO / SEMI for magazines.
         public static string ModeText(HudFacts f)
+        {
+            string mode = FireMode(f);
+            return !f.Silenced ? mode : mode.Length > 0 ? "SILENCED  ·  " + mode : "SILENCED";
+        }
+
+        static string FireMode(HudFacts f)
         {
             // Some weapons name their only sight mode after themselves (RK-5C): that says nothing.
             if (!string.IsNullOrEmpty(f.Sight) && !string.Equals(f.Sight.Trim(), (f.Weapon ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase)) return f.Sight.ToUpperInvariant();

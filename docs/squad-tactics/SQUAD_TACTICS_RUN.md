@@ -9,7 +9,7 @@ you open it. It also works with the binoculars up.
 | Order | What happens |
 |---|---|
 | On my shot | Everybody picks an enemy of his own and waits. They fire when you do, or when somebody shoots at you first. |
-| Silenced only | Only silenced weapons and knives. Whoever has none holds fire. |
+| Silenced only | Only silenced weapons and knives. Everybody whose gun can take a silencer puts one on; whoever still has none holds fire. |
 | Overwatch | The marksman, or else the best shot, finds a spot with a view of where you aim, covers it, and marks the enemies he sees. |
 | Suppress | The machine gunner fires at the spot in bursts for 20 seconds, which keeps enemies there down, and stops when one of yours is in the way. |
 | Surround | A ring around the spot, or around the objective you aim at. They walk around it, not through it. You keep your side. |

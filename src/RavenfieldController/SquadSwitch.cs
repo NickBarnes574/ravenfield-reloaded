@@ -187,7 +187,7 @@ namespace RavenfieldController
         }
 
         // ================================================================ trading places
-        class Gun1 { public WeaponManager.WeaponEntry Entry; public int[] Ammo, Spare; }
+        class Gun1 { public WeaponManager.WeaponEntry Entry; public int[] Ammo, Spare; public bool Silencer; }
         class Body
         {
             public Vector3 Pos, Facing; public Actor.Stance Stance; public Gun1[] Guns; public int Slot;
@@ -207,7 +207,7 @@ namespace RavenfieldController
                 var w = a.weapons[i];
                 if (w == null || w.weaponEntry == null) continue;
                 var parts = w.GetComponentsInChildren<Weapon>(true);     // the weapon itself first, then e.g. its grenade launcher
-                b.Guns[i] = new Gun1 { Entry = w.weaponEntry, Ammo = parts.Select(p => p.ammo).ToArray(), Spare = parts.Select(p => p.spareAmmo).ToArray() };
+                b.Guns[i] = new Gun1 { Entry = w.weaponEntry, Ammo = parts.Select(p => p.ammo).ToArray(), Spare = parts.Select(p => p.spareAmmo).ToArray(), Silencer = Silencers.IsFitted(w) };
             }
             return b;
         }
@@ -319,6 +319,7 @@ namespace RavenfieldController
                 var parts = w.GetComponentsInChildren<Weapon>(true);
                 for (int k = 0; k < parts.Length && k < g.Ammo.Length; k++) { parts[k].ammo = g.Ammo[k]; parts[k].spareAmmo = g.Spare[k]; }
             }
+            Silencers.Apply(a, b.Guns.Select(g => g != null && g.Silencer).ToArray());
             int slot = Usable(a, b.Slot) ? b.Slot : Enumerable.Range(0, Carried).Where(i => Usable(a, i)).DefaultIfEmpty(-1).First();
             if (slot >= 0) a.SwitchWeapon(slot);
             foreach (var w in a.weapons) if (w != null) w.OnAmmoChanged();

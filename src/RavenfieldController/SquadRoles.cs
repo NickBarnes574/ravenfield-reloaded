@@ -147,6 +147,7 @@ namespace RavenfieldController
             if (!GiveTool(SquadJob.Engineer, EntryType.Repair)) Without(SquadJob.Engineer);
             GiveGun(so.attackingTeam);
             GiveRifle(so.attackingTeam);
+            Silencers.TryFit(holders[(int)SquadJob.Marksman]);
             RecordLauncher();
             Log("specialists: " + string.Join(", ", Enumerable.Range(0, M.Count).Where(i => inPlay[i]).Select(i => (SquadJob)i + " = " + holders[i].name).ToArray()) + " (" + mates.Count + " squadmates)");
         }
@@ -183,19 +184,17 @@ namespace RavenfieldController
             return all.Where(w => w != null && w.prefab != null && w.usableByAi && !w.hidden && w.slot == WeaponManager.WeaponSlot.Primary && w.type != EntryType.AntiArmor).ToList();
         }
 
-        // The marksman: a sniper or other long-range rifle, a quiet one if you brought a quiet weapon.
+        // The marksman: a sniper or other long-range rifle with a silencer (Nick, 26 Dec).
         static void GiveRifle(int team)
         {
             var a = holders[(int)SquadJob.Marksman];
             if (a == null) return;
             var pool = So01Director.FarPrimaries(team).Where(w => w.prefab != null).ToList();
             if (pool.Count == 0) { Plugin.Log.LogInfo("[Roles] no long-range rifle in this army: " + a.name + " keeps his weapon"); return; }
-            var mine = LocalPlayer.actor != null ? LocalPlayer.actor.weapons[0] : null;
-            var quiet = mine != null && !mine.configuration.loud ? pool.Where(Quiet).ToList() : null;
-            if (quiet != null && quiet.Count > 0) pool = quiet;
+            var quiet = pool.Where(w => Silencers.CanBeSilent(w.prefab.GetComponent<Weapon>())).ToList();
+            if (quiet.Count > 0) pool = quiet;
             Rearm(a, pool[UnityEngine.Random.Range(0, pool.Count)], "the army");
         }
-        static bool Quiet(WeaponManager.WeaponEntry e) { var w = e.prefab.GetComponent<Weapon>(); return w != null && !w.configuration.loud; }
 
         static void Rearm(Actor a, WeaponManager.WeaponEntry entry, string from)
         {

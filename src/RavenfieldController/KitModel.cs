@@ -43,6 +43,7 @@ namespace RavenfieldController
         public const string Monitor = "monitor";
         public const string Camera = "camera";
         public const string Volume2 = "volume-2";
+        public const string VolumeX = "volume-x";
         public const string Shield = "shield";
         public const string Settings = "settings";
         public const string Search = "search";
