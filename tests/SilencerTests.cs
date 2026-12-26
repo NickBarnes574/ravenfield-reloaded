@@ -47,10 +47,10 @@ static class SilencerTests
         Eq(1f, M.DamageAt(0f), "full damage close by"); Eq(1f, M.DamageAt(40f), "up to 40 m");
         Eq(true, Near(0.9f, M.DamageAt(60f)), "half the loss at 60 m"); Eq(0.8f, M.DamageAt(500f), "a fifth less far away");
 
-        // Kept guns.
-        Eq("RK-44", M.With("", "RK-44", true), "first"); Eq("A|RK-44", M.With("RK-44|A", "RK-44", true), "never twice");
-        Eq("A", M.With("RK-44|A", "RK-44", false), "off"); Eq(true, M.Has("A | RK-44", "RK-44"), "has"); Eq(false, M.Has("RK-44", "RK"), "whole names only");
-        Eq(true, M.Has(M.With("", "a|b", true), "a|b"), "a name with the separator in it");
+        // The switch.
+        Eq("Squad: silencers on", M.Told(true, false, 0), "on"); Eq("Squad: silencers off", M.Told(false, false, 3), "off");
+        Eq("Squad: silencers on. One soldier's gun doesn't take one", M.Told(true, false, 1), "one without"); Eq("Squad: silencers on. 2 soldiers' guns don't take one", M.Told(true, false, 2), "two without");
+        Eq("Silencer on", M.Told(true, true, 0), "nobody with you");
 
         // Barrel ends: stock (at the muzzle point), Workshop (muzzle point floats far ahead), a laser sight below, off-axis third-person model.
         var p = new List<V3>(); Tube(p, 0, 0, 0.01f, -0.4f, 0.03f);

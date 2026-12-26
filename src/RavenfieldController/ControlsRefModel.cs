@@ -68,6 +68,7 @@ namespace RavenfieldController
                 "Recruit: the soldier you aim at",
                 "Hold fire / Fire at will",
                 "Get in / Get out: squad vehicle",
+                "Silencers: on or off for you and the squad",
             };
             l.Add(tactical ? "Map and Tactical map" : "Squad map");
             l.Add("RB, Spec Ops: squad tactics, then single soldiers");

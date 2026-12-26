@@ -147,7 +147,6 @@ namespace RavenfieldController
             if (!GiveTool(SquadJob.Engineer, EntryType.Repair)) Without(SquadJob.Engineer);
             GiveGun(so.attackingTeam);
             GiveRifle(so.attackingTeam);
-            Silencers.TryFit(holders[(int)SquadJob.Marksman]);
             RecordLauncher();
             Log("specialists: " + string.Join(", ", Enumerable.Range(0, M.Count).Where(i => inPlay[i]).Select(i => (SquadJob)i + " = " + holders[i].name).ToArray()) + " (" + mates.Count + " squadmates)");
         }
@@ -184,7 +183,7 @@ namespace RavenfieldController
             return all.Where(w => w != null && w.prefab != null && w.usableByAi && !w.hidden && w.slot == WeaponManager.WeaponSlot.Primary && w.type != EntryType.AntiArmor).ToList();
         }
 
-        // The marksman: a sniper or other long-range rifle with a silencer (Nick, 26 Dec).
+        // The marksman: a sniper or other long-range rifle that takes a silencer (Silencers), if there is one.
         static void GiveRifle(int team)
         {
             var a = holders[(int)SquadJob.Marksman];
