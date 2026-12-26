@@ -6,8 +6,8 @@
 //      seated in a helicopter built with the extraction helicopter's recipe. Until gameIsRunning is set the mission isn't
 //      live: scenarios, patrols, awareness, drones and all our encounters wait for that same flag.
 //   3. On the ground everybody gets out, the protection ends, and the game's own three "mission live" steps run.
-// Parachute (Jump): the same zone; the Skirmish plane is shown with its own camera, then the squad is created and starts
-// in the air above the zone with open canopies.
+// Parachute (Jump): the same zone; the Skirmish plane is shown with its own camera, then everyone leaves it one after the
+// other along its course, you first, thrown out the way Skirmish does it (KnockOver, canopy after a second or two).
 // Any failure, a timeout or Skip: fade, helicopter set down at the zone, everybody out, mission live. If even that fails the
 // squad is placed at the zone, which is exactly the game's own start. Extraction code is not touched.
 using System;
@@ -264,6 +264,19 @@ namespace RavenfieldController
             foreach (var a in riders) if (a != null) { a.isIgnored = on; a.isInvulnerable = on; }
         }
 
+        // The player's character controller keeps its own position: moved while it is on, he is back where he was at the next
+        // physics step (0.85.20.61: never in the air on the jump, left on the road after a skipped drive).
+        static readonly FieldInfo bodyField = AccessTools.Field(typeof(FpsActorController), "characterController");
+        static void Put(Actor a, Vector3 p, Quaternion rot)
+        {
+            if (a.aiControlled) { a.SetPositionAndRotation(p, rot); return; }
+            var body = (CharacterController)bodyField.GetValue(LocalPlayer.controller); bool on = body.enabled;
+            body.enabled = false;
+            a.SetPositionAndRotation(p, rot);
+            Physics.SyncTransforms();
+            body.enabled = on;
+        }
+
         // Anyone who didn't end up on the ground at the zone is put there, as the game's own start does.
         static void PlaceStrays()
         {
@@ -277,7 +290,7 @@ namespace RavenfieldController
                 float ang = 2f * Mathf.PI * i / riders.Count; RaycastHit hit;
                 var p = zone + new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * 7f;       // beside the helicopter, inside the checked 10 m
                 p = Down(p, 3f, 8f, out hit) ? hit.point : zone;
-                a.SetPositionAndRotation(p, match.attackerSpawnRotation);
+                Put(a, p, match.attackerSpawnRotation);
                 Log(a.name + " was " + N(flat) + " m off and " + N(up) + " m up: put down at the landing zone");
             }
         }
@@ -289,7 +302,7 @@ namespace RavenfieldController
         // The end of the game's PlayerSpawnSequence.
         static void Live(SpecOpsMode so)
         {
-            riding = inAir = film = false;
+            riding = inAir = film = false; lanes.Clear();
             runningField.SetValue(so, true);
             so.dialog.OnPlayerAssumesControl();
             var intro = (TimedAction)introField.GetValue(so); intro.Start(); introField.SetValue(so, intro);
@@ -416,37 +429,58 @@ namespace RavenfieldController
 
         // ================================================================ parachute (IM-05b)
         static Vector3 track; static float higher;
+        static readonly Dictionary<Actor, int> lanes = new Dictionary<Actor, int>();       // squadmates in the air: place in the line ahead of you
 
-        // The direction with the least high ground beside the zone.
-        static void Track()
+        // The direction with ground to land on for the whole line, then the one with the least high ground.
+        static void Track(int people)
         {
-            float best = float.MaxValue, turn = UnityEngine.Random.value * 2f * Mathf.PI;
+            float best = float.MaxValue, high = 0f, turn = UnityEngine.Random.value * 2f * Mathf.PI; int bad = 0;
+            uint area = Area(Node(zone));
             for (int i = 0; i < M.Headings; i++)
             {
-                float a = turn + 2f * Mathf.PI * i / M.Headings, top = float.MinValue;
+                float a = turn + 2f * Mathf.PI * i / M.Headings, top = float.MinValue; int no = 0;
                 var dir = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
                 for (float d = -M.PlaneTrack; d <= M.PlaneTrack; d += M.SampleStep * 2f) top = Mathf.Max(top, GroundAt(zone + dir * d));
-                if (top < best) { best = top; track = dir; }
+                for (int k = 1; k < people; k++)
+                {
+                    RaycastHit hit;
+                    if (!Down(zone + dir * M.LaneStep * k, 60f, 120f, out hit)
+                        || M.BadLanding(false, WaterLevel.IsInWater(hit.point + Vector3.up * 0.3f), So01Director.GapAt(hit.point), area == 0 || Area(Node(hit.point)) == area, 0f) != null) no++;
+                }
+                float cost = M.TrackCost(no, top - zone.y);
+                if (cost < best) { best = cost; high = top; bad = no; track = dir; }
             }
-            higher = M.Higher(best, zone.y);
+            higher = M.Higher(high, zone.y);
+            if (bad > 0) Log(bad + " of " + (people - 1) + " places in the line have no good ground below");
         }
 
-        static void IntoTheAir(Actor me)
+        // Out of the plane as in the game's Skirmish mode.
+        static void Exit(Actor a, int k)
         {
-            float up = M.PlaneHeight + higher; int n = 0;
-            var facing = match.attackerSpawnRotation;
-            me.SetPositionAndRotation(zone + Vector3.up * up, facing);
-            foreach (var a in riders)
-            {
-                if (a == me || a.dead) continue;
-                float ang = 2f * Mathf.PI * n / Mathf.Max(1, riders.Count - 1);
-                a.SetPositionAndRotation(zone + new Vector3(Mathf.Cos(ang) * M.Ring, up + M.AboveYou + M.HeightStep * n, Mathf.Sin(ang) * M.Ring), facing);
-                a.DeployParachute();            // as the reward paratroopers; the native AI steers toward its leader, you
-                n++;
-            }
+            Put(a, zone + track * M.StickStep * k + Vector3.up * (M.PlaneHeight + higher - M.DoorDrop), Quaternion.LookRotation(track));
+            a.ResetCachedVelocity();
+            a.KnockOver(track * (a.aiControlled ? M.PushSquad : M.PushYou));
         }
+
+        // Straight down for him: what is below his feet, in metres.
+        static float Under(Actor a) { RaycastHit hit; return Down(a.Position(), 1f, 400f, out hit) ? Mathf.Max(0f, hit.distance - 1f) : 400f; }
 
         static bool Airborne(Actor a) { return a.parachuteDeployed || a.fallenOver; }
+
+        // Still in the plane, at the place where it is now.
+        static void Carry(List<Actor> stick, int from, float over)
+        {
+            var at = zone + track * M.PlaneSpeed * Mathf.Clamp(Time.time - over, -M.BlackBefore, 5f) + Vector3.up * (M.PlaneHeight + higher);
+            for (int i = from; i < stick.Count; i++) { var a = stick[i]; Safe(() => { if (a != null && !a.dead) a.SetPositionAndRotation(at, Quaternion.LookRotation(track)); }); }
+        }
+
+        // Jumping early: the plane is brought forward to the last moment before the zone.
+        static void Forward(AirdropAnimation show)
+        {
+            var f = AccessTools.Field(typeof(AirdropAnimation), "flightAction"); var action = f.GetValue(show);
+            AccessTools.Field(typeof(TimedAction), "end").SetValue(action, Time.time + M.PlaneFlight - (M.PlaneSeconds - M.BlackBefore));
+            f.SetValue(show, action);
+        }
 
         static IEnumerator Jump(SpecOpsMode so)
         {
@@ -456,7 +490,7 @@ namespace RavenfieldController
             GameObject plane = null; AirdropAnimation show = null;
             Safe(() =>
             {
-                Track();
+                Track(so.attackerActors.Length);
                 var prefab = So06Support.Plane();
                 if (prefab == null) return;
                 plane = UnityEngine.Object.Instantiate(prefab, zone + Vector3.up * higher, Quaternion.LookRotation(track));   // flies and removes itself
@@ -464,48 +498,61 @@ namespace RavenfieldController
                 show.ActivateCamera();
             });
             startedAt = Time.time;
+            float over = Time.time;                                             // when the plane is over the zone
             if (show != null)
             {
                 film = true;
                 EffectUi.FadeIn(EffectUi.FadeType.FullScreen, 1f, Color.black);
-                while (show != null && Time.time - startedAt < M.PlaneSeconds - M.PlaneFade)
+                while (show != null && Time.time - startedAt < M.PlaneSeconds - M.BlackBefore)
                 {
-                    if (Time.time - startedAt > M.SkipAfter && !MenuNav.MenuMode && SteelInput.GetButtonDown(SteelInput.KeyBinds.Jump)) { Log("jumped early, " + N(Time.time - startedAt) + " s into the approach"); break; }
+                    if (Time.time - startedAt > M.SkipAfter && !MenuNav.MenuMode && SteelInput.GetButtonDown(SteelInput.KeyBinds.Jump)) { Log("jumped early, " + N(Time.time - startedAt) + " s into the approach"); Safe(() => Forward(show)); break; }
                     yield return null;
                 }
+                over = Time.time + M.BlackBefore;
                 film = false;
                 EffectUi.FadeOut(EffectUi.FadeType.FullScreen, M.PlaneFade, Color.black);
                 yield return new WaitForSeconds(M.PlaneFade);
             }
             else Log("no plane, the jump begins without it");
 
-            // The game creates the squad at the zone; on a black screen it moves up.
+            // The game creates the squad at the zone; on a black screen it goes into the plane.
             spawnAttackers.Invoke(so, null);                                    // the player's own spawn also ends the plane camera
             riders.Clear(); riders.AddRange(so.attackerActors.Where(a => a != null).OrderBy(a => a.aiControlled));
             Safe(() => Protect(true));
             EffectUi.FadeOut(EffectUi.FadeType.FullScreen, 0f, Color.black);
             yield return null; yield return new WaitForFixedUpdate();
             var me = LocalPlayer.actor;
-            var error = Try(() => { IntoTheAir(me); return null; });
+            var stick = riders.Where(a => a == me || !a.dead).ToList();         // you first: the others leave the plane in front of you
+            int next = 0; bool opened = false;
+            string error = null;
+            while (Time.time < over) { Carry(stick, 1, over); yield return null; }
             float jumped = Time.time, down = -1f, limitTime = M.DescentLimit(M.PlaneHeight + higher);
-            if (error == null)
+            while (Time.time - jumped < limitTime)
             {
-                Log("jump: " + riders.Count + " from " + N(M.PlaneHeight + higher) + " m above the landing zone");
-                EffectUi.FadeIn(EffectUi.FadeType.FullScreen, 0.5f, Color.black);
-                yield return new WaitForSeconds(0.3f);                           // the press that ended the approach doesn't count here
-                while (Time.time - jumped < limitTime)
+                while (error == null && next < stick.Count && Time.time - jumped >= M.ExitAt(next))
                 {
-                    if (me != null && !me.dead && !me.parachuteDeployed && down < 0f)
-                    {
-                        // Opened by the game when you hold A / Space, or by itself.
-                        if (Time.time - jumped > M.OpenAfter) Safe(me.DeployParachute);
-                    }
-                    if (down < 0f && Time.time - jumped > M.OpenAfter + 1f && !Airborne(me)) { down = Time.time; Log("you landed after " + N(down - jumped) + " s, " + N(Flat(me.Position(), zone)) + " m from the middle"); }
-                    if (down >= 0f && riders.All(a => a == null || a.dead || !Airborne(a))) break;
-                    yield return null;
+                    int k = next++; var a = stick[k];
+                    error = Try(() => { Exit(a, k); if (k > 0) lanes[a] = k; return null; });
+                    if (k == 0 && error == null) EffectUi.FadeIn(EffectUi.FadeType.FullScreen, 0.35f, Color.black);
+                    if (k == stick.Count - 1) Log("jump: " + stick.Count + " one after another over " + N(M.StickStep * k) + " m, " + N(M.PlaneHeight + higher) + " m above the landing zone; you are " + N(Under(me)) + " m up");
                 }
+                if (error != null) break;
+                if (next < stick.Count) Carry(stick, next, jumped);
+                if (down < 0f && me != null && !me.dead)
+                {
+                    // Opened by the game when you hold A / Space, or by itself.
+                    opened |= me.parachuteDeployed;
+                    if (!me.parachuteDeployed && Time.time - jumped > M.OpenAfter && M.Open(opened, Under(me))) Safe(me.DeployParachute);
+                    if (Time.time - jumped > M.OpenAfter + 1f && !Airborne(me)) { down = Time.time; Log("you landed after " + N(down - jumped) + " s, " + N(Flat(me.Position(), zone)) + " m from the middle"); }
+                }
+                if (down >= 0f && next >= stick.Count && stick.All(a => a == null || a.dead || !Airborne(a)))
+                {
+                    Log("the line on the ground, metres from you: " + string.Join(", ", stick.Where(a => a != null && a != me && !a.dead).Select(a => N(Flat(a.Position(), me.Position()))).ToArray()));
+                    break;
+                }
+                yield return null;
             }
-            else Log("the jump failed (" + error + ")");
+            if (error != null) Log("the jump failed (" + error + ")");
             yield return new WaitForSeconds(M.ProtectAfter);
             Safe(() => Settle(me));
             Safe(() => Protect(false));
@@ -534,7 +581,7 @@ namespace RavenfieldController
                     var q = centre + (a == me ? Vector3.zero : new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * 4f);
                     q = Down(q, 3f, 8f, out hit) ? hit.point : centre;
                     if (a.fallenOver) a.InstantGetUpAtPosition(q);
-                    a.SetPositionAndRotation(q, match.attackerSpawnRotation);
+                    Put(a, q, match.attackerSpawnRotation);
                     Log(a.name + ": " + why + ", put down at " + (a == me ? "the landing zone" : "your side"));
                 }
             }
@@ -559,11 +606,24 @@ namespace RavenfieldController
         [HarmonyPatch]
         internal static class Patches
         {
+            // The native AI steers its parachute toward its leader, so everyone came down on you. On our jump each one keeps
+            // his place in the line ahead of you.
+            [HarmonyPatch(typeof(AiActorController), "ParachuteInput")]
+            [HarmonyPostfix]
+            static void Lane(AiActorController __instance, ref Vector2 __result)
+            {
+                int k;
+                if (lanes.Count == 0 || __instance.actor == null || LocalPlayer.actor == null || !lanes.TryGetValue(__instance.actor, out k)) return;
+                var to = LocalPlayer.actor.Position() + track * M.LaneStep * k - __instance.actor.Position();
+                __result = new Vector2(to.x, to.z);
+                if (__result.magnitude < 1f) __result = Vector2.zero;
+            }
+
             [HarmonyPatch(typeof(SpecOpsMode), "InitializeAttackerSpawn")]
             [HarmonyPrefix]
             static void Before(SpecOpsMode __instance, ref Vector3 spawnPosition)
             {
-                match = __instance; wanted = planned = riding = inAir = film = false; notes.Clear(); cars.Clear(); road = null; heli = null; pilot = null; crew = null;
+                match = __instance; wanted = planned = riding = inAir = film = false; notes.Clear(); cars.Clear(); lanes.Clear(); road = null; heli = null; pilot = null; crew = null;
                 try
                 {
                     int setting = So01Director.Insertion;

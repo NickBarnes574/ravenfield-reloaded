@@ -44,8 +44,13 @@ static class ImInsertionTests
         // Parachute.
         Eq("0|50|100", M.Higher(20f, 10f) + "|" + M.Higher(120f, 10f) + "|" + M.Higher(900f, 10f), "the plane climbs over hills, within reason");
         True(M.DescentLimit(100f) > 100f / M.FallSpeed + 10f && M.DescentLimit(200f) < 40f, "time for the way down");
+        True(M.ExitAt(0) == 0f && M.ExitAt(6) > M.ExitAt(5) && M.ExitAt(6) < 1f, "one after another, you first");
+        True(M.LaneStep * 6 + 5f < M.SquadSpread, "the whole line may land");
+        True((M.StickStep - M.LaneStep) * 6 / 7f < (M.PlaneHeight - 45f) / M.FallSpeed + 1f, "the last one can reach his place in the line");
+        True(M.TrackCost(0, 300f) < M.TrackCost(1, 0f), "ground to land on before low hills");
+        True(M.Open(false, 60f) && !M.Open(true, 0.1f) && !M.Open(false, 0.5f) && M.Open(true, 40f), "the canopy is not opened again on the ground");
         True(M.BadLanding(false, false, 0.5f, true, 20f) == null, "a normal landing");
-        True(new[] { M.BadLanding(true, false, 0f, true, 0f), M.BadLanding(false, true, 0f, true, 0f), M.BadLanding(false, false, -1f, true, 0f), M.BadLanding(false, false, 9f, true, 0f), M.BadLanding(false, false, 0f, false, 0f), M.BadLanding(false, false, 0f, true, 60f) }.All(x => x != null), "every bad landing is corrected");
+        True(new[] { M.BadLanding(true, false, 0f, true, 0f), M.BadLanding(false, true, 0f, true, 0f), M.BadLanding(false, false, -1f, true, 0f), M.BadLanding(false, false, 9f, true, 0f), M.BadLanding(false, false, 0f, false, 0f), M.BadLanding(false, false, 0f, true, 90f) }.All(x => x != null), "every bad landing is corrected");
 
         // Zones.
         True(M.ZoneProblem(Z(220f)) == null, "a good zone");
