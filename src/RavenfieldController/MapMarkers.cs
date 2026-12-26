@@ -208,6 +208,9 @@ namespace RavenfieldController
                 if (vs != null && vs.lastSpawnedVehicle != null) spawnTypeOf[vs.lastSpawnedVehicle] = vs.typeToSpawn.ToString();
         }
 
+        // The type of the slot a vehicle was spawned from, null when unknown (tag icons, Markers).
+        internal static string SpawnTypeOf(Vehicle v) { RefreshSpawnTypes(); string st; return spawnTypeOf.TryGetValue(v, out st) ? st : null; }
+
         static MapVehicle KindOf(Vehicle v)
         {
             string st;

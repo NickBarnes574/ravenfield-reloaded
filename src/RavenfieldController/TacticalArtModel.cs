@@ -88,16 +88,62 @@ namespace RavenfieldController
         // ---------- world markers ----------
         public const string Objective = "map-objective-primary";
         public const string Waypoint = "map-waypoint", Enemy = "map-enemy-unit", Friendly = "map-friendly-unit";
+        // Tagged enemies (Nick 26 Dec: icons, no text): triangle, drone, road mine, and a vehicle's own type.
+        public const string EnemySoldier = "marker-enemy", Drone = "marker-drone", Mine = "map-danger-zone", Emplacement = "vehicle-emplacement";
 
-        // Aircraft / binocular markers (Markers.cs): your spot = waypoint pin, anything enemy = enemy unit (diamond),
-        // a friendly vehicle = friendly unit (rectangle). NATO frames, as the library draws them.
+        // Aircraft / binocular markers (Markers.cs): your spot = waypoint pin, an enemy soldier = downward triangle,
+        // a friendly vehicle = friendly unit (rectangle). Enemy vehicles normally show VehicleArt; the enemy unit frame
+        // is what is left when their type can't be read.
         public static string MarkerArt(MarkerKind k)
         {
             switch (k)
             {
-                case MarkerKind.EnemyVehicle: case MarkerKind.EnemySoldier: return Enemy;
+                case MarkerKind.EnemySoldier: return EnemySoldier;
+                case MarkerKind.EnemyVehicle: return Enemy;
                 case MarkerKind.FriendlyVehicle: return Friendly;
                 default: return Waypoint;
+            }
+        }
+
+        // The type icon of a tagged vehicle. madeFor = the type its maker registered it for, spawner = the slot it came
+        // from (team files can put any vehicle in any slot, so it only counts second), both VehicleSpawnType names or
+        // null. A name that contradicts the vehicle's own class (a helicopter registered as a jeep) is skipped.
+        // armed = the driver, or on a car anybody, has a weapon.
+        public static string VehicleArt(VehCategory cat, bool armed, string madeFor, string spawner)
+        {
+            if (cat == VehCategory.Emplacement) return Emplacement;
+            return TypeArt(cat, madeFor) ?? TypeArt(cat, spawner) ?? ClassArt(cat, armed);
+        }
+
+        static string ClassArt(VehCategory cat, bool armed)
+        {
+            switch (cat)
+            {
+                case VehCategory.Helicopter: return armed ? "vehicle-attack-helicopter" : "vehicle-transport-helicopter";
+                case VehCategory.Plane: return "vehicle-fighter";
+                case VehCategory.Boat: return "vehicle-patrol-boat";
+                case VehCategory.Armored: return "vehicle-main-battle-tank";
+                default: return armed ? "vehicle-armed-jeep" : "vehicle-jeep";
+            }
+        }
+
+        static string TypeArt(VehCategory cat, string spawnType)
+        {
+            bool ground = cat == VehCategory.Light || cat == VehCategory.Armored;
+            switch (spawnType)
+            {
+                case "Jeep": return ground ? "vehicle-jeep" : null;
+                case "JeepMachineGun": return ground ? "vehicle-armed-jeep" : null;
+                case "Quad": return ground ? "vehicle-quad-bike" : null;
+                case "Tank": return ground ? "vehicle-main-battle-tank" : null;
+                case "Apc": return ground ? "vehicle-apc" : null;
+                case "AttackHelicopter": return cat == VehCategory.Helicopter ? "vehicle-attack-helicopter" : null;
+                case "TransportHelicopter": return cat == VehCategory.Helicopter ? "vehicle-transport-helicopter" : null;
+                case "AttackPlane": return cat == VehCategory.Plane ? "vehicle-fighter" : null;
+                case "BomberPlane": return cat == VehCategory.Plane ? "vehicle-bomber" : null;
+                case "AttackBoat": return cat == VehCategory.Boat ? "vehicle-patrol-boat" : null;
+                case "Rhib": return cat == VehCategory.Boat ? "vehicle-landing-craft" : null;
+                default: return null;
             }
         }
 

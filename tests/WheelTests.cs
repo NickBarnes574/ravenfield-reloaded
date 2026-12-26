@@ -73,7 +73,7 @@ static class WheelTests
         Eq("", WheelModel.AmmoLine(-1, 5), "no ammo count");
 
         Eq(28f, WheelModel.MarkerSize(MarkerKind.EnemyVehicle), "vehicle larger");
-        Eq(16f, WheelModel.MarkerSize(MarkerKind.EnemySoldier), "soldier smaller");
+        Eq(18f, WheelModel.MarkerSize(MarkerKind.EnemySoldier), "soldier smaller");
         Eq(22f, WheelModel.MarkerSize(MarkerKind.Spot), "spot");
         Eq(MarkerTint.Danger, WheelModel.TintOf(MarkerKind.EnemySoldier), "enemy soldier danger");
         Eq(MarkerTint.Team, WheelModel.TintOf(MarkerKind.FriendlyVehicle), "friendly team color");
@@ -82,6 +82,13 @@ static class WheelTests
         Eq(MarkerKind.FriendlyVehicle, WheelModel.KindOf(true, false, false), "friendly vehicle");
         Eq(MarkerKind.EnemySoldier, WheelModel.KindOf(false, true, true), "soldier");
         Eq(MarkerKind.Spot, WheelModel.KindOf(false, false, false), "spot kind");
+        Eq(EnemyAlert.Unaware, WheelModel.AlertOf(false, false, false, 99f), "calm guard");
+        Eq(EnemyAlert.Wary, WheelModel.AlertOf(false, true, false, 99f), "noticing something");
+        Eq(EnemyAlert.Wary, WheelModel.AlertOf(true, false, false, 99f), "on alert, no target");
+        Eq(EnemyAlert.Fighting, WheelModel.AlertOf(true, false, true, 0f), "has a target");
+        Eq(EnemyAlert.Fighting, WheelModel.AlertOf(true, false, false, 1f), "red holds between targets");
+        Eq(EnemyAlert.Wary, WheelModel.AlertOf(true, false, false, 2f), "then amber");
+        Eq(EnemyAlert.Unaware, WheelModel.AlertOf(false, false, false, 1f), "stood down: white at once");
         Eq("T-92  ·  1.2 km", WheelModel.MarkerLabel("T-92", 1234f, true), "vehicle label");
         Eq("320 m", WheelModel.MarkerLabel(null, 320.4f, true), "distance only");
         Eq("1", WheelModel.MarkerLabel("1", 320f, false), "name only");
