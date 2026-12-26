@@ -32,7 +32,7 @@ namespace RavenfieldController
         static readonly HashSet<string> Stored = new HashSet<string>
         {
             "Game.DefaultConfiguration", "Game.SpecOpsCallsign", "Game.LastMapList", "Game.FavoriteMaps", "Game.RecentMaps",
-            "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.SilencedWeapons", "Game.RecentWeapons", "Game.FavoriteVehicles", "Game.RecentVehicles",
+            "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.SquadSilencers", "Game.RecentWeapons", "Game.FavoriteVehicles", "Game.RecentVehicles",
             "Loadout.GrenadeSlotWeapon", "Loadout.BinocularSlotWeapon",
             "Camera.Migrated", "Camera.AdaptiveMigrated", "Camera.PreAdaptive", "Camera.TypesMigrated", "Profiles.Schema",   // migration markers/backup
         };
@@ -40,7 +40,7 @@ namespace RavenfieldController
         // Keys still in players' files but no longer read by any code (kept untouched; no cleanup in UX-02).
         public static readonly HashSet<string> Orphans = new HashSet<string>
         {
-            "Controls.SquadCallButton", "Debug.UiDump", "Debug.LoadoutDiagnostics", "Game.LastPlaylist", "Game.FavouriteWeapons",
+            "Controls.SquadCallButton", "Debug.UiDump", "Debug.LoadoutDiagnostics", "Game.LastPlaylist", "Game.FavouriteWeapons", "Game.SilencedWeapons",
             "Hud.MissionMarker", "Look.SpeedX", "Look.SpeedY", "Movement.SprintToggle", "Playlists.AutoAdvance",
             "Playlists.CountdownSeconds", "Settings.LoadingPriority", "Vehicles.HeliAimHeight", "Vehicles.HeliAimDistance2",
             "Vehicles.HeliAimZoom2", "Vehicles.HeliAimDistance", "Vehicles.HeliAimZoom", "Vehicles.AircraftControls",

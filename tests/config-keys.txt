@@ -142,7 +142,7 @@ Game.DefaultConfiguration
 Game.FavoriteMaps
 Game.FavoriteVehicles
 Game.FavoriteWeapons
-Game.SilencedWeapons
+Game.SquadSilencers
 Game.FavouriteWeapons
 Game.LastMapList
 Game.LastPlaylist

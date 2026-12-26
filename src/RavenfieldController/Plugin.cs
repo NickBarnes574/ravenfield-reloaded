@@ -269,7 +269,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(FsProbe.Patches));     // FS-01a dev-only fire support capability probe (read only)
 #endif
             harmony.PatchAll(typeof(DeathPatches));
-            harmony.PatchAll(typeof(Silencers.Patches));      // silencers: your kept ones come with the gun, damage at range
+            harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
             harmony.PatchAll(typeof(SquadTakeover.Patches));  // Spec Ops: take over the next squadmate when killed

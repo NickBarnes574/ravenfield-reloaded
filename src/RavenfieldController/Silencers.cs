@@ -1,10 +1,11 @@
-// Silencers (Nick, 26 Dec): most rifles, submachine guns and pistols can take one, yours and your squad's. Single player.
+// Silencers (Nick, 26 Dec): most rifles, submachine guns and pistols can take one. One switch for you and your whole squad
+// (Nick, 26 Dec, after trying it per gun); whoever joins, respawns or changes guns follows it. Single player.
 //
 // The game has silenced guns of its own (PATRIOT TAC, S-IND7 suppressed, Quicksilver, M10) but no way to silence another.
 // What makes them silent is one flag of the weapon, configuration.loud. A loud shot gives the shooter away to every enemy
 // within 50 m; the AI, the mission alert and this mod's own systems all read that. So a silencer turns that flag off and
 // follows the game's own rules from there: a bullet that passes close by still warns people, and so does a man who falls
-// slowly. Everything is changed on the one gun in your hands, never on the shared prefab.
+// slowly. Everything is changed on the soldiers' own guns, never on the shared prefab.
 //
 // Sound: the game's own suppressed shots, borrowed from those guns. Look: a tube on the end of the barrel (SilencerModel).
 // Which guns, the price in damage and the shape: SilencerModel.cs, tested. Logs: "[Silencer]".
@@ -31,21 +32,21 @@ namespace RavenfieldController
             public Weapon W; public Weapon.AudioMode Mode; public AudioClip[] Clips; public Weapon.ReflectionSound Echo; public object Flash;
             public SoundBank Bank; public float Volume, Min, Max;
         }
-        class Fitted { public readonly List<Part> Parts = new List<Part>(); public readonly List<Renderer> Tubes = new List<Renderer>(); public Renderer[] Imposter; }
+        class Fitted { public Actor Owner; public readonly List<Part> Parts = new List<Part>(); public readonly List<Renderer> Tubes = new List<Renderer>(); public Renderer[] Imposter; }
 
         // The tube for one gun, in the space of the transform it hangs on. Path = child numbers from the gun's root.
         class Shape { public Mesh Mesh; public int[] Path; }
         class Voice { public AudioClip[] Clips; public float Volume, Min, Max; }
 
         static ConfigEntry<KeyCode> key;
-        static ConfigEntry<string> kept;
+        static ConfigEntry<bool> squad;
         static readonly Dictionary<Weapon, Fitted> fitted = new Dictionary<Weapon, Fitted>();       // by the gun's root weapon
         static readonly HashSet<Weapon> parts = new HashSet<Weapon>();                              // every silenced part, for the damage
         static readonly Dictionary<GameObject, Shape> first = new Dictionary<GameObject, Shape>(), third = new Dictionary<GameObject, Shape>();
         static readonly Dictionary<string, Voice> voices = new Dictionary<string, Voice>();
         static Material material;
         static bool swapping, failed;
-        static object matched;             // the mission whose squad has been matched to your gun
+        static float nextLook;
 
         static readonly FieldInfo muzzleFlash = AccessTools.Field(typeof(Weapon), "muzzleFlash");
         static readonly FieldInfo weaponVolume = AccessTools.Field(typeof(Weapon), "weaponVolume");
@@ -54,8 +55,8 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            key = c.Bind("Keyboard", "SilencerKey", KeyCode.U, "Keyboard: put a silencer on the gun you hold, or take it off (single player). On a controller it is on the weapon wheel.");
-            kept = c.Bind("Game", "SilencedWeapons", "", "Guns you keep a silencer on (names separated by |). Changes when you fit or remove one.");
+            key = c.Bind("Keyboard", "SilencerKey", KeyCode.U, "Keyboard: silencers on or off for you and your whole squad (single player). On a controller it is on the squad wheel.");
+            squad = c.Bind("Game", "SquadSilencers", false, "Silencers are on for you and your squad. The game remembers the switch between matches.");
         }
 
         static bool Coop { get { return CoopBridge.Present && CoopBridge.Active; } }
@@ -71,7 +72,7 @@ namespace RavenfieldController
 
         public static bool IsGun(Weapon w) { var f = Facts(w); return f.HandGun && f.Bullet; }
 
-        // A silencer on every gun of his that takes one. True = he now has a silenced gun. Cheap when there is nothing to do.
+        // Under the switch: a silencer on every gun of his that takes one. True = he has a silenced gun. Cheap to repeat.
         public static bool TryFit(Actor a)
         {
             if (a == null || a.weapons == null) return false;
@@ -79,87 +80,88 @@ namespace RavenfieldController
             foreach (var w in a.weapons)
             {
                 if (w == null) continue;
-                if (On && Fit(w) == SilencerFit.Yes) Set(w, a, true);
+                if (SquadOn && !fitted.ContainsKey(w) && Fit(w) == SilencerFit.Yes) Set(w, a, true);
                 any |= IsSilenced(w);
             }
             return any;
         }
 
-        // For soldiers who trade places: which slots have a silencer on, and the same again on the other body.
-        public static bool[] Read(Actor a) { return a.weapons.Select(w => w != null && fitted.ContainsKey(w)).ToArray(); }
-        public static void Apply(Actor a, bool[] on)
-        {
-            if (!On || on == null) return;
-            for (int i = 0; i < on.Length && i < a.weapons.Length; i++) if (on[i] && a.weapons[i] != null) Set(a.weapons[i], a, true);
-        }
+        // ================================================================ the switch
+        public static bool SquadOn { get { return On && squad != null && squad.Value; } }
 
-        // ================================================================ you
-        static Weapon Root(Weapon w) { while (w != null && w.parentWeapon != null) w = w.parentWeapon; return w; }
-        public static Weapon InHand { get { var a = LocalPlayer.actor; return a != null && !a.dead && !a.IsSeated() ? Root(a.activeWeapon) : null; } }
-        public static bool IsFitted(Weapon w) { return w != null && fitted.ContainsKey(w); }
-
-        // Why the gun in your hands can't be changed now, null = it can.
-        public static string Blocked(Weapon w)
+        // The squad's guns change at once, the one in your hands after a moment.
+        public static void SetSquad(bool on)
         {
-            if (w == null) return "no gun in hand";
-            if (!IsFitted(w)) { var f = Fit(w); if (f != SilencerFit.Yes) return M.Why(f); }
-            return swapping ? "busy" : w.reloading ? "reloading" : w.isLocked || !w.unholstered ? "not ready" : null;
+            if (!On || on == squad.Value) return;
+            squad.Value = on;
+            if (!on) SquadTactics.SilencedOnly = false;        // that order without silencers would stop the squad shooting
+            foreach (var a in Mates()) Follow(a);
+            var me = LocalPlayer.actor;
+            if (me != null && !me.dead && !swapping) Plugin.Instance.StartCoroutine(Swap(me));
+            if (!on) foreach (var w in fitted.Keys.Where(w => w != null && fitted[w].Owner != me).ToList()) Set(w, fitted[w].Owner, false);   // soldiers who have left the squad since
+            Plugin.Log.LogInfo("[Silencer] squad " + (on ? "on" : "off") + ": you and " + Mates().Count + " squadmate(s)");
         }
 
         public static void Toggle()
         {
-            var w = InHand; var a = LocalPlayer.actor;
-            if (!On || a == null) return;
-            string no = Blocked(w);
-            if (no != null) { Toast.Show(w == null ? "Take a gun in hand first" : NameOf(w) + ": silencer " + no, 2f); return; }
-            Plugin.Instance.StartCoroutine(Swap(w, a, !IsFitted(w)));
+            if (!On) return;
+            SetSquad(!squad.Value);
+            bool alone = Mates().Count == 0;
+            Toast.Show(M.Told(squad.Value, alone, alone ? 0 : Mates().Count(a => !a.weapons.Any(IsSilenced))), 2.5f);
+        }
+
+        static List<Actor> Mates()
+        {
+            var l = new List<Actor>();
+            var s = LocalPlayer.controller != null ? LocalPlayer.squad : null;
+            if (s != null && s.aiMembers != null) foreach (var ai in s.aiMembers) if (ai != null && ai.actor != null && !ai.actor.dead) l.Add(ai.actor);
+            return l;
+        }
+
+        // His guns as the switch says.
+        static void Follow(Actor a)
+        {
+            if (SquadOn) TryFit(a);
+            else foreach (var w in a.weapons) if (w != null && fitted.ContainsKey(w)) Set(w, a, false);
         }
 
         // You can't shoot while your hands are at the barrel.
-        static IEnumerator Swap(Weapon w, Actor a, bool on)
+        static IEnumerator Swap(Actor me)
         {
-            swapping = true;
-            w.LockWeapon();
-            if (w.changeFireModeAudio != null) w.changeFireModeAudio.Play();
-            yield return new WaitForSeconds(M.SwapSeconds);
-            swapping = false;
-            if (w == null) yield break;
-            w.UnlockWeapon();
-            if (a.dead || InHand != w || a.weapons.All(x => x != w)) yield break;
-            Set(w, a, on);
-            if (IsFitted(w) != on) { Toast.Show("The silencer didn't fit", 2f); yield break; }
-            if (w.weaponEntry != null) kept.Value = M.With(kept.Value, w.weaponEntry.name, on);
-            Toast.Show(on ? "Silencer on" : "Silencer off", 2f);
+            var w = me.IsSeated() ? null : Root(me.activeWeapon);
+            if (w != null && w.unholstered && Fit(w) == (fitted.ContainsKey(w) ? SilencerFit.Quiet : SilencerFit.Yes))
+            {
+                swapping = true;
+                w.LockWeapon();
+                if (w.changeFireModeAudio != null) w.changeFireModeAudio.Play();
+                yield return new WaitForSeconds(M.SwapSeconds);
+                swapping = false;
+                if (w != null) w.UnlockWeapon();
+            }
+            if (me != null && !me.dead) Follow(me);            // as the switch stands now
         }
 
+        static Weapon Root(Weapon w) { while (w != null && w.parentWeapon != null) w = w.parentWeapon; return w; }
         static string NameOf(Weapon w) { return !string.IsNullOrEmpty(w.displayName) ? w.displayName : w.weaponEntry != null ? w.weaponEntry.name : "This gun"; }
 
         // ================================================================ every frame (Plugin.Update)
         public static void Tick()
         {
-            if (!On || !GameManager.instance || !GameManager.instance.ingame) { matched = null; swapping = false; return; }
-            if (Input.GetKeyDown(key.Value) && !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting && InHand != null) Toggle();
-            MatchSquad();
-        }
-
-        // Spec Ops: if you go in with a silenced weapon, so does your squad (the game does the same with its own stealth weapons).
-        static void MatchSquad()
-        {
-            var so = GameModeBase.activeGameMode as SpecOpsMode;
-            if (so == null) { matched = null; return; }
-            if (ReferenceEquals(matched, so) || so.attackerActors == null) return;
+            if (!On || !GameManager.instance || !GameManager.instance.ingame) { swapping = false; return; }
             var me = LocalPlayer.actor;
-            if (me == null || me.dead || me.weapons[0] == null) return;
-            matched = so;
+            if (Input.GetKeyDown(key.Value) && !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting && me != null && !me.dead) Toggle();
+            if (Time.time < nextLook && nextLook - Time.time < 1f) return;
+            nextLook = Time.time + 0.5f;
             Prune();
-            if (!IsSilenced(me.weapons[0])) return;
-            int n = 0;
-            foreach (var a in so.attackerActors) if (a != null && a.aiControlled && !a.dead && TryFit(a)) n++;
-            Plugin.Log.LogInfo("[Silencer] you carry a silenced " + NameOf(me.weapons[0]) + ": " + n + " squadmate(s) go in silenced too");
+            if (!SquadOn) return;
+            // New guns: recruits, specialists, a soldier you traded places with, a weapon picked up.
+            foreach (var a in Mates()) TryFit(a);
+            if (me != null && !me.dead && !swapping) TryFit(me);
         }
 
         static void Prune()
         {
+            if (fitted.Keys.All(w => w != null)) return;
             foreach (var w in fitted.Keys.Where(w => w == null).ToList()) fitted.Remove(w);
             parts.RemoveWhere(w => w == null);
         }
@@ -195,7 +197,7 @@ namespace RavenfieldController
 
         static void Put(Weapon w, Actor a)
         {
-            var f = new Fitted();
+            var f = new Fitted { Owner = a };
             var all = w.GetComponentsInChildren<Weapon>(true);
             var source = w.weaponEntry != null && w.weaponEntry.prefab != null ? w.weaponEntry.prefab.GetComponentsInChildren<Weapon>(true) : new Weapon[0];
             bool pistol = Pistol(w), workshop = w.weaponEntry != null && w.weaponEntry.sourceMod != null && !w.weaponEntry.sourceMod.isOfficialContent;
@@ -491,12 +493,11 @@ namespace RavenfieldController
         // ================================================================ game hooks
         public static class Patches
         {
-            // The guns you keep a silencer on come with it: every respawn, loadout change and mission.
+            // Your guns come with it: every respawn, loadout change and mission. Your squad's follow within half a second (Tick).
             [HarmonyPostfix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Spawned(Actor __instance, Weapon __result)
             {
-                if (__result == null || __instance.aiControlled || !On || __result.weaponEntry == null) return;
-                if (M.Has(kept.Value, __result.weaponEntry.name) && Fit(__result) == SilencerFit.Yes) Set(__result, __instance, true);
+                if (__result != null && !__instance.aiControlled && SquadOn && Fit(__result) == SilencerFit.Yes) Set(__result, __instance, true);
             }
 
             [HarmonyPostfix, HarmonyPatch(typeof(Projectile), "Damage")]

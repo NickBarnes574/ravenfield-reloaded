@@ -63,21 +63,15 @@ namespace RavenfieldController
             return 1f + (FarDamage - 1f) * (metres - NearRange) / (FarRange - NearRange);
         }
 
-        // The weapon wheel's line under the item: why it can't be used, or what it does.
-        public static string Why(SilencerFit fit) { return fit == SilencerFit.Quiet ? "already silent" : fit == SilencerFit.No ? "doesn't fit" : ""; }
         public static string EquipmentLine(SilencerFit fit, bool gun) { return !gun ? null : fit == SilencerFit.Quiet ? "Silenced" : fit == SilencerFit.Yes ? "Loud, takes a silencer" : "Loud"; }
 
-        // ---------- the guns you keep a silencer on (names separated by |, like the favorites) ----------
-        public static List<string> Names(string saved) { return (saved ?? "").Split('|').Select(s => s.Trim()).Where(s => s.Length > 0).Distinct().ToList(); }
-        public static string With(string saved, string name, bool on)
+        // What the switch says when you flip it. without = squadmates whose guns don't take one.
+        public static string Told(bool on, bool alone, int without)
         {
-            var l = Names(saved);
-            name = (name ?? "").Replace("|", " ").Trim();
-            l.Remove(name);
-            if (on && name.Length > 0) l.Add(name);
-            return string.Join("|", l.ToArray());
+            string who = alone ? "Silencer " : "Squad: silencers ";
+            if (!on) return who + "off";
+            return who + "on" + (without == 0 ? "" : without == 1 ? ". One soldier's gun doesn't take one" : ". " + without + " soldiers' guns don't take one");
         }
-        public static bool Has(string saved, string name) { return Names(saved).Contains((name ?? "").Replace("|", " ").Trim()); }
 
         // ---------- where the barrel ends ----------
         const float Behind = -1.5f, Ahead = 0.35f;     // how far from the muzzle point the barrel may end
