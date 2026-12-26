@@ -90,12 +90,20 @@ namespace RavenfieldController
 
         // ---------- parachute (IM-05b) ----------
         // The plane is the one of the game's Skirmish mode. It has no seats: it is shown for its approach, then the jump begins in the air.
-        public const float PlaneHeight = 100f, PlaneSeconds = 10f, PlaneFade = 0.6f;     // native: over the middle 10 s after it appears
+        public const float PlaneHeight = 100f, PlaneSeconds = 10f, PlaneFade = 0.6f, PlaneSpeed = 100f, PlaneFlight = 30f;     // native: over the middle 10 s after it appears
         public const float PlaneTrack = 400f, OverHill = 40f, HigherMax = 100f;
+        public const float BlackBefore = 1.4f;                             // fade, then the squad is created and boards, before the plane is over the zone
         public const float OpenAfter = 1.2f;                               // your canopy opens by itself, sooner with A / Space
-        public const float Ring = 7f, AboveYou = 4f, HeightStep = 2f;      // the squad: around you, inside the 10 m the zone check keeps clear
+// One after another out of the plane: a step apart in the air, a bit closer on the ground, in a line ahead of you.
+        public const float StickStep = 12f, LaneStep = 7f, DoorDrop = 2f;
+        public const float PushYou = 10f, PushSquad = 130f;                // native: how hard Skirmish throws you and the others out
+        public static float ExitAt(int place) { return place * StickStep / PlaneSpeed; }
+        // A place without good ground below weighs more than any hill.
+        public static float TrackCost(int badPlaces, float highest) { return badPlaces * 1000f + highest; }
+        // Your canopy: opens once; again only when it was cut far above the ground.
+        public static bool Open(bool openedBefore, float up) { return up > (openedBefore ? 8f : 2f); }
         public const float FallSpeed = 13f;                                // native parachute
-        public const float OffWalkable = 4f, SquadSpread = 45f;
+        public const float OffWalkable = 4f, SquadSpread = 70f;
 
         // How much higher than native the plane flies, so that it does not go through a hill beside the zone.
         public static float Higher(float highest, float zoneY) { return Math.Max(0f, Math.Min(HigherMax, highest + OverHill - zoneY - PlaneHeight)); }
