@@ -1,0 +1,51 @@
+# PDA command view and fire support: test run for 0.85.20.61
+
+Spec Ops, single player, Native and Enhanced. Status: Implemented, Built, Automated-test verified (rules only). **Untested in game.**
+
+**Before you start:** in More Match Settings, **PDA command view** is on by default. **Fire support is off by default**: turn it on for
+artillery, smoke lines and the guided strike. The budget is 1, 2 and 1 per mission (0 to 5 each, never unlimited).
+
+**Open it:** tap View on foot, or hold LB and pick PDA. On the keyboard use the squad map key. It needs a living radio operator (or
+whoever picked up the radio). Without one, View opens the tactical map as before. The tactical map is also still on the LB wheel.
+
+| Controller | Keyboard and mouse | What it does |
+|---|---|---|
+| Left stick | Mouse or WASD | Move the view; the crosshair stays in the middle |
+| RT / LT | Mouse wheel | Zoom in / out |
+| D-pad up / down | Q | Who the order is for: whole squad, or one soldier |
+| A | Left click | Send them to the crosshair. On a soldier: pick him. Hold and move away: the picked soldier looks that way |
+| X | V | Add a waypoint (up to 6) |
+| Y | G | Follow me / call him back |
+| Hold LB | Hold right click | Orders: capture or board, overwatch, surround, suppress, split, fall back, on my shot, silenced only, hold fire, mark |
+| Hold RB | Hold R | Support: artillery, smoke line, vehicle drops, drones, earned call-ins |
+| R3 | C | Center on you |
+| B or View | E | Put it away (B first cancels a half-finished order) |
+
+Overwatch, surround and smoke lines take two points: pick the order, move the view, press A.
+
+**Guided strike:** raise binoculars, hold LB, pick Precision strike, and keep looking at the target until the bomb falls (about 5
+seconds to the release, 10 to the impact). Look away for 2 seconds before the release and it is called off; you keep it.
+
+## What to look at
+
+1. Raising it: does he hold the tablet sensibly, does the camera go around his head, and is the step into the live view smooth?
+2. The live view: trees, buildings, water, night maps, frame rate at full zoom out.
+3. Coming back: first person view, sound, stance and weapon as before, also right after being hit. Nothing fires or jumps by itself.
+4. Send the squad, then one soldier, then a route of three waypoints. Put the PDA away: does the route go on?
+5. Overwatch, surround (does the ring match what you drew?) and suppress from the PDA.
+6. A vehicle drop marked on the PDA, without a smoke grenade.
+7. A smoke line between you and a camp: closed wall, right place, does it block their sight?
+8. Artillery on a camp: spread, power, and the warning when friendlies are close (call it twice to confirm).
+9. A guided strike on a building and on a moving vehicle; one where you look away early.
+10. Kill the radio operator while it is open, then pick up the radio.
+
+Logs: BepInEx/pda/pda-*.txt. Claude reads these from the laptop.
+
+## Choices and limits
+
+- The view shows only enemies your side knows about: highlighted on the game's minimap, aimed at by a squadmate, or tagged. Others are
+  left out of the picture, so the PDA is no free reconnaissance.
+- The battle goes on while you look. Your soldier stands still, and a hit puts the PDA away at once.
+- Artillery and the strike rule out a stealth victory; smoke doesn't.
+- The strike uses the Skirmish airdrop plane. Off in co-op for now.
+- Deviation from the design system: the tablet and the crosshair are world and overlay art, built in code from the tokens. No new assets.
