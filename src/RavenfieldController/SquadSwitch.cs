@@ -39,6 +39,7 @@ namespace RavenfieldController
         static readonly FieldInfo goggles = AccessTools.Field(typeof(FpsActorController), "goggles");
         static readonly FieldInfo cachedNode = AccessTools.Field(typeof(AiActorController), "cachedTargetNode");
         static readonly FieldInfo lookRotation = AccessTools.Field(typeof(AiActorController), "lookRotation");
+        static readonly FieldInfo walkerField = AccessTools.Field(typeof(FpsActorController), "characterController");
         static readonly FieldInfo seeker = AccessTools.Field(typeof(AiActorController), "seeker");
 
         public static void Bind(ConfigFile c)
@@ -286,8 +287,13 @@ namespace RavenfieldController
 
         static void Place(Actor a, Body b)
         {
+            // Yours moves with the character controller off: switched on, it keeps its own position and pulls you back (as ImInsertion.Put).
+            var walker = a.aiControlled ? null : (CharacterController)walkerField.GetValue(LocalPlayer.controller);
+            bool on = walker != null && walker.enabled;
+            if (on) walker.enabled = false;
             a.SetPositionAndRotation(b.Pos, Quaternion.LookRotation(b.Facing));
             if (!a.aiControlled) LocalPlayer.controller.transform.position = b.Pos + Vector3.up * 0.05f;   // the game drops you in from half your height
+            if (on) { Physics.SyncTransforms(); walker.enabled = true; }
             a.ResetCachedVelocity();
             fallStart.SetValue(a, b.Pos.y);                      // or the height between the two counts as a fall
             a.ForceStance(b.Stance);
