@@ -1010,13 +1010,26 @@ namespace RavenfieldController
                     int n = Mathf.Clamp(cur().Calls[(int)k] + x, 0, FireSettings.MaxCalls);
                     set(FireSettings.Key(k), n == FireSettings.Default(k) && get(FireSettings.Key(k)) == own(FireSettings.Key(k)) ? null : n.ToString(Inv));
                 },
-                Locked = needsOn,
+                Locked = () => needsOn() ?? (FireSupportModel.Spec(k).Mod && !FireSupport.ModThere ? FireSupportModel.NeedsMod : null),
                 Differs = () => cur().Calls[(int)k] != FireSettings.Default(k),
                 Sub = () => sub,
             }, FireSettings.Key(k));
-            calls(FireKind.Artillery, "Eight rounds around the point, about 8 seconds after the call");
-            calls(FireKind.Smoke, "A wall of smoke up to " + FireSupportModel.SmokeMax.ToString("0", Inv) + " m long");
-            calls(FireKind.Strike, "One guided bomb. Keep your binoculars on the target until it falls");
+            finish(new SettingDef
+            {
+                Label = "Calls in total", IsNumber = true,
+                Value = () => cur().Limit + " per mission",
+                Change = x =>
+                {
+                    int n = Mathf.Clamp(cur().Limit + x, 1, FireSettings.MaxLimit);
+                    set(FireSettings.KMax, n == FireSettings.DefaultLimit && get(FireSettings.KMax) == own(FireSettings.KMax) ? null : n.ToString(Inv));
+                },
+                Locked = needsOn,
+                Differs = () => cur().Limit != FireSettings.DefaultLimit,
+                Sub = () => "Of all types together. The numbers below are the most of each type",
+            }, FireSettings.KMax);
+            foreach (FireGroup g in Enum.GetValues(typeof(FireGroup)))
+                foreach (var k in FireSettings.Kinds)
+                    if (FireSupportModel.Spec(k).Group == g) calls(k, FireSupportModel.Detail(k) + ". About " + FireSupportModel.Spec(k).Delay.ToString("0", Inv) + " seconds after the call");
         }
 
         // SO-05 (Nick 17 Dec, D3): your own drones, a number of charges per type per mission, launched from the squad

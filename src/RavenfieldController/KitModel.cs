@@ -93,5 +93,9 @@ namespace RavenfieldController
         public const string Undo2 = "undo-2";
         public const string Ellipsis = "ellipsis";
         public const string Cloud = "cloud";
+        // Fire support types (Nick, 26 Dec).
+        public const string Rocket = "rocket";
+        public const string Flame = "flame";
+        public const string Biohazard = "biohazard";
     }
 }

@@ -277,6 +277,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(StartupPatches));
             harmony.PatchAll(typeof(DeployEscapePatch));
             harmony.PatchAll(typeof(GamePromptPatches));
+            harmony.PatchAll(typeof(FireSupport.CrewPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));

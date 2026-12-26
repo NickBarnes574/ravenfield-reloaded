@@ -3,7 +3,7 @@
 Spec Ops, single player, Native and Enhanced. Status: Implemented, Built, Automated-test verified (rules only). **Untested in game.**
 
 **Before you start:** in More Match Settings, **PDA command view** is on by default. **Fire support is off by default**: turn it on for
-artillery, smoke lines and the guided strike. The budget is 1, 2 and 1 per mission (0 to 5 each, never unlimited).
+all strikes. Budget: six calls per mission in total, 0 to 5 of each type, never unlimited. Types: docs/fs-01/FIRE_SUPPORT_TYPES.md.
 
 **Open it:** D-pad right on foot, or hold LB and pick PDA. On the keyboard press P (`PdaKey`). It needs a living radio operator (or
 whoever picked up the radio). View is the tactical map again (hold: deploy), as before the PDA. The D-pad no longer leans; the keyboard still does.

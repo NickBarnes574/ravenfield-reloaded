@@ -42,11 +42,39 @@ static class PdaTests
         Eq("On foot only", M.Block(true, false, true, true, false, null), "in a vehicle"); Eq(true, M.Block(true, false, false, false, false, null) != null, "dead");
         Eq(true, So01Settings.From(null).Pda, "default on"); Eq(false, So01Settings.From(new Dictionary<string, string> { { M.KOn, "0" } }).Pda, "can be off");
 
-        // Budget.
+        // Budget: per type and for the whole mission.
         var d = FireSettings.From(null);
-        Eq(false, d.On, "fire support is off by default"); Eq("1,2,1", string.Join(",", d.Calls.Select(x => x.ToString()).ToArray()), "default budget");
-        var s = FireSettings.From(new Dictionary<string, string> { { FireSettings.KOn, "1" }, { FireSettings.KArtillery, "99" }, { FireSettings.KSmoke, "-3" }, { FireSettings.KStrike, "x" } });
-        Eq("True 5,0,1", s.On + " " + string.Join(",", s.Calls.Select(x => x.ToString()).ToArray()), "never unlimited"); Eq(6, s.Total, "total");
+        Eq(false, d.On, "fire support is off by default"); Eq("1,2,1,1,1,1,1,1,1,1,1", string.Join(",", d.Calls.Select(x => x.ToString()).ToArray()), "default budget"); Eq(6, d.Total, "but six calls in all");
+        var s = FireSettings.From(new Dictionary<string, string> { { FireSettings.KOn, "1" }, { "x:fs01.arty", "99" }, { "x:fs01.smoke", "-3" }, { "x:fs01.strike", "x" }, { "x:fs01.missile", "2" }, { FireSettings.KMax, "999" } });
+        Eq("True 5,0,1,2", s.On + " " + s.Calls[0] + "," + s.Calls[1] + "," + s.Calls[2] + "," + s.Calls[(int)FireKind.Missile], "never unlimited"); Eq(FireSettings.MaxLimit, s.Limit, "nor in all"); Eq(15, s.Total, "no more than the types add up to");
+        Eq(1, FireSettings.From(new Dictionary<string, string> { { FireSettings.KMax, "0" } }).Limit, "at least one call");
+
+        // Every type: its own key, word and icon, and a friendly outside the danger distance is outside every blast.
+        Eq(FireSettings.Kinds.Length + 2, FireSettings.Keys.Distinct().Count(), "own keys");
+        Eq(FireSettings.Kinds.Length, FireSettings.Kinds.Select(F.Word).Distinct().Count(), "own words"); Eq(FireSettings.Kinds.Length, FireSettings.Kinds.Select(F.Icon).Distinct().Count(), "own icons");
+        foreach (var k in FireSettings.Kinds)
+        {
+            var spec = F.Spec(k);
+            Eq(false, F.Word(k).Contains(" "), k + " has one word on the ring"); Eq(true, F.Detail(k).Length <= 85, k + " fits the plate");
+            Eq(true, spec.Delay > 0f, k + " takes time");
+            if (k != FireKind.Smoke && k != FireKind.DoorGuns) Eq(true, spec.Danger > spec.Spread + spec.Blast, k + " danger distance");
+        }
+        foreach (FireGroup g in Enum.GetValues(typeof(FireGroup))) { int n = FireSettings.Kinds.Count(k => F.Spec(k).Group == g); Eq(true, n >= 2 && n <= 8, g + " fits a ring"); }
+        Eq("Artillery,Smoke,Strike,Missile,Buster", string.Join(",", FireSettings.Kinds.Where(k => !F.Spec(k).Mod).Select(k => k.ToString()).ToArray()), "what works without the Workshop mod");
+
+        // Strafing run: the strip, and the heading that spares your side.
+        Eq(true, Near(F.FromStrip(0f, 30f, 0), 30f, 0.01f), "beside the strip"); Eq(0f, F.FromStrip(100f, 0f, 0), "on it"); Eq(true, Near(F.FromStrip(230f, 0f, 0), 100f, 0.01f), "past its end"); Eq(true, Near(F.FromStrip(-270f, 0f, 0), 100f, 0.01f), "before its start");
+        float near; double run1 = F.StrafeHeading(new[] { new V2(0f, -120f), new V2(8f, -118f) }, out near);
+        Eq(true, near > 110f && Math.Abs(Math.Sin(run1)) < 0.3, "runs across, not over you (" + near.ToString("0") + " m)");
+        F.StrafeHeading(new[] { new V2(5f, 5f) }, out near); Eq(true, near < F.Danger(FireKind.Strafe), "nothing helps when you stand on the point");
+        F.StrafeHeading(new V2[0], out near); Eq(true, near > 1000f, "nobody around");
+
+        // Bunker buster: floors under the roof.
+        Eq("1,2", string.Join(",", F.Rooms(new[] { 10f, 6.8f, 3.5f, 3.2f }).Select(x => x.ToString()).ToArray()), "two floors, not the slab under the last");
+        Eq(0, F.Rooms(new[] { 5f }).Count, "open ground"); Eq(0, F.Rooms(new[] { 5f, 4f }).Count, "a crate"); Eq(1, F.Rooms(new[] { 0f, -5f, -30f }).Count, "a bunker, no deeper than it reaches");
+        Eq(F.MaxFloors, F.Rooms(Enumerable.Range(0, 9).Select(i => -1.8f * i).ToArray()).Count, "at most five");
+        Eq(true, F.RoomHit(0f) > 300f && F.RoomHit(8f) >= 100f && F.RoomHit(F.RoomBlast) == 0f, "kills in the room"); Eq(true, F.Danger(FireKind.Buster) > F.RoomBlast, "and not outside the danger distance");
+        Eq(0f, F.Shake(500f), "far away: no shake"); Eq(true, F.Shake(50f) > F.Shake(200f), "closer shakes more"); Eq(true, F.MissileRange / F.MissileSpeed < F.Spec(FireKind.Buster).Delay, "flight fits the delay");
 
         // Smoke line.
         Eq("0", string.Join(",", F.Canisters(0f).Select(x => x.ToString()).ToArray()), "a point is one canister");
@@ -66,9 +94,10 @@ static class PdaTests
         Eq(true, Math.Abs(tx - x0) < 1.5f, "hits a moving target (" + (tx - x0).ToString("0.0") + " m off)"); Eq(true, Math.Abs(F.ReleaseAt + t0 - F.PlaneOver) < 1.5f, "lands as the plane passes (" + t0.ToString("0.0") + " s)");
 
         // Who may call what.
-        Eq(null, F.Problem(FireKind.Artillery, true, 1, null, true, true, false, false), "artillery from the PDA"); Eq(true, F.Problem(FireKind.Strike, true, 1, null, true, true, false, false) != null, "a strike needs the laser");
-        Eq(null, F.Problem(FireKind.Strike, true, 1, null, true, true, false, true), "with the laser"); Eq("None left", F.Problem(FireKind.Smoke, true, 0, null, true, true, false, false), "used up");
-        Eq("no radio", F.Problem(FireKind.Smoke, true, 1, "no radio", true, true, false, false), "needs the radio"); Eq(true, F.Problem(FireKind.Smoke, true, 1, null, false, true, false, false) != null, "no ground");
+        Eq(null, F.Problem(FireKind.Artillery, true, 1, 5, null, true, true, false, false), "artillery from the PDA"); Eq(true, F.Problem(FireKind.Strike, true, 1, 5, null, true, true, false, false) != null, "a strike needs the laser");
+        Eq(null, F.Problem(FireKind.Strike, true, 1, 5, null, true, true, false, true), "with the laser"); Eq("None left", F.Problem(FireKind.Smoke, true, 0, 5, null, true, true, false, false), "used up");
+        Eq("no radio", F.Problem(FireKind.Smoke, true, 1, 5, "no radio", true, true, false, false), "needs the radio"); Eq(true, F.Problem(FireKind.Smoke, true, 1, 5, null, false, true, false, false) != null, "no ground");
+        Eq("No calls left in this mission", F.Problem(FireKind.Missile, true, 1, 0, null, true, true, false, false), "mission limit"); Eq(F.NeedsMod, F.Problem(FireKind.Gunship, true, 1, 5, null, true, false, false, false), "says which mod it needs"); Eq(null, F.Problem(FireKind.Missile, true, 1, 5, null, true, true, false, false), "a missile from the PDA");
         Eq("True,False,True", string.Join(",", new[] { F.Combat(FireKind.Artillery), F.Combat(FireKind.Smoke), F.Combat(FireKind.Strike) }.Select(x => x.ToString()).ToArray()), "smoke keeps a stealth win possible");
 
         // Scan lines sit on whole pixels, and the band starts and ends out of sight.
