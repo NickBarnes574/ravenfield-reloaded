@@ -1,0 +1,645 @@
+// Spec Ops squad specialists, the running part (Nick, 26 Dec; rules in SquadRolesModel.cs). Single player, Native and Enhanced.
+//   - Jobs are handed out when the game spawns the squad. The launcher stays with the soldier the game gives one; the medic,
+//     ammo carrier and mechanic get the game's own Medic Bag, Ammo Bag and Wrench.
+//   - Bags are thrown by the game's own AI (Actor.hasMedipack / hasAmmoBox). It ignores distance, so the flag is only up
+//     while the carrier is close to someone in need, and the carrier walks over first.
+//   - Repairs are the game's own wrench swing: AiActorController.IsRepairing answers yes for our mechanic at the vehicle.
+//   - Walking over uses the movement override the game has for scripts; it is always handed back.
+//   - The drone kit, radio and launcher lie next to the body until someone takes them. So05Drones, So03Drops and
+//     So02Rewards ask Block() before they offer anything.
+// A runtime exception stops the roles for this match and unblocks everything (logged).
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using HarmonyLib;
+using UnityEngine;
+using M = RavenfieldController.SquadRolesModel;
+using EntryType = WeaponManager.WeaponEntry.LoadoutType;
+
+namespace RavenfieldController
+{
+    internal static class SquadRoles
+    {
+        const int Level = 4194305;        // level geometry + terrain (native exfil mask)
+        const int VehicleLayer = 1 << 12;
+
+        class Kit { public SquadJob Job; public Vector3 Pos; public float Since; public GameObject Go; public ObjectiveEntry Line; public bool Told; }
+        class Launcher { public WeaponManager.WeaponEntry Entry; public int Ammo, Spare; }
+        class Fallen { public SquadJob Job; public Actor Body; public float At; }
+
+        enum Task { Care, Repair, Fetch }
+        class Errand
+        {
+            public Task Task; public SquadJob Job; public AiActorController Ai; public Vector3 Goal; public bool Asked, InPlace, Reboard;
+            public Vehicle Vehicle; public Actor Patient; public Kit Kit; public float Since, NextGoto, NextHand, GainAt, Health; public int Serial;
+        }
+
+        static SpecOpsMode match;
+        static bool active, broken;
+        static readonly bool[] inPlay = new bool[M.Count];
+        static readonly Actor[] holders = new Actor[M.Count];
+        static readonly List<Kit> kits = new List<Kit>();
+        static readonly List<Fallen> falling = new List<Fallen>();
+        static readonly List<Errand> errands = new List<Errand>();
+        static readonly Dictionary<Actor, float> rest = new Dictionary<Actor, float>();
+        static readonly HashSet<AiActorController> repairing = new HashSet<AiActorController>();
+        static Launcher launcher;
+        static AiActorController waiting;                       // the operator, standing still while the drone is up
+        static float next; static int heldSerial;
+        static readonly System.Reflection.MethodInfo primary = AccessTools.Method(typeof(AiActorController), "SwitchToPrimaryWeapon");
+
+        static bool Coop { get { return CoopBridge.Present && CoopBridge.Active; } }
+        static bool On { get { return active && !broken && ReferenceEquals(match, GameModeBase.activeGameMode); } }
+
+        static void Log(string s)
+        {
+            Plugin.Log.LogInfo("[Roles] " + s);
+            So01Director.Write("[" + So01Director.Now() + "] squad: " + s);
+        }
+
+        // ================================================================ what others ask
+        // Whoever has the job now: alive, or null (fallen, or the job isn't in play).
+        public static Actor Holder(SquadJob j)
+        {
+            if (!On) return null;
+            var a = holders[(int)j];
+            return a != null && !a.dead ? a : null;
+        }
+
+        // Why the job's call-ins can't be used right now, null = go ahead.
+        public static string Block(SquadJob j)
+        {
+            if (!On) return null;
+            var a = Holder(j);
+            bool ai = a != null && a.aiControlled;
+            return M.Block(j, inPlay[(int)j], a != null, ai && a.IsSeated(), ai && (a.fallenOver || a.IsSwimming() || a.IsOnLadder()));
+        }
+
+        static SquadJob? ShownJob(Actor a)
+        {
+            List<SquadJob> mine = null;
+            for (int i = 0; i < M.Count; i++) if (holders[i] == a) (mine ?? (mine = new List<SquadJob>())).Add((SquadJob)i);
+            return mine != null ? M.Shown(mine) : null;
+        }
+
+        // Squad panel: the specialist's icon id, null for everyone else.
+        public static string IconOf(Actor a)
+        {
+            if (!On || a == null || a.dead) return null;
+            var j = ShownJob(a);
+            return j.HasValue ? TacticalArt.Art(M.Icon(j.Value)) : null;
+        }
+
+        // Role gear: what each squadmate wears.
+        public static void Gear(Dictionary<Actor, GearRole> jobs)
+        {
+            if (!On) return;
+            foreach (var a in holders)
+                if (a != null && !a.dead && a.aiControlled) { var j = ShownJob(a); if (j.HasValue) jobs[a] = M.Gear(j.Value); }
+        }
+
+        // ================================================================ handing out the jobs
+        static void Reset()
+        {
+            foreach (var k in kits) if (k.Go != null) UnityEngine.Object.Destroy(k.Go);
+            kits.Clear(); falling.Clear(); errands.Clear(); rest.Clear(); repairing.Clear();
+            for (int i = 0; i < M.Count; i++) { holders[i] = null; inPlay[i] = false; }
+            launcher = null; waiting = null; match = null; active = broken = false;
+        }
+
+        static void Assign(SpecOpsMode so)
+        {
+            Reset();
+            if (so == null || Coop || GameManager.IsSpectating() || !So01Director.RolesOn || so.attackerActors == null) return;
+            var mates = so.attackerActors.Where(a => a != null && a.aiControlled && !a.dead).ToList();
+            if (mates.Count == 0) { Plugin.Log.LogInfo("[Roles] no squadmates: no specialists"); return; }
+            match = so; active = true;
+            var r = M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), So05Drones.Configured, So03Drops.Configured || So01Director.SupportPossible);
+            for (int i = 0; i < M.Count; i++) if (r[i] >= 0) { holders[i] = mates[r[i]]; inPlay[i] = true; }
+            foreach (var a in mates) { a.hasMedipack = false; a.hasAmmoBox = false; }   // only the specialists throw bags
+            GiveTool(SquadJob.Medic, EntryType.ResupplyHealth);
+            GiveTool(SquadJob.Ammo, EntryType.ResupplyAmmo);
+            GiveTool(SquadJob.Engineer, EntryType.Repair);
+            RecordLauncher();
+            Log("specialists: " + string.Join(", ", Enumerable.Range(0, M.Count).Where(i => inPlay[i]).Select(i => (SquadJob)i + " = " + holders[i].name).ToArray()) + " (" + mates.Count + " squadmates)");
+        }
+
+        static WeaponManager.WeaponEntry FindTool(EntryType type)
+        {
+            return WeaponManager.instance.allWeapons.Where(e => e != null && e.prefab != null && e.type == type && !e.hidden)
+                .OrderByDescending(e => e.sourceMod == null || e.sourceMod.isOfficialContent).ThenByDescending(e => e.usableByAi).FirstOrDefault();
+        }
+
+        static List<bool> Used(Actor a) { return Enumerable.Range(0, 5).Select(i => a.weapons[i] != null).ToList(); }
+
+        static void GiveTool(SquadJob job, EntryType type)
+        {
+            var a = holders[(int)job];
+            if (a == null) return;
+            if (ToolSlot(a, type) < 0)
+            {
+                var entry = FindTool(type);
+                if (entry == null) { inPlay[(int)job] = false; holders[(int)job] = null; Plugin.Log.LogWarning("[Roles] no " + type + " item in this game: no " + M.Name(job).ToLowerInvariant()); return; }
+                int slot = M.FreeSlot(Used(a), 4, 3, 2);
+                if (slot < 0) slot = LauncherSlot(a) == 2 ? 4 : 2;
+                var w = a.EquipNewWeaponEntry(entry, slot, false);
+                Plugin.Log.LogInfo("[Roles] " + a.name + " gets " + entry.name + " in slot " + slot + (w != null ? " (" + w.ammo + "+" + w.spareAmmo + ")" : " FAILED"));
+            }
+            a.hasMedipack = false; a.hasAmmoBox = false;            // the errands raise these when it's time to throw
+        }
+
+        static int ToolSlot(Actor a, EntryType type)
+        {
+            for (int i = 0; i < 5 && i < a.weapons.Length; i++) if (a.weapons[i] != null && a.weapons[i].weaponEntry != null && a.weapons[i].weaponEntry.type == type) return i;
+            return -1;
+        }
+        static int LauncherSlot(Actor a) { return ToolSlot(a, EntryType.AntiArmor); }
+
+        static void RecordLauncher()
+        {
+            var a = Holder(SquadJob.AntiTank);
+            int s = a != null ? LauncherSlot(a) : -1;
+            if (s < 0) return;
+            if (launcher == null) launcher = new Launcher();
+            launcher.Entry = a.weapons[s].weaponEntry; launcher.Ammo = a.weapons[s].ammo; launcher.Spare = a.weapons[s].spareAmmo;
+        }
+
+        // Two soldiers trade places (squad takeover, squad switch): each one's jobs go to the other, errands stop. Weapons are
+        // the caller's business. Call it before the next Tick sees either of them dead, or that one's kits drop.
+        public static void Swap(Actor a, Actor b)
+        {
+            if (!On || a == null || b == null || a == b) return;
+            foreach (var e in errands.Where(x => x.Ai.actor == a || x.Ai.actor == b).ToList()) End(e, "changed places");
+            if (waiting != null && (waiting.actor == a || waiting.actor == b)) { var w = waiting; waiting = null; if (!w.actor.dead) Release(w, null); }
+            for (int i = 0; i < M.Count; i++)
+                if (holders[i] == a) holders[i] = b; else if (holders[i] == b) holders[i] = a;
+            So05Drones.OwnerMoved(a, b);
+        }
+
+        // From SquadTakeover: the soldier you take over stays alive as you, so the jobs come along.
+        public static void OnTakeover(Actor taken, Actor player)
+        {
+            if (!On) return;
+            for (int i = 0; i < M.Count; i++) if (holders[i] == player) holders[i] = null;   // yours fell with you (Losses has seen to the kits)
+            Swap(taken, player);
+            var got = Enumerable.Range(0, M.Count).Where(i => holders[i] == player).Select(i => M.Name((SquadJob)i).ToLowerInvariant()).ToArray();
+            if (got.Length == 0) return;
+            Log("you took over the " + string.Join(" and ", got));
+            Toast.Show("You are the " + string.Join(" and ", got) + " now", 4f);
+        }
+
+        // ================================================================ every frame (Plugin.Update)
+        public static void Tick()
+        {
+            if (!active) return;
+            if (!ReferenceEquals(match, GameModeBase.activeGameMode) || !GameManager.instance.ingame) { Reset(); return; }
+            if (broken || GameManager.gameOver) return;
+            try
+            {
+                HoldOperator();
+                if (Time.time < next) return;
+                next = Time.time + 0.2f;
+                RecordLauncher();
+                Losses();
+                Kits();
+                if (ImInsertion.Riding) return;
+                foreach (var e in errands.ToList()) Step(e);
+                Care(SquadJob.Medic); Care(SquadJob.Ammo);
+                LookForRepairs();
+            }
+            catch (Exception e)
+            {
+                broken = true;
+                Plugin.Log.LogWarning("[Roles] stopped for this match: " + e);
+                foreach (var x in errands.ToList()) { try { x.Ai.ReleaseDefaultMovementOverride(); } catch { } }
+                if (waiting != null) { try { waiting.ReleaseDefaultMovementOverride(); } catch { } }
+                errands.Clear(); repairing.Clear(); waiting = null;
+            }
+        }
+
+        // ---------- someone falls ----------
+        static void Losses()
+        {
+            for (int i = 0; i < M.Count; i++)
+            {
+                var a = holders[i];
+                if (!inPlay[i] || ReferenceEquals(a, null) || (a != null && !a.dead)) continue;
+                var job = (SquadJob)i;
+                holders[i] = null;
+                Log(M.Name(job) + " down" + (a != null ? " (" + a.name + ")" : ""));
+                bool you = a == LocalPlayer.actor;
+                if (!you)
+                {
+                    Toast.Show(M.Lost(job), 4.5f);
+                    if (a != null) So05Drones.Say("p eyes", M.LostRadio(job, a.name));
+                }
+                if (M.Recoverable(job) && a != null && (job != SquadJob.AntiTank || launcher != null)) falling.Add(new Fallen { Job = job, Body = a, At = Time.time });
+            }
+        }
+
+        static void Kits()
+        {
+            foreach (var f in falling.ToList())
+            {
+                if (Time.time - f.At < M.KitDelay) continue;
+                falling.Remove(f);
+                if (f.Body == null) continue;
+                Drop(f.Job, f.Body);
+            }
+            var me = LocalPlayer.actor;
+            foreach (var k in kits.ToList())
+            {
+                float lying = Time.time - k.Since;
+                if (me != null && !me.dead && !me.IsSeated() && M.PicksUp(true, Flat(me.Position(), k.Pos), me.Position().y - k.Pos.y, lying))
+                {
+                    if (k.Job != SquadJob.AntiTank || LauncherSpace(me) >= 0) { Take(k, me, -1); continue; }
+                    if (!k.Told) { k.Told = true; Toast.Show("No room for the launcher: open the squad wheel to swap it in", 3.5f); }
+                }
+                else k.Told = false;
+                var fetching = errands.FirstOrDefault(e => e.Kit == k);
+                var mate = Mates().Where(a => !a.IsSeated() && M.PicksUp(false, Flat(a.Position(), k.Pos), a.Position().y - k.Pos.y, fetching != null && fetching.Ai.actor == a ? M.MateWait : lying))
+                    .OrderBy(a => Flat(a.Position(), k.Pos)).FirstOrDefault();
+                if (mate != null) Take(k, mate, -1);
+            }
+        }
+
+        static void Drop(SquadJob job, Actor body)
+        {
+            var p = body.Position();
+            float yaw = UnityEngine.Random.Range(0f, 360f), turn = (kits.Count * 120f + yaw) * Mathf.Deg2Rad;
+            var at = p + new Vector3(Mathf.Cos(turn), 0f, Mathf.Sin(turn)) * 0.8f;
+            if (Physics.Linecast(p + Vector3.up * 0.7f, at + Vector3.up * 0.7f, Level)) at = p;     // not into a wall
+            RaycastHit h;
+            if (Physics.Raycast(at + Vector3.up * 1.2f, Vector3.down, out h, 200f, Level, QueryTriggerInteraction.Ignore)) at = h.point;
+            if (WaterLevel.IsInWater(at)) at.y = WaterLevel.GetHeight();
+            RoleGear.TakeOff(body);
+            var k = new Kit { Job = job, Pos = at, Since = Time.time, Go = RoleGear.Kit(job, at, yaw) };
+            k.Line = ObjectiveUi.CreateObjective("Recover the " + M.Kit(job), at + Vector3.up * 0.5f);
+            kits.Add(k);
+            Log(M.Kit(job) + " on the ground at " + at.ToString("F0") + (job == SquadJob.AntiTank ? " with " + (launcher.Ammo + launcher.Spare) + " rounds" : ""));
+        }
+
+        static int LauncherSpace(Actor a) { return a.aiControlled ? AiLauncherSlot(a) : M.FreeSlot(Used(a), 4, 3, 2); }
+        // A squadmate gives up small gear for it, never a specialist's own tool.
+        static int AiLauncherSlot(Actor a)
+        {
+            int s = M.FreeSlot(Used(a), 3, 4, 2);
+            if (s >= 0) return s;
+            foreach (int i in new[] { 3, 2, 4 }) { var e = a.weapons[i].weaponEntry; if (e == null || e.type != EntryType.Repair && e.type != EntryType.ResupplyAmmo && e.type != EntryType.ResupplyHealth) return i; }
+            return 1;
+        }
+
+        static void Take(Kit k, Actor a, int slot)
+        {
+            if (!kits.Remove(k)) return;
+            if (k.Job == SquadJob.AntiTank)
+            {
+                if (slot < 0) slot = LauncherSpace(a);
+                var w = a.EquipNewWeaponEntry(launcher.Entry, slot, false);
+                if (w != null) { w.ammo = launcher.Ammo; w.spareAmmo = launcher.Spare; }
+            }
+            holders[(int)k.Job] = a;
+            if (k.Go != null) UnityEngine.Object.Destroy(k.Go);
+            if (k.Line != null) k.Line.SetCompleted();
+            foreach (var e in errands.Where(x => x.Kit == k).ToList()) End(e, "picked up");
+            bool you = a == LocalPlayer.actor;
+            Toast.Show(M.Taken(k.Job, you, a.name), 3.5f);
+            Log(M.Kit(k.Job) + " picked up by " + (you ? "you" : a.name) + (k.Job == SquadJob.AntiTank ? " (slot " + slot + ")" : ""));
+        }
+
+        // ---------- the drone operator stands still while the drone is up ----------
+        static void HoldOperator()
+        {
+            var owner = So05Drones.Owner;
+            var ai = owner != null && !owner.dead && owner.aiControlled ? owner.controller as AiActorController : null;
+            if (waiting != null && waiting != ai)
+            {
+                var w = waiting; waiting = null;
+                if (w != null && w.actor != null && !w.actor.dead) Release(w, null);
+            }
+            if (ai == null) return;
+            if (waiting == ai && Leaving(heldSerial)) { So05Drones.BringDown("your operator has to come along"); return; }
+            if (waiting == ai) return;
+            foreach (var e in errands.Where(x => x.Ai == ai).ToList()) End(e, "drone up");
+            waiting = ai; heldSerial = SquadOrders.Serial;
+            ai.OverrideDefaultMovement();
+            ai.CancelPath(true);
+        }
+
+        // Everybody is needed on board: an order to get in given since then (serial), or you sitting in an aircraft (extraction).
+        // The Board order stays the current one long after everybody is in, so only a newer one counts.
+        static bool Leaving(int serial)
+        {
+            if (SquadOrders.GameState() >= 0 && SquadOrders.Kind == OrderKind.Board && SquadOrders.Serial != serial) return true;
+            return InAircraft(null);
+        }
+        static bool InAircraft(Vehicle except)
+        {
+            var me = LocalPlayer.actor;
+            if (me == null || me.dead || !me.IsSeated()) return false;
+            var v = me.seat.vehicle;
+            return v != except && (v is Helicopter || v is Airplane);
+        }
+        // Not the moment to start something: the squad is getting in.
+        static bool Boarding() { return SquadOrders.Kind == OrderKind.Board && Time.time - SquadOrders.At < 30f || InAircraft(null); }
+
+        // ================================================================ errands
+        static IEnumerable<Actor> Mates()
+        {
+            var sq = LocalPlayer.squad;
+            if (sq == null) yield break;
+            foreach (var c in sq.aiMembers) if (c != null && c.actor != null && !c.actor.dead) yield return c.actor;
+        }
+
+        static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
+
+        static bool Free(Actor a)
+        {
+            var ai = a != null ? a.controller as AiActorController : null;
+            return ai != null && !a.dead && !a.fallenOver && !a.IsSwimming() && !a.IsOnLadder() && !a.parachuteDeployed && a.HasUnholsteredWeapon()
+                && !ai.isDefaultMovementOverridden && !ai.IsEnteringVehicle() && errands.All(e => e.Ai != ai) && LocalPlayer.squad != null && ai.squad == LocalPlayer.squad;
+        }
+        static bool Fighting(AiActorController ai) { return ai.HasSpottedTarget() || ai.IsTakingFire(); }
+        static bool Rested(Actor a) { float t; return !rest.TryGetValue(a, out t) || Time.time >= t; }
+
+        static Errand Start(Task task, SquadJob job, Actor a, Vector3 goal, bool asked)
+        {
+            var ai = (AiActorController)a.controller;
+            var e = new Errand { Task = task, Job = job, Ai = ai, Goal = goal, Asked = asked, Since = Time.time, Serial = SquadOrders.Serial };
+            ai.OverrideDefaultMovement();
+            errands.Add(e);
+            return e;
+        }
+
+        static void Release(AiActorController ai, Vehicle reboard)
+        {
+            ai.ReleaseDefaultMovementOverride();
+            ai.CancelPath();
+            if (ai.actor.IsSeated()) return;
+            if (reboard != null && !reboard.dead) { ai.GotoAndEnterVehicle(reboard); return; }
+            int state = SquadOrders.GameState();
+            if (SquadOrders.Kind == OrderKind.Board)
+            {
+                var v = ai.squad != null ? ai.squad.squadVehicle : null;      // gone again once the squad has been told to get out
+                if (v != null && !v.dead && v == SquadOrders.Vehicle) ai.GotoAndEnterVehicle(v);
+            }
+            else if (state > 0 && SquadOrders.Kind != OrderKind.None && SquadOrders.Kind != OrderKind.Follow) ai.Goto(SquadOrders.Where());
+        }
+
+        static void End(Errand e, string why)
+        {
+            if (!errands.Remove(e)) return;
+            var ai = e.Ai;
+            repairing.Remove(ai);
+            if (ai == null || ai.actor == null || ai.actor.dead) return;
+            var a = ai.actor;
+            rest[a] = Time.time + M.RestSeconds;
+            if (e.Task == Task.Repair && a.HasUnholsteredWeapon() && a.activeWeapon.CanRepair()) primary.Invoke(ai, null);
+            Release(ai, e.Reboard && !e.Vehicle.dead ? e.Vehicle : null);
+            Plugin.Log.LogInfo("[Roles] " + a.name + " " + e.Task + " over: " + why);
+        }
+
+        static void Step(Errand e)
+        {
+            var ai = e.Ai;
+            var a = ai != null ? ai.actor : null;
+            if (a == null || a.dead) { End(e, "down"); return; }
+            float age = Time.time - e.Since;
+            if (M.Cancel(e.Asked, SquadOrders.Serial != e.Serial,
+                SquadOrders.Kind == OrderKind.Board && SquadOrders.Serial != e.Serial || InAircraft(e.Vehicle), Fighting(ai), age))
+            {
+                if (e.Asked && age > M.AskedSeconds) Toast.Show(a.name + (e.Task == Task.Fetch ? " can't get to the " + M.Kit(e.Job) : " can't get to the vehicle"), 3f);
+                End(e, "called off after " + age.ToString("0") + " s");
+                return;
+            }
+            float reach = 1.5f;
+            switch (e.Task)
+            {
+                case Task.Care:
+                    if (e.Patient == null || e.Patient.dead || e.Patient.IsSeated() || !Needs(e.Job, e.Patient)) { End(e, "helped"); return; }
+                    e.Goal = e.Patient.Position(); reach = M.CareRange * 0.7f;
+                    break;
+                case Task.Repair:
+                    if (!RepairStep(e)) return;
+                    break;
+                case Task.Fetch:
+                    if (!kits.Contains(e.Kit)) { End(e, "gone"); return; }
+                    break;
+            }
+            if (e.InPlace) return;
+            if (Flat(a.Position(), e.Goal) <= reach) { if (ai.HasPath()) ai.CancelPath(true); return; }
+            if (Time.time >= e.NextGoto) { e.NextGoto = Time.time + 1.5f; ai.Goto(e.Goal, true); }
+        }
+
+        // ---------- medic and ammo carrier ----------
+        static bool Needs(SquadJob job, Actor a) { return job == SquadJob.Medic ? a.health < M.Hurt : a.needsResupply; }
+
+        static void Care(SquadJob job)
+        {
+            var a = Holder(job);
+            if (a == null || !a.aiControlled) return;
+            var ai = (AiActorController)a.controller;
+            var sq = ai.squad;
+            int slot = ToolSlot(a, job == SquadJob.Medic ? EntryType.ResupplyHealth : EntryType.ResupplyAmmo);
+            bool cooling = sq == null || (job == SquadJob.Medic ? sq.MedipackCoolingDown() : sq.ResupplyCoolingDown());
+            Actor patient = null; float best = float.MaxValue;
+            if (!cooling && slot >= 0 && !a.IsSeated() && sq == LocalPlayer.squad)
+            {
+                var me = LocalPlayer.actor;
+                foreach (var c in Mates().Concat(new[] { me }))
+                {
+                    if (c == null || c.dead || c.IsSeated() || !Needs(job, c)) continue;
+                    float d = Vector3.Distance(c.Position(), a.Position());
+                    if (d < best) { best = d; patient = c; }
+                }
+            }
+            bool near = patient != null && best <= M.CareRange;
+            if (near)
+            {
+                // The squad's bags don't run out: the game's own 30 s between throws is the limit.
+                var w = a.weapons[slot];
+                if (w.ammo < w.configuration.ammo) w.ammo = w.configuration.ammo;
+            }
+            if (job == SquadJob.Medic) { a.hasMedipack = near; if (near) a.medipackSlot = slot; }
+            else { a.hasAmmoBox = near; if (near) a.ammoBoxSlot = slot; }
+
+            var mine = errands.FirstOrDefault(e => e.Ai == ai && e.Task == Task.Care && e.Job == job);
+            if (mine != null) { if (cooling) End(mine, "bag thrown"); return; }
+            if (near || patient == null || !Free(a) || Fighting(ai) || !Rested(a) || Boarding()) return;
+            if (best > (SquadOrders.GameState() == 0 ? M.FollowRange : M.HoldRange)) return;
+            Start(Task.Care, job, a, patient.Position(), false).Patient = patient;
+            Plugin.Log.LogInfo("[Roles] " + a.name + " brings " + (job == SquadJob.Medic ? "a medic bag" : "an ammo bag") + " to " + patient.name + " (" + best.ToString("0") + " m)");
+        }
+
+        // ---------- mechanic ----------
+        static float Speed(Vehicle v) { return v.rigidbody != null ? v.rigidbody.velocity.magnitude : 0f; }
+
+        static bool Worth(Vehicle v, bool stopped)
+        {
+            if (v == null || v.dead || !v.gameObject.activeInHierarchy) return false;
+            var me = LocalPlayer.actor;
+            var d = v.HasDriver() ? v.Driver() : null;
+            bool other = d != null && d.aiControlled && (LocalPlayer.squad == null || !LocalPlayer.squad.members.Contains(d.controller));
+            return M.Repairable(v.dead, v.isTurret, v.health, v.maxHealth, stopped ? Speed(v) : 0f, v.ownerTeam >= 0 && v.ownerTeam != me.team, other);
+        }
+
+        static void LookForRepairs()
+        {
+            var a = Holder(SquadJob.Engineer);
+            var me = LocalPlayer.actor;
+            if (a == null || !a.aiControlled || me == null || me.dead || a.IsSeated() || !Free(a) || !Rested(a) || Fighting((AiActorController)a.controller) || Boarding()) return;
+            Vehicle best = null; float bd = M.RepairNear;
+            foreach (var v in ActorManager.instance.vehicles)
+            {
+                if (v == null) continue;
+                float d = Vector3.Distance(v.transform.position, a.Position());
+                if (d < bd && Vector3.Distance(v.transform.position, me.Position()) < M.RepairFromYou && Worth(v, true)) { bd = d; best = v; }
+            }
+            if (best != null) StartRepair(a, best, false);
+        }
+
+        static void StartRepair(Actor a, Vehicle v, bool asked)
+        {
+            bool reboard = a.IsSeated();
+            Vector3 stand;
+            var ai = (AiActorController)a.controller;
+            if (reboard) { reboard = a.seat.vehicle == v; ai.LeaveVehicle(true); }
+            Stand(a, v, out stand);
+            var e = Start(Task.Repair, SquadJob.Engineer, a, stand, asked);
+            e.Vehicle = v; e.Reboard = reboard; e.Health = v.health; e.GainAt = Time.time;
+            Log(a.name + " goes to repair " + v.name + " (" + (100f * v.health / v.maxHealth).ToString("0") + "%)" + (asked ? ", asked" : ""));
+        }
+
+        // Next to the hull on his side.
+        static void Stand(Actor a, Vehicle v, out Vector3 stand)
+        {
+            var from = a.Position() + Vector3.up; var to = v.transform.position; to.y = Mathf.Max(to.y + 0.6f, from.y - 1f);
+            var dir = to - from; float len = dir.magnitude;
+            stand = to - (len > 0.1f ? dir / len : Vector3.forward) * (v.avoidanceRadius + 0.5f);
+            foreach (var h in Physics.RaycastAll(from, dir, len, VehicleLayer, QueryTriggerInteraction.Ignore).OrderBy(x => x.distance))
+                if (h.collider.GetComponentInParent<Vehicle>() == v) { stand = h.point - dir / len * 0.9f; break; }
+            stand.y = a.Position().y;
+            Vector3 snapped;
+            if (So01Director.SnapWalkable(stand, out snapped) < 2f) stand = snapped;
+        }
+
+        // False = the errand ended.
+        static bool RepairStep(Errand e)
+        {
+            var a = e.Ai.actor; var v = e.Vehicle;
+            if (v == null || v.dead) { End(e, "vehicle lost"); return false; }
+            if (v.health >= v.maxHealth - 0.5f) { End(e, "repaired"); if (e.Asked || e.InPlace) Toast.Show(a.name + " repaired the vehicle", 2.5f); return false; }
+            if (Speed(v) > 3f) { End(e, "it drove off"); return false; }
+            float hull = Hull(a, v);
+            if (!e.InPlace)
+            {
+                if (a.IsSeated() || hull > 2.2f) return true;
+                e.InPlace = true; e.GainAt = Time.time; e.Health = v.health; e.Since = Time.time;   // arrived: a fresh clock for the work itself
+                e.Ai.CancelPath(true);
+                repairing.Add(e.Ai);
+                return true;
+            }
+            if (hull > 3f) { e.InPlace = false; repairing.Remove(e.Ai); return true; }
+            // The clock runs only while nothing gets better.
+            if (v.health > e.Health + 0.5f) { e.GainAt = Time.time; e.Since = Time.time; }
+            else if (Time.time - e.GainAt > M.RepairPatience && Time.time >= e.NextHand)
+            {
+                e.NextHand = Time.time + M.RepairEvery;
+                v.Repair(M.RepairAmount);
+                e.Since = Time.time;
+            }
+            e.Health = v.health;
+            return true;
+        }
+
+        static float Hull(Actor a, Vehicle v)
+        {
+            var from = a.Position() + Vector3.up * 0.8f; var dir = v.transform.position + Vector3.up * 0.4f - from; dir.y *= 0.3f;
+            foreach (var h in Physics.RaycastAll(from, dir, dir.magnitude, VehicleLayer, QueryTriggerInteraction.Ignore).OrderBy(x => x.distance))
+                if (h.collider.GetComponentInParent<Vehicle>() == v) return h.distance;
+            return Flat(a.Position(), v.transform.position) - v.avoidanceRadius * 0.6f;
+        }
+
+        // ================================================================ squad wheel
+        public static void AddItems(List<WheelItem> items)
+        {
+            if (!On || ImInsertion.Riding) return;
+            var me = LocalPlayer.actor;
+            if (me == null || me.dead) return;
+            foreach (var k in kits.ToList())
+            {
+                var kit = k;
+                string icon = TacticalArt.Art(M.Icon(k.Job));
+                float d = Flat(me.Position(), k.Pos);
+                if (k.Job == SquadJob.AntiTank && !me.IsSeated() && d <= M.PickupRange && LauncherSpace(me) < 0)
+                {
+                    int slot = me.activeWeaponSlot >= 2 && me.activeWeaponSlot <= 4 ? me.activeWeaponSlot : 3;
+                    var old = me.weapons[slot] != null && me.weapons[slot].weaponEntry != null ? me.weapons[slot].weaponEntry.name : "";
+                    items.Add(new WheelItem("Take launcher", () => Take(kit, me, slot), "Swaps it for your " + old) { Sub = "replaces " + old, Icon = icon });
+                    continue;
+                }
+                bool going = errands.Any(e => e.Kit == kit);
+                var mate = Mates().Where(Free).OrderBy(a => Flat(a.Position(), kit.Pos)).FirstOrDefault(a => !a.IsSeated());
+                items.Add(new WheelItem("Recover " + M.Kit(k.Job), () => { if (mate != null && !mate.dead && kits.Contains(kit) && Free(mate)) Fetch(kit, mate); }, "Sends the nearest squadmate, or walk over it yourself")
+                { Sub = going ? "on the way" : mate != null ? "sends " + mate.name : "walk over it", Enabled = !going && mate != null, Icon = icon });
+            }
+            RepairItem(items, me);
+        }
+
+        static void Fetch(Kit kit, Actor mate)
+        {
+            Start(Task.Fetch, kit.Job, mate, kit.Pos, true).Kit = kit;
+            Toast.Show(mate.name + " is getting the " + M.Kit(kit.Job));
+            Log(mate.name + " sent for the " + M.Kit(kit.Job));
+        }
+
+        static void RepairItem(List<WheelItem> items, Actor me)
+        {
+            var a = Holder(SquadJob.Engineer);
+            if (a == null || !a.aiControlled) return;
+            Vehicle v = me.IsSeated() && Worth(me.seat.vehicle, false) ? me.seat.vehicle : null;
+            if (v == null)
+                v = ActorManager.instance.vehicles.Where(x => x != null && Vector3.Distance(x.transform.position, me.Position()) < M.RepairFromYou && Worth(x, false))
+                    .OrderBy(x => Vector3.Distance(x.transform.position, me.Position())).FirstOrDefault();
+            if (v == null) return;
+            bool busy = errands.Any(e => e.Ai.actor == a && e.Task == Task.Repair);
+            string why = busy ? "on it" : waiting != null && waiting.actor == a ? "busy with the drone" : Speed(v) > M.RepairSpeed ? "stop the vehicle first"
+                : Vector3.Distance(a.Position(), v.transform.position) > M.RepairAsked ? "the mechanic is too far away" : null;
+            items.Add(new WheelItem("Repair vehicle", () =>
+            {
+                if (a.dead || v == null || v.dead) return;
+                foreach (var e in errands.Where(x => x.Ai.actor == a).ToList()) End(e, "repair asked");
+                if (!a.IsSeated() && !Free(a)) { Toast.Show("The mechanic can't do that right now"); return; }
+                StartRepair(a, v, true);
+                Toast.Show(a.name + " is on the repair");
+            }, "Your mechanic gets out and repairs it")
+            { Sub = why ?? (100f * v.health / v.maxHealth).ToString("0") + "% left", Enabled = why == null, Icon = TacticalArt.Art(M.Icon(SquadJob.Engineer)) });
+        }
+
+        // ================================================================ hooks
+        [HarmonyPatch]
+        internal static class Patches
+        {
+            [HarmonyPatch(typeof(SpecOpsMode), "SpawnAttackers")]
+            [HarmonyPostfix]
+            [HarmonyPriority(Priority.Low)]                   // after the callsigns
+            static void Spawned(SpecOpsMode __instance)
+            {
+                try { Assign(__instance); }
+                catch (Exception e) { Reset(); Plugin.Log.LogWarning("[Roles] no specialists this match: " + e); }
+            }
+
+            // The game only repairs on its own Repair order (the whole squad): ours is one soldier.
+            [HarmonyPatch(typeof(AiActorController), "IsRepairing")]
+            [HarmonyPostfix]
+            static void Repairing(AiActorController __instance, ref bool __result)
+            {
+                if (repairing.Count == 0 || __result || !repairing.Contains(__instance)) return;
+                var e = errands.FirstOrDefault(x => x.Ai == __instance);
+                if (e == null || e.Vehicle == null || !__instance.actor.HasUnholsteredWeapon()) return;
+                __instance.targetRepairVehicle = e.Vehicle;
+                __result = true;
+            }
+        }
+    }
+}

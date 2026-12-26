@@ -13,10 +13,10 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot }
+    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Medic, Ammo, Engineer }
 
     // Paint of the gear: one row of texels in RoleGear's palette texture, same order.
-    internal enum GearPaint { Black, Dark, Metal, Olive, OliveDark, Tan, Brown, Glass, Shell, Signal }
+    internal enum GearPaint { Black, Dark, Metal, Olive, OliveDark, Tan, Brown, Glass, Shell, Signal, White, Green }
 
     internal struct V3
     {
@@ -308,6 +308,11 @@ namespace RavenfieldController
                 case GearRole.Marksman: Marksman(m, f); break;
                 case GearRole.Crew: Crew(m, f); break;
                 case GearRole.Pilot: Pilot(m, f); break;
+                case GearRole.AntiTank: AntiTank(m, f); break;
+                case GearRole.Radio: Radio(m, f); break;
+                case GearRole.Medic: Medic(m, f); break;
+                case GearRole.Ammo: Ammo(m, f); break;
+                case GearRole.Engineer: Engineer(m, f); break;
             }
             return m;
         }
@@ -651,6 +656,183 @@ namespace RavenfieldController
             float hz = f.Front(0.09f, 0.20f, 0.30f);
             var r0 = new V3(-0.085f, 0.29f, hz + 0.025f);
             m.Rod(r0, r0 + new V3(-0.02f, 0.10f, 0.02f), 0.005f, 0.004f, 5, GearPaint.Black);
+        }
+
+        // ---------- your squad's specialists (Nick, 26 Dec) ----------
+        // First aid sign: white cross on a green plate, facing along a.F.
+        static void AidSign(GearMesh m, V3 at, Axes a, float size)
+        {
+            m.Box(at, size, size, 0.006f, a, GearPaint.Green);
+            m.Box(at + a.F * 0.004f, size * 0.72f, size * 0.24f, 0.005f, a, GearPaint.White);
+            m.Box(at + a.F * 0.0045f, size * 0.24f, size * 0.72f, 0.005f, a, GearPaint.White);
+        }
+
+        static void Headset(GearMesh m, GearFit f)
+        {
+            m.On = GearFit.Head;
+            foreach (float s in new[] { 1f, -1f }) EarCup(m, f, s, 0.036f, GearPaint.Dark, GearPaint.Black);
+            HeadBandOver(m, f, GearPaint.Black);
+            Mic(m, f, -1f, GearPaint.Black);
+        }
+
+        // A launcher round standing on its fins: tail tube, body, cone.
+        static void Round(GearMesh m, V3 foot, V3 up, float len)
+        {
+            m.Rod(foot, foot + up * (len * 0.52f), 0.016f, 0.018f, 8, GearPaint.Tan);
+            m.Rod(foot + up * (len * 0.52f), foot + up * (len * 0.68f), 0.02f, 0.042f, 10, GearPaint.Olive);
+            m.Rod(foot + up * (len * 0.68f), foot + up * (len * 0.93f), 0.042f, 0.012f, 10, GearPaint.Olive);
+            m.Rod(foot + up * (len * 0.93f), foot + up * len, 0.01f, 0.008f, 6, GearPaint.Metal);
+        }
+
+        // Three rounds sticking out of a tall carrier on the back.
+        static void AntiTank(GearMesh m, GearFit f)
+        {
+            m.On = GearFit.Chest;
+            float back = f.Back(0.12f, 0.30f, 0.62f), z = back - 0.06f;
+            m.Box(new V3(0f, 0.40f, z), 0.27f, 0.30f, 0.11f, Axes.Look(Behind, Up), GearPaint.OliveDark, 0.95f);
+            m.Box(new V3(0f, 0.535f, z), 0.28f, 0.03f, 0.12f, GearPaint.Black);
+            m.Box(new V3(0f, 0.33f, z - 0.055f), 0.28f, 0.03f, 0.012f, GearPaint.Black);
+            PackStraps(m, f, 0.38f, GearPaint.OliveDark);
+            foreach (int i in new[] { -1, 0, 1 })
+                Round(m, new V3(i * 0.085f, 0.40f, z), new V3(i * 0.10f, 1f, -0.06f).Unit, 0.50f);
+        }
+
+        // A radio set with its panel up, a long whip antenna on one side and a short one on the other, headset.
+        static void Radio(GearMesh m, GearFit f)
+        {
+            Headset(m, f);
+            m.On = GearFit.Chest;
+            float back = f.Back(0.12f, 0.30f, 0.62f), z = back - 0.07f;
+            m.Box(new V3(0f, 0.44f, z), 0.29f, 0.34f, 0.14f, Axes.Look(Behind, Up), GearPaint.Olive, 0.97f);
+            m.Box(new V3(0f, 0.62f, z), 0.27f, 0.03f, 0.13f, GearPaint.Dark);
+            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.155f, 0.38f, z), 0.04f, 0.16f, 0.09f, GearPaint.OliveDark);
+            foreach (float x in new[] { -0.06f, 0f, 0.06f }) m.Rod(new V3(x, 0.632f, z), new V3(x, 0.655f, z), 0.014f, 0.012f, 8, GearPaint.Metal);
+            PackStraps(m, f, 0.38f, GearPaint.OliveDark);
+            var a = new V3(-0.115f, 0.63f, z);
+            m.Rod(a, a + new V3(0f, 0.07f, 0f), 0.013f, 0.009f, 8, GearPaint.Black);
+            m.Rod(a + new V3(0f, 0.07f, 0f), a + new V3(-0.10f, 0.92f, -0.06f), 0.0065f, 0.003f, 5, GearPaint.Black);
+            var b = new V3(0.115f, 0.63f, z);
+            m.Rod(b, b + new V3(0.02f, 0.27f, -0.01f), 0.009f, 0.007f, 6, GearPaint.Black);
+            // Handset on the strap.
+            float fz = f.Front(0.10f, 0.48f, 0.58f) + 0.028f;
+            m.Box(new V3(-0.095f, 0.53f, fz), 0.032f, 0.13f, 0.026f, GearPaint.Black);
+            foreach (float y in new[] { 0.475f, 0.585f }) m.Box(new V3(-0.095f, y, fz + 0.01f), 0.042f, 0.034f, 0.034f, GearPaint.Dark);
+        }
+
+        // Large first aid pack with the sign on its back, a smaller bag with a sign on the chest.
+        static void Medic(GearMesh m, GearFit f)
+        {
+            m.On = GearFit.Chest;
+            float back = f.Back(0.12f, 0.30f, 0.62f), z = back - 0.075f;
+            var bk = Axes.Look(Behind, Up);
+            m.Box(new V3(0f, 0.43f, z), 0.30f, 0.36f, 0.15f, bk, GearPaint.Tan, 0.94f);
+            m.Box(new V3(0f, 0.615f, z), 0.285f, 0.035f, 0.14f, GearPaint.Brown);
+            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.168f, 0.36f, z), 0.05f, 0.17f, 0.10f, GearPaint.Brown);
+            AidSign(m, new V3(0f, 0.45f, z - 0.078f), bk, 0.20f);
+            PackStraps(m, f, 0.38f, GearPaint.Brown);
+            float fz = f.Front(0.10f, 0.26f, 0.38f) + 0.03f;
+            m.Box(new V3(0.04f, 0.32f, fz), 0.17f, 0.12f, 0.055f, GearPaint.Tan);
+            AidSign(m, new V3(0.04f, 0.32f, fz + 0.03f), Axes.World, 0.085f);
+        }
+
+        // Two ammunition boxes on a pack frame, a cartridge belt across the chest.
+        static void Ammo(GearMesh m, GearFit f)
+        {
+            m.On = GearFit.Chest;
+            float back = f.Back(0.12f, 0.30f, 0.62f);
+            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.13f, 0.45f, back - 0.02f), 0.022f, 0.44f, 0.022f, GearPaint.Metal);
+            foreach (float y in new[] { 0.36f, 0.555f })
+            {
+                var c = new V3(0f, y, back - 0.105f);
+                m.Box(c, 0.32f, 0.165f, 0.14f, GearPaint.OliveDark);
+                m.Box(c + new V3(0f, 0.088f, 0f), 0.33f, 0.016f, 0.15f, GearPaint.Olive);
+                m.Box(c + new V3(0f, 0.01f, -0.073f), 0.20f, 0.045f, 0.004f, GearPaint.Signal);      // stencil band: explosives
+                foreach (float s in new[] { 1f, -1f }) m.Box(c + new V3(s * 0.165f, 0.055f, 0f), 0.012f, 0.05f, 0.05f, GearPaint.Metal);
+            }
+            PackStraps(m, f, 0.38f, GearPaint.OliveDark);
+            // Belt from the left shoulder to the right hip, rounds side by side.
+            const int N = 17; V3 last = new V3();
+            var p = new List<V3>(); var n = new List<V3>();
+            for (int i = 0; i <= N; i++)
+            {
+                float t = i / (float)N, x = -0.135f + 0.27f * t, y = 0.63f - 0.40f * t;
+                var at = new V3(x, y, f.FrontAt(x, y) + 0.016f);
+                p.Add(at); n.Add(Ahead);
+                if (i > 0)
+                {
+                    var along = (at - last).Unit; var across = V3.Cross(along, Ahead).Unit; var o = (at + last) * 0.5f + Ahead * 0.012f;
+                    m.Rod(o - across * 0.035f, o + across * 0.018f, 0.0085f, 0.0085f, 6, GearPaint.Tan);
+                    m.Rod(o + across * 0.018f, o + across * 0.042f, 0.007f, 0.002f, 6, GearPaint.Brown);
+                }
+                last = at;
+            }
+            m.Strap(p, n, 0.05f, 0.008f, GearPaint.Black);
+        }
+
+        // Tool case and a big wrench across the back, goggles, tool pouches on the belt.
+        static void Engineer(GearMesh m, GearFit f)
+        {
+            m.On = GearFit.Head;
+            Goggles(m, f, 44f, 0.03f, GearPaint.Signal);
+            m.On = GearFit.Chest;
+            float back = f.Back(0.12f, 0.30f, 0.62f), z = back - 0.055f;
+            m.Box(new V3(0f, 0.42f, z), 0.30f, 0.30f, 0.11f, GearPaint.Dark);
+            m.Box(new V3(0f, 0.50f, z), 0.306f, 0.012f, 0.114f, GearPaint.Black);
+            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.09f, 0.50f, z - 0.058f), 0.03f, 0.05f, 0.01f, GearPaint.Metal);
+            PackStraps(m, f, 0.38f, GearPaint.Black);
+            var d = new V3(0.62f, 1f, 0f).Unit; var side = new V3(1f, -0.62f, 0f).Unit;
+            var mid = new V3(0f, 0.47f, z - 0.075f);
+            var ax = new Axes { R = side, U = d, F = V3.Cross(side, d) };
+            m.Box(mid, 0.042f, 0.56f, 0.018f, ax, GearPaint.Metal);
+            foreach (float e in new[] { 1f, -1f })                                 // open jaws at both ends
+            {
+                m.Box(mid + d * (e * 0.285f), 0.10f, 0.045f, 0.026f, ax, GearPaint.Metal);
+                foreach (float s in new[] { 1f, -1f }) m.Box(mid + d * (e * 0.33f) + side * (s * 0.036f), 0.028f, 0.065f, 0.026f, ax, GearPaint.Metal);
+            }
+            foreach (float s in new[] { -0.18f, 0.18f }) m.Box(mid + d * s, 0.06f, 0.03f, 0.03f, ax, GearPaint.Black);
+            float hz = f.Front(0.10f, 0.12f, 0.22f) + 0.022f;
+            foreach (float s in new[] { 1f, -1f })
+            {
+                m.Box(new V3(s * 0.09f, 0.17f, hz), 0.10f, 0.11f, 0.045f, GearPaint.Brown);
+                m.Rod(new V3(s * 0.11f, 0.17f, hz + 0.004f), new V3(s * 0.11f, 0.275f, hz + 0.004f), 0.009f, 0.009f, 6, GearPaint.Signal);
+                m.Rod(new V3(s * 0.07f, 0.17f, hz + 0.004f), new V3(s * 0.07f, 0.255f, hz + 0.004f), 0.006f, 0.006f, 6, GearPaint.Metal);
+            }
+        }
+
+        // ---------- equipment lying next to the body (origin on the ground, metres) ----------
+        public static GearMesh BuildKit(SquadJob job)
+        {
+            var m = new GearMesh();
+            m.Box(new V3(0f, 0.12f, 0f), 0.62f, 0.24f, 0.40f, GearPaint.OliveDark);
+            m.Box(new V3(0f, 0.245f, 0f), 0.64f, 0.02f, 0.42f, GearPaint.Black);
+            foreach (float s in new[] { 1f, -1f }) m.Box(new V3(s * 0.2f, 0.20f, 0.205f), 0.05f, 0.08f, 0.02f, GearPaint.Metal);
+            m.Box(new V3(0f, 0.12f, 0.203f), 0.22f, 0.07f, 0.006f, GearPaint.Signal);
+            if (job == SquadJob.Drone)
+            {
+                foreach (float s in new[] { 1f, -1f }) m.Box(new V3(0f, 0.31f, 0f), 0.04f, 0.02f, 0.56f, Axes.Look(new V3(s, 0f, 1f), Up), GearPaint.Black);
+                m.Box(new V3(0f, 0.32f, 0f), 0.11f, 0.06f, 0.18f, GearPaint.Shell);
+                foreach (float x in new[] { 0.198f, -0.198f }) foreach (float z in new[] { 0.198f, -0.198f })
+                {
+                    m.Rod(new V3(x, 0.30f, z), new V3(x, 0.35f, z), 0.022f, 0.022f, 8, GearPaint.Metal);
+                    m.Box(new V3(x, 0.355f, z), 0.24f, 0.005f, 0.022f, GearPaint.Shell);
+                }
+            }
+            else if (job == SquadJob.Radio)
+            {
+                m.Box(new V3(0f, 0.34f, 0f), 0.42f, 0.17f, 0.26f, GearPaint.Olive);
+                m.Box(new V3(0f, 0.34f, 0.132f), 0.36f, 0.12f, 0.006f, GearPaint.Dark);
+                foreach (float x in new[] { -0.1f, 0f, 0.1f }) m.Rod(new V3(x, 0.33f, 0.13f), new V3(x, 0.33f, 0.155f), 0.018f, 0.015f, 8, GearPaint.Metal);
+                m.Rod(new V3(-0.17f, 0.42f, -0.08f), new V3(-0.25f, 1.45f, -0.12f), 0.009f, 0.004f, 6, GearPaint.Black);
+            }
+            else
+            {
+                m.Rod(new V3(-0.52f, 0.31f, 0.06f), new V3(0.44f, 0.31f, 0.06f), 0.05f, 0.05f, 12, GearPaint.Olive);
+                m.Rod(new V3(-0.60f, 0.31f, 0.06f), new V3(-0.52f, 0.31f, 0.06f), 0.075f, 0.05f, 12, GearPaint.Dark);
+                m.Box(new V3(0.08f, 0.225f, 0.06f), 0.03f, 0.10f, 0.03f, GearPaint.Black);
+                m.Box(new V3(0f, 0.38f, 0.06f), 0.12f, 0.05f, 0.03f, GearPaint.Black);
+                Round(m, new V3(-0.25f, 0.30f, -0.10f), new V3(1f, 0f, 0f), 0.5f);
+            }
+            return m;
         }
     }
 }

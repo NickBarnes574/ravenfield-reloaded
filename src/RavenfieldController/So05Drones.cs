@@ -139,7 +139,7 @@ namespace RavenfieldController
             foreach (var d in enemies) { try { Remove(d); } catch { } }
             foreach (var f in falling) { try { if (f.Go != null) UnityEngine.Object.Destroy(f.Go); } catch { } }
             try { CancelLooks(); } catch { looking.Clear(); lookAt.Clear(); }
-            mine = null; lastObsReport = -999f; enemies.Clear(); operators.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); radio.Clear();
+            mine = null; owner = null; lastObsReport = -999f; enemies.Clear(); operators.Clear(); falling.Clear(); blasts.Clear(); seen.Clear(); radio.Clear();
             try { if (feedCam != null) UnityEngine.Object.Destroy(feedCam.gameObject); } catch { }
             feedCam = null;
             playerBroken = enemyBroken = false; zoomToggle = false; set = null; file = null; lostUntil = -1f; pullBackAt = -1f;
@@ -203,6 +203,15 @@ namespace RavenfieldController
 
         public static bool Any { get { return match != null && !playerBroken && set != null && set.On && !Coop() && (left.Sum() > 0 || (mine != null && !mine.Dead)); } }
 
+        // SquadRoles: your side has drones this match.
+        internal static bool Configured { get { var s = ForThisMatch(); return s != null && s.On && s.Recon + s.Bomb + s.Fpv > 0; } }
+
+        // The soldier the drone belongs to while it is up: the squad's operator, or you (no specialists, or you have the kit).
+        static Actor owner;
+        internal static Actor Owner { get { return mine != null && !mine.Dead ? owner : null; } }
+        internal static void OwnerMoved(Actor a, Actor b) { if (owner == a) owner = b; else if (owner == b) owner = a; }
+        internal static void BringDown(string why) { if (mine != null && !mine.Dead) Kill(mine, why, true); }
+
         // ================================================================ wheels
         // hasAt/at: the call-in wheel (binoculars) and the tactical map give a point the drone flies to on its own
         // (any stick input takes over); the squad wheel launches it over you.
@@ -214,6 +223,7 @@ namespace RavenfieldController
             if (mine != null && !mine.Dead)
             {
                 items.Add(new WheelItem("Fly " + mine.Spec.Name.ToLowerInvariant(), () => StartPiloting(), "Back to the drone feed") { Sub = (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) * 100f).ToString("0") + "% battery", Enabled = a != null && !a.dead });
+                if (owner != null && owner != a) items.Add(new WheelItem("Bring down drone", () => BringDown("brought down"), "Your operator can move again; the drone is used up") { Sub = "frees your operator" });
                 return;
             }
             foreach (DroneType t in new[] { DroneType.Recon, DroneType.Bomb, DroneType.Fpv })
@@ -221,11 +231,11 @@ namespace RavenfieldController
                 int n = left[(int)t];
                 if (n <= 0 && set.For(t) <= 0) continue;
                 var type = t;
-                string why = So05DroneModel.Unavailable(n, a != null && !a.dead, a != null && a.IsSeated(), false, Coop());
+                string why = So05DroneModel.Unavailable(n, a != null && !a.dead, a != null && a.IsSeated(), false, Coop()) ?? SquadRoles.Block(SquadJob.Drone);
                 if (why == null && (t != DroneType.Recon) && Round(false) == null) why = "No explosive found in this game";
                 items.Add(new WheelItem(So05DroneModel.Label(t) + " (" + n + ")", () => Launch(type, hasAt, at), So05DroneModel.Detail(t))
                 {
-                    Sub = why ?? (hasAt ? "flies to the marked point" : "lifts off over you"),
+                    Sub = why ?? (hasAt ? "flies to the marked point" : (SquadRoles.Holder(SquadJob.Drone) ?? a) != a ? "from your operator" : "lifts off over you"),
                     Enabled = why == null,
                 });
             }
@@ -235,8 +245,10 @@ namespace RavenfieldController
         static void Launch(DroneType t, bool hasAt, Vector3 at)
         {
             var a = LocalPlayer.actor;
-            string why = So05DroneModel.Unavailable(left[(int)t], a != null && !a.dead, a != null && a.IsSeated(), mine != null && !mine.Dead, Coop());
+            string why = So05DroneModel.Unavailable(left[(int)t], a != null && !a.dead, a != null && a.IsSeated(), mine != null && !mine.Dead, Coop()) ?? SquadRoles.Block(SquadJob.Drone);
             if (why != null) { Toast.Show(why); return; }
+            // You fly it, the squad's operator launches it (Nick, 26 Dec).
+            var me = a; a = SquadRoles.Holder(SquadJob.Drone) ?? me;
             var fwd = a.transform.forward; fwd.y = 0f; fwd = fwd.sqrMagnitude < 0.01f ? Vector3.forward : fwd.normalized;
             // 0.85.20.41: it leaves your hands (chest height, just in front), then climbs 10 ft before the feed starts.
             var start = a.Position() + Vector3.up * 1.35f + fwd * 0.75f;
@@ -250,10 +262,10 @@ namespace RavenfieldController
             d.Auto = t != DroneType.Fpv || hasAt;
             d.Target = hasAt ? at : a.Position();
             if (d.Payload != null) d.Payload.SetActive(d.Bombs > 0);
-            mine = d;
+            mine = d; owner = a;
             left[(int)t]--;
             try { if (TacticalScreen.Instance.IsOpen) TacticalScreen.Instance.Close(); } catch { }   // launched from the map: straight to the feed
-            Log("launched " + d.Name + (hasAt ? " to the marked point " + Ground(start, at).ToString("0") + " m away" : " over the player") + "; " + left[(int)t] + " left");
+            Log("launched " + d.Name + (hasAt ? " to the marked point " + Ground(start, at).ToString("0") + " m away" : (a == me ? " over the player" : " from " + a.name)) + "; " + left[(int)t] + " left");
             BeginLaunch(d, fwd);
         }
 
@@ -278,16 +290,16 @@ namespace RavenfieldController
             var a = LocalPlayer.actor; var c = LocalPlayer.controller;
             if (a == null || a.dead || c == null) return;
             d.Launching = true; d.LaunchT = 0f; d.LaunchFrom = d.Pos; d.LaunchFwd = fwd;
-            try { a.EmoteThrow(); } catch { }
+            try { owner.EmoteThrow(); } catch { }
             var cam = FeedCam();
             cam.transform.SetParent(null, false);
             cam.nearClipPlane = 0.1f;
             cam.fieldOfView = LaunchFov;
-            LaunchCamera(d, a);
+            LaunchCamera(d, owner);
             c.SetOverrideCamera(cam, CameraRenderOptions.DefaultThirdPerson);
             Piloting = true; d.Released = false;
             pilotHp = a.health; hitFlashUntil = 0f; pullBackAt = -1f; lostUntil = -1f;
-            Log(d.Name + ": launching from your hands");
+            Log(d.Name + ": launching from " + (owner == a ? "your" : owner.name + "'s") + " hands");
         }
 
         const float LaunchFov = 60f;   // the launch shot: a plain third-person view (the game's default field of view)
@@ -371,18 +383,20 @@ namespace RavenfieldController
             if (mine == null) return;
             if (mine.Dead) { mine = null; return; }
             if (a == null || a.dead) { Kill(mine, "you went down", false); return; }
+            if (owner == null || owner.dead) { Kill(mine, "your drone operator was killed", true); return; }
+            var op = owner;                                    // signal, arming and return are measured from whoever launched it
             if (dt <= 0f) return;
             mine.Used += dt;
             if (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) <= 0f) { Kill(mine, "battery empty", false); return; }
             if (CheckHull(mine)) return;
-            float dist = Vector3.Distance(mine.Pos, a.CenterPosition()) / So05DroneModel.RangeScale(mine.Type);   // in signal units
+            float dist = Vector3.Distance(mine.Pos, op.CenterPosition()) / So05DroneModel.RangeScale(mine.Type);   // in signal units
             if (dist >= So05DroneModel.SignalLost && !mine.Returning) { mine.Returning = true; Log(mine.Name + ": signal lost at " + (dist * So05DroneModel.RangeScale(mine.Type)).ToString("0") + " m, flying back"); }
             if (mine.Returning && dist <= So05DroneModel.SignalBack) { mine.Returning = false; mine.Auto = false; Log(mine.Name + ": signal back"); }
-            if (mine.Type == DroneType.Fpv && !mine.Armed && So05DroneModel.FpvArmed(false, Vector3.Distance(mine.Pos, a.CenterPosition())))
+            if (mine.Type == DroneType.Fpv && !mine.Armed && So05DroneModel.FpvArmed(false, Mathf.Min(Vector3.Distance(mine.Pos, a.CenterPosition()), Vector3.Distance(mine.Pos, op.CenterPosition()))))
             { mine.Armed = true; mine.ArmedAt = t; Log(mine.Name + ": armed (" + So05DroneModel.FpvSafeDistance.ToString("0") + " m from you)"); }
             if (mine.Launching)
             {
-                if (Piloting && !InputScope.Paused) LaunchStep(mine, a, dt);
+                if (Piloting && !InputScope.Paused) LaunchStep(mine, op, dt);
                 else if (!Piloting) mine.Launching = false;
                 return;
             }
@@ -399,7 +413,7 @@ namespace RavenfieldController
                 if (mine.Type == DroneType.Fpv && mine.FpvFlight && !mine.Auto && !mine.Returning) { FpvFly(mine, dt); return; }
             }
             else want = Idle(mine, dt);
-            if (mine.Returning) want = Toward(mine, a.CenterPosition() + Vector3.up * 15f, mine.Spec.Speed, false);
+            if (mine.Returning) want = Toward(mine, op.CenterPosition() + Vector3.up * 15f, mine.Spec.Speed, false);
             Move(mine, want, dt);
             if (!mine.Dead && mine.Type == DroneType.Recon && t >= nextTag) { nextTag = t + 0.25f; ReconTags(mine, 0.25f); }
         }
@@ -1531,7 +1545,7 @@ namespace RavenfieldController
         static float[] V3(Vector3 v) { return new[] { v.x, v.y, v.z }; }
 
         // ================================================================ radio (the game's own dialog, as SO-04)
-        static void Say(string pose, string text)
+        internal static void Say(string pose, string text)
         {
             if (radio.Count == 0) radioQueuedAt = Time.time;
             if (radio.Count < 4) radio.Add(new KeyValuePair<string, string>(pose, text));
@@ -1585,7 +1599,7 @@ namespace RavenfieldController
                 return;
             }
             if (d == null || d.Launching) { GUI.matrix = old; return; }   // the launch is a plain third-person shot
-            var a = LocalPlayer.actor;
+            var a = owner;
             float home = a != null ? Vector3.Distance(d.Pos, a.CenterPosition()) : 0f;
             float dist = home / So05DroneModel.RangeScale(d.Type);   // signal units (the FPV's static used to start at 250 m, not its own range)
             float signal = So05DroneModel.Signal(dist);

@@ -42,7 +42,8 @@ static class RoleGearTests
         return GearSkin.From(v, t, b, Bones());
     }
 
-    static readonly GearRole[] All = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot };
+    static readonly GearRole[] packOnly = { GearRole.AntiTank, GearRole.Medic, GearRole.Ammo };   // told by what they carry
+    static readonly GearRole[] All = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer };
 
     public static int Run()
     {
@@ -74,10 +75,10 @@ static class RoleGearTests
                 var m = RoleGearModel.Build(role, body.Value); string n = role + " on " + body.Key;
                 True(m.T.Count > 300 && m.T.Count / 3 < 3000, n + ": size " + m.T.Count / 3);
                 True(m.V.Count == m.N.Count && m.V.Count == m.Paint.Count && m.V.Count == m.Bone.Count && m.T.All(i => i >= 0 && i < m.V.Count), n + ": lists match");
-                True(m.V.All(p => !float.IsNaN(p.X + p.Y + p.Z) && Math.Abs(p.X) < 0.45f && p.Y > 0f && p.Y < 1.4f && Math.Abs(p.Z) < 0.6f), n + ": within reach of the body");
+                True(m.V.All(p => !float.IsNaN(p.X + p.Y + p.Z) && Math.Abs(p.X) < 0.45f && p.Y > 0f && p.Y < (role == GearRole.Radio ? 1.6f : 1.4f) && Math.Abs(p.Z) < 0.6f), n + ": within reach of the body");
                 True(m.N.All(p => Math.Abs(p.Length - 1f) < 0.001f), n + ": normals");
                 True(m.Bone.All(b => b == GearFit.Head || b == GearFit.Chest), n + ": bones");
-                True(m.Bone.Contains(GearFit.Head) && m.Bone.Contains(GearFit.Chest), n + ": something on the head and on the body");
+                True(m.Bone.Contains(GearFit.Chest) && (m.Bone.Contains(GearFit.Head) || packOnly.Contains(role)), n + ": something on the head and on the body");
             }
         // Nothing disappears inside a bulky skin: most of the gear is outside both boxes.
         foreach (var role in All)
@@ -87,11 +88,18 @@ static class RoleGearTests
             True(inside < m.V.Count * 0.25f, role + ": " + inside + " of " + m.V.Count + " points inside a bulky skin");
         }
         // Surfaces face outward (closed shapes have a positive volume).
-        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer })
+        foreach (var role in new[] { GearRole.DroneOperator, GearRole.Observer, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer })
         {
             var m = RoleGearModel.Build(role, thin); double vol = 0;
             for (int i = 0; i < m.T.Count; i += 3) vol += V3.Dot(m.V[m.T[i]], V3.Cross(m.V[m.T[i + 1]], m.V[m.T[i + 2]])) / 6.0;
             True(vol > 0.001, role + ": faces point outward (" + vol + ")");
+        }
+
+        foreach (var job in new[] { SquadJob.Drone, SquadJob.Radio, SquadJob.AntiTank })
+        {
+            var m = RoleGearModel.BuildKit(job); double vol = 0;
+            for (int i = 0; i < m.T.Count; i += 3) vol += V3.Dot(m.V[m.T[i]], V3.Cross(m.V[m.T[i + 1]], m.V[m.T[i + 2]])) / 6.0;
+            True(vol > 0.01 && m.V.All(p => p.Y > -0.01f), job + " kit: closed and on the ground (" + vol + ")");
         }
 
         // ---------- another rig space: centimetres, z up, turned around ----------

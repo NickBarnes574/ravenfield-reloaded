@@ -199,6 +199,6 @@ static class So01DirectorTests
         Eq("0", ExfilIlRepair.Repair(st, "Other").ToString(), "static calls are never touched");
 
         Console.WriteLine("So01Director: " + (run - failed) + "/" + run + " passed");
-        return failed + So02SideTests.Run() + So03DropTests.Run() + So04EncounterTests.Run() + So05DroneTests.Run() + So06SupportTests.Run() + So07ThreatTests.Run() + SquadTakeoverTests.Run() + ImGarrisonTests.Run() + ImAwarenessTests.Run() + ImInsertionTests.Run() + So08ConvoyTests.Run() + ImProbeTests.Run() + RoleGearTests.Run();   // SO-02a side objectives, SO-03 vehicle drops (chained: tests/Main.cs stays untouched)
+        return failed + So02SideTests.Run() + So03DropTests.Run() + So04EncounterTests.Run() + So05DroneTests.Run() + So06SupportTests.Run() + So07ThreatTests.Run() + SquadTakeoverTests.Run() + ImGarrisonTests.Run() + ImAwarenessTests.Run() + ImInsertionTests.Run() + So08ConvoyTests.Run() + ImProbeTests.Run() + RoleGearTests.Run() + SquadRolesTests.Run();   // SO-02a side objectives, SO-03 vehicle drops (chained: tests/Main.cs stays untouched)
     }
 }

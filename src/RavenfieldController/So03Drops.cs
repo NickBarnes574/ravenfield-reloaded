@@ -251,6 +251,9 @@ namespace RavenfieldController
             foreach (var x in mine.Concat(guestSlots)) if (x.Key.Length > 0) Log("  slot " + x.Key + " -> " + (x.Info != null ? x.Kind.ToString() : "NOT INSTALLED"));
         }
 
+        // SquadRoles: this match has drops of yours to call.
+        internal static bool Configured { get { var s = ForThisMatch(); return s != null && s.On && s.P1.Any(k => k.Length > 0); } }
+
         // ================================================================ squad wheel
         public static void AddItems(List<WheelItem> items)
         {
@@ -271,6 +274,7 @@ namespace RavenfieldController
                 int slot = i;
                 string why = s.Info == null ? "Not installed" : s.Kind == DropKind.None ? "Can't be dropped"
                     : So03DropModel.Unavailable(a != null && !a.dead, a != null && a.IsSeated(), busy, guest && waitingSeq > 0);
+                if (why == null) why = SquadRoles.Block(SquadJob.Radio);   // no radio, no drops (Nick, 26 Dec)
                 if (why == null && SmokeEntry() == null) why = "No smoke grenade in this game";
                 items.Add(new WheelItem(So03DropModel.Label(s.Name), () => ArmSmoke(slot), So03DropModel.Detail(s.Kind))
                 {

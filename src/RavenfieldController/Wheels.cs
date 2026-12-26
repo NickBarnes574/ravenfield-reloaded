@@ -160,6 +160,7 @@ namespace RavenfieldController
 
             // SO-02b/c (Nick 16 Dec): Spec Ops side objective rewards, aimed with the point this wheel locked on open.
             So02Rewards.AddHint(items);   // call-ins moved to binoculars + LB (Nick 16 Dec): a disabled line says so
+            SquadRoles.AddItems(items);  // kits to recover, repairs (Nick, 26 Dec)
             So03Drops.AddItems(items);   // SO-03: vehicle drops chosen in the Spec Ops match settings
             So05Drones.AddItems(items, false, Vector3.zero);   // SO-05: drones lift off over you (binoculars + LB flies them to a mark)
 

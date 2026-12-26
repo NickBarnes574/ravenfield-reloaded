@@ -424,7 +424,7 @@ namespace RavenfieldController
         static readonly GameObject[] squadRows = new GameObject[2];
         const float SquadRowH = 30f;   // second member row (6+ members)
         static int shownSquadRows = -1;
-        class SquadCell { public GameObject Go; public Image Dot; public CanvasGroup Group; public Text Health; public int H = int.MinValue; public bool Dead; public Color Team; }
+        class SquadCell { public GameObject Go; public Image Dot, Role; public GameObject Cross; public string Icon; public CanvasGroup Group; public Text Health; public int H = int.MinValue; public bool Dead; public Color Team; }
         static int shownSquad = -1, shownOrder = -1;
         static bool shownMap;
 
@@ -634,7 +634,13 @@ namespace RavenfieldController
                 var di = Kit.Child("Dot", c.Go.transform);
                 c.Dot = di.AddComponent<Image>(); c.Dot.sprite = Kit.DotSprite(); c.Dot.raycastTarget = false;
                 var dle = di.AddComponent<LayoutElement>(); dle.preferredWidth = dle.preferredHeight = 12;
-                Cross(Kit.Child("Cross", c.Go.transform), 14, Theme.TextSecondary);
+                c.Cross = Kit.Child("Cross", c.Go.transform);
+                Cross(c.Cross, 14, Theme.TextSecondary);
+                // Spec Ops specialists (Nick, 26 Dec): one team-colored job icon in place of the dot and cross, same width.
+                var ro = Kit.Child("Role", c.Go.transform);
+                c.Role = ro.AddComponent<Image>(); c.Role.raycastTarget = false; c.Role.preserveAspect = true;
+                var rle = ro.AddComponent<LayoutElement>(); rle.preferredWidth = rle.preferredHeight = 22;
+                ro.SetActive(false);
                 c.Health = Kit.Txt(Kit.Child("Health", c.Go.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
                 c.Go.SetActive(false);
                 cells[i] = c;
@@ -1006,7 +1012,15 @@ namespace RavenfieldController
             {
                 var c = cells[i]; var a = squadActors[i];
                 var team = Screens.TeamColorOf(a != null ? a.team : 0);
-                if (team != c.Team) { c.Team = team; c.Dot.color = team; }
+                if (team != c.Team) { c.Team = team; c.Dot.color = team; c.Role.color = team; }
+                string icon = f.SquadDead[i] ? c.Icon : SquadRoles.IconOf(a);
+                if (icon != c.Icon)
+                {
+                    c.Icon = icon;
+                    var sp = icon != null ? Icons.Get(icon) : null;
+                    if (sp != null) c.Role.sprite = sp;
+                    c.Role.gameObject.SetActive(sp != null); c.Dot.gameObject.SetActive(sp == null); c.Cross.SetActive(sp == null);
+                }
                 bool dead = f.SquadDead[i];
                 int h = dead ? int.MinValue + 1 : (int)Mathf.Max(1f, f.SquadHealth[i]);
                 if (h != c.H || dead != c.Dead)

@@ -131,6 +131,8 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             if (a == null || a.dead) return "Deploy first";
+            string radio = SquadRoles.Block(SquadJob.Radio);   // no radio, no support (Nick, 26 Dec)
+            if (radio != null) return radio;
             if (r == So02RewardModel.Paras) { Vector3 q; return ParaCheck(hasAt, at, out q); }
             if (r == So02RewardModel.Cas) return hasAt ? (ArmyHasAttackHeli() ? null : "Your army has no attack helicopter") : "Aim at the ground";
             return "Unknown reward";

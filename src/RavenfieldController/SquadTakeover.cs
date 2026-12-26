@@ -181,6 +181,7 @@ namespace RavenfieldController
                 taken.isInvulnerable = false;
                 ActorManager.PlayerTakeOverBot(taken);        // logs its own exceptions instead of throwing
                 if (player.dead) { Stop("the game's takeover failed"); return false; }
+                SquadRoles.OnTakeover(taken, player);         // a specialist's job comes along
 
                 var squad = LocalPlayer.squad;
                 foreach (var c in followers) if (!c.actor.dead && c.squad != squad) c.ChangeToSquad(squad);

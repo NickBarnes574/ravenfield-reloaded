@@ -692,6 +692,27 @@ namespace RavenfieldController
                 Differs = () => !on(),
                 Sub = () => on() ? "The next soldier takes command. The mission fails when nobody is left" : "The mission fails when you are killed",
             });
+            // Squad specialists (Nick 26 Dec). Default On.
+            const string rk = SquadRolesModel.KOn;
+            Func<string> rown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(rk, out var v) ? v : null;
+            Func<bool> ron = () => (rown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(rk, out var v) ? v : null)) != "0";
+            Action<string> rset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(rk); else s.Fields[rk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Squad specialists", IsToggle = true, More = true,
+                IsOn = ron, Value = () => ron() ? "On" : "Off",
+                Change = x => rset(ron() ? "0" : "1"),
+                Reset = () => rset(null),
+                IsOverridden = () => layered && rown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !ron(),
+                Sub = () => ron() ? "Drones, radio and launcher can be picked up when their carrier falls. Medic, ammo and repairs can't" : "Every soldier is the same, and call-ins always work",
+            });
         }
 
         // SO-01b rows: Mission (Native default), density (Light default) and the Advanced encounter toggles + seed.

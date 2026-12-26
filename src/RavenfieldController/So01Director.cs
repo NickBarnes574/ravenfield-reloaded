@@ -64,6 +64,10 @@ namespace RavenfieldController
         // SquadTakeover's switch. A Spec Ops match not started from Reloaded's settings uses the default (On).
         internal static bool TakeoverOn { get { var s = ForThisMatch(); return s == null || s.Takeover; } }
 
+        // SquadRoles: the switch, and whether this match can earn call-ins at all (side objectives, convoy).
+        internal static bool RolesOn { get { var s = ForThisMatch(); return s == null || s.Roles; } }
+        internal static bool SupportPossible { get { var s = ForThisMatch(); return s != null && s.Enhanced && (s.SideObjectives || s.Convoy) && !Coop(); } }
+
         // ---------- state of the current match ----------
         internal class Garrison
         {

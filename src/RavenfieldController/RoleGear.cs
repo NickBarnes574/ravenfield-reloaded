@@ -5,7 +5,8 @@
 //   - armored vehicle crews and aircrew of both teams in every mode, from the moment they take a crew seat;
 //   - the officer and the Comm. Officer target already wear the game's own radio pack; it is only moved back when a skin
 //     is so thick that the pack would sit inside it.
-// Your own squad is left alone. The gear is an extra skinned mesh on the soldier's skeleton, listed as one of the game's
+//   - your own squad's specialists in Spec Ops (SquadRoles); the rest of your squad is left alone.
+// The gear is an extra skinned mesh on the soldier's skeleton, listed as one of the game's
 // actor accessories, so the game itself swaps it to the ragdoll when he falls.
 using System;
 using System.Collections.Generic;
@@ -20,8 +21,8 @@ namespace RavenfieldController
         class Worn { public GearRole Role; public Mesh Skin; public Renderer Body, Rag; public bool Died; }
 
         // World paint (matte cloth, rubber, metal): the design tokens describe UI surfaces, not 3D props. Order = GearPaint.
-        static readonly int[] Paint = { 0x16181A, 0x2B2F31, 0x6E7376, 0x5C5F3B, 0x3B4029, 0x9C8259, 0x5A4632, 0x1C3A4A, 0xB9BDB4, 0xC8641E };
-        static readonly GearRole[] Roles = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot };
+        static readonly int[] Paint = { 0x16181A, 0x2B2F31, 0x6E7376, 0x5C5F3B, 0x3B4029, 0x9C8259, 0x5A4632, 0x1C3A4A, 0xB9BDB4, 0xC8641E, 0xE2E3DD, 0x1F7A4A };
+        static readonly GearRole[] Roles = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer };
 
         static ConfigEntry<bool> on;
         static readonly Dictionary<Actor, Worn> worn = new Dictionary<Actor, Worn>();
@@ -31,7 +32,7 @@ namespace RavenfieldController
         static readonly Dictionary<Mesh, Dictionary<GearRole, Mesh>> built = new Dictionary<Mesh, Dictionary<GearRole, Mesh>>();
         static readonly Dictionary<Mesh, Mesh> packs = new Dictionary<Mesh, Mesh>();        // skin -> radio pack moved back (null = fits)
         static readonly HashSet<Mesh> movedPacks = new HashSet<Mesh>();
-        static readonly int[] given = new int[6];
+        static readonly int[] given = new int[11];
         static Material material;
         static GameModeBase match;
         static float next;
@@ -39,7 +40,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Interface", "RoleGear", true, "Soldiers with a special job wear matching gear on top of their skin: enemy drone operators, observers and marksmen, vehicle crews and pilots. Looks only.");
+            on = c.Bind("Interface", "RoleGear", true, "Soldiers with a special job wear matching gear on top of their skin: enemy drone operators, observers and marksmen, your squad's specialists, vehicle crews and pilots. Looks only.");
         }
 
         public static void Tick()
@@ -70,6 +71,7 @@ namespace RavenfieldController
                 if (g.Observer != null) jobs[g.Observer] = GearRole.Observer;
             }
             foreach (var a in So05Drones.OperatorActors()) if (a != null) jobs[a] = GearRole.DroneOperator;
+            SquadRoles.Gear(jobs);
         }
 
         static GearRole Seat(Actor a)
@@ -97,7 +99,7 @@ namespace RavenfieldController
 
             GearRole job; jobs.TryGetValue(a, out job);
             bool mine = LocalPlayer.controller != null && LocalPlayer.squad != null && a.controller.GetSquad() == LocalPlayer.squad;
-            var role = mine ? GearRole.None : RoleGearModel.Pick(job, Seat(a), w != null ? w.Role : GearRole.None);
+            var role = mine ? job : RoleGearModel.Pick(job, Seat(a), w != null ? w.Role : GearRole.None);   // your squad: specialists only, never crew gear
             if (a.accessoryRenderer.Count > 0) FitRadioPack(a);
             if (w != null && w.Role == role && w.Skin == a.skinnedRenderer.sharedMesh) return;
             if (w != null) { Strip(a, w); worn.Remove(a); }
@@ -118,6 +120,29 @@ namespace RavenfieldController
                     Plugin.Log.LogInfo("[Gear] first " + role + ": " + a.name + ", team " + a.team + ", skin mesh '" + (skin != null ? skin.name : "none") + "'" + (Own(skin) ? "" : " can't be measured, default soldier's fit"));
             }
             worn[a] = w;
+        }
+
+        // His equipment is taken off (it lies next to the body now, or someone else carries it).
+        public static void TakeOff(Actor a)
+        {
+            Worn w;
+            if (a == null || !worn.TryGetValue(a, out w)) return;
+            Strip(a, w); worn.Remove(a);
+        }
+
+        // An equipment case on the ground, same paint as the gear.
+        public static GameObject Kit(SquadJob job, Vector3 at, float yaw)
+        {
+            var g = RoleGearModel.BuildKit(job);
+            var m = new Mesh { name = "Reloaded kit " + job };
+            m.vertices = g.V.Select(U).ToArray(); m.normals = g.N.Select(U).ToArray();
+            m.uv = g.Paint.Select(p => new Vector2(((int)p + 0.5f) / Paint.Length, 0.5f)).ToArray();
+            m.triangles = g.T.ToArray(); m.RecalculateBounds();
+            var go = new GameObject(m.name);
+            go.transform.position = at; go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            go.AddComponent<MeshFilter>().mesh = m;
+            go.AddComponent<MeshRenderer>().sharedMaterial = Mat();
+            return go;
         }
 
         static Renderer Finish(List<Renderer> list)
