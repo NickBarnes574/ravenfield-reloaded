@@ -37,7 +37,7 @@ namespace RavenfieldController
         static SpecOpsMode match;
         static bool broken, silenced;
         static readonly List<Post> posts = new List<Post>();
-        static float next, nextRefit, nextCall, nextFireHint; static int serial; static bool ringTold;
+        static float next, nextCall, nextFireHint; static int serial; static bool ringTold;
         // On my shot: waiting, then a few seconds in which everybody may fire at the enemy he picked.
         static bool waiting; static float volleyUntil, nextMarks; static readonly Dictionary<AiActorController, Actor> marks = new Dictionary<AiActorController, Actor>();
         // Split in two: who moves up later, and where to.
@@ -54,7 +54,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            key = c.Bind("Keyboard", "SquadTacticsKey", KeyCode.J, "Keyboard, Spec Ops: hold to open the squad tactics wheel (on my shot, silenced only, overwatch, suppress, surround, split, fall back), point with the mouse, release to choose.");
+            key = c.Bind("Keyboard", "SquadTacticsKey", KeyCode.J, "Keyboard: hold to open the command wheel (squad orders, tactics, single soldiers, support, drones), point with the mouse, release to choose.");
             single = c.Bind("Keyboard", "SendSoldierKey", KeyCode.K, "Keyboard, Spec Ops: hold to open the wheel that sends one squadmate where you aim, point with the mouse, release to choose.");
         }
 
@@ -247,9 +247,9 @@ namespace RavenfieldController
             {
                 if (value == SilencedOnly || value && !Ready()) return;
                 silenced = value;
+                if (value) Silencers.SetSquad(true);
                 foreach (var a in Mates())
                 {
-                    if (value && !HasQuiet(a)) TryFit(a);
                     var ai = (AiActorController)a.controller;
                     if (!a.IsSeated() && a.HasUnholsteredWeapon() && !ai.HasSpottedTarget()) primary.Invoke(ai, null);
                 }
@@ -664,7 +664,6 @@ namespace RavenfieldController
             return e == null || (e.type == EntryType.Normal || e.type == EntryType.Stealth) && !w.IsMeleeWeapon() && e.slot != WeaponManager.WeaponSlot.Gear && e.slot != WeaponManager.WeaponSlot.LargeGear;
         }
         static bool Silent(Weapon w) { return Silencers.IsSilenced(w) && Gun(w); }
-        static void TryFit(Actor a) { Silencers.TryFit(a); }
 
         // May be used under the order: silenced guns, blades, and bags, tools and smoke.
         static bool Quiet(Weapon w)
@@ -685,43 +684,27 @@ namespace RavenfieldController
 
         static void KeepQuiet()
         {
-            bool refit = Time.time >= nextRefit;
-            if (refit) nextRefit = Time.time + 3f;
             bool fire = false;
             foreach (var a in Mates())
             {
                 var ai = (AiActorController)a.controller;
                 fire |= ai.IsTakingFire();
-                if (refit && !HasQuiet(a)) TryFit(a);             // new weapons after a soldier switch
                 if (!a.IsSeated() && a.HasUnholsteredWeapon() && ai.HasSpottedTarget() && !Quiet(a.activeWeapon) && HasQuiet(a)) effective.Invoke(ai, new object[] { ai.target });
             }
             if (fire && Time.time >= nextFireHint) { nextFireHint = Time.time + 45f; Toast.Show("Squad under fire with silenced weapons only", 3f); }
         }
 
-        // ================================================================ the wheel (second page of the squad wheel, or its own key)
+        // ================================================================ sub-wheels of the command wheel (Wheels)
         internal static bool Showing;                             // posts are marked in the world while it is open (Markers)
 
-        // Orders for the whole squad or whoever suits them best.
-        public static void BuildWheel(Wheel wheel, string button, Vector3 at, SpawnPoint flag, bool ground, Action back)
+        // Orders for the whole squad or whoever suits them best. One word each; the plate under the ring says the rest.
+        public static List<WheelItem> Tactics(Vector3 at, SpawnPoint flag, bool ground)
         {
             var ctrl = LocalPlayer.controller;
             var mates = Mates();
             var items = new List<WheelItem>();
-            string nowhere = ground ? null : "aim at the ground";
+            string nowhere = ground ? null : "Aim at the ground";
             int can = mates.Count(a => Why(a) == null), foot = mates.Count(a => Why(a) == null && !a.IsSeated());
-
-            bool wait = OnMyShot;
-            items.Add(new WheelItem(wait ? "Call it off" : "On my shot", () => { OnMyShot = !wait; Toast.Show(wait ? "Squad: as you were" : "Squad: waiting for your shot", 3f); },
-                wait ? "The squad fires by the usual rules again" : "Everybody picks an enemy and fires when you do, or when they shoot first")
-            { Sub = wait ? MarkedCount + " of " + mates.Count + " have a target" : "hold fire until then", Icon = TacticalArt.Art(wait ? TacticalArt.Hold : TacticalArt.Attack) });
-
-            bool quiet = SilencedOnly; int have = QuietCount();
-            items.Add(new WheelItem(quiet ? "Weapons free" : "Silenced only", () =>
-            {
-                SilencedOnly = !quiet;
-                Toast.Show(quiet ? "Squad: weapons free" : M.QuietToast(QuietCount(), Mates().Count), 3f);
-            }, quiet ? "The squad may use every weapon again" : "The squad fires only silenced weapons. Whoever has none holds fire")
-            { Sub = M.QuietSub(quiet, have, mates.Count), Icon = TacticalArt.Art("role-special-operations") });
 
             var shooter = ground ? BestShooter(at) : null;
             items.Add(new WheelItem("Overwatch", () =>
@@ -730,8 +713,8 @@ namespace RavenfieldController
                 bool ok = a != null && Overwatch(a, Vector3.zero, at);
                 if (ok) Point(ctrl);
                 Toast.Show(ok ? a.name + ": going on overwatch" : "No spot nearby with a view of that", 2.5f);
-            }, "Your best shot finds a spot with a view of where you aim, and marks who he sees")
-            { Sub = nowhere ?? (shooter != null ? shooter.name : "nobody free"), Enabled = shooter != null, Icon = TacticalArt.Art("role-sniper") });
+            }, (shooter != null ? shooter.name : "Your best shot") + " finds a spot with a view of where you aim")
+            { Sub = nowhere ?? "Nobody is free", Enabled = shooter != null, Icon = TacticalArt.Art("map-observation-point") });
 
             var gunner = ground ? Heavy() : null;
             items.Add(new WheelItem("Suppress", () =>
@@ -740,8 +723,8 @@ namespace RavenfieldController
                 bool ok = Suppress(at);
                 if (ok) Point(ctrl);
                 Toast.Show(ok ? a.name + ": suppressing" : "No line of fire to that", 2.5f);
-            }, "Your gunner keeps firing at where you aim for " + M.SuppressSeconds.ToString("0") + " seconds")
-            { Sub = nowhere ?? (gunner != null ? gunner.name : SilencedOnly ? "silenced only is on" : "nobody with an automatic"), Enabled = gunner != null, Icon = TacticalArt.Art("role-heavy-weapons") });
+            }, (gunner != null ? gunner.name : "Your gunner") + " keeps firing at where you aim for " + M.SuppressSeconds.ToString("0") + " seconds")
+            { Sub = nowhere ?? (SilencedOnly ? "Silenced only is on" : "Nobody with an automatic"), Enabled = gunner != null, Icon = TacticalArt.Art("role-assault") });
 
             var centre = flag != null ? flag.transform.position : at;
             float radius = flag != null ? M.Radius(flag.GetCaptureRange() + 10f) : M.DefaultRadius;
@@ -751,76 +734,69 @@ namespace RavenfieldController
                 if (ok) Point(ctrl);
                 Toast.Show(ok ? "Squad: surround" + (flag != null ? " " + SquadOrders.FlagName(flag) : " that spot") : "The squad can't get around that", 2.5f);
             }, "The squad spreads out " + radius.ToString("0") + " m around " + (flag != null ? "the objective" : "where you aim") + ". You keep this side")
-            { Sub = nowhere ?? (can < 2 ? "needs two soldiers" : can + " soldiers"), Enabled = ground && can >= 2, Icon = TacticalArt.Art("map-danger-zone") });
+            { Sub = nowhere ?? "Needs two soldiers", Enabled = ground && can >= 2, Icon = TacticalArt.Art("command-rally-point") });
 
-            items.Add(new WheelItem("Split in two", () =>
+            items.Add(new WheelItem("Split", () =>
             {
                 bool ok = Split(at);
                 if (ok) Point(ctrl);
                 Toast.Show(ok ? "Squad: half moves, half covers" : "The squad can't get there", 2.5f);
             }, "One half covers while the other moves where you aim, then they follow")
-            { Sub = nowhere ?? (foot < 2 ? "needs two on foot" : "cover and move"), Enabled = ground && foot >= 2, Icon = TacticalArt.Art(TacticalArt.Move) });
+            { Name = "Split in two", Sub = nowhere ?? "Needs two on foot", Enabled = ground && foot >= 2, Icon = IconId.Split });
 
-            items.Add(new WheelItem("Fall back", () =>
+            items.Add(new WheelItem("Retreat", () =>
             {
                 bool ok = FallBack(at);
                 if (ok) Point(ctrl);
                 Toast.Show(ok ? "Squad: falling back" : "The squad can't get there", 2.5f);
             }, "Everybody runs where you aim without stopping to fight, and holds there")
-            { Sub = nowhere ?? (foot == 0 ? "nobody on foot" : "break contact"), Enabled = ground && foot > 0, Icon = TacticalArt.Art("command-rally-point") });
+            { Name = "Fall back", Sub = nowhere ?? "Nobody is on foot", Enabled = ground && foot > 0, Icon = IconId.Undo2 });
 
-            items.Add(Back());
-            wheel.Style(310f, 0.5f, true);                        // the soldier wheel's ring: names with a small line
-            wheel.Open("Squad tactics", items, button);
-            Shown(wheel, centre, flag, ground);
-            if (back != null) { wheel.Page = () => BuildSoldiers(wheel, button, 0, at, flag, ground, back); wheel.PageName = "Single soldiers"; }
+            items.Add(Wheels.FireItem());
+
+            bool wait = OnMyShot;
+            items.Add(new WheelItem("Ambush", () => { OnMyShot = !wait; Toast.Show(wait ? "Squad: as you were" : "Squad: waiting for your shot", 3f); },
+                wait ? "On now, " + MarkedCount + " of " + mates.Count + " have a target. Choose it again to call it off" : "Everybody picks an enemy and fires when you do, or when they shoot first")
+            { Name = "Fire on my shot", Sub = "No squad", Enabled = mates.Count > 0, Current = wait, Icon = TacticalArt.Art("role-sniper") });
+
+            bool quiet = SilencedOnly;
+            items.Add(new WheelItem("Quiet", () =>
+            {
+                SilencedOnly = !quiet;
+                Toast.Show(quiet ? "Squad: weapons free" : M.QuietToast(QuietCount(), Mates().Count), 3f);
+            }, quiet ? "On now, " + M.QuietSub(true, QuietCount(), mates.Count) + ". Choose it again for weapons free" : "The squad fires only silenced weapons. Whoever has none holds fire")
+            { Name = "Silenced weapons only", Sub = "No squad", Enabled = mates.Count > 0, Current = quiet, Icon = TacticalArt.Art("role-special-operations") });
+            return items;
         }
 
-        static WheelItem Back()
-        {
-            return new WheelItem("Everyone back", () => { Recall(null); Toast.Show("Squad: back together"); }, "Everybody leaves his post and rejoins the squad")
-            { Sub = posts.Count == 0 ? "nobody is posted" : posts.Count + " posted", Enabled = posts.Count > 0, Icon = TacticalArt.Art(TacticalArt.Follow) };
-        }
-
-        static void Shown(Wheel wheel, Vector3 centre, SpawnPoint flag, bool ground)
-        {
-            Markers.Preview(centre, flag != null ? SquadOrders.FlagName(flag) : "Here", ground);
-            Showing = true;
-            wheel.OnClose = () => { Showing = false; Markers.ClearPreview(); };
-        }
-
-        // One squadmate at a time: pick him and he goes where you aim.
-        public static void BuildSoldiers(Wheel wheel, string button, int page, Vector3 at, SpawnPoint flag, bool ground, Action back)
+        // One squadmate at a time: pick one to go where you aim.
+        public static List<WheelItem> Soldiers(Vector3 at, bool ground)
         {
             var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
             var mates = Mates();
             var items = new List<WheelItem>();
-            int pages = back != null ? M.Pages(mates.Count) : 1, per = back != null ? M.MaxListed : Mathf.Max(1, mates.Count);
-            foreach (var x in mates.Skip(page * per).Take(per))
+            foreach (var x in mates)
             {
                 var a = x; var p = PostOf(a);
                 string why = Why(a), job = SquadRoles.JobName(a);
                 bool rejoin = p != null && (!ground || Flat(at, p.At) < M.RejoinRange);
-                items.Add(new WheelItem(rejoin ? "Rejoin" : a.name, () =>
+                string state = M.State(p != null ? (PostKind?)p.Kind : null, p != null && p.InPlace, Flat(a.Position(), me.Position()));
+                items.Add(new WheelItem(a.name, () =>
                 {
                     if (rejoin) { Recall(a); Toast.Show(a.name + ": back with the squad"); return; }
                     var f = at - me.Position(); f.y = 0f;
                     bool ok = Place(a, at, f.magnitude > 2f ? f : ctrl.FacingDirection());
                     if (ok) Point(ctrl);
                     Toast.Show(a.name + (ok ? ": on my way" : ": can't stand there"));
-                }, rejoin ? a.name + " leaves his post" : a.name + (job != null ? ", " + job.ToLowerInvariant() : "") + ": go where you aim and hold")
+                }, rejoin ? "Leaves the post and rejoins the squad" : "Goes where you aim and holds (" + state + ")")
                 {
-                    Sub = why ?? (rejoin ? a.name : p == null && !ground ? "aim at the ground" : M.State(p != null ? (PostKind?)p.Kind : null, p != null && p.InPlace, Flat(a.Position(), me.Position()))),
-                    Enabled = why == null && (ground || rejoin), Current = p != null && !rejoin, Icon = SquadRoles.IconOf(a) ?? TacticalArt.Art("map-infantry"),
+                    Name = a.name + (job != null ? "  ·  " + job : ""), Sub = why ?? "Aim at the ground",
+                    Enabled = why == null && (ground || rejoin), Current = p != null, Icon = SquadRoles.IconOf(a) ?? IconId.User,
                 });
             }
-            items.Add(Back());
-            wheel.Style(310f, 0.5f, true);
-            wheel.Open(pages > 1 ? "Send one soldier " + (page + 1) + " of " + pages : "Send one soldier", items, button);
-            Shown(wheel, at, null, ground);
-            if (back == null) return;
-            if (page + 1 < pages) { wheel.Page = () => BuildSoldiers(wheel, button, page + 1, at, flag, ground, back); wheel.PageName = "More soldiers"; }
-            else { wheel.Page = back; wheel.PageName = "Squad orders"; }
+            items.Add(new WheelItem("Regroup", () => { Recall(null); Toast.Show("Squad: back together"); }, "Everybody leaves their post and rejoins the squad, " + posts.Count + " posted")
+            { Name = "Everyone back", Sub = "Nobody is posted", Enabled = posts.Count > 0, Icon = TacticalArt.Art(TacticalArt.Follow) });
+            return WheelItem.Fold(items);
         }
 
         static readonly MethodInfo point = AccessTools.Method(typeof(FpsActorController), "PlayDirectAnimation");

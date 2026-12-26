@@ -222,8 +222,8 @@ namespace RavenfieldController
             var a = LocalPlayer.actor;
             if (mine != null && !mine.Dead)
             {
-                items.Add(new WheelItem("Fly " + mine.Spec.Name.ToLowerInvariant(), () => StartPiloting(), "Back to the drone feed") { Sub = (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) * 100f).ToString("0") + "% battery", Enabled = a != null && !a.dead });
-                if (owner != null && owner != a) items.Add(new WheelItem("Bring down drone", () => BringDown("brought down"), "Your operator can move again; the drone is used up") { Sub = "frees your operator" });
+                items.Add(new WheelItem("Fly", () => StartPiloting(), "Back to the drone feed, " + (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) * 100f).ToString("0") + "% battery") { Name = "Fly " + mine.Spec.Name, Icon = IconId.Drone, Enabled = a != null && !a.dead });
+                if (owner != null && owner != a) items.Add(new WheelItem("Land", () => BringDown("brought down"), "Your operator can move again; the drone is used up") { Name = "Bring down drone", Icon = TacticalArt.Art(TacticalArt.Move) });
                 return;
             }
             foreach (DroneType t in new[] { DroneType.Recon, DroneType.Bomb, DroneType.Fpv })
@@ -233,10 +233,10 @@ namespace RavenfieldController
                 var type = t;
                 string why = So05DroneModel.Unavailable(n, a != null && !a.dead, a != null && a.IsSeated(), false, Coop()) ?? SquadRoles.Block(SquadJob.Drone);
                 if (why == null && (t != DroneType.Recon) && Round(false) == null) why = "No explosive found in this game";
-                items.Add(new WheelItem(So05DroneModel.Label(t) + " (" + n + ")", () => Launch(type, hasAt, at), So05DroneModel.Detail(t))
+                items.Add(new WheelItem(So05DroneModel.Word(t), () => Launch(type, hasAt, at), So05DroneModel.Detail(t))
                 {
                     Sub = why ?? (hasAt ? "flies to the marked point" : (SquadRoles.Holder(SquadJob.Drone) ?? a) != a ? "from your operator" : "lifts off over you"),
-                    Enabled = why == null,
+                    Enabled = why == null, Name = So05DroneModel.Of(t).Name, Badge = n.ToString(), Icon = t == DroneType.Recon ? TacticalArt.Art("role-scout") : t == DroneType.Bomb ? IconId.Bomb : IconId.Crosshair,
                 });
             }
         }

@@ -20,7 +20,22 @@ namespace RavenfieldController
         public bool Current;             // the weapon or seat you have now (selection check)
         public string Icon;              // UX-05c: Lucide id (Icons), tinted like the label
         public Sprite Art;               // UX-05c: the game's own weapon picture (drawn untinted, above the label)
+        public string Name;              // icon wheels: the full name on the plate under the ring (null = Label)
+        public string Badge = "";        // icon wheels: a small number on the icon (how many are left)
+        public List<WheelItem> Children; // its sub-wheel; Execute is not used then
+        public bool IsGroup { get { return Children != null; } }
         public Action Execute;
+        // An item that opens a sub-wheel.
+        public static WheelItem Group(string word, string icon, string detail, List<WheelItem> children) { return new WheelItem(word, null, detail) { Icon = icon, Children = children }; }
+        // More than fits on one ring: the rest behind a last "More".
+        public const int MaxOnRing = 10;
+        public static List<WheelItem> Fold(List<WheelItem> items)
+        {
+            if (items.Count <= MaxOnRing) return items;
+            var first = items.GetRange(0, MaxOnRing - 1);
+            first.Add(Group("More", IconId.Ellipsis, "", Fold(items.GetRange(MaxOnRing - 1, items.Count - MaxOnRing + 1))));
+            return first;
+        }
         public WheelItem(string label, Action execute, string detail = "") { Label = label; Execute = execute; Detail = detail; }
     }
 
@@ -34,8 +49,14 @@ namespace RavenfieldController
         int hovered = -1;                // where the stick points, even at an unusable item (its reason shows)
         readonly List<WheelItem> items = new List<WheelItem>();
         public Action OnClose;
-        public Action Page; public string PageName = "";   // RB turns the wheel over to other items (Plugin.RadialLock), null = one page
-        bool armed;
+        // Sub-wheels: the wheels above this one, and how picking goes on through them (WheelNav, tested).
+        class Level { public string Title; public List<WheelItem> Items; }
+        readonly Stack<Level> above = new Stack<Level>();
+        readonly WheelNav nav = new WheelNav();
+        public bool Latched { get { return nav.Latched; } }   // open without its button held
+        bool recentre;
+        // True once after a sub-wheel opened or closed: a pointer that adds up mouse movement starts from the centre.
+        public bool TakeRecentre() { bool r = recentre; recentre = false; return r; }
         public string Key = "";          // opened from the keyboard with this key: the mouse picks (SquadSwitch)
         public bool LeftStick;           // picked with the left stick (the held button is under the right thumb)
         public Vector2? At;              // centre in reference 1080p GUI coordinates (default: screen centre)
@@ -48,23 +69,25 @@ namespace RavenfieldController
         public float InnerRatio = 0.72f;
         public float SegmentAlpha = 0.8f;
         public bool ShowSubs;            // a second line under each label (the weapon wheel's ammo)
+        public bool IconStyle;           // Nick, 26 Dec: a big icon and one word on the ring, everything else on the plate
 
         public float Inner => Outer * InnerRatio;
-        public void Style(float outer, float innerRatio, bool subs) { Outer = outer; InnerRatio = innerRatio; ShowSubs = subs; }
+        public void Style(float outer, float innerRatio, bool subs) { Outer = outer; InnerRatio = innerRatio; ShowSubs = subs; IconStyle = false; }
+        public void StyleIcons(float outer = 300f) { Outer = outer; InnerRatio = 0.52f; ShowSubs = false; IconStyle = true; }
 
         static readonly Dictionary<string, Texture2D> wedges = new Dictionary<string, Texture2D>();
         static Texture2D check, disc, white;
         static GUIStyle labelStyle, subStyle, titleStyle, detailStyle;
-        const float GapDeg = 1.2f, FocusWidth = 2.5f;
+        const float GapDeg = 1.2f, FocusWidth = 2.5f, IconSize = 48f;   // icon size at 1080p: more than twice the text
 
         public void Open(string title, List<WheelItem> newItems, string button = "")
         {
             Title = title;
-            Button = button; Key = ""; Page = null;
+            Button = button; Key = "";
             items.Clear();
             items.AddRange(newItems);
             Selected = -1; hovered = -1;
-            armed = false;
+            above.Clear(); nav.Reset(); recentre = false;
             IsOpen = items.Count > 0;
             GameplayTrace.Note("wheel", "open " + title + " (" + items.Count + " items, " + button + ", pick distance " + WheelModel.ClampDeadzone(Deadzone).ToString("0.00") + ")");
         }
@@ -80,11 +103,15 @@ namespace RavenfieldController
         public bool UpdateSelection(Vector2 stick)
         {
             if (!IsOpen) return false;
+            float centre = WheelModel.ClampDeadzone(Deadzone), push = stick.magnitude, dt = Time.unscaledDeltaTime;
+            if (nav.Forgotten(push, centre, dt)) { Cancel("left open"); return false; }
             // Left-stick wheels open while you may still be walking: wait for the stick to come back to the centre
-            // once, so releasing the button right away doesn't pick whatever you were walking toward.
-            if (LeftStick && !armed) { if (stick.magnitude < 0.5f) armed = true; else return false; }
-            hovered = WheelModel.IndexAt(stick.x, stick.y, items.Count, WheelModel.ClampDeadzone(Deadzone), hovered);
+            // once, so releasing the button right away doesn't pick whatever you were walking toward. The same after a
+            // sub-wheel opened under the stick.
+            if (!nav.Arm(push, LeftStick, LeftStick ? 0.5f : centre)) return false;
+            hovered = WheelModel.IndexAt(stick.x, stick.y, items.Count, centre, hovered);
             int next = WheelModel.Select(Selected, hovered, hovered >= 0 && items[hovered].Enabled);
+            if (nav.Wait(next >= 0 && items[next].IsGroup ? next : -1, dt)) { Selected = next; return Enter(); }
             if (next == Selected) return false;
             Selected = next;
             return next >= 0;
@@ -98,8 +125,51 @@ namespace RavenfieldController
             Close();
         }
 
+        // Opens the sub-wheel of the pointed-at item. False = it has none.
+        public bool Enter()
+        {
+            if (!IsOpen || Selected < 0 || Selected >= items.Count || !items[Selected].Enabled || !items[Selected].IsGroup || items[Selected].Children.Count == 0) return false;
+            var it = items[Selected];
+            above.Push(new Level { Title = Title, Items = new List<WheelItem>(items) });
+            Turn(it.Name ?? it.Label, it.Children);
+            nav.Enter();
+            GameplayTrace.Note("wheel", "sub-wheel " + Title + " (" + items.Count + " items)");
+            return true;
+        }
+
+        // One wheel up. False = already at the top (B then closes the wheel).
+        public bool Back()
+        {
+            if (!IsOpen || !nav.Back()) return false;
+            var l = above.Pop();
+            Turn(l.Title, l.Items);
+            return true;
+        }
+
+        void Turn(string title, List<WheelItem> to)
+        {
+            Title = title;
+            var next = new List<WheelItem>(to);
+            items.Clear(); items.AddRange(next);
+            Selected = hovered = -1; recentre = true;
+        }
+
+        // A (or a click) while it is open: into a sub-wheel, or, with the button already let go, choose.
+        public bool Press()
+        {
+            if (Enter()) return true;
+            if (!Latched || Selected < 0) return false;
+            Confirm();
+            return true;
+        }
+
+        // The button was let go. The wheel can stay open (IsOpen) when that opened a sub-wheel.
         public void Confirm()
         {
+            if (!IsOpen) return;
+            bool has = Selected >= 0 && Selected < items.Count && items[Selected].Enabled;
+            var what = nav.Release(has, has && items[Selected].IsGroup);
+            if (what == WheelRelease.Stay || what == WheelRelease.Enter && Enter()) return;
             // 0.85.1.5: say why nothing ran (centre vs a disabled slot under the stick) so the trace proves it in game.
             string why = hovered >= 0 && hovered < items.Count && !items[hovered].Enabled ? "cancel (disabled " + items[hovered].Label + ")" : "cancel (centre)";
             GameplayTrace.Note("wheel", "release " + Title + " -> " + (IsOpen && Selected >= 0 && Selected < items.Count ? items[Selected].Label + (items[Selected].Enabled ? "" : " (disabled)") : why));
@@ -163,12 +233,12 @@ namespace RavenfieldController
                 bool sub = ShowSubs && !string.IsNullOrEmpty(it.Sub);
                 // UX-05c: weapon art (game picture) or a Lucide icon above the label; a lock on unusable items.
                 // Block = [picture] [label 1-2 lines] [sub], centred on the ring's mid radius. Reference px (1080p).
-                Sprite pic = it.Art != null ? it.Art : !small && !string.IsNullOrEmpty(it.Icon) ? Icons.Get(it.Icon) : null;
+                Sprite pic = it.Art != null ? it.Art : (!small || IconStyle) && !string.IsNullOrEmpty(it.Icon) ? Icons.Get(it.Icon) : null;
                 // 0.85.1.5 (Nick 14 Dec "silhouettes disproportionately small"): art 44 px tall (was 30), cropped to the
                 // picture itself by WheelArt, up to the slot's width.
                 var keyed = it.Art != null ? WheelArt.Keyed(it.Art) : null;
-                float picH = pic == null ? 0f : it.Art != null ? 44f : 20f, gap = pic == null ? 0f : 2f;
-                bool mark = it.Current || (!it.Enabled && !small);
+                float picH = pic == null ? 0f : it.Art != null ? 44f : !IconStyle ? 20f : small ? 34f : IconSize, gap = pic == null ? 0f : IconStyle ? 4f : 2f;
+                bool mark = it.Current || it.IsGroup || (!it.Enabled && !small);
                 // 0.85.1.1 (Nick: "the text still doesn't fit"): size every label to its own slot. One line if it
                 // fits at >= minFs, else two balanced lines, else the second line is shortened with an ellipsis.
                 string[] lines = { it.Label };
@@ -207,6 +277,13 @@ namespace RavenfieldController
                     GUI.color = it.Art != null ? (it.Enabled ? Color.white : Theme.Alpha(Color.white, 0.45f)) : tint;
                     if (keyed != null) DrawFit(pr, keyed); else DrawSprite(pr, pic);
                     GUI.color = oldColor;
+                    if (IconStyle && it.Badge.Length > 0)
+                    {
+                        var br = new Rect(pr.xMax - 8f, pr.y - 8f, 22f, 22f);
+                        GUI.color = tint; GUI.DrawTexture(br, disc); GUI.color = oldColor;
+                        subStyle.normal.textColor = chosen ? Theme.Accent : Theme.Surface;
+                        subStyle.fontStyle = FontStyle.Bold; GUI.Label(br, it.Badge, subStyle); subStyle.fontStyle = FontStyle.Normal;
+                    }
                 }
                 labelStyle.fontSize = size;
                 labelStyle.normal.textColor = tint;
@@ -222,7 +299,12 @@ namespace RavenfieldController
                 }
                 labelStyle.fontSize = TS.Body;
                 // The check / lock sits after the last line; the line is centred without it, so shift both left.
-                if (it.Current)
+                if (it.IsGroup && it.Enabled)
+                {
+                    var ch = Icons.Get(IconId.ChevronRight);          // opens a sub-wheel
+                    if (ch != null) { GUI.color = tint; DrawSprite(new Rect(lrect.xMax, lrect.center.y - 9, 18, 18), ch); GUI.color = oldColor; }
+                }
+                else if (it.Current)
                 {
                     var cr = new Rect(lrect.xMax + 2f, lrect.center.y - 9, 18, 18);
                     GUI.color = Theme.SelectedOutline; GUI.DrawTexture(cr, disc);
@@ -251,7 +333,7 @@ namespace RavenfieldController
             titleStyle.fontSize = small ? TS.SmallStatus - 2 : TS.SectionLabel;
             bool showDesc = desc.Length > 0 && !small;
             // UX-05c: title and description on one HudBacking plate (they were unreadable over bright scenery).
-            string tt = Title.ToUpperInvariant();
+            string tt = (IconStyle && hov != null ? hov.Name ?? hov.Label : Title).ToUpperInvariant();   // the ring has only one word
             float plateW = Mathf.Max(titleStyle.CalcSize(new GUIContent(tt)).x, showDesc ? detailStyle.CalcSize(new GUIContent(desc)).x : 0f) + 32f;
             plateW = Mathf.Min(plateW, 540f);
             var plate = new Rect(c.x - plateW / 2f, top, plateW, showDesc ? 58 : 30);
@@ -262,17 +344,21 @@ namespace RavenfieldController
             GUI.matrix = old;
             if (!ShowHints) return;
 
+            var hints = new List<KeyValuePair<string, string>>();
+            bool group = Selected >= 0 && Selected < items.Count && items[Selected].IsGroup;
+            string let = Latched ? (Selected < 0 ? "Press to cancel" : group ? "Press to open" : "Press to choose") : Selected < 0 ? "Release to cancel" : group ? "Release to open" : "Release to choose";
             if (Key.Length > 0)
             {
-                ImguiKit.HintBar(new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>("RS|Mouse", "Pick"),
-                    new KeyValuePair<string, string>("DUp|" + Key, Selected >= 0 ? "Release to choose" : "Release to cancel") });
+                hints.Add(new KeyValuePair<string, string>("RS|Mouse", "Pick"));
+                hints.Add(new KeyValuePair<string, string>("DUp|" + Key, let));
+                ImguiKit.HintBar(hints);
                 return;
             }
             // Pad-only specs ("X|"): the wheels open from the pad only, so the keyboard gets no invented keys (UX-05c, D8).
-            var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>((LeftStick ? "LS" : "RS") + "|", "Pick") };
-            if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button + "|", Selected >= 0 ? "Release to choose" : "Release to cancel"));
-            if (Page != null) hints.Add(new KeyValuePair<string, string>("RB|", PageName));
-            if (ShowCancel) hints.Add(new KeyValuePair<string, string>("B|", "Cancel"));
+            hints.Add(new KeyValuePair<string, string>((LeftStick ? "LS" : "RS") + "|", "Pick"));
+            if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button + "|", let));
+            if (group) hints.Add(new KeyValuePair<string, string>("A|", "Open"));
+            if (ShowCancel) hints.Add(new KeyValuePair<string, string>("B|", above.Count > 0 ? "Back" : "Cancel"));
             ImguiKit.HintBar(hints);
         }
 

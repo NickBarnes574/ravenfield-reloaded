@@ -105,6 +105,7 @@ namespace RavenfieldController
         public static bool Combat(FireKind k) { return k != FireKind.Smoke; }
 
         public static string Name(FireKind k) { return k == FireKind.Artillery ? "Artillery" : k == FireKind.Smoke ? "Smoke line" : "Precision strike"; }
+        public static string Word(FireKind k) { return k == FireKind.Artillery ? "Artillery" : k == FireKind.Smoke ? "Smoke" : "Strike"; }   // on the ring of the icon wheels
         public static string Detail(FireKind k)
         {
             return k == FireKind.Artillery ? "Eight rounds around the point" : k == FireKind.Smoke ? "A wall of smoke between two points" : "One guided bomb: keep your laser on the target";

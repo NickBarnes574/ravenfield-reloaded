@@ -17,6 +17,58 @@ namespace RavenfieldController
     // Spec Ops world markers (Hud.MissionMarkers).
     internal enum MissionMarkers { Off, Tracked, All }
 
+    // Letting go of the button: run the item, open its sub-wheel, leave the wheel open, or close it without choosing.
+    internal enum WheelRelease { Run, Enter, Stay, Cancel }
+
+    // Sub-wheels (Nick, 26 Dec). Pointing at an item with a sub-wheel for a moment opens it, or RB / A, or letting go on
+    // it: a quick flick then leaves the sub-wheel open without the button, and pressing and releasing the button again
+    // (or A) chooses. The stick has to pass the centre before it picks on a wheel that has just opened.
+    internal class WheelNav
+    {
+        public const float Dwell = 0.35f, LeftOpen = 6f;
+        public int Depth { get; private set; }
+        public bool Latched { get; private set; }       // open without the button held
+        public bool Armed { get; private set; }
+        bool need; int over = -1; float overFor, idle;
+
+        public void Reset() { Depth = 0; Turned(); need = Latched = false; }
+        public void Enter() { Depth++; Turned(); }
+        public bool Back() { if (Depth == 0) return false; Depth--; Turned(); return true; }
+        void Turned() { need = true; Armed = false; over = -1; overFor = idle = 0f; }
+
+        // May the stick pick yet? always = the wheel wants the centre first even at the top (left stick wheels).
+        public bool Arm(float stick, bool always, float centre)
+        {
+            if (!need && !always) Armed = true;
+            else if (!Armed && stick < centre) Armed = true;
+            return Armed;
+        }
+
+        // group = the pointed-at item if it has a sub-wheel, else -1. True = open it now.
+        public bool Wait(int group, float dt)
+        {
+            if (group != over) { over = group; overFor = 0f; }
+            if (group < 0) return false;
+            overFor += dt;
+            return overFor >= Dwell;
+        }
+
+        // Left open by a flick and then forgotten: true = close it, so it never keeps the stick from aiming.
+        public bool Forgotten(float stick, float centre, float dt)
+        {
+            idle = Latched && stick < centre ? idle + dt : 0f;
+            return idle >= LeftOpen;
+        }
+
+        public WheelRelease Release(bool chosen, bool group)
+        {
+            if (chosen && !group) return WheelRelease.Run;
+            if (!chosen && (Latched || Armed || Depth == 0)) return WheelRelease.Cancel;
+            Latched = true;
+            return chosen ? WheelRelease.Enter : WheelRelease.Stay;
+        }
+    }
+
     internal static class WheelModel
     {
         // Item under the stick: 0 = up, clockwise. -1 = stick near the centre (no choice: release cancels).
@@ -185,6 +237,9 @@ namespace RavenfieldController
                 default: return "Go here";
             }
         }
+
+        // The same on the ring of the icon wheel: one word (Nick, 26 Dec).
+        public static string GoWord(SquadAim aim) => aim == SquadAim.EnemyFlag ? "Capture" : aim == SquadAim.OwnFlag ? "Defend" : aim == SquadAim.Vehicle ? "Board" : "Go";
 
         public static string GoSub(SquadAim aim)
         {

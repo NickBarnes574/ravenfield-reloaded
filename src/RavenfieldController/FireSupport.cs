@@ -206,7 +206,7 @@ namespace RavenfieldController
                 var k = x;
                 if (set.Calls[(int)k] == 0) continue;
                 string why = Why(k, hasAt, laser);
-                items.Add(new WheelItem(M.Name(k) + " (" + left[(int)k] + ")", () =>
+                items.Add(new WheelItem(M.Word(k), () =>
                 {
                     if (k == FireKind.Smoke && !laser) { Pda.StartSmoke(at); return; }          // the PDA asks for the other end
                     var a = at; var b = at;
@@ -217,7 +217,7 @@ namespace RavenfieldController
                         a = at - side; b = at + side;
                     }
                     CallIn(k, a, b, laser);
-                }, M.Detail(k)) { Sub = why ?? (k == FireKind.Artillery && NearestFriendly(at) < M.Danger(k) ? "friendlies close" : laser ? "where you look" : "at the crosshair"), Enabled = why == null, Icon = TacticalArt.Art(M.Icon(k)) });
+                }, M.Detail(k)) { Sub = why ?? (k == FireKind.Artillery && NearestFriendly(at) < M.Danger(k) ? "friendlies close" : laser ? "where you look" : "at the crosshair"), Enabled = why == null, Icon = k == FireKind.Smoke ? IconId.Cloud : TacticalArt.Art(M.Icon(k)), Name = M.Name(k), Badge = left[(int)k].ToString() });
             }
         }
         internal static void CallIn(FireKind k, Vector3 a, Vector3 b, bool laser)

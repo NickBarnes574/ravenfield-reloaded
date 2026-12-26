@@ -86,5 +86,12 @@ namespace RavenfieldController
         public const string Hand = "hand";
         public const string Car = "car";
         public const string MapPin = "map-pin";
+        // Command wheel (Nick, 26 Dec): what the tactical library has no drawing for.
+        public const string Drone = "drone";
+        public const string Bomb = "bomb";
+        public const string Split = "split";
+        public const string Undo2 = "undo-2";
+        public const string Ellipsis = "ellipsis";
+        public const string Cloud = "cloud";
     }
 }

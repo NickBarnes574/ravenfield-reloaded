@@ -163,6 +163,7 @@ namespace RavenfieldController
             return j == SquadJob.Drone && jobs.Contains(SquadJob.Marksman) ? "Marksman + drone" : Name(j.Value);
         }
 
+        public static string KitWord(SquadJob j) { return j == SquadJob.Drone ? "Controller" : j == SquadJob.Radio ? "Radio" : "Launcher"; }   // on the ring of the command wheel
         public static string Kit(SquadJob j) { return j == SquadJob.Drone ? "drone kit" : j == SquadJob.Radio ? "radio" : "launcher"; }
 
         // marksman = the drone operator who falls was the marksman too: one message for both.

@@ -61,10 +61,13 @@ namespace RavenfieldController
             var items = new List<WheelItem>();
             AddItems(items, hasAt, at, "binoculars");
             FireSupport.AddItems(items, hasAt, at, true);
-            So05Drones.AddItems(items, hasAt, at);   // SO-05: a drone flies to the marked point
+            var drones = new List<WheelItem>();
+            So05Drones.AddItems(drones, hasAt, at);   // SO-05: a drone flies to the marked point
+            if (items.Count == 0) items = drones; else if (drones.Count > 0) items.Add(Wheels.Drones(drones));
             if (hasAt) Markers.Preview(at, "Call-in", true);
             wheel.OnClose = Markers.ClearPreview;
-            wheel.Style(270f, 0.5f, false);
+            if (SquadTactics.Available) Wheels.AddTactics(wheel, items, at, null, hasAt);
+            wheel.StyleIcons();
             wheel.Open("Call in", items, button);
         }
 
@@ -80,14 +83,6 @@ namespace RavenfieldController
             if (w && (!g || water.distance < ground.distance)) { ground = water; g = true; }
             if (g) at = ground.point;
             return g;
-        }
-
-        // Squad wheel: one disabled line saying where the call-ins went (they're marked with the binoculars now).
-        public static void AddHint(List<WheelItem> items)
-        {
-            if (!AnyAimed) return;
-            string names = string.Join(" + ", ready.Where(So02RewardModel.Aimed).Distinct().Select(So02RewardModel.Label).ToArray());
-            items.Add(new WheelItem(names, null, "Raise your binoculars and hold LB to mark the spot") { Sub = "binoculars + LB", Enabled = false });
         }
 
         static bool ArmyHasAttackHeli()
@@ -120,10 +115,10 @@ namespace RavenfieldController
                 string reward = r;
                 int count = ready.Count(x => x == r);
                 string why = Check(reward, hasAt, at);
-                items.Add(new WheelItem(So02RewardModel.Label(reward) + (count > 1 ? " (" + count + ")" : ""), () => Use(reward, hasAt, at, from), So02RewardModel.Detail(reward))
+                items.Add(new WheelItem(So02RewardModel.Word(reward), () => Use(reward, hasAt, at, from), So02RewardModel.Detail(reward))
                 {
                     Sub = why ?? (from == "map" ? "at the map point" : from == "PDA" ? "at the crosshair" : "where you look"),
-                    Enabled = why == null,
+                    Enabled = why == null, Name = So02RewardModel.Label(reward), Badge = count > 1 ? count.ToString() : "", Icon = TacticalArt.Art(So02RewardModel.Art(reward)),
                 });
             }
         }

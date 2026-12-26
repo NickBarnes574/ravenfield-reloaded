@@ -1,5 +1,6 @@
 // Builds the weapon / seat / squad wheels from the game's live state.
 using System.Collections.Generic;
+using System.Linq;
 using HarmonyLib;
 using UnityEngine;
 
@@ -95,25 +96,28 @@ namespace RavenfieldController
             wheel.Open("Seats (fixture " + n + ")", items, "DUp");
         }
 
-        // Contextual orders (v0.57, T03): the first item follows what you aim at when the wheel opens. An enemy or
-        // neutral flag = Capture (the game's SquadOrderAttack), your own flag = Defend (SquadOrderDefend), a vehicle
-        // nobody else is in = Board (SquadOrderCommandeerVehicle), ground or water = Go here (the game's own aimed order).
-        // A neutral marker shows the target while the wheel is open (Markers.Preview).
+        // The command wheel (Nick, 26 Dec): an icon and one word each, and sub-wheels for everything there is more of.
+        // The places are fixed: in Spec Ops Go, Follow, Tactics, Soldiers, Support, Drones, Silencers, More; elsewhere
+        // Go, Follow, Recruit, Fire, Board, Silencers, Map, Tactical. Unusable items stay, with a lock and the reason.
+        // A new order goes into the list of its sub-wheel; the first ring stays at eight.
+        // Go is contextual (v0.57, T03), by what you aim at when the wheel opens. An enemy or neutral flag = Capture (the
+        // game's SquadOrderAttack), your own flag = Defend, a vehicle nobody else is in = Board, ground or water = Go
+        // (the game's own aimed order). A neutral marker shows the target while the wheel is open (Markers.Preview).
         public static void BuildSquadWheel(Wheel wheel, string button)
         {
             // Nick 16 Dec: Spec Ops call-ins (close air support, paratroopers) are marked with the binoculars: with them
             // up, LB opens the call-in wheel aimed where they look.
-            if (ExtraSlots.BinocularsUp && (So02Rewards.AnyAimed || So05Drones.Any || FireSupport.Any)) { So02Rewards.BuildCallInWheel(wheel, button); SoldierPage(wheel, button); return; }
+            if (ExtraSlots.BinocularsUp && (So02Rewards.AnyAimed || So05Drones.Any || FireSupport.Any)) { So02Rewards.BuildCallInWheel(wheel, button); return; }
             var ctrl = LocalPlayer.controller;
             var actor = LocalPlayer.actor;
             var squad = ctrl.playerSquad;
-            bool hasSquad = squad != null && squad.members.Count > 1;
+            bool hasSquad = HasSquad;
             var items = new List<WheelItem>();
 
             Vector3 at; CapturePoint flag; Vehicle veh;
             var aim = AimTarget(actor, out at, out flag, out veh);
             string name = aim == SquadAim.Vehicle ? VehicleName(veh) : flag != null ? WheelModel.FlagName(Screens.LetterOf(flag), flag.shortName) : "";
-            var go = new WheelItem(WheelModel.GoLabel(aim, name), () =>
+            items.Add(new WheelItem(WheelModel.GoWord(aim), () =>
             {
                 switch (aim)
                 {
@@ -127,85 +131,142 @@ namespace RavenfieldController
                 }
                 Markers.PreviewOrdered();
                 Toast.Show("Squad: " + WheelModel.GoLabel(aim, name));
-            }, WheelModel.GoDetail(aim, name)) { Sub = hasSquad ? WheelModel.GoSub(aim) : "no squad", Enabled = WheelModel.GoEnabled(aim, hasSquad),
-                Icon = TacticalArt.Art(aim == SquadAim.EnemyFlag ? TacticalArt.Capture : aim == SquadAim.OwnFlag ? TacticalArt.Defend : aim == SquadAim.Vehicle ? TacticalArt.Board : TacticalArt.Move) };   // Lucide Tactical 2.0 orders
-            items.Add(go);
+            }, WheelModel.GoDetail(aim, name)) { Name = WheelModel.GoLabel(aim, name), Sub = hasSquad ? WheelModel.GoSub(aim) : "No squad", Enabled = WheelModel.GoEnabled(aim, hasSquad),
+                Icon = TacticalArt.Art(aim == SquadAim.EnemyFlag ? TacticalArt.Capture : aim == SquadAim.OwnFlag ? TacticalArt.Defend : aim == SquadAim.Vehicle ? TacticalArt.Board : TacticalArt.Move) });   // Lucide Tactical 2.0 orders
             Markers.Preview(aim == SquadAim.Vehicle ? Markers.VehicleCenter(veh) : flag != null ? flag.transform.position : at, WheelModel.GoLabel(aim, name), aim != SquadAim.Nothing);
             wheel.OnClose = Markers.ClearPreview;
+            items.Add(new WheelItem("Follow", () => { ctrl.SquadOrderRegroup(); Toast.Show("Squad: Follow me"); }, "The squad comes back to you") { Name = "Follow me", Sub = "No squad", Enabled = hasSquad, Icon = TacticalArt.Art(TacticalArt.Follow) });
 
-            items.Add(new WheelItem("Follow me", () => { ctrl.SquadOrderRegroup(); Toast.Show("Squad: Follow me"); }, "Regroup on you") { Sub = hasSquad ? "regroup" : "no squad", Enabled = hasSquad, Icon = TacticalArt.Art(TacticalArt.Follow) });
             bool canRecruit = RecruitTarget(actor, ctrl) != null;
-            items.Add(new WheelItem("Recruit", () =>
+            var recruit = new WheelItem("Recruit", () =>
             {
                 if ((bool)Call(ctrl, "CallToSquad")) Call(ctrl, "PlayCallAnimation");
-            }, "Add the soldier you're aiming at") { Sub = canRecruit ? "the soldier you aim at" : "aim at a soldier", Enabled = canRecruit, Icon = TacticalArt.Art(TacticalArt.Recruit) });
+            }, "Adds the soldier you aim at") { Sub = "Aim at a soldier", Enabled = canRecruit, Icon = TacticalArt.Art(TacticalArt.Recruit) };
+            if (GameModeBase.activeGameMode is SpecOpsMode && !(CoopBridge.Present && CoopBridge.Active))   // the same places when nobody is left
+            {
+                AddTactics(wheel, items, at, flag, aim != SquadAim.Nothing);
+                var support = Support();
+                if (support.Count > 0) items.Add(WheelItem.Group("Support", TacticalArt.Art("map-fire-support"), "Strikes, reinforcements and vehicle drops", WheelItem.Fold(support)));
+                var drones = new List<WheelItem>();
+                So05Drones.AddItems(drones, false, Vector3.zero);   // SO-05: drones lift off over you (binoculars + LB flies them to a mark)
+                if (drones.Count > 0) items.Add(Drones(drones));
+                if (Silencers.On) items.Add(SilencerItem());
+                var more = new List<WheelItem>();
+                SquadRoles.AddItems(more);                          // kits to recover, repairs (Nick, 26 Dec)
+                int now = more.Count(x => x.Enabled);
+                more.Add(VehicleItem(ctrl, squad)); more.Add(recruit);
+                AddMaps(more);
+                items.Add(new WheelItem("More", null, now > 0 ? "A repair or something to recover, vehicle, recruit, maps" : "Vehicle, recruit, maps")
+                    { Icon = IconId.Ellipsis, Badge = now > 0 ? now.ToString() : "", Children = WheelItem.Fold(more) });
+            }
+            else
+            {
+                items.Add(recruit);
+                items.Add(FireItem());
+                items.Add(VehicleItem(ctrl, squad));
+                if (Silencers.On) items.Add(SilencerItem());
+                So03Drops.AddItems(items);                          // co-op Spec Ops: vehicle drops
+                So05Drones.AddItems(items, false, Vector3.zero);
+                AddMaps(items);
+            }
+            wheel.StyleIcons();
+            wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
+        }
 
-            // UX-05c (D7): fixed slots. Hold fire and the vehicle order are always there (disabled with a reason when
-            // they don't apply), so every item keeps its place on the ring.
+        static bool HasSquad { get { var s = LocalPlayer.controller.playerSquad; return s != null && s.members.Count > 1; } }
+
+        // Hold fire / fire at will.
+        internal static WheelItem FireItem()
+        {
+            var squad = LocalPlayer.controller.playerSquad;
             bool holding = squad != null && squad.engagementRule == Squad.EngagementRule.HoldFire;
-            items.Add(new WheelItem(holding ? "Fire at will" : "Hold fire",
-                () => { if (squad != null) squad.engagementRule = holding ? Squad.EngagementRule.FireAtWill : Squad.EngagementRule.HoldFire; },
-                holding ? "Squad is holding fire" : "Squad stops shooting")
-                { Sub = !hasSquad ? "no squad" : holding ? "squad holds fire" : "squad fires at will", Enabled = hasSquad, Icon = TacticalArt.Art(holding ? TacticalArt.Attack : TacticalArt.Hold) });
-
-            if (actor.IsSeated() && actor.seat.vehicle != null)
+            return new WheelItem(holding ? "Fire" : "Hold", () =>
             {
-                var v = actor.seat.vehicle;
-                items.Add(new WheelItem("Get in", () => ctrl.SquadOrderEnterVehicle(v), "Squad boards your vehicle") { Sub = hasSquad ? VehicleName(v) : "no squad", Enabled = hasSquad, Icon = TacticalArt.Art(TacticalArt.Board) });
-            }
-            else if (squad != null && squad.squadVehicle != null)
+                squad.engagementRule = holding ? Squad.EngagementRule.FireAtWill : Squad.EngagementRule.HoldFire;
+                Toast.Show(holding ? "Squad: fire at will" : "Squad: holding fire");
+            }, holding ? "The squad is holding fire. Lets them shoot again" : "The squad stops shooting")
+            { Name = holding ? "Fire at will" : "Hold fire", Sub = "No squad", Enabled = HasSquad, Icon = TacticalArt.Art(holding ? TacticalArt.Attack : TacticalArt.Hold) };
+        }
+
+        static WheelItem VehicleItem(FpsActorController ctrl, Squad squad)
+        {
+            var actor = LocalPlayer.actor; bool has = HasSquad;
+            var mine = actor.IsSeated() ? actor.seat.vehicle : null;
+            if (mine != null)
+                return new WheelItem("Board", () => ctrl.SquadOrderEnterVehicle(mine), "The squad boards your " + VehicleName(mine)) { Name = "Get in", Sub = "No squad", Enabled = has, Icon = TacticalArt.Art(TacticalArt.Board) };
+            var theirs = squad != null ? squad.squadVehicle : null;
+            if (theirs != null)
+                return new WheelItem("Exit", () => ctrl.SquadOrderExitVehicle(theirs), "The squad leaves its " + VehicleName(theirs)) { Name = "Get out", Sub = "No squad", Enabled = has, Icon = TacticalArt.Art(TacticalArt.Exit) };
+            return new WheelItem("Board", null, "") { Name = "Get in", Sub = has ? "Get in a vehicle first, or aim at one and choose Board" : "No squad", Enabled = false, Icon = TacticalArt.Art(TacticalArt.Board) };
+        }
+
+        // Nick, 26 Dec: one switch for you and the whole squad, not one per gun.
+        static WheelItem SilencerItem()
+        {
+            bool quiet = Silencers.SquadOn;
+            return new WheelItem("Silencers", Silencers.Toggle, quiet ? "On. Take them off: loud again, full damage far away" : "Off. Put them on for you and the squad: enemies won't hear you, less damage far away") { Current = quiet, Icon = IconId.VolumeX };
+        }
+
+        static void AddMaps(List<WheelItem> items)
+        {
+            if (Pda.Offered)
             {
-                var v = squad.squadVehicle;
-                items.Add(new WheelItem("Get out", () => ctrl.SquadOrderExitVehicle(v), "Squad leaves its vehicle") { Sub = VehicleName(v), Enabled = hasSquad, Icon = TacticalArt.Art(TacticalArt.Exit) });
+                string why = Pda.Why();
+                items.Add(new WheelItem("PDA", () => Pda.TryOpen(), "Live view from above: orders, waypoints and support (D-pad right)") { Sub = why ?? "", Enabled = why == null, Icon = TacticalArt.Art("role-communications") });
             }
-            else items.Add(new WheelItem("Get in", null, "Board a vehicle first, then order the squad in") { Sub = hasSquad ? "you're on foot" : "no squad", Enabled = false, Icon = TacticalArt.Art(TacticalArt.Board) });
-
-            // Nick, 26 Dec: one switch for you and the whole squad, not one per gun.
-            if (Silencers.On)
-            {
-                bool quiet = Silencers.SquadOn;
-                items.Add(new WheelItem("Silencers", Silencers.Toggle, quiet ? "Take them off: loud again, full damage far away" : "On for you and the squad: enemies won't hear you, less damage far away") { Sub = quiet ? "on" : "off", Current = quiet, Icon = IconId.VolumeX });
-            }
-
-            // SO-02b/c (Nick 16 Dec): Spec Ops side objective rewards, aimed with the point this wheel locked on open.
-            So02Rewards.AddHint(items);   // call-ins moved to binoculars + LB (Nick 16 Dec): a disabled line says so
-            SquadRoles.AddItems(items);  // kits to recover, repairs (Nick, 26 Dec)
-            So03Drops.AddItems(items);   // SO-03: vehicle drops chosen in the Spec Ops match settings
-            So05Drones.AddItems(items, false, Vector3.zero);   // SO-05: drones lift off over you (binoculars + LB flies them to a mark)
-
             // Nick 2026-12-08 (v0.58.2): View opens the tactical map, so the game's own big map lives here.
             if (Tactical.Enabled)
             {
                 bool open = Plugin.Instance.GameMapOpen;
-                items.Add(new WheelItem(open ? "Close full map" : "Full map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing") { Icon = IconId.Map });
+                items.Add(new WheelItem("Map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing") { Name = open ? "Close full map" : "Full map", Current = open, Icon = IconId.Map });
+                items.Add(new WheelItem("Tactical", () => Tactical.Request(), "Objectives and squad orders (View)") { Name = "Tactical map", Icon = IconId.Compass });
             }
-            if (Pda.Offered)
-            {
-                string why = Pda.Why();
-                items.Add(new WheelItem("PDA", () => Pda.TryOpen(), "Live view from above: orders, waypoints and support (View)") { Sub = why ?? "", Enabled = why == null, Icon = TacticalArt.Art("role-communications") });
-            }
-            items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => { if (Tactical.Enabled) Tactical.Request(); else StrategyUi.Show(); }, Tactical.Enabled ? (Pda.Offered ? "Objectives and squad orders" : "Objectives and squad orders (View)") : "Open the strategy map") { Icon = IconId.Compass });
-            wheel.Style(290f, 0.52f, false);   // board Wheel R1; UX-05c 0.85.1.1: thicker ring so labels fit (Nick 14 Dec)
-            wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
-            SoldierPage(wheel, button);
+            else items.Add(new WheelItem("Map", () => StrategyUi.Show(), "Open the strategy map") { Name = "Squad map", Icon = IconId.Compass });
         }
 
-        // Spec Ops: RB turns the squad (or call-in) wheel over to squad tactics, then to single soldiers, and back.
-        static void SoldierPage(Wheel wheel, string button)
+        // Strikes and reinforcements are marked with the binoculars (Nick 16 Dec), so here they only say how; vehicle
+        // drops start with a smoke grenade.
+        static List<WheelItem> Support()
         {
-            if (!wheel.IsOpen || !SquadTactics.Available) return;
-            wheel.Page = () => BuildTacticsWheel(wheel, button, false);
-            wheel.PageName = "Squad tactics";
+            var items = new List<WheelItem>();
+            So02Rewards.AddItems(items, true, LocalPlayer.actor.Position(), "wheel");
+            FireSupport.AddItems(items, true, LocalPlayer.actor.Position(), true);
+            ByBinoculars(items);
+            So03Drops.AddItems(items);   // SO-03: vehicle drops chosen in the Spec Ops match settings
+            return items;
         }
 
-        // Aimed like the squad order. Without a button (keyboard key) there is no other page.
-        public static void BuildTacticsWheel(Wheel wheel, string button, bool single)
+        static void ByBinoculars(List<WheelItem> items)
+        {
+            foreach (var i in items)
+            {
+                if (i.IsGroup) { ByBinoculars(i.Children); continue; }
+                i.Enabled = false; i.Execute = null; i.Sub = "Raise your binoculars and hold LB to mark the spot";
+            }
+        }
+
+        internal static WheelItem Drones(List<WheelItem> drones) { return WheelItem.Group("Drones", IconId.Drone, "Pick a drone to launch, or fly the one that is up", drones); }
+
+        // Tactics and single soldiers, aimed at the point the wheel locked on open.
+        internal static void AddTactics(Wheel wheel, List<WheelItem> items, Vector3 at, SpawnPoint flag, bool ground)
+        {
+            string none = SquadTactics.Mates().Count > 0 ? null : "Nobody left";
+            items.Add(new WheelItem("Tactics", null, "Overwatch, suppress, surround, split, retreat, fire orders") { Icon = TacticalArt.Art("role-squad-leader"), Sub = none ?? "", Enabled = none == null, Children = none == null ? SquadTactics.Tactics(at, flag, ground) : new List<WheelItem>() });
+            items.Add(new WheelItem("Soldiers", null, "Send one soldier where you aim") { Icon = IconId.Users, Sub = none ?? "", Enabled = none == null, Children = none == null ? SquadTactics.Soldiers(at, ground) : new List<WheelItem>() });
+            SquadTactics.Showing = true;
+            wheel.OnClose = () => { SquadTactics.Showing = false; Markers.ClearPreview(); };
+        }
+
+        // Keyboard: straight to the single soldiers.
+        public static void BuildSoldierWheel(Wheel wheel, string button)
         {
             Vector3 at; CapturePoint flag; Vehicle veh;
-            var aim = AimTarget(LocalPlayer.actor, out at, out flag, out veh);
-            var back = button.Length > 0 ? (System.Action)(() => BuildSquadWheel(wheel, button)) : null;
-            if (single) SquadTactics.BuildSoldiers(wheel, button, 0, at, flag, aim != SquadAim.Nothing, back);
-            else SquadTactics.BuildWheel(wheel, button, at, flag, aim != SquadAim.Nothing, back);
+            bool ground = AimTarget(LocalPlayer.actor, out at, out flag, out veh) != SquadAim.Nothing;
+            Markers.Preview(at, "Here", ground);
+            SquadTactics.Showing = true;
+            wheel.OnClose = () => { SquadTactics.Showing = false; Markers.ClearPreview(); };
+            wheel.StyleIcons();
+            wheel.Open("Soldiers", SquadTactics.Soldiers(at, ground), button);
         }
 
         static WheelModel.SeatRole RoleOf(Seat seat)

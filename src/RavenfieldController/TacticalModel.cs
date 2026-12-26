@@ -141,6 +141,9 @@ namespace RavenfieldController
             }
         }
 
+        // On the ring of the order wheel (icons, one word).
+        public static string OrderWord(TacOrder o) => o == TacOrder.Capture ? "Capture" : o == TacOrder.Defend ? "Defend" : o == TacOrder.Board ? "Board" : "Go";
+
         public static string WheelTitle(TacTargetKind k, string name)
         {
             switch (k)
