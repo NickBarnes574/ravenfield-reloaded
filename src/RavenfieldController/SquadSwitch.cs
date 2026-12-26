@@ -71,7 +71,7 @@ namespace RavenfieldController
             match = so; gliding = broken = false; holding = null; hitAt = switchedAt = -999f;
         }
 
-        static bool Awkward(Actor a)
+        internal static bool Awkward(Actor a)
         {
             return a.fallenOver || a.IsSwimming() || a.IsOnLadder() || a.parachuteDeployed || (bool)climbing.Invoke(a, null);
         }
@@ -81,7 +81,7 @@ namespace RavenfieldController
             var me = LocalPlayer.actor; var c = LocalPlayer.controller; var ai = a.controller as AiActorController;
             return new SwitchFacts
             {
-                Busy = gliding || SquadTakeover.Running || ImInsertion.Riding || So05Drones.Piloting || c.inPhotoMode || !c.inputEnabled,
+                Busy = gliding || SquadTakeover.Running || ImInsertion.Riding || So05Drones.Piloting || Pda.Showing || c.inPhotoMode || !c.inputEnabled,
                 YouSeated = me.IsSeated(), YouAwkward = !me.IsSeated() && (Awkward(me) || !c.OnGround()),
                 SinceHit = Time.time - hitAt, SinceSwitch = Time.time - switchedAt,
                 Down = a.dead, Seated = a.IsSeated(), Boarding = ai != null && ai.IsEnteringVehicle(),

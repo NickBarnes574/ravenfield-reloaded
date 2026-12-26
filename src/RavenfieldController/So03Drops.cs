@@ -285,6 +285,26 @@ namespace RavenfieldController
             }
         }
 
+        // The PDA marks the spot itself: no smoke grenade to throw.
+        public static void AddPointItems(List<WheelItem> items, Vector3 at)
+        {
+            if (match == null || broken || !on || guest) return;
+            var a = LocalPlayer.actor;
+            bool busy = pending != null || MyDropInFlight();
+            for (int i = 0; i < mine.Count; i++)
+            {
+                var s = mine[i];
+                if (s.Key.Length == 0 || s.Used) continue;
+                int slot = i;
+                string why = s.Info == null ? "Not installed" : s.Kind == DropKind.None ? "Can't be dropped"
+                    : So03DropModel.Unavailable(a != null && !a.dead, a != null && a.IsSeated(), busy, false) ?? SquadRoles.Block(SquadJob.Radio);
+                items.Add(new WheelItem(So03DropModel.Label(s.Name), () => { Log("marked on the PDA"); Marked(slot, at); }, So03DropModel.Detail(s.Kind))
+                {
+                    Sub = why ?? "at the crosshair", Enabled = why == null, Icon = TacticalArt.Art(TacticalArt.Board),
+                });
+            }
+        }
+
         static bool MyDropInFlight()
         {
             if (guest) return false;

@@ -82,7 +82,9 @@ namespace RavenfieldController
         [HarmonyPrefix]
         static bool Show()
         {
-            if (Tactical.Internal || !Tactical.CanOpen()) return true;
+            if (Tactical.Internal) return true;
+            if (Pda.TryOpen()) return false;
+            if (!Tactical.CanOpen()) return true;
             try { Tactical.Open(); return false; }
             catch (Exception e) { Plugin.Log.LogWarning("[Tactical] open: " + e); return true; }
         }

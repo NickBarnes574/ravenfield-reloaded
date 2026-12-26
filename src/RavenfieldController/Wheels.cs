@@ -14,6 +14,7 @@ namespace RavenfieldController
             if (LoadoutUi.IsOpen() || StrategyUi.IsOpen() || IngameMenuUi.IsOpen() || Options.IsOpen()) return false;
             if (ImInsertion.Riding) return false;     // IM-05a: no squad orders or support calls before the mission is live
             if (So05Drones.Piloting) return false;   // SO-05: LB/RB fly the drone
+            if (Pda.Showing) return false;            // LB/RB open the PDA's own wheels
             if (SquadSwitch.Gliding) return false;   // on the way to another soldier
             return true;
         }
@@ -102,7 +103,7 @@ namespace RavenfieldController
         {
             // Nick 16 Dec: Spec Ops call-ins (close air support, paratroopers) are marked with the binoculars: with them
             // up, LB opens the call-in wheel aimed where they look.
-            if (ExtraSlots.BinocularsUp && (So02Rewards.AnyAimed || So05Drones.Any)) { So02Rewards.BuildCallInWheel(wheel, button); SoldierPage(wheel, button); return; }
+            if (ExtraSlots.BinocularsUp && (So02Rewards.AnyAimed || So05Drones.Any || FireSupport.Any)) { So02Rewards.BuildCallInWheel(wheel, button); SoldierPage(wheel, button); return; }
             var ctrl = LocalPlayer.controller;
             var actor = LocalPlayer.actor;
             var squad = ctrl.playerSquad;
@@ -171,7 +172,12 @@ namespace RavenfieldController
                 bool open = Plugin.Instance.GameMapOpen;
                 items.Add(new WheelItem(open ? "Close full map" : "Full map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing") { Icon = IconId.Map });
             }
-            items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), Tactical.Enabled ? "Objectives and squad orders (View)" : "Open the strategy map") { Icon = IconId.Compass });
+            if (Pda.Offered)
+            {
+                string why = Pda.Why();
+                items.Add(new WheelItem("PDA", () => Pda.TryOpen(), "Live view from above: orders, waypoints and support (View)") { Sub = why ?? "", Enabled = why == null, Icon = TacticalArt.Art("role-communications") });
+            }
+            items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => { if (Tactical.Enabled) Tactical.Request(); else StrategyUi.Show(); }, Tactical.Enabled ? (Pda.Offered ? "Objectives and squad orders" : "Objectives and squad orders (View)") : "Open the strategy map") { Icon = IconId.Compass });
             wheel.Style(290f, 0.52f, false);   // board Wheel R1; UX-05c 0.85.1.1: thicker ring so labels fit (Nick 14 Dec)
             wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
             SoldierPage(wheel, button);

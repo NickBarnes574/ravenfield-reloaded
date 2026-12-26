@@ -53,7 +53,7 @@ namespace RavenfieldController
             d["DUp"] = "Switch soldier (Spec Ops, hold: wheel)";
             d["RB"] = "Wheel: next page (Spec Ops squad tactics)";
             d["RS"] = "Wheel: flick to pick, release to choose";
-            d["View"] = tactical ? "Tactical map: orders on the map (hold: deploy)" : "Map";
+            d["View"] = tactical ? "PDA in Spec Ops, else tactical map (hold: deploy)" : "Map";
             return d;
         }
 
@@ -70,6 +70,7 @@ namespace RavenfieldController
             };
             l.Add(tactical ? "Map and Tactical map" : "Squad map");
             l.Add("RB, Spec Ops: squad tactics, then single soldiers");
+            l.Add("PDA (Spec Ops): live view from above, orders and support");
             return l;
         }
 

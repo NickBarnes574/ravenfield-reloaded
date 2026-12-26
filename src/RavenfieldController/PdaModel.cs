@@ -1,0 +1,93 @@
+// The PDA command view (Nick, 26 Dec 14:45 UTC), the pure part: view movement, who is selected, routes, two-point orders.
+// Runtime in Pda.cs, tests in tests/PdaTests.cs. World distances are meters.
+using System;
+using System.Collections.Generic;
+
+namespace RavenfieldController
+{
+    // An order that needs a second point: pick it on the wheel, move the view, A confirms, B cancels.
+    internal enum PdaTwoStep { None, Place, Overwatch, Surround, Smoke }
+
+    internal static class PdaModel
+    {
+        public const string KOn = "x:so09.pda";      // Spec Ops match rule, default On ("0" = off)
+
+        // ---------- raising it: third person over the shoulder, then into the screen ----------
+        public const float RaiseSeconds = 0.35f, DollySeconds = 0.55f;
+        public const float OpenSeconds = RaiseSeconds + DollySeconds;
+        public static float Dolly(float t)
+        {
+            float k = Clamp((t - RaiseSeconds) / DollySeconds, 0f, 1f);
+            return k * k * (3f - 2f * k);
+        }
+
+        // ---------- the view: Half = meters from the middle to the top edge of the screen ----------
+        public const float HalfMin = 18f, HalfStart = 60f, HalfMaxLimit = 450f;
+        public const float ZoomPerSecond = 1.6f;     // e-folds per second at full trigger
+        public const float PanPerSecond = 1.15f;     // screen half heights per second at full stick
+        public const float Fov = 30f;                // narrow: buildings lean very little
+
+        public static float HalfMax(float mapHalf) { return Clamp(mapHalf, 80f, HalfMaxLimit); }
+        // dir > 0 zooms in.
+        public static float Zoom(float half, float dir, float dt, float max) { return Clamp(half * (float)Math.Exp(-dir * ZoomPerSecond * dt), HalfMin, max); }
+        public static float ZoomStep(float half, float steps, float max) { return Clamp(half * (float)Math.Pow(0.85, steps), HalfMin, max); }
+        public static float Height(float half) { return half / (float)Math.Tan(Fov * 0.5 * Math.PI / 180.0); }
+
+        // Meters to move this frame; squared response like the tactical map's cursor.
+        public static V2 Pan(float sx, float sy, float dt, float half, float deadzone)
+        {
+            float m = (float)Math.Sqrt(sx * sx + sy * sy);
+            if (m <= deadzone || m <= 0f) return new V2(0f, 0f);
+            float k = Math.Min(1f, (m - deadzone) / (1f - deadzone)), v = k * k * PanPerSecond * half * dt;
+            return new V2(sx / m * v, sy / m * v);
+        }
+
+        // ---------- who the next order is for: 0 = whole squad, 1..n = that soldier ----------
+        public static int Cycle(int now, int dir, int soldiers) { int n = soldiers + 1; return ((now + dir) % n + n) % n; }
+
+        // ---------- two-step orders ----------
+        public const float DragMin = 4f;             // shorter than this = a tap: he picks his own facing
+        public const float StillMin = 0f;
+        // Not moved = the usual size (SquadTactics' own limits).
+        public static float SurroundRadius(float dragged) { return SquadTacticsModel.Radius(dragged < DragMin ? 0f : dragged); }
+
+        public static string StepHint(PdaTwoStep s)
+        {
+            switch (s)
+            {
+                case PdaTwoStep.Place: return "Release where they should look";
+                case PdaTwoStep.Overwatch: return "Move to what they should watch";
+                case PdaTwoStep.Surround: return "Move out to set how wide";
+                case PdaTwoStep.Smoke: return "Move to the end of the smoke line";
+                default: return "";
+            }
+        }
+        public static string StepConfirm(PdaTwoStep s)
+        {
+            return s == PdaTwoStep.Overwatch ? "Watch this" : s == PdaTwoStep.Surround ? "Surround" : "Fire smoke";
+        }
+
+        // ---------- routes ----------
+        public const int MaxPoints = 6;
+        public const float ArriveSoldier = 5f, ArriveSquad = 10f, GiveUpSeconds = 120f;
+        // Next leg when they are there, or when they evidently can't get there.
+        public static bool NextLeg(bool squad, float distance, float legSeconds) { return distance <= (squad ? ArriveSquad : ArriveSoldier) || legSeconds >= GiveUpSeconds; }
+
+        // ---------- opening and closing ----------
+        // Null = it opens. Shown when it doesn't.
+        public static string Block(bool on, bool coop, bool alive, bool seated, bool awkward, string radio)
+        {
+            if (!on) return "Off in the match settings";
+            if (coop) return "Single player only for now";
+            if (!alive) return "Deploy first";
+            if (seated) return "On foot only";
+            if (awkward) return "Get on your feet first";
+            return radio;
+        }
+
+        // ---------- what the picture shows ----------
+        public const float KnownSeconds = 6f;        // an enemy your side has lost sight of fades from the picture after this long
+
+        static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
+    }
+}

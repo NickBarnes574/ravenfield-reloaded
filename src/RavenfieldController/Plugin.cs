@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.60";
+        public const string Version = "0.85.20.61";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -114,7 +114,7 @@ namespace RavenfieldController
         Btn wheelButton;
         float xHeldFor = -1f, dUpHeldFor = -1f, dDownHeldFor = -1f;
         bool grenadePad, grenadePadHeld;
-        static bool so05Err;
+        static bool so05Err, fireErr;
 #if IM01_PROBE
         bool im01Err;
 #endif
@@ -303,6 +303,8 @@ namespace RavenfieldController
             try { CoopBridge.Tick(); } catch { }
             try { So03Drops.Tick(); } catch (Exception e) { if (!so03Err) { so03Err = true; Logger.LogWarning("SO-03 drops: " + e); } }
             try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
+            try { FireSupport.Tick(); } catch (Exception e) { if (!fireErr) { fireErr = true; Logger.LogWarning("Fire support: " + e); } }
+            Pda.Tick();
             SquadRoles.Tick();   // before the gear: it says who wears what
             try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }
             try { SquadTactics.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Soldier orders: " + e); } }
@@ -361,7 +363,7 @@ namespace RavenfieldController
             UpdateSoldierKey();
             // Quick grenade: RB on the pad or the keyboard key, on foot.
             {
-                bool kb = !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting;
+                bool kb = !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting && !Pda.Showing;
                 bool gp = grenadePad || (kb && Input.GetKeyDown(ExtraSlots.GrenadeKey));
                 bool gh = grenadePadHeld || (kb && Input.GetKey(ExtraSlots.GrenadeKey));
                 grenadePad = grenadePadHeld = false;
@@ -390,10 +392,10 @@ namespace RavenfieldController
             // when gameplay resumes while it is still held: it waits for the release.
             if (startFromMenu && !Pad.Held(Btn.Start)) startFromMenu = false;
             // SO-05: flying a drone: the drone reads the pad itself; the soldier gets nothing but Start (pause).
-            if (So05Drones.Piloting)
+            if (So05Drones.Piloting || Pda.Showing)
             {
                 if (wheel.IsOpen) wheel.Close();
-                CancelView("drone");
+                CancelView(Pda.Showing ? "PDA" : "drone");
                 SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start) && !startFromMenu);
                 return;
             }
@@ -649,6 +651,14 @@ namespace RavenfieldController
         internal static bool FireLocked => Instance != null && Instance.rtLock;
         static readonly Btn[] lockable = { Btn.A, Btn.B, Btn.X, Btn.Y, Btn.LB, Btn.RB, Btn.LStick, Btn.RStick, Btn.DUp, Btn.DDown, Btn.DLeft, Btn.DRight, Btn.Back };
 
+        // Something that read the pad itself (the PDA) went away: whatever is held does nothing until it is let go.
+        internal static void HoldInputs()
+        {
+            if (Instance == null || Pad == null || !Pad.Connected) return;
+            foreach (var b in lockable) if (Pad.Held(b)) Pad.Consume(b);
+            Instance.rtLock = Pad.RTHeld; Instance.ltLock = Pad.LTHeld;
+        }
+
         void RadialLock()
         {
             if (!Pad.RTHeld) rtLock = false;
@@ -860,7 +870,7 @@ namespace RavenfieldController
                 if (e == TapHoldEvent.Tap)
                 {
                     GameplayTrace.Note("view", "tap after " + Mathf.RoundToInt(viewTap.LastHeld * 1000f) + " ms in " + viewTap.Context);
-                    if (ViewRouting.OnTap(f) == ViewAction.OpenTactical) { GameplayTrace.Note("view", "tactical request"); Tactical.Request(); }
+                    if (ViewRouting.OnTap(f) == ViewAction.OpenTactical) { GameplayTrace.Note("view", "tactical request"); if (!Pda.TryOpen()) Tactical.Request(); }
                     else { mapLatched = !mapLatched; GameplayTrace.Note("view", mapLatched ? "game map open" : "game map closed"); }
                 }
                 else if (e == TapHoldEvent.Hold) OpenDeployFromView("hold " + Mathf.RoundToInt(ViewRouting.HoldSeconds * 1000f) + " ms in " + viewTap.Context);
@@ -927,9 +937,11 @@ namespace RavenfieldController
                 So05Drones.DrawGui();
                 Markers.Draw(markerDistance.Value);
             }
+            else if (!MenuNav.MenuMode && Pda.Showing) Pda.DrawGui();
             else if (!MenuNav.MenuMode)
             {
                 Markers.Draw(markerDistance.Value);
+                FireSupport.DrawGui();
                 Extras.DrawVehicleCrosshair();
                 Reticles.DrawTourCard();
                 Reticles.DrawOnFoot();
@@ -1022,7 +1034,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if ((Plugin.SuppressLook || ModernFlight.SuppressLook) && (input == KB.AimX || input == KB.AimY)) { __result = 0f; return; }
-            if (So05Drones.Piloting) { __result = 0f; return; }   // SO-05: the soldier stands still while you fly a drone
+            if (So05Drones.Piloting || Pda.Showing) { __result = 0f; return; }   // SO-05: the soldier stands still while you fly a drone
             __result += Plugin.Values[(int)input];
         }
 
@@ -1031,8 +1043,8 @@ namespace RavenfieldController
         static void GetButton(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
-            if (So05Drones.Piloting && input != KB.TogglePauseMenu) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu) { __result = false; return; }
             __result |= Plugin.Held[(int)input];
         }
 
@@ -1041,8 +1053,8 @@ namespace RavenfieldController
         static void GetButtonDown(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
-            if (So05Drones.Piloting && input != KB.TogglePauseMenu) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu) { __result = false; return; }
             int i = (int)input;
             __result |= Plugin.Held[i] && !Plugin.WasHeld[i];
         }
@@ -1052,8 +1064,8 @@ namespace RavenfieldController
         static void GetButtonUp(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
-            if (So05Drones.Piloting && input != KB.TogglePauseMenu) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu) { __result = false; return; }
             int i = (int)input;
             __result |= !Plugin.Held[i] && Plugin.WasHeld[i];
         }

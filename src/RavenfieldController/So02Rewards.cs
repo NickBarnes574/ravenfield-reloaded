@@ -60,6 +60,7 @@ namespace RavenfieldController
             Vector3 at; bool hasAt = BinocularPoint(out at);
             var items = new List<WheelItem>();
             AddItems(items, hasAt, at, "binoculars");
+            FireSupport.AddItems(items, hasAt, at, true);
             So05Drones.AddItems(items, hasAt, at);   // SO-05: a drone flies to the marked point
             if (hasAt) Markers.Preview(at, "Call-in", true);
             wheel.OnClose = Markers.ClearPreview;
@@ -121,7 +122,7 @@ namespace RavenfieldController
                 string why = Check(reward, hasAt, at);
                 items.Add(new WheelItem(So02RewardModel.Label(reward) + (count > 1 ? " (" + count + ")" : ""), () => Use(reward, hasAt, at, from), So02RewardModel.Detail(reward))
                 {
-                    Sub = why ?? (from == "map" ? "at the map point" : "where you look"),
+                    Sub = why ?? (from == "map" ? "at the map point" : from == "PDA" ? "at the crosshair" : "where you look"),
                     Enabled = why == null,
                 });
             }
@@ -168,6 +169,9 @@ namespace RavenfieldController
             Toast.Show(So02RewardModel.Label(r) + " on the way", 2.5f);
             Log("reward used: " + r + " from the " + from + "; ready " + (ready.Count == 0 ? "none" : string.Join(", ", ready.ToArray())));
         }
+
+        // FireSupport: the same rule for artillery and strikes. Native missions have no stealth reward and alert by themselves.
+        internal static void WentLoud(Vector3 at) { if (so == null) return; CombatUsed = true; AlertNear(at); }
 
         // D5: enemy squads with a living member near the call-in are alerted the native way.
         static void AlertNear(Vector3 at)

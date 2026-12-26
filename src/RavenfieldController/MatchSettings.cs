@@ -101,6 +101,7 @@ namespace RavenfieldController
             So01Director.Arm(p, this);   // SO-01b: Native/Enhanced Spec Ops for exactly this parameters object
             So03Drops.Arm(p, this);       // SO-03: vehicle drops for exactly this parameters object
             So05Drones.Arm(p, this);      // SO-05: player drones for exactly this parameters object
+            FireSupport.Arm(p, this);     // FS-01b: artillery, smoke and strikes for exactly this parameters object
             return p;
         }
 

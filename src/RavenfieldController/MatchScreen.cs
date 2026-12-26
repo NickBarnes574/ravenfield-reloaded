@@ -571,6 +571,7 @@ namespace RavenfieldController
                 TakeoverDef(s, bb, layered, mode, list); // squad takeover (Native and Enhanced, single player)
                 EnhancedDefs(s, bb, layered, mode, list);
                 DropDefs(s, bb, layered, mode, list);   // SO-03 vehicle drops (Native and Enhanced, co-op too)
+                FireDefs(s, bb, layered, mode, list);   // FS-01b fire support (Native and Enhanced, single player)
                 DroneDefs(s, bb, layered, mode, list);  // SO-05 drones (Native and Enhanced, single player)
             }
             // UX-03b: rows that differ from the game's default say so on a second line (Nick 12 Dec: "indicate when
@@ -733,6 +734,27 @@ namespace RavenfieldController
                 Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
                 Differs = () => !son(),
                 Sub = () => son() ? "On foot, hold D-pad up (keyboard: " + SquadSwitch.Key + ") and pick a soldier" : "You stay the soldier you start as",
+            });
+            // PDA command view (Nick 26 Dec). Default On.
+            const string pk = PdaModel.KOn;
+            Func<string> pown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(pk, out var v) ? v : null;
+            Func<bool> pon = () => (pown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(pk, out var v) ? v : null)) != "0";
+            Action<string> pset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(pk); else s.Fields[pk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "PDA command view", IsToggle = true, More = true,
+                IsOn = pon, Value = () => pon() ? "On" : "Off",
+                Change = x => pset(pon() ? "0" : "1"),
+                Reset = () => pset(null),
+                IsOverridden = () => layered && pown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !pon(),
+                Sub = () => pon() ? "View shows the battlefield live from above while your radio operator is alive" : "View opens the tactical map",
             });
         }
 
@@ -941,6 +963,60 @@ namespace RavenfieldController
                 }, key);
             };
             player(1); player(2);
+        }
+
+        // FS-01b fire support: a budget per mission, Off by default (Nick 14 Dec).
+        static void FireDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (string.IsNullOrEmpty(v)) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<FireSettings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in FireSettings.Keys) { var v = get(k); if (v != null) d[k] = v; }
+                return FireSettings.From(d);
+            };
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            Func<string> coop = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null;
+            list.Add(new SettingDef { Label = "FIRE SUPPORT", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Fire support", IsToggle = true,
+                IsOn = () => cur().On, Value = () => cur().On ? "On" : "Off",
+                Change = x => set(FireSettings.KOn, cur().On ? null : "1"),
+                Locked = coop,
+                Differs = () => cur().On,
+                Sub = () => "Called from the PDA, or raise binoculars and hold LB. Needs your radio operator",
+            }, FireSettings.KOn);
+            Func<string> needsOn = () => coop() ?? (cur().On ? null : "Turn Fire support on first");
+            Action<FireKind, string> calls = (k, sub) => finish(new SettingDef
+            {
+                Label = FireSupportModel.Name(k), IsNumber = true,
+                Value = () => cur().Calls[(int)k] + " per mission",
+                Change = x =>
+                {
+                    int n = Mathf.Clamp(cur().Calls[(int)k] + x, 0, FireSettings.MaxCalls);
+                    set(FireSettings.Key(k), n == FireSettings.Default(k) && get(FireSettings.Key(k)) == own(FireSettings.Key(k)) ? null : n.ToString(Inv));
+                },
+                Locked = needsOn,
+                Differs = () => cur().Calls[(int)k] != FireSettings.Default(k),
+                Sub = () => sub,
+            }, FireSettings.Key(k));
+            calls(FireKind.Artillery, "Eight rounds around the point, about 8 seconds after the call");
+            calls(FireKind.Smoke, "A wall of smoke up to " + FireSupportModel.SmokeMax.ToString("0", Inv) + " m long");
+            calls(FireKind.Strike, "One guided bomb. Keep your binoculars on the target until it falls");
         }
 
         // SO-05 (Nick 17 Dec, D3): your own drones, a number of charges per type per mission, launched from the squad

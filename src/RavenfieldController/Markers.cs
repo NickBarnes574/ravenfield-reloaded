@@ -82,6 +82,16 @@ namespace RavenfieldController
             markers.Add(new Marker { actor = a, vehicle = a == null ? v : null, name = a != null ? "ENEMY" : VehicleName(v), placed = Time.time, until = Time.time + life });
         }
 
+        // PDA: a spot to find again on foot, and whether an enemy is tagged.
+        internal static void PlaceAt(Vector3 at, int max)
+        {
+            Prune();
+            markers.Add(new Marker { point = at, placed = Time.time });
+            while (markers.Count > Mathf.Max(1, max)) markers.RemoveAt(0);
+        }
+        internal static bool Tagged(Actor a, Vehicle v) { foreach (var m in markers) if ((a != null && m.actor == a) || (v != null && m.vehicle == v)) return true; return false; }
+        internal static IEnumerable<Vector3> Spots { get { foreach (var m in markers) if (m.actor == null && m.vehicle == null && !m.isFollow && !m.mine) yield return m.point; } }
+
         // SO-05: an enemy drone you can hear and see is marked like an enemy vehicle, following it until it is gone.
         public static void TagFollow(Transform t, string name, float life)
         {

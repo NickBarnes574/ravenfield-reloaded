@@ -264,6 +264,7 @@ namespace RavenfieldController
             if (d.Payload != null) d.Payload.SetActive(d.Bombs > 0);
             mine = d; owner = a;
             left[(int)t]--;
+            Pda.Close(null);                          // launched from the PDA: straight to the feed
             try { if (TacticalScreen.Instance.IsOpen) TacticalScreen.Instance.Close(); } catch { }   // launched from the map: straight to the feed
             Log("launched " + d.Name + (hasAt ? " to the marked point " + Ground(start, at).ToString("0") + " m away" : (a == me ? " over the player" : " from " + a.name)) + "; " + left[(int)t] + " left");
             BeginLaunch(d, fwd);

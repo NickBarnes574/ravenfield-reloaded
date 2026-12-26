@@ -36,6 +36,7 @@ namespace RavenfieldController
         public static readonly string[] Densities = { "Light", "Standard", "Heavy" };
 
         public bool Takeover = true;          // take over a squadmate when killed (Nick 25 Dec): Native and Enhanced, default On
+        public bool Pda = true;               // PDA command view (Nick 26 Dec): Native and Enhanced, default On
         public bool Switch = true;            // switch to a living squadmate (Nick 26 Dec): Native and Enhanced, default On
         public bool Roles = true;             // squad specialists (Nick 26 Dec): Native and Enhanced, default On
         public bool Enhanced;                 // default Native (Nick D2)
@@ -65,6 +66,7 @@ namespace RavenfieldController
             string v; int i;
             if (f.TryGetValue(SquadTakeoverModel.KOn, out v)) s.Takeover = v != "0";
             if (f.TryGetValue(SquadSwitchModel.KOn, out v)) s.Switch = v != "0";
+            if (f.TryGetValue(PdaModel.KOn, out v)) s.Pda = v != "0";
             if (f.TryGetValue(SquadRolesModel.KOn, out v)) s.Roles = v != "0";
             if (f.TryGetValue(KMission, out v)) s.Enhanced = v == "1";
             if (f.TryGetValue(KDensity, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Density = Math.Max(0, Math.Min(2, i));

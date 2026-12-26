@@ -481,7 +481,7 @@ namespace RavenfieldController
             // the bar and capture panel stay up in vehicles; the rest is on-foot only until the vehicle HUD).
             // Dead (kill cam, waiting to deploy) the bar stays too; the deploy screen hides the banner itself.
             ModeBanner.Hide("hud", Enabled && facts.InMatch && bar.Bar);
-            bool show = Enabled && facts.InMatch && !Kit.AnyOpen && !LoadoutUi.IsOpen()
+            bool show = Enabled && facts.InMatch && !Pda.Showing && !Kit.AnyOpen && !LoadoutUi.IsOpen()
                 && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
             StyleHitmarker();
             if (show && root == null) Build();

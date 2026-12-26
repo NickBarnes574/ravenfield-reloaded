@@ -127,7 +127,7 @@ namespace RavenfieldController
             var mates = so.attackerActors.Where(a => a != null && a.aiControlled && !a.dead).ToList();
             if (mates.Count == 0) { Plugin.Log.LogInfo("[Roles] no squadmates: no specialists"); return; }
             match = so; active = true;
-            var r = M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), So05Drones.Configured, So03Drops.Configured || So01Director.SupportPossible);
+            var r = M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), So05Drones.Configured, So03Drops.Configured || So01Director.SupportPossible || FireSupport.Configured || Pda.Configured);
             for (int i = 0; i < M.Count; i++) if (r[i] >= 0) { holders[i] = mates[r[i]]; inPlay[i] = true; }
             foreach (var a in mates) { a.hasMedipack = false; a.hasAmmoBox = false; }   // only the specialists throw bags
             GiveTool(SquadJob.Medic, EntryType.ResupplyHealth);
