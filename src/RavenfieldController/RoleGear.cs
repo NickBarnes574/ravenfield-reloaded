@@ -22,7 +22,7 @@ namespace RavenfieldController
 
         // World paint (matte cloth, rubber, metal): the design tokens describe UI surfaces, not 3D props. Order = GearPaint.
         static readonly int[] Paint = { 0x16181A, 0x2B2F31, 0x6E7376, 0x5C5F3B, 0x3B4029, 0x9C8259, 0x5A4632, 0x1C3A4A, 0xB9BDB4, 0xC8641E, 0xE2E3DD, 0x1F7A4A };
-        static readonly GearRole[] Roles = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Medic, GearRole.Ammo, GearRole.Engineer };
+        static readonly GearRole[] Roles = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer };
 
         static ConfigEntry<bool> on;
         static readonly Dictionary<Actor, Worn> worn = new Dictionary<Actor, Worn>();

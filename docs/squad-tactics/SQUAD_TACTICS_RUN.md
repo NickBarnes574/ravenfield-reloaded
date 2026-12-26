@@ -10,8 +10,8 @@ you open it. It also works with the binoculars up.
 |---|---|
 | On my shot | Everybody picks an enemy of his own and waits. They fire when you do, or when somebody shoots at you first. |
 | Silenced only | Only silenced weapons and knives. Whoever has none holds fire. |
-| Overwatch | The best shot finds a spot with a view of where you aim, covers it, and marks the enemies he sees. |
-| Suppress | The gunner fires at the spot in bursts for 20 seconds, and stops when one of yours is in the way. |
+| Overwatch | The marksman, or else the best shot, finds a spot with a view of where you aim, covers it, and marks the enemies he sees. |
+| Suppress | The machine gunner fires at the spot in bursts for 20 seconds, which keeps enemies there down, and stops when one of yours is in the way. |
 | Surround | A ring around the spot, or around the objective you aim at. They walk around it, not through it. You keep your side. |
 | Split in two | Half covers, half moves where you aim, then the first half follows. |
 | Fall back | Everybody runs to where you aim without fighting and holds there. |
@@ -35,6 +35,6 @@ Logs: "[Orders]" in BepInEx/LogOutput.log and "orders:" in BepInEx/so01/enhanced
 ## Choices and limits
 
 - Posted soldiers stay unnoticed by unalerted enemies until one is within 15 m, like the game does for soldiers near you.
-- A posted medic or ammo carrier still throws bags to whoever is close, but doesn't walk to others.
+- A posted support soldier still throws bags to whoever is close, but doesn't walk to others.
 - A drone in the air keeps its operator where he is, whatever the order.
 - Squad tactics are off in co-op and outside Spec Ops.

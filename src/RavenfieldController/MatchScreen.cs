@@ -711,7 +711,7 @@ namespace RavenfieldController
                 IsOverridden = () => layered && rown() != null,
                 Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
                 Differs = () => !ron(),
-                Sub = () => ron() ? "Drones, radio and launcher can be picked up when their carrier falls. Medic, ammo and repairs can't" : "Every soldier is the same, and call-ins always work",
+                Sub = () => ron() ? "Drones, radio and launcher can be picked up when their carrier falls. Support, repairs, machine gun and marksman can't" : "Every soldier is the same, and call-ins always work",
             });
             // Squad switch (Nick 26 Dec). Default On.
             const string sk = SquadSwitchModel.KOn;
