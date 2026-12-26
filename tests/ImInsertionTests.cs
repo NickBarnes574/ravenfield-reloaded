@@ -21,6 +21,15 @@ static class ImInsertionTests
         Eq("0", So01Settings.From(null).Insertion.ToString(), "default on foot");
         Eq("1", So01Settings.From(new Dictionary<string, string> { { M.Key, "1" } }).Insertion.ToString(), "helicopter chosen");
         Eq("0", So01Settings.From(new Dictionary<string, string> { { M.Key, "7" } }).Insertion.ToString(), "unknown value = on foot");
+        Eq("2,3", So01Settings.From(new Dictionary<string, string> { { M.Key, "2" } }).Insertion + "," + So01Settings.From(new Dictionary<string, string> { { M.Key, "3" } }).Insertion, "parachute and automatic");
+        Eq(M.Methods.Length.ToString(), M.About.Length.ToString(), "every method is explained");
+        Eq("2,1,1,0,2", string.Join(",", new[] { M.Resolve(3, true, 0.2), M.Resolve(3, true, 0.7), M.Resolve(3, false, 0.2), M.Resolve(0, true, 0.2), M.Resolve(2, true, 0.9) }.Select(x => x.ToString()).ToArray()), "automatic: either one, helicopter without a plane");
+
+        // Parachute.
+        Eq("0|50|100", M.Higher(20f, 10f) + "|" + M.Higher(120f, 10f) + "|" + M.Higher(900f, 10f), "the plane climbs over hills, within reason");
+        True(M.DescentLimit(100f) > 100f / M.FallSpeed + 10f && M.DescentLimit(200f) < 40f, "time for the way down");
+        True(M.BadLanding(false, false, 0.5f, true, 20f) == null, "a normal landing");
+        True(new[] { M.BadLanding(true, false, 0f, true, 0f), M.BadLanding(false, true, 0f, true, 0f), M.BadLanding(false, false, -1f, true, 0f), M.BadLanding(false, false, 9f, true, 0f), M.BadLanding(false, false, 0f, false, 0f), M.BadLanding(false, false, 0f, true, 60f) }.All(x => x != null), "every bad landing is corrected");
 
         // Zones.
         True(M.ZoneProblem(Z(220f)) == null, "a good zone");

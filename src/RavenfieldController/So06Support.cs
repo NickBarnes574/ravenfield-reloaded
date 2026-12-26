@@ -441,7 +441,7 @@ namespace RavenfieldController
         }
 
         // ---------- green: paratroopers ----------
-        static GameObject Plane()
+        internal static GameObject Plane()
         {
             if (prefabLooked) return plane;
             prefabLooked = true;

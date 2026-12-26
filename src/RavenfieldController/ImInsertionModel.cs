@@ -16,8 +16,46 @@ namespace RavenfieldController
     internal static class ImInsertionModel
     {
         public const string Key = "x:im05.insertion";
-        // Automatic joins these with IM-05b: while the helicopter is the only method it would be the same choice.
-        public static readonly string[] Methods = { "On foot", "Helicopter" };
+        public const int OnFoot = 0, Helicopter = 1, Parachute = 2, Automatic = 3;    // the saved values: only add at the end
+        public static readonly string[] Methods = { "On foot", "Helicopter", "Parachute", "Automatic" };
+        public static readonly string[] About =
+        {
+            "You start on the ground, as in the game's own mission",
+            "Your squad flies in and lands near the objectives. You can skip the flight. Without a safe landing zone you start on foot",
+            "Your squad jumps from a plane and you steer your own parachute. Without a safe landing zone you start on foot",
+            "Helicopter or parachute, a different surprise each mission. Without a safe landing zone you start on foot",
+        };
+        public static int Read(string v) { int i; return int.TryParse(v, out i) && i >= 0 && i < Methods.Length ? i : OnFoot; }
+        // What this mission uses. roll: 0 to 1.
+        public static int Resolve(int setting, bool plane, double roll)
+        {
+            if (setting == Automatic) return plane && roll < 0.5 ? Parachute : Helicopter;
+            return setting;
+        }
+
+        // ---------- parachute (IM-05b) ----------
+        // The plane is the one of the game's Skirmish mode. It has no seats: it is shown for its approach, then the jump begins in the air.
+        public const float PlaneHeight = 100f, PlaneSeconds = 10f, PlaneFade = 0.6f;     // native: over the middle 10 s after it appears
+        public const float PlaneTrack = 400f, OverHill = 40f, HigherMax = 100f;
+        public const float OpenAfter = 1.2f;                               // your canopy opens by itself, sooner with A / Space
+        public const float Ring = 7f, AboveYou = 4f, HeightStep = 2f;      // the squad: around you, inside the 10 m the zone check keeps clear
+        public const float FallSpeed = 13f;                                // native parachute
+        public const float OffWalkable = 4f, SquadSpread = 45f;
+
+        // How much higher than native the plane flies, so that it does not go through a hill beside the zone.
+        public static float Higher(float highest, float zoneY) { return Math.Max(0f, Math.Min(HigherMax, highest + OverHill - zoneY - PlaneHeight)); }
+        // Down at the latest: the way down plus a hillside below the zone.
+        public static float DescentLimit(float height) { return height / FallSpeed + 15f; }
+        // Why someone is moved to the zone after the jump, null = fine where he is. gap: metres to walkable ground, negative = none.
+        public static string BadLanding(bool airborne, bool water, float gap, bool reachable, float fromYou)
+        {
+            if (airborne) return "still in the air";
+            if (water) return "in water";
+            if (gap < 0f || gap > OffWalkable) return "off the walkable ground";
+            if (!reachable) return "no way on foot from there";
+            if (fromYou > SquadSpread) return "too far from you";
+            return null;
+        }
 
         // ---------- landing zone ----------
         public const float ObjectiveClear = 150f;   // as So01ProbeModel.InsertionClear: no garrison may stand this close to the start

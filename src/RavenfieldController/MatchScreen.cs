@@ -748,11 +748,10 @@ namespace RavenfieldController
                 Label = "Insertion method",
                 Choices = () => ImInsertionModel.Methods, ChoiceIndex = () => cur().Insertion,
                 Value = () => ImInsertionModel.Methods[cur().Insertion],
-                Change = x => set(ImInsertionModel.Key, cur().Insertion == 1 ? null : "1"),
+                Change = x => { int m = Wrap(cur().Insertion + x, ImInsertionModel.Methods.Length); set(ImInsertionModel.Key, m == ImInsertionModel.OnFoot ? null : m.ToString(Inv)); },
                 Locked = needsEnhanced,
                 Differs = () => cur().Insertion != 0,
-                Sub = () => cur().Insertion == 1 ? "Your squad flies in and lands near the objectives. You can skip the flight. Without a safe landing zone you start on foot"
-                    : "You start on the ground, as in the game's own mission",
+                Sub = () => ImInsertionModel.About[cur().Insertion],
             }, ImInsertionModel.Key);
             list.Add(new SettingDef { Label = "ENHANCED SPEC OPS: ADVANCED", Header = true, More = true });
             Action<string, string, Func<So01Settings, bool>> toggle = (label, key, read) => finish(new SettingDef

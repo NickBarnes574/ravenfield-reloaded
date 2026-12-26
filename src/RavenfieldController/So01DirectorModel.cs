@@ -89,7 +89,7 @@ namespace RavenfieldController
             if (f.TryGetValue(KIntel, out v)) s.Intel = v != "0";
             if (f.TryGetValue(KOfficer, out v)) s.Officer = v != "0";
             if (f.TryGetValue(KConvoy, out v)) s.Convoy = v != "0";
-            if (f.TryGetValue(ImInsertionModel.Key, out v)) s.Insertion = v == "1" ? 1 : 0;
+            if (f.TryGetValue(ImInsertionModel.Key, out v)) s.Insertion = ImInsertionModel.Read(v);
             if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
             return s;
         }
