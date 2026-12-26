@@ -78,7 +78,7 @@ namespace RavenfieldController
         static readonly Dictionary<string, Texture2D> wedges = new Dictionary<string, Texture2D>();
         static Texture2D check, disc, white;
         static GUIStyle labelStyle, subStyle, titleStyle, detailStyle;
-        const float GapDeg = 1.2f, FocusWidth = 2.5f, IconSize = 48f;   // icon size at 1080p: more than twice the text
+        const float GapDeg = 1.2f, FocusWidth = 2.5f, IconSize = 56f;   // icon size at 1080p: more than twice the text
 
         public void Open(string title, List<WheelItem> newItems, string button = "")
         {
@@ -220,7 +220,7 @@ namespace RavenfieldController
             }
             GUI.color = oldColor;
 
-            bool small = R < 150f;
+            bool small = R < 150f; float maxPlate = IconStyle ? 680f : 540f;
             int fs = small ? TS.Secondary : TS.Body, minFs = TS.SmallStatus - 2;
             float lr = (R + In) / 2f;
             const float LineH = 22f, Margin = 6f, Mark = 20f;
@@ -237,18 +237,19 @@ namespace RavenfieldController
                 // 0.85.1.5 (Nick 14 Dec "silhouettes disproportionately small"): art 44 px tall (was 30), cropped to the
                 // picture itself by WheelArt, up to the slot's width.
                 var keyed = it.Art != null ? WheelArt.Keyed(it.Art) : null;
-                float picH = pic == null ? 0f : it.Art != null ? 44f : !IconStyle ? 20f : small ? 34f : IconSize, gap = pic == null ? 0f : IconStyle ? 4f : 2f;
+                float picH = pic == null ? 0f : it.Art != null ? 44f : !IconStyle ? 20f : R < 250f ? 36f : IconSize, gap = pic == null ? 0f : IconStyle ? 4f : 2f;
                 bool mark = it.Current || it.IsGroup || (!it.Enabled && !small);
                 // 0.85.1.1 (Nick: "the text still doesn't fit"): size every label to its own slot. One line if it
                 // fits at >= minFs, else two balanced lines, else the second line is shortened with an ellipsis.
                 string[] lines = { it.Label };
                 int size = -1;
                 float h1 = picH + gap + LineH + (sub ? 18f : 0f);
-                float avail = WheelModel.LabelWidth(R, In, items.Count, i, h1, Margin, GapDeg);
+                // The icon wheel's word sits near the middle of its slot, narrower than the slot: only its own height counts.
+                float avail = WheelModel.LabelWidth(R, In, items.Count, i, IconStyle ? LineH + 8f : h1, Margin, GapDeg);
                 size = FitSize(it.Label, fs, minFs, avail - (mark ? Mark : 0f));
                 if (size < 0)
                 {
-                    var two = WheelModel.SplitLabel(it.Label);
+                    var two = IconStyle ? null : WheelModel.SplitLabel(it.Label);
                     float h2 = h1 + LineH - 2f;
                     float avail2 = WheelModel.LabelWidth(R, In, items.Count, i, h2, Margin, GapDeg);
                     if (two != null)
@@ -293,7 +294,7 @@ namespace RavenfieldController
                 for (int k = 0; k < lines.Length; k++)
                 {
                     float lw2 = labelStyle.CalcSize(new GUIContent(lines[k])).x;
-                    lrect = new Rect(p.x - lw2 / 2f - 2f, ly, lw2 + 4f, LineH + 2f);
+                    lrect = new Rect(p.x - lw2 / 2f - 2f - (IconStyle && mark ? Mark / 2f : 0f), ly, lw2 + 4f, LineH + 2f);
                     GUI.Label(lrect, lines[k], labelStyle);
                     ly += LineH - 2f;
                 }
@@ -335,12 +336,12 @@ namespace RavenfieldController
             // UX-05c: title and description on one HudBacking plate (they were unreadable over bright scenery).
             string tt = (IconStyle && hov != null ? hov.Name ?? hov.Label : Title).ToUpperInvariant();   // the ring has only one word
             float plateW = Mathf.Max(titleStyle.CalcSize(new GUIContent(tt)).x, showDesc ? detailStyle.CalcSize(new GUIContent(desc)).x : 0f) + 32f;
-            plateW = Mathf.Min(plateW, 540f);
+            plateW = Mathf.Min(plateW, maxPlate);
             var plate = new Rect(c.x - plateW / 2f, top, plateW, showDesc ? 58 : 30);
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
             GUI.DrawTexture(plate, white, ScaleMode.StretchToFill, true, 0, Theme.HudBacking, 0, 12);
             GUI.Label(new Rect(c.x - 200, top + 3, 400, 24), tt, titleStyle);
-            if (showDesc) GUI.Label(new Rect(c.x - 260, top + 27, 520, 26), desc, detailStyle);
+            if (showDesc) GUI.Label(new Rect(c.x - maxPlate / 2f + 10f, top + 27, maxPlate - 20f, 26), desc, detailStyle);
             GUI.matrix = old;
             if (!ShowHints) return;
 

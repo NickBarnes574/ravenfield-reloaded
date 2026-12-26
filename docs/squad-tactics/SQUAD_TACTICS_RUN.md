@@ -2,22 +2,27 @@
 
 Spec Ops, single player, Native and Enhanced. Status: Implemented, Built, Automated-test verified (rules only). **Untested in game.**
 
-**Controller:** hold LB as usual. RB turns the wheel over: squad orders, squad tactics, single soldiers. Aim where you mean before
-you open it. It also works with the binoculars up.
-**Keyboard:** hold J for squad tactics or K for single soldiers, point with the mouse, release. Both keys are in the config file.
+**Controller (0.85.20.62):** hold LB for the command wheel: icons with one word, and sub-wheels behind the ones with a small arrow
+(Tactics, Soldiers, Support, Drones, More). Aim where you mean before you open it; it also works with the binoculars up.
+Point at Tactics a moment, or press A, or let go of LB on it. Then point again and let go (or press A). B goes back.
+**Keyboard:** hold J for the same wheel or K for single soldiers, point with the mouse, release. Both keys are in the config file.
+Picture: [command-wheel.png](command-wheel.png) (drawn offline with the same sizes, not a screenshot).
+
+Look at: can you read it at a glance, does a sub-wheel open by accident while you sweep past it (0.35 s), and does the quick way
+work: flick at Drones, let go, flick at a drone, press A?
 
 | Order | What happens |
 |---|---|
-| On my shot | Everybody picks an enemy of his own and waits. They fire when you do, or when somebody shoots at you first. |
-| Silenced only | Only silenced weapons and knives. Everybody whose gun can take a silencer puts one on; whoever still has none holds fire. |
+| Ambush (on my shot) | Everybody picks an enemy of his own and waits. They fire when you do, or when somebody shoots at you first. |
+| Quiet (silenced only) | Only silenced weapons and knives. Everybody whose gun can take a silencer puts one on; whoever still has none holds fire. |
 | Overwatch | The marksman, or else the best shot, finds a spot with a view of where you aim, covers it, and marks the enemies he sees. |
 | Suppress | The machine gunner fires at the spot in bursts for 20 seconds, which keeps enemies there down, and stops when one of yours is in the way. |
 | Surround | A ring around the spot, or around the objective you aim at. They walk around it, not through it. You keep your side. |
-| Split in two | Half covers, half moves where you aim, then the first half follows. |
-| Fall back | Everybody runs to where you aim without fighting and holds there. |
+| Split | Half covers, half moves where you aim, then the first half follows. |
+| Retreat | Everybody runs to where you aim without fighting and holds there. |
 | Pick a soldier | He goes where you aim, takes cover if there is some, and stays. Point at his post and pick him again to call him back. |
 
-**Follow me**, **Get in** and **Everyone back** end all posts. **Go here** moves only those without a post.
+**Follow me**, **Board** and **Regroup** end all posts. **Go** moves only those without a post.
 
 ## What to look at
 

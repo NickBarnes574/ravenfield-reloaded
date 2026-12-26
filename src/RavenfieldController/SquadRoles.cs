@@ -329,7 +329,7 @@ namespace RavenfieldController
                 if (me != null && !me.dead && !me.IsSeated() && M.PicksUp(true, Flat(me.Position(), k.Pos), me.Position().y - k.Pos.y, lying))
                 {
                     if (k.Job != SquadJob.AntiTank || LauncherSpace(me) >= 0) { Take(k, me, -1); continue; }
-                    if (!k.Told) { k.Told = true; Toast.Show("No room for the launcher: open the squad wheel to swap it in", 3.5f); }
+                    if (!k.Told) { k.Told = true; Toast.Show("No room for the launcher: hold LB, More, Swap", 3.5f); }
                 }
                 else k.Told = false;
                 var fetching = errands.FirstOrDefault(e => e.Kit == k);
