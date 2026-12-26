@@ -294,9 +294,10 @@ namespace RavenfieldController
         }
 
         // ---------- only what your side knows ----------
-        class Contact { public float Seen; public Vector3 At; }
+        class Contact { public float Seen; public Vector3 At; public Vehicle In; public string Art; public Color Col; }   // as he was when last seen
         static readonly Dictionary<Actor, Contact> contacts = new Dictionary<Actor, Contact>();
         static readonly Dictionary<Component, Renderer[]> hidden = new Dictionary<Component, Renderer[]>();
+        static readonly HashSet<Vehicle> drawn = new HashSet<Vehicle>();
         static float nextLook, nextVeil;
 
         static void Look(bool now)
@@ -314,7 +315,8 @@ namespace RavenfieldController
                 if (!(a.IsHighlighted() || aimed.Contains(a) || Markers.Tagged(a, v) || v != null && v.IsHighlighted())) continue;
                 Contact c;
                 if (!contacts.TryGetValue(a, out c)) contacts[a] = c = new Contact();
-                c.Seen = Time.time; c.At = a.CenterPosition();
+                c.Seen = Time.time; c.At = a.CenterPosition(); c.In = v;
+                Markers.LookOf(a, out c.Art, out c.Col);
             }
         }
         static bool Known(Actor a) { Contact c; return contacts.TryGetValue(a, out c) && Time.time - c.Seen <= M.KnownSeconds; }
@@ -761,11 +763,13 @@ namespace RavenfieldController
             }
 
             // Enemies your side knows about.
+            // The same icon and alert color as their tags; one for everybody in a vehicle.
+            drawn.Clear();
             foreach (var e in contacts)
             {
-                if (e.Key == null || e.Key.dead || !Known(e.Key)) continue;
-                float age = Time.time - e.Value.Seen;
-                Icon(P(e.Value.At), TacticalArt.Enemy, Theme.Danger, IconS * 0.8f, age < 1f ? 1f : 0.55f);
+                var c = e.Value;
+                if (e.Key == null || e.Key.dead || !Known(e.Key) || c.Art == null || c.In != null && !drawn.Add(c.In)) continue;
+                Icon(P(c.At), c.Art, c.Col, IconS * 0.8f, Time.time - c.Seen < 1f ? 1f : 0.55f);
             }
 
             // You and yours.
