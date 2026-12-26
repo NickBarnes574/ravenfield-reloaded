@@ -43,3 +43,7 @@ officer's radio pack. Status: Built, Automated-test verified, Untested in game.
 Packs and headgear have the size they had in 0.85.20.55 on the Vanilla+ skins, now on every skin. Packs hang with their top
 at the shoulders instead of behind the hips; goggles and headsets rest on the helmet. This replaces the smaller sizes of
 0.85.20.56. Includes the specialist fixes of 0.85.20.57. Status: Built, Automated-test verified, Untested in game.
+
+## 0.85.20.61 feedback: slightly smaller (Nick, 26 Dec: backpacks and headgear a little too large)
+Packs, goggles and headsets are about 14% smaller (1.85 to 1.6 times the drawn size). The packs' top edge stays at the
+shoulders. Status: Automated-test verified, Untested in game; ships in the next combined build.

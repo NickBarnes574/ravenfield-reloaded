@@ -352,10 +352,10 @@ namespace RavenfieldController
             }
         }
 
-        // Large on purpose: the size Nick saw in 0.85.20.55 and wants to keep, so that roles can be told apart from a distance
-        // (26 Dec). Packs are drawn around y 0.44, then enlarged and hung with the top edge at the shoulders.
-        const float Large = 1.85f;
-        const float PackLow = 0.12f, PackHigh = 0.72f, PackRaise = -0.02f, OwnPack = 0.24f;
+        // Large on purpose, so that roles can be told apart from a distance. Nick, 26 Dec: 0.8 (0.85.20.56) is too small,
+        // 1.85 (0.85.20.58 to .61) a little too large. Packs are drawn around y 0.44, then enlarged and hung with the top edge at the shoulders.
+        const float Large = 1.6f;
+        const float PackLow = 0.12f, PackHigh = 0.72f, PackRaise = 0.025f, OwnPack = 0.24f;
         static float PackBack(GearFit f) { return f.Back(0.10f, PackLow, PackHigh); }
         static void HangPack(GearMesh m, int from, float back)
         {
@@ -466,11 +466,11 @@ namespace RavenfieldController
             {
                 // One lens left, one right of the middle, each flat on the helmet.
                 var side = Axes.Look((a.F + a.R * (s * 0.42f)).Unit, a.U);
-                var c = Rest(f, el, 0.10f, 0.03f * Large) + a.R * (s * 0.068f) - a.F * 0.014f + a.F * off;
+                var c = Rest(f, el, 0.054f * Large, 0.03f * Large) + a.R * (s * 0.037f * Large) - a.F * (0.0076f * Large) + a.F * off;
                 m.Box(c, 0.078f * Large, 0.052f * Large, 0.03f * Large, side, frame, 0.9f);
                 m.Box(c + side.F * (0.016f * Large), 0.06f * Large, 0.036f * Large, 0.004f, side, GearPaint.Glass);
             }
-            HeadBand(m, f, el, 6f, 0.04f, off + 0.005f, GearPaint.Black);
+            HeadBand(m, f, el, 6f, 0.021f * Large, off + 0.005f, GearPaint.Black);
         }
 
         // ---------- the roles ----------
@@ -485,10 +485,10 @@ namespace RavenfieldController
             {
                 var foot = at + (a.R * (s * 0.066f) + a.U * 0.035f) * Large;
                 var tip = foot + (Up + new V3(s * 0.35f, 0f, 0f)).Unit * (0.075f * Large);
-                m.Rod(foot, tip, 0.007f, 0.007f, 5, GearPaint.Black);
-                m.Rod(tip, tip + (tip - foot).Unit * 0.03f, 0.024f, 0.024f, 8, GearPaint.Black);
+                m.Rod(foot, tip, 0.0038f * Large, 0.0038f * Large, 5, GearPaint.Black);
+                m.Rod(tip, tip + (tip - foot).Unit * (0.016f * Large), 0.013f * Large, 0.013f * Large, 8, GearPaint.Black);
             }
-            HeadBand(m, f, 32f, 4f, 0.05f, 0.005f, GearPaint.Black);
+            HeadBand(m, f, 32f, 4f, 0.027f * Large, 0.005f, GearPaint.Black);
 
             m.On = GearFit.Chest;
             int pack = m.V.Count; float back = PackBack(f), z = back - 0.065f;
@@ -584,7 +584,7 @@ namespace RavenfieldController
                 float el = t <= 90f ? t : 180f - t, az = t <= 90f ? -92f : 92f;
                 p.Add(f.OnHead(az, Math.Min(88f, el), 0.005f)); n.Add(GearFit.Dir(az, el));
             }
-            m.Strap(p, n, 0.04f, 0.014f, col);
+            m.Strap(p, n, 0.021f * Large, 0.0075f * Large, col);
         }
 
         // Camouflage strips over helmet, shoulders and back.
@@ -767,7 +767,7 @@ namespace RavenfieldController
             foreach (float y in new[] { 0.475f, 0.585f }) m.Box(new V3(-0.095f, y, fz + 0.01f), 0.042f, 0.034f, 0.034f, GearPaint.Dark);
         }
 
-        // Large first aid pack with the sign on its back, a smaller bag with a sign on the chest.
+        // First aid pack with the sign on its back over an ammunition box, a smaller bag with a sign on the chest.
         static void Support(GearMesh m, GearFit f)
         {
             m.On = GearFit.Chest;
@@ -790,7 +790,7 @@ namespace RavenfieldController
             AidSign(m, new V3(0.04f, 0.32f, fz + 0.03f), Axes.World, 0.085f);
         }
 
-        // Two ammunition boxes on a pack frame, a cartridge belt across the chest.
+        // A round ammunition drum on a pack frame, a cartridge belt across the chest.
         static void Gunner(GearMesh m, GearFit f)
         {
             m.On = GearFit.Chest;
