@@ -12,7 +12,7 @@ or survives differently. Status: Implemented, Built, Automated-test verified. **
 | Armored vehicle crew | Every mode, both teams | Black padded helmet with ear cups, goggles, intercom box. Driver and gunners; they keep it when they bail out |
 | Aircrew | Every mode, both teams | Light helmet with dark visor, life vest with orange tabs. Pilots and gunners, not passengers |
 
-Your own squad and you never get gear. Switch: Settings, Gameplay, GENERAL, **Soldier role gear** (default On).
+Your own squad wears specialist gear since 0.85.20.54 (docs/squad-roles); you never wear any. Switch: Settings, Gameplay, GENERAL, **Soldier role gear** (default On).
 
 ## What to look at
 
