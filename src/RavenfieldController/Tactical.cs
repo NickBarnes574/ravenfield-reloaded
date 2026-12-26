@@ -303,7 +303,8 @@ namespace RavenfieldController
         {
             if (ctx == TacContext.Wheel)
             {
-                if (pad.Pressed(Btn.B) && !mouseWheel) { wheel.Close(); ctx = backCtx; lbHeld = -1f; }
+                if (pad.Pressed(Btn.A) && !mouseWheel) { wheel.Press(); if (!wheel.IsOpen) { ctx = backCtx; lbHeld = -1f; } }
+                else if (pad.Pressed(Btn.B) && !mouseWheel && !wheel.Back()) { wheel.Close(); ctx = backCtx; lbHeld = -1f; }
                 return true;
             }
             // View again closes (Nick 2026-12-08); not on the frame the same press opened it.
@@ -363,7 +364,7 @@ namespace RavenfieldController
                 else
                 {
                     lbHeld = -1f;
-                    if (wheel.IsOpen && !mouseWheel) { wheel.Confirm(); ctx = backCtx; }
+                    if (wheel.IsOpen && !mouseWheel) { wheel.Confirm(); if (!wheel.IsOpen) ctx = backCtx; }   // still open = a sub-wheel
                 }
             }
             if (wheel.IsOpen && !mouseWheel) { if (wheel.UpdateSelection(pad.RightStick)) Pad(0.15f, 0.05f, 25); return; }
@@ -396,8 +397,8 @@ namespace RavenfieldController
                 var c = WheelScreenCentre();
                 var d = new Vector2(mp.x - c.x, mp.y - c.y) / (wheel.Outer * Screen.height / 1080f);
                 wheel.UpdateSelection(d.magnitude > 0.35f ? d.normalized : Vector2.zero);
-                if (Input.GetMouseButtonDown(0)) { wheel.Confirm(); ctx = backCtx; mouseWheel = false; }
-                else if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape)) { wheel.Close(); ctx = backCtx; mouseWheel = false; }
+                if (Input.GetMouseButtonDown(0)) { if (!wheel.Enter()) { wheel.Confirm(); ctx = backCtx; mouseWheel = false; } }
+                else if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape)) { if (!wheel.Back()) { wheel.Close(); ctx = backCtx; mouseWheel = false; } }
                 return;
             }
             if (!over) { if (moved && ctx == TacContext.Map) { ctx = TacContext.List; snapped = -1; } return; }
@@ -784,13 +785,14 @@ namespace RavenfieldController
             foreach (var o in TacticalModel.OrdersFor(t.Kind))
             {
                 var order = o; var tt = t;
-                items.Add(new WheelItem(TacticalModel.OrderLabel(o, t.Name), () => Issue(order, tt), "") { Sub = o == TacOrder.Board ? t.Name : "", Icon = TacticalArt.Art(TacticalArt.OrderArt(o)) });
+                items.Add(new WheelItem(TacticalModel.OrderWord(o), () => Issue(order, tt), o == TacOrder.Board ? t.Name : "") { Name = TacticalModel.OrderLabel(o, t.Name), Icon = TacticalArt.Art(TacticalArt.OrderArt(o)) });
             }
             // SO-02b/c (Nick 16 Dec, D3): side objective rewards at the map point.
             Vector3 rw;
             bool rok = t.Kind == TacTargetKind.Objective && Objectives.TargetOf(t.ObjKey, out rw) || WorldAt(t.At, out rw);
             So02Rewards.AddItems(items, rok, rw, "map");
             So05Drones.AddItems(items, rok, rw);   // SO-05: launch a drone to the map point
+            wheel.StyleIcons(200f);
             wheel.Open(TacticalModel.WheelTitle(t.Kind, t.Name), items, "LB");
             wheel.LeftStick = false;
             backCtx = ctx == TacContext.Wheel ? backCtx : ctx;

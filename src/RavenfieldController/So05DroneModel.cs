@@ -257,6 +257,8 @@ namespace RavenfieldController
         }
 
         public static string Label(DroneType t) { return "Launch " + Of(t).Name.ToLowerInvariant(); }
+        // On the ring of the icon wheels: one word.
+        public static string Word(DroneType t) { return t == DroneType.Recon ? "Recon" : t == DroneType.Bomb ? "Bomber" : "FPV"; }
         public static string Detail(DroneType t)
         {
             switch (t)

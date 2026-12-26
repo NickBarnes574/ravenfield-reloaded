@@ -26,6 +26,27 @@ static class WheelTests
         Eq(2, WheelModel.Select(1, 2, true), "enabled hovered");
         Eq(-1, WheelModel.Select(1, 2, false), "UX-05c: disabled hovered invalidates the choice");
 
+        // Sub-wheels (Nick, 26 Dec).
+        var nav = new WheelNav(); nav.Reset();
+        Eq(true, nav.Arm(1f, false, 0.5f), "a fresh wheel picks at once");
+        Eq(WheelRelease.Run, nav.Release(true, false), "release on an item runs it");
+        Eq(WheelRelease.Cancel, nav.Release(false, false), "release at the centre cancels");
+        Eq(false, nav.Wait(3, 0.2f), "not yet"); Eq(false, nav.Wait(4, 0.2f), "another item starts over");
+        Eq(false, nav.Wait(-1, 1f), "an item without a sub-wheel never opens"); Eq(false, nav.Wait(3, 0.2f), "starts over after it");
+        Eq(true, nav.Wait(3, 0.2f), "pointing long enough opens it");
+        nav.Enter();
+        Eq(1, nav.Depth, "one down"); Eq(false, nav.Arm(1f, false, 0.5f), "the stick is still out there: no pick");
+        Eq(WheelRelease.Stay, nav.Release(false, false), "let go before the stick came back: stays open"); Eq(true, nav.Latched, "without the button");
+        Eq(true, nav.Arm(0.1f, false, 0.5f), "centre"); Eq(true, nav.Arm(1f, false, 0.5f), "and out again picks");
+        Eq(WheelRelease.Run, nav.Release(true, false), "second press chooses"); Eq(WheelRelease.Cancel, nav.Release(false, false), "second press at the centre cancels");
+        Eq(false, nav.Forgotten(0f, 0.5f, 5f), "left alone a while"); Eq(false, nav.Forgotten(1f, 0.5f, 5f), "used: starts over");
+        Eq(false, nav.Forgotten(0f, 0.5f, 5f), "again"); Eq(true, nav.Forgotten(0f, 0.5f, 5f), "forgotten: closes");
+        Eq(true, nav.Back(), "back up"); Eq(false, nav.Back(), "already at the top");
+        nav.Reset(); Eq(WheelRelease.Enter, nav.Release(true, true), "a quick flick at a sub-wheel opens it"); Eq(true, nav.Latched, "and leaves it open");
+        nav.Reset(); Eq(false, nav.Latched, "a new wheel starts held"); Eq(false, nav.Forgotten(0f, 0.5f, 60f), "a held wheel never closes by itself");
+        Eq(false, nav.Arm(1f, true, 0.5f), "left stick wheel waits for the centre");
+        Eq("Capture|Go", WheelModel.GoWord(SquadAim.EnemyFlag) + "|" + WheelModel.GoWord(SquadAim.Nothing), "one word orders");
+
         // UX-05c hysteresis: six items, 60 degree steps, edges at 30 degrees.
         Func<double, float> sx = d => (float)Math.Sin(d * Math.PI / 180.0), sy = d => (float)Math.Cos(d * Math.PI / 180.0);
         Eq(1, WheelModel.IndexAt(sx(32), sy(32), 6, 0.5f, -1), "no previous: plain index past the edge");

@@ -772,13 +772,13 @@ namespace RavenfieldController
                 {
                     int slot = me.activeWeaponSlot >= 2 && me.activeWeaponSlot <= 4 ? me.activeWeaponSlot : 3;
                     var old = me.weapons[slot] != null && me.weapons[slot].weaponEntry != null ? me.weapons[slot].weaponEntry.name : "";
-                    items.Add(new WheelItem("Take launcher", () => Take(kit, me, slot), "Swaps it for your " + old) { Sub = "replaces " + old, Icon = icon });
+                    items.Add(new WheelItem("Swap", () => Take(kit, me, slot), "Swaps it for your " + old) { Name = "Take launcher", Icon = icon });
                     continue;
                 }
                 bool going = errands.Any(e => e.Kit == kit);
                 var mate = Mates().Where(Free).OrderBy(a => Flat(a.Position(), kit.Pos)).FirstOrDefault(a => !a.IsSeated());
-                items.Add(new WheelItem("Recover " + M.Kit(k.Job), () => { if (mate != null && !mate.dead && kits.Contains(kit) && Free(mate)) Fetch(kit, mate); }, "Sends the nearest squadmate, or walk over it yourself")
-                { Sub = going ? "on the way" : mate != null ? "sends " + mate.name : "walk over it", Enabled = !going && mate != null, Icon = icon });
+                items.Add(new WheelItem(M.KitWord(k.Job), () => { if (mate != null && !mate.dead && kits.Contains(kit) && Free(mate)) Fetch(kit, mate); }, "Sends " + (mate != null ? mate.name : "a squadmate") + " to get it, or walk over it yourself")
+                { Sub = going ? "on the way" : mate != null ? "sends " + mate.name : "walk over it", Enabled = !going && mate != null, Icon = icon, Name = "Recover " + M.Kit(k.Job) });
             }
             RepairItem(items, me);
         }
@@ -802,7 +802,7 @@ namespace RavenfieldController
             bool busy = errands.Any(e => e.Ai.actor == a && e.Task == Task.Repair);
             string why = busy ? "on it" : waiting != null && waiting.actor == a ? "busy with the drone" : Speed(v) > M.RepairSpeed ? "stop the vehicle first"
                 : Vector3.Distance(a.Position(), v.transform.position) > M.RepairAsked ? "the mechanic is too far away" : null;
-            items.Add(new WheelItem("Repair vehicle", () =>
+            items.Add(new WheelItem("Repair", () =>
             {
                 if (a.dead || v == null || v.dead) return;
                 SquadTactics.Recall(a);                           // a post would hold him there
@@ -810,8 +810,8 @@ namespace RavenfieldController
                 if (!a.IsSeated() && !Free(a)) { Toast.Show("The mechanic can't do that right now"); return; }
                 StartRepair(a, v, true);
                 Toast.Show(a.name + " is on the repair");
-            }, "Your mechanic gets out and repairs it")
-            { Sub = why ?? (100f * v.health / v.maxHealth).ToString("0") + "% left", Enabled = why == null, Icon = TacticalArt.Art(M.Icon(SquadJob.Engineer)) });
+            }, "Your mechanic repairs it, " + (100f * v.health / v.maxHealth).ToString("0") + "% left")
+            { Sub = why ?? "", Name = "Repair vehicle", Enabled = why == null, Icon = TacticalArt.Art(M.Icon(SquadJob.Engineer)) });
         }
 
         // ================================================================ hooks

@@ -71,6 +71,12 @@
     "user-plus": "user-plus",
     "hand": "hand",
     "car": "car",
-    "map-pin": "map-pin"
+    "map-pin": "map-pin",
+    "drone": "drone",
+    "bomb": "bomb",
+    "split": "split",
+    "undo-2": "undo-2",
+    "ellipsis": "ellipsis",
+    "cloud": "cloud"
   }
 }

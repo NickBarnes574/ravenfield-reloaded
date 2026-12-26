@@ -251,6 +251,10 @@ namespace RavenfieldController
             switch (r) { case Paras: return "Paratroopers"; case Cas: return "Close air support"; case Drop: return "Vehicle drop"; default: return r; }
         }
 
+        // On the ring of the icon wheels: one word and a picture.
+        public static string Word(string r) { return r == Paras ? "Troops" : r == Cas ? "Gunship" : "Drop"; }
+        public static string Art(string r) { return r == Paras ? "map-insertion" : r == Cas ? "vehicle-attack-helicopter" : "map-supply-point"; }
+
         public static string Detail(string r)
         {
             switch (r)

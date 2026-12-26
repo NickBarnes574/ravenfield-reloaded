@@ -240,6 +240,22 @@ namespace RavenfieldController
             return string.Join(" ", words);
         }
 
+        // One word for the ring of the icon wheels.
+        public static string Word(string id)
+        {
+            switch (id)
+            {
+                case "vehicle.transport": return "Car";
+                case "vehicle.apc_ifv": return "APC";
+                case "vehicle.tank": return "Tank";
+                case "vehicle.attack_plane": return "Plane";
+                case "vehicle.transport_heli": return "Helicopter";
+                case "vehicle.attack_heli": return "Gunship";
+                case "vehicle.boat": return "Boat";
+                default: return "Vehicle";
+            }
+        }
+
         // The game's VehicleSpawner.VehicleSpawnType (11 values in EA41). Modded vehicles are placed in these same
         // slots by team files, so the type is the classification; anything else (a future value) is Other.
         public static string VehicleCategory(string spawnType)

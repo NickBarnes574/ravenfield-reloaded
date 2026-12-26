@@ -51,7 +51,8 @@ namespace RavenfieldController
             var d = new Dictionary<string, string>();
             d["LB"] = "Squad order (hold: wheel)";
             d["DUp"] = "Switch soldier (Spec Ops, hold: wheel)";
-            d["RB"] = "Wheel: next page (Spec Ops squad tactics)";
+            d["A"] = "Wheel: open the sub-wheel you point at (or RB, or wait)";
+            d["B"] = "Wheel: back, then cancel";
             d["RS"] = "Wheel: flick to pick, release to choose";
             d["DLR"] = "Right: PDA (Spec Ops)";
             d["View"] = tactical ? "Tactical map: orders on the map (hold: deploy)" : "Map";
@@ -63,16 +64,14 @@ namespace RavenfieldController
         {
             var l = new List<string>
             {
-                "Move / attack / defend / board: where you aim",
+                "Go / Capture / Defend / Board: where you aim",
                 "Follow me",
-                "Recruit: the soldier you aim at",
-                "Hold fire / Fire at will",
-                "Get in / Get out: squad vehicle",
                 "Silencers: on or off for you and the squad",
+                "Hold fire, Recruit, Board or Exit: squad vehicle",
             };
             l.Add(tactical ? "Map and Tactical map" : "Squad map");
-            l.Add("RB, Spec Ops: squad tactics, then single soldiers");
-            l.Add("PDA (Spec Ops): live view from above, orders and support");
+            l.Add("Spec Ops sub-wheels: Tactics, Soldiers, Support, Drones");
+            l.Add("Spec Ops More: repair, recover, vehicle, recruit, maps, PDA");
             return l;
         }
 

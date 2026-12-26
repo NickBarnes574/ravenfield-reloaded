@@ -660,14 +660,19 @@ namespace RavenfieldController
             if (!wheel.IsOpen || GameplayTour.HoldsWheel) return;
             if (Pad.Pressed(Btn.B))
             {
-                CancelWheel("B");
+                if (!wheel.Back()) CancelWheel("B");      // out of a sub-wheel first
                 Pad.Consume(Btn.B);
                 Pad.Rumble(0.1f, 0.1f, 30);
             }
             // 0.85.1.5 (Nick 14 Dec): Start cancels the wheel first; the press is not consumed, so Pause still opens.
             else if (Pad.Pressed(Btn.Start)) CancelWheel("Start");
-            // Spec Ops: RB turns the squad wheel over to squad tactics and single soldiers.
-            else if (wheel.Page != null && Pad.Pressed(Btn.RB)) { wheel.Page(); Pad.Consume(Btn.RB); Pad.Rumble(0.15f, 0.05f, 25); }
+            // A or RB opens the sub-wheel you point at, and chooses once the button was let go.
+            else if (Pad.Pressed(Btn.A) && wheelButton != Btn.A || Pad.Pressed(Btn.RB) && wheelButton != Btn.RB)
+            {
+                if (wheel.Press()) Pad.Rumble(0.15f, 0.05f, 25);
+                if (Pad.Pressed(Btn.A)) Pad.Consume(Btn.A);
+                if (Pad.Pressed(Btn.RB)) Pad.Consume(Btn.RB);
+            }
             // Death, leaving or losing the vehicle, or another vehicle cancels a pending choice (no stale pick, and a
             // seat wheel can't stay open once the D-pad up handler stops running on foot).
             else if (WheelContext() != wheelCtx) CancelWheel("context " + wheelCtx + " -> " + WheelContext());
@@ -707,19 +712,21 @@ namespace RavenfieldController
             if (soldierKey)
             {
                 if (!Application.isFocused || MenuNav.MenuMode || !Wheels.CanOpen() || WheelContext() != wheelCtx) { wheel.Cancel("keyboard"); soldierKey = false; return; }
+                if (wheel.TakeRecentre()) soldierAim = Vector2.zero;      // a sub-wheel opened: point again
                 soldierAim = Vector2.ClampMagnitude(soldierAim + new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 0.15f, 1f);
                 wheel.UpdateSelection(soldierAim);
-                if (!Input.GetKey(soldierWith)) { wheel.Confirm(); soldierKey = false; }
+                if (Input.GetKeyUp(soldierWith)) { wheel.Confirm(); soldierKey = wheel.IsOpen; }   // it stays open on a sub-wheel: press again to choose
                 return;
             }
             if (wheel.IsOpen || MenuNav.MenuMode || !Application.isFocused) return;
             var k = SquadSwitch.Key;
-            bool one = SquadTactics.SingleKey != KeyCode.None && Input.GetKeyDown(SquadTactics.SingleKey);      // the squad tactics wheels work the same way
+            bool one = SquadTactics.SingleKey != KeyCode.None && Input.GetKeyDown(SquadTactics.SingleKey);      // the command wheel and single soldiers work the same way
             bool orders = one || SquadTactics.Key != KeyCode.None && Input.GetKeyDown(SquadTactics.Key);
             if (orders) k = one ? SquadTactics.SingleKey : SquadTactics.Key; else if (k == KeyCode.None || !Input.GetKeyDown(k)) return;
             var me = LocalPlayer.actor;
             if (!Wheels.CanOpen() || me == null) return;
-            if (orders) { if (!SquadTactics.Available) return; Wheels.BuildTacticsWheel(wheel, "", one); }
+            if (one) { if (!SquadTactics.Available) return; Wheels.BuildSoldierWheel(wheel, ""); }
+            else if (orders) Wheels.BuildSquadWheel(wheel, "");
             else { if (!SquadSwitch.Available || me.IsSeated()) return; SquadSwitch.BuildWheel(wheel, ""); }
             soldierWith = k;
             if (!wheel.IsOpen) return;

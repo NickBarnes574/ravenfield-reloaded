@@ -50,6 +50,12 @@ namespace RavenfieldController
 
         static string KindName(GameObject prefab) { return SandboxSpawner.Kind(prefab).ToString(); }
         static bool Amphibious(GameObject prefab) { var v = prefab != null ? prefab.GetComponent<Vehicle>() : null; try { return v != null && v.IsAmphibious(); } catch { return false; } }
+        // What it is, for its picture and word on the wheels.
+        static string Category(VehicleInfo vi)
+        {
+            var x = vi == null ? null : VehicleCatalog.All().FirstOrDefault(v => v.Info == vi);
+            return x != null && x.MadeFor != null && !x.MadeFor.Turret ? x.MadeFor.Category : TacticalIcons.OtherVehicle;
+        }
         public static DropKind KindOf(VehicleInfo vi)
         {
             if (vi == null || vi.prefab == null) return DropKind.None;
@@ -263,7 +269,7 @@ namespace RavenfieldController
             if (pending != null && pending.ThrownAt < 0f)
             {
                 var s = mine[pending.Slot];
-                items.Add(new WheelItem("Cancel drop", () => Restore("cancelled"), "Put the smoke away; you keep the drop") { Sub = s.Name, Icon = TacticalArt.Art(TacticalArt.Exit) });
+                items.Add(new WheelItem("Cancel", () => Restore("cancelled"), "Put the smoke away; you keep the drop") { Name = "Cancel drop: " + s.Name, Icon = IconId.X });
                 return;
             }
             bool busy = pending != null || MyDropInFlight();
@@ -276,11 +282,10 @@ namespace RavenfieldController
                     : So03DropModel.Unavailable(a != null && !a.dead, a != null && a.IsSeated(), busy, guest && waitingSeq > 0);
                 if (why == null) why = SquadRoles.Block(SquadJob.Radio);   // no radio, no drops (Nick, 26 Dec)
                 if (why == null && SmokeEntry() == null) why = "No smoke grenade in this game";
-                items.Add(new WheelItem(So03DropModel.Label(s.Name), () => ArmSmoke(slot), So03DropModel.Detail(s.Kind))
+                items.Add(new WheelItem(TacticalIcons.Word(Category(s.Info)), () => ArmSmoke(slot), So03DropModel.Detail(s.Kind))
                 {
                     Sub = why ?? (s.Kind == DropKind.Helicopter ? "smoke, then a pilot flies it in" : "smoke, then parachutes"),
-                    Enabled = why == null,
-                    Icon = TacticalArt.Art(TacticalArt.Board),
+                    Enabled = why == null, Name = So03DropModel.Label(s.Name), Icon = Category(s.Info),
                 });
             }
         }
@@ -298,9 +303,9 @@ namespace RavenfieldController
                 int slot = i;
                 string why = s.Info == null ? "Not installed" : s.Kind == DropKind.None ? "Can't be dropped"
                     : So03DropModel.Unavailable(a != null && !a.dead, a != null && a.IsSeated(), busy, false) ?? SquadRoles.Block(SquadJob.Radio);
-                items.Add(new WheelItem(So03DropModel.Label(s.Name), () => { Log("marked on the PDA"); Marked(slot, at); }, So03DropModel.Detail(s.Kind))
+                items.Add(new WheelItem(TacticalIcons.Word(Category(s.Info)), () => { Log("marked on the PDA"); Marked(slot, at); }, So03DropModel.Detail(s.Kind))
                 {
-                    Sub = why ?? "at the crosshair", Enabled = why == null, Icon = TacticalArt.Art(TacticalArt.Board),
+                    Sub = why ?? "at the crosshair", Enabled = why == null, Name = So03DropModel.Label(s.Name), Icon = Category(s.Info),
                 });
             }
         }
