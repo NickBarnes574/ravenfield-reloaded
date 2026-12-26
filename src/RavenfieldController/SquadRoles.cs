@@ -81,6 +81,10 @@ namespace RavenfieldController
         }
 
         internal static bool Active { get { return On; } }
+        // SquadTactics: he stands still for the drone / he is away on a job of his own.
+        internal static bool StandsStill(AiActorController ai) { return ai != null && waiting == ai; }
+        internal static bool Busy(AiActorController ai) { return StandsStill(ai) || errands.Any(e => e.Ai == ai); }
+        internal static void StopErrands(Actor a, string why) { foreach (var e in errands.Where(x => x.Ai.actor == a).ToList()) End(e, why); }
         // "Medic", or null for a plain soldier. You count too.
         internal static string JobName(Actor a) { if (!On || a == null) return null; var j = ShownJob(a); return j.HasValue ? M.Name(j.Value) : null; }
 
@@ -667,6 +671,7 @@ namespace RavenfieldController
             items.Add(new WheelItem("Repair vehicle", () =>
             {
                 if (a.dead || v == null || v.dead) return;
+                SquadTactics.Recall(a);                           // a post would hold him there
                 foreach (var e in errands.Where(x => x.Ai.actor == a).ToList()) End(e, "repair asked");
                 if (!a.IsSeated() && !Free(a)) { Toast.Show("The mechanic can't do that right now"); return; }
                 StartRepair(a, v, true);

@@ -102,7 +102,7 @@ namespace RavenfieldController
         {
             // Nick 16 Dec: Spec Ops call-ins (close air support, paratroopers) are marked with the binoculars: with them
             // up, LB opens the call-in wheel aimed where they look.
-            if (ExtraSlots.BinocularsUp && (So02Rewards.AnyAimed || So05Drones.Any)) { So02Rewards.BuildCallInWheel(wheel, button); return; }
+            if (ExtraSlots.BinocularsUp && (So02Rewards.AnyAimed || So05Drones.Any)) { So02Rewards.BuildCallInWheel(wheel, button); SoldierPage(wheel, button); return; }
             var ctrl = LocalPlayer.controller;
             var actor = LocalPlayer.actor;
             var squad = ctrl.playerSquad;
@@ -174,6 +174,23 @@ namespace RavenfieldController
             items.Add(new WheelItem(Tactical.Enabled ? "Tactical map" : "Squad map", () => StrategyUi.Show(), Tactical.Enabled ? "Objectives and squad orders (View)" : "Open the strategy map") { Icon = IconId.Compass });
             wheel.Style(290f, 0.52f, false);   // board Wheel R1; UX-05c 0.85.1.1: thicker ring so labels fit (Nick 14 Dec)
             wheel.Open(WheelModel.SquadTitle(squad != null ? squad.members.Count - 1 : 0), items, button);
+            SoldierPage(wheel, button);
+        }
+
+        // Spec Ops: RB turns the squad (or call-in) wheel over to orders for single soldiers, and back.
+        static void SoldierPage(Wheel wheel, string button)
+        {
+            if (!wheel.IsOpen || !SquadTactics.Available) return;
+            wheel.Page = () => BuildSoldierWheel(wheel, button);
+            wheel.PageName = "Soldier orders";
+        }
+
+        // Aimed like the squad order. Without a button (keyboard key) there is no other page.
+        public static void BuildSoldierWheel(Wheel wheel, string button)
+        {
+            Vector3 at; CapturePoint flag; Vehicle veh;
+            var aim = AimTarget(LocalPlayer.actor, out at, out flag, out veh);
+            SquadTactics.BuildWheel(wheel, button, 0, at, flag, aim != SquadAim.Nothing, button.Length > 0 ? (System.Action)(() => BuildSquadWheel(wheel, button)) : null);
         }
 
         static WheelModel.SeatRole RoleOf(Seat seat)

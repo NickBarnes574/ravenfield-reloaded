@@ -34,6 +34,7 @@ namespace RavenfieldController
         int hovered = -1;                // where the stick points, even at an unusable item (its reason shows)
         readonly List<WheelItem> items = new List<WheelItem>();
         public Action OnClose;
+        public Action Page; public string PageName = "";   // RB turns the wheel over to other items (Plugin.RadialLock), null = one page
         bool armed;
         public string Key = "";          // opened from the keyboard with this key: the mouse picks (SquadSwitch)
         public bool LeftStick;           // picked with the left stick (the held button is under the right thumb)
@@ -59,7 +60,7 @@ namespace RavenfieldController
         public void Open(string title, List<WheelItem> newItems, string button = "")
         {
             Title = title;
-            Button = button; Key = "";
+            Button = button; Key = ""; Page = null;
             items.Clear();
             items.AddRange(newItems);
             Selected = -1; hovered = -1;
@@ -270,6 +271,7 @@ namespace RavenfieldController
             // Pad-only specs ("X|"): the wheels open from the pad only, so the keyboard gets no invented keys (UX-05c, D8).
             var hints = new List<KeyValuePair<string, string>> { new KeyValuePair<string, string>((LeftStick ? "LS" : "RS") + "|", "Pick") };
             if (!string.IsNullOrEmpty(Button)) hints.Add(new KeyValuePair<string, string>(Button + "|", Selected >= 0 ? "Release to choose" : "Release to cancel"));
+            if (Page != null) hints.Add(new KeyValuePair<string, string>("RB|", PageName));
             if (ShowCancel) hints.Add(new KeyValuePair<string, string>("B|", "Cancel"));
             ImguiKit.HintBar(hints);
         }

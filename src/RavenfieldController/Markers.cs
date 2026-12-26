@@ -266,7 +266,7 @@ namespace RavenfieldController
         public static void Draw(bool showDistance)
         {
             Prune();
-            if (markers.Count == 0 && !previewOn) return;
+            if (markers.Count == 0 && !previewOn && !SquadTactics.Showing) return;
             var cam = Cam();
             if (cam == null) return;
             Styles();
@@ -286,6 +286,10 @@ namespace RavenfieldController
                 string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);
                 DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, alpha, text, scale, true, TacticalArt.MarkerArt(kind));
             }
+            if (SquadTactics.Showing)      // soldier orders wheel open: who is posted where
+                foreach (var post in SquadTactics.Posts)
+                    DrawOne(cam, post.At + Vector3.up, WheelModel.MarkerSize(MarkerKind.FriendlyVehicle) * scale, TintColor(MarkerTint.Team, team), post.InPlace ? 1f : 0.6f,
+                        WheelModel.MarkerLabel(post.Actor.name, Vector3.Distance(cam.transform.position, post.At), showDistance), scale, true, TacticalArt.Friendly);
             if (previewOn) DrawPreview(cam, scale);
             GUI.color = oldC;
         }

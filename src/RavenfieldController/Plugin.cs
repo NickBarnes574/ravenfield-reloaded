@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.57";
+        public const string Version = "0.85.20.60";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -193,6 +193,7 @@ namespace RavenfieldController
             Reticles.Bind(Config);
             RoleGear.Bind(Config);
             SquadSwitch.Bind(Config);
+            SquadTactics.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
@@ -267,6 +268,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(FsProbe.Patches));     // FS-01a dev-only fire support capability probe (read only)
 #endif
             harmony.PatchAll(typeof(DeathPatches));
+            harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
             harmony.PatchAll(typeof(SquadTakeover.Patches));  // Spec Ops: take over the next squadmate when killed
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
@@ -303,6 +305,7 @@ namespace RavenfieldController
             try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
             SquadRoles.Tick();   // before the gear: it says who wears what
             try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }
+            try { SquadTactics.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Soldier orders: " + e); } }
             RoleGear.Tick();
 #if IM01_PROBE
             if (!im01Err) try { ImProbe.Tick(); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }
@@ -659,6 +662,8 @@ namespace RavenfieldController
             }
             // 0.85.1.5 (Nick 14 Dec): Start cancels the wheel first; the press is not consumed, so Pause still opens.
             else if (Pad.Pressed(Btn.Start)) CancelWheel("Start");
+            // Spec Ops: RB turns the squad wheel over to orders for single soldiers.
+            else if (wheel.Page != null && Pad.Pressed(Btn.RB)) { wheel.Page(); Pad.Consume(Btn.RB); Pad.Rumble(0.15f, 0.05f, 25); }
             // Death, leaving or losing the vehicle, or another vehicle cancels a pending choice (no stale pick, and a
             // seat wheel can't stay open once the D-pad up handler stops running on foot).
             else if (WheelContext() != wheelCtx) CancelWheel("context " + wheelCtx + " -> " + WheelContext());
@@ -690,24 +695,28 @@ namespace RavenfieldController
 
         // Keyboard: hold SquadSwitch.Key = the soldier wheel, the mouse points, release = switch. Runs without a pad too.
         float soldierHeldFor = -1f;
-        bool soldierKey; Vector2 soldierAim;
+        bool soldierKey; Vector2 soldierAim; KeyCode soldierWith;
         internal static bool SoldierKeyWheel => Instance != null && Instance.soldierKey && Instance.wheel.IsOpen;
         void UpdateSoldierKey()
         {
-            var k = SquadSwitch.Key;
             if (soldierKey && !wheel.IsOpen) soldierKey = false;          // closed by something else (B, a menu)
             if (soldierKey)
             {
                 if (!Application.isFocused || MenuNav.MenuMode || !Wheels.CanOpen() || WheelContext() != wheelCtx) { wheel.Cancel("keyboard"); soldierKey = false; return; }
                 soldierAim = Vector2.ClampMagnitude(soldierAim + new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 0.15f, 1f);
                 wheel.UpdateSelection(soldierAim);
-                if (!Input.GetKey(k)) { wheel.Confirm(); soldierKey = false; }
+                if (!Input.GetKey(soldierWith)) { wheel.Confirm(); soldierKey = false; }
                 return;
             }
-            if (k == KeyCode.None || wheel.IsOpen || MenuNav.MenuMode || !Application.isFocused || !Input.GetKeyDown(k)) return;
+            if (wheel.IsOpen || MenuNav.MenuMode || !Application.isFocused) return;
+            var k = SquadSwitch.Key;
+            bool orders = SquadTactics.Key != KeyCode.None && Input.GetKeyDown(SquadTactics.Key);      // the soldier orders wheel works the same way
+            if (orders) k = SquadTactics.Key; else if (k == KeyCode.None || !Input.GetKeyDown(k)) return;
             var me = LocalPlayer.actor;
-            if (!Wheels.CanOpen() || !SquadSwitch.Available || me == null || me.IsSeated()) return;
-            SquadSwitch.BuildWheel(wheel, "");
+            if (!Wheels.CanOpen() || me == null) return;
+            if (orders) { if (!SquadTactics.Available) return; Wheels.BuildSoldierWheel(wheel, ""); }
+            else { if (!SquadSwitch.Available || me.IsSeated()) return; SquadSwitch.BuildWheel(wheel, ""); }
+            soldierWith = k;
             if (!wheel.IsOpen) return;
             wheel.Key = k.ToString(); wheel.LeftStick = false;
             soldierAim = Vector2.zero; soldierKey = true; wheelCtx = WheelContext();

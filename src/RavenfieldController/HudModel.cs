@@ -28,6 +28,7 @@ namespace RavenfieldController
         public bool MapOpen;                // the game's map slides over the right half
         // Squad (AI members only, like the game). Order: 0 follow, 1 go to, 2 hold (IngameUI.PlayerOrderState).
         public int SquadCount, SquadOrder;
+        public string SquadPosts;        // soldiers with a place of their own (SquadTactics.PanelState), null = none
         public float[] SquadHealth = new float[HudModel.MaxSquadShown];
         public bool[] SquadDead = new bool[HudModel.MaxSquadShown];
     }
@@ -93,7 +94,7 @@ namespace RavenfieldController
         public static string SquadTitle(HudFacts f)
         {
             string o = f.SquadOrder == 0 ? "FOLLOWING" : f.SquadOrder == 1 ? "MOVING" : "HOLDING";   // Nick 9 Dec: status words
-            return "SQUAD  ·  " + o;
+            return "SQUAD  ·  " + (f.SquadPosts ?? o);
         }
         public static int SquadShown(HudFacts f) => f.SquadCount < MaxSquadShown ? (f.SquadCount < 0 ? 0 : f.SquadCount) : MaxSquadShown;
         public const int SquadPerRow = 5;   // v0.67.1 board Squad 1: compact cells, a second row past five

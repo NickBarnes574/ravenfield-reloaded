@@ -296,6 +296,7 @@ namespace RavenfieldController
             if (f.SquadCount > 0)
             {
                 f.SquadOrder = (int)IngameUI.GetPlayerOrderState(sq);
+                f.SquadPosts = SquadTactics.PanelState();
                 int n = HudModel.SquadShown(f);
                 for (int i = 0; i < n; i++)
                 {
@@ -306,6 +307,7 @@ namespace RavenfieldController
                 }
             }
         }
+        static string shownPosts;
         static readonly Actor[] squadActors = new Actor[HudModel.MaxSquadShown];
 
         static readonly FieldInfo opennessField = AccessTools.Field(typeof(MinimapUi), "minimapOpenness");
@@ -986,7 +988,7 @@ namespace RavenfieldController
             bool any = f.SquadCount > 0;
             if (squadPanel.activeSelf != any) squadPanel.SetActive(any);
             if (!any) { shownSquad = -1; return; }
-            if (f.SquadOrder != shownOrder) { shownOrder = f.SquadOrder; squadTitle.text = HudModel.SquadTitle(f); }
+            if (f.SquadOrder != shownOrder || f.SquadPosts != shownPosts) { shownOrder = f.SquadOrder; shownPosts = f.SquadPosts; squadTitle.text = HudModel.SquadTitle(f); }
             int n = HudModel.SquadShown(f);
             if (f.SquadCount != shownSquad)
             {
