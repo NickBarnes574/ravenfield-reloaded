@@ -177,20 +177,22 @@ namespace RavenfieldController
             SoldierPage(wheel, button);
         }
 
-        // Spec Ops: RB turns the squad (or call-in) wheel over to orders for single soldiers, and back.
+        // Spec Ops: RB turns the squad (or call-in) wheel over to squad tactics, then to single soldiers, and back.
         static void SoldierPage(Wheel wheel, string button)
         {
             if (!wheel.IsOpen || !SquadTactics.Available) return;
-            wheel.Page = () => BuildSoldierWheel(wheel, button);
-            wheel.PageName = "Soldier orders";
+            wheel.Page = () => BuildTacticsWheel(wheel, button, false);
+            wheel.PageName = "Squad tactics";
         }
 
         // Aimed like the squad order. Without a button (keyboard key) there is no other page.
-        public static void BuildSoldierWheel(Wheel wheel, string button)
+        public static void BuildTacticsWheel(Wheel wheel, string button, bool single)
         {
             Vector3 at; CapturePoint flag; Vehicle veh;
             var aim = AimTarget(LocalPlayer.actor, out at, out flag, out veh);
-            SquadTactics.BuildWheel(wheel, button, 0, at, flag, aim != SquadAim.Nothing, button.Length > 0 ? (System.Action)(() => BuildSquadWheel(wheel, button)) : null);
+            var back = button.Length > 0 ? (System.Action)(() => BuildSquadWheel(wheel, button)) : null;
+            if (single) SquadTactics.BuildSoldiers(wheel, button, 0, at, flag, aim != SquadAim.Nothing, back);
+            else SquadTactics.BuildWheel(wheel, button, at, flag, aim != SquadAim.Nothing, back);
         }
 
         static WheelModel.SeatRole RoleOf(Seat seat)

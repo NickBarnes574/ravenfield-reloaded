@@ -54,10 +54,20 @@ static class SquadTacticsTests
         Eq("holding  ·  40 m", M.State(PostKind.Hold, true, 40.2f), "there");
         Eq("Squad: silenced weapons only", M.QuietToast(5, 5), "all"); Eq("Squad: silenced only. 1 without one holds fire", M.QuietToast(4, 5), "one without");
         Eq(null, M.PanelState(0, 0, 5), "panel as before"); Eq("2 POSTED", M.PanelState(2, 1, 5), "some"); Eq("MOVING", M.PanelState(5, 4, 5), "all, one late"); Eq("IN POSITION", M.PanelState(5, 5, 5), "all there");
-        Eq(1, M.Pages(8), "one page"); Eq(2, M.Pages(9), "two pages"); Eq(1, M.Pages(0), "never none");
+        Eq(1, M.Pages(10), "one page"); Eq(2, M.Pages(11), "two pages"); Eq(1, M.Pages(0), "never none");
+        float no = float.PositiveInfinity;
+        Eq("1,0", J(M.Marks(new[] { new[] { 10f, 12f }, new[] { 5f, no } })), "everybody a different one");
+        Eq("0,0", J(M.Marks(new[] { new[] { 10f }, new[] { 5f } })), "one enemy: both on him");
+        Eq("-1,1", J(M.Marks(new[] { new[] { no, no }, new[] { no, 5f } })), "sees nobody"); Eq("-1", J(M.Marks(new[] { new float[0] })), "nobody there");
+        Eq("0,4,-4,8,-8", string.Join(",", Enumerable.Range(0, 5).Select(i => M.Side(i).ToString()).ToArray()), "side by side");
+        Eq("True,False,True,True,False", J(M.Covers(new[] { false, false, true, true, false })), "gunner and marksman cover");
+        Eq("True,False", J(M.Covers(new[] { false, false })), "two"); Eq("True,True,False,False", J(M.Covers(new[] { true, true, true, true })), "never everybody");
+        Eq(true, M.Burst(0f), "opens up"); Eq(false, M.Burst(1.5f), "pause"); Eq(true, M.Burst(2.1f), "next burst"); Eq(false, M.Burst(-0.1f), "not yet");
+        Eq("covering  ·  8 m", M.State(PostKind.Cover, true, 8f), "covering");
         Eq(true, M.Seen(10f)); Eq(false, M.Seen(20f));
         Console.WriteLine("SquadTacticsTests: " + (run - failed) + "/" + run);
         return failed;
     }
+    static string J<T>(IEnumerable<T> x) { return string.Join(",", x.Select(v => v.ToString()).ToArray()); }
     static void Eq(object want, object got) { Eq(want, got, "distance"); }
 }

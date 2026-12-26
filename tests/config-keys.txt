@@ -217,7 +217,8 @@ Interface.SplashSeconds
 Interface.StartupDetails
 Keyboard.BinocularsKey
 Keyboard.GrenadeKey
-Keyboard.SoldierOrdersKey
+Keyboard.SendSoldierKey
+Keyboard.SquadTacticsKey
 Keyboard.SwitchSoldierKey
 Loadout.BinocularSlotWeapon
 Loadout.GrenadeSlotWeapon

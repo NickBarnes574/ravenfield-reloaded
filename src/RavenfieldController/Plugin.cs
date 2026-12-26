@@ -662,7 +662,7 @@ namespace RavenfieldController
             }
             // 0.85.1.5 (Nick 14 Dec): Start cancels the wheel first; the press is not consumed, so Pause still opens.
             else if (Pad.Pressed(Btn.Start)) CancelWheel("Start");
-            // Spec Ops: RB turns the squad wheel over to orders for single soldiers.
+            // Spec Ops: RB turns the squad wheel over to squad tactics and single soldiers.
             else if (wheel.Page != null && Pad.Pressed(Btn.RB)) { wheel.Page(); Pad.Consume(Btn.RB); Pad.Rumble(0.15f, 0.05f, 25); }
             // Death, leaving or losing the vehicle, or another vehicle cancels a pending choice (no stale pick, and a
             // seat wheel can't stay open once the D-pad up handler stops running on foot).
@@ -710,11 +710,12 @@ namespace RavenfieldController
             }
             if (wheel.IsOpen || MenuNav.MenuMode || !Application.isFocused) return;
             var k = SquadSwitch.Key;
-            bool orders = SquadTactics.Key != KeyCode.None && Input.GetKeyDown(SquadTactics.Key);      // the soldier orders wheel works the same way
-            if (orders) k = SquadTactics.Key; else if (k == KeyCode.None || !Input.GetKeyDown(k)) return;
+            bool one = SquadTactics.SingleKey != KeyCode.None && Input.GetKeyDown(SquadTactics.SingleKey);      // the squad tactics wheels work the same way
+            bool orders = one || SquadTactics.Key != KeyCode.None && Input.GetKeyDown(SquadTactics.Key);
+            if (orders) k = one ? SquadTactics.SingleKey : SquadTactics.Key; else if (k == KeyCode.None || !Input.GetKeyDown(k)) return;
             var me = LocalPlayer.actor;
             if (!Wheels.CanOpen() || me == null) return;
-            if (orders) { if (!SquadTactics.Available) return; Wheels.BuildSoldierWheel(wheel, ""); }
+            if (orders) { if (!SquadTactics.Available) return; Wheels.BuildTacticsWheel(wheel, "", one); }
             else { if (!SquadSwitch.Available || me.IsSeated()) return; SquadSwitch.BuildWheel(wheel, ""); }
             soldierWith = k;
             if (!wheel.IsOpen) return;

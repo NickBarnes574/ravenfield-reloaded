@@ -1,5 +1,5 @@
-// Spec Ops orders for single soldiers (Nick 26 Dec): put one squadmate somewhere and he stays, overwatch, surround a place,
-// silenced weapons only. Single player, Native and Enhanced. Rules and words in SquadTacticsModel.cs.
+// Spec Ops orders (Nick 26 Dec): put one squadmate somewhere and he stays, overwatch, surround a place, silenced weapons
+// only, fire on my shot, suppress a spot, fall back, split in two. Single player, Native and Enhanced. Rules and words in SquadTacticsModel.cs.
 //   - Points only, no aim: the soldier orders wheel here and the PDA view (Pda.cs) call the same functions.
 //   - A posted soldier is moved with the game's own movement override (as SquadRoles and SquadSwitch do), so following,
 //     strafing and running for cover are off for him. He keeps shooting by the game's own rules (only at alerted enemies).
@@ -31,14 +31,21 @@ namespace RavenfieldController
             public Vector3 Watch;                                  // overwatch: what he covers
             internal AiActorController Ai; internal CoverPoint Cover; internal readonly Queue<Vector3> Via = new Queue<Vector3>();
             internal float NextGoto, Best, BestAt, NextLook, NextReport;
+            internal int Slot; internal float FireFrom = -1f; internal bool Firing, Stay;   // suppressing; Stay = he had a post before
         }
 
         static SpecOpsMode match;
         static bool broken, silenced;
         static readonly List<Post> posts = new List<Post>();
         static float next, nextRefit, nextCall, nextFireHint; static int serial; static bool ringTold;
+        // On my shot: waiting, then a few seconds in which everybody may fire at the enemy he picked.
+        static bool waiting; static float volleyUntil, nextMarks; static readonly Dictionary<AiActorController, Actor> marks = new Dictionary<AiActorController, Actor>();
+        // Split in two: who moves up later, and where to.
+        static readonly Dictionary<Actor, Vector3> second = new Dictionary<Actor, Vector3>(); static Vector3 ahead; static float splitAt;
+        static readonly FieldInfo instantReload = AccessTools.Field(typeof(AiActorController), "allowInstantReloadAction");
 
-        static ConfigEntry<KeyCode> key;
+        static ConfigEntry<KeyCode> key, single;
+        public static KeyCode SingleKey { get { return single != null ? single.Value : KeyCode.None; } }
         public static KeyCode Key { get { return key != null ? key.Value : KeyCode.None; } }
 
         static readonly MethodInfo sprint = AccessTools.Method(typeof(AiActorController), "StartSprint");
@@ -47,7 +54,8 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            key = c.Bind("Keyboard", "SoldierOrdersKey", KeyCode.J, "Keyboard, Spec Ops: hold to open the soldier orders wheel (place one squadmate, overwatch, surround, silenced only), point with the mouse, release to choose.");
+            key = c.Bind("Keyboard", "SquadTacticsKey", KeyCode.J, "Keyboard, Spec Ops: hold to open the squad tactics wheel (on my shot, silenced only, overwatch, suppress, surround, split, fall back), point with the mouse, release to choose.");
+            single = c.Bind("Keyboard", "SendSoldierKey", KeyCode.K, "Keyboard, Spec Ops: hold to open the wheel that sends one squadmate where you aim, point with the mouse, release to choose.");
         }
 
         static void Log(string s)
@@ -158,9 +166,76 @@ namespace RavenfieldController
             return sent > 0;
         }
 
+        // Everybody runs to point without stopping to fight, then holds there facing where they came from.
+        public static bool FallBack(Vector3 point)
+        {
+            if (!Ready()) return false;
+            var who = Mates().Where(a => Why(a) == null && !a.IsSeated()).ToList();
+            if (who.Count == 0) return false;
+            var mid = Vector3.zero; foreach (var a in who) mid += a.Position() / who.Count;
+            int sent = Line(who, point, mid - point, PostKind.FallBack);
+            if (sent > 0) waiting = false;
+            Log("fall back to " + point.ToString("F0") + ", " + sent + " of " + who.Count + " sent");
+            return sent > 0;
+        }
+
+        // One half covers from where it is while the other moves to point; then the first half moves up next to them.
+        public static bool Split(Vector3 point)
+        {
+            if (!Ready()) return false;
+            var who = Mates().Where(a => Why(a) == null && !a.IsSeated()).ToList();
+            if (who.Count < 2) return false;
+            var cover = M.Covers(who.Select(a => a == Heavy() || Reach(a) >= 300f).ToList());
+            var mid = Vector3.zero; foreach (var a in who) mid += a.Position() / who.Count;
+            var dir = point - mid;
+            var places = new Dictionary<Actor, Vector3>();
+            var order = who.Where((a, i) => !cover[i]).Concat(who.Where((a, i) => cover[i])).ToList();
+            for (int i = 0; i < order.Count; i++) { Vector3 v; if (Beside(point, dir, i, out v)) places[order[i]] = v; }
+            var first = order.Where((a, i) => !cover[who.IndexOf(a)] && places.ContainsKey(a)).ToList();
+            if (first.Count == 0) return false;
+            foreach (var a in who.Where((a, i) => cover[i])) Send(a, PostKind.Cover, a.Position(), point - a.Position(), M.SplitCover, null);
+            foreach (var a in first) Send(a, PostKind.Bound, places[a], dir, M.HoldCover, null);
+            second.Clear();
+            foreach (var a in who.Where((a, i) => cover[i])) if (places.ContainsKey(a)) second[a] = places[a];
+            ahead = dir; splitAt = Time.time;
+            Log("split: " + string.Join(", ", first.Select(a => a.name).ToArray()) + " move to " + point.ToString("F0") + ", " + string.Join(", ", second.Keys.Select(a => a.name).ToArray()) + " cover");
+            return true;
+        }
+
+        // The gunner keeps firing at point for a while.
+        public static bool Suppress(Vector3 point)
+        {
+            if (!Ready()) return false;
+            var a = Heavy();
+            if (a == null || Why(a) != null) return false;
+            Vector3 spot = Vector3.zero;
+            var here = a.Position();
+            bool ok = !a.IsSeated() && Flat(here, point) > 8f && Flat(here, point) < Reach(a) * 1.5f && Sees(here, point) && Standable(here, 3f, out spot);
+            if (!ok && !FindSpot(a, point, out spot)) return false;
+            var old = PostOf(a);
+            var p = Send(a, PostKind.Suppress, spot, point - spot, 0f, null);
+            p.Watch = point; p.Slot = HeavySlot(a); p.Stay = old != null && old.Kind != PostKind.Suppress;
+            Log(a.name + " suppresses " + point.ToString("F0") + " with " + a.weapons[p.Slot].name + ", " + Flat(spot, point).ToString("0") + " m" + (ok ? "" : ", moves " + Flat(here, spot).ToString("0") + " m first"));
+            return true;
+        }
+
+        // Nobody fires until you do; meanwhile everybody picks an enemy of his own.
+        public static bool OnMyShot
+        {
+            get { return waiting && Live; }
+            set
+            {
+                if (value == OnMyShot || value && !Ready()) return;
+                waiting = value; volleyUntil = 0f; nextMarks = 0f; marks.Clear();
+                Log(value ? "on my shot: waiting" : "on my shot: called off");
+            }
+        }
+        public static int MarkedCount { get { return marks.Count(m => m.Value != null && !m.Value.dead && m.Key != null && m.Key.actor != null && !m.Key.actor.dead); } }
+
         // Back to the squad: following you, or to the squad's own order. null = everybody.
         public static void Recall(Actor a)
         {
+            if (a == null) second.Clear(); else second.Remove(a);
             foreach (var p in posts.ToList()) if (a == null || p.Actor == a) Release(p, "recalled");
         }
 
@@ -192,7 +267,7 @@ namespace RavenfieldController
             return true;
         }
 
-        static void Clear() { posts.Clear(); match = null; broken = silenced = false; nextCall = nextFireHint = 0f; }
+        static void Clear() { posts.Clear(); second.Clear(); marks.Clear(); match = null; broken = silenced = waiting = false; nextCall = nextFireHint = volleyUntil = 0f; }
 
         static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
         static float Bearing(Vector3 from, Vector3 to) { return Mathf.Atan2(to.x - from.x, to.z - from.z) * Mathf.Rad2Deg; }
@@ -237,7 +312,6 @@ namespace RavenfieldController
             spot = Vector3.zero;
             float best = float.NegativeInfinity, range = Reach(a);
             var from = a.Position();
-            var eye = watch + Vector3.up * 1.2f;
             foreach (float r in new[] { 0f, 10f, 20f, 35f, 50f, 70f })
                 for (int i = 0; i < (r == 0f ? 1 : 12); i++)
                 {
@@ -245,11 +319,59 @@ namespace RavenfieldController
                     float quick = M.Spot(p.y - watch.y, r, Flat(p, watch), range, true);
                     if (quick <= best) continue;                  // can't win, skip the costly part
                     Vector3 q;
-                    if (!Standable(p, 3f, out q) || Physics.Linecast(q + Vector3.up * 1.3f, eye, Level)) continue;
+                    if (!Standable(p, 3f, out q) || !Sees(q, watch)) continue;
                     float score = M.Spot(q.y - watch.y, r, Flat(q, watch), range, CoverNear(q, watch - q, M.HoldCover) != null);
                     if (score > best) { best = score; spot = q; }
                 }
             return !float.IsNegativeInfinity(best);
+        }
+
+        // Eyes at p to just short of the target: that may be a wall itself.
+        static bool Sees(Vector3 p, Vector3 target)
+        {
+            var from = p + Vector3.up * 1.3f; var to = target + Vector3.up * 1.2f;
+            return !Physics.Linecast(from, to - (to - from).normalized * 1.5f, Level) || !Physics.Linecast(from, target - (target - from).normalized * 0.8f, Level);
+        }
+
+        // The machine gun: the squad's gunner, else the automatic weapon with the biggest magazine.
+        static int HeavySlot(Actor a)
+        {
+            int best = -1, size = 0;
+            for (int i = 0; i < 5 && i < a.weapons.Length; i++)
+            {
+                var w = a.weapons[i];
+                if (w == null || !Gun(w) || !w.configuration.auto || !w.HasAnyAmmo() || SilencedOnly && !Quiet(w)) continue;
+                if (w.configuration.ammo > size) { size = w.configuration.ammo; best = i; }
+            }
+            return best;
+        }
+        public static Actor Heavy()
+        {
+            return Mates().Where(a => HeavySlot(a) >= 0 && Why(a) == null).OrderByDescending(a => a.weapons[HeavySlot(a)].configuration.ammo).FirstOrDefault();
+        }
+
+        // Next to each other at point, across the way they are looking.
+        static bool Beside(Vector3 point, Vector3 facing, int i, out Vector3 spot)
+        {
+            facing.y = 0f;
+            var side = Vector3.Cross(Vector3.up, facing.sqrMagnitude > 0.01f ? facing.normalized : Vector3.forward);
+            var p = point + side * M.Side(i);
+            RaycastHit h;
+            if (Physics.Raycast(p + Vector3.up * 4f, Vector3.down, out h, 12f, Level, QueryTriggerInteraction.Ignore)) p = h.point;
+            return Standable(p, 5f, out spot) || Standable(point, 6f, out spot);
+        }
+
+        static int Line(List<Actor> who, Vector3 point, Vector3 facing, PostKind kind)
+        {
+            int sent = 0;
+            for (int i = 0; i < who.Count; i++)
+            {
+                Vector3 v;
+                if (!Beside(point, facing, i, out v)) continue;
+                Send(who[i], kind, v, facing, M.HoldCover, null);
+                sent++;
+            }
+            return sent;
         }
 
         static CoverPoint CoverNear(Vector3 p, Vector3 facing, float within)
@@ -263,6 +385,7 @@ namespace RavenfieldController
         {
             var ai = (AiActorController)a.controller;
             posts.RemoveAll(x => x.Actor == a);
+            second.Remove(a);
             SquadRoles.StopErrands(a, "new order");
             SquadSwitch.DropHold(ai);
             if (a.IsSeated() || ai.IsEnteringVehicle()) ai.LeaveVehicle(true);
@@ -295,6 +418,7 @@ namespace RavenfieldController
         internal static void Forget(Actor a)
         {
             var p = PostOf(a);
+            second.Remove(a);
             if (p == null) return;
             posts.Remove(p);
             if (!SquadRoles.Busy(p.Ai)) p.Ai.ReleaseDefaultMovementOverride();
@@ -312,13 +436,15 @@ namespace RavenfieldController
                 SquadOrder();
                 foreach (var p in posts.ToList()) Step(p);
                 RingReady();
+                SecondHalf();
+                Shot();
                 if (silenced) KeepQuiet();
             }
             catch (Exception e)
             {
                 Plugin.Log.LogWarning("[Orders] off for this match: " + e);
                 foreach (var p in posts) { try { p.Ai.ReleaseDefaultMovementOverride(); } catch { } }
-                posts.Clear(); silenced = false; broken = true;
+                posts.Clear(); second.Clear(); marks.Clear(); silenced = waiting = false; volleyUntil = 0f; broken = true;
             }
         }
 
@@ -330,6 +456,7 @@ namespace RavenfieldController
             if (serial == SquadOrders.Serial) return;
             serial = SquadOrders.Serial;
             if (!M.CallsBack(SquadOrders.Kind, posts.Count, Mates().Count)) return;
+            second.Clear();
             foreach (var p in posts.ToList())
             {
                 Release(p, "squad order " + SquadOrders.Kind);
@@ -347,6 +474,7 @@ namespace RavenfieldController
                 if (LocalPlayer.actor != null && !LocalPlayer.actor.dead) { posts.Remove(p); ai.ReleaseDefaultMovementOverride(); }
                 return;                                           // between two soldiers (takeover): the squad comes back in a moment
             }
+            p.Firing = false;
             if (SquadRoles.Busy(ai) || a.IsSeated() || a.fallenOver || a.IsOnLadder()) { p.InPlace = false; p.BestAt = Time.time; return; }
             if (!ai.isDefaultMovementOverridden) ai.OverrideDefaultMovement();     // an errand or a drone flight ended
 
@@ -384,7 +512,8 @@ namespace RavenfieldController
             if (Time.time < p.NextGoto) return;
             p.NextGoto = Time.time + M.GotoEvery;
             if (p.Cover != null && last && ai.HasCover()) ai.GotoExactDestination(goal, true); else ai.Goto(goal, true);
-            if (d > 25f && LocalPlayer.controller != null && !LocalPlayer.controller.Crouch() && !ai.HasSpottedTarget()) sprint.Invoke(ai, null);
+            if (p.Kind == PostKind.FallBack && d > 5f) sprint.Invoke(ai, null);
+            else if (d > 25f && LocalPlayer.controller != null && !LocalPlayer.controller.Crouch() && !ai.HasSpottedTarget()) sprint.Invoke(ai, null);
         }
 
         static void Arrived(Post p, string note)
@@ -396,6 +525,7 @@ namespace RavenfieldController
         static void InPlace(Post p)
         {
             var ai = p.Ai;
+            if (p.Kind == PostKind.Suppress) { Fire(p); return; }
             if (Time.time >= p.NextLook && !ai.HasSpottedTarget() && !ai.IsTakingFire() && !ai.RecentlyFired(1f))
             {
                 // Eyes on his side; overwatch sweeps a little around what he covers.
@@ -406,6 +536,94 @@ namespace RavenfieldController
                 p.NextLook = Time.time + 1f;
             }
             if (p.Kind == PostKind.Overwatch && Time.time >= p.NextReport) { p.NextReport = Time.time + M.ReportEvery; Report(p); }
+        }
+
+        // Bursts at the spot, walking a little around it. The game draws, reloads and spends his ammo as in any fight.
+        static void Fire(Post p)
+        {
+            var a = p.Actor; var ai = p.Ai;
+            var w = a.weapons[p.Slot];
+            if (p.FireFrom < 0f) p.FireFrom = Time.time + 0.6f;
+            bool over = Time.time - p.FireFrom > M.SuppressSeconds, dry = w == null || w.ammo <= 0 && w.spareAmmo <= 0 && !w.HasInfiniteSpareAmmo();
+            if (over || dry || SilencedOnly && !Quiet(w))
+            {
+                Toast.Show(a.name + (dry ? ": out of ammo" : ": done suppressing"), 2.5f);
+                Log(a.name + " done suppressing" + (dry ? ", out of ammo" : ""));
+                if (p.Stay) p.Kind = PostKind.Hold; else Release(p, "done");
+                return;
+            }
+            if (ai.HasSpottedTarget()) return;                    // somebody is right on him: that comes first
+            if (a.activeWeapon != w) { a.SwitchWeapon(p.Slot); return; }
+            var reload = (TimedAction)instantReload.GetValue(ai); reload.Start(); instantReload.SetValue(ai, reload);     // no free magazines while he fires
+            var muzzle = a.WeaponMuzzlePosition();
+            var at = p.Watch + Vector3.up * 0.8f + UnityEngine.Random.insideUnitSphere * M.SuppressSpread;
+            var line = at - muzzle;
+            ai.LookAt(a.Position() + line + w.GetLead(muzzle, at, Vector3.zero));
+            ai.DisableAutoLookAround(0.8f);
+            p.Firing = !w.reloading && M.Burst(Time.time - p.FireFrom) && Vector3.Angle(ai.FacingDirection(), line) < 6f && Clear(a, muzzle, line);
+        }
+
+        // Nobody of ours in the line of fire.
+        static bool Clear(Actor a, Vector3 from, Vector3 line)
+        {
+            float len = line.magnitude; var dir = line / Mathf.Max(len, 0.01f);
+            foreach (var x in ActorManager.AliveActorsOnTeam(a.team))
+            {
+                if (x == a) continue;
+                var to = x.CenterPosition() - from; float t = Vector3.Dot(to, dir);
+                if (t > 0f && t < len + 5f && (to - dir * t).magnitude < 1.5f + t * 0.03f) return false;
+            }
+            return true;
+        }
+
+        static void SecondHalf()
+        {
+            if (second.Count == 0) return;
+            if (posts.Any(x => x.Kind == PostKind.Bound && !x.InPlace) && Time.time - splitAt < M.SplitPatience) return;
+            var go = second.Where(x => x.Key != null && !x.Key.dead && Why(x.Key) == null).ToList();
+            second.Clear();
+            foreach (var x in go) Send(x.Key, PostKind.Bound, x.Value, ahead, M.HoldCover, null);
+            if (go.Count == 0) return;
+            Toast.Show("Squad: second half moving up", 2.5f);
+            Log("second half moves up: " + go.Count);
+        }
+
+        // ================================================================ on my shot
+        static void Shot()
+        {
+            if (volleyUntil > 0f && Time.time > volleyUntil) { volleyUntil = 0f; marks.Clear(); }
+            if (!waiting) return;
+            var mates = Mates();
+            var hit = mates.FirstOrDefault(a => ((AiActorController)a.controller).IsTakingFire());
+            if (hit != null) { Open("they fired at " + hit.name); return; }
+            if (Time.time < nextMarks) return;
+            nextMarks = Time.time + 0.75f;
+            var enemies = ActorManager.instance.actors.Where(e => e != null && !e.dead && e.team >= 0 && e.team != LocalPlayer.actor.team && e.gameObject.activeInHierarchy).ToList();
+            var ais = mates.Select(a => (AiActorController)a.controller).ToList();
+            var d = ais.Select(ai =>
+            {
+                Actor mine; marks.TryGetValue(ai, out mine);
+                return enemies.Select(e =>
+                {
+                    float m = Vector3.Distance(ai.actor.Position(), e.Position());
+                    if (m > M.MarkRange || !ActorManager.ActorsCanSeeEachOther(ai.actor, e) && !ActorManager.CanSeeRayTest(ai.actor, e, ai.actor.CenterPosition(), e.CenterPosition()) || !ai.HasEffectiveWeaponAgainst(e)) return float.PositiveInfinity;
+                    return e == mine ? m * 0.5f : m;              // keep the one he has been aiming at
+                }).ToArray();
+            }).ToArray();
+            var pick = M.Marks(d);
+            marks.Clear();
+            for (int i = 0; i < ais.Count; i++) if (pick[i] >= 0) { marks[ais[i]] = enemies[pick[i]]; Markers.TagTimed(enemies[pick[i]], null, 2f, 12); }
+        }
+
+        // Weapons go. why = null: you fired.
+        static void Open(string why)
+        {
+            if (!waiting) return;
+            waiting = false; volleyUntil = Time.time + M.VolleySeconds;
+            var sq = LocalPlayer.squad;
+            if (sq != null && sq.engagementRule == Squad.EngagementRule.HoldFire) sq.engagementRule = Squad.EngagementRule.FireAtWill;
+            if (why != null) Toast.Show("Squad: they saw us, firing", 2.5f);
+            Log("on my shot: " + (why ?? "you fired") + ", " + MarkedCount + " with a target");
         }
 
         // Overwatch marks the enemies he sees around what he covers.
@@ -482,12 +700,28 @@ namespace RavenfieldController
         // ================================================================ the wheel (second page of the squad wheel, or its own key)
         internal static bool Showing;                             // posts are marked in the world while it is open (Markers)
 
-        public static void BuildWheel(Wheel wheel, string button, int page, Vector3 at, SpawnPoint flag, bool ground, Action back)
+        // Orders for the whole squad or whoever suits them best.
+        public static void BuildWheel(Wheel wheel, string button, Vector3 at, SpawnPoint flag, bool ground, Action back)
         {
-            var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
+            var ctrl = LocalPlayer.controller;
             var mates = Mates();
             var items = new List<WheelItem>();
             string nowhere = ground ? null : "aim at the ground";
+            int can = mates.Count(a => Why(a) == null), foot = mates.Count(a => Why(a) == null && !a.IsSeated());
+
+            bool wait = OnMyShot;
+            items.Add(new WheelItem(wait ? "Call it off" : "On my shot", () => { OnMyShot = !wait; Toast.Show(wait ? "Squad: as you were" : "Squad: waiting for your shot", 3f); },
+                wait ? "The squad fires by the usual rules again" : "Everybody picks an enemy and fires when you do, or when they shoot first")
+            { Sub = wait ? MarkedCount + " of " + mates.Count + " have a target" : "hold fire until then", Icon = TacticalArt.Art(wait ? TacticalArt.Hold : TacticalArt.Attack) });
+
+            bool quiet = SilencedOnly; int have = QuietCount();
+            items.Add(new WheelItem(quiet ? "Weapons free" : "Silenced only", () =>
+            {
+                SilencedOnly = !quiet;
+                Toast.Show(quiet ? "Squad: weapons free" : M.QuietToast(QuietCount(), Mates().Count), 3f);
+            }, quiet ? "The squad may use every weapon again" : "The squad fires only silenced weapons. Whoever has none holds fire")
+            { Sub = M.QuietSub(quiet, have, mates.Count), Icon = TacticalArt.Art("role-special-operations") });
+
             var shooter = ground ? BestShooter(at) : null;
             items.Add(new WheelItem("Overwatch", () =>
             {
@@ -498,7 +732,16 @@ namespace RavenfieldController
             }, "Your best shot finds a spot with a view of where you aim, and marks who he sees")
             { Sub = nowhere ?? (shooter != null ? shooter.name : "nobody free"), Enabled = shooter != null, Icon = TacticalArt.Art("role-sniper") });
 
-            int can = mates.Count(a => Why(a) == null);
+            var gunner = ground ? Heavy() : null;
+            items.Add(new WheelItem("Suppress", () =>
+            {
+                var a = Heavy();
+                bool ok = Suppress(at);
+                if (ok) Point(ctrl);
+                Toast.Show(ok ? a.name + ": suppressing" : "No line of fire to that", 2.5f);
+            }, "Your gunner keeps firing at where you aim for " + M.SuppressSeconds.ToString("0") + " seconds")
+            { Sub = nowhere ?? (gunner != null ? gunner.name : SilencedOnly ? "silenced only is on" : "nobody with an automatic"), Enabled = gunner != null, Icon = TacticalArt.Art("role-heavy-weapons") });
+
             var centre = flag != null ? flag.transform.position : at;
             float radius = flag != null ? M.Radius(flag.GetCaptureRange() + 10f) : M.DefaultRadius;
             items.Add(new WheelItem("Surround", () =>
@@ -506,21 +749,52 @@ namespace RavenfieldController
                 bool ok = Surround(centre, radius);
                 if (ok) Point(ctrl);
                 Toast.Show(ok ? "Squad: surround" + (flag != null ? " " + SquadOrders.FlagName(flag) : " that spot") : "The squad can't get around that", 2.5f);
-            }, "The squad spreads out " + radius.ToString("0") + " m around " + (flag != null ? "the objective" : "where you aim") + " and holds. You keep this side")
+            }, "The squad spreads out " + radius.ToString("0") + " m around " + (flag != null ? "the objective" : "where you aim") + ". You keep this side")
             { Sub = nowhere ?? (can < 2 ? "needs two soldiers" : can + " soldiers"), Enabled = ground && can >= 2, Icon = TacticalArt.Art("map-danger-zone") });
 
-            bool quiet = SilencedOnly; int have = QuietCount();
-            items.Add(new WheelItem(quiet ? "Weapons free" : "Silenced only", () =>
+            items.Add(new WheelItem("Split in two", () =>
             {
-                SilencedOnly = !quiet;
-                Toast.Show(quiet ? "Squad: weapons free" : M.QuietToast(QuietCount(), Mates().Count), 3f);
-            }, quiet ? "The squad may use every weapon again" : "The squad fires only silenced weapons. Whoever has none holds fire")
-            { Sub = M.QuietSub(quiet, have, mates.Count), Icon = TacticalArt.Art(quiet ? TacticalArt.Attack : TacticalArt.Hold) });
+                bool ok = Split(at);
+                if (ok) Point(ctrl);
+                Toast.Show(ok ? "Squad: half moves, half covers" : "The squad can't get there", 2.5f);
+            }, "One half covers while the other moves where you aim, then they follow")
+            { Sub = nowhere ?? (foot < 2 ? "needs two on foot" : "cover and move"), Enabled = ground && foot >= 2, Icon = TacticalArt.Art(TacticalArt.Move) });
 
-            items.Add(new WheelItem("Everyone back", () => { Recall(null); Toast.Show("Squad: back together"); }, "Everybody leaves his post and rejoins the squad")
-            { Sub = posts.Count == 0 ? "nobody is posted" : posts.Count + " posted", Enabled = posts.Count > 0, Icon = TacticalArt.Art(TacticalArt.Follow) });
+            items.Add(new WheelItem("Fall back", () =>
+            {
+                bool ok = FallBack(at);
+                if (ok) Point(ctrl);
+                Toast.Show(ok ? "Squad: falling back" : "The squad can't get there", 2.5f);
+            }, "Everybody runs where you aim without stopping to fight, and holds there")
+            { Sub = nowhere ?? (foot == 0 ? "nobody on foot" : "break contact"), Enabled = ground && foot > 0, Icon = TacticalArt.Art("command-rally-point") });
 
-            int per = button.Length > 0 ? M.MaxListed : mates.Count, pages = button.Length > 0 ? M.Pages(mates.Count) : 1;
+            items.Add(Back());
+            wheel.Style(310f, 0.5f, true);                        // the soldier wheel's ring: names with a small line
+            wheel.Open("Squad tactics", items, button);
+            Shown(wheel, centre, flag, ground);
+            if (back != null) { wheel.Page = () => BuildSoldiers(wheel, button, 0, at, flag, ground, back); wheel.PageName = "Single soldiers"; }
+        }
+
+        static WheelItem Back()
+        {
+            return new WheelItem("Everyone back", () => { Recall(null); Toast.Show("Squad: back together"); }, "Everybody leaves his post and rejoins the squad")
+            { Sub = posts.Count == 0 ? "nobody is posted" : posts.Count + " posted", Enabled = posts.Count > 0, Icon = TacticalArt.Art(TacticalArt.Follow) };
+        }
+
+        static void Shown(Wheel wheel, Vector3 centre, SpawnPoint flag, bool ground)
+        {
+            Markers.Preview(centre, flag != null ? SquadOrders.FlagName(flag) : "Here", ground);
+            Showing = true;
+            wheel.OnClose = () => { Showing = false; Markers.ClearPreview(); };
+        }
+
+        // One squadmate at a time: pick him and he goes where you aim.
+        public static void BuildSoldiers(Wheel wheel, string button, int page, Vector3 at, SpawnPoint flag, bool ground, Action back)
+        {
+            var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
+            var mates = Mates();
+            var items = new List<WheelItem>();
+            int pages = back != null ? M.Pages(mates.Count) : 1, per = back != null ? M.MaxListed : Mathf.Max(1, mates.Count);
             foreach (var x in mates.Skip(page * per).Take(per))
             {
                 var a = x; var p = PostOf(a);
@@ -535,27 +809,24 @@ namespace RavenfieldController
                     Toast.Show(a.name + (ok ? ": on my way" : ": can't stand there"));
                 }, rejoin ? a.name + " leaves his post" : a.name + (job != null ? ", " + job.ToLowerInvariant() : "") + ": go where you aim and hold")
                 {
-                    Sub = why ?? (rejoin ? a.name : p == null && nowhere != null ? nowhere : M.State(p != null ? (PostKind?)p.Kind : null, p != null && p.InPlace, Flat(a.Position(), me.Position()))),
+                    Sub = why ?? (rejoin ? a.name : p == null && !ground ? "aim at the ground" : M.State(p != null ? (PostKind?)p.Kind : null, p != null && p.InPlace, Flat(a.Position(), me.Position()))),
                     Enabled = why == null && (ground || rejoin), Current = p != null && !rejoin, Icon = SquadRoles.IconOf(a) ?? TacticalArt.Art("map-infantry"),
                 });
             }
-            wheel.Style(310f, 0.5f, true);                        // the soldier wheel's ring: names with a small line
-            wheel.Open(pages > 1 ? "Soldier orders " + (page + 1) + " of " + pages : "Soldier orders", items, button);
-            Markers.Preview(centre, flag != null ? SquadOrders.FlagName(flag) : "Here", ground);
-            Showing = true;
-            wheel.OnClose = () => { Showing = false; Markers.ClearPreview(); };
-            if (button.Length > 0)
-            {
-                if (page + 1 < pages) { wheel.Page = () => BuildWheel(wheel, button, page + 1, at, flag, ground, back); wheel.PageName = "More soldiers"; }
-                else if (back != null) { wheel.Page = back; wheel.PageName = "Squad"; }
-            }
+            items.Add(Back());
+            wheel.Style(310f, 0.5f, true);
+            wheel.Open(pages > 1 ? "Send one soldier " + (page + 1) + " of " + pages : "Send one soldier", items, button);
+            Shown(wheel, at, null, ground);
+            if (back == null) return;
+            if (page + 1 < pages) { wheel.Page = () => BuildSoldiers(wheel, button, page + 1, at, flag, ground, back); wheel.PageName = "More soldiers"; }
+            else { wheel.Page = back; wheel.PageName = "Squad orders"; }
         }
 
         static readonly MethodInfo point = AccessTools.Method(typeof(FpsActorController), "PlayDirectAnimation");
         static void Point(FpsActorController c) { Markers.PreviewOrdered(); point.Invoke(c, null); }
 
         // Squad panel title, null = nothing special going on.
-        public static string PanelState() { return Live && posts.Count > 0 ? M.PanelState(posts.Count, posts.Count(p => p.InPlace), Mates().Count) : null; }
+        public static string PanelState() { return OnMyShot ? "ON YOUR SHOT" : Live && posts.Count > 0 ? M.PanelState(posts.Count, posts.Count(p => p.InPlace), Mates().Count) : null; }
 
         // ================================================================ hooks
         [HarmonyPatch]
@@ -590,6 +861,48 @@ namespace RavenfieldController
                         p.Actor.isInvisibleFollower = !M.Seen(p.Actor.closestEnemyDistance);
             }
 
+            // On my shot: nobody fires while waiting; then everybody may fire at the enemy he picked, alerted or not.
+            [HarmonyPatch(typeof(Squad), "MayEngageTarget")]
+            [HarmonyPostfix]
+            static void May(Squad __instance, Actor actor, ref bool __result)
+            {
+                if (!waiting && volleyUntil <= 0f || __instance != LocalPlayer.squad || !Live) return;
+                if (waiting) __result = false;
+                else if (!__result) foreach (var m in marks) if (m.Value == actor) { __result = true; break; }
+            }
+
+            [HarmonyPatch(typeof(ActorManager), "GetNextTargetOfActor")]
+            [HarmonyPostfix]
+            static void Next(Actor actor, ref Actor __result)
+            {
+                if (posts.Count == 0 && marks.Count == 0 || actor == null || !actor.aiControlled || !Live) return;
+                var ai = actor.controller as AiActorController;
+                Actor mine;
+                if (ai != null && marks.TryGetValue(ai, out mine) && mine != null && !mine.dead) { __result = mine; return; }
+                if (__result == null) return;
+                foreach (var p in posts)
+                    if (p.Ai == ai)
+                    {
+                        // Running for it, or busy keeping heads down: only somebody right in front of him counts.
+                        if (p.Kind == PostKind.FallBack && !p.InPlace || p.Kind == PostKind.Suppress && actor.closestEnemyDistance > M.SuppressClose) __result = null;
+                        return;
+                    }
+            }
+
+            [HarmonyPatch(typeof(FpsActorController), "OnWeaponShoot")]
+            [HarmonyPostfix]
+            static void YouFired()
+            {
+                if (!waiting || !Live) return;
+                var w = LocalPlayer.actor.activeWeapon; var e = w != null ? w.weaponEntry : null;
+                if (e != null && (e.type == EntryType.Repair || e.type == EntryType.ResupplyAmmo || e.type == EntryType.ResupplyHealth || e.type == EntryType.SmokeScreen)) return;
+                Open(null);                                   // bags, tools and smoke are no signal
+            }
+
+            [HarmonyPatch(typeof(FpsActorController), "ReceivedDamage")]
+            [HarmonyPostfix]
+            static void YouHit(float damage) { if (waiting && damage > 0f && Live) Open("you were hit"); }
+
             [HarmonyPatch(typeof(AiActorController), "GetWeaponEffectivenessAgainstTarget")]
             [HarmonyPostfix]
             static void Worth(AiActorController __instance, Weapon weapon, ref AiActorController.EvaluatedWeaponEffectiveness __result)
@@ -603,6 +916,9 @@ namespace RavenfieldController
             static void Fire(AiActorController __instance, ref bool __result)
             {
                 if (__result && silenced && Under(__instance) && !Quiet(__instance.actor.activeWeapon)) __result = false;
+                if (__result || posts.Count == 0) return;
+                foreach (var p in posts)
+                    if (p.Firing && p.Ai == __instance) { __result = Live && !__instance.actor.dead && __instance.actor.activeWeapon == __instance.actor.weapons[p.Slot] && !__instance.IsSprinting(); return; }
             }
 
             // Between fights he carries the silenced one.
@@ -610,6 +926,7 @@ namespace RavenfieldController
             [HarmonyPrefix]
             static bool Carry(AiActorController __instance)
             {
+                foreach (var p in posts) if (p.Ai == __instance && p.Kind == PostKind.Suppress && p.InPlace && Live) return false;
                 if (!silenced || !Under(__instance)) return true;
                 int s = QuietSlot(__instance.actor);
                 if (s < 0) return true;
