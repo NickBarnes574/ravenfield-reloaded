@@ -16,8 +16,9 @@ whoever picked up the radio). View is the tactical map again (hold: deploy), as 
 | A | Left click | Send them to the crosshair. On a soldier: pick him. Hold and move away: the picked soldier looks that way |
 | X | V | Add a waypoint (up to 6) |
 | Y | G | Follow me / call him back |
-| Hold LB | Hold right click | Orders: capture or board, overwatch, surround, suppress, split, fall back, on my shot, silenced only, hold fire, mark |
-| Hold RB | Hold R | Support: artillery, smoke line, vehicle drops, drones, earned call-ins |
+| Hold LB | Hold right click | Orders: capture or board, overwatch, suppress, surround, split, fall back, mark, and Fire (hold fire, ambush on your shot, silenced only) |
+| Hold RB | Hold R | Support: fire support, vehicle drops, earned call-ins, drones |
+| A, or keep pointing (0.35 s) | Left click | In a wheel: open the group you point at. B or E goes back one wheel |
 | R3 | C | Center on you |
 | B or D-pad right | E or P | Put it away (B first cancels a half-finished order) |
 
