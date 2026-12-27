@@ -132,6 +132,10 @@ namespace RavenfieldController
             if (ai.HasCover() && (!ai.InCover() || ai.squad == null || ai.squad.order == null || ai.squad.order.type != Order.OrderType.Defend)) ai.LeaveCover();
         }
 
+        // For Revive: a soldier who only holds a position because of us may go and help a comrade.
+        internal static bool Holds(AiActorController ai) { return ai != null && taken.ContainsKey(ai); }
+        internal static void Lend(AiActorController ai) { if (Holds(ai)) Release(ai); }
+
         static void Expire(float t)
         {
             foreach (var kv in taken.ToList())

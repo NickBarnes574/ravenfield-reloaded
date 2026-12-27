@@ -515,7 +515,7 @@ namespace RavenfieldController
                 float d = Vector3.Distance(a.Position(), at);
                 if (d >= best || d > M.OtherRange) continue;
                 var ai = a.controller as AiActorController;
-                if (!Able(a, ai) || ai.isDefaultMovementOverridden || ai.squad == null || ai.squad == LocalPlayer.squad || Array.IndexOf(match.attackerActors, a) >= 0 || !Rested(a) || HasPost(a)) continue;
+                if (!Able(a, ai) || ai.isDefaultMovementOverridden && !AiTactics.Holds(ai) || ai.squad == null || ai.squad == LocalPlayer.squad || Array.IndexOf(match.attackerActors, a) >= 0 || !Rested(a) || HasPost(a)) continue;
                 var enemy = ai.HasSpottedTarget() ? ai.target : null;
                 if (!M.OtherGoes(d, a.Position().y - at.y, a.team == match.attackingTeam || ai.IsAlert(), ai.IsTakingFire(), enemy != null ? Vector3.Distance(enemy.Position(), a.Position()) : -1f)) continue;
                 best = d; who = ai;
@@ -532,6 +532,7 @@ namespace RavenfieldController
         // ================================================================ on the way
         static void Begin(Body b, AiActorController ai, bool ours, bool asked)
         {
+            AiTactics.Lend(ai);                                       // he was holding a position: ours now
             ai.LeaveCover();
             ai.OverrideDefaultMovement();
             ai.CancelPath(true);
