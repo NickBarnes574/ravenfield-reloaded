@@ -115,6 +115,20 @@ static class So03DropTests
         Eq("123456 2", fb[0].Vehicle + " " + fb[0].Canopies, "fx fields");
         Eq("0", So03DropModel.DecodeFx("").Count.ToString(), "fx empty");
 
+        // Signal smoke: tall and narrow, one color per kind, never forever.
+        True(SignalSmokeModel.Height >= 50f && SignalSmokeModel.Height <= 80f, "column stands 50-80 m tall: " + SignalSmokeModel.Height);
+        True(SignalSmokeModel.TopWidth < SignalSmokeModel.Height / 4f, "column is narrow (top " + SignalSmokeModel.TopWidth + " m)");
+        True(SignalSmokeModel.MaxParticles >= SignalSmokeModel.Rate * SignalSmokeModel.Lifetime, "particle cap holds a full column");
+        Eq("yellow green purple", SignalSmokeModel.ColorName(SignalKind.Vehicle) + " " + SignalSmokeModel.ColorName(SignalKind.Paras) + " " + SignalSmokeModel.ColorName(SignalKind.Air), "color names");
+        var cv = SignalSmokeModel.Color(SignalKind.Vehicle); var cp = SignalSmokeModel.Color(SignalKind.Paras); var ca = SignalSmokeModel.Color(SignalKind.Air);
+        True(cv[0] != cp[0] && cp[1] != ca[1] && ca[2] != cv[2], "three different colors");
+        var li = SignalSmokeModel.Lighten(ca, 1f);
+        True(Math.Abs(li[0] - 1f) < 1e-4 && Math.Abs(li[1] - 1f) < 1e-4, "lighten 1 = white");
+        Eq("30", SignalSmokeModel.Seconds(0f).ToString(), "short call still smokes 30 s");
+        Eq("45", SignalSmokeModel.Seconds(25f).ToString(), "parachute drop: arrival + 20 s");
+        Eq("120", SignalSmokeModel.Seconds(400f).ToString(), "capped at 2 minutes");
+        True(SignalSmokeModel.AlphaKeys[0][1] == 0f && SignalSmokeModel.AlphaKeys[SignalSmokeModel.AlphaKeys.Length - 1][1] == 0f, "puffs fade in and out");
+
         Console.WriteLine("So03DropTests: " + (run - failed) + "/" + run);
         return failed;
     }

@@ -257,4 +257,44 @@ namespace RavenfieldController
             return l;
         }
     }
+
+    // Signal smoke (Nick, 27 Dec): a call-in is marked by a tall, narrow column of colored smoke that rises like a
+    // chimney and can be seen from far away, instead of the grey cloud of a smoke grenade. One color per kind of request,
+    // the same colors as the enemy's support flares (SO-06): yellow = vehicle, green = paratroopers, purple = air support.
+    // Smoke meant to hide the squad (fire support smoke) is not touched.
+    public enum SignalKind { Vehicle, Paras, Air }
+
+    public static class SignalSmokeModel
+    {
+        // In-world effect colors, not UI: the design tokens hold no smoke colors (SO-06 flare colors reused).
+        public static float[] Color(SignalKind k)
+        {
+            return k == SignalKind.Paras ? new[] { 0.30f, 0.85f, 0.30f } : k == SignalKind.Air ? new[] { 0.62f, 0.32f, 0.92f } : new[] { 1.00f, 0.82f, 0.15f };
+        }
+        public static string ColorName(SignalKind k) { return k == SignalKind.Paras ? "green" : k == SignalKind.Air ? "purple" : "yellow"; }
+
+        // Column shape. Each puff rises at RiseSpeed for Lifetime seconds (no gravity, no drag), so the column stands
+        // about Height tall; it widens from StartSize to StartSize * Spread at the top and leans a little with the wind.
+        public const float RiseMin = 4.2f, RiseMax = 5.0f;     // m/s
+        public const float Lifetime = 13f;                     // s per puff
+        public const float StartSize = 1.6f, Spread = 3.2f;    // m, and how much wider at the top
+        public const float Rate = 16f;                         // puffs per second
+        public const float ConeAngle = 3f, BaseRadius = 0.35f; // degrees, m: narrow like a chimney
+        public const float Wind = 0.45f;                       // m/s sideways drift
+        public static float Height { get { return (RiseMin + RiseMax) * 0.5f * Lifetime; } }
+        public static float TopWidth { get { return StartSize * Spread + 2f * Height * (float)Math.Tan(ConeAngle * Math.PI / 180.0) + 2f * Wind * Lifetime * 0.25f; } }
+        public static int MaxParticles { get { return (int)Math.Ceiling(Rate * Lifetime * 1.25f); } }
+
+        // Alpha over each puff's life: fades in fast, thins out towards the top.
+        public static readonly float[][] AlphaKeys = { new[] { 0f, 0f }, new[] { 0.05f, 0.95f }, new[] { 0.6f, 0.75f }, new[] { 1f, 0f } };
+        public const float TopLighten = 0.35f;                 // the color pales this much towards white at the top
+
+        // How long a column keeps smoking: until the help arrives plus a little, never forever.
+        public const float AfterArrival = 20f, MinSeconds = 30f, MaxSeconds = 120f;
+        public static float Seconds(float untilArrival) { return Math.Max(MinSeconds, Math.Min(MaxSeconds, untilArrival + AfterArrival)); }
+        public const float ParasSeconds = 45f, AirSeconds = 60f, VehicleCap = MaxSeconds;
+        public static float Fade { get { return Lifetime + 1f; } }  // after the last puff, before the object goes
+
+        public static float[] Lighten(float[] c, float t) { return new[] { c[0] + (1f - c[0]) * t, c[1] + (1f - c[1]) * t, c[2] + (1f - c[2]) * t }; }
+    }
 }
