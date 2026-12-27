@@ -11,9 +11,8 @@ namespace RavenfieldController
 
     internal static class BeaconModel
     {
-        // Missions start 320 m or more from the nearest objective (his logs of 26 Dec), so nothing can be hit from the landing
-        // zone. Small maps get a smaller range for the same reason.
-        public const float RangeMax = 250f, RangeMin = 120f, MapShare = 0.4f;
+        // 500 m is Nick's number (27 Dec 01:26 UTC; 250 m felt really short). Small maps get less, or one beacon would cover them.
+        public const float RangeMax = 500f, RangeMin = 240f, MapShare = 0.8f;
         public const float LinkSeconds = 4f;
         public const float CarrierRange = 40f;      // the radio operator has to be about this close to hand it over
         public const float PickUpRange = 5f;

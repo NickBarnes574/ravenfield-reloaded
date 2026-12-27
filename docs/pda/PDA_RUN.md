@@ -1,4 +1,4 @@
-# PDA command view and fire support: test run for 0.85.20.63
+# PDA command view and fire support: test run for 0.85.20.64
 
 Spec Ops, single player, Native and Enhanced. Status: Implemented, Built, Automated-test verified (rules only). **Untested in game.**
 
@@ -9,7 +9,7 @@ all strikes. Budget: six calls per mission in total, 0 to 5 of each type, never 
 whoever picked up the radio). View is the tactical map again (hold: deploy), as before the PDA. The D-pad no longer leans; the keyboard still does.
 
 **The beacon (27 Dec):** the PDA needs a beacon, and so does fire support. Your radio operator carries one. Hold D-pad right (keyboard: hold P)
-to set it up in front of you; he has to be within 40 m. After 4 seconds it is online. The PDA opens only within 250 m of it (less on
+to set it up in front of you; he has to be within 40 m. After 4 seconds it is online. The PDA opens only within 500 m of it (less on
 small maps), shows only that circle, and fire support lands only inside it, also when called with binoculars. Hold the button next to
 the beacon to pick it up and move it, as often as you like. It is on the LB wheel too (More). Drones, vehicle drops by smoke and earned call-ins
 from the LB wheel don't need it. With the PDA off in the match settings there is no beacon at all.
@@ -35,7 +35,7 @@ seconds to the release, 10 to the impact). Look away for 2 seconds before the re
 
 ## What to look at
 
-0. The beacon: easy to set up and to find again (an icon shows the way once you are out of range)? Is 250 m the right size, and do you
+0. The beacon: easy to set up and to find again (an icon shows the way once you are out of range)? Is 500 m the right size, and do you
    have to move it about once per objective?
 
 1. Raising it: does he hold the tablet sensibly, does the camera go around his head, and is the step into the live view smooth?

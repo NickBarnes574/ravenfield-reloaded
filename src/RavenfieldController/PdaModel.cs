@@ -22,7 +22,7 @@ namespace RavenfieldController
         }
 
         // ---------- the view: Half = meters from the middle to the top edge of the screen ----------
-        public const float HalfMin = 18f, HalfStart = 60f, HalfMaxLimit = 450f;
+        public const float HalfMin = 18f, HalfStart = 60f, HalfMaxLimit = 550f;
         public const float ZoomPerSecond = 1.6f;     // e-folds per second at full trigger
         public const float PanPerSecond = 1.15f;     // screen half heights per second at full stick
         // Scan lines: every period (whole pixels, about 4 at 1080p) has a dark half. Light enough to read text through.
