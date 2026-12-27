@@ -152,6 +152,22 @@ namespace RavenfieldController
         public static readonly int[] EnemyFpv = { 0, 0, 2 };
         public const int MaxEnemyInAir = 2;
         public static int Count(int[] table, int density) { return table[Math.Max(0, Math.Min(table.Length - 1, density))]; }
+        // Attack drone targets (Nick, 27 Dec): players and AI alike, whichever is the better target. Score for one
+        // soldier the drone can see; below 0 = not a target. A group, a soft vehicle (FPV) and being out in the open
+        // count for more; distance a little against; the player counts a bit more (the biggest threat); the current
+        // target keeps a margin so the drone doesn't switch back and forth.
+        public const float TargetSticky = 25f, TargetRepick = 2f;
+        public static float TargetScore(bool fpv, float dist, int othersNear, bool seated, bool armored, bool roofed, bool isPlayer, bool current)
+        {
+            if (!fpv && roofed) return -1f;                       // a bomb can't reach under a roof
+            float s = 100f - dist * 0.2f + Math.Min(3, Math.Max(0, othersNear)) * 35f;
+            if (!roofed) s += 20f;
+            if (seated) s += fpv ? (armored ? 15f : 40f) : 10f;
+            if (isPlayer) s += 15f;
+            if (current) s += TargetSticky;
+            return s;
+        }
+
         // Drone operators (Nick, 26 Dec): enemy drones come only from a few dedicated soldiers, not from anyone alerted.
         // Each flies one drone at a time; once killed, an operator's drone in the air falls and they launch no more.
         public static readonly int[] Operators = { 1, 2, 3 };   // Light, Standard, Heavy
