@@ -593,12 +593,16 @@ namespace RavenfieldController
             So02Rewards.WentLoud(hit);
             Log(M.Name(c.Kind) + " hit " + hit.ToString("F0") + ", " + So01Director.Ground(hit, c.At).ToString("0.0", Inv) + " m off, " + (Time.time - c.Since).ToString("0.0", Inv) + " s after the call");
             Shake(hit, 1f);
+            Wreck(hit, M.Wreck(c.Kind));
             if (c.Kind == FireKind.Missile)
             {
                 ActorManager.CreateExplosionEffect(hit, Vector3.up, 4f);
                 for (int i = 0; i < 5; i++) ActorManager.CreateExplosionEffect(hit + Quaternion.Euler(0f, 72f * i, 0f) * Vector3.forward * 14f, Vector3.up, 2f);
                 return true;
             }
+            // Also without floors below: on a vehicle or open ground this is the whole explosion.
+            ActorManager.CreateExplosionEffect(hit, Vector3.up, 3.5f);
+            for (int i = 0; i < 4; i++) ActorManager.CreateExplosionEffect(hit + Quaternion.Euler(0f, 90f * i, 0f) * Vector3.forward * 7f, Vector3.up, 1.5f);
             c.End = hit; c.Done = 0; c.Next = Time.time + M.FloorEvery;
             c.Floors = Below(hit);
             Log("  floors below: " + (c.Floors.Count == 0 ? "none" : string.Join(", ", c.Floors.Select(f => (hit.y - f.y).ToString("0.0", Inv) + " m").ToArray())));
@@ -648,8 +652,46 @@ namespace RavenfieldController
                 info.direction = (a.CenterPosition() - mid).normalized; info.impactForce = info.direction * 300f;
                 a.Damage(info); n++;
             }
+            Wreck(mid, M.RoomWreck);
             Shake(mid, 0.5f);
             Log("  floor " + (c.Done + 1) + ": " + n + " hit");
+        }
+
+        // Destroys the vehicles and crates whose hull is within reach of a direct hit.
+        static void Wreck(Vector3 at, float reach)
+        {
+            var vehicles = new HashSet<Vehicle>(); var crates = new HashSet<Destructible>();
+            foreach (var col in Physics.OverlapSphere(at, reach, ~0, QueryTriggerInteraction.Collide))
+            {
+                var v = col.GetComponentInParent<Vehicle>();
+                if (v != null) { if (!v.dead) vehicles.Add(v); continue; }
+                var d = col.GetComponentInParent<Destructible>();
+                if (d != null && !d.isDead) crates.Add(d);
+            }
+            foreach (var v in vehicles)
+            {
+                try
+                {
+                    float before = v.health;
+                    if (!v.isInvulnerable) v.burnTime = 0f;          // blows up now instead of burning out first
+                    v.Damage(WreckInfo(at, v.transform.position));
+                    Log("  vehicle " + v.name + ": health " + before.ToString("0", Inv) + " of " + v.maxHealth.ToString("0", Inv) + ", " + (v.dead ? "destroyed" : v.isInvulnerable ? "can't be damaged" : "burning"));
+                }
+                catch (Exception e) { Log("  vehicle: " + e); }
+            }
+            foreach (var d in crates)
+            {
+                try { d.Damage(WreckInfo(at, d.transform.position)); Log("  object " + d.name + ": " + (d.isDead ? "destroyed" : "still there")); }
+                catch (Exception e) { Log("  object: " + e); }
+            }
+        }
+
+        static DamageInfo WreckInfo(Vector3 from, Vector3 to)
+        {
+            var info = new DamageInfo(DamageInfo.DamageSourceType.Explosion, LocalPlayer.actor, null);
+            info.healthDamage = M.WreckDamage; info.isSplashDamage = true; info.point = to;
+            info.direction = (to - from).normalized; info.impactForce = info.direction * 300f;
+            return info;
         }
 
         static void Shake(Vector3 at, float share)

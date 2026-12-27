@@ -74,6 +74,8 @@ static class PdaTests
         Eq(0, F.Rooms(new[] { 5f }).Count, "open ground"); Eq(0, F.Rooms(new[] { 5f, 4f }).Count, "a crate"); Eq(1, F.Rooms(new[] { 0f, -5f, -30f }).Count, "a bunker, no deeper than it reaches");
         Eq(F.MaxFloors, F.Rooms(Enumerable.Range(0, 9).Select(i => -1.8f * i).ToArray()).Count, "at most five");
         Eq(true, F.RoomHit(0f) > 300f && F.RoomHit(8f) >= 100f && F.RoomHit(F.RoomBlast) == 0f, "kills in the room"); Eq(true, F.Danger(FireKind.Buster) > F.RoomBlast, "and not outside the danger distance");
+        Eq(true, F.Wreck(FireKind.Buster) > 0f && F.Wreck(FireKind.Missile) > F.Wreck(FireKind.Buster) && F.Wreck(FireKind.Artillery) == 0f, "only the missile and the buster destroy what they hit outright");
+        Eq(true, F.Wreck(FireKind.Buster) < F.Spec(FireKind.Buster).Blast && F.Spec(FireKind.Buster).Blast < F.Danger(FireKind.Buster), "buster: hull reach, blast, danger distance");
         Eq(0f, F.Shake(500f), "far away: no shake"); Eq(true, F.Shake(50f) > F.Shake(200f), "closer shakes more"); Eq(true, F.MissileRange / F.MissileSpeed < F.Spec(FireKind.Buster).Delay, "flight fits the delay");
 
         // Smoke line.
