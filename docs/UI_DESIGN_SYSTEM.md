@@ -273,7 +273,7 @@ The main HUD panels are small worn devices, like the Spec Ops PDA: painted metal
 - Screen: Totals and Favorites, Matches, This match. LB/RB filters by mode when more than one was played. View or right-click: remove a match, start over.
 - The match list is minimal on purpose: result mark, map, mode, when. No pictures, no numbers and no hairlines (`KitDepth.NoLine`, only here). Everything else belongs in This match.
 - Only what the game reported is shown: no line for an unknown time, objectives or weapon.
-- Reference: `docs/design/references/service-record.png` (rendered from the mod's own code, made-up matches).
+- References: `docs/design/references/service-record-card.png` (card) and `service-record.png` (screen; its card is the old one) (rendered from the mod's own code, made-up matches).
 
 #### 8.4.5 Splash and loading screens (approved by Nick 2026-12-27, "Yes that looks great let's do it")
 
