@@ -1,6 +1,6 @@
 {
-  "revision": "2.0",
-  "status": "approved (Reloaded UI Kit 2.0, Nick 11 Dec 2026; reconciled with rev 0.3 in UX-03a)",
+  "revision": "2.1",
+  "status": "approved (UI Kit 2.0, Nick 11 Dec 2026; depth, motion and title font, Nick 27 Dec 2026)",
   "colorSpace": "sRGB",
   "referenceCanvas": {
     "width": 1920,
@@ -73,13 +73,15 @@
   },
   "typography": {
     "family": "Roboto",
+    "titleFamily": "Barlow Condensed SemiBold",
     "display": 44,
     "heading": 30,
     "itemTitle": 22,
     "body": 20,
     "secondary": 17,
     "sectionLabel": 16,
-    "smallStatus": 16
+    "smallStatus": 16,
+    "titlePercent": 120
   },
   "opacity": {
     "modalScrim": 0.72,
@@ -87,6 +89,36 @@
     "hudBacking": 0.85
   },
   "motion": {
-    "transitionMs": 140
+    "transitionMs": 140,
+    "focusMs": 120,
+    "pressMs": 60,
+    "screenMs": 200,
+    "screenSlide": 28,
+    "windowScalePercent": 96,
+    "valueMs": 700
+  },
+  "depth": {
+    "topLight": 0.04,
+    "topLightBright": 0.18,
+    "bottomShade": 0.9,
+    "edgeLight": 0.08,
+    "edgeLightBright": 0.35,
+    "itemBlur": 6,
+    "itemDrop": 2,
+    "itemShadow": 0.45,
+    "focusBlur": 16,
+    "focusDrop": 7,
+    "focusShadow": 0.7,
+    "panelBlur": 18,
+    "panelDrop": 7,
+    "panelShadow": 0.5,
+    "windowBlur": 40,
+    "windowDrop": 16,
+    "windowShadow": 0.65,
+    "backdropPicture": 0.2,
+    "backdropEdge": 0.55,
+    "pictureZoom": 1.035,
+    "focusRise": 3,
+    "focusGlow": 0.14
   }
 }

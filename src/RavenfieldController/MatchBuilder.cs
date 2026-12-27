@@ -101,6 +101,7 @@ namespace RavenfieldController
             for (int i = 0; i < Regions.Length; i++) Cards[i] = SectionCard(Regions[i], sections, i);
             // Battlefield holds one action, so its panel is the button (Nick 27 Dec: "select one or the other"): one press or
             // click anywhere on it opens the map browser, and nothing inside it takes the focus or the mouse.
+            Cards[0].GetComponent<KitDepth>().Zoom = mapPic.transform;   // the picture belongs to the panel, not to its card
             Cards[0].AddComponent<KitRightClick>().action = ToggleFavorite;   // = R3
             foreach (var x in left.GetComponentsInChildren<Graphic>(true)) if (x.gameObject != Cards[0]) x.raycastTarget = false;
         }
@@ -177,6 +178,7 @@ namespace RavenfieldController
             Sprite art = null;
             try { art = m != null ? m.GetOrLoadImage() : null; } catch { }
             Kit.SetPicture(mapPic, art);
+            KitBackdrop.Show(art);
             fallback.SetActive(art == null);
             if (!has)
             {

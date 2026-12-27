@@ -47,15 +47,22 @@ w("        }")
 w("")
 w("        public static class TypeScale")
 w("        {")
-w('            public const string Family = "%s";' % tok["typography"]["family"])
+w('            public const string Family = "%s", TitleFamily = "%s";' % (tok["typography"]["family"], tok["typography"]["titleFamily"]))
 for k, v in tok["typography"].items():
-    if k == "family": continue
+    if k in ("family", "titleFamily"): continue
     w("            public const int %s = %d;" % (ident(k), v))
 w("        }")
 w("")
 w("        public static class Opacity")
 w("        {")
 for k, v in tok["opacity"].items():
+    w("            public const float %s = %sf;" % (ident(k), v))
+w("        }")
+w("")
+w("        // Light from above and soft shadows (canvas units; fractions of white, black or the fill).")
+w("        public static class Depth")
+w("        {")
+for k, v in tok["depth"].items():
     w("            public const float %s = %sf;" % (ident(k), v))
 w("        }")
 w("")

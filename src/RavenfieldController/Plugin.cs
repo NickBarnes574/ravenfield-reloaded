@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.73";
+        public const string Version = "0.85.20.74";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -348,9 +348,9 @@ namespace RavenfieldController
                 ComponentGallery.HotkeyTick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
-                if (!Startup.BlocksInput && !Blackout.BlocksInput) { Kit.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
+                if (!Startup.BlocksInput && !Blackout.BlocksInput) { Kit.Tick(); KitMotion.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
-                try { Hud.Tick(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
+                try { Hud.Tick(); HudMotion.Update(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
                 try { HqRadio.Tick(); } catch (Exception e) { if (!hqErr) { hqErr = true; Logger.LogWarning("HQ radio: " + e); } }
                 try { Loading.Tick(); Blackout.Tick(); Death.Tick(); Aar.Tick(); } catch (Exception e) { Logger.LogWarning("Loading/death: " + e); }
                 try { PresetStore.Tick(); } catch (Exception e) { Logger.LogWarning("Presets: " + e); }

@@ -24,6 +24,8 @@ The authoritative spec is [docs/UI_DESIGN_SYSTEM.md](docs/UI_DESIGN_SYSTEM.md) w
 - Reuse existing components (Kit, KitList, SettingsPanel, ActionMenu, RenameBox, MapGrid) and semantic tokens.
 - UI Kit 2.0 is accepted (UX-03a, 0.77.4.5): build new interfaces from the production components (Kit, KitControls)
   and design tokens. No per-screen styling overrides, and do not reopen the Kit 2.0 design.
+- Depth, motion and the title font are shared (spec 1.3, 4, 9; Nick 27 Dec): `Kit.Round` shades and shadows, `KitMotion`,
+  `HudMotion` and `Kit.StartIntro` move, `TitleFont` sets titles. No screen adds its own. All motion obeys `Kit.Animations`.
 - Avoid hardcoded visual values (colors, sizes, spacing) unless technically necessary, and say why in a comment.
 - Do not introduce new colors, typography, icons or interaction conventions arbitrarily.
 - Preserve consistent controller navigation (A confirm, B back, LB/RB tabs, View actions, Menu primary).

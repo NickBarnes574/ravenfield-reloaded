@@ -418,6 +418,8 @@ namespace RavenfieldController
         static bool stockHidden;
         static Text healthNum, weaponName, mode, mag, spare, grenadeLabel;
         static Image healthFill, reloadFill;
+        static HudDamage healthDamage;
+        static LayoutElement magLe;
         static GameObject reloadBar, grenadeChip;
         static RectTransform slotRow;
         static GameObject weaponPanel, extrasRow, squadPanel, healthPanel;
@@ -575,6 +577,8 @@ namespace RavenfieldController
             healthNum = Kit.Label(hp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -50), new Vector2(-pad, -4));
             healthFill = Bar(hp.transform, new Vector2(pad, pad), new Vector2(-pad, pad + 6), Theme.TextPrimary);
 
+            healthDamage = new HudDamage(healthFill, healthNum);
+
             // Weapon, bottom right.
             var wp = weaponPanel = Panel("RF Hud Weapon", t, new Vector2(1, 0), new Vector2(-Inset, Inset), new Vector2(WeaponW, WeaponH));
             weaponName = Kit.Label(wp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -40), new Vector2(-100, -8));
@@ -584,6 +588,7 @@ namespace RavenfieldController
             var hl = ammoRow.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childAlignment = TextAnchor.LowerLeft;
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
             mag = Kit.Txt(Kit.Child("Mag", ammoRow.transform), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft);
+            magLe = mag.gameObject.AddComponent<LayoutElement>();
             spare = Kit.Txt(Kit.Child("Spare", ammoRow.transform), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
             reloadFill = Bar(wp.transform, new Vector2(pad, 48), new Vector2(-pad, 52), Theme.TextSecondary);
             reloadBar = reloadFill.transform.parent.gameObject;
@@ -721,6 +726,7 @@ namespace RavenfieldController
             if (foot != shownFoot)
             {
                 shownFoot = foot;
+                healthDamage.Reset(); vehDamage.Reset();
                 healthPanel.SetActive(f.OnFoot);
                 extrasRow.SetActive(false); weaponPanel.SetActive(false); squadPanel.SetActive(false);
                 SeatedMode(f.Seated);
@@ -736,10 +742,10 @@ namespace RavenfieldController
             {
                 shownHealth = h; shownLow = low;
                 healthNum.text = HudModel.HealthText(f.Health);
-                healthNum.color = low ? Theme.Danger : Theme.TextPrimary;
                 healthFill.color = low ? Theme.Danger : Theme.TextPrimary;
             }
             healthFill.fillAmount = HudModel.HealthFraction(f);
+            healthDamage.Tick(healthFill.fillAmount, low);   // also the number's color
             RefreshWeapon(f);
 
             bool gOn = f.Grenade != null;
@@ -948,8 +954,11 @@ namespace RavenfieldController
             }
             if (f.Mag != shownMag)
             {
+                if (shownMag != int.MinValue && f.Mag < shownMag) HudMotion.Tick(mag);
                 shownMag = f.Mag;
                 mag.text = HudModel.MagText(f);
+                // The count keeps its width while its digits change, so the reserve beside it stays put.
+                magLe.minWidth = f.Mag >= 0 ? TitleModel.NumberWidth(HudModel.MagDigits(f), TitleFont.Size(TS.Display)) : -1f;
                 mag.color = HudModel.MagEmpty(f) ? Theme.Danger : HudModel.MagLow(f) ? Theme.Warning : Theme.TextPrimary;
             }
             if (f.Spare != shownSpare || f.InfiniteSpare != shownInf)

@@ -94,6 +94,7 @@ namespace RavenfieldController
             t.font = font; t.text = s; t.fontSize = size; t.fontStyle = style; t.color = c; t.alignment = align;
             t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow;
             t.raycastTarget = false;
+            if (style == FontStyle.Bold && size >= TS.Heading) TitleFont.Apply(t);
             return t;
         }
 

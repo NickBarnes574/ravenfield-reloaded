@@ -174,7 +174,7 @@ namespace RavenfieldController
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
             Kit.Round(Kit.Img(d, Kit.CardHi, true), Kit.Radius.Panel);   // UI Kit 2.0: panels 12
             descTitle = Kit.Label(d.transform, "", TS.Heading, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -80), new Vector2(-26, -24));
-            descTitle.resizeTextForBestFit = true; descTitle.resizeTextMinSize = TS.ItemTitle; descTitle.resizeTextMaxSize = TS.Heading;
+            descTitle.resizeTextForBestFit = true; descTitle.resizeTextMinSize = TS.ItemTitle; descTitle.resizeTextMaxSize = TitleFont.Size(TS.Heading);
             descBody = Kit.Label(d.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 80), new Vector2(-26, -96));
             descBody.lineSpacing = 1.3f; descBody.horizontalOverflow = HorizontalWrapMode.Wrap;
             descFoot = Kit.Label(d.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 24), new Vector2(-26, 76));

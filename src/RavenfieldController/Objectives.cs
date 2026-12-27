@@ -165,6 +165,7 @@ namespace RavenfieldController
             bool note2 = tracker.Current != null && (notes == null || notes.Value || IsMissionNote(tracker.Current));
             Show(view, note2);
             if (dirty) { dirty = false; Refresh(view, held); }
+            TickFlash();
         }
 
         static bool IsMissionNote(ObjNote n) => n.Kind == NoteKind.MissionComplete || n.Kind == NoteKind.MissionFailed;
@@ -187,7 +188,28 @@ namespace RavenfieldController
         static GameObject moreRow; static Text moreText;
         static Sprite solid, outline;
 
-        class Row { public GameObject Go; public LayoutElement Le; public Image Icon; public Text Name, Detail, Dist, State; }
+        class Row { public int Key = -1; public Image Flash; public GameObject Go; public LayoutElement Le; public Image Icon; public Text Name, Detail, Dist, State; }
+
+        // The row of an objective that was just completed: green for a moment, once (spec 9).
+        const float FlashAlpha = 0.35f;
+        static readonly HashSet<int> completed = new HashSet<int>();
+        static int flashKey = -1; static float flashAt = -10f; static bool flashOn;
+        static void TickFlash()
+        {
+            if (rows == null || rows[0].Go == null) return;
+            var items = tracker.Items;
+            if (items.Count == 0) { completed.Clear(); flashAt = -10f; }
+            int before = completed.Count, news = -1;
+            foreach (var o in items) if (o.Completed && completed.Add(o.Key)) news = o.Key;
+            // One at a time: several at once (the list appearing with finished ones in it) is not news.
+            if (news >= 0 && completed.Count == before + 1 && seenOpen && Kit.Animations) { flashKey = news; flashAt = Time.unscaledTime; }
+            seenOpen = items.Count > completed.Count || seenOpen && items.Count > 0;
+            float a = FlashAlpha * MotionModel.Fade(Time.unscaledTime - flashAt, Tokens.Motion.ValueMs);
+            if (a <= 0f && !flashOn) return;
+            flashOn = a > 0f;
+            foreach (var r in rows) r.Flash.color = Theme.Alpha(Theme.Success, r.Key == flashKey ? a : 0f);
+        }
+        static bool seenOpen;
 
         // Screen-space rect (pixels, bottom-left origin) of whichever objective panel is showing, for the radio
         // comms panel that sits under it (v0.67.5). False when none shows.
@@ -229,6 +251,10 @@ namespace RavenfieldController
             {
                 var r = new Row { Go = Kit.Child("Objective " + (i + 1), panel.transform) };
                 r.Le = r.Go.AddComponent<LayoutElement>(); r.Le.preferredHeight = RowH;
+                // Behind the row's text, a little wider than it: lights up once when the objective is completed.
+                var fl = Kit.Child("Flash", r.Go.transform);
+                Kit.Fill(fl, Vector2.zero, Vector2.one, new Vector2(-Tokens.Space.S, 0f), new Vector2(Tokens.Space.S, 0f));
+                r.Flash = Kit.Img(fl, Theme.Clear, true);
                 // Title line (RowH high, at the top) and an optional detail line under it. Names end in an ellipsis; they never wrap.
                 var ic = Kit.Child("Icon", r.Go.transform);
                 Kit.Fill(ic, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -RowH / 2 - Diamond / 2), new Vector2(Diamond, -RowH / 2 + Diamond / 2));
@@ -560,6 +586,7 @@ namespace RavenfieldController
                 var o = items[show[i]];
                 var s = tracker.StateOf(o);
                 bool open = s == ObjState.Pending || s == ObjState.Tracked;
+                r.Key = o.Key;
                 SetIcon(r.Icon, s);
                 ObjectiveModel.Parts(fixtureName != null && i == 0 ? fixtureName : o.Text, out title, out detail);
                 if (!open) detail = "";   // done: one line is enough

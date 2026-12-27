@@ -12,3 +12,5 @@ Interface icons: Lucide 1.90.0 (https://lucide.dev, https://github.com/lucide-ic
 Tactical icons, vehicle reticles and silhouettes: Lucide Tactical 2.0, made for Ravenfield: Reloaded by Nick Barnes (2026),
   drawn as an extension of Lucide. 7 of them are Lucide's own icons unmodified (binoculars, wrench, swords, footprints,
   hand, anchor, triangle-alert), ISC License (see LUCIDE-LICENSE.txt). Sources in the repo's assets/tactical/.
+Title font: Barlow Condensed SemiBold, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow),
+  SIL Open Font License 1.1. Full text in BARLOW-LICENSE.txt.

@@ -379,7 +379,7 @@ namespace RavenfieldController
             // Header: DEPLOYMENT, then the match line in secondary text. No accent bar.
             if (loadoutTitle != null)
             {
-                loadoutTitle.text = "DEPLOYMENT"; loadoutTitle.fontSize = TS.Display; loadoutTitle.color = Tac.Text;
+                loadoutTitle.text = "DEPLOYMENT"; loadoutTitle.fontSize = TitleFont.Size(TS.Display); loadoutTitle.color = Tac.Text;
                 Place(loadoutTitle.gameObject, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Side, -28), new Vector2(700, 56));
             }
             foreach (var h in header) if (h != null && h.name == "RF Loadout Accent") { var im = h.GetComponent<Image>(); if (im != null) im.enabled = false; }
@@ -580,7 +580,8 @@ namespace RavenfieldController
                 Stretch((RectTransform)dl.transform, Vector2.zero, Vector2.one, new Vector2(58, 0), new Vector2(-58, 0));
                 deployLbl = AddText(dl, font, "DEPLOY", TS.Body, FontStyle.Bold, Tac.OnColor, TextAnchor.MiddleCenter);
                 deployLbl.horizontalOverflow = HorizontalWrapMode.Wrap; deployLbl.resizeTextForBestFit = true;   // long labels (NO SPAWN AVAILABLE) shrink, never under the keycap
-                deployLbl.resizeTextMinSize = TS.SmallStatus - 2; deployLbl.resizeTextMaxSize = TS.Body;
+                deployLbl.resizeTextMinSize = TS.SmallStatus - 2; deployLbl.resizeTextMaxSize = TitleFont.Size(TS.Body);
+                TitleFont.Apply(deployLbl);
                 // Keyboard prompt on the button: an "Enter" keycap in place of the Menu glyph.
                 deployKey = Make("RF Deploy Key", deploy);
                 Place(deployKey, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(16, 0), new Vector2(60, Tokens.Metrics.GlyphVisibleHeight));

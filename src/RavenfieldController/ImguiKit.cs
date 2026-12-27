@@ -31,9 +31,52 @@ namespace RavenfieldController
             style.fontSize = size;
         }
 
-        // A rounded fill and its 1 px edge for boxes drawn outside this file (Notifications).
-        internal static void Panel(Rect r, Color c, float radius) { Styles(); Round(r, c, radius); }
-        internal static void Outline(Rect r, Color c, float radius) { Styles(); GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 1f, radius); }
+        // KitDepth's look for boxes drawn in IMGUI (Notifications): the same atlas, light and shadow. IMGUI has no vertex colors, so
+        // the shading is a small ramp texture.
+        static readonly List<DepthQuad> quads = new List<DepthQuad>();
+        internal static void Raised(Rect r, Color c, float alpha, float radius, bool shadow = true)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            var tex = Skin.Round().texture;
+            var keep = GUI.color;
+            quads.Clear();
+            if (shadow)
+            {
+                float blur, drop, a;
+                DepthModel.ShadowOf(DepthModel.LevelOf(radius), 0f, out blur, out drop, out a);
+                DepthModel.AddShadow(quads, 0f, 0f, r.width, r.height, radius, blur, drop, a * alpha, true);
+            }
+            foreach (var q in quads) Quad(r, q, tex, Color.black);
+            GUI.color = Color.white;
+            GUI.DrawTexture(r, Ramp(c), ScaleMode.StretchToFill, true, 0, Theme.White(alpha), 0, radius);
+            quads.Clear();
+            DepthModel.AddLight(quads, 0f, 0f, r.width, r.height, KitModel.Multiplier(radius), Tokens.Depth.EdgeLight * alpha);
+            foreach (var q in quads) Quad(r, q, tex, Color.white);
+            GUI.color = keep;
+        }
+        // A fill color shaded from top to bottom, as a small texture (one per color).
+        static readonly Dictionary<Color, Texture2D> ramps = new Dictionary<Color, Texture2D>();
+        static Texture2D Ramp(Color c)
+        {
+            Texture2D t;
+            if (ramps.TryGetValue(c, out t) && t != null) return t;
+            const int n = 32;
+            t = new Texture2D(1, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < n; y++)
+            {
+                float at = (y + 0.5f) / n; var p = Color.white;
+                p.r = DepthModel.Shade(c.r, at, false); p.g = DepthModel.Shade(c.g, at, false); p.b = DepthModel.Shade(c.b, at, false);
+                t.SetPixel(0, y, p);
+            }
+            t.Apply();
+            return ramps[c] = t;
+        }
+        // A DepthQuad of box r (its y runs up, IMGUI's down).
+        static void Quad(Rect r, DepthQuad q, Texture tex, Color c)
+        {
+            GUI.color = Theme.Alpha(c, q.A);
+            GUI.DrawTextureWithTexCoords(new Rect(r.x + q.X0, r.yMax - q.Y1, q.X1 - q.X0, q.Y1 - q.Y0), tex, Rect.MinMaxRect(q.U0, q.V0, q.U1, q.V1), true);
+        }
         static void Round(Rect r, Color c, float radius) => GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 0, radius);
 
         const float GlyphH = Tokens.Metrics.GlyphVisibleHeight;

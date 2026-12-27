@@ -4,7 +4,7 @@ namespace RavenfieldController
 {
     public static class Tokens
     {
-        public const string Revision = "2.0";
+        public const string Revision = "2.1";
         public const float ReferenceWidth = 1920f, ReferenceHeight = 1080f;
 
         // sRGB hex, 0xRRGGBB.
@@ -82,7 +82,7 @@ namespace RavenfieldController
 
         public static class TypeScale
         {
-            public const string Family = "Roboto";
+            public const string Family = "Roboto", TitleFamily = "Barlow Condensed SemiBold";
             public const int Display = 44;
             public const int Heading = 30;
             public const int ItemTitle = 22;
@@ -90,6 +90,7 @@ namespace RavenfieldController
             public const int Secondary = 17;
             public const int SectionLabel = 16;
             public const int SmallStatus = 16;
+            public const int TitlePercent = 120;
         }
 
         public static class Opacity
@@ -99,9 +100,42 @@ namespace RavenfieldController
             public const float HudBacking = 0.85f;
         }
 
+        // Light from above and soft shadows (canvas units; fractions of white, black or the fill).
+        public static class Depth
+        {
+            public const float TopLight = 0.04f;
+            public const float TopLightBright = 0.18f;
+            public const float BottomShade = 0.9f;
+            public const float EdgeLight = 0.08f;
+            public const float EdgeLightBright = 0.35f;
+            public const float ItemBlur = 6f;
+            public const float ItemDrop = 2f;
+            public const float ItemShadow = 0.45f;
+            public const float FocusBlur = 16f;
+            public const float FocusDrop = 7f;
+            public const float FocusShadow = 0.7f;
+            public const float PanelBlur = 18f;
+            public const float PanelDrop = 7f;
+            public const float PanelShadow = 0.5f;
+            public const float WindowBlur = 40f;
+            public const float WindowDrop = 16f;
+            public const float WindowShadow = 0.65f;
+            public const float BackdropPicture = 0.2f;
+            public const float BackdropEdge = 0.55f;
+            public const float PictureZoom = 1.035f;
+            public const float FocusRise = 3f;
+            public const float FocusGlow = 0.14f;
+        }
+
         public static class Motion
         {
             public const int TransitionMs = 140;
+            public const int FocusMs = 120;
+            public const int PressMs = 60;
+            public const int ScreenMs = 200;
+            public const int ScreenSlide = 28;
+            public const int WindowScalePercent = 96;
+            public const int ValueMs = 700;
         }
     }
 }

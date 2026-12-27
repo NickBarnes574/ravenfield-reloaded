@@ -1,12 +1,12 @@
 # Ravenfield: Reloaded — UI Design System
 
-**Revision:** 2.0 · 11 December 2026 (Reloaded UI Kit 2.0, UX-03a; rev 0.1 was 7 December 2026)  
+**Revision:** 2.1 · 27 December 2026 (depth, motion and title font; 2.0 was the UI Kit 2.0 of 11 December 2026, rev 0.1 of 7 December 2026)  
 **Status:** Proposed baseline for owner approval; not a claim about the current implementation.  
 **Audience:** Reloaded developers, UI designers and AI coding agents.
 
 ## 1. Purpose and authority
 
-Reloaded should feel like a cohesive, modern, controller-first edition of Ravenfield. The target is a restrained tactical interface: flat charcoal surfaces, muted team colors, readable typography, restrained amber accents, and real game artwork where it helps the player make a decision. It should be comfortable on a television as well as a desktop monitor.
+Reloaded should feel like a cohesive, modern, controller-first edition of Ravenfield. The target is a restrained tactical interface: charcoal surfaces with quiet depth (1.3), muted team colors, readable typography, restrained amber accents, and real game artwork where it helps the player make a decision. It should be comfortable on a television as well as a desktop monitor.
 
 The design system is the source of truth for visual implementation. The preferred deploy wireframe (`image(20261207-190907).webp`, 1286 × 727) is the initial visual reference. The actual deploy screenshot (`image(20261207-190859).webp`) is a comparison, not a target. The v0.35 screenshot archives establish existing patterns to preserve, not a requirement to reproduce old inconsistencies. The loadout preset wireframe (`image(20261207-175605).webp`) is the reference for two-column preset dialogs.
 
@@ -20,9 +20,18 @@ The 26 screenshots in the three v0.35 archives show a coherent dark frontend, ho
 
 The approved UI Kit 2.0 package (design specification, component contracts, `design-tokens.json`, HTML gallery and renders; copy in the project files `docs/ux/UX-03a/package/`) supersedes older visual targets where it is specific, and does not change accepted UX-01/UX-02 behavior. Reconciliation (UX-03a plan, decisions D1-D4 approved 11 Dec 2026): token values merged into `docs/ui-design-tokens.json` rev 2.0 (one theme, applied everywhere); D1 confirmed selection keeps a neutral surface with the green outline and check (6.1.1); D2 ordinary Settings rows keep the compact inline slider with Kit 2.0 track, thumb, fill and switch styling (a stacked slider is allowed later in specialized editors); D3 general icons are Lucide 1.90.0 through the `Icons` registry (7.5); D4 structural redesign only in the F9 gallery and the Settings pilot. Corner radii: controls 8, panels 12, dialogs 16 (`Kit.Round`).
 
+### 1.3 Depth, motion and title font (approved by Nick, 27 December 2026)
+
+Nick found the menus and the in-match interface too flat and without transitions, and approved a playable preview with these rules ("Approve it all"; copy in the project files `docs/ux/depth-motion/`). They replace the older "flat, no gradients", "Roboto only" and "140 ms fade" rules. Color meanings, layouts, spacing, corner radii, icons and contrast targets stay. Values: `depth` and `motion` in `docs/ui-design-tokens.json`.
+
+- **One light, from above.** Panels, cards and buttons go from slightly lighter at the top to about 10% darker at the bottom, with a 1 px light top edge. Never two hues. Drawn by `KitDepth`, which `Kit.Round` adds to every rounded image; no screen draws its own shading. Clipping shapes and items under 20 px stay flat.
+- **Three soft shadows:** resting item, highlighted item, window (panels have their own quiet one). Black only. The orange focus outline has a faint glow; nothing else glows.
+- **Behind the menus** (`KitBackdrop`): full-screen pages show the chosen map's picture, blurred, at 20% over Background with darker edges. Windows dim (72%) and blur what they cover; the blur is made once, when the window opens.
+- **Fonts:** see 4. **Motion:** see 9.
+
 ## 2. Visual principles
 
-1. **Flat, not flashy:** opaque charcoal for full-screen menus; no gradients, bevels, neon glows, ornamental textures or colored full-screen team washes.
+1. **Quiet depth, not flashy:** opaque charcoal for full-screen menus, lit from above (1.3); no colored or two-hue gradients, bevels, neon glows, ornamental textures or colored full-screen team washes.
 2. **Content first:** map art, weapons, skins and vehicles provide visual identity. Chrome should stay quiet.
 3. **Amber means action/focus:** never flood large cards with orange; reserve solid amber for primary actions and narrow indicators.
 4. **Readable at distance:** concise copy, consistent type hierarchy, large enough controls, no low-contrast essential information.
@@ -79,7 +88,7 @@ Target at least 4.5:1 for essential normal-size text, 3:1 for large text and mea
 
 ## 4. Typography
 
-Keep the existing Roboto family (Unity legacy Text) unless a font migration is explicitly approved. Use regular and bold weights consistently; avoid synthetic letter spacing where the renderer makes it unreliable. The asset packs' own glyph artwork uses Open Sans Semibold; this does not require changing the UI font.
+Two fonts (27 December 2026, no third). **Barlow Condensed SemiBold** (`TitleFont`) for Display and Heading text, tabs, buttons and big numbers; it is narrow, so it is set at 120% of the size in the table (`titlePercent`) and still takes less width than bold Roboto. `Kit.Txt` applies it to bold text of Heading size and up; `Kit.Tab` and `Kit.Button` to their labels; other code calls `TitleFont.Apply`, and `TitleFont.Size` when it sets a title's size itself. **Roboto** (Unity legacy Text) for everything else, and for titles with letters Barlow lacks (Cyrillic, Chinese). A counter in the title font keeps room for its widest digit, because its digits differ in width. Use regular and bold weights consistently; avoid synthetic letter spacing where the renderer makes it unreliable. The asset packs' own glyph artwork uses Open Sans Semibold; this does not require changing the UI font.
 
 Sizes are proposed logical pixels on a 1920 × 1080 reference canvas, not hardcoded physical pixels. Scale through the existing layout system.
 
@@ -116,7 +125,7 @@ Use separate layout rules for full-screen menus and HUD. Maintain aspect ratio o
 ### 6.1 Buttons and cards
 
 - Primary: Accent fill, OnAccent text; one dominant primary action per context. Secondary: InteractiveSelected fill, TextPrimary. Ghost: transparent or Surface with readable label. Danger: neutral surface with Danger label/icon or explicit confirmation action, not every destructive shortcut bright red.
-- Default interactive card: Interactive. Hover: neutral InteractiveSelected. Focus and selection are independent states (see 6.1.1). Disabled: InteractiveDisabled, no focus for non-actionable items unless focus is necessary to explain restriction. Pressed: subtle darker or lighter neutral change; no bouncy scaling.
+- Default interactive card: Interactive. Hover: neutral InteractiveSelected. Focus and selection are independent states (see 6.1.1). Disabled: InteractiveDisabled, no focus for non-actionable items unless focus is necessary to explain restriction. Pressed: subtle darker or lighter neutral change and a 60 ms push down (9); no bouncy scaling.
 - Equipped/in use: the Selected state below (check + optional label). Warning: label and icon, not amber fill over the whole card. Missing content: explicit reason, not a blank thumbnail.
 - For a focused amber primary button, use the primary focus ring in 6.1.2 (an Accent ring would disappear against the fill).
 
@@ -249,7 +258,18 @@ Loading: real map art and mode/configuration context, genuine progress or an ind
 
 A confirm/select; B back/cancel; LB/RB major tabs; LT/RT secondary categories when used; View contextual actions; Menu screen primary action only when valid. X/Y are contextual but should be consistent within comparable screens. D-pad/left stick navigate; right stick scrolls where appropriate. Explicit navigation regions separate adjustment from spatial navigation (UX-01); simple values change directly. Restore original focus on return; no input leakage into hidden vanilla canvases; auto-scroll focused item into view. Destructive actions require appropriate confirmation. Show actual bindings, not assumed labels.
 
-Use short 120–160 ms fades for screen transitions if helpful (existing v0.35 used 140 ms fade/rise). Avoid gratuitous motion, repeated pulsating widgets and delayed inputs. Reduced-motion setting disables nonessential animation. Gameplay feedback should be brief and never block aim or navigation.
+Motion (approved 27 December 2026, values in `motion`; easing: fast first, then settling):
+
+| What | Motion |
+|---|---|
+| Focus outline | Slides from the last item to the new one in 120 ms (`MenuNav.Slide`) |
+| Highlighted control | Rises 3 px with a deeper shadow; its picture grows 3.5% (`KitMotion`). Panels only deepen their shadow |
+| Press | Down for 60 ms. The action runs at once and never waits |
+| Page | Slides 28 px from the side of its tab and fades in, 200 ms; opened pages come from the right, going back from the left |
+| Window | Grows from 96% and fades in, 140 ms |
+| In a match | Only a value that just changed moves, at most 0.7 s: lost health drains in red, the health number flashes, the ammo count ticks, a completed objective lights up once (`HudMotion`, `Objectives.TickFlash`) |
+
+Input works from the first frame of every transition. No looping or pulsing widgets. The Menu animations setting (`Interface.MenuAnimations`) turns all of it off, in the menus and in a match; windows then only dim. Gameplay feedback never blocks aim or navigation.
 
 ## 10. Implementation and migration guidance
 
@@ -264,7 +284,7 @@ Use short 120–160 ms fades for screen transitions if helpful (existing v0.35 u
 Before calling a screen complete:
 
 - [ ] Compare a screenshot at matching aspect ratio with its approved reference; inspect solid interior pixels for unexpected tint or alpha.
-- [ ] All UI colors use semantic tokens; no unapproved gradients, hardcoded pure red/blue, or brown focus fills.
+- [ ] All UI colors use semantic tokens; no gradients beyond the shared shading (1.3), no hardcoded pure red/blue, or brown focus fills.
 - [ ] Text hierarchy, padding, card density, marker sizing and footer alignment match component rules.
 - [ ] Default, hover, focus, selected, pressed, disabled, equipped, missing and error states are visually distinct.
 - [ ] Actual game art is preserved; aspect ratios correct; missing art has fallback.

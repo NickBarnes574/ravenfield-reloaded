@@ -49,18 +49,13 @@ namespace RavenfieldController
         public static Sprite Round()
         {
             if (round != null) return round;
-            const int n = 64; const float r = RoundCorner;
-            var t = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            for (int y = 0; y < n; y++)
-                for (int x = 0; x < n; x++)
-                {
-                    float dx = Mathf.Max(0f, Mathf.Max(r - x - 0.5f, x + 0.5f - (n - r)));
-                    float dy = Mathf.Max(0f, Mathf.Max(r - y - 0.5f, y + 0.5f - (n - r)));
-                    float d = Mathf.Sqrt(dx * dx + dy * dy);
-                    t.SetPixel(x, y, new Color(1, 1, 1, Mathf.Clamp01(r - d + 0.5f)));
-                }
+            // The fill is one tile of an atlas that also holds the soft shadow and the light top edge (KitDepth draws them).
+            const int n = DepthModel.Tile;
+            var t = new Texture2D(DepthModel.AtlasW, DepthModel.AtlasH, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+            for (int y = 0; y < DepthModel.AtlasH; y++)
+                for (int x = 0; x < DepthModel.AtlasW; x++) t.SetPixel(x, y, Theme.White(DepthModel.Pixel(x, y)));
             t.Apply();
-            round = Sprite.Create(t, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(RoundBorder, RoundBorder, RoundBorder, RoundBorder));
+            round = Sprite.Create(t, new Rect(DepthModel.FillX, DepthModel.Pad, n, n), new Vector2(0.5f, 0.5f), 100f, 0, SpriteMeshType.FullRect, new Vector4(RoundBorder, RoundBorder, RoundBorder, RoundBorder));
             round.name = "rf_round";
             return round;
         }
@@ -225,7 +220,7 @@ namespace RavenfieldController
             var img = sel.targetGraphic as Image;
             if (img == null || !Stock(img.sprite) || img.GetComponent<Mask>() != null) return;
             SaveImg(img); SaveSel(sel);
-            img.sprite = Round(); img.type = Image.Type.Sliced;
+            img.sprite = Round(); img.type = Image.Type.Sliced; KitDepth.On(img, Tokens.Metrics.SmallRadius, false);
             bool glass = img.color.a < 0.5f;
             if (sel.transition == Selectable.Transition.ColorTint && Dark(img.color))
             {
@@ -301,7 +296,7 @@ namespace RavenfieldController
             if (imgs.ContainsKey(id) || !Stock(img.sprite) || img.GetComponent<Mask>() != null || img.GetComponent<Selectable>() != null) return;
             if (r.width < 120f || r.height < 60f || !Dark(img.color)) return;
             SaveImg(img);
-            img.sprite = Round(); img.type = Image.Type.Sliced;
+            img.sprite = Round(); img.type = Image.Type.Sliced; KitDepth.On(img, Tokens.Metrics.PanelRadius, false);
             img.color = Theme.Alpha(Panel, img.color.a < 0.5f ? img.color.a : Mathf.Max(img.color.a, 0.92f));
         }
 

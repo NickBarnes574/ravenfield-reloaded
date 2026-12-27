@@ -25,6 +25,7 @@ namespace RavenfieldController
         static BepInEx.Configuration.ConfigEntry<VehicleHudDetail> vehicleDetail;
         static bool Detailed => vehicleDetail != null && vehicleDetail.Value == VehicleHudDetail.Detailed;
         static Image vehFill;
+        static HudDamage vehDamage;
         static readonly Image[] seatBoxes = new Image[VehicleModel.MaxSeatsShown];
         static readonly Text[] flightLabels = new Text[3], flightValues = new Text[3];
         static readonly string[] fl = new string[3], fv = new string[3];
@@ -138,6 +139,7 @@ namespace RavenfieldController
             vehCaption = Kit.Label(vp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -60), new Vector2(-pad, -38));
             vehHealth = Kit.Label(vp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(0, 0), new Vector2(pad, pad - 4), new Vector2(pad + 84, pad + 30));
             vehFill = Bar(vp.transform, new Vector2(pad + 92, pad + 10), new Vector2(-pad, pad + 16), Theme.TextPrimary);
+            vehDamage = new HudDamage(vehFill, vehHealth);
             vp.SetActive(false);
 
             // Flight readouts, bottom center (aircraft only).
@@ -219,17 +221,17 @@ namespace RavenfieldController
             var v = f.Veh;
             string cap = VehicleModel.Caption(v);
             if (cap != shownCaption) { shownCaption = cap; vehCaption.text = cap; }
-            if (!ReferenceEquals(v.Name, shownVehName)) { shownVehName = v.Name; vehName.text = HudModel.Short(v.Name, 22); }
+            if (!ReferenceEquals(v.Name, shownVehName)) { shownVehName = v.Name; vehDamage.Reset(); vehName.text = HudModel.Short(v.Name, 22); }
             int hp = VehicleModel.HealthPercent(v);
             if (hp != shownVehHealth)
             {
                 shownVehHealth = hp;
                 bool low = VehicleModel.HealthLow(v);
                 vehHealth.text = VehicleModel.HealthText(v);
-                vehHealth.color = low ? Theme.Danger : Theme.TextPrimary;
                 vehFill.color = low ? Theme.Danger : Theme.TextPrimary;
                 vehFill.fillAmount = VehicleModel.HealthFraction(v);
             }
+            vehDamage.Tick(vehFill.fillAmount, VehicleModel.HealthLow(v));   // also the number's color
 
             // Seat squares: you = TextPrimary solid, taken = TextSecondary solid, free = Thumbnail.
             int n = VehicleModel.SeatsShown(v), mask = 0;

@@ -33,6 +33,7 @@ static class TokenTests
         CheckSection(json, "metrics", typeof(Tokens.Metrics));
         CheckSection(json, "typography", typeof(Tokens.TypeScale));
         CheckSection(json, "opacity", typeof(Tokens.Opacity));
+        CheckSection(json, "depth", typeof(Tokens.Depth));
         CheckSection(json, "motion", typeof(Tokens.Motion));
 
         // Ratchet on hardcoded colors.

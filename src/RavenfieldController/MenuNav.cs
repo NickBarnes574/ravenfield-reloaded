@@ -849,13 +849,14 @@ namespace RavenfieldController
         public void Draw()
         {
             if (!MenuMode) return;
+            if (KitBackdrop.CaptureFrame == Time.frameCount) return;   // a window is taking its picture of the screen
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
             // The ring follows what the player can actually see: nothing over the startup/content-reload overlay
             // or splash, and nothing on a button whose screen is closing, hidden or fading out (the 0.25 s
             // re-validation in Update is too slow for that, and Update doesn't run under the overlay at all).
             float vis = focus != null && !Startup.Showing && !Reloaded.SplashShowing ? Visibility(focus) : 0f;
             // UX-04 D2: deploy map markers draw their own white focus ring (NoNavRing).
-            if (vis > 0.05f && focus.GetComponent<NoNavRing>() == null) Ring(focus, vis, editing, Dimmed);
+            if (vis > 0.05f && focus.GetComponent<NoNavRing>() == null) Ring(focus, vis, editing, Dimmed, true);
             // UX-03a gallery: static focus examples drawn by this same ring code (FocusPreview), never a lookalike.
             for (int i = FocusPreview.All.Count - 1; i >= 0; i--)
             {
@@ -869,13 +870,34 @@ namespace RavenfieldController
             DrawHintBar();
         }
 
+        // The outline slides from the last item to the new one (120 ms). It starts where it was last drawn, so moving on before
+        // it arrives does not make it jump, and it follows an item that is itself moving. On another screen it starts in place.
+        static GameObject slideTo; static KitScreen slideOn;
+        static Rect slideAt; static Vector4 slideOff; static float slideStart = -10f, slideSeen = -10f;
+        static Rect Slide(GameObject target, Rect r)
+        {
+            if (Event.current.type != EventType.Repaint) return r;
+            float now = Time.unscaledTime;
+            if (target != slideTo)
+            {
+                bool from = Kit.Animations && slideTo != null && slideTo.activeInHierarchy && slideOn == Kit.Top && now - slideSeen < 0.1f;
+                slideOff = from ? new Vector4(slideAt.xMin - r.xMin, slideAt.yMin - r.yMin, slideAt.xMax - r.xMax, slideAt.yMax - r.yMax) : Vector4.zero;
+                slideStart = now; slideTo = target; slideOn = Kit.Top;
+            }
+            var o = slideOff * (1f - MotionModel.Ease((now - slideStart) * 1000f / Tokens.Motion.FocusMs));
+            slideAt = Rect.MinMaxRect(r.xMin + o.x, r.yMin + o.y, r.xMax + o.z, r.yMax + o.w);
+            slideSeen = now;
+            return slideAt;
+        }
+
         // The focus ring around target as the player sees it (also drawn for FocusPreview examples).
-        static void Ring(GameObject target, float vis, bool editingNow, bool dimmed)
+        static void Ring(GameObject target, float vis, bool editingNow, bool dimmed, bool slides = false)
         {
             // Hug the visible card: the ring sits right outside its edge, concentric with its corners.
             Image card;
             Rect r = FocusRect(target, out float cardRad, out card);
             bool primary = !editingNow && !dimmed && IsPrimaryCard(card);
+            if (slides) r = Slide(target, r);
             // Primary (Accent-filled) buttons: charcoal gap + off-white outer ring; the gap is part of w.
             float w = primary ? Tokens.Metrics.PrimaryFocusGap + Tokens.Metrics.PrimaryFocusOutline : Tokens.Metrics.FocusOutline;
             // IMGUI's y axis is top-down.
@@ -903,6 +925,13 @@ namespace RavenfieldController
                 g.position -= clip.position;
                 // Outline only (design system: focus = the component's InteractiveSelected fill + accent
                 // outline). A tinted fill over the card read as brown.
+                // A faint glow outside it, the outline's own color (27 Dec): wider, weaker rings, inside the clip like the outline.
+                if (!primary && c == Theme.Accent)
+                    for (int i = 3; i >= 1; i--)
+                    {
+                        float o = 2f * i;
+                        GUI.DrawTexture(new Rect(g.x - o, g.y - o, g.width + 2f * o, g.height + 2f * o), white, ScaleMode.StretchToFill, true, 0, Fade(c, vis * Tokens.Depth.FocusGlow), o, rad > 0f ? rad + o : 0f);
+                    }
                 if (primary)
                 {
                     GUI.DrawTexture(g, white, ScaleMode.StretchToFill, true, 0, Fade(Theme.PrimaryFocusGap, vis), w, rad);

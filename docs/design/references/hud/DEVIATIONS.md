@@ -84,4 +84,14 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Team chips on Surface instead of HudBacking | Technically necessary | HudBacking disappears on the dark page. |
 | No in-game screenshot yet | Outstanding | The review pictures are drawn from the same measurements, not captured. |
 | Notification box drawn in IMGUI, not Kit | Technically necessary | The PDA, wheels and drone view are IMGUI and would cover a uGUI box. Same tokens and icons (0.85.20.73). |
-| Notification box fill is Background, not Surface | Intentional | It also shows over menu panels, which are Surface; the darker fill and Divider edge keep it apart (0.85.20.73). |
+| Notification box fill is Background, not Surface | Intentional | It also shows over menu panels, which are Surface; the darker fill and its shadow keep it apart (0.85.20.73, edge replaced by the shared depth in .74). |
+
+## Depth and motion (approved preview, 27 Dec 2026; 0.85.20.74)
+
+| Item | Classification | Note |
+|---|---|---|
+| Red screen edge on a hit left out | Intentional | The game already has its own damage effect; two would stack. |
+| Title font at 120% instead of the preview's 130% | Technically necessary | Larger lines no longer fit the existing title boxes and 48 px buttons. |
+| Windows only dim when Menu animations is off | Technically necessary | The blur needs the one invisible first frame of the fade. |
+| Game score does not animate | Intentional | It changes every few seconds in a battle, so it would never rest. |
+| No in-game screenshot yet | Outstanding | Checked with a drawing made from the real shading and shadow code, not in the game. |

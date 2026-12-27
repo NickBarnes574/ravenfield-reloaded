@@ -46,6 +46,8 @@ namespace RavenfieldController
 
         public static string Count(int n) => n < 0 ? "∞" : n.ToString();
         public static string MagText(HudFacts f) => Count(f.Mag);
+        // Digits the count needs over a whole magazine.
+        public static int MagDigits(HudFacts f) => System.Math.Max(f.Mag, f.MagSize).ToString().Length;
         public static string SpareText(HudFacts f) => f.InfiniteSpare || f.Spare < 0 ? "/ ∞" : "/ " + f.Spare;
         public static bool MagEmpty(HudFacts f) => f.Mag == 0;
         // Under a quarter of a real magazine (single-shot launchers never count as low).

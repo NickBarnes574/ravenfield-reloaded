@@ -1036,3 +1036,15 @@ Death (Hud > DeathCard on):
 - [ ] The box is readable over the PDA, a wheel and the pause menu, and never shows on a loading screen.
 - [ ] Match screen: one highlight on the map panel, A opens the map browser at once, picking or B returns to the panel. Click anywhere on the panel does the same, right click and R3 = favorite. D-pad right, LT/RT and B still work.
 - [ ] Rotation entry editor: the same; with Rotation defaults the map panel can't be highlighted.
+
+## 0.85.20.74 depth, motion and title font
+- [ ] Log has "[Font] title font ready" and no "[Backdrop]" or "[Font]" warning.
+- [ ] PLAY, Match, Rotation, Settings, map browser: titles, tabs and buttons in the narrow font; no label cut off or overlapping. A Workshop map with a long name still fits.
+- [ ] Panels and buttons lit from above with soft shadows; no square edges, seams or cut-off shadows in scrolling lists.
+- [ ] D-pad: the outline slides, the item rises, map cards' pictures grow a little. Fast scrolling stays exact. Mouse hover does the same.
+- [ ] LB/RB: the page comes from the side of the tab. A pressed during the slide works. B: the page under it comes from the left.
+- [ ] A window (delete, unsaved changes, rename): what is behind is blurred, right way up, no orange outline in the blur.
+- [ ] Pause menu, deploy screen and the game's own Options: same look, nothing out of place.
+- [ ] Match: a hit leaves red that drains, the number flashes; ammo count ticks and the reserve beside it does not shift; a completed objective lights up green once.
+- [ ] Bright map (snow, desert): HUD panels readable, no dark ring inside them.
+- [ ] Settings, Menu animations off: nothing moves, in the menus and in a match.

@@ -76,10 +76,9 @@ namespace RavenfieldController
             var r = new Rect(center - width / 2f, bottom - height, width, height);
 
             GUI.color = Color.white;    // the rounded fills take their alpha from their own color
-            ImguiKit.Panel(r, Theme.Alpha(Theme.Background, 0.94f * alpha), Tokens.Metrics.PanelRadius);
-            ImguiKit.Outline(r, Theme.Alpha(Theme.Divider, alpha), Tokens.Metrics.PanelRadius);
+            ImguiKit.Raised(r, Theme.Background, 0.94f * alpha, Tokens.Metrics.PanelRadius);    // the shared look: light from above, soft shadow
             var tile = new Rect(r.x + pad, r.center.y - TileSize / 2f, TileSize, TileSize);
-            ImguiKit.Panel(tile, Theme.Alpha(Theme.Interactive, alpha), Tokens.Metrics.SmallRadius);
+            ImguiKit.Raised(tile, Theme.Interactive, alpha, Tokens.Metrics.SmallRadius, false);
             var art = Icons.Tex(n.Icon);
             if (art != null)
             {

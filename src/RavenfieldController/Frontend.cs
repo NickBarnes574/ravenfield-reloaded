@@ -27,7 +27,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            animations = c.Bind("Interface", "MenuAnimations", true, "Short fade when Reloaded screens and tabs open.");
+            animations = c.Bind("Interface", "MenuAnimations", true, "Motion in the menus and on the HUD: sliding pages and highlight, draining health bar. Off shows every change at once.");
             enabled = c.Bind("Interface", "ReloadedFrontend", true, "Replace the game's main menu with the Reloaded frontend (Home, Play, Content, Settings tabs).");
             menuScale = c.Bind("Interface", "MenuScale", 100, new ConfigDescription("Size of the Reloaded menus and Settings (bigger for a TV across the room).", new AcceptableValueRange<int>(85, 115)));
             menuScale.SettingChanged += (s, e) => Kit.SetMenuScale(menuScale.Value);
@@ -242,7 +242,6 @@ namespace RavenfieldController
         protected override void Build()
         {
             TitleText.supportRichText = true;
-            TitleText.fontSize = TS.Display;
             TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>";   // wordmark (Nick 7 Dec: plain text); Accent is the brand mark here
             BuildTab();
         }
@@ -379,6 +378,7 @@ namespace RavenfieldController
         {
             Kit.Clear(row);
             string map; MatchScreen.PeekLast(out map);
+            try { if (map != null && Lookup.Map(map) != null) KitBackdrop.Show(Lookup.Map(map).GetOrLoadImage()); } catch { }
             // Instant Action takes about two thirds of the width (mock 01), Campaign the rest.
             first = Card("INSTANT ACTION", "Configure a match or play a map rotation.", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
                 CoopEntry.OpenInstantAction, ArtSlot.InstantAction, 2f).gameObject;

@@ -25,6 +25,7 @@ namespace RavenfieldController
         public Text TitleText, SubText;
         public RectTransform TabRow, PromptRow, ActionRow;
         internal GameObject returnFocus;
+        internal RawImage Blur;      // windows: the blurred picture of what they cover
         string promptSig = "";
 
         public bool IsOpen => Root != null && Root.activeSelf;
@@ -82,6 +83,13 @@ namespace RavenfieldController
             var bg = Kit.Child("Backdrop", Root.transform);
             Kit.Fill(bg, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(bg, Modal ? Theme.ModalScrim : Theme.Background, false).raycastTarget = true;
+            if (!Modal) KitBackdrop.Page(Root.transform);
+            else
+            {
+                var bl = Kit.Place(Kit.Child("Backdrop Blur", Root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                bl.transform.SetAsFirstSibling();   // under the scrim
+                Blur = bl.AddComponent<RawImage>(); Blur.raycastTarget = false; Blur.enabled = false;
+            }
             if (!Modal)
             {
                 Header = (RectTransform)Kit.Child("Header", Root.transform).transform;
@@ -225,7 +233,7 @@ namespace RavenfieldController
                 if (pc != null) s.Canvas.sortingOrder = Mathf.Max(s.Canvas.sortingOrder, pc.rootCanvas.sortingOrder + 2 + stack.Count * 2);
             }
             s.Root.SetActive(true);
-            StartIntro(s);
+            StartIntro(s, 1);
             s.OnShown();
             s.UpdatePrompts();
         }
@@ -239,6 +247,8 @@ namespace RavenfieldController
             int i = stack.IndexOf(s);
             if (i >= 0) LastClosedFrame = Time.frameCount;
             if (i < 0) { if (s.Root != null) s.Root.SetActive(false); return; }
+            bool page = false;
+            for (int j = i; j < stack.Count; j++) page |= !stack[j].IsModalScreen;
             // Close it and anything opened from it.
             for (int j = stack.Count - 1; j >= i; j--)
             {
@@ -247,8 +257,11 @@ namespace RavenfieldController
                 if (x.Root != null) x.Root.SetActive(false);
                 x.OnHidden();
             }
+            var under = Top;
+            if (page && under != null && !under.IsModalScreen && !swapping) StartIntro(under, -1);   // back to the page under it
             if (s.returnFocus != null && s.returnFocus.activeInHierarchy) MenuNav.RequestFocus(s.returnFocus);
         }
+        static bool swapping;
 
         // Replace one screen with another (hub tabs): no focus restore in between, and Back from the new
         // screen returns where the old one would have.
@@ -256,8 +269,12 @@ namespace RavenfieldController
         {
             var back = from.returnFocus;
             from.returnFocus = null;
-            Pop(from);
+            int was = TabIndex(from);
+            swapping = true;
+            try { Pop(from); } finally { swapping = false; }
             Push(to);
+            int side = MotionModel.Side(was, TabIndex(to));
+            if (side != 0) StartIntro(to, side);
             to.returnFocus = back;
         }
 
@@ -287,18 +304,20 @@ namespace RavenfieldController
                 if (c != root && c.enabled) { c.enabled = false; hiddenOverlays.Add(c); }
         }
 
-        // ---------- motion: a short fade and rise when a screen opens (Interface.MenuAnimations) ----------
+        // ---------- motion when a screen opens (Interface.MenuAnimations; spec 9) ----------
+        // A page slides in from the side of its tab (or from the right when opened, from the left when gone back to) and
+        // fades in; a window grows from slightly smaller over a blurred copy of what it covers. Input works from the first frame.
         internal static bool Animations = true;
-        const float IntroTime = Tokens.Motion.TransitionMs / 1000f, IntroRise = 14f;
-        static readonly Dictionary<KitScreen, float> intros = new Dictionary<KitScreen, float>();
+        class Intro { public float At; public int Side; }
+        static readonly Dictionary<KitScreen, Intro> intros = new Dictionary<KitScreen, Intro>();
 
-        static void StartIntro(KitScreen s)
+        static void StartIntro(KitScreen s, int side)
         {
-            var g = FadeGroup(s);
-            if (!Animations) { g.alpha = 1f; SetRise(s, 0f); intros.Remove(s); return; }
-            g.alpha = 0f;
-            SetRise(s, IntroRise);
-            intros[s] = Time.unscaledTime;
+            if (s.Blur != null) s.Blur.enabled = false;
+            if (!Animations) { Pose(s, 1f, 0); intros.Remove(s); return; }
+            intros[s] = new Intro { At = Time.unscaledTime, Side = side };
+            Pose(s, 0f, side);
+            if (s.Blur != null && Plugin.Instance != null) Plugin.Instance.StartCoroutine(KitBackdrop.Window(s, s.Blur));
         }
 
         // Opaque screens keep their backdrop solid (fading it would show the game's menu behind);
@@ -309,13 +328,21 @@ namespace RavenfieldController
             return go.GetComponent<CanvasGroup>() ?? go.AddComponent<CanvasGroup>();
         }
 
-        static readonly Dictionary<KitScreen, float> bodyY = new Dictionary<KitScreen, float>();
-        static void SetRise(KitScreen s, float y)
+        // The screen at e of its entrance (0 start, 1 in place).
+        static readonly Dictionary<KitScreen, float> bodyX = new Dictionary<KitScreen, float>();
+        static void Pose(KitScreen s, float e, int side)
         {
+            FadeGroup(s).alpha = e;
             if (s.Body == null) return;
-            float baseY;
-            if (!bodyY.TryGetValue(s, out baseY)) { baseY = s.Body.anchoredPosition.y; bodyY[s] = baseY; }
-            var p = s.Body.anchoredPosition; p.y = baseY - y; s.Body.anchoredPosition = p;
+            if (s.IsModalScreen)
+            {
+                float z = Mathf.Lerp(Tokens.Motion.WindowScalePercent / 100f, 1f, e);
+                s.Body.localScale = new Vector3(z, z, 1f);
+                return;
+            }
+            float home;
+            if (!bodyX.TryGetValue(s, out home)) bodyX[s] = home = s.Body.anchoredPosition.x;
+            var p = s.Body.anchoredPosition; p.x = home + side * Tokens.Motion.ScreenSlide * (1f - e); s.Body.anchoredPosition = p;
         }
 
         static void TickIntros()
@@ -324,15 +351,26 @@ namespace RavenfieldController
             foreach (var kv in intros.ToArray())
             {
                 var s = kv.Key;
-                float t = s.Root == null ? 1f : Mathf.Clamp01((Time.unscaledTime - kv.Value) / IntroTime);
-                float e = 1f - (1f - t) * (1f - t);
-                if (s.Root != null)
-                {
-                    FadeGroup(s).alpha = e;
-                    SetRise(s, IntroRise * (1f - e));
-                }
+                float ms = s.IsModalScreen ? Tokens.Motion.TransitionMs : Tokens.Motion.ScreenMs;
+                float t = s.Root == null ? 1f : Mathf.Clamp01((Time.unscaledTime - kv.Value.At) * 1000f / ms);
+                if (s.Root != null) Pose(s, MotionModel.Ease(t), kv.Value.Side);
                 if (t >= 1f) intros.Remove(s);
             }
+        }
+
+        // Which tab of a screen's header row is current, -1 when it has none.
+        static int TabIndex(KitScreen s)
+        {
+            if (s.TabRow == null) return -1;
+            int n = 0;
+            foreach (Transform t in s.TabRow)
+            {
+                if (!t.gameObject.activeSelf || !t.name.StartsWith("RF Tab ")) continue;
+                var u = t.Find("Selection Panel");
+                if (u != null && u.GetComponent<Image>().enabled) return n;
+                n++;
+            }
+            return -1;
         }
 
         public static void Tick()
@@ -422,6 +460,7 @@ namespace RavenfieldController
             if (img == null) return null;
             img.sprite = Skin.Round(); img.type = Image.Type.Sliced;
             img.pixelsPerUnitMultiplier = KitModel.Multiplier(radius);
+            KitDepth.On(img, radius, true);
             return img;
         }
         // The corner radius an rf_round image draws with, in canvas units at its current size (0 if not rounded).
@@ -437,6 +476,7 @@ namespace RavenfieldController
             var t = go.AddComponent<Text>();
             t.font = Font; t.text = s; t.fontSize = size; t.fontStyle = style; t.color = c; t.alignment = a;
             t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
+            if (style == FontStyle.Bold && size >= TS.Heading) TitleFont.Apply(t);   // titles and big numbers (spec 4)
             return t;
         }
         public static Text Label(Transform parent, string s, int size, FontStyle style, Color c, TextAnchor a, Vector2 aMin, Vector2 aMax, Vector2 offMin, Vector2 offMax)
@@ -483,6 +523,7 @@ namespace RavenfieldController
                 ((RectTransform)go.transform.Find("RF Icon " + icon)).pivot = new Vector2(0, 0.5f);
             }
             var t = Label(go.transform, label, Tokens.TypeScale.Body, FontStyle.Bold, LabelOf(style), TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.XL + lead, 0), new Vector2(-Tokens.Space.XL, 0));
+            TitleFont.Apply(t);
             // UX-03a: a label never leaves its button. Preferred width is capped (MaxButtonWidth) so one long label
             // cannot crowd its row; inside the button the text wraps to two lines, then ends in an ellipsis
             // (KitFitLabel). The full label stays on the object for focus details and the UI dump.
@@ -559,6 +600,7 @@ namespace RavenfieldController
             var b = go.AddComponent<Button>(); b.targetGraphic = img; b.colors = Colors(b);
             if (click != null) b.onClick.AddListener(() => click());
             var t = Label(go.transform, label, TS.ItemTitle, FontStyle.Bold, selected ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, new Vector2(20, 0), new Vector2(-20, 0));
+            TitleFont.Apply(t);
             le.preferredWidth = t.preferredWidth + 48;
             var u = Child("Selection Panel", go.transform);
             Fill(u, new Vector2(0, 0), new Vector2(1, 0), new Vector2(16, 0), new Vector2(-16, 4));
@@ -636,7 +678,7 @@ namespace RavenfieldController
             var panel = Child(name, parent);
             var vp = Child("Viewport", panel.transform);
             Fill(vp, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            vp.AddComponent<RectMask2D>();
+            vp.AddComponent<RectMask2D>().padding = new Vector4(-Tokens.Space.M, 0f, -Tokens.Space.M, 0f);   // room for the rows' shadows at the sides
             Img(vp, Theme.RaycastOnly, false).raycastTarget = true;
             var content = Child("Content", vp.transform);
             var rt = (RectTransform)content.transform;
@@ -908,7 +950,8 @@ namespace RavenfieldController
             fittedFor = Full; fittedW = r.width; fittedH = r.height; fittedStyle = t.fontStyle;
             if (r.width <= 1f || r.height <= 1f) return;
             t.text = Full;
-            if (Fits(Full)) { fittedText = Full; return; }
+            if (FitsFont()) { fittedText = Full; fittedStyle = t.fontStyle; return; }
+            fittedStyle = t.fontStyle;
             int lo = 0, hi = Full.Length;   // longest prefix that fits with the ellipsis
             while (lo < hi) { int mid = (lo + hi + 1) / 2; if (Fits(Full.Substring(0, mid).TrimEnd() + "…")) lo = mid; else hi = mid - 1; }
             fittedText = Full.Substring(0, Mathf.Max(1, lo)).TrimEnd() + "…";
@@ -916,9 +959,36 @@ namespace RavenfieldController
         }
         string fittedText;
 
+        // Titles: the title font first; plain Roboto when only that fits (its lines are lower, so two may fit where the title
+        // font has room for one); the title font again when neither does.
+        bool FitsFont()
+        {
+            var title = t.GetComponent<KitTitleText>();
+            if (title == null) return Fits(Full);
+            bool can = TitleModel.Covers(Full);
+            title.Use(can); LetOneLineOut();
+            if (Fits(Full)) return true;
+            if (!can) return false;
+            title.Use(false); LetOneLineOut();
+            if (Fits(Full)) return true;
+            title.Use(true); LetOneLineOut();
+            return false;
+        }
+
+        // A single line slightly taller than its box is drawn, not dropped.
+        float lineH;
+        void LetOneLineOut()
+        {
+            lineH = t.cachedTextGeneratorForLayout.GetPreferredHeight("A", t.GetGenerationSettings(new Vector2(1000f, 0f))) / Mathf.Max(0.01f, t.pixelsPerUnit) + 1f;
+            t.verticalOverflow = t.rectTransform.rect.height < lineH ? VerticalWrapMode.Overflow : VerticalWrapMode.Truncate;
+        }
+
         bool Fits(string s)
         {
-            var settings = t.GetGenerationSettings(t.rectTransform.rect.size);
+            var size = t.rectTransform.rect.size;
+            if (lineH > size.y) size.y = lineH;
+            var settings = t.GetGenerationSettings(size);
+            if (lineH > 0f) settings.verticalOverflow = VerticalWrapMode.Truncate;   // count what the box holds, also when a line may stick out
             var gen = t.cachedTextGeneratorForLayout;
             gen.Populate(s, settings);
             return gen.characterCountVisible >= s.Length;
