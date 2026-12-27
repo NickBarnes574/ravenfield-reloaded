@@ -11,6 +11,7 @@ namespace RavenfieldController
     {
         public DepthLevel Level;
         public bool Moves;              // our own control: may rise with the highlight (KitMotion)
+        public bool Row;                // a row of a list: only a line on the panel's glass until the highlight is on it
         public Transform Zoom;          // picture that grows a little with the highlight; default = the card's own
         float lift;
         public float Lift { get { return lift; } set { if (Mathf.Abs(value - lift) < 0.001f) return; lift = value; if (graphic != null) graphic.SetVerticesDirty(); } }
@@ -20,6 +21,8 @@ namespace RavenfieldController
             var d = img.GetComponent<KitDepth>() ?? img.gameObject.AddComponent<KitDepth>();
             d.Level = DepthModel.LevelOf(radius); d.Moves = moves;
         }
+
+        public static void AsRow(GameObject row) { var d = row.GetComponent<KitDepth>(); if (d != null) d.Row = true; }
 
         static readonly List<UIVertex> own = new List<UIVertex>();
         static readonly List<DepthQuad> under = new List<DepthQuad>(), over = new List<DepthQuad>();
@@ -35,6 +38,8 @@ namespace RavenfieldController
             // A clipping shape is a hole things sit in, not a surface; a stencil mask would also cut to its shadow.
             if (GetComponent<Mask>() != null || GetComponent<RectMask2D>() != null) return;
 
+            // Rows with a state of their own (selected, disabled look) have another color and stay filled.
+            float show = Row && SameRgb(c, Theme.Interactive) ? lift : 1f;
             bool bright = DepthModel.Bright(c.r, c.g, c.b);
             own.Clear(); under.Clear(); over.Clear();
             for (int i = 0; i < n; i++)
@@ -42,14 +47,14 @@ namespace RavenfieldController
                 var v = new UIVertex();
                 vh.PopulateUIVertex(ref v, i);
                 float t = (v.position.y - r.yMin) / r.height;
-                v.color = new Color32(Byte(DepthModel.Shade(c.r, t, bright)), Byte(DepthModel.Shade(c.g, t, bright)), Byte(DepthModel.Shade(c.b, t, bright)), v.color.a);
+                v.color = new Color32(Byte(DepthModel.Shade(c.r, t, bright)), Byte(DepthModel.Shade(c.g, t, bright)), Byte(DepthModel.Shade(c.b, t, bright)), (byte)(v.color.a * show));
                 own.Add(v);
             }
             float blur, drop, alpha;
             DepthModel.ShadowOf(Level, lift, out blur, out drop, out alpha);
             // Glass (see-through buttons over game art) keeps its light but casts no shadow that would show through it.
-            if (c.a >= 0.5f) DepthModel.AddShadow(under, r.xMin, r.yMin, r.xMax, r.yMax, Kit.CornerOf(img), blur, drop, alpha * c.a, c.a < 0.99f);
-            DepthModel.AddLight(over, r.xMin, r.yMin, r.xMax, r.yMax, img.pixelsPerUnitMultiplier, (bright ? Tokens.Depth.EdgeLightBright : Tokens.Depth.EdgeLight) * c.a);
+            if (c.a >= 0.5f) DepthModel.AddShadow(under, r.xMin, r.yMin, r.xMax, r.yMax, Kit.CornerOf(img), blur, drop, alpha * c.a * show, c.a < 0.99f);
+            DepthModel.AddLight(over, r.xMin, r.yMin, r.xMax, r.yMax, img.pixelsPerUnitMultiplier, (bright ? Tokens.Depth.EdgeLightBright : Tokens.Depth.EdgeLight) * c.a * show);
 
             // Same order as drawn: shadow, the image, the light edge.
             vh.Clear();
@@ -61,8 +66,14 @@ namespace RavenfieldController
                 vh.AddTriangle(at, at + 1, at + 2); vh.AddTriangle(at + 2, at + 3, at);     // as Image writes its own quads
             }
             foreach (var q in over) Add(vh, q, Theme.White(q.A));
+            if (show < 1f)
+            {
+                const float u = (DepthModel.FillX + DepthModel.Tile / 2f) / DepthModel.AtlasW;     // a solid spot of the shared atlas
+                Add(vh, new DepthQuad { X0 = r.xMin + 6f, X1 = r.xMax - 6f, Y0 = r.yMin - 1f, Y1 = r.yMin, U0 = u, U1 = u, V0 = 0.5f, V1 = 0.5f }, Theme.Alpha(Theme.Divider, 1f - show));
+            }
         }
 
+        static bool SameRgb(Color a, Color b) => Mathf.Abs(a.r - b.r) + Mathf.Abs(a.g - b.g) + Mathf.Abs(a.b - b.b) < 0.01f;
         static byte Byte(float v) => (byte)Mathf.Clamp(Mathf.RoundToInt(v * 255f), 0, 255);
 
         static void Add(VertexHelper vh, DepthQuad q, Color c)

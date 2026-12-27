@@ -84,7 +84,7 @@ namespace RavenfieldController
             root.GetComponent<GraphicRaycaster>().enabled = false;   // information only
             panel = Kit.Child("Panel", root.transform);
             Kit.Fill(panel, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-SpawnModel.Margin - W, 20 + Tokens.Metrics.PrimaryButtonHeight + 16), new Vector2(-SpawnModel.Margin, 20 + Tokens.Metrics.PrimaryButtonHeight + 16 + H));
-            Kit.Img(panel, Theme.Surface, true);
+            KitHousing.Round(panel);
             heading = Kit.Label(panel.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -52), new Vector2(-20, -12));
             Row(0, out meName, out meState);
             Row(1, out peerName, out peerState);

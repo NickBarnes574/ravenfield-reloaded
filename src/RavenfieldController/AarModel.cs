@@ -71,6 +71,9 @@ namespace RavenfieldController
         public static bool Good(AarOutcome o) => o == AarOutcome.Victory || o == AarOutcome.MissionComplete;
         public static bool Bad(AarOutcome o) => o == AarOutcome.Defeat || o == AarOutcome.MissionFailed;
 
+        // The same in a sentence ("Mission complete"), for the menus.
+        public static string Phrase(AarOutcome o) { string w = Word(o); return w.Substring(0, 1) + w.Substring(1).ToLowerInvariant(); }
+
         public static string Word(AarOutcome o)
         {
             switch (o)

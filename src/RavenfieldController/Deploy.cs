@@ -107,7 +107,7 @@ namespace RavenfieldController
         const float Bottom = 80f, Side = SpawnModel.Margin;   // screen margins (reference pixels, 1080 high): footer band, sides
         const float Body = 124f;                               // panels start under the header (title + match line)
         // Deployment refinement (13 Dec proposal: strip ~170-185, cards ~145-155 with label, picture and name).
-        const float StripH = 188f, StripGap = 12f;             // loadout strip height above the footer, gap to the panels above
+        const float StripH = 188f, StripGap = Tokens.Metrics.ColumnGap;             // loadout strip height above the footer, gap to the panels above
         const float StripCardH = 140f;                         // preset card and slot cards
         const float PanelPad = 16f, CapRowH = 34f;             // padding inside the map / list / strip panels, caption row
         const float MapPad = 12f;                              // map frame padding
@@ -466,6 +466,7 @@ namespace RavenfieldController
             Stretch((RectTransform)stripPanel.transform, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             AddImage(stripPanel, Tac.Panel, true);
             Kit.Round(stripPanel.GetComponent<Image>(), Kit.Radius.Panel);
+            KitHousing.Round(stripPanel);
             SaveRt(lo.loadoutContainer);
             var lfit = lo.loadoutContainer.GetComponent<AspectRatioFitter>();
             if (lfit != null) { SaveBeh(lfit); lfit.enabled = false; }
@@ -495,6 +496,7 @@ namespace RavenfieldController
             mapPanel.transform.SetSiblingIndex(lo.minimapParent.GetSiblingIndex());
             AddImage(mapPanel, Tac.Panel, true);
             Kit.Round(mapPanel.GetComponent<Image>(), Kit.Radius.Panel);
+            KitHousing.Round(mapPanel);
             // 0.82.11 (Nick: the BATTLEFIELD chip got covered by the zoomed map): the chip, caption and legend live on an
             // overlay drawn after the map (same rect as the panel, never takes clicks).
             mapOverlay = Make("RF Map Overlay", lo.minimapParent.parent);
@@ -546,6 +548,7 @@ namespace RavenfieldController
             listPanel = Make("RF Spawn List", lo.minimapParent.parent);
             AddImage(listPanel, Tac.Panel, true);
             Kit.Round(listPanel.GetComponent<Image>(), Kit.Radius.Panel);
+            KitHousing.Round(listPanel);
             var col = listPanel.AddComponent<VerticalLayoutGroup>();
             // 0.82.5: room at the bottom for the deploy button (placed over it in ApplyColumns).
             col.spacing = 10; col.childAlignment = TextAnchor.UpperCenter; col.padding = new RectOffset((int)PanelPad, (int)PanelPad, 10, (int)(PanelPad * 2 + Tokens.Metrics.PrimaryButtonHeight));
@@ -704,7 +707,7 @@ namespace RavenfieldController
             // 0.82.3: PRESETS | BATTLEFIELD | SPAWN POINTS across (Nick's review), YOUR LOADOUT below.
             float r = 1f - SpawnModel.ListShare(aspect);
             float l = 0f;   // 0.82.5: no presets column (the selector is in the strip)
-            const float g = 8f;   // half gutter
+            const float g = Tokens.Metrics.ColumnGap / 2f;   // half gutter: room for both housings
             float panelsBottom = Bottom + StripH + StripGap;
             float mapLeft = l > 0f ? g : Side;
             if (loadoutCol != null) Stretch(loadoutCol, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Side, Bottom), new Vector2(-Side, Bottom + StripH));

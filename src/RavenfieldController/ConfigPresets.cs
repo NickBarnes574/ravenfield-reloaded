@@ -41,7 +41,7 @@ namespace RavenfieldController
 
             var right = Kit.Child("Explain", Body);
             Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(ListW + 60, 0), Vector2.zero);
-            Kit.Img(right, Theme.Surface, true);
+            KitHousing.Round(right);
             expCaption = Kit.Label(right.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -52), new Vector2(-24, -22));
             expTitle = Kit.Label(right.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -100), new Vector2(-24, -54));
             expBody = Kit.Label(right.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -250), new Vector2(-24, -108));

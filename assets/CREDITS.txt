@@ -17,4 +17,4 @@ Title font: Barlow Condensed SemiBold, Copyright 2017 The Barlow Project Authors
   SIL Open Font License 1.1. Full text in BARLOW-LICENSE.txt.
 
 PDA casing (art/pda-frame.png): drawn for Ravenfield: Reloaded, part of this mod.
-HUD housings (art/hud-housing.png, hud-strip.png, hud-screw.png): drawn for Ravenfield: Reloaded, part of this mod.
+HUD housings (art/hud-housing.png, hud-strip.png, hud-frame.png, hud-screw.png): drawn for Ravenfield: Reloaded, part of this mod.

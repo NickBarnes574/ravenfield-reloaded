@@ -103,7 +103,7 @@ namespace RavenfieldController
         {
             var dp = Kit.Child("RF Roster Details", page);
             Kit.Fill(dp, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-PanelW, 0), Vector2.zero);
-            Kit.Img(dp, Theme.Surface, true);
+            KitHousing.Round(dp);
             var col = Kit.Child("Column", dp.transform);
             float pad = Tokens.Space.XL;
             Kit.Fill(col, Vector2.zero, Vector2.one, new Vector2(pad, pad), new Vector2(-pad, -Tokens.Space.L));
@@ -675,7 +675,7 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             var rt = (RectTransform)p.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(1180, 860);
-            Kit.Round(Kit.Img(p, Theme.Surface, true), Kit.Radius.Modal);
+            KitHousing.Round(p);
             heading = Kit.Label(p.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.XL, -72), new Vector2(-Tokens.Space.XL, -Tokens.Space.L));
             var bar = Kit.Child("Options", p.transform);
             Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.XL, -136), new Vector2(-Tokens.Space.XL, -84));

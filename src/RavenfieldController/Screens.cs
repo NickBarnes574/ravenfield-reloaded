@@ -58,7 +58,7 @@ namespace RavenfieldController
             behs.Clear(); fits.Clear(); scaled.Clear(); DeployReset(); pauseScale.Restore();
             if (vlg != null) { vlg.childControlWidth = vlgCW; vlg.childControlHeight = vlgCH; vlg.childForceExpandWidth = vlgFW; vlg.childForceExpandHeight = vlgFH; vlg.spacing = vlgSpacing; vlg.padding = vlgPad; }
             created.Clear(); added.Clear(); texts.Clear(); rts.Clear(); gfx.Clear(); sels.Clear();
-            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; infoValues = infoLabels = null; infoRows = null; loadoutCanvas = null; optionsBg = null;
+            vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; pauseHousing = null; loadoutCanvas = null; optionsBg = null;
             layoutTicks = 0;
         }
 
@@ -127,11 +127,12 @@ namespace RavenfieldController
         public static Image PauseScrimImage;
         public static void ShowPauseScrim(bool on) { if (PauseScrimImage != null) PauseScrimImage.color = on ? Theme.PauseScrim : Theme.Clear; }
         internal static RectTransform PauseSidePanel;   // the CONTROLS reference sits right of it (v0.67.4)
+        static HudHousing pauseHousing;
         static CanvasGroup pauseGroup;
         static Text pauseSub;
         static int layoutTicks;
         static float pauseIdleAt; static bool pauseWasOpen;
-        const float PanelW = 480f;   // sidebar width: fits the longest label at TS.ItemTitle (no icons since v0.67.3)
+        const float PanelW = 400f, LabelX = 62f;   // the glass: fits the longest label at TS.ItemTitle beside its icon (icons again since 0.85.20.78)
         const float GroupGap = Tokens.Space.XL;   // v0.67.3 board Ref 1: gap between button groups
         static GameObject[] pauseGaps, pauseCaptions;
         static Text[] pauseCaptionText;
@@ -145,15 +146,43 @@ namespace RavenfieldController
             // The reason is a normal sentence beside the caption, cut with an ellipsis inside the sidebar (it ran out of it in capitals).
             var t = pauseCaptionNote[group];
             if (t == null) return;
-            t.rectTransform.offsetMin = new Vector2(pauseCaptionText[group].preferredWidth + Tokens.Space.M, 0);
+            t.rectTransform.offsetMin = new Vector2(Tokens.Space.XL + pauseCaptionText[group].preferredWidth + Tokens.Space.M, 0);
             KitFitLabel.SetText(t, note ?? "");
         }
         static Text[] pauseCaptionNote;
         static readonly ScreenScale pauseScale = new ScreenScale("Pause", "pause canvas");
-        const float BtnH = Tokens.Metrics.SettingsRowHeight, BtnGap = Tokens.Metrics.CardGap;
-        const float PauseTop = 228f, PauseFooterH = 104f, BtnMinH = 48f;   // list top, footer divider, the kit's minimum control height
+        const float BtnH = Tokens.Metrics.SettingsRowHeight, BtnGap = 0f;   // rows on the housing's glass, a hairline between them
+        const float PauseEdge = 41f, PauseHead = 134f, PauseFooterH = 68f, BtnMinH = 48f;   // the housing's distance from the screen's upper edge, title block, prompt row, the kit's minimum control height
+        const float PauseTop = PauseEdge + 25f + PauseHead;   // where the list starts (25 = the housing's title band)
         static float pauseBtnH;
         const float PauseInset = Tokens.Metrics.PageInset;
+
+        // An entry's hairline and icon. Also for entries cloned from a styled one, which bring a copy of its icon.
+        static void PauseRow(Transform entry)
+        {
+            var b = entry.GetComponent<Button>();
+            if (b == null) return;
+            if (entry.Find("RF Hairline") == null)
+            {
+                var hair = Make("RF Hairline", entry);
+                Place(hair, Vector2.zero, new Vector2(1, 0), new Vector2(0.5f, 0), Vector2.zero, new Vector2(-12, 1));
+                AddImage(hair, Theme.Divider, false);
+            }
+            var t = entry.Find("RF Icon");
+            if (t == null)
+            {
+                var ig = Make("RF Icon", entry);
+                t = Place(ig, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(Tokens.Space.XL, 0), new Vector2(24, 24));
+                ig.AddComponent<Image>().raycastTarget = false;
+            }
+            var img = t.GetComponent<Image>();
+            string id = PauseModel.Icon(PauseLabels.Key(b));
+            var pic = id != null ? Icons.Get(id) : null;
+            if (img.sprite != pic) img.sprite = pic;
+            img.enabled = pic != null;
+            // Bright on the highlighted entry, dimmed on one that can't be used now.
+            img.color = !b.interactable ? Theme.TextDisabled : MenuNav.CurrentFocus == entry.gameObject ? Theme.TextPrimary : Theme.TextSecondary;
+        }
 
         static void Pause()
         {
@@ -176,37 +205,28 @@ namespace RavenfieldController
                 pauseGroup.blocksRaycasts = false; pauseGroup.interactable = false;
                 PauseScrimImage = AddImage(pauseRoot, Theme.PauseScrim, false); PauseScrimImage.raycastTarget = true;   // the screen behind gets no hover or clicks (v0.61.1)
 
-                var side = Make("Side Panel", pauseRoot.transform, false);
-                PauseSidePanel = (RectTransform)side.transform;
-                Place(side, new Vector2(0, 0), new Vector2(0, 1), new Vector2(0, 0.5f), Vector2.zero, new Vector2(PanelW, 0));
-                AddImage(side, Theme.Surface, false);
-                var edge = Make("Edge", side.transform, false);
-                Place(edge, new Vector2(1, 0), new Vector2(1, 1), new Vector2(1, 0.5f), Vector2.zero, new Vector2(3, 0));
-                AddImage(edge, Theme.Divider, false);
+                var housing = HudHousing.Make("Side Panel", pauseRoot.transform, HousingKind.Housing, new Vector2(0, 1), new Vector2(PauseInset - HudFrameModel.Left(HousingKind.Housing), -PauseEdge),
+                    Theme.Alpha(Theme.Background, Tokens.Opacity.MenuGlass), "RELOADED " + Plugin.Version);
+                pauseHousing = housing; PauseSidePanel = housing.Rt;
+                var side = housing.Face.gameObject;
 
                 var title = Make("Title", side.transform, false);
-                Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(PauseInset, -88), new Vector2(PanelW - 2 * PauseInset, 60));
+                Place(title, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Tokens.Space.XL, -18), new Vector2(PanelW - 2 * Tokens.Space.XL, 60));
                 AddText(title, font, "PAUSED", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft);
                 // No accent bar under titles (design system: no decorative accents).
                 var sub = Make("Subtitle", side.transform, false);
-                Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(PauseInset, -160), new Vector2(PanelW - 2 * PauseInset, 30));
+                Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(Tokens.Space.XL, -84), new Vector2(PanelW - 2 * Tokens.Space.XL, 30));
                 pauseSub = AddText(sub, font, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
-                KitFitLabel.Attach(pauseSub);   // long Workshop map names stay inside the sidebar
+                KitFitLabel.Attach(pauseSub);   // long Workshop map names stay inside the panel
 
-                // Footer (v0.67.3): divider, prompts, version. THIS MATCH is gone (map and mode stay under PAUSED).
-                var div = Make("Footer Divider", side.transform, false);
-                Place(div, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, PauseFooterH), new Vector2(PanelW - 2 * PauseInset, 1));
-                AddImage(div, Theme.Divider, false);
                 var prompts = Make("Footer Prompts", side.transform, false);
-                Place(prompts, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 62), new Vector2(PanelW - 2 * PauseInset, 30));
+                Place(prompts, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(Tokens.Space.L, 18), new Vector2(PanelW - 2 * Tokens.Space.L, 30));
                 var pl = prompts.AddComponent<HorizontalLayoutGroup>(); pl.spacing = Tokens.Space.L; pl.childAlignment = TextAnchor.MiddleLeft;
                 pl.childControlWidth = pl.childControlHeight = true; pl.childForceExpandWidth = pl.childForceExpandHeight = false;
                 Kit.Prompt((RectTransform)prompts.transform, "A|Enter", "Select", false);
                 Kit.Prompt((RectTransform)prompts.transform, "B|Esc", "Resume", false);
                 Kit.Prompt((RectTransform)prompts.transform, "View|None", "Settings", false);
-                var credit = Make("Footer", side.transform, false);
-                Place(credit, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 28), new Vector2(PanelW - 2 * PauseInset, 24));
-                AddText(credit, font, "Ravenfield: Reloaded " + Plugin.Version, TS.SmallStatus, FontStyle.Normal, Theme.TextDisabled, TextAnchor.LowerLeft);
+                Hud.PausePanels.Build(pauseRoot.transform, PauseInset - HudFrameModel.Left(HousingKind.Housing) + HudFrameModel.Width(HousingKind.Housing, PanelW) + Tokens.Space.L, PauseEdge);
 
                 // The game's own container: moved into the panel, buttons enlarged with icons.
                 SaveRt(container);
@@ -229,11 +249,11 @@ namespace RavenfieldController
                     added.Add(le);
                     SaveSel(btn);
                     var cb = btn.colors;
-                    cb.normalColor = Theme.Interactive;
+                    cb.normalColor = Theme.Clear;      // rows on the glass, like every list in the menus
                     cb.highlightedColor = Theme.InteractiveSelected;
                     cb.selectedColor = cb.highlightedColor;
                     cb.pressedColor = Theme.Thumbnail;
-                    cb.disabledColor = Theme.InteractiveDisabled;   // the game's light grey made a disabled entry unreadable (SANDBOX, 0.85.20.2)
+                    cb.disabledColor = Theme.Clear;    // its label and icon are dimmed below
                     cb.colorMultiplier = 1f;
                     btn.colors = cb;
                     if (btn.targetGraphic is Image bi) { SaveGfx(bi); bi.color = Color.white; }
@@ -245,7 +265,7 @@ namespace RavenfieldController
                         label.alignment = TextAnchor.MiddleLeft;
                         label.resizeTextForBestFit = false;
                         label.fontSize = TS.ItemTitle;
-                        label.rectTransform.offsetMin = new Vector2(Tokens.Metrics.CardPadding, label.rectTransform.offsetMin.y);   // no icon column (v0.67.3)
+                        label.rectTransform.offsetMin = new Vector2(LabelX, label.rectTransform.offsetMin.y);
                         label.rectTransform.offsetMax = new Vector2(-16, label.rectTransform.offsetMax.y);
                     }
                 }
@@ -265,10 +285,12 @@ namespace RavenfieldController
                     pauseCaptions[g] = Make("RF Section " + sec, container);   // tracked: RestoreAll removes it with its text
                     var cle = pauseCaptions[g].AddComponent<LayoutElement>(); cle.minHeight = cle.preferredHeight = CaptionH;
                     added.Add(cle);
-                    pauseCaptionText[g] = AddText(pauseCaptions[g], font, sec, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
+                    var cl = Make("Label", pauseCaptions[g].transform, false);
+                    Place(cl, Vector2.zero, Vector2.one, new Vector2(0.5f, 0.5f), Vector2.zero, new Vector2(-2 * Tokens.Space.XL, 0));
+                    pauseCaptionText[g] = AddText(cl, font, sec, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
                     var cn = Make("Note", pauseCaptions[g].transform, false);
-                    var crt = (RectTransform)cn.transform; crt.anchorMin = Vector2.zero; crt.anchorMax = Vector2.one; crt.offsetMin = crt.offsetMax = Vector2.zero;
-                    pauseCaptionNote[g] = AddText(cn, font, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
+                    var crt = (RectTransform)cn.transform; crt.anchorMin = Vector2.zero; crt.anchorMax = Vector2.one; crt.offsetMin = Vector2.zero; crt.offsetMax = new Vector2(-Tokens.Space.XL, 0);
+                    pauseCaptionNote[g] = AddText(cn, font, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerRight);
                     KitFitLabel.Attach(pauseCaptionNote[g]);
                 }
                 layoutTicks = 0; pauseBtnH = -1f;   // apply the height once after a rebuild
@@ -286,11 +308,12 @@ namespace RavenfieldController
             container.anchorMin = container.anchorMax = new Vector2(0, 1);
             container.pivot = new Vector2(0, 1);
             container.anchoredPosition = new Vector2(PauseInset, -PauseTop);
+            foreach (Transform child in container) PauseRow(child);
             int gaps = 0; if (pauseGaps != null) foreach (var gp in pauseGaps) if (gp != null && gp.activeSelf) gaps++;
             int caps = 0; if (pauseCaptions != null) foreach (var cp in pauseCaptions) if (cp != null && cp.activeSelf) caps++;
             // The list ends above the footer: with many entries the buttons get shorter, never below the minimum control height.
             float rest = Mathf.Max(0, n + gaps + caps - 1) * BtnGap + gaps * (GroupGap - BtnGap) + caps * CaptionH;
-            float room = ((RectTransform)ui.canvas.transform).rect.height - PauseTop - PauseFooterH - Tokens.Space.L;
+            float room = ((RectTransform)ui.canvas.transform).rect.height - PauseTop - PauseFooterH - HudFrameModel.Bottom(HousingKind.Housing) - PauseEdge;
             float bh = n > 0 ? Mathf.Clamp(Mathf.Floor((room - rest) / n), BtnMinH, BtnH) : BtnH;
             if (!Mathf.Approximately(bh, pauseBtnH))
             {
@@ -302,7 +325,8 @@ namespace RavenfieldController
                     foreach (var ble in child.GetComponents<LayoutElement>()) ble.minHeight = ble.preferredHeight = bh;
                 }
             }
-            container.sizeDelta = new Vector2(PanelW - 2 * PauseInset, n * bh + rest);
+            container.sizeDelta = new Vector2(PanelW, n * bh + rest);
+            pauseHousing.Size(PanelW, PauseHead + n * bh + rest + PauseFooterH);
             // A button added after the rebuild (mod settings) gets the same treatment on the next rebuild.
             if (layoutTicks++ == 30 && NeedsRestyle(container)) { RestoreAll(); return; }
 
@@ -314,6 +338,7 @@ namespace RavenfieldController
             // (confirmations) dim it instead. The pause canvas sorts above Kit screens, so it must hide.
             bool covered = (Options.instance != null && Options.IsOpen()) || SettingsTab.StandaloneOpen || Kit.AnyFullScreenOpen;
             pauseGroup.alpha = covered ? 0f : 1f;
+            Hud.PausePanels.Tick(IngameMenuUi.IsOpen() && !Kit.AnyOpen && !covered);   // CONTROLS and CAMERA open beside the menu
             pauseGroup.blocksRaycasts = IngameMenuUi.IsOpen() && !covered;
             var cg = container.GetComponent<CanvasGroup>();
             if (cg == null) { cg = container.gameObject.AddComponent<CanvasGroup>(); added.Add(cg); }
@@ -355,8 +380,8 @@ namespace RavenfieldController
                 string map = GameManager.instance != null && GameManager.instance.lastMapEntry != null
                     ? Lookup.MapName(GameManager.instance.lastMapEntry) : "";
                 string pl = MapLists.Running ? "  ·  " + MapLists.Status() : "";
-                if (mode.Length > 0 && map.Length > 0) return (mode + "  ·  " + map).ToUpperInvariant() + pl;
-                return (mode + map).ToUpperInvariant() + pl;
+                if (mode.Length > 0 && map.Length > 0) return mode + "  ·  " + map + pl;
+                return mode + map + pl;
             }
             catch { return ""; }
         }

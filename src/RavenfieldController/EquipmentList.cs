@@ -80,7 +80,7 @@ namespace RavenfieldController
             // Left rail.
             var rail = Kit.Child("RF Equip Rail", body);
             Kit.Fill(rail, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(RailW, 0));
-            Kit.Img(rail, Theme.Surface, true);
+            KitHousing.Round(rail);
             // UX-04c P1 (Nick 13 Dec): All / Favorites / Recent stay visible; only GAME TAGS scrolls.
             var top = Kit.Child("RF Rail Collections", rail.transform);
             Kit.Fill(top, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.M, -(Tokens.Space.M + RailTopH)), new Vector2(-Tokens.Space.M, -Tokens.Space.M));
@@ -93,7 +93,7 @@ namespace RavenfieldController
             // Center list.
             var mid = Kit.Child("RF Equip List", body);
             Kit.Fill(mid, new Vector2(0, 0), new Vector2(1, 1), new Vector2(RailW + Gap, 0), new Vector2(-(DetailsW + Gap), 0));
-            Kit.Img(mid, Theme.Surface, true);
+            KitHousing.Round(mid);
             float p = Tokens.Space.L;
             listCaption = Kit.Label(mid.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0.7f, 1), new Vector2(p, -Cap), new Vector2(0, 0));
             listCount = Kit.Label(mid.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -Cap), new Vector2(-p, 0));
@@ -118,7 +118,7 @@ namespace RavenfieldController
         {
             var dp = Kit.Child("RF Equip Details", body);
             Kit.Fill(dp, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-DetailsW, 0), Vector2.zero);
-            Kit.Img(dp, Theme.Surface, true);
+            KitHousing.Round(dp);
             var col = Kit.Child("Column", dp.transform);
             float pad = Tokens.Space.XL;
             Kit.Fill(col, Vector2.zero, Vector2.one, new Vector2(pad, pad + 30), new Vector2(-pad, -Tokens.Space.L));
@@ -829,7 +829,7 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             var rt = (RectTransform)p.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(640, 720);
-            Kit.Round(Kit.Img(p, Theme.Surface, true), Kit.Radius.Modal);
+            KitHousing.Round(p);
             Kit.Label(p.transform, "SOURCE", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.XL, -64), new Vector2(-Tokens.Space.XL, -Tokens.Space.L));
             list = Kit.VScroll(p.transform, "Sources", out scroll);
             Kit.Fill(scroll.gameObject, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.L, Tokens.Space.L), new Vector2(-Tokens.Space.L, -72));

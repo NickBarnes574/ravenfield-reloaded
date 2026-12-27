@@ -63,10 +63,13 @@ namespace RavenfieldController
             chipRow = (RectTransform)cr.transform;
             countLine = Kit.Label(main.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -136), new Vector2(0, -106));
             countLine.supportRichText = true;
+            var panel = Kit.Child("List Panel", main.transform);
+            Kit.Fill(panel, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -156));
+            KitHousing.Round(panel);
             list = new KitList(main.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
-            Kit.Fill(list.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -144));
+            Kit.Fill(list.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(KitHousing.Pad, KitHousing.Pad), new Vector2(-KitHousing.Pad, -156 - KitHousing.Pad));
             empty = Kit.Child("Empty", main.transform);
-            Kit.Fill(empty, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -304), new Vector2(0, -150));
+            Kit.Fill(empty, new Vector2(0, 1), new Vector2(1, 1), new Vector2(KitHousing.Pad, -318), new Vector2(-KitHousing.Pad, -156 - KitHousing.Pad));
             Kit.Img(empty, Theme.Surface, true);
             emptyTitle = Kit.Label(empty.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(24, 0), new Vector2(-24, -12));
             emptyHint = Kit.Label(empty.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(24, 12), new Vector2(-24, -4));
@@ -75,7 +78,7 @@ namespace RavenfieldController
 
             Details = Kit.Child("Mod Details", body);
             Kit.Fill(Details, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-detailsW, 0), Vector2.zero);
-            Kit.Img(Details, Theme.Surface, true);
+            KitHousing.Round(Details);
             var ib = Kit.Child("Icon", Details.transform);
             Kit.Fill(ib, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -220), Vector2.zero);
             Kit.Img(ib, Theme.Thumbnail, true);

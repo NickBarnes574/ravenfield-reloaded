@@ -29,6 +29,7 @@ namespace RavenfieldController
     // can move or relabel it without touching the feature. Key = the button's object name.
     internal class PauseExtra
     {
+        public string Icon;           // IconId, null = none
         public string Key, Section;   // Section = caption above the group (e.g. "SANDBOX"), null = none
         public int Group = PauseModel.SandboxGroup, Order;
     }
@@ -47,6 +48,25 @@ namespace RavenfieldController
         }
         public static void ClearExtras() => extras.Clear();   // tests
         static PauseExtra Extra(string key) { foreach (var e in extras) if (e.Key == key) return e; return null; }
+
+        // The entry's picture, in the words of the icon set; null = none (a button another mod added).
+        public static string Icon(string key)
+        {
+            switch (key)
+            {
+                case "Resume": return IconId.Play;
+                case "Controls Button": return IconId.Gamepad2;
+                case "Camera Button": return IconId.Camera;
+                case "Settings Button": return IconId.Settings;
+                case "Objectives Button": return IconId.ListOrdered;
+                case "Restart": return IconId.RotateCcw;
+                case "Next Map Button": return IconId.ChevronRight;
+                case "Menu": return IconId.Flag;
+                case "Quit": return IconId.X;
+            }
+            var x = Extra(key);
+            return x != null ? x.Icon : null;
+        }
 
         // Caption shown above a group (the first registered section of that group), null = none.
         public static string Section(int group)

@@ -53,7 +53,7 @@ namespace RavenfieldController
         public static class Metrics
         {
             public const float PageInset = 52;
-            public const float ColumnGap = 24;
+            public const float ColumnGap = 32;
             public const float CardPadding = 16;
             public const float CardGap = 8;
             public const float PanelRadius = 12;
@@ -98,6 +98,7 @@ namespace RavenfieldController
             public const float ModalScrim = 0.72f;
             public const float PauseScrim = 0.45f;
             public const float HudBacking = 0.85f;
+            public const float MenuGlass = 0.87f;
         }
 
         // Light from above and soft shadows (canvas units; fractions of white, black or the fill).

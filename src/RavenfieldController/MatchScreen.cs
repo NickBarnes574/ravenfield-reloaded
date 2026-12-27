@@ -20,6 +20,45 @@ using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
+    // How the last solo match ended, for Quick Play. Its own small file beside last-match.txt.
+    internal static class LastResult
+    {
+        static string File => Path.Combine(Reloaded.Folder, "last-result.txt");
+
+        public static void Save(MatchRecord r)
+        {
+            try
+            {
+                var gm = GameManager.instance;
+                if (gm == null || gm.lastMapEntry == null) return;
+                Directory.CreateDirectory(Reloaded.Folder);
+                System.IO.File.WriteAllLines(File, new[] { "map=" + gm.lastMapEntry.sceneName, "mode=" + r.Mode, "result=" + AarModel.Outcome(r) });
+            }
+            catch (Exception e) { Plugin.Log.LogWarning("last-result save: " + e.Message); }
+        }
+
+        // The result, if it belongs to the match with this map and mode (null = the map's own mode).
+        public static bool For(string map, string mode, out AarOutcome result)
+        {
+            result = AarOutcome.Draw;
+            try
+            {
+                if (!System.IO.File.Exists(File)) return false;
+                string m = null, md = null, r = null;
+                foreach (var raw in System.IO.File.ReadAllLines(File))
+                {
+                    if (raw.StartsWith("map=")) m = raw.Substring(4);
+                    else if (raw.StartsWith("mode=")) md = raw.Substring(5);
+                    else if (raw.StartsWith("result=")) r = raw.Substring(7);
+                }
+                if (r == null || !PlayModel.ResultFits(m, md, map, mode)) return false;
+                result = (AarOutcome)Enum.Parse(typeof(AarOutcome), r);
+                return true;
+            }
+            catch { return false; }
+        }
+    }
+
     internal class SettingDef
     {
         public string Label;

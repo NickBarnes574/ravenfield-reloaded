@@ -246,12 +246,26 @@ namespace RavenfieldController
             BuildTab();
         }
 
+        // The wordmark stands alone in the header with the version beside it; Settings opened from a match has a title and a
+        // line under it like every other screen.
+        protected void PlaceTitle(bool wordmark)
+        {
+            var t = TitleText.rectTransform; var s = SubText.rectTransform;
+            if (titleMin == Vector2.zero) { titleMin = t.offsetMin; titleMax = t.offsetMax; subMin = s.offsetMin; subMax = s.offsetMax; }
+            t.offsetMin = wordmark ? new Vector2(0, -78) : titleMin; t.offsetMax = wordmark ? new Vector2(0, -16) : titleMax;
+            TitleText.alignment = wordmark ? TextAnchor.MiddleLeft : TextAnchor.UpperLeft;
+            SubText.alignment = wordmark ? TextAnchor.LowerLeft : TextAnchor.UpperLeft;
+            s.offsetMin = wordmark ? new Vector2(TitleText.preferredWidth + Tokens.Space.M, -66) : subMin; s.offsetMax = wordmark ? new Vector2(0, -30) : subMax;
+        }
+        Vector2 titleMin, titleMax, subMin, subMax;
+
         public override void OnShown()
         {
             Frontend.Last = this;
-            // Version under the wordmark (v0.68.0): the footer's right side holds the tab's buttons (QUICK PLAY, QUIT).
-            SubText.fontSize = TS.SectionLabel; SubText.fontStyle = FontStyle.Bold; SubText.color = Theme.Disabled;
-            SubText.text = "RELOADED v" + Plugin.Version;
+            // The version stands beside the wordmark: the footer's right side holds the tab's buttons (QUIT).
+            SubText.fontSize = TS.SmallStatus; SubText.fontStyle = FontStyle.Normal; SubText.color = Theme.TextSecondary;
+            SubText.text = "v" + Plugin.Version;
+            PlaceTitle(true);
             Kit.Clear(TabRow);
             Kit.Glyph(TabRow, "LB");
             foreach (var t in Frontend.Tabs)
@@ -323,29 +337,46 @@ namespace RavenfieldController
         RectTransform row;
         GameObject first, sdlBar;
         Button quickBtn;
-        Text quickValue;
+        Text quickLine, quickNote, quickResult, quickResultCaption;
+        Image quickPic;
+        GameObject quickKey;
         // v0.66.0 (board Safe 5): "Controller support is off" when SDL2 didn't load; DISMISS hides it this session.
         static bool sdlDismissed;
+        const float CardEdge = 13f;  // the cards are framed inside their own rect: this far wider than the page
+        const float RowTop = 25f;    // the frames start where the other tabs' housings do (their title band)
         const float SdlBarH = 76f;   // two text lines + buttons (no bar-height token; same as the Mods reload bar)
-        const float QuickH = 64f;    // one control row (MinimumControlHeight + 16), as visual 01
+        const float QuickH = 110f, QuickPicW = 196f;    // three lines beside a 16:9 map picture (approved picture, 27 Dec)
+        // The strip's outer edges line up with the cards' frames and with where the other tabs' panels end.
+        const float QuickIn = 30f - CardEdge, QuickLow = 7f - CardEdge;
 
         protected override void BuildTab()
         {
             row = Frontend.Row(Body, "Cards", Tokens.Metrics.ColumnGap);
-            Kit.Fill(row.gameObject, Vector2.zero, Vector2.one, new Vector2(0, 40 + QuickH + Tokens.Metrics.CardGap * 2), new Vector2(0, -20));
+            Kit.Fill(row.gameObject, Vector2.zero, Vector2.one, new Vector2(-CardEdge, QuickLow + QuickH + 7f + Tokens.Space.M), new Vector2(CardEdge, RowTop));
             BuildSdlBar();
             // UX-03d (visual 01, spec 2): Quick Play is an explicit, visible row with the real last solo match, or the
             // honest reason it can't run (disabled). It replaces the footer button that appeared only after a match.
             var q = Kit.Child("RF Quick Play", Body);
-            Kit.Fill(q, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 40), new Vector2(0, 40 + QuickH));
-            quickBtn = Kit.MakeCard(q, Theme.Interactive);
-            Kit.Round(q.GetComponent<Image>(), Kit.Radius.Control);
+            Kit.Fill(q, new Vector2(0, 0), new Vector2(1, 0), new Vector2(QuickIn, QuickLow), new Vector2(-QuickIn, QuickLow + QuickH));
+            quickBtn = Kit.MakeCard(q, Theme.Surface);
+            Kit.Round(q.GetComponent<Image>(), Kit.Radius.Panel);
+            KitHousing.Card(q, HousingKind.Strip);
             quickBtn.onClick.AddListener(Frontend.QuickPlay);
-            Icons.Place(q.transform, IconId.Play, new Vector2(0, 0.5f), new Vector2(Tokens.Space.L, 0), Tokens.Metrics.IconSize * 0.75f, Theme.TextSecondary);
-            float qx = Tokens.Space.L + Tokens.Metrics.IconSize * 0.75f + Tokens.Space.M;
-            Kit.Label(q.transform, PlayModel.QuickTitle, TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0.45f, 1), new Vector2(qx, 0), Vector2.zero);
-            quickValue = Kit.Label(q.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.45f, 0), Vector2.one, Vector2.zero, new Vector2(-Tokens.Space.L, 0));
-            KitFitLabel.Attach(quickValue);
+            quickPic = Kit.Picture(q.transform, Vector2.zero, new Vector2(QuickPicW, 0), Vector2.zero, new Vector2(0, 1));
+            float qx = QuickPicW + Tokens.Space.XL, right = 330f;
+            Kit.Label(q.transform, PlayModel.QuickTitle, TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), Vector2.one, new Vector2(qx, -50), new Vector2(-right, -10));
+            quickLine = Kit.Label(q.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), Vector2.one, new Vector2(qx, -76), new Vector2(-right, -50));
+            quickNote = Kit.Label(q.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), Vector2.one, new Vector2(qx, -102), new Vector2(-right, -76));
+            KitFitLabel.Attach(quickLine); KitFitLabel.Attach(quickNote);
+            const float KeyW = 132f;     // the Menu button's picture, behind a line
+            quickResultCaption = Kit.Label(q.transform, "Last result", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerRight, new Vector2(1, 0.5f), Vector2.one, new Vector2(-right, 2), new Vector2(-KeyW - Tokens.Space.M, 0));
+            quickResult = Kit.Label(q.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperRight, new Vector2(1, 0), new Vector2(1, 0.5f), new Vector2(-right, 0), new Vector2(-KeyW - Tokens.Space.M, 0));
+            quickKey = Kit.Place(Kit.Child("Key", q.transform), new Vector2(1, 0), Vector2.one, new Vector2(-KeyW, 0), Vector2.zero);
+            var line = Kit.Place(Kit.Child("Line", quickKey.transform), Vector2.zero, new Vector2(0, 1), new Vector2(0, 22), new Vector2(1, -22));
+            Kit.Img(line, Theme.Divider, false);
+            var kr = Kit.Place(Kit.Child("Glyph", quickKey.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var kl = kr.AddComponent<HorizontalLayoutGroup>(); kl.childAlignment = TextAnchor.MiddleCenter; kl.childControlWidth = kl.childControlHeight = true; kl.childForceExpandWidth = kl.childForceExpandHeight = false;
+            Kit.Glyph((RectTransform)kr.transform, "Start");
             Kit.Button(ActionRow, "QUIT", Kit.Style.Secondary, Frontend.Quit, 200);
         }
 
@@ -371,7 +402,7 @@ namespace RavenfieldController
         {
             bool on = AboutModel.ShowSdlBar(Plugin.Pad != null && Plugin.Pad.Available, sdlDismissed);
             if (sdlBar.activeSelf != on) sdlBar.SetActive(on);
-            row.offsetMax = new Vector2(row.offsetMax.x, on ? -(SdlBarH + Tokens.Metrics.CardGap + 20) : -20);
+            row.offsetMax = new Vector2(row.offsetMax.x, on ? -(SdlBarH + Tokens.Space.M) : RowTop);
         }
 
         protected override void Shown()
@@ -391,21 +422,36 @@ namespace RavenfieldController
 
         void UpdateQuick(string map)
         {
-            string mode = null; bool installed = false; string name = null;
+            string mode = null, resultMode = null; bool installed = false; string name = null; bool? night = null; Sprite art = null;
             try
             {
                 var last = MatchScreen.PeekLast(out map);
-                installed = map != null && Lookup.Map(map) != null;
+                var md = map != null ? Lookup.Map(map) : null;
+                installed = md != null;
                 name = map != null ? (installed ? Lookup.MapName(map) : System.IO.Path.GetFileNameWithoutExtension(map)) : null;
-                var md = installed ? Lookup.Map(map) : null;
                 var gm = last != null ? Lookup.Mode(last.Mode) : null;
-                mode = md != null && md.metaData.hasBuiltInGameMode ? "Map's own mode" : gm != null ? gm.name : last != null ? last.Mode : null;
+                bool own = installed && md.metaData.hasBuiltInGameMode;
+                mode = own ? "Map's own mode" : gm != null ? gm.name : last != null ? last.Mode : null;
+                resultMode = own ? null : mode;
+                if (last != null) night = last.Night;
+                if (installed) art = md.GetOrLoadImage();
             }
             catch { }
             bool enabled;
-            string v = PlayModel.QuickPlay(MatchScreen.HasLast, name, installed, mode, CoopBridge.Active, out enabled);
-            KitFitLabel.SetText(quickValue, enabled ? v + "  ›" : v);
-            quickValue.color = enabled ? Theme.TextSecondary : Theme.TextDisabled;
+            string reason = PlayModel.QuickPlay(MatchScreen.HasLast, name, installed, mode, CoopBridge.Active, out enabled);
+            KitFitLabel.SetText(quickLine, enabled ? PlayModel.QuickLine(name, mode, night) : reason);
+            quickLine.color = enabled ? Theme.TextPrimary : Theme.TextSecondary;
+            KitFitLabel.SetText(quickNote, enabled ? PlayModel.QuickNote : "");
+            Kit.SetPicture(quickPic, art);
+            AarOutcome result = AarOutcome.Draw;
+            bool has = enabled && LastResult.For(map, resultMode, out result);
+            quickResultCaption.gameObject.SetActive(has); quickResult.gameObject.SetActive(has);
+            if (has)
+            {
+                quickResult.text = AarModel.Phrase(result);
+                quickResult.color = AarModel.Good(result) ? Theme.Success : AarModel.Bad(result) ? Theme.Danger : Theme.TextPrimary;
+            }
+            quickKey.SetActive(enabled);
             quickBtn.interactable = enabled;
             QuickReady = enabled;
         }
@@ -417,19 +463,20 @@ namespace RavenfieldController
             go.AddComponent<LayoutElement>().flexibleWidth = share;
             var b = Kit.MakeCard(go, Theme.Interactive);
             b.onClick.AddListener(() => click());
+            KitHousing.Inside(go);
             var own = CustomImages.Sprite(art) ?? CustomImages.BuiltInSprite(art);
             if (own != null)
             {
-                var pic = Kit.Picture(go.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
+                var pic = Kit.Picture(go.transform, new Vector2(CardEdge, CardEdge), new Vector2(-CardEdge, -CardEdge), Vector2.zero, Vector2.one);
                 Kit.SetPicture(pic, own);
             }
             else if (scene != null && Lookup.Map(scene) != null)
             {
-                var pic = Kit.Picture(go.transform, new Vector2(6, 6), new Vector2(-6, -6), Vector2.zero, Vector2.one);
+                var pic = Kit.Picture(go.transform, new Vector2(CardEdge, CardEdge), new Vector2(-CardEdge, -CardEdge), Vector2.zero, Vector2.one);
                 try { Kit.SetPicture(pic, Lookup.Map(scene).GetOrLoadImage()); } catch { Kit.SetPicture(pic, null); }
             }
             var shade = Kit.Child("Shade", go.transform);
-            Kit.Fill(shade, new Vector2(0, 0), new Vector2(1, 0), new Vector2(6, 6), new Vector2(-6, 210));
+            Kit.Fill(shade, new Vector2(0, 0), new Vector2(1, 0), new Vector2(CardEdge, CardEdge), new Vector2(-CardEdge, 217));
             Kit.Img(shade, Theme.Alpha(Theme.Background, 0.9f), false);
             Kit.Label(shade.transform, title, TS.Display, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -84), new Vector2(-20, -16));
             Kit.Label(shade.transform, line, TS.Body, FontStyle.Normal, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -128), new Vector2(-20, -92));
@@ -464,7 +511,7 @@ namespace RavenfieldController
         {
             modsView = new ModsView(this, Body, 0f, DetailsW, Tokens.Metrics.ColumnGap);
             // Workshop and Map Editor sit above the details pane, level with the search / filter toolbar (mock 09).
-            ((RectTransform)modsView.Details.transform).offsetMax = new Vector2(0, -(ToolH + Tokens.Metrics.CardGap));
+            ((RectTransform)modsView.Details.transform).offsetMax = new Vector2(0, -(ToolH + Tokens.Metrics.CardGap + HudFrameModel.Top(HousingKind.Frame)));
             var acts = Kit.Child("Mod Actions", Body);
             Kit.Fill(acts, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-DetailsW, -ToolH), Vector2.zero);
             var hl = acts.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childControlWidth = true; hl.childControlHeight = true; hl.childForceExpandWidth = true; hl.childForceExpandHeight = true;

@@ -45,7 +45,7 @@ namespace RavenfieldController
             // ---------- game configuration preset ----------
             var bar = Kit.Child("Game configuration", Body);
             Kit.Fill(bar, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -BarH), Vector2.zero);
-            Kit.Round(Kit.Img(bar, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(bar);
             Kit.Label(bar.transform, "GAME CONFIGURATION", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.6f, 1), new Vector2(Pad, 2), new Vector2(0, -10));
             presetName = Kit.Label(bar.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(0.6f, 0.5f), new Vector2(Pad, 6), new Vector2(0, -2));
             KitFitLabel.Attach(presetName);
@@ -61,9 +61,10 @@ namespace RavenfieldController
             {
                 int team = t;
                 var c = Kit.Child("RF Army " + t, Body);
-                Kit.Fill(c, new Vector2(t * 0.5f, 0), new Vector2(t * 0.5f + 0.5f, 1), new Vector2(t == 0 ? 0 : gap / 2, BarH + 64 + Tokens.Space.L), new Vector2(t == 0 ? -gap / 2 : 0, -BarH - Tokens.Space.L));
+                Kit.Fill(c, new Vector2(t * 0.5f, 0), new Vector2(t * 0.5f + 0.5f, 1), new Vector2(t == 0 ? 0 : gap / 2, BarH + 40 + gap), new Vector2(t == 0 ? -gap / 2 : 0, -BarH - gap));
                 Kit.MakeCard(c, Theme.Surface).onClick.AddListener(() => EditTeam(team));
                 Kit.Round(c.GetComponent<Image>(), Kit.Radius.Panel);
+                KitHousing.Card(c);
                 teamName[t] = Kit.Label(c.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Pad, -Pad - 44), new Vector2(-Pad, -Pad));
                 var rule = Kit.Child("Team rule", c.transform);
                 Kit.Fill(rule, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Pad, -Pad - 54), new Vector2(-Pad, -Pad - 51));
@@ -94,6 +95,7 @@ namespace RavenfieldController
             Kit.Fill(mutatorCard, new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 40), new Vector2(0, 40 + BarH));
             Kit.MakeCard(mutatorCard, Theme.Surface).onClick.AddListener(OpenMutators);
             Kit.Round(mutatorCard.GetComponent<Image>(), Kit.Radius.Panel);
+            KitHousing.Card(mutatorCard);
             Icons.Place(mutatorCard.transform, IconId.Puzzle, new Vector2(0, 0.5f), new Vector2(Pad, 0), Tokens.Metrics.IconSize, Theme.TextSecondary);
             float mx = Pad + Tokens.Metrics.IconSize + Tokens.Space.L;
             Kit.Label(mutatorCard.transform, "Mutators", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.7f, 1), new Vector2(mx, 2), new Vector2(0, -10));
@@ -102,7 +104,7 @@ namespace RavenfieldController
 
             // Scope: what these settings apply to (spec 6: explicit current configuration scope).
             var sw = Kit.Child("Scope", Body);
-            Kit.Fill(sw, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, 0), new Vector2(0, 30));
+            Kit.Fill(sw, new Vector2(0, 0), new Vector2(1, 0), new Vector2(4, -6), new Vector2(0, 24));
             Kit.Fill(KitControls.Status(sw.transform, StatusKind.Info, "Shared by the standalone match and every rotation match. Changes apply straight away."), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             // UX-03b: Done returns to the workspace this was opened from; Armies & Mutators never launches.
@@ -251,7 +253,7 @@ namespace RavenfieldController
             countLine = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -2 * ctl - Tokens.Space.M - 40), new Vector2(0, -2 * ctl - Tokens.Space.M - 8));
             listWrap = Kit.Child("Rows", left.transform);
             Kit.Fill(listWrap, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -2 * ctl - Tokens.Space.M - 48));
-            Kit.Round(Kit.Img(listWrap, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(listWrap);
             var lw = Kit.Child("List", listWrap.transform);
             Kit.Fill(lw, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.M, Tokens.Space.M), new Vector2(-Tokens.Space.M, -Tokens.Space.M));
             rows = new KitList(lw.transform, "Mutators", Tokens.Space.S, CreateRow, BindRow);
@@ -260,7 +262,7 @@ namespace RavenfieldController
             // ---------- detail ----------
             var right = Kit.Child("Mutator details", Body);
             Kit.Fill(right, new Vector2(Split, 0), Vector2.one, new Vector2(g, 0), Vector2.zero);
-            Kit.Round(Kit.Img(right, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(right);
             detailEmpty = KitControls.EmptyDetail(right.transform, "No mutator selected");
             detailBody = Kit.Child("Body", right.transform);
             Kit.Fill(detailBody, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -500,8 +502,9 @@ namespace RavenfieldController
         {
             var col = Kit.Child("Settings", Body);
             Kit.Fill(col, new Vector2(0.18f, 0), new Vector2(0.82f, 1), Vector2.zero, Vector2.zero);
+            KitHousing.Round(col);
             panel = new SettingsPanel(col.transform);
-            Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(KitHousing.Pad, KitHousing.Pad), new Vector2(-KitHousing.Pad, -KitHousing.Pad));
             Kit.Button(ActionRow, "DONE", Kit.Style.Primary, () => Close(), 220);
         }
 

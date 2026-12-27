@@ -119,6 +119,13 @@ static class StageDTests
         Eq("Play a match first: Quick Play repeats your last solo match", PlayModel.QuickPlay(false, null, false, null, false, out en), "no last match");
         Eq("Canyon isn't installed: open Instant Action", PlayModel.QuickPlay(true, "Canyon", false, "Battle", false, out en), "missing map honest");
         Eq(false, en, "missing map disabled");
+        Eq("Citadel  ·  Spec Ops  ·  Night", PlayModel.QuickLine("Citadel", "Spec Ops", true), "quick play line");
+        Eq("Citadel", PlayModel.QuickLine("Citadel", null, null), "quick play line, map only");
+        Eq(true, PlayModel.ResultFits("citadel", "Spec Ops", "Citadel", "Spec Ops"), "result of the same match");
+        Eq(false, PlayModel.ResultFits("citadel", "Battle", "citadel", "Spec Ops"), "result of another mode");
+        Eq(false, PlayModel.ResultFits("island", "Spec Ops", "citadel", "Spec Ops"), "result of another map");
+        Eq(true, PlayModel.ResultFits("citadel", "Custom", "citadel", null), "the map's own mode has no name in the settings");
+        Eq(false, PlayModel.ResultFits(null, null, null, null), "no result");
 
         Console.WriteLine("StageD: " + (run - failed) + "/" + run + " passed");
         return failed;

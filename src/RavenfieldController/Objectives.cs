@@ -553,6 +553,26 @@ namespace RavenfieldController
             if (r.Cell.Track.activeSelf) r.Cell.Track.SetActive(false);
         }
 
+        // One objective in a cell: icon, name, state, distance and a bar for a count (HUD list and pause menu).
+        internal static ObjState Bind(HudCell c, ObjFact o, string text)
+        {
+            var s = tracker.StateOf(o);
+            bool open = s == ObjState.Pending || s == ObjState.Tracked;
+            SetIcon(c.Icon, s);
+            string title, detail;
+            ObjectiveModel.Parts(text, out title, out detail);
+            c.Name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
+            string dist = open ? ObjectiveModel.DistanceText(o.Distance) : "";
+            c.Num.text = dist;
+            c.Name.rectTransform.offsetMax = new Vector2(dist.Length > 0 ? -84f : -HudCell.Right, c.Name.rectTransform.offsetMax.y);
+            KitFitLabel.SetText(c.Name, title);
+            KitFitLabel.SetText(c.Line, ObjectiveModel.RowLine(s, detail));
+            float done = open ? ObjectiveModel.Progress(text) : -1f;
+            if (c.Track.activeSelf != done >= 0f) c.Track.SetActive(done >= 0f);
+            if (done >= 0f) c.Fill.fillAmount = done;
+            return s;
+        }
+
         static void Refresh(PanelView view, bool held)
         {
             if (root == null) return;
@@ -571,21 +591,8 @@ namespace RavenfieldController
                 if (show[i] < 0) { NoneTracked(r, items.Count > 0 && tracker.Done == items.Count); continue; }
                 var o = items[show[i]];
                 var s = tracker.StateOf(o);
-                bool open = s == ObjState.Pending || s == ObjState.Tracked;
                 r.Key = o.Key;
-                var c = r.Cell;
-                SetIcon(c.Icon, s);
-                string text = fixtureName != null && i == 0 ? fixtureName : o.Text;
-                ObjectiveModel.Parts(text, out title, out detail);
-                c.Name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
-                string dist = open ? ObjectiveModel.DistanceText(o.Distance) : "";
-                c.Num.text = dist;
-                c.Name.rectTransform.offsetMax = new Vector2(dist.Length > 0 ? -84f : -HudCell.Right, c.Name.rectTransform.offsetMax.y);
-                KitFitLabel.SetText(c.Name, title);
-                KitFitLabel.SetText(c.Line, ObjectiveModel.RowLine(s, detail));
-                float done = open ? ObjectiveModel.Progress(text) : -1f;
-                if (c.Track.activeSelf != done >= 0f) c.Track.SetActive(done >= 0f);
-                if (done >= 0f) c.Fill.fillAmount = done;
+                Bind(r.Cell, o, fixtureName != null && i == 0 ? fixtureName : o.Text);
                 SetRest(r, s == ObjState.Tracked && list);     // alone, it needs no mark
             }
             float y = show.Count * HudCell.H;
@@ -662,9 +669,10 @@ namespace RavenfieldController
             if (solid == null) { solid = Objectives.ObjArt(true); outline = Objectives.ObjArt(false); }
             var col = Kit.Child("List", Body);
             Kit.Fill(col, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(1000, 0));   // one readable column (no wider list token)
-            count = Kit.Label(col.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -30), Vector2.zero);
+            KitHousing.Round(col);
+            count = Kit.Label(col.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.L, -48), new Vector2(0, -Tokens.Space.S));
             rows = new KitList(col.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
-            Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -40));
+            Kit.Fill(rows.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(KitHousing.Pad, KitHousing.Pad), new Vector2(-KitHousing.Pad, -56));
         }
 
         public override void OnShown()

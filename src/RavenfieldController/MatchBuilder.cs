@@ -122,6 +122,7 @@ namespace RavenfieldController
             Kit.Fill(go, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var b = Kit.MakeCard(go, Theme.Surface);
             Kit.Round(go.GetComponent<Image>(), Kit.Radius.Panel);
+            KitHousing.Card(go);
             b.onClick.AddListener(() => { if (i == 0) ChooseMap(); else Enter(i); });
             var link = go.AddComponent<NavRegionLink>(); link.Region = sections; link.BehindContent = true;
             var ring = Kit.Child("Active", go.transform);
@@ -288,7 +289,7 @@ namespace RavenfieldController
             TitleText.text = "MORE MATCH SETTINGS";
             var col = Kit.Child("Rules", Body);
             Kit.Fill(col, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            Kit.Round(Kit.Img(col, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(col);
             float pad = Tokens.Space.XL;
             panel = new SettingsPanel(col.transform, true);
             panel.Direct = true;

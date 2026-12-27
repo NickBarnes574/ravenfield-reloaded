@@ -93,13 +93,17 @@ namespace RavenfieldController
             if (!Modal)
             {
                 Header = (RectTransform)Kit.Child("Header", Root.transform).transform;
-                Kit.Fill(Header.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Metrics.PageInset, -150), new Vector2(-Tokens.Metrics.PageInset, -40));
-                TitleText = Kit.Txt(Kit.Place(Kit.Child("Title", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(0, -64), new Vector2(0, 0)),
+                // The header sits in a worn strip (Nick 27 Dec 2026), whose outer edge lines up with the panels' housings below it.
+                float edge = Tokens.Metrics.PageInset - HudFrameModel.Left(HousingKind.Frame) + HudFrameModel.Left(HousingKind.Strip);
+                var strip = Kit.Place(Kit.Child("Header Strip", Root.transform), new Vector2(0, 1), new Vector2(1, 1), new Vector2(edge, -118), new Vector2(-edge, -24));
+                KitHousing.Strip(strip); strip.transform.SetSiblingIndex(Header.GetSiblingIndex());
+                Kit.Fill(Header.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(edge + Tokens.Space.L, -118), new Vector2(-edge - Tokens.Space.L, -24));
+                TitleText = Kit.Txt(Kit.Place(Kit.Child("Title", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(0, -58), new Vector2(0, -2)),
                     "", Tokens.TypeScale.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft);
-                SubText = Kit.Txt(Kit.Place(Kit.Child("Subtitle", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(2, -104), new Vector2(0, -70)),
+                SubText = Kit.Txt(Kit.Place(Kit.Child("Subtitle", Header), new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(2, -88), new Vector2(0, -60)),
                     "", Tokens.TypeScale.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
                 var tabs = Kit.Child("Tabs", Header);
-                Kit.Fill(tabs, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-1100, -64), new Vector2(0, -6));
+                Kit.Fill(tabs, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-1100, -76), new Vector2(0, -18));
                 var hl = tabs.AddComponent<HorizontalLayoutGroup>();
                 hl.childAlignment = TextAnchor.MiddleRight; hl.spacing = 6; hl.childControlWidth = true; hl.childControlHeight = true;
                 hl.childForceExpandWidth = false; hl.childForceExpandHeight = true;
@@ -122,9 +126,6 @@ namespace RavenfieldController
                     Kit.Fill(cover, Vector2.zero, new Vector2(1, 0), Vector2.zero, new Vector2(0, 112));
                     Kit.Img(cover, Theme.Background, false).raycastTarget = false;
                 }
-                var line = Kit.Child("Footer Line", Root.transform);
-                Kit.Fill(line, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Tokens.Metrics.PageInset, 114), new Vector2(-Tokens.Metrics.PageInset, 116));
-                Kit.Img(line, Theme.Divider, false);
                 var pr = Kit.Child("Prompts", Root.transform);
                 Kit.Fill(pr, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Tokens.Metrics.PageInset, 36), new Vector2(-760, 84));
                 var phl = pr.AddComponent<HorizontalLayoutGroup>();
@@ -160,7 +161,10 @@ namespace RavenfieldController
                 {
                     var sp = SolePrimary();
                     var st = sp != null ? sp.GetComponentInChildren<Text>() : null;
-                    if (st != null && st.text.Length > 0) raw.Add(new KeyValuePair<string, string>("Start", st.text.Substring(0, 1) + st.text.Substring(1).ToLowerInvariant()));
+                    // The whole label, not the one shortened to a button that has no width yet ("D…").
+                    var fit = st != null ? st.GetComponent<KitFitLabel>() : null;
+                    string name = st == null ? "" : fit != null && !string.IsNullOrEmpty(fit.Full) ? fit.Full : st.text;
+                    if (name.Length > 0) raw.Add(new KeyValuePair<string, string>("Start", name.Substring(0, 1) + name.Substring(1).ToLowerInvariant()));
                 }
             }
             bool pad = UiInput.UsingPad;
@@ -806,7 +810,7 @@ namespace RavenfieldController
 
         public void SetCount(int n)
         {
-            while (rows.Count < n) { var r = create(Content); rows.Add(r); }
+            while (rows.Count < n) { var r = create(Content); KitDepth.AsRow(r); rows.Add(r); }
             Count = n;
             for (int i = 0; i < rows.Count; i++)
             {

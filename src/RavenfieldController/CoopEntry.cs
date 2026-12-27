@@ -97,6 +97,7 @@ namespace RavenfieldController
         {
             var go = Kit.Child("RF Choice " + ch.Title, row);
             var b = Kit.MakeCard(go, Theme.Interactive);
+            KitHousing.Card(go);
             var pick = ch.Pick;
             b.onClick.AddListener(() => pick());
             var icon = Kit.Child("Icon", go.transform);
@@ -162,6 +163,9 @@ namespace RavenfieldController
             SubText.text = "Pick a Steam friend who is hosting, or type their friend code or address.";
             var panel = Kit.Child("Form", Body);
             Kit.Fill(panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-PanelW / 2, -520), new Vector2(PanelW / 2, -40));
+            var frame = Kit.Child("Frame", panel.transform);
+            Kit.Fill(frame, Vector2.zero, Vector2.one, new Vector2(-KitHousing.Pad, -KitHousing.Pad), new Vector2(KitHousing.Pad, KitHousing.Pad));
+            KitHousing.Round(frame);
             friendRow = Row(panel.transform, "STEAM FRIEND", 0, out friendValue, PickFriend);
             hostRow = Row(panel.transform, "CODE OR ADDRESS", 1, out hostValue, () => RenameBox.Show("CODE OR ADDRESS", host, v => { host = v.Trim(); error = ""; Refresh(); }, 15));
             portRow = Row(panel.transform, "PORT", 2, out portValue, () => RenameBox.Show("PORT", port, v => { port = v.Trim(); error = ""; Refresh(); }, 5));
@@ -268,7 +272,7 @@ namespace RavenfieldController
             SubText.text = "Two players, over the internet or on your own network.";
             var panel = Kit.Child("Status", Body);
             Kit.Fill(panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-PanelW / 2, -560), new Vector2(PanelW / 2, -40));   // tall enough for six mod lines (COOP-02b)
-            Kit.Img(panel, Theme.Surface, true);
+            KitHousing.Round(panel);
             title = Kit.Label(panel.transform, "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -90), new Vector2(-40, -32));
             for (int i = 0; i < 3; i++)
             {

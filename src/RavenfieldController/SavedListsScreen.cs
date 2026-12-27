@@ -35,7 +35,7 @@ namespace RavenfieldController
             // ---------- left: the saved lists ----------
             listSide = Kit.Child("Saved lists", Body);
             Kit.Fill(listSide, Vector2.zero, new Vector2(Split, 1), Vector2.zero, new Vector2(-g, 0));
-            Kit.Round(Kit.Img(listSide, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(listSide);
             caption = Kit.Label(listSide.transform, "SAVED LISTS", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 32), new Vector2(-pad, -pad));
             var lw = Kit.Child("List", listSide.transform);
             Kit.Fill(lw, Vector2.zero, Vector2.one, new Vector2(pad, pad + btn + gap), new Vector2(-pad, -pad - 44));
@@ -52,7 +52,7 @@ namespace RavenfieldController
             // ---------- right: the focused list ----------
             detailSide = Kit.Child("List details", Body);
             Kit.Fill(detailSide, new Vector2(Split, 0), Vector2.one, new Vector2(g, 0), Vector2.zero);
-            Kit.Round(Kit.Img(detailSide, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(detailSide);
             detailEmpty = KitControls.EmptyDetail(detailSide.transform, "No list selected");
             detailBody = Kit.Child("Body", detailSide.transform);
             Kit.Fill(detailBody, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

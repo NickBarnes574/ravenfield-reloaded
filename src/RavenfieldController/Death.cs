@@ -170,7 +170,7 @@ namespace RavenfieldController
             var crt = (RectTransform)card.transform;
             crt.anchorMin = crt.anchorMax = new Vector2(0, 1); crt.pivot = new Vector2(0, 1);
             crt.anchoredPosition = new Vector2(Tokens.Metrics.PageInset, -200);
-            Kit.Img(card, Theme.Surface, true);
+            Kit.Img(card, Theme.Surface, true); KitHousing.Round(card);
             var hl = card.AddComponent<HorizontalLayoutGroup>();
             hl.padding = new RectOffset(20, 16, 16, 16); hl.spacing = 18; hl.childAlignment = TextAnchor.MiddleLeft;
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
@@ -203,7 +203,7 @@ namespace RavenfieldController
             var nrt = (RectTransform)countBox.transform;
             nrt.anchorMin = nrt.anchorMax = new Vector2(0.5f, 0); nrt.pivot = new Vector2(0.5f, 0);
             nrt.anchoredPosition = new Vector2(0, 110);
-            Kit.Img(countBox, Theme.Surface, true);
+            Kit.Img(countBox, Theme.Surface, true); KitHousing.Round(countBox);
             var cv = countBox.AddComponent<VerticalLayoutGroup>();
             cv.padding = new RectOffset(24, 24, 12, 14); cv.spacing = 6; cv.childAlignment = TextAnchor.MiddleCenter;
             cv.childControlWidth = cv.childControlHeight = true; cv.childForceExpandWidth = cv.childForceExpandHeight = false;

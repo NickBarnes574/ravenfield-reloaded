@@ -315,7 +315,7 @@ namespace RavenfieldController
             var d = new KitDetail();
             var go = Kit.Child("RF Detail", parent);
             d.Root = (RectTransform)go.transform;
-            Kit.Round(Kit.Img(go, Theme.Surface, true), Kit.Radius.Panel);
+            KitHousing.Round(go);
             int p = (int)(compact ? Tokens.Space.L : Tokens.Space.XL);
             HorizontalOrVerticalLayoutGroup lg = compact ? (HorizontalOrVerticalLayoutGroup)go.AddComponent<HorizontalLayoutGroup>() : go.AddComponent<VerticalLayoutGroup>();
             lg.padding = new RectOffset(p, p, p, p); lg.spacing = compact ? Tokens.Space.XL : Tokens.Space.M;

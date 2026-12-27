@@ -105,7 +105,7 @@ namespace RavenfieldController
         {
             var dp = Kit.Child("Details", Body);
             Kit.Fill(dp, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-DetailsW, 0), Vector2.zero);
-            Kit.Img(dp, Theme.Surface, true);
+            KitHousing.Round(dp);
             float pad = Tokens.Space.XL;
             var pic = Kit.Child("Image", dp.transform);
             Kit.Fill(pic, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 230), new Vector2(-pad, -pad));

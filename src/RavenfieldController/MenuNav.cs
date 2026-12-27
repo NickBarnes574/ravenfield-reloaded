@@ -402,6 +402,13 @@ namespace RavenfieldController
             if (img == null) return ScreenRect(go);
             card = img;
             Rect r = ScreenRect(img.gameObject);
+            var framed = go.GetComponent<HousingCard>();
+            if (framed != null)
+            {
+                r = ScreenRect(framed.Metal);
+                radius = Kit.CornerOf(framed.Metal.GetComponent<Image>()) * r.width / Mathf.Max(1f, ((RectTransform)framed.Metal.transform).rect.width);
+                return r;
+            }
             if (img.sprite != null)
             {
                 float local = img.rectTransform.rect.width;

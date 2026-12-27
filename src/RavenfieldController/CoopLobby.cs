@@ -43,7 +43,7 @@ namespace RavenfieldController
             // ---------- PARTY ----------
             var left = Kit.Child("Party", Body);
             Kit.Fill(left, Vector2.zero, new Vector2(0.5f, 1), new Vector2(0, 44), new Vector2(-g, 0));
-            Kit.Round(Kit.Img(left, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(left);
             Kit.Label(left.transform, "PARTY", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Pad, -Pad - HeadH + 8), new Vector2(-Pad, -Pad + 8));
             hostRow = PlayerRow(left.transform, 0, out hostName, out hostSub, out hostTag, out hostPerson, out _);
             guestRow = PlayerRow(left.transform, 1, out guestName, out guestSub, out guestTag, out guestPerson, out guestPlus);
@@ -63,7 +63,7 @@ namespace RavenfieldController
             // ---------- SESSION CONFIGURATION ----------
             var right = Kit.Child("Session", Body);
             Kit.Fill(right, new Vector2(0.5f, 0), Vector2.one, new Vector2(g, 44), Vector2.zero);
-            Kit.Round(Kit.Img(right, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(right);
             Kit.Label(right.transform, "SESSION CONFIGURATION", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Pad, -Pad - HeadH + 8), new Vector2(-Pad, -Pad + 8));
             nextPic = Kit.Picture(right.transform, new Vector2(Pad, -Pad - HeadH - PicH), new Vector2(-Pad, -Pad - HeadH), new Vector2(0, 1), new Vector2(1, 1));
             Kit.Round(nextPic.transform.parent.GetComponent<Image>(), Kit.Radius.Control);

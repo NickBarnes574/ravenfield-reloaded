@@ -43,7 +43,7 @@ namespace RavenfieldController
             float gridW = 4 * TileW + 3 * Gap;
             var left = Kit.Child("Icons", Body);
             Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(gridW + 2 * Tokens.Metrics.CardPadding, 0));
-            Kit.Round(Kit.Img(left, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(left);
             float cp = Tokens.Metrics.CardPadding;
             Kit.Label(left.transform, "CHOOSE ICON", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(cp, -cp - 24), new Vector2(-cp, -cp));
             var grid = Kit.Child("Grid", left.transform);
@@ -65,7 +65,7 @@ namespace RavenfieldController
 
             var right = Kit.Child("Preview", Body);
             Kit.Fill(right, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-PreviewW, 0), Vector2.zero);
-            Kit.Round(Kit.Img(right, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(right);
             Kit.Label(right.transform, "PRESET PREVIEW", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(cp, -cp - 24), new Vector2(-cp, -cp));
             var card = Kit.Child("Card", right.transform);
             Kit.Fill(card, new Vector2(0, 1), new Vector2(1, 1), new Vector2(cp, -cp - 36 - 130), new Vector2(-cp, -cp - 36));

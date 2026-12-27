@@ -59,7 +59,7 @@ namespace RavenfieldController
             if (inVeh != null) CameraSettings.Editing = inVeh.Value;
             if (!standalone) { TitleText.text = "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>"; base.OnShown(); return; }
             TitleText.supportRichText = true;
-            TitleText.text = "SETTINGS";
+            TitleText.text = "SETTINGS"; PlaceTitle(false);
             SubText.fontSize = TS.Body; SubText.fontStyle = FontStyle.Normal; SubText.color = Theme.TextSecondary;   // FrontTab styles it as the version line
             SubText.text = Plugin.SettingsContext == SettingsContext.InMatch ? "Paused  ·  " + Screens.PauseInfo() : "Ravenfield and Reloaded";
             Kit.Clear(TabRow);
@@ -137,6 +137,8 @@ namespace RavenfieldController
             nav.AddComponent<NavRegion>().Title = "CATEGORIES";   // UX-01: the D-pad stays in the categories
             Kit.Fill(nav, new Vector2(0, 0), new Vector2(0, 1), Vector2.zero, new Vector2(300, 0));
             var vl = nav.AddComponent<VerticalLayoutGroup>(); vl.spacing = Tokens.Space.XS; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
+            int np = (int)KitHousing.Pad; vl.padding = new RectOffset(np, np, np, np);
+            KitHousing.Round(nav, "CATEGORIES");
             for (int i = 0; i < cats.Count; i++)
             {
                 int idx = i;
@@ -152,36 +154,48 @@ namespace RavenfieldController
                 if (ic != null) ic.gameObject.name = "Icon";
                 Kit.Label(go.transform, cats[i].Name, cats[i].Utility ? TS.Secondary : TS.Body, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(ic != null ? 20 + 12 + 24 + Tokens.Space.M : 20, 0), new Vector2(-20, 0)).name = "Name";
                 var nm = go.transform.Find("Name").GetComponent<Text>();   // long names (SUPPORT & TROUBLESHOOTING) shrink to fit the rail
+                nm.rectTransform.offsetMax = new Vector2(-CountW, 0);
+                Kit.Label(go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-CountW, 0), new Vector2(-Tokens.Space.M, 0)).name = "Count";
                 nm.resizeTextForBestFit = true; nm.resizeTextMinSize = TS.SectionLabel; nm.resizeTextMaxSize = nm.fontSize; nm.horizontalOverflow = HorizontalWrapMode.Wrap;
                 catCards.Add(go);
             }
+
+            countNote = Kit.Label(nav.transform, "Numbers: changed settings", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, Vector2.zero, new Vector2(1, 0), new Vector2(Tokens.Space.L, Tokens.Space.M), new Vector2(-Tokens.Space.M, 40));
+            countNote.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
 
             var rows = Kit.Child("Rows", Body);
             rows.AddComponent<NavRegion>().Title = "SETTINGS";   // ...and in the rows (left/right adjust there; B goes back)
             Kit.Fill(rows, Vector2.zero, Vector2.one, new Vector2(330, 0), new Vector2(-470, 0));
             rowsRt = (RectTransform)rows.transform;
+            rowsHousing = KitHousing.Round(rows, "SETTINGS");
             panel = new SettingsPanel(rows.transform, true) { Direct = true };   // UX-01 (v0.75.1): A toggles, left/right step
-            Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Fill(panel.Rows.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(KitHousing.Pad, KitHousing.Pad), new Vector2(-KitHousing.Pad, -KitHousing.Pad));
 
             // Button layout: the drawn controller under its one row (drawn with IMGUI, from Plugin.OnGUI).
             layoutBox = (RectTransform)Kit.Child("Layout", Body).transform;
             Kit.Fill(layoutBox.gameObject, Vector2.zero, Vector2.one, new Vector2(330, 0), new Vector2(0, -84));
-            Kit.Round(Kit.Img(layoutBox.gameObject, Kit.CardHi, true), Kit.Radius.Panel);
+            KitHousing.Round(layoutBox.gameObject);
             layoutBox.gameObject.SetActive(false);
 
             var d = Kit.Child("Description", Body);
             descPanel = d;
             Kit.Fill(d, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-440, 0), Vector2.zero);
-            Kit.Round(Kit.Img(d, Kit.CardHi, true), Kit.Radius.Panel);   // UI Kit 2.0: panels 12
+            KitHousing.Round(d, "ABOUT THIS SETTING");
             descTitle = Kit.Label(d.transform, "", TS.Heading, FontStyle.Bold, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(26, -80), new Vector2(-26, -24));
             descTitle.resizeTextForBestFit = true; descTitle.resizeTextMinSize = TS.ItemTitle; descTitle.resizeTextMaxSize = TitleFont.Size(TS.Heading);
             descBody = Kit.Label(d.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 1), new Vector2(26, 80), new Vector2(-26, -96));
             descBody.lineSpacing = 1.3f; descBody.horizontalOverflow = HorizontalWrapMode.Wrap;
+            descBody.verticalOverflow = VerticalWrapMode.Truncate; descBody.resizeTextForBestFit = true; descBody.resizeTextMinSize = TS.SmallStatus; descBody.resizeTextMaxSize = TS.Body;   // a long help text stays above the facts
             descFoot = Kit.Label(d.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(26, 24), new Vector2(-26, 76));
             descFoot.supportRichText = true; descFoot.verticalOverflow = VerticalWrapMode.Overflow;   // UX-02: a second line (applied value) grows upward
+            // What the setting is when nobody touched it, and how far it goes.
+            var fw = Kit.Child("Facts", d.transform);
+            factsBox = (RectTransform)fw.transform;
+            facts = KitControls.FactRows(fw.transform);
+            Kit.Fill(facts.Root.gameObject, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, FactsH));
             // Live reticle preview (drawn with IMGUI over this box, like the old Mod Settings panel).
             previewBox = (RectTransform)Kit.Child("Preview", d.transform).transform;
-            Kit.Fill(previewBox.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(22, 88), new Vector2(-22, 388));
+            Kit.Fill(previewBox.gameObject, new Vector2(0, 0), new Vector2(1, 0), new Vector2(22, 88), new Vector2(-22, 88 + PreviewH));
             Kit.Img(previewBox.gameObject, new Color(0.42f, 0.55f, 0.66f), true);
             var ground = Kit.Child("Ground", previewBox);
             Kit.Fill(ground, Vector2.zero, new Vector2(1, 0.38f), Vector2.zero, Vector2.zero);
@@ -189,8 +203,73 @@ namespace RavenfieldController
             previewBox.gameObject.SetActive(false);
         }
 
-        RectTransform previewBox, layoutBox, rowsRt;
-        GameObject descPanel;
+        RectTransform previewBox, layoutBox, rowsRt, factsBox;
+        KitFacts facts;
+        Text countNote;
+        const float PreviewH = 223f;   // 16:9 in the panel's width, as the screen it stands for
+        const float CountW = 44f, FactsH = 84f;   // room for a two-digit number; two fact rows
+
+        // ---------- changed settings per category ----------
+        List<Setting> countNatives;     // the game's options, read once per visit
+        float countAt;
+
+        // How many settings of a category (and the pages under it) differ from their default. A switch that stands for two
+        // stores counts once.
+        int Changed(string pg, HashSet<string> seen)
+        {
+            if (!seen.Add("page " + pg)) return 0;
+            int n = 0;
+            foreach (var it in SettingsLayout.Page(pg))
+            {
+                if (it.Kind == PageItemKind.Route) { n += Changed(it.Page, seen); continue; }
+                string[] pair;
+                if (it.Kind == PageItemKind.Special && SettingsLayout.Combined.TryGetValue(it.Id, out pair)) { if (pair.Any(id => Differs(id, seen))) n++; }
+                else if (it.Kind == PageItemKind.Setting && Differs(it.Id, seen)) n++;
+            }
+            if (pg == SettingsLayout.CameraTypes) n += TypeRows(false).Concat(TypeRows(true)).Count(x => Differs(x.Id, seen));
+            return n;
+        }
+
+        bool Differs(string id, HashSet<string> seen)
+        {
+            if (!seen.Add(id) || SettingsMeta.ScopeOf(id) == SettingScope.UiState) return false;
+            var st = Plugin.Registry.All.FirstOrDefault(x => x.Id == id) ?? countNatives.FirstOrDefault(x => x.Id == id);
+            return st != null && (st.Visible == null || st.Visible()) && !st.IsDefault;
+        }
+
+        void UpdateCounts()
+        {
+            countAt = Time.unscaledTime + 0.5f;
+            bool any = false;
+            try
+            {
+                if (countNatives == null)
+                {
+                    countNatives = new List<Setting>();
+                    for (int tab = 0; tab <= 2; tab++) countNatives.AddRange(GameSettings.Collect(tab, o => true, "", () => { }));
+                }
+                for (int i = 0; i < cats.Count; i++)
+                {
+                    int n = Changed(cats[i].Name, new HashSet<string>());
+                    any |= n > 0;
+                    var t = catCards[i].transform.Find("Count").GetComponent<Text>();
+                    string s = n > 0 ? n.ToString() : "";
+                    if (t.text != s) t.text = s;
+                }
+            }
+            catch (Exception e) { countAt = float.MaxValue; Plugin.Log.LogWarning("Settings counts: " + e.Message); }
+            countNote.enabled = any;
+        }
+
+        static string RangeText(Setting st)
+        {
+            if (st == null) return null;
+            if (st.Kind == SettingKind.Number && st.HasRange) return st.Format(st.Validate(st.Min)) + " to " + st.Format(st.Validate(st.Max));
+            if (st.Kind == SettingKind.Choice && st.Options != null) return st.Options.Length + " choices";
+            return null;
+        }
+
+        GameObject descPanel, rowsHousing;
         bool PreviewOn => cur >= 0 && cats[cur].Name == SettingsLayout.Hud;
         bool LayoutOn => page == SettingsLayout.ControlsLayout;
         int layoutCtx;
@@ -290,7 +369,7 @@ namespace RavenfieldController
         {
             int c = cur < 0 ? 0 : cur;
             if (wantCategory != null) { int w = cats.FindIndex(x => x.Name == wantCategory); if (w >= 0) c = w; wantCategory = null; }
-            cur = -1;
+            cur = -1; countNatives = null; countAt = 0f;
             Select(c);
             MenuNav.RequestFocus(catCards[c]);
         }
@@ -319,9 +398,22 @@ namespace RavenfieldController
                 if (ic != null) ic.GetComponent<Image>().color = on ? Theme.TextPrimary : Theme.TextSecondary;
             }
             page = cats[i].Pilot ? cats[i].Name : null;
+            KitHousing.Title(rowsHousing, cats[i].Name);
             Rebuild();
             panel.Rows.Scroll.verticalNormalizedPosition = 1f;
             UpdateLayoutMode();
+        }
+
+        static KeyValuePair<string, string> Fact(string label, string value) => new KeyValuePair<string, string>(label, value);
+        string factDefault, factRange;
+        void ShowFacts(string def, string range)
+        {
+            if (def == factDefault && range == factRange) return;
+            factDefault = def; factRange = range;
+            var l = new List<KeyValuePair<string, string>>();
+            if (def != null) l.Add(Fact("Default", def));
+            if (range != null) l.Add(Fact("Range", range));
+            facts.Set(l);
         }
 
         void UpdateLayoutMode()
@@ -331,7 +423,9 @@ namespace RavenfieldController
             descPanel.SetActive(!LayoutOn);
             if (LayoutOn) { rowsRt.anchorMin = new Vector2(0, 1); rowsRt.offsetMin = new Vector2(330, -76); rowsRt.offsetMax = new Vector2(0, 0); }
             else { rowsRt.anchorMin = Vector2.zero; rowsRt.offsetMin = new Vector2(330, 0); rowsRt.offsetMax = new Vector2(-470, 0); }
-            descBody.rectTransform.offsetMin = new Vector2(26, PreviewOn ? 400 : 80);
+            float low = PreviewOn ? 88 + PreviewH + Tokens.Space.M : 100;
+            Kit.Fill(factsBox.gameObject, Vector2.zero, new Vector2(1, 0), new Vector2(26, low), new Vector2(-26, low + FactsH));
+            descBody.rectTransform.offsetMin = new Vector2(26, low + FactsH + Tokens.Space.M);
         }
 
         void Rebuild()
@@ -810,6 +904,7 @@ namespace RavenfieldController
             if (rebuildAll) { rebuildAll = false; Rebuild(); FocusRows(); }
             if (rebuildSoon) { rebuildSoon = false; Rebuild(); }
             if (cur >= 0) SettingsShots.Seen(cats[cur].Name + "-" + (page ?? "") + "-" + string.Join("+", expanded.OrderBy(x => x).ToArray()) + (SettingsSession.Dirty ? "-dirty" : "") + (ActionMenu.Instance.IsOpen ? "-dialog" : ""));
+            if (Time.unscaledTime >= countAt) UpdateCounts();
             var f = MenuNav.CurrentFocus;
             int ci = f != null ? catCards.IndexOf(f) : -1;
             if (ci >= 0 && ci != cur) Select(ci);
@@ -820,14 +915,17 @@ namespace RavenfieldController
             {
                 descTitle.text = def.Label;
                 string s; descBody.text = descs.TryGetValue(def, out s) ? s : "";
-                descFoot.text = defaults.TryGetValue(def, out s) ? "Default: " + Theme.Rich(Tokens.Colors.TextPrimary) + s + "</color>" : "";
+                descFoot.text = "";
                 Setting st;
+                settingOf.TryGetValue(def, out st);
+                ShowFacts(defaults.TryGetValue(def, out s) ? s : null, RangeText(st));
                 if (settingOf.TryGetValue(def, out st) && SettingsSession.Changed(st.Id))
-                    descFoot.text += "\nApplied now: " + Theme.Rich(Tokens.Colors.TextPrimary) + st.Format(SettingsSession.Draft.Committed(st)) + "</color>   ·   " + Theme.Rich(Tokens.Colors.Warning) + "unsaved</color>";
+                    descFoot.text = "Applied now: " + Theme.Rich(Tokens.Colors.TextPrimary) + st.Format(SettingsSession.Draft.Committed(st)) + "</color>   ·   " + Theme.Rich(Tokens.Colors.Warning) + "unsaved</color>";
             }
             else if (ci >= 0)
             {
                 descTitle.text = cats[ci].Name;
+                ShowFacts(null, null);
                 descBody.text = CategoryHelp(cats[ci].Name);
                 descFoot.text = "●  changed from default";   // same neutral dot as the rows (Accent is focus only)
             }

@@ -325,7 +325,7 @@ namespace RavenfieldController
             // Right: preview of the highlighted preset (or of the current loadout on the save row).
             var right = Kit.Child("Preview", panel.transform);
             Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(Pad + ListW + Tokens.Metrics.ColumnGap, Pad), new Vector2(-Pad, -top));
-            Kit.Round(Kit.Img(right, Theme.Surface, true), Kit.Radius.Panel);
+            KitHousing.Round(right);
             float p = Tokens.Space.XL, y = -p;
             pvIcon = Icons.Place(right.transform, TacticalIcons.CustomLoadout, new Vector2(0, 1), new Vector2(p, y - 34), PvIcon, Theme.TextPrimary);
             if (pvIcon != null) pvIcon.rectTransform.pivot = new Vector2(0, 0.5f);

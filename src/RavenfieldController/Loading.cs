@@ -314,7 +314,7 @@ namespace RavenfieldController
             panel = (RectTransform)pg.transform;
             panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one;
             panel.anchoredPosition = new Vector2(-Tokens.Metrics.PageInset, -Tokens.Metrics.PageInset);
-            Kit.Round(Kit.Img(pg, Theme.Surface, true), Kit.Radius.Panel);
+            KitHousing.Round(pg);
             pg.AddComponent<Mask>().showMaskGraphic = true;   // rounded clip
             var bd = Kit.Place(Kit.Child("Backdrop", pg.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             backdrop = bd.AddComponent<RawImage>(); backdrop.raycastTarget = false; backdrop.color = Theme.White(BackdropAlpha);

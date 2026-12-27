@@ -14,7 +14,7 @@ namespace RavenfieldController
     {
         public HousingKind Kind;
         static readonly List<FramePiece> pieces = new List<FramePiece>();
-        Texture2D Art { get { return Glyphs.Resource(Kind == HousingKind.Housing ? "art.hud-housing.png" : "art.hud-strip.png"); } }
+        Texture2D Art { get { return Glyphs.Resource(Kind == HousingKind.Housing ? "art.hud-housing.png" : Kind == HousingKind.Strip ? "art.hud-strip.png" : "art.hud-frame.png"); } }
         public override Texture mainTexture { get { var t = Art; return t != null ? t : base.mainTexture; } }
 
         protected override void OnPopulateMesh(VertexHelper vh)
@@ -70,7 +70,7 @@ namespace RavenfieldController
             return b;
         }
 
-        static void Screw(Transform parent, float side, float x)
+        internal static void Screw(Transform parent, float side, float x)
         {
             var t = Glyphs.Resource("art.hud-screw.png");
             if (t == null) return;
@@ -97,6 +97,62 @@ namespace RavenfieldController
         public float OuterWidth => Rt.sizeDelta.x;
         public float OuterHeight => Rt.sizeDelta.y;
     }
+
+    // The same housings in the menus (Nick 27 Dec 2026): round a panel whose size its screen sets. The metal lies outside the
+    // panel's rect, in the gaps between panels, so nothing in it moves; Inside() is for a card that is a control itself.
+    internal static class KitHousing
+    {
+        public const float Pad = Tokens.Space.S;     // between the metal and rows that fill the panel, so their outline clears it
+
+        // title = stamped into the band above the panel; null = plain frame, for a panel that has its own heading.
+        public static GameObject Round(GameObject panel, string title = null) => Add(panel, title != null ? HousingKind.Housing : HousingKind.Frame, title, true);
+        public static GameObject Strip(GameObject panel) => Add(panel, HousingKind.Strip, null, true);
+        // Round a panel that is itself one control: it keeps its own fill (which shows the highlight), and MenuNav's outline goes
+        // round the metal.
+        public static GameObject Card(GameObject card, HousingKind kind = HousingKind.Frame)
+        {
+            var own = card.GetComponent<Image>();
+            // A panel that can be chosen is the same dark glass as the panels beside it; a control keeps the controls' own fill.
+            Color fill = own == null ? Theme.Clear : own.color == Theme.Surface ? Theme.Alpha(Theme.Background, Tokens.Opacity.MenuGlass) : own.color;
+            var go = Add(card, kind, null, true);
+            if (own != null) own.color = fill;
+            go.GetComponent<Image>().enabled = false;
+            card.AddComponent<HousingCard>().Metal = go;
+            return go;
+        }
+        public static GameObject Inside(GameObject card, HousingKind kind = HousingKind.Frame) => Add(card, kind, null, false);
+
+        static GameObject Add(GameObject panel, HousingKind kind, string title, bool outside)
+        {
+            float l = outside ? F.Left(kind) : 0f, t = outside ? F.Top(kind) : 0f, b = outside ? F.Bottom(kind) : 0f;
+            var own = panel.GetComponent<Image>();
+            if (own != null && outside) own.color = Theme.Clear;     // still there for the mouse; the glass is the housing's
+            var go = Kit.Child("RF Housing", panel.transform);
+            Kit.Fill(go, Vector2.zero, Vector2.one, new Vector2(-l, -b), new Vector2(l, t));
+            go.AddComponent<LayoutElement>().ignoreLayout = true;
+            go.transform.SetAsFirstSibling();
+            var glass = go.AddComponent<Image>(); glass.raycastTarget = false;
+            Kit.Round(glass, Kit.Radius.Panel); glass.color = Theme.Alpha(Theme.Background, Tokens.Opacity.MenuGlass);
+            var fr = Kit.Place(Kit.Child("Frame", go.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).AddComponent<HudFrame>();
+            fr.raycastTarget = false; fr.Kind = kind;
+            if (kind == HousingKind.Strip) { HudHousing.Screw(go.transform, 0f, F.Left(kind) / 2f); HudHousing.Screw(go.transform, 1f, -F.Left(kind) / 2f); }
+            if (title != null)
+            {
+                var txt = Kit.Label(go.transform, title, TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(F.Lead, -F.Top(kind)), new Vector2(-F.Lead, 0));
+                txt.name = "Band Title"; TitleFont.Apply(txt);
+            }
+            return go;
+        }
+
+        public static void Title(GameObject housing, string title)
+        {
+            var t = housing != null ? housing.transform.Find("Band Title") : null;
+            if (t != null) t.GetComponent<Text>().text = title;
+        }
+    }
+
+    // A framed control: its outline goes round this.
+    internal class HousingCard : MonoBehaviour { public GameObject Metal; }
 
     // What the HUD's panels are made of: a cell with an icon, a name, a line under it and a thin bar.
     internal class HudCell

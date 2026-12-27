@@ -63,7 +63,7 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             var rt = (RectTransform)p.transform;
             rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(PanelW, PanelH);
-            Kit.Round(Kit.Img(p, Theme.Surface, true), Kit.Radius.Modal);
+            KitHousing.Round(p);
             float pad = Tokens.Space.XXL;
             Kit.Label(p.transform, "VEHICLES", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -72), new Vector2(-pad, -28));
 

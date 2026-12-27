@@ -16,7 +16,7 @@ namespace RavenfieldController
         static string lastReason = "~";
 
         // From Plugin start-up, before any pause menu is built (the caption is made from the registered section).
-        public static void Register() => PauseModel.RegisterExtra(new PauseExtra { Key = Key, Section = Section });
+        public static void Register() => PauseModel.RegisterExtra(new PauseExtra { Key = Key, Section = Section, Icon = IconId.Car });
 
         // Every frame while a pause menu exists (from Extras.EnsurePauseButton): create once, then keep the state true.
         public static void Ensure(Transform container, GameObject template)
@@ -72,7 +72,7 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             var rt = (RectTransform)p.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(1180, 640);
-            Kit.Round(Kit.Img(p, Theme.Surface, true), Kit.Radius.Modal);
+            KitHousing.Round(p);
             float pad = Tokens.Space.XL;
             Kit.Label(p.transform, "SPAWN VEHICLE", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -60), new Vector2(-pad, -Tokens.Space.L));
 

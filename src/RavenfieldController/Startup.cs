@@ -419,7 +419,7 @@ namespace RavenfieldController
             var prt = (RectTransform)problemsBox.transform;
             prt.anchorMin = Vector2.zero; prt.anchorMax = new Vector2(1, 0); prt.pivot = new Vector2(0.5f, 0);
             prt.offsetMin = new Vector2(Inset, 222); prt.offsetMax = new Vector2(-Inset, 222);
-            Kit.Img(problemsBox, Theme.Surface, true);
+            Kit.Img(problemsBox, Theme.Surface, true); KitHousing.Round(problemsBox);
             var pv = problemsBox.AddComponent<VerticalLayoutGroup>();
             pv.padding = new RectOffset(18, 18, 16, 18); pv.spacing = Tokens.Metrics.CardGap;
             pv.childControlWidth = pv.childControlHeight = true; pv.childForceExpandWidth = true; pv.childForceExpandHeight = false;
@@ -439,7 +439,7 @@ namespace RavenfieldController
             var drt = (RectTransform)detailsBox.transform;
             drt.anchorMin = drt.anchorMax = new Vector2(1, 0); drt.pivot = new Vector2(1, 0);
             drt.anchoredPosition = new Vector2(-Inset, 222); drt.sizeDelta = new Vector2(660, 0);
-            Kit.Img(detailsBox, Theme.Surface, true);
+            Kit.Img(detailsBox, Theme.Surface, true); KitHousing.Round(detailsBox);
             var dv = detailsBox.AddComponent<VerticalLayoutGroup>();
             dv.padding = new RectOffset(18, 18, 16, 16); dv.spacing = Tokens.Metrics.CardGap;
             dv.childControlWidth = dv.childControlHeight = true; dv.childForceExpandWidth = true; dv.childForceExpandHeight = false;

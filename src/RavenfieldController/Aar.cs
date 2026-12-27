@@ -51,6 +51,7 @@ namespace RavenfieldController
             try { Record = Capture(winner); }
             catch (Exception e) { Plugin.Log.LogWarning("[AAR] capture: " + e); handling = false; }
             ownsList = handling && MapLists.Running;
+            if (handling && !ownsList && !CoopBridge.Active) LastResult.Save(Record);   // what Quick Play repeats is a solo match
             List = null;
             if (ownsList)
             {
@@ -300,7 +301,7 @@ namespace RavenfieldController
             leftCol.anchorMin = new Vector2(0, 0); leftCol.anchorMax = new Vector2(0, 1); leftCol.pivot = new Vector2(0, 1);
             leftCol.offsetMin = Vector2.zero; leftCol.offsetMax = new Vector2(LeftW, 0);
             var vl = leftCol.gameObject.AddComponent<VerticalLayoutGroup>();
-            vl.spacing = 20; vl.childAlignment = TextAnchor.UpperLeft;
+            vl.spacing = Tokens.Metrics.ColumnGap; vl.childAlignment = TextAnchor.UpperLeft;
             vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
             outcome = Kit.Txt(Kit.Child("Outcome", leftCol), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft);   // outcome word: Display, the screen's one headline
             line = Kit.Txt(Kit.Child("Line", leftCol), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
@@ -310,22 +311,26 @@ namespace RavenfieldController
             stripRow.gameObject.AddComponent<LayoutElement>().preferredHeight = 34;
             resultsBox = (RectTransform)Kit.Child("Box", leftCol).transform;
             var rv = resultsBox.gameObject.AddComponent<VerticalLayoutGroup>();
-            rv.spacing = Tokens.Metrics.CardGap; rv.childControlWidth = rv.childControlHeight = true; rv.childForceExpandWidth = true; rv.childForceExpandHeight = false;
+            rv.spacing = Tokens.Metrics.ColumnGap; rv.childControlWidth = rv.childControlHeight = true; rv.childForceExpandWidth = true; rv.childForceExpandHeight = false;
             tilesRow = TileRow(leftCol);
 
             rightCol = (RectTransform)Kit.Child("Next", Body).transform;
             rightCol.anchorMin = new Vector2(0, 0); rightCol.anchorMax = new Vector2(1, 1); rightCol.pivot = new Vector2(0, 1);
             rightCol.offsetMin = new Vector2(LeftW + Gap, 0); rightCol.offsetMax = Vector2.zero;
-            picture = Kit.Picture(rightCol, new Vector2(0, -TopH), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
+            var framed = Kit.Child("Picture Frame", rightCol);
+            Kit.Fill(framed, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -TopH), Vector2.zero);
+            KitHousing.Round(framed);
+            picture = Kit.Picture(framed.transform, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one);
             BuildUpNext();
             var list = Kit.Child("Actions", rightCol);
-            Kit.Fill(list, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -TopH - 16));
+            Kit.Fill(list, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -TopH - Tokens.Metrics.ColumnGap));
+            KitHousing.Round(list);
             actions = new KitList(list.transform, "Rows", Tokens.Metrics.CardGap, CreateAction, BindAction);
-            Kit.Fill(actions.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Fill(actions.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(KitHousing.Pad, KitHousing.Pad), new Vector2(-KitHousing.Pad, -KitHousing.Pad));
 
             // Map list name, top right (AAR 5/6).
-            listCaption = Kit.Label(Header, "MAP LIST", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-900, -30), new Vector2(0, 0));
-            listName = Kit.Label(Header, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-900, -72), new Vector2(0, -36));
+            listCaption = Kit.Label(Header, "MAP LIST", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-900, -40), new Vector2(0, -14));
+            listName = Kit.Label(Header, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-900, -78), new Vector2(0, -44));
 
             // Summary (AAR 7): tiles, then one row per list entry.
             summaryCol = (RectTransform)Kit.Child("Summary", Body).transform;
@@ -334,9 +339,10 @@ namespace RavenfieldController
             summaryTiles = TileRow(summaryCol);
             Kit.Fill(summaryTiles.gameObject, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -90), Vector2.zero);
             var rows = Kit.Child("Rows", summaryCol);
-            Kit.Fill(rows, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -90 - 20));
+            Kit.Fill(rows, Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0, -90 - Tokens.Metrics.ColumnGap));
+            KitHousing.Round(rows);
             summaryRows = new KitList(rows.transform, "Entries", 10, CreateRow, BindRow);
-            Kit.Fill(summaryRows.Rect.gameObject, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Fill(summaryRows.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(KitHousing.Pad, KitHousing.Pad), new Vector2(-KitHousing.Pad, -KitHousing.Pad));
             summaryCol.gameObject.SetActive(false);
             BuildDetailPanels();
         }
@@ -349,7 +355,7 @@ namespace RavenfieldController
             statGrid.anchorMin = new Vector2(0, 1); statGrid.anchorMax = new Vector2(0, 1); statGrid.pivot = new Vector2(0, 1);
             statGrid.anchoredPosition = Vector2.zero; statGrid.sizeDelta = new Vector2(StatsW, 600);
             var g = statGrid.gameObject.AddComponent<GridLayoutGroup>();
-            g.cellSize = new Vector2((StatsW - 2 * Tokens.Metrics.CardGap) / 3f, 120); g.spacing = new Vector2(Tokens.Metrics.CardGap, Tokens.Metrics.CardGap);
+            g.cellSize = new Vector2((StatsW - 2 * Tokens.Metrics.ColumnGap) / 3f, 120); g.spacing = new Vector2(Tokens.Metrics.ColumnGap, Tokens.Metrics.ColumnGap);
             g.constraint = GridLayoutGroup.Constraint.FixedColumnCount; g.constraintCount = 3;
             squadPreview = SquadColumn(personalPanel, StatsW + Gap, "SQUAD");
             squadPanel = (RectTransform)Kit.Child("Squad", Body).transform;
@@ -381,7 +387,7 @@ namespace RavenfieldController
             foreach (var st in AarModel.Personal(r))
             {
                 var t = Kit.Child("Stat", statGrid);
-                Kit.Img(t, Theme.Surface, true);
+                Kit.Img(t, Theme.Surface, true); KitHousing.Round(t);
                 Kit.Label(t.transform, st.Value, TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -62), new Vector2(-12, -14));
                 Kit.Label(t.transform, st.Label, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(20, -90), new Vector2(-12, -64));
                 if (!string.IsNullOrEmpty(st.Sub))
@@ -450,7 +456,7 @@ namespace RavenfieldController
         {
             var r = (RectTransform)Kit.Child("Tiles", parent).transform;
             var th = r.gameObject.AddComponent<HorizontalLayoutGroup>();
-            th.spacing = Tokens.Metrics.CardGap; th.childControlWidth = th.childControlHeight = true; th.childForceExpandWidth = true; th.childForceExpandHeight = false;
+            th.spacing = Tokens.Metrics.ColumnGap; th.childControlWidth = th.childControlHeight = true; th.childForceExpandWidth = true; th.childForceExpandHeight = false;
             return r;
         }
 
@@ -458,7 +464,7 @@ namespace RavenfieldController
         {
             upNext = Kit.Child("Up Next", rightCol);
             Kit.Fill(upNext, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -TopH), Vector2.zero);
-            Kit.Img(upNext, Theme.Surface, true);
+            Kit.Img(upNext, Theme.Surface, true); KitHousing.Round(upNext);
             upPicture = Kit.Picture(upNext.transform, new Vector2(18, 18), new Vector2(18 + 300, -18), new Vector2(0, 0), new Vector2(0, 1));
             const float x = 18 + 300 + 24;
             upCaption = Kit.Label(upNext.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(x, -50), new Vector2(-18, -18));
@@ -625,7 +631,7 @@ namespace RavenfieldController
         void BuildScore(MatchRecord r)
         {
             var card = Kit.Child("Score", resultsBox);
-            Kit.Img(card, Theme.Surface, true);
+            Kit.Img(card, Theme.Surface, true); KitHousing.Round(card);
             card.AddComponent<LayoutElement>().preferredHeight = r.Flags.Count > 0 ? 150 : 110;
             for (int t = 0; t < 2; t++)
             {
@@ -656,7 +662,7 @@ namespace RavenfieldController
         void BuildObjectives(MatchRecord r)
         {
             var card = Kit.Child("Objectives", resultsBox);
-            Kit.Img(card, Theme.Surface, true);
+            Kit.Img(card, Theme.Surface, true); KitHousing.Round(card);
             var vl = card.AddComponent<VerticalLayoutGroup>();
             vl.padding = new RectOffset(18, 18, 16, 16); vl.spacing = 8;
             vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
@@ -687,7 +693,7 @@ namespace RavenfieldController
         static void Tile(RectTransform row, string value, string label)
         {
             var t = Kit.Child("Tile", row);
-            Kit.Img(t, Theme.Surface, true);
+            Kit.Img(t, Theme.Surface, true); KitHousing.Round(t);
             t.AddComponent<LayoutElement>().preferredHeight = 90;
             Kit.Label(t.transform, value, TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), Vector2.one, new Vector2(18, 0), new Vector2(-12, -8));
             Kit.Label(t.transform, label, TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.45f), new Vector2(18, 4), new Vector2(-12, -2));

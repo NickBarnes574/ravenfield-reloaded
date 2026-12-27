@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Draws the HUD panels' worn housings (assets/art/hud-housing.png, hud-strip.png, hud-screw.png), our own art in the
+"""Draws the worn housings of the HUD panels and the menus (assets/art/hud-housing.png, hud-strip.png, hud-frame.png, hud-screw.png), our own art in the
 PDA casing's material (tools/gen_pda.py): painted metal, rubber corners, bare edges.
 
 Usage: python3 tools/gen_hud.py            needs numpy and Pillow
 Sizes are HudFrameModel's (canvas units, drawn at SCALE pixels per unit); tests/HudFrameTests.cs checks that they match.
 A panel is cut out of the picture, never stretched (HudFrameModel.Cut): the right and lower CAP units come from the
-picture's right and lower edges, the rest from its upper left. So the picture must be at least as large as any panel.
+picture's right and lower edges, the rest from its upper left. A panel larger than the picture (menus) repeats the
+stretch between two corners, every other time mirrored, so the joints don't show.
 """
 import json, os
 import numpy as np
@@ -16,6 +17,7 @@ SCALE = 1.5
 RADIUS, GLASS_R = 12, 6
 HOUSING = dict(size=(560, 560), border=(13, 25, 13, 13), guard=46)     # border: left, top, right, bottom
 STRIP = dict(size=(1100, 240), border=(30, 7, 30, 7), guard=22)
+FRAME = dict(size=(560, 560), border=(13, 13, 13, 13), guard=46)       # menus: panels with their own heading, pictures
 SCREW = 14
 colors = json.load(open(os.path.join(ROOT, "docs/ui-design-tokens.json")))["colors"]
 def token(name): return np.array([int(colors[name][i:i + 2], 16) for i in (1, 3, 5)], np.float32)
@@ -27,7 +29,7 @@ def smooth(a, b, v):
     return t * t * (3 - 2 * t)
 
 
-def draw(name, size, border, guard, screws, seed):
+def draw(name, size, border, guard, screws, seed, calm=False):
     rng = np.random.default_rng(seed)
     w, h = size
     W, H = round(w * SCALE), round(h * SCALE)
@@ -71,7 +73,8 @@ def draw(name, size, border, guard, screws, seed):
     # Wear: paint gone along the outer edge, a few scratches.
     ridge = smooth(6, 2.5, -outer) * smooth(0.2, 1.2, -outer) * (0.35 + 0.65 * smooth(-1, 1, g))
     chips = noise(17) * 0.5 + noise(3.2) * 0.32 + noise(1.6) * 0.18
-    worn = ridge * smooth(0.54, 0.60, chips) + 0.22 * ridge
+    if calm: chips = noise(46) * 0.34 + noise(17) * 0.26 + noise(3.2) * 0.26 + noise(1.6) * 0.14    # fewer, larger bare spots on long edges
+    worn = ridge * (smooth(0.565, 0.625, chips) if calm else smooth(0.54, 0.60, chips)) + 0.22 * ridge
     scr = Image.new("L", (W, H)); d = ImageDraw.Draw(scr)
     for _ in range(int(w * h / 420)):
         x, y, a, n = rng.integers(0, W), rng.integers(0, H), rng.normal(0.5, 0.5), rng.integers(4, 19) * SCALE
@@ -108,4 +111,5 @@ def draw_screw():
 w = HOUSING["size"][0]
 draw("hud-housing.png", screws=[(32, 12.5), (w - 28, 12.5)], seed=11, **HOUSING)
 draw("hud-strip.png", screws=[], seed=12, **STRIP)
+draw("hud-frame.png", screws=[], seed=13, calm=True, **FRAME)
 draw_screw()

@@ -41,7 +41,7 @@ namespace RavenfieldController
             var p = Kit.Child("Camera Panel", Body);
             panel = (RectTransform)p.transform;
             Kit.Fill(p, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-PanelW - Gap, Gap), new Vector2(-Gap, -Gap));
-            Kit.Img(p, Theme.Background, true).raycastTarget = true;
+            Kit.Img(p, Theme.Background, true).raycastTarget = true; KitHousing.Round(p);
 
             Kit.Label(panel, "CAMERA", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft,
                 new Vector2(0, 1), new Vector2(1, 1), new Vector2(Pad, -Pad - 22), new Vector2(-Pad, -Pad));

@@ -41,7 +41,7 @@ namespace RavenfieldController
             // ---------- left: the working rotation ----------
             listRegionGo = Kit.Child("Rotation", Body);
             Kit.Fill(listRegionGo, Vector2.zero, new Vector2(Split, 1), Vector2.zero, new Vector2(-g, 0));
-            Kit.Round(Kit.Img(listRegionGo, Theme.Surface, false), Kit.Radius.Panel);
+            KitHousing.Round(listRegionGo);
             caption = Kit.Label(listRegionGo.transform, "WORKING ROTATION", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 32), new Vector2(-pad, -pad));
             stateLine = Kit.Label(listRegionGo.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -pad - 64), new Vector2(-pad, -pad - 34));
             stateLine.horizontalOverflow = HorizontalWrapMode.Wrap; stateLine.verticalOverflow = VerticalWrapMode.Truncate;
@@ -64,7 +64,7 @@ namespace RavenfieldController
             detailRegionGo = Kit.Child("Details", Body);
             Kit.Fill(detailRegionGo, new Vector2(Split, 0), Vector2.one, new Vector2(g, 0), Vector2.zero);
             var dwrap = Kit.Child("Detail", detailRegionGo.transform);
-            Kit.Fill(dwrap, Vector2.zero, Vector2.one, new Vector2(0, btn + gap), Vector2.zero);
+            Kit.Fill(dwrap, Vector2.zero, Vector2.one, new Vector2(0, btn + gap + HudFrameModel.Bottom(HousingKind.Frame)), Vector2.zero);
             detail = KitControls.DetailPanel(dwrap.transform, "EDIT MATCH", Kit.Style.Secondary, () => { int id = Q.IdAt(Q.IndexOf(shownId)); if (id != 0) Edit(id); });
             facts = KitControls.FactRows(detail.Body.transform.parent, 34f);   // UX-03c: label/value rows under the title
             if (detail.PictureBox != null) detail.PictureBox.GetComponent<LayoutElement>().preferredHeight = 150;   // room for the rows at 1080 logical height

@@ -1069,3 +1069,13 @@ Death (Hud > DeathCard on):
 - [ ] Map open: the right housing, compass and mission step aside as before.
 - [ ] Battle and Point Match: score row under the compass, many flags wrap inside the strip, capture progress below it.
 
+
+## 0.85.20.78 rugged menus
+- [ ] Every menu page, window and pop-up: worn frames, no overlapping metal, nothing cut off, at 16:9, 16:10 and 21:9.
+- [ ] Focus: the amber outline goes round the whole frame of Battlefield, the armies, Mutators, Single player / Co-op and Quick Play, and is not cut off in any list. Mouse hover does the same.
+- [ ] Quick Play: after a solo match it shows its map, mode, day or night and result; after a match in another mode the old result is gone; without a match it says why it can't run.
+- [ ] Settings: change a value: the category's number goes up, reset brings it down. Default and Range are right for a number, a choice and a switch.
+- [ ] Pause in Spec Ops: objectives, squad and numbers match the HUD; CONTROLS and CAMERA cover their place and they come back. In Battle: no Mission panel. Without a squad: no Squad panel.
+- [ ] Pause with every entry (vehicle, map list, sandbox): the list ends above the prompts.
+- [ ] Deploy: map, spawn list and loadout strip don't touch; markers on the map sit where they should; presets and pickers open over them.
+- [ ] After-action report (Spec Ops, Battle, map list), death card, loading problems and details.

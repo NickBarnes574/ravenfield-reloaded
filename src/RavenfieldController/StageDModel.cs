@@ -181,7 +181,7 @@ namespace RavenfieldController
     // ---------- Play landing (visual 01, spec 2) ----------
     public static class PlayModel
     {
-        public const string QuickTitle = "Quick Play · Last solo match";
+        public const string QuickTitle = "QUICK PLAY", QuickNote = "Your last match, same armies and settings";
 
         // Value on the right ("Archipelago / Battle") or, when it can't run, the honest reason (enabled = false).
         public static string QuickPlay(bool hasLast, string mapName, bool mapInstalled, string mode, bool coopActive, out bool enabled)
@@ -193,5 +193,15 @@ namespace RavenfieldController
             enabled = true;
             return mapName + (string.IsNullOrEmpty(mode) ? "" : " / " + mode);
         }
+
+        // The strip's line: what will be played. night = null when the match leaves it to the map.
+        public static string QuickLine(string mapName, string mode, bool? night)
+            => mapName + (string.IsNullOrEmpty(mode) ? "" : "  ·  " + mode) + (night.HasValue ? "  ·  " + (night.Value ? "Night" : "Day") : "");
+
+        // The stored result only counts for the match Quick Play would repeat (same map, same mode); the map's own mode has no
+        // name in the settings, so there only the map has to match.
+        public static bool ResultFits(string map, string mode, string lastMap, string lastMode)
+            => !string.IsNullOrEmpty(map) && string.Equals(map, lastMap, System.StringComparison.OrdinalIgnoreCase)
+               && (string.IsNullOrEmpty(lastMode) || string.IsNullOrEmpty(mode) || string.Equals(mode, lastMode, System.StringComparison.OrdinalIgnoreCase));
     }
 }

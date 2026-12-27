@@ -45,7 +45,7 @@
   ],
   "metrics": {
     "pageInset": 52,
-    "columnGap": 24,
+    "columnGap": 32,
     "cardPadding": 16,
     "cardGap": 8,
     "panelRadius": 12,
@@ -86,7 +86,8 @@
   "opacity": {
     "modalScrim": 0.72,
     "pauseScrim": 0.45,
-    "hudBacking": 0.85
+    "hudBacking": 0.85,
+    "menuGlass": 0.87
   },
   "motion": {
     "transitionMs": 140,

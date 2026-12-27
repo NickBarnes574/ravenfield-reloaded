@@ -343,7 +343,7 @@ namespace RavenfieldController
         {
             var p = Kit.Child("Panel", Body);
             Kit.Fill(p, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-PanelW, 0), Vector2.zero);
-            Kit.Img(p, Theme.Surface, true);
+            KitHousing.Round(p);
             Kit.Label(p.transform, "SORT & FILTER", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -62), new Vector2(-24, -18));
             count = Kit.Label(p.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(24, -62), new Vector2(-24, -18));
             var rows = Kit.Child("Rows", p.transform);
@@ -425,7 +425,7 @@ namespace RavenfieldController
 
         public MapDetails(GameObject panel, float picHeight, float bottomInset)
         {
-            Kit.Round(Kit.Img(panel, Theme.Surface, true), Kit.Radius.Panel);
+            KitHousing.Round(panel);
             float pad = Tokens.Space.XL;
             pic = Kit.Picture(panel.transform, new Vector2(pad, -pad - picHeight), new Vector2(-pad, -pad), new Vector2(0, 1), new Vector2(1, 1));
             Kit.ShowWhole(pic);

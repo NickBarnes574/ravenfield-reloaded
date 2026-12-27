@@ -40,7 +40,7 @@ namespace RavenfieldController
             var p = Kit.Child("Controls Panel", Body);
             panel = (RectTransform)p.transform;
             Kit.Fill(p, Vector2.zero, Vector2.one, new Vector2(560, Gap), new Vector2(-Gap, -Gap));
-            Kit.Img(p, Theme.Surface, true).raycastTarget = true;
+            Kit.Img(p, Theme.Surface, true).raycastTarget = true; KitHousing.Round(p);
 
             var tr = Kit.Child("Tabs", panel);
             Kit.Fill(tr, new Vector2(0, 1), new Vector2(0.75f, 1), new Vector2(Pad, -Pad - TabBarH + 8), new Vector2(0, -Pad));
@@ -111,7 +111,7 @@ namespace RavenfieldController
         void Place()
         {
             if (panel == null) return;
-            float left = 480f;   // Screens.PanelW, when the sidebar can't be measured
+            float left = 465f;   // the pause menu's right edge, when the sidebar can't be measured
             var side = Screens.PauseSidePanel;
             if (side != null && Canvas.scaleFactor > 0f)
             {

@@ -27,7 +27,7 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             panel = (RectTransform)p.transform;
             panel.anchorMin = panel.anchorMax = new Vector2(0.5f, 0.5f); panel.pivot = new Vector2(0.5f, 0.5f);
-            Kit.Round(Kit.Img(p, Theme.Surface, true), Kit.Radius.Modal);
+            KitHousing.Round(p);
             var vl = p.AddComponent<VerticalLayoutGroup>();
             vl.padding = new RectOffset(24, 24, 22, 24); vl.spacing = 10; vl.childControlWidth = true; vl.childControlHeight = true; vl.childForceExpandHeight = false;
             var fit = p.AddComponent<ContentSizeFitter>(); fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
@@ -103,7 +103,7 @@ namespace RavenfieldController
             var p = Kit.Child("Panel", Body);
             var rt = (RectTransform)p.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(1120, 680);
-            Kit.Round(Kit.Img(p, Theme.Surface, true), Kit.Radius.Modal);
+            KitHousing.Round(p);
             title = Kit.Label(p.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(40, -64), new Vector2(-40, -28));
 
             var f = Kit.Child("RF Text", p.transform);
@@ -265,7 +265,7 @@ namespace RavenfieldController
 
             var right = Kit.Child("Details", Body);
             Kit.Fill(right, new Vector2(0.5f, 0), new Vector2(1, 1), new Vector2(16, 0), Vector2.zero);
-            Kit.Img(right, Theme.Surface, true);
+            KitHousing.Round(right);
             detailImage = Kit.Picture(right.transform, new Vector2(0, -320), Vector2.zero, new Vector2(0, 1), new Vector2(1, 1));
             detailName = Kit.Label(right.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -400), new Vector2(-32, -344));
             detailMeta = Kit.Label(right.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(32, -436), new Vector2(-32, -408));

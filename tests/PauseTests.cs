@@ -52,6 +52,9 @@ static class PauseTests
         Eq(true, PauseModel.RestartConfirm(c)[1].EndsWith("The map list stays on this map."), "restart keeps the list position");
         Eq("Quit game", PauseModel.QuitConfirm(c)[2], "quit action");
 
+        foreach (var k in new[] { "Resume", "Controls Button", "Camera Button", "Settings Button", "Objectives Button", "Restart", "Next Map Button", "Menu", "Quit" })
+            Eq(true, PauseModel.Icon(k) != null, k + " has an icon");
+        Eq(true, PauseModel.Icon("Some Mod Button") == null, "a button we don't know has none");
         Eq(0, PauseModel.Group("Resume"), "resume group");
         Eq(0, PauseModel.Group("Controls Button"), "controls group");
         Eq(0, PauseModel.Group("Objectives Button"), "objectives group");

@@ -107,7 +107,7 @@ Use uppercase for screen titles, short section labels, tabs and primary actions;
 
 ## 5. Layout and sizing
 
-Use a 1920 × 1080 reference grid, responsive anchors and flexible content regions. Suggested spacing scale: 4, 8, 12, 16, 24, 32, 48. At 1080p, default page inset 48–56; column gap 24; card padding 12–16; card gap 8; corner radius 8 for controls, 12 for panels, 16 for dialogs (Kit 2.0; `Kit.Round` scales the one generated rounded sprite, no texture per radius); minimum control height 48; focus outline 2–3. Footer height approximately 72–84 with a consistent separator where appropriate.
+Use a 1920 × 1080 reference grid, responsive anchors and flexible content regions. Suggested spacing scale: 4, 8, 12, 16, 24, 32, 48. At 1080p, default page inset 48–56; column gap 32 (room for two housings, 8.4.3); card padding 12–16; card gap 8; corner radius 8 for controls, 12 for panels, 16 for dialogs (Kit 2.0; `Kit.Round` scales the one generated rounded sprite, no texture per radius); minimum control height 48; focus outline 2–3. Footer height approximately 72–84 with a consistent separator where appropriate.
 
 | Component | Reference size |
 |---|---|
@@ -212,7 +212,7 @@ The supplied READMEs request attribution as **UI Elements — Mikkel Julian 'Ark
 
 ### 8.2 Deployment — initial reference implementation
 
-Three columns: approximately 25% loadout, 48% battlefield, 27% locations, excluding gutters. At 1080p use roughly 48–56 px inset and 24 px gaps. Title and match subtitle top left, mode tabs where implemented, compact match status top right. Full-screen Background with no gradients. Loadout cards: thumbnail backing, small slot label above bold weapon name, large gear occupancy stated explicitly, grenade/binocular side-by-side, presets anchored near bottom of left column. Actual map imagery remains central and aspect-correct. Map legend and objective markers share team tokens; marker letters dark on default colors; ownership fill retained, green check badge on the confirmed point, Accent ring for focus. Do not draw a generic grid over the actual map just because the wireframe uses a placeholder.
+Three columns: approximately 25% loadout, 48% battlefield, 27% locations, excluding gutters. At 1080p use roughly 48–56 px inset and 32 px gaps (8.4.3). Title and match subtitle top left, mode tabs where implemented, compact match status top right. Full-screen Background with no gradients. Loadout cards: thumbnail backing, small slot label above bold weapon name, large gear occupancy stated explicitly, grenade/binocular side-by-side, presets anchored near bottom of left column. Actual map imagery remains central and aspect-correct. Map legend and objective markers share team tokens; marker letters dark on default colors; ownership fill retained, green check badge on the confirmed point, Accent ring for focus. Do not draw a generic grid over the actual map just because the wireframe uses a placeholder.
 
 Location rows show `B · Farm` (actual name), neutral background, short contextual pills. Selected row uses the Selected state (SelectedSurface, green outline, check) and focus the Accent ring (6.1.1); unavailable rows use InteractiveDisabled and muted names, with readable reason. Selected-location panel immediately follows the list (use a bounded scroll region if long), not anchored far away. Distinguish selected spawn from controller focus per 6.1.1: both may be visible at once. Show real vehicles and status only. Bottom-right primary action is compact `[Menu glyph] DEPLOY AT B`, not the full location name. Preserve voluntary respawn confirmation and game-specific restrictions. Footer uses actual control mapping. Deployment/Battle Plan tabs reuse standard tab pattern and retain functionality.
 
@@ -244,7 +244,7 @@ What a seat shows comes from one shared capability source (SeatCaps, v0.67.0), n
 The main HUD panels are small worn devices, like the Spec Ops PDA: painted metal, rubber corners, screws, a title stamped into the band, dark glass inside.
 
 - Housings: Mission, Field comms, Squad with your health (or the vehicle's) under it, Weapon with its slots (in vehicles the countermeasures, gear, airbrake and hover over it). Strips, without a title: compass with the score row, flight readouts.
-- Plain panels stay plain: prompts, warnings, capture progress, notifications, menus, world markers. A short message has no device.
+- Plain panels stay plain: prompts, warnings, capture progress, notifications, world markers. Menus: 8.4.3. A short message has no device.
 - Code: `HudHousing` and `HudCell` (HudFrame.cs), sizes in `HudFrameModel`, pictures from `tools/gen_hud.py`. The picture is cut, never stretched. No panel draws its own metal.
 - The glass is Background at the HUD opacity setting; the housing itself is always solid. Text never sits on the metal, except the title, button hints and lamp of the band.
 - Rows are 46 high: icon, bold name (Secondary), one grey line (SmallStatus), a 3 unit bar where there is something to measure.
@@ -252,6 +252,19 @@ The main HUD panels are small worn devices, like the Spec Ops PDA: painted metal
 - Squad and health share one housing. It takes its size from the Health setting (Squad's when Health is hidden); each part keeps its own opacity. When the squad goes quiet its part closes and your health stays.
 - Titles in the band are the title font at SmallStatus, an exception to "title font from Heading up".
 - Reference: `docs/design/references/hud-rugged.png` (rendered from the mod's own code in a Unity player, over game screenshots).
+
+#### 8.4.3 Worn housings in the menus (approved by Nick 2026-12-27, "Yes that looks great")
+
+- The page header (title, line under it, tabs) sits in a strip. Every column, panel, window and pop-up has a housing round it: `KitHousing.Round`. With a title in the band only where the panel has no heading of its own.
+- The metal lies outside the panel's rect (13 units, 25 above a titled one), in the gaps. So neighbours are at least `columnGap` (32) apart and nothing inside moves. Screens never draw or offset metal themselves.
+- A panel that is itself one control uses `KitHousing.Card`: the focus outline goes round the metal. A picture card uses `KitHousing.Inside`.
+- The glass is Background at the `menuGlass` opacity. List rows lie on it with a hairline between them and no fill; the highlighted row gets the InteractiveSelected fill and the Accent outline. Rows with a state of their own (on, off, selected) keep it.
+- Footer prompts, footer buttons and controls inside a panel stay plain. No line above the footer.
+- Pause menu: one housing as tall as its list, icons on the entries, and beside it Mission (objectives), Squad and This mission (time, your kills, your deaths) in the HUD's own cells. They show nothing the HUD doesn't, and give way to CONTROLS and CAMERA.
+- Main menu: Quick Play is a strip with the map's picture, what will be played and how that match last ended.
+- Settings: each category shows how many of its settings differ from default; the description names the default and the range.
+- Panels larger than the drawn picture repeat its edges, every other one mirrored (`HudFrameModel.Cut`).
+- Reference: `docs/design/references/menus-rugged.png` (rendered from the mod's own code).
 
 ### 8.5 Match lifecycle
 

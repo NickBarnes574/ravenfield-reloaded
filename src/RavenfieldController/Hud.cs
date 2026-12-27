@@ -1084,39 +1084,46 @@ namespace RavenfieldController
             {
                 shownSquad = f.SquadCount;
                 for (int i = 0; i < cells.Length; i++) cells[i].C.Go.SetActive(i < n);
-                // Hairlines: under every row (the last one over your own part), between the soldiers of a row.
-                int rows = HudModel.SquadRows(f), k = 0; float cw = LeftW / HudModel.SquadPerRow;
-                foreach (var l in squadLines) l.SetActive(false);
-                for (int r = 1; r <= rows; r++, k++) { squadLines[k].SetActive(true); HudCell.At(squadLines[k], 6f, r * HudCell.H, LeftW - 12f, 1f); }
-                for (int c = 1; c < Mathf.Min(n, HudModel.SquadPerRow); c++, k++)
-                {
-                    int tall = (n - c - 1) / HudModel.SquadPerRow + 1;     // rows with somebody right of this line
-                    squadLines[k].SetActive(true); HudCell.At(squadLines[k], c * cw, 6f, 1f, tall * HudCell.H - 12f);
-                }
+                SquadHairlines(squadLines, n, LeftW);
             }
             bool hurt = false;
-            for (int i = 0; i < n; i++)
-            {
-                var c = cells[i]; var a = squadActors[i];
-                bool dead = f.SquadDead[i], low = HudModel.MemberCritical(f.SquadHealth[i], dead);
-                hurt |= low;
-                string icon = dead ? c.Icon ?? TacticalArt.Art("map-infantry") : SquadRoles.IconOf(a) ?? TacticalArt.Art("map-infantry");
-                if (icon != c.Icon) { c.Icon = icon; c.C.Icon.sprite = Icons.Get(icon); c.C.Icon.enabled = c.C.Icon.sprite != null; }
-                string name = a != null ? a.name : "";
-                if (!ReferenceEquals(name, c.Name) && name != c.Name) { c.Name = name; KitFitLabel.SetText(c.C.Name, name); }
-                var post = a != null ? SquadTactics.PostOf(a) : null;
-                string status = HudModel.MemberStatus(f.SquadHealth[i], dead, a != null && a.IsSeated(), post != null ? post.Kind : (PostKind?)null, post != null && post.InPlace, f.SquadOrder);
-                if (status != c.Status) { c.Status = status; KitFitLabel.SetText(c.C.Line, status); }
-                float hp = HudModel.MemberFraction(f.SquadHealth[i], f.SquadMax[i], dead);
-                if (!Mathf.Approximately(hp, c.Health) || dead != c.Dead || low != c.Low)
-                {
-                    c.Health = hp; c.Dead = dead; c.Low = low;
-                    c.C.Fill.fillAmount = hp; c.C.Fill.color = low ? Theme.Danger : Theme.TextPrimary;
-                    c.C.Group.alpha = dead ? 0.35f : 1f;   // dimmed like disabled content (spec: disabled ~35-40%)
-                }
-            }
+            for (int i = 0; i < n; i++) hurt |= BindMember(cells[i], f, i, squadActors[i]);
             bool ordersOn = UiInput.UsingPad || SquadTactics.Key != KeyCode.None;
             Active(orders, ordersOn); Active(left.Lamp.gameObject, hurt);
+        }
+
+        // Hairlines: under every row (the last one over your own part), between the soldiers of a row.
+        static void SquadHairlines(GameObject[] lines, int n, float width)
+        {
+            int rows = (n + HudModel.SquadPerRow - 1) / HudModel.SquadPerRow, k = 0; float cw = width / HudModel.SquadPerRow;
+            foreach (var l in lines) l.SetActive(false);
+            for (int r = 1; r <= rows; r++, k++) { lines[k].SetActive(true); HudCell.At(lines[k], 6f, r * HudCell.H, width - 12f, 1f); }
+            for (int c = 1; c < Mathf.Min(n, HudModel.SquadPerRow); c++, k++)
+            {
+                int tall = (n - c - 1) / HudModel.SquadPerRow + 1;     // rows with somebody right of this line
+                lines[k].SetActive(true); HudCell.At(lines[k], c * cw, 6f, 1f, tall * HudCell.H - 12f);
+            }
+        }
+
+        // One squad member in a cell; true = badly hurt (HUD and pause menu).
+        static bool BindMember(SquadCell c, HudFacts f, int i, Actor a)
+        {
+            bool dead = f.SquadDead[i], low = HudModel.MemberCritical(f.SquadHealth[i], dead);
+            string icon = dead ? c.Icon ?? TacticalArt.Art("map-infantry") : SquadRoles.IconOf(a) ?? TacticalArt.Art("map-infantry");
+            if (icon != c.Icon) { c.Icon = icon; c.C.Icon.sprite = Icons.Get(icon); c.C.Icon.enabled = c.C.Icon.sprite != null; }
+            string name = a != null ? a.name : "";
+            if (!ReferenceEquals(name, c.Name) && name != c.Name) { c.Name = name; KitFitLabel.SetText(c.C.Name, name); }
+            var post = a != null ? SquadTactics.PostOf(a) : null;
+            string status = HudModel.MemberStatus(f.SquadHealth[i], dead, a != null && a.IsSeated(), post != null ? post.Kind : (PostKind?)null, post != null && post.InPlace, f.SquadOrder);
+            if (status != c.Status) { c.Status = status; KitFitLabel.SetText(c.C.Line, status); }
+            float hp = HudModel.MemberFraction(f.SquadHealth[i], f.SquadMax[i], dead);
+            if (!Mathf.Approximately(hp, c.Health) || dead != c.Dead || low != c.Low)
+            {
+                c.Health = hp; c.Dead = dead; c.Low = low;
+                c.C.Fill.fillAmount = hp; c.C.Fill.color = low ? Theme.Danger : Theme.TextPrimary;
+                c.C.Group.alpha = dead ? 0.35f : 1f;   // dimmed like disabled content (spec: disabled ~35-40%)
+            }
+            return low;
         }
     }
 

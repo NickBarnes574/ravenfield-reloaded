@@ -172,11 +172,11 @@ namespace RavenfieldController
             Kit.Fill(sqa, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             caption = Kit.Label(sqa.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -32), Vector2.zero);
             list = new KitList(sqa.transform, "Rows", Tokens.Metrics.CardGap, CreateRow, BindRow);
-            Kit.Fill(list.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(0, DetailH + Tokens.Space.M), new Vector2(0, -40));
+            Kit.Fill(list.Rect.gameObject, Vector2.zero, Vector2.one, new Vector2(0, DetailH + Tokens.Space.M + HudFrameModel.Top(HousingKind.Frame)), new Vector2(0, -40));
 
             emptyPanel = Kit.Child("Empty", sqa.transform);
             Kit.Fill(emptyPanel, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -190), new Vector2(0, -40));
-            Kit.Img(emptyPanel, Theme.Surface, true);
+            Kit.Img(emptyPanel, Theme.Surface, true); KitHousing.Round(emptyPanel);
             Kit.Label(emptyPanel.transform, "No squad yet", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(24, 0), new Vector2(-24, -20));
             var et = Kit.Label(emptyPanel.transform, "Aim at a friendly soldier, hold LB and pick Recruit. Squad orders unlock when someone joins.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, Vector2.one, new Vector2(24, 20), new Vector2(-24, -60));
             et.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -184,7 +184,7 @@ namespace RavenfieldController
 
             detailPanel = Kit.Child("Details", left.transform);
             Kit.Fill(detailPanel, new Vector2(0, 0), new Vector2(1, 0), Vector2.zero, new Vector2(0, DetailH));
-            Kit.Img(detailPanel, Theme.Surface, true);
+            KitHousing.Round(detailPanel);
             float pad = Tokens.Metrics.CardPadding;
             detailTitle = Kit.Label(detailPanel.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -50), new Vector2(-pad, -12));
             detailTitle.horizontalOverflow = HorizontalWrapMode.Wrap; detailTitle.resizeTextForBestFit = true; detailTitle.resizeTextMinSize = TS.Secondary; detailTitle.resizeTextMaxSize = TS.ItemTitle;
@@ -197,7 +197,7 @@ namespace RavenfieldController
             var fr = Kit.Child("Map Frame", Body);
             frame = (RectTransform)fr.transform;
             frame.anchorMin = frame.anchorMax = new Vector2(0, 1); frame.pivot = new Vector2(0.5f, 1);
-            Kit.Img(fr, Theme.Surface, true);
+            Kit.Img(fr, Theme.Surface, true); KitHousing.Round(fr);
             var vp = Kit.Child("Map", frame);
             Kit.Fill(vp, Vector2.zero, Vector2.one, new Vector2(MapPad, MapPad), new Vector2(-MapPad, -MapPad));
             Kit.Img(vp, Theme.Background, false).raycastTarget = true;
