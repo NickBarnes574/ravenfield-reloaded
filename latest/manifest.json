@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-27 05:38 UTC",
+  "published": "2026-12-27 10:28 UTC",
   "reloaded": {
-    "version": "0.85.20.68",
-    "commit": "fd62826"
+    "version": "0.85.20.71",
+    "commit": "fe21211"
   },
   "coop": {
     "commit": "f85faf8"
   },
-  "notes": "Co-op recheck: newest Spec Ops build + co-op vehicle drops",
+  "notes": "0.85.20.71 + RavenM f85faf8 (co-op recheck)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -21,8 +21,8 @@
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 3774463,
-      "sha256": "026a2d5b29e8a581931567002d5572966770510bd4d6f37b8068234abddc7fa2"
+      "size": 3821862,
+      "sha256": "ba1bc660f7a10bee59ff7fc80f298320b6ea6b7d478661fab5bbe8445fb8dfff"
     }
   ]
 }
