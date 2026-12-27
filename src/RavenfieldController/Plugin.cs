@@ -237,6 +237,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(Patches));
             harmony.PatchAll(typeof(ConfigFileSavePatch));   // UX-02 save guard: no save writes unapplied settings
             harmony.PatchAll(typeof(PerfFixPatches));   // PERF-1 loading boost (switches in [Settings], off by default)
+            harmony.PatchAll(typeof(NoTargetWeaponSwitchPatch));   // the game: no weapon switch for a target that is already gone
             harmony.PatchAll(typeof(MenuPreloadPatches));   // P16 menu scene loads behind the splash
             harmony.PatchAll(typeof(ExtraPatches));
             harmony.PatchAll(typeof(UiInputPatches));

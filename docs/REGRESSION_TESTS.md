@@ -1105,3 +1105,7 @@ Death (Hud > DeathCard on):
 
 - [ ] Start the game three times: another splash and another loading picture each time. The log has `[Images] splash.<name> (1 of 10)` and `[Images] art.loading-<name> (1 of 10)`.
 - [ ] An own Images/splash.png or a picture in Images/Splash/ still wins; an empty splash.png doesn't.
+
+## Next build after 0.85.20.82: weapon switch without a target
+
+- [ ] Play a Spec Ops mission until several squadmates have gone down: the log has no NullReferenceException with `AiActorController.OnDetectedEnemy`. Enemies still notice you and switch weapons (a launcher against vehicles).
