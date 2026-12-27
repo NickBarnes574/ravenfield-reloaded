@@ -319,17 +319,17 @@ namespace RavenfieldController
         }
 
         // ================================================================ calling it in
-        static string Why(FireKind k, bool hasAt, bool laser)
+        static string Why(FireKind k, bool hasAt, Vector3 at, bool laser)
         {
             var a = LocalPlayer.actor;
             if (a == null || a.dead) return "Deploy first";
-            return M.Problem(k, Any, left[(int)k], leftAll, SquadRoles.Block(SquadJob.Radio), hasAt, Ready(k), calls.Any(c => c.Kind == k), laser);
+            return M.Problem(k, Any, left[(int)k], leftAll, SquadRoles.Block(SquadJob.Radio), hasAt, Ready(k), calls.Any(c => c.Kind == k), laser) ?? Beacon.Reach(hasAt, at);
         }
 
         // Null = on its way, otherwise the reason. Friendlies near it: it has to be asked for twice.
         public static string Request(FireKind k, Vector3 at, Vector3 end, bool laser)
         {
-            string why = Why(k, true, laser);
+            string why = Why(k, true, at, laser);
             if (why != null) return why;
             double heading;
             float near = Nearest(k, at, out heading), danger = M.Danger(k);
@@ -430,7 +430,7 @@ namespace RavenfieldController
         }
         static WheelItem Item(FireKind k, bool hasAt, Vector3 at, bool laser)
         {
-            string why = Why(k, hasAt, laser); double heading;
+            string why = Why(k, hasAt, at, laser); double heading;
             bool close = why == null && hasAt && Nearest(k, at, out heading) < M.Danger(k);
             return new WheelItem(M.Word(k), () =>
             {

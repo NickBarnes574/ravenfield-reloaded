@@ -104,6 +104,15 @@ static class PdaTests
         Eq("2,2,4,4,6,8", string.Join(",", new[] { 480, 720, 1080, 1200, 1600, 2160 }.Select(h => PdaModel.ScanPeriod(h).ToString()).ToArray()), "scan line period");
         Eq(true, Near(PdaModel.BandTop(0f), -PdaModel.BandHeight, 0.001f) && PdaModel.BandTop(PdaModel.BandSeconds * 0.999f) > 0.99f, "band rolls off the screen");
 
+        // The beacon.
+        Eq("250,160,120", string.Join(",", new[] { 971f, 400f, 200f }.Select(h => BeaconModel.Range(h).ToString("0")).ToArray()), "beacon range by map size");
+        Eq(BeaconAct.SetUp, BeaconModel.Act(BeaconState.Carried, 40f, 0f), "operator close enough"); Eq(BeaconAct.OperatorFar, BeaconModel.Act(BeaconState.Carried, 41f, 0f), "operator away");
+        Eq(BeaconAct.PickUp, BeaconModel.Act(BeaconState.Linking, 999f, 4f), "pick up needs no operator"); Eq(BeaconAct.TooFar, BeaconModel.Act(BeaconState.Online, 0f, 6f), "walk to it");
+        Eq(true, BeaconModel.Block(BeaconState.Carried, 0f, 250f, "hold P").Contains("hold P"), "says how"); Eq(true, BeaconModel.Block(BeaconState.Linking, 0f, 250f, "") != null, "linking");
+        Eq(null, BeaconModel.Block(BeaconState.Online, 250f, 250f, ""), "in range"); Eq("The beacon is 251 m away, it reaches 250 m", BeaconModel.Block(BeaconState.Online, 250.4f, 250f, ""), "out of range");
+        Eq(null, BeaconModel.Reach(BeaconState.Online, true, 250f, 250f), "lands in range"); Eq(true, BeaconModel.Reach(BeaconState.Online, true, 260f, 250f) != null, "too far"); Eq(true, BeaconModel.Reach(BeaconState.Carried, true, 0f, 250f) != null, "no beacon, no call");
+        var kept = BeaconModel.Keep(new V2(300f, 400f), 250f); Eq(true, Near(kept.X, 150f, 0.01f) && Near(kept.Y, 200f, 0.01f) && BeaconModel.Keep(new V2(3f, 4f), 250f).X == 3f, "view stays in the circle");
+
         Console.WriteLine("Pda: " + (run - failed) + "/" + run + " passed");
         return failed;
     }

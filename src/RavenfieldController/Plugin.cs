@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.62";
+        public const string Version = "0.85.20.63";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -484,8 +484,7 @@ namespace RavenfieldController
             bool orbitFree = seated && !Extras.InAircraft() && !SeatCaps.Current.ActiveOffensive;   // a horn is not a gun (v0.67.0)
             OrbitStick = seated && !wheel.IsOpen && (FreeLookActive || orbitFree) ? rs : Vector2.zero;
 
-            // D-pad right on foot = the PDA (Nick 26 Dec; the D-pad no longer leans, the keyboard still does). In vehicles it picks seats.
-            if (!seated && !wheel.IsOpen && Pad.Pressed(Btn.DRight) && Pda.TryOpen()) Pad.Consume(Btn.DRight);
+            // D-pad right on foot is the PDA and its beacon (Pda.Tick; Nick 26 Dec: the D-pad no longer leans, the keyboard still does).
 
             // Triggers and buttons.
             SetB(KB.Fire, RtFree);
@@ -706,6 +705,7 @@ namespace RavenfieldController
         // Keyboard: hold SquadSwitch.Key = the soldier wheel, the mouse points, release = switch. Runs without a pad too.
         float soldierHeldFor = -1f;
         bool soldierKey; Vector2 soldierAim; KeyCode soldierWith;
+        internal static bool WheelOpen => Instance != null && Instance.wheel.IsOpen;
         internal static bool SoldierKeyWheel => Instance != null && Instance.soldierKey && Instance.wheel.IsOpen;
         void UpdateSoldierKey()
         {

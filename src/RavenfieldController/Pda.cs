@@ -37,13 +37,13 @@ namespace RavenfieldController
             bool alive = a != null && !a.dead && c != null;
             bool awkward = alive && (SquadSwitch.Awkward(a) || !c.inputEnabled || c.inPhotoMode
                 || ImInsertion.Riding || SquadTakeover.Running || SquadSwitch.Gliding || So05Drones.Piloting || So05Drones.FeedShowing);
-            return M.Block(Configured, Coop, alive, alive && a.IsSeated(), awkward, SquadRoles.Block(SquadJob.Radio));
+            return M.Block(Configured, Coop, alive, alive && a.IsSeated(), awkward, SquadRoles.Block(SquadJob.Radio)) ?? Beacon.Block();
         }
 
         static BepInEx.Configuration.ConfigEntry<KeyCode> openKey;
         public static void Bind(BepInEx.Configuration.ConfigFile c)
         {
-            openKey = c.Bind("Keyboard", "PdaKey", KeyCode.P, "Keyboard, Spec Ops: raise the PDA or put it away.");
+            openKey = c.Bind("Keyboard", "PdaKey", KeyCode.P, "Keyboard, Spec Ops: raise the PDA or put it away. Hold: set up the beacon, or pick it up.");
         }
         internal static KeyCode Key { get { return openKey != null ? openKey.Value : KeyCode.None; } }
 
@@ -53,7 +53,7 @@ namespace RavenfieldController
             if (Showing) return true;
             if (!Offered || GameManager.gameOver || Kit.AnyOpen || LoadoutUi.IsOpen() || InputScope.Paused || MenuNav.MenuMode) return false;
             string why = Why();
-            if (why != null) { if (why == SquadRoles.Block(SquadJob.Radio)) Toast.Show(why, 3f); return false; }
+            if (why != null) { Toast.Show(why, 3f); return false; }
             try { Open(); return true; }
             catch (Exception e) { Fail(e); return false; }
         }
@@ -95,7 +95,7 @@ namespace RavenfieldController
             Area();
             centre = a.Position(); ground = centre.y;
             if (half <= 0f) half = M.HalfStart;
-            half = Mathf.Min(half, M.HalfMax(mapHalf));
+            half = Mathf.Min(half, HalfMax());
             map.fieldOfView = M.Fov; map.useOcclusionCulling = false; map.nearClipPlane = 1f;
             Aim(1f);
             Scenery(true);
@@ -255,7 +255,10 @@ namespace RavenfieldController
             var o = centre + east * v.X + north * v.Y - mapMid;
             float x = Mathf.Clamp(Vector3.Dot(o, east), -mapHalf, mapHalf), y = Mathf.Clamp(Vector3.Dot(o, north), -mapHalf, mapHalf);
             centre = mapMid + east * x + north * y;
+            var b = Beacon.At; var k = BeaconModel.Keep(new V2(centre.x - b.x, centre.z - b.z), Beacon.Range);
+            centre.x = b.x + k.X; centre.z = b.z + k.Y;
         }
+        static float HalfMax() { return M.HalfMax(Mathf.Min(mapHalf, Beacon.Range * 1.1f)); }     // the whole circle fits
 
         // Places the camera and reads what is under the crosshair. follow: how fast the height follows the terrain (1 = at once).
         static void Aim(float follow)
@@ -357,13 +360,15 @@ namespace RavenfieldController
             try
             {
                 Routes();
-                if (!Showing) { if (Application.isFocused && Key != KeyCode.None && Input.GetKeyDown(Key) && Wheels.CanOpen()) TryOpen(); return; }
+                Beacon.Tick();
+                Button();
+                if (!Showing) return;
                 var a = LocalPlayer.actor; var c = LocalPlayer.controller;
                 if (!(GameModeBase.activeGameMode is SpecOpsMode) || a == null || c == null || a.dead || GameManager.gameOver) { Close(null); return; }
                 if (a.health < hp - 0.5f) { Close("You're hit!"); return; }
                 hp = a.health;
                 if (a.IsSeated() || a.fallenOver || Kit.AnyOpen || LoadoutUi.IsOpen() || c.GetActiveCamera() != (live ? map : shot)) { Close(null); return; }
-                string radio = SquadRoles.Block(SquadJob.Radio);
+                string radio = SquadRoles.Block(SquadJob.Radio) ?? Beacon.Block();
                 if (radio != null) { Close(radio); return; }
                 if (InputScope.Paused || MenuNav.MenuMode) { if (wheel.IsOpen) wheel.Cancel("menu"); down = false; button = Btn.Count; key = KeyCode.None; return; }
                 Plugin.EnsurePolled();
@@ -380,6 +385,20 @@ namespace RavenfieldController
                 if (Showing) Aim(1f - Mathf.Exp(-5f * Time.unscaledDeltaTime));
             }
             catch (Exception e) { Fail(e); }
+        }
+
+        // D-pad right or the key: a tap opens the PDA, holding it sets up the beacon or picks it up. The same press that put
+        // the PDA away doesn't count.
+        static readonly TapHoldModel tap = new TapHoldModel(0.5f);
+        static void Button()
+        {
+            Plugin.EnsurePolled();
+            var pad = Plugin.Pad; var a = LocalPlayer.actor;
+            bool held = pad != null && pad.Connected && pad.Held(Btn.DRight) || Application.isFocused && Key != KeyCode.None && Input.GetKey(Key);
+            if (Showing || !Offered || a == null || a.dead || a.IsSeated() || !Wheels.CanOpen() || Plugin.WheelOpen || Kit.AnyOpen || InputScope.Paused || MenuNav.MenuMode) { tap.Cancel(held); return; }
+            var e = tap.Update(held, Time.realtimeSinceStartup, "foot");
+            if (e == TapHoldEvent.Tap) TryOpen();
+            else if (e == TapHoldEvent.Hold) Beacon.Use();
         }
 
         // The pad button, consumed so nothing else acts on it, or the key.
@@ -409,7 +428,7 @@ namespace RavenfieldController
                 if (Input.GetKey(KeyCode.D)) ls.x += 1f; if (Input.GetKey(KeyCode.A)) ls.x -= 1f;
             }
             Move(M.Pan(ls.x, ls.y, dt, half, 0.1f));
-            float max = M.HalfMax(mapHalf);
+            float max = HalfMax();
             if (kb) Move(new V2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * (half * 0.04f));
             float z = on ? pad.RightTrigger - pad.LeftTrigger : 0f;
             if (Mathf.Abs(z) > 0.08f) half = M.Zoom(half, z, dt, max);
@@ -731,6 +750,13 @@ namespace RavenfieldController
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
             float w = Screen.width / scale, h = Screen.height / scale;
             var me = LocalPlayer.actor; var team = Tactical.TeamColor(me.team); var mates = SquadTactics.Mates();
+
+            // The beacon's reach: no signal outside it.
+            var relay = P(Beacon.At); float reach = Px(Beacon.Range), far = w + h + reach;
+            GUI.DrawTexture(new Rect(relay.x - far, relay.y - far, 2f * far, 2f * far), white, ScaleMode.StretchToFill, true, 0, Theme.Shadow(0.6f), far - reach, far);
+            Ring(relay, reach, 2f, Theme.TextSecondary);
+            Icon(relay, "role-communications", Theme.TextPrimary, IconS * 0.8f);
+            Label(new Vector2(relay.x, relay.y + IconS * 0.45f), "Beacon", Theme.TextPrimary);
 
             // Places.
             foreach (var sp in ActorManager.instance.spawnPoints)

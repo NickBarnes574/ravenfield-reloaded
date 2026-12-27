@@ -54,7 +54,7 @@ namespace RavenfieldController
             d["A"] = "Wheel: open the sub-wheel you point at (or RB, or wait)";
             d["B"] = "Wheel: back, then cancel";
             d["RS"] = "Wheel: flick to pick, release to choose";
-            d["DLR"] = "Right: PDA (Spec Ops)";
+            d["DLR"] = "Right: PDA (Spec Ops, hold: beacon)";
             d["View"] = tactical ? "Tactical map: orders on the map (hold: deploy)" : "Map";
             return d;
         }

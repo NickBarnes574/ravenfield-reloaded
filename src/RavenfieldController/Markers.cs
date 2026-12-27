@@ -279,7 +279,7 @@ namespace RavenfieldController
         public static void Draw(bool showDistance)
         {
             Prune();
-            if (markers.Count == 0 && !previewOn && !SquadTactics.Showing) return;
+            if (markers.Count == 0 && !previewOn && !SquadTactics.Showing && !Beacon.Placed) return;
             var cam = Cam();
             if (cam == null) return;
             Styles();
@@ -314,6 +314,12 @@ namespace RavenfieldController
                 foreach (var post in SquadTactics.Posts)
                     DrawOne(cam, post.At + Vector3.up, WheelModel.MarkerSize(MarkerKind.FriendlyVehicle) * scale, TintColor(MarkerTint.Team, team), post.InPlace ? 1f : 0.6f,
                         WheelModel.MarkerLabel(post.Actor.name, Vector3.Distance(cam.transform.position, post.At), showDistance), scale, true, TacticalArt.Friendly);
+            if (Beacon.Placed)              // a quiet icon while it reaches you; the way back to it, with the distance, when it doesn't
+            {
+                bool near = LocalPlayer.actor != null && Beacon.InRange(LocalPlayer.actor.Position());
+                DrawOne(cam, Beacon.At + Vector3.up * 1.4f, WheelModel.MarkerSize(MarkerKind.FriendlyVehicle) * scale, Theme.TextPrimary, near ? 0.5f : 0.9f,
+                    near ? null : WheelModel.MarkerLabel("Beacon", Vector3.Distance(cam.transform.position, Beacon.At), true), scale, !near, "role-communications", true);
+            }
             if (previewOn) DrawPreview(cam, scale);
             GUI.color = oldC;
         }

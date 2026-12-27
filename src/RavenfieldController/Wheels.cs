@@ -213,6 +213,9 @@ namespace RavenfieldController
             {
                 string why = Pda.Why();
                 items.Add(new WheelItem("PDA", () => Pda.TryOpen(), "Live view from above: orders, waypoints and support (D-pad right)") { Sub = why ?? "", Enabled = why == null, Icon = TacticalArt.Art("role-communications") });
+                string no = Beacon.Why();
+                items.Add(new WheelItem("Beacon", Beacon.Use, "The PDA and fire support only reach " + Beacon.Range.ToString("0") + " m around it (hold D-pad right)")
+                    { Name = Beacon.Placed ? "Pick up the beacon" : "Set up the beacon here", Sub = no ?? "", Enabled = no == null, Icon = TacticalArt.Art(TacticalArt.Waypoint) });
             }
             // Nick 2026-12-08 (v0.58.2): View opens the tactical map, so the game's own big map lives here.
             if (Tactical.Enabled)

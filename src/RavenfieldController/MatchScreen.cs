@@ -754,7 +754,7 @@ namespace RavenfieldController
                 IsOverridden = () => layered && pown() != null,
                 Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
                 Differs = () => !pon(),
-                Sub = () => pon() ? "View shows the battlefield live from above while your radio operator is alive" : "View opens the tactical map",
+                Sub = () => pon() ? "D-pad right shows the battlefield live from above, within range of a beacon you set up" : "No PDA, and fire support needs no beacon",
             });
         }
 
