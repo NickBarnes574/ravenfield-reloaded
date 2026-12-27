@@ -14,6 +14,7 @@ using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
 using UnityEngine;
+using F = RavenfieldController.PdaFrameModel;
 using M = RavenfieldController.PdaModel;
 using TS = RavenfieldController.Tokens.TypeScale;
 
@@ -106,16 +107,19 @@ namespace RavenfieldController
         // The tablet in his left hand, screen towards his face. Its picture is one frame of the view from above.
         static void Tablet(Actor a)
         {
-            const float H = 0.15f, Edge = 0.012f, Thick = 0.012f;           // a rugged 8 inch tablet
+            const float H = 0.174f, Thick = 0.014f;                         // a rugged 8 inch tablet, casing included
             float aspect = Mathf.Clamp((float)Screen.width / Screen.height, 1.5f, 1.78f), w = H * aspect;
             tablet = new GameObject("Reloaded PDA");
             screenAt = eye + fwd * 0.40f - Vector3.up * 0.26f;
             screenOut = (eye - screenAt).normalized;
             tablet.transform.position = screenAt;
             tablet.transform.rotation = Quaternion.LookRotation(-screenOut, Vector3.up);   // +z away from the face, so the picture isn't mirrored
-            var body = Part(PrimitiveType.Cube, new Vector3(0f, 0f, Thick / 2f + 0.001f), new Vector3(w + 2f * Edge, H + 2f * Edge, Thick));
+            const float In = 0.002f;                                        // under the casing's edge, so its round corners stay round
+            var body = Part(PrimitiveType.Cube, new Vector3(0f, 0f, Thick / 2f + 0.001f), new Vector3(w - 2f * In, H - 2f * In, Thick));
             body.GetComponent<Renderer>().material.color = Theme.Surface;
-            var screen = Part(PrimitiveType.Quad, Vector3.zero, new Vector3(w, H, 1f));
+            // The picture is the whole view; only what the casing leaves open of it is on the tablet, or it would stick out at the corners.
+            float cut = F.Side / 2f / Tokens.ReferenceHeight * H, sw = 1f - 2f * cut / w, sh2 = 1f - 2f * cut / H;
+            var screen = Part(PrimitiveType.Quad, Vector3.zero, new Vector3(w * sw, H * sh2, 1f));
 
             picture = new RenderTexture(Mathf.RoundToInt(720f * aspect), 720, 24);
             map.targetTexture = picture; map.aspect = aspect;
@@ -125,18 +129,21 @@ namespace RavenfieldController
             var sh = Shader.Find("Unlit/Texture") ?? Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
             var r = screen.GetComponent<Renderer>();
             if (sh != null) r.material = new Material(sh);
-            r.material.mainTexture = picture;
+            r.material.mainTexture = picture; r.material.mainTextureScale = new Vector2(sw, sh2); r.material.mainTextureOffset = new Vector2((1f - sw) / 2f, (1f - sh2) / 2f);
             // The same scan lines as the live view, so they don't pop in when the camera reaches the screen.
             var glass = Shader.Find("Sprites/Default") ?? Shader.Find("UI/Default");
             if (glass != null)
             {
-                var g = Part(PrimitiveType.Quad, new Vector3(0f, 0f, -0.0005f), new Vector3(w, H, 1f)).GetComponent<Renderer>();
-                g.material = new Material(glass) { mainTexture = Lines(), color = Theme.Shadow(M.ScanAlpha), mainTextureScale = new Vector2(1f, (float)Screen.height / M.ScanPeriod(Screen.height)) };
+                var g = Part(PrimitiveType.Quad, new Vector3(0f, 0f, -0.0005f), new Vector3(w * sw, H * sh2, 1f));
+                g.GetComponent<Renderer>().material = new Material(glass) { mainTexture = Lines(), color = Theme.Shadow(M.ScanAlpha) };
+                if (scanHeight != Screen.height) { scanHeight = Screen.height; scanCut = null; }
+                PdaFrame.Cut(g, ref scanCut, new Rect(0f, 0f, 1f, (float)Screen.height / M.ScanPeriod(Screen.height) * sh2));
             }
+            if (!PdaFrame.Wear(Part, w, H)) FireSupport.Log("PDA casing: no picture or shader, shown without");
             viewDistance = H / 2f / Mathf.Tan(30f * Mathf.Deg2Rad);         // the 60 degree shot is filled by the screen from here
 
             grip = new GameObject("grip").transform; grip.SetParent(tablet.transform, false);
-            grip.localPosition = new Vector3(-w / 2f - Edge, -0.03f, 0.02f);
+            grip.localPosition = new Vector3(-w / 2f, -0.03f, 0.02f);
             grip.localRotation = Quaternion.Euler(-60f, 60f, 0f);
             Hand(a, grip);
         }
@@ -274,6 +281,7 @@ namespace RavenfieldController
                 if (!live)
                 {
                     raised += Time.deltaTime;
+                    PdaFrame.Power(raised);
                     Shot(M.Dolly(raised));
                     if (Pressed(Btn.B, KeyCode.E) || Pressed(Btn.DRight, Key)) { Close(null); return; }
                     if (raised >= M.OpenSeconds) GoLive();
@@ -609,7 +617,7 @@ namespace RavenfieldController
         }
 
         // Scan lines (Nick, 26 Dec 23:43 UTC): dark lines on whole screen pixels, and a faint band that rolls down.
-        static Texture2D lines, band;
+        static Texture2D lines, band; static Mesh scanCut; static int scanHeight;
         static Texture2D Lines()
         {
             if (lines != null) return lines;
@@ -648,7 +656,7 @@ namespace RavenfieldController
             scale = Screen.height / Tokens.ReferenceHeight;
             var old = GUI.matrix; var oldC = GUI.color;
             GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
-            float w = Screen.width / scale, h = Screen.height / scale;
+            float w = Screen.width / scale, h = Screen.height / scale; bool cased = PdaFrame.Art != null;
             var me = LocalPlayer.actor; var team = Tactical.TeamColor(me.team); var mates = SquadTactics.Mates();
 
             // The beacon's reach: no signal outside it.
@@ -723,6 +731,7 @@ namespace RavenfieldController
             Label(new Vector2(you.x, you.y + IconS * 0.5f), "You", Theme.TextPrimary);
 
             Scan();                                  // over the picture and its icons, under the crosshair and the panels
+            if (cased) PdaFrame.Glass(w, h);
 
             // What is being drawn right now, then the crosshair.
             var mid = new Vector2(w / 2f, h / 2f);
@@ -748,10 +757,12 @@ namespace RavenfieldController
             if (!wheel.IsOpen) Label(new Vector2(mid.x, mid.y + Gap + Arm + Tokens.Space.S), Under(me), sure);
 
             Roster(mates, me, h);
-            Header(w);
+            Status(w, me);
+            if (cased) PdaFrame.Case(w, h, Beacon.State == BeaconState.Online ? F.Bars(Flat(Beacon.At, me.Position()), Beacon.Range) > 1 ? Theme.Success : Theme.Warning : Theme.Danger);
             GUI.matrix = old; GUI.color = oldC;
             wheel.Draw();
-            if (!wheel.IsOpen) ImguiKit.HintBar(Hints());
+            // The labels are printed on the casing, under the screen.
+            if (!wheel.IsOpen) { if (cased) ImguiKit.HintRow(Hints(), F.StripMiddle, F.StripInset + Tokens.Space.M); else ImguiKit.HintBar(Hints()); }
         }
 
         static Vector3 Middle(List<Actor> l, Actor me)
@@ -773,20 +784,26 @@ namespace RavenfieldController
             return far;
         }
 
-        static void Header(float w)
+        // One line along the top of the screen: the link to the beacon, who has the radio, and how long a distance looks.
+        static void Status(float w, Actor me)
         {
+            float x0 = PdaFrame.Art != null ? F.Side : 0f, y0 = PdaFrame.Art != null ? F.Top : 0f, h = F.Status, mid = y0 + h / 2f, x = x0 + Tokens.Space.L;
+            Box(new Rect(x0, y0, w - 2f * x0, h), Theme.HudBacking, 0f);
+            float away = Flat(Beacon.At, me.Position()); int bars = F.Bars(away, Beacon.Range);
+            for (int i = 0; i < 4; i++) { float t = 5f + 4f * i; Box(new Rect(x + i * 7f, mid + 8f - t, 5f, t), i < bars ? Theme.TextPrimary : Theme.Track, 1f); }
+            Text(new Rect(x + 36f, y0, 400f, h), "Beacon " + away.ToString("0") + " m", title, Theme.TextPrimary);
             var op = SquadRoles.Holder(SquadJob.Radio);
-            string s = "PDA" + (op != null ? "  ·  Radio: " + (op == LocalPlayer.actor ? "you" : op.name) : "") + "  ·  " + (2f * half).ToString("0") + " m top to bottom";
-            float tw = title.CalcSize(new GUIContent(s)).x + 2f * Tokens.Space.L;
-            var r = new Rect((w - tw) / 2f, Tokens.Space.XL, tw, 36f);
-            Box(r, Theme.HudBacking, r.height / 2f);
-            Text(r, s, title, Theme.TextPrimary, TextAnchor.MiddleCenter);
+            if (op != null) Text(new Rect(w / 2f - 200f, y0, 400f, h), "Radio: " + (op == me ? "you" : op.name), title, Theme.TextPrimary, TextAnchor.MiddleCenter);
+            float m = F.ScaleMeters(half), len = Px(m), end = w - x0 - Tokens.Space.L;
+            Line(new Vector2(end - len, mid + 5f), new Vector2(end, mid + 5f), 2f, Theme.TextPrimary);
+            foreach (float k in new[] { end - len, end - 2f }) Box(new Rect(k, mid - 3f, 2f, 9f), Theme.TextPrimary, 0f);
+            Text(new Rect(end - len - 90f, y0, 80f, h), m.ToString("0") + " m", title, Theme.TextPrimary, TextAnchor.MiddleRight);
         }
 
         static void Roster(List<Actor> mates, Actor me, float h)
         {
             const float W = 270f, RowH = 46f, Gap = 4f;
-            float y = Mathf.Max(90f, (h - (mates.Count + 1) * (RowH + Gap)) / 2f), x = Tokens.Space.XL;
+            float y = Mathf.Max(90f, (h - (mates.Count + 1) * (RowH + Gap)) / 2f), x = F.Side + Tokens.Space.L;
             for (int i = 0; i <= mates.Count; i++, y += RowH + Gap)
             {
                 var a = i == 0 ? null : mates[i - 1];

@@ -14,3 +14,5 @@ Tactical icons, vehicle reticles and silhouettes: Lucide Tactical 2.0, made for 
   hand, anchor, triangle-alert), ISC License (see LUCIDE-LICENSE.txt). Sources in the repo's assets/tactical/.
 Title font: Barlow Condensed SemiBold, Copyright 2017 The Barlow Project Authors (https://github.com/jpt/barlow),
   SIL Open Font License 1.1. Full text in BARLOW-LICENSE.txt.
+
+PDA casing (art/pda-frame.png): drawn for Ravenfield: Reloaded, part of this mod.

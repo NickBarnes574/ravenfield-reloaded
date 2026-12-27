@@ -15,6 +15,11 @@ next to it and hold X (keyboard: your Use key), or hold D-pad right / P within 5
 so you can set it up again wherever you go; the operator doesn't have to be near, but somebody must still have the radio. It is on the LB wheel too (More). Drones, vehicle drops by smoke and earned call-ins
 from the LB wheel don't need it. With the PDA off in the match settings there is no beacon at all.
 
+**The device (27 Dec):** the live view sits in a worn casing with a faint reflection on the glass. The screen comes on while your soldier raises
+it. The green light means a good link to the beacon; it turns yellow near the edge of the beacon's range. The line at the top shows the
+link, who has the radio and a distance scale; the button labels are on the casing under the screen. Check: no jump when the camera reaches the
+screen, labels readable at 1280x720, nothing important hidden by the casing.
+
 | Controller | Keyboard and mouse | What it does |
 |---|---|---|
 | Left stick | Mouse or WASD | Move the view; the crosshair stays in the middle |

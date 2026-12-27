@@ -97,4 +97,50 @@ namespace RavenfieldController
 
         static float Clamp(float v, float a, float b) { return v < a ? a : v > b ? b : v; }
     }
+
+    // The casing around the live view (Nick, 27 Dec 16:44 UTC), in reference pixels (1080 high). The same numbers as tools/gen_pda.py,
+    // which draws the picture (1920 x 1080). Drawn in PdaFrame.cs.
+    internal static class PdaFrameModel
+    {
+        public const float Side = 44f, Top = 36f, Bottom = 62f, OuterRadius = 46f;
+        public const float Cap = 320f;               // left and right part that is never stretched; the middle takes the rest
+        public const float Status = 30f;             // the line along the top of the screen; with it the crosshair is in the middle of what is left
+        public const float LightRight = 236f, LightTop = 13f, LightWidth = 30f, LightHeight = 10f;
+        public const float StripInset = 196f, StripMiddle = 31f;       // the strip with the button labels, its middle above the lower edge
+
+        // How much of the screen the map gets.
+        public static float MapShare(float w, float h) { return (w - 2f * Side) * (h - Top - Bottom) / (w * h); }
+
+        // ---------- the screen comes on while he raises it ----------
+        public const float DarkSeconds = 0.22f, OnSeconds = 0.72f;
+        public static float Open(float t) { float k = Clamp01((t - DarkSeconds) / 0.16f); return k * k * (3f - 2f * k); }
+        // 0 = dark, 1 = full: comes up with one flicker.
+        public static float Backlight(float t)
+        {
+            float k = Clamp01((t - DarkSeconds) / (OnSeconds - DarkSeconds));
+            return k > 0.38f && k < 0.52f ? k * 0.45f : (float)Math.Sqrt(k);
+        }
+
+        // ---------- the light on the glass: alpha at x, y (0..1 from the top left) ----------
+        public const float GlareMax = 0.10f;
+        public static float Glare(float x, float y)
+        {
+            float d = x + y * 0.42f;                 // the bands lean
+            float a = Band(d, 0.30f, 0.13f) + 0.6f * Band(d, 0.52f, 0.045f) + 0.35f * Band(d, 1.16f, 0.09f);
+            return GlareMax * Math.Min(1f, a) * (1f - 0.75f * Clamp01(y));
+        }
+        static float Band(float d, float at, float half) { float k = Clamp01(1f - Math.Abs(d - at) / half); return k * k * (3f - 2f * k); }
+
+        // ---------- the status line ----------
+        // 1..4 bars: how far inside the beacon's range you stand.
+        public static int Bars(float away, float range) { return range <= 0f ? 1 : Math.Max(1, Math.Min(4, 4 - (int)(away / range * 4f))); }
+        public const float ScaleMaxPx = 170f;
+        // A round distance (1, 2 or 5 times ten) that is at most ScaleMaxPx long. half = meters from the middle to the top edge.
+        public static float ScaleMeters(float half)
+        {
+            float max = ScaleMaxPx * half * 2f / Tokens.ReferenceHeight, ten = (float)Math.Pow(10, Math.Floor(Math.Log10(max)));
+            return max >= 5f * ten ? 5f * ten : max >= 2f * ten ? 2f * ten : ten;
+        }
+        static float Clamp01(float v) { return v < 0f ? 0f : v > 1f ? 1f : v; }
+    }
 }

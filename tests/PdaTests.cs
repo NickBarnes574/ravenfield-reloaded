@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using RavenfieldController;
 using F = RavenfieldController.FireSupportModel;
+using C = RavenfieldController.PdaFrameModel;
 using M = RavenfieldController.PdaModel;
 
 static class PdaTests
@@ -20,6 +21,17 @@ static class PdaTests
     {
         // Raising it: the camera waits for the tablet, then ends exactly in the screen.
         Eq(0f, M.Dolly(M.RaiseSeconds), "starts after the raise"); Eq(1f, M.Dolly(M.OpenSeconds), "ends in the screen"); Eq(1f, M.Dolly(9f), "clamped");
+
+        // The casing: the picture's sizes are the code's, the map stays large and the crosshair in the middle of it.
+        string art = System.IO.File.ReadAllText("tools/gen_pda.py");
+        Eq(true, art.Contains("SIDE, TOP, BOTTOM, SCREEN_R, OUTER_R = " + C.Side + ", " + C.Top + ", " + C.Bottom + ", 10, " + C.OuterRadius) && art.Contains("CAP = 1920, 1080, " + C.Cap), "same sizes as the picture");
+        Eq(true, C.MapShare(1920f, 1080f) > 0.86f && C.MapShare(1728f, 1080f) > 0.85f && C.MapShare(2520f, 1080f) > 0.87f, "the map keeps the screen");
+        Eq(true, Math.Abs(C.Top + C.Status - C.Bottom) <= 6f, "crosshair in the middle"); Eq(true, 2f * C.Cap < 1440f, "fits 4:3");
+        Eq(0f, C.Open(0f) + C.Backlight(C.DarkSeconds), "off at first"); Eq(2f, C.Open(C.OnSeconds) + C.Backlight(C.OnSeconds), "on"); Eq(true, C.OnSeconds < M.OpenSeconds, "on before the camera is there");
+        bool faint = true; for (int i = 0; i <= 20; i++) for (int j = 0; j <= 20; j++) { float g = C.Glare(i / 20f, j / 20f); if (g < 0f || g > C.GlareMax) faint = false; }
+        Eq(true, faint, "the reflection never hides the map");
+        Eq("4,3,1,1", string.Join(",", new[] { C.Bars(10f, 500f), C.Bars(130f, 500f), C.Bars(499f, 500f), C.Bars(900f, 500f) }.Select(x => x.ToString()).ToArray()), "signal bars");
+        Eq("5,10,50,100", string.Join(",", new[] { 18f, 60f, 200f, 550f }.Select(x => C.ScaleMeters(x).ToString()).ToArray()), "round scale");
 
         // Zoom and pan.
         Eq(true, M.Zoom(60f, 1f, 0.1f, 300f) < 60f, "right trigger zooms in"); Eq(true, M.Zoom(60f, -1f, 0.1f, 300f) > 60f, "left trigger zooms out");

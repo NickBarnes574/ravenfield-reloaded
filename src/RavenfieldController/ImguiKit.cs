@@ -143,6 +143,27 @@ namespace RavenfieldController
             GUI.matrix = old;
         }
 
+        // The same prompts in one centred row without a bar, its middle this far above the lower edge: printed on the PDA's casing.
+        // Smaller when there is no room for it between the two sides.
+        internal static void HintRow(List<KeyValuePair<string, string>> items, float above, float side)
+        {
+            Styles();
+            var shown = new List<KeyValuePair<List<PromptPart>, string>>();
+            const float gap = Tokens.Space.XL; float total = -gap;
+            foreach (var it in items)
+            {
+                var parts = PromptModel.Parts(it.Key, Glyphs.Device); if (parts == null) continue;
+                shown.Add(new KeyValuePair<List<PromptPart>, string>(parts, it.Value)); total += PromptWidth(parts, it.Value) + gap;
+            }
+            if (shown.Count == 0) return;
+            float scale = Screen.height / 1080f, w = Screen.width / scale, h = Screen.height / scale, k = Mathf.Min(1f, (w - 2f * side) / total);
+            var old = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width / 2f, (h - above) * scale, 0f), Quaternion.identity, new Vector3(scale * k, scale * k, 1f));
+            float x = -total / 2f;
+            foreach (var it in shown) x = Hint(x, 0f, it.Key, it.Value) + gap;
+            GUI.matrix = old;
+        }
+
         // UX-05b (D6): a transient hold hint, one prompt in the HintBar pill with the hold progress filling its lower
         // edge. Shown only while a hold is under way (Plugin.ViewHoldProgress), never as permanent HUD.
         internal static void HoldHint(string spec, string text, float progress)
