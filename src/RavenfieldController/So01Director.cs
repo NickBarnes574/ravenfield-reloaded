@@ -140,7 +140,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliSeats = 0; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset(); ImAwareness.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliSeats = 0; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); So09Dogs.Reset(); ImGarrisons.Reset(); ImAwareness.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -205,6 +205,7 @@ namespace RavenfieldController
                     if (so04 != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + so04 + " is alert (native scenario rule) -> exfil"); return; }
                     string so06 = So06Support.AlertGroup();
                     if (so06 != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + so06 + " is alert (native scenario rule) -> exfil"); return; }
+                    if (So09Dogs.Alert) { __result = false; Write("[" + Now() + "] stealth victory blocked: a dog team is out (native scenario rule) -> exfil"); return; }
                     if (So08Convoy.AlertCrew) { __result = false; Write("[" + Now() + "] stealth victory blocked: the convoy is alert (native patrol rule) -> exfil"); return; }
                     if (So05Drones.StealthBlock != null) { __result = false; Write("[" + Now() + "] stealth victory blocked: " + So05Drones.StealthBlock + " (SO-05, D6) -> exfil"); return; }
                     if (!enhancedThisMatch || garrisons.Count == 0) return;
@@ -367,6 +368,7 @@ namespace RavenfieldController
                 So06Support.Update(so);
                 So08Convoy.Update(so);
                 So07Threat.Update(so);
+                So09Dogs.Update(so);
                 try { if (enhancedThisMatch) { UpdateGarrisons(so); UpdateHeli(so); } }
                 catch (Exception e) { foreach (var a in ImGarrisons.Unfinished()) try { if (a != null && !a.dead) a.KillSilently(); } catch { } ledger.Disable("update: " + e.GetType().Name); Write("[" + Now() + "] garrison update failed, generation disabled: " + e); Plugin.Log.LogWarning("[SO01] garrison update failed: " + e.Message); enhancedThisMatch = false; }
                 if (PerfLog && Time.timeScale > 0f)
@@ -411,9 +413,9 @@ namespace RavenfieldController
 
         static string Summary()
         {
-            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
+            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary() + So09Dogs.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + ImGarrisons.Summary() + ImAwareness.Summary() + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + ImGarrisons.Summary() + ImAwareness.Summary() + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary() + So09Dogs.Summary();
         }
 
         static readonly List<So01Flag> flags = new List<So01Flag>();   // read once per match, shared with SO-07
@@ -466,6 +468,7 @@ namespace RavenfieldController
             So04Encounters.Begin(so, s, flags, loops, loopPaths, plan.Seed);   // SO-04: mines and road ambushes now, responses later
             So08Convoy.Begin(so, s, flags, loops, loopPaths, plan.Seed, Bool(so, "tinyMap"), Coop());   // SO-08: loop now, vehicles once there is room
             So05Drones.EnemyBegin(so, s);   // SO-05: enemy drones (observation at play start, attack drones once alerted)
+            So09Dogs.Begin(so, s, plan.Seed);   // SO-09: dog teams, once they have lost you
             So06Support.Begin(so, s, loops, loopPaths, plan.Seed);   // SO-06: what an enemy flare calls (color = kind of support)
             if (plan.Native)
             {

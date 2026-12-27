@@ -22,7 +22,7 @@ namespace RavenfieldController
 
         // World paint (matte cloth, rubber, metal): the design tokens describe UI surfaces, not 3D props. Order = GearPaint.
         static readonly int[] Paint = { 0x16181A, 0x2B2F31, 0x6E7376, 0x5C5F3B, 0x3B4029, 0x9C8259, 0x5A4632, 0x1C3A4A, 0xB9BDB4, 0xC8641E, 0xE2E3DD, 0x1F7A4A };
-        static readonly GearRole[] Roles = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer };
+        static readonly GearRole[] Roles = { GearRole.DroneOperator, GearRole.Observer, GearRole.Marksman, GearRole.Crew, GearRole.Pilot, GearRole.AntiTank, GearRole.Radio, GearRole.Support, GearRole.Gunner, GearRole.Engineer, GearRole.Handler };
 
         static ConfigEntry<bool> on;
         static readonly Dictionary<Actor, Worn> worn = new Dictionary<Actor, Worn>();
@@ -32,7 +32,7 @@ namespace RavenfieldController
         static readonly Dictionary<Mesh, Dictionary<GearRole, Mesh>> built = new Dictionary<Mesh, Dictionary<GearRole, Mesh>>();
         static readonly Dictionary<Mesh, Mesh> packs = new Dictionary<Mesh, Mesh>();        // skin -> radio pack moved back (null = fits)
         static readonly HashSet<Mesh> movedPacks = new HashSet<Mesh>();
-        static readonly int[] given = new int[11];
+        static readonly int[] given = new int[Enum.GetValues(typeof(GearRole)).Length];
         static Material material;
         static GameModeBase match;
         static float next;
@@ -71,6 +71,7 @@ namespace RavenfieldController
                 if (g.Observer != null) jobs[g.Observer] = GearRole.Observer;
             }
             foreach (var a in So05Drones.OperatorActors()) if (a != null) jobs[a] = GearRole.DroneOperator;
+            if (So09Dogs.Handler != null) jobs[So09Dogs.Handler] = GearRole.Handler;
             SquadRoles.Gear(jobs);
         }
 

@@ -227,7 +227,7 @@ namespace RavenfieldController
         }
 
         // Creates bots at the positions in one native Squad. Throws on failure after removing what it made.
-        static List<Actor> Bots(List<Vector3> at, bool veteran, bool slowDetect, bool antiTank, out string atNote)
+        internal static List<Actor> Bots(List<Vector3> at, bool veteran, bool slowDetect, bool antiTank, out string atNote)
         {
             atNote = "";
             var created = new List<Actor>();
@@ -307,7 +307,7 @@ namespace RavenfieldController
         }
 
         // A flag a response may come from: no objective, no garrison there now or wiped out there, no other live group's home, in the band, unseen.
-        static SpawnPoint PickFlag(Vector3 from, float min, float max, SpawnPoint landTo, out string why)
+        internal static SpawnPoint PickFlag(Vector3 from, float min, float max, SpawnPoint landTo, out string why)
         {
             why = null;
             var used = new HashSet<SpawnPoint>(So01Director.garrisons.Where(g => g.Squad != null).Select(g => g.Spawn));
@@ -344,7 +344,7 @@ namespace RavenfieldController
             return false;
         }
 
-        static List<Vector3> FlagPositions(SpawnPoint sp, int n)
+        internal static List<Vector3> FlagPositions(SpawnPoint sp, int n)
         {
             var r = new List<Vector3>();
             for (int i = 0; i < n; i++)

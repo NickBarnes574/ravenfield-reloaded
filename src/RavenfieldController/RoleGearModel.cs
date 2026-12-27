@@ -13,7 +13,7 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Support, Gunner, Engineer }
+    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Support, Gunner, Engineer, Handler }
 
     // Paint of the gear: one row of texels in RoleGear's palette texture, same order.
     internal enum GearPaint { Black, Dark, Metal, Olive, OliveDark, Tan, Brown, Glass, Shell, Signal, White, Green }
@@ -336,6 +336,7 @@ namespace RavenfieldController
                 case GearRole.Support: Support(m, f); break;
                 case GearRole.Gunner: Gunner(m, f); break;
                 case GearRole.Engineer: Engineer(m, f); break;
+                case GearRole.Handler: Handler(m, f); break;
             }
             return m;
         }
@@ -853,6 +854,31 @@ namespace RavenfieldController
                 m.Rod(new V3(s * 0.11f, 0.17f, hz + 0.004f), new V3(s * 0.11f, 0.275f, hz + 0.004f), 0.009f, 0.009f, 6, GearPaint.Signal);
                 m.Rod(new V3(s * 0.07f, 0.17f, hz + 0.004f), new V3(s * 0.07f, 0.255f, hz + 0.004f), 0.006f, 0.006f, 6, GearPaint.Metal);
             }
+        }
+
+        // Dog handler (SO-09): the padded bite sleeve rolled across the top of his pack, a coiled signal orange leash, a headset.
+        static void Handler(GearMesh m, GearFit f)
+        {
+            Headset(m, f);
+            m.On = GearFit.Chest;
+            int pack = m.V.Count; float back = PackBack(f), z = back - 0.055f;
+            m.Box(new V3(0f, 0.41f, z), 0.25f, 0.28f, 0.11f, Axes.Look(Behind, Up), GearPaint.OliveDark, 0.92f);
+            var roll = new V3(0f, 0.585f, back - 0.075f);
+            m.Rod(roll - new V3(0.19f, 0f, 0f), roll + new V3(0.19f, 0f, 0f), 0.072f, 0.060f, 14, GearPaint.Tan);
+            foreach (float s in new[] { -0.10f, 0.09f }) m.Rod(roll + new V3(s, 0f, 0f), roll + new V3(s + 0.028f, 0f, 0f), 0.076f, 0.076f, 14, GearPaint.Brown);
+            const int N = 16; var c = new V3(0f, 0.40f, z - 0.064f);
+            for (int ring = 0; ring < 2; ring++)
+                for (int i = 0; i < N; i++)
+                {
+                    double a = i * Math.PI * 2 / N, b = (i + 1) * Math.PI * 2 / N; float r = 0.095f - ring * 0.022f;
+                    m.Rod(c + new V3((float)Math.Cos(a) * r, (float)Math.Sin(a) * r, 0f), c + new V3((float)Math.Cos(b) * r, (float)Math.Sin(b) * r, 0f), 0.010f, 0.010f, 6, GearPaint.Signal);
+                }
+            m.Box(c + new V3(0f, 0.095f, -0.004f), 0.03f, 0.05f, 0.02f, GearPaint.Metal);
+            HangPack(m, pack, back);
+            PackStraps(m, f, 0.38f, GearPaint.Brown);
+            float fz = f.Front(0.10f, 0.20f, 0.32f) + 0.028f;
+            m.Box(new V3(0.09f, 0.25f, fz), 0.11f, 0.12f, 0.055f, GearPaint.Brown);            // treats
+            m.Box(new V3(0.09f, 0.312f, fz), 0.116f, 0.014f, 0.061f, GearPaint.Black);
         }
 
         // ---------- equipment lying next to the body (origin on the ground, metres) ----------
