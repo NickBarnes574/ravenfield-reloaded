@@ -13,6 +13,13 @@ static class LoadingTests
 
     static CurtainFacts InLevel(float since) => new CurtainFacts { SinceShown = 20f, SinceLeftLoading = since };
 
+    static string Art(float w, float h, bool crop)
+    {
+        float ow, oh;
+        LoadingModel.ArtSize(w, h, 1208, 774, crop, out ow, out oh);
+        return Math.Round(ow) + "x" + Math.Round(oh);
+    }
+
     public static int Run()
     {
         // Curtain: stays through loading, black frames and the pre-deploy world; fades on something real.
@@ -91,6 +98,17 @@ static class LoadingTests
         Eq("LOADING MAP", LoadingModel.Stage(false, false), "stage while the game loads");
         Eq("RESTARTING", LoadingModel.Stage(false, true), "stage on restart");
         Eq("PREPARING BATTLEFIELD", LoadingModel.Stage(true, false), "stage after the level loaded");
+
+        // Map picture in its panel (0.85.20.68).
+        Eq("774x774", Art(1024, 1024, false), "square art shown whole");
+        Eq("512x512", Art(256, 256, false), "small art at most twice its size");
+        Eq("1208x680", Art(1920, 1080, false), "Workshop wide art whole");
+        Eq("1376x774", Art(1920, 1080, true), "official wide art fills the panel");
+        Eq("774x774", Art(1024, 1024, true), "official square art isn't cut");
+        Eq("1024x576", Art(512, 288, true), "too small to fill");
+        Eq("0x0", Art(0, 0, true), "no art");
+        Eq(1376f, LoadingModel.PanelWidth(1800f, 774f), "ultrawide panel stays 16:9");
+        Eq(1016f, LoadingModel.PanelWidth(1016f, 774f), "16:10 uses the room there is");
 
         Console.WriteLine("Loading: " + (run - failed) + "/" + run + " passed");
         return failed;

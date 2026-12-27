@@ -73,3 +73,13 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Short messages use the HUD pill, Roboto and TextPrimary | Intentional | They were yellow Arial with a shadow, outside the design system. |
 | All IMGUI text uses the menus' font | Intentional | IMGUI's default is Arial. |
 | No reference screenshot yet | Outstanding | Capture after Nick's check. |
+
+## Map loading screen (Nick, 27 Dec: dark behind the text and bar, the map picture in a panel, not blown up)
+
+| Item | Classification | Note |
+|---|---|---|
+| Replaces board Load1Map / Load2Custom (full-screen picture under a scrim) | Intentional | Nick's request. Page = Background, text column left, picture panel right (at most 16:9), shared band below. |
+| Whole picture, at most 2 times its own size, over a dimmed blurred copy | Intentional | Many Workshop pictures are small and square with the title drawn on them. |
+| Official art and a map's own loading picture may fill the panel when at most 15 % is cut | Intentional | They carry no title at the edge. |
+| Team chips on Surface instead of HudBacking | Technically necessary | HudBacking disappears on the dark page. |
+| No in-game screenshot yet | Outstanding | The review pictures are drawn from the same measurements, not captured. |

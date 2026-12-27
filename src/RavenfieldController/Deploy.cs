@@ -1306,37 +1306,12 @@ namespace RavenfieldController
             if (mapAmbient.uvRect != uv) mapAmbient.uvRect = uv;
         }
 
-        // 0.82.11 (Nick: blur the picture outside the map so it doesn't read as part of the map): halve the map down to
-        // 32 px (each bilinear blit averages four texels) and back up to 128 px; shown stretched, that is a soft blur.
-        // Made once per map picture; GPU blits only.
+        // 0.82.11 (Nick: blur the picture outside the map so it doesn't read as part of the map). Once per map picture.
         static void MakeAmbientBlur(Texture src)
         {
-            if (ambientBlur != null) { ambientBlur.Release(); Object.Destroy(ambientBlur); ambientBlur = null; }
-            int w = Mathf.Max(1, src.width), h = Mathf.Max(1, src.height);
-            Texture cur = src; RenderTexture tmp = null;
-            while (w > 32 || h > 32)
-            {
-                w = Mathf.Max(1, w / 2); h = Mathf.Max(1, h / 2);
-                var next = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
-                next.filterMode = FilterMode.Bilinear;
-                Graphics.Blit(cur, next);
-                if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
-                cur = tmp = next;
-            }
-            while (w < 128 && h < 128)
-            {
-                w *= 2; h *= 2;
-                var next = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
-                next.filterMode = FilterMode.Bilinear;
-                Graphics.Blit(cur, next);
-                if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
-                cur = tmp = next;
-            }
-            ambientBlur = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = "RF Map Ambient Blur" };
-            ambientBlur.Create();
-            Graphics.Blit(cur, ambientBlur);
-            if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
-            Plugin.Log.LogInfo("[Deploy] map backdrop blurred: " + src.width + "x" + src.height + " -> " + w + "x" + h);
+            if (ambientBlur != null) { ambientBlur.Release(); Object.Destroy(ambientBlur); }
+            ambientBlur = Kit.Blur(src, "RF Map Ambient Blur");
+            Plugin.Log.LogInfo("[Deploy] map backdrop blurred: " + src.width + "x" + src.height + " -> " + ambientBlur.width + "x" + ambientBlur.height);
         }
 
         // 0.82.11 (Nick: a border around the map): a ring over the map's on-screen square, drawn last inside the map

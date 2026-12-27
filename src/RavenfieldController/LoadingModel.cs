@@ -48,6 +48,22 @@ namespace RavenfieldController
             return f.SinceLeftLoading >= StartTimeout ? CurtainStep.Fade : CurtainStep.Keep;
         }
 
+        // Map picture in the loading panel (Nick 27 Dec: framed, not blown up until it is pixelated). The whole picture shows,
+        // at most MaxUpscale times its own size: many Workshop pictures are small and have the title drawn on them.
+        // mayCrop (official art and a map's own loading picture): fills the panel when that cuts off little.
+        public const float MaxUpscale = 2f, MaxCrop = 0.15f;
+        public static void ArtSize(float w, float h, float boxW, float boxH, bool mayCrop, out float outW, out float outH)
+        {
+            outW = outH = 0f;
+            if (w <= 0f || h <= 0f || boxW <= 0f || boxH <= 0f) return;
+            float fit = Math.Min(boxW / w, boxH / h), cover = Math.Max(boxW / w, boxH / h);
+            float scale = mayCrop && cover <= MaxUpscale && 1f - fit / cover <= MaxCrop ? cover : Math.Min(fit, MaxUpscale);
+            outW = w * scale; outH = h * scale;
+        }
+
+        // Width of the picture panel between the text column and the page edge: never wider than 16:9 (ultrawide screens).
+        public static float PanelWidth(float room, float height) => Math.Max(0f, Math.Min(room, height * 16f / 9f));
+
         public static int Percent(float p) => (int)Math.Round(Math.Max(0f, Math.Min(1f, p)) * 100f);
 
         // Stage caption on the shared band (board Startup 6).
