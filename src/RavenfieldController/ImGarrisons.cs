@@ -249,6 +249,14 @@ namespace RavenfieldController
             ai.LeaveVehicle();                                  // clears the gun as his target and its seat reservation
         }
 
+        // SO-10: somebody is behind him and the gun can't turn there. He gets up, and nobody is sent back to it for a while.
+        internal static void StepDown(AiActorController ai)
+        {
+            Release(ai);
+            foreach (var g in So01Director.garrisons)
+                if (g.Actors.Contains(ai.actor)) { g.NextGunCheck = Time.time + 25f; g.NextCalmGun = Time.time + 25f; }
+        }
+
         // Twice a second: hold everyone who sits at a gun, release everyone who no longer does, and send calm gunners again.
         static void HoldGunners()
         {

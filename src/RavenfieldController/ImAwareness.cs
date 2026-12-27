@@ -37,7 +37,7 @@ namespace RavenfieldController
         {
             contacts.Clear(); know.Clear(); suspicious.Clear(); seeing.Clear();
             so = null; broken = false; nextTick = 0f; airSaid = false; reports = reached = stoodDown = 0;
-            SpottedNow = HasLastKnown = false; LastSeen = -999f; LastKnown = Vector3.zero;
+            SpottedNow = HasLastKnown = false; LastSeen = -999f; LastKnown = Heading = Vector3.zero;
         }
 
         public static void Begin(SpecOpsMode mode, int seed) { so = mode; rng = new System.Random(seed ^ 0x1303); }
@@ -47,6 +47,7 @@ namespace RavenfieldController
         public static bool HasLastKnown { get; private set; }
         public static Vector3 LastKnown { get; private set; }          // the contact the response forces go for
         public static float LastSeen { get; private set; }             // when it was last confirmed (-999 = never)
+        public static Vector3 Heading { get; private set; }            // which way you were moving when you were last seen (zero = you stood)
         public static HashSet<Squad> Seeing { get { return seeing; } } // squads with your team in sight right now
 
         // What one squad knows: its own sighting, or a report that reached it.
@@ -104,6 +105,7 @@ namespace RavenfieldController
                 if (ai == null || ai.target == null || ai.target.team != so.attackingTeam || !ai.HasSpottedTarget()) continue;
                 var at = ai.ExtrapolateLastSeenTargetPosition(0f);
                 SpottedNow = true;
+                var v = ai.target.Velocity(); v.y = 0f; Heading = v.magnitude > 1.5f ? v.normalized : Vector3.zero;
                 bool air = a.IsSeated() && a.seat.vehicle != null && a.seat.vehicle.IsAircraft();
                 contacts.Sense(F(at), t, air ? "helicopter" : "sight");
                 if (air && !airSaid) { airSaid = true; So04Encounters.Say("p eyes", "That helicopter has seen you. Get out of its sight and move."); }
@@ -193,6 +195,20 @@ namespace RavenfieldController
             if (so == null || broken) return;
             var c = contacts.Near(F(flag), M.Reach, Time.time, M.LifeConfirmed);
             if (c != null) Suspect(s, V(c.Pos), Time.time);
+        }
+
+        // SO-10: a squad saw one of its men go down. They know the body, not you: nearby squads hear about it like about a
+        // shot, and guards at a flag send two men to look (patrols search by themselves, send = false).
+        public static void ManDown(Squad s, Vector3 body, Vector3 spot, bool send)
+        {
+            if (so == null || broken || s.members.Count == 0) return;
+            float t = Time.time;
+            contacts.Sense(F(body), t, "noise");
+            Know k;
+            if (!know.TryGetValue(s, out k) || t - k.At > M.GuardLose) Learn(s, spot, t, false);
+            var g = s.order != null && s.order.type == Order.OrderType.Defend ? s.order.target : null;
+            if (!send || g == null || s.AnyMemberHasSpottedTarget() || s.IsTakingFire()) return;
+            Send(s, spot, ai => V(M.Leash(F(g.transform.position), F(spot))));
         }
 
         public static bool IsSuspicious(Squad s) { return s != null && suspicious.ContainsKey(s); }     // tag color (Markers)

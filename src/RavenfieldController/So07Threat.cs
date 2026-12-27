@@ -331,7 +331,7 @@ namespace RavenfieldController
         static void StartSearch(SpecOpsPatrol p, Hunt h, Vector3 around, float t)
         {
             h.Searching = true; h.Around = around; h.OrderedAt = t; h.Step = 0; h.Turn = (float)(rng.NextDouble() * 6.28); h.Next = t + So07ThreatModel.SearchStep;
-            Move(p.squad, SearchPoint(h.Around, 0, h.Turn));
+            if (!AiTactics.SearchStep(p.squad, h.Around, 0)) Move(p.squad, SearchPoint(h.Around, 0, h.Turn));
         }
 
         static void Search(float t, bool exfil)
@@ -378,7 +378,7 @@ namespace RavenfieldController
                     continue;
                 }
                 h.Next = t + So07ThreatModel.SearchStep;
-                Move(p.squad, SearchPoint(h.Around, h.Step, h.Turn));
+                if (!AiTactics.SearchStep(p.squad, h.Around, h.Step)) Move(p.squad, SearchPoint(h.Around, h.Step, h.Turn));
             }
         }
 

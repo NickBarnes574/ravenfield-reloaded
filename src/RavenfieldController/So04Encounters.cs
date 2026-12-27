@@ -622,14 +622,14 @@ namespace RavenfieldController
         {
             g.Ordered = Around(g);
             g.Hunting = false; g.Step = 0; g.Turn = (float)(rng.NextDouble() * 6.28); g.NextRefresh = t + So07ThreatModel.SearchStep;
-            MoveTo(g, So07Threat.SearchPoint(g.Ordered, 0, g.Turn));
+            if (!AiTactics.SearchStep(g.Squad, g.Ordered, 0)) MoveTo(g, So07Threat.SearchPoint(g.Ordered, 0, g.Turn));
             Write("[" + Now() + "] " + g.Name + " lost the team: searching the last known position");
         }
 
         static void NextSearch(Group g, float t)
         {
             g.Step = g.Step % (So07ThreatModel.SearchSteps - 1) + 1; g.NextRefresh = t + So07ThreatModel.SearchStep;
-            MoveTo(g, So07Threat.SearchPoint(Around(g), g.Step, g.Turn));
+            if (!AiTactics.SearchStep(g.Squad, Around(g), g.Step)) MoveTo(g, So07Threat.SearchPoint(Around(g), g.Step, g.Turn));
         }
 
         // A road ambush that has been sprung: chases, searches when it loses the team, then goes back to its spot.

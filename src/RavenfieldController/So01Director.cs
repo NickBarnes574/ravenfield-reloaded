@@ -140,7 +140,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliSeats = 0; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset(); ImAwareness.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliSeats = 0; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); ImGarrisons.Reset(); ImAwareness.Reset(); AiTactics.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -361,6 +361,7 @@ namespace RavenfieldController
             while (so != null && gen == generation && !GameManager.gameOver)
             {
                 ImAwareness.Update();             // IM-03: first, everyone below reads it
+                AiTactics.Update();               // SO-10: cover, retreat, alarms, search lines
                 So02Side.Update(so);
                 So02Rewards.Update(so);
                 So04Encounters.Update(so);
@@ -411,9 +412,9 @@ namespace RavenfieldController
 
         static string Summary()
         {
-            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
+            if (ledger == null) return So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary() + AiTactics.Summary();
             return "; enhanced created " + ledger.Created + ", alive " + OursAlive() + ", garrisons " + garrisons.Count + " (alerted " + garrisons.Count(g => g.Alerted)
-                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + ImGarrisons.Summary() + ImAwareness.Summary() + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary();
+                + ", flares " + garrisons.Sum(g => g.Flares) + "), extra patrols " + patrols.Count + (ledger.Disabled ? ", DISABLED: " + ledger.DisabledWhy : "") + ImGarrisons.Summary() + ImAwareness.Summary() + So02Side.Summary() + So04Encounters.Summary() + So08Convoy.Summary() + So05Drones.Summary() + So06Support.Summary() + So07Threat.Summary() + AiTactics.Summary();
         }
 
         static readonly List<So01Flag> flags = new List<So01Flag>();   // read once per match, shared with SO-07
@@ -462,6 +463,7 @@ namespace RavenfieldController
             Write("Encounter seed " + plan.Seed + " (our choices only; the native mission itself is not seeded). Budget " + plan.Budget + ", room under the defender cap " + plan.Room + ". Plan " + planMs.ToString("0.0", Inv) + " ms.");
             foreach (var n in plan.Notes) Write("  skip: " + n);
             So02Side.Begin(so, s, flags, plan, plan.Seed, Bool(so, "tinyMap"), Coop(), Write);
+            AiTactics.Begin(so, s, plan.Seed);  // SO-10
             ImAwareness.Begin(so, plan.Seed);   // IM-03: who knows where you are
             So04Encounters.Begin(so, s, flags, loops, loopPaths, plan.Seed);   // SO-04: mines and road ambushes now, responses later
             So08Convoy.Begin(so, s, flags, loops, loopPaths, plan.Seed, Bool(so, "tinyMap"), Coop());   // SO-08: loop now, vehicles once there is room
