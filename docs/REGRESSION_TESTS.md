@@ -1048,6 +1048,7 @@ Death (Hud > DeathCard on):
 - [ ] Match: a hit leaves red that drains, the number flashes; ammo count ticks and the reserve beside it does not shift; a completed objective lights up green once.
 - [ ] Bright map (snow, desert): HUD panels readable, no dark ring inside them.
 - [ ] Settings, Menu animations off: nothing moves, in the menus and in a match.
+<<<<<<< HEAD
 
 ## 0.85.20.75 menu sounds, quiet panels, clearer buttons
 - [ ] Menus and the pause menu: moving, A, B, LB/RB, changing a value and START each have their own quiet sound; a refused action has a low one. Mouse hover and click too. No sounds from normal play.
@@ -1056,3 +1057,6 @@ Death (Hud > DeathCard on):
 - [ ] Settings > HUD > Hide quiet panels off: both stay. Battle: never fades.
 - [ ] LB, RB, LT, RT, LS/RS press and D-pad prompts are easy to read at 1280x720, Xbox and PlayStation.
 - [ ] Every wheel (weapons, squad, soldiers, seats, PDA orders and support, mortar, strikes): let go of the button with the stick still pushed: the camera, sight or cursor stays still until the stick has been back in the middle, then works as before. The other stick is never affected.
+=======
+- Title font: after a start, LogOutput.log says "[Font] title font ready", and menu titles are drawn in Barlow Condensed (narrow), not Roboto and not white boxes. After changing the .ttf, run `python3 tools/make_font_bundle.py`.
+>>>>>>> origin/claude/project-thread-7txtyc
