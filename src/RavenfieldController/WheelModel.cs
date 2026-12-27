@@ -5,7 +5,7 @@ using System;
 namespace RavenfieldController
 {
     // What the squad wheel's first item points at when the wheel opens (contextual orders, backlog T03).
-    internal enum SquadAim { Nothing, Ground, EnemyFlag, OwnFlag, Vehicle }
+    internal enum SquadAim { Nothing, Ground, EnemyFlag, OwnFlag, Vehicle, VehicleOut }
 
     // One marker family (backlog T02): the shape size says what it is, the color whose it is.
     internal enum MarkerKind { Spot, EnemyVehicle, FriendlyVehicle, EnemySoldier }
@@ -34,6 +34,7 @@ namespace RavenfieldController
         public void Reset() { Depth = 0; Turned(); need = Latched = false; }
         public void Enter() { Depth++; Turned(); }
         public bool Back() { if (Depth == 0) return false; Depth--; Turned(); return true; }
+        public void Stay() { Turned(); Latched = true; }    // something was chosen and the wheel stays for the next one
         void Turned() { need = true; Armed = false; over = -1; overFor = idle = 0f; }
 
         // May the stick pick yet? always = the wheel wants the centre first even at the top (left stick wheels).
@@ -234,12 +235,13 @@ namespace RavenfieldController
                 case SquadAim.EnemyFlag: return "Capture " + name;
                 case SquadAim.OwnFlag: return "Defend " + name;
                 case SquadAim.Vehicle: return "Board " + name;
+                case SquadAim.VehicleOut: return "Get out of " + name;
                 default: return "Go here";
             }
         }
 
         // The same on the ring of the icon wheel: one word (Nick, 26 Dec).
-        public static string GoWord(SquadAim aim) => aim == SquadAim.EnemyFlag ? "Capture" : aim == SquadAim.OwnFlag ? "Defend" : aim == SquadAim.Vehicle ? "Board" : "Go";
+        public static string GoWord(SquadAim aim) => aim == SquadAim.EnemyFlag ? "Capture" : aim == SquadAim.OwnFlag ? "Defend" : aim == SquadAim.Vehicle ? "Board" : aim == SquadAim.VehicleOut ? "Exit" : "Go";
 
         public static string GoSub(SquadAim aim)
         {
@@ -247,6 +249,7 @@ namespace RavenfieldController
             {
                 case SquadAim.EnemyFlag: case SquadAim.OwnFlag: return "the flag";
                 case SquadAim.Vehicle: return "take the vehicle";
+                case SquadAim.VehicleOut: return "leave the vehicle";
                 case SquadAim.Ground: return "where you aim";
                 default: return "aim at the ground";
             }
@@ -259,6 +262,7 @@ namespace RavenfieldController
                 case SquadAim.EnemyFlag: return "Send the squad to capture " + name;
                 case SquadAim.OwnFlag: return "Send the squad to defend " + name;
                 case SquadAim.Vehicle: return "Squad boards the " + name;
+                case SquadAim.VehicleOut: return "Everybody leaves the " + name;
                 case SquadAim.Ground: return "Squad moves to where you aim";
                 default: return "Nothing to send the squad to";
             }

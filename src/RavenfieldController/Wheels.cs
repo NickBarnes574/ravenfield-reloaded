@@ -116,24 +116,25 @@ namespace RavenfieldController
 
             Vector3 at; CapturePoint flag; Vehicle veh;
             var aim = AimTarget(actor, out at, out flag, out veh);
-            string name = aim == SquadAim.Vehicle ? VehicleName(veh) : flag != null ? WheelModel.FlagName(Screens.LetterOf(flag), flag.shortName) : "";
+            string name = veh != null ? VehicleName(veh) : flag != null ? WheelModel.FlagName(Screens.LetterOf(flag), flag.shortName) : "";
             items.Add(new WheelItem(WheelModel.GoWord(aim), () =>
             {
                 switch (aim)
                 {
                     case SquadAim.EnemyFlag: ctrl.SquadOrderAttack(flag); break;
                     case SquadAim.OwnFlag: ctrl.SquadOrderDefend(flag); break;
-                    case SquadAim.Vehicle: ctrl.SquadOrderCommandeerVehicle(veh); break;
+                    case SquadAim.Vehicle: SquadVehicles.Order(veh); break;
+                    case SquadAim.VehicleOut: SquadVehicles.GetOut(veh); break;
                     default:
                         // The point locked when the wheel opened (same ray as the game's IssueSquadRaycastOrder),
                         // so moving while picking never changes where the squad goes.
                         Call(ctrl, "PlayDirectAnimation"); ctrl.SquadOrderGoto(at); break;
                 }
                 Markers.PreviewOrdered();
-                Toast.Show("Squad: " + WheelModel.GoLabel(aim, name));
+                if (veh == null) Toast.Show("Squad: " + WheelModel.GoLabel(aim, name));     // vehicles say who gets in
             }, WheelModel.GoDetail(aim, name)) { Name = WheelModel.GoLabel(aim, name), Sub = hasSquad ? WheelModel.GoSub(aim) : "No squad", Enabled = WheelModel.GoEnabled(aim, hasSquad),
-                Icon = TacticalArt.Art(aim == SquadAim.EnemyFlag ? TacticalArt.Capture : aim == SquadAim.OwnFlag ? TacticalArt.Defend : aim == SquadAim.Vehicle ? TacticalArt.Board : TacticalArt.Move) });   // Lucide Tactical 2.0 orders
-            Markers.Preview(aim == SquadAim.Vehicle ? Markers.VehicleCenter(veh) : flag != null ? flag.transform.position : at, WheelModel.GoLabel(aim, name), aim != SquadAim.Nothing);
+                Icon = TacticalArt.Art(aim == SquadAim.EnemyFlag ? TacticalArt.Capture : aim == SquadAim.OwnFlag ? TacticalArt.Defend : aim == SquadAim.Vehicle ? TacticalArt.Board : aim == SquadAim.VehicleOut ? TacticalArt.Exit : TacticalArt.Move) });   // Lucide Tactical 2.0 orders
+            Markers.Preview(veh != null ? Markers.VehicleCenter(veh) : flag != null ? flag.transform.position : at, WheelModel.GoLabel(aim, name), aim != SquadAim.Nothing);
             wheel.OnClose = Markers.ClearPreview;
             items.Add(new WheelItem("Follow", () => { ctrl.SquadOrderRegroup(); Toast.Show("Squad: Follow me"); }, "The squad comes back to you") { Name = "Follow me", Sub = "No squad", Enabled = hasSquad, Icon = TacticalArt.Art(TacticalArt.Follow) });
 
@@ -150,21 +151,21 @@ namespace RavenfieldController
                 var drones = new List<WheelItem>();
                 So05Drones.AddItems(drones, false, Vector3.zero);   // SO-05: drones lift off over you (binoculars + LB flies them to a mark)
                 if (drones.Count > 0) items.Add(Drones(drones));
-                if (Silencers.On) items.Add(SilencerItem());
+                items.Add(SquadVehicles.Item());                    // Nick, 27 Dec: in and out without aiming
                 var more = new List<WheelItem>();
                 Revive.AddItems(more);                              // send someone to a soldier who is down (Nick, 27 Dec)
                 SquadRoles.AddItems(more);                          // kits to recover, repairs (Nick, 26 Dec)
                 int now = more.Count(x => x.Enabled);
-                more.Add(VehicleItem(ctrl, squad)); more.Add(recruit);
+                if (Silencers.On) more.Add(SilencerItem()); more.Add(recruit);
                 AddMaps(more);
-                items.Add(new WheelItem("More", null, now > 0 ? "Someone to revive, a repair or something to recover, vehicle, recruit, maps" : "Vehicle, recruit, maps")
+                items.Add(new WheelItem("More", null, now > 0 ? "Someone to revive, a repair or something to recover, silencers, recruit, maps" : "Silencers, recruit, maps")
                     { Icon = IconId.Ellipsis, Badge = now > 0 ? now.ToString() : "", Children = WheelItem.Fold(more) });
             }
             else
             {
                 items.Add(recruit);
                 items.Add(FireItem());
-                items.Add(VehicleItem(ctrl, squad));
+                items.Add(SquadVehicles.Item());
                 if (Silencers.On) items.Add(SilencerItem());
                 So03Drops.AddItems(items);                          // co-op Spec Ops: vehicle drops
                 So05Drones.AddItems(items, false, Vector3.zero);
@@ -187,18 +188,6 @@ namespace RavenfieldController
                 Toast.Show(holding ? "Squad: fire at will" : "Squad: holding fire");
             }, holding ? "The squad is holding fire. Lets them shoot again" : "The squad stops shooting")
             { Name = holding ? "Fire at will" : "Hold fire", Sub = "No squad", Enabled = HasSquad, Icon = TacticalArt.Art(holding ? TacticalArt.Attack : TacticalArt.Hold) };
-        }
-
-        static WheelItem VehicleItem(FpsActorController ctrl, Squad squad)
-        {
-            var actor = LocalPlayer.actor; bool has = HasSquad;
-            var mine = actor.IsSeated() ? actor.seat.vehicle : null;
-            if (mine != null)
-                return new WheelItem("Board", () => ctrl.SquadOrderEnterVehicle(mine), "The squad boards your " + VehicleName(mine)) { Name = "Get in", Sub = "No squad", Enabled = has, Icon = TacticalArt.Art(TacticalArt.Board) };
-            var theirs = squad != null ? squad.squadVehicle : null;
-            if (theirs != null)
-                return new WheelItem("Exit", () => ctrl.SquadOrderExitVehicle(theirs), "The squad leaves its " + VehicleName(theirs)) { Name = "Get out", Sub = "No squad", Enabled = has, Icon = TacticalArt.Art(TacticalArt.Exit) };
-            return new WheelItem("Board", null, "") { Name = "Get in", Sub = has ? "Get in a vehicle first, or aim at one and choose Board" : "No squad", Enabled = false, Icon = TacticalArt.Art(TacticalArt.Board) };
         }
 
         // Nick, 26 Dec: one switch for you and the whole squad, not one per gun.
@@ -307,8 +296,10 @@ namespace RavenfieldController
             {
                 var v = hv.collider.GetComponentInParent<Vehicle>();
                 bool mine = me.IsSeated() && me.seat.vehicle == v;
-                if (v != null && !v.dead && !mine && (v.ownerTeam < 0 || v.ownerTeam == me.team) && HasFreeSeat(v)) { veh = v; at = hv.point; return SquadAim.Vehicle; }
+                if (v != null && !v.dead && !mine && (v.ownerTeam < 0 || v.ownerTeam == me.team) && (HasFreeSeat(v) || SquadVehicles.Riders(v) > 0)) { veh = v; at = hv.point; return SquadVehicles.AimMeansOut(v) ? SquadAim.VehicleOut : SquadAim.Vehicle; }
             }
+            var close = SquadVehicles.Near(ray, g ? ground.distance : float.MaxValue);     // roughly at it is enough (Nick, 27 Dec: "finicky")
+            if (close != null && (SquadVehicles.AimMeansOut(close) || HasFreeSeat(close))) { veh = close; at = close.transform.position; return SquadVehicles.AimMeansOut(close) ? SquadAim.VehicleOut : SquadAim.Vehicle; }
             if (!g) return SquadAim.Nothing;
             at = ground.point;
 

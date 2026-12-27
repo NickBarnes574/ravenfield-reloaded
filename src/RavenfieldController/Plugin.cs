@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.67";
+        public const string Version = "0.85.20.68";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -249,6 +249,8 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(TacticalPatches));
             harmony.PatchAll(typeof(MapVehiclePatch));
             harmony.PatchAll(typeof(SquadOrderPatches));
+            harmony.PatchAll(typeof(SquadVehicles.Patches));  // the squad gets in and out with you
+            harmony.PatchAll(typeof(VehicleYield.Patches));   // friendly soldiers step aside for vehicles
             harmony.PatchAll(typeof(LoadingPatches));
             harmony.PatchAll(typeof(DeployCoverPatch));
             harmony.PatchAll(typeof(So01Director.Patches));   // SO-01b Enhanced Spec Ops (inert unless armed)
@@ -315,6 +317,8 @@ namespace RavenfieldController
             SquadRoles.Tick();   // before the gear: it says who wears what
             try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }
             try { SquadTactics.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Soldier orders: " + e); } }
+            SquadVehicles.Tick();
+            VehicleYield.Tick();
             try { Silencers.Tick(); } catch (Exception e) { if (!silencerErr) { silencerErr = true; Logger.LogWarning("Silencers: " + e); } }
             RoleGear.Tick();
 #if IM01_PROBE

@@ -23,7 +23,9 @@ namespace RavenfieldController
         public string Name;              // icon wheels: the full name on the plate under the ring (null = Label)
         public string Badge = "";        // icon wheels: a small number on the icon (how many are left)
         public List<WheelItem> Children; // its sub-wheel; Execute is not used then
-        public bool IsGroup { get { return Children != null; } }
+        public Func<List<WheelItem>> Open;   // the same, made when it opens (a list that changes)
+        public Func<List<WheelItem>> Again;  // choosing it keeps the wheel open, with these items next (send several, one by one)
+        public bool IsGroup { get { return Children != null || Open != null; } }
         public Action Execute;
         // An item that opens a sub-wheel.
         public static WheelItem Group(string word, string icon, string detail, List<WheelItem> children) { return new WheelItem(word, null, detail) { Icon = icon, Children = children }; }
@@ -128,10 +130,12 @@ namespace RavenfieldController
         // Opens the sub-wheel of the pointed-at item. False = it has none.
         public bool Enter()
         {
-            if (!IsOpen || Selected < 0 || Selected >= items.Count || !items[Selected].Enabled || !items[Selected].IsGroup || items[Selected].Children.Count == 0) return false;
+            if (!IsOpen || Selected < 0 || Selected >= items.Count || !items[Selected].Enabled || !items[Selected].IsGroup) return false;
             var it = items[Selected];
+            var children = it.Open != null ? it.Open() : it.Children;
+            if (children.Count == 0) return false;
             above.Push(new Level { Title = Title, Items = new List<WheelItem>(items) });
-            Turn(it.Name ?? it.Label, it.Children);
+            Turn(it.Name ?? it.Label, children);
             nav.Enter();
             GameplayTrace.Note("wheel", "sub-wheel " + Title + " (" + items.Count + " items)");
             return true;
@@ -177,6 +181,7 @@ namespace RavenfieldController
             {
                 try { items[Selected].Execute?.Invoke(); }
                 catch (Exception e) { Plugin.Log.LogWarning("Wheel action failed: " + e); }
+                if (items[Selected].Again != null) { Turn(Title, items[Selected].Again()); nav.Stay(); return; }
             }
             Close();
         }

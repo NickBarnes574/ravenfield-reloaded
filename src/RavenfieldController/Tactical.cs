@@ -715,7 +715,7 @@ namespace RavenfieldController
             var sq = LocalPlayer.controller.playerSquad;
             bool hold = sq != null && sq.engagementRule == Squad.EngagementRule.HoldFire;
             detailLine1.text = "Rules of engagement  " + Theme.Rich(Tokens.Colors.TextPrimary) + (hold ? "Hold fire" : "Fire at will") + "</color>";
-            var v = sq != null ? sq.squadVehicle : null;
+            var v = sq != null ? SquadVehicles.Theirs : null;     // the game leaves Squad.squadVehicle empty for your squad
             detailLine2.text = "Squad vehicle  " + Theme.Rich(Tokens.Colors.TextPrimary) + (v != null ? Tactical.VehicleName(v) : "none") + "</color>";
         }
 

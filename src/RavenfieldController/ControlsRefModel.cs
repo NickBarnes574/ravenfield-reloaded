@@ -67,11 +67,12 @@ namespace RavenfieldController
                 "Go / Capture / Defend / Board: where you aim",
                 "Follow me",
                 "Silencers: on or off for you and the squad",
-                "Hold fire, Recruit, Board or Exit: squad vehicle",
+                "Vehicles: who gets in or out, nearby vehicles",
+                "Hold fire, Recruit",
             };
             l.Add(tactical ? "Map and Tactical map" : "Squad map");
-            l.Add("Spec Ops sub-wheels: Tactics, Soldiers, Support, Drones");
-            l.Add("Spec Ops More: repair, recover, vehicle, recruit, maps, PDA");
+            l.Add("Spec Ops sub-wheels: Tactics, Soldiers, Support, Drones, Vehicles");
+            l.Add("Spec Ops More: repair, recover, silencers, recruit, maps, PDA");
             return l;
         }
 

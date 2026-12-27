@@ -461,8 +461,6 @@ namespace RavenfieldController
             foreach (var p in posts.ToList())
             {
                 Release(p, "squad order " + SquadOrders.Kind);
-                var v = SquadOrders.Vehicle;
-                if (SquadOrders.Kind == OrderKind.Board && v != null && !v.dead && !p.Ai.IsEnteringVehicle() && !p.Actor.dead) p.Ai.GotoAndEnterVehicle(v);
             }
         }
 

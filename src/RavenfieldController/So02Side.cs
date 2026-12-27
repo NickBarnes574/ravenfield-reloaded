@@ -43,6 +43,9 @@ namespace RavenfieldController
         // SO-04: where the steal-objective vehicles start (no mines are laid near them).
         public static List<Vector3> StealStarts() { return live.Where(l => l.Plan.Kind == "steal" && l.Vehicle != null).Select(l => l.Vehicle.transform.position).ToList(); }
 
+        // The vehicle you have to steal: the squad doesn't drive off with it by itself.
+        public static bool Wanted(Vehicle v) { foreach (var l in live) if (l.Plan.Kind == "steal" && l.Vehicle == v) return true; return false; }
+
         static float Ground(Vector3 a, Vector3 b) { a.y = 0; b.y = 0; return Vector3.Distance(a, b); }
         static string Now() { return DateTime.Now.ToString("HH:mm:ss", Inv); }
 

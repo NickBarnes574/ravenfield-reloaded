@@ -543,12 +543,8 @@ namespace RavenfieldController
             if (ai.actor.IsSeated()) return;
             if (reboard != null && !reboard.dead) { ai.GotoAndEnterVehicle(reboard); return; }
             int state = SquadOrders.GameState();
-            if (SquadOrders.Kind == OrderKind.Board)
-            {
-                var v = ai.squad != null ? ai.squad.squadVehicle : null;      // gone again once the squad has been told to get out
-                if (v != null && !v.dead && v == SquadOrders.Vehicle) ai.GotoAndEnterVehicle(v);
-            }
-            else if (state > 0 && SquadOrders.Kind != OrderKind.None && SquadOrders.Kind != OrderKind.Follow) ai.Goto(SquadOrders.Where());
+            // Back to the vehicle he was told to take: SquadVehicles remembers it and sends him within a second.
+            if (state > 0 && SquadOrders.Kind != OrderKind.Board && SquadOrders.Kind != OrderKind.None && SquadOrders.Kind != OrderKind.Follow) ai.Goto(SquadOrders.Where());
         }
 
         static void End(Errand e, string why, float pause = M.RestSeconds)

@@ -369,7 +369,7 @@ namespace RavenfieldController
 
         class Kind { public string Art; public float Top; }     // Top: from the vehicle's centre to just above its roof
         static readonly Dictionary<Vehicle, Kind> kinds = new Dictionary<Vehicle, Kind>();
-        static string ArtOf(Vehicle v)
+        internal static string ArtOf(Vehicle v)
         {
             Kind k;
             if (kinds.TryGetValue(v, out k)) return k.Art;

@@ -550,7 +550,7 @@ namespace RavenfieldController
         static Vehicle VehicleAt(Vector3 p)
         {
             var me = LocalPlayer.actor;
-            return ActorManager.instance.vehicles.Where(v => v != null && !v.dead && (v.ownerTeam < 0 || v.ownerTeam == me.team) && !v.isTurret && v.seats.Any(s => s != null && !s.IsOccupied()) && Flat(v.transform.position, p) <= Mathf.Max(5f, half * 0.05f))
+            return ActorManager.instance.vehicles.Where(v => v != null && !v.dead && (v.ownerTeam < 0 || v.ownerTeam == me.team) && !v.isTurret && (SquadVehicles.Riders(v) > 0 || v.seats.Any(s => s != null && !s.IsOccupied())) && Flat(v.transform.position, p) <= Mathf.Max(5f, half * 0.05f))
                 .OrderBy(v => Flat(v.transform.position, p)).FirstOrDefault();
         }
 
@@ -563,14 +563,15 @@ namespace RavenfieldController
             var veh = VehicleAt(here); var flag = veh == null ? FlagAt(here) : null;
             bool own = flag != null && flag.owner == LocalPlayer.actor.team;
             string name = flag != null ? SquadOrders.FlagName(flag) : veh != null ? Tactical.VehicleName(veh) : "";
-            string word = veh != null ? "Board" : own ? "Defend" : "Capture";
+            bool leave = veh != null && SquadVehicles.AimMeansOut(veh);
+            string word = leave ? "Exit" : veh != null ? "Board" : own ? "Defend" : "Capture";
             items.Add(new WheelItem(word, () =>
             {
                 routes.RemoveAll(r => r.Who == null);
-                if (veh != null) c.SquadOrderCommandeerVehicle(veh); else if (own) c.SquadOrderDefend(flag); else c.SquadOrderAttack(flag);
-                Toast.Show("Squad: " + word + " " + name);
-            }, veh != null ? "The squad gets into " + name : "The squad takes and holds " + name)
-            { Name = name.Length > 0 ? word + " " + name : word, Sub = none ?? "Put the crosshair on a flag or a vehicle", Enabled = any && name.Length > 0, Icon = TacticalArt.Art(veh != null ? TacticalArt.Board : own ? TacticalArt.Defend : TacticalArt.Capture) });
+                if (leave) SquadVehicles.GetOut(veh); else if (veh != null) SquadVehicles.Order(veh); else if (own) c.SquadOrderDefend(flag); else c.SquadOrderAttack(flag);
+                if (veh == null) Toast.Show("Squad: " + word + " " + name);
+            }, leave ? "Everybody leaves " + name : veh != null ? "The squad gets into " + name : "The squad takes and holds " + name)
+            { Name = name.Length > 0 ? word + " " + name : word, Sub = none ?? "Put the crosshair on a flag or a vehicle", Enabled = any && name.Length > 0, Icon = TacticalArt.Art(leave ? TacticalArt.Exit : veh != null ? TacticalArt.Board : own ? TacticalArt.Defend : TacticalArt.Capture) });
             items.Add(new WheelItem("Overwatch", () => Start(PdaTwoStep.Overwatch), (who != null ? who.name : "Your best shot") + " takes this spot, then you pick what to watch")
             { Sub = none ?? "", Enabled = any, Icon = TacticalArt.Art("map-observation-point") });
             var heavy = SquadTactics.Heavy();
