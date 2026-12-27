@@ -160,7 +160,7 @@ namespace RavenfieldController
             string lan = "192.168.1.20"; int port = 27015;
             return new List<KeyValuePair<string, LobbyFacts>>
             {
-                new KeyValuePair<string, LobbyFacts>("host-waiting", new LobbyFacts { Host = true, Peers = 0, Me = "Host player", Lan = lan, Port = port, Block = CoopEntryModel.LaunchBlock("Lobby", "Host", 0, false, null) }),
+                new KeyValuePair<string, LobbyFacts>("host-waiting", new LobbyFacts { Host = true, Peers = 0, Me = "Host player", Code = "123456789", Lan = lan, Port = port, Block = CoopEntryModel.LaunchBlock("Lobby", "Host", 0, false, null) }),
                 new KeyValuePair<string, LobbyFacts>("host-guest-not-ready", new LobbyFacts { Host = true, Peers = 1, Me = "Host player", Other = "Guest player", Rtt = 34, Block = CoopEntryModel.LaunchBlock("Lobby", "Host", 1, false, "Guest player") }),
                 new KeyValuePair<string, LobbyFacts>("host-guest-ready", new LobbyFacts { Host = true, Peers = 1, Me = "Host player", Other = "Guest player", Rtt = 34, PeerReady = true, Block = null }),
                 new KeyValuePair<string, LobbyFacts>("guest-not-ready", new LobbyFacts { Host = false, Peers = 1, Me = "Guest player", Other = "Host player", Rtt = 34, Block = CoopEntryModel.LaunchBlock("Lobby", "Guest", 1, false, null) }),

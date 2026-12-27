@@ -57,6 +57,18 @@ static class CoopEntryTests
         CoopEntryModel.Explain("Something new", 27515, out head, out advice);
         Eq("Something new", advice, "unknown error shown as is");
 
+        // ---------- through Steam ----------
+        string sa, sn;
+        Eq(null, CoopEntryModel.Check("123456789", ""), "friend code needs no port");
+        Eq("steam:123456789", CoopEntryModel.Combine(" 123456789 ", "27515"), "code -> steam address");
+        Eq(false, CoopEntryModel.IsCode("0"), "zero is no code"); Eq(false, CoopEntryModel.IsCode("99999999999"), "too long is no code"); Eq(false, CoopEntryModel.IsCode("10.0.0.2"), "IP is no code"); Eq(false, CoopEntryModel.IsCode(""), "empty is no code");
+        CoopEntryModel.Split("steam:123456789", out sa, out sn); Eq("123456789", sa, "last steam host shown as its code"); Eq("27515", sn, "port keeps its default");
+        Eq(true, CoopEntryModel.Friend("steam:5|Nick|x", out sa, out sn), "friend entry"); Eq("steam:5", sa, "friend address"); Eq("Nick|x", sn, "friend name may hold a bar");
+        Eq(false, CoopEntryModel.Friend("10.0.0.2:1|Bob", out sa, out sn), "only steam entries"); Eq(false, CoopEntryModel.Friend("", out sa, out sn), "empty entry");
+        Eq("Nobody is hosting yet", CoopEntryModel.FriendsLine(new string[0]), "no friends"); Eq("Nick is hosting", CoopEntryModel.FriendsLine(new[] { "Nick" }), "one friend"); Eq("2 friends are hosting", CoopEntryModel.FriendsLine(new[] { "a", "b" }), "two friends");
+        Eq(true, CoopEntryModel.Status("Hosting", "Host", 0, "", "", "", "192.168.86.74", 27515, "123456789").Detail.Contains("123456789"), "host sees the code");
+        Eq(false, CoopEntryModel.Status("Connecting", "Guest", 0, "", "", "steam:123456789", "", 27515).Line.Contains("steam:"), "no raw steam address on screen");
+
         // ---------- status per phase ----------
         var v = CoopEntryModel.Status("Hosting", "Host", 0, "", "", "", "192.168.86.74", 27515);
         Eq("HOSTING", v.Title, "hosting title"); Eq(true, v.Busy, "hosting waits"); Eq(true, v.InSession, "hosting is a session");

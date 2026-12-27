@@ -10,7 +10,7 @@ namespace RavenfieldController
     {
         public const int MinApi = 1;
         static bool looked; static Type api; static int version;
-        static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName;
+        static PropertyInfo pAvailable, pPhase, pRole, pPeers, pError, pPeer, pRtt, pAddress, pPort, pLan, pLocalReady, pPeerReady, pLocalName, pSteamCode, pFriends;
         static MethodInfo mHost, mJoin, mLeave, mSetReady, mAvatar, mContentDownload, mSetMatch, mWithout;
         static PropertyInfo pIssues, pFixable, pDownloading, pFinished, pRestart, pContentStatus, pMatch, pEditing, pPeerLoad, pBarrier, pHumans, pGate, pInsReady, pPeerInsReady, pInserted;
         static MethodInfo mInsertNow, mSetInsReady, mSetCallsign;
@@ -39,6 +39,7 @@ namespace RavenfieldController
                     pPeers = t.GetProperty("Peers", S); pError = t.GetProperty("LastError", S); pPeer = t.GetProperty("PeerName", S);
                     pRtt = t.GetProperty("RoundTripMs", S); pAddress = t.GetProperty("LastAddress", S);
                     pPort = t.GetProperty("Port", S); pLan = t.GetProperty("LanAddresses", S);   // LanAddresses: API v2
+                    pSteamCode = t.GetProperty("SteamCode", S); pFriends = t.GetProperty("FriendsHosting", S);   // API v14: internet co-op through Steam
                     pLocalReady = t.GetProperty("LocalReady", S); pPeerReady = t.GetProperty("PeerReady", S); pLocalName = t.GetProperty("LocalName", S); mSetReady = t.GetMethod("SetReady", S);   // API v3
                     mAvatar = t.GetMethod("AvatarRgba", S);   // API v5
                     pIssues = t.GetProperty("ContentIssues", S); pFixable = t.GetProperty("ContentFixable", S); pDownloading = t.GetProperty("ContentDownloading", S);   // API v6
@@ -85,6 +86,9 @@ namespace RavenfieldController
         public static string LastAddress { get { return (Get(pAddress) as string) ?? ""; } }
         public static int Port { get { var v = Get(pPort); return v is int && (int)v > 0 ? (int)v : CoopEntryModel.DefaultPort; } }
         public static string LanAddresses { get { return (Get(pLan) as string) ?? ""; } }
+        // API v14: this host's Steam friend code ("" = not reachable through Steam); Steam friends who host now ("address|name").
+        public static string SteamCode { get { return (Get(pSteamCode) as string) ?? ""; } }
+        public static string[] FriendsHosting { get { return (Get(pFriends) as string[]) ?? new string[0]; } }
         public static bool Active { get { return Phase != "Off"; } }
         public static bool LocalReady { get { var v = Get(pLocalReady); return v is bool && (bool)v; } }
         public static bool PeerReady { get { var v = Get(pPeerReady); return v is bool && (bool)v; } }
