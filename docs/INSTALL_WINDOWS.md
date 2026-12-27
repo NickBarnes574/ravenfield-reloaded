@@ -44,7 +44,7 @@ both on, buttons act twice. Skip this step for mouse and keyboard.
 Start Ravenfield from Steam as usual. The first start can take longer. It worked if you see the **Ravenfield: Reloaded** picture and then
 a new main menu.
 
-Your version number is under **Settings > About & Diagnostics**. For co-op, both players must have the same one.
+Your version number is under **Settings > Support & Troubleshooting**. For co-op, both players must have the same one.
 
 ## Play co-op
 
