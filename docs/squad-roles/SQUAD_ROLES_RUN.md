@@ -51,3 +51,12 @@ Rule (Nick, 26 Dec): equipment can be picked up, skills can't.
 2. When he fires at a group, do they duck and miss more, so that you can move?
 3. Do marks appear on far away enemies, and are there too many of them?
 4. Does one support soldier keep up with both bags?
+
+## Your own medic and ammo bags (Nick on 0.85.20.62). Implemented, Built, Automated-test verified. Untested in game
+
+- The game gives you one bag per life and an ammo bag doesn't refill it, so after the first throw the trigger does nothing. In Spec Ops with squad specialists on you now get a new one 30 seconds after the last, like the squad's. Drawing it earlier says how long to wait.
+- Should the game's bag get stuck in the throwing animation, it is let go after 1.5 seconds. The log says so.
+- The support soldier counted as low on ammo all mission, because the game counts his empty bags as weapons without ammo. He threw one bag after another at himself, which kept the bag from others. He now looks at weapons only.
+
+1. Throw your ammo bag, wait for "Ammo bag ready", throw another. Same with a medic bag.
+2. Switch to the support soldier: both bags should be usable.

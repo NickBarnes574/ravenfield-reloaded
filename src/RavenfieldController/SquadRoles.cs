@@ -57,6 +57,7 @@ namespace RavenfieldController
         static readonly Dictionary<AiActorController, M.Pin> pins = new Dictionary<AiActorController, M.Pin>();
         static readonly Dictionary<Actor, float> watched = new Dictionary<Actor, float>();   // the marksman: seconds in view
         static float nextSpot; static int pinned, spotted;
+        static Weapon emptyInHand; static float pulled;         // your own bags: told you to wait, last pull seen to
         static readonly System.Reflection.MethodInfo takeCover = AccessTools.Method(typeof(AiActorController), "FindTemporaryCoverTowardsDirection");
         static readonly System.Reflection.FieldInfo lastFired = AccessTools.Field(typeof(Weapon), "lastFiredTimestamp");
         static readonly System.Reflection.MethodInfo primary = AccessTools.Method(typeof(AiActorController), "SwitchToPrimaryWeapon");
@@ -128,7 +129,7 @@ namespace RavenfieldController
             if (active) Plugin.Log.LogInfo("[Roles] this match: enemies pinned " + pinned + " times, marked by the marksman " + spotted + " times");
             for (int i = 0; i < M.Count; i++) { holders[i] = null; inPlay[i] = false; }
             for (int i = 0; i < 2; i++) { tosses[i] = null; idle[i] = null; }
-            pins.Clear(); watched.Clear(); pinned = spotted = 0; nextSpot = 0f;
+            pins.Clear(); watched.Clear(); pinned = spotted = 0; nextSpot = 0f; emptyInHand = null; pulled = 0f;
             calm.Clear(); launcher = null; waiting = null; match = null; active = broken = false;
         }
 
@@ -274,6 +275,7 @@ namespace RavenfieldController
                 RecordLauncher();
                 Losses();
                 Kits();
+                YourBags();
                 if (ImInsertion.Riding) return;
                 foreach (var e in errands.ToList()) Step(e);
                 Care(SquadBag.Medic); Care(SquadBag.Ammo);
@@ -520,7 +522,59 @@ namespace RavenfieldController
         }
 
         // ---------- support soldier: both bags, one at a time ----------
-        static bool Needs(SquadBag bag, Actor a) { return bag == SquadBag.Medic ? a.health < M.Hurt : a.needsResupply; }
+        static bool Needs(SquadBag bag, Actor a) { return bag == SquadBag.Medic ? a.health < M.Hurt : LowAmmo(a); }
+        static bool LowAmmo(Actor a)
+        {
+            for (int i = 0; i < 5 && i < a.weapons.Length; i++)
+            {
+                var w = a.weapons[i];
+                if (w != null && M.LowAmmo(w.spareAmmo, w.configuration.spareAmmo, w.configuration.resupplyNumber)) return true;
+            }
+            return false;
+        }
+
+        // Your own bags, from your loadout or as the support soldier: a new one 30 s after the last, like the squad's.
+        static void YourBags()
+        {
+            var me = LocalPlayer.actor;
+            if (me == null || me.dead) { emptyInHand = null; return; }
+            Weapon empty = null;
+            foreach (var w in me.weapons)
+            {
+                var e = w != null ? w.weaponEntry : null;
+                if (e == null || e.type != EntryType.ResupplyAmmo && e.type != EntryType.ResupplyHealth || w.configuration.ammo < 1) continue;
+                float thrown = (float)lastFired.GetValue(w);
+                string bag = e.type == EntryType.ResupplyAmmo ? "ammo bag" : "medic bag";
+                bool held = me.activeWeapon == w && w.unholstered;
+                if (w.ammo > 0)
+                {
+                    // The bag leaves the hand on a cue in the throwing animation. If that never comes, let go of it here.
+                    // Only the game's own bags: a mod's may do something else on the trigger.
+                    var t = w as ThrowableWeapon;
+                    if (t == null || !held || w.configuration.ammo > 1 || e.sourceMod != null && !e.sourceMod.isOfficialContent) continue;
+                    float ago = Time.time - thrown;
+                    if (thrown <= pulled || ago < M.BagInHand || ago > M.BagInHand + 2f) continue;
+                    pulled = thrown;
+                    t.SpawnThrowable();
+                    Log("your " + bag + " got stuck in the hand: thrown now");
+                    continue;
+                }
+                if (w.HasSpareAmmo()) continue;
+                int wait = M.BagWait(thrown, Time.time);
+                if (wait > 0)
+                {
+                    if (held && Time.time - thrown > M.BagInHand) { empty = w; if (emptyInHand != w) Toast.Show("Next " + bag + " in " + wait + " s", 2.5f); }
+                    continue;
+                }
+                w.ammo = w.configuration.ammo;
+                w.OnAmmoChanged();
+                if (held) w.Unholster();                      // back in your hands, as the game does after a resupply
+                pulled = Mathf.Max(pulled, thrown);
+                Toast.Show(char.ToUpperInvariant(bag[0]) + bag.Substring(1) + " ready", 2f);
+                Log("you have a new " + bag);
+            }
+            emptyInHand = empty;
+        }
 
         static void Care(SquadBag job)
         {
@@ -547,6 +601,7 @@ namespace RavenfieldController
             bool near = patient != null && best <= M.CareRange;
             if (near && a.weapons[slot].ammo < a.weapons[slot].configuration.ammo)
                 a.weapons[slot].ammo = a.weapons[slot].configuration.ammo;   // the squad's bags don't run out: the game's own 30 s between throws is the limit
+            if (near && job == SquadBag.Ammo) patient.needsResupply = true;      // the game's throw goes by its own flag, which only looks at the weapon in hand
             Throw(job, a, ai, slot, near ? patient : null, cooling);
             if (job == SquadBag.Medic) { a.hasMedipack = near; if (near) a.medipackSlot = slot; }
             else { a.hasAmmoBox = near; if (near) a.ammoBoxSlot = slot; }
