@@ -4,7 +4,7 @@ using System.IO;
 
 namespace RavenfieldController
 {
-    internal enum ArtSlot { Splash, InstantAction, MapLists, Campaign }
+    internal enum ArtSlot { Splash, InstantAction, MapLists }
 
     internal static class CustomArt
     {
@@ -16,8 +16,7 @@ namespace RavenfieldController
             {
                 case ArtSlot.Splash: return "splash";
                 case ArtSlot.InstantAction: return "instant-action";
-                case ArtSlot.MapLists: return "map-lists";
-                default: return "campaign";
+                default: return "map-lists";
             }
         }
 
@@ -54,8 +53,7 @@ namespace RavenfieldController
             "  splash.png          startup splash screen\r\n" +
             "  Splash/             optional folder: one of its pictures is picked at random each launch\r\n" +
             "  instant-action.png  PLAY tab, Instant Action card\r\n" +
-            "  map-lists.png       PLAY tab, Map Lists card\r\n" +
-            "  campaign.png        PLAY tab, Campaign card\r\n\r\n" +
+            "  map-lists.png       PLAY tab, Map Lists card\r\n\r\n" +
             "Use exactly these names (.jpg or .jpeg also work). Pictures are cropped to fill, so a\r\n" +
             "wide 16:9 image works best for the splash and a tall one for the cards (about 3:4).\r\n" +
             "Changes show the next time the PLAY tab opens; the splash shows at the next start.\r\n" +

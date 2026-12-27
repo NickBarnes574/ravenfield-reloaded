@@ -185,7 +185,7 @@ New releases add their own section here.
 - [ ] First start creates `BepInEx/Reloaded/Images/README.txt`.
 - [ ] `Images/splash.png` (or .jpg) replaces the startup splash; without it the built-in splash shows.
 - [ ] The old `BepInEx/Reloaded/splash.png` still works when `Images/splash.*` is absent.
-- [ ] `instant-action.png`, `map-lists.png`, `campaign.png` replace the PLAY tab card pictures; deleting a file brings the default back.
+- [ ] `instant-action.png`, `map-lists.png` replace the PLAY tab card pictures; deleting a file brings the default back.
 - [ ] Replacing a file while the game runs shows the new picture the next time the PLAY tab opens.
 - [ ] An unreadable file logs `[Images] could not read` and the default stays.
 
@@ -816,7 +816,7 @@ Death (Hud > DeathCard on):
 ### v0.68.0 Play / Mods / Settings shell (mocks 01, 09)
 
 - [ ] Startup (after the splash and loading) lands on PLAY. Tabs are PLAY / MODS / SETTINGS only; LB/RB (Q/E) cycle and wrap; clicking a tab works.
-- [ ] PLAY: Instant Action card about two thirds wide, Campaign the rest, both with your custom art when set; Instant Action opens the Match tab; Campaign opens the game's campaign.
+- [ ] PLAY: Instant Action card about two thirds wide with your custom art when set, Service Record the rest (0.85.20.79); Instant Action opens the Match tab.
 - [ ] Menu = Quick Play (relaunches the last match); with no last match there is no Quick Play prompt or button and Menu opens Match. QUICK PLAY and QUIT buttons work with the mouse.
 - [ ] B (Esc) on PLAY asks to quit (Cancel keeps you there); B on MODS or SETTINGS goes to PLAY.
 - [ ] Version shows under the wordmark on every tab; Settings opened from the pause menu still shows its own subtitle.
@@ -1079,3 +1079,13 @@ Death (Hud > DeathCard on):
 - [ ] Pause with every entry (vehicle, map list, sandbox): the list ends above the prompts.
 - [ ] Deploy: map, spawn list and loadout strip don't touch; markers on the map sit where they should; presets and pickers open over them.
 - [ ] After-action report (Spec Ops, Battle, map list), death card, loading problems and details.
+
+## 0.85.20.79 Service Record
+
+- [ ] Before the first match: the card says "No matches yet", and the screen opens and closes with B.
+- [ ] Finish a Spec Ops mission and a Battle: both are on the card and the screen, with the right result, kills and time. The log has one `[Record] saved` line per match.
+- [ ] Favorite weapon has its picture; kills with a Workshop weapon count too.
+- [ ] Map list and co-op matches count once each. A match left early doesn't count. After action report off: still counted.
+- [ ] LB/RB filters by mode: totals, favorites and list all change.
+- [ ] View > Remove this match: gone from the list and the totals, also after a restart. Cancel changes nothing.
+- [ ] * Mouse: click the card, click a match, wheel scroll, right-click a match, BACK.

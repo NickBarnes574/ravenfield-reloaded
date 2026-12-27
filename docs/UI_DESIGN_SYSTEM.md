@@ -190,7 +190,7 @@ One semantic glyph resolver maps the actual binding, controller family and input
 | Equipment previews | Existing Ravenfield weapon sprites, transparent neutral backing; vehicle and skin thumbnails with consistent crop and lighting where possible | High |
 | Controller layouts | Consistent Xbox and PlayStation diagrams with callouts using the same glyph resolver; original schematic or appropriately licensed art | Medium |
 | Brand | Compact Reloaded wordmark, monochrome mark and small version label; reserve detailed splash art for startup | Medium |
-| Destination artwork | Actual game screenshots or owner-created gameplay compositions for Instant Action, Map Lists, Campaign; no generic photorealistic military stock | Medium |
+| Destination artwork | Actual game screenshots or owner-created gameplay compositions for Instant Action, Map Lists; no generic photorealistic military stock | Medium |
 | Empty/loading graphics | Neutral image placeholder, missing-content icon, simple indeterminate loader | High |
 | Audio | Optional short soft navigation, confirm, cancel and error cues; independent volume, no audio spam on scrolling | Later |
 
@@ -266,13 +266,22 @@ The main HUD panels are small worn devices, like the Spec Ops PDA: painted metal
 - Panels larger than the drawn picture repeat its edges, every other one mirrored (`HudFrameModel.Cut`).
 - Reference: `docs/design/references/menus-rugged.png` (rendered from the mod's own code).
 
+#### 8.4.4 Service Record (approved by Nick 2026-12-27, "Yeah that looks good")
+
+- Replaces the Campaign card on PLAY; the mod's menus no longer lead to the campaign screens.
+- Card: most played map, favorite weapon, won / lost / kills / time played, the last 10 results newest first. Won is Success, lost is Danger, a draw is neutral. Before the first match it says so (`EmptyState`).
+- Screen: Totals and Favorites, Matches, This match. LB/RB filters by mode when more than one was played. View or right-click: remove a match, start over.
+- The match list is minimal on purpose: result mark, map, mode, when. No pictures, no numbers and no hairlines (`KitDepth.NoLine`, only here). Everything else belongs in This match.
+- Only what the game reported is shown: no line for an unknown time, objectives or weapon.
+- Reference: `docs/design/references/service-record.png` (rendered from the mod's own code, made-up matches).
+
 ### 8.5 Match lifecycle
 
 Loading: real map art and mode/configuration context, genuine progress or an indeterminate indicator. Death: compact reason/timer if reliable, fast access to deploy, no invented killer information. Victory/defeat: mode-aware result, reliable statistics, replay/edit/return actions and map list advancement. Maintain the same visual hierarchy and input prompts across transitions.
 
 ### 8.6 Frontend IA after Milestone 01 (v0.68, Nick 9 Dec 2026)
 
-- Top tabs: PLAY (landing: Instant Action ~2/3, Campaign; QUIT and QUICK PLAY in the footer; B quits), MODS (installed mods directly, WORKSHOP and MAP EDITOR), SETTINGS.
+- Top tabs: PLAY (landing: Instant Action ~2/3, Service Record; QUIT and QUICK PLAY in the footer; B quits), MODS (installed mods directly, WORKSHOP and MAP EDITOR), SETTINGS.
 - Instant Action tabs: MATCH and ARMIES & MUTATORS.
 - Match: BATTLEFIELD (cover-cropped art, name, A change map, R3 favorite) | MATCH SETTINGS (scrolling rows, + ADD TO QUEUE) | MATCH QUEUE (numbered rows or a drawn empty state, Queue settings).
 - One START (Nick 9 Dec): plays the queue when it has matches ("START (N)"), otherwise the match set up on the screen. Matches are added only with + ADD TO QUEUE. Armies & mutators lives on its own tab, not in Match Settings.

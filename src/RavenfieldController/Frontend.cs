@@ -1,8 +1,8 @@
 // Reloaded frontend (v0.31; Milestone 01 v0.68.0): replaces the game's main menu and PLAY page with three
-// tabs switched with LB/RB: PLAY (the landing: Instant Action, Campaign; Menu = Quick Play), MODS (installed
+// tabs switched with LB/RB: PLAY (the landing: Instant Action, Service Record; Menu = Quick Play), MODS (installed
 // mods, Workshop, Map Editor) and SETTINGS. HOME and CONTENT (v0.31-v0.67) and the MAP LISTS screen were removed
 // in v0.68.5: saved lists live in the Match screen's queue, the map library in the shared map browser. The tabs only route: every card opens a screen that already exists
-// (the Instant Action hub, the game's campaign, mods and options pages), so nothing is built twice.
+// (the Instant Action hub, the service record, the game's mods and options pages), so nothing is built twice.
 // It opens whenever the game's menu sits on its MENU or PLAY page, and closes when a route leaves it.
 using System;
 using System.Collections.Generic;
@@ -336,6 +336,7 @@ namespace RavenfieldController
         protected override string TabName => "PLAY";
         RectTransform row;
         GameObject first, sdlBar;
+        ServiceCard record;
         Button quickBtn;
         Text quickLine, quickNote, quickResult, quickResultCaption;
         Image quickPic;
@@ -410,10 +411,11 @@ namespace RavenfieldController
             Kit.Clear(row);
             string map; MatchScreen.PeekLast(out map);
             try { if (map != null && Lookup.Map(map) != null) KitBackdrop.Show(Lookup.Map(map).GetOrLoadImage()); } catch { }
-            // Instant Action takes about two thirds of the width (mock 01), Campaign the rest.
+            // Instant Action takes about two thirds of the width (mock 01), the Service Record the rest (0.85.20.79, Nick: never uses Campaign).
             first = Card("INSTANT ACTION", "Configure a match or play a map rotation.", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
                 CoopEntry.OpenInstantAction, ArtSlot.InstantAction, 2f).gameObject;
-            Card("CAMPAIGN", "Conquer a map, battle by battle.", "The game's campaign screens", null, () => Frontend.Go(4), ArtSlot.Campaign, 1f);
+            record = new ServiceCard(Panel("SERVICE RECORD", ServiceScreen.Instance.Open, 1f).gameObject);
+            record.Refresh();
             UpdateQuick(map);
             UpdateSdlBar();
             MenuNav.RequestFocus(first);
@@ -456,14 +458,32 @@ namespace RavenfieldController
             QuickReady = enabled;
         }
 
-        // The user's picture from BepInEx/Reloaded/Images wins over the map picture.
-        Button Card(string title, string line, string detail, string scene, Action click, ArtSlot art, float share)
+        // After a match was removed on the Service Record screen.
+        public void RefreshRecord() { if (record != null) record.Refresh(); }
+
+        Button Panel(string title, Action click, float share)
         {
             var go = Kit.Child("RF Card " + title, row);
             go.AddComponent<LayoutElement>().flexibleWidth = share;
             var b = Kit.MakeCard(go, Theme.Interactive);
             b.onClick.AddListener(() => click());
             KitHousing.Inside(go);
+            return b;
+        }
+
+        // Title, line and detail at the foot of a card; returns the detail.
+        internal static Text CardText(Transform t, string title, string line, string detail)
+        {
+            Kit.Label(t, title, TS.Display, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -84), new Vector2(-20, -16));
+            Kit.Label(t, line, TS.Body, FontStyle.Normal, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -128), new Vector2(-20, -92));
+            return Kit.Label(t, detail, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -170), new Vector2(-20, -134));
+        }
+
+        // The user's picture from BepInEx/Reloaded/Images wins over the map picture.
+        Button Card(string title, string line, string detail, string scene, Action click, ArtSlot art, float share)
+        {
+            var b = Panel(title, click, share);
+            var go = b.gameObject;
             var own = CustomImages.Sprite(art) ?? CustomImages.BuiltInSprite(art);
             if (own != null)
             {
@@ -478,9 +498,7 @@ namespace RavenfieldController
             var shade = Kit.Child("Shade", go.transform);
             Kit.Fill(shade, new Vector2(0, 0), new Vector2(1, 0), new Vector2(CardEdge, CardEdge), new Vector2(-CardEdge, 217));
             Kit.Img(shade, Theme.Alpha(Theme.Background, 0.9f), false);
-            Kit.Label(shade.transform, title, TS.Display, FontStyle.Bold, Theme.Text, TextAnchor.LowerLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -84), new Vector2(-20, -16));
-            Kit.Label(shade.transform, line, TS.Body, FontStyle.Normal, Theme.Text, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -128), new Vector2(-20, -92));
-            Kit.Label(shade.transform, detail, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(28, -170), new Vector2(-20, -134));
+            CardText(shade.transform, title, line, detail);
             return b;
         }
 

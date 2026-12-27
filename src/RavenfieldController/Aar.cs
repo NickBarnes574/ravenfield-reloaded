@@ -43,13 +43,16 @@ namespace RavenfieldController
         internal static void OnEndGame(int winner)
         {
             bool spectating = GameManager.IsSpectating();
-            handling = AarModel.Handles(Enabled, GameManager.gameOver, GameManager.IsPlayingCampaign(), spectating);
+            bool counts = AarModel.Handles(true, GameManager.gameOver, GameManager.IsPlayingCampaign(), spectating);
+            handling = Enabled && counts;
             Plugin.Log.LogInfo("[AAR] match ended, winner " + winner + (handling ? ": report" : ": game's own flow"));
-            if (!handling) return;
+            if (!counts) return;
             Lock.Reset();
             endedAt = Time.unscaledTime;
-            try { Record = Capture(winner); }
+            // The service record counts the match also when the report is switched off.
+            try { Record = Capture(winner); ServiceRecord.Add(Record); }
             catch (Exception e) { Plugin.Log.LogWarning("[AAR] capture: " + e); handling = false; }
+            if (!handling) return;
             ownsList = handling && MapLists.Running;
             if (handling && !ownsList && !CoopBridge.Active) LastResult.Save(Record);   // what Quick Play repeats is a solo match
             List = null;

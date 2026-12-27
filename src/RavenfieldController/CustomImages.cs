@@ -39,7 +39,7 @@ namespace RavenfieldController
         {
             Sprite sp;
             if (builtIn.TryGetValue(s, out sp) && sp != null) return sp;
-            string res = s == ArtSlot.InstantAction ? "art.instant-action.jpg" : s == ArtSlot.Campaign ? "art.campaign.jpg" : null;
+            string res = s == ArtSlot.InstantAction ? "art.instant-action.jpg" : null;
             if (res == null) return null;
             var t = Glyphs.Resource(res);
             if (t == null) return null;

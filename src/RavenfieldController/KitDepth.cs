@@ -11,6 +11,7 @@ namespace RavenfieldController
     {
         public DepthLevel Level;
         public bool Moves;              // our own control: may rise with the highlight (KitMotion)
+        public bool NoLine;             // such a row without the hairline under it
         public bool Row;                // a row of a list: only a line on the panel's glass until the highlight is on it
         public Transform Zoom;          // picture that grows a little with the highlight; default = the card's own
         float lift;
@@ -66,7 +67,7 @@ namespace RavenfieldController
                 vh.AddTriangle(at, at + 1, at + 2); vh.AddTriangle(at + 2, at + 3, at);     // as Image writes its own quads
             }
             foreach (var q in over) Add(vh, q, Theme.White(q.A));
-            if (show < 1f)
+            if (show < 1f && !NoLine)
             {
                 const float u = (DepthModel.FillX + DepthModel.Tile / 2f) / DepthModel.AtlasW;     // a solid spot of the shared atlas
                 Add(vh, new DepthQuad { X0 = r.xMin + 6f, X1 = r.xMax - 6f, Y0 = r.yMin - 1f, Y1 = r.yMin, U0 = u, U1 = u, V0 = 0.5f, V1 = 0.5f }, Theme.Alpha(Theme.Divider, 1f - show));

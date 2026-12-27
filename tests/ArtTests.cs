@@ -20,7 +20,7 @@ static class ArtTests
         Eq("3", ia.Count.ToString(), "card has png/jpg/jpeg");
         Eq(Path.Combine(img, "instant-action.png"), ia[0], "png first");
         Eq(Path.Combine(img, "map-lists.jpg"), CustomArt.Candidates(root, ArtSlot.MapLists)[1], "map lists jpg");
-        Eq(Path.Combine(img, "campaign.jpeg"), CustomArt.Candidates(root, ArtSlot.Campaign)[2], "campaign jpeg");
+        Eq(Path.Combine(img, "instant-action.jpeg"), ia[2], "jpeg last");
         var sp = CustomArt.Candidates(root, ArtSlot.Splash);
         Eq("6", sp.Count.ToString(), "splash also checks the old folder");
         Eq(Path.Combine(img, "splash.png"), sp[0], "Images folder wins");

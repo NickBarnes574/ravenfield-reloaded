@@ -384,13 +384,13 @@ namespace RavenfieldController
             return go;
         }
 
-        public static GameObject EmptyState(Transform parent, EmptyKind kind, string title, string reason, string actionLabel = null, Action act = null, string actionIcon = null, float actionWidth = 200f)
+        public static GameObject EmptyState(Transform parent, EmptyKind kind, string title, string reason, string actionLabel = null, Action act = null, string actionIcon = null, float actionWidth = 200f, string picture = null)
         {
             var go = Kit.Child("RF Empty " + kind, parent);
             var v = go.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.S; v.childAlignment = TextAnchor.MiddleCenter;
             int p = (int)Tokens.Space.XL; v.padding = new RectOffset(p, p, p, p);
             v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = false; v.childForceExpandHeight = false;
-            string icon = kind == EmptyKind.Filtered ? IconId.ListFilter : kind == EmptyKind.Missing ? IconId.Image : kind == EmptyKind.Failed ? IconId.AlertTriangle : IconId.Folder;
+            string icon = picture ?? (kind == EmptyKind.Filtered ? IconId.ListFilter : kind == EmptyKind.Missing ? IconId.Image : kind == EmptyKind.Failed ? IconId.AlertTriangle : IconId.Folder);
             Icons.Make(go.transform, icon, Tokens.Metrics.IconSize, kind == EmptyKind.Failed ? Theme.Danger : Theme.TextSecondary, "!");
             var t = Kit.Txt(Kit.Child("Title", go.transform), title, TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter);
             t.horizontalOverflow = HorizontalWrapMode.Wrap; t.gameObject.AddComponent<LayoutElement>().preferredWidth = 520;
