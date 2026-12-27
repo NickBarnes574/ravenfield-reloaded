@@ -1055,3 +1055,4 @@ Death (Hud > DeathCard on):
 - [ ] Spec Ops: after about 8 s with nothing new the objective line and squad panel are gone; LB, View or a hit on a squadmate brings them back. Objective markers in the world stay.
 - [ ] Settings > HUD > Hide quiet panels off: both stay. Battle: never fades.
 - [ ] LB, RB, LT, RT, LS/RS press and D-pad prompts are easy to read at 1280x720, Xbox and PlayStation.
+- [ ] Every wheel (weapons, squad, soldiers, seats, PDA orders and support, mortar, strikes): let go of the button with the stick still pushed: the camera, sight or cursor stays still until the stick has been back in the middle, then works as before. The other stick is never affected.

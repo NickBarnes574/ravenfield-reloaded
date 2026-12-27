@@ -562,10 +562,11 @@ namespace RavenfieldController
                     if (Pad.Pressed(Btn.DUp) && !SquadSwitch.Available) { FireMode.Toggle(); GameplayTrace.Note("firemode", "DUp press"); }
                 }
             }
+            bool wheelWas = wheel.IsOpen;     // the sticks were read before this frame's choice closed it (then Gamepad.HoldStick)
             UpdateWheels(hdt);
-            if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); LookDegrees = Vector2.zero; }
+            if (wheel.IsOpen || wheelWas) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); LookDegrees = Vector2.zero; }
             // The Y wheel is picked with the left stick (Nick 2026-12-08: the right thumb is holding Y): stand still meanwhile.
-            if (wheel.IsOpen && wheel.LeftStick) { Set(KB.Horizontal, 0f); Set(KB.Vertical, 0f); Set(KB.Sprint, 0f); }
+            if ((wheel.IsOpen || wheelWas) && wheel.LeftStick) { Set(KB.Horizontal, 0f); Set(KB.Vertical, 0f); Set(KB.Sprint, 0f); }
             SetB(KB.Kick, Pad.Held(Btn.RStick));
             SetB(KB.ThirdPersonToggle, Pad.Held(Btn.RStick));
             if (seated)
