@@ -411,6 +411,16 @@ namespace RavenfieldController
             return true;
         }
 
+        // SO-09: the dog of a searching patrol has a trail. They follow it instead of their own search and go on searching where it ends.
+        public static bool IsSearching(SpecOpsPatrol p) { Hunt h; return Searching && p != null && hunts.TryGetValue(p, out h) && h.Searching; }
+        public static void FollowDog(SpecOpsPatrol p, Vector3 at)
+        {
+            if (!IsSearching(p)) return;
+            var h = hunts[p];
+            h.Around = at; h.Step = 0; h.OrderedAt = Time.time; h.Next = Time.time + So07ThreatModel.SearchStep;
+            Move(p.squad, at);
+        }
+
         // ---------- moving extraction ----------
         static readonly FieldInfo fHeli = AccessTools.Field(typeof(ExfilHelicopter), "helicopter"), fSquad = AccessTools.Field(typeof(ExfilHelicopter), "squad"),
             fPilot = AccessTools.Field(typeof(ExfilHelicopter), "pilotAi"), fLz = AccessTools.Field(typeof(ExfilHelicopter), "landingPosition"),

@@ -1,7 +1,22 @@
 # SO-09 attack dogs and handlers: test run
 
-Status: Built, Automated-test verified. **Untested in game.** Base 0.85.20.66 (cd44a80); it ships in the combined build of SO-10.
+Status: Built, Automated-test verified. **Untested in game.** First shipped in 0.85.20.67; handlers on duty come with the build after 0.85.20.74.
 Single player, Mission = Enhanced. Setting: More Match Settings, Enhanced Spec Ops: Advanced, "Attack dogs" (default On).
+
+## Handlers on duty from the start (27 Dec, second round)
+
+Nick hadn't seen a dog in four missions (logs of 0.85.20.67 to .74). Two of them had no dogs because SO-11 picked other main threats, in
+one the enemy hardly saw the team, and in the last one the dog team was created on a ship at sea and never reached land.
+
+- A soldier of a foot patrol, then one of an objective's guards, has a dog. No extra soldiers, and not limited by SO-11.
+- Chance for each dog: Relaxed 80 %; Standard 95 and 60 %; Brutal 100, 85 and 50 %. At most one on tiny maps. Same switch, "Attack dogs".
+- A calm dog notices you within 20 m with a clear line (10 m when you lie down) and 5 m without one. It stands still and growls for 1 to 4 s first.
+- Then it barks and attacks, and its patrol or guards are alerted. When its patrol lost you and searches, the dog follows your tracks and the patrol follows the dog.
+- Tracking teams only start from a flag they can walk from, and give up after 45 s without getting anywhere.
+
+Check: the log line "HANDLER ON DUTY" with the distance; HQ's warning at 130 m; growl before bark; shooting the handler first; sneaking past while prone.
+
+## The tracking team
 
 When a team comes: the enemy has had your team in sight for 12 s in total, then loses you for 35 s or more. Each time that
 happens it may send one: 35 / 50 / 60 % on Light / Standard / Heavy, +20 % after every time it didn't. At most 1 / 1 / 2 a mission.

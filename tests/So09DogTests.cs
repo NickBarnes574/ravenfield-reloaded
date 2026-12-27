@@ -46,6 +46,21 @@ static class So09DogTests
         True(M.Problem(true, 1, 0, false, 20f, 60f, 9999f, false, true) != null, "one roll each time they lose you"); True(M.Problem(false, 1, 0, false, 20f, 60f, 9999f, false, false) != null, "off");
         for (int d = 0; d < 3; d++) { True(M.ChanceNow(d, 0) < 0.7f, "not every time, density " + d); True(M.ChanceNow(d, 4) == 1f, "but it comes in the end"); }
 
+        // ---------- handlers on duty from the start ----------
+        var none = So11ThreatModel.Apply(So01Settings.From(null), new List<MainThreat> { MainThreat.Drones });
+        True(!none.Dogs && none.DogWatch, "on duty even when dogs are no main threat of the mission");
+        True(!So01Settings.From(new Dictionary<string, string> { { So01Settings.KDogs, "0" } }).DogWatch, "one switch for both");
+        var luck = new Random(5);
+        for (int d = 0; d < 3; d++)
+        {
+            int with = 0, most = 0; for (int i = 0; i < 2000; i++) { int c = M.WatchDogs(d, false, luck.NextDouble); if (c > 0) with++; most = Math.Max(most, c); }
+            True(with >= 1500, "most missions have one, difficulty " + d + " (" + with + " of 2000)"); Eq((d + 1).ToString(), most.ToString(), "at most, difficulty " + d);
+        }
+        Eq("1", M.WatchDogs(2, true, () => 0.0).ToString(), "one on a tiny map"); Eq("0", M.WatchDogs(0, false, () => 0.99).ToString(), "sometimes none");
+        True(M.WatchNotices(18f, true, false) && !M.WatchNotices(18f, true, true) && M.WatchNotices(9f, true, true) && !M.WatchNotices(9f, false, false) && M.WatchNotices(4f, false, false) && !M.WatchNotices(4f, false, true), "a calm dog's senses, standing and prone");
+        True(M.WatchSight < M.SightRange && M.WatchSense < M.SenseRange, "less than a hunting dog's");
+        True(M.WatchNeed(1f) >= 1f && M.WatchNeed(20f) > M.WatchNeed(8f) && M.WatchNeed(500f) <= 4.01f, "it growls before it is sure, longer when you are far");
+
         // ---------- scent ----------
         var s = new ScentTrail(); ScentTrail.Mark m;
         True(!s.Freshest(0, 0, 0, 0, -999f, out m), "nothing to smell");

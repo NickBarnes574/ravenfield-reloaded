@@ -71,7 +71,7 @@ namespace RavenfieldController
                 if (g.Observer != null) jobs[g.Observer] = GearRole.Observer;
             }
             foreach (var a in So05Drones.OperatorActors()) if (a != null) jobs[a] = GearRole.DroneOperator;
-            if (So09Dogs.Handler != null) jobs[So09Dogs.Handler] = GearRole.Handler;
+            foreach (var a in So09Dogs.Handlers()) jobs[a] = GearRole.Handler;
             SquadRoles.Gear(jobs);
         }
 

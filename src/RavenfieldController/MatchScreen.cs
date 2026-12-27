@@ -969,7 +969,7 @@ namespace RavenfieldController
             toggle4("Rising alert", So01Settings.KAlert, c => c.Alert, "Noise, finished objectives and time on the map bring a stronger response. Staying quiet calms it down", null);
             toggle4("Enemies search for you", So01Settings.KSearch, c => c.Search, "They go to where you were last seen and search there. Get out of sight and move to lose them", null);
             toggle4("Smarter soldiers", So01Settings.KTactics, c => c.Tactics, "They notice a fallen comrade, take cover, fall back when beaten and search in a line. Aim and numbers stay the same", null);
-            toggle4("Attack dogs", So01Settings.KDogs, c => c.Dogs, "After losing you, they sometimes send a handler with a dog that follows your tracks. Cross water or drive off to break the trail", null);
+            toggle4("Attack dogs", So01Settings.KDogs, c => c.Dogs, "Some patrols and guards have a dog. After losing you, they may also send a team that tracks you. Water and vehicles break the trail", null);
             toggle4("Unreliable intel", So01Settings.KIntel, c => c.Intel, "HQ marks enemy outposts on the map, but some are missing or wrong. One objective may have extra guards", null);
             toggle4("Enemy officer", So01Settings.KOfficer, c => c.Officer, "An officer with a radio pack speeds up the enemy response. Kill him to slow it down", stdPlus);
             toggle4("Extraction can move", So01Settings.KExfilMoves, c => c.ExfilMoves, "If enemies hold the landing zone, the helicopter may send you to another one", null);
