@@ -1057,7 +1057,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu) { __result = false; return; }
+            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             __result |= Plugin.Held[(int)input];
         }
 
@@ -1067,7 +1067,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu) { __result = false; return; }
+            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             int i = (int)input;
             __result |= Plugin.Held[i] && !Plugin.WasHeld[i];
         }
@@ -1078,7 +1078,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu) { __result = false; return; }
+            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             int i = (int)input;
             __result |= !Plugin.Held[i] && Plugin.WasHeld[i];
         }

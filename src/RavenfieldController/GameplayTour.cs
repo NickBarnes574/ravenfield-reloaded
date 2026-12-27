@@ -91,6 +91,7 @@ namespace RavenfieldController
                 {
                     Step(p, tag + "tactical-objectives", () => TacticalScreen.Instance.TourState("objectives"));
                 }
+                Step(p, tag + "vehicles-window", () => { Base(); VehiclesScreen.Request(); ReviewShots.Hold(0.5f); });
                 // UX-05b: the transient hold hint, frozen halfway (D6).
                 Step(p, tag + "view-hold-hint", () => { Base(); Plugin.TourViewHold = 0.5f; });
                 Step(p, tag + "deathcard-fixture", () => { Base(); Death.TourPreview(true); ReviewShots.Hold(0.4f); });

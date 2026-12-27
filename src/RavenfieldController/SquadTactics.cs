@@ -58,6 +58,7 @@ namespace RavenfieldController
             single = c.Bind("Keyboard", "SendSoldierKey", KeyCode.K, "Keyboard, Spec Ops: hold to open the wheel that sends one squadmate where you aim, point with the mouse, release to choose.");
         }
 
+        internal static KeyCode WheelKey { get { return key != null ? key.Value : KeyCode.J; } }
         static void Log(string s)
         {
             Plugin.Log.LogInfo("[Orders] " + s);

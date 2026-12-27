@@ -34,7 +34,6 @@ namespace RavenfieldController
         public void Reset() { Depth = 0; Turned(); need = Latched = false; }
         public void Enter() { Depth++; Turned(); }
         public bool Back() { if (Depth == 0) return false; Depth--; Turned(); return true; }
-        public void Stay() { Turned(); Latched = true; }    // something was chosen and the wheel stays for the next one
         void Turned() { need = true; Armed = false; over = -1; overFor = idle = 0f; }
 
         // May the stick pick yet? always = the wheel wants the centre first even at the top (left stick wheels).

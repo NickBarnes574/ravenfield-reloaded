@@ -6,10 +6,13 @@ using System.Linq;
 
 namespace RavenfieldController
 {
+    // Where a soldier is, seen from the vehicle chosen in the window.
+    internal enum MateAt { Foot, In, Coming, Other, ToOther }
+
     internal static class SquadVehiclesModel
     {
         public const float Reach = 60f;            // m: how far off a soldier still comes to a vehicle by himself
-        public const float ListRange = 150f;       // m: vehicles on the wheel
+        public const float ListRange = 150f;       // m: vehicles in the window
         public const int ListMax = 7;
         public const float TooFast = 3f;           // m/s: nobody gets in, and only your own passengers get out
         public const float LeftBehind = 25f;       // m: the vehicle drives off and he is this far away: give up on it
@@ -70,20 +73,32 @@ namespace RavenfieldController
         }
         public static string Seats(int taken, int all) { return taken == 0 ? "empty, " + all + (all == 1 ? " seat" : " seats") : taken + " of " + all + " seats taken"; }
 
-        // On the ring: one word for the type picture (TacticalArt.VehicleArt).
-        public static string Word(string art)
+        // ---------- the window ----------
+        public const string Full = "it is full";
+
+        // The rows stay where they are while you look at them: whoever is gone drops out, new ones join at the end.
+        public static List<T> Steady<T>(List<T> shown, List<T> now) { return shown.Where(now.Contains).Concat(now.Where(x => !shown.Contains(x))).ToList(); }
+
+        // degrees from where you look, right is positive.
+        public static string Bearing(float degrees)
         {
-            switch (art)
+            float a = Math.Abs(degrees);
+            return a <= 45f ? "ahead" : a >= 135f ? "behind you" : degrees > 0f ? "to the right" : "to the left";
+        }
+        public static bool Here(MateAt at) { return at == MateAt.In || at == MateAt.Coming; }
+        public static string Verb(MateAt at) { return at == MateAt.In ? "Get out" : at == MateAt.Coming ? "Call back" : "Get in"; }
+        public static string StateText(MateAt at, string vehicle, bool post)
+        {
+            switch (at)
             {
-                case "vehicle-quad-bike": return "Quad";
-                case "vehicle-main-battle-tank": return "Tank";
-                case "vehicle-apc": return "APC";
-                case "vehicle-attack-helicopter": case "vehicle-transport-helicopter": return "Heli";
-                case "vehicle-fighter": case "vehicle-bomber": return "Plane";
-                case "vehicle-patrol-boat": case "vehicle-landing-craft": return "Boat";
-                default: return "Car";
+                case MateAt.In: return "in it";
+                case MateAt.Coming: return "on the way";
+                case MateAt.Other: return "in the " + vehicle;
+                case MateAt.ToOther: return "on the way to another one";
+                default: return post ? "at a post" : "on foot";
             }
         }
+        public static string Names(List<string> l) { return l.Count == 0 ? "nobody" : string.Join(", ", l.ToArray()); }
 
         // ---------- out of the way ----------
         public const float Margin = 1.1f;          // m beside the vehicle that count as its path

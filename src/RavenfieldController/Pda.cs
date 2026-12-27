@@ -31,6 +31,12 @@ namespace RavenfieldController
         public static bool Offered { get { return Configured && !(broken && ReferenceEquals(match, GameModeBase.activeGameMode)) && GameModeBase.activeGameMode is SpecOpsMode; } }
         public static bool Showing { get; private set; }
 
+        // Orders are planned here, so the tactical map takes none.
+        internal static bool TakesOrders
+        {
+            get { var a = LocalPlayer.actor; return TacticalModel.PdaTakesOrders(Offered, a != null && a.IsSeated(), SquadRoles.Block(SquadJob.Radio) != null, Beacon.OutOfReach); }
+        }
+
         public static string Why()
         {
             var a = LocalPlayer.actor; var c = LocalPlayer.controller;
