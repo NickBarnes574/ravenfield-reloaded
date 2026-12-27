@@ -686,6 +686,30 @@ namespace RavenfieldController
             if (fit != null && s != null && s.rect.height > 0) fit.aspectRatio = s.rect.width / s.rect.height;
         }
 
+        // A soft blurred copy for backdrops: halve the picture down to 32 px (each bilinear blit averages four texels) and back
+        // up to 128 px; shown stretched, that is a blur. GPU blits only. The caller releases it.
+        public static RenderTexture Blur(Texture src, string name)
+        {
+            int w = Mathf.Max(1, src.width), h = Mathf.Max(1, src.height);
+            Texture cur = src; RenderTexture tmp = null;
+            while (w > 32 || h > 32) { w = Mathf.Max(1, w / 2); h = Mathf.Max(1, h / 2); cur = BlurStep(cur, ref tmp, w, h); }
+            while (w < 128 && h < 128) { w *= 2; h *= 2; cur = BlurStep(cur, ref tmp, w, h); }
+            var rt = new RenderTexture(w, h, 0, RenderTextureFormat.ARGB32) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp, name = name };
+            rt.Create();
+            Graphics.Blit(cur, rt);
+            if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
+            return rt;
+        }
+        static Texture BlurStep(Texture cur, ref RenderTexture tmp, int w, int h)
+        {
+            var next = RenderTexture.GetTemporary(w, h, 0, RenderTextureFormat.ARGB32);
+            next.filterMode = FilterMode.Bilinear;
+            Graphics.Blit(cur, next);
+            if (tmp != null) RenderTexture.ReleaseTemporary(tmp);
+            tmp = next;
+            return next;
+        }
+
         // Large map pictures (Match, map details): Workshop art is often square or tall with the map's title drawn on it, and
         // cropping it to a wide box cut through the title. Such art is shown whole over a dimmed copy that fills the box.
         public static void ShowWhole(Image img)
