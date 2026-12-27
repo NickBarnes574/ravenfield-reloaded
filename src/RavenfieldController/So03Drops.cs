@@ -145,6 +145,7 @@ namespace RavenfieldController
             // helicopter delivery
             public Squad Squad; public Actor Pilot; public float AltitudeLimit; public bool Approach, Landing, Landed; public float LandedAt, LastMove = -999f, LowSince = -1f;
             public string Where = "";
+            public SignalSmoke.Column Smoke;   // the colored column over the mark (27 Dec)
         }
 
         static object match;                // SpecOpsMode instance (host/solo) or level token (guest)
@@ -185,6 +186,7 @@ namespace RavenfieldController
             foreach (var d in drops) { try { if (d.Canopy != null) UnityEngine.Object.Destroy(d.Canopy); } catch { } try { if (d.Vehicle != null && d.Vehicle.rigidbody != null && !d.Down) d.Vehicle.rigidbody.isKinematic = false; } catch { } }
             drops.Clear(); mine.Clear(); guestSlots.Clear();
             ClearGuestFx();
+            SignalSmoke.Clear(); guestSmoke = null;
             // Host: the guest must not see this match's drop list in the next (maybe Battle) match.
             if (!guest && Coop && CoopBridge.HasMailbox) { CoopBridge.SetSharedValue(So03DropModel.MsgConfig, ""); CoopBridge.SetSharedValue(So03DropModel.MsgFx, ""); }
             on = false; broken = false; guest = false; so = null; file = null;
@@ -214,6 +216,7 @@ namespace RavenfieldController
                 match = now;
                 if (now != null) Begin(now as SpecOpsMode, isGuest);
             }
+            try { SignalSmoke.Tick(); } catch { }
             if (match == null || broken) return;
             try
             {
@@ -317,6 +320,7 @@ namespace RavenfieldController
         }
 
         // ================================================================ smoke marker
+        internal static WeaponManager.WeaponEntry SmokeMarkerEntry() { return SmokeEntry(); }
         static WeaponManager.WeaponEntry SmokeEntry()
         {
             if (smokeLooked) return smokeEntry;
@@ -379,7 +383,8 @@ namespace RavenfieldController
             int slot = pending.Slot;
             if (!pending.Restored) Restore("thrown");
             pending = null;
-            Marked(slot, at);
+            // The grey cloud is no marker: the colored column replaces it (the cloud stays if no column could be made).
+            if (Marked(slot, at)) SignalSmoke.HideNative(g);
         }
 
         static void UpdatePending()
@@ -427,14 +432,26 @@ namespace RavenfieldController
             if (wasActive) ExtraSlots.ReturnToMain(a);
         }
 
-        static void Marked(int slot, Vector3 at)
+        // true = a signal smoke column now marks the spot.
+        static bool Marked(int slot, Vector3 at)
         {
-            if (guest) { SendRequest(slot, at); return; }
             var s = mine[slot];
+            if (guest)
+            {
+                if (!SendRequest(slot, at)) return false;
+                if (guestSmoke != null) SignalSmoke.Stop(guestSmoke, 0f);
+                guestSmoke = SignalSmoke.Spawn(at, SignalKind.Vehicle, SmokeSeconds(s.Kind));
+                return guestSmoke != null;
+            }
             string why = Start(1, slot, s, at, LocalPlayer.actor);
             if (why != null) Toast.Show(So03DropModel.Label(s.Name) + ": " + why + " (you keep it)", 3.5f);
             else Toast.Show(s.Kind == DropKind.Helicopter ? s.Name + " inbound: the pilot is on his way" : s.Name + " inbound: 10 seconds", 3f);
+            return why == null && drops.Count > 0 && drops[drops.Count - 1].Smoke != null;
         }
+
+        static SignalSmoke.Column guestSmoke;
+        // Until the vehicle is there plus a little; the column is stopped early once it lands.
+        static float SmokeSeconds(DropKind k) { return k == DropKind.Helicopter ? SignalSmokeModel.VehicleCap : SignalSmokeModel.Seconds(So03DropModel.DelaySeconds + 15f); }
 
         // ================================================================ host: start a drop
         // null = under way (slot used); otherwise the reason (nothing created, slot kept).
@@ -458,6 +475,7 @@ namespace RavenfieldController
                 if (why != null) { Log("player " + player + " " + s.Name + " helicopter refused: " + why); return why; }
             }
             s.Used = true;
+            d.Smoke = SignalSmoke.Spawn(at, SignalKind.Vehicle, SmokeSeconds(s.Kind));
             drops.Add(d);
             if (Coop) PublishConfig(false);
             Log("player " + player + " " + s.Name + " (" + s.Kind + ") marked at " + d.Where + ", spot " + Vector3.Distance(at, plan.Position).ToString("0.0", Inv) + " m from the smoke");
@@ -503,6 +521,7 @@ namespace RavenfieldController
             {
                 d.Def.Used = false; if (Coop) PublishConfig(false);
                 Log("player " + d.Player + " " + d.Def.Name + ": spot no longer clear (" + plan.Reason + "), drop given back");
+                SignalSmoke.Stop(d.Smoke, 0f);
                 Tell(d, d.Def.Name + ": the drop zone is blocked (" + plan.Reason + "). You keep the drop");
                 return false;
             }
@@ -566,6 +585,7 @@ namespace RavenfieldController
                 pos.y = d.LandY;   // never a free fall: 0.85.20.17 let a stuck Razorback drop 90 m (70% health)
                 t.SetPositionAndRotation(pos, d.Rot);
                 d.Down = true; d.CutAt = Time.time;
+                SignalSmoke.Stop(d.Smoke, SignalSmokeModel.AfterArrival);
                 if (d.Vehicle.rigidbody != null) { d.Vehicle.rigidbody.position = pos; d.Vehicle.rigidbody.rotation = d.Rot; d.Vehicle.rigidbody.isKinematic = false; d.Vehicle.rigidbody.velocity = Vector3.down * 0.5f; d.Vehicle.rigidbody.angularVelocity = Vector3.zero; }
                 Log("player " + d.Player + " " + d.Def.Name + " touched down at " + d.Where + " after " + since.ToString("0.0", Inv) + " s");
                 return;
@@ -666,7 +686,7 @@ namespace RavenfieldController
             {
                 if (!d.Landed) Log("player " + d.Player + " delivery helicopter lost before landing");
                 if (d.Pilot != null && !d.Pilot.dead) { d.Pilot.isInvulnerable = false; d.Pilot.isIgnored = false; }
-                d.Landed = true; drops.Remove(d); return;
+                SignalSmoke.Stop(d.Smoke, 0f); d.Landed = true; drops.Remove(d); return;
             }
             var heli = d.Vehicle;
             if (!d.Landed)
@@ -711,7 +731,7 @@ namespace RavenfieldController
                 {
                     Log("player " + d.Player + " helicopter: " + (d.Pilot == null || d.Pilot.dead ? "pilot lost" : "never landed in " + So03DropModel.HeliTimeout.ToString("0", Inv) + " s") + "; it stays where it is");
                     if (d.Pilot != null && !d.Pilot.dead) { d.Pilot.isInvulnerable = false; d.Pilot.isIgnored = false; }
-                    d.Landed = true; drops.Remove(d); return;
+                    SignalSmoke.Stop(d.Smoke, 0f); d.Landed = true; drops.Remove(d); return;
                 }
                 return;
             }
@@ -732,6 +752,7 @@ namespace RavenfieldController
             var d = drops.FirstOrDefault(x => x.Squad == sq);
             if (d == null || d.Landed) return;
             d.Landed = true; d.LandedAt = Time.time;
+            SignalSmoke.Stop(d.Smoke, SignalSmokeModel.AfterArrival);
             try
             {
                 sq.onLandingCompleted = null;
@@ -825,13 +846,13 @@ namespace RavenfieldController
                     var s = mine.Count > pendingSlotSent ? mine[pendingSlotSent] : null;
                     string name = s != null ? s.Name : "Drop";
                     if (why.Length == 0) Toast.Show(s != null && s.Kind == DropKind.Helicopter ? name + " inbound: the pilot is on his way" : name + " inbound: 10 seconds", 3f);
-                    else Toast.Show(So03DropModel.Label(name) + ": " + why + " (you keep it)", 3.5f);
+                    else { Toast.Show(So03DropModel.Label(name) + ": " + why + " (you keep it)", 3.5f); SignalSmoke.Stop(guestSmoke, 0f); }
                     Log("host answered request " + seq + ": " + (why.Length == 0 ? "accepted" : why));
                     waitingSeq = 0;
                     CoopBridge.SetOwnValue(So03DropModel.MsgRequest, "");
                 }
             }
-            if (waitingSeq > 0 && Time.time - waitingSince > 8f) { Toast.Show("The host didn't answer the drop request: you keep it"); Log("request " + waitingSeq + " timed out"); waitingSeq = 0; }
+            if (waitingSeq > 0 && Time.time - waitingSince > 8f) { SignalSmoke.Stop(guestSmoke, 0f); Toast.Show("The host didn't answer the drop request: you keep it"); Log("request " + waitingSeq + " timed out"); waitingSeq = 0; }
             var note = CoopBridge.SharedValue(NoteKey);
             if (note != lastNoteRaw)
             {
@@ -843,14 +864,15 @@ namespace RavenfieldController
         }
 
         static int pendingSlotSent;
-        static void SendRequest(int slot, Vector3 at)
+        static bool SendRequest(int slot, Vector3 at)
         {
-            if (!CoopBridge.HasMailbox) { Toast.Show("Drops need the host on the same Reloaded co-op version"); return; }
+            if (!CoopBridge.HasMailbox) { Toast.Show("Drops need the host on the same Reloaded co-op version"); return false; }
             reqSeq = Math.Max(reqSeq + 1, (int)(DateTime.UtcNow.Ticks / TimeSpan.TicksPerSecond % 1000000000));
             var r = new So03DropModel.Request { Seq = reqSeq, Slot = slot, X = at.x, Y = at.y, Z = at.z };
             waitingSeq = r.Seq; waitingSince = Time.time; pendingSlotSent = slot;
             CoopBridge.SetOwnValue(So03DropModel.MsgRequest, r.Encode());
             Log("request " + r.Seq + " sent: slot " + (slot + 1) + " at " + at.ToString("F0"));
+            return true;
         }
 
         static void UpdateGuestFx()

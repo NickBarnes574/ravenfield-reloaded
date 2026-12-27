@@ -161,6 +161,8 @@ namespace RavenfieldController
             catch (Exception e) { why = "failed (see log)"; Log("reward " + r + " FAILED: " + e); Plugin.Log.LogWarning("[SO02] reward " + r + " failed: " + e); }
             if (why != null) { Toast.Show(So02RewardModel.Label(r) + ": " + why); return; }
             ready.Remove(r);
+            // Signal smoke over the mark (27 Dec): green = paratroopers, purple = air support.
+            if (hasAt) { try { SignalSmoke.Spawn(at, r == So02RewardModel.Paras ? SignalKind.Paras : SignalKind.Air, r == So02RewardModel.Paras ? SignalSmokeModel.ParasSeconds : SignalSmokeModel.AirSeconds); } catch { } }
             if (So02RewardModel.Combat(r)) { CombatUsed = true; AlertNear(at); }
             Toast.Show(So02RewardModel.Label(r) + " on the way", 2.5f);
             Log("reward used: " + r + " from the " + from + "; ready " + (ready.Count == 0 ? "none" : string.Join(", ", ready.ToArray())));
