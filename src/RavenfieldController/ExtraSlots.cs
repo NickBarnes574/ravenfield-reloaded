@@ -215,7 +215,7 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             if (a == null || a.dead || a.IsSeated()) return;
-            if (!HasBinoculars) { Toast.Show("NO BINOCULARS"); return; }
+            if (!HasBinoculars) { Toast.Show("No binoculars"); return; }
             if (a.activeWeaponSlot == BinocularSlot) RequestSwitch(MainSlot(a));
             else RequestSwitch(BinocularSlot);
         }
@@ -262,7 +262,7 @@ namespace RavenfieldController
         {
             if (pending == Kind.None) return;
             var k = pending; pending = Kind.None;
-            if (!Accepts(k, e)) { LoadoutDiag.Log("refused " + LoadoutDiag.Name(e) + " for " + Title(k)); Toast.Show(k == Kind.Grenade ? "GRENADES ONLY" : "BINOCULARS ONLY"); return; }
+            if (!Accepts(k, e)) { LoadoutDiag.Log("refused " + LoadoutDiag.Name(e) + " for " + Title(k)); Toast.Show(k == Kind.Grenade ? "Grenades only" : "Binoculars only"); return; }
             LoadoutDiag.Log("picked " + LoadoutDiag.Name(e) + " for " + Title(k));
             Set(k, e);
         }

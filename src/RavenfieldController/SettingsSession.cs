@@ -74,14 +74,14 @@ namespace RavenfieldController
             {
                 d.Commit();
                 UxJourney.Note("SESSION", "apply " + n);
-                Toast.Show(n == 1 ? "1 CHANGE APPLIED" : n + " CHANGES APPLIED");
+                Toast.Show(n == 1 ? "1 change applied" : n + " changes applied");
                 return true;
             }
             Plugin.Log.LogWarning("Settings apply failed at " + r.Failed + ": " + r.Error + ". Restored: " + string.Join(", ", r.RolledBack.ToArray())
                 + (r.RollbackFailed.Count > 0 ? ". NOT restored (may hold the new values): " + string.Join(", ", r.RollbackFailed.ToArray()) : ""));
             UxJourney.Note("SESSION", "apply failed at " + r.Failed);
-            Toast.Show(r.Clean ? "COULDN'T SAVE " + r.Failed.ToUpperInvariant() + ": NOTHING CHANGED, YOUR CHANGES ARE STILL HERE"
-                               : "SETTINGS PARTLY SAVED (" + string.Join(", ", r.RollbackFailed.ToArray()).ToUpperInvariant() + "): SEE LOG");
+            Toast.Show(r.Clean ? "Couldn't save " + r.Failed + ": nothing changed, your changes are still here"
+                               : "Settings partly saved (" + string.Join(", ", r.RollbackFailed.ToArray()) + "): see log");
             return false;
         }
 
@@ -100,7 +100,7 @@ namespace RavenfieldController
         {
             var d = Setting.Draft;
             if (d == null) return;
-            if (d.Dirty) { int n = d.Count; Discard(); Toast.Show(n == 1 ? "1 UNSAVED CHANGE DISCARDED" : n + " UNSAVED CHANGES DISCARDED"); }
+            if (d.Dirty) { int n = d.Count; Discard(); Toast.Show(n == 1 ? "1 unsaved change discarded" : n + " unsaved changes discarded"); }
             Setting.Draft = null;
             var cfg = Plugin.Cfg;
             if (cfg != null)

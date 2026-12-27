@@ -215,7 +215,7 @@ namespace RavenfieldController
             target.Icon = draft.Icon;
             for (int i = 0; i < LoadoutPreset.SlotCount; i++) { target.Items[i] = draft.Items[i]; target.Stored[i] = draft.Stored[i]; }
             PresetStore.Save(target);
-            Toast.Show("PRESET SAVED");
+            Toast.Show("Preset saved");
             var t = target; var cb = onSaved;
             Close();
             cb?.Invoke(t);

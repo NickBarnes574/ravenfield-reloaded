@@ -106,7 +106,7 @@ namespace RavenfieldController
             if (r.Ok) { Ready = true; return; }
             // Profiles stay off this launch (the config keeps its values); the next launch starts over from the backup.
             Plugin.Log.LogWarning("[Profiles] migration failed at " + r.Stage + ": " + r.Error + ". Controller profiles are off until it succeeds.");
-            Toast.Show("CONTROLLER PROFILES OFF: SETTINGS MIGRATION FAILED (SEE LOG)");
+            Toast.Show("Controller profiles off: settings migration failed (see log)");
         }
 
         static ProfileSwitcher sw;
@@ -121,7 +121,7 @@ namespace RavenfieldController
                     Guard = a => ConfigSaveGuard.WithCommitted(ConfigSaveGuard.Applying ? null : Setting.Draft, a),
                     Log = m => Plugin.Log.LogInfo(m),
                     Warn = m => Plugin.Log.LogWarning(m),
-                    Notify = n => Toast.Show(n == ProfileStore.SharedName ? "SHARED CONTROLLER SETTINGS" : "CONTROLLER SETTINGS: " + n.Replace('_', ' ').ToUpperInvariant()),
+                    Notify = n => Toast.ControllerSettings(n, n == ProfileStore.SharedName),
                 };
                 return sw;
             }

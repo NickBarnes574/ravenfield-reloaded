@@ -403,7 +403,7 @@ namespace RavenfieldController
                 int slash = key.IndexOf('/');
                 string name = slash >= 0 ? key.Substring(slash + 1) : key;
                 string what = CamOverrideModel.Describe(kv.Value, (f, v) => ModSettings.FormatFloat(CamOverrideModel.FormatKeys[(int)f], v));
-                var d = new SettingDef { Label = name, Value = () => "Clear", IsAction = true, RouteLabel = "Clear", Sub = () => what, Activate = () => { CameraOverrides.Clear(key); rebuildAll = true; Toast.Show("CAMERA OVERRIDE CLEARED"); } };
+                var d = new SettingDef { Label = name, Value = () => "Clear", IsAction = true, RouteLabel = "Clear", Sub = () => what, Activate = () => { CameraOverrides.Clear(key); rebuildAll = true; Toast.Show("Camera override cleared"); } };
                 descs[d] = name + " (" + (key.StartsWith("vanilla/") ? "Ravenfield" : "Workshop " + key.Substring(0, Mathf.Max(0, slash))) + "): " + what +
                     ".\n\nA clears it. To change it, get in the vehicle and open Pause > CAMERA. Overrides are local: in co-op your partner never sees them.";
                 l.Add(d);
@@ -411,7 +411,7 @@ namespace RavenfieldController
             var all = new SettingDef { Label = "Clear all overrides", Value = () => "Clear all", IsAction = true, RouteLabel = "Clear all", Activate = () => ActionMenu.Show("Clear all overrides", "Remove the camera values saved for all " + n + " vehicles? They follow their type's settings again. This saves at once (overrides are their own file, not part of Apply).",
                 new List<KeyValuePair<string, Action>>
                 {
-                    new KeyValuePair<string, Action>("Clear all", () => { CameraOverrides.ClearAll(); rebuildAll = true; Toast.Show("CAMERA OVERRIDES CLEARED"); }),
+                    new KeyValuePair<string, Action>("Clear all", () => { CameraOverrides.ClearAll(); rebuildAll = true; Toast.Show("Camera overrides cleared"); }),
                     new KeyValuePair<string, Action>("Cancel", null),
                 }, 1) };
             descs[all] = "Removes every vehicle's own camera values; they follow their type's settings again.";
@@ -430,7 +430,7 @@ namespace RavenfieldController
                 Change = st.Kind == SettingKind.Action ? (Action<int>)null : dir =>
                 {
                     string dep = SettingsLayout.Blocked(st.Id, DependencyValue);   // mouse and keyboard reach Change directly
-                    if (dep != null) { Toast.Show(dep.ToUpperInvariant()); return; }
+                    if (dep != null) { Toast.Show(dep); return; }
                     if (!st.TryChange(dir, Plugin.SettingsContext)) Blocked(st); else if (st.Rebuilds) rebuildKeep = st.Id;
                 },
                 Activate = st.Kind == SettingKind.Action ? st.Run : null,
@@ -442,7 +442,7 @@ namespace RavenfieldController
                 SetFraction = st.Kind == SettingKind.Number && st.HasRange ? (Action<float>)(f =>
                 {
                     string dep = SettingsLayout.Blocked(st.Id, DependencyValue);
-                    if (dep != null) { Toast.Show(dep.ToUpperInvariant()); return; }
+                    if (dep != null) { Toast.Show(dep); return; }
                     var to = st.AtFraction(f);
                     if (!st.Equal(st.Value, to) && !st.TrySet(to, Plugin.SettingsContext)) Blocked(st);
                 }) : null,
@@ -586,7 +586,7 @@ namespace RavenfieldController
                 case "ControlHints": { var d = CombinedRow(it.Id, it.Text); if (d != null) l.Add(d); break; }
                 case "HintsAgain":
                     {
-                        var d = new SettingDef { Label = it.Text, Value = () => ControlHints.Progress, IsAction = true, RouteLabel = "Reset", Activate = () => { ControlHints.ShowAgain(); rebuildAll = true; Toast.Show("FIRST-TIME HINTS WILL SHOW AGAIN"); } };
+                        var d = new SettingDef { Label = it.Text, Value = () => ControlHints.Progress, IsAction = true, RouteLabel = "Reset", Activate = () => { ControlHints.ShowAgain(); rebuildAll = true; Toast.Show("First-time hints will show again"); } };
                         descs[d] = "Each hint shows once, the first time you can use that control in a quiet moment. Controls you already used count as shown.\n\nThis starts them all over again. It works at once, without Apply.";
                         l.Add(d);
                         break;
@@ -685,7 +685,7 @@ namespace RavenfieldController
         static void Blocked(Setting st)
         {
             st.CanChange(Plugin.SettingsContext, out string why);
-            if (why != null) Toast.Show(why.ToUpperInvariant());
+            if (why != null) Toast.Show(why);
         }
 
         // ---------- input ----------
@@ -723,7 +723,7 @@ namespace RavenfieldController
         {
             var rows = Resettable();
             string what = page != null && SettingsLayout.Parent(page) != null ? SettingsLayout.Title(page) : cats[cur].Name;
-            if (rows.Count == 0) { Toast.Show("NOTHING TO RESET ON THIS PAGE"); return; }
+            if (rows.Count == 0) { Toast.Show("Nothing to reset on this page"); return; }
             ActionMenu.Show("Reset " + what, "Set " + rows.Count + (rows.Count == 1 ? " setting" : " settings") + " on this page back to default? Nothing is saved until you Apply; Discard undoes it." +
                 (rows.Any(x => ids.TryGetValue(x, out var i) && SettingsMeta.ScopeOf(i) == SettingScope.Pad) ? "\n\nController settings reset for " + Profiles.EditingLabel + "." : ""),
                 new List<KeyValuePair<string, Action>>
@@ -733,7 +733,7 @@ namespace RavenfieldController
                         int n = 0;
                         foreach (var d in rows) { d.Reset(); if (!d.IsOverridden()) n++; }
                         rebuildSoon = true;
-                        Toast.Show(n > 0 ? what + ": " + n + " RESET TO DEFAULT (APPLY TO KEEP)" : "NOTHING COULD BE RESET HERE");
+                        Toast.Show(n > 0 ? what + ": " + n + " reset to default (apply to keep)" : "Nothing could be reset here");
                     }),
                     new KeyValuePair<string, Action>("Cancel", null),
                 }, 1);
@@ -749,7 +749,7 @@ namespace RavenfieldController
                 && (SettingsMeta.ScopeOf(x.Id) == SettingScope.Global || SettingsMeta.ScopeOf(x.Id) == SettingScope.Pad)).ToList();
             if (natives != null) all.AddRange(natives.Where(x => x.Kind != SettingKind.Action));
             var todo = all.Where(x => !x.IsDefault).ToList();
-            if (todo.Count == 0) { Toast.Show("EVERYTHING IS ALREADY AT DEFAULT"); return; }
+            if (todo.Count == 0) { Toast.Show("Everything is already at default"); return; }
             ActionMenu.Show("Reset all preferences", "Set " + todo.Count + (todo.Count == 1 ? " setting" : " settings") + " in every category back to default? Nothing is saved until you Apply; Discard undoes it.\n\n" +
                 "Controller settings reset for " + Profiles.EditingLabel + ". Kept: controller profiles, favorites, loadouts, map lists, filters and vehicle camera overrides.",
                 new List<KeyValuePair<string, Action>>
@@ -759,7 +759,7 @@ namespace RavenfieldController
                         int n = 0, locked = 0;
                         foreach (var st in todo) { if (st.TryReset(Plugin.SettingsContext)) n++; else if (!st.IsDefault) locked++; }
                         rebuildAll = true;
-                        Toast.Show(n + " RESET TO DEFAULT (APPLY TO KEEP)" + (locked > 0 ? "  ·  " + locked + " CAN ONLY CHANGE IN THE MENU" : ""));
+                        Toast.Show(n + " reset to default (apply to keep)" + (locked > 0 ? "  ·  " + locked + " can only change in the menu" : ""));
                     }),
                     new KeyValuePair<string, Action>("Cancel", null),
                 }, 1);

@@ -210,7 +210,7 @@ namespace RavenfieldController
         {
             LoadoutPreset clash;
             var st = Presets.NameState(form.Name, PresetStore.All, null, out clash);
-            if (st == PresetNameState.Empty) { Toast.Show("NAME THE PRESET FIRST"); MenuNav.RequestFocus(nameItem.gameObject); return; }
+            if (st == PresetNameState.Empty) { Toast.Show("Name the preset first"); MenuNav.RequestFocus(nameItem.gameObject); return; }
             if (st == PresetNameState.Duplicate)
             {
                 string free = Presets.UniqueName(form.Name, PresetStore.All);
@@ -234,7 +234,7 @@ namespace RavenfieldController
             // Only an explicit DEFAULT changes the army default (replacing the current default keeps it).
             if (form.Default) { Presets.ApplyDefault(PresetStore.Memory, armyKey, p.Id, true); PresetStore.SaveMemory(); }
             UxJourney.Note("PRESET", (replace != null ? "replace " : "save ") + p.Name);
-            Toast.Show(replace != null ? "PRESET REPLACED" : "PRESET SAVED");
+            Toast.Show(replace != null ? "Preset replaced" : "Preset saved");
             var cb = onSaved;
             Close();
             cb?.Invoke(p);

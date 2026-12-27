@@ -61,7 +61,7 @@ namespace RavenfieldController
                 File.WriteAllLines(Path.Combine(Folder, p.Id + ".txt"), Presets.Lines(p).ToArray());
                 if (!All.Contains(p)) All.Add(p);
             }
-            catch (Exception e) { Plugin.Log.LogWarning("[Presets] couldn't save " + p.Name + ": " + e.Message); Toast.Show("COULDN'T SAVE PRESET"); }
+            catch (Exception e) { Plugin.Log.LogWarning("[Presets] couldn't save " + p.Name + ": " + e.Message); Toast.Show("Couldn't save preset"); }
         }
 
         public static void Delete(LoadoutPreset p)
@@ -243,9 +243,9 @@ namespace RavenfieldController
             if (p == null) return;
             var c = Check(p);
             if (c.InUse) return;
-            if (!c.Compatible) { Toast.Show("DEFAULT PRESET " + p.Name.ToUpperInvariant() + ": " + c.UnavailableCount + " UNAVAILABLE, OPEN PRESETS"); return; }
+            if (!c.Compatible) { Toast.Show("Default preset " + p.Name + ": " + c.UnavailableCount + " unavailable, open presets"); return; }
             Apply(p);
-            Toast.Show("DEFAULT PRESET  " + p.Name.ToUpperInvariant());
+            Toast.Show("Default preset: " + p.Name);
         }
     }
 
@@ -583,11 +583,11 @@ namespace RavenfieldController
             if (p == null) return;
             PresetStore.EnsureLoaded();
             var c = PresetStore.Check(p);
-            if (c.InUse) { Toast.Show("ALREADY EQUIPPED"); return; }
+            if (c.InUse) { Toast.Show("Already equipped"); return; }
             Action apply = () =>
             {
                 var kept = PresetStore.Apply(p);
-                Toast.Show(kept.Count == 0 ? "PRESET APPLIED" : "PRESET APPLIED, " + kept.Count + " KEPT");
+                Toast.Show(kept.Count == 0 ? "Preset applied" : "Preset applied, " + kept.Count + " kept");
                 if (done != null) done();
             };
             if (c.Compatible) { apply(); return; }
@@ -699,7 +699,7 @@ namespace RavenfieldController
             ActionMenu.Show("Replace \"" + p.Name + "\"?", "Its equipment becomes your current loadout. Name, icon, army and default stay. This can't be undone.", new List<KeyValuePair<string, Action>>
             {
                 new KeyValuePair<string, Action>("Keep it", null),
-                new KeyValuePair<string, Action>("Replace with current loadout", () => { PresetStore.ReplaceWithCurrent(p); Rebuild(p); Toast.Show("PRESET UPDATED"); }),
+                new KeyValuePair<string, Action>("Replace with current loadout", () => { PresetStore.ReplaceWithCurrent(p); Rebuild(p); Toast.Show("Preset updated"); }),
             });
         }
 
@@ -736,7 +736,7 @@ namespace RavenfieldController
                 new KeyValuePair<string, Action>("Change icon", () => PresetIconPicker.Show(p.Name, Presets.AssociationText(p), p.Icon, icon =>
                 {
                     if (icon == TacticalIcons.Loadout(p.Icon) && p.Icon.Length > 0) return;
-                    p.Icon = icon; PresetStore.Save(p); Rebuild(p); Toast.Show("ICON SAVED");
+                    p.Icon = icon; PresetStore.Save(p); Rebuild(p); Toast.Show("Icon saved");
                 })),
                 new KeyValuePair<string, Action>("Replace with current loadout", () => ReplaceWithCurrent(p)),
             };

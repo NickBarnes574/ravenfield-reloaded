@@ -1,7 +1,7 @@
 // UX-03b (0.78.2): the Battlefield + Match Settings construction shared by the Match workspace and the rotation
 // entry editor (Nick 12 Dec: "share their Battlefield and Match Settings construction wherever possible").
 // Two regions on Surface panels (UI Kit 2.0): the D-pad moves between the panels, A enters one, B steps back out,
-// LT/RT jump straight to the other (UX-01 Match pilot contract, kept). Only common rules are listed; the rest are
+// LT/RT jump straight to the other (UX-01 Match pilot contract). Battlefield is one button since 27 Dec. Only common rules are listed; the rest are
 // on More Match Settings. The builder edits whatever MatchSettings its owner hands it: the standalone draft on
 // Match, a temporary entry draft in the editor. It never launches anything.
 using System;
@@ -27,7 +27,7 @@ namespace RavenfieldController
 
         public NavRegion[] Regions;
         public GameObject[] Cards;
-        public GameObject ChangeMapButton;
+        GameObject changeMapFace;              // the "CHANGE MAP" button's look; the whole Battlefield panel is the button
         public SettingsPanel Panel;
         public RectTransform SettingsBottom;   // owner's area under the list (buttons, status lines)
         public Text BattleCaption, SettingsCaption;
@@ -58,8 +58,8 @@ namespace RavenfieldController
             var bh = bwrap.AddComponent<HorizontalLayoutGroup>(); bh.childControlWidth = bh.childControlHeight = true; bh.childForceExpandWidth = bh.childForceExpandHeight = true;
             var cb = Kit.Button(bwrap.transform, "CHANGE MAP", Kit.Style.Secondary, ChooseMap, 0f, IconId.Map, true);
             cb.GetComponent<LayoutElement>().flexibleWidth = 1;
-            ChangeMapButton = cb.gameObject;
-            ChangeMapButton.AddComponent<KitRightClick>().action = ToggleFavorite;   // = R3
+            cb.enabled = false;                    // only its look: see the Battlefield card below
+            changeMapFace = cb.gameObject;
             float y = pad + btn + gap;
             mapSub = Kit.Label(left.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, y), new Vector2(-pad, y + subH));
             KitFitLabel.Attach(mapSub);   // metadata line: wraps, then ellipsizes within the panel
@@ -99,6 +99,10 @@ namespace RavenfieldController
             Cards = new GameObject[Regions.Length];
             activeRings = new GameObject[Regions.Length];
             for (int i = 0; i < Regions.Length; i++) Cards[i] = SectionCard(Regions[i], sections, i);
+            // Battlefield holds one action, so its panel is the button (Nick 27 Dec: "select one or the other"): one press or
+            // click anywhere on it opens the map browser, and nothing inside it takes the focus or the mouse.
+            Cards[0].AddComponent<KitRightClick>().action = ToggleFavorite;   // = R3
+            foreach (var x in left.GetComponentsInChildren<Graphic>(true)) if (x.gameObject != Cards[0]) x.raycastTarget = false;
         }
 
         static NavRegion Region(GameObject col, string title, Text caption)
@@ -117,7 +121,7 @@ namespace RavenfieldController
             Kit.Fill(go, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var b = Kit.MakeCard(go, Theme.Surface);
             Kit.Round(go.GetComponent<Image>(), Kit.Radius.Panel);
-            b.onClick.AddListener(() => Enter(i));
+            b.onClick.AddListener(() => { if (i == 0) ChooseMap(); else Enter(i); });
             var link = go.AddComponent<NavRegionLink>(); link.Region = sections; link.BehindContent = true;
             var ring = Kit.Child("Active", go.transform);
             Kit.Fill(ring, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -127,7 +131,8 @@ namespace RavenfieldController
             return go;
         }
 
-        public void Enter(int i) { if (i >= 0 && i < Regions.Length) MenuNav.FocusRegion(Regions[i]); }
+        // Battlefield is a single target (its card); Match Settings has rows to go into.
+        public void Enter(int i) { if (i == 0) { if (HasMap()) MenuNav.RequestFocus(Cards[0]); } else if (i >= 0 && i < Regions.Length) MenuNav.FocusRegion(Regions[i]); }
         public int CardOf(GameObject f) => Cards == null ? -1 : Array.IndexOf(Cards, f);
         public int SectionOf(GameObject f) { int c = CardOf(f); return c >= 0 ? c : Array.IndexOf(Regions, MenuNav.RegionOf(f)); }
         public bool OnCards => CardOf(MenuNav.CurrentFocus) >= 0;
@@ -136,7 +141,7 @@ namespace RavenfieldController
         public void CycleRegion(int dir)
         {
             int next = InteractionModel.CycleRegion(SectionOf(MenuNav.CurrentFocus), Regions.Length, dir);
-            if (next >= 0) MenuNav.FocusRegion(Regions[next]);
+            if (next >= 0) Enter(next);
         }
 
         // B inside a region: back to its panel. Returns false on the panels (the owner decides what B does there).
@@ -183,7 +188,8 @@ namespace RavenfieldController
                 mapName.text = m != null ? Lookup.MapName(m) + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : "") : Map() != null ? Lookup.MapName(Map()) : "Choose a map";
                 mapSub.text = m == null ? (Map() != null ? "Not installed" : "") : MapSource(m);
             }
-            ChangeMapButton.SetActive(has);
+            changeMapFace.SetActive(has);
+            Cards[0].GetComponent<Button>().interactable = has;    // rotation defaults: nothing to pick here
         }
 
         // Only what the content says: the game's own flag for official content (nothing inferred from the name).
@@ -221,8 +227,8 @@ namespace RavenfieldController
                 if (maps.Count == 0) return;
                 SetMap(maps[0].sceneName);
                 Refresh(); Changed?.Invoke();
-                MenuNav.RequestFocus(ChangeMapButton);
-            }, Map(), () => MenuNav.RequestFocus(ChangeMapButton));
+                MenuNav.RequestFocus(Cards[0]);
+            }, Map(), () => MenuNav.RequestFocus(Cards[0]));
         }
 
         public void ToggleFavorite()
@@ -242,7 +248,7 @@ namespace RavenfieldController
             if (rs != 0) { CycleRegion(rs); return true; }
             var def = Panel.DefOf(focus);
             if (def != null && pad.Pressed(Btn.X) && def.Reset != null) { def.Reset(); Rebuild(); Changed?.Invoke(); Toast.Show(def.Label + " reset"); return true; }
-            if (pad.Pressed(Btn.RStick) && (focus == ChangeMapButton || CardOf(focus) == 0 || (Regions[0].Holds(focus)))) { ToggleFavorite(); return true; }
+            if (pad.Pressed(Btn.RStick) && CardOf(focus) == 0) { ToggleFavorite(); return true; }
             return false;
         }
 
@@ -251,8 +257,8 @@ namespace RavenfieldController
         // Prompts for the focused item inside the regions. Returns false when the focus isn't in them.
         public bool Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            if (CardOf(focus) >= 0) { p.Add(new KeyValuePair<string, string>("A", "Open")); return true; }
-            if (focus == ChangeMapButton) { p.Add(new KeyValuePair<string, string>("A", "Change map")); p.Add(new KeyValuePair<string, string>("R3", "Favorite")); return true; }
+            if (CardOf(focus) == 0) { p.Add(new KeyValuePair<string, string>("A", "Change map")); p.Add(new KeyValuePair<string, string>("R3", "Favorite")); return true; }
+            if (CardOf(focus) > 0) { p.Add(new KeyValuePair<string, string>("A", "Open")); return true; }
             var def = Panel.DefOf(focus);
             if (def != null)
             {

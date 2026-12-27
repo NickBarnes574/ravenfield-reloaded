@@ -442,7 +442,7 @@ namespace RavenfieldController
         public void Pick(EquipItem it)
         {
             if (it == null) return;
-            if (it.Restricted) { Toast.Show(it.RestrictReason.ToUpperInvariant()); return; }
+            if (it.Restricted) { Toast.Show(it.RestrictReason); return; }
             OnPick?.Invoke(it);
         }
 

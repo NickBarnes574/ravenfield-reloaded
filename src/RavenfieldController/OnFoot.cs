@@ -65,11 +65,11 @@ namespace RavenfieldController
             if (w is ThrowableWeapon) return;
             int id = w.GetInstanceID();
             if (!originalAuto.TryGetValue(id, out bool orig)) originalAuto[id] = orig = w.configuration.auto;
-            if (!orig) { Toast.Show("SEMI-AUTO ONLY"); return; }
+            if (!orig) { Toast.Show("Semi-auto only"); return; }
             try
             {
-                if (w.configuration.auto) { w.SetSingleFire(); Toast.Show("SEMI-AUTO"); }
-                else { w.SetAutoFire(); Toast.Show("FULL AUTO"); }
+                if (w.configuration.auto) { w.SetSingleFire(); Toast.Show("Semi-auto"); }
+                else { w.SetAutoFire(); Toast.Show("Full auto"); }
                 Plugin.Rumble(0.1f, 0.25f, 40);
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("Fire mode switch failed: " + e.Message); }
@@ -103,7 +103,7 @@ namespace RavenfieldController
             {
                 if (!pressed) return;
                 grenadeSlot = FindGrenade(a);
-                if (grenadeSlot < 0) { Toast.Show("NO GRENADES"); return; }
+                if (grenadeSlot < 0) { Toast.Show("No grenades"); return; }
                 prevSlot = a.activeWeaponSlot;
                 timer = 0f;
                 state = State.Equipping;
@@ -163,23 +163,6 @@ namespace RavenfieldController
             for (int i = 0; i < a.weapons.Length && i < ExtraSlots.GrenadeSlot; i++)
                 if (a.weapons[i] is ThrowableWeapon && a.weapons[i].HasAnyAmmo()) return i;
             return -1;
-        }
-    }
-
-    internal static class Toast
-    {
-        static string text;
-        static float until;
-
-        public static void Show(string t) { text = t; until = Time.unscaledTime + 1.3f; }
-        public static void Show(string t, float seconds) { text = t; until = Time.unscaledTime + seconds; }
-
-        public static bool Showing { get { return text != null && Time.unscaledTime <= until; } }
-
-        public static void Draw()
-        {
-            if (text == null || Time.unscaledTime > until) return;
-            ImguiKit.Notice(text, Mathf.Clamp01((until - Time.unscaledTime) / 0.3f));
         }
     }
 }

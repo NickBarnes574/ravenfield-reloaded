@@ -8,7 +8,7 @@ namespace RavenfieldController
     internal static class ImguiKit
     {
         static Texture2D white;
-        static GUIStyle label, small, keycap, notice, help;
+        static GUIStyle label, small, keycap, help;
 
         // Base style for all drawn text: the menus' Roboto instead of IMGUI's built-in Arial (0.85.20.66), so prompts,
         // messages, wheels and the PDA read as the same interface. Copy it: new GUIStyle(ImguiKit.Label).
@@ -22,24 +22,6 @@ namespace RavenfieldController
             }
         }
 
-        // A short message in the HUD pill (Toast.Show), below the middle of the screen.
-        internal static void Notice(string text, float alpha)
-        {
-            Styles();
-            float scale = Screen.height / 1080f;
-            var old = GUI.matrix; var oldColor = GUI.color;
-            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
-            GUI.color = Theme.White(alpha);
-            float w = Screen.width / scale, h = Screen.height / scale;
-            const float pad = 24f, maxW = 900f;
-            var c = new GUIContent(text);
-            float tw = Mathf.Min(maxW, notice.CalcSize(c).x + 2), th = Mathf.Max(28f, notice.CalcHeight(c, tw));
-            var bar = new Rect((w - tw) / 2f - pad, h * 0.72f, tw + 2 * pad, th + 18f);
-            Round(bar, Theme.Alpha(Theme.HudBacking, Theme.HudBacking.a * alpha), Mathf.Min(23f, bar.height / 2f));
-            GUI.Label(new Rect(bar.x + pad, bar.y + 9f, tw, th), c, notice);
-            GUI.matrix = old; GUI.color = oldColor;
-        }
-
         internal static void FitLabel(Rect r, string text, GUIStyle style, int size, int minSize)
         {
             var c = new GUIContent(text);
@@ -49,6 +31,9 @@ namespace RavenfieldController
             style.fontSize = size;
         }
 
+        // A rounded fill and its 1 px edge for boxes drawn outside this file (Notifications).
+        internal static void Panel(Rect r, Color c, float radius) { Styles(); Round(r, c, radius); }
+        internal static void Outline(Rect r, Color c, float radius) { Styles(); GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 1f, radius); }
         static void Round(Rect r, Color c, float radius) => GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 0, radius);
 
         const float GlyphH = Tokens.Metrics.GlyphVisibleHeight;
@@ -172,7 +157,6 @@ namespace RavenfieldController
             help = new GUIStyle(small) { wordWrap = true };
             keycap = new GUIStyle(label) { fontSize = Tokens.TypeScale.SmallStatus - 1, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             keycap.normal.textColor = Theme.TextPrimary;
-            notice = new GUIStyle(label) { fontSize = Tokens.TypeScale.Body, alignment = TextAnchor.MiddleCenter, wordWrap = true };
         }
     }
 }

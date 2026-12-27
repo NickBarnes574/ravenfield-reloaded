@@ -23,7 +23,7 @@ namespace RavenfieldController
                 if (!s.IsOccupied()) return true;
                 return swap && s.occupant != null && s.occupant.aiControlled;
             });
-            if (to < 0) { Toast.Show("NO OTHER SEAT FREE"); return false; }
+            if (to < 0) { Toast.Show("No other seat free"); return false; }
             return actor.SwitchSeat(to, true);
         }
     }

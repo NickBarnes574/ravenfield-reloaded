@@ -130,7 +130,7 @@ namespace RavenfieldController
                 if (entry != null && !LoadoutRules.Eligible(slot, LoadoutDiag.KindOf(entry).Value))
                 {
                     LoadoutDiag.Mismatch("refused " + entry.name + " (" + entry.slot + ") for " + LoadoutRules.SlotLabel(slot));
-                    Toast.Show("CAN'T GO IN THIS SLOT");
+                    Toast.Show("Can't go in this slot");
                     return;
                 }
                 var predicted = LoadoutDiag.Current();

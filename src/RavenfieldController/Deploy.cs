@@ -1426,7 +1426,7 @@ namespace RavenfieldController
             if (!f.SpecOps)
             {
                 string why = DeployModel.Blocked(ModelPoints(), f);
-                if (why != null) { Toast.Show(why.ToUpperInvariant()); var first = DeploySpawnFocus(); if (first != null) MenuNav.RequestFocus(first); return true; }
+                if (why != null) { Toast.Show(why); var first = DeploySpawnFocus(); if (first != null) MenuNav.RequestFocus(first); return true; }
             }
             deployBtn.onClick.Invoke();
             return true;
@@ -1569,7 +1569,7 @@ namespace RavenfieldController
             // UX-04 D3: no confirmed valid destination (the chosen point was lost, or there is none): say so, never
             // send the player somewhere they didn't pick.
             string blocked = Screens.DeployBlockedReason();
-            if (blocked != null) { Toast.Show(blocked.ToUpperInvariant(), 3f); return false; }
+            if (blocked != null) { Toast.Show(blocked, 3f); return false; }
             // COOP-04a: the first deploy waits for the other player's level (RavenM holds it); say so instead of nothing.
             if (CoopLoad.Blocking) { Toast.Show(CoopLoadWait.Heading(CoopBridge.IsHost, CoopBridge.PeerName), 3f); return false; }
             if (confirmed || !Screens.DeployConfirmRespawn) return true;

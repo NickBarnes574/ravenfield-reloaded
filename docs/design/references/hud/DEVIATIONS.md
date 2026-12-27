@@ -83,3 +83,5 @@ The wireframe (in-game wireframes canvas, board "Infantry HUD", 1280x720) predat
 | Official art and a map's own loading picture may fill the panel when at most 15 % is cut | Intentional | They carry no title at the edge. |
 | Team chips on Surface instead of HudBacking | Technically necessary | HudBacking disappears on the dark page. |
 | No in-game screenshot yet | Outstanding | The review pictures are drawn from the same measurements, not captured. |
+| Notification box drawn in IMGUI, not Kit | Technically necessary | The PDA, wheels and drone view are IMGUI and would cover a uGUI box. Same tokens and icons (0.85.20.73). |
+| Notification box fill is Background, not Surface | Intentional | It also shows over menu panels, which are Surface; the darker fill and Divider edge keep it apart (0.85.20.73). |

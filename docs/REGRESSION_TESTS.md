@@ -1028,3 +1028,11 @@ Death (Hud > DeathCard on):
 - [ ] APC passenger using their own eyes (no seat camera): normal head motion (lean, pitch).
 - [ ] Jeep / boat / aircraft first person: unchanged from 0.76.3.1.
 - [ ] Sky moves with the picture (no seam between sky and ground while bobbing).
+
+## 0.85.20.73 notification box and Change map
+- [ ] Unplug or turn off the controller in a match and in a menu: "Controller disconnected" box; turn it on: "Controller connected" with its name. One box, not two.
+- [ ] Switch to another squadmate: "You are <name>, <job>" in the box. Two squad orders in a row: the second replaces the first in place.
+- [ ] Battle: capturing a flag shows the game's text in the box ("Eagle captured ..."), and no second text from the game.
+- [ ] The box is readable over the PDA, a wheel and the pause menu, and never shows on a loading screen.
+- [ ] Match screen: one highlight on the map panel, A opens the map browser at once, picking or B returns to the panel. Click anywhere on the panel does the same, right click and R3 = favorite. D-pad right, LT/RT and B still work.
+- [ ] Rotation entry editor: the same; with Rotation defaults the map panel can't be highlighted.

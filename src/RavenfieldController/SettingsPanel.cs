@@ -102,7 +102,7 @@ namespace RavenfieldController
                 case RowOutcome.StepUp: d.Change(1); Done(); break;
                 case RowOutcome.StepDown: d.Change(-1); Done(); break;
                 case RowOutcome.Activate: d.Activate(); break;
-                case RowOutcome.ExplainLock: { string why = d.Locked != null ? d.Locked() : null; if (why != null) Toast.Show(why.ToUpperInvariant()); break; }
+                case RowOutcome.ExplainLock: { string why = d.Locked != null ? d.Locked() : null; if (why != null) Toast.Show(why); break; }
                 case RowOutcome.OpenList: OpenList(d); break;
             }
             return input == RowInput.A || InteractionModel.OwnsSideways(kind);

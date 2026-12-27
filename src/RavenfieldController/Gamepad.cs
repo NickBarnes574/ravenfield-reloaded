@@ -75,6 +75,7 @@ namespace RavenfieldController
                 log.LogInfo("Controller disconnected: " + Name);
                 SDL.SDL_GameControllerClose(pad);
                 pad = IntPtr.Zero;
+                Toast.Controller(false, Name);
             }
             if (pad == IntPtr.Zero)
             {
@@ -135,6 +136,7 @@ namespace RavenfieldController
                 TypeName = t >= 0 && t < SDL.Types.Length ? SDL.Types[t] : "Type " + t;
                 log.LogInfo($"Controller connected: {Name} [{TypeName}]");
                 Rumble(0.4f, 0.4f, 200);
+                Toast.Controller(true, Name);
                 return;
             }
         }

@@ -164,7 +164,7 @@ namespace RavenfieldController
                 cam.rotation = Quaternion.LookRotation(Vector3.down, target.controller.FacingDirection());
                 Viewing = true;
                 EffectUi.FadeIn(EffectUi.FadeType.FullScreen, SquadTakeoverModel.FadeSeconds, Color.black);
-                if (!Death.Enabled) IngameUI.ShowOverlayText(target.name + " TAKES COMMAND");
+                if (!Death.Enabled) Toast.Show(target.name + " takes command", 3f);
                 Play(so, true);
                 return true;
             }

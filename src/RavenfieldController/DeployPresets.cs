@@ -100,7 +100,7 @@ namespace RavenfieldController
             if (!deployBuilt || presetCard == null || !LoadoutUi.IsOpen() || Kit.AnyOpen) return false;
             presetsReadAt = 0f; PresetSelectorTick();
             int next = Presets.StepIndex(presetList.Count, presetActive, dir);
-            if (next < 0) { Toast.Show("NO PRESETS YET  ·  SAVE ONE WITH " + (UiInput.UsingPad ? "VIEW" : "M")); return true; }
+            if (next < 0) { Toast.Show("No presets yet  ·  Save one with " + (UiInput.UsingPad ? "View" : "M")); return true; }
             PresetStore.Catalog(true);
             PresetsScreen.QuickApply(presetList[next], () => presetsReadAt = 0f);
             return true;
