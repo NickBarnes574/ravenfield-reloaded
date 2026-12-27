@@ -177,7 +177,14 @@ namespace RavenfieldController
             heli.isInvulnerable = true; heli.canBeTakenOverByPlayerSquad = false;
             heli.allowPlayerSeatSwap = false; heli.allowPlayerSeatChange = false;
             foreach (var s in heli.seats) s.allowUnderwater = true;
-            var seats = M.Seats(SeatsOf(heli), riders.Count);
+            // Eight people and seven seats: the last one (the mortarman) secures the landing zone and waits there.
+            var crewed = riders.ToList(); var seats = M.Seats(SeatsOf(heli), crewed.Count);
+            if (seats == null && crewed.Count > 2)
+            {
+                var ahead = crewed[crewed.Count - 1]; crewed.RemoveAt(crewed.Count - 1);
+                seats = M.Seats(SeatsOf(heli), crewed.Count);
+                if (seats != null) WaitAtZone(ahead);
+            }
             if (seats == null) throw new Exception(prefab.name + " has " + heli.seats.Count + " seats, not enough for " + riders.Count);
 
             pilot = ActorManager.instance.CreateAIActor(so.attackingTeam);
@@ -191,16 +198,32 @@ namespace RavenfieldController
             crew = new Squad(new List<Actor> { pilot }, null, o, heli, 0f) { allowRequestNewOrders = false, allowAutoLeaveVehicle = false };
 
             // The squad first: when you sit down the game orders everyone who isn't aboard to walk to the helicopter.
-            for (int i = riders.Count - 1; i >= 0; i--)
+            for (int i = crewed.Count - 1; i >= 0; i--)
             {
-                var a = riders[i];
+                var a = crewed[i];
                 if (!a.EnterSeat(heli.seats[seats[i]], kickOutOccupant: false)) throw new Exception(a.name + " can't take seat " + seats[i]);
                 if (a.aiControlled) ((AiActorController)a.controller).OverrideDefaultMovement();   // squad orders can't make him jump out
             }
             LocalPlayer.controller.allowExitVehicle = false;
             if (heli.rigidbody != null) heli.rigidbody.velocity = -inbound * 20f;
             startedAt = bestAt = Time.time; landAt = landedAt = -1f; bestDist = float.MaxValue; approach = false; nextSample = 0f; samples.Clear();
-            Log(prefab.name + " with " + riders.Count + " aboard, seats " + string.Join(", ", seats.Select(x => x.ToString()).ToArray()) + " of " + heli.seats.Count + "; " + N(M.StartDistance) + " m out, flying " + N(limit - zone.y) + " m or more above the landing zone");
+            Log(prefab.name + " with " + crewed.Count + " aboard, seats " + string.Join(", ", seats.Select(x => x.ToString()).ToArray()) + " of " + heli.seats.Count + "; " + N(M.StartDistance) + " m out, flying " + N(limit - zone.y) + " m or more above the landing zone");
+        }
+
+        // Outside the 10 m the helicopter needs, on ground he can walk on. He stands still until everybody is out.
+        static void WaitAtZone(Actor a)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                float t = Mathf.PI * i / 4f; Vector3 q; RaycastHit hit;
+                var p = zone + new Vector3(Mathf.Cos(t), 0f, Mathf.Sin(t)) * 14f;
+                float off = So01Director.SnapWalkable(p, out q);
+                if (off < 0f || off > 4f || Flat(q, zone) < 11f || !Down(q, 3f, 8f, out hit) || Mathf.Abs(hit.point.y - zone.y) > 3f) continue;
+                Put(a, hit.point, Quaternion.LookRotation((hit.point - zone).ToGround()));
+                break;
+            }
+            ((AiActorController)a.controller).OverrideDefaultMovement();
+            Log(a.name + " has no seat and waits at the landing zone");
         }
 
         // One frame of flight, as ExfilHelicopter.Update. null = still flying, "" = landed, else why it is given up.
@@ -269,7 +292,7 @@ namespace RavenfieldController
         // The player's character controller keeps its own position: moved while it is on, he is back where he was at the next
         // physics step (0.85.20.61: never in the air on the jump, left on the road after a skipped drive).
         static readonly FieldInfo bodyField = AccessTools.Field(typeof(FpsActorController), "characterController");
-        static void Put(Actor a, Vector3 p, Quaternion rot)
+        internal static void Put(Actor a, Vector3 p, Quaternion rot)
         {
             if (a.aiControlled) { a.SetPositionAndRotation(p, rot); return; }
             var body = (CharacterController)bodyField.GetValue(LocalPlayer.controller); bool on = body.enabled;

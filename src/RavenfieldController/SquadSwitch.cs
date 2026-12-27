@@ -82,7 +82,7 @@ namespace RavenfieldController
             var me = LocalPlayer.actor; var c = LocalPlayer.controller; var ai = a.controller as AiActorController;
             return new SwitchFacts
             {
-                Busy = gliding || SquadTakeover.Running || ImInsertion.Riding || So05Drones.Piloting || Pda.Showing || c.inPhotoMode || !c.inputEnabled,
+                Busy = gliding || SquadTakeover.Running || ImInsertion.Riding || So05Drones.Piloting || SkyView.Up || c.inPhotoMode || !c.inputEnabled,
                 YouSeated = me.IsSeated(), YouAwkward = !me.IsSeated() && (Awkward(me) || !c.OnGround()),
                 SinceHit = Time.time - hitAt, SinceSwitch = Time.time - switchedAt,
                 Down = a.dead, Seated = a.IsSeated(), Boarding = ai != null && ai.IsEnteringVehicle(),

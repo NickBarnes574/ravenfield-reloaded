@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.69";
+        public const string Version = "0.85.20.70";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -281,6 +281,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(Revive.Patches));         // Spec Ops: revive wounded soldiers, both sides
             harmony.PatchAll(typeof(ControlHints.Patches));   // first-time hints: a hit is no quiet moment
             harmony.PatchAll(typeof(Beacon.Patches));         // Spec Ops: Use picks up the PDA beacon
+            harmony.PatchAll(typeof(SquadMortar.Patches));    // Spec Ops: the seventh squadmate, Use aims the mortar
             harmony.PatchAll(typeof(RadarSabotage.Patches));  // Spec Ops: Use plants a charge on the radar
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
@@ -317,6 +318,7 @@ namespace RavenfieldController
             try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
             try { FireSupport.Tick(); } catch (Exception e) { if (!fireErr) { fireErr = true; Logger.LogWarning("Fire support: " + e); } }
             Pda.Tick();
+            SquadMortar.Tick();
             Revive.Tick();       // before the jobs: someone back up keeps his
             SquadRoles.Tick();   // before the gear: it says who wears what
             try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }
@@ -380,7 +382,7 @@ namespace RavenfieldController
             UpdateSoldierKey();
             // Quick grenade: RB on the pad or the keyboard key, on foot.
             {
-                bool kb = !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting && !Pda.Showing;
+                bool kb = !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting && !SkyView.Up;
                 bool gp = grenadePad || (kb && Input.GetKeyDown(ExtraSlots.GrenadeKey));
                 bool gh = grenadePadHeld || (kb && Input.GetKey(ExtraSlots.GrenadeKey));
                 grenadePad = grenadePadHeld = false;
@@ -409,10 +411,10 @@ namespace RavenfieldController
             // when gameplay resumes while it is still held: it waits for the release.
             if (startFromMenu && !Pad.Held(Btn.Start)) startFromMenu = false;
             // SO-05: flying a drone: the drone reads the pad itself; the soldier gets nothing but Start (pause).
-            if (So05Drones.Piloting || Pda.Showing)
+            if (So05Drones.Piloting || SkyView.Up)
             {
                 if (wheel.IsOpen) wheel.Close();
-                CancelView(Pda.Showing ? "PDA" : "drone");
+                CancelView(Pda.Showing ? "PDA" : SquadMortar.Showing ? "mortar" : "drone");
                 SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start) && !startFromMenu);
                 return;
             }
@@ -954,6 +956,7 @@ namespace RavenfieldController
                 Markers.Draw(markerDistance.Value);
             }
             else if (!MenuNav.MenuMode && Pda.Showing) Pda.DrawGui();
+            else if (!MenuNav.MenuMode && SquadMortar.Showing) SquadMortar.DrawGui();
             else if (!MenuNav.MenuMode)
             {
                 Markers.Draw(markerDistance.Value);
@@ -1053,7 +1056,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if ((Plugin.SuppressLook || ModernFlight.SuppressLook) && (input == KB.AimX || input == KB.AimY)) { __result = 0f; return; }
-            if (So05Drones.Piloting || Pda.Showing) { __result = 0f; return; }   // SO-05: the soldier stands still while you fly a drone
+            if (So05Drones.Piloting || SkyView.Up) { __result = 0f; return; }   // SO-05: the soldier stands still while you fly a drone
             __result += Plugin.Values[(int)input];
         }
 
@@ -1062,8 +1065,8 @@ namespace RavenfieldController
         static void GetButton(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             __result |= Plugin.Held[(int)input];
         }
 
@@ -1072,8 +1075,8 @@ namespace RavenfieldController
         static void GetButtonDown(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             int i = (int)input;
             __result |= Plugin.Held[i] && !Plugin.WasHeld[i];
         }
@@ -1083,8 +1086,8 @@ namespace RavenfieldController
         static void GetButtonUp(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && (ExtraSlots.SuppressFire || Pda.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || Pda.Showing) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             int i = (int)input;
             __result |= !Plugin.Held[i] && Plugin.WasHeld[i];
         }

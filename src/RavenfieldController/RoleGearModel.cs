@@ -13,7 +13,7 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Support, Gunner, Engineer, Handler }
+    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Support, Gunner, Engineer, Handler, Mortarman }
 
     // Paint of the gear: one row of texels in RoleGear's palette texture, same order.
     internal enum GearPaint { Black, Dark, Metal, Olive, OliveDark, Tan, Brown, Glass, Shell, Signal, White, Green }
@@ -337,6 +337,7 @@ namespace RavenfieldController
                 case GearRole.Gunner: Gunner(m, f); break;
                 case GearRole.Engineer: Engineer(m, f); break;
                 case GearRole.Handler: Handler(m, f); break;
+                case GearRole.Mortarman: Mortarman(m, f); break;
             }
             return m;
         }
@@ -731,6 +732,64 @@ namespace RavenfieldController
             m.Rod(foot + up * (len * 0.93f), foot + up * len, 0.01f, 0.008f, 6, GearPaint.Metal);
         }
 
+        // The tube across the back with its round baseplate, the folded legs beside it and three shells.
+        static void Mortarman(GearMesh m, GearFit f)
+        {
+            m.On = GearFit.Chest;
+            int pack = m.V.Count; float back = PackBack(f);
+            var plate = new V3(0f, 0.41f, back - 0.004f);
+            m.Rod(plate, plate + Behind * 0.035f, 0.165f, 0.165f, 20, GearPaint.OliveDark);
+            m.Rod(plate + Behind * 0.035f, plate + Behind * 0.05f, 0.11f, 0.09f, 16, GearPaint.Dark);
+            var d = new V3(0.36f, 1f, 0f).Unit; var side = new V3(1f, -0.36f, 0f).Unit;
+            var mid = new V3(0f, 0.52f, back - 0.10f);
+            m.Rod(mid - d * 0.42f, mid + d * 0.40f, 0.042f, 0.042f, 14, GearPaint.Olive);
+            m.Rod(mid + d * 0.40f, mid + d * 0.43f, 0.052f, 0.052f, 14, GearPaint.Dark);        // muzzle
+            m.Rod(mid + d * 0.43f, mid + d * 0.432f, 0.036f, 0.036f, 14, GearPaint.Black);
+            m.Rod(mid - d * 0.46f, mid - d * 0.42f, 0.03f, 0.05f, 12, GearPaint.Dark);          // breech
+            foreach (float s in new[] { -0.16f, 0.17f }) m.Rod(mid + d * s, mid + d * (s + 0.03f), 0.05f, 0.05f, 14, GearPaint.Tan);
+            foreach (float o in new[] { 0.068f, 0.09f }) m.Rod(mid + side * o - d * 0.30f, mid + side * o + d * 0.22f, 0.009f, 0.009f, 6, GearPaint.Metal);
+            foreach (int i in new[] { 0, 1, 2 }) Round(m, new V3(-0.21f + i * 0.066f, 0.20f - i * 0.02f, back - 0.05f), new V3(-0.05f, 1f, 0f).Unit, 0.30f);
+            HangPack(m, pack, back);
+            PackStraps(m, f, 0.38f, GearPaint.OliveDark);
+        }
+
+        // Set up and ready: +z is where it fires, the origin is on the ground under the baseplate.
+        public static readonly V3 MortarTilt = new V3(0f, 0.966f, 0.259f), MortarMuzzle = new V3(0f, 0.04f, -0.02f) + new V3(0f, 0.966f, 0.259f) * 1.18f;
+        public static GearMesh BuildMortar()
+        {
+            var m = new GearMesh(); var d = MortarTilt; var foot = new V3(0f, 0.04f, -0.02f);
+            m.Rod(new V3(0f, 0f, 0f), new V3(0f, 0.035f, 0f), 0.27f, 0.25f, 24, GearPaint.OliveDark);
+            m.Rod(new V3(0f, 0.035f, 0f), new V3(0f, 0.07f, 0f), 0.10f, 0.07f, 14, GearPaint.Dark);
+            m.Rod(foot, foot + d * 1.14f, 0.055f, 0.055f, 18, GearPaint.Olive);
+            m.Rod(foot + d * 1.14f, MortarMuzzle, 0.068f, 0.068f, 18, GearPaint.Dark);
+            m.Rod(MortarMuzzle, MortarMuzzle + d * 0.002f, 0.048f, 0.048f, 18, GearPaint.Black);
+            m.Rod(foot + d * 0.30f, foot + d * 0.34f, 0.064f, 0.064f, 18, GearPaint.Dark);
+            var collar = foot + d * 0.82f;
+            m.Rod(collar - d * 0.03f, collar + d * 0.03f, 0.075f, 0.075f, 18, GearPaint.Metal);
+            var yoke = collar + new V3(0f, -0.04f, 0.13f);
+            m.Rod(collar, yoke, 0.022f, 0.022f, 8, GearPaint.Metal);
+            foreach (float s in new[] { 1f, -1f })
+            {
+                var end = new V3(s * 0.30f, 0.01f, 0.62f);
+                m.Rod(yoke, end, 0.018f, 0.014f, 8, GearPaint.Dark);
+                m.Rod(end, end + new V3(0f, 0.02f, 0f), 0.045f, 0.04f, 10, GearPaint.Dark);
+            }
+            m.Rod(new V3(0.17f, 0.44f, 0.41f), new V3(-0.17f, 0.44f, 0.41f), 0.008f, 0.008f, 6, GearPaint.Metal);
+            // The sight you look into, on the left of the tube.
+            var eye = collar + new V3(-0.10f, 0.02f, 0f);
+            m.Rod(collar, eye, 0.014f, 0.014f, 6, GearPaint.Metal);
+            m.Box(eye, 0.06f, 0.09f, 0.08f, GearPaint.Black);
+            m.Rod(eye + new V3(0f, 0.02f, -0.04f), eye + new V3(0f, 0.03f, -0.10f), 0.02f, 0.024f, 10, GearPaint.Dark);
+            // Shell crate on the soldier's side.
+            var c = new V3(0.62f, 0f, 0.62f);
+            m.Box(c + new V3(0f, 0.11f, 0f), 0.46f, 0.22f, 0.30f, GearPaint.OliveDark);
+            m.Box(c + new V3(0f, 0.11f, 0.152f), 0.20f, 0.06f, 0.006f, GearPaint.Signal);
+            for (int i = 0; i < 6; i++) Round(m, c + new V3(-0.15f + i % 3 * 0.15f, 0.14f, i < 3 ? -0.07f : 0.07f), Up, 0.36f);
+            return m;
+        }
+        // One round, tail at the origin, nose up.
+        public static GearMesh BuildShell() { var m = new GearMesh(); Round(m, new V3(0f, 0f, 0f), Up, 0.40f); return m; }
+
         // Three rounds sticking out of a tall carrier on the back.
         static void AntiTank(GearMesh m, GearFit f)
         {
@@ -905,6 +964,14 @@ namespace RavenfieldController
                 m.Box(new V3(0f, 0.34f, 0.132f), 0.36f, 0.12f, 0.006f, GearPaint.Dark);
                 foreach (float x in new[] { -0.1f, 0f, 0.1f }) m.Rod(new V3(x, 0.33f, 0.13f), new V3(x, 0.33f, 0.155f), 0.018f, 0.015f, 8, GearPaint.Metal);
                 m.Rod(new V3(-0.17f, 0.42f, -0.08f), new V3(-0.25f, 1.45f, -0.12f), 0.009f, 0.004f, 6, GearPaint.Black);
+            }
+            else if (job == SquadJob.Mortar)
+            {
+                m.Rod(new V3(-0.60f, 0.315f, -0.04f), new V3(0.52f, 0.315f, -0.04f), 0.06f, 0.06f, 16, GearPaint.Olive);
+                m.Rod(new V3(0.52f, 0.315f, -0.04f), new V3(0.58f, 0.315f, -0.04f), 0.075f, 0.075f, 16, GearPaint.Dark);
+                m.Rod(new V3(0.12f, 0.02f, 0.225f), new V3(0.12f, 0.06f, 0.31f), 0.02f, 0.02f, 6, GearPaint.Metal);
+                m.Rod(new V3(-0.42f, 0.0f, 0.32f), new V3(-0.42f, 0.04f, 0.32f), 0.25f, 0.24f, 20, GearPaint.Dark);     // baseplate
+                Round(m, new V3(-0.25f, 0.29f, 0.12f), new V3(1f, 0f, 0f), 0.42f);
             }
             else
             {

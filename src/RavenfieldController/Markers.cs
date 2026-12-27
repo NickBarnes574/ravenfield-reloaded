@@ -270,7 +270,7 @@ namespace RavenfieldController
         public static void Draw(bool showDistance)
         {
             Prune();
-            if (markers.Count == 0 && !previewOn && !SquadTactics.Showing && !Beacon.Placed && !Minefields.Any) return;
+            if (markers.Count == 0 && !previewOn && !SquadTactics.Showing && !Beacon.Placed && !SquadMortar.Placed && !Minefields.Any) return;
             var cam = Cam();
             if (cam == null) return;
             Styles();
@@ -313,6 +313,9 @@ namespace RavenfieldController
                 DrawOne(cam, Beacon.At + Vector3.up * 1.4f, WheelModel.MarkerSize(MarkerKind.FriendlyVehicle) * scale, Theme.TextPrimary, near ? 0.5f : 0.9f,
                     near ? null : WheelModel.MarkerLabel("Beacon", Vector3.Distance(cam.transform.position, Beacon.At), true), scale, !near, "role-communications", true);
             }
+            if (SquadMortar.Placed && SquadMortar.Distance > 8f)      // the way back to it
+                DrawOne(cam, SquadMortar.At + Vector3.up * 1.6f, WheelModel.MarkerSize(MarkerKind.FriendlyVehicle) * scale, Theme.TextPrimary, 0.7f,
+                    WheelModel.MarkerLabel("Mortar", Vector3.Distance(cam.transform.position, SquadMortar.At), true), scale, false, SquadRolesModel.Icon(SquadJob.Mortar), true);
             if (previewOn) DrawPreview(cam, scale);
             GUI.color = oldC;
         }

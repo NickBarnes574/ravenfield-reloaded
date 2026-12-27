@@ -140,6 +140,7 @@ namespace RavenfieldController
                     return foot && ExtraSlots.BinocularsOn && (So02Rewards.AnyAimed
                         || FireSupport.Any && SquadRoles.Block(SquadJob.Radio) == null && (!Pda.Offered || Beacon.State == BeaconState.Online));
                 case Hint.Drones: return foot && So05Drones.Any && SquadRoles.Block(SquadJob.Drone) == null;
+                case Hint.Mortar: return foot && SquadMortar.Offered && !SquadMortar.Placed && SquadMortar.Why() == null;
                 case Hint.Switch: return foot && SquadSwitch.Available;
                 default:
                     return foot && GameModeBase.activeGameMode is SpecOpsMode && Silencers.On && !Silencers.SquadOn && me.activeWeapon != null && Silencers.Fit(me.activeWeapon) == SilencerFit.Yes;

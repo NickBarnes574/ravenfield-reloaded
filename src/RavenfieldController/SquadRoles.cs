@@ -119,7 +119,12 @@ namespace RavenfieldController
         {
             if (!On) return;
             foreach (var a in holders)
-                if (a != null && !a.dead && a.aiControlled) { var j = ShownJob(a); if (j.HasValue) jobs[a] = M.Gear(j.Value); }
+                if (a != null && !a.dead && a.aiControlled) 
+                {
+                    var mine = JobsOf(a);
+                    if (SquadMortar.Placed) mine.Remove(SquadJob.Mortar);      // it stands on the ground, not on his back
+                    var j = M.Shown(mine); if (j.HasValue) jobs[a] = M.Gear(j.Value);
+                }
         }
 
         // ================================================================ handing out the jobs
@@ -141,7 +146,7 @@ namespace RavenfieldController
             var mates = so.attackerActors.Where(a => a != null && a.aiControlled && !a.dead).ToList();
             if (mates.Count == 0) { Plugin.Log.LogInfo("[Roles] no squadmates: no specialists"); return; }
             match = so; active = true;
-            var r = M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), So05Drones.Configured, So03Drops.Configured || So01Director.SupportPossible || FireSupport.Configured || Pda.Configured);
+            var r = M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), So05Drones.Configured, So03Drops.Configured || So01Director.SupportPossible || FireSupport.Configured || Pda.Configured, SquadMortar.Configured);
             for (int i = 0; i < M.Count; i++) if (r[i] >= 0) { holders[i] = mates[r[i]]; inPlay[i] = true; }
             foreach (var a in mates) { a.hasMedipack = false; a.hasAmmoBox = false; }   // only the specialists throw bags
             bool medic = GiveTool(SquadJob.Support, EntryType.ResupplyHealth), ammo = GiveTool(SquadJob.Support, EntryType.ResupplyAmmo);
@@ -272,7 +277,7 @@ namespace RavenfieldController
         internal static bool CarriesKit(Actor a)
         {
             if (!On) return false;
-            for (int i = 0; i < M.Count; i++) if (M.Recoverable((SquadJob)i) && (holders[i] == a || fell[i] == a && holders[i] == null)) return true;
+            for (int i = 0; i < M.Count; i++) if (M.Recoverable((SquadJob)i) && !Standing((SquadJob)i) && (holders[i] == a || fell[i] == a && holders[i] == null)) return true;
             return false;
         }
 
@@ -366,6 +371,17 @@ namespace RavenfieldController
             }
         }
 
+        // ---------- the mortar is set up: it stays where it is, whoever falls ----------
+        static bool Standing(SquadJob j) { return j == SquadJob.Mortar && SquadMortar.Placed; }
+        // Packed up: the mortarman takes it when he is near, else you do.
+        internal static Actor MortarTo(float reach)
+        {
+            var me = LocalPlayer.actor; var a = Holder(SquadJob.Mortar);
+            if (a == null || Vector3.Distance(a.Position(), me.Position()) > reach) a = me;
+            if (On) { holders[(int)SquadJob.Mortar] = a; inPlay[(int)SquadJob.Mortar] = true; }
+            return a;
+        }
+
         // ---------- someone falls ----------
         static void Losses()
         {
@@ -383,10 +399,11 @@ namespace RavenfieldController
                 if (!you && !(both && job == SquadJob.Marksman))      // the drone operator's message covers it
                 {
                     bool two = both && job == SquadJob.Drone;
-                    Toast.Show(back ? M.Down(job, two) : M.Lost(job, two), 4.5f);
-                    if (a != null) So05Drones.Say("p eyes", back ? M.DownRadio(job, a.name, two) : M.LostRadio(job, a.name, two));
+                    bool stands = Standing(job);
+                    Toast.Show(stands ? "Mortarman down: the mortar stays where it is, you can still use it" : back ? M.Down(job, two) : M.Lost(job, two), 4.5f);
+                    if (a != null && !stands) So05Drones.Say("p eyes", back ? M.DownRadio(job, a.name, two) : M.LostRadio(job, a.name, two));
                 }
-                if (M.Recoverable(job) && a != null && (job != SquadJob.AntiTank || launcher != null)) falling.Add(new Fallen { Job = job, Body = a, At = Time.time });
+                if (M.Recoverable(job) && !Standing(job) && a != null && (job != SquadJob.AntiTank || launcher != null)) falling.Add(new Fallen { Job = job, Body = a, At = Time.time });
             }
         }
 

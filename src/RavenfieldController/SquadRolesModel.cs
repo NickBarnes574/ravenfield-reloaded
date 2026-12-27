@@ -1,19 +1,19 @@
 // Spec Ops squad specialists, the pure part (Nick, 26 Dec; runtime in SquadRoles.cs, tests in tests/SquadRolesTests.cs).
 // The rule: equipment can be picked up, skills can't.
-//   - Drone operator, radio operator, anti-tank: the kit lies by the body and anyone in the squad can take it over.
+//   - Drone operator, radio operator, anti-tank, mortarman: the kit lies by the body and anyone in the squad can take it over.
 //   - Support soldier (medic and ammo bags), mechanic, machine gunner, marksman: when they die the job is gone for the mission.
 //   - The drone operator doubles as marksman: both hang back.
 using System.Collections.Generic;
 
 namespace RavenfieldController
 {
-    internal enum SquadJob { AntiTank, Drone, Radio, Support, Engineer, Gunner, Marksman }
+    internal enum SquadJob { AntiTank, Drone, Radio, Support, Engineer, Gunner, Marksman, Mortar }
     internal enum SquadBag { Medic, Ammo }          // the support soldier carries both
 
     internal static class SquadRolesModel
     {
         public const string KOn = "x:so01.roles";
-        public const int Count = 7;
+        public const int Count = 8;
 
         public const float KitDelay = 1.2f;          // the body has mostly come to rest
         public const float PickupRange = 2.5f, PickupHeight = 3f;
@@ -37,7 +37,7 @@ namespace RavenfieldController
         public const float SpotRange = 400f, SpotAngle = 60f, SpotLife = 10f, SpotEvery = 0.5f;
 
         // Equipment lies by the body; a skill dies with its owner.
-        public static bool Recoverable(SquadJob j) { return j == SquadJob.Drone || j == SquadJob.Radio || j == SquadJob.AntiTank; }
+        public static bool Recoverable(SquadJob j) { return j == SquadJob.Drone || j == SquadJob.Radio || j == SquadJob.AntiTank || j == SquadJob.Mortar; }
 
         // The gun for the machine gunner: automatic with a belt or drum, as close to 100 rounds as there is. -1 = none.
         public static int PickGun(IList<bool> auto, IList<int> magazine)
@@ -74,7 +74,7 @@ namespace RavenfieldController
         // -1 = none); the rest go to whoever has the fewest jobs, in order, so six squadmates have one each.
         // The marksman is the drone operator, or has a place of his own in a match without drones. He and the machine gunner
         // both need their own main weapon, so they are never the same soldier.
-        public static int[] Assign(int mates, int launcherAt, bool drone, bool radio)
+        public static int[] Assign(int mates, int launcherAt, bool drone, bool radio, bool mortar = false)
         {
             var r = new int[Count];
             for (int i = 0; i < Count; i++) r[i] = -1;
@@ -95,6 +95,12 @@ namespace RavenfieldController
                 for (int i = 0; i < mates; i++) if (i != gunner && (far < 0 || load[i] < load[far])) far = i;
             }
             r[(int)SquadJob.Marksman] = far;
+            if (mortar)          // the seventh squadmate (MortarModel.SquadSize), or one more job for somebody in a smaller squad
+            {
+                int tube = 0;
+                for (int i = 1; i < mates; i++) if (load[i] < load[tube]) tube = i;
+                r[(int)SquadJob.Mortar] = tube;
+            }
             return r;
         }
 
@@ -107,7 +113,7 @@ namespace RavenfieldController
 
         // The job shown (gear and squad panel) for someone with several: skills first, they can't be replaced.
         // The drone operator who is also the marksman looks like a drone operator.
-        static readonly SquadJob[] shown = { SquadJob.Support, SquadJob.Engineer, SquadJob.Gunner, SquadJob.Drone, SquadJob.Marksman, SquadJob.Radio, SquadJob.AntiTank };
+        static readonly SquadJob[] shown = { SquadJob.Support, SquadJob.Engineer, SquadJob.Gunner, SquadJob.Drone, SquadJob.Marksman, SquadJob.Mortar, SquadJob.Radio, SquadJob.AntiTank };
         public static SquadJob? Shown(ICollection<SquadJob> jobs)
         {
             foreach (var j in shown) if (jobs.Contains(j)) return j;
@@ -124,6 +130,7 @@ namespace RavenfieldController
                 case SquadJob.Support: return GearRole.Support;
                 case SquadJob.Gunner: return GearRole.Gunner;
                 case SquadJob.Marksman: return GearRole.Marksman;
+                case SquadJob.Mortar: return GearRole.Mortarman;
                 default: return GearRole.Engineer;
             }
         }
@@ -139,6 +146,7 @@ namespace RavenfieldController
                 case SquadJob.Support: return "role-medic";
                 case SquadJob.Gunner: return "role-heavy-weapons";
                 case SquadJob.Marksman: return "role-marksman";
+                case SquadJob.Mortar: return "role-demolitions";
                 default: return "role-engineer";
             }
         }
@@ -153,6 +161,7 @@ namespace RavenfieldController
                 case SquadJob.Support: return "Support soldier";
                 case SquadJob.Gunner: return "Machine gunner";
                 case SquadJob.Marksman: return "Marksman";
+                case SquadJob.Mortar: return "Mortarman";
                 default: return "Mechanic";
             }
         }
@@ -164,8 +173,8 @@ namespace RavenfieldController
             return j == SquadJob.Drone && jobs.Contains(SquadJob.Marksman) ? "Marksman + drone" : Name(j.Value);
         }
 
-        public static string KitWord(SquadJob j) { return j == SquadJob.Drone ? "Controller" : j == SquadJob.Radio ? "Radio" : "Launcher"; }   // on the ring of the command wheel
-        public static string Kit(SquadJob j) { return j == SquadJob.Drone ? "drone kit" : j == SquadJob.Radio ? "radio" : "launcher"; }
+        public static string KitWord(SquadJob j) { return j == SquadJob.Drone ? "Controller" : j == SquadJob.Radio ? "Radio" : j == SquadJob.Mortar ? "Mortar" : "Launcher"; }   // on the ring of the command wheel
+        public static string Kit(SquadJob j) { return j == SquadJob.Drone ? "drone kit" : j == SquadJob.Radio ? "radio" : j == SquadJob.Mortar ? "mortar" : "launcher"; }
 
         // marksman = the drone operator who falls was the marksman too: one message for both.
         public static string Lost(SquadJob j, bool marksman)
@@ -175,6 +184,7 @@ namespace RavenfieldController
                 case SquadJob.Drone: return (marksman ? "Drone operator and marksman" : "Drone operator") + " down: no drones until the kit is picked up";
                 case SquadJob.Radio: return "Radio operator down: no drops or support until the radio is picked up";
                 case SquadJob.AntiTank: return "Anti-tank soldier down: the launcher is with the body";
+                case SquadJob.Mortar: return "Mortarman down: the mortar is with the body";
                 case SquadJob.Support: return "Support soldier down: no more medic or ammo bags this mission";
                 case SquadJob.Gunner: return "Machine gunner down: no more covering fire this mission";
                 case SquadJob.Marksman: return "Marksman down: nobody marks enemies for you this mission";
@@ -190,6 +200,7 @@ namespace RavenfieldController
                 case SquadJob.Drone: return (marksman ? "Drone operator and marksman" : "Drone operator") + " down: revive the soldier or pick up the kit";
                 case SquadJob.Radio: return "Radio operator down: revive the soldier or pick up the radio";
                 case SquadJob.AntiTank: return "Anti-tank soldier down: revive the soldier or pick up the launcher";
+                case SquadJob.Mortar: return "Mortarman down: revive the soldier or pick up the mortar";
                 default: return Name(j) + " down: revive the soldier to keep the skill";
             }
         }
@@ -207,7 +218,7 @@ namespace RavenfieldController
         public static string Taken(SquadJob j, bool you, string name)
         {
             if (!you) return name + " has the " + Kit(j) + " now";
-            return j == SquadJob.Drone ? "You have the drone kit" : j == SquadJob.Radio ? "You have the radio" : "You have the launcher";
+            return j == SquadJob.Drone ? "You have the drone kit" : j == SquadJob.Radio ? "You have the radio" : j == SquadJob.Mortar ? "You have the mortar" : "You have the launcher";
         }
 
         // Why the kit's call-ins are unavailable (null = available). Shown under the wheel item.

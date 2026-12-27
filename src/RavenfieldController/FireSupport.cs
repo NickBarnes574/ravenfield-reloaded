@@ -770,7 +770,7 @@ namespace RavenfieldController
         static bool Laser(out Vector3 spot)
         {
             spot = Vector3.zero;
-            if (!ExtraSlots.BinocularsUp || Pda.Showing || So05Drones.Piloting) return false;
+            if (!ExtraSlots.BinocularsUp || SkyView.Up || So05Drones.Piloting) return false;
             var cam = GameManager.GetMainCamera(); var me = LocalPlayer.actor;
             if (cam == null || me == null) return false;
             float best = M.LaserRange; bool ok = false;

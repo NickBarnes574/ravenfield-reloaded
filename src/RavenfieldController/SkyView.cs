@@ -15,6 +15,11 @@ namespace RavenfieldController
         // Your soldier stands still and the buttons belong to the view.
         internal static bool Up { get { return Pda.Showing || SquadMortar.Showing; } }
 
+        // The button that was held for the view doesn't fire your gun when it closes under your finger.
+        static bool fireHeld;
+        internal static bool SwallowsFire { get { if (fireHeld && !Input.GetMouseButton(0)) fireHeld = false; return fireHeld; } }
+        internal static void HoldInputs() { Plugin.HoldInputs(); fireHeld = Input.GetMouseButton(0); }
+
         static Camera view;
         // The picture of this camera from now on, until Off.
         internal static void On(Camera c)
@@ -28,7 +33,7 @@ namespace RavenfieldController
         {
             Camera.onPreCull -= Before; Camera.onPostRender -= After; After(null);
             Unveil(); Scenery(false);
-            view = null;
+            view = null; Around = null;
         }
 
         // Kept for the whole match: the game remembers every camera it has shown (PostProcessingManager).
@@ -102,6 +107,7 @@ namespace RavenfieldController
         }
         internal static bool Known(Actor a) { Contact c; return contacts.TryGetValue(a, out c) && Time.time - c.Seen <= M.KnownSeconds; }
 
+        internal static Vector3? Around;                              // where your round hit: whoever is near it is in the picture
         internal static void Veil(bool now)
         {
             if (!now && Time.time < nextVeil) return;
@@ -110,7 +116,7 @@ namespace RavenfieldController
             var me = LocalPlayer.actor;
             foreach (var a in ActorManager.instance.actors)
             {
-                if (a == null || a.dead || a.team == me.team || a.team < 0 || Known(a)) continue;
+                if (a == null || a.dead || a.team == me.team || a.team < 0 || Known(a) || Around != null && Vector3.Distance(a.Position(), Around.Value) < MortarModel.SeenAround) continue;
                 want.Add(a);
                 if (a.IsSeated() && a.seat.vehicle != null && !a.seat.vehicle.seats.Any(s => s != null && s.IsOccupied() && Known(s.occupant))) want.Add(a.seat.vehicle);
             }

@@ -8,6 +8,7 @@ Rule (Nick, 26 Dec): equipment can be picked up, skills can't.
 | Drone operator | Launches your drones and stands still while one is up. You fly it, whoever you are | The drone falls. No more launches until someone has the drone kit |
 | Radio operator | Vehicle drops, close air support, paratroopers | None of those until someone has the radio |
 | Anti-tank | Carries the launcher the game already gives one squadmate | The launcher lies there with the rockets that were left |
+| Mortarman (0.85.20.70) | Carries the mortar, see docs/mortar/MORTAR_RUN.md | The mortar lies there, or stays where it is set up |
 | Support soldier | Carries both bags: walks over and throws a medic bag when someone is below 80 health, an ammo bag when someone is low | Gone for the mission |
 | Machine gunner | Gets a belt-fed or drum gun. Enemies his rounds pass close to take cover, stay low and shoot worse | Gone for the mission |
 | Marksman (the drone operator; own place in a match without drones) | Gets a sniper or long-range rifle, marks enemies he sees up to 400 m away | Gone for the mission, the drone kit can be picked up |

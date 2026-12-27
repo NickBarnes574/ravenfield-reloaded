@@ -42,7 +42,7 @@ namespace RavenfieldController
             var a = LocalPlayer.actor; var c = LocalPlayer.controller;
             bool alive = a != null && !a.dead && c != null;
             bool awkward = alive && (SquadSwitch.Awkward(a) || !c.inputEnabled || c.inPhotoMode
-                || ImInsertion.Riding || SquadTakeover.Running || SquadSwitch.Gliding || So05Drones.Piloting || So05Drones.FeedShowing);
+                || ImInsertion.Riding || SquadTakeover.Running || SquadSwitch.Gliding || SquadMortar.Showing || So05Drones.Piloting || So05Drones.FeedShowing);
             return M.Block(Configured, Coop, alive, alive && a.IsSeated(), awkward, SquadRoles.Block(SquadJob.Radio)) ?? Beacon.Block();
         }
 
@@ -152,7 +152,7 @@ namespace RavenfieldController
         }
 
         static readonly System.Reflection.FieldInfo ikOf = AccessTools.Field(typeof(Actor), "ik");
-        static void Hand(Actor a, Transform to)
+        internal static void Hand(Actor a, Transform to)
         {
             var ik = a != null && !a.IsSeated() ? ikOf.GetValue(a) as ActorIk : null;
             if (ik == null) return;
@@ -185,10 +185,6 @@ namespace RavenfieldController
             SkyView.Ears(false);
         }
 
-        // The button that was held for the PDA doesn't fire your gun when it closes under your finger.
-        static bool fireHeld;
-        internal static bool SwallowsFire { get { if (fireHeld && !Input.GetMouseButton(0)) fireHeld = false; return fireHeld; } }
-
         // why = shown to the player (null = nothing to say).
         public static void Close(string why)
         {
@@ -208,7 +204,7 @@ namespace RavenfieldController
             Hand(LocalPlayer.actor, null);
             foreach (var x in new UnityEngine.Object[] { tablet, picture }) if (x != null) UnityEngine.Object.Destroy(x);
             tablet = null; picture = null; grip = null; live = false;
-            Plugin.HoldInputs(); fireHeld = Input.GetMouseButton(0);
+            SkyView.HoldInputs();
             if (why != null) Toast.Show(why, 2.5f);
             FireSupport.Log("PDA closed" + (why != null ? ": " + why : ""));
         }
@@ -300,7 +296,7 @@ namespace RavenfieldController
             Plugin.EnsurePolled();
             var pad = Plugin.Pad; var a = LocalPlayer.actor;
             bool held = pad != null && pad.Connected && pad.Held(Btn.DRight) || Application.isFocused && Key != KeyCode.None && Input.GetKey(Key);
-            if (Showing || !Offered || a == null || a.dead || a.IsSeated() || !Wheels.CanOpen() || Plugin.WheelOpen || Kit.AnyOpen || InputScope.Paused || MenuNav.MenuMode) { tap.Cancel(held); return; }
+            if (Showing || SquadMortar.Showing || !Offered || a == null || a.dead || a.IsSeated() || !Wheels.CanOpen() || Plugin.WheelOpen || Kit.AnyOpen || InputScope.Paused || MenuNav.MenuMode) { tap.Cancel(held); return; }
             var e = tap.Update(held, Time.realtimeSinceStartup, "foot");
             if (e == TapHoldEvent.Tap) TryOpen();
             else if (e == TapHoldEvent.Hold) Beacon.Use();
@@ -571,10 +567,10 @@ namespace RavenfieldController
         }
 
         // ================================================================ on the screen (IMGUI, tokens)
-        static Texture2D white; static GUIStyle body, note, title; static float scale;
-        static readonly float IconS = Tokens.Space.XL + Tokens.Space.S;
+        internal static Texture2D white; internal static GUIStyle body, note, title; static float scale;
+        internal static readonly float IconS = Tokens.Space.XL + Tokens.Space.S;
 
-        static void Styles()
+        internal static void Styles()
         {
             if (white != null) return;
             white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
@@ -582,14 +578,14 @@ namespace RavenfieldController
             note = new GUIStyle(body) { fontSize = TS.SmallStatus, fontStyle = FontStyle.Normal };
             title = new GUIStyle(body) { fontSize = TS.SectionLabel };
         }
-        static void Box(Rect r, Color c, float radius) { GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 0, radius); }
-        static void Ring(Vector2 p, float r, float width, Color c) { GUI.DrawTexture(new Rect(p.x - r, p.y - r, 2f * r, 2f * r), white, ScaleMode.StretchToFill, true, 0, c, width, r); }
-        static void Text(Rect r, string s, GUIStyle st, Color c, TextAnchor how = TextAnchor.MiddleLeft) { st.alignment = how; st.normal.textColor = c; GUI.Label(r, s, st); }
+        internal static void Box(Rect r, Color c, float radius) { GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, c, 0, radius); }
+        internal static void Ring(Vector2 p, float r, float width, Color c) { GUI.DrawTexture(new Rect(p.x - r, p.y - r, 2f * r, 2f * r), white, ScaleMode.StretchToFill, true, 0, c, width, r); }
+        internal static void Text(Rect r, string s, GUIStyle st, Color c, TextAnchor how = TextAnchor.MiddleLeft) { st.alignment = how; st.normal.textColor = c; GUI.Label(r, s, st); }
 
         static Vector2 P(Vector3 w) { var s = map.WorldToScreenPoint(w); return new Vector2(s.x / scale, (Screen.height - s.y) / scale); }
         static float Px(float metres) { return metres / half * Screen.height / scale / 2f; }
 
-        static void Line(Vector2 a, Vector2 b, float width, Color c)
+        internal static void Line(Vector2 a, Vector2 b, float width, Color c)
         {
             var d = b - a; if (d.sqrMagnitude < 1f) return;
             var m = GUI.matrix; var old = GUI.color;
@@ -598,7 +594,7 @@ namespace RavenfieldController
             GUI.matrix = m; GUI.color = old;
         }
 
-        static void Icon(Vector2 p, string art, Color c, float size, float alpha = 1f)
+        internal static void Icon(Vector2 p, string art, Color c, float size, float alpha = 1f)
         {
             var old = GUI.color; var r = new Rect(p.x - size / 2f, p.y - size / 2f, size, size);
             var id = TacticalArt.Art(art); var back = Icons.Tex(TacticalArt.Backing(id)); var tex = Icons.Tex(id);
@@ -607,7 +603,7 @@ namespace RavenfieldController
             GUI.color = old;
         }
 
-        static void Label(Vector2 p, string s, Color c)
+        internal static void Label(Vector2 p, string s, Color c)
         {
             var r = new Rect(p.x - 110f, p.y, 220f, 22f);
             Text(new Rect(r.x + 1f, r.y + 1f, r.width, r.height), s, note, Theme.Shadow(0.8f), TextAnchor.UpperCenter);

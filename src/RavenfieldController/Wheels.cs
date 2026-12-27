@@ -15,7 +15,7 @@ namespace RavenfieldController
             if (LoadoutUi.IsOpen() || StrategyUi.IsOpen() || IngameMenuUi.IsOpen() || Options.IsOpen()) return false;
             if (ImInsertion.Riding) return false;     // IM-05a: no squad orders or support calls before the mission is live
             if (So05Drones.Piloting) return false;   // SO-05: LB/RB fly the drone
-            if (Pda.Showing) return false;            // LB/RB open the PDA's own wheels
+            if (SkyView.Up) return false;             // LB/RB open the PDA's own wheels
             if (SquadSwitch.Gliding) return false;   // on the way to another soldier
             return true;
         }
@@ -148,7 +148,7 @@ namespace RavenfieldController
             {
                 AddTactics(wheel, items, at, flag, aim != SquadAim.Nothing);
                 var support = Support();
-                if (support.Count > 0) items.Add(WheelItem.Group("Support", TacticalArt.Art("map-fire-support"), "Strikes, reinforcements and vehicle drops", WheelItem.Fold(support)));
+                if (support.Count > 0) items.Add(WheelItem.Group("Support", TacticalArt.Art("map-fire-support"), "Strikes, the mortar, reinforcements and vehicle drops", WheelItem.Fold(support)));
                 var drones = new List<WheelItem>();
                 So05Drones.AddItems(drones, false, Vector3.zero);   // SO-05: drones lift off over you (binoculars + LB flies them to a mark)
                 if (drones.Count > 0) items.Add(Drones(drones));
@@ -226,6 +226,7 @@ namespace RavenfieldController
             So02Rewards.AddItems(items, true, LocalPlayer.actor.Position(), "wheel");
             FireSupport.AddItems(items, true, LocalPlayer.actor.Position(), true);
             ByBinoculars(items);
+            SquadMortar.AddItems(items);   // the mortarman's tube (Nick, 27 Dec)
             So03Drops.AddItems(items);   // SO-03: vehicle drops chosen in the Spec Ops match settings
             return items;
         }

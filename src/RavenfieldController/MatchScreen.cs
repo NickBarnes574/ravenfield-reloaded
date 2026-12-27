@@ -736,6 +736,27 @@ namespace RavenfieldController
                 Differs = () => !ron(),
                 Sub = () => ron() ? "Drones, radio and launcher can be picked up when their carrier falls. Support, repairs, machine gun and marksman can't" : "Every soldier is the same, and call-ins always work",
             });
+            // Mortarman (Nick 27 Dec). Default On, part of the specialists.
+            const string mok = MortarModel.KOn;
+            Func<string> moown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(mok, out var v) ? v : null;
+            Func<bool> moon = () => (moown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(mok, out var v) ? v : null)) != "0";
+            Action<string> moset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(mok); else s.Fields[mok] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Mortarman", IsToggle = true, More = true,
+                IsOn = moon, Value = () => moon() ? "On" : "Off",
+                Change = x => moset(moon() ? "0" : "1"),
+                Reset = () => moset(null),
+                IsOverridden = () => layered && moown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : ron() ? null : "Turn on Squad specialists first",
+                Differs = () => !moon(),
+                Sub = () => moon() ? "Carries a mortar you can set up and fire. A full squad of 6 becomes 7" : "No mortar, the squad is as large as you choose",
+            });
             // Squad switch (Nick 26 Dec). Default On.
             const string sk = SquadSwitchModel.KOn;
             Func<string> sown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(sk, out var v) ? v : null;

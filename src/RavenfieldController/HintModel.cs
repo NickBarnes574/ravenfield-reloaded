@@ -10,7 +10,7 @@ using System.Linq;
 namespace RavenfieldController
 {
     // In order of urgency: the first one that can be used right now goes first. The names are what the file stores.
-    internal enum Hint { Revive, BeaconBack, SquadWheel, Vehicles, Beacon, Pda, Support, Drones, Switch, Silencers }
+    internal enum Hint { Revive, BeaconBack, SquadWheel, Vehicles, Beacon, Pda, Support, Drones, Mortar, Switch, Silencers }
 
     internal sealed class HintText
     {
@@ -39,6 +39,7 @@ namespace RavenfieldController
                 case Hint.Pda: return new HintText { Title = "Open the PDA", Pad = "See the area from above, plan orders and call in support" };
                 case Hint.Support: return new HintText { Title = "Call in support", Pad = "Raise the binoculars and aim at the spot, then open the squad wheel" };
                 case Hint.Drones: return new HintText { Title = "Launch a drone", Pad = "Choose Drones on the squad wheel" };
+                case Hint.Mortar: return new HintText { Title = "Set up the mortar", Pad = "On the squad wheel under Support. Then stand next to it and press Use to aim" };
                 case Hint.Switch: return new HintText { Title = "Switch soldier", Pad = "Pick a squadmate and play on as them" };
                 default: return new HintText { Title = "Silencers", Pad = "On the squad wheel, under More. For you and your whole squad", Keys = "For you and your whole squad. Press again to take them off" };
             }
