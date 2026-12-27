@@ -59,7 +59,7 @@ namespace RavenfieldController
         public static readonly DroneSpec Fpv = new DroneSpec { Name = "FPV drone", Short = "FPV", Battery = 75f, Speed = 40f, Climb = 10f, Hp = 50f, Hearing = 40f, Fov = 110f };   // SO-05d: fast and nimble (was 60 s, 28 m/s, 95°)
         public static DroneSpec Of(DroneType t) { return t == DroneType.Recon ? Recon : t == DroneType.Bomb ? Bomb : Fpv; }
 
-        public const int BombsPerDrone = 2;
+        public const int BombsPerDrone = 3;   // Nick, 27 Dec (was 2)
         public const float ZoomFov = 25f;
         public const float MinHeight = 3f, FpvMinHeight = 0.5f, MaxHeight = 120f;   // above the ground under the drone
         public const float LaunchHeight = 25f, CruiseHeight = 40f, FpvCruiseHeight = 25f;
@@ -152,6 +152,16 @@ namespace RavenfieldController
         public static readonly int[] EnemyFpv = { 0, 0, 2 };
         public const int MaxEnemyInAir = 2;
         public static int Count(int[] table, int density) { return table[Math.Max(0, Math.Min(table.Length - 1, density))]; }
+        // Return to the operator (Nick, 27 Dec): an intact drone flies back, lands in the operator's hands and goes back in
+        // the kit, with the bombs it still has (a fresh battery). It cruises over at RecallHeight, then comes down.
+        public const float RecallHeight = 15f, RecallLand = 8f, RecallCatch = 2.5f, RecallDescend = 3f;
+        // Where the drone heads now: above the operator until it is close, then down to the operator's hands.
+        public static float RecallAim(float flatDist, float handsY, float groundY)
+        {
+            return flatDist > RecallLand ? Math.Max(handsY, groundY) + RecallHeight : handsY;
+        }
+        public static bool Caught(float dist) { return dist <= RecallCatch; }
+
         // Attack drone targets (Nick, 27 Dec): players and AI alike, whichever is the better target. Score for one
         // soldier the drone can see; below 0 = not a target. A group, a soft vehicle (FPV) and being out in the open
         // count for more; distance a little against; the player counts a bit more (the biggest threat); the current
