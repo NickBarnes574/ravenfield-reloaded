@@ -44,7 +44,7 @@ namespace RavenfieldController
             public bool Auto, Released, Returning; public Vector3 Target, Orbit; public float OrbitAngle; public int Bombs;
             // enemy
             public int State; public float At, Detect, LastReport = -999f, LastDrop = -999f, FollowUntil, GiveUp; public int Drops;
-            public int Op = -1; public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed, Looking; public int Reports; public float BreakUntil = -999f;
+            public int Op = -1; public Actor Tgt; public float NextPick; public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed, Looking; public int Reports; public float BreakUntil = -999f;
             // IM-04: who has noticed it (until when) and who is shooting (since when), both sides
             public readonly Dictionary<AiActorController, float> Noticed = new Dictionary<AiActorController, float>(), Track = new Dictionary<AiActorController, float>();
             public float DodgeUntil, DodgeSide = 1f, LegAngle, LegEnd, PauseEnd = -1f, LoopEnd = -1f; public So05DroneModel.Leg Leg; public bool LegFollow;
@@ -1425,6 +1425,43 @@ namespace RavenfieldController
             return true;
         }
 
+        // 27 Dec (Nick: attack drones only ever went after the player): it picks the best target it can see among your
+        // whole side, players and AI, every 2 s (So05DroneModel.TargetScore). Nothing in sight: it heads for the player
+        // (the contact search in Find takes it to the last known position).
+        static Vector3 PickTarget(Drone d, float t, out Vehicle v)
+        {
+            v = null;
+            bool keep = d.Tgt != null && !d.Tgt.dead && (d.Diving || t < d.NextPick);
+            if (!keep)
+            {
+                d.NextPick = t + So05DroneModel.TargetRepick;
+                Actor best = null; float bs = 0f;
+                var side = ActorManager.instance.actors.Where(x => x != null && !x.dead && x.team == match.attackingTeam).ToList();
+                foreach (var x in side)
+                {
+                    var p = TargetPoint(x);
+                    float dist = Vector3.Distance(d.Pos, p);
+                    if (dist > ImAwarenessModel.DroneSight || Physics.Linecast(d.Pos + Vector3.down * 0.5f, p, Sight)) continue;
+                    bool seated = x.IsSeated() && x.seat.vehicle != null;
+                    bool armored = seated && x.seat.vehicle.armorDamagedBy == Vehicle.ArmorRating.AntiTank;
+                    bool roofed = Physics.Raycast(p + Vector3.up * 1.5f, Vector3.up, 30f, Level) || (seated && x.seat.enclosed);
+                    int near = 0;
+                    foreach (var y in side) if (y != x && (TargetPoint(y) - p).sqrMagnitude < 36f) near++;
+                    float sc = So05DroneModel.TargetScore(d.Type == DroneType.Fpv, dist, near, seated, armored, roofed, x == LocalPlayer.actor, x == d.Tgt);
+                    if (sc > bs) { bs = sc; best = x; }
+                }
+                if (best != d.Tgt && best != null) Log(d.Name + " picks " + Who(best) + " as its target");
+                d.Tgt = best;
+            }
+            if (d.Tgt == null) return PlayerAim(out v);
+            if (d.Tgt.IsSeated() && d.Tgt.seat.vehicle != null) v = d.Tgt.seat.vehicle;
+            return TargetPoint(d.Tgt);
+        }
+
+        static Vector3 TargetPoint(Actor x) { return x.IsSeated() && x.seat.vehicle != null ? Markers.VehicleCenter(x.seat.vehicle) : x.CenterPosition(); }
+        static string Who(Actor x) { return x == null ? "nobody" : x == LocalPlayer.actor ? "the player" : x.name; }
+        static bool SideAlive() { return ActorManager.instance.actors.Any(x => x != null && !x.dead && x.team == match.attackingTeam); }
+
         // IM-03: an attack drone flies to the last contact and has to find you with its own camera. True = it sees you now.
         static bool Find(Drone d, Vector3 aim, float t, float dt)
         {
@@ -1444,11 +1481,10 @@ namespace RavenfieldController
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             if (Leaving(d, dt)) return;
-            var a = LocalPlayer.actor;
-            if (a == null || a.dead) { Leave(d, t, "player down"); return; }
+            if (!SideAlive()) { Leave(d, t, "nobody left to attack"); return; }
             if (ExfilApproach()) { Leave(d, t, "extraction inbound"); return; }
             Vehicle v;
-            var aim = PlayerAim(out v);
+            var aim = PickTarget(d, t, out v);
             bool sees = Find(d, aim, t, dt);
             if (d.State == 9) return;
             if (!sees && Ground(d.Pos, d.Goal) < ImAwarenessModel.Same) { d.At = t + So05DroneModel.BombHover; Orbit(d, d.Goal, 15f, So05DroneModel.BombHeight, dt); return; }
@@ -1493,10 +1529,9 @@ namespace RavenfieldController
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             if (Leaving(d, dt)) return;
-            var a = LocalPlayer.actor;
-            if (a == null || a.dead) { Leave(d, t, "player down"); return; }
+            if (!SideAlive()) { Leave(d, t, "nobody left to attack"); return; }
             Vehicle v; RaycastHit rise;
-            var aim = PlayerAim(out v);
+            var aim = PickTarget(d, t, out v);
             if (ExfilApproach() || NearLz(aim)) { Leave(d, t, "extraction"); return; }
             bool sees = Find(d, aim, t, dt);
             if (d.State == 9) return;
@@ -1510,7 +1545,7 @@ namespace RavenfieldController
             if (d.Diving)
             {
                 Move(d, (aim - d.Pos).normalized * So05DroneModel.FpvDiveSpeed, dt);
-                if (!d.Dead && Vector3.Distance(d.Pos, aim) <= So05DroneModel.FpvBlast) Detonate(d, (sees ? "reached the player" : "reached where it last saw the player") + (v != null ? " (" + VName(v) + ")" : ""), aim - d.Pos);
+                if (!d.Dead && Vector3.Distance(d.Pos, aim) <= So05DroneModel.FpvBlast) Detonate(d, (sees ? "reached " + Who(d.Tgt) : "reached where it last saw " + Who(d.Tgt)) + (v != null ? " (" + VName(v) + ")" : ""), aim - d.Pos);
                 return;
             }
             if (!sees && Ground(d.Pos, d.Goal) < ImAwarenessModel.Same) { Orbit(d, d.Goal, 25f, So05DroneModel.FpvHeight, dt); return; }

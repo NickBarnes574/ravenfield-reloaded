@@ -3,6 +3,20 @@
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
 
+## Enemy attack drones pick their target (27 Dec, rides in the next combined build)
+
+On top of 0.85.20.66. Status: Built, Automated-test verified (all suites pass). **Untested in game.**
+
+Nick, 27 Dec: attack drones only ever went after the player; they should go after players and AI, whichever is the
+better target.
+- Bomb and FPV drones now look at everyone on your side they can see (120 m, line of sight), every 2 seconds, and
+  go for the best target: a group counts most (each other soldier within 6 m), then out in the open, a soft vehicle
+  for an FPV, nearer, and the player a little more than one AI. A bomb drone ignores anyone under a roof.
+  It keeps its target unless another is clearly better, and never switches mid-dive.
+- Nobody in sight: as before, it flies to the last known contact and searches there.
+- They no longer leave just because you went down; only when your whole side is gone.
+- Log lines: "<drone> picks <name> as its target", "detonated (reached <name>)".
+
 ## What changed in 0.85.20.52: enemy drone operators
 
 On top of 0.85.20.51. Status: Built, Automated-test verified (all suites pass). **Untested in game.**
