@@ -686,6 +686,13 @@ namespace RavenfieldController
             if (fit != null && s != null && s.rect.height > 0) fit.aspectRatio = s.rect.width / s.rect.height;
         }
 
+        // Large map pictures (Match, map details): Workshop art is often square or tall with the map's title drawn on it, and
+        // cropping it to a wide box cut through the title. Such art is shown whole over a dimmed copy that fills the box.
+        public static void ShowWhole(Image img)
+        {
+            if (img != null && img.GetComponent<KitWholePicture>() == null) img.gameObject.AddComponent<KitWholePicture>();
+        }
+
         // Scrolls a list so the child is visible (also used after re-binding rows).
         public static void ScrollTo(ScrollRect sr, RectTransform child)
         {
@@ -848,6 +855,7 @@ namespace RavenfieldController
         Text t;
         float fittedW = -1f, fittedH = -1f;
         string fittedFor;
+        FontStyle fittedStyle;
 
         public static KitFitLabel Attach(Text t)
         {
@@ -861,6 +869,7 @@ namespace RavenfieldController
         public static void SetText(Text t, string s)
         {
             var f = t != null ? t.GetComponent<KitFitLabel>() : null;
+            if (f != null && f.Full == s && (t.text == s || t.text == f.fittedText)) return;   // unchanged: keep the fitted text
             if (f != null) { f.Full = s; f.fittedFor = null; }
             if (t != null) t.text = s;
         }
@@ -871,8 +880,8 @@ namespace RavenfieldController
             if (t == null) return;
             if (t.text != Full && t.text != fittedText) { Full = t.text; fittedFor = null; }   // someone set .text directly
             var r = t.rectTransform.rect;
-            if (fittedFor == Full && Mathf.Approximately(r.width, fittedW) && Mathf.Approximately(r.height, fittedH)) return;
-            fittedFor = Full; fittedW = r.width; fittedH = r.height;
+            if (fittedFor == Full && Mathf.Approximately(r.width, fittedW) && Mathf.Approximately(r.height, fittedH) && fittedStyle == t.fontStyle) return;
+            fittedFor = Full; fittedW = r.width; fittedH = r.height; fittedStyle = t.fontStyle;
             if (r.width <= 1f || r.height <= 1f) return;
             t.text = Full;
             if (Fits(Full)) { fittedText = Full; return; }
@@ -889,6 +898,38 @@ namespace RavenfieldController
             var gen = t.cachedTextGeneratorForLayout;
             gen.Populate(s, settings);
             return gen.characterCountVisible >= s.Length;
+        }
+    }
+
+    // See Kit.ShowWhole. Art at least as wide as its box keeps the normal cover crop.
+    internal class KitWholePicture : MonoBehaviour
+    {
+        const float Dim = 0.35f;   // the filling copy: a backdrop, not a second picture
+        Image img, back;
+        AspectRatioFitter fit;
+
+        void LateUpdate()
+        {
+            if (img == null)
+            {
+                img = GetComponent<Image>(); fit = GetComponent<AspectRatioFitter>();
+                if (img == null || fit == null) { enabled = false; return; }
+            }
+            var box = ((RectTransform)transform.parent).rect;
+            bool whole = img.sprite != null && box.height > 1f && fit.aspectRatio < box.width / box.height * 0.85f;
+            var mode = whole ? AspectRatioFitter.AspectMode.FitInParent : AspectRatioFitter.AspectMode.EnvelopeParent;
+            if (fit.aspectMode != mode) fit.aspectMode = mode;
+            if (whole && back == null)
+            {
+                var go = Kit.Child("Backdrop", transform.parent);
+                go.transform.SetSiblingIndex(transform.GetSiblingIndex());
+                Kit.Fill(go, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+                back = go.AddComponent<Image>(); back.raycastTarget = false; back.color = Theme.White(Dim);
+                go.AddComponent<AspectRatioFitter>().aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
+            }
+            if (back == null) return;
+            if (back.gameObject.activeSelf != whole) back.gameObject.SetActive(whole);
+            if (whole && back.sprite != img.sprite) { back.sprite = img.sprite; back.GetComponent<AspectRatioFitter>().aspectRatio = fit.aspectRatio; }
         }
     }
 

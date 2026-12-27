@@ -59,38 +59,14 @@ namespace RavenfieldController
             OpenLobby();
         }
 
-        // ---------- drawn icons (monochrome, MatchQueue's empty-queue style) ----------
-        // A person: round head over rounded shoulders, centered at (cx, bottom) in a bottom-left anchored parent.
-        // Sizes are the icon's own geometry at the 1080p reference (no icon tokens exist).
-        internal static void Person(Transform parent, float cx, float bottom, float s, Color c)
-        {
-            var body = Kit.Child("Body", parent);
-            Kit.Fill(body, Vector2.zero, Vector2.zero, new Vector2(cx - 30 * s, bottom), new Vector2(cx + 30 * s, bottom + 34 * s));
-            var bi = body.AddComponent<Image>(); bi.sprite = Kit.DotSprite(); bi.type = Image.Type.Sliced; bi.color = c; bi.raycastTarget = false;
-            var head = Kit.Child("Head", parent);
-            Kit.Fill(head, Vector2.zero, Vector2.zero, new Vector2(cx - 17 * s, bottom + 40 * s), new Vector2(cx + 17 * s, bottom + 74 * s));
-            var hi = head.AddComponent<Image>(); hi.sprite = Kit.DotSprite(); hi.color = c; hi.raycastTarget = false;
-        }
-
-        internal static void Bar(Transform parent, float x, float y, float w, float h, Color c)
-        {
-            var g = Kit.Child("Bar", parent);
-            Kit.Fill(g, Vector2.zero, Vector2.zero, new Vector2(x, y), new Vector2(x + w, y + h));
-            Kit.Img(g, c, false);
-        }
-
+        // ---------- card icons (Lucide, the shared library) ----------
         public enum Icon { One, Two, HostPlus }
 
-        // 200 x 110 icon box.
+        const float CardIcon = 96f;   // twice the large icon size: the card's picture, art is 128 px
         internal static void DrawIcon(Transform box, Icon icon)
         {
-            var c = Theme.TextSecondary;
-            switch (icon)
-            {
-                case Icon.One: Person(box, 100, 4, 1.35f, c); break;
-                case Icon.Two: Person(box, 128, 4, 1.15f, Theme.Alpha(c, 0.55f)); Person(box, 78, 4, 1.35f, c); break;
-                case Icon.HostPlus: Person(box, 88, 4, 1.35f, c); Bar(box, 134, 62, 40, 6, c); Bar(box, 151, 45, 6, 40, c); break;
-            }
+            var id = icon == Icon.One ? IconId.User : icon == Icon.Two ? IconId.Users : IconId.UserPlus;
+            Icons.Place(box, id, new Vector2(0.5f, 0.5f), Vector2.zero, CardIcon, Theme.TextSecondary);
         }
     }
 

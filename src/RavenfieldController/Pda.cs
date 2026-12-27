@@ -670,7 +670,7 @@ namespace RavenfieldController
         {
             if (white != null) return;
             white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
-            body = new GUIStyle(GUI.skin.label) { fontSize = TS.Body, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
+            body = new GUIStyle(ImguiKit.Label) { fontSize = TS.Body, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Clip };
             note = new GUIStyle(body) { fontSize = TS.SmallStatus, fontStyle = FontStyle.Normal };
             title = new GUIStyle(body) { fontSize = TS.SectionLabel };
         }

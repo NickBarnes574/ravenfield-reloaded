@@ -151,8 +151,8 @@ namespace RavenfieldController
             float s = Screen.height / 1080f;
             if (text == null)
             {
-                text = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
-                chip = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+                text = new GUIStyle(ImguiKit.Label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
+                chip = new GUIStyle(ImguiKit.Label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             }
             text.fontSize = Mathf.RoundToInt(17 * s); chip.fontSize = Mathf.RoundToInt(13 * s);
             float x = 24 * s, y = Screen.height * 0.30f, rowH = 34 * s;
@@ -221,9 +221,9 @@ namespace RavenfieldController
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
             if (lbl == null)
             {
-                lbl = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip };
-                head = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                sub = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };
+                lbl = new GUIStyle(ImguiKit.Label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip };
+                head = new GUIStyle(ImguiKit.Label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                sub = new GUIStyle(ImguiKit.Label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };
             }
         }
 

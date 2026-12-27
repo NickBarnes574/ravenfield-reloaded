@@ -2,7 +2,6 @@
 # Remaining literals are texture masks (SetPixel), the reticle preview scene, and the gameplay overlays
 # (wheels, markers, reticles, button layout page) that migrate in v0.46 (glyphs). Kit.cs: the OutlineSprite mask.
 Kit.cs 1
-OnFoot.cs 2
 Reticles.cs 15
 SettingsScreen.cs 2
 Skin.cs 3

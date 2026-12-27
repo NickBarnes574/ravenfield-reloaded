@@ -51,6 +51,68 @@ namespace RavenfieldController
             return (metres / 1000f).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " km";
         }
 
+        static readonly System.Text.RegularExpressions.Regex Count = new System.Text.RegularExpressions.Regex(@"\s*\(?(\d+)\s*/\s*(\d+)\)?\s*$");
+        const string OptionalMark = "Optional:";
+
+        // One objective line -> a short title and a second line (0.85.20.66: long names wrapped over the next row).
+        // "Destroy Ammo Crates 0/3" -> "Destroy Ammo Crates" + "0 / 3 destroyed".
+        // "Optional: Steal the TANK, take it to DOCKS" -> "Steal the TANK" + "Optional  ·  take it to DOCKS".
+        // Only our own optional objectives split at a comma or a closing bracket: the game's flag names stay whole.
+        public static void Parts(string text, out string title, out string detail)
+        {
+            title = (text ?? "").Trim(); detail = "";
+            bool optional = title.StartsWith(OptionalMark, System.StringComparison.Ordinal);
+            if (optional) title = title.Substring(OptionalMark.Length).Trim();
+            var m = Count.Match(title);
+            if (m.Success && m.Index > 0)
+            {
+                detail = m.Groups[1].Value + " / " + m.Groups[2].Value + " " + CountVerb(title);
+                title = title.Substring(0, m.Index).Trim();
+            }
+            else if (optional)
+            {
+                int open = title.LastIndexOf(" (", System.StringComparison.Ordinal), comma = title.IndexOf(", ", System.StringComparison.Ordinal);
+                if (open > 0 && title.EndsWith(")", System.StringComparison.Ordinal)) { detail = title.Substring(open + 2, title.Length - open - 3); title = title.Substring(0, open); }
+                else if (comma > 0) { detail = title.Substring(comma + 2); title = title.Substring(0, comma); }
+            }
+            if (optional) detail = detail.Length > 0 ? "Optional  ·  " + detail : "Optional";
+        }
+
+        // Joins the parts of a status line, leaving out the empty ones.
+        public static string Line(params string[] parts)
+        {
+            string r = "";
+            foreach (var p in parts) if (!string.IsNullOrEmpty(p)) r += (r.Length > 0 ? "  ·  " : "") + p;
+            return r;
+        }
+
+        static string CountVerb(string text)
+        {
+            switch (TypeOf(text))
+            {
+                case ObjType.Destroy: return "destroyed";
+                case ObjType.Eliminate: return "neutralized";
+                case ObjType.Secure: return "cleared";
+                default: return "done";
+            }
+        }
+
+        // Which rows a list of `max` rows shows, in the game's order. When they don't all fit, finished objectives
+        // give way first, then the last open ones; the current one always stays.
+        public static List<int> Fit(IList<ObjFact> items, int max, int trackedKey)
+        {
+            var r = new List<int>();
+            for (int i = 0; i < items.Count; i++) r.Add(i);
+            for (int pass = 0; pass < 2; pass++)
+                for (int i = r.Count - 1; i >= 0 && r.Count > max; i--)
+                {
+                    var o = items[r[i]];
+                    if (o.Key == trackedKey || (pass == 0 && !o.Completed && !o.Failed)) continue;
+                    r.RemoveAt(i);
+                }
+            return r;
+        }
+
         public static string ProgressText(int done, int total) => done + " of " + total + " complete";
 
         public static string StateWord(ObjState s)

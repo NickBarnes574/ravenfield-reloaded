@@ -472,7 +472,7 @@ namespace RavenfieldController
             if (diamond != null) return;
             diamond = Objectives.DiamondTex(false);
             chevron = Objectives.ChevronTex();
-            label = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
+            label = new GUIStyle(ImguiKit.Label) { alignment = TextAnchor.UpperCenter, fontStyle = FontStyle.Bold };
         }
     }
 }

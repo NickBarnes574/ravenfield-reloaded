@@ -428,6 +428,7 @@ namespace RavenfieldController
             Kit.Round(Kit.Img(panel, Theme.Surface, true), Kit.Radius.Panel);
             float pad = Tokens.Space.XL;
             pic = Kit.Picture(panel.transform, new Vector2(pad, -pad - picHeight), new Vector2(-pad, -pad), new Vector2(0, 1), new Vector2(1, 1));
+            Kit.ShowWhole(pic);
             Kit.Round(pic.transform.parent.GetComponent<Image>(), Kit.Radius.Control);
             MapGrid.Fallback(pic.transform.parent, "", TS.Display);
             float y = -pad - picHeight - Tokens.Space.L;

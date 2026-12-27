@@ -207,18 +207,8 @@ namespace RavenfieldController
         // 0.82.9 (Nick's 1280x800 tour shots): the game's loadout canvas draws at a constant pixel size, so at 800 high our
         // 1080-high layout overflowed (selected spawn under the strip). While the Reloaded deploy layout is up, the canvas
         // scales with the screen height like every Kit screen (1920 x 1080 reference, match height); 1080p is unchanged.
-        static CanvasScaler deployScaler; static CanvasScaler.ScaleMode scalerMode; static Vector2 scalerRef; static float scalerMatch, scalerFactor; static bool scalerAdded;
-        static void DeployScale(Canvas cv)
-        {
-            var sc = cv.GetComponent<CanvasScaler>();
-            scalerAdded = sc == null;
-            if (sc == null) { sc = cv.gameObject.AddComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ConstantPixelSize; sc.scaleFactor = 1f; }
-            deployScaler = sc;
-            scalerMode = sc.uiScaleMode; scalerRef = sc.referenceResolution; scalerMatch = sc.matchWidthOrHeight; scalerFactor = sc.scaleFactor;
-            sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080);
-            sc.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight; sc.matchWidthOrHeight = 1f;
-            Plugin.Log.LogInfo("[Deploy] loadout canvas scaler " + scalerMode + " ref " + scalerRef + " match " + scalerMatch + " factor " + scalerFactor + (scalerAdded ? " (none: added)" : "") + " -> scale with screen height");
-        }
+        static readonly ScreenScale deployScale = new ScreenScale("Deploy", "loadout canvas");
+        static void DeployScale(Canvas cv) { deployScale.Apply(cv); }
         // 0.82.22 (1280x800 tour): the game keeps the map / strip containers inside 16:9 aspect fitters ("Screen
         // Fitter"), so at 16:10 they sat letterboxed while the deploy button (on the canvas) did not: the button ran
         // into the strip and the panels left bands above and below. While the layout is up the fitters are off and
@@ -238,15 +228,7 @@ namespace RavenfieldController
             }
         }
 
-        static void DeployUnscale()
-        {
-            if (deployScaler != null)
-            {
-                if (scalerAdded) Object.Destroy(deployScaler);
-                else { deployScaler.uiScaleMode = scalerMode; deployScaler.referenceResolution = scalerRef; deployScaler.matchWidthOrHeight = scalerMatch; deployScaler.scaleFactor = scalerFactor; }
-            }
-            deployScaler = null;
-        }
+        static void DeployUnscale() { deployScale.Restore(); }
 
         static void DeployReset()
         {
@@ -845,7 +827,7 @@ namespace RavenfieldController
                 pillRight.text = pf.Short != null ? pf.Short[1] : ""; pillRight.color = Team(1);
                 // Battle has no time limit to count down: the match time played, labelled honestly (proposal shows REMAINING).
                 var pt0 = PauseModel.Time(pf.Seconds);
-                pillTime.text = pt0 != null ? pt0 + "\n<size=" + (TS.SmallStatus - 4) + ">ELAPSED</size>" : "";
+                pillTime.text = pt0 == null ? "" : SpecOpsDeploy ? pt0 + "  <size=" + (TS.SmallStatus - 2) + ">ELAPSED</size>" : pt0 + "\n<size=" + (TS.SmallStatus - 4) + ">ELAPSED</size>";
                 bool down = mode is BattleMode;
                 for (int t = 0; t < 2; t++)
                 {

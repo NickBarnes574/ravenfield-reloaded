@@ -1581,9 +1581,9 @@ namespace RavenfieldController
             if (white == null)
             {
                 white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
-                big = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.ItemTitle, fontStyle = FontStyle.Bold };
+                big = new GUIStyle(ImguiKit.Label) { fontSize = Tokens.TypeScale.ItemTitle, fontStyle = FontStyle.Bold };
                 big.normal.textColor = Theme.TextPrimary;
-                small = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.Secondary };
+                small = new GUIStyle(ImguiKit.Label) { fontSize = Tokens.TypeScale.Secondary };
                 small.normal.textColor = Theme.TextSecondary;
             }
             float scale = Screen.height / Tokens.ReferenceHeight;
@@ -1664,7 +1664,7 @@ namespace RavenfieldController
         {
             if (osd == null)
             {
-                osd = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.Heading, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow };
+                osd = new GUIStyle(ImguiKit.Label) { fontSize = Tokens.TypeScale.Heading, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow };
             }
             var oldC = GUI.color;
             // Analog look: faint scanlines (render-to-texture low-res was dropped: it would misplace every world marker).

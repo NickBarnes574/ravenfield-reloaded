@@ -129,6 +129,8 @@ namespace RavenfieldController
         // ---------- per frame (from Hud.Tick) ----------
         static bool dirty = true;
         // Developer capture fixture (HudShots): a long tracked-objective name and/or the expanded list, never saved.
+        // The Dynamic list's 5 seconds, counted only while no radio line takes the space under it (0.85.20.66).
+        static float listFor, lastSince = float.MaxValue;
         static string fixtureName; static bool fixtureExpanded;
         internal static void SetFixture(string name, bool expanded) { fixtureName = name; fixtureExpanded = expanded; dirty = true; }
 
@@ -153,7 +155,12 @@ namespace RavenfieldController
             if (!hudShown || root == null) { Show(PanelView.None, false); return; }
 
             bool held = Held;
-            var view = mapOpen ? PanelView.None : ObjectiveModel.View(panelMode != null ? panelMode.Value : ObjPanelMode.Dynamic, held, tracker.SinceChange, tracker.Items.Count > 0);
+            // While a radio line shows on the left, the list waits: one line now, its 5 seconds after the message.
+            bool radio = RadioComms.SideShowing;
+            if (tracker.SinceChange < lastSince) listFor = 0f; else if (!radio) listFor += dt;
+            lastSince = tracker.SinceChange;
+            var view = mapOpen ? PanelView.None : ObjectiveModel.View(panelMode != null ? panelMode.Value : ObjPanelMode.Dynamic, held, radio ? float.MaxValue : listFor, tracker.Items.Count > 0);
+            maxRows = radio ? RadioRows : MaxRows;
             if (fixtureExpanded && !mapOpen) view = PanelView.Expanded;
             bool note2 = tracker.Current != null && (notes == null || notes.Value || IsMissionNote(tracker.Current));
             Show(view, note2);
@@ -164,10 +171,12 @@ namespace RavenfieldController
 
         // ---------- drawing ----------
         const float PanelW = 480f;          // wireframe: 360 of 1280 = 540; narrower so long names wrap less often over the map edge
-        const float RowH = 40f, HeaderH = 44f, FooterH = 40f, MinimalH = 64f;
+        const float RowH = 36f, RowTwoH = 54f, HeaderH = 44f, FooterH = 40f, MinimalH = 64f;
         const float Diamond = 18f;
         const float NoteW = 560f, NoteH = 72f, NoteNextH = 24f;
-        const int MaxRows = 8;
+        const int MaxRows = 8, RadioRows = 4;   // rows on screen; fewer while the radio card needs the space below
+        static int maxRows = MaxRows;
+        const float DistW = 64f, StateW = 92f;  // right-hand columns: distance, then CURRENT / COMPLETE / FAILED
         const float Inset = Tokens.Space.XXL;   // same margin as the rest of the HUD
 
         static GameObject root, panel, minimal, note;
@@ -175,9 +184,10 @@ namespace RavenfieldController
         static Image minDiamond;
         static GameObject footer;
         static Row[] rows;
+        static GameObject moreRow; static Text moreText;
         static Sprite solid, outline;
 
-        class Row { public GameObject Go; public Image Icon; public Text Name, Dist, State; }
+        class Row { public GameObject Go; public LayoutElement Le; public Image Icon; public Text Name, Detail, Dist, State; }
 
         // Screen-space rect (pixels, bottom-left origin) of whichever objective panel is showing, for the radio
         // comms panel that sits under it (v0.67.5). False when none shows.
@@ -218,18 +228,26 @@ namespace RavenfieldController
             for (int i = 0; i < MaxRows; i++)
             {
                 var r = new Row { Go = Kit.Child("Objective " + (i + 1), panel.transform) };
-                r.Go.AddComponent<LayoutElement>().preferredHeight = RowH;
+                r.Le = r.Go.AddComponent<LayoutElement>(); r.Le.preferredHeight = RowH;
+                // Title line (RowH high, at the top) and an optional detail line under it. Names end in an ellipsis; they never wrap.
                 var ic = Kit.Child("Icon", r.Go.transform);
-                Kit.Fill(ic, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, -Diamond / 2), new Vector2(Diamond, Diamond / 2));
+                Kit.Fill(ic, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -RowH / 2 - Diamond / 2), new Vector2(Diamond, -RowH / 2 + Diamond / 2));
                 r.Icon = ic.AddComponent<Image>(); r.Icon.raycastTarget = false;
-                r.Name = Kit.Label(r.Go.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Diamond + Tokens.Space.M, 0), new Vector2(-170, 0));
-                r.Name.horizontalOverflow = HorizontalWrapMode.Wrap; r.Name.resizeTextForBestFit = true;
-                r.Name.resizeTextMinSize = TS.Secondary; r.Name.resizeTextMaxSize = TS.Body;   // long Spec Ops names shrink a step, then wrap
-                r.Dist = Kit.Label(r.Go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-166, 0), new Vector2(-100, 0));
-                r.State = Kit.Label(r.Go.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-96, 0), Vector2.zero);
+                Vector2 tl = new Vector2(0, 1), tr = new Vector2(1, 1);
+                float x = Diamond + Tokens.Space.M;
+                r.Name = Kit.Label(r.Go.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, tl, tr, new Vector2(x, -RowH), Vector2.zero);
+                KitFitLabel.Attach(r.Name);
+                r.Detail = Kit.Label(r.Go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, tl, tr, new Vector2(x, -RowTwoH), new Vector2(0, -RowH + 4));
+                KitFitLabel.Attach(r.Detail);
+                r.Dist = Kit.Label(r.Go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, tr, tr, new Vector2(-DistW, -RowH), Vector2.zero);
+                r.State = Kit.Label(r.Go.transform, "", TS.SectionLabel - 2, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, tr, tr, new Vector2(-StateW, -RowH), Vector2.zero);
                 r.Go.SetActive(false);
                 rows[i] = r;
             }
+            moreRow = Kit.Child("More", panel.transform);
+            moreRow.AddComponent<LayoutElement>().preferredHeight = RowH;
+            moreText = Kit.Label(moreRow.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Diamond + Tokens.Space.M, 0), Vector2.zero);
+            moreRow.SetActive(false);
             // While held: where the tracked objective is changed (Nick 2026-12-08: no D-pad while holding View).
             footer = Kit.Child("Footer", panel.transform);
             footer.AddComponent<LayoutElement>().preferredHeight = FooterH;
@@ -248,7 +266,7 @@ namespace RavenfieldController
             float tx = pad + Diamond + Tokens.Space.M;
             minName = Kit.Label(minimal.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(tx, 0), new Vector2(-pad, -Tokens.Space.XS));
             minLine = Kit.Label(minimal.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(1, 0.5f), new Vector2(tx, Tokens.Space.XS), new Vector2(-pad, -2));
-            minName.horizontalOverflow = HorizontalWrapMode.Wrap; minName.resizeTextForBestFit = true; minName.resizeTextMinSize = TS.Secondary; minName.resizeTextMaxSize = TS.Body;
+            KitFitLabel.Attach(minName); KitFitLabel.Attach(minLine);
             minimal.SetActive(false);
 
             // Notifications, top center.
@@ -259,6 +277,7 @@ namespace RavenfieldController
             noteCaption = Kit.Label(note.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.Success, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -30), new Vector2(-pad, -8));
             noteTitle = Kit.Label(note.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -62), new Vector2(-pad, -30));
             noteNext = Kit.Label(note.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -62 - NoteNextH), new Vector2(-pad, -62));
+            KitFitLabel.Attach(noteTitle); KitFitLabel.Attach(noteNext);
             note.SetActive(false);
 
             // World marker (v0.55.8, Nick 2026-12-08): orange diamond + distance on the tracked objective,
@@ -530,23 +549,39 @@ namespace RavenfieldController
             if (root == null) return;
             var items = tracker.Items;
             progress.text = ObjectiveModel.ProgressText(tracker.Done, items.Count);
+            var show = ObjectiveModel.Fit(items, Mathf.Min(maxRows, rows.Length), tracker.TrackedKey);
+            string title, detail;
             for (int i = 0; i < rows.Length; i++)
             {
                 var r = rows[i];
-                bool on = i < items.Count;
+                bool on = i < show.Count;
                 if (r.Go.activeSelf != on) r.Go.SetActive(on);
                 if (!on) continue;
-                var o = items[i];
+                var o = items[show[i]];
                 var s = tracker.StateOf(o);
                 bool open = s == ObjState.Pending || s == ObjState.Tracked;
                 SetIcon(r.Icon, s);
-                r.Name.text = fixtureName != null && i == 0 ? fixtureName : o.Text;
-                r.Name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
+                ObjectiveModel.Parts(fixtureName != null && i == 0 ? fixtureName : o.Text, out title, out detail);
+                if (!open) detail = "";   // done: one line is enough
+                string dist = open ? ObjectiveModel.DistanceText(o.Distance) : "";
+                // The hollow marker already says "not the current one": only the other states get a word here.
+                string state = s == ObjState.Pending ? "" : ObjectiveModel.StateWord(s);
                 r.Name.fontStyle = s == ObjState.Tracked ? FontStyle.Bold : FontStyle.Normal;
-                r.Dist.text = open ? ObjectiveModel.DistanceText(o.Distance) : "";
-                r.State.text = ObjectiveModel.StateWord(s);
-                r.State.color = StateColor(s);
+                r.Name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
+                float right = (dist.Length > 0 ? DistW : 0f) + (state.Length > 0 ? StateW : 0f);
+                r.Name.rectTransform.offsetMax = new Vector2(-right, 0);
+                KitFitLabel.SetText(r.Name, title);
+                KitFitLabel.SetText(r.Detail, detail);
+                if (r.Detail.gameObject.activeSelf != detail.Length > 0) r.Detail.gameObject.SetActive(detail.Length > 0);
+                r.Le.preferredHeight = detail.Length > 0 ? RowTwoH : RowH;
+                r.Dist.text = dist;
+                r.State.text = state; r.State.color = StateColor(s);
+                float sx = dist.Length > 0 ? DistW : 0f;
+                r.State.rectTransform.offsetMin = new Vector2(-StateW - sx, -RowH); r.State.rectTransform.offsetMax = new Vector2(-sx, 0);
             }
+            int more = items.Count - show.Count;
+            if (moreRow.activeSelf != more > 0) moreRow.SetActive(more > 0);
+            if (more > 0) moreText.text = "+" + more + " more";
             if (footer.activeSelf != held) footer.SetActive(held);
 
             var t = tracker.Tracked;
@@ -554,16 +589,16 @@ namespace RavenfieldController
             if (t != null)
             {
                 SetIcon(minDiamond, ObjState.Tracked);
-                minName.text = fixtureName ?? t.Text;
-                string d = ObjectiveModel.DistanceText(t.Distance);
-                minLine.text = d.Length > 0 ? d + "  ·  " + prog : prog;
+                ObjectiveModel.Parts(fixtureName ?? t.Text, out title, out detail);
+                KitFitLabel.SetText(minName, title);
+                KitFitLabel.SetText(minLine, ObjectiveModel.Line(ObjectiveModel.DistanceText(t.Distance), detail, prog));
             }
             else
             {
                 bool all = items.Count > 0 && tracker.Done == items.Count;
                 SetIcon(minDiamond, all ? ObjState.Complete : ObjState.Pending);
-                minName.text = all ? "All objectives complete" : "No objective tracked";
-                minLine.text = prog;
+                KitFitLabel.SetText(minName, all ? "All objectives complete" : "No objective tracked");
+                KitFitLabel.SetText(minLine, prog);
             }
 
             var n = tracker.Current;
@@ -573,9 +608,12 @@ namespace RavenfieldController
                 bool bad = n.Kind == NoteKind.Failed || n.Kind == NoteKind.MissionFailed;
                 noteCaption.text = ObjectiveModel.Caption(n.Kind);
                 noteCaption.color = good ? Theme.Success : bad ? Theme.Danger : Theme.TextSecondary;
-                noteTitle.text = n.Title.Length > 0 ? n.Title : prog;
-                noteNext.text = n.Next != null ? "Next: " + n.Next : "";
-                ((RectTransform)note.transform).sizeDelta = new Vector2(NoteW, NoteH + (n.Next != null ? NoteNextH : 0f));
+                ObjectiveModel.Parts(n.Title, out title, out detail);
+                KitFitLabel.SetText(noteTitle, title.Length > 0 ? title : prog);
+                string second = n.Kind == NoteKind.New ? detail : "", nextDetail;
+                if (n.Next != null) { ObjectiveModel.Parts(n.Next, out second, out nextDetail); second = "Next: " + second; }
+                KitFitLabel.SetText(noteNext, second);
+                ((RectTransform)note.transform).sizeDelta = new Vector2(NoteW, NoteH + (second.Length > 0 ? NoteNextH : 0f));
             }
         }
 
@@ -681,9 +719,11 @@ namespace RavenfieldController
             var ic = go.transform.Find("Icon").GetComponent<Image>();
             Objectives.SetIcon(ic, s);
             var name = go.transform.Find("Name").GetComponent<Text>();
-            name.text = o.Text; name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
+            string title, detail;
+            ObjectiveModel.Parts(o.Text, out title, out detail);
+            name.text = title; name.color = open ? Theme.TextPrimary : Theme.TextSecondary;
             string d = open ? ObjectiveModel.DistanceText(o.Distance) : "";
-            go.transform.Find("Sub").GetComponent<Text>().text = d.Length > 0 ? d + " away" : open ? "No location" : "Done";
+            go.transform.Find("Sub").GetComponent<Text>().text = open ? ObjectiveModel.Line(d.Length > 0 ? d + " away" : "No location", detail) : ObjectiveModel.Line(o.Failed ? "Failed" : "Done", detail);
             var st = go.transform.Find("State").GetComponent<Text>();
             st.text = ObjectiveModel.StateWord(s); st.color = Objectives.StateColor(s);
         }

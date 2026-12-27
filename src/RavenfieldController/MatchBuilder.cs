@@ -70,6 +70,7 @@ namespace RavenfieldController
             y += nameH + gap;
             // The art takes the rest: cover-cropped, aspect preserved (Kit.Picture), rounded control corners.
             mapPic = Kit.Picture(left.transform, new Vector2(pad, y), new Vector2(-pad, -pad - cap), Vector2.zero, Vector2.one);
+            Kit.ShowWhole(mapPic);
             Kit.Round(mapPic.transform.parent.GetComponent<Image>(), Kit.Radius.Control);
             fallback = Kit.Child("No preview", mapPic.transform.parent);
             Kit.Fill(fallback, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

@@ -15,8 +15,31 @@ static class ObjectiveTests
     static ObjFact O(int k, string t, float d = -1f, bool done = false, bool fail = false)
         => new ObjFact { Key = k, Text = t, Distance = d, HasTarget = d >= 0f, Completed = done, Failed = fail };
 
+    static void Parts(string text, string title, string detail)
+    {
+        string t, d;
+        ObjectiveModel.Parts(text, out t, out d);
+        Eq(title, t, "title of " + text); Eq(detail, d, "detail of " + text);
+    }
+
+    static string Fit(int max, int tracked, params ObjFact[] items) => string.Join(",", ObjectiveModel.Fit(items, max, tracked).ConvertAll(i => i.ToString()).ToArray());
+
     public static int Run()
     {
+        // 0.85.20.66: title + detail line, and which rows show when they don't all fit.
+        Parts("Destroy Ammo Crates 0/3", "Destroy Ammo Crates", "0 / 3 destroyed");
+        Parts("Neutralize Patrols (2/4)", "Neutralize Patrols", "2 / 4 neutralized");
+        Parts("Clear Outpost, North", "Clear Outpost, North", "");
+        Parts("Clear Hill (East)", "Clear Hill (East)", "");
+        Parts("Optional: Steal the TANK, take it to DOCKS", "Steal the TANK", "Optional  ·  take it to DOCKS");
+        Parts("Optional: Stop the convoy (2 trucks)", "Stop the convoy", "Optional  ·  2 trucks");
+        Parts("Optional: Destroy trucks 1/3", "Destroy trucks", "Optional  ·  1 / 3 destroyed");
+        Parts("Optional: Grab the intel", "Grab the intel", "Optional");
+        Parts("3/3", "3/3", ""); Parts(null, "", "");
+        Eq("a  ·  b", ObjectiveModel.Line("a", "", null, "b"), "line skips empty parts");
+        Eq("0,1", Fit(8, -1, O(1, "A"), O(2, "B")), "all fit");
+        Eq("1,2", Fit(2, -1, O(1, "A", done: true), O(2, "B"), O(3, "C")), "finished gives way first");
+        Eq("0,3", Fit(2, 4, O(1, "A"), O(2, "B"), O(3, "C"), O(4, "D")), "current one stays");
         Eq(ObjType.Eliminate, ObjectiveModel.TypeOf("Neutralize the commander"), "neutralize");
         Eq(ObjType.Destroy, ObjectiveModel.TypeOf("Destroy the radio tower"), "destroy");
         Eq(ObjType.Secure, ObjectiveModel.TypeOf("Clear the village"), "clear");

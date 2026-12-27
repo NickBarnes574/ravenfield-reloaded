@@ -150,11 +150,16 @@ namespace RavenfieldController
             return null;
         }
 
+        static readonly Dictionary<string, string> prettyNames = new Dictionary<string, string>();
         public static string MapName(MapEntryData m)
         {
             if (m == null) return "?";
             string n = m.metaData.displayName;
-            return string.IsNullOrEmpty(n) ? Path.GetFileNameWithoutExtension(m.sceneName) : n;
+            if (string.IsNullOrEmpty(n)) n = Path.GetFileNameWithoutExtension(m.sceneName);
+            if (m.sourceMod == null || m.IsOfficial()) return n;
+            string shown;
+            if (!prettyNames.TryGetValue(n + "\n" + m.sourceMod.title, out shown)) prettyNames[n + "\n" + m.sourceMod.title] = shown = MapQuery.PrettyName(n, m.sourceMod.title);
+            return shown;
         }
         public static string MapName(string scene) { var m = Map(scene); return m != null ? MapName(m) : Path.GetFileNameWithoutExtension(scene ?? "?") + " (missing)"; }
 

@@ -782,7 +782,7 @@ namespace RavenfieldController
             if (c == null) return;
             if (line == null)
             {
-                line = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.Body, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                line = new GUIStyle(ImguiKit.Label) { fontSize = Tokens.TypeScale.Body, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
                 white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
             }
             bool strike = c.Kind == FireKind.Strike, on = strike && Time.time - c.LaserSeen < 0.15f;

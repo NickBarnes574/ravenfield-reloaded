@@ -277,6 +277,8 @@ namespace RavenfieldController
             Kit.Img(m.Label, Theme.Alpha(Theme.Surface, 0.85f), true);
             var hl = m.Label.AddComponent<HorizontalLayoutGroup>(); hl.padding = new RectOffset((int)Tokens.Space.S, (int)Tokens.Space.S, 2, 2);
             hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            hl.childAlignment = TextAnchor.MiddleLeft;
+            m.Label.AddComponent<LayoutElement>().preferredHeight = 26f;   // else the pill's rounded sprite sets a taller height and the word sits at its top
             var fit = m.Label.AddComponent<ContentSizeFitter>(); fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             m.LabelText = Kit.Txt(Kit.Child("Text", m.Label.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
             m.Label.SetActive(false);

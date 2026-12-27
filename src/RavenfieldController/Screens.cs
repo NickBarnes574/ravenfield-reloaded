@@ -55,7 +55,7 @@ namespace RavenfieldController
             foreach (var st in behs.Values) if (st.b != null) st.b.enabled = st.enabled;
             foreach (var st in fits.Values) if (st.f != null) { st.f.aspectMode = st.mode; st.f.aspectRatio = st.ratio; }
             foreach (var t in scaled) if (t != null) t.localScale = Vector3.one;
-            behs.Clear(); fits.Clear(); scaled.Clear(); DeployReset();
+            behs.Clear(); fits.Clear(); scaled.Clear(); DeployReset(); pauseScale.Restore();
             if (vlg != null) { vlg.childControlWidth = vlgCW; vlg.childControlHeight = vlgCH; vlg.childForceExpandWidth = vlgFW; vlg.childForceExpandHeight = vlgFH; vlg.spacing = vlgSpacing; vlg.padding = vlgPad; }
             created.Clear(); added.Clear(); texts.Clear(); rts.Clear(); gfx.Clear(); sels.Clear();
             vlg = null; pauseRoot = null; pauseGroup = null; pauseSub = null; infoValues = infoLabels = null; infoRows = null; loadoutCanvas = null; optionsBg = null;
@@ -83,6 +83,7 @@ namespace RavenfieldController
         {
             var img = go.AddComponent<Image>();
             if (rounded) { Kit.Round(img, Kit.Radius.Control); }
+            else img.sprite = Flat();   // named sprite: Skin rounds plain sprite-less panels (the pause scrim got round screen corners)
             img.color = c; img.raycastTarget = false;
             return img;
         }
@@ -139,9 +140,18 @@ namespace RavenfieldController
         {
             if (pauseCaptionText == null || group < 0 || group >= pauseCaptionText.Length || pauseCaptionText[group] == null) return;
             var sec = PauseModel.Section(group) ?? "";
-            pauseCaptionText[group].text = string.IsNullOrEmpty(note) ? sec : sec + "  ·  " + note.ToUpperInvariant();
+            if (pauseCaptionText[group].text != sec) pauseCaptionText[group].text = sec;
+            // The reason is a normal sentence beside the caption, cut with an ellipsis inside the sidebar (it ran out of it in capitals).
+            var t = pauseCaptionNote[group];
+            if (t == null) return;
+            t.rectTransform.offsetMin = new Vector2(pauseCaptionText[group].preferredWidth + Tokens.Space.M, 0);
+            KitFitLabel.SetText(t, note ?? "");
         }
+        static Text[] pauseCaptionNote;
+        static readonly ScreenScale pauseScale = new ScreenScale("Pause", "pause canvas");
         const float BtnH = Tokens.Metrics.SettingsRowHeight, BtnGap = Tokens.Metrics.CardGap;
+        const float PauseTop = 228f, PauseFooterH = 104f, BtnMinH = 48f;   // list top, footer divider, the kit's minimum control height
+        static float pauseBtnH;
         const float PauseInset = Tokens.Metrics.PageInset;
 
         static void Pause()
@@ -154,6 +164,9 @@ namespace RavenfieldController
 
             if (pauseRoot == null)
             {
+                // The game draws this canvas at a constant pixel size: at 1280x720 the menu came out 1.5 times too large and its
+                // buttons covered the footer prompts. Scale it with the screen height like every other Reloaded screen.
+                pauseScale.Apply(ui.canvas);
                 // Backdrop + side panel behind the buttons.
                 pauseRoot = Make("RF Pause", ui.canvas.transform);
                 pauseRoot.transform.SetAsFirstSibling();
@@ -177,10 +190,11 @@ namespace RavenfieldController
                 var sub = Make("Subtitle", side.transform, false);
                 Place(sub, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, 1), new Vector2(PauseInset, -160), new Vector2(PanelW - 2 * PauseInset, 30));
                 pauseSub = AddText(sub, font, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+                KitFitLabel.Attach(pauseSub);   // long Workshop map names stay inside the sidebar
 
                 // Footer (v0.67.3): divider, prompts, version. THIS MATCH is gone (map and mode stay under PAUSED).
                 var div = Make("Footer Divider", side.transform, false);
-                Place(div, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 104), new Vector2(PanelW - 2 * PauseInset, 1));
+                Place(div, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, PauseFooterH), new Vector2(PanelW - 2 * PauseInset, 1));
                 AddImage(div, Theme.Divider, false);
                 var prompts = Make("Footer Prompts", side.transform, false);
                 Place(prompts, new Vector2(0, 0), new Vector2(0, 0), new Vector2(0, 0), new Vector2(PauseInset, 62), new Vector2(PanelW - 2 * PauseInset, 30));
@@ -242,7 +256,7 @@ namespace RavenfieldController
                     added.Add(gle);
                 }
                 // UX-V01c: a caption above a group that has a registered section (SANDBOX); its note says why it is off.
-                pauseCaptions = new GameObject[PauseModel.GroupCount]; pauseCaptionText = new Text[PauseModel.GroupCount];
+                pauseCaptions = new GameObject[PauseModel.GroupCount]; pauseCaptionText = new Text[PauseModel.GroupCount]; pauseCaptionNote = new Text[PauseModel.GroupCount];
                 for (int g = 0; g < PauseModel.GroupCount; g++)
                 {
                     var sec = PauseModel.Section(g);
@@ -251,9 +265,12 @@ namespace RavenfieldController
                     var cle = pauseCaptions[g].AddComponent<LayoutElement>(); cle.minHeight = cle.preferredHeight = CaptionH;
                     added.Add(cle);
                     pauseCaptionText[g] = AddText(pauseCaptions[g], font, sec, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);
-                    pauseCaptionText[g].horizontalOverflow = HorizontalWrapMode.Overflow;
+                    var cn = Make("Note", pauseCaptions[g].transform, false);
+                    var crt = (RectTransform)cn.transform; crt.anchorMin = Vector2.zero; crt.anchorMax = Vector2.one; crt.offsetMin = crt.offsetMax = Vector2.zero;
+                    pauseCaptionNote[g] = AddText(cn, font, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
+                    KitFitLabel.Attach(pauseCaptionNote[g]);
                 }
-                layoutTicks = 0;
+                layoutTicks = 0; pauseBtnH = -1f;   // apply the height once after a rebuild
             }
 
             // PERF-2 (LightMenuScans): while the pause menu is closed, keep its layout fresh 4 times a second
@@ -267,10 +284,24 @@ namespace RavenfieldController
             int n = PauseOrder.Apply(container, pauseGaps, pauseCaptions);
             container.anchorMin = container.anchorMax = new Vector2(0, 1);
             container.pivot = new Vector2(0, 1);
-            container.anchoredPosition = new Vector2(PauseInset, -228);
+            container.anchoredPosition = new Vector2(PauseInset, -PauseTop);
             int gaps = 0; if (pauseGaps != null) foreach (var gp in pauseGaps) if (gp != null && gp.activeSelf) gaps++;
             int caps = 0; if (pauseCaptions != null) foreach (var cp in pauseCaptions) if (cp != null && cp.activeSelf) caps++;
-            container.sizeDelta = new Vector2(PanelW - 2 * PauseInset, n * BtnH + Mathf.Max(0, n + gaps + caps - 1) * BtnGap + gaps * (GroupGap - BtnGap) + caps * CaptionH);
+            // The list ends above the footer: with many entries the buttons get shorter, never below the minimum control height.
+            float rest = Mathf.Max(0, n + gaps + caps - 1) * BtnGap + gaps * (GroupGap - BtnGap) + caps * CaptionH;
+            float room = ((RectTransform)ui.canvas.transform).rect.height - PauseTop - PauseFooterH - Tokens.Space.L;
+            float bh = n > 0 ? Mathf.Clamp(Mathf.Floor((room - rest) / n), BtnMinH, BtnH) : BtnH;
+            if (!Mathf.Approximately(bh, pauseBtnH))
+            {
+                pauseBtnH = bh;
+                foreach (Transform child in container)
+                {
+                    // Every entry, also the ones we cloned from another button (their copied height isn't in `added`).
+                    if (child.GetComponent<Button>() == null) continue;
+                    foreach (var ble in child.GetComponents<LayoutElement>()) ble.minHeight = ble.preferredHeight = bh;
+                }
+            }
+            container.sizeDelta = new Vector2(PanelW - 2 * PauseInset, n * bh + rest);
             // A button added after the rebuild (mod settings) gets the same treatment on the next rebuild.
             if (layoutTicks++ == 30 && NeedsRestyle(container)) { RestoreAll(); return; }
 

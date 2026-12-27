@@ -192,6 +192,7 @@ namespace RavenfieldController
         static void SetBackground(MapEntryData e)
         {
             Sprite s = null;
+            bool own = false;
             try
             {
                 if (e != null && e.hasLoadedMetaData && !string.IsNullOrEmpty(e.metaData.loadingScreenBackgroundImage) && e.sourceMod != null)
@@ -205,10 +206,15 @@ namespace RavenfieldController
                     }
                     s = bgSprite;
                 }
+                own = s != null;
                 if (s == null && e != null) s = e.image != null ? e.image : e.GetOrLoadImage();
             }
             catch (Exception x) { Plugin.Log.LogWarning("[Loading] background: " + x.Message); }
             Kit.SetPicture(picture, s);
+            // Workshop preview art is square or tall and carries its title at the top, which the full-screen crop cut in half:
+            // keep the lower part instead, so the title is cropped away whole. A real loading picture stays centered.
+            bool tall = s != null && !own && !e.IsOfficial() && s.rect.width < s.rect.height * 1.5f;
+            picture.rectTransform.pivot = new Vector2(0.5f, tall ? 0f : 0.5f);
         }
 
         static void UpdateProgress()

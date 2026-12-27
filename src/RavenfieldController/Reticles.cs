@@ -422,7 +422,7 @@ namespace RavenfieldController
         static void Styles(float scale)
         {
             if (rangeStyle != null && Mathf.Approximately(rangeScale, scale)) return;
-            rangeStyle = new GUIStyle(GUI.skin.label) { fontSize = Mathf.RoundToInt(17 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft };
+            rangeStyle = new GUIStyle(ImguiKit.Label) { fontSize = Mathf.RoundToInt(17 * scale), fontStyle = FontStyle.Bold, alignment = TextAnchor.UpperLeft };
             rangeScale = scale;
         }
     }

@@ -169,7 +169,7 @@ namespace RavenfieldController
         // Settings description pane; the element of the focused row gets the Accent focus outline.
         public static void DrawPreview(Rect box, string key)
         {
-            if (previewLabel == null) previewLabel = new GUIStyle(GUI.skin.label) { fontSize = TS.SmallStatus - 4, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip };
+            if (previewLabel == null) previewLabel = new GUIStyle(ImguiKit.Label) { fontSize = TS.SmallStatus - 4, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip };
             const float W = 1920f, H = 1080f;
             float pad = Tokens.Space.M, sc = Mathf.Min((box.width - 2 * pad) / W, (box.height - 2 * pad) / H);
             var scr = new Rect(box.center.x - W * sc / 2, box.center.y - H * sc / 2, W * sc, H * sc);

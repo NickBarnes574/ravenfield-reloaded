@@ -415,7 +415,7 @@ namespace RavenfieldController
             if (disc != null) return;
             disc = Circle(128);
             check = Skin.Check().texture;
-            labelStyle = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontSize = TS.Body, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Clip };
+            labelStyle = new GUIStyle(ImguiKit.Label) { alignment = TextAnchor.MiddleCenter, fontSize = TS.Body, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Clip };
             subStyle = new GUIStyle(labelStyle) { fontSize = TS.SmallStatus, fontStyle = FontStyle.Normal };
             titleStyle = new GUIStyle(labelStyle) { fontSize = TS.SectionLabel };
             titleStyle.normal.textColor = Theme.TextSecondary;
