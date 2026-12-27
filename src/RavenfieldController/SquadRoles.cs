@@ -27,7 +27,7 @@ namespace RavenfieldController
         const int VehicleLayer = 1 << 12;
         const int Sight = Level | 1 << 23;   // + smoke
 
-        class Kit { public SquadJob Job; public Vector3 Pos; public float Since; public GameObject Go; public ObjectiveEntry Line; public bool Told; }
+        class Kit { public SquadJob Job; public Actor Body; public Vector3 Pos; public float Since; public GameObject Go; public ObjectiveEntry Line; public bool Told; }
         class Launcher { public WeaponManager.WeaponEntry Entry; public int Ammo, Spare; }
         class Fallen { public SquadJob Job; public Actor Body; public float At; }
 
@@ -42,6 +42,7 @@ namespace RavenfieldController
         static bool active, broken;
         static readonly bool[] inPlay = new bool[M.Count];
         static readonly Actor[] holders = new Actor[M.Count];
+        static readonly Actor[] fell = new Actor[M.Count];       // whose job it was, until somebody has it again (Revive)
         static readonly List<Kit> kits = new List<Kit>();
         static readonly List<Fallen> falling = new List<Fallen>();
         static readonly List<Errand> errands = new List<Errand>();
@@ -51,7 +52,7 @@ namespace RavenfieldController
         static readonly Toss[] tosses = new Toss[2];            // a bag about to be thrown, per bag
         static readonly HashSet<AiActorController> calm = new HashSet<AiActorController>();   // throwing: the enemy waits a moment
         static readonly string[] idle = new string[2];          // last logged reason for not going
-        static Launcher launcher;
+        static Launcher launcher; static int launcherSlot = -1;   // where whoever picked it up put it, -1 = in place of something else
         static AiActorController waiting;                       // the operator, standing still while the drone is up
         static float next; static int heldSerial;
         static readonly Dictionary<AiActorController, M.Pin> pins = new Dictionary<AiActorController, M.Pin>();
@@ -92,8 +93,8 @@ namespace RavenfieldController
         internal static bool Active { get { return On; } }
         // SquadTactics: he stands still for the drone / he is away on a job of his own.
         internal static bool StandsStill(AiActorController ai) { return ai != null && waiting == ai; }
-        internal static bool Busy(AiActorController ai) { return StandsStill(ai) || errands.Any(e => e.Ai == ai); }
-        internal static void StopErrands(Actor a, string why) { foreach (var e in errands.Where(x => x.Ai.actor == a).ToList()) End(e, why); }
+        internal static bool Busy(AiActorController ai) { return StandsStill(ai) || errands.Any(e => e.Ai == ai) || Revive.Busy(ai); }
+        internal static void StopErrands(Actor a, string why) { foreach (var e in errands.Where(x => x.Ai.actor == a).ToList()) End(e, why); Revive.Stop(a, why); }
         // "Mechanic", or null for a plain soldier. You count too.
         internal static string JobName(Actor a) { return On && a != null ? M.Label(JobsOf(a)) : null; }
 
@@ -127,10 +128,10 @@ namespace RavenfieldController
             foreach (var k in kits) if (k.Go != null) UnityEngine.Object.Destroy(k.Go);
             kits.Clear(); falling.Clear(); errands.Clear(); rest.Clear(); repairing.Clear();
             if (active) Plugin.Log.LogInfo("[Roles] this match: enemies pinned " + pinned + " times, marked by the marksman " + spotted + " times");
-            for (int i = 0; i < M.Count; i++) { holders[i] = null; inPlay[i] = false; }
+            for (int i = 0; i < M.Count; i++) { holders[i] = fell[i] = null; inPlay[i] = false; }
             for (int i = 0; i < 2; i++) { tosses[i] = null; idle[i] = null; }
             pins.Clear(); watched.Clear(); pinned = spotted = 0; nextSpot = 0f; emptyInHand = null; pulled = 0f;
-            calm.Clear(); launcher = null; waiting = null; match = null; active = broken = false;
+            calm.Clear(); launcher = null; launcherSlot = -1; waiting = null; match = null; active = broken = false;
         }
 
         static void Assign(SpecOpsMode so)
@@ -253,12 +254,84 @@ namespace RavenfieldController
         public static void OnTakeover(Actor taken, Actor player)
         {
             if (!On) return;
-            for (int i = 0; i < M.Count; i++) if (holders[i] == player) holders[i] = null;   // yours fell with you (Losses has seen to the kits)
+            for (int i = 0; i < M.Count; i++) if (holders[i] == player) { holders[i] = null; fell[i] = player; }   // yours fell with you (Losses has seen to the kits)
+            // The body where you fell is the other Actor from now on (Revive.AfterTakeover).
+            for (int i = 0; i < M.Count; i++) if (fell[i] == player) fell[i] = taken;
+            foreach (var k in kits) if (k.Body == player) k.Body = taken;
+            foreach (var f in falling) if (f.Body == player) f.Body = taken;
             Swap(taken, player);
             var got = Enumerable.Range(0, M.Count).Where(i => holders[i] == player).Select(i => M.Name((SquadJob)i).ToLowerInvariant()).ToArray();
             if (got.Length == 0) return;
             Log("you took over the " + string.Join(" and ", got));
             Toast.Show("You are the " + string.Join(" and ", got) + " now", 4f);
+        }
+
+        // ---------- revived (Revive.cs) ----------
+        // His equipment lies next to him, so there is a line for it already.
+        internal static bool CarriesKit(Actor a)
+        {
+            if (!On) return false;
+            for (int i = 0; i < M.Count; i++) if (M.Recoverable((SquadJob)i) && (holders[i] == a || fell[i] == a && holders[i] == null)) return true;
+            return false;
+        }
+
+        // About to be revived: whoever picked up his equipment hands it back. Walking up to a body is enough to pick it up, so
+        // otherwise helping him would cost him his job. Not a launcher that replaced something, or a drone in the air.
+        // False = the launcher stays with who has it.
+        internal static bool HandBack(Actor a)
+        {
+            bool launcherBack = true;
+            for (int i = 0; On && i < M.Count; i++)
+            {
+                var h = holders[i];
+                if (fell[i] != a || h == null || h == a) continue;
+                var job = (SquadJob)i;
+                bool keep = job == SquadJob.Drone && So05Drones.Owner == h;
+                if (job == SquadJob.AntiTank)
+                {
+                    int s = LauncherSlot(h);
+                    keep = s < 0 || s != launcherSlot;
+                    if (!keep)
+                    {
+                        RecordLauncher();
+                        bool inHand = h.activeWeapon == h.weapons[s];
+                        if (inHand) h.HolsterActiveWeapon();
+                        h.DropWeapon(s); h.weapons[s] = null;
+                        if (inHand) h.SwitchToFirstAvailableWeapon();
+                    }
+                    launcherBack = !keep;
+                }
+                if (keep) continue;
+                holders[i] = null;
+                Log((h == LocalPlayer.actor ? "you hand" : h.name + " hands") + " the " + M.Kit(job) + " back to " + a.name);
+            }
+            return launcherBack;
+        }
+
+        // Back on his feet: he does his job again, unless somebody has taken his equipment.
+        internal static void OnRevived(Actor a)
+        {
+            if (!On || a == null) return;
+            var got = new List<SquadJob>();
+            for (int i = 0; i < M.Count; i++)
+            {
+                if (holders[i] == a) { got.Add((SquadJob)i); continue; }      // so quick that nobody noticed
+                if (fell[i] != a) continue;
+                fell[i] = null;
+                if (holders[i] != null) continue;
+                holders[i] = a; got.Add((SquadJob)i);
+                falling.RemoveAll(f => (int)f.Job == i);
+                foreach (var k in kits.Where(x => (int)x.Job == i).ToList())
+                {
+                    kits.Remove(k);
+                    if (k.Go != null) UnityEngine.Object.Destroy(k.Go);
+                    if (k.Line != null) k.Line.Remove();
+                    foreach (var e in errands.Where(x => x.Kit == k).ToList()) End(e, "he has it back");
+                }
+            }
+            int own = got.Contains(SquadJob.AntiTank) && launcher != null ? LauncherSlot(a) : -1;
+            if (own >= 0) { a.weapons[own].ammo = launcher.Ammo; a.weapons[own].spareAmmo = launcher.Spare; }
+            if (got.Count > 0) Log(a.name + " is back as " + M.Label(got));
         }
 
         // ================================================================ every frame (Plugin.Update)
@@ -302,14 +375,15 @@ namespace RavenfieldController
                 var a = holders[i];
                 if (!inPlay[i] || ReferenceEquals(a, null) || (a != null && !a.dead)) continue;
                 var job = (SquadJob)i;
-                holders[i] = null;
+                holders[i] = null; fell[i] = a;
+                bool back = Revive.Possible(a);                       // the job is only lost when he can't be revived
                 Log(M.Name(job) + " down" + (a != null ? " (" + a.name + ")" : ""));
                 bool you = a == LocalPlayer.actor;
                 if (!you && !(both && job == SquadJob.Marksman))      // the drone operator's message covers it
                 {
                     bool two = both && job == SquadJob.Drone;
-                    Toast.Show(M.Lost(job, two), 4.5f);
-                    if (a != null) So05Drones.Say("p eyes", M.LostRadio(job, a.name, two));
+                    Toast.Show(back ? M.Down(job, two) : M.Lost(job, two), 4.5f);
+                    if (a != null) So05Drones.Say("p eyes", back ? M.DownRadio(job, a.name, two) : M.LostRadio(job, a.name, two));
                 }
                 if (M.Recoverable(job) && a != null && (job != SquadJob.AntiTank || launcher != null)) falling.Add(new Fallen { Job = job, Body = a, At = Time.time });
             }
@@ -351,7 +425,7 @@ namespace RavenfieldController
             if (Physics.Raycast(at + Vector3.up * 1.2f, Vector3.down, out h, 200f, Level, QueryTriggerInteraction.Ignore)) at = h.point;
             if (WaterLevel.IsInWater(at)) at.y = WaterLevel.GetHeight();
             RoleGear.TakeOff(body);
-            var k = new Kit { Job = job, Pos = at, Since = Time.time, Go = RoleGear.Kit(job, at, yaw) };
+            var k = new Kit { Job = job, Body = body, Pos = at, Since = Time.time, Go = RoleGear.Kit(job, at, yaw) };
             k.Line = ObjectiveUi.CreateObjective("Recover the " + M.Kit(job), at + Vector3.up * 0.5f);
             kits.Add(k);
             Log(M.Kit(job) + " on the ground at " + at.ToString("F0") + (job == SquadJob.AntiTank ? " with " + (launcher.Ammo + launcher.Spare) + " rounds" : ""));
@@ -382,10 +456,12 @@ namespace RavenfieldController
             if (k.Job == SquadJob.AntiTank)
             {
                 if (slot < 0) slot = LauncherSpace(a);
+                launcherSlot = a.weapons[slot] == null ? slot : -1;
                 var w = a.EquipNewWeaponEntry(launcher.Entry, slot, false);
                 if (w != null) { w.ammo = launcher.Ammo; w.spareAmmo = launcher.Spare; }
             }
             holders[(int)k.Job] = a;
+            Revive.KitTaken(k.Body);
             if (k.Go != null) UnityEngine.Object.Destroy(k.Go);
             if (k.Line != null) k.Line.SetCompleted();
             foreach (var e in errands.Where(x => x.Kit == k).ToList()) End(e, "picked up");

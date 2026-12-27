@@ -68,6 +68,7 @@ namespace RavenfieldController
         internal static bool RolesOn { get { var s = ForThisMatch(); return s == null || s.Roles; } }
         internal static bool PdaOn { get { var s = ForThisMatch(); return s == null || s.Pda; } }
         internal static bool SwitchOn { get { var s = ForThisMatch(); return s == null || s.Switch; } }   // SquadSwitch
+        internal static bool ReviveOn { get { var s = ForThisMatch(); return s == null || s.Revive; } }   // Revive
         internal static bool SupportPossible { get { var s = ForThisMatch(); return s != null && s.Enhanced && (s.SideObjectives || s.Convoy) && !Coop(); } }
 
         // ---------- state of the current match ----------

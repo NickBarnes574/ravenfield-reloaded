@@ -182,6 +182,22 @@ namespace RavenfieldController
             }
         }
 
+        // As Lost, while he can still be revived (Nick 27 Dec): the job comes back with him.
+        public static string Down(SquadJob j, bool marksman)
+        {
+            switch (j)
+            {
+                case SquadJob.Drone: return (marksman ? "Drone operator and marksman" : "Drone operator") + " down: revive the soldier or pick up the kit";
+                case SquadJob.Radio: return "Radio operator down: revive the soldier or pick up the radio";
+                case SquadJob.AntiTank: return "Anti-tank soldier down: revive the soldier or pick up the launcher";
+                default: return Name(j) + " down: revive the soldier to keep the skill";
+            }
+        }
+        public static string DownRadio(SquadJob j, string name, bool marksman)
+        {
+            return name + " is down, our " + Name(j).ToLowerInvariant() + (marksman ? " and marksman" : "") + ". There is still a shot to bring them back.";
+        }
+
         public static string LostRadio(SquadJob j, string name, bool marksman)
         {
             return "We lost " + name + ", our " + Name(j).ToLowerInvariant() + (marksman ? " and marksman" : "") + ". " + (Recoverable(j) ? "The " + Kit(j) + " is still with the body." : "Nobody can fill in for that.");

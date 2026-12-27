@@ -127,7 +127,10 @@ namespace RavenfieldController
             facts.TakeoverBy = SquadTakeover.NextName;
             bool takeover = facts.TakeoverBy.Length > 0, clear = takeover && SquadTakeover.Viewing;
             if (card.activeSelf == clear) { card.SetActive(!clear); scrim.SetActive(!clear); }
-            bool count = respawn || takeover;
+            facts.ReviveBy = takeover ? "" : Revive.Helper;
+            bool help = facts.ReviveBy.Length > 0;
+            facts.CanTakeOver = help && SquadTakeover.CanTakeOver(gm as SpecOpsMode);
+            bool count = respawn || takeover || help;
             if (countBox.activeSelf != count) countBox.SetActive(count);
             var ctrl = LocalPlayer.controller as FpsActorController;
             SpawnPoint sp = null;
@@ -144,6 +147,7 @@ namespace RavenfieldController
             countCap.text = c.ToUpperInvariant(); countValue.text = v;
 
             var prompts = respawn ? DeathModel.Prompts(facts, Hud.KeyFor(SteelInput.KeyBinds.Fire), Hud.KeyFor(SteelInput.KeyBinds.OpenLoadout)) : new List<KeyValuePair<string, string>>();
+            if (facts.CanTakeOver) prompts.Add(new KeyValuePair<string, string>(GamePrompt.Spec(GamePromptKind.Single, "Use", null, Hud.KeyFor(SteelInput.KeyBinds.Use)), "Take over a squadmate instead"));
             string key = "";
             foreach (var p in prompts) key += p.Key + "=" + p.Value + ";";
             if (key == promptKey) return;

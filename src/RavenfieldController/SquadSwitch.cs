@@ -233,6 +233,7 @@ namespace RavenfieldController
                 // Jobs first: it ends his errands while he is still where they left him, and hands the movement back.
                 SquadTactics.Forget(to);                          // his post is where you stand now
                 SquadRoles.Swap(me, to);
+                Revive.Swap(me, to);
                 Clear(ai, to);
 
                 Wear(me, his); Wear(to, mine);
@@ -367,6 +368,7 @@ namespace RavenfieldController
         static CoverPoint Near(CoverPoint c, Vector3 p) { return c != null && Vector3.Distance(c.transform.position, p) <= M.CoverRange ? c : null; }
 
         // SquadTactics sends him somewhere: it holds his movement from here on.
+        internal static bool Holds(AiActorController ai) { return ai != null && holding == ai; }
         internal static void DropHold(AiActorController ai) { if (holding == ai) holding = null; }
 
         static void EndHold(string why)

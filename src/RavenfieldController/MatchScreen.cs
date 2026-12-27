@@ -693,6 +693,27 @@ namespace RavenfieldController
                 Differs = () => !on(),
                 Sub = () => on() ? "The next soldier takes command. The mission fails when nobody is left" : "The mission fails when you are killed",
             });
+            // Revive (Nick 27 Dec). Default On.
+            const string vk = ReviveModel.KOn;
+            Func<string> vown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(vk, out var v) ? v : null;
+            Func<bool> von = () => (vown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(vk, out var v) ? v : null)) != "0";
+            Action<string> vset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(vk); else s.Fields[vk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Revive wounded soldiers", IsToggle = true, More = true,
+                IsOn = von, Value = () => von() ? "On" : "Off",
+                Change = x => vset(von() ? "0" : "1"),
+                Reset = () => vset(null),
+                IsOverridden = () => layered && vown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !von(),
+                Sub = () => von() ? "Everyone on both sides carries one shot. Hold Use at the body, back up with 30% health" : "Nobody gets up again",
+            });
             // Squad specialists (Nick 26 Dec). Default On.
             const string rk = SquadRolesModel.KOn;
             Func<string> rown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(rk, out var v) ? v : null;

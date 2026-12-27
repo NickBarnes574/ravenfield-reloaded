@@ -112,6 +112,8 @@ namespace RavenfieldController
         public bool ShowTime;        // the mode shows the respawn time (GameModeBase.ShowRemainingTimeToPlayerSpawn)
         public int Seconds;
         public string TakeoverBy = "";   // Spec Ops: the squadmate you are about to take over ("" = none)
+        public string ReviveBy = "";     // Spec Ops: the squadmate who is coming to revive you ("" = nobody)
+        public bool CanTakeOver;         // ... and you may take over someone instead
     }
 
     internal static class DeathModel
@@ -132,6 +134,7 @@ namespace RavenfieldController
         // Countdown panel: caption + value.
         public static void Countdown(DeathFacts f, out string caption, out string value)
         {
+            if (f.ReviveBy.Length > 0) { caption = "Help is coming"; value = f.ReviveBy; return; }
             if (f.TakeoverBy.Length > 0) { caption = "Taking command"; value = f.TakeoverBy; return; }
             if (!f.SpawnOnMap) { caption = "No spawn chosen"; value = "Open the deploy screen"; return; }
             caption = "Redeploy at " + f.Spawn;

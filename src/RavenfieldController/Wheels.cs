@@ -152,11 +152,12 @@ namespace RavenfieldController
                 if (drones.Count > 0) items.Add(Drones(drones));
                 if (Silencers.On) items.Add(SilencerItem());
                 var more = new List<WheelItem>();
+                Revive.AddItems(more);                              // send someone to a soldier who is down (Nick, 27 Dec)
                 SquadRoles.AddItems(more);                          // kits to recover, repairs (Nick, 26 Dec)
                 int now = more.Count(x => x.Enabled);
                 more.Add(VehicleItem(ctrl, squad)); more.Add(recruit);
                 AddMaps(more);
-                items.Add(new WheelItem("More", null, now > 0 ? "A repair or something to recover, vehicle, recruit, maps" : "Vehicle, recruit, maps")
+                items.Add(new WheelItem("More", null, now > 0 ? "Someone to revive, a repair or something to recover, vehicle, recruit, maps" : "Vehicle, recruit, maps")
                     { Icon = IconId.Ellipsis, Badge = now > 0 ? now.ToString() : "", Children = WheelItem.Fold(more) });
             }
             else

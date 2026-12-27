@@ -272,6 +272,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
             harmony.PatchAll(typeof(SquadTakeover.Patches));  // Spec Ops: take over the next squadmate when killed
+            harmony.PatchAll(typeof(Revive.Patches));         // Spec Ops: revive wounded soldiers, both sides
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(StartupPatches));
@@ -307,6 +308,7 @@ namespace RavenfieldController
             try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
             try { FireSupport.Tick(); } catch (Exception e) { if (!fireErr) { fireErr = true; Logger.LogWarning("Fire support: " + e); } }
             Pda.Tick();
+            Revive.Tick();       // before the jobs: someone back up keeps his
             SquadRoles.Tick();   // before the gear: it says who wears what
             try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }
             try { SquadTactics.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Soldier orders: " + e); } }
@@ -910,7 +912,7 @@ namespace RavenfieldController
         bool preCullHooked;
 
         // First-person vehicle motion samples the vehicle every physics step.
-        void FixedUpdate() { try { VehicleMotion.Sample(); } catch { } }
+        void FixedUpdate() { try { VehicleMotion.Sample(); } catch { } try { Revive.Pull(); } catch { } }
 
         void LateUpdate()
         {
@@ -948,6 +950,7 @@ namespace RavenfieldController
                 Reticles.DrawTourCard();
                 Reticles.DrawOnFoot();
                 ImInsertion.DrawGui();
+                Revive.DrawGui();
                 Layouts.DrawHints();
                 float vh = ViewHoldProgress;
                 if (vh > 0f) ImguiKit.HoldHint("View|", "Hold: deployment", vh);   // pad only: the keyboard has no hold-View (M stays the game map)

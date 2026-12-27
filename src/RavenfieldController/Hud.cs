@@ -791,7 +791,7 @@ namespace RavenfieldController
                 if (facts.OnFoot && !facts.MapOpen)
                 {
                     ReadInteract(interact);
-                    label = InteractModel.Label(interact);
+                    label = Revive.Prompt ?? InteractModel.Label(interact);
                     if (label != null) spec = GamePrompt.Spec(GamePromptKind.Single, "Use", null, KeyFor(SteelInput.KeyBinds.Use));
                 }
             }

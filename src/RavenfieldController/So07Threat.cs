@@ -44,6 +44,7 @@ namespace RavenfieldController
         static float playStart = -1f, nextTick, lastBlast;
         static readonly HashSet<So01Director.Garrison> watchful = new HashSet<So01Director.Garrison>();
         static readonly Dictionary<SpecOpsPatrol, Hunt> hunts = new Dictionary<SpecOpsPatrol, Hunt>();
+        internal static bool IsOfficer(Actor a) { return a != null && a == officer; }   // Revive
         static Actor officer; static string officerWhere = ""; static int officerState; static bool officerSaid;
         static readonly List<IntelMark> marks = new List<IntelMark>();
         static string intelLine;

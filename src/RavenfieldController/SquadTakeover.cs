@@ -61,7 +61,7 @@ namespace RavenfieldController
         static void OnDied(FpsActorController c)
         {
             var so = Mode;
-            if (!Allowed(so)) return;
+            if (!Allowed(so) && !Revive.On) return;
             Begin(so);
             // The squad is leaderless for a few seconds: without this it asks for a new order and wanders off to a flag.
             oldSquad = c.playerSquad;
@@ -77,6 +77,9 @@ namespace RavenfieldController
                 a.Select(x => x != null && (x.fallenOver || x.IsSwimming() || x.IsOnLadder())).ToList());
         }
 
+        // Revive: may you take over instead of waiting for help?
+        internal static bool CanTakeOver(SpecOpsMode so) { return Allowed(so) && !failed && NextSlot(so) >= 0; }
+
         // Replaces "player.dead" in SpecOpsMode.Update: true = the game's defeat sequence starts.
         internal static bool PlayerLost(Actor player)
         {
@@ -84,6 +87,7 @@ namespace RavenfieldController
             var so = Mode;
             try
             {
+                if (!GameManager.gameOver && !(failed && ReferenceEquals(so, match)) && Revive.HoldsDefeat(player)) return false;   // a squadmate is coming to revive you
                 if (!Allowed(so) || GameManager.gameOver) return true;
                 Begin(so);
                 if (failed) return true;
@@ -175,8 +179,8 @@ namespace RavenfieldController
                 var taken = target;
                 string name = taken.name, fallen = player.name;
                 // The game's squad may already be a new one (it forms one around you on spawn), so note who follows now.
-                var followers = so.attackerActors.Where(x => x != null && x != taken && x.aiControlled && !x.dead).Select(x => x.controller as AiActorController)
-                    .Where(c => c != null && c.squad != null && c.squad == oldSquad).ToList();
+                var followers = Followers(so, taken);
+                var body = Revive.BeforeTakeover(player, taken);
                 foreach (var w in taken.weapons) TopUp(w);
                 taken.InstantlyReloadCarriedWeapons();
                 if (LoadoutUi.IsOpen()) LoadoutUi.Hide();
@@ -184,29 +188,18 @@ namespace RavenfieldController
                 taken.isInvulnerable = false;
                 ActorManager.PlayerTakeOverBot(taken);        // logs its own exceptions instead of throwing
                 if (player.dead) { Stop("the game's takeover failed"); return false; }
-                SquadRoles.OnTakeover(taken, player);         // a specialist's job comes along
-
-                var squad = LocalPlayer.squad;
-                foreach (var c in followers) if (!c.actor.dead && c.squad != squad) c.ChangeToSquad(squad);
-                if (oldSquad != null)
-                {
-                    squad.engagementRule = oldSquad.engagementRule;
-                    squad.followersInvisibleToUnalertedSquads = oldSquad.followersInvisibleToUnalertedSquads;
-                }
-                squad.SetFormationSize(2f, 0.5f);             // as SpecOpsMode.SpawnAttackers sets it
-                so.attackerSquad = squad;
-                foreach (var team in ActorManager.instance.squadsOnTeam)
-                    foreach (var s in team)
-                        if (s.order != null && s.order.targetSquad != null && s.order.targetSquad == oldSquad) s.order.targetSquad = squad;
 
                 player.hasHeroArmor = true;                   // as SpawnAttackers gives every attacker
                 player.name = name; taken.name = fallen;
                 SquadTakeoverModel.Swap(numbers, slot);
-                if (nightVision && !NightVision.isEnabled) GameManager.EnableNightVision();
+                SquadRoles.OnTakeover(taken, player);         // a specialist's job comes along
+                Revive.AfterTakeover(player, taken, body);
+                Reform(so, followers);
+                var squad = LocalPlayer.squad;
                 Play(so, false);
                 Plugin.Log.LogInfo("[Takeover] you are now " + name + ", " + squad.aiMembers.Count + " soldier(s) with you");
                 So01Director.Write("[" + So01Director.Now() + "] takeover done: you are " + name + ", " + squad.aiMembers.Count + " with you, " + (Time.time - startedAt).ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " s after the death");
-                oldSquad = null; target = null;
+                target = null;
                 return true;
             }
             catch (Exception e)
@@ -215,6 +208,32 @@ namespace RavenfieldController
                 if (player.dead) { Stop("error"); return false; }
                 return true;                                  // you are alive: play on
             }
+        }
+
+        // Who follows you, before the game gives you a new squad (it does whenever you spawn).
+        internal static List<AiActorController> Followers(SpecOpsMode so, Actor except)
+        {
+            return so.attackerActors.Where(x => x != null && x != except && x.aiControlled && !x.dead).Select(x => x.controller as AiActorController)
+                .Where(c => c != null && c.squad != null && c.squad == oldSquad).ToList();
+        }
+
+        // You are alive again, by takeover or revive: the squad, its rules and the enemy's orders move over to your new squad.
+        internal static void Reform(SpecOpsMode so, List<AiActorController> followers)
+        {
+            var squad = LocalPlayer.squad;
+            foreach (var c in followers) if (!c.actor.dead && c.squad != squad) c.ChangeToSquad(squad);
+            if (oldSquad != null)
+            {
+                squad.engagementRule = oldSquad.engagementRule;
+                squad.followersInvisibleToUnalertedSquads = oldSquad.followersInvisibleToUnalertedSquads;
+            }
+            squad.SetFormationSize(2f, 0.5f);                 // as SpecOpsMode.SpawnAttackers sets it
+            so.attackerSquad = squad;
+            foreach (var team in ActorManager.instance.squadsOnTeam)
+                foreach (var s in team)
+                    if (s.order != null && s.order.targetSquad != null && s.order.targetSquad == oldSquad) s.order.targetSquad = squad;
+            if (nightVision && !NightVision.isEnabled) GameManager.EnableNightVision();
+            oldSquad = null;
         }
 
         // Skirmish's own rule: at least two resupplies of ammo in every weapon you take over.
@@ -294,7 +313,7 @@ namespace RavenfieldController
             // The extraction helicopter doesn't leave while you are between soldiers.
             [HarmonyPatch(typeof(Ravenfield.SpecOps.ExfilHelicopter), "AllAttackersPickedUp")]
             [HarmonyPostfix]
-            static void PickedUp(ref bool __result) { if (Running) __result = false; }
+            static void PickedUp(ref bool __result) { if (Running || Revive.Helper.Length > 0) __result = false; }
         }
     }
 }

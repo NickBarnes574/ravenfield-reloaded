@@ -38,6 +38,7 @@ namespace RavenfieldController
         public bool Takeover = true;          // take over a squadmate when killed (Nick 25 Dec): Native and Enhanced, default On
         public bool Pda = true;               // PDA command view (Nick 26 Dec): Native and Enhanced, default On
         public bool Switch = true;            // switch to a living squadmate (Nick 26 Dec): Native and Enhanced, default On
+        public bool Revive = true;            // revive wounded soldiers, both sides (Nick 27 Dec): Native and Enhanced, default On
         public bool Roles = true;             // squad specialists (Nick 26 Dec): Native and Enhanced, default On
         public bool Enhanced;                 // default Native (Nick D2)
         public int Density;                   // 0 Light (default), 1 Standard, 2 Heavy
@@ -66,6 +67,7 @@ namespace RavenfieldController
             string v; int i;
             if (f.TryGetValue(SquadTakeoverModel.KOn, out v)) s.Takeover = v != "0";
             if (f.TryGetValue(SquadSwitchModel.KOn, out v)) s.Switch = v != "0";
+            if (f.TryGetValue(ReviveModel.KOn, out v)) s.Revive = v != "0";
             if (f.TryGetValue(PdaModel.KOn, out v)) s.Pda = v != "0";
             if (f.TryGetValue(SquadRolesModel.KOn, out v)) s.Roles = v != "0";
             if (f.TryGetValue(KMission, out v)) s.Enhanced = v == "1";
