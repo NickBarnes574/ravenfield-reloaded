@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/splash/reloaded.jpg" alt="Ravenfield: Reloaded" width="840"></p>
+<p align="center"><img src="assets/splash/night-raid.jpg" alt="Ravenfield: Reloaded" width="840"></p>
 
 # Ravenfield: Reloaded
 

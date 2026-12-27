@@ -397,7 +397,7 @@ namespace RavenfieldController
             var bg = Kit.Place(Kit.Child("Background", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(bg, Theme.Background, false).raycastTarget = true;   // the game's menu underneath gets no clicks
 
-            var art = Glyphs.Resource("art.content-loading.jpg");
+            var art = CustomImages.NextBuiltIn("art.loading-");
             var sprite = art != null ? Kit.Sprite(art) : null;
             if (KitBackdrop.Current == null) KitBackdrop.Show(sprite);   // until the menu has the chosen map's picture
             KitBackdrop.Page(root.transform);
@@ -410,7 +410,7 @@ namespace RavenfieldController
                 new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(edge + Tokens.Space.L, -118), new Vector2(0, -24));
             word.supportRichText = true;
 
-            // The hangar picture (Nick 27 Dec: "there's nothing for the custom content loading screen"), in a housing between the two strips.
+            // One of the base pictures (Nick 27 Dec: "there's nothing for the custom content loading screen"), in a housing between the two strips.
             var pp = Kit.Place(Kit.Child("Picture Panel", root.transform), Vector2.zero, Vector2.one, new Vector2(Inset, LoadingBand.Above), new Vector2(-Inset, -118 - Tokens.Metrics.ColumnGap));
             KitHousing.Round(pp);
             var clip = Kit.Place(Kit.Child("Clip", pp.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);

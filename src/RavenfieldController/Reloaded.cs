@@ -80,7 +80,7 @@ namespace RavenfieldController
             catch (Exception e) { Plugin.Log.LogWarning("[Images] Splash folder: " + e.Message); }
             var own = CustomImages.Texture(ArtSlot.Splash);
             if (own != null) return own;
-            return Glyphs.Resource("splash.reloaded.jpg");
+            return CustomImages.NextBuiltIn("splash.");
         }
 
         static void SplashTick()

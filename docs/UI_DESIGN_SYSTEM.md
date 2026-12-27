@@ -278,6 +278,7 @@ The main HUD panels are small worn devices, like the Spec Ops PDA: painted metal
 #### 8.4.5 Splash and loading screens (approved by Nick 2026-12-27, "Yes that looks great let's do it")
 
 - Art style: scenes rendered from the game's own low-poly models, dark and cool with one warm light. Splash = night raid with the title top left in the title font. Instant Action card = dusk assault. Custom content = hangar.
+- Variety (Nick 27 Dec: "so that it's not always the same"): 10 splash pictures (`assets/splash/`) and 10 for custom content (`assets/art/loading-*`). One at random every start, never the last one again (`CustomArt.PickNext`). A new picture only needs its file in that folder: splash 1920 x 1080 with the title top left, loading 1920 x 800 without text.
 - Both loading screens share one worn strip (`LoadingBand`): what is loading, the percentage, a 6 px Accent bar, facts below. The version line stays plain under it.
 - Custom content: header strip as on Home, the hangar picture in a housing, the strip. Details and problems lie over the picture.
 - Map: details housing left (name, mode, both armies with portraits, match facts, one control tip), map picture right in its own housing. The whole picture always shows, at most twice its own size, over a blurred copy of itself.

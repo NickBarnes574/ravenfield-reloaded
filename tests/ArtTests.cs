@@ -29,6 +29,10 @@ static class ArtTests
             Eq("True", CustomArt.Readme.Contains(CustomArt.BaseName(s) + ".png").ToString(), "README names " + s);
         Eq(null, CustomArt.PickSplash(new List<string> { "a.txt", "b.gif" }, 3), "no pictures in Splash/");
         Eq(null, CustomArt.PickSplash(null, 0), "no folder");
+        var own = new[] { "c", "a", "b" };
+        for (int r = -4; r < 9; r++) foreach (var last in own) Eq("False", (CustomArt.PickNext(own, last, r) == last).ToString(), "never the same twice");
+        Eq("a", CustomArt.PickNext(own, "", 0), "first start"); Eq("c", CustomArt.PickNext(own, "gone", 2), "last one no longer exists");
+        Eq("only", CustomArt.PickNext(new[] { "only" }, "only", 5), "one picture"); Eq(null, CustomArt.PickNext(new string[0], "a", 1), "no pictures");
         var spl = new List<string> { "c.JPG", "a.png", "readme.txt", "b.jpeg" };
         Eq("a.png", CustomArt.PickSplash(spl, 0), "sorted pick 0");
         Eq("b.jpeg", CustomArt.PickSplash(spl, 1), "sorted pick 1");

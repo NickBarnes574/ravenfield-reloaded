@@ -19,11 +19,25 @@ namespace RavenfieldController
             {
                 Directory.CreateDirectory(Folder);
                 string readme = Path.Combine(Folder, "README.txt");
-                // Rewritten when it predates a listed name (0.85.20.81 added service-record).
-                if (!File.Exists(readme) || !File.ReadAllText(readme).Contains("service-record")) File.WriteAllText(readme, CustomArt.Readme);
+                // Rewritten when it predates a listed name (0.85.20.82: pictures change every start).
+                if (!File.Exists(readme) || !File.ReadAllText(readme).Contains("every start")) File.WriteAllText(readme, CustomArt.Readme);
                 Directory.CreateDirectory(Path.Combine(Folder, "Splash"));
             }
             catch (Exception e) { Plugin.Log.LogWarning("Could not create " + Folder + ": " + e.Message); }
+        }
+
+        // The built-in splash and loading pictures (assets/splash, assets/art/loading-*): another one every start.
+        public static Texture2D NextBuiltIn(string prefix)
+        {
+            string file = Path.Combine(Reloaded.Folder, "last-" + prefix.TrimEnd('.', '-').Replace('.', '-') + ".txt"), last = "";
+            try { if (File.Exists(file)) last = File.ReadAllText(file).Trim(); } catch { }
+            var names = new List<string>();
+            foreach (var n in typeof(CustomImages).Assembly.GetManifestResourceNames()) if (n.StartsWith(prefix, StringComparison.Ordinal)) names.Add(n);
+            string pick = CustomArt.PickNext(names, last, new System.Random().Next());
+            if (pick == null) return null;
+            try { Directory.CreateDirectory(Reloaded.Folder); File.WriteAllText(file, pick); } catch (Exception e) { Plugin.Log.LogWarning("[Images] " + file + ": " + e.Message); }
+            Plugin.Log.LogInfo("[Images] " + pick + " (1 of " + names.Count + ")");
+            return Glyphs.Resource(pick);
         }
 
         public static Texture2D Texture(ArtSlot s)
@@ -60,7 +74,7 @@ namespace RavenfieldController
         {
             string path = null;
             foreach (var p in CustomArt.Candidates(Reloaded.Folder, s))
-                if (File.Exists(p)) { path = p; break; }
+                if (File.Exists(p) && new FileInfo(p).Length >= CustomArt.SmallestPicture) { path = p; break; }
             Entry old;
             cache.TryGetValue(s, out old);
             if (path == null) { Drop(s, old); return null; }

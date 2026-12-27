@@ -1100,3 +1100,8 @@ Death (Hud > DeathCard on):
 - [ ] Spec Ops: no bot count and no respawn row
 - [ ] Steps go Map, Battlefield, Deploy; restart and the next map of a queue still work
 - [ ] * Keyboard shows its own keys in the tip and prompts
+
+## 0.85.20.82 Ten splash and ten loading pictures
+
+- [ ] Start the game three times: another splash and another loading picture each time. The log has `[Images] splash.<name> (1 of 10)` and `[Images] art.loading-<name> (1 of 10)`.
+- [ ] An own Images/splash.png or a picture in Images/Splash/ still wins; an empty splash.png doesn't.
