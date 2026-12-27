@@ -1082,8 +1082,8 @@ Death (Hud > DeathCard on):
 
 ## 0.85.20.79 Service Record
 
-- [ ] Before the first match: the card says "No matches yet", and the screen opens and closes with B.
-- [ ] Finish a Spec Ops mission and a Battle: both are on the card and the screen, with the right result, kills and time. The log has one `[Record] saved` line per match.
+- [ ] The card shows the dog tags picture and no numbers. Before the first match the screen says "No matches yet"; B closes it. (0.85.20.81)
+- [ ] Finish a Spec Ops mission and a Battle: both are on the screen, with the right result, kills and time. The log has one `[Record] saved` line per match.
 - [ ] Favorite weapon has its picture; kills with a Workshop weapon count too.
 - [ ] Map list and co-op matches count once each. A match left early doesn't count. After action report off: still counted.
 - [ ] LB/RB filters by mode: totals, favorites and list all change.

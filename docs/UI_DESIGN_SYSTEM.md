@@ -269,7 +269,7 @@ The main HUD panels are small worn devices, like the Spec Ops PDA: painted metal
 #### 8.4.4 Service Record (approved by Nick 2026-12-27, "Yeah that looks good")
 
 - Replaces the Campaign card on PLAY; the mod's menus no longer lead to the campaign screens.
-- Card: most played map, favorite weapon, won / lost / kills / time played, the last 10 results newest first. Won is Success, lost is Danger, a draw is neutral. Before the first match it says so (`EmptyState`).
+- Card: artwork only, built as the Instant Action card (Nick 27 Dec: "I don't need to see the stats from the card"). Dog tags on a personnel file (`art/service-record.jpg`). The numbers are on the screen.
 - Screen: Totals and Favorites, Matches, This match. LB/RB filters by mode when more than one was played. View or right-click: remove a match, start over.
 - The match list is minimal on purpose: result mark, map, mode, when. No pictures, no numbers and no hairlines (`KitDepth.NoLine`, only here). Everything else belongs in This match.
 - Only what the game reported is shown: no line for an unknown time, objectives or weapon.

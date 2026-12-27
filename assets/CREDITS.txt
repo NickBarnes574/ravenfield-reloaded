@@ -6,7 +6,7 @@ Controller line art: Gamepad Line Art Pack (CC0 1.0), see pads/LICENSE.txt
 Xbox, PlayStation and DualSense are trademarks of their respective owners. This mod is not affiliated with them.
 Slot number keys: Kenney Input Prompts (CC0 1.0), https://kenney.nl/assets/input-prompts
 Radio portraits: made for this mod by Nick Barnes (ChatGPT image generation)
-Splash, PLAY card and custom content loading artwork: rendered for this mod from Ravenfield's own models
+Splash, PLAY cards and custom content loading artwork: rendered for this mod from Ravenfield's own models
   (soldiers, vehicles, buildings and trees, (c) SteelRaven7). Splash title in Barlow Condensed (see below).
 Interface icons: Lucide 1.90.0 (https://lucide.dev, https://github.com/lucide-icons/lucide), ISC License,
   Copyright (c) 2026 Lucide Icons and Contributors; Feather-derived icons MIT, Copyright (c) 2013-present Cole Bemis.

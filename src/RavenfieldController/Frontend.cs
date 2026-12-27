@@ -336,7 +336,6 @@ namespace RavenfieldController
         protected override string TabName => "PLAY";
         RectTransform row;
         GameObject first, sdlBar;
-        ServiceCard record;
         Button quickBtn;
         Text quickLine, quickNote, quickResult, quickResultCaption;
         Image quickPic;
@@ -414,8 +413,7 @@ namespace RavenfieldController
             // Instant Action takes about two thirds of the width (mock 01), the Service Record the rest (0.85.20.79, Nick: never uses Campaign).
             first = Card("INSTANT ACTION", "Configure a match or play a map rotation.", map != null && Lookup.Map(map) != null ? "Last: " + Lookup.MapName(map) : "Pick a map, mode and armies", map,
                 CoopEntry.OpenInstantAction, ArtSlot.InstantAction, 2f).gameObject;
-            record = new ServiceCard(Panel("SERVICE RECORD", ServiceScreen.Instance.Open, 1f).gameObject);
-            record.Refresh();
+            Card("SERVICE RECORD", "Your matches, kills and favorites.", "", null, ServiceScreen.Instance.Open, ArtSlot.ServiceRecord, 1f);   // artwork only, the numbers are on its screen (Nick 27 Dec)
             UpdateQuick(map);
             UpdateSdlBar();
             MenuNav.RequestFocus(first);
@@ -457,9 +455,6 @@ namespace RavenfieldController
             quickBtn.interactable = enabled;
             QuickReady = enabled;
         }
-
-        // After a match was removed on the Service Record screen.
-        public void RefreshRecord() { if (record != null) record.Refresh(); }
 
         Button Panel(string title, Action click, float share)
         {

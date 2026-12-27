@@ -72,7 +72,6 @@ static class ServiceTests
         Eq("19:00", ServiceModel.WhenShort(all[0].When, Now), "today"); Eq("Yesterday", ServiceModel.WhenShort(all[1].When, Now), "yesterday"); Eq("1 Jan", ServiceModel.WhenShort(all[2].When, Now), "this year"); Eq("27 Dec 2026", ServiceModel.WhenShort(all[3].When, Now), "last year");
         Eq("Spec Ops  ·  Day  ·  Today 19:00", ServiceModel.About(all[0], Now), "about"); Eq("Night  ·  Co-op  ·  Yesterday 21:00", ServiceModel.About(new ServiceEntry { When = all[1].When, Night = true, Coop = true }, Now), "about without a mode");
         Eq("15 min", ServiceModel.Played(912f), "minutes"); Eq("7 h 48 min", ServiceModel.Played(28080f), "hours"); Eq("1 h 0 min", ServiceModel.Played(3590f), "rounds up to the hour");
-        Eq("59 min", ServiceModel.PlayedShort(3560f), "short minutes"); Eq("1.0 h", ServiceModel.PlayedShort(3590f), "short hour"); Eq("7.8 h", ServiceModel.PlayedShort(28080f), "short hours"); Eq("120 h", ServiceModel.PlayedShort(432000f), "many hours");
         Eq("1 kill", ServiceModel.Count(1, "kill"), "one"); Eq("9 matches", ServiceModel.Count(9, "match"), "many");
         Eq("Time=15 min; Objectives=1 of 2; Kills=14; Deaths=1; Longest streak=9; Vehicles destroyed=2", Join(ServiceModel.Facts(b)), "facts");
 

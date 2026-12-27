@@ -183,8 +183,6 @@ namespace RavenfieldController
             int m = (int)Math.Round(Math.Max(0f, s) / 60f);
             return m >= 60 ? m / 60 + " h " + m % 60 + " min" : m + " min";
         }
-        // The card's big number.
-        public static string PlayedShort(float s) => s < 3570f ? Played(s) : s < 35820f ? (s / 3600f).ToString("0.0", Inv) + " h" : (int)Math.Round(s / 3600f) + " h";
 
         public static string About(ServiceEntry e, DateTime now)
         {

@@ -139,72 +139,6 @@ namespace RavenfieldController
         }
     }
 
-    // The card's contents on PLAY. Laid out from the bottom up, so a lower card (the "no controller" bar is up) only loses picture.
-    internal class ServiceCard
-    {
-        const float Edge = 13f, X = 28f + Edge;    // the metal's width; text inset as the Instant Action card
-        readonly GameObject full, empty;
-        readonly Image map, gun;
-        readonly Text mapName, mapCount, gunName, gunCount, gunLabel, won, lost, kills, played, note;
-        readonly RectTransform form;
-
-        public ServiceCard(GameObject card)
-        {
-            var bottom = Kit.Child("Text", card.transform);
-            Kit.Fill(bottom, Vector2.zero, new Vector2(1, 0), new Vector2(Edge, Edge), new Vector2(-Edge, 217));
-            note = PlayTab.CardText(bottom.transform, "SERVICE RECORD", "Your matches, kills and favorites.", "");
-
-            full = Kit.Place(Kit.Child("Record", card.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var t = full.transform; Vector2 bl = Vector2.zero, br = new Vector2(1, 0);
-            form = ServiceRecord.FormRow(t);
-            Kit.Fill(form.gameObject, bl, br, new Vector2(X, 226), new Vector2(-X, 254));
-            string[] names = { "Won", "Lost", "Kills", "Played" };
-            float[] at = { 0f, 0.18f, 0.365f, 0.62f };       // kills and time are the wide ones
-            var n = new Text[4];
-            for (int i = 0; i < 4; i++)
-            {
-                var col = Kit.Place(Kit.Child(names[i], t), new Vector2(at[i], 0), new Vector2(at[i], 0), new Vector2(X, 268), new Vector2(X + 160, 342));
-                n[i] = ServiceRecord.Number(col.transform, names[i], i == 0 ? Theme.Success : i == 1 ? Theme.Danger : Theme.TextPrimary, bl, 0, 0, 160);
-            }
-            won = n[0]; lost = n[1]; kills = n[2]; played = n[3];
-            Kit.Img(Kit.Place(Kit.Child("Line", t), bl, br, new Vector2(X, 354), new Vector2(-X, 355)), Theme.Divider, false);
-            var w = Kit.Place(Kit.Child("Weapon Row", t), bl, br, new Vector2(X, 364), new Vector2(-X, 454));
-            gun = ServiceRecord.Art(w.transform);
-            Kit.Fill(gun.gameObject, Vector2.zero, new Vector2(0.44f, 1), new Vector2(0, 4), new Vector2(0, -4));
-            gunLabel = Kit.Label(w.transform, "Favorite weapon", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0.48f, 0.5f), Vector2.one, new Vector2(0, 4), Vector2.zero);
-            gunName = Kit.Label(w.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0.48f, 0), new Vector2(1, 0.5f), Vector2.zero, new Vector2(-104, 0));
-            gunCount = Kit.Label(w.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperRight, new Vector2(1, 0), new Vector2(1, 0.5f), new Vector2(-100, 0), new Vector2(0, -3));
-            map = Kit.Picture(t, new Vector2(Edge, 462), new Vector2(-Edge, -Edge), Vector2.zero, Vector2.one);
-            var strip = Kit.Place(Kit.Child("Shade", t), bl, br, new Vector2(Edge, 462), new Vector2(-Edge, 530));
-            Kit.Img(strip, Theme.Alpha(Theme.Background, 0.9f), false);     // as the picture cards' shade
-            float sx = X - Edge;
-            Kit.Label(strip.transform, "Most played map", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(sx, 4), Vector2.zero);
-            mapName = Kit.Label(strip.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(sx, 0), new Vector2(-sx - 124, 0));
-            mapCount = Kit.Label(strip.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperRight, new Vector2(1, 0), new Vector2(1, 0.5f), new Vector2(-sx - 120, 0), new Vector2(-sx, -3));
-            KitFitLabel.Attach(gunName); KitFitLabel.Attach(mapName);
-
-            empty = Kit.Place(Kit.Child("Empty", card.transform), Vector2.zero, Vector2.one, new Vector2(Edge, 217), new Vector2(-Edge, -Edge));
-            var none = KitControls.EmptyState(empty.transform, EmptyKind.Empty, "No matches yet", "Finish a match and it shows up here.", picture: IconId.Shield);
-            Kit.Fill(none, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-        }
-
-        public void Refresh()
-        {
-            var list = ServiceRecord.Entries;
-            var s = ServiceModel.Totals(list);
-            full.SetActive(list.Count > 0); empty.SetActive(list.Count == 0);
-            note.text = list.Count > 0 ? ServiceModel.Since(s, DateTime.Now) : "Counts from now on";
-            if (list.Count == 0) return;
-            won.text = s.Won.ToString(); lost.text = s.Lost.ToString(); kills.text = s.Kills.ToString(); played.text = ServiceModel.PlayedShort(s.Seconds);
-            ServiceRecord.Form(form, list);
-            Kit.SetPicture(map, ServiceRecord.MapArt(s.MapScene));
-            KitFitLabel.SetText(mapName, s.MapName); mapCount.text = ServiceModel.Count(s.MapMatches, "match");
-            bool any = s.Weapon.Length > 0;
-            ServiceRecord.SetArt(gun, ServiceRecord.WeaponArt(s.Weapon));
-            KitFitLabel.SetText(gunName, any ? s.Weapon : "None yet"); gunCount.text = any ? ServiceModel.Count(s.WeaponKills, "kill") : "";
-        }
-    }
-
     internal class ServiceScreen : KitScreen
     {
         public static readonly ServiceScreen Instance = new ServiceScreen();
@@ -416,7 +350,6 @@ namespace RavenfieldController
         {
             Toast.Show(ok ? text : "The record could not be changed", 3f);
             Reload(focus);
-            PlayTab.Instance.RefreshRecord();
         }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
