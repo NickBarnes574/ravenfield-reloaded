@@ -55,11 +55,39 @@ These work in the game's normal Spec Ops missions, in single player:
 Two players can fight the AI together in Battle and Spec Ops. You host or join from Reloaded's own menus, and the game checks that you
 both have the same mods.
 
-<!-- COOP-STEPS -->
+**Before you start**
+- Both install the same Reloaded version ([Windows guide](docs/INSTALL_WINDOWS.md)). Co-op is included.
+- Be friends on Steam, and both be online in Steam. There is nothing to set up on your router.
+- For the first try, turn off your Workshop mods. Otherwise your friend gets a button to download the ones they are missing.
+
+**The host**
+1. Choose **Instant Action > Co-op > Host Session**.
+2. Pick a map and a mode. For Spec Ops, leave *Mission* on *Native*.
+3. When your friend shows as ready, press **START MATCH**.
+
+**The friend**
+1. Choose **Instant Action > Co-op > Join Session**.
+2. Press the top row when it says "*(name)* is hosting". The first time can take up to 40 seconds.
+   If it says "Nobody is hosting yet", type the friend code shown in the host's lobby into **Code or address**, then press **Connect**.
+3. Press **READY**. The match starts when the host starts it.
+
+On the same home network, you can also join with the address and port shown in the host's lobby.
+
+> Joining over the internet is new in 0.85.20.72 and hasn't been played yet. Co-op on a home network was last played in an earlier build.
+
+If joining fails:
+
+| The game says | What to do |
+|---|---|
+| Nobody is hosting yet | Check that both are online in Steam and the host chose *Host Session*, then try the friend code. |
+| The host refused the connection: you need to be Steam friends | Add each other on Steam, then join again. |
+| The host didn't answer | Check that Steam is online on both computers, then join again. If Windows asks about the firewall, allow Ravenfield. |
+| The host refused the connection: incompatible | Both download Reloaded again and copy it over the old files. |
+| Your mods don't match the host's | Press the download button, or the host turns the mods off. |
 
 What to know:
 - Both players need the **same Reloaded version**, installed from the same download. After an update, both update.
-- The most Reloaded has been tested with is two players on two computers. More players aren't supported.
+- Co-op is for two players.
 - In co-op, Spec Ops is the game's normal mission plus vehicle drops. Enhanced missions, specialists, reviving, taking over or switching
   soldiers, the PDA, fire support, drones, silencers and the mortar are single player only for now.
 

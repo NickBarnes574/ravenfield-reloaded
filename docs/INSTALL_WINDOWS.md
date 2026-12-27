@@ -48,7 +48,7 @@ Your version number is under **Settings > Support & Troubleshooting**. For co-op
 
 ## Play co-op
 
-See [Co-op in the README](../README.md#co-op).
+Both players install the same version, and must be friends on Steam. Then follow the steps under [Co-op](../README.md#co-op).
 
 ## Update
 
@@ -67,7 +67,7 @@ Delete `winhttp.dll` from the Ravenfield folder to turn Reloaded off. To remove 
 | `winhttp.dll` keeps disappearing | Your antivirus may have removed it. It is the loader from [BepInEx](https://github.com/BepInEx/BepInEx/releases/tag/v5.4.23.3), which some antivirus programs flag by mistake. Restore it and allow it if you're comfortable with that. |
 | The controller does nothing | Plug it in, check step 4, and restart the game. |
 | Buttons act twice | Steam Input is still on. See step 4. |
-| Co-op says the versions differ | Both players download the zip again and copy it over the old files. |
+| Co-op says "Incompatible" | Both players download the zip again and copy it over the old files. |
 | The game crashes or something looks broken | Send `BepInEx\LogOutput.log` from the game folder. It is replaced at every start, so copy it before you start the game again. |
 
 Reloaded's Windows version has been played a lot through Proton on Linux, which runs the same files. It hasn't been tried much on a real
