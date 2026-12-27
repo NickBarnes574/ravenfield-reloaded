@@ -348,6 +348,7 @@ namespace RavenfieldController
                     H("MENU MUSIC"),
                     S("Interface.CustomMenuMusic", "Your menu music"),
                     S("Interface.MenuMusicVolume", "Menu music volume"),
+                    Sp("MusicFolder", "Menu music folder"),
                     H("MENU SOUNDS"),
                     S("Interface.MenuSoundVolume", "Menu sound volume"),
                     X("output", "Advanced audio output"),

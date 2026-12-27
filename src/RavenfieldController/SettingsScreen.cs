@@ -678,6 +678,13 @@ namespace RavenfieldController
                 case "LayoutShowing": l.AddRange(LayoutRows()); break;
                 case "Hitmarkers":
                 case "ControlHints": { var d = CombinedRow(it.Id, it.Text); if (d != null) l.Add(d); break; }
+                case "MusicFolder":
+                    {
+                        var d = new SettingDef { Label = it.Text, Value = () => MenuMusicModel.Label(Reloaded.TrackCount), IsAction = true, RouteLabel = "Open folder", Activate = () => Folders.Open(Reloaded.MusicFolder, "the menu music folder") };
+                        descs[d] = "Opens the folder in your file manager. Put .ogg, .wav or .mp3 files in it, or take them out.\n\nThe main menu picks up changes by itself after a few seconds. Several tracks play in file name order and start over. With no tracks, the game's original music plays.\n\nFull path\n" + Reloaded.MusicFolder;
+                        l.Add(d);
+                        break;
+                    }
                 case "HintsAgain":
                     {
                         var d = new SettingDef { Label = it.Text, Value = () => ControlHints.Progress, IsAction = true, RouteLabel = "Reset", Activate = () => { ControlHints.ShowAgain(); rebuildAll = true; Toast.Show("First-time hints will show again"); } };

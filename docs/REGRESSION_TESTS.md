@@ -1118,3 +1118,13 @@ Death (Hud > DeathCard on):
 - [ ] Menu animations off: every change is at once, nothing gets stuck.
 - [ ] Mods > Reload content: the loading screen fades in over the page and out again.
 - [ ] * Co-op: start, restart and leaving still work for both players (no fade before the loading screen there).
+
+## 0.85.20.84 Menu music folder
+
+- [ ] Main menu with one .ogg in BepInEx/Reloaded/MenuMusic: it plays, and starts over at the end.
+- [ ] Settings > Audio > Menu music folder: the value matches the files; A and a mouse click open the folder in the desktop's own file manager (Proton, native Linux, Windows, Mac). Also from the pause menu.
+- [ ] With the menu open, add a second track: the music starts over with both, in name order. Take all out: the original music plays.
+- [ ] An .mp3 plays. A broken file shows a message and the others still play.
+- [ ] Your menu music off: original music. On again: your track.
+- [ ] After a match, the menu music starts from the first track.
+- [ ] Support > Log file: Open folder works too.

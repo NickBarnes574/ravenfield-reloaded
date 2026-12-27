@@ -86,9 +86,7 @@ namespace RavenfieldController
 
         public static void OpenLogFolder()
         {
-            string dir = Paths.BepInExRootPath;
-            try { Application.OpenURL("file://" + dir); Toast.Show("Opening " + dir); }
-            catch (Exception e) { Plugin.Log.LogWarning("Open log folder: " + e.Message); Toast.Show("Log folder: " + dir); }
+            Folders.Open(Paths.BepInExRootPath, "the log folder");
         }
 
         // Clipboard (when the system allows it) and a file next to the log, so it can always be sent.

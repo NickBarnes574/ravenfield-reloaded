@@ -33,8 +33,9 @@ namespace RavenfieldController
             {
                 Directory.CreateDirectory(MusicFolder);
                 string readme = Path.Combine(MusicFolder, "README.txt");
-                if (!File.Exists(readme))
-                    File.WriteAllText(readme, "Drop .ogg, .wav or .mp3 files here to replace the main menu music.\nThey play in file name order and loop. Remove them to get the original music back.\nVolume: Mod Settings > Feedback > Menus > Menu Music Volume.\n");
+                // Also replaces the text of older versions, which named a settings page that is gone.
+                if (!File.Exists(readme) || File.ReadAllText(readme).Contains("Mod Settings > Feedback"))
+                    File.WriteAllText(readme, "Drop .ogg, .wav or .mp3 files here to replace the main menu music.\nThey play in file name order and loop. Remove them to get the original music back.\nThe main menu picks up changes by itself after a few seconds.\nVolume and on/off: Settings > Audio > Menu music.\n");
             }
             catch (Exception e) { Plugin.Log.LogWarning("Could not create " + MusicFolder + ": " + e.Message); }
             CustomImages.EnsureFolder();
@@ -164,6 +165,38 @@ namespace RavenfieldController
         static MenuMusic swapped;
         static AudioClip[] originalClips;
         static float originalVolume;
+        static bool tracksChanged;   // the folder was read again: start over with the new tracks
+        static readonly List<AudioClip> oldTracks = new List<AudioClip>();
+        static readonly FolderWatch musicWatch = new FolderWatch();
+        static readonly FieldInfo musicIndex = AccessTools.Field(typeof(MenuMusic), "index");
+        static float musicLookAt;
+
+        static string[] TrackFiles()
+        {
+            try { var f = Array.FindAll(Directory.GetFiles(MusicFolder), MenuMusicModel.IsTrack); Array.Sort(f, StringComparer.OrdinalIgnoreCase); return f; }
+            catch (Exception e) { Once("music folder", e); return new string[0]; }
+        }
+
+        static string Signature(string[] files)
+        {
+            var sb = new System.Text.StringBuilder();
+            foreach (var f in files) { var i = new FileInfo(f); sb.Append(i.Name).Append('|').Append(i.Exists ? i.Length : 0).Append('|').Append(i.LastWriteTimeUtc.Ticks).Append('\n'); }
+            return sb.ToString();
+        }
+
+        // Tracks in the folder, for the settings row (drawn every frame, so counted once a second).
+        static int trackCount; static float trackCountAt = -1f;
+        public static int TrackCount
+        {
+            get { if (Time.unscaledTime >= trackCountAt) { trackCountAt = Time.unscaledTime + 1f; trackCount = TrackFiles().Length; } return trackCount; }
+        }
+
+        // The game's player goes on with its next index by itself once nothing plays, so stopping it starts the first clip.
+        static void Restart(MenuMusic mm)
+        {
+            if (musicIndex != null) musicIndex.SetValue(mm, 0);
+            if (mm.audio != null) mm.audio.Stop();
+        }
 
         static void MusicTick()
         {
@@ -171,7 +204,12 @@ namespace RavenfieldController
             if (menu == null || menu.music == null) return;
             var mm = menu.music;
             bool want = musicOn.Value;
-            if (want && tracks == null && !loading) Plugin.Instance.StartCoroutine(LoadTracks());
+            if (want && !loading && Time.unscaledTime >= musicLookAt)
+            {
+                musicLookAt = Time.unscaledTime + 1.5f;
+                var files = TrackFiles();
+                if (musicWatch.Look(Signature(files))) Plugin.Instance.StartCoroutine(LoadTracks(files));
+            }
             if (want && tracks != null && tracks.Count > 0)
             {
                 if (swapped != mm)
@@ -187,27 +225,33 @@ namespace RavenfieldController
                         if (sw.backgroundSound != null) sw.backgroundSound.SetActive(false);
                     }
                     for (var t = mm.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
-                    mm.clips = tracks.ToArray();
-                    if (mm.audio != null) { mm.audio.Stop(); mm.Play(); }
+                    tracksChanged = true;
                 }
+                if (tracksChanged) { mm.clips = tracks.ToArray(); Restart(mm); DropOldTracks(); }
                 if (mm.audio != null) mm.audio.volume = originalVolume * musicVolume.Value;
             }
             else if (swapped == mm && mm != null)
             {
-                // Turned off: back to the game's music.
+                // Turned off or the folder is empty: back to the game's music.
                 mm.clips = originalClips;
-                if (mm.audio != null) { mm.audio.volume = originalVolume; mm.audio.Stop(); mm.Play(); }
+                if (mm.audio != null) mm.audio.volume = originalVolume;
+                Restart(mm);
                 swapped = null;
+                DropOldTracks();
             }
         }
 
-        static IEnumerator LoadTracks()
+        static void DropOldTracks()
+        {
+            tracksChanged = false;
+            foreach (var c in oldTracks) if (c != null) UnityEngine.Object.Destroy(c);
+            oldTracks.Clear();
+        }
+
+        static IEnumerator LoadTracks(string[] files)
         {
             loading = true;
             var list = new List<AudioClip>();
-            string[] files = new string[0];
-            try { files = Directory.GetFiles(MusicFolder); Array.Sort(files, StringComparer.OrdinalIgnoreCase); }
-            catch (Exception e) { Plugin.Log.LogWarning("Menu music folder: " + e.Message); }
             foreach (var f in files)
             {
                 AudioType type;
@@ -222,16 +266,24 @@ namespace RavenfieldController
                 yield return req.SendWebRequest();
                 try
                 {
-                    if (req.result != UnityWebRequest.Result.Success) { Plugin.Log.LogWarning("Menu music: could not load " + Path.GetFileName(f) + ": " + req.error); continue; }
+                    if (req.result != UnityWebRequest.Result.Success) { Unplayable(f, req.error); continue; }
                     var clip = DownloadHandlerAudioClip.GetContent(req);
                     if (clip != null && clip.length > 0.5f) { clip.name = Path.GetFileNameWithoutExtension(f); list.Add(clip); }
-                    else Plugin.Log.LogWarning("Menu music: " + Path.GetFileName(f) + " is empty or unsupported");
+                    else Unplayable(f, "empty or unsupported");
                 }
+                catch (Exception e) { Unplayable(f, e.Message); }
                 finally { req.Dispose(); }
             }
-            if (list.Count > 0) Plugin.Log.LogInfo("Menu music: " + list.Count + " custom track(s) loaded");
-            tracks = list;
+            Plugin.Log.LogInfo("Menu music: " + list.Count + " custom track(s) loaded");
+            if (tracks != null) oldTracks.AddRange(tracks);
+            tracks = list; tracksChanged = true;
             loading = false;
+        }
+
+        static void Unplayable(string file, string why)
+        {
+            Plugin.Log.LogWarning("Menu music: could not load " + Path.GetFileName(file) + ": " + why);
+            Toast.Show("Can't play " + Path.GetFileName(file) + "  ·  try it as .ogg");
         }
 
         // ---------- default game configuration ----------
