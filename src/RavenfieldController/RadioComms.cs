@@ -35,6 +35,7 @@ namespace RavenfieldController
         static string speaker = "";
         // A line is up in the side position (under the objective panel): the objective list keeps short meanwhile.
         public static bool SideShowing => lastVisible && !lastCenter && !ReferenceEquals(bound, null);
+        public static bool Showing => lastVisible && !ReferenceEquals(bound, null);   // a line is up, wherever it is
         static readonly List<RectTransform> wave = new List<RectTransform>();
         static Image backing;
         static CanvasGroup vanilla, group, boxGroup;

@@ -59,6 +59,7 @@ namespace RavenfieldController
             squad = c.Bind("Game", "SquadSilencers", false, "Silencers are on for you and your squad. The game remembers the switch between matches.");
         }
 
+        public static KeyCode Key { get { return key != null ? key.Value : KeyCode.None; } }
         static bool Coop { get { return CoopBridge.Present && CoopBridge.Active; } }
         public static bool On { get { return !failed && !Coop; } }
 
@@ -105,7 +106,7 @@ namespace RavenfieldController
         public static void Toggle()
         {
             if (!On) return;
-            SetSquad(!squad.Value);
+            SetSquad(!squad.Value); ControlHints.Used(Hint.Silencers);
             bool alone = Mates().Count == 0;
             Toast.Show(M.Told(squad.Value, alone, alone ? 0 : Mates().Count(a => !a.weapons.Any(IsSilenced))), 2.5f);
         }

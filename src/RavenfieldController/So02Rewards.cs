@@ -57,6 +57,7 @@ namespace RavenfieldController
         // wheel instead of the squad wheel; the point is where the binoculars look (locked when it opens).
         public static void BuildCallInWheel(Wheel wheel, string button)
         {
+            ControlHints.Used(Hint.Support);
             Vector3 at; bool hasAt = BinocularPoint(out at);
             var items = new List<WheelItem>();
             AddItems(items, hasAt, at, "binoculars");

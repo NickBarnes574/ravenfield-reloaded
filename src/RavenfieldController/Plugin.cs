@@ -202,6 +202,7 @@ namespace RavenfieldController
             Skin.Bind(Config);
             Reloaded.Bind(Config);
             Hud.Bind(Config);
+            ControlHints.Bind(Config);
             Objectives.Bind(Config);
             RadioComms.Bind(Config);
             HqRadio.Bind(Config);
@@ -278,6 +279,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
             harmony.PatchAll(typeof(SquadTakeover.Patches));  // Spec Ops: take over the next squadmate when killed
             harmony.PatchAll(typeof(Revive.Patches));         // Spec Ops: revive wounded soldiers, both sides
+            harmony.PatchAll(typeof(ControlHints.Patches));   // first-time hints: a hit is no quiet moment
             harmony.PatchAll(typeof(Beacon.Patches));         // Spec Ops: Use picks up the PDA beacon
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
@@ -322,6 +324,7 @@ namespace RavenfieldController
             VehicleYield.Tick();
             try { Silencers.Tick(); } catch (Exception e) { if (!silencerErr) { silencerErr = true; Logger.LogWarning("Silencers: " + e); } }
             RoleGear.Tick();
+            ControlHints.Tick();
 #if IM01_PROBE
             if (!im01Err) try { ImProbe.Tick(); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }
 #endif
@@ -960,6 +963,7 @@ namespace RavenfieldController
                 ImInsertion.DrawGui();
                 Revive.DrawGui();
                 Layouts.DrawHints();
+                ControlHints.DrawGui();
                 float vh = ViewHoldProgress;
                 if (vh > 0f) ImguiKit.HoldHint("View|", "Hold: deployment", vh);   // pad only: the keyboard has no hold-View (M stays the game map)
                 TankControls.DrawAimDot();

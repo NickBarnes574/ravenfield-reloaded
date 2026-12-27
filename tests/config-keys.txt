@@ -316,3 +316,4 @@ Hud.HqRadio
 Hud.ShowCompass
 Hud.CompassOpacity
 Hud.CompassScale
+Hud.FirstTimeHints

@@ -584,6 +584,13 @@ namespace RavenfieldController
                 case "LayoutShowing": l.AddRange(LayoutRows()); break;
                 case "Hitmarkers":
                 case "ControlHints": { var d = CombinedRow(it.Id, it.Text); if (d != null) l.Add(d); break; }
+                case "HintsAgain":
+                    {
+                        var d = new SettingDef { Label = it.Text, Value = () => ControlHints.Progress, IsAction = true, RouteLabel = "Reset", Activate = () => { ControlHints.ShowAgain(); rebuildAll = true; Toast.Show("FIRST-TIME HINTS WILL SHOW AGAIN"); } };
+                        descs[d] = "Each hint shows once, the first time you can use that control in a quiet moment. Controls you already used count as shown.\n\nThis starts them all over again. It works at once, without Apply.";
+                        l.Add(d);
+                        break;
+                    }
                 case "Resolution":
                     {
                         var d = Route(it.Text, () => OpenGameOptions(1));

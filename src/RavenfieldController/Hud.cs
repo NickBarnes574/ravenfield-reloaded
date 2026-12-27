@@ -437,6 +437,7 @@ namespace RavenfieldController
         static Text promptLabel;
         static int shownPromptVersion = -1;
         static bool shownPromptOn;
+        internal static bool PromptShowing { get { return OwnsPrompts && shownPromptOn; } }
         public static bool OwnsPrompts => root != null && root.activeSelf;
         static IngameUI markedUi;
         static Texture stockHitmarker;

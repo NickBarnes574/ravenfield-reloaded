@@ -54,7 +54,7 @@ namespace RavenfieldController
             if (!Offered || GameManager.gameOver || Kit.AnyOpen || LoadoutUi.IsOpen() || InputScope.Paused || MenuNav.MenuMode) return false;
             string why = Why();
             if (why != null) { Toast.Show(why, 3f); return false; }
-            try { Open(); return true; }
+            try { Open(); ControlHints.Used(Hint.Pda); return true; }
             catch (Exception e) { Fail(e); return false; }
         }
 
