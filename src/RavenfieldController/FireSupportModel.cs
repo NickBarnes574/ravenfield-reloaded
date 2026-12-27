@@ -86,8 +86,8 @@ namespace RavenfieldController
                 Delay = 35f },
             new FireSpec { Key = "x:fs01.missile", Name = "Missile strike", Word = "Missile", Icon = IconId.Rocket, Group = FireGroup.Missiles, Detail = "One very large blast. Solid walls protect",
                 Delay = 20f, Damage = 2500f, Blast = 45f, Danger = 65f },
-            new FireSpec { Key = "x:fs01.buster", Name = "Bunker buster", Word = "Buster", Icon = IconId.Bomb, Group = FireGroup.Missiles, Detail = "Goes through the roof and kills on every floor below. Aim at a building",
-                Delay = 14f, Damage = 600f, Blast = 12f, Danger = 32f },
+            new FireSpec { Key = "x:fs01.buster", Name = "Bunker buster", Word = "Buster", Icon = IconId.Bomb, Group = FireGroup.Missiles, Detail = "Destroys the vehicle it hits. On a building it kills on every floor below",
+                Delay = 14f, Damage = 1500f, Blast = 12f, Danger = 32f },
         };
         public static FireSpec Spec(FireKind k) { return specs[(int)k]; }
         public static string GroupName(FireGroup g) { return g.ToString(); }
@@ -169,6 +169,11 @@ namespace RavenfieldController
 
         // ---------- bunker buster ----------
         public const float RoomHeight = 1.7f, BusterDepth = 16f, RoomBlast = 14f, RoomDamage = 400f, FloorEvery = 0.12f;
+        // Vehicles and crates this close to the point of impact (measured to their hull, not their center) are destroyed at once,
+        // whatever their health and armor. The game's own splash damage goes by the distance to the center, which let a bomber
+        // that was hit dead on survive (27 Dec run).
+        public const float WreckDamage = 100000f, RoomWreck = 6f;
+        public static float Wreck(FireKind k) { return k == FireKind.Missile ? 12f : k == FireKind.Buster ? 5f : 0f; }
         public const int MaxFloors = 5;
         // Heights of the surfaces below the point of impact, from the roof (first) down: the floors with room to stand above them.
         public static List<int> Rooms(IList<float> heights)

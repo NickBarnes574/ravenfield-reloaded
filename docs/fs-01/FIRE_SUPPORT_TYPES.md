@@ -18,7 +18,7 @@ and to add strategic missile strikes and bunker busters.
 | Aircraft | Gunship | mod | 29 s | Rockets, then circles about 45 s |
 | Aircraft | Guns | mod | 35 s | Transport helicopter with two miniguns, circles about 70 s |
 | Missiles | Missile | ours | 20 s | One round, 45 m blast. Solid walls protect |
-| Missiles | Buster | ours | 14 s | Through the roof: a blast on up to 5 floors, 16 m deep, 14 m wide, walls inside don't help |
+| Missiles | Buster | ours | 14 s | Destroys the vehicle or crate it hits. Through the roof: a blast on up to 5 floors, 16 m deep, 14 m wide, walls inside don't help |
 
 **Budget:** six calls per mission of all types together (1 to 20), and 0 to 5 of each type (default 1, smoke 2). Never unlimited.
 Friendlies inside a type's danger distance: it has to be called twice. Everything but smoke rules out a stealth victory.
@@ -37,7 +37,7 @@ Friendlies inside a type's danger distance: it has to be called twice. Everythin
 
 ## What to look at in game
 
-1. Missile strike and bunker buster: does the round look right on the way in, is the blast big enough, does the buster kill inside?
+1. Missile strike and bunker buster: does the round look right on the way in, is the blast big enough, does the buster kill inside, and does a parked vehicle it hits blow up at once?
 2. Mortars, rockets, gas: right place, right power?
 3. Strafing run: does the line miss your squad? Gunship and door gunners: do they arrive, shoot, leave, and stay out of your squad list?
 4. Match settings with and without the mod.
