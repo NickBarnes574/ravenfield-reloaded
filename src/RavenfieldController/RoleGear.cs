@@ -133,13 +133,18 @@ namespace RavenfieldController
         // An equipment case on the ground, same paint as the gear.
         public static GameObject Kit(SquadJob job, Vector3 at, float yaw)
         {
-            var g = RoleGearModel.BuildKit(job);
-            var m = new Mesh { name = "Reloaded kit " + job };
+            return Prop(RoleGearModel.BuildKit(job), "Reloaded kit " + job, at, Quaternion.Euler(0f, yaw, 0f));
+        }
+
+        // Any small object of ours lying in the world.
+        internal static GameObject Prop(GearMesh g, string name, Vector3 at, Quaternion turn)
+        {
+            var m = new Mesh { name = name };
             m.vertices = g.V.Select(U).ToArray(); m.normals = g.N.Select(U).ToArray();
             m.uv = g.Paint.Select(p => new Vector2(((int)p + 0.5f) / Paint.Length, 0.5f)).ToArray();
             m.triangles = g.T.ToArray(); m.RecalculateBounds();
             var go = new GameObject(m.name);
-            go.transform.position = at; go.transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+            go.transform.position = at; go.transform.rotation = turn;
             go.AddComponent<MeshFilter>().mesh = m;
             go.AddComponent<MeshRenderer>().sharedMaterial = Mat();
             return go;

@@ -1,10 +1,7 @@
 // SO-04 Enhanced Spec Ops enemy encounters and road mines: runtime (single player, Mission = Enhanced only).
 // Plan docs/so-04/SO-04_ENCOUNTERS_PLAN.md; Nick approved D1-D10 as recommended on 17 Dec 00:24 UTC. The pure rules are
 // in So04EncounterModel.cs. Everything is created through native calls and lives in native Squads:
-//   - road mines: lines of the native Spec Ops C4 (SpecOpsMode.c4ProjectilePrefab, the sabotage charge) laid on the native
-//     car patrol loops. Only a ground vehicle carrying the player's team sets one off; its native Detonate gives the
-//     blast, sound, splash and the native 50 m alert, then D3 damage goes to that vehicle. Any other explosion within 4 m
-//     sets a mine off (counter-play). Binoculars + tag (Markers) mark a mine.
+//   - road mines: this file picks the roads and spots, Minefields.cs has the mines themselves.
 //   - road ambush: 4 bots beside a mine line / road stretch, waiting (native Move order to their spot, slow detection);
 //     a vehicle with the player's team within 60 m, the mine, or native spotting -> native search and destroy.
 //   - hunter-killer: after long contact, 4 Veterans from an unseen unused flag move on the last known position (native
@@ -28,16 +25,6 @@ namespace RavenfieldController
 {
     internal static class So04Encounters
     {
-        class Mine
-        {
-            public RemoteDetonatedProjectile C4;
-            public Vector3 Pos;
-            public int Line;
-            public bool Gone, Checked;
-            public RaycastHit Hit;
-            public float LaidAt;
-        }
-
         class Group
         {
             public string Kind = "", Name = "";
@@ -68,18 +55,16 @@ namespace RavenfieldController
         static System.Random rng;
         static bool active, broken;
         static So01Ledger setupLedger, responseLedger;
-        static readonly List<Mine> mines = new List<Mine>();
         static readonly List<Group> groups = new List<Group>();
         static readonly List<Spotter> spotters = new List<Spotter>();
         static readonly List<PendingCounter> pending = new List<PendingCounter>();
         static readonly HashSet<object> clearsSeen = new HashSet<object>();
         static readonly HashSet<object> wipesSeen = new HashSet<object>();
         static readonly So04Contact contact = new So04Contact();
-        static readonly List<Vector3> sympathetic = new List<Vector3>();
         static readonly List<KeyValuePair<string, string>> radio = new List<KeyValuePair<string, string>>();
-        static float radioQueuedAt, nextContactCheck, nextMineCheck, playStart = -1f, hunterLastAt = -1f;
-        static int huntersUsed, countersUsed, exfilUsed, detonations;
-        static bool exfilDone, minesWarned, spottersReady, detonating;
+        static float radioQueuedAt, nextContactCheck, playStart = -1f, hunterLastAt = -1f;
+        static int huntersUsed, countersUsed, exfilUsed;
+        static bool exfilDone, spottersReady;
         static int spotterMax;
         static GameObject mortarRound;
         static string mortarWhy = "";
@@ -87,7 +72,6 @@ namespace RavenfieldController
         static Vector3 lastKnown { get { return ImAwareness.LastKnown; } }
         static bool haveLastKnown { get { return ImAwareness.HasLastKnown; } }
         static float lastPlayerSeen { get { return ImAwareness.LastSeen; } }
-        static readonly Dictionary<Vehicle, Collider[]> hulls = new Dictionary<Vehicle, Collider[]>();
 
         static void Write(string s) { So01Director.Write(s); }
         static string Now() { return So01Director.Now(); }
@@ -97,10 +81,11 @@ namespace RavenfieldController
         public static void Reset()
         {
             so = null; set = null; active = false; broken = false; setupLedger = null; responseLedger = null;
-            mines.Clear(); groups.Clear(); spotters.Clear(); pending.Clear(); clearsSeen.Clear(); wipesSeen.Clear(); contact.Reset();
-            sympathetic.Clear(); radio.Clear(); hulls.Clear();
-            playStart = -1f; hunterLastAt = -1f; huntersUsed = countersUsed = exfilUsed = detonations = 0;
-            exfilDone = minesWarned = spottersReady = detonating = false; spotterMax = 0;
+            Minefields.Reset();
+            groups.Clear(); spotters.Clear(); pending.Clear(); clearsSeen.Clear(); wipesSeen.Clear(); contact.Reset();
+            radio.Clear();
+            playStart = -1f; hunterLastAt = -1f; huntersUsed = countersUsed = exfilUsed = 0;
+            exfilDone = spottersReady = false; spotterMax = 0;
             mortarRound = null; mortarWhy = "";
         }
 
@@ -119,6 +104,7 @@ namespace RavenfieldController
                 + ", counterattacks " + (s.Counters ? So04EncounterModel.Of(So04EncounterModel.CounterMax, density) : 0)
                 + ", exfil ambush " + (s.ExfilAmbush ? So04EncounterModel.Of(So04EncounterModel.ExfilMax, density) : 0)
                 + ", spotters " + (s.Spotters && s.Observers ? So04EncounterModel.Of(So04EncounterModel.SpotterMax, density) : 0));
+            if (s.Mines) Minefields.Begin(mode, density, seed);
             try { Road(flags, loops, loopPaths); }
             catch (Exception e) { Stop("road setup", e); }
         }
@@ -130,22 +116,22 @@ namespace RavenfieldController
             if (Bool("tinyMap")) { Write("  road: tiny map, no mines or road ambushes"); return; }
             int n = Math.Max(lines, ambushes);
             if (n == 0) { Write("  road: mines and road ambushes off (or none at this density)"); return; }
-            var car = new List<IList<float[]>>();
-            for (int i = 0; i < loops.Count && i < loopPaths.Count; i++)
-                if (loops[i].Type == "Car") car.Add(loopPaths[i].Select(F).ToList());
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            var car = Roads(loopPaths.Where((x, i) => i < loops.Count && loops[i].Type == "Car").ToList());
+            Minefields.SetRoads(car);
             var flagPos = ActorManager.instance.spawnPoints.Where(sp => sp != null).Select(sp => F(sp.transform.position)).ToList();
             var avoid = new List<float[]>();
             try { avoid.AddRange(So02Side.StealStarts().Select(F)); } catch { }
             try { foreach (var sp in ActorManager.instance.spawnPoints) if (sp != null) foreach (var lz in sp.GetAllHelicopterLandingZones()) avoid.Add(F(lz.position)); } catch { }
             var notes = new List<string>();
             float avoidR = Math.Max(So04EncounterModel.StealClear, So04EncounterModel.LzClear);
-            var spots = So04EncounterModel.RoadSpots(car, F(so.attackerSpawnPosition), flagPos, avoid, avoidR, n, rng, notes);
-            Write("  road: " + car.Count + " native car loop(s), " + spots.Count + " spot(s) for " + lines + " mine line(s) and " + ambushes + " ambush(es)");
+            var spots = So04EncounterModel.RoadSpots(car, F(so.attackerSpawnPosition), flagPos, avoid, avoidR, n, rng, notes, false, Width);
+            if (spots.Count == 0 && car.Count > 0) spots = So04EncounterModel.RoadSpots(car, F(so.attackerSpawnPosition), flagPos, avoid, So04EncounterModel.RoadAvoidTight, n, rng, notes, false, Width, So04EncounterModel.RoadInsertionTight);
+            Write("  road: " + car.Count + " road(s) between the insertion and the objectives (" + car.Sum(r => So08ConvoyModel.Length(r.ToList())).ToString("0") + " m), " + spots.Count + " spot(s) for " + lines + " mine line(s) and " + ambushes + " ambush(es), " + clock.ElapsedMilliseconds + " ms");
             foreach (var x in notes) Write("  skip road: " + x);
-            if (lines > 0 && so.c4ProjectilePrefab == null) { Write("  skip mines: the native Spec Ops C4 prefab is missing"); lines = 0; }
             for (int i = 0; i < spots.Count; i++)
             {
-                if (i < lines) LayLine(spots[i], i);
+                if (i < lines) Minefields.LayLine(spots[i], i);
                 if (i < ambushes) CreateAmbush(spots[i], i, i < lines);
             }
         }
@@ -162,44 +148,49 @@ namespace RavenfieldController
             return Physics.Raycast(p + Vector3.up * 30f, Vector3.down, out h, 60f, 4194305);   // level + terrain (native exfil mask)
         }
 
-        // Fallback if a laid charge is still "travelling" a second later (a prefab with no speed or gravity would
-        // otherwise expire): stick it to the road with the native RemoteDetonatedProjectile.Stick.
-        static readonly System.Reflection.MethodInfo stick = AccessTools.Method(typeof(RemoteDetonatedProjectile), "Stick");
-        static void CheckLaid(float t)
+        // The roads you are likely to take: the car path from the insertion to the closest objectives and on from one to the
+        // next. The native car loop is only a handful of waypoints hundreds of meters apart; up to 0.85.20.66 the mines lay
+        // on the straight lines between them, mostly in open ground nobody drives over.
+        static List<IList<float[]>> Roads(List<List<Vector3>> loops)
         {
-            foreach (var m in mines)
+            var r = new List<IList<float[]>>();
+            var stops = new List<Vector3> { so.attackerSpawnPosition };
+            var left = so.activeScenarios != null ? so.activeScenarios.Where(x => x != null && x.spawn != null).Select(x => x.spawn.transform.position).ToList() : new List<Vector3>();
+            while (left.Count > 0)
             {
-                if (m.Checked || m.Gone || m.C4 == null || Time.time - m.LaidAt < 1.5f) continue;
-                m.Checked = true;
-                if (!m.C4.enabled) continue;   // stuck natively
-                try { if (stick != null) stick.Invoke(m.C4, new object[] { m.Hit }); Write("[" + Now() + "] mine on line " + m.Line + " was still travelling: stuck to the road (native Stick)"); }
-                catch (Exception e) { Write("[" + Now() + "] mine stick fallback failed: " + e.Message); }
+                var last = stops[stops.Count - 1];
+                var near = left.OrderBy(p => So01Director.Ground(p, last)).First();
+                left.Remove(near); stops.Add(near);
             }
+            for (int i = 0; i + 1 < stops.Count; i++) Leg(r, stops[i], stops[i + 1]);
+            if (r.Count == 0)
+                foreach (var l in loops) for (int i = 0; i < l.Count && r.Count < 8; i++) Leg(r, l[i], l[(i + 1) % l.Count]);
+            return r;
         }
 
-        static void LayLine(So04RoadSpot spot, int line)
+        static void Leg(List<IList<float[]>> r, Vector3 a, Vector3 b)
         {
-            int laid = 0;
-            foreach (var m in So04EncounterModel.MineLine(spot))
-            {
-                RaycastHit hit;
-                if (!Ground(V(m), out hit)) continue;
-                var g = hit.point;
-                if (WaterLevel.IsInWater(g)) continue;
-                try
+            Vector3 p, q; uint x, y;
+            if (!So08Road.Snap(a, out p, out x) || !So08Road.Snap(b, out q, out y) || x != y || So01Director.Ground(p, q) < 50f) return;
+            var road = So08Road.Now(p, q, x);
+            if (road != null && road.Count > 1) r.Add(road.Select(F).ToList());
+        }
+
+        // How wide a car's way is here (4 to 24 m): mines are worth most where there is no room to go around.
+        static float Width(So04RoadSpot s)
+        {
+            float w = 0f;
+            Vector3 mid; uint any;
+            if (!So08Road.Snap(V(s.Pos), out mid, out any)) return 24f;
+            for (int side = -1; side <= 1; side += 2)
+                for (float o = 2f; o <= 12f; o += 2f)
                 {
-                    // Native Spec Ops C4, pointed straight down from just above the road: it travels a few centimetres,
-                    // hits the road and sticks there (the native RemoteDetonatedProjectile.Stick), like a thrown charge.
-                    var go = UnityEngine.Object.Instantiate(so.c4ProjectilePrefab, g + Vector3.up * 0.4f, Quaternion.LookRotation(Vector3.down));
-                    var c4 = go.GetComponent<RemoteDetonatedProjectile>();
-                    if (c4 == null) { UnityEngine.Object.Destroy(go); Write("  skip mine: C4 prefab has no RemoteDetonatedProjectile"); return; }
-                    c4.killCredit = null;
-                    mines.Add(new Mine { C4 = c4, Pos = g, Line = line, Hit = hit, LaidAt = Time.time });
-                    laid++;
+                    var p = new Vector3(s.Pos[0] - s.Dir[2] * side * o, mid.y, s.Pos[2] + s.Dir[0] * side * o);
+                    Vector3 q; uint area;
+                    if (!So08Road.Snap(p, out q, out area) || So01Director.Ground(p, q) > 1f) break;
+                    w += 2f;
                 }
-                catch (Exception e) { Write("  mine failed at " + g + ": " + e.Message); }
-            }
-            Write("  laid mine line " + line + " (" + laid + " mine(s)) at " + spot);
+            return w;
         }
 
         // ---------- squads ----------
@@ -403,20 +394,13 @@ namespace RavenfieldController
         // ---------- live ----------
         public static void Update(SpecOpsMode mode)
         {
+            Minefields.Update(mode);          // on its own: a failure here doesn't stop the mines, or the other way around
             if (!active || broken || mode == null || mode != so) return;
             try
             {
                 float t = Time.time;
-                CheckLaid(t);
                 if (playStart < 0f) { if (Bool("gameIsRunning")) playStart = t; else return; }
                 if (!spottersReady) SetupSpotters();
-                if (!minesWarned && mines.Count > 0 && t - playStart > 8f)
-                {
-                    minesWarned = true;
-                    Say("p advisor", "Intel reports enemy mines on the roads. Watch your route if you take a vehicle.");   // D4
-                }
-                Sympathetic();
-                if (t >= nextMineCheck) { nextMineCheck = t + 0.1f; Mines(); }
                 Ambushes();
                 if (t >= nextContactCheck) { nextContactCheck = t + 1f; Contact(t); }
                 Hunters(t);
@@ -432,7 +416,7 @@ namespace RavenfieldController
         {
             broken = true;
             Write("[" + Now() + "] SO-04 FAILED in " + what + ", stopped for this match: " + e
-                + ". Created so far stay with native AI: " + groups.Count + " group(s), " + mines.Count(m => !m.Gone) + " mine(s).");
+                + ". Created so far stay with native AI: " + groups.Count + " group(s).");
             Plugin.Log.LogWarning("[SO04] " + what + " failed, stopped: " + e.Message);
         }
 
@@ -446,67 +430,10 @@ namespace RavenfieldController
             return false;
         }
 
-        static Collider[] Hull(Vehicle v)
+        // From Minefields: the ambush at that line hears it.
+        internal static void MineWentOff(int line)
         {
-            Collider[] c;
-            if (!hulls.TryGetValue(v, out c)) { c = v.GetComponentsInChildren<Collider>().Where(x => x != null && !x.isTrigger).ToArray(); hulls[v] = c; }
-            return c;
-        }
-
-        static void Mines()
-        {
-            if (mines.Count == 0) return;
-            foreach (var v in ActorManager.instance.vehicles)
-            {
-                if (!Ours(v)) continue;
-                var c = v.rigidbody != null ? v.rigidbody.worldCenterOfMass : v.transform.position;
-                foreach (var m in mines)
-                {
-                    if (m.Gone) continue;
-                    if (m.C4 == null) { m.Gone = true; Write("[" + Now() + "] mine on line " + m.Line + " was removed by the game"); continue; }
-                    if ((m.Pos - c).sqrMagnitude > 144f) continue;
-                    float best = float.MaxValue;
-                    foreach (var col in Hull(v)) { if (col == null || !col.enabled) continue; best = Mathf.Min(best, Vector3.Distance(col.ClosestPoint(m.Pos), m.Pos)); }
-                    if (best <= So04EncounterModel.MineTrigger) { Detonate(m, v, "driven over"); return; }
-                }
-            }
-        }
-
-        static void Detonate(Mine m, Vehicle v, string why)
-        {
-            m.Gone = true;
-            detonations++;
-            float before = v != null ? v.health : 0f;
-            detonating = true;
-            try { if (m.C4 != null) m.C4.Detonate(); }
-            finally { detonating = false; }
-            string dmg = "";
-            if (v != null && !v.dead)
-            {
-                bool armored = v.armorDamagedBy == Vehicle.ArmorRating.AntiTank;
-                float d = So04EncounterModel.MineDamage(v.health, v.maxHealth, armored);
-                var info = new DamageInfo(DamageInfo.DamageSourceType.StickyExplosive, null, null);
-                info.healthDamage = d;
-                v.Damage(info);
-                dmg = ", " + v.name.Replace("(Clone)", "").Trim() + (armored ? " (armored)" : "") + " health " + before.ToString("0") + " -> " + (v.dead ? "destroyed" : v.health.ToString("0")) + " of " + v.maxHealth.ToString("0");
-            }
-            Write("[" + Now() + "] MINE on line " + m.Line + " " + why + dmg);
-            foreach (var g in groups) if (g.Kind == "ambush" && g.Line == m.Line && !g.Triggered) Trigger(g, "mine on its line went off");
-        }
-
-        static void Sympathetic()
-        {
-            if (sympathetic.Count == 0) return;
-            var pts = sympathetic.ToList(); sympathetic.Clear();
-            foreach (var p in pts)
-                foreach (var m in mines)
-                    if (!m.Gone && Vector3.Distance(m.Pos, p) <= So04EncounterModel.MineSympathetic) Detonate(m, null, "set off by an explosion " + Vector3.Distance(m.Pos, p).ToString("0.0") + " m away");
-        }
-
-        internal static void OnExplosion(Vector3 p)
-        {
-            if (!active || broken || detonating || mines.Count == 0) return;
-            if (sympathetic.Count < 32) sympathetic.Add(p);
+            foreach (var g in groups) if (g.Kind == "ambush" && g.Line == line && !g.Triggered) Trigger(g, "mine on its line went off");
         }
 
         static void Trigger(Group g, string why)
@@ -870,47 +797,22 @@ namespace RavenfieldController
             return g != null ? g.Name : null;
         }
 
-        public static bool MineAt(Vector3 p)
-        {
-            return mines.Any(m => !m.Gone && (m.Pos - p).sqrMagnitude < 0.25f);
-        }
-
-        // Binocular tag: the closest live mine near the aim line, in range and in sight.
-        public static bool MineInCone(Ray ray, out Vector3 pos)
-        {
-            pos = Vector3.zero;
-            if (!active || mines.Count == 0) return false;
-            float best = So04EncounterModel.MineTagAngle;
-            bool found = false;
-            foreach (var m in mines)
-            {
-                if (m.Gone) continue;
-                var d = m.Pos - ray.origin;
-                if (d.magnitude > So04EncounterModel.MineTagRange) continue;
-                float a = Vector3.Angle(ray.direction, d);
-                if (a >= best) continue;
-                if (Physics.Linecast(ray.origin, m.Pos + Vector3.up * 0.3f, 4194305)) continue;
-                best = a; pos = m.Pos; found = true;
-            }
-            return found;
-        }
-
         public static string Summary()
         {
             if (!active) return "";
-            return "; SO-04: mines " + mines.Count + " (" + detonations + " went off), groups " + string.Join(", ", groups.Select(g => g.Name + " " + g.Actors.Count(a => a != null && !a.dead) + "/" + g.Actors.Count + " alive").ToArray())
+            return "; SO-04: " + Minefields.Summary() + ", groups " + string.Join(", ", groups.Select(g => g.Name + " " + g.Actors.Count(a => a != null && !a.dead) + "/" + g.Actors.Count + " alive").ToArray())
                 + ", mortar rounds " + spotters.Sum(s => s.Rounds) + (broken ? ", STOPPED after a failure" : "");
         }
 
         [HarmonyPatch]
         internal static class Patches
         {
-            // Sympathetic detonation: any explosion near a mine sets it off (handled next frame, never inside Explode).
+            // Explosions near a mine clear it (Minefields).
             [HarmonyPatch(typeof(ActorManager), nameof(ActorManager.Explode), new[] { typeof(ExplosionInfo), typeof(bool) })]
             [HarmonyPostfix]
             static void Exploded(ExplosionInfo info)
             {
-                try { OnExplosion(info.point); So07Threat.OnExplosion(info.sourceActor); } catch { }
+                try { Minefields.OnExplosion(info); So07Threat.OnExplosion(info.sourceActor); } catch { }
             }
         }
     }

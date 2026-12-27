@@ -870,7 +870,7 @@ namespace RavenfieldController
                 Sub = () => sub,
             }, key);
             Func<string> stdPlus = () => cur().Density < 1 ? "Standard or Heavy density only" : null;
-            toggle4("Road mines", So01Settings.KMines, c => c.Mines, "Enemy mines on the roads. Only vehicles carrying your team set them off; explosions nearby clear them", null);
+            toggle4("Mines", So01Settings.KMines, c => c.Mines, "Anti-tank mines on roads, bouncing mines near objectives. Anti-tank soldiers on both sides lay more. Shoot a mine to clear it", null);
             toggle4("Road ambushes", So01Settings.KAmbush, c => c.Ambushes, "Enemies hidden beside a road open fire on passing vehicles. Standard adds 1, Heavy 2", stdPlus);
             toggle4("Hunter-killer team", So01Settings.KHunter, c => c.Hunters, "Stay in contact too long and veterans move on your last known position", stdPlus);
             toggle4("Counterattacks", So01Settings.KCounter, c => c.Counters, "Enemy reinforcements may retake a flag after you clear it or wipe out its garrison", null);
