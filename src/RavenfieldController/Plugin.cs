@@ -276,6 +276,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
             harmony.PatchAll(typeof(SquadTakeover.Patches));  // Spec Ops: take over the next squadmate when killed
             harmony.PatchAll(typeof(Revive.Patches));         // Spec Ops: revive wounded soldiers, both sides
+            harmony.PatchAll(typeof(Beacon.Patches));         // Spec Ops: Use picks up the PDA beacon
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(StartupPatches));

@@ -10,8 +10,9 @@ whoever picked up the radio). View is the tactical map again (hold: deploy), as 
 
 **The beacon (27 Dec):** the PDA needs a beacon, and so does fire support. Your radio operator carries one. Hold D-pad right (keyboard: hold P)
 to set it up in front of you; he has to be within 40 m. After 4 seconds it is online. The PDA opens only within 500 m of it (less on
-small maps), shows only that circle, and fire support lands only inside it, also when called with binoculars. Hold the button next to
-the beacon to pick it up and move it, as often as you like. It is on the LB wheel too (More). Drones, vehicle drops by smoke and earned call-ins
+small maps), shows only that circle, and fire support lands only inside it, also when called with binoculars. To pick it up, stand
+next to it and hold X (keyboard: your Use key), or hold D-pad right / P within 5 m, as any soldier you play. You then carry it yourself,
+so you can set it up again wherever you go; the operator doesn't have to be near, but somebody must still have the radio. It is on the LB wheel too (More). Drones, vehicle drops by smoke and earned call-ins
 from the LB wheel don't need it. With the PDA off in the match settings there is no beacon at all.
 
 | Controller | Keyboard and mouse | What it does |

@@ -9,6 +9,24 @@ namespace RavenfieldController
     internal enum BeaconState { Carried, Linking, Online }
     internal enum BeaconAct { SetUp, PickUp, TooFar, OperatorFar }
 
+    // Use picks it up on the press. One that began elsewhere (getting out of a vehicle, taking over a soldier) doesn't count, and
+    // what is left of the press after picking it up does nothing else.
+    internal sealed class BeaconGrab
+    {
+        bool fresh = true;
+        public bool Spent { get; private set; }
+
+        // True = pick it up now.
+        public bool Update(bool atHand, bool down)
+        {
+            if (!down) { fresh = true; Spent = false; return false; }
+            bool go = fresh && atHand;
+            fresh = false;
+            if (go) Spent = true;
+            return go;
+        }
+    }
+
     internal static class BeaconModel
     {
         // 500 m is Nick's number (27 Dec 01:26 UTC; 250 m felt really short). Small maps get less, or one beacon would cover them.
@@ -16,6 +34,13 @@ namespace RavenfieldController
         public const float LinkSeconds = 4f;
         public const float CarrierRange = 40f;      // the radio operator has to be about this close to hand it over
         public const float PickUpRange = 5f;
+        public const float UseReach = 2.5f, UseHeight = 2f, UseAngle = 60f;     // Use (hold X): next to it and looking its way
+
+        // Would Use pick it up from here? flat and height = from your feet to it, angle = between your view and it.
+        public static bool AtHand(float flat, float height, float angle)
+        {
+            return flat <= UseReach && Math.Abs(height) <= UseHeight && (flat <= 0.8f || angle <= UseAngle);
+        }
 
         public static float Range(float mapHalf) { return Math.Max(RangeMin, Math.Min(RangeMax, mapHalf * MapShare)); }
 
