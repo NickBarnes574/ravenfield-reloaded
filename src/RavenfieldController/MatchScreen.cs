@@ -1290,9 +1290,9 @@ namespace RavenfieldController
             SaveLast();
             PushRecent(map.sceneName);
             MapLists.ReturnToRotation = false;
-            Kit.CloseAll();
+            var p = Current.Build(map);
             Plugin.Log.LogInfo("Match: " + Lookup.MapName(map) + " (" + (Current.Mode ?? "default mode") + ")");
-            GameManager.StartLevel(map, Current.Build(map));
+            Blackout.Through("start match", () => { Kit.CloseAll(); GameManager.StartLevel(map, p); });
             return true;
         }
 

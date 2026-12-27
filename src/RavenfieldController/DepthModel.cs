@@ -152,6 +152,9 @@ namespace RavenfieldController
         // 0..1 toward its goal in `ms`, linear; Ease shapes it.
         public static float Step(float now, bool on, float dt, float ms) => DepthModel.Clamp01(now + (on ? dt : -dt) * 1000f / ms);
 
+        // Full-screen fades: slow at both ends.
+        public static float Smooth(float t) => DepthModel.Smooth(t);
+
         // A press: fully down for PressMs, then back up in the same time. since = seconds since the press.
         public static float Press(float since)
         {

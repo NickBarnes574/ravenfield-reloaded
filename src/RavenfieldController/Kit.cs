@@ -349,6 +349,15 @@ namespace RavenfieldController
             var p = s.Body.anchoredPosition; p.x = home + side * Tokens.Motion.ScreenSlide * (1f - e); s.Body.anchoredPosition = p;
         }
 
+        // While a full-screen cover is up (no input): what opened under it is in place, with its prompts, when the cover fades.
+        internal static void TickCovered()
+        {
+            TickIntros();
+            var top = Top;
+            HideGameOverlays(top != null || Frontend.CoverOn);
+            if (top != null) top.UpdatePrompts();
+        }
+
         static void TickIntros()
         {
             if (intros.Count == 0) return;

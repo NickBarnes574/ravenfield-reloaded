@@ -29,7 +29,6 @@ namespace RavenfieldController
         public const float StartGrace = 3f;
         public const float StartTimeout = 15f;   // modes without a deploy screen: give up after this
         public const float AliveSettle = 0.75f;  // alive this long counts (the actor can look alive for a frame at start)
-        public const float FadeSeconds = 0.3f;
 
         // Keep the curtain through the loading scene, the black frames, the game's scoreboard flash and the
         // pre-deploy world; fade once there is something real to look at.

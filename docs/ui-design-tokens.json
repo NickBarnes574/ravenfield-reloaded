@@ -96,7 +96,9 @@
     "screenMs": 200,
     "screenSlide": 28,
     "windowScalePercent": 96,
-    "valueMs": 700
+    "valueMs": 700,
+    "coverInMs": 250,
+    "coverOutMs": 400
   },
   "depth": {
     "topLight": 0.04,

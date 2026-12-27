@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.82";
+        public const string Version = "0.85.20.83";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -351,7 +351,8 @@ namespace RavenfieldController
                 ComponentGallery.HotkeyTick();
                 try { MapLists.Tick(); } catch (Exception e) { Logger.LogWarning("Map lists: " + e); }
                 try { MatchScreen.UpdateHub(); QuickPlay.Tick(); Frontend.Tick(); } catch (Exception e) { Logger.LogWarning("Match screen: " + e); }
-                if (!Startup.BlocksInput && !Blackout.BlocksInput) { Kit.Tick(); KitMotion.Tick(); ModsView.TickGlobal(); }   // a Mods-page content reload covers the screen (v0.62.2)
+                if (!Startup.BlocksInput && !Blackout.BlocksInput) { Kit.Tick(); KitMotion.Tick(); ModsView.TickGlobal(); }
+                else Kit.TickCovered();   // a Mods-page content reload covers the screen (v0.62.2)
                 try { WeaponPicker.Tick(); } catch (Exception e) { Logger.LogWarning("Weapon picker: " + e); }
                 try { Hud.Tick(); HudMotion.Update(); } catch (Exception e) { Logger.LogWarning("HUD: " + e); }
                 try { HqRadio.Tick(); } catch (Exception e) { if (!hqErr) { hqErr = true; Logger.LogWarning("HQ radio: " + e); } }
@@ -954,7 +955,7 @@ namespace RavenfieldController
         void OnGUI()
         {
             PerfBench.DrawBanner();   // PERF-01a: only in a benchmark launch
-            if (Loading.Covering || Blackout.Covering) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
+            if (Loading.HidesOverlays || Blackout.HidesOverlays) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
             if (!MenuNav.MenuMode && (So05Drones.Piloting || So05Drones.FeedShowing))
             {

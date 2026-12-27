@@ -137,6 +137,8 @@ namespace RavenfieldController
             public const int ScreenSlide = 28;
             public const int WindowScalePercent = 96;
             public const int ValueMs = 700;
+            public const int CoverInMs = 250;
+            public const int CoverOutMs = 400;
         }
     }
 }

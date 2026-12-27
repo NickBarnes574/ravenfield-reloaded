@@ -32,7 +32,6 @@ namespace RavenfieldController
     {
         public const float StallSeconds = 45f;   // no loader moved for this long: give the screen back to the game
         public const float PrepareSeconds = 10f; // content done but Home never came: stop waiting
-        public const float FadeSeconds = 0.3f;
         public const float ReloadSettle = 0.3f;   // the game opens its problem dialogs just after content is done
 
         public static StartupStage Next(StartupFacts f)

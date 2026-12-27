@@ -113,6 +113,7 @@ namespace RavenfieldController
                 var img = new GameObject("Image", typeof(RectTransform));
                 img.transform.SetParent(splashCanvas.transform, false);
                 var irt = (RectTransform)img.transform; irt.anchorMin = Vector2.zero; irt.anchorMax = Vector2.one; irt.sizeDelta = Vector2.zero;
+                splashGroup = splashCanvas.AddComponent<CanvasGroup>();
                 splashImage = img.AddComponent<RawImage>();
                 splashImage.texture = tex;
                 // Fit inside the screen, keeping the picture's shape (black bars rather than crop or stretch).
@@ -136,6 +137,8 @@ namespace RavenfieldController
 
         static bool splashLeaving;
         static float leaveStart, fadeStart;
+        static CanvasGroup splashGroup;
+        static readonly CoverFade splashFade = new CoverFade();
 
         // Hold the picture until the intro scene is gone and the menu has had a moment to appear, then fade out.
         static void SplashLeave(GotoMenu intro)
@@ -144,12 +147,15 @@ namespace RavenfieldController
             {
                 bool introGone = intro == null || !intro.gameObject.scene.isLoaded;
                 if ((introGone && MainMenu.instance != null && Time.unscaledTime - leaveStart > 0.4f) || Time.unscaledTime - leaveStart > 20f)
-                    fadeStart = Time.unscaledTime + 0.25f;
+                {
+                    fadeStart = Time.unscaledTime;
+                    splashFade.Start(Kit.Animations ? Tokens.Motion.CoverOutMs : 0f, true);
+                }
                 return;
             }
-            float a = 1f - Mathf.Clamp01((Time.unscaledTime - fadeStart) / 0.5f);
-            foreach (var g in splashCanvas.GetComponentsInChildren<Graphic>()) { var c = g.color; c.a = Mathf.Min(c.a, a); g.color = c; }
-            if (a <= 0f) { UnityEngine.Object.Destroy(splashCanvas); splashCanvas = null; splashLeaving = false; }
+            float t = splashFade.Step(Time.unscaledDeltaTime);
+            splashGroup.alpha = 1f - MotionModel.Smooth(t);
+            if (t >= 1f) { UnityEngine.Object.Destroy(splashCanvas); splashCanvas = null; splashLeaving = false; }
         }
 
         // ---------- menu music ----------

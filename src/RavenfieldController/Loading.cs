@@ -44,11 +44,15 @@ namespace RavenfieldController
         static bool restarting, sawLoading;
         static float progress;
         static string gameStatus = "";
+        static readonly CoverFade fade = new CoverFade();
         static readonly CurtainFacts facts = new CurtainFacts();
         static readonly System.Random rng = new System.Random();
 
         // True while the curtain is fully up: IMGUI overlays (wheels, markers, toasts) stay off.
         public static bool Covering => root != null && root.activeSelf && fadeAt < 0f;
+
+        // IMGUI draws over every canvas: off until the curtain is half gone.
+        public static bool HidesOverlays => root != null && root.activeSelf && group.alpha > 0.5f;
 
         // ---------- game hooks ----------
         internal static void Begin(bool restart)
@@ -91,9 +95,9 @@ namespace RavenfieldController
             float now = Time.unscaledTime;
             if (fadeAt >= 0f)
             {
-                float a = 1f - (now - fadeAt) / LoadingModel.FadeSeconds;
-                group.alpha = Mathf.Clamp01(a);
-                if (a <= 0f) Hide();
+                float t = fade.Step(Time.unscaledDeltaTime);
+                group.alpha = 1f - MotionModel.Smooth(t);
+                if (t >= 1f) Hide();
                 return;
             }
             if (!Enabled) { Hide(); return; }
@@ -129,11 +133,17 @@ namespace RavenfieldController
             var step = LoadingModel.Next(facts);
             if (step == CurtainStep.Fade)
             {
-                fadeAt = now;
+                FadeOut();
                 Plugin.Log.LogInfo("[Loading] curtain fades: " + (facts.DeployShown ? "deploy" : facts.MenuOpen ? "pause" : facts.AliveFor > 0f ? "alive" : "timeout")
                     + " after " + facts.SinceShown.ToString("0.0") + " s");
             }
-            else if (step == CurtainStep.Drop) { Plugin.Log.LogInfo("[Loading] curtain dropped (menu)"); Hide(); }
+            else if (step == CurtainStep.Drop) { Plugin.Log.LogInfo("[Loading] curtain dropped (menu)"); FadeOut(); }
+        }
+
+        static void FadeOut()
+        {
+            fadeAt = Time.unscaledTime;
+            fade.Start(Kit.Animations ? Tokens.Motion.CoverOutMs : 0f, true);
         }
 
         static void Hide()

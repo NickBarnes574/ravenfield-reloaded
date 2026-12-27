@@ -1,7 +1,8 @@
 // Blackout (TR-2 / TR-3, plan https://claude.ai/artifact/9YhTXZWfK2ZSXyfpZFdXvr, level 3 in Nick's notes): a plain
-// dark cover for short gameplay transitions that would otherwise show a frozen or unfinished screen. It goes up fully
-// in the frame it is asked for (the blocking work starts next frame, so it is drawn first), says nothing for short
-// waits, and lifts once its owner's readiness check holds, fading over 0.25 s. While it is up, Reloaded screens and
+// dark cover for short gameplay transitions that would otherwise show a frozen or unfinished screen. Through() fades it
+// in over the old screen and only then runs the change; Show() puts it up fully in the frame it is asked for (the
+// blocking work starts next frame, so it is drawn first). It says nothing for short waits, and lifts once its owner's
+// readiness check holds, fading out when the long frames are over (CoverFade). While it is up, Reloaded screens and
 // menu navigation get no controller input, and after it lifts input waits until every button is released.
 // Rules in BlackoutModel.cs (pure, tested).
 using System;
@@ -23,6 +24,9 @@ namespace RavenfieldController
         static Func<string> statusOf;
         static float shownAt, readySince = -1f, revealAt = -1f, timeout, releaseUntil = -1f;
         static readonly BlackoutFacts facts = new BlackoutFacts();
+        static readonly CoverFade fade = new CoverFade();
+        static Action then;       // Through: the change to make once the screen is dark
+        static float fadeFrom;    // how dark it already was when that began
 
         public static bool Showing => root != null && root.activeSelf;
         public static bool Covering => Showing && revealAt < 0f;
@@ -31,6 +35,35 @@ namespace RavenfieldController
         // (so a held A from the pause menu or the deploy screen can't act on what comes next).
         public static bool BlocksInput => Showing || releaseUntil >= 0f;
 
+        // IMGUI (markers, reticles, prompts) draws over every canvas: off while the cover is more than half there.
+        public static bool HidesOverlays => Showing && group.alpha > 0.5f;
+        // Fading in, the change hasn't been made yet.
+        public static bool Pending => then != null;
+
+        // Not in a co-op session: there the other player's game follows ours, and RavenM can hold a start.
+        public static bool CanFade
+        {
+            get
+            {
+                try { if (CoopBridge.Present && CoopBridge.Active) return false; } catch { }
+                return Kit.Animations && !Covering && !Loading.Covering;
+            }
+        }
+
+        // Fades to dark over the screen as it is, runs the change, then fades into what is there afterwards. A second
+        // request while one is under way is a double press and is ignored. Runs at once when it can't fade.
+        public static void Through(string who, Action change)
+        {
+            if (Pending) return;
+            if (!CanFade) { change(); return; }
+            float dark = Showing ? group.alpha : 0f;
+            Show(who, "", null, () => false, 0f);
+            if (!Covering) { change(); return; }   // the cover could not be built
+            group.alpha = fadeFrom = dark;
+            fade.Start(Tokens.Motion.CoverInMs, false);
+            then = change;
+        }
+
         // Up now, fully opaque. A second request replaces the owner and its check (one cover at a time).
         public static void Show(string who, string captionText, Func<string> statusText, Func<bool> isReady, float timeoutSeconds)
         {
@@ -38,6 +71,7 @@ namespace RavenfieldController
             {
                 if (root == null) Build();
                 bool was = Covering;
+                then = null;
                 owner = who ?? ""; ready = isReady; statusOf = statusText; timeout = timeoutSeconds;
                 if (!was) shownAt = Time.unscaledTime;
                 readySince = revealAt = -1f;
@@ -56,13 +90,33 @@ namespace RavenfieldController
         {
             if (!Showing || owner != who || revealAt >= 0f) return;
             revealAt = Time.unscaledTime;
+            StartReveal();
             Plugin.Log.LogInfo("[Blackout] lifted by " + owner);
+        }
+
+        static void StartReveal() => fade.Start(Kit.Animations ? Tokens.Motion.CoverOutMs : 0f, true);
+
+        // Through: darker until fully dark, then make the change.
+        static void TickIn()
+        {
+            float t = fade.Step(Time.unscaledDeltaTime);
+            group.alpha = Mathf.Max(fadeFrom, MotionModel.Smooth(t));
+            if (t < 1f) return;
+            var change = then;
+            then = null;
+            string who = owner;
+            try { change(); }
+            catch (Exception e) { Plugin.Log.LogWarning("[Blackout] " + who + ": " + e); }
+            // The change may have put its own cover up (Show, with its own check). Otherwise what comes next is there already:
+            // the loading curtain, or the same screen if nothing happened.
+            if (owner == who && ready != null && timeout <= 0f) { ready = null; timeout = 5f; }
         }
 
         public static void Tick()
         {
             if (releaseUntil >= 0f && (!Plugin.Pad.AnyInput || Time.unscaledTime > releaseUntil)) releaseUntil = -1f;
             if (!Showing) return;
+            if (Pending) { TickIn(); return; }
             float now = Time.unscaledTime;
             bool ok = false;
             if (revealAt < 0f) { try { ok = ready == null || ready(); } catch (Exception e) { Plugin.Log.LogWarning("[Blackout] ready check: " + e.Message); ok = true; } }
@@ -70,11 +124,12 @@ namespace RavenfieldController
             facts.SinceShown = now - shownAt;
             facts.ReadyFor = readySince < 0f ? 0f : now - readySince;
             facts.Timeout = timeout;
-            facts.SinceReveal = revealAt < 0f ? -1f : now - revealAt;
+            facts.SinceReveal = revealAt < 0f ? -1f : fade.Step(Time.unscaledDeltaTime) * BlackoutModel.FadeOut;
             var step = BlackoutModel.Next(facts);
             if (step == BlackoutStep.Reveal && revealAt < 0f)
             {
                 revealAt = now;
+                StartReveal();
                 Plugin.Log.LogInfo("[Blackout] reveal: " + owner + (facts.ReadyFor > 0f ? " ready" : " TIMEOUT") + " after " + facts.SinceShown.ToString("0.00") + " s");
                 facts.SinceReveal = 0f;
             }
@@ -138,11 +193,14 @@ namespace RavenfieldController
     {
         const string Owner = "return to menu";
         const float Timeout = 8f;   // safety net: the menu is a safe place to reveal onto
+        const float PageWait = 2f;  // the menu is there but no page opened: reveal onto the frontend's dark cover
         static int fromScene;
+        static float menuSince;
 
         internal static void Begin()
         {
             if (Loading.Covering) return;   // a loading curtain already covers this (for example a failed load)
+            menuSince = -1f;
             fromScene = UnityEngine.SceneManagement.SceneManager.GetActiveScene().handle;
             string phase = "Off";
             try { phase = CoopBridge.Present ? CoopBridge.Phase : "Off"; } catch { }
@@ -158,7 +216,9 @@ namespace RavenfieldController
             if (menu == null || !menu.isActiveAndEnabled) return false;
             if (Reloaded.SplashShowing || Startup.Showing) return true;
             if (!Frontend.Enabled) return true;
-            return Kit.AnyOpen || Frontend.CoverOn;
+            // The page itself, not the dark cover it opens over: otherwise the fade shows nothing and the page pops in after it.
+            if (menuSince < 0f) menuSince = Time.unscaledTime;
+            return Kit.AnyOpen || (Frontend.CoverOn && Time.unscaledTime - menuSince > PageWait);
         }
     }
 }
@@ -179,6 +239,17 @@ namespace RavenfieldController
         {
             try { return LoadoutUi.instance != null && acceptedOnce != null && !(bool)acceptedOnce.GetValue(LoadoutUi.instance); }
             catch { return false; }
+        }
+
+        // The press on DEPLOY: dark first, then the game's own deploy (which closes the screen at once). True = under way.
+        static bool dark;
+        internal static bool FadeFirst(LoadoutUi ui)
+        {
+            var a = LocalPlayer.actor;
+            if (dark || a == null || !a.dead || !IsFirst() || GameManager.IsSpectating()) return false;
+            if (!Blackout.CanFade && !Blackout.Pending) return false;
+            Blackout.Through(Owner, () => { dark = true; try { if (ui != null) ui.OnDeployClick(); } finally { dark = false; } });
+            return true;
         }
 
         internal static void Begin()

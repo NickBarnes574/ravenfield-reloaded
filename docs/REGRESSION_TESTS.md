@@ -1106,6 +1106,15 @@ Death (Hud > DeathCard on):
 - [ ] Start the game three times: another splash and another loading picture each time. The log has `[Images] splash.<name> (1 of 10)` and `[Images] art.loading-<name> (1 of 10)`.
 - [ ] An own Images/splash.png or a picture in Images/Splash/ still wins; an empty splash.png doesn't.
 
-## Next build after 0.85.20.82: weapon switch without a target
+## 0.85.20.83 Fades between screens
 
 - [ ] Play a Spec Ops mission until several squadmates have gone down: the log has no NullReferenceException with `AiActorController.OnDetectedEnemy`. Enemies still notice you and switch weapons (a launcher against vehicles).
+- [ ] Start the game: the splash fades into the custom content screen, that one fades into Home. No cut, no flash of the game's own menu.
+- [ ] Start a match (Match, Quick Play, a map queue): menu to dark, loading screen fades in, then fades into the deploy screen.
+- [ ] Deploy: deploy screen to dark, then into the match (Spec Ops: into the insertion). Markers and crosshair don't show over the dark screen.
+- [ ] Pause > End match, Restart, Next map: the pause menu fades to dark. Home fades in with its page already in place.
+- [ ] After action report: Main menu, Play again, Change map, Edit settings, next map.
+- [ ] Pressing A or Start twice during a fade does nothing twice.
+- [ ] Menu animations off: every change is at once, nothing gets stuck.
+- [ ] Mods > Reload content: the loading screen fades in over the page and out again.
+- [ ] * Co-op: start, restart and leaving still work for both players (no fade before the loading screen there).

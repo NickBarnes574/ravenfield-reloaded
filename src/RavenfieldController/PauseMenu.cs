@@ -73,7 +73,7 @@ namespace RavenfieldController
         static bool confirmed;
         internal static bool Running;   // a confirmed action is running: let the game close its pause menu
 
-        static bool Ask(string[] q, Action run)
+        static bool Ask(string[] q, Action run, bool fade = true)
         {
             if (confirmed) { confirmed = false; return true; }
             var items = new List<KeyValuePair<string, Action>>
@@ -81,8 +81,12 @@ namespace RavenfieldController
                 new KeyValuePair<string, Action>("Cancel", null),
                 new KeyValuePair<string, Action>(q[2], () =>
                 {
-                    confirmed = true; Running = true;
-                    try { run(); } finally { confirmed = false; Running = false; }
+                    Action go = () =>
+                    {
+                        confirmed = true; Running = true;
+                        try { run(); } finally { confirmed = false; Running = false; }
+                    };
+                    if (fade) Blackout.Through("leave match", go); else go();
                 }),
             };
             ActionMenu.Show(q[0], q[1], items);
@@ -99,7 +103,7 @@ namespace RavenfieldController
 
         [HarmonyPatch(typeof(IngameMenuUi), nameof(IngameMenuUi.Quit))]
         [HarmonyPrefix]
-        static bool Quit(IngameMenuUi __instance) => Ask(PauseModel.QuitConfirm(PauseLabels.Context()), () => __instance.Quit());
+        static bool Quit(IngameMenuUi __instance) => Ask(PauseModel.QuitConfirm(PauseLabels.Context()), () => __instance.Quit(), false);
     }
 
     // Context-aware pause labels (v0.61.1): Resume says where it goes back to, session actions say what they end.

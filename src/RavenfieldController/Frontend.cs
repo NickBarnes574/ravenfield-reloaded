@@ -27,7 +27,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            animations = c.Bind("Interface", "MenuAnimations", true, "Motion in the menus and on the HUD: sliding pages and highlight, draining health bar. Off shows every change at once.");
+            animations = c.Bind("Interface", "MenuAnimations", true, "Motion in the menus and on the HUD: sliding pages and highlight, fades between screens, draining health bar. Off shows every change at once.");
             enabled = c.Bind("Interface", "ReloadedFrontend", true, "Replace the game's main menu with the Reloaded frontend (Home, Play, Content, Settings tabs).");
             menuScale = c.Bind("Interface", "MenuScale", 100, new ConfigDescription("Size of the Reloaded menus and Settings (bigger for a TV across the room).", new AcceptableValueRange<int>(85, 115)));
             menuScale.SettingChanged += (s, e) => Kit.SetMenuScale(menuScale.Value);
@@ -100,6 +100,7 @@ namespace RavenfieldController
                     if (loaded && (page == 0 || page == 1 || page == 2)) on = true;
                     else if (page == 3 && pending != null) { on = true; text = "STARTING"; }
                     else if (page == 3 && Time.unscaledTime < hubWaitUntil) on = true;
+                    else if (page == 3 && Blackout.Pending) { on = true; text = "STARTING"; }   // Quick Play: the start waits for the fade
                     else if (page == 5 && !Options.IsOpen()) on = true;
                 }
             }

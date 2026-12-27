@@ -74,7 +74,8 @@ namespace RavenfieldController
         static bool finished;          // once per launch
         static StartupStage stage = StartupStage.Idle;
         static float moved, contentDoneAt = -1f, fadeAt = -1f, lastSig = -1f;
-        static bool acked, hidDialog;
+        static bool acked, hidDialog, fadingIn;
+        static readonly CoverFade fade = new CoverFade();
         static readonly StartupFacts facts = new StartupFacts();
 
         static bool reload;
@@ -104,9 +105,9 @@ namespace RavenfieldController
             float now = Time.unscaledTime;
             if (fadeAt >= 0f)
             {
-                float a = 1f - (now - fadeAt) / StartupModel.FadeSeconds;
-                group.alpha = Mathf.Clamp01(a);
-                if (a <= 0f) Finish("done");
+                float t = fade.Step(Time.unscaledDeltaTime);
+                group.alpha = Mathf.Min(group.alpha, 1f - MotionModel.Smooth(t));
+                if (t >= 1f) Finish("done");
                 return;
             }
             facts.Enabled = Enabled;
@@ -130,7 +131,17 @@ namespace RavenfieldController
             var next = StartupModel.Next(facts);
             if (next == StartupStage.Idle) return;
             if (next == StartupStage.GiveUp) { GiveUp(); return; }
-            if (root == null) { try { Build(); } catch (Exception e) { Plugin.Log.LogWarning("[Startup] build: " + e); GiveUp(); return; } Plugin.Log.LogInfo("[Startup] screen up"); }
+            if (root == null) { try { Build(); } catch (Exception e) { Plugin.Log.LogWarning("[Startup] build: " + e); GiveUp(); return; } Plugin.Log.LogInfo("[Startup] screen up");
+                // At launch the splash lies over it and fades out; a reload starts from the Mods page, so there it fades in itself.
+                fadingIn = reload && Kit.Animations;
+                if (fadingIn) { group.alpha = 0f; fade.Start(Tokens.Motion.CoverInMs, false); }
+            }
+            else if (fadingIn)
+            {
+                float t = fade.Step(Time.unscaledDeltaTime);
+                group.alpha = MotionModel.Smooth(t);
+                fadingIn = t < 1f;
+            }
             if (next != stage)
             {
                 if (next == StartupStage.Problems) ShowProblems(dlg);
@@ -141,7 +152,8 @@ namespace RavenfieldController
             }
             if (stage == StartupStage.Done)
             {
-                fadeAt = now;
+                fadeAt = now; fadingIn = false;
+                fade.Start(Kit.Animations ? Tokens.Motion.CoverOutMs : 0f, true);
                 if (reload) Plugin.Log.LogInfo("[Startup] reload done"); else Plugin.Log.LogInfo("[Startup] into Home after " + (contentDoneAt >= 0f ? (now - contentDoneAt).ToString("0.0") + " s of preparing" : "?"));
                 return;
             }

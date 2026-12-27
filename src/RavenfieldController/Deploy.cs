@@ -1576,6 +1576,7 @@ namespace RavenfieldController
             if (blocked != null) { Toast.Show(blocked, 3f); return false; }
             // COOP-04a: the first deploy waits for the other player's level (RavenM holds it); say so instead of nothing.
             if (CoopLoad.Blocking) { Toast.Show(CoopLoadWait.Heading(CoopBridge.IsHost, CoopBridge.PeerName), 3f); return false; }
+            if (DeployCover.FadeFirst(__instance)) return false;   // comes back here once the screen is dark
             if (confirmed || !Screens.DeployConfirmRespawn) return true;
             var a = LocalPlayer.actor;
             if (a == null || a.dead) return true;

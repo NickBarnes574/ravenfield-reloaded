@@ -96,7 +96,7 @@ namespace RavenfieldController
             ActionMenu.Show(q[0], q[1], new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, System.Action>>
             {
                 new System.Collections.Generic.KeyValuePair<string, System.Action>("Cancel", null),
-                new System.Collections.Generic.KeyValuePair<string, System.Action>(q[2], () => { if (IngameMenuUi.IsOpen()) IngameMenuUi.Hide(); MapLists.NextMap(); }),
+                new System.Collections.Generic.KeyValuePair<string, System.Action>(q[2], () => Blackout.Through("next map", () => { if (IngameMenuUi.IsOpen()) IngameMenuUi.Hide(); MapLists.NextMap(); })),
             });
         }
 

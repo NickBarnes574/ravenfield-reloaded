@@ -173,7 +173,7 @@ namespace RavenfieldController
             {
                 case AarAction.PauseCountdown: TogglePause(); return;
                 case AarAction.ListSummary:
-                    if (List != null && List.EndToMenu) { if (Lock.TryFire()) { Plugin.Log.LogInfo("[AAR] list finished, back to Instant Action (list rule)"); AarScreen.Instance.Close(); FreeCursor(false); handling = false; MapLists.EndSession(); } return; }
+                    if (List != null && List.EndToMenu) { if (Lock.TryFire()) { Plugin.Log.LogInfo("[AAR] list finished, back to Instant Action (list rule)"); Leave(MapLists.EndSession); } return; }
                     ShowSummary(); return;
                 case AarAction.ChangeMap:
                     if (Lock.Fired) return;
@@ -194,20 +194,29 @@ namespace RavenfieldController
             }
             if (!Lock.TryFire()) return;
             Plugin.Log.LogInfo("[AAR] " + act);
+            Leave(() =>
+            {
+                switch (act)
+                {
+                    case AarAction.Retry: GameManager.RestartLevel(); break;   // a list stays on this map (runIndex kept)
+                    case AarAction.NextMap: MapLists.NextMap(); break;
+                    case AarAction.ReplayList: MapLists.Replay(); break;
+                    case AarAction.EditList: MapLists.EditList(); break;
+                    case AarAction.EndSession: MapLists.EndSession(); break;
+                    case AarAction.EditSettings: EditSettings(); break;
+                    default: GameManager.ReturnToMenu(); break;
+                }
+            });
+        }
+
+        // Every way out of the report: fade to dark over it, then close it and go.
+        static void Leave(Action go) => Blackout.Through("leave report", () =>
+        {
             AarScreen.Instance.Close();
             FreeCursor(false);
             handling = false;
-            switch (act)
-            {
-                case AarAction.Retry: GameManager.RestartLevel(); break;   // a list stays on this map (runIndex kept)
-                case AarAction.NextMap: MapLists.NextMap(); break;
-                case AarAction.ReplayList: MapLists.Replay(); break;
-                case AarAction.EditList: MapLists.EditList(); break;
-                case AarAction.EndSession: MapLists.EndSession(); break;
-                case AarAction.EditSettings: EditSettings(); break;
-                default: GameManager.ReturnToMenu(); break;
-            }
-        }
+            go();
+        });
 
         // Change map (L06): the match's own GameModeParameters on another map, through the game's restart path
         // (the same way Retry and map lists start the next level), so armies and mutators carry over.
@@ -216,9 +225,11 @@ namespace RavenfieldController
         {
             if (map == null || !Lock.TryFire()) return;
             Plugin.Log.LogInfo("[AAR] ChangeMap -> " + Lookup.MapName(map));
-            AarScreen.Instance.Close();
-            FreeCursor(false);
-            handling = false;
+            Leave(() => GoToMap(map));
+        }
+
+        static void GoToMap(MapEntryData map)
+        {
             if (MatchScreen.Enabled) { MatchScreen.CurrentMap = map.sceneName; MatchScreen.PushRecent(map.sceneName); if (MatchScreen.Current != null) MatchScreen.SaveLast(); }
             var gm = GameManager.instance;
             var p = GameManager.GameParameters();

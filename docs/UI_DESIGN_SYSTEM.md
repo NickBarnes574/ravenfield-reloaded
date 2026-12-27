@@ -313,9 +313,10 @@ Motion (approved 27 December 2026, values in `motion`; easing: fast first, then 
 | Press | Down for 60 ms. The action runs at once and never waits |
 | Page | Slides 28 px from the side of its tab and fades in, 200 ms; opened pages come from the right, going back from the left |
 | Window | Grows from 96% and fades in, 140 ms |
+| Whole screen (splash, loading, menu, deploy, back to the menu) | The old screen fades to dark in 250 ms, then the change is made, then the new one fades in over 400 ms (`Blackout.Through`, `CoverFade`; Nick, 27 December 2026: "There also needs to be a smooth transition"). Long loading frames don't use the fade up, and a screen is uncovered only once frames are smooth again (at most 0.6 s) |
 | In a match | Only a value that just changed moves, at most 0.7 s: lost health drains in red, the health number flashes, the ammo count ticks, a completed objective lights up once (`HudMotion`, `Objectives.TickFlash`) |
 
-Input works from the first frame of every transition. No looping or pulsing widgets. The Menu animations setting (`Interface.MenuAnimations`) turns all of it off, in the menus and in a match; windows then only dim. Gameplay feedback never blocks aim or navigation.
+Input works from the first frame of every transition, except while the whole screen changes. A co-op session cuts to the loading screen at once, because the other player's game follows. No looping or pulsing widgets. The Menu animations setting (`Interface.MenuAnimations`) turns all of it off, in the menus and in a match; windows then only dim. Gameplay feedback never blocks aim or navigation.
 
 ## 10. Implementation and migration guidance
 

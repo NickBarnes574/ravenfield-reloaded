@@ -266,6 +266,11 @@ namespace RavenfieldController
             int first = FirstPlayable(running, 0);
             runIndex = first;
             startingFromMenu = true;
+            Blackout.Through("start map list", () => LaunchFirst(l, first));
+        }
+
+        static void LaunchFirst(MapList l, int first)
+        {
             Kit.CloseAll();
             try
             {
