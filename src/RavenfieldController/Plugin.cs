@@ -253,9 +253,12 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(DeployCoverPatch));
             harmony.PatchAll(typeof(So01Director.Patches));   // SO-01b Enhanced Spec Ops (inert unless armed)
             harmony.PatchAll(typeof(ImInsertion.Patches));    // IM-05a helicopter insertion (inert unless chosen in Enhanced)
-            harmony.PatchAll(typeof(So04Encounters.Patches)); // SO-04 road mines: nearby explosions set them off (inert without mines)
+            harmony.PatchAll(typeof(So04Encounters.Patches)); // explosions near a mine clear it (inert without mines)
+            harmony.PatchAll(typeof(Minefields.Patches));     // mines: a soldier kneels while he lays them
             harmony.PatchAll(typeof(So03Drops.Patches));      // SO-03 vehicle drops: smoke marker throw + burst hooks (inert without a pending drop)
             harmony.PatchAll(typeof(So05Drones.Patches));     // SO-05 drones: explosions near a drone damage it (inert without drones)
+            harmony.PatchAll(typeof(AiTactics.Patches));      // SO-10 soldier tactics (inert unless Enhanced)
+            harmony.PatchAll(typeof(So09Dogs.Patches));       // SO-09 attack dogs: knives and kicks reach them (inert without a dog)
             harmony.PatchAll(typeof(So06Support.Patches));    // SO-06 enemy support flares: FireFlare wind-up and kinds (inert unless Enhanced)
 #if SO01_PROBE
             harmony.PatchAll(typeof(So01Probe.Patches));   // SO-01a dev-only native capability probe (read only)

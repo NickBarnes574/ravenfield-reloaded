@@ -28,7 +28,11 @@ namespace RavenfieldController
             // SO-07 threat (Nick 25 Dec): enemy style (0 = random each mission) and one toggle per idea, default On in Enhanced.
             KStyle = "x:so07.style", KAlert = "x:so07.alert", KSearch = "x:so07.search", KExfilMoves = "x:so07.exfil", KIntel = "x:so07.intel", KOfficer = "x:so07.officer",
             // SO-08 enemy convoy (Nick 25 Dec): own toggle, default On in Enhanced ("0" = off), Standard/Heavy.
-            KConvoy = "x:so08.convoy";
+            KConvoy = "x:so08.convoy",
+            // SO-10 soldier tactics (Nick 27 Dec): one toggle, default On in Enhanced ("0" = off).
+            KTactics = AiTacticsModel.KOn,
+            // SO-09 dog teams (Nick 27 Dec): own toggle, default On in Enhanced ("0" = off).
+            KDogs = "x:so09.dogs";
         public static readonly string[] So04Keys = { KMines, KAmbush, KHunter, KCounter, KSpotter, KExfil };
         public static readonly string[] So05Keys = { KDroneObs, KDroneBomb, KDroneFpv };
         public static readonly string[] So06Keys = { KFlareParas, KFlareVehicles, KFlareAir };
@@ -52,6 +56,8 @@ namespace RavenfieldController
         public EnemyStyle Style;              // SO-07: Random = a different one each mission
         public bool Alert = true, Search = true, ExfilMoves = true, Intel = true, Officer = true;   // SO-07
         public bool Convoy = true;            // SO-08 enemy convoy
+        public bool Tactics = true;           // SO-10 soldier tactics
+        public bool Dogs = true;              // SO-09 dog handlers and attack dogs
         public int Insertion;                 // IM-05a: 0 on foot (default until the landings are proven, D5), 1 helicopter
 
         // IM-04: one row for enemy eyes in the air. It writes the two older switches, so saved settings keep working. The last
@@ -97,6 +103,8 @@ namespace RavenfieldController
             if (f.TryGetValue(KIntel, out v)) s.Intel = v != "0";
             if (f.TryGetValue(KOfficer, out v)) s.Officer = v != "0";
             if (f.TryGetValue(KConvoy, out v)) s.Convoy = v != "0";
+            if (f.TryGetValue(KTactics, out v)) s.Tactics = v != "0";
+            if (f.TryGetValue(KDogs, out v)) s.Dogs = v != "0";
             if (f.TryGetValue(ImInsertionModel.Key, out v)) s.Insertion = ImInsertionModel.Read(v);
             if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
             return s;
@@ -110,7 +118,7 @@ namespace RavenfieldController
             return "Enhanced " + Densities[Density] + " (insertion " + ImInsertionModel.Methods[Insertion] + ", garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
                 + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", side objectives " + (SideObjectives ? "on" : "off")
                 + ", mines " + On(Mines) + ", road ambush " + On(Ambushes) + ", hunter-killer " + On(Hunters) + ", counterattack " + On(Counters) + ", mortar spotters " + On(Spotters) + ", exfil ambush " + On(ExfilAmbush)
-                + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", flares paras " + On(FlareParas) + " vehicles " + On(FlareVehicles) + " air " + On(FlareAir) + ", convoy " + On(Convoy)
+                + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", flares paras " + On(FlareParas) + " vehicles " + On(FlareVehicles) + " air " + On(FlareAir) + ", convoy " + On(Convoy) + ", dogs " + On(Dogs) + ", soldier tactics " + On(Tactics)
                 + ", style " + Style + ", rising alert " + On(Alert) + ", search " + On(Search) + ", moving exfil " + On(ExfilMoves) + ", unreliable intel " + On(Intel) + ", officer " + On(Officer) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")" + (Takeover ? "" : ", squad takeover off") + (Roles ? "" : ", squad specialists off") + (Switch ? "" : ", squad switch off");
         }
     }

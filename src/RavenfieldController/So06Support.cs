@@ -436,7 +436,8 @@ namespace RavenfieldController
             else if (!g.Hunting && g.Kind == M.Paras && So07Threat.Searching && lastSeen > 0f && g.Step < So07ThreatModel.SearchSteps - 1)
             {
                 g.NextRefresh = t + So07ThreatModel.SearchStep;
-                g.Squad.AssignOrder(MoveOrder(So07Threat.SearchPoint(lastKnown, ++g.Step, g.Turn)));
+                ++g.Step;
+                if (!AiTactics.SearchStep(g.Squad, lastKnown, g.Step)) g.Squad.AssignOrder(MoveOrder(So07Threat.SearchPoint(lastKnown, g.Step, g.Turn)));
             }
         }
 

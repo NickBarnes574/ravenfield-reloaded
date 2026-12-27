@@ -62,7 +62,7 @@ static class So04EncounterTests
         True(notes.Count == 1 && notes[0].Contains("found 0"), "note says why");
         notes.Clear();
         Eq("0", So04EncounterModel.RoadSpots(new List<IList<float[]>>(), P(0, 0), null, null, 100f, 2, new Random(3), notes).Count.ToString(), "no car loop");
-        True(notes.Count == 1 && notes[0].Contains("no native car loop"), "no car loop note");
+        True(notes.Count == 1 && notes[0].Contains("no road a car can take"), "no car loop note");
         Eq("0", So04EncounterModel.RoadSpots(loops, P(0, 0), null, null, 100f, 0, new Random(3), null).Count.ToString(), "none wanted");
         // Closed loop: the last segment (back to the start) is used too.
         var square = new List<float[]> { P(1000, 1000), P(1400, 1000), P(1400, 1400), P(1000, 1400) };
@@ -72,9 +72,18 @@ static class So04EncounterTests
         // Mine line across the road.
         var spot = new So04RoadSpot { Pos = P(500, 0), Dir = new[] { 1f, 0f, 0f } };
         var line = So04EncounterModel.MineLine(spot);
-        Eq("3", line.Count.ToString(), "three mines");
-        Eq("500,500,500", string.Join(",", line.Select(m => m[0].ToString("0")).ToArray()), "across the road (same x)");
-        Eq("-3,0,3", string.Join(",", line.Select(m => m[2].ToString("0")).ToArray()), "3 m apart");
+        Eq("5", line.Count.ToString(), "five mines");
+        Eq("500,500,500,500,500", string.Join(",", line.Select(m => m[0].ToString("0")).ToArray()), "across the road (same x)");
+        Eq("-6.4,-3.2,0.0,3.2,6.4", string.Join(",", line.Select(m => m[2].ToString("0.0", System.Globalization.CultureInfo.InvariantCulture)).ToArray()), "3.2 m apart, wider than a road");
+        // An open road (insertion to objective): no closing segment back to the start.
+        var open = So04EncounterModel.RoadSpots(new List<IList<float[]>> { new List<float[]> { P(1000, 1000), P(1400, 1000), P(1400, 1400) } }, P(0, 0), null, null, 100f, 30, new Random(4), null, false);
+        True(open.Count > 0 && open.All(x => Math.Abs(x.Pos[2] - 1000f) < 0.01f || Math.Abs(x.Pos[0] - 1400f) < 0.01f), "spots stay on the road");
+        // The narrow stretch is taken first.
+        for (int k = 0; k < 10; k++)
+        {
+            var tight = So04EncounterModel.RoadSpots(loops, P(0, 0), null, null, 100f, 1, new Random(k), null, false, x => x.Pos[0] > 1000f ? 24f : 6f);
+            True(tight.Count == 1 && tight[0].Pos[0] <= 1000f, "narrow place first, seed " + k);
+        }
         // Ambush spot: beside the road, 15-30 m.
         var rng = new Random(5);
         for (int i = 0; i < 20; i++)
@@ -146,6 +155,6 @@ static class So04EncounterTests
         True(So04EncounterModel.ImpactProblem(P(500, 0), defenders, P(1000, 0), 600f, P(520, 0)) != null, "never at the exfil LZ");
 
         Console.WriteLine("So04EncounterTests: " + (run - failed) + "/" + run);
-        return failed;
+        return failed + MinefieldTests.Run();
     }
 }

@@ -185,6 +185,14 @@ static class So05DroneTests
         True(So05DroneModel.TurnRate(0f, 30f, 9.81f) == 0f && So05DroneModel.TurnRate(45f, 26f, 9.81f) > 15f && So05DroneModel.TurnRate(-45f, 26f, 9.81f) < -15f, "banking turns it");
         True(So05DroneModel.TurnRate(45f, 15f, 9.81f) > So05DroneModel.TurnRate(45f, 35f, 9.81f), "turns tighter when slow");
         True(So05DroneModel.FpvHoverSpeed < So05DroneModel.Fpv.Speed && So05DroneModel.FpvHoverSpeed > So05DroneModel.Bomb.Speed, "hover is slower than flight, quicker than the bomb drone");
+        // 27 Dec: attack drones pick the better target, player or AI.
+        Func<bool, float, int, bool, bool, bool, bool, bool, float> TS = So05DroneModel.TargetScore;
+        True(TS(true, 50f, 2, false, false, false, false, false) > TS(true, 50f, 0, false, false, false, true, false), "a group of three AI beats a lone player");
+        True(TS(true, 50f, 0, false, false, false, true, false) > TS(true, 50f, 0, false, false, false, false, false), "alone, the player counts a bit more than one AI");
+        True(TS(false, 50f, 0, false, false, true, true, false) < 0f && TS(true, 50f, 0, false, false, true, true, false) > 0f, "a bomb can't reach under a roof, an FPV can");
+        True(TS(true, 50f, 0, true, false, false, false, false) > TS(true, 50f, 0, true, true, false, false, false), "FPV prefers a soft vehicle to armor");
+        True(TS(true, 40f, 0, false, false, false, false, false) > TS(true, 120f, 0, false, false, false, false, false), "nearer is better");
+        True(TS(true, 60f, 0, false, false, false, false, true) > TS(true, 50f, 0, false, false, false, false, false), "the current target keeps a margin");
         // 26 Dec: dedicated drone operators.
         True(So05DroneModel.Count(So05DroneModel.Operators, 0) == 1 && So05DroneModel.Count(So05DroneModel.Operators, 1) == 2 && So05DroneModel.Count(So05DroneModel.Operators, 2) == 3, "1/2/3 drone operators (Light/Standard/Heavy)");
         True(So05DroneModel.ObsOperator(0, 2) == 0 && So05DroneModel.ObsOperator(1, 2) == 1 && So05DroneModel.ObsOperator(2, 2) == -1 && So05DroneModel.ObsOperator(0, 0) == -1, "one observation drone per operator, extras stay grounded");

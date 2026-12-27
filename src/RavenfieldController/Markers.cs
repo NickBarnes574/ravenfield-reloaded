@@ -23,7 +23,6 @@ namespace RavenfieldController
             public Actor actor;
             public string name;
             public float placed;
-            public bool mine;           // SO-04 road mine tagged through binoculars
             public Transform follow;    // SO-05 enemy drone (follows the drone; gone with it)
             public bool isFollow;
             public float until;         // SO-05 recon drone auto-tags expire on their own (0 = never)
@@ -63,10 +62,9 @@ namespace RavenfieldController
             if (h != sceneHandle) { sceneHandle = h; markers.Clear(); kinds.Clear(); lastFight.Clear(); }
             float life = Plugin.Instance.MarkerLifetime;
             markers.RemoveAll(m =>
-                (m.mine && !So04Encounters.MineAt(m.point)) ||
                 (m.isFollow && m.follow == null) ||
                 (m.until > 0f && Time.time > m.until) ||
-                (m.name != null && !m.mine && !m.isFollow && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
+                (m.name != null && !m.isFollow && m.actor == null && (m.vehicle == null || m.vehicle.dead)) ||
                 (m.name != null && m.actor != null && m.actor.dead) ||
                 (life > 0f && Time.time - m.placed > life));
         }
@@ -93,7 +91,7 @@ namespace RavenfieldController
             while (markers.Count > Mathf.Max(1, max)) markers.RemoveAt(0);
         }
         internal static bool Tagged(Actor a, Vehicle v) { foreach (var m in markers) if ((a != null && m.actor == a) || (v != null && m.vehicle == v)) return true; return false; }
-        internal static IEnumerable<Vector3> Spots { get { foreach (var m in markers) if (m.actor == null && m.vehicle == null && !m.isFollow && !m.mine) yield return m.point; } }
+        internal static IEnumerable<Vector3> Spots { get { foreach (var m in markers) if (m.actor == null && m.vehicle == null && !m.isFollow) yield return m.point; } }
 
         // SO-05: an enemy drone you can hear and see is marked like an enemy vehicle, following it until it is gone.
         public static void TagFollow(Transform t, string name, float life)
@@ -129,15 +127,8 @@ namespace RavenfieldController
             }
             if (best >= 0) { markers.RemoveAt(best); Plugin.Rumble(0.2f, 0.2f, 60); return; }
 
-            // SO-04: a road mine near the aim line (on foot) is tagged like an enemy.
-            Vector3 minePos;
-            if (OwnVehicle() == null && So04Encounters.MineInCone(ray, out minePos))
-            {
-                markers.RemoveAll(m => m.mine && (m.point - minePos).sqrMagnitude < 0.25f);
-                markers.Add(new Marker { point = minePos, name = "MINE", mine = true, placed = Time.time });
-                while (markers.Count > Mathf.Max(1, max)) markers.RemoveAt(0);
-                return;
-            }
+            // An enemy mine near the aim line (on foot) stays marked until it is gone.
+            if (OwnVehicle() == null && Minefields.Tag(ray)) { Plugin.Rumble(0.15f, 0.35f, 60); return; }
 
             // First thing hit that isn't our own aircraft.
             Transform own = OwnVehicle();
@@ -279,7 +270,7 @@ namespace RavenfieldController
         public static void Draw(bool showDistance)
         {
             Prune();
-            if (markers.Count == 0 && !previewOn && !SquadTactics.Showing && !Beacon.Placed) return;
+            if (markers.Count == 0 && !previewOn && !SquadTactics.Showing && !Beacon.Placed && !Minefields.Any) return;
             var cam = Cam();
             if (cam == null) return;
             Styles();
@@ -295,11 +286,11 @@ namespace RavenfieldController
                 float fade = WheelModel.LifeAlpha(life, Time.time - m.placed);
                 // Two tags on one crew are one icon.
                 var veh = m.vehicle != null ? m.vehicle : m.actor != null ? Aboard(m.actor) : null;
-                if (m.actor != null || m.mine || m.isFollow || veh != null && veh.ownerTeam != team)
+                if (m.actor != null || m.isFollow || veh != null && veh.ownerTeam != team)
                 {
                     if (veh != null && !drawn.Add(veh)) continue;
-                    var art = m.mine ? TacticalArt.Mine : m.isFollow ? TacticalArt.Drone : veh != null ? ArtOf(veh) : TacticalArt.EnemySoldier;
-                    var tint = m.mine || m.isFollow ? Theme.Danger : veh != null ? VehicleColor(veh) : AlertColor(AlertOf(m.actor));
+                    var art = m.isFollow ? TacticalArt.Drone : veh != null ? ArtOf(veh) : TacticalArt.EnemySoldier;
+                    var tint = m.isFollow ? Theme.Danger : veh != null ? VehicleColor(veh) : AlertColor(AlertOf(m.actor));
                     var at = veh != null ? VehicleCenter(veh) + Vector3.up * kinds[veh].Top : m.actor != null ? HeadOf(m.actor) : m.Position;
                     DrawOne(cam, at, WheelModel.MarkerSize(m.actor != null && veh == null ? MarkerKind.EnemySoldier : MarkerKind.EnemyVehicle) * scale, tint, fade, null, scale, true, art, true);
                     continue;
@@ -310,6 +301,8 @@ namespace RavenfieldController
                 string text = WheelModel.MarkerLabel(m.name ?? (i + 1).ToString(), Vector3.Distance(cam.transform.position, pos), showDistance);
                 DrawOne(cam, pos, WheelModel.MarkerSize(kind) * scale, col, fade, text, scale, true, TacticalArt.MarkerArt(kind));
             }
+            foreach (var at in Minefields.Marked(cam.transform.position))      // no arrows at the screen edge: a field is several mines
+                DrawOne(cam, at + Vector3.up * 0.3f, WheelModel.MarkerSize(MarkerKind.EnemySoldier) * scale, Theme.Danger, 1f, null, scale, false, TacticalArt.Mine, true);
             if (SquadTactics.Showing)      // soldier orders wheel open: who is posted where
                 foreach (var post in SquadTactics.Posts)
                     DrawOne(cam, post.At + Vector3.up, WheelModel.MarkerSize(MarkerKind.FriendlyVehicle) * scale, TintColor(MarkerTint.Team, team), post.InPlace ? 1f : 0.6f,

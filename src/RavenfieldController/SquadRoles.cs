@@ -93,8 +93,8 @@ namespace RavenfieldController
         internal static bool Active { get { return On; } }
         // SquadTactics: he stands still for the drone / he is away on a job of his own.
         internal static bool StandsStill(AiActorController ai) { return ai != null && waiting == ai; }
-        internal static bool Busy(AiActorController ai) { return StandsStill(ai) || errands.Any(e => e.Ai == ai) || Revive.Busy(ai); }
-        internal static void StopErrands(Actor a, string why) { foreach (var e in errands.Where(x => x.Ai.actor == a).ToList()) End(e, why); Revive.Stop(a, why); }
+        internal static bool Busy(AiActorController ai) { return StandsStill(ai) || errands.Any(e => e.Ai == ai) || Minefields.Busy(ai) || Revive.Busy(ai); }
+        internal static void StopErrands(Actor a, string why) { foreach (var e in errands.Where(x => x.Ai.actor == a).ToList()) End(e, why); Minefields.Stop(a); Revive.Stop(a, why); }
         // "Mechanic", or null for a plain soldier. You count too.
         internal static string JobName(Actor a) { return On && a != null ? M.Label(JobsOf(a)) : null; }
 
@@ -242,6 +242,7 @@ namespace RavenfieldController
         // the caller's business. Call it before the next Tick sees either of them dead, or that one's kits drop.
         public static void Swap(Actor a, Actor b)
         {
+            if (a != null && b != null) { Minefields.Stop(a); Minefields.Stop(b); }
             if (!On || a == null || b == null || a == b) return;
             foreach (var e in errands.Where(x => x.Ai.actor == a || x.Ai.actor == b).ToList()) End(e, "changed places");
             if (waiting != null && (waiting.actor == a || waiting.actor == b)) { var w = waiting; waiting = null; if (!w.actor.dead) Release(w, null); }

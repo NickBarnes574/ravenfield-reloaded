@@ -793,7 +793,7 @@ namespace RavenfieldController
             Func<So01Settings> cur = () =>
             {
                 var d = new Dictionary<string, string>();
-                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KSeed, ImInsertionModel.Key }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KDogs, So01Settings.KSeed, ImInsertionModel.Key }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
                 { var v = get(k); if (v != null) d[k] = v; }
                 return So01Settings.From(d);
             };
@@ -891,7 +891,7 @@ namespace RavenfieldController
                 Sub = () => sub,
             }, key);
             Func<string> stdPlus = () => cur().Density < 1 ? "Standard or Heavy density only" : null;
-            toggle4("Road mines", So01Settings.KMines, c => c.Mines, "Enemy mines on the roads. Only vehicles carrying your team set them off; explosions nearby clear them", null);
+            toggle4("Mines", So01Settings.KMines, c => c.Mines, "Anti-tank mines on roads, bouncing mines near objectives. Anti-tank soldiers on both sides lay more. Shoot a mine to clear it", null);
             toggle4("Road ambushes", So01Settings.KAmbush, c => c.Ambushes, "Enemies hidden beside a road open fire on passing vehicles. Standard adds 1, Heavy 2", stdPlus);
             toggle4("Hunter-killer team", So01Settings.KHunter, c => c.Hunters, "Stay in contact too long and veterans move on your last known position", stdPlus);
             toggle4("Counterattacks", So01Settings.KCounter, c => c.Counters, "Enemy reinforcements may retake a flag after you clear it or wipe out its garrison", null);
@@ -920,6 +920,8 @@ namespace RavenfieldController
             }, So01Settings.KStyle);
             toggle4("Rising alert", So01Settings.KAlert, c => c.Alert, "Noise, finished objectives and time on the map bring a stronger response. Staying quiet calms it down", null);
             toggle4("Enemies search for you", So01Settings.KSearch, c => c.Search, "They go to where you were last seen and search there. Get out of sight and move to lose them", null);
+            toggle4("Smarter soldiers", So01Settings.KTactics, c => c.Tactics, "They notice a fallen comrade, take cover, fall back when beaten and search in a line. Aim and numbers stay the same", null);
+            toggle4("Attack dogs", So01Settings.KDogs, c => c.Dogs, "After losing you, they sometimes send a handler with a dog that follows your tracks. Cross water or drive off to break the trail", null);
             toggle4("Unreliable intel", So01Settings.KIntel, c => c.Intel, "HQ marks enemy outposts on the map, but some are missing or wrong. One objective may have extra guards", null);
             toggle4("Enemy officer", So01Settings.KOfficer, c => c.Officer, "An officer with a radio pack speeds up the enemy response. Kill him to slow it down", stdPlus);
             toggle4("Extraction can move", So01Settings.KExfilMoves, c => c.ExfilMoves, "If enemies hold the landing zone, the helicopter may send you to another one", null);

@@ -50,14 +50,15 @@ namespace RavenfieldController
         public const int SquadBots = 4;
 
         // ---------- placement along the native car loops ----------
-        public const float RoadInsertionClear = 250f;
+        public const float RoadInsertionClear = 250f, RoadInsertionTight = 120f, RoadAvoidTight = 40f;   // tight: a small map with no spot otherwise
         public const float RoadFlagClear = 40f;
         public const float RoadSpacing = 150f;
         public const float RoadSample = 25f;
         public const float StealClear = 100f;
         public const float LzClear = 100f;
-        public const int MinesPerLine = 3;
-        public const float MineLineGap = 3f;
+        public const int MinesPerLine = 5;               // about 16 m with the reach of a hull: a road and its shoulders
+        public const float MineLineGap = 3.2f;
+        public const int WidthTries = 24;
         public const float AmbushOffsetMin = 15f, AmbushOffsetMax = 30f;
 
         // ---------- mines ----------
@@ -88,17 +89,17 @@ namespace RavenfieldController
 
         // Candidate spots every RoadSample metres along every car loop that pass the clearances, then a seeded greedy
         // pick with RoadSpacing between picks. Returns at most n spots.
-        public static List<So04RoadSpot> RoadSpots(IList<IList<float[]>> carLoops, float[] insertion, IList<float[]> flags, IList<float[]> avoid, float avoidRadius, int n, Random rng, List<string> notes)
+        public static List<So04RoadSpot> RoadSpots(IList<IList<float[]>> carLoops, float[] insertion, IList<float[]> flags, IList<float[]> avoid, float avoidRadius, int n, Random rng, List<string> notes, bool closed = true, Func<So04RoadSpot, float> width = null, float insertionClear = RoadInsertionClear)
         {
             var cands = new List<So04RoadSpot>();
             if (n <= 0) return cands;
-            if (carLoops == null || carLoops.Count == 0) { if (notes != null) notes.Add("no native car loop on this map"); return cands; }
+            if (carLoops == null || carLoops.Count == 0) { if (notes != null) notes.Add("no road a car can take on this map"); return cands; }
             int rejected = 0;
             for (int li = 0; li < carLoops.Count; li++)
             {
                 var path = carLoops[li];
                 if (path == null || path.Count < 2) continue;
-                for (int i = 0; i < path.Count; i++)
+                for (int i = 0; i < (closed ? path.Count : path.Count - 1); i++)
                 {
                     var a = path[i]; var b = path[(i + 1) % path.Count];
                     float len = Ground(a, b);
@@ -108,7 +109,7 @@ namespace RavenfieldController
                     {
                         float k = s / len;
                         var p = new[] { a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k };
-                        if (Ground(p, insertion) < RoadInsertionClear) { rejected++; continue; }
+                        if (Ground(p, insertion) < insertionClear) { rejected++; continue; }
                         if (flags != null && flags.Any(f => Ground(p, f) < RoadFlagClear)) { rejected++; continue; }
                         if (avoid != null && avoid.Any(f => Ground(p, f) < avoidRadius)) { rejected++; continue; }
                         cands.Add(new So04RoadSpot { Pos = p, Dir = dir, Loop = li });
@@ -118,6 +119,8 @@ namespace RavenfieldController
             var picked = new List<So04RoadSpot>();
             // Seeded order (Fisher-Yates), then keep spacing.
             for (int i = cands.Count - 1; i > 0; i--) { int j = rng.Next(i + 1); var t = cands[i]; cands[i] = cands[j]; cands[j] = t; }
+            // Narrow places first (4 m steps), among as many as are worth measuring.
+            if (width != null) cands = cands.Take(WidthTries).OrderBy(c => (int)(width(c) / 4f)).Concat(cands.Skip(WidthTries)).ToList();
             foreach (var c in cands)
             {
                 if (picked.Count >= n) break;
