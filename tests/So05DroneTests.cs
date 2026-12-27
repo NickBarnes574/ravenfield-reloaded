@@ -185,6 +185,11 @@ static class So05DroneTests
         True(So05DroneModel.TurnRate(0f, 30f, 9.81f) == 0f && So05DroneModel.TurnRate(45f, 26f, 9.81f) > 15f && So05DroneModel.TurnRate(-45f, 26f, 9.81f) < -15f, "banking turns it");
         True(So05DroneModel.TurnRate(45f, 15f, 9.81f) > So05DroneModel.TurnRate(45f, 35f, 9.81f), "turns tighter when slow");
         True(So05DroneModel.FpvHoverSpeed < So05DroneModel.Fpv.Speed && So05DroneModel.FpvHoverSpeed > So05DroneModel.Bomb.Speed, "hover is slower than flight, quicker than the bomb drone");
+        // 27 Dec: 3 bombs, return to the operator.
+        True(So05DroneModel.BombsPerDrone == 3, "bomb drone carries 3 bombs");
+        True(Math.Abs(So05DroneModel.RecallAim(50f, 101.3f, 100f) - 116.3f) < 1e-3f, "far away: it comes back at 15 m above the operator");
+        True(So05DroneModel.RecallAim(5f, 101.3f, 100f) == 101.3f, "close: it comes down to the operator's hands");
+        True(So05DroneModel.Caught(2f) && !So05DroneModel.Caught(4f), "caught within 2.5 m");
         // 27 Dec: attack drones pick the better target, player or AI.
         Func<bool, float, int, bool, bool, bool, bool, bool, float> TS = So05DroneModel.TargetScore;
         True(TS(true, 50f, 2, false, false, false, false, false) > TS(true, 50f, 0, false, false, false, true, false), "a group of three AI beats a lone player");

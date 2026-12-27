@@ -3,6 +3,21 @@
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
 
+## 3 bombs, and bring a drone back (27 Dec, rides in the next combined build)
+
+On top of 0.85.20.69. Status: Built, Automated-test verified (all suites pass). **Untested in game.**
+
+- The bomb drone carries 3 bombs (was 2). The feed shows BOMB n/3.
+- **Return:** A (keyboard R) in the feed, or "Return" on the wheel while a drone is up. It flies back at 15 m, comes
+  down to whoever launched it (you or your squad's drone operator) and goes back in the kit: the count goes up by one
+  and a bomb drone keeps the bombs it still had (with a fresh battery). The next launch of that type uses it first.
+  The feed shows RETURN; press A again or move the sticks to take over. An FPV is disarmed on the way back.
+  Leaving it (B), self-destruct (Y) and "Land" (your operator) stay as they were.
+
+### Check
+1. Drop one bomb, press A, let it fly home. The wheel count goes back up; launch it again: BOMB 2/3.
+2. Press A on a recon drone, then B to your soldier: it should still come back on its own.
+
 ## Enemy attack drones pick their target (27 Dec, rides in the next combined build)
 
 On top of 0.85.20.66. Status: Built, Automated-test verified (all suites pass). **Untested in game.**

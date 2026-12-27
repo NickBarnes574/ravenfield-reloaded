@@ -41,7 +41,7 @@ namespace RavenfieldController
             public Vector3 Vel; public float Yaw, Pitch, Used, Born, Ground;
             public bool Dead;
             // player
-            public bool Auto, Released, Returning; public Vector3 Target, Orbit; public float OrbitAngle; public int Bombs;
+            public bool Auto, Released, Returning, Recalling; public Vector3 Target, Orbit; public float OrbitAngle; public int Bombs;
             // enemy
             public int State; public float At, Detect, LastReport = -999f, LastDrop = -999f, FollowUntil, GiveUp; public int Drops;
             public int Op = -1; public Actor Tgt; public float NextPick; public Actor Credit; public Vector3 Goal; public float GoalAt; public Vector3 Home; public bool Diving, Tagged, Glimpsed, Looking; public int Reports; public float BreakUntil = -999f;
@@ -143,7 +143,7 @@ namespace RavenfieldController
             try { if (feedCam != null) UnityEngine.Object.Destroy(feedCam.gameObject); } catch { }
             feedCam = null;
             playerBroken = enemyBroken = false; zoomToggle = false; set = null; file = null; lostUntil = -1f; pullBackAt = -1f;
-            for (int i = 0; i < 3; i++) { left[i] = 0; enemyUsed[i] = 0; }
+            for (int i = 0; i < 3; i++) { left[i] = 0; enemyUsed[i] = 0; kept[i].Clear(); }
             enemyReady = false; alertSince = -1f; lastLaunch = -999f; StealthBlock = null;
             roundsLooked = false; mortarRound = null; grenadeRound = null;
         }
@@ -208,6 +208,38 @@ namespace RavenfieldController
 
         // The soldier the drone belongs to while it is up: the squad's operator, or you (no specialists, or you have the kit).
         static Actor owner;
+        // Drones flown back to the operator (27 Dec): the bombs each still carries, used first at the next launch.
+        static readonly List<int>[] kept = { new List<int>(), new List<int>(), new List<int>() };
+
+        // Nick, 27 Dec: an intact drone can fly back to its operator instead of being left or blown up.
+        internal static void Recall()
+        {
+            if (mine == null || mine.Dead || mine.Launching || mine.Recalling) return;
+            mine.Recalling = true; mine.Auto = false; mine.Returning = false; mine.Released = false;
+            if (mine.Type == DroneType.Fpv) { mine.Armed = false; mine.FpvFlight = false; mine.Flying = false; }   // disarmed: it lands safely
+            Log(mine.Name + ": returning to " + (owner == LocalPlayer.actor ? "you" : owner != null ? owner.name : "the operator"));
+            Toast.Show(mine.Spec.Name + " returning");
+        }
+
+        static Vector3 RecallStep(Drone d, Actor op)
+        {
+            var hands = op.Position() + Vector3.up * 1.35f;
+            var aim = hands; aim.y = So05DroneModel.RecallAim(Ground(d.Pos, hands), hands.y, d.Ground);
+            if (Ground(d.Pos, hands) <= So05DroneModel.RecallLand && d.Pos.y - aim.y > 1f) return Toward(d, aim, So05DroneModel.RecallDescend * 2f, false);
+            return Toward(d, aim, Ground(d.Pos, hands) > So05DroneModel.RecallLand ? d.Spec.Speed : So05DroneModel.RecallDescend * 2f, false);
+        }
+
+        static void Recover(Drone d)
+        {
+            int ti = (int)d.Type;
+            left[ti]++;
+            if (d.Type == DroneType.Bomb) kept[ti].Add(d.Bombs);
+            Log(d.Name + " back with its operator" + (d.Type == DroneType.Bomb ? " (" + d.Bombs + " bombs left)" : "") + "; " + left[ti] + " left");
+            if (Piloting) StopPiloting("drone recovered", false);
+            Remove(d);
+            mine = null;
+            Toast.Show(d.Spec.Name + " recovered");
+        }
         internal static Actor Owner { get { return mine != null && !mine.Dead ? owner : null; } }
         internal static void OwnerMoved(Actor a, Actor b) { if (owner == a) owner = b; else if (owner == b) owner = a; }
         internal static void BringDown(string why) { if (mine != null && !mine.Dead) Kill(mine, why, true); }
@@ -223,6 +255,7 @@ namespace RavenfieldController
             if (mine != null && !mine.Dead)
             {
                 items.Add(new WheelItem("Fly", () => StartPiloting(), "Back to the drone feed, " + (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) * 100f).ToString("0") + "% battery") { Name = "Fly " + mine.Spec.Name, Icon = IconId.Drone, Enabled = a != null && !a.dead });
+                if (!mine.Recalling && !mine.Launching) items.Add(new WheelItem("Return", () => Recall(), "Flies back and lands with " + (owner != null && owner != a ? "your operator" : "you") + "; you keep it" + (mine.Type == DroneType.Bomb ? " and its " + mine.Bombs + " bombs" : "")) { Name = "Return drone", Icon = TacticalArt.Art(TacticalArt.Move) });
                 if (owner != null && owner != a) items.Add(new WheelItem("Land", () => BringDown("brought down"), "Your operator can move again; the drone is used up") { Name = "Bring down drone", Icon = TacticalArt.Art(TacticalArt.Move) });
                 return;
             }
@@ -257,6 +290,7 @@ namespace RavenfieldController
             d.Yaw = Quaternion.LookRotation(fwd).eulerAngles.y;
             d.Pitch = t == DroneType.Fpv ? So05DroneModel.FpvHoverPitch : 25f;
             d.Bombs = t == DroneType.Bomb ? So05DroneModel.BombsPerDrone : 0;
+            if (kept[(int)t].Count > 0) { d.Bombs = kept[(int)t][0]; kept[(int)t].RemoveAt(0); }   // a drone that came back flies first
             // Bomb/recon: the autopilot climbs, then flies to the mark or holds; any stick takes over. FPV: starts in hover
             // (Nick, 25 Dec), unless launched at a marked point.
             d.Auto = t != DroneType.Fpv || hasAt;
@@ -391,7 +425,8 @@ namespace RavenfieldController
             if (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) <= 0f) { Kill(mine, "battery empty", false); return; }
             if (CheckHull(mine)) return;
             float dist = Vector3.Distance(mine.Pos, op.CenterPosition()) / So05DroneModel.RangeScale(mine.Type);   // in signal units
-            if (dist >= So05DroneModel.SignalLost && !mine.Returning) { mine.Returning = true; Log(mine.Name + ": signal lost at " + (dist * So05DroneModel.RangeScale(mine.Type)).ToString("0") + " m, flying back"); }
+            if (mine.Recalling && !mine.Launching && So05DroneModel.Caught(Vector3.Distance(mine.Pos, op.Position() + Vector3.up * 1.35f))) { Recover(mine); return; }
+            if (dist >= So05DroneModel.SignalLost && !mine.Returning && !mine.Recalling) { mine.Returning = true; Log(mine.Name + ": signal lost at " + (dist * So05DroneModel.RangeScale(mine.Type)).ToString("0") + " m, flying back"); }
             if (mine.Returning && dist <= So05DroneModel.SignalBack) { mine.Returning = false; mine.Auto = false; Log(mine.Name + ": signal back"); }
             if (mine.Type == DroneType.Fpv && !mine.Armed && So05DroneModel.FpvArmed(false, Mathf.Min(Vector3.Distance(mine.Pos, a.CenterPosition()), Vector3.Distance(mine.Pos, op.CenterPosition()))))
             { mine.Armed = true; mine.ArmedAt = t; Log(mine.Name + ": armed (" + So05DroneModel.FpvSafeDistance.ToString("0") + " m from you)"); }
@@ -411,10 +446,11 @@ namespace RavenfieldController
                 if (pullBackAt >= 0f && t >= pullBackAt) { StopPiloting("your soldier was hit", true); return; }
                 want = PilotInput(mine, dt, a);
                 if (mine.Dead || !Piloting) return;
-                if (mine.Type == DroneType.Fpv && mine.FpvFlight && !mine.Auto && !mine.Returning) { FpvFly(mine, dt); return; }
+                if (mine.Type == DroneType.Fpv && mine.FpvFlight && !mine.Auto && !mine.Returning && !mine.Recalling) { FpvFly(mine, dt); return; }
             }
             else want = Idle(mine, dt);
-            if (mine.Returning) want = Toward(mine, op.CenterPosition() + Vector3.up * 15f, mine.Spec.Speed, false);
+            if (mine.Recalling) want = RecallStep(mine, op);
+            else if (mine.Returning) want = Toward(mine, op.CenterPosition() + Vector3.up * 15f, mine.Spec.Speed, false);
             Move(mine, want, dt);
             if (!mine.Dead && mine.Type == DroneType.Recon && t >= nextTag) { nextTag = t + 0.25f; ReconTags(mine, 0.25f); }
         }
@@ -464,7 +500,7 @@ namespace RavenfieldController
             if (d.Type == DroneType.Fpv) zoomToggle = false;
             bool zoom = zoomToggle || (kb && Input.GetMouseButton(1));
             float lookScale = zoom ? 0.35f : 1f;
-            bool handFpv = d.Type == DroneType.Fpv && d.FpvFlight && !d.Auto && !d.Returning;   // flight mode: FpvFly reads the sticks itself
+            bool handFpv = d.Type == DroneType.Fpv && d.FpvFlight && !d.Auto && !d.Returning && !d.Recalling;   // flight mode: FpvFly reads the sticks itself
             if (!handFpv)
             {
                 d.Yaw += (rs.x * 110f * dt + (kb ? Input.GetAxis("Mouse X") * 2f : 0f)) * lookScale;
@@ -479,7 +515,10 @@ namespace RavenfieldController
             bool destruct = (pad != null && pad.Pressed(Btn.Y)) || (kb && Input.GetKeyDown(KeyCode.X));
             // FPV: X (keyboard Q) switches between hover and flight (Nick, 25 Dec).
             bool modeSwitch = d.Type == DroneType.Fpv && ((pad != null && pad.Pressed(Btn.X)) || (kb && Input.GetKeyDown(KeyCode.Q)));
-            if (pad != null) { pad.Consume(Btn.B); pad.Consume(Btn.Y); pad.Consume(Btn.RB); pad.Consume(Btn.RStick); pad.Consume(Btn.X); }
+            bool recall = (pad != null && pad.Pressed(Btn.A)) || (kb && Input.GetKeyDown(KeyCode.R));   // 27 Dec: back to the operator
+            if (pad != null) { pad.Consume(Btn.B); pad.Consume(Btn.Y); pad.Consume(Btn.RB); pad.Consume(Btn.RStick); pad.Consume(Btn.X); pad.Consume(Btn.A); }
+            if (recall) { if (d.Recalling) { d.Recalling = false; Log(d.Name + ": return cancelled"); } else Recall(); }
+            if (d.Recalling && (ls.sqrMagnitude > 0.01f || Mathf.Abs(climb) > 0.01f || modeSwitch)) { d.Recalling = false; Log(d.Name + ": you took over from the return"); }
 
             if (ls.sqrMagnitude > 0.01f || Mathf.Abs(climb) > 0.01f || modeSwitch) { if (d.Auto) Log(d.Name + ": you took over from the autopilot"); d.Auto = false; }
             if (modeSwitch && !d.Returning) SetFpvFlight(d, !d.FpvFlight);
@@ -497,6 +536,7 @@ namespace RavenfieldController
                 else if (d.Armed) { Detonate(d, "RB"); return Vector3.zero; }
                 else Toast.Show("Not armed yet: fly " + So05DroneModel.FpvSafeDistance.ToString("0") + " m from your soldier");
             }
+            if (d.Recalling) return Vector3.zero;   // UpdatePlayer flies it home
             if (d.Auto) return Toward(d, AutoTarget(d), d.Spec.Speed, false);
             if (handFpv) return Vector3.zero;   // flight mode: FpvFly
             // Hover (every drone, and the FPV's starting mode): LS moves, RS looks, RT/LT up and down.
@@ -1688,6 +1728,7 @@ namespace RavenfieldController
                 if (d.Type == DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("X|Q", "Flight mode"));
             }
             if (d.Type != DroneType.Fpv) hints.Add(new KeyValuePair<string, string>("R3|Mouse1", "Zoom"));
+            hints.Add(new KeyValuePair<string, string>("A|R", d.Recalling ? "Cancel return" : "Return"));
             hints.Add(new KeyValuePair<string, string>("Y|X", "Self-destruct"));
             hints.Add(new KeyValuePair<string, string>("B|E", "Back to soldier"));
             ImguiKit.HintBar(hints);
@@ -1763,7 +1804,7 @@ namespace RavenfieldController
             foreach (var o in new[] { new Vector2(-24f, 0f), new Vector2(-16f, 0f), new Vector2(16f, 0f), new Vector2(24f, 0f), new Vector2(0f, -16f), new Vector2(0f, 16f) }) Dot(new Vector2(cx, cy) + o, 5f, 5f);
 
             // Mode and warnings.
-            string mode = d.Returning ? "RTH" : d.Auto ? "AUTO" : d.Type == DroneType.Fpv ? (d.FpvFlight ? "FLIGHT" : "HOVER") : "HOLD";
+            string mode = d.Recalling ? "RETURN" : d.Returning ? "RTH" : d.Auto ? "AUTO" : d.Type == DroneType.Fpv ? (d.FpvFlight ? "FLIGHT" : "HOVER") : "HOLD";
             Osd(cx, h * 0.79f, mode, cell * 1.15f, true);
             bool fpvSafe = d.Type == DroneType.Fpv && !d.Armed, justArmed = d.Type == DroneType.Fpv && t - d.ArmedAt < 2.5f;
             string warn = fpvSafe ? "SAFE" : justArmed ? "ARMED" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY" : signal < 0.6f ? "RSSI LOW" : null;
