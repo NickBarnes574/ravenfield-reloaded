@@ -69,7 +69,7 @@ namespace RavenfieldController
 
         // A Spec Ops mission with objectives is running and the Reloaded HUD owns them (Plugin splits View then).
         public static bool Active => Hud.Enabled && seenUi != null && tracker.Items.Count > 0;
-        static bool Held => PanelHeld || KeyHeld();
+        internal static bool Held => PanelHeld || KeyHeld();
 
         static bool KeyHeld()
         {
@@ -164,9 +164,17 @@ namespace RavenfieldController
             if (fixtureExpanded && !mapOpen) view = PanelView.Expanded;
             bool note2 = tracker.Current != null && (notes == null || notes.Value || IsMissionNote(tracker.Current));
             Show(view, note2);
+            // The one-line panel of the Dynamic mode goes away when it is quiet; a mode picked on purpose stays.
+            if (tracker.SinceChange < quietSince) quietLine.Wake();
+            quietSince = tracker.SinceChange;
+            bool dynamic = panelMode == null || panelMode.Value == ObjPanelMode.Dynamic;
+            minimalGroup.alpha = quietLine.Step(dt, Hud.QuietOn && dynamic, view != PanelView.Minimal || note2 || Hud.QuietAsked);
             if (dirty) { dirty = false; Refresh(view, held); }
             TickFlash();
         }
+
+        static readonly QuietPanel quietLine = new QuietPanel();
+        static float quietSince = float.MaxValue; static CanvasGroup minimalGroup;
 
         static bool IsMissionNote(ObjNote n) => n.Kind == NoteKind.MissionComplete || n.Kind == NoteKind.MissionFailed;
 
@@ -286,6 +294,7 @@ namespace RavenfieldController
             var mrt = (RectTransform)minimal.transform;
             mrt.anchorMin = mrt.anchorMax = mrt.pivot = new Vector2(0, 1); mrt.anchoredPosition = new Vector2(Inset, -Inset); mrt.sizeDelta = new Vector2(PanelW, MinimalH);
             backing(minimal);
+            minimalGroup = minimal.AddComponent<CanvasGroup>(); minimalGroup.blocksRaycasts = false; minimalGroup.interactable = false;
             var md = Kit.Child("Icon", minimal.transform);
             Kit.Fill(md, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(pad, -Diamond / 2), new Vector2(pad + Diamond, Diamond / 2));
             minDiamond = md.AddComponent<Image>(); minDiamond.raycastTarget = false; minDiamond.sprite = solid;

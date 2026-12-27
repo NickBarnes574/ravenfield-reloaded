@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.74";
+        public const string Version = "0.85.20.75";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -220,6 +220,7 @@ namespace RavenfieldController
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
+            UiSounds.Bind(Config);
             WeaponPicker.Bind(Config);
             VehicleStore.Bind(Config);   // UX-V01b-1: vehicle favorites / recent
             SandboxPause.Register();     // UX-V01c: SANDBOX > VEHICLE SPAWNER in the pause menu (PauseModel extra section)
@@ -357,6 +358,7 @@ namespace RavenfieldController
                 // View in the pause menu also opens Settings.
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && !Kit.AnyOpen && Pad.Pressed(Btn.Back)) SettingsTab.OpenStandalone();
                 else if (!Startup.BlocksInput && !Blackout.BlocksInput) menuNav.Update(Pad, Time.unscaledDeltaTime);
+                UiSounds.Flush();
             }
             catch (Exception e) { Logger.LogWarning("Menu navigation error: " + e); }
         }

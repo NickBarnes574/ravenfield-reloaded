@@ -18,7 +18,7 @@ namespace RavenfieldController
         public static readonly string[] Categories = { "GAME", "VIDEO", "AUDIO & MUSIC", "CONTROLS", "AIMING", "VEHICLES", "HUD & RETICLES", "INTERFACE", "MATCHES" };
         public static readonly HashSet<string> ReloadedOnly = new HashSet<string> { "AIMING", "VEHICLES", "HUD & RETICLES", "INTERFACE", "MATCHES" };
 
-        static readonly string[] MusicKeys = { "CustomMenuMusic", "MenuMusicVolume" };
+        static readonly string[] MusicKeys = { "CustomMenuMusic", "MenuMusicVolume", "MenuSoundVolume" };
 
         // Fine-tuning settings, hidden unless Advanced is on.
         static readonly HashSet<string> Advanced = new HashSet<string>

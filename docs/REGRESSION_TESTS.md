@@ -1048,3 +1048,10 @@ Death (Hud > DeathCard on):
 - [ ] Match: a hit leaves red that drains, the number flashes; ammo count ticks and the reserve beside it does not shift; a completed objective lights up green once.
 - [ ] Bright map (snow, desert): HUD panels readable, no dark ring inside them.
 - [ ] Settings, Menu animations off: nothing moves, in the menus and in a match.
+
+## 0.85.20.75 menu sounds, quiet panels, clearer buttons
+- [ ] Menus and the pause menu: moving, A, B, LB/RB, changing a value and START each have their own quiet sound; a refused action has a low one. Mouse hover and click too. No sounds from normal play.
+- [ ] Settings > Audio > Menu sound volume: 0 is silent. Changing Output mix doesn't silence the sounds.
+- [ ] Spec Ops: after about 8 s with nothing new the objective line and squad panel are gone; LB, View or a hit on a squadmate brings them back. Objective markers in the world stay.
+- [ ] Settings > HUD > Hide quiet panels off: both stay. Battle: never fades.
+- [ ] LB, RB, LT, RT, LS/RS press and D-pad prompts are easy to read at 1280x720, Xbox and PlayStation.

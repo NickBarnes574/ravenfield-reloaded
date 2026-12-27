@@ -273,6 +273,48 @@ namespace RavenfieldController
     }
     // HUD layout settings (v0.55): presets, per-element show / opacity / scale, global scale, safe area.
     public enum HudPreset { Minimal, Standard, Detailed, Custom }
+    // A HUD panel that goes away while it has nothing new to say (Spec Ops, Nick 27 Dec 2026): there for StaySeconds after the
+    // last news, then fades out; back at once with the next.
+    internal class QuietPanel
+    {
+        public const float StaySeconds = 8f, OutSeconds = 0.8f, InSeconds = 0.15f;
+        float since;
+        public float Alpha { get; private set; }
+        public QuietPanel() { Alpha = 1f; }
+
+        public void Wake() { since = 0f; }
+
+        // needed = must stay up now (held button, somebody badly hurt). Returns the opacity.
+        public float Step(float dt, bool on, bool needed)
+        {
+            if (!on || needed) since = 0f; else since += dt;
+            bool show = since < StaySeconds;
+            float d = dt / (show ? InSeconds : OutSeconds);
+            Alpha = show ? System.Math.Min(1f, Alpha + d) : System.Math.Max(0f, Alpha - d);
+            return Alpha;
+        }
+    }
+
+    // What counts as news on the squad panel: another order or number of soldiers, one hurt, down or back up. Healing isn't.
+    internal class SquadNews
+    {
+        int count = -1, order; string posts;
+        readonly float[] health = new float[HudModel.MaxSquadShown]; readonly bool[] dead = new bool[HudModel.MaxSquadShown];
+
+        public bool Changed(HudFacts f, out bool critical)
+        {
+            bool news = f.SquadCount != count || f.SquadOrder != order || f.SquadPosts != posts;
+            count = f.SquadCount; order = f.SquadOrder; posts = f.SquadPosts; critical = false;
+            for (int i = 0; i < HudModel.SquadShown(f); i++)
+            {
+                if (f.SquadDead[i] != dead[i] || !f.SquadDead[i] && f.SquadHealth[i] < health[i] - 0.5f) news = true;
+                health[i] = f.SquadHealth[i]; dead[i] = f.SquadDead[i];
+                critical |= HudModel.MemberCritical(f.SquadHealth[i], f.SquadDead[i]);
+            }
+            return news;
+        }
+    }
+
     internal enum HudElement { Health, Weapon, Objectives, Squad, Extras, Prompts, Hitmarker, Compass }
 
     internal static class HudLayout

@@ -46,6 +46,7 @@ namespace RavenfieldController
             hudOpacity = c.Bind("Hud", "HudOpacity", 85, new ConfigDescription("How solid the HUD panel backgrounds are.", new AcceptableValueRange<int>(0, 100)));
             safeArea = c.Bind("Hud", "SafeArea", 0, new ConfigDescription("Extra margin from the screen edges, in percent of the screen (for TVs that cut the edges off).", new AcceptableValueRange<int>(0, 10)));
             vehicleDetail = c.Bind("Hud", "VehicleHud", VehicleHudDetail.Minimal, "Vehicle HUD. Minimal: vehicle health and, in armed seats, the weapon. Detailed: also speed, altitude and climb in aircraft (speed only on the ground). Warnings always show.");
+            quiet = c.Bind("Hud", "QuietPanels", true, "Spec Ops: the objective and squad panels fade out when nothing has changed for a few seconds. News, the squad button or the map brings them back.");
             for (int i = 0; i < HudLayout.Count; i++)
             {
                 string k = HudLayout.Keys[i], n = HudLayout.Names[i];
@@ -493,7 +494,26 @@ namespace RavenfieldController
             Show(show);
             CockpitHud(Enabled && facts.Seated);
             if (show) Refresh(facts);
+            TickQuiet(show);
             Objectives.Tick(show, show && MapOpen());
+        }
+
+        // Spec Ops: the squad and objective panels go away while nothing changes. A look at the map, the pause menu, the squad
+        // button (LB) or Tab brings both back.
+        static ConfigEntry<bool> quiet;
+        internal static bool QuietOn => (quiet == null || quiet.Value) && GameModeBase.activeGameMode is SpecOpsMode;
+        internal static bool QuietAsked { get; private set; }
+        static readonly QuietPanel squadQuiet = new QuietPanel();
+        static readonly SquadNews squadNews = new SquadNews();
+        static void TickQuiet(bool show)
+        {
+            QuietAsked = !show || Plugin.WheelOpen || Plugin.Pad.Held(Btn.LB) || Plugin.Pad.Held(Btn.Back) || Input.GetKey(SquadTactics.Key) || Objectives.Held;
+            bool critical;
+            if (squadNews.Changed(facts, out critical)) squadQuiet.Wake();
+            float a = squadQuiet.Step(Time.unscaledDeltaTime, QuietOn, critical || QuietAsked);
+            if (!show || squadPanel == null || !squadPanel.activeSelf) return;
+            var cg = squadPanel.GetComponent<CanvasGroup>();
+            if (cg != null) cg.alpha = ElementAlpha(HudElement.Squad) * a;
         }
 
         static IngameUI stockUi;

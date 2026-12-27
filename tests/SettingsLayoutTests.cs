@@ -34,7 +34,7 @@ static class SettingsLayoutTests
         "Hud.HudScale", "Hud.HudOpacity", "Hud.SafeArea", "Hud.VehicleHud", "Hud.ShowHealth",
         "Hud.HealthOpacity", "Hud.HealthScale", "Hud.ShowWeapon", "Hud.WeaponOpacity", "Hud.WeaponScale",
         "Hud.ShowObjectives", "Hud.ObjectivesOpacity", "Hud.ObjectivesScale", "Hud.ShowSquad", "Hud.SquadOpacity",
-        "Hud.SquadScale", "Hud.ShowExtras", "Hud.ExtrasOpacity", "Hud.ExtrasScale", "Hud.ShowCompass", "Hud.CompassOpacity", "Hud.CompassScale", "Hud.HqRadio", "Hud.FirstTimeHints", "Hud.ShowPrompts",
+        "Hud.SquadScale", "Hud.ShowExtras", "Hud.ExtrasOpacity", "Hud.ExtrasScale", "Hud.ShowCompass", "Hud.CompassOpacity", "Hud.CompassScale", "Hud.HqRadio", "Hud.FirstTimeHints", "Hud.QuietPanels", "Hud.ShowPrompts",
         "Hud.PromptsOpacity", "Hud.PromptsScale", "Hud.ShowHitmarker", "Hud.HitmarkerOpacity", "Hud.HitmarkerScale",
         "Hud.MissionPreset", "Hud.MissionPanel", "Hud.MissionNotifications", "Hud.MissionAutoTrack", "Hud.MissionMarkers",
         "Hud.RadioComms", "Hud.RadioScript", "Hud.CoopNameTags", "Hud.CoopMarkerDistance", "Hud.CoopMarkerShowDistance",
@@ -44,7 +44,7 @@ static class SettingsLayoutTests
         "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash",
         "Interface.SplashSeconds", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.RoleGear", "Interface.ReloadedStartup",
         "Interface.ModernMatchSetup", "Interface.MenuAnimations", "Interface.ReloadedFrontend", "Interface.MenuScale", "Interface.ModernWeaponPicker",
-        "Interface.CustomMenuMusic", "Interface.MenuMusicVolume", "MapLists.AutoAdvance", "MapLists.CountdownSeconds",
+        "Interface.CustomMenuMusic", "Interface.MenuMusicVolume", "Interface.MenuSoundVolume", "MapLists.AutoAdvance", "MapLists.CountdownSeconds",
     };
 
     public static int Run(string src)

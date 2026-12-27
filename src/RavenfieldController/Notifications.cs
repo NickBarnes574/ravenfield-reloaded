@@ -15,7 +15,11 @@ namespace RavenfieldController
 
         public static void Show(string t) { Show(t, 0f); }
         public static void Show(string t, float seconds) { if (!string.IsNullOrEmpty(t)) Show(NoticeModel.Parse(t), seconds); }
-        public static void Show(Notice n, float seconds = 0f) { queue.Add(n, seconds, Time.unscaledTime, Covered); }
+        public static void Show(Notice n, float seconds = 0f) 
+        {
+            queue.Add(n, seconds, Time.unscaledTime, Covered);
+            if (MenuNav.MenuMode && (n.Tone == NoticeTone.Warning || n.Tone == NoticeTone.Bad)) UiSounds.Play(UiSound.Refuse);
+        }
 
         public static bool Showing => queue.Items.Exists(i => Time.unscaledTime < i.Until);
 

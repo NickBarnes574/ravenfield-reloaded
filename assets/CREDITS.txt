@@ -1,6 +1,7 @@
 Button prompt graphics: "UI Elements" by Mikkel Julian 'Arks' Petersen (Arks @ScissorMarks)
   https://arks.itch.io  -  https://arks.itch.io/xbox-buttons  -  https://arks.itch.io/ps4-buttons
   Twitter: @ScissorMarks
+  Changed for this mod: shoulder, trigger and stick-press lettering redrawn, D-pad brightened (CC BY 4.0).
 Controller line art: Gamepad Line Art Pack (CC0 1.0), see pads/LICENSE.txt
 Xbox, PlayStation and DualSense are trademarks of their respective owners. This mod is not affiliated with them.
 Slot number keys: Kenney Input Prompts (CC0 1.0), https://kenney.nl/assets/input-prompts
