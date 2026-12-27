@@ -1,7 +1,9 @@
 # dist: test builds for the updater
 
-This branch holds the latest **test build** of Ravenfield: Reloaded (Linux zip) and the co-op RavenM fork (RavenM.dll),
+This branch holds the latest **test build** of Ravenfield: Reloaded (Windows and Linux zips) and the co-op RavenM fork (RavenM.dll, also inside the Windows zip),
 with `latest/manifest.json` listing each file's SHA-256. It is not a release channel yet (Milestone 04 decides that).
+
+Windows: follow the [install guide](https://github.com/NickBarnes574/ravenfield-reloaded/blob/main/docs/INSTALL_WINDOWS.md).
 
 Install or update (Linux, native Steam build or the Windows build under Proton, game closed):
 

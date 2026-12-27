@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-27 10:28 UTC",
+  "published": "2026-12-27 10:45 UTC",
   "reloaded": {
-    "version": "0.85.20.71",
-    "commit": "fe21211"
+    "version": "0.85.20.72",
+    "commit": "64d2e23"
   },
   "coop": {
-    "commit": "f85faf8"
+    "commit": "fdd43e5"
   },
-  "notes": "0.85.20.71 + RavenM f85faf8 (co-op recheck)",
+  "notes": "0.85.20.72 + RavenM fdd43e5 (join a Steam friend over the internet)",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,18 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1899520,
-      "sha256": "4914647ba3f563430bc9afc5f0a3c8044c771eec7c68faaf4152f48b29ab73b7"
+      "size": 1903616,
+      "sha256": "001632117757583a1eab2b02e2b8932dbf178fd27a67a9ccf82dd0a8b0d64c4d"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 3821862,
-      "sha256": "ba1bc660f7a10bee59ff7fc80f298320b6ea6b7d478661fab5bbe8445fb8dfff"
+      "size": 3824432,
+      "sha256": "924f3a9ad6f06b10e0b895cb0a212e3619af35645893c718a1a4f0325352bcd7"
+    },
+    {
+      "name": "RavenfieldReloaded-windows.zip",
+      "size": 6055868,
+      "sha256": "c9e8665659f763604212b551e7c1873aea7eef86b96a798581c36dbc64d7b45a"
     }
   ]
 }
