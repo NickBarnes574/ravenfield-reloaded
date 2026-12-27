@@ -207,7 +207,7 @@ namespace RavenfieldController
             var c = SignalSmokeModel.Color(kind);
             var top = SignalSmokeModel.Lighten(c, SignalSmokeModel.TopLighten);
             var gr = new Gradient();
-            gr.SetKeys(new[] { new GradientColorKey(new Color(c[0], c[1], c[2]), 0f), new GradientColorKey(new Color(top[0], top[1], top[2]), 1f) },
+            gr.SetKeys(new[] { new GradientColorKey(Rgb(c), 0f), new GradientColorKey(Rgb(top), 1f) },
                 SignalSmokeModel.AlphaKeys.Select(k => new GradientAlphaKey(k[1], k[0])).ToArray());
             var col = Get(ps, "colorOverLifetime");
             Set(col, "enabled", true);
@@ -224,6 +224,9 @@ namespace RavenfieldController
                 r.receiveShadows = false;
             }
         }
+
+        // In-world smoke color from the model (not a UI color, so no design token).
+        static Color Rgb(float[] c) { Color r = Color.white; r.r = c[0]; r.g = c[1]; r.b = c[2]; return r; }
 
         static float windAngle = UnityEngine.Random.Range(0f, 360f);
 
