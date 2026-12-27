@@ -2,7 +2,7 @@
 
 Status: Built, Automated-test verified. **Untested in game.** Single player only, like Enhanced itself.
 
-Why: in Nick's last mission on 0.85.20.67 (Spencer Mill's, Standard) all eight kinds of threat came in 16 minutes: mines and a
+Why: in Nick's last mission on 0.85.20.67 (Spencer Mill's, Standard) seven of the eight kinds of threat came in 16 minutes: mines and a
 road ambush, a counterattack and a hunter team, a dog team, two drones, an attack helicopter, vehicle support, and a mortar spotter.
 
 ## Settings (More Match Settings, Enhanced Spec Ops)
