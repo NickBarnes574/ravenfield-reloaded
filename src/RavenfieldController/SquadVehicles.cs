@@ -130,6 +130,7 @@ namespace RavenfieldController
         public static bool BoardAll(Vehicle v)
         {
             if (!On || !Usable(v)) return false;
+            ControlHints.Used(Hint.Vehicles);
             var who = SquadTactics.Mates().Select(Ai).Where(ai => ai != null && !With(ai, v) && !SquadRoles.StandsStill(ai) && !ai.actor.fallenOver && !ai.actor.parachuteDeployed).ToList();
             if (who.Count == 0) return Riders(v) > 0;
             if (v == SeatedIn(LocalPlayer.actor)) LocalPlayer.squad.Regroup();      // so that whoever takes another one follows you
@@ -179,6 +180,7 @@ namespace RavenfieldController
         // Everybody out, your word.
         public static bool LeaveAll()
         {
+            ControlHints.Used(Hint.Vehicles);
             int n = 0;
             foreach (var ai in SquadTactics.Mates().Select(Ai)) if (ai != null && Sits(ai)) { Out(ai, false); stayOut.Add(ai); n++; }
             Dropped();

@@ -267,6 +267,8 @@ namespace RavenfieldController
                     S("game.toggle.KillIndicator", "Kill indicators"),
                     Sp("ControlHints", "Control prompts"),
                     S("Controls.ButtonHints", "Vehicle button hints"),
+                    S("Hud.FirstTimeHints", "First-time hints"),
+                    Sp("HintsAgain", "Show first-time hints again"),
                     X("feedback", "Prompt and hitmarker size"),
                     A("feedback", "Hud.PromptsOpacity", "Prompt opacity"),
                     A("feedback", "Hud.PromptsScale", "Prompt size"),

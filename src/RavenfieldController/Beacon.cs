@@ -32,6 +32,7 @@ namespace RavenfieldController
         }
         static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
         static float Away(Vector3 p) { return go != null ? Flat(p, At) : 0f; }
+        internal static float Distance { get { return LocalPlayer.actor != null ? Away(LocalPlayer.actor.Position()) : 0f; } }     // from you, 0 = not set up
         internal static bool InRange(Vector3 p) { return go != null && Away(p) <= Range; }
 
         internal static string Button { get { return UiInput.UsingPad ? "hold D-pad right" : "hold " + Pda.Key; } }
@@ -99,13 +100,13 @@ namespace RavenfieldController
             if (why != null) { Toast.Show(why, 3f); FireSupport.Log("beacon button: " + why); return; }
             if (go != null)
             {
-                Remove(); yours = true; FireSupport.Log("beacon picked up by " + LocalPlayer.actor.name);
+                Remove(); yours = true; ControlHints.Used(Hint.BeaconBack); FireSupport.Log("beacon picked up by " + LocalPlayer.actor.name);
                 Toast.Show("Beacon picked up"); Plugin.Rumble(0.15f, 0.05f, 40);
                 return;
             }
             Vector3 p;
             if (!Spot(out p)) { Toast.Show("No room for the beacon here", 2.5f); return; }
-            Build(p); upAt = Time.time; told = false;
+            Build(p); upAt = Time.time; told = false; ControlHints.Used(Hint.Beacon);
             FireSupport.Log("beacon set up at " + p.ToString("F0") + ", range " + Range.ToString("0") + " m");
             Toast.Show("Beacon set up, linking"); Plugin.Rumble(0.25f, 0.1f, 60);
         }

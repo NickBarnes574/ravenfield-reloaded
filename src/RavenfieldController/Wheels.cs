@@ -108,6 +108,7 @@ namespace RavenfieldController
             // Nick 16 Dec: Spec Ops call-ins (close air support, paratroopers) are marked with the binoculars: with them
             // up, LB opens the call-in wheel aimed where they look.
             if (ExtraSlots.BinocularsUp && (So02Rewards.AnyAimed || So05Drones.Any || FireSupport.Any)) { So02Rewards.BuildCallInWheel(wheel, button); return; }
+            ControlHints.Used(Hint.SquadWheel);
             var ctrl = LocalPlayer.controller;
             var actor = LocalPlayer.actor;
             var squad = ctrl.playerSquad;

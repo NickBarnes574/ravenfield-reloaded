@@ -262,7 +262,7 @@ namespace RavenfieldController
             d.Auto = t != DroneType.Fpv || hasAt;
             d.Target = hasAt ? at : a.Position();
             if (d.Payload != null) d.Payload.SetActive(d.Bombs > 0);
-            mine = d; owner = a;
+            mine = d; owner = a; ControlHints.Used(Hint.Drones);
             left[(int)t]--;
             Pda.Close(null);                          // launched from the PDA: straight to the feed
             try { if (TacticalScreen.Instance.IsOpen) TacticalScreen.Instance.Close(); } catch { }   // launched from the map: straight to the feed

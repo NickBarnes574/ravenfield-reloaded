@@ -174,6 +174,8 @@ namespace RavenfieldController
         public static void Show(string t) { text = t; until = Time.unscaledTime + 1.3f; }
         public static void Show(string t, float seconds) { text = t; until = Time.unscaledTime + seconds; }
 
+        public static bool Showing { get { return text != null && Time.unscaledTime <= until; } }
+
         public static void Draw()
         {
             if (text == null || Time.unscaledTime > until) return;

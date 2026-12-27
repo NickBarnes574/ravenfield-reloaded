@@ -127,7 +127,7 @@ namespace RavenfieldController
             Begin(so);
             string why = M.Block(Facts(to));      // things may have changed while the wheel was open
             if (why != null) { Toast.Show(to.name + ": " + why, 2f); return; }
-            gliding = true;
+            gliding = true; ControlHints.Used(Hint.Switch);
             so.StartCoroutine(Glide(so, to));
         }
 

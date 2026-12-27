@@ -8,7 +8,7 @@ namespace RavenfieldController
     internal static class ImguiKit
     {
         static Texture2D white;
-        static GUIStyle label, small, keycap, notice;
+        static GUIStyle label, small, keycap, notice, help;
 
         // Base style for all drawn text: the menus' Roboto instead of IMGUI's built-in Arial (0.85.20.66), so prompts,
         // messages, wheels and the PDA read as the same interface. Copy it: new GUIStyle(ImguiKit.Label).
@@ -79,8 +79,8 @@ namespace RavenfieldController
             {
                 float w = PartWidth(p);
                 var r = new Rect(x, cy - GlyphH / 2f, w, GlyphH);
-                if (p.Kind == PartKind.Glyph && Glyphs.Get(p.Button) != null) Glyphs.Draw(r, p.Button);
-                else if (p.Kind == PartKind.Glyph || p.Kind == PartKind.Key) { Round(r, Theme.Thumbnail, 8); GUI.Label(r, p.Text, keycap); }
+                if (p.Kind == PartKind.Glyph && Glyphs.Get(p.Button) != null) Glyphs.Draw(r, p.Button, GUI.color.a);
+                else if (p.Kind == PartKind.Glyph || p.Kind == PartKind.Key) { Round(r, Theme.Alpha(Theme.Thumbnail, Theme.Thumbnail.a * GUI.color.a), 8); GUI.Label(r, p.Text, keycap); }
                 else GUI.Label(r, p.Text, small);
                 x += w + 6;
             }
@@ -138,6 +138,29 @@ namespace RavenfieldController
             GUI.matrix = old;
         }
 
+        // First-time control hint (ControlHints): the prompt with its title, and one line of help under it. Same pill, place and
+        // backing as HoldHint, as a panel (radius 12) because it has two rows.
+        internal static void HintCard(string spec, string title, string line, float alpha)
+        {
+            Styles();
+            var parts = PromptModel.Parts(spec, Glyphs.Device);
+            if (parts == null) return;
+            float scale = Screen.height / 1080f;
+            var old = GUI.matrix; var oldColor = GUI.color;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            GUI.color = Theme.White(alpha);
+            float w = Screen.width / scale, h = Screen.height / scale;
+            const float pad = Tokens.Space.L, maxW = 620f;      // clear of the health and weapon panels at 16:10 and up
+            var c = new GUIContent(line);
+            float top = PromptWidth(parts, title), lw = Mathf.Min(maxW, help.CalcSize(c).x + 2f), lh = help.CalcHeight(c, lw);
+            float width = Mathf.Max(top, lw) + 2f * pad, height = GlyphH + Tokens.Space.S + lh + 2f * Tokens.Space.M;
+            var card = new Rect((w - width) / 2f, h - 18f - height, width, height);      // same bottom edge as the pills
+            Round(card, Theme.Alpha(Theme.HudBacking, Theme.HudBacking.a * alpha), Tokens.Metrics.PanelRadius);
+            Hint(card.center.x - top / 2f, card.y + Tokens.Space.M + GlyphH / 2f, parts, title);
+            GUI.Label(new Rect(card.center.x - lw / 2f, card.yMax - Tokens.Space.M - lh, lw, lh), c, help);
+            GUI.matrix = old; GUI.color = oldColor;
+        }
+
         static void Styles()
         {
             if (white != null) return;
@@ -146,6 +169,7 @@ namespace RavenfieldController
             label.normal.textColor = Theme.TextPrimary;
             small = new GUIStyle(label) { fontSize = Tokens.TypeScale.Secondary, alignment = TextAnchor.MiddleCenter };
             small.normal.textColor = Theme.TextSecondary;
+            help = new GUIStyle(small) { wordWrap = true };
             keycap = new GUIStyle(label) { fontSize = Tokens.TypeScale.SmallStatus - 1, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             keycap.normal.textColor = Theme.TextPrimary;
             notice = new GUIStyle(label) { fontSize = Tokens.TypeScale.Body, alignment = TextAnchor.MiddleCenter, wordWrap = true };

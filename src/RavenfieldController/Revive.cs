@@ -397,6 +397,10 @@ namespace RavenfieldController
         // The control prompt's words, null = nobody to revive here.
         internal static string Prompt { get { return On && aimed != null && aimed.A != null ? M.Prompt(aimed.A.name) : null; } }
 
+        internal static bool Holding { get { return On && held > 0f && aimed != null; } }
+        // A squadmate is down, can be revived, and nobody is on the way yet.
+        internal static bool SomeoneWaits { get { return On && bodies.Any(b => b.Ours && b.A != null && b.A.aiControlled && HasShot(b.A) && jobs.All(j => j.Body != b)); } }
+
         static void Hold()
         {
             bool down = SteelInput.GetButton(KB.Use);
@@ -407,7 +411,7 @@ namespace RavenfieldController
             held += Time.deltaTime;
             if (held < M.HoldSeconds) return;
             held = 0f; letGo = false;
-            if (Do(b, LocalPlayer.actor)) Plugin.Rumble(0.25f, 0.1f, 60);
+            if (Do(b, LocalPlayer.actor)) { Plugin.Rumble(0.25f, 0.1f, 60); ControlHints.Used(Hint.Revive); }
         }
 
         internal static void DrawGui()
