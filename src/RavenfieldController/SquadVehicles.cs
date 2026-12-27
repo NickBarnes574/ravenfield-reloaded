@@ -1,5 +1,5 @@
 // The squad and vehicles (Nick, 27 Dec). You get in: they get in too, and those without a seat take another vehicle nearby and
-// follow. You get out: everybody gets out. And the Vehicles sub-wheel: nearby vehicles, who gets in or out, no aiming.
+// follow. You get out: everybody gets out. And what the Vehicles window (VehiclesScreen) needs: nearby vehicles, who gets in or out, no aiming.
 //   - The game does the walking, the seat and the driving (GotoAndEnterVehicle; an AI driver follows you). This decides
 //     who goes where, because the game counts seats loosely and lets a mate who finds a vehicle full leave your squad.
 //   - Soldiers with a post of their own (SquadTactics) or a job in hand (SquadRoles, Revive, Minefields) are left alone.
@@ -53,7 +53,7 @@ namespace RavenfieldController
         // The vehicle most of them are in, for the tactical map's panel.
         public static Vehicle Theirs { get { return SquadTactics.Mates().Select(SeatedIn).Where(v => v != null).GroupBy(v => v).OrderByDescending(g => g.Count()).Select(g => g.Key).FirstOrDefault(); } }
 
-        static int Free(Vehicle v)
+        internal static int Free(Vehicle v)
         {
             return Mathf.Max(0, v.EmptySeats() - SquadTactics.Mates().Count(a => !a.IsSeated() && With(Ai(a), v)));
         }
@@ -290,11 +290,9 @@ namespace RavenfieldController
             if (!With(ai, r.V) && Time.time >= r.Again) { r.Again = Time.time + 2f; Claim(r.V); ai.GotoAndEnterVehicle(r.V, true); }
         }
 
-        // ================================================================ the wheel (Wheels, Pda)
-        static string Name(Vehicle v) { return Tactical.VehicleName(v); }
-
+        // ================================================================ the window (VehiclesScreen), opened from the wheel
         // Yours first, then those with your people in them, then the nearest.
-        static List<Vehicle> Nearby()
+        internal static List<Vehicle> Nearby()
         {
             var at = LocalPlayer.actor.Position(); var own = SeatedIn(LocalPlayer.actor);
             return ActorManager.instance.vehicles.Where(v => v != null && (v == own || Riders(v) > 0 || Flat(v.transform.position, at) < M.ListRange) && Offer(v))
@@ -303,56 +301,46 @@ namespace RavenfieldController
 
         public static WheelItem Item()
         {
-            int inside = On ? SquadTactics.Mates().Count(a => Sits(Ai(a))) : 0;
+            int inside = On ? SquadTactics.Mates().Count(Riding) : 0;
             string why = !On ? "Not in co-op" : SquadTactics.Mates().Count == 0 ? "No squad" : Nearby().Count == 0 ? "No vehicle within " + M.ListRange.ToString("0") + " m" : null;
-            return new WheelItem("Vehicles", null, "Who gets in or out of the vehicles around you")
-            { Icon = TacticalArt.Art(TacticalArt.Board), Badge = inside > 0 ? inside.ToString() : "", Sub = why ?? "", Enabled = why == null, Open = List };
+            return new WheelItem("Vehicles", VehiclesScreen.Request, "Opens a window: who gets in or out of the vehicles around you")
+            { Icon = TacticalArt.Art(TacticalArt.Board), Badge = inside > 0 ? inside.ToString() : "", Sub = why ?? "", Enabled = why == null };
         }
 
-        static List<WheelItem> List()
-        {
-            var items = new List<WheelItem>();
-            var near = Nearby(); var mates = SquadTactics.Mates();
-            var own = SeatedIn(LocalPlayer.actor);
-            // Straight ahead on the ring: no need to pick one.
-            var first = near.FirstOrDefault(v => v == own) ?? near.OrderByDescending(v => Free(v) > 0).ThenBy(v => Flat(v.transform.position, LocalPlayer.actor.Position())).FirstOrDefault();
-            bool all = mates.All(a => Sits(Ai(a)));
-            items.Add(new WheelItem("All in", () => BoardAll(first), first == null ? "" : "Everybody into " + (first == own ? "your " : "the ") + Name(first) + ". Who doesn't fit takes the next one")
-            { Name = "Everybody in", Sub = all ? "They are all in one" : "No vehicle nearby", Enabled = first != null && !all, Icon = TacticalArt.Art(TacticalArt.Board) });
-            items.Add(new WheelItem("All out", () => { LeaveAll(); Toast.Show("Squad: getting out"); }, "Everybody leaves the vehicle they are in")
-            { Name = "Everybody out", Sub = "Nobody is in a vehicle", Enabled = mates.Any(a => Sits(Ai(a))), Icon = TacticalArt.Art(TacticalArt.Exit) });
-            foreach (var x in near)
-            {
-                var v = x; int n = Riders(v);
-                items.Add(new WheelItem(v == own ? "Yours" : M.Word(Markers.ArtOf(v)), null, (v == own ? "You are in it" : Flat(v.transform.position, LocalPlayer.actor.Position()).ToString("0") + " m away") + ", " + M.Seats(v.seats.Count - v.EmptySeats(), v.seats.Count))
-                { Name = Name(v), Icon = TacticalArt.Art(Markers.ArtOf(v)), Badge = n > 0 ? n.ToString() : "", Open = () => Crew(v) });
-            }
-            return items;
-        }
+        internal static bool WindowAllowed { get { return On && !LocalPlayer.actor.dead && LocalPlayer.squad != null && !ImInsertion.Riding; } }
+        internal static bool Yours(Vehicle v) { return v != null && v == SeatedIn(LocalPlayer.actor); }
+        // Chosen when the window opens: the one you sit in, else the nearest with room.
+        internal static Vehicle First(List<Vehicle> l) { return l.FirstOrDefault(Yours) ?? l.OrderByDescending(v => Free(v) > 0).ThenBy(v => Flat(v.transform.position, LocalPlayer.actor.Position())).FirstOrDefault(); }
 
-        // One vehicle: all, none, or soldier by soldier. The wheel stays open, so several can be sent one after the other.
-        static List<WheelItem> Crew(Vehicle v)
+        // In a vehicle, or on the way to one.
+        internal static bool Riding(Actor a) { var ai = Ai(a); return ai != null && Sits(ai); }
+        internal static MateAt Where(Actor a, Vehicle v)
         {
-            var items = new List<WheelItem>();
-            if (!Usable(v)) return new List<WheelItem> { new WheelItem("Gone", null) { Sub = "That vehicle is gone", Enabled = false, Icon = IconId.X } };
-            var mates = SquadTactics.Mates(); int inside = Riders(v), free = Free(v);
-            items.Add(new WheelItem("All in", () => BoardAll(v), "Everybody into the " + Name(v) + ". Who doesn't fit takes the next one")
-            { Name = "Everybody in", Sub = free == 0 ? "It is full" : "They are all in it", Enabled = free > 0 && inside < mates.Count, Icon = TacticalArt.Art(TacticalArt.Board) });
-            items.Add(new WheelItem("All out", () => { LeaveOne(v); Toast.Show("Squad: getting out"); }, "Everybody leaves the " + Name(v))
-            { Name = "Everybody out", Sub = "None of yours is in it", Enabled = inside > 0, Icon = TacticalArt.Art(TacticalArt.Exit) });
-            foreach (var m in mates)
+            var ai = Ai(a);
+            if (ai == null) return MateAt.Foot;
+            if (v != null && With(ai, v)) return a.IsSeated() ? MateAt.In : MateAt.Coming;
+            return a.IsSeated() ? MateAt.Other : ai.IsEnteringVehicle() ? MateAt.ToOther : MateAt.Foot;
+        }
+        // Why this soldier can't be sent into v, null = can. Those in it can always be called out.
+        internal static string WhyNot(Actor a, Vehicle v)
+        {
+            if (!Mate(Ai(a))) return "down";
+            if (!Usable(v)) return "no vehicle";
+            if (M.Here(Where(a, v))) return null;
+            return SquadTactics.Why(a) ?? (Free(v) == 0 ? M.Full : null);
+        }
+        internal static void Toggle(Actor a, Vehicle v)
+        {
+            var ai = Ai(a);
+            bool here = With(ai, v);
+            if (here) { Out(ai, false); stayOut.Add(ai); }
+            else
             {
-                var a = m; var ai = Ai(a); bool here = With(ai, v);
-                string job = SquadRoles.JobName(a), why = here ? null : free == 0 ? "It is full" : SquadTactics.Why(a);
-                items.Add(new WheelItem(a.name, () =>
-                {
-                    if (!Mate(ai) || !Usable(v)) return;
-                    if (here) { Out(ai, false); stayOut.Add(ai); Dropped(); } else Send(ai, v, true);
-                    Log(a.name + (here ? " told to get out of " : " told to get into ") + Name(v));
-                }, here ? (a.IsSeated() ? "In it. Choose to get out" : "On the way. Choose to call back") : "Gets in, " + Flat(a.Position(), v.transform.position).ToString("0") + " m away")
-                { Name = a.name + (job != null ? "  ·  " + job : ""), Current = here, Sub = why ?? "", Enabled = why == null, Icon = SquadRoles.IconOf(a) ?? IconId.User, Again = () => Crew(v) });
+                if (a.IsSeated()) Out(ai, true);        // out of the other one first
+                Send(ai, v, true);
             }
-            return WheelItem.Fold(items);
+            Dropped();
+            Log(a.name + (here ? " told to get out of " : " told to get into ") + Tactical.VehicleName(v));
         }
 
         // Aiming at one: does the order mean in or out?

@@ -39,8 +39,6 @@ static class SquadVehiclesTests
         Eq("Squad: 3 getting in, 2 taking the JEEP", M.EnterToast(3, 2, "the JEEP", 0), "toast"); Eq(null, M.EnterToast(0, 0, "", 0), "nothing to say"); Eq("Squad: no room for 2", M.EnterToast(0, 0, "", 2), "no room");
         Eq("empty, 1 seat", M.Seats(0, 1), "seats"); Eq("2 of 4 seats taken", M.Seats(2, 4), "seats taken");
 
-        Eq("Car,Tank,Heli,Car", string.Join(",", new[] { "vehicle-armed-jeep", "vehicle-main-battle-tank", "vehicle-transport-helicopter", null }.Select(M.Word).ToArray()), "words");
-
         // Out of the way: half a vehicle is 1.2 x 2.5 m.
         Func<float, float, float, bool, M.Step, M.Step> y = (side, ahead, speed, idle, before) => M.Yield(side, ahead, 1.2f, 2.5f, speed, idle, before);
         Eq(M.Step.Right, y(0.5f, 10f, 8f, false, M.Step.None), "in front, right of the middle"); Eq(M.Step.Left, y(-1.5f, 10f, 8f, false, M.Step.None), "left of it");
@@ -50,9 +48,14 @@ static class SquadVehiclesTests
         Eq(M.Step.Right, y(0.5f, -6f, 0f, true, M.Step.None), "standing behind a parked one"); Eq(M.Step.None, y(0.5f, -6f, 0f, false, M.Step.None), "walking past a parked one"); Eq(M.Step.None, y(3.5f, 5f, 0f, true, M.Step.None), "beside a parked one");
         Eq(10f, M.Beside(10f, 1.2f, 1), "far enough"); Eq(true, M.Beside(0f, 1.2f, 1) < -5f && M.Beside(0f, 1.2f, 2) > 5f, "right behind: both sides"); Eq(true, M.Beside(-1f, 1.2f, 2) < -5f, "his own side");
 
-        // The wheel stays open for the next soldier.
-        var nav = new WheelNav(); nav.Reset(); nav.Enter(); nav.Stay();
-        Eq(true, nav.Latched && nav.Depth == 1, "stays open"); Eq(false, nav.Arm(1f, false, 0.5f), "stick back to the centre first");
+        // The window.
+        Func<string, string, string> keep = (shown, now) => string.Join("", M.Steady(shown.Select(c => c.ToString()).ToList(), now.Select(c => c.ToString()).ToList()).ToArray());
+        Eq("abc", keep("", "abc"), "first look"); Eq("abc", keep("abc", "cab"), "rows stay put"); Eq("acd", keep("abc", "dca"), "one gone, a new one at the end"); Eq("", keep("ab", ""), "all gone");
+        Eq("ahead,to the right,behind you,to the left,behind you", string.Join(",", new[] { -20f, 90f, 170f, -90f, -180f }.Select(M.Bearing).ToArray()), "where it stands");
+        Eq("Get in,Get out,Call back,Get in,Get in", string.Join(",", new[] { MateAt.Foot, MateAt.In, MateAt.Coming, MateAt.Other, MateAt.ToOther }.Select(M.Verb).ToArray()), "what A does");
+        Eq(true, M.Here(MateAt.In) && M.Here(MateAt.Coming) && !M.Here(MateAt.Other), "marked");
+        Eq("in the JEEP|at a post|on foot", M.StateText(MateAt.Other, "JEEP", true) + "|" + M.StateText(MateAt.Foot, "", true) + "|" + M.StateText(MateAt.Foot, "", false), "state");
+        Eq("nobody|You, Miller", M.Names(new List<string>()) + "|" + M.Names(new List<string> { "You", "Miller" }), "names");
         Eq("Exit|Get out of JEEP", WheelModel.GoWord(SquadAim.VehicleOut) + "|" + WheelModel.GoLabel(SquadAim.VehicleOut, "JEEP"), "aimed at yours");
 
         Console.WriteLine("SquadVehiclesTests: " + (run - failed) + "/" + run);

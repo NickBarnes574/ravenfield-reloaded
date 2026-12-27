@@ -38,6 +38,7 @@ namespace RavenfieldController
         internal static string Button { get { return UiInput.UsingPad ? "hold D-pad right" : "hold " + Pda.Key; } }
 
         // Why the PDA can't be used where you stand / why a call can't land there.
+        internal static bool OutOfReach { get { return State == BeaconState.Online && Away(LocalPlayer.actor.Position()) > Range; } }
         internal static string Block() { return M.Block(State, Away(LocalPlayer.actor.Position()), Range, Button); }
         internal static string Reach(bool hasAt, Vector3 at) { return Pda.Offered ? M.Reach(State, hasAt, Away(at), Range) : null; }
 

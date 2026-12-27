@@ -55,7 +55,7 @@ namespace RavenfieldController
             d["B"] = "Wheel: back, then cancel";
             d["RS"] = "Wheel: flick to pick, release to choose";
             d["DLR"] = "Right: PDA (Spec Ops, hold: beacon)";
-            d["View"] = tactical ? "Tactical map: orders on the map (hold: deploy)" : "Map";
+            d["View"] = tactical ? "Tactical map (hold: deploy)" : "Map";
             return d;
         }
 
@@ -67,11 +67,11 @@ namespace RavenfieldController
                 "Go / Capture / Defend / Board: where you aim",
                 "Follow me",
                 "Silencers: on or off for you and the squad",
-                "Vehicles: who gets in or out, nearby vehicles",
+                "Vehicles: a window with nearby vehicles and your squad",
                 "Hold fire, Recruit",
             };
             l.Add(tactical ? "Map and Tactical map" : "Squad map");
-            l.Add("Spec Ops sub-wheels: Tactics, Soldiers, Support, Drones, Vehicles");
+            l.Add("Spec Ops sub-wheels: Tactics, Soldiers, Support, Drones");
             l.Add("Spec Ops More: repair, recover, silencers, recruit, maps, PDA");
             return l;
         }

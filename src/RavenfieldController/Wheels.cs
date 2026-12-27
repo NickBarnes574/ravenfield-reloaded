@@ -213,7 +213,7 @@ namespace RavenfieldController
             {
                 bool open = Plugin.Instance.GameMapOpen;
                 items.Add(new WheelItem("Map", () => Plugin.Instance.ToggleGameMap(), open ? "Close the full map (View also closes it)" : "Full map, keep playing") { Name = open ? "Close full map" : "Full map", Current = open, Icon = IconId.Map });
-                items.Add(new WheelItem("Tactical", () => Tactical.Request(), "Objectives and squad orders (View)") { Name = "Tactical map", Icon = IconId.Compass });
+                items.Add(new WheelItem("Tactical", () => Tactical.Request(), Pda.TakesOrders ? "Objectives, flags and where your squad is (View)" : "Objectives, flags and squad orders (View)") { Name = "Tactical map", Icon = IconId.Compass });
             }
             else items.Add(new WheelItem("Map", () => StrategyUi.Show(), "Open the strategy map") { Name = "Squad map", Icon = IconId.Compass });
         }

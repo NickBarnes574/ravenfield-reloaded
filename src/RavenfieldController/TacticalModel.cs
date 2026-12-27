@@ -116,6 +116,16 @@ namespace RavenfieldController
         }
 
         // ---- orders ----
+        // The PDA is where orders are planned (Nick, 27 Dec), so the map is only for looking while there is one to use. The map
+        // keeps its orders where a far place could not be ordered otherwise: no PDA in this mode, nobody to run it, you sit in
+        // a vehicle, or you are out of the beacon's reach. A beacon that is not set up yet is no reason: setting it up is quick.
+        public static bool PdaTakesOrders(bool offered, bool seated, bool operatorDown, bool outOfReach) { return offered && !seated && !operatorDown && !outOfReach; }
+
+        public static string OrdersElsewhere(bool pad, string pdaKey, string wheelKey)
+        {
+            return "Orders: PDA (" + (pad ? "D-pad right" : pdaKey) + ") or squad wheel (hold " + (pad ? "LB" : wheelKey) + ")";
+        }
+
         // Only what the game supports for this target (StrategyUi: Goto, Attack/Defend a point, Enter vehicle).
         public static List<TacOrder> OrdersFor(TacTargetKind k)
         {

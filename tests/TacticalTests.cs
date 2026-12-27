@@ -56,6 +56,11 @@ static class TacticalTests
         Eq("400,300", TacticalModel.PlaceWheel(10, 10, 400, 800, 600).ToString(), "oversized wheel centred");
 
         // Orders: only what the game supports, Move here always last.
+        // Who takes orders: the PDA where there is one, else the map.
+        Eq(true, TacticalModel.PdaTakesOrders(true, false, false, false), "PDA: the map is for looking");
+        Eq(false, TacticalModel.PdaTakesOrders(false, false, false, false), "Battle"); Eq(false, TacticalModel.PdaTakesOrders(true, true, false, false), "in a vehicle");
+        Eq(false, TacticalModel.PdaTakesOrders(true, false, true, false), "radio operator down"); Eq(false, TacticalModel.PdaTakesOrders(true, false, false, true), "far from the beacon");
+        Eq("Orders: PDA (D-pad right) or squad wheel (hold LB)", TacticalModel.OrdersElsewhere(true, "P", "J"), "pad"); Eq("Orders: PDA (P) or squad wheel (hold J)", TacticalModel.OrdersElsewhere(false, "P", "J"), "keys");
         Eq("Capture,MoveHere", string.Join(",", TacticalModel.OrdersFor(TacTargetKind.EnemyFlag)), "enemy flag");
         Eq("Defend,MoveHere", string.Join(",", TacticalModel.OrdersFor(TacTargetKind.OwnFlag)), "own flag");
         Eq("Board,MoveHere", string.Join(",", TacticalModel.OrdersFor(TacTargetKind.Vehicle)), "vehicle");
