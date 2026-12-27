@@ -1,4 +1,4 @@
-# 0.85.20.75: menu sounds, calmer Spec Ops screen, clearer buttons, wheel fix, dogs
+# 0.85.20.76: menu sounds, calmer Spec Ops screen, clearer buttons, wheel fix, dogs, title font, PDA device
 
 It builds and its automated tests pass. **Not tried in the game yet.** Contains everything from 0.85.20.74.
 
@@ -8,3 +8,4 @@ It builds and its automated tests pass. **Not tried in the game yet.** Contains 
 4. Open a wheel, choose with the stick and let go of the button with the stick still pushed: the view stays still. Try the mortar, a strike and the weapon wheel.
 5. Titles, tabs and big numbers use the narrow title font for the first time. Look for clipped labels.
 6. Most Spec Ops missions start with an enemy handler and dog on patrol or guarding an objective. The dog growls before it barks; lying down halves how far it notices you. Details: docs/so-09/SO-09_RUN.md.
+7. Open the PDA: it is a rugged tablet now. The screen flickers on as it is raised, nothing jumps when the camera reaches it, the buttons and wheels sit inside the casing, and the text is readable.
