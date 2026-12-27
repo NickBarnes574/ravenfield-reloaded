@@ -13,6 +13,6 @@ BepInEx/patchers/RavenfieldController first. Your settings and profiles are kept
 If you play the Windows version through Proton instead, use the Windows zip and set the launch option
        WINEDLLOVERRIDES="winhttp=n,b" %command%
 
-Settings: pause the game > MOD SETTINGS (or press View/Share in the pause menu).
+Settings: the Settings tab in the main menu, or pause the game > Settings.
 Uninstall: clear the launch option.
 Problems? Send BepInEx/LogOutput.log.
