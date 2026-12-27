@@ -34,6 +34,8 @@ namespace RavenfieldController
         static Text nameText, modeText, listText, tipText;
         static RectTransform teamsRow, tipRow;
         static GameObject tipCard;
+        static KitFacts matchFacts;
+        static readonly Text[] steps = new Text[LoadingModel.StepCount];
         static LoadingBand band;   // shared with the startup screen (v0.62.7, board Startup 6)
         static string tipSpec;
         static PromptView tipPrompt;
@@ -146,6 +148,7 @@ namespace RavenfieldController
             var gm = GameManager.instance;
             var e = gm != null ? gm.lastMapEntry : null;
             nameText.text = e != null ? Lookup.MapName(e) : "";
+            nameText.gameObject.SetActive(nameText.text.Length > 0);
             string mode = "";
             bool night = false;
             try
@@ -156,6 +159,7 @@ namespace RavenfieldController
             catch { }
             modeText.text = LoadingModel.ModeLine(mode, night);
             Teams();
+            matchFacts.Set(MatchFacts(e, mode));
             string ln; int idx, cnt; string nm, nmo;
             listText.text = MapLists.RunInfo(out ln, out idx, out cnt, out nm, out nmo) ? LoadingModel.ListLine(ln, idx, cnt).ToUpperInvariant() : "";
             listText.gameObject.SetActive(listText.text.Length > 0);
@@ -163,30 +167,48 @@ namespace RavenfieldController
             UpdateProgress();
         }
 
+        static List<KeyValuePair<string, string>> MatchFacts(MapEntryData e, string mode)
+        {
+            int length = -1, b0 = -1, b1 = -1; float respawn = -1f; string source = "";
+            try
+            {
+                var p = GameManager.GameParameters();
+                var c = p != null ? p.configuration : null;
+                if (c != null)
+                {
+                    if (c.HasDropdown("gameLength")) length = c.GetDropdown("gameLength");
+                    if (c.HasInt("countTeam0") && c.HasInt("countTeam1")) { b0 = c.GetInt("countTeam0"); b1 = c.GetInt("countTeam1"); }
+                    if (c.HasFloat("respawnTime")) respawn = c.GetFloat("respawnTime");
+                }
+            }
+            catch { }
+            try { if (e != null) source = e.IsOfficial() ? "Official" : e.sourceMod != null ? e.sourceMod.title : ""; } catch { }
+            return LoadingModel.Facts(IsSpecOps(mode), length, b0, b1, respawn, source);
+        }
+
+        static bool IsSpecOps(string mode) => mode != null && mode.IndexOf("Spec", StringComparison.OrdinalIgnoreCase) >= 0;
+
         static void Teams()
         {
             Kit.Clear(teamsRow);
             for (int t = 0; t < 2; t++)
             {
-                if (t == 1)
-                {
-                    var vs = Kit.Txt(Kit.Child("vs", teamsRow), "vs", TS.SmallStatus - 2, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter);
-                    vs.gameObject.AddComponent<LayoutElement>().preferredWidth = vs.preferredWidth + 2;
-                }
                 string name = "", file = "";
                 try { name = GameManager.instance.GetTeamName(t); } catch { }
                 if (string.IsNullOrEmpty(name)) name = t == 0 ? "Eagle" : "Raven";
                 try { if (TeamConfigPanel.loadedConfigs != null && t < TeamConfigPanel.loadedConfigs.Length) file = TeamConfigPanel.loadedConfigs[t]; } catch { }
-                var chip = Kit.Child("Team " + t, teamsRow);
-                Kit.Img(chip, Theme.Surface, true);   // the page behind is dark now
-                var hl = chip.AddComponent<HorizontalLayoutGroup>();
-                hl.padding = new RectOffset(10, 12, 5, 5); hl.spacing = Tokens.Space.XS + 2; hl.childAlignment = TextAnchor.MiddleLeft;
-                hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
-                var dot = Kit.Child("Dot", chip.transform);
-                Kit.Img(dot, Screens.TeamColorOf(t), true);
-                var dle = dot.AddComponent<LayoutElement>(); dle.preferredWidth = dle.preferredHeight = 10;   // team dot, same as the deploy pill
-                var tx = Kit.Txt(Kit.Child("Name", chip.transform), LoadingModel.TeamLabel(name, file), TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
-                tx.gameObject.AddComponent<LayoutElement>().preferredWidth = tx.preferredWidth + 2;
+                var row = Kit.Child("Team " + t, teamsRow);
+                row.AddComponent<LayoutElement>().preferredHeight = PortraitSize;
+                var pw = Kit.Place(Kit.Child("Portrait", row.transform), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, -PortraitSize / 2f), new Vector2(PortraitSize, PortraitSize / 2f));
+                var pic = Kit.Picture(pw.transform, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one);
+                Kit.Round(pic.transform.parent.GetComponent<Image>(), Kit.Radius.Control);
+                try { Kit.SetPicture(pic, Kit.Sprite(Glyphs.Resource(ArmiesScreen.Portraits[t]))); } catch { }
+                const float x = PortraitSize + Tokens.Space.L;
+                string army = LoadingModel.ArmyLine(name, file);
+                var nt = Kit.Label(row.transform, name.Trim().ToUpperInvariant(), TS.Heading, FontStyle.Bold, Screens.TeamColorOf(t), army.Length > 0 ? TextAnchor.LowerLeft : TextAnchor.MiddleLeft,
+                    new Vector2(0, army.Length > 0 ? 0.42f : 0f), Vector2.one, new Vector2(x, 0), Vector2.zero);
+                KitFitLabel.Attach(nt);
+                if (army.Length > 0) KitFitLabel.Attach(Kit.Label(row.transform, army, TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.42f), new Vector2(x, 0), Vector2.zero));
             }
         }
 
@@ -238,6 +260,7 @@ namespace RavenfieldController
                 try { if (tex != null) blur = Kit.Blur(tex, "RF Loading Blur"); } catch (Exception x) { Plugin.Log.LogWarning("[Loading] backdrop: " + x.Message); }
             }
             backdrop.texture = blur; backdrop.enabled = blur != null;
+            if (tex != null) KitBackdrop.Show(s);
         }
 
         // Sizes the panel to the screen and the picture to the panel; again only when the canvas size changes.
@@ -248,10 +271,10 @@ namespace RavenfieldController
             if (size == laidOut || size.x <= 1f || size.y <= 1f) return;
             laidOut = size;
             const float inset = Tokens.Metrics.PageInset;
-            float h = Mathf.Max(0f, size.y - PanelBottom - inset);
-            float w = LoadingModel.PanelWidth(size.x - 2 * inset - TextW - Tokens.Space.XXL, h);
+            float h = Mathf.Max(0f, size.y - LoadingBand.Above - inset);
+            float w = LoadingModel.PanelWidth(size.x - 2 * inset - TextW - Tokens.Metrics.ColumnGap, h);
             panel.sizeDelta = new Vector2(w, h);
-            details.sizeDelta = new Vector2(TextW, h);
+            details.sizeDelta = new Vector2(size.x - 2 * inset - w - Tokens.Metrics.ColumnGap, h);   // the rest: wider than TextW on ultrawide screens
             var s = picture.sprite;
             if (s == null) return;
             float pw, ph;
@@ -272,12 +295,14 @@ namespace RavenfieldController
             band.Status.text = LoadingModel.Status(gameStatus, done);
             band.Percent.text = LoadingModel.Percent(p) + "%";
             band.SetBar(p, Time.unscaledTime);
+            int now = LoadingModel.Step(done);
+            for (int i = 0; i < steps.Length; i++) { steps[i].text = LoadingModel.StepName(i, restarting); steps[i].color = i == now ? Theme.TextPrimary : i < now ? Theme.TextSecondary : Theme.TextDisabled; }
         }
 
         static void PickTip()
         {
             bool spec = false;
-            try { var p = GameManager.GameParameters(); spec = p != null && p.gameMode != null && p.gameMode.name.IndexOf("Spec", StringComparison.OrdinalIgnoreCase) >= 0; } catch { }
+            try { var p = GameManager.GameParameters(); spec = p != null && p.gameMode != null && IsSpecOps(p.gameMode.name); } catch { }
             var tips = LoadingModel.Tips(spec);
             int i = LoadingModel.PickTip(tips.Count, rng.Next());
             if (i < 0) { tipSpec = null; return; }
@@ -296,9 +321,9 @@ namespace RavenfieldController
         }
 
         // ---------- build ----------
-        const float PanelBottom = LoadingBand.Top + Tokens.Space.XXXL;   // panel and text end this far above the bottom edge, clear of the band
-        const float TextW = 520f;          // text column: a two-word name at TS.Display fits on one line
-        const float BackdropAlpha = 0.3f; // over Surface: clearly behind the picture
+        const float TextW = 460f;          // text column: a two-word name at TS.Display fits on one line
+        const float PortraitSize = 72f;    // an army's portrait: two lines of text high
+        const float BackdropAlpha = 0.3f; // over Background: clearly behind the picture
         static void Build()
         {
             root = Kit.MakeCanvas("RF Loading", 31000);   // above everything the game draws (splash is 32000)
@@ -309,12 +334,16 @@ namespace RavenfieldController
             var bg = Kit.Place(Kit.Child("Background", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(bg, Theme.Background, false).raycastTarget = true;   // swallows clicks meant for the screens underneath
 
-            // Right: the map's picture in a rounded panel (Nick 27 Dec). Everything around it, and all text, sits on the dark page.
-            var pg = Kit.Child("Map Panel", root.transform);
-            panel = (RectTransform)pg.transform;
+            KitBackdrop.Page(root.transform);   // the menus' very dark, blurred copy of the map's picture
+
+            // Right: the map's picture in a housing (Nick 27 Dec). The metal lies outside the mask that rounds the picture.
+            var hg = Kit.Child("Map Panel", root.transform);
+            panel = (RectTransform)hg.transform;
             panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one;
             panel.anchoredPosition = new Vector2(-Tokens.Metrics.PageInset, -Tokens.Metrics.PageInset);
-            KitHousing.Round(pg);
+            KitHousing.Round(hg);
+            var pg = Kit.Place(Kit.Child("Clip", hg.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Round(Kit.Img(pg, Theme.Background, true), Kit.Radius.Panel);
             pg.AddComponent<Mask>().showMaskGraphic = true;   // rounded clip
             var bd = Kit.Place(Kit.Child("Backdrop", pg.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             backdrop = bd.AddComponent<RawImage>(); backdrop.raycastTarget = false; backdrop.color = Theme.White(BackdropAlpha);
@@ -325,38 +354,62 @@ namespace RavenfieldController
             noPicture = Kit.Child("No picture", pg.transform);
             Kit.Fill(noPicture, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Icons.Place(noPicture.transform, IconId.Image, new Vector2(0.5f, 0.5f), Vector2.zero, Tokens.Metrics.IconSize * 2f, Theme.TextDisabled);
-            var ring = Kit.Place(Kit.Child("Ring", pg.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var ri = ring.AddComponent<Image>(); ri.sprite = Kit.RingSprite(2f, Tokens.Metrics.PanelRadius); ri.type = Image.Type.Sliced; ri.color = Theme.Divider; ri.raycastTarget = false;
 
-            // Left: map list line, map name, mode line, teams; bottom edge level with the panel's.
+            // Left: what is about to be played, as tall as the picture. Map list line, map name, mode; the two armies; the tip at the bottom.
             var left = Kit.Child("Details", root.transform);
             details = (RectTransform)left.transform;
-            details.anchorMin = details.anchorMax = Vector2.zero; details.pivot = Vector2.zero;
-            details.anchoredPosition = new Vector2(Tokens.Metrics.PageInset, PanelBottom);
+            details.anchorMin = details.anchorMax = details.pivot = new Vector2(0, 1);
+            details.anchoredPosition = new Vector2(Tokens.Metrics.PageInset, -Tokens.Metrics.PageInset);
+            KitHousing.Round(left);
             var vl = left.AddComponent<VerticalLayoutGroup>();
-            vl.spacing = Tokens.Space.M; vl.childAlignment = TextAnchor.LowerLeft;
-            vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = vl.childForceExpandHeight = false;
-            listText = Kit.Txt(Kit.Child("List", left.transform), "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);   // board Startup 6: map list caption
-            nameText = Kit.Txt(Kit.Child("Map", left.transform), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft);
+            const int Pad = (int)Tokens.Space.XL;
+            vl.padding = new RectOffset(Pad, Pad, Pad, Pad);
+            vl.spacing = Tokens.Space.S; vl.childAlignment = TextAnchor.UpperLeft;
+            vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
+            listText = Kit.Txt(Kit.Child("List", left.transform), "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft);   // board Startup 6: map list caption
+            nameText = Kit.Txt(Kit.Child("Map", left.transform), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft);
             nameText.horizontalOverflow = HorizontalWrapMode.Wrap;   // long Workshop names wrap inside the column
-            modeText = Kit.Txt(Kit.Child("Mode", left.transform), "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
+            modeText = Kit.Txt(Kit.Child("Mode", left.transform), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft);
+            Rule(left.transform);
             var teams = Kit.Child("Teams", left.transform);
             teamsRow = (RectTransform)teams.transform;
-            var th = teams.AddComponent<HorizontalLayoutGroup>();
-            th.spacing = 10; th.childAlignment = TextAnchor.MiddleLeft;
-            th.childControlWidth = th.childControlHeight = true; th.childForceExpandWidth = th.childForceExpandHeight = false;
+            var tv = teams.AddComponent<VerticalLayoutGroup>();
+            tv.spacing = Tokens.Space.M;
+            tv.childControlWidth = tv.childControlHeight = true; tv.childForceExpandWidth = true; tv.childForceExpandHeight = false;
+            Rule(left.transform);
+            matchFacts = KitControls.FactRows(left.transform);
+            Kit.Child("Space", left.transform).AddComponent<LayoutElement>().flexibleHeight = 1f;   // pushes the tip to the lower edge
 
-            // Band: stage, the game's status, percent, Accent bar; the controller tip sits in its facts row.
-            band = new LoadingBand(root.transform);
-            tipCard = Kit.Child("Tip", band.FactsRow);
-            var rh = tipCard.AddComponent<HorizontalLayoutGroup>();
-            rh.spacing = 10; rh.childAlignment = TextAnchor.MiddleLeft;
+            tipCard = Kit.Child("Tip", left.transform);
+            var tl = tipCard.AddComponent<VerticalLayoutGroup>();
+            tl.spacing = Tokens.Space.M;
+            tl.childControlWidth = tl.childControlHeight = true; tl.childForceExpandWidth = true; tl.childForceExpandHeight = false;
+            Rule(tipCard.transform);
+            var tr = Kit.Child("Row", tipCard.transform);
+            var rh = tr.AddComponent<HorizontalLayoutGroup>();
+            rh.spacing = Tokens.Space.M; rh.childAlignment = TextAnchor.MiddleLeft;
             rh.childControlWidth = rh.childControlHeight = true; rh.childForceExpandWidth = rh.childForceExpandHeight = false;
-            tipRow = (RectTransform)tipCard.transform;
-            tipText = Kit.Txt(Kit.Child("Text", tipCard.transform), "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
-            tipText.horizontalOverflow = HorizontalWrapMode.Overflow;
+            tipRow = (RectTransform)tr.transform;
+            tipText = Kit.Txt(Kit.Child("Text", tr.transform), "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            tipText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            var tle = tipText.gameObject.AddComponent<LayoutElement>(); tle.flexibleWidth = 1f; tle.preferredWidth = 0f;   // takes what the button picture leaves
+
+            // Band: stage, the game's status, percent, Accent bar; under it the steps to the deploy screen.
+            band = new LoadingBand(root.transform);
+            for (int i = 0; i < steps.Length; i++)
+            {
+                if (i > 0) Kit.Txt(Kit.Child("Then", band.FactsRow), "›", TS.SmallStatus, FontStyle.Normal, Theme.TextDisabled, TextAnchor.MiddleLeft);
+                steps[i] = Kit.Txt(Kit.Child("Step", band.FactsRow), "", TS.SmallStatus, FontStyle.Bold, Theme.TextDisabled, TextAnchor.MiddleLeft);
+            }
 
             root.SetActive(false);
+        }
+
+        static void Rule(Transform parent)
+        {
+            var box = Kit.Child("Rule", parent);
+            box.AddComponent<LayoutElement>().preferredHeight = Tokens.Space.L;
+            Kit.Img(Kit.Place(Kit.Child("Line", box.transform), new Vector2(0, 0.5f), new Vector2(1, 0.5f), Vector2.zero, new Vector2(0, 1)), Theme.Divider, false).raycastTarget = false;
         }
     }
 

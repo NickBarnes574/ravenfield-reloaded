@@ -1089,3 +1089,14 @@ Death (Hud > DeathCard on):
 - [ ] LB/RB filters by mode: totals, favorites and list all change.
 - [ ] View > Remove this match: gone from the list and the totals, also after a restart. Cancel changes nothing.
 - [ ] * Mouse: click the card, click a match, wheel scroll, right-click a match, BACK.
+
+## 0.85.20.80 Splash, Instant Action card and loading screens
+
+- [ ] Start the game: the new splash shows (own files in Images/ still win)
+- [ ] Custom content loading: hangar picture, bar moves, View opens Details over the picture, B closes it
+- [ ] A damaged or old mod: the problems panel lies over the picture, A continues
+- [ ] PLAY: new Instant Action picture
+- [ ] Load an official and a Workshop map: whole picture in its panel, name, mode, armies and facts match the match that was set up
+- [ ] Spec Ops: no bot count and no respawn row
+- [ ] Steps go Map, Battlefield, Deploy; restart and the next map of a queue still work
+- [ ] * Keyboard shows its own keys in the tip and prompts

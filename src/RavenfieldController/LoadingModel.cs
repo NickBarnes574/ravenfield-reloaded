@@ -69,6 +69,11 @@ namespace RavenfieldController
         // Stage caption on the shared band (board Startup 6).
         public static string Stage(bool levelLoaded, bool restarting) => levelLoaded ? "PREPARING BATTLEFIELD" : restarting ? "RESTARTING" : "LOADING MAP";
 
+        // The way to the deploy screen, under the bar. Only what the curtain can tell apart: the map file, then the match.
+        public const int StepCount = 3;
+        public static int Step(bool levelLoaded) => levelLoaded ? 1 : 0;
+        public static string StepName(int i, bool restarting) => i == 0 ? (restarting ? "Restart" : "Map") : i == 1 ? "Battlefield" : "Deploy";
+
         // The game's own status words; empty before it reports any.
         public static string Status(string game, bool levelLoaded)
         {
@@ -83,12 +88,25 @@ namespace RavenfieldController
             return m.Length > 0 ? m + "  ·  " + t : t;
         }
 
-        public static string TeamLabel(string name, string armyFile)
+        // Rows under the armies. Below 0 or "" = the match doesn't say, so no row.
+        static readonly string[] Lengths = { "Short", "Normal", "Long", "Very long" };   // the game's gameLength choices
+        public static List<KeyValuePair<string, string>> Facts(bool specOps, int length, int bots0, int bots1, float respawn, string source)
         {
-            string n = (name ?? "").Trim().ToUpperInvariant();
+            var l = new List<KeyValuePair<string, string>>();
+            if (length >= 0 && length < Lengths.Length) Row(l, "Game length", Lengths[length]);
+            if (!specOps && bots0 >= 0 && bots1 >= 0) Row(l, "Bots", bots0 == bots1 ? bots0 + " each side" : bots0 + " against " + bots1);   // Spec Ops places its own soldiers
+            if (!specOps && respawn >= 0f) Row(l, "Respawn", Math.Round(respawn) + " s");
+            if (!string.IsNullOrEmpty(source)) Row(l, "Map from", source);
+            return l;
+        }
+
+        static void Row(List<KeyValuePair<string, string>> l, string name, string value) { l.Add(new KeyValuePair<string, string>(name, value)); }
+
+        // Under a team's name: the army file it uses, unless there is none or it has the same name.
+        public static string ArmyLine(string name, string armyFile)
+        {
             string f = (armyFile ?? "").Trim();
-            if (f.Length == 0 || string.Equals(f, n, StringComparison.OrdinalIgnoreCase)) return n;
-            return n.Length > 0 ? n + "  " + f : f;
+            return string.Equals(f, (name ?? "").Trim(), StringComparison.OrdinalIgnoreCase) ? "" : f;
         }
 
         public static string ListLine(string name, int index, int count)

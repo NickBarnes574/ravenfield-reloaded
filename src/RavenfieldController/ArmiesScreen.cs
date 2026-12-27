@@ -32,7 +32,7 @@ namespace RavenfieldController
         internal static ConfigEntry<string> SavedFilter => savedFilter;
         public static void Bind(ConfigFile c) { savedFilter = c.Bind("Game", "MutatorFilters", "", "Mutator sort and filters on the ARMIES tab (Y)."); }
         public static bool OpenPresetsOnShow;   // Content > Saved configs: open the preset screen over this tab
-        static readonly string[] Portraits = { "portraits.squad_blue.jpg", "portraits.squad_red.jpg" };   // Nick's art (ASSET_CREDITS)
+        internal static readonly string[] Portraits = { "portraits.squad_blue.jpg", "portraits.squad_red.jpg" };   // Nick's art (ASSET_CREDITS)
 
         // Layout at the 1920x1080 reference body (~770 high); no tokens exist for these blocks.
         const float BarH = 96f, PortraitMax = 300f, Pad = 24f;

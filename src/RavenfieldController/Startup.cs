@@ -397,14 +397,30 @@ namespace RavenfieldController
             var bg = Kit.Place(Kit.Child("Background", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(bg, Theme.Background, false).raycastTarget = true;   // the game's menu underneath gets no clicks
 
-            // Wordmark where Home draws it (KitScreen header: inset, 40 from the top, Display), so the hand-over doesn't move it.
-            var word = Kit.Label(root.transform, "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft,
-                new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(Inset, -104), new Vector2(0, -40));
+            var art = Glyphs.Resource("art.content-loading.jpg");
+            var sprite = art != null ? Kit.Sprite(art) : null;
+            if (KitBackdrop.Current == null) KitBackdrop.Show(sprite);   // until the menu has the chosen map's picture
+            KitBackdrop.Page(root.transform);
+
+            // Strip and wordmark where Home draws them (KitScreen header), so the hand-over doesn't move them.
+            float edge = LoadingBand.Edge;
+            var strip = Kit.Place(Kit.Child("Header Strip", root.transform), new Vector2(0, 1), Vector2.one, new Vector2(edge, -118), new Vector2(-edge, -24));
+            KitHousing.Strip(strip);
+            var word = Kit.Label(root.transform, "RAVENFIELD  " + Theme.Rich(Tokens.Colors.Accent) + "RELOADED</color>", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft,
+                new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(edge + Tokens.Space.L, -118), new Vector2(0, -24));
             word.supportRichText = true;
+
+            // The hangar picture (Nick 27 Dec: "there's nothing for the custom content loading screen"), in a housing between the two strips.
+            var pp = Kit.Place(Kit.Child("Picture Panel", root.transform), Vector2.zero, Vector2.one, new Vector2(Inset, LoadingBand.Above), new Vector2(-Inset, -118 - Tokens.Metrics.ColumnGap));
+            KitHousing.Round(pp);
+            var clip = Kit.Place(Kit.Child("Clip", pp.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Kit.Round(Kit.Img(clip, Theme.Background, true), Kit.Radius.Panel);
+            clip.AddComponent<Mask>().showMaskGraphic = true;
+            Kit.SetPicture(Kit.Picture(clip.transform, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one), sprite);
 
             // Prompt row (problems only), bottom-left like a Kit footer.
             var pr = Kit.Child("Prompts", root.transform);
-            Kit.Fill(pr, Vector2.zero, Vector2.zero, new Vector2(Inset, 36), new Vector2(Inset + 700, 84));
+            Kit.Fill(pr, Vector2.zero, Vector2.zero, new Vector2(Inset, 24), new Vector2(Inset + 700, 72));
             var phl = pr.AddComponent<HorizontalLayoutGroup>();
             phl.spacing = Tokens.Space.XL; phl.childAlignment = TextAnchor.MiddleLeft;
             phl.childControlWidth = phl.childControlHeight = true; phl.childForceExpandWidth = phl.childForceExpandHeight = false;
@@ -418,7 +434,8 @@ namespace RavenfieldController
             problemsBox = Kit.Child("Problems", root.transform);
             var prt = (RectTransform)problemsBox.transform;
             prt.anchorMin = Vector2.zero; prt.anchorMax = new Vector2(1, 0); prt.pivot = new Vector2(0.5f, 0);
-            prt.offsetMin = new Vector2(Inset, 222); prt.offsetMax = new Vector2(-Inset, 222);
+            float over = LoadingBand.Above + Tokens.Space.XXL;   // over the picture, clear of its housing
+            prt.offsetMin = new Vector2(Inset + Tokens.Space.XXL, over); prt.offsetMax = new Vector2(-Inset - Tokens.Space.XXL, over);
             Kit.Img(problemsBox, Theme.Surface, true); KitHousing.Round(problemsBox);
             var pv = problemsBox.AddComponent<VerticalLayoutGroup>();
             pv.padding = new RectOffset(18, 18, 16, 18); pv.spacing = Tokens.Metrics.CardGap;
@@ -438,7 +455,7 @@ namespace RavenfieldController
             detailsBox = Kit.Child("Details", root.transform);
             var drt = (RectTransform)detailsBox.transform;
             drt.anchorMin = drt.anchorMax = new Vector2(1, 0); drt.pivot = new Vector2(1, 0);
-            drt.anchoredPosition = new Vector2(-Inset, 222); drt.sizeDelta = new Vector2(660, 0);
+            drt.anchoredPosition = new Vector2(-Inset - Tokens.Space.XXL, over); drt.sizeDelta = new Vector2(660, 0);
             Kit.Img(detailsBox, Theme.Surface, true); KitHousing.Round(detailsBox);
             var dv = detailsBox.AddComponent<VerticalLayoutGroup>();
             dv.padding = new RectOffset(18, 18, 16, 16); dv.spacing = Tokens.Metrics.CardGap;
@@ -459,8 +476,7 @@ namespace RavenfieldController
             detailsBox.SetActive(false);
 
             // "View  Details" at the right end of the facts line.
-            detailsPrompt = Kit.Child("DetailsPrompt", root.transform);
-            Kit.Fill(detailsPrompt, new Vector2(1, 0), new Vector2(1, 0), new Vector2(-420, 90), new Vector2(-Inset, 126));
+            detailsPrompt = Kit.Child("DetailsPrompt", band.PromptRow);
             var dpl = detailsPrompt.AddComponent<HorizontalLayoutGroup>();
             dpl.childAlignment = TextAnchor.MiddleRight; dpl.childControlWidth = dpl.childControlHeight = true; dpl.childForceExpandWidth = dpl.childForceExpandHeight = false;
             detailsPromptView = PromptView.Make((RectTransform)detailsPrompt.transform, "View", detailsOpen ? "Hide details" : "Details");
