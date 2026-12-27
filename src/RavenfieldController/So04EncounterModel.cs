@@ -186,7 +186,7 @@ namespace RavenfieldController
         {
             if (!on) return "off in Advanced";
             if (stealthVictory) return "stealth victory, no exfil";
-            if (Of(ExfilMax, density) <= used) return Of(ExfilMax, density) == 0 ? "Standard or Heavy only" : "already used";
+            if (Of(ExfilMax, density) <= used) return Of(ExfilMax, density) == 0 ? "not on Relaxed" : "already used";
             return null;
         }
 

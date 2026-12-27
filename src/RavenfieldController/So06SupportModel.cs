@@ -103,7 +103,7 @@ namespace RavenfieldController
         {
             int extra = Math.Max(0, extraCalls);
             if (!on) return "off in Advanced";
-            if (KindMax(kind, density) == 0) return "Standard or Heavy only";
+            if (KindMax(kind, density) == 0) return "not on Relaxed";
             if (exfilCalled) return "exfil called";
             if (callsUp >= Of(CallMax, density) + extra) return "limit " + (Of(CallMax, density) + extra) + " calls reached";
             if (usedOfKind >= KindMax(kind, density) + extra) return "limit " + (KindMax(kind, density) + extra) + " reached";

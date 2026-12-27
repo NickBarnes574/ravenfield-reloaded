@@ -270,6 +270,7 @@ namespace RavenfieldController
     {
         public static readonly MoreMatchSettings Instance = new MoreMatchSettings();
         SettingsPanel panel;
+        List<SettingDef> all = new List<SettingDef>();      // with the rows of a closed group
         MatchSettings s;
         Func<MapEntryData> map;
         Action onDone;
@@ -301,7 +302,8 @@ namespace RavenfieldController
         void Rebuild()
         {
             var defs = MatchScreen.MakeDefs(s, map, () => panel.Refresh(), () => { Rebuild(); onDone?.Invoke(); }, "", null, 2);
-            panel.Set(defs);
+            all = defs;
+            panel.Set(defs.Where(d => !d.Hidden));
             var rows = defs.Where(d => !d.Header).ToList();
             var m = map();
             var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
@@ -333,7 +335,7 @@ namespace RavenfieldController
             // Keep the summary line current after left/right changes.
             if (Time.frameCount % 15 == 0 && s != null)
             {
-                var rows = panel.Defs.Where(d => !d.Header).ToList();
+                var rows = all.Where(d => !d.Header).ToList();
                 int changed = rows.Count(d => d.Differs != null && d.Differs());
                 var m = map();
                 var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();

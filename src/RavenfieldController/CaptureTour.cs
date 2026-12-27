@@ -115,7 +115,7 @@ namespace RavenfieldController
                 Step(p, "match-more-settings", () => { Hub(MatchScreen.Instance); MoreMatchSettings.Show("Standalone match", MatchScreen.Current, () => Lookup.Map(MatchScreen.CurrentMap), null); });
                 // SO-01b: Spec Ops rules with the Enhanced rows, on a throwaway copy (the draft is never changed).
                 Step(p, "match-more-specops-native", () => { Hub(MatchScreen.Instance); MoreMatchSettings.Show("Standalone match", SpecOpsSample(false), () => Lookup.Map(MatchScreen.CurrentMap), null); MoreMatchSettings.FocusLabel("Mission"); });
-                Step(p, "match-more-specops-enhanced", () => { Hub(MatchScreen.Instance); MoreMatchSettings.Show("Standalone match", SpecOpsSample(true), () => Lookup.Map(MatchScreen.CurrentMap), null); MoreMatchSettings.FocusLabel("Encounter density"); });
+                Step(p, "match-more-specops-enhanced", () => { Hub(MatchScreen.Instance); MoreMatchSettings.Show("Standalone match", SpecOpsSample(true), () => Lookup.Map(MatchScreen.CurrentMap), null); MoreMatchSettings.FocusLabel("Difficulty"); });
                 Step(p, "browser-select-battlefield", () => { Hub(MatchScreen.Instance); MapBrowser.ShowFor(BrowserCaller.Standalone, -1, l => { }, MatchScreen.CurrentMap); });
                 Step(p, "rotation", () => Hub(RotationScreen.Instance));
                 Step(p, "rotation-entry-editor", () => { Hub(RotationScreen.Instance); if (!Q.Empty) RotationEntryEditor.Show(Q.IdAt(0)); });

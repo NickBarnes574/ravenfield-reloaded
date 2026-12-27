@@ -124,7 +124,7 @@ namespace RavenfieldController
             bool alive = soldiers.Any(Lives) || dogs.Any(d => !d.Dead);
             if (M.Problem(set.Dogs, set.Density, used, alive, contact, t - seen, t - lastTeam, So01Director.Bool(so, "exfiltrationSpawned"), seen <= rolledFor) != null) return;
             rolledFor = seen;
-            float chance = M.ChanceNow(set.Density, misses);
+            float chance = Mathf.Min(1f, M.ChanceNow(set.Density, misses) + So11Threats.DogBonus);
             if (rng.NextDouble() >= chance) { misses++; Log("dog team: not this time (chance " + (chance * 100f).ToString("0") + "%, contact " + contact.ToString("0") + " s)"); return; }
             Create(t);
         }

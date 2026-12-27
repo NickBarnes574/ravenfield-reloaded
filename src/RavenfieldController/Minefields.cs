@@ -39,6 +39,7 @@ namespace RavenfieldController
         static SpecOpsMode so;
         static int density;
         static System.Random rng;
+        static bool enemyLays = true;     // SO-11: false when mines are not one of this mission's main threats (only your squad lays them)
         static bool active, warned, fieldsLaid, saidNoticed;
         static float playStart = -1f, nextSteps, nextLook, nextJobs, enemyNext, mateNext, heldSince, nearest = float.MaxValue;
         static Vector3 heldAt;
@@ -71,10 +72,10 @@ namespace RavenfieldController
         }
 
         // Before the road lines are laid (So04Encounters.Road).
-        public static void Begin(SpecOpsMode mode, int dens, int seed)
+        public static void Begin(SpecOpsMode mode, int dens, int seed, bool enemy)
         {
             if (mode.c4ProjectilePrefab == null) { So01Director.Write("  skip mines: the native Spec Ops C4 prefab is missing"); return; }
-            so = mode; density = dens; rng = new System.Random(seed ^ 0x3114E5); active = true;
+            so = mode; density = dens; enemyLays = enemy; rng = new System.Random(seed ^ 0x3114E5); active = true;
         }
 
         // The match these mines belong to is still on (nothing tells us when it is left).
@@ -185,6 +186,7 @@ namespace RavenfieldController
         static void LayFields(Actor me)
         {
             fieldsLaid = true;
+            if (!enemyLays) return;
             int want = So07Threat.MineLines(So04EncounterModel.Of(M.Fields, density)), done = 0;
             if (so.activeScenarios == null) return;
             var from = me.Position();
@@ -420,7 +422,7 @@ namespace RavenfieldController
         {
             foreach (var j in jobs.ToList()) Step(j, t);
             if (me != null && (heldSince <= 0f || Flat(me.Position(), heldAt) > M.HoldMove)) { heldAt = me.Position(); heldSince = t; }
-            if (t >= enemyNext && !jobs.Any(j => !j.Mate) && mines.Count(m => !m.Gone && m.Team == so.defendingTeam && m.By != null) < M.EnemyMax)
+            if (enemyLays && t >= enemyNext && !jobs.Any(j => !j.Mate) && mines.Count(m => !m.Gone && m.Team == so.defendingTeam && m.By != null) < M.EnemyMax)
                 foreach (var a in ActorManager.instance.actors)
                 {
                     if (a == null || a.dead || !a.aiControlled || a.team != so.defendingTeam || !HasLauncher(a)) continue;

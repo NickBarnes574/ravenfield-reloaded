@@ -41,12 +41,12 @@ namespace RavenfieldController
 
         // One step. contact = a defender sees the team now, noise = someone on the team fired a loud weapon recently.
         // officer = the enemy officer is alive (the response builds faster).
-        public void Tick(float dt, float t, bool contact, bool noise, bool officer)
+        public void Tick(float dt, float t, bool contact, bool noise, bool officer, float rate = 1f)   // rate: SO-11, by difficulty
         {
             if (dt <= 0f) return;
-            Permanent(So07ThreatModel.TimeRate * dt);
+            Permanent(So07ThreatModel.TimeRate * rate * dt);
             float up = (contact ? So07ThreatModel.ContactRate : 0f) + (noise ? So07ThreatModel.NoiseRate : 0f);
-            if (up > 0f) Add(up * (officer ? So07ThreatModel.OfficerRate : 1f) * dt, t);
+            if (up > 0f) Add(up * (officer ? So07ThreatModel.OfficerRate : 1f) * rate * dt, t);
             else if (t - LastEvent > So07ThreatModel.QuietAfter) Heat = Math.Max(0f, Heat - So07ThreatModel.FadeRate * dt);
         }
     }
@@ -57,7 +57,7 @@ namespace RavenfieldController
         public static readonly So07Style[] Styles =
         {
             new So07Style { Label = "Random each mission", Sub = "The enemy fights differently every mission, and nobody tells you how" },
-            new So07Style { Label = "Regular", Sub = "A bit of everything" },
+            new So07Style { Label = "Regular", Sub = "No specialty. Hunter teams, dogs or mortars come first" },
             new So07Style { Label = "Airborne", Sub = "Paratroopers and aircraft answer most calls. Fewer mines", MineLines = -1, Fpv = -1, Paras = 4f, Air = 2f, Vehicle = 0.4f, Patrol = 0.7f },
             new So07Style { Label = "Armored", Sub = "Vehicle patrols bring armor and most calls bring vehicles. Fewer patrols on foot", Patrols = -1, Apc = true, Paras = 0.4f, Vehicle = 4f, Air = 0.7f, Patrol = 0.7f },
             new So07Style { Label = "Drone-heavy", Sub = "More drones, sooner. No road ambushes", Ambushes = -9, Obs = 1, Bomb = 1, Fpv = 2, Paras = 0.6f, Vehicle = 0.6f },

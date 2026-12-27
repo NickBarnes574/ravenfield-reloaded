@@ -50,7 +50,7 @@ static class So08ConvoyTests
         Eq("Mission is Native", So08ConvoyModel.Problem(new So01Settings { Density = 1 }, false, false), "native");
         Eq("off in Advanced", So08ConvoyModel.Problem(new So01Settings { Enhanced = true, Density = 1, Convoy = false }, false, false), "off");
         Eq("not available in co-op yet", So08ConvoyModel.Problem(Set(1), false, true), "co-op");
-        Eq("Standard or Heavy density only", So08ConvoyModel.Problem(Set(0), false, false), "light");
+        Eq("not on Relaxed", So08ConvoyModel.Problem(Set(0), false, false), "light");
         Eq("tiny map", So08ConvoyModel.Problem(Set(2), true, false), "tiny");
         True(So08ConvoyModel.Problem(Set(1), false, false) == null, "standard ok");
 

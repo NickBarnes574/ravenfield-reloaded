@@ -87,7 +87,7 @@ namespace RavenfieldController
             if (!s.Enhanced) return "Mission is Native";
             if (!s.SideObjectives) return "off in Advanced";
             if (coop) return "not available in co-op yet";
-            if (s.Density < 1) return "Standard or Heavy density only";
+            if (s.Density < 1) return "not on Relaxed";
             return null;
         }
 

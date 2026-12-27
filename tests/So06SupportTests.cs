@@ -45,8 +45,8 @@ static class So06SupportTests
 
         // Limits.
         True(M.Problem(M.Paras, 0, true, 0, 0, 0, false) == null, "Light has paratroopers");
-        Eq("Standard or Heavy only", M.Problem(M.Vehicle, 0, true, 0, 0, 0, false), "no vehicle on Light");
-        Eq("Standard or Heavy only", M.Problem(M.Air, 0, true, 0, 0, 5, false), "extra calls never unlock a kind");
+        Eq("not on Relaxed", M.Problem(M.Vehicle, 0, true, 0, 0, 0, false), "no vehicle on Light");
+        Eq("not on Relaxed", M.Problem(M.Air, 0, true, 0, 0, 5, false), "extra calls never unlock a kind");
         Eq("off in Advanced", M.Problem(M.Paras, 2, false, 0, 0, 0, false), "off");
         Eq("exfil called", M.Problem(M.Paras, 2, true, 0, 0, 0, true), "no call after exfil");
         True(M.Problem(M.Paras, 1, true, 1, 1, 0, false) != null, "one paratrooper drop on Standard");

@@ -47,6 +47,7 @@ namespace RavenfieldController
         // UX-03b: the row belongs to More Match Settings (less common and mode-specific rules), and whether its value
         // differs from the game's default (counted on the More Match Settings row, marked on the row itself).
         public bool More;
+        public bool Hidden;             // SO-11: inside a closed group; still counted with the others
         public Func<bool> Differs;
         public RowKind Kind
         {
@@ -569,7 +570,7 @@ namespace RavenfieldController
             if (!scripted && mode.sourceMod != null && mode.sourceMod.isOfficialContent && mode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase))
             {
                 TakeoverDef(s, bb, layered, mode, list); // squad takeover (Native and Enhanced, single player)
-                EnhancedDefs(s, bb, layered, mode, list);
+                EnhancedDefs(s, bb, layered, mode, list, rebuild);
                 DropDefs(s, bb, layered, mode, list);   // SO-03 vehicle drops (Native and Enhanced, co-op too)
                 FireDefs(s, bb, layered, mode, list);   // FS-01b fire support (Native and Enhanced, single player)
                 DroneDefs(s, bb, layered, mode, list);  // SO-05 drones (Native and Enhanced, single player)
@@ -779,8 +780,11 @@ namespace RavenfieldController
             });
         }
 
-        // SO-01b rows: Mission (Native default), density (Light default) and the Advanced encounter toggles + seed.
-        static void EnhancedDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        static bool enhancedOpen;       // SO-11: the Advanced switches are shown (this game session)
+
+        // SO-01b rows: Mission (Native default), difficulty (SO-11, the former density; Relaxed default), insertion, and the
+        // single switches in a group that opens in place.
+        static void EnhancedDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list, Action rebuild)
         {
             Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
             Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
@@ -793,7 +797,7 @@ namespace RavenfieldController
             Func<So01Settings> cur = () =>
             {
                 var d = new Dictionary<string, string>();
-                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KDogs, So01Settings.KSeed, ImInsertionModel.Key }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KDogs, So01Settings.KTactics, So11ThreatModel.KLimit, So01Settings.KSeed, ImInsertionModel.Key }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
                 { var v = get(k); if (v != null) d[k] = v; }
                 return So01Settings.From(d);
             };
@@ -820,12 +824,13 @@ namespace RavenfieldController
             }, So01Settings.KMission);
             finish(new SettingDef
             {
-                Label = "Encounter density",
+                Label = "Difficulty",
                 Choices = () => So01Settings.Densities, ChoiceIndex = () => cur().Density,
-                Value = () => So01Settings.Densities[cur().Density] + "  (up to " + So01DirectorModel.Budget(cur().Density) + " extra enemies at once)",
+                Value = () => So01Settings.Densities[cur().Density],
                 Change = x => set(So01Settings.KDensity, Wrap(cur().Density + x, So01Settings.Densities.Length).ToString(Inv)),
                 Locked = needsEnhanced,
                 Differs = () => cur().Density != 0,
+                Sub = () => So11ThreatModel.About(cur().Density, cur().ThreatLimit),
             }, So01Settings.KDensity);
             // IM-05a (D5: on foot until the landings are proven).
             finish(new SettingDef
@@ -838,7 +843,27 @@ namespace RavenfieldController
                 Differs = () => cur().Insertion != 0,
                 Sub = () => ImInsertionModel.About[cur().Insertion],
             }, ImInsertionModel.Key);
-            list.Add(new SettingDef { Label = "ENHANCED SPEC OPS: ADVANCED", Header = true, More = true });
+            // SO-11 (Nick 27 Dec): the single switches sit behind this row. The difficulty never changes them.
+            int first = list.Count + 1;
+            Func<int> changed = () => list.Skip(first).TakeWhile(d => !d.Header).Count(d => d.Differs != null && d.Differs());
+            list.Add(new SettingDef
+            {
+                Label = "Advanced: enemy switches", More = true,
+                RouteLabel = enhancedOpen ? "Hide" : "Show",
+                Value = () => (changed() == 0 ? "All default" : changed() + " changed") + (enhancedOpen ? "  ·  Hide" : "  ·  Show"),
+                Activate = () => { enhancedOpen = !enhancedOpen; if (rebuild != null) rebuild(); },
+                Sub = () => "What the enemy may use. Your choices stay the same at every difficulty",
+            });
+            finish(new SettingDef
+            {
+                Label = "Main threats per mission",
+                Choices = () => So11ThreatModel.LimitOrder.Select(i => So11ThreatModel.LimitLabel(cur().Density, i)).ToArray(), ChoiceIndex = () => Array.IndexOf(So11ThreatModel.LimitOrder, cur().ThreatLimit),
+                Value = () => So11ThreatModel.LimitLabel(cur().Density, cur().ThreatLimit),
+                Change = x => { int l = So11ThreatModel.LimitOrder[Wrap(Array.IndexOf(So11ThreatModel.LimitOrder, cur().ThreatLimit) + x, So11ThreatModel.LimitOrder.Length)]; set(So11ThreatModel.KLimit, l == So11ThreatModel.ByDifficulty ? null : l.ToString(Inv)); },
+                Locked = needsEnhanced,
+                Differs = () => cur().ThreatLimit != So11ThreatModel.ByDifficulty,
+                Sub = () => "Mines and ambushes, hunter teams, dogs, drones, paratroopers, vehicles, helicopters or mortars",
+            }, So11ThreatModel.KLimit);
             Action<string, string, Func<So01Settings, bool>> toggle = (label, key, read) => finish(new SettingDef
             {
                 Label = label, IsToggle = true,
@@ -864,7 +889,7 @@ namespace RavenfieldController
                 },
                 Locked = needsEnhanced,
                 Differs = () => cur().AirReconIndex != 1,
-                Sub = () => cur().AttackHeli && cur().Density < 1 ? "The helicopter needs Standard or Heavy density"
+                Sub = () => cur().AttackHeli && cur().Density < 1 ? "The helicopter needs Standard or Brutal"
                     : "They report you after 3 s in view, and patrols come looking. Shoot the drones down or stay under cover",
             }, So01Settings.KDroneObs);
             var air = list[list.Count - 1];
@@ -876,9 +901,9 @@ namespace RavenfieldController
                 Label = "Optional side objectives", IsToggle = true,
                 IsOn = () => cur().SideObjectives, Value = () => cur().SideObjectives ? "On" : "Off",
                 Change = x => set(So01Settings.KSide, cur().SideObjectives ? null : "1"),
-                Locked = () => needsEnhanced() ?? (cur().Density < 1 ? "Standard or Heavy density only" : null),
+                Locked = () => needsEnhanced() ?? (cur().Density < 1 ? "Not on Relaxed" : null),
                 Differs = () => cur().SideObjectives,
-                Sub = () => "Steal a vehicle or grab intel for a reward. Standard adds 1, Heavy 2. They never block the mission",
+                Sub = () => "Steal a vehicle or grab intel for a reward. Standard adds 1, Brutal 2. They never block the mission",
             }, So01Settings.KSide);
             // SO-04 enemy encounters (Nick 17 Dec, D8): own toggles, default On with Enhanced; each still follows its density table.
             Action<string, string, Func<So01Settings, bool>, string, Func<string>> toggle4 = (label, key, read, sub, lockWhy) => finish(new SettingDef
@@ -890,9 +915,9 @@ namespace RavenfieldController
                 Differs = () => !read(cur()),
                 Sub = () => sub,
             }, key);
-            Func<string> stdPlus = () => cur().Density < 1 ? "Standard or Heavy density only" : null;
+            Func<string> stdPlus = () => cur().Density < 1 ? "Not on Relaxed" : null;
             toggle4("Mines", So01Settings.KMines, c => c.Mines, "Anti-tank mines on roads, bouncing mines near objectives. Anti-tank soldiers on both sides lay more. Shoot a mine to clear it", null);
-            toggle4("Road ambushes", So01Settings.KAmbush, c => c.Ambushes, "Enemies hidden beside a road open fire on passing vehicles. Standard adds 1, Heavy 2", stdPlus);
+            toggle4("Road ambushes", So01Settings.KAmbush, c => c.Ambushes, "Enemies hidden beside a road open fire on passing vehicles. Standard adds 1, Brutal 2", stdPlus);
             toggle4("Hunter-killer team", So01Settings.KHunter, c => c.Hunters, "Stay in contact too long and veterans move on your last known position", stdPlus);
             toggle4("Counterattacks", So01Settings.KCounter, c => c.Counters, "Enemy reinforcements may retake a flag after you clear it or wipe out its garrison", null);
             toggle4("Mortar spotters", So01Settings.KSpotter, c => c.Spotters, "A garrison observer calls mortar fire on you while he can see you. Kill him to stop it", () => stdPlus() ?? (cur().Observers ? null : "Needs observers in garrisons"));
@@ -900,8 +925,8 @@ namespace RavenfieldController
             // SO-08 (Nick 25 Dec): optional objective, own toggle.
             toggle4("Enemy convoy", So01Settings.KConvoy, c => c.Convoy, "Some missions have a cargo convoy circling the map. Destroy it for a reward. It never fails the mission", stdPlus);
             // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On with Enhanced; each follows its density table.
-            toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades. Standard and Heavy", stdPlus);
-            toggle4("Enemy FPV drones", So01Settings.KDroneFpv, c => c.DroneFpv, "Heavy only: explosive drones dive at you or your vehicle. Listen for the whine and shoot them", () => cur().Density < 2 ? "Heavy density only" : null);
+            toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades", stdPlus);
+            toggle4("Enemy FPV drones", So01Settings.KDroneFpv, c => c.DroneFpv, "Explosive drones dive at you or your vehicle. Listen for the whine and shoot them", () => cur().Density < 2 ? "Brutal only" : null);
             // SO-06 support flares (Nick 25 Dec): the flare color tells what is coming. Red stays the game's own reaction.
             toggle4("Paratrooper flares (green)", So01Settings.KFlareParas, c => c.FlareParas, "A plane drops a squad near where you were last seen. Kill the soldier before he fires the flare to stop it", null);
             toggle4("Vehicle flares (yellow)", So01Settings.KFlareVehicles, c => c.FlareVehicles, "A crewed jeep or APC drives in from out of sight. Kill the soldier before he fires the flare to stop it", stdPlus);
@@ -934,6 +959,7 @@ namespace RavenfieldController
                 Differs = () => cur().Seed != 0,
                 Sub = () => "Repeats our encounter choices only; the game's own mission stays random",
             }, So01Settings.KSeed);
+            if (!enhancedOpen) for (int i = first; i < list.Count; i++) list[i].Hidden = true;
         }
 
         // SO-03 (Nick 16 Dec): vehicle drops picked per player, called in from the squad wheel with a smoke grenade.

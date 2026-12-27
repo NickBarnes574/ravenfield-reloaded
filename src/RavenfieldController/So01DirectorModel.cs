@@ -37,7 +37,7 @@ namespace RavenfieldController
         public static readonly string[] So05Keys = { KDroneObs, KDroneBomb, KDroneFpv };
         public static readonly string[] So06Keys = { KFlareParas, KFlareVehicles, KFlareAir };
         public static readonly string[] So07Keys = { KStyle, KAlert, KSearch, KExfilMoves, KIntel, KOfficer };
-        public static readonly string[] Densities = { "Light", "Standard", "Heavy" };
+        public static readonly string[] Densities = { "Relaxed", "Standard", "Brutal" };   // SO-11: the difficulty (was Light / Standard / Heavy)
 
         public bool Takeover = true;          // take over a squadmate when killed (Nick 25 Dec): Native and Enhanced, default On
         public bool Pda = true;               // PDA command view (Nick 26 Dec): Native and Enhanced, default On
@@ -47,6 +47,8 @@ namespace RavenfieldController
         public bool Enhanced;                 // default Native (Nick D2)
         public int Density;                   // 0 Light (default), 1 Standard, 2 Heavy
         public bool Garrisons = true, Patrols = true, Marksmen = true, Observers = true;
+        public int ThreatLimit = So11ThreatModel.ByDifficulty;   // SO-11: main threats per mission
+        public bool EnemyMines = true;        // SO-11, not a setting: false when mines are not one of this mission's main threats
         public int Seed;                      // 0 = new encounter seed every match
         public bool AttackHeli;               // attack helicopter patrol (Nick 16 Dec: Advanced toggle, default Off, Standard/Heavy)
         public bool SideObjectives;           // SO-02a optional side objectives (Nick 16 Dec 04:53: default Off, Standard 1 / Heavy 2)
@@ -103,6 +105,7 @@ namespace RavenfieldController
             if (f.TryGetValue(KIntel, out v)) s.Intel = v != "0";
             if (f.TryGetValue(KOfficer, out v)) s.Officer = v != "0";
             if (f.TryGetValue(KConvoy, out v)) s.Convoy = v != "0";
+            if (f.TryGetValue(So11ThreatModel.KLimit, out v)) s.ThreatLimit = So11ThreatModel.ReadLimit(v);
             if (f.TryGetValue(KTactics, out v)) s.Tactics = v != "0";
             if (f.TryGetValue(KDogs, out v)) s.Dogs = v != "0";
             if (f.TryGetValue(ImInsertionModel.Key, out v)) s.Insertion = ImInsertionModel.Read(v);
@@ -110,12 +113,14 @@ namespace RavenfieldController
             return s;
         }
 
+        public So01Settings Copy() { return (So01Settings)MemberwiseClone(); }
+
         static string On(bool b) { return b ? "on" : "off"; }
 
         public override string ToString()
         {
             if (!Enhanced) return "Native" + (Takeover ? "" : ", squad takeover off") + (Roles ? "" : ", squad specialists off") + (Switch ? "" : ", squad switch off");
-            return "Enhanced " + Densities[Density] + " (insertion " + ImInsertionModel.Methods[Insertion] + ", garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
+            return "Enhanced " + Densities[Density] + " (main threats " + So11ThreatModel.LimitLabel(Density, ThreatLimit) + ", insertion " + ImInsertionModel.Methods[Insertion] + ", garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
                 + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", side objectives " + (SideObjectives ? "on" : "off")
                 + ", mines " + On(Mines) + ", road ambush " + On(Ambushes) + ", hunter-killer " + On(Hunters) + ", counterattack " + On(Counters) + ", mortar spotters " + On(Spotters) + ", exfil ambush " + On(ExfilAmbush)
                 + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", flares paras " + On(FlareParas) + " vehicles " + On(FlareVehicles) + " air " + On(FlareAir) + ", convoy " + On(Convoy) + ", dogs " + On(Dogs) + ", soldier tactics " + On(Tactics)
@@ -278,7 +283,7 @@ namespace RavenfieldController
 
         public static string HeliProblem(So01Settings s, So01Mission m, IList<So01Flag> flags)
         {
-            if (s.Density < 1) return "Standard or Heavy density only";
+            if (s.Density < 1) return "not on Relaxed";
             if (m.TinyMap) return "tiny map";
             if (m.ArmyAttackHelis <= 0) return "the defending army has no attack helicopter";
             if (RoamFlags(flags).Count == 0) return "no flag " + HeliRoamClear + " m or more from insertion";

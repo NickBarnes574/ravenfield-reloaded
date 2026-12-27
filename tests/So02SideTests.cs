@@ -35,7 +35,7 @@ static class So02SideTests
         Eq("Mission is Native", So02SideModel.Problem(new So01Settings { SideObjectives = true, Density = 1 }, false), "native");
         Eq("off in Advanced", So02SideModel.Problem(Set(1, false), false), "toggle off");
         Eq("not available in co-op yet", So02SideModel.Problem(Set(1), true), "co-op");
-        Eq("Standard or Heavy density only", So02SideModel.Problem(Set(0), false), "light");
+        Eq("not on Relaxed", So02SideModel.Problem(Set(0), false), "light");
         Eq("", So02SideModel.Problem(Set(2), false) ?? "", "heavy ok");
 
         // Counts (D2) and tiny maps.

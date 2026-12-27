@@ -141,7 +141,7 @@ namespace RavenfieldController
             static void After(SpecOpsMode __instance)
             {
                 generation++;
-                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliSeats = 0; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So08Convoy.Reset(); So09Dogs.Reset(); ImGarrisons.Reset(); ImAwareness.Reset(); AiTactics.Reset();
+                garrisons.Clear(); patrols.Clear(); ours.Clear(); ledger = null; heliSquad = null; heliPatrol = null; heliVehicle = null; heliLeft = false; heliSearchUntil = 0f; heliSeats = 0; heliRoam = null; file = null; enhancedThisMatch = false; So02Side.Reset(); So02Rewards.Reset(); So04Encounters.Reset(); So06Support.Reset(); So07Threat.Reset(); So11Threats.Reset(); So08Convoy.Reset(); So09Dogs.Reset(); ImGarrisons.Reset(); ImAwareness.Reset(); AiTactics.Reset();
                 try
                 {
                     var s = ForThisMatch();
@@ -449,6 +449,11 @@ namespace RavenfieldController
                     ArmyAttackHelis = AttackHeliCount(team),
                 };
                 int seed = So07Threat.Seed != 0 ? So07Threat.Seed : s.Seed != 0 ? s.Seed : (int)((uint)Environment.TickCount % 999999u) + 1;
+                s = So11Threats.Choose(s, new So11Facts
+                {
+                    Tiny = mission.TinyMap, Garrisons = flags.Any(f => So01ProbeModel.Garrison(f).Eligible), CarRoads = loops.Any(l => l.Type == "Car"),
+                    HasHelis = mission.ArmyAttackHelis > 0, HasCars = loops.Any(l => l.Type == "Car" && l.Points > 1) && CarCount(team) > 0,
+                }, So07Threat.StyleNow, seed);   // SO-11: from here on only this mission's main threats are switched on
                 plan = So01DirectorModel.Plan(s, mission, flags, loops, seed, So07Threat.PatrolChange);
                 Write("Facts: " + flags.Count + " flags (" + flags.Count(f => f.IsScenario) + " objective), " + loops.Count + " native loops ("
                     + string.Join(", ", loops.Select(l => l.Type + " " + l.Points + " pts").ToArray()) + "), tiny " + mission.TinyMap + ", defenders alive " + mission.NativeDefendersAlive
@@ -708,6 +713,14 @@ namespace RavenfieldController
         static int AttackHeliCount(TeamInfo team)
         {
             try { return team.vehicleSlot[VehicleSpawner.VehicleSpawnType.AttackHelicopter].All().Count(v => v != null && v.prefab != null); } catch { return 0; }
+        }
+
+        static int CarCount(TeamInfo team)
+        {
+            int n = 0;
+            foreach (var t in new[] { VehicleSpawner.VehicleSpawnType.Jeep, VehicleSpawner.VehicleSpawnType.JeepMachineGun, VehicleSpawner.VehicleSpawnType.Apc })
+                try { n += team.vehicleSlot[t].All().Count(v => v != null && v.prefab != null); } catch { }
+            return n;
         }
 
         static IEnumerator HeliLater(SpecOpsMode so, int gen, So01Encounter e, int cap, List<So01Flag> flags, int seed)

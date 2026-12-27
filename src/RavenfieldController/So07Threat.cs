@@ -68,6 +68,7 @@ namespace RavenfieldController
         // ---------- what the other parts read (neutral when SO-07 is off or stopped) ----------
         static So07Style St { get { return Live ? So07ThreatModel.Of(style) : So07ThreatModel.Of(EnemyStyle.Regular); } }
         static int Level { get { return Live && set.Alert ? level : 1; } }      // 1 = the plain SO-04 / SO-05 / SO-06 values
+        public static EnemyStyle StyleNow { get { return Live ? style : EnemyStyle.Regular; } }
         public static bool Searching { get { return Live && set.Search; } }
         public static int PatrolChange { get { return St.Patrols; } }
         public static int MineLines(int table) { return So07ThreatModel.Count(table, St.MineLines, density); }
@@ -104,7 +105,7 @@ namespace RavenfieldController
         // SO-06 creates the support; the style and the alert level only decide what comes and how often.
         static void HookSupport()
         {
-            So06Support.KindWeight = kind => Live ? So07ThreatModel.Weight(style, kind, Level) : 1f;
+            So06Support.KindWeight = kind => Live ? So07ThreatModel.Weight(style, kind, Level) * So11Threats.FlareWeight(kind) : 1f;
             So06Support.CooldownScale = () => Live ? So07ThreatModel.Cooldown(Level, officerState) : 1f;
             So06Support.ExtraCalls = () => So07ThreatModel.ExtraCalls(Level, density);
             So06Support.CallSucceeded -= OnSupport;
@@ -259,7 +260,7 @@ namespace RavenfieldController
             int done = so.activeObjectives != null ? so.activeObjectives.Count(o => o.objective != null && o.objective.isCompleted) : 0;
             if (done > objectivesSeen) { alert.Permanent(So07ThreatModel.ObjectiveDone * (done - objectivesSeen)); objectivesSeen = done; }
             bool noise = so.attackerActors != null && so.attackerActors.Any(a => a != null && !a.dead && a.IsHighlighted());
-            alert.Tick(dt, t, contact, noise, officerState > 0);
+            alert.Tick(dt, t, contact, noise, officerState > 0, So11ThreatModel.Rate(density));
             int l = So07ThreatModel.NextLevel(level, alert.Score);
             if (l != level)
             {

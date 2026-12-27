@@ -171,7 +171,7 @@ static class So01DirectorTests
         Eq("3,0,2", new So01Settings { AttackHeli = true, DroneObs = false }.AirReconIndex + "," + So01Settings.NextAirRecon(3, 1) + "," + So01Settings.NextAirRecon(3, -1), "aerial recon row: an old helicopter-only setup");
         var hl = On(0); hl.AttackHeli = true;
         var hlp = So01DirectorModel.Plan(hl, hm, flags, loops, 7);
-        Eq("False|True", hlp.Encounters.Any(e => e.Kind == "heli") + "|" + hlp.Notes.Contains("attack helicopter: Standard or Heavy density only"), "Light: no heli, reason");
+        Eq("False|True", hlp.Encounters.Any(e => e.Kind == "heli") + "|" + hlp.Notes.Contains("attack helicopter: not on Relaxed"), "Light: no heli, reason");
         Eq("the defending army has no attack helicopter", So01DirectorModel.HeliProblem(heli, new So01Mission(), flags), "no attack heli in the army");
         Eq("tiny map", So01DirectorModel.HeliProblem(heli, new So01Mission { TinyMap = true, ArmyAttackHelis = 1 }, flags), "tiny map");
         var nearFlags = new List<So01Flag> { Ok(0, 100) }; nearFlags[0].DistInsertion = 300;
@@ -199,6 +199,6 @@ static class So01DirectorTests
         Eq("0", ExfilIlRepair.Repair(st, "Other").ToString(), "static calls are never touched");
 
         Console.WriteLine("So01Director: " + (run - failed) + "/" + run + " passed");
-        return failed + So02SideTests.Run() + So03DropTests.Run() + So04EncounterTests.Run() + So05DroneTests.Run() + So06SupportTests.Run() + So07ThreatTests.Run() + SquadTakeoverTests.Run() + ImGarrisonTests.Run() + ImAwarenessTests.Run() + ImInsertionTests.Run() + So08ConvoyTests.Run() + ImProbeTests.Run() + RoleGearTests.Run() + SquadRolesTests.Run() + SquadSwitchTests.Run() + SquadTacticsTests.Run() + SilencerTests.Run() + PdaTests.Run() + So09DogTests.Run() + AiTacticsTests.Run() + ReviveTests.Run() + SquadVehiclesTests.Run();   // SO-02a side objectives, SO-03 vehicle drops (chained: tests/Main.cs stays untouched)
+        return failed + So02SideTests.Run() + So03DropTests.Run() + So04EncounterTests.Run() + So05DroneTests.Run() + So06SupportTests.Run() + So07ThreatTests.Run() + SquadTakeoverTests.Run() + ImGarrisonTests.Run() + ImAwarenessTests.Run() + ImInsertionTests.Run() + So08ConvoyTests.Run() + ImProbeTests.Run() + RoleGearTests.Run() + SquadRolesTests.Run() + SquadSwitchTests.Run() + SquadTacticsTests.Run() + SilencerTests.Run() + PdaTests.Run() + So09DogTests.Run() + AiTacticsTests.Run() + ReviveTests.Run() + SquadVehiclesTests.Run() + So11ThreatTests.Run();   // SO-02a side objectives, SO-03 vehicle drops (chained: tests/Main.cs stays untouched)
     }
 }
