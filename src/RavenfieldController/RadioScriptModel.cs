@@ -53,10 +53,10 @@ namespace RavenfieldController
         {
             switch (r)
             {
-                case RadioRole.Control: case RadioRole.Command: return "COMMAND";
-                case RadioRole.Overwatch: return "RECONNAISSANCE";
-                case RadioRole.Pilot: return "AIR SUPPORT";
-                case RadioRole.SquadBlue: case RadioRole.SquadRed: return "FIRETEAM";
+                case RadioRole.Control: case RadioRole.Command: return "Command";
+                case RadioRole.Overwatch: return "Reconnaissance";
+                case RadioRole.Pilot: return "Air support";
+                case RadioRole.SquadBlue: case RadioRole.SquadRed: return "Fireteam";
             }
             return "";
         }

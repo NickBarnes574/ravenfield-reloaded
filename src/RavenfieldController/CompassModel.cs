@@ -61,6 +61,11 @@ namespace RavenfieldController
             return null;
         }
 
+        // The nearest of the eight points: "NW".
+        public static string Point(float heading) => Points[(int)Math.Floor(Wrap(heading) / 45f + 0.5f) % 8];
+        // The readout in the middle of the strip.
+        public static string Readout(float heading) => Point(heading) + " " + HeadingText(heading);
+
         // Numeric readout under no other label: "030°".
         public static string HeadingText(float heading)
         {
@@ -77,9 +82,8 @@ namespace RavenfieldController
             return d / Span * tapeWidth;
         }
 
-        // A label right under the caret would sit on the numeric readout: hide labels within this many degrees.
-        public const float CaretClear = 6f;
-        public static bool LabelHidden(float bearing, float heading) => Math.Abs(Delta(bearing, heading)) < CaretClear;
+        // The readout takes the middle of the strip: ticks and labels stop this far (tape units) from the center.
+        public const float TickClear = 64f, LabelClear = 82f;
     }
 
     // Which parts of the cluster show (design spec section 3).
@@ -102,8 +106,9 @@ namespace RavenfieldController
 
     internal static class ClusterModel
     {
-        // Logical units on the 1080-high HUD canvas. The board's baseline (650 x 76 at 1600 x 900) scaled to 1080.
-        public const float CompassMinW = 780f, CompassH = 90f, Pad = 28f, RowH = 50f, RowGapY = 6f, DividerH = 1f;
+        // Logical units on the 1080-high HUD canvas. Heights inside the housing (HudFrameModel, strip), Border = the
+        // housing above and below, Pad = its end cap and the glass's own margin.
+        public const float CompassMinW = 780f, CompassH = 40f, Border = 7f, Pad = 38f, RowH = 50f, RowGapY = 6f, DividerH = 1f;
         public const float Badge = 42f, Gap = 8f, BadgeTight = 34f, GapTight = 4f;   // ring included (dot 36 + 6)
         public const float MaxW = 1080f, MaxShare = 0.58f;                           // width cap: min(1080, 58% of the safe area)
 
@@ -176,7 +181,8 @@ namespace RavenfieldController
 
         public static float Height(ClusterParts parts, ClusterPlan p)
         {
-            float h = 0f;
+            if (!parts.Any) return 0f;
+            float h = 2f * Border;
             if (parts.Compass) h += CompassH;
             if (parts.Row) h += RowSectionH(p) + (parts.Compass ? DividerH : 0f);
             return h;

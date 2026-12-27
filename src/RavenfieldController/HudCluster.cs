@@ -1,8 +1,8 @@
 // Arcade HUD revision (Nick 12 Dec 2026, option A "Integrated Cluster", Reloaded_Arcade_HUD_Revision): the compass
 // and the objectives bar are one top-center surface. Upper part: compass tape (world +Z north, clockwise, the active
-// camera's yaw, 150° span), numeric heading over a fixed Accent caret, cardinal/intercardinal labels every 45°,
+// camera's yaw, 150° span), the heading in its middle over a fixed Accent tick, cardinal/intercardinal labels every 45°,
 // numbers every 15°, minor ticks every 5°. Lower part, only where the mode has them (Battle, Point Match): the
-// existing score / armies / lettered objective row, under a thin divider. Many objectives: the panel grows, then
+// existing score / armies / lettered objective row, under a thin divider. Since 27 Dec 2026 it wears the worn strip housing (HudFrame.cs). Many objectives: the panel grows, then
 // spacing tightens, then the badges wrap into balanced rows (ClusterModel). Spec Ops and other modes: compass only,
 // no divider or empty space. Capture progress, Spec Ops notifications and vehicle warnings sit under whatever the
 // cluster occupies (TopStackBottom). Facts and plans are pure (CompassModel.cs); this file is the uGUI view.
@@ -43,32 +43,28 @@ namespace RavenfieldController
 
         static void BuildCluster(Transform t)
         {
-            cluster = Kit.Child("RF Hud Cluster", t);
+            cluster = Housing("RF Hud Cluster", t, HousingKind.Strip, new Vector2(0.5f, 1), new Vector2(0, -TopInset), null).Go;
             clusterRt = (RectTransform)cluster.transform;
-            clusterRt.anchorMin = clusterRt.anchorMax = clusterRt.pivot = new Vector2(0.5f, 1);
-            clusterRt.anchoredPosition = new Vector2(0, -TopInset);
-            clusterRt.sizeDelta = new Vector2(ClusterModel.CompassMinW, ClusterModel.CompassH);
-            var back = Kit.Img(cluster, Backing, true);
-            Kit.Round(back, Kit.Radius.Panel);
-            backings.Add(back);
+            clusterRt.sizeDelta = new Vector2(ClusterModel.CompassMinW, ClusterModel.CompassH + 2f * ClusterModel.Border);
 
             // ---- compass ----
             compassPart = Kit.Child("Compass", cluster.transform);
             compassRt = (RectTransform)compassPart.transform;
             compassRt.anchorMin = new Vector2(0, 1); compassRt.anchorMax = new Vector2(1, 1); compassRt.pivot = new Vector2(0.5f, 1);
-            compassRt.anchoredPosition = Vector2.zero; compassRt.sizeDelta = new Vector2(0, ClusterModel.CompassH);
+            compassRt.anchoredPosition = new Vector2(0, -ClusterModel.Border); compassRt.sizeDelta = new Vector2(0, ClusterModel.CompassH);
             compassPart.AddComponent<CanvasGroup>().blocksRaycasts = false;
-            headingText = Kit.Label(compassPart.transform, "000°", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter,
-                new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-60, -30), new Vector2(60, -4));
+            headingText = Kit.Label(compassPart.transform, "N 000°", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter,
+                new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(-60, 5), new Vector2(60, 1));
+            TitleFont.Apply(headingText);
+            // Fixed Accent tick under the readout: where you look.
             var caret = Kit.Child("Caret", compassPart.transform);
-            var crt = (RectTransform)caret.transform;
-            crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(0.5f, 1); crt.anchoredPosition = new Vector2(0, -31); crt.sizeDelta = new Vector2(14, 9);
-            var ci = caret.AddComponent<Image>(); ci.sprite = Kit.Sprite(Triangle()); ci.color = Theme.Accent; ci.raycastTarget = false;
+            Kit.Fill(caret, new Vector2(0.5f, 0), new Vector2(0.5f, 0), new Vector2(-2, 0), new Vector2(2, 6));
+            Kit.Img(caret, Theme.Accent, false);
 
             var tape = Kit.Child("Tape", compassPart.transform);
             tapeRt = (RectTransform)tape.transform;
             tapeRt.anchorMin = new Vector2(0, 1); tapeRt.anchorMax = new Vector2(1, 1); tapeRt.pivot = new Vector2(0.5f, 1);
-            tapeRt.offsetMin = new Vector2(ClusterModel.Pad, -ClusterModel.CompassH + 6); tapeRt.offsetMax = new Vector2(-ClusterModel.Pad, -40);
+            tapeRt.offsetMin = new Vector2(ClusterModel.Pad, -ClusterModel.CompassH + 1); tapeRt.offsetMax = new Vector2(-ClusterModel.Pad, -1);
             tape.AddComponent<RectMask2D>();
             for (int i = 0; i < tickImgs.Length; i++)
             {
@@ -76,7 +72,7 @@ namespace RavenfieldController
                 var mk = CompassModel.Mark(b);
                 var go = Kit.Child("Tick " + b, tape.transform);
                 var rt = (RectTransform)go.transform;
-                float h = mk == CompassMark.Cardinal ? 16f : mk == CompassMark.Major ? 13f : 7f;   // 1080p units: tick lengths of the board
+                float h = mk == CompassMark.Cardinal ? 12f : mk == CompassMark.Major ? 10f : 6f;   // 1080p units: tick lengths of the approved picture
                 rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0); rt.pivot = new Vector2(0.5f, 0);
                 rt.sizeDelta = new Vector2(mk == CompassMark.Minor ? 1.5f : 2.5f, h);
                 var img = go.AddComponent<Image>(); img.raycastTarget = false;
@@ -96,24 +92,19 @@ namespace RavenfieldController
                 tx.raycastTarget = false;
                 tapeLabels[i] = tx;
             }
-            // Fixed Accent heading tick in the tape's tick row.
-            var ct = Kit.Child("Center", tape.transform);
-            var ctr = (RectTransform)ct.transform;
-            ctr.anchorMin = ctr.anchorMax = new Vector2(0.5f, 0); ctr.pivot = new Vector2(0.5f, 0); ctr.sizeDelta = new Vector2(2.5f, 18f);
-            var cimg = ct.AddComponent<Image>(); cimg.color = Theme.Accent; cimg.raycastTarget = false;
 
             // ---- divider ----
             var dv = Kit.Child("Divider", cluster.transform);
             var drt = (RectTransform)dv.transform;
             drt.anchorMin = new Vector2(0, 1); drt.anchorMax = new Vector2(1, 1); drt.pivot = new Vector2(0.5f, 1);
-            drt.offsetMin = new Vector2(ClusterModel.Pad, -ClusterModel.CompassH - ClusterModel.DividerH); drt.offsetMax = new Vector2(-ClusterModel.Pad, -ClusterModel.CompassH);
+            drt.offsetMin = new Vector2(ClusterModel.Pad, -ClusterModel.Border - ClusterModel.CompassH - ClusterModel.DividerH); drt.offsetMax = new Vector2(-ClusterModel.Pad, -ClusterModel.Border - ClusterModel.CompassH);
             dividerImg = dv.AddComponent<Image>(); dividerImg.color = Theme.Divider; dividerImg.raycastTarget = false;
 
             // ---- objective row (the existing bar's contents) ----
             rowPart = Kit.Child("Objectives", cluster.transform);
             rowRt = (RectTransform)rowPart.transform;
             rowRt.anchorMin = new Vector2(0, 0); rowRt.anchorMax = new Vector2(1, 0); rowRt.pivot = new Vector2(0.5f, 0);
-            rowRt.anchoredPosition = Vector2.zero; rowRt.sizeDelta = new Vector2(0, ClusterModel.RowH);
+            rowRt.anchoredPosition = new Vector2(0, ClusterModel.Border); rowRt.sizeDelta = new Vector2(0, ClusterModel.RowH);
             rowPart.AddComponent<CanvasGroup>().blocksRaycasts = false;
             scoreL = RowText("Score L", TS.Heading, FontStyle.Bold, Screens.TeamColorOf(0), TextAnchor.MiddleRight);
             reserveL = RowText("Armies L", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight);
@@ -145,33 +136,13 @@ namespace RavenfieldController
             return tx;
         }
 
-        static Texture2D triangle;
-        // Downward caret mask (white, anti-aliased edges): a texture mask, tinted Accent by the Image.
-        static Texture2D Triangle()
-        {
-            if (triangle != null) return triangle;
-            const int W = 28, H = 18;
-            triangle = new Texture2D(W, H, TextureFormat.RGBA32, false) { filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
-            var px = new Color32[W * H];
-            for (int y = 0; y < H; y++)
-                for (int x = 0; x < W; x++)
-                {
-                    float fy = (y + 0.5f) / H;                 // 0 bottom (the point) .. 1 top
-                    float half = fy * W / 2f;
-                    float d = half - Mathf.Abs(x + 0.5f - W / 2f);
-                    px[y * W + x] = new Color32(255, 255, 255, (byte)(Mathf.Clamp01(d + 0.5f) * 255f));
-                }
-            triangle.SetPixels32(px); triangle.Apply();
-            return triangle;
-        }
-
         // Every frame while the HUD shows.
         static void RefreshCluster(BarFacts b, HudFacts f)
         {
             bool compassOn = Shown(HudElement.Compass), objectivesOn = Shown(HudElement.Objectives);
             var parts = ClusterModel.Parts(compassOn, objectivesOn, BarModel.BarShown(b), f.Alive);
             bool show = parts.Any && !f.MapOpen;
-            if (show != clusterVisible) { clusterVisible = show; cluster.SetActive(show); shownBarOn = show; }
+            if (show != clusterVisible) { clusterVisible = show; cluster.SetActive(show); }
             if (!show) { PlaceBelowCluster(); return; }
 
             bool partsChanged = parts.Compass != shownParts.Compass || parts.Row != shownParts.Row;
@@ -309,21 +280,21 @@ namespace RavenfieldController
             heading = CompassModel.Heading(fw.x, fw.y, fw.z, up.x, up.y, up.z, lastStableHeading);
             lastStableHeading = heading;
 
-            string ht = CompassModel.HeadingText(heading);
+            string ht = CompassModel.Readout(heading);
             if (!ReferenceEquals(ht, shownHeadingText) && ht != shownHeadingText) { shownHeadingText = ht; headingText.text = ht; }
             float w = tapeRt.rect.width;
             for (int i = 0; i < tickImgs.Length; i++)
             {
                 var off = CompassModel.Offset(i * 5, heading, w);
                 var go = tickImgs[i].gameObject;
-                if (off.HasValue) { if (!go.activeSelf) go.SetActive(true); ((RectTransform)go.transform).anchoredPosition = new Vector2(off.Value, 0f); }
+                if (off.HasValue && Mathf.Abs(off.Value) >= CompassModel.TickClear) { if (!go.activeSelf) go.SetActive(true); ((RectTransform)go.transform).anchoredPosition = new Vector2(off.Value, 0f); }
                 else if (go.activeSelf) go.SetActive(false);
             }
             for (int i = 0; i < tapeLabels.Length; i++)
             {
                 float bearing = i * 15;
                 var off = CompassModel.Offset(bearing, heading, w);
-                bool on = off.HasValue && !CompassModel.LabelHidden(bearing, heading) && Mathf.Abs(off.Value) < w / 2f - 14f;
+                bool on = off.HasValue && Mathf.Abs(off.Value) >= CompassModel.LabelClear && Mathf.Abs(off.Value) < w / 2f - 14f;
                 var go = tapeLabels[i].gameObject;
                 if (on) { if (!go.activeSelf) go.SetActive(true); ((RectTransform)go.transform).anchoredPosition = new Vector2(off.Value, 0f); }
                 else if (go.activeSelf) go.SetActive(false);

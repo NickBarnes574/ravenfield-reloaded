@@ -239,6 +239,20 @@ Rule: if information does not help an immediate decision, it is not shown perman
 
 What a seat shows comes from one shared capability source (SeatCaps, v0.67.0), never from vehicle or weapon names.
 
+#### 8.4.2 Worn housings (approved by Nick 2026-12-27, "Rugged housings")
+
+The main HUD panels are small worn devices, like the Spec Ops PDA: painted metal, rubber corners, screws, a title stamped into the band, dark glass inside.
+
+- Housings: Mission, Field comms, Squad with your health (or the vehicle's) under it, Weapon with its slots (in vehicles the countermeasures, gear, airbrake and hover over it). Strips, without a title: compass with the score row, flight readouts.
+- Plain panels stay plain: prompts, warnings, capture progress, notifications, menus, world markers. A short message has no device.
+- Code: `HudHousing` and `HudCell` (HudFrame.cs), sizes in `HudFrameModel`, pictures from `tools/gen_hud.py`. The picture is cut, never stretched. No panel draws its own metal.
+- The glass is Background at the HUD opacity setting; the housing itself is always solid. Text never sits on the metal, except the title, button hints and lamp of the band.
+- Rows are 46 high: icon, bold name (Secondary), one grey line (SmallStatus), a 3 unit bar where there is something to measure.
+- A lamp only lights for something that is on: green = a radio line on the air, amber = a squadmate badly hurt.
+- Squad and health share one housing. It takes its size from the Health setting (Squad's when Health is hidden); each part keeps its own opacity. When the squad goes quiet its part closes and your health stays.
+- Titles in the band are the title font at SmallStatus, an exception to "title font from Heading up".
+- Reference: `docs/design/references/hud-rugged.png` (rendered from the mod's own code in a Unity player, over game screenshots).
+
 ### 8.5 Match lifecycle
 
 Loading: real map art and mode/configuration context, genuine progress or an indeterminate indicator. Death: compact reason/timer if reliable, fast access to deploy, no invented killer information. Victory/defeat: mode-aware result, reliable statistics, replay/edit/return actions and map list advancement. Maintain the same visual hierarchy and input prompts across transitions.

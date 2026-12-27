@@ -32,11 +32,11 @@ static class HudTests
         Eq("False", HudModel.MagLow(new HudFacts { Mag = -1, MagSize = 30 }).ToString(), "infinite never low");
         Eq("True", HudModel.MagEmpty(new HudFacts { Mag = 0 }).ToString(), "empty");
 
-        Eq("AUTO", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true }), "auto");
-        Eq("SEMI", HudModel.ModeText(new HudFacts { MagSize = 10 }), "semi");
+        Eq("Auto", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true }), "auto");
+        Eq("Semi", HudModel.ModeText(new HudFacts { MagSize = 10 }), "semi");
         Eq("", HudModel.ModeText(new HudFacts { MagSize = 1 }), "single shot: no mode");
-        Eq("AUTO", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Weapon = "RK-5C", Sight = "RK-5C" }), "sight named after the weapon is skipped");
-        Eq("4X SCOPE", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Sight = "4x scope" }), "sight mode wins");
+        Eq("Auto", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Weapon = "RK-5C", Sight = "RK-5C" }), "sight named after the weapon is skipped");
+        Eq("4x scope", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Sight = "4x scope" }), "sight mode wins");
 
         var s = new HudFacts { Slots = new[] { "Rifle", null, "Medkit", "", "A very long weapon name" } };
         var strip = HudModel.SlotStrip(s);
@@ -46,20 +46,30 @@ static class HudTests
         Eq("Frag  ×2", HudModel.GrenadeText(new HudFacts { Grenade = "Frag", GrenadeCount = 2 }), "grenades");
         Eq("Frag  ×∞", HudModel.GrenadeText(new HudFacts { Grenade = "Frag", GrenadeCount = -1 }), "infinite grenades");
         Eq("null", HudModel.GrenadeText(new HudFacts()) ?? "null", "no grenade slot");
-        Eq("FRAG ×2", HudModel.GrenadeShort(new HudFacts { Grenade = "Frag", GrenadeCount = 2 }), "grenades in weapon panel");
+        Eq("×2", HudModel.GrenadeShort(new HudFacts { Grenade = "Frag", GrenadeCount = 2 }), "grenades in weapon panel");
         Eq("null", HudModel.GrenadeShort(new HudFacts()) ?? "null", "no grenade slot (panel)");
         Eq("null", HudModel.BinocularsText(new HudFacts()) ?? "null", "no binoculars");
         Eq("Binoculars", HudModel.BinocularsText(new HudFacts { Binoculars = " Binoculars " }), "binoculars trimmed");
         Eq("", HudModel.Short(null, 5), "null name");
 
-        Eq("SQUAD  ·  FOLLOWING", HudModel.SquadTitle(new HudFacts { SquadOrder = 0 }), "squad follow");
-        Eq("SQUAD  ·  MOVING", HudModel.SquadTitle(new HudFacts { SquadOrder = 1 }), "squad go to");
-        Eq("SQUAD  ·  HOLDING", HudModel.SquadTitle(new HudFacts { SquadOrder = 2 }), "squad hold");
-        Eq("1", HudModel.SquadRows(new HudFacts { SquadCount = 5 }).ToString(), "five: one row");
-        Eq("2", HudModel.SquadRows(new HudFacts { SquadCount = 6 }).ToString(), "six: two rows");
-        Eq("2", HudModel.SquadRows(new HudFacts { SquadCount = 12 }).ToString(), "capped: two rows");
-        Eq("—", HudModel.MemberText(0f, true), "dead dash");
-        Eq("64", HudModel.MemberText(64.7f, false), "member health");
+        Eq("SQUAD", HudModel.LeftTitle(new HudFacts { SquadCount = 6 }, true), "squad title");
+        Eq("SQUAD  +3", HudModel.LeftTitle(new HudFacts { SquadCount = 11 }, true), "squad title, more than fit");
+        Eq("SQUAD  ·  ON YOUR SHOT", HudModel.LeftTitle(new HudFacts { SquadCount = 6, SquadOnShot = true }, true), "they wait for your shot");
+        Eq("SOLDIER", HudModel.LeftTitle(new HudFacts { SquadCount = 6 }, false), "squad gone quiet, on foot");
+        Eq("VEHICLE", HudModel.LeftTitle(new HudFacts { Seated = true }, false), "squad gone quiet, seated");
+        Eq("1", HudModel.SquadRows(new HudFacts { SquadCount = 3 }).ToString(), "three: one row");
+        Eq("2", HudModel.SquadRows(new HudFacts { SquadCount = 4 }).ToString(), "four: two rows");
+        Eq("3", HudModel.SquadRows(new HudFacts { SquadCount = 12 }).ToString(), "capped: three rows");
+        Func<float, bool, bool, PostKind?, bool, int, string> St = (h, dead, aboard, post, there, order) => HudModel.MemberStatus(h, dead, aboard, post, there, order);
+        Eq("Down", St(0f, true, false, PostKind.Hold, true, 0), "down before anything else");
+        Eq("Wounded", St(20f, false, true, PostKind.Cover, true, 0), "wounded before his place");
+        Eq("On the way", St(90f, false, false, PostKind.Overwatch, false, 0), "not there yet");
+        Eq("Overwatch|In the ring|Suppressing|Covering|In position", string.Join("|", new[] { PostKind.Overwatch, PostKind.Surround, PostKind.Suppress, PostKind.Cover, PostKind.Hold }.Select(k => St(90f, false, false, k, true, 0)).ToArray()), "in his place");
+        Eq("On board", St(90f, false, true, null, false, 0), "in a vehicle");
+        Eq("Following|Moving|Holding", string.Join("|", new[] { 0, 1, 2 }.Select(o => St(90f, false, false, null, false, o)).ToArray()), "the squad's order");
+        Eq("0.5|0|1", string.Join("|", new[] { HudModel.MemberFraction(50f, 100f, false), HudModel.MemberFraction(50f, 100f, true), HudModel.MemberFraction(120f, 0f, false) }.Select(x => x.ToString()).ToArray()), "member bar");
+        Eq("0.5|1|0|1", string.Join("|", new[] { new HudFacts { Mag = 15, MagSize = 30 }, new HudFacts { Mag = -1, MagSize = 30 }, new HudFacts { Mag = 0, MagSize = 30 }, new HudFacts { Mag = 1 } }.Select(x => HudModel.MagFraction(x).ToString()).ToArray()), "magazine bar");
+        Eq("53|62|0", HudModel.SlotWidth(4, 212f) + "|" + HudModel.SlotWidth(2, 212f) + "|" + HudModel.SlotWidth(0, 212f), "slot cells");
         Eq("True", HudModel.MemberCritical(22f, false).ToString(), "critical");
         Eq("False", HudModel.MemberCritical(22f, true).ToString(), "dead not critical");
         Eq("3", HudModel.SquadShown(new HudFacts { SquadCount = 3 }).ToString(), "squad shown");

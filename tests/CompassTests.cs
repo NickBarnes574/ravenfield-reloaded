@@ -34,8 +34,6 @@ static class CompassTests
         Eq("390", F(CompassModel.Offset(105, 30, 780).Value), "75 degrees right = tape edge");
         Eq("null", CompassModel.Offset(106, 30, 780).HasValue ? "value" : "null", "76 degrees right is outside");
         Eq("-26", F(CompassModel.Offset(355, 0, 780).Value), "across north to the left");
-        Eq("True", CompassModel.LabelHidden(30, 31).ToString(), "label under the caret is hidden");
-        Eq("False", CompassModel.LabelHidden(45, 31).ToString(), "label away from the caret shows");
         // Marks and labels.
         Eq("NE", CompassModel.Label(45), "intercardinal"); Eq("N", CompassModel.Label(360), "360 = N");
         Eq("15", CompassModel.Label(15), "15 numeric"); Eq("330", CompassModel.Label(330), "330 numeric");
@@ -57,7 +55,7 @@ static class CompassTests
         p = ClusterModel.Parts(true, true, true, false);
         Eq("False True", p.Compass + " " + p.Row, "dead: score row stays, compass hides");
         Eq("0", F(ClusterModel.Height(ClusterModel.Parts(false, false, true, true), new ClusterPlan { Rows = 1 })), "nothing shown takes no space");
-        Eq(F(ClusterModel.CompassH), F(ClusterModel.Height(ClusterModel.Parts(true, true, false, true), new ClusterPlan { Rows = 1 })), "Spec Ops height = compass only");
+        Eq(F(ClusterModel.CompassH + 2f * ClusterModel.Border), F(ClusterModel.Height(ClusterModel.Parts(true, true, false, true), new ClusterPlan { Rows = 1 })), "Spec Ops height = compass only");
 
         // Responsive objectives: 1920x1080 safe width 1920, 1280x800 = 1728 canvas units.
         float sides = 220f;

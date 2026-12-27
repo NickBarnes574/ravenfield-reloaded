@@ -27,7 +27,7 @@ static class RadioScriptTests
         Eq("portraits.pilot.jpg", RadioScript.Portrait(RadioRole.Pilot), "pilot portrait");
         Eq(null, RadioScript.Portrait(RadioRole.None), "no portrait");
 
-        Eq("RECONNAISSANCE", RadioScript.RoleLabel(RadioRole.Overwatch), "role label");
+        Eq("Reconnaissance", RadioScript.RoleLabel(RadioRole.Overwatch), "role label");
         Eq("", RadioScript.RoleLabel(RadioRole.None), "role none");
         Eq("RED DOG", RadioScript.Clean("  red   dog!! "), "clean");
         Eq("ABCDEFGHIJKL", RadioScript.Clean("abcdefghijklmnop"), "clean max");

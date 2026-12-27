@@ -78,6 +78,28 @@ namespace RavenfieldController
             if (optional) detail = detail.Length > 0 ? "Optional  ·  " + detail : "Optional";
         }
 
+        // How far a counted objective is ("Destroy Ammo Crates 1/3"), 0..1; -1 = it has no count.
+        public static float Progress(string text)
+        {
+            var m = Count.Match((text ?? "").Trim());
+            int done, of;
+            if (!m.Success || m.Index == 0 || !int.TryParse(m.Groups[1].Value, out done) || !int.TryParse(m.Groups[2].Value, out of) || of <= 0) return -1f;
+            return System.Math.Min(1f, (float)done / of);
+        }
+
+        // Second line of a row in the HUD's mission panel.
+        public static string RowLine(ObjState s, string detail)
+        {
+            switch (s)
+            {
+                case ObjState.Tracked: return Line("Current", detail);
+                case ObjState.Complete: return "Complete";
+                case ObjState.Failed: return "Failed";
+                default: return string.IsNullOrEmpty(detail) ? "Not started" : detail;
+            }
+        }
+        public static string DoneText(int done, int total) => done + " of " + total;
+
         // Joins the parts of a status line, leaving out the empty ones.
         public static string Line(params string[] parts)
         {

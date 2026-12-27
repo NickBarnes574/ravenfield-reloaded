@@ -82,8 +82,8 @@ static class SilencerTests
         Eq(true, M.RadiusFor(0.05f) < 0.025f && M.RadiusFor(0f) > 0.015f, "never a drainpipe, never a needle");
 
         // What the player reads.
-        Eq("SILENCED  ·  AUTO", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Silenced = true }), "HUD");
-        Eq("AUTO", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true }), "HUD without");
+        Eq("Silenced  ·  Auto", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true, Silenced = true }), "HUD");
+        Eq("Auto", HudModel.ModeText(new HudFacts { MagSize = 30, Auto = true }), "HUD without");
         Eq("Loud, takes a silencer", EquipmentQuery.Facts(new EquipItem { Name = "x", Sound = M.EquipmentLine(SilencerFit.Yes, true) }).Single(f => f.Key == "Sound").Value, "equipment list");
         Eq(null, M.EquipmentLine(SilencerFit.No, false), "nothing for a bandage");
 

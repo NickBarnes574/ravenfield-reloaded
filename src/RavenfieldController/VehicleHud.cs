@@ -15,13 +15,20 @@ namespace RavenfieldController
 {
     internal static partial class Hud
     {
-        const float VehicleH = 100f;          // v0.67.1 board Veh 1: name + seat dots, role, health % + bar
-        const float WarnW = 300f, WarnH = 44f;
-        const float FlightW = 480f, FlightH = 76f;
-        const float SeatBox = 14f;
+        const float VehicleH = 61f;           // icon, name, role + seat dots, health % + bar
+        const float WarnW = 230f;
+        const float FlightH = 36f;
+        const float SeatBox = 11f;
 
-        static GameObject vehiclePanel, flightPanel, vehicleChips, cmChip, gearChip, brakeChip, hoverChip, warnPanel;
-        static Text vehCaption, vehName, vehHealth, vehMore, cmLabel, gearLabel, hoverLabel, warnLabel;
+        static GameObject vehiclePart, chipPart, chipLine, warnPanel, warnGlyph;
+        static CanvasGroup vehicleGroup, chipGroup;
+        static HudHousing flight;
+        // The vehicle's systems, in the order they sit in the row.
+        enum Chip { Countermeasures, Gear, Airbrake, Hover }
+        static readonly HudCell[] chips = new HudCell[4]; static readonly GameObject[] chipLines = new GameObject[3];
+        static GameObject cmGlyph; static int chipCount, shownChips = -1;
+        static Text vehCaption, vehName, vehHealth, vehMore, warnLabel, warnHint;
+        static Image vehIcon;
         static BepInEx.Configuration.ConfigEntry<VehicleHudDetail> vehicleDetail;
         static bool Detailed => vehicleDetail != null && vehicleDetail.Value == VehicleHudDetail.Detailed;
         static Image vehFill;
@@ -29,9 +36,6 @@ namespace RavenfieldController
         static readonly Image[] seatBoxes = new Image[VehicleModel.MaxSeatsShown];
         static readonly Text[] flightLabels = new Text[3], flightValues = new Text[3];
         static readonly string[] fl = new string[3], fv = new string[3];
-        static float layoutHealthScale = 1f, layoutWeaponScale = 1f;
-        static bool seatedShown;
-
         // True while our vehicle panel is up (Reticles skips its own health/ammo then).
         public static bool VehicleHudShown => Enabled && root != null && root.activeSelf && facts.Seated;
 
@@ -83,8 +87,8 @@ namespace RavenfieldController
             if (caps.ActiveOffensive)
             {
                 w = seat.activeWeapon;
-                f.ActiveSlot = -1;
-                for (int i = 0; i < f.Slots.Length; i++) f.Slots[i] = null;
+                f.ActiveSlot = -1; slotNames = true;
+                for (int i = 0; i < f.Slots.Length; i++) { f.Slots[i] = null; slotArt[i] = null; }
                 if (caps.CanSelectWeapon)   // one gun: no strip
                 {
                     int k = 0;
@@ -120,100 +124,117 @@ namespace RavenfieldController
         // ---------- build ----------
         static void BuildVehicle(Transform t)
         {
-            float pad = Tokens.Metrics.CardPadding;
-            var vp = vehiclePanel = Panel("RF Hud Vehicle", t, new Vector2(0, 0), new Vector2(Inset, Inset), new Vector2(PanelW, VehicleH));
-            // Row 1: name (left) + seat dots (right). Row 2: seat role. Row 3: health % + bar.
-            vehName = Kit.Label(vp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -38), new Vector2(-170, -8));
-            var seats = Kit.Child("Seats", vp.transform);
-            Kit.Fill(seats, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-170, -36), new Vector2(-pad, -10));
-            var sl = seats.AddComponent<HorizontalLayoutGroup>(); sl.spacing = Tokens.Space.XS; sl.childAlignment = TextAnchor.MiddleRight;
+            var vp = vehiclePart = Bottom("Vehicle", left.Face, VehicleH); vehicleGroup = Group(vp);
+            vehIcon = PartIcon(vp.transform, null, 32f);
+            vehName = PartText(vp.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, 7f);
+            KitFitLabel.Attach(vehName);
+            var row = Kit.Child("Role", vp.transform);
+            Kit.Fill(row, new Vector2(0, 1), new Vector2(1, 1), new Vector2(HudCell.TextX, -51f), new Vector2(-100f, -29f));
+            var sl = row.AddComponent<HorizontalLayoutGroup>(); sl.spacing = Tokens.Space.XS; sl.childAlignment = TextAnchor.MiddleLeft;
             sl.childControlWidth = sl.childControlHeight = true; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
+            vehCaption = Kit.Txt(Kit.Child("Text", row.transform), "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            Kit.Child("Gap", row.transform).AddComponent<LayoutElement>().preferredWidth = Tokens.Space.XS;
             for (int i = 0; i < seatBoxes.Length; i++)
             {
-                var b = Kit.Child("Seat " + (i + 1), seats.transform);
+                var b = Kit.Child("Seat " + (i + 1), row.transform);
                 var le = b.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = SeatBox;
                 seatBoxes[i] = b.AddComponent<Image>(); seatBoxes[i].raycastTarget = false; seatBoxes[i].sprite = Kit.DotSprite();
                 b.SetActive(false);
             }
-            vehMore = Kit.Txt(Kit.Child("More", seats.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight);
-            vehCaption = Kit.Label(vp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -60), new Vector2(-pad, -38));
-            vehHealth = Kit.Label(vp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(0, 0), new Vector2(pad, pad - 4), new Vector2(pad + 84, pad + 30));
-            vehFill = Bar(vp.transform, new Vector2(pad + 92, pad + 10), new Vector2(-pad, pad + 16), Theme.TextPrimary);
+            vehMore = Kit.Txt(Kit.Child("More", row.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
+            vehHealth = PartNumber(vp.transform);
+            vehFill = Bar(vp.transform, new Vector2(HudCell.TextX, 4), new Vector2(-HudCell.Right, 4 + HudCell.BarH), Theme.TextPrimary);
             vehDamage = new HudDamage(vehFill, vehHealth);
             vp.SetActive(false);
 
-            // Flight readouts, bottom center (aircraft only).
-            flightPanel = Panel("RF Hud Flight", t, new Vector2(0.5f, 0), new Vector2(0, Inset), new Vector2(FlightW, FlightH));
-            var row = Kit.Child("Readouts", flightPanel.transform);
-            Kit.Fill(row, Vector2.zero, Vector2.one, new Vector2(pad + 4, 0), new Vector2(-pad, 0));
-            var rl = row.AddComponent<HorizontalLayoutGroup>(); rl.spacing = Tokens.Space.XL; rl.childAlignment = TextAnchor.MiddleLeft;
-            rl.childControlWidth = rl.childControlHeight = true; rl.childForceExpandWidth = true; rl.childForceExpandHeight = false;
+            // Flight readouts, bottom center.
+            flight = Housing("RF Hud Flight", t, HousingKind.Strip, new Vector2(0.5f, 0), new Vector2(0, Inset), null);
             for (int i = 0; i < 3; i++)
             {
-                var col = Kit.Child("Readout " + (i + 1), row.transform);
-                col.AddComponent<LayoutElement>().preferredHeight = FlightH - 16;
-                flightLabels[i] = Kit.Label(col.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0.55f), Vector2.one, Vector2.zero, Vector2.zero);
-                flightValues[i] = Kit.Label(col.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.55f), Vector2.zero, Vector2.zero);
+                flightLabels[i] = Kit.Label(flight.Face, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero);
+                flightValues[i] = Kit.Label(flight.Face, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), Vector2.zero, Vector2.zero);
             }
-            flightPanel.SetActive(false);
+            flight.Go.SetActive(false);
 
-            // Vehicle chips, above the weapon panel (or at the bottom when the seat has no weapon).
-            vehicleChips = Kit.Child("RF Hud Vehicle Chips", t);
-            var crt = (RectTransform)vehicleChips.transform;
-            crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1, 0);
-            crt.anchoredPosition = new Vector2(-Inset, Inset + WeaponH + Tokens.Metrics.CardGap); crt.sizeDelta = new Vector2(PanelW * 1.5f, 44);
-            var cl = vehicleChips.AddComponent<HorizontalLayoutGroup>(); cl.spacing = Tokens.Metrics.CardGap; cl.childAlignment = TextAnchor.LowerRight;
-            cl.childControlWidth = cl.childControlHeight = true; cl.childForceExpandWidth = cl.childForceExpandHeight = false;
-            Text unused;
-            string cmKey = KeyFor(SteelInput.KeyBinds.Countermeasures);
-            cmChip = Chip(vehicleChips.transform, "B|" + (cmKey ?? "None"), out cmLabel);
-            cmLabel.supportRichText = true;
-            gearChip = Chip(vehicleChips.transform, null, out gearLabel);
-            brakeChip = Chip(vehicleChips.transform, null, out unused); unused.text = "AIRBRAKE";
-            hoverChip = Chip(vehicleChips.transform, null, out hoverLabel);
-            gearChip.SetActive(false); brakeChip.SetActive(false); hoverChip.SetActive(false);
-            vehicleChips.SetActive(false);
+            // Systems row, over the weapon: countermeasures always, the others while they are news.
+            chipPart = Kit.Child("Systems", right.Face); chipGroup = Group(chipPart);
+            HudCell.At(chipPart, 0f, 0f, RightW, HudCell.H);
+            chipLine = HudCell.Line1(chipPart.transform, 6f, HudCell.H, RightW - 12f, 1f);
+            for (int i = 0; i < chipLines.Length; i++) chipLines[i] = HudCell.Line1(chipPart.transform, 0f, 6f, 1f, HudCell.H - 12f);
+            string[] names = { "Flares", "Gear", "Airbrake", "Hover" }, icons = { "flame", "plane", "arrow-down", TacticalArt.Art("map-air-support") };
+            for (int i = 0; i < chips.Length; i++)
+            {
+                var c = chips[i] = HudCell.Make(names[i], chipPart.transform, 24f, false);
+                c.Name.text = names[i]; c.Icon.sprite = Icons.Get(icons[i]);
+                if (i != (int)Chip.Countermeasures) c.Track.SetActive(false);
+                c.Go.SetActive(false);
+            }
+            chips[(int)Chip.Airbrake].Line.text = "On";
+            cmGlyph = GlyphSlot(chips[(int)Chip.Countermeasures].Go.transform, 26f);
 
             // Warning (always shown, both HUD modes): top center, below the score bar. Danger fill.
             warnPanel = Kit.Child("RF Hud Vehicle Warning", t);
             var wrt = (RectTransform)warnPanel.transform;
             wrt.anchorMin = wrt.anchorMax = wrt.pivot = new Vector2(0.5f, 1f);
-            wrt.anchoredPosition = new Vector2(0, -(Inset + BarH + Tokens.Space.XXL)); wrt.sizeDelta = new Vector2(WarnW, WarnH);
+            wrt.anchoredPosition = new Vector2(0, -(Inset + BarH + Tokens.Space.XXL)); wrt.sizeDelta = new Vector2(WarnW, HudCell.H);
             Kit.Img(warnPanel, Theme.Danger, true);
-            warnLabel = Kit.Label(warnPanel.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            PartIcon(warnPanel.transform, Icons.Get("alert-triangle"), 24f).rectTransform.anchoredPosition -= new Vector2(0f, 2f);
+            warnLabel = PartText(warnPanel.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, 2f);
+            warnHint = PartText(warnPanel.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextPrimary, 21f);
+            warnGlyph = GlyphSlot(warnPanel.transform, 26f);
             warnPanel.SetActive(false);
+        }
+
+        // The countermeasures button at the right end of a cell.
+        static GameObject GlyphSlot(Transform parent, float size)
+        {
+            var go = Kit.Place(Kit.Child("Button", parent), new Vector2(1, 0), new Vector2(1, 1), new Vector2(-80f, 0f), new Vector2(-10f, 0f));
+            var l = go.AddComponent<HorizontalLayoutGroup>(); l.childAlignment = TextAnchor.MiddleRight;
+            l.childControlWidth = l.childControlHeight = true; l.childForceExpandWidth = l.childForceExpandHeight = false;
+            PromptView.Make((RectTransform)go.transform, "B|" + (KeyFor(SteelInput.KeyBinds.Countermeasures) ?? "None"), null, size);
+            return go;
+        }
+
+        // Shows the systems in m (bits of Chip), sharing the row.
+        static void ShowChips(int m)
+        {
+            if (m == shownChips) return;
+            shownChips = m; chipCount = 0;
+            for (int i = 0; i < chips.Length; i++) if ((m & 1 << i) != 0) chipCount++;
+            float w = RightW / Mathf.Max(2, chipCount); int k = 0;
+            for (int i = 0; i < chips.Length; i++)
+            {
+                bool on = (m & 1 << i) != 0; var c = chips[i];
+                c.Go.SetActive(on);
+                if (!on) continue;
+                HudCell.At(c.Go, k++ * w, 0f, w, HudCell.H);
+                bool icon = chipCount < 3 && c.Icon.sprite != null;   // three share the row: words only
+                c.Icon.gameObject.SetActive(icon);
+                float x = icon ? HudCell.TextX : HudCell.Right;
+                foreach (var t in new[] { c.Name, c.Line }) t.rectTransform.offsetMin = new Vector2(x, t.rectTransform.offsetMin.y);
+                var tr = (RectTransform)c.Track.transform; tr.offsetMin = new Vector2(x, tr.offsetMin.y);
+            }
+            for (int i = 0; i < chipLines.Length; i++) { chipLines[i].SetActive(i + 1 < Mathf.Max(2, chipCount)); HudCell.At(chipLines[i], (i + 1) * w, 6f, 1f, HudCell.H - 12f); }
         }
 
         // ---------- refresh ----------
         static int shownVehHealth = -1, shownSeats = -1, shownMySeat = -2, shownSeatMask = -1;
-        static string shownCaption, shownVehName, shownCm, shownVehWarn;
+        static string shownCaption, shownVehName, shownCm, shownVehWarn, shownHint;
         // Event-driven chips (v0.67.1): last value and when it changed; primed = first read after getting in (no event).
         static bool evPrimed, evGear, evHover; static float gearAt = -10000f, hoverAt = -10000f;
         static VehicleKind shownKind = (VehicleKind)(-1);
-        static bool shownCmOn, shownGear, shownBrake, shownHover, shownSeatWeapon, shownChipsLow;
         static readonly string[] shownFlight = new string[3];
         static int shownCount = -1;
 
         static void SeatedMode(bool on)
         {
-            seatedShown = on;
-            vehiclePanel.SetActive(on);
-            flightPanel.SetActive(false);
-            vehicleChips.SetActive(on);
+            vehiclePart.SetActive(on);
+            flight.Go.SetActive(false);
             if (!on && warnPanel != null) warnPanel.SetActive(false);
+            ShowChips(0);
             shownKind = (VehicleKind)(-1); shownCaption = shownVehName = shownCm = shownVehWarn = null; evPrimed = false; gearAt = hoverAt = -10000f; shownVehHealth = shownSeats = shownSeatMask = -1; shownMySeat = -2;
-            shownSeatWeapon = !on; shownChipsLow = false;
             for (int i = 0; i < 3; i++) shownFlight[i] = null;
             shownCount = -1;
-            StackSquad();
-        }
-
-        // Squad panel sits on whatever is bottom left (health on foot, the taller vehicle panel seated).
-        static void StackSquad()
-        {
-            if (squadPanel == null) return;
-            float h = seatedShown ? VehicleH : HealthH;
-            ((RectTransform)squadPanel.transform).anchoredPosition = new Vector2(Inset, Inset + h * layoutHealthScale + Tokens.Metrics.CardGap);
         }
 
         static void RefreshSeated(HudFacts f)
@@ -221,7 +242,12 @@ namespace RavenfieldController
             var v = f.Veh;
             string cap = VehicleModel.Caption(v);
             if (cap != shownCaption) { shownCaption = cap; vehCaption.text = cap; }
-            if (!ReferenceEquals(v.Name, shownVehName)) { shownVehName = v.Name; vehDamage.Reset(); vehName.text = HudModel.Short(v.Name, 22); }
+            if (!ReferenceEquals(v.Name, shownVehName))
+            {
+                shownVehName = v.Name; vehDamage.Reset(); KitFitLabel.SetText(vehName, v.Name);
+                var ve = LocalPlayer.actor != null && LocalPlayer.actor.seat != null ? LocalPlayer.actor.seat.vehicle : null;
+                vehIcon.sprite = ve != null ? Icons.Get(Markers.ArtOf(ve)) : null; vehIcon.enabled = vehIcon.sprite != null;
+            }
             int hp = VehicleModel.HealthPercent(v);
             if (hp != shownVehHealth)
             {
@@ -254,27 +280,37 @@ namespace RavenfieldController
             // Flight readouts.
             int count = VehicleModel.Readouts(v, fl, fv, Detailed);
             bool flightOn = count > 0 && !f.MapOpen;
-            if (flightPanel.activeSelf != flightOn) flightPanel.SetActive(flightOn);
-            if (v.Kind != shownKind || count != shownCount) { shownKind = v.Kind; shownCount = count; for (int i = 0; i < 3; i++) { flightLabels[i].text = i < count ? fl[i] : ""; shownFlight[i] = null; } }
+            Active(flight.Go, flightOn);
+            if (v.Kind != shownKind || count != shownCount)
+            {
+                shownKind = v.Kind; shownCount = count;
+                float x = Tokens.Space.M;
+                for (int i = 0; i < 3; i++)
+                {
+                    shownFlight[i] = null;
+                    Active(flightLabels[i].gameObject, i < count); Active(flightValues[i].gameObject, i < count);
+                    if (i >= count) continue;
+                    // Each number has room for its widest value, so nothing moves while it counts.
+                    flightLabels[i].text = fl[i]; float lw = flightLabels[i].preferredWidth;
+                    flightValues[i].text = VehicleModel.Widest(fl[i]); float vw = flightValues[i].preferredWidth;
+                    Kit.Fill(flightLabels[i].gameObject, Vector2.zero, new Vector2(0, 1), new Vector2(x, 0), new Vector2(x + lw, 0)); x += lw + Tokens.Space.S;
+                    Kit.Fill(flightValues[i].gameObject, Vector2.zero, new Vector2(0, 1), new Vector2(x, 0), new Vector2(x + vw, 0)); x += vw + (i < count - 1 ? Tokens.Space.L : 0f);
+                }
+                flight.Size(x + Tokens.Space.M, FlightH);
+            }
             for (int i = 0; i < count; i++) if (fv[i] != shownFlight[i]) { shownFlight[i] = fv[i]; flightValues[i].text = fv[i]; }
 
-            // Weapon panel (the map slides over the right half: weapon and chips step aside).
-            bool wOn = f.SeatWeapon && !f.MapOpen;
-            if (weaponPanel.activeSelf != wOn) weaponPanel.SetActive(wOn);
             if (f.SeatWeapon) RefreshWeapon(f);
-            if (vehicleChips.activeSelf != !f.MapOpen) vehicleChips.SetActive(!f.MapOpen);
-            if (f.SeatWeapon != shownSeatWeapon)
-            {
-                shownSeatWeapon = f.SeatWeapon;
-                ((RectTransform)vehicleChips.transform).anchoredPosition = new Vector2(-Inset, Inset + (f.SeatWeapon ? WeaponH * layoutWeaponScale + Tokens.Metrics.CardGap : 0f));
-            }
 
-            // Chips.
-            if (v.Countermeasures != shownCmOn) { shownCmOn = v.Countermeasures; cmChip.SetActive(v.Countermeasures); shownCm = null; }
+            // Countermeasures: ready, or the seconds left with a bar that fills up.
             if (v.Countermeasures)
             {
-                string cm = VehicleModel.CmName(v) + "  " + Theme.Rich(v.CmReady ? Tokens.Colors.Success : Tokens.Colors.TextSecondary) + VehicleModel.CmState(v) + "</color>";
-                if (cm != shownCm) { shownCm = cm; cmLabel.text = cm; }
+                var c = chips[(int)Chip.Countermeasures];
+                string cm = VehicleModel.CmState(v);
+                if (cm != shownCm) { shownCm = cm; KitFitLabel.SetText(c.Name, VehicleModel.CmName(v)); KitFitLabel.SetText(c.Line, cm); c.Line.color = v.CmReady ? Theme.Success : Theme.TextSecondary; }
+                c.Fill.fillAmount = VehicleModel.CmFraction(v);
+                var bc = v.CmReady ? Theme.TextPrimary : Theme.TextSecondary;
+                if (c.Fill.color != bc) c.Fill.color = bc;
             }
             // Event-driven: gear and auto-hover show for a moment when they change (gear also while low), airbrake while on.
             float now = Time.unscaledTime;
@@ -285,11 +321,9 @@ namespace RavenfieldController
             bool gearOn = plane && VehicleModel.EventShown(gearAt, now, VehicleModel.GearSticky(v));
             bool brakeOn = plane && v.Airbrake;
             bool hoverOn = heli && v.Driver && VehicleModel.EventShown(hoverAt, now, false);
-            if (gearOn != shownGear) { shownGear = gearOn; gearChip.SetActive(gearOn); }
-            if (gearOn) { string g = VehicleModel.GearText(v); if (gearLabel.text != g) gearLabel.text = g; }
-            if (brakeOn != shownBrake) { shownBrake = brakeOn; brakeChip.SetActive(brakeOn); }
-            if (hoverOn != shownHover) { shownHover = hoverOn; hoverChip.SetActive(hoverOn); }
-            if (hoverOn) { string h = VehicleModel.HoverText(v); if (hoverLabel.text != h) hoverLabel.text = h; }
+            KitFitLabel.SetText(chips[(int)Chip.Gear].Line, VehicleModel.GearText(v));
+            KitFitLabel.SetText(chips[(int)Chip.Hover].Line, VehicleModel.HoverText(v));
+            ShowChips((v.Countermeasures ? 1 : 0) | (gearOn ? 2 : 0) | (brakeOn ? 4 : 0) | (hoverOn ? 8 : 0));
 
             // Warnings: always, both modes (not while the map covers the screen).
             ((RectTransform)warnPanel.transform).anchoredPosition = new Vector2(0, -(BelowCapture + Tokens.Space.S));   // under the top cluster + capture panel
@@ -299,6 +333,13 @@ namespace RavenfieldController
                 shownVehWarn = warn;
                 warnPanel.SetActive(warn != null);
                 if (warn != null) { warnLabel.text = warn; warnPanel.GetComponent<Image>().color = v.Tracked ? Theme.Danger : Theme.Warning; }
+            }
+            string hint = warn != null ? VehicleModel.WarningHint(v) : null;
+            if (hint != shownHint)
+            {
+                shownHint = hint; warnHint.text = hint ?? "";
+                Active(warnGlyph, hint != null && v.CmReady);
+                warnLabel.rectTransform.anchoredPosition = new Vector2(warnLabel.rectTransform.anchoredPosition.x, hint != null ? -13f : -HudCell.H / 2f);
             }
 
             RefreshSquad(f);

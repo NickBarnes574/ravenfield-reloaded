@@ -50,8 +50,8 @@ namespace RavenfieldController
 
         public static string Role(VehicleFacts f)
         {
-            if (f.Driver) return IsAircraft(f.Kind) ? "PILOT" : f.Kind == VehicleKind.Turret ? "GUNNER" : "DRIVER";
-            return f.Armed ? "GUNNER" : "PASSENGER";
+            if (f.Driver) return IsAircraft(f.Kind) ? "Pilot" : f.Kind == VehicleKind.Turret ? "Gunner" : "Driver";
+            return f.Armed ? "Gunner" : "Passenger";
         }
 
         public static string Caption(VehicleFacts f) => Role(f);   // v0.67.1: the name already says what it is
@@ -89,38 +89,45 @@ namespace RavenfieldController
             if (!detailed) return 0;
             if (f.Kind == VehicleKind.Helicopter)
             {
-                labels[0] = "SPEED"; values[0] = SpeedText(f.Speed);
-                labels[1] = "ALTITUDE"; values[1] = AltitudeText(f.Altitude);
-                labels[2] = "CLIMB"; values[2] = ClimbText(f.Climb);
+                labels[0] = "Speed"; values[0] = SpeedText(f.Speed);
+                labels[1] = "Altitude"; values[1] = AltitudeText(f.Altitude);
+                labels[2] = "Climb"; values[2] = ClimbText(f.Climb);
                 return 3;
             }
             if (f.Kind == VehicleKind.Plane)
             {
-                labels[0] = "SPEED"; values[0] = SpeedText(f.Speed);
-                labels[1] = "ALTITUDE"; values[1] = AltitudeText(f.Altitude);
-                labels[2] = "HEADING"; values[2] = HeadingText(f.Heading);
+                labels[0] = "Speed"; values[0] = SpeedText(f.Speed);
+                labels[1] = "Altitude"; values[1] = AltitudeText(f.Altitude);
+                labels[2] = "Heading"; values[2] = HeadingText(f.Heading);
                 return 3;
             }
             if (f.Kind == VehicleKind.Turret) return 0;
-            labels[0] = "SPEED"; values[0] = SpeedText(f.Speed);
+            labels[0] = "Speed"; values[0] = SpeedText(f.Speed);
             return 1;
         }
+
+        // The widest value a readout shows, to keep its place.
+        public static string Widest(string label) => label == "Speed" ? "888 km/h" : label == "Altitude" ? "8888 m" : label == "Climb" ? "+88 m/s" : "888°";
 
         // Event-driven indicators (v0.67.1, HUD hierarchy): shown for EventSeconds after a change, or while sticky.
         public const float EventSeconds = 2f;
         public const float GearLowAltitude = 40f;   // m: gear state matters near the ground (landing, take-off)
         public static bool EventShown(float changedAt, float now, bool sticky) => sticky || (changedAt > -1000f && now - changedAt < EventSeconds);
         public static bool GearSticky(VehicleFacts f) => f.Kind == VehicleKind.Plane && f.GearDown && f.Altitude < GearLowAltitude;
-        public static string GearText(VehicleFacts f) => f.GearDown ? "GEAR DOWN" : "GEAR UP";
-        public static string HoverText(VehicleFacts f) => f.AutoHover ? "AUTO-HOVER ON" : "AUTO-HOVER OFF";
+        public static string GearText(VehicleFacts f) => f.GearDown ? "Down" : "Up";
+        public static string HoverText(VehicleFacts f) => f.AutoHover ? "On" : "Off";
 
         // Warnings always show, in both HUD modes.
-        public static string Warning(VehicleFacts f) => f.Tracked ? "MISSILE LOCK" : f.Locking ? "LOCKING ON" : null;
+        public static string Warning(VehicleFacts f) => f.Tracked ? "Missile lock" : f.Locking ? "Locking on" : null;
+        // Under the warning: what to do about it, null when there is nothing to press.
+        public static string WarningHint(VehicleFacts f)
+            => !f.Countermeasures ? null : f.CmReady ? (IsAircraft(f.Kind) ? "Drop flares" : "Drop smoke") : CmName(f) + " in " + CmState(f);
+        public static float CmFraction(VehicleFacts f) => f.CmReady ? 1f : f.CmRatio < 0f ? 0f : f.CmRatio > 1f ? 1f : f.CmRatio;
 
         public static string CmName(VehicleFacts f) => IsAircraft(f.Kind) ? "Flares" : "Smoke";
         public static string CmState(VehicleFacts f)
         {
-            if (f.CmReady) return "READY";
+            if (f.CmReady) return "Ready";
             float left = (1f - (f.CmRatio < 0f ? 0f : f.CmRatio > 1f ? 1f : f.CmRatio)) * f.CmCooldown;
             int s = (int)Math.Ceiling(left);
             return (s < 1 ? 1 : s) + " s";

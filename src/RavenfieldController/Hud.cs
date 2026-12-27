@@ -119,23 +119,15 @@ namespace RavenfieldController
             safe.offsetMin = new Vector2(ix, iy); safe.offsetMax = new Vector2(-ix, -iy);
             var back = Backing;
             foreach (var b in backings) if (b != null) b.color = back;
+            var glass = Glass;
+            foreach (var g in glasses) if (g != null) g.color = glass;
 
-            float sH = ElementScale(HudElement.Health), sW = ElementScale(HudElement.Weapon), sO = ElementScale(HudElement.Objectives);
-            Fade(healthPanel, ElementAlpha(HudElement.Health), sH);
-            Fade(weaponPanel, ElementAlpha(HudElement.Weapon), sW);
+            float sO = ElementScale(HudElement.Objectives);
             ApplyClusterLayout();
             Fade(capturePanel, ElementAlpha(HudElement.Objectives), sO);
             Objectives.ApplyLayout(Shown(HudElement.Objectives), HudLayout.Fraction(opacityE[(int)HudElement.Objectives] != null ? opacityE[(int)HudElement.Objectives].Value : 100), sO);
-            Fade(squadPanel, ElementAlpha(HudElement.Squad), ElementScale(HudElement.Squad));
-            Fade(extrasRow, ElementAlpha(HudElement.Extras), ElementScale(HudElement.Extras));
             Fade(promptChip, ElementAlpha(HudElement.Prompts), ElementScale(HudElement.Prompts));
-            // Stacked panels follow the size of the one under them.
-            ((RectTransform)extrasRow.transform).anchoredPosition = new Vector2(-Inset, Inset + WeaponH * sW + Tokens.Metrics.CardGap);
-            layoutHealthScale = sH; layoutWeaponScale = sW;
-            StackSquad();
-            Fade(vehiclePanel, ElementAlpha(HudElement.Health), sH);
-            Fade(flightPanel, ElementAlpha(HudElement.Weapon), sW);
-            Fade(vehicleChips, ElementAlpha(HudElement.Extras), ElementScale(HudElement.Extras));
+            Fade(flight.Go, ElementAlpha(HudElement.Weapon), ElementScale(HudElement.Weapon));
             markedUi = null;   // re-style the hitmarker with the new opacity / scale
         }
 
@@ -185,16 +177,19 @@ namespace RavenfieldController
             if (!hudOn) { GUI.Label(scr, "Reloaded HUD off", previewLabel); return; }
 
             float gap = Tokens.Metrics.CardGap;
-            float sH = ElementScale(HudElement.Health), sW = ElementScale(HudElement.Weapon), sO = ElementScale(HudElement.Objectives);
-            float sQ = ElementScale(HudElement.Squad), sE = ElementScale(HudElement.Extras), sP = ElementScale(HudElement.Prompts), sM = ElementScale(HudElement.Hitmarker);
+            float sH = ElementScale(Shown(HudElement.Health) ? HudElement.Health : HudElement.Squad), sW = ElementScale(HudElement.Weapon), sO = ElementScale(HudElement.Objectives);
+            float sP = ElementScale(HudElement.Prompts), sM = ElementScale(HudElement.Hitmarker);
             var rects = new Rect[HudLayout.Count];
-            rects[(int)HudElement.Health] = new Rect(safeR.x + Inset, safeR.yMax - Inset - HealthH * sH, PanelW * sH, HealthH * sH);
-            rects[(int)HudElement.Squad] = new Rect(safeR.x + Inset, safeR.yMax - Inset - HealthH * sH - gap - SquadH * sQ, PanelW * sQ, SquadH * sQ);
-            rects[(int)HudElement.Weapon] = new Rect(safeR.xMax - Inset - WeaponW * sW, safeR.yMax - Inset - WeaponH * sW, WeaponW * sW, WeaponH * sW);
-            rects[(int)HudElement.Extras] = new Rect(safeR.xMax - Inset - 300f * sE, safeR.yMax - Inset - WeaponH * sW - gap - 44f * sE, 300f * sE, 44f * sE);   // typical two-chip width
+            // Squad and health share one housing (here with two rows of soldiers), weapon and vehicle systems the other.
+            float leftW = HudFrameModel.Width(HousingKind.Housing, LeftW), rightW = HudFrameModel.Width(HousingKind.Housing, RightW);
+            float bodyH = HealthH + HudFrameModel.Bottom(HousingKind.Housing), squadH = 2f * HudCell.H + HudFrameModel.Top(HousingKind.Housing), gunH = HudFrameModel.Height(HousingKind.Housing, WeaponH + SlotsH);
+            rects[(int)HudElement.Health] = new Rect(safeR.x + Inset, safeR.yMax - Inset - bodyH * sH, leftW * sH, bodyH * sH);
+            rects[(int)HudElement.Squad] = new Rect(safeR.x + Inset, safeR.yMax - Inset - (bodyH + squadH) * sH, leftW * sH, squadH * sH);
+            rects[(int)HudElement.Weapon] = new Rect(safeR.xMax - Inset - rightW * sW, safeR.yMax - Inset - gunH * sW, rightW * sW, gunH * sW);
+            rects[(int)HudElement.Extras] = new Rect(safeR.xMax - Inset - rightW * sW, safeR.yMax - Inset - (gunH + HudCell.H) * sW, rightW * sW, HudCell.H * sW);
             float sC = ElementScale(HudElement.Compass);
-            rects[(int)HudElement.Compass] = new Rect(W / 2 - ClusterModel.CompassMinW / 2f * sC, safeR.y + TopInset, ClusterModel.CompassMinW * sC, ClusterModel.CompassH * sC);   // compass part of the cluster
-            rects[(int)HudElement.Objectives] = new Rect(W / 2 - ClusterModel.CompassMinW / 2f * sO, safeR.y + TopInset + ClusterModel.CompassH * sC, ClusterModel.CompassMinW * sO, (ClusterModel.RowH + gap + CaptureH) * sO);   // score row + capture panel
+            rects[(int)HudElement.Compass] = new Rect(W / 2 - ClusterModel.CompassMinW / 2f * sC, safeR.y + TopInset, ClusterModel.CompassMinW * sC, (ClusterModel.CompassH + 2f * ClusterModel.Border) * sC);   // compass part of the cluster
+            rects[(int)HudElement.Objectives] = new Rect(W / 2 - ClusterModel.CompassMinW / 2f * sO, safeR.y + TopInset + (ClusterModel.CompassH + 2f * ClusterModel.Border) * sC, ClusterModel.CompassMinW * sO, (ClusterModel.RowH + gap + CaptureH) * sO);   // score row + capture panel
             rects[(int)HudElement.Prompts] = new Rect(W / 2 - 150f * sP, safeR.yMax - PromptY - 44f * sP, 300f * sP, 44f * sP);
             rects[(int)HudElement.Hitmarker] = new Rect(W / 2 - 16f * sM, H / 2 - 16f * sM, 32f * sM, 32f * sM);
 
@@ -225,7 +220,7 @@ namespace RavenfieldController
             // Spec Ops mission panel settings: where the panel sits (top left, typical 4-objective list).
             if (key != null && key.StartsWith("Mission"))
             {
-                var mr = Map(scr, sc, new Rect(safeR.x + Inset, safeR.y + Inset, 480f * sO, 260f * sO));
+                var mr = Map(scr, sc, new Rect(safeR.x + Inset, safeR.y + Inset, HudFrameModel.Width(HousingKind.Housing, Objectives.PanelW) * sO, HudFrameModel.Height(HousingKind.Housing, 4f * HudCell.H) * sO));
                 var bc = Backing; PFill(mr, bc);
                 var old = GUI.color; GUI.color = Theme.TextSecondary; GUI.Label(mr, "Spec Ops objectives", previewLabel); GUI.color = old;
                 POutline(new Rect(mr.x - 2, mr.y - 2, mr.width + 4, mr.height + 4), Theme.Accent, 2);
@@ -252,7 +247,7 @@ namespace RavenfieldController
             ReadWeapon(f, a.activeWeapon != null ? a.activeWeapon.GetActiveSubWeapon() : null);
             ReadSlots(f, a);
             var g = ExtraSlots.GrenadeOn && a.weapons.Length > ExtraSlots.GrenadeSlot ? a.weapons[ExtraSlots.GrenadeSlot] : null;
-            f.Grenade = g != null ? g.displayName : null;
+            f.Grenade = g != null ? g.displayName : null; grenadeArt = ArtOf(g);
             f.GrenadeCount = g == null ? 0 : g.HasInfiniteSpareAmmo() || g.ammo < 0 || g.spareAmmo < 0 ? -1 : g.ammo + g.spareAmmo;
             var b = ExtraSlots.BinocularsOn && a.weapons.Length > ExtraSlots.BinocularSlot ? a.weapons[ExtraSlots.BinocularSlot] : null;
             f.Binoculars = b != null ? b.displayName : null;
@@ -278,15 +273,24 @@ namespace RavenfieldController
             else { f.Weapon = ""; f.Mag = 0; f.MagSize = 0; f.Spare = 0; f.InfiniteSpare = false; f.Silenced = false; f.Sight = null; f.Reloading = false; }
         }
 
+        // Pictures of the weapons in the slots. slotNames = a vehicle's own weapons, which have none: their names instead.
+        static readonly Sprite[] slotArt = new Sprite[5], shownArt = new Sprite[5];
+        static Sprite grenadeArt; static bool slotNames, shownSlotNames, shownSlotKeys;
+        static Sprite ArtOf(Weapon w)
+        {
+            if (w == null) return null;
+            try { return w.weaponEntry != null ? WeaponPicker.SpriteOf(w.weaponEntry) : w.uiSprite; } catch { return null; }
+        }
+
         static void ReadSlots(HudFacts f, Actor a)
         {
             var root = a.activeWeapon;
             while (root != null && root.parentWeapon != null) root = root.parentWeapon;
-            f.ActiveSlot = -1;
+            f.ActiveSlot = -1; slotNames = false;
             for (int i = 0; i < f.Slots.Length; i++)
             {
                 var s = i < a.weapons.Length ? a.weapons[i] : null;
-                f.Slots[i] = s != null ? s.displayName : null;
+                f.Slots[i] = s != null ? s.displayName : null; slotArt[i] = ArtOf(s);
                 if (s != null && s == root) f.ActiveSlot = i;
             }
         }
@@ -298,7 +302,7 @@ namespace RavenfieldController
             if (f.SquadCount > 0)
             {
                 f.SquadOrder = (int)IngameUI.GetPlayerOrderState(sq);
-                f.SquadPosts = SquadTactics.PanelState();
+                f.SquadPosts = SquadTactics.PanelState(); f.SquadOnShot = SquadTactics.OnMyShot;
                 int n = HudModel.SquadShown(f);
                 for (int i = 0; i < n; i++)
                 {
@@ -306,10 +310,10 @@ namespace RavenfieldController
                     squadActors[i] = m;
                     f.SquadHealth[i] = m != null ? m.health : 0f;
                     f.SquadDead[i] = m == null || m.dead;
+                    f.SquadMax[i] = m != null ? m.maxHealth : 100f;
                 }
             }
         }
-        static string shownPosts;
         static readonly Actor[] squadActors = new Actor[HudModel.MaxSquadShown];
 
         static readonly FieldInfo opennessField = AccessTools.Field(typeof(MinimapUi), "minimapOpenness");
@@ -418,21 +422,24 @@ namespace RavenfieldController
         static CanvasGroup group;
         static bool stockHidden;
         static Text healthNum, weaponName, mode, mag, spare, grenadeLabel;
-        static Image healthFill, reloadFill;
+        static Image healthFill, magFill, grenadeIcon;
         static HudDamage healthDamage;
         static LayoutElement magLe;
-        static GameObject reloadBar, grenadeChip;
+        static GameObject grenadeCell;
         static RectTransform slotRow;
-        static GameObject weaponPanel, extrasRow, squadPanel, healthPanel;
+        // Two housings (Nick 27 Dec 2026, "Rugged housings"): bottom left the squad over your own health (seated: the vehicle's),
+        // bottom right the vehicle's systems over the weapon and its slots. Each part keeps its own show and opacity setting;
+        // a housing takes its size from Health or Weapon (Squad's, when Health is hidden).
+        static HudHousing left, right;
+        static GameObject squadPart, healthPart, weaponPart, slotPart;
+        static CanvasGroup leftGroup, rightGroup, leftBand;
+        static GameObject orders;
         static int shownFoot = -1;
-        static Text squadTitle, squadExtra;
         static readonly SquadCell[] cells = new SquadCell[HudModel.MaxSquadShown];
-        static readonly GameObject[] squadRows = new GameObject[2];
-        const float SquadRowH = 30f;   // second member row (6+ members)
-        static int shownSquadRows = -1;
-        class SquadCell { public GameObject Go; public Image Dot, Role; public GameObject Cross; public string Icon; public CanvasGroup Group; public Text Health; public int H = int.MinValue; public bool Dead; public Color Team; }
-        static int shownSquad = -1, shownOrder = -1;
-        static bool shownMap;
+        static readonly GameObject[] squadLines = new GameObject[HudModel.MaxSquadShown / HudModel.SquadPerRow + HudModel.SquadPerRow];
+        class SquadCell { public HudCell C; public string Icon, Name, Status; public float Health = -1f; public bool Dead, Low; }
+        static int shownSquad = -1;
+        static string shownLeftTitle;
 
         // Game action prompt + hitmarker (v0.54.8).
         static GameObject promptChip;
@@ -455,7 +462,7 @@ namespace RavenfieldController
         static readonly Dot[] dots = new Dot[BarFacts.MaxFlags];
         static int shownScoreL = int.MinValue, shownScoreR = int.MinValue, shownResL = int.MinValue, shownResR = int.MinValue, shownFlags = -1, shownPending = -2;
         static string shownCapture;
-        static bool shownWarn, shownBarOn, shownCaptureOn;
+        static bool shownWarn, shownCaptureOn;
         const float PromptY = 300f;                    // wireframe: interaction prompt ~35% up from the bottom, below the crosshair
         const float BarH = 64f, DotSize = 36f, CaptureW = 400f, CaptureH = 48f;   // Nick 2026-12-08: larger than the wireframe's 28 px dots
         static int scoreDigits;
@@ -463,18 +470,26 @@ namespace RavenfieldController
 
         // Cached shown values: texts change only when these do.
         static int shownHealth = int.MinValue, shownMag = int.MinValue, shownSpare = int.MinValue, shownSlot = -2, shownGrenades = int.MinValue, shownMagSize = -1;
-        static bool shownLow, shownInf, shownAuto, shownSilenced, shownGrenadeOn;
+        static bool shownLow, shownInf, shownAuto, shownSilenced;
         static string shownWeapon, shownSight, shownGrenadeName;
         static readonly string[] shownSlots = new string[5];
 
         const float Inset = Tokens.Space.XXL;          // HUD margin from the screen edge (spec: stable anchors)
-        const float PanelW = 400f;                     // health and squad panels (squad fits 8 members)
-        const float HealthH = 76f, WeaponH = 148f, SquadH = 84f;
-        const float WeaponW = 320f;                    // Nick 2026-12-08: the weapon panel had unused space
-        const float SlotKey = 34f;                     // slot number keys: art has an 8/64 margin, so ~26 px visible (compact glyph)     // label row + number/bar rows (wireframe proportions at 1080p)
+        // Contents of the two housings (canvas units at 1080p, approved pictures docs/ux/hud-pda-style): squad cells and rows
+        // are HudCell.H high.
+        const float LeftW = 390f, RightW = 310f, HealthH = 54f, WeaponH = 72f, SlotsH = 41f, GrenadeW = 98f;
         // Panel backing: Surface at the HUD opacity setting (default = the HudBacking token, 85%).
         internal static Color PanelBacking => Backing;   // radio comms (v0.67.5) uses the same HUD backing
         static Color Backing => Theme.Hex(Tokens.Colors.Surface, hudOpacity != null ? HudLayout.Fraction(hudOpacity.Value) : Tokens.Opacity.HudBacking);
+        // Glass of the housings: darker than a plain panel, the same opacity setting.
+        internal static Color Glass => Theme.Alpha(Theme.Background, Backing.a);
+        static readonly System.Collections.Generic.List<Image> glasses = new System.Collections.Generic.List<Image>();
+        static HudHousing Housing(string name, Transform parent, HousingKind kind, Vector2 anchor, Vector2 pos, string title)
+        {
+            var b = HudHousing.Make(name, parent, kind, anchor, pos, Glass, title);
+            glasses.Add(b.Glass);
+            return b;
+        }
         static readonly System.Collections.Generic.List<Image> backings = new System.Collections.Generic.List<Image>();
         static RectTransform safe;
 
@@ -511,10 +526,64 @@ namespace RavenfieldController
             bool critical;
             if (squadNews.Changed(facts, out critical)) squadQuiet.Wake();
             float a = squadQuiet.Step(Time.unscaledDeltaTime, QuietOn, critical || QuietAsked);
-            if (!show || squadPanel == null || !squadPanel.activeSelf) return;
-            var cg = squadPanel.GetComponent<CanvasGroup>();
-            if (cg != null) cg.alpha = ElementAlpha(HudElement.Squad) * a;
+            if (show && left != null) { LayoutLeft(facts, a); LayoutRight(facts); }
         }
+
+        // The part of a panel's opacity its housing doesn't already have.
+        static float Within(float part, float housing) => housing > 0f ? part / housing : 0f;
+        static void Size(HudHousing b, HudElement e)
+        {
+            float s = ElementScale(e);
+            if (!Mathf.Approximately(b.Rt.localScale.x, s)) b.Rt.localScale = new Vector3(s, s, 1f);
+        }
+        static void Active(GameObject go, bool on) { if (go.activeSelf != on) go.SetActive(on); }
+        static CanvasGroup Group(GameObject go) { var g = go.AddComponent<CanvasGroup>(); g.blocksRaycasts = false; g.interactable = false; return g; }
+
+        // Bottom left, from the ground up: your health or the vehicle, then the squad. quietA = the squad's QuietPanel: when it
+        // leaves, the housing closes down to the part that stays.
+        static void LayoutLeft(HudFacts f, float quietA)
+        {
+            bool here = f.OnFoot || f.Seated, body = here && Shown(HudElement.Health), squad = here && f.SquadCount > 0 && Shown(HudElement.Squad);
+            float bodyH = !body ? 0f : f.Seated ? VehicleH : HealthH, rowsH = HudModel.SquadRows(f) * HudCell.H;
+            float room = squad ? HudFrameModel.PartRoom(quietA) : 0f;
+            bool open = squad && room > 0.01f;
+            Active(left.Go, body || open);
+            if (!body && !open) return;
+            Size(left, body ? HudElement.Health : HudElement.Squad);
+            Active(squadPart, open);
+            var rt = (RectTransform)squadPart.transform;
+            rt.anchoredPosition = new Vector2(0f, body ? bodyH + 1f : 0f); rt.sizeDelta = new Vector2(0f, rowsH);
+            left.Size(LeftW, body ? bodyH + room * (rowsH + 1f) : rowsH);
+            float aS = squad ? ElementAlpha(HudElement.Squad) : 0f, aH = body ? ElementAlpha(HudElement.Health) : 0f, all = body ? Mathf.Max(aH, aS * room) : aS * quietA;
+            float part = body ? HudFrameModel.PartAlpha(quietA) : 1f;
+            leftGroup.alpha = all;
+            squadGroup.alpha = body ? Within(aS * part, all) : 1f;
+            leftBand.alpha = squad ? part : 0f;
+            healthGroup.alpha = vehicleGroup.alpha = Within(aH, all);
+            string title = HudModel.LeftTitle(f, squad && room > 0.5f);
+            if (title != shownLeftTitle) { shownLeftTitle = title; left.Title.text = title; }
+        }
+        static CanvasGroup squadGroup, healthGroup, weaponGroup;
+
+        // Bottom right: the vehicle's systems, the weapon, its slots. The map slides over it: then it steps aside.
+        static void LayoutRight(HudFacts f)
+        {
+            bool gun = !f.MapOpen && Shown(HudElement.Weapon) && (f.OnFoot || f.Seated && f.SeatWeapon), slots = gun && slotRowOn;
+            bool systems = !f.MapOpen && f.Seated && chipCount > 0 && Shown(HudElement.Extras);
+            Active(right.Go, gun || systems);
+            if (!gun && !systems) return;
+            Size(right, HudElement.Weapon);
+            Active(weaponPart, gun); Active(slotPart, slots); Active(chipPart, systems); Active(chipLine, systems && gun);
+            float h = (gun ? WeaponH : 0f) + (slots ? SlotsH : 0f), top = systems ? HudCell.H + (gun ? 1f : 0f) : 0f;
+            HudCell.At(weaponPart, 0f, top, RightW, WeaponH);
+            HudCell.At(slotPart, 0f, top + WeaponH, RightW, SlotsH);
+            right.Size(RightW, h + top);
+            float aW = gun ? ElementAlpha(HudElement.Weapon) : 0f, aE = systems ? ElementAlpha(HudElement.Extras) : 0f, all = Mathf.Max(aW, aE);
+            rightGroup.alpha = all; weaponGroup.alpha = Within(aW, all); chipGroup.alpha = Within(aE, all);
+            string title = gun ? "WEAPON" : "SYSTEMS";
+            if (right.Title.text != title) right.Title.text = title;
+        }
+        static bool slotRowOn;
 
         static IngameUI stockUi;
         static readonly IngameUI.UIElement[] Replaced =
@@ -547,16 +616,6 @@ namespace RavenfieldController
             }
         }
 
-        // Monochrome health cross (two bars), size px square: the squad cells' health mark (board Squad 1).
-        static void Cross(GameObject go, float size, Color col)
-        {
-            var le = go.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = size;
-            float t = Mathf.Round(size / 3f);
-            var v = Kit.Child("V", go.transform); Kit.Fill(v, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(-t / 2f, 0), new Vector2(t / 2f, 0));
-            var h = Kit.Child("H", go.transform); Kit.Fill(h, new Vector2(0, 0.5f), new Vector2(1, 0.5f), new Vector2(0, -t / 2f), new Vector2(0, t / 2f));
-            Kit.Img(v, col, false).raycastTarget = false; Kit.Img(h, col, false).raycastTarget = false;
-        }
-
         static GameObject Panel(string name, Transform parent, Vector2 anchor, Vector2 pos, Vector2 size)
         {
             var go = Kit.Child(name, parent);
@@ -568,14 +627,7 @@ namespace RavenfieldController
 
         static Image Bar(Transform parent, Vector2 offMin, Vector2 offMax, Color fill)
         {
-            var track = Kit.Child("Track", parent);
-            Kit.Fill(track, new Vector2(0, 0), new Vector2(1, 0), offMin, offMax);
-            Kit.Img(track, Theme.Thumbnail, false);
-            var f = Kit.Child("Fill", track.transform);
-            Kit.Fill(f, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var img = Kit.Img(f, fill, false);
-            img.sprite = Kit.Sprite(Texture2D.whiteTexture); img.type = Image.Type.Filled; img.fillMethod = Image.FillMethod.Horizontal;
-            return img;
+            return HudCell.Bar(parent, offMin, offMax, fill);
         }
 
         static void Build()
@@ -583,7 +635,7 @@ namespace RavenfieldController
             root = Kit.MakeCanvas("RF Hud", 5);   // under every Kit screen (20+) and the splash
             UnityEngine.Object.Destroy(root.GetComponent<GraphicRaycaster>());   // never takes clicks
             group = root.AddComponent<CanvasGroup>(); group.blocksRaycasts = false; group.interactable = false;
-            backings.Clear();
+            backings.Clear(); glasses.Clear();
             // Everything sits in a safe-area box (inset by the SafeArea setting).
             var safeGo = Kit.Child("Safe", root.transform);
             Kit.Fill(safeGo, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -591,91 +643,69 @@ namespace RavenfieldController
             var t = safe.transform;
             float pad = Tokens.Metrics.CardPadding;
 
-            // Health, bottom left.
-            var hp = healthPanel = Panel("RF Hud Health", t, new Vector2(0, 0), new Vector2(Inset, Inset), new Vector2(PanelW, HealthH));
-            Kit.Label(hp.transform, "HEALTH", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -44), new Vector2(-pad, -8));
-            healthNum = Kit.Label(hp.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -50), new Vector2(-pad, -4));
-            healthFill = Bar(hp.transform, new Vector2(pad, pad), new Vector2(-pad, pad + 6), Theme.TextPrimary);
+            // Bottom left: the squad, then you (or your vehicle, BuildVehicle).
+            left = Housing("RF Hud Left", t, HousingKind.Housing, new Vector2(0, 0), new Vector2(Inset, Inset), "");
+            leftGroup = Group(left.Go); leftBand = Group(left.Band.gameObject);
+            // The button that gives orders: LB (squad call / hold = squad wheel), on the keyboard the wheel's own key.
+            orders = Kit.Child("Orders", left.Band);
+            var ol = orders.AddComponent<HorizontalLayoutGroup>(); ol.spacing = Tokens.Space.S; ol.childAlignment = TextAnchor.MiddleRight;
+            ol.childControlWidth = ol.childControlHeight = true; ol.childForceExpandWidth = ol.childForceExpandHeight = false;
+            PromptView.Make((RectTransform)orders.transform, "LB|" + SquadTactics.Key, null, 22);   // spec: compact inline glyph 22-26
+            Kit.Txt(Kit.Child("Label", orders.transform), "Orders", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight);
+            left.AddLamp(Theme.Warning);
 
+            var hp = healthPart = Bottom("Health", left.Face, HealthH); healthGroup = Group(hp);
+            PartIcon(hp.transform, Icons.Get("user"), 24f);
+            PartText(hp.transform, "You", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, 5f);
+            PartText(hp.transform, "Health", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, 25f);
+            healthNum = PartNumber(hp.transform);
+            healthFill = Bar(hp.transform, new Vector2(HudCell.TextX, 4), new Vector2(-HudCell.Right, 4 + HudCell.BarH), Theme.TextPrimary);
             healthDamage = new HudDamage(healthFill, healthNum);
 
-            // Weapon, bottom right.
-            var wp = weaponPanel = Panel("RF Hud Weapon", t, new Vector2(1, 0), new Vector2(-Inset, Inset), new Vector2(WeaponW, WeaponH));
-            weaponName = Kit.Label(wp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -40), new Vector2(-100, -8));
-            mode = Kit.Label(wp.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-100, -40), new Vector2(-pad, -8));
-            var ammoRow = Kit.Child("Ammo", wp.transform);
-            Kit.Fill(ammoRow, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -94), new Vector2(-pad, -38));
-            var hl = ammoRow.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childAlignment = TextAnchor.LowerLeft;
-            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
-            mag = Kit.Txt(Kit.Child("Mag", ammoRow.transform), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft);
-            magLe = mag.gameObject.AddComponent<LayoutElement>();
-            spare = Kit.Txt(Kit.Child("Spare", ammoRow.transform), "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
-            reloadFill = Bar(wp.transform, new Vector2(pad, 48), new Vector2(-pad, 52), Theme.TextSecondary);
-            reloadBar = reloadFill.transform.parent.gameObject;
-            var slots = Kit.Child("Slots", wp.transform);
-            Kit.Fill(slots, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad - 4, pad - 4), new Vector2(-pad, pad + 32));
-            slotRow = (RectTransform)slots.transform;
-            var sl = slots.AddComponent<HorizontalLayoutGroup>(); sl.spacing = Tokens.Space.S; sl.childAlignment = TextAnchor.MiddleLeft;
-            sl.childControlWidth = sl.childControlHeight = true; sl.childForceExpandWidth = sl.childForceExpandHeight = false;
-
-            // Grenades (v0.67.9, Nick 2026-12-09): inside the weapon panel, right end of the ammo row, instead of a
-            // separate chip. The binoculars (squad leader kit) chip is gone: one box on the right, nothing above it.
-            grenadeChip = Kit.Child("Grenades", wp.transform);
-            Kit.Fill(grenadeChip, new Vector2(0.5f, 1), new Vector2(1, 1), new Vector2(0, -92), new Vector2(-pad, -62));
-            var gl = grenadeChip.AddComponent<HorizontalLayoutGroup>(); gl.spacing = Tokens.Space.XS; gl.childAlignment = TextAnchor.MiddleRight;
-            gl.childControlWidth = gl.childControlHeight = true; gl.childForceExpandWidth = gl.childForceExpandHeight = false;
-            PromptView.Make((RectTransform)grenadeChip.transform, "RB|" + ExtraSlots.GrenadeKey, null, 22);   // spec: compact inline glyph 22-26
-            grenadeLabel = Kit.Txt(Kit.Child("Label", grenadeChip.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight);
-            grenadeChip.SetActive(false);
-
-            // Extras row above the weapon panel: kept (layout and fade code use it) but empty since v0.67.9.
-            var chips = extrasRow = Kit.Child("RF Hud Extras", t);
-            var crt = (RectTransform)chips.transform;
-            crt.anchorMin = crt.anchorMax = crt.pivot = new Vector2(1, 0);
-            crt.anchoredPosition = new Vector2(-Inset, Inset + WeaponH + Tokens.Metrics.CardGap); crt.sizeDelta = new Vector2(PanelW, 44);
-            var cl = chips.AddComponent<HorizontalLayoutGroup>(); cl.spacing = Tokens.Metrics.CardGap; cl.childAlignment = TextAnchor.LowerRight;
-            cl.childControlWidth = cl.childControlHeight = true; cl.childForceExpandWidth = cl.childForceExpandHeight = false;
-
-            // Squad, above health: order + LB (squad call / hold = squad wheel), then one cell per AI member.
-            squadPanel = Panel("RF Hud Squad", t, new Vector2(0, 0), new Vector2(Inset, Inset + HealthH + Tokens.Metrics.CardGap), new Vector2(PanelW, SquadH));
-            squadTitle = Kit.Label(squadPanel.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(pad, -40), new Vector2(-80, -6));
-            var lb = Kit.Child("Prompt", squadPanel.transform);
-            Kit.Fill(lb, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-80, -40), new Vector2(-pad, -6));
-            var lbl = lb.AddComponent<HorizontalLayoutGroup>(); lbl.childAlignment = TextAnchor.MiddleRight;
-            lbl.childControlWidth = lbl.childControlHeight = true; lbl.childForceExpandWidth = lbl.childForceExpandHeight = false;
-            PromptView.Make((RectTransform)lb.transform, "LB|None", null, 26);   // pad only: the squad call key is the game's own bind
-            // Members (v0.67.2, board Squad 1): team-color dot, monochrome health cross, number; five per row.
-            for (int r = 0; r < squadRows.Length; r++)
-            {
-                var row = Kit.Child("Members " + (r + 1), squadPanel.transform);
-                float y0 = Tokens.Space.M + (squadRows.Length - 1 - r) * SquadRowH;
-                Kit.Fill(row, new Vector2(0, 0), new Vector2(1, 0), new Vector2(pad, y0), new Vector2(-pad, y0 + 26));
-                var rl = row.AddComponent<HorizontalLayoutGroup>(); rl.spacing = Tokens.Space.M; rl.childAlignment = TextAnchor.MiddleLeft;
-                rl.childControlWidth = rl.childControlHeight = true; rl.childForceExpandWidth = rl.childForceExpandHeight = false;
-                squadRows[r] = row;
-            }
+            squadPart = Bottom("Squad", left.Face, 0f); squadGroup = Group(squadPart);
+            float cw = LeftW / HudModel.SquadPerRow;
             for (int i = 0; i < cells.Length; i++)
             {
-                var c = new SquadCell { Go = Kit.Child("Member " + (i + 1), squadRows[i < HudModel.SquadPerRow ? 0 : 1].transform) };
-                c.Group = c.Go.AddComponent<CanvasGroup>(); c.Group.blocksRaycasts = false; c.Group.interactable = false;
-                var cl2 = c.Go.AddComponent<HorizontalLayoutGroup>(); cl2.spacing = Tokens.Space.XS; cl2.childAlignment = TextAnchor.MiddleLeft;
-                cl2.childControlWidth = cl2.childControlHeight = true; cl2.childForceExpandWidth = cl2.childForceExpandHeight = false;
-                var di = Kit.Child("Dot", c.Go.transform);
-                c.Dot = di.AddComponent<Image>(); c.Dot.sprite = Kit.DotSprite(); c.Dot.raycastTarget = false;
-                var dle = di.AddComponent<LayoutElement>(); dle.preferredWidth = dle.preferredHeight = 12;
-                c.Cross = Kit.Child("Cross", c.Go.transform);
-                Cross(c.Cross, 14, Theme.TextSecondary);
-                // Spec Ops specialists (Nick, 26 Dec): one team-colored job icon in place of the dot and cross, same width.
-                var ro = Kit.Child("Role", c.Go.transform);
-                c.Role = ro.AddComponent<Image>(); c.Role.raycastTarget = false; c.Role.preserveAspect = true;
-                var rle = ro.AddComponent<LayoutElement>(); rle.preferredWidth = rle.preferredHeight = 22;
-                ro.SetActive(false);
-                c.Health = Kit.Txt(Kit.Child("Health", c.Go.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
-                c.Go.SetActive(false);
+                var c = new SquadCell { C = HudCell.Make("Member " + (i + 1), squadPart.transform, 22f, false, 38f, 6f) };
+                HudCell.At(c.C.Go, i % HudModel.SquadPerRow * cw, i / HudModel.SquadPerRow * HudCell.H, cw, HudCell.H);
+                c.C.Go.SetActive(false);
                 cells[i] = c;
             }
-            squadExtra = Kit.Txt(Kit.Child("Extra", squadRows[1].transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft);
-            squadPanel.SetActive(false);
+            for (int i = 0; i < squadLines.Length; i++) squadLines[i] = HudCell.Line1(squadPart.transform, 0f, 0f, 1f, 1f);
+
+            // Bottom right: the vehicle's systems (BuildVehicle), the weapon, its slots.
+            right = Housing("RF Hud Right", t, HousingKind.Housing, new Vector2(1, 0), new Vector2(-Inset, Inset), "WEAPON");
+            rightGroup = Group(right.Go);
+            var wp = weaponPart = Kit.Child("Weapon", right.Face); weaponGroup = Group(wp);
+            HudCell.At(wp, 0f, 0f, RightW, WeaponH);
+            weaponName = Kit.Label(wp.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(HudCell.Right, -34), new Vector2(-130, -5));
+            mode = Kit.Label(wp.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(HudCell.Right, -58), new Vector2(-130, -34));
+            KitFitLabel.Attach(weaponName); KitFitLabel.Attach(mode);
+            var ammoRow = Kit.Child("Ammo", wp.transform);
+            Kit.Fill(ammoRow, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-220, -62), new Vector2(-HudCell.Right, -2));
+            var hl = ammoRow.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childAlignment = TextAnchor.MiddleRight;
+            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            mag = Kit.Txt(Kit.Child("Mag", ammoRow.transform), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight);
+            magLe = mag.gameObject.AddComponent<LayoutElement>();
+            spare = Kit.Txt(Kit.Child("Spare", ammoRow.transform), "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight);
+            TitleFont.Apply(spare);   // one font for both counts
+            magFill = Bar(wp.transform, new Vector2(HudCell.Right, 5), new Vector2(-HudCell.Right, 5 + HudCell.BarH), Theme.TextPrimary);
+
+            slotPart = Kit.Child("Slots", right.Face);
+            HudCell.At(slotPart, 0f, WeaponH, RightW, SlotsH);
+            HudCell.Line1(slotPart.transform, 6f, 0f, RightW - 12f, 1f);
+            slotRow = (RectTransform)Kit.Place(Kit.Child("Weapons", slotPart.transform), Vector2.zero, Vector2.one, Vector2.zero, new Vector2(0f, -1f)).transform;
+            // Grenades: always at the right end, with their own button.
+            grenadeCell = Kit.Child("Grenades", slotPart.transform);
+            HudCell.At(grenadeCell, RightW - GrenadeW, 1f, GrenadeW, SlotsH - 1f);
+            var gl = grenadeCell.AddComponent<HorizontalLayoutGroup>(); gl.spacing = Tokens.Space.XS; gl.childAlignment = TextAnchor.MiddleCenter;
+            gl.childControlWidth = gl.childControlHeight = true; gl.childForceExpandWidth = gl.childForceExpandHeight = false;
+            PromptView.Make((RectTransform)grenadeCell.transform, "RB|" + ExtraSlots.GrenadeKey, null, 22);
+            var gi = Kit.Child("Picture", grenadeCell.transform);
+            var gle = gi.AddComponent<LayoutElement>(); gle.preferredWidth = gle.preferredHeight = 26;
+            grenadeIcon = gi.AddComponent<Image>(); grenadeIcon.preserveAspect = true; grenadeIcon.raycastTarget = false;
+            grenadeLabel = Kit.Txt(Kit.Child("Label", grenadeCell.transform), "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
+            grenadeCell.SetActive(false);
 
             // Objectives bar + compass: one top-center cluster (Arcade HUD revision, HudCluster.cs).
             BuildCluster(t);
@@ -705,9 +735,27 @@ namespace RavenfieldController
             BuildVehicle(t);
 
             // Spec Ops mission panel and notifications (Objectives.cs), in the same safe-area box.
-            Objectives.Build(t, go => { var img = Kit.Img(go, Backing, true); backings.Add(img); return img; });
+            Objectives.Build(t, go => { var img = Kit.Img(go, Backing, true); backings.Add(img); return img; }, (name, parent, anchor, pos, title) => Housing(name, parent, HousingKind.Housing, anchor, pos, title));
             layoutDirty = true;
         }
+
+        // Pieces of the wide parts (your health, the vehicle): an icon, two lines, a big number at the right.
+        static GameObject Bottom(string name, Transform parent, float h)
+        {
+            var go = Kit.Child(name, parent); var rt = (RectTransform)go.transform;
+            rt.anchorMin = Vector2.zero; rt.anchorMax = new Vector2(1f, 0f); rt.pivot = new Vector2(0.5f, 0f); rt.anchoredPosition = Vector2.zero; rt.sizeDelta = new Vector2(0f, h);
+            return go;
+        }
+        static Image PartIcon(Transform parent, Sprite s, float size)
+        {
+            var go = Kit.Place(Kit.Child("Icon", parent), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2((HudCell.TextX - size) / 2f, -size / 2f + 2f), new Vector2((HudCell.TextX + size) / 2f, size / 2f + 2f));
+            var i = go.AddComponent<Image>(); i.sprite = s; i.enabled = s != null; i.color = Theme.TextPrimary; i.preserveAspect = true; i.raycastTarget = false;
+            return i;
+        }
+        static Text PartText(Transform parent, string s, int size, FontStyle style, Color c, float y)
+            => Kit.Label(parent, s, size, style, c, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(HudCell.TextX, -y - 22f), new Vector2(-100f, -y));
+        static Text PartNumber(Transform parent)
+            => Kit.Label(parent, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleRight, new Vector2(1, 0), new Vector2(1, 1), new Vector2(-110f, 8f), new Vector2(-HudCell.Right, 0f));
 
         // A capture point: team-colored disc with a dark letter (as on the deploy map), on a ring that shows
         // where the player stands (TextPrimary) or that the point is contested (Warning, static).
@@ -724,18 +772,6 @@ namespace RavenfieldController
             return d;
         }
 
-        static GameObject Chip(Transform parent, string prompt, out Text label)
-        {
-            var go = Kit.Child("Chip", parent);
-            backings.Add(Kit.Img(go, Backing, true));
-            var hl = go.AddComponent<HorizontalLayoutGroup>(); hl.spacing = Tokens.Space.S; hl.childAlignment = TextAnchor.MiddleLeft;
-            hl.padding = new RectOffset(10, 14, 6, 6);   // chip padding: compact inline glyph (spec 22-26) + 6 px
-            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
-            PromptView.Make((RectTransform)go.transform, prompt, null, 26);   // spec: compact inline glyph 22-26
-            label = Kit.Txt(Kit.Child("Label", go.transform), "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
-            return go;
-        }
-
         static void Refresh(HudFacts f)
         {
             RefreshBar(bar, f.MapOpen);
@@ -747,14 +783,12 @@ namespace RavenfieldController
             {
                 shownFoot = foot;
                 healthDamage.Reset(); vehDamage.Reset();
-                healthPanel.SetActive(f.OnFoot);
-                extrasRow.SetActive(false); weaponPanel.SetActive(false); squadPanel.SetActive(false);
+                healthPart.SetActive(f.OnFoot);
                 SeatedMode(f.Seated);
-                shownMap = !f.MapOpen;   // re-apply the map rule below
                 shownSquad = -1; shownSlot = -2;
             }
             if (f.Seated) { RefreshSeated(f); return; }
-            if (!f.OnFoot) return;
+            if (!f.OnFoot) { Active(left.Go, false); Active(right.Go, false); return; }
 
             int h = (int)Mathf.Max(1f, f.Health);
             bool low = HudModel.HealthLow(f);
@@ -768,19 +802,7 @@ namespace RavenfieldController
             healthDamage.Tick(healthFill.fillAmount, low);   // also the number's color
             RefreshWeapon(f);
 
-            bool gOn = f.Grenade != null;
-            if (gOn != shownGrenadeOn) { shownGrenadeOn = gOn; grenadeChip.SetActive(gOn); }
-            if (gOn && (f.GrenadeCount != shownGrenades || !ReferenceEquals(f.Grenade, shownGrenadeName)))
-            {
-                shownGrenades = f.GrenadeCount; shownGrenadeName = f.Grenade;
-                grenadeLabel.text = HudModel.GrenadeShort(f);
-                grenadeLabel.color = f.GrenadeCount == 0 ? Theme.TextDisabled : Theme.TextPrimary;
-            }
-            // The map slides over the right half: the weapon side steps aside (the game hides its own too).
-            if (f.MapOpen != shownMap) { shownMap = f.MapOpen; weaponPanel.SetActive(!f.MapOpen); extrasRow.SetActive(!f.MapOpen); }
-
             RefreshSquad(f);
-
         }
 
         // The bar keeps one width all match: scores are sized for at least three digits (more if the match
@@ -968,8 +990,8 @@ namespace RavenfieldController
             if (!ReferenceEquals(f.Weapon, shownWeapon) || !ReferenceEquals(f.Sight, shownSight) || f.Auto != shownAuto || f.Silenced != shownSilenced || f.MagSize != shownMagSize)
             {
                 shownWeapon = f.Weapon; shownSight = f.Sight; shownAuto = f.Auto; shownSilenced = f.Silenced; shownMagSize = f.MagSize;
-                weaponName.text = HudModel.Short(f.Weapon, 18);
-                mode.text = HudModel.ModeText(f);
+                KitFitLabel.SetText(weaponName, f.Weapon ?? "");
+                KitFitLabel.SetText(mode, HudModel.ModeText(f));
                 shownMag = int.MinValue;
             }
             if (f.Mag != shownMag)
@@ -986,84 +1008,115 @@ namespace RavenfieldController
                 shownSpare = f.Spare; shownInf = f.InfiniteSpare;
                 spare.text = HudModel.SpareText(f);
             }
-            if (reloadBar.activeSelf != f.Reloading) reloadBar.SetActive(f.Reloading);
-            if (f.Reloading) reloadFill.fillAmount = f.ReloadProgress;
+            // The bar shows the magazine, and fills up while you reload.
+            magFill.fillAmount = f.Reloading ? f.ReloadProgress : HudModel.MagFraction(f);
+            var bc = f.Reloading ? Theme.TextSecondary : HudModel.MagLow(f) ? Theme.Warning : Theme.TextPrimary;
+            if (magFill.color != bc) magFill.color = bc;
+            RefreshSlots(f);
+        }
 
-            bool slotsChanged = f.ActiveSlot != shownSlot;
-            for (int i = 0; i < 5; i++) if (!ReferenceEquals(f.Slots[i], shownSlots[i])) { slotsChanged = true; shownSlots[i] = f.Slots[i]; }
-            if (slotsChanged)
+        // The slots: pictures on foot, names in a vehicle, both with their number while the keyboard is in use (more than three
+        // vehicle weapons: numbers only). The one in hand is lighter and underlined.
+        static void RefreshSlots(HudFacts f)
+        {
+            bool gOn = f.OnFoot && f.Grenade != null, keys = !UiInput.UsingPad;
+            bool changed = f.ActiveSlot != shownSlot || keys != shownSlotKeys || slotNames != shownSlotNames || gOn != grenadeCell.activeSelf;
+            int n = 0;
+            for (int i = 0; i < f.Slots.Length; i++)
             {
-                shownSlot = f.ActiveSlot;
-                Kit.Clear(slotRow);
-                // Number keys (Kenney, CC0): current slot solid TextPrimary, the others outlined TextSecondary.
-                for (int i = 0; i < f.Slots.Length; i++)
-                {
-                    if (string.IsNullOrEmpty(f.Slots[i])) continue;
-                    bool on = i == f.ActiveSlot;
-                    var tex = Glyphs.Resource("slots.key_" + (i + 1) + (on ? "" : "_outline") + ".png");
-                    var go = Kit.Child("Slot " + (i + 1), slotRow);
-                    var le = go.AddComponent<LayoutElement>(); le.preferredWidth = le.preferredHeight = SlotKey;
-                    if (tex != null)
-                    {
-                        var img = go.AddComponent<Image>(); img.sprite = Kit.Sprite(tex); img.preserveAspect = true; img.raycastTarget = false;
-                        img.color = on ? Theme.TextPrimary : Theme.TextSecondary;
-                    }
-                    else Kit.Label(go.transform, (i + 1).ToString(), TS.SmallStatus, FontStyle.Bold, on ? Theme.TextPrimary : Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-                }
+                if (!string.IsNullOrEmpty(f.Slots[i])) n++;
+                if (!ReferenceEquals(f.Slots[i], shownSlots[i]) || slotArt[i] != shownArt[i]) { changed = true; shownSlots[i] = f.Slots[i]; shownArt[i] = slotArt[i]; }
             }
-
+            slotRowOn = n > 0 || gOn;
+            if (gOn && (f.GrenadeCount != shownGrenades || !ReferenceEquals(f.Grenade, shownGrenadeName)))
+            {
+                shownGrenades = f.GrenadeCount; shownGrenadeName = f.Grenade;
+                grenadeLabel.text = HudModel.GrenadeShort(f);
+                grenadeLabel.color = f.GrenadeCount == 0 ? Theme.TextDisabled : Theme.TextPrimary;
+                grenadeIcon.sprite = grenadeArt != null ? grenadeArt : Icons.Get("bomb");
+                grenadeIcon.color = Theme.White(f.GrenadeCount == 0 ? 0.4f : 1f);
+            }
+            if (!changed) return;
+            shownSlot = f.ActiveSlot; shownSlotKeys = keys; shownSlotNames = slotNames;
+            grenadeCell.SetActive(gOn);
+            Kit.Clear(slotRow);
+            float room = RightW - (gOn ? GrenadeW : 0f), w = slotNames ? room / Mathf.Max(1, n) : HudModel.SlotWidth(n, room), x = 0f, h = SlotsH - 1f;
+            for (int i = 0; i < f.Slots.Length; i++)
+            {
+                if (string.IsNullOrEmpty(f.Slots[i])) continue;
+                bool on = i == f.ActiveSlot, number = keys || slotNames && n > 3;
+                var go = Kit.Child("Slot " + (i + 1), slotRow);
+                HudCell.At(go, x, 0f, w, h);
+                if (x > 0f) HudCell.Line1(slotRow, x, 6f, 1f, h - 12f);
+                x += w;
+                if (on)
+                {
+                    var bk = Kit.Place(Kit.Child("Held", go.transform), Vector2.zero, Vector2.one, new Vector2(1f, 1f), new Vector2(-1f, -1f));
+                    Kit.Round(Kit.Img(bk, Theme.Interactive, false), 4f);   // the glass's own inner corner
+                    var ul = Kit.Place(Kit.Child("Underline", go.transform), Vector2.zero, new Vector2(1, 0), new Vector2(10f, 2f), new Vector2(-10f, 2f + HudCell.BarH));
+                    Kit.Img(ul, Theme.TextPrimary, false);
+                }
+                var c = on ? Theme.TextPrimary : Theme.TextSecondary;
+                var art = slotNames ? null : slotArt[i];
+                float at = Tokens.Space.S;
+                if (number)
+                {
+                    bool only = slotNames ? n > 3 : false;
+                    Kit.Label(go.transform, (i + 1).ToString(), TS.SmallStatus, FontStyle.Bold, c, only ? TextAnchor.MiddleCenter : TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(only ? 0f : at, 2f), Vector2.zero);
+                    if (only) continue;
+                    at += 12f;
+                }
+                if (art != null)
+                {
+                    var im = Kit.Place(Kit.Child("Picture", go.transform), Vector2.zero, Vector2.one, new Vector2(at - 2f, 7f), new Vector2(-6f, -5f)).AddComponent<Image>();
+                    im.sprite = art; im.preserveAspect = true; im.raycastTarget = false; im.color = Theme.White(on ? 1f : 0.7f);
+                }
+                else
+                    KitFitLabel.Attach(Kit.Label(go.transform, f.Slots[i], slotNames ? TS.Secondary : TS.SmallStatus, on ? FontStyle.Bold : FontStyle.Normal, c, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(at, 4f), new Vector2(-4f, 0f)));
+            }
         }
 
         static void RefreshSquad(HudFacts f)
         {
-            bool any = f.SquadCount > 0;
-            if (squadPanel.activeSelf != any) squadPanel.SetActive(any);
-            if (!any) { shownSquad = -1; return; }
-            if (f.SquadOrder != shownOrder || f.SquadPosts != shownPosts) { shownOrder = f.SquadOrder; shownPosts = f.SquadPosts; squadTitle.text = HudModel.SquadTitle(f); }
+            if (f.SquadCount <= 0) { shownSquad = -1; return; }
             int n = HudModel.SquadShown(f);
             if (f.SquadCount != shownSquad)
             {
                 shownSquad = f.SquadCount;
-                for (int i = 0; i < cells.Length; i++) cells[i].Go.SetActive(i < n);
-                var extra = HudModel.SquadExtra(f);
-                squadExtra.text = extra ?? "";
-                squadExtra.gameObject.SetActive(extra != null);
+                for (int i = 0; i < cells.Length; i++) cells[i].C.Go.SetActive(i < n);
+                // Hairlines: under every row (the last one over your own part), between the soldiers of a row.
+                int rows = HudModel.SquadRows(f), k = 0; float cw = LeftW / HudModel.SquadPerRow;
+                foreach (var l in squadLines) l.SetActive(false);
+                for (int r = 1; r <= rows; r++, k++) { squadLines[k].SetActive(true); HudCell.At(squadLines[k], 6f, r * HudCell.H, LeftW - 12f, 1f); }
+                for (int c = 1; c < Mathf.Min(n, HudModel.SquadPerRow); c++, k++)
+                {
+                    int tall = (n - c - 1) / HudModel.SquadPerRow + 1;     // rows with somebody right of this line
+                    squadLines[k].SetActive(true); HudCell.At(squadLines[k], c * cw, 6f, 1f, tall * HudCell.H - 12f);
+                }
             }
-            int rows = HudModel.SquadRows(f);
-            if (rows != shownSquadRows)
-            {
-                shownSquadRows = rows;
-                squadRows[1].SetActive(rows > 1);
-                var prt = (RectTransform)squadPanel.transform;
-                prt.sizeDelta = new Vector2(PanelW, SquadH + (rows - 1) * SquadRowH);
-                squadRows[0].transform.SetAsFirstSibling();
-                float y0 = Tokens.Space.M + (rows - 1) * SquadRowH;
-                ((RectTransform)squadRows[0].transform).offsetMin = new Vector2(Tokens.Metrics.CardPadding, y0);
-                ((RectTransform)squadRows[0].transform).offsetMax = new Vector2(-Tokens.Metrics.CardPadding, y0 + 26);
-            }
+            bool hurt = false;
             for (int i = 0; i < n; i++)
             {
                 var c = cells[i]; var a = squadActors[i];
-                var team = Screens.TeamColorOf(a != null ? a.team : 0);
-                if (team != c.Team) { c.Team = team; c.Dot.color = team; c.Role.color = team; }
-                string icon = f.SquadDead[i] ? c.Icon : SquadRoles.IconOf(a);
-                if (icon != c.Icon)
+                bool dead = f.SquadDead[i], low = HudModel.MemberCritical(f.SquadHealth[i], dead);
+                hurt |= low;
+                string icon = dead ? c.Icon ?? TacticalArt.Art("map-infantry") : SquadRoles.IconOf(a) ?? TacticalArt.Art("map-infantry");
+                if (icon != c.Icon) { c.Icon = icon; c.C.Icon.sprite = Icons.Get(icon); c.C.Icon.enabled = c.C.Icon.sprite != null; }
+                string name = a != null ? a.name : "";
+                if (!ReferenceEquals(name, c.Name) && name != c.Name) { c.Name = name; KitFitLabel.SetText(c.C.Name, name); }
+                var post = a != null ? SquadTactics.PostOf(a) : null;
+                string status = HudModel.MemberStatus(f.SquadHealth[i], dead, a != null && a.IsSeated(), post != null ? post.Kind : (PostKind?)null, post != null && post.InPlace, f.SquadOrder);
+                if (status != c.Status) { c.Status = status; KitFitLabel.SetText(c.C.Line, status); }
+                float hp = HudModel.MemberFraction(f.SquadHealth[i], f.SquadMax[i], dead);
+                if (!Mathf.Approximately(hp, c.Health) || dead != c.Dead || low != c.Low)
                 {
-                    c.Icon = icon;
-                    var sp = icon != null ? Icons.Get(icon) : null;
-                    if (sp != null) c.Role.sprite = sp;
-                    c.Role.gameObject.SetActive(sp != null); c.Dot.gameObject.SetActive(sp == null); c.Cross.SetActive(sp == null);
-                }
-                bool dead = f.SquadDead[i];
-                int h = dead ? int.MinValue + 1 : (int)Mathf.Max(1f, f.SquadHealth[i]);
-                if (h != c.H || dead != c.Dead)
-                {
-                    c.H = h; c.Dead = dead;
-                    c.Health.text = HudModel.MemberText(f.SquadHealth[i], dead);
-                    c.Health.color = HudModel.MemberCritical(f.SquadHealth[i], dead) ? Theme.Danger : Theme.TextPrimary;   // red number, never a red dot
-                    c.Group.alpha = dead ? 0.35f : 1f;   // dimmed like disabled content (spec: disabled ~35-40%)
+                    c.Health = hp; c.Dead = dead; c.Low = low;
+                    c.C.Fill.fillAmount = hp; c.C.Fill.color = low ? Theme.Danger : Theme.TextPrimary;
+                    c.C.Group.alpha = dead ? 0.35f : 1f;   // dimmed like disabled content (spec: disabled ~35-40%)
                 }
             }
+            bool ordersOn = UiInput.UsingPad || SquadTactics.Key != KeyCode.None;
+            Active(orders, ordersOn); Active(left.Lamp.gameObject, hurt);
         }
     }
 

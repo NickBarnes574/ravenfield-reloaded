@@ -52,6 +52,8 @@ static class ObjectiveTests
         Eq("999 m", ObjectiveModel.DistanceText(999.9f), "under a km");
         Eq("1.2 km", ObjectiveModel.DistanceText(1230f), "kilometres");
         Eq("1 of 4 complete", ObjectiveModel.ProgressText(1, 4), "progress");
+        Eq("Current|Current  ·  1 / 3 destroyed|Not started|Optional|Complete", string.Join("|", new[] { ObjectiveModel.RowLine(ObjState.Tracked, ""), ObjectiveModel.RowLine(ObjState.Tracked, "1 / 3 destroyed"), ObjectiveModel.RowLine(ObjState.Pending, ""), ObjectiveModel.RowLine(ObjState.Pending, "Optional"), ObjectiveModel.RowLine(ObjState.Complete, "x") }), "second line of a HUD row");
+        Eq("0.5|1|-1|-1", ObjectiveModel.Progress("Destroy Crates 1/2") + "|" + ObjectiveModel.Progress("Clear (3/3)") + "|" + ObjectiveModel.Progress("Clear Hill") + "|" + ObjectiveModel.Progress("3/3"), "counted objectives");
         Eq("CURRENT", ObjectiveModel.StateWord(ObjState.Tracked), "current word");
         Eq("Untracked", ObjectiveModel.StateWord(ObjState.Pending), "untracked word");
         Eq("Untrack", ObjectiveModel.TrackPrompt(ObjState.Tracked), "prompt on current");

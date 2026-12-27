@@ -1058,3 +1058,14 @@ Death (Hud > DeathCard on):
 - [ ] Every wheel (weapons, squad, soldiers, seats, PDA orders and support, mortar, strikes): let go of the button with the stick still pushed: the camera, sight or cursor stays still until the stick has been back in the middle, then works as before. The other stick is never affected.
 
 - Title font: after a start, LogOutput.log says "[Font] title font ready", and menu titles are drawn in Barlow Condensed (narrow), not Roboto and not white boxes. After changing the .ttf, run `python3 tools/make_font_bundle.py`.
+
+## 0.85.20.77 rugged HUD
+- [ ] On foot, helicopter, plane, tank, passenger seat: every housing closes tightly round what it shows, no empty glass, no text on the metal except the title band.
+- [ ] Spec Ops quiet panels: the squad part empties, then the housing closes to your health; LB opens it again. With a badly hurt squadmate it stays and the lamp is amber.
+- [ ] Mission list: 1 to 8 rows, "+n more", counted objectives have a bar, a finished one lights up green once. Dynamic: back to one row after 5 s.
+- [ ] Radio: short and long lines fit, side and center; the old text never shows twice; restart the mission and hear another line.
+- [ ] Weapon slots: pictures with a controller, with numbers on the keyboard; modded weapon without a picture shows its name; no grenade = no grenade cell.
+- [ ] HUD settings: hide Health, Squad, Weapon, Extras and Compass one at a time; size 75 and 150; panel opacity 0 and 100 (the metal stays solid). The preview matches.
+- [ ] Map open: the right housing, compass and mission step aside as before.
+- [ ] Battle and Point Match: score row under the compass, many flags wrap inside the strip, capture progress below it.
+

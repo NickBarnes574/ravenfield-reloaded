@@ -29,8 +29,9 @@ namespace RavenfieldController
         public bool MapOpen;                // the game's map slides over the right half
         // Squad (AI members only, like the game). Order: 0 follow, 1 go to, 2 hold (IngameUI.PlayerOrderState).
         public int SquadCount, SquadOrder;
+        public bool SquadOnShot;         // they hold their fire until you shoot
         public string SquadPosts;        // soldiers with a place of their own (SquadTactics.PanelState), null = none
-        public float[] SquadHealth = new float[HudModel.MaxSquadShown];
+        public float[] SquadHealth = new float[HudModel.MaxSquadShown], SquadMax = new float[HudModel.MaxSquadShown];
         public bool[] SquadDead = new bool[HudModel.MaxSquadShown];
     }
 
@@ -49,22 +50,24 @@ namespace RavenfieldController
         // Digits the count needs over a whole magazine.
         public static int MagDigits(HudFacts f) => System.Math.Max(f.Mag, f.MagSize).ToString().Length;
         public static string SpareText(HudFacts f) => f.InfiniteSpare || f.Spare < 0 ? "/ ∞" : "/ " + f.Spare;
+        // The bar under the count: how full the magazine is, full while it never runs out.
+        public static float MagFraction(HudFacts f) => f.Mag < 0 ? 1f : f.Mag == 0 ? 0f : f.MagSize > 0 ? Clamp01((float)f.Mag / f.MagSize) : 1f;
         public static bool MagEmpty(HudFacts f) => f.Mag == 0;
         // Under a quarter of a real magazine (single-shot launchers never count as low).
         public static bool MagLow(HudFacts f) => f.MagSize > 1 && f.Mag >= 0 && f.Mag * 4 < f.MagSize;
 
-        // Right-hand caption: the sight mode when the weapon has several, else AUTO / SEMI for magazines.
+        // Second line: the sight mode when the weapon has several, else Auto / Semi for magazines.
         public static string ModeText(HudFacts f)
         {
             string mode = FireMode(f);
-            return !f.Silenced ? mode : mode.Length > 0 ? "SILENCED  ·  " + mode : "SILENCED";
+            return !f.Silenced ? mode : mode.Length > 0 ? "Silenced  ·  " + mode : "Silenced";
         }
 
         static string FireMode(HudFacts f)
         {
             // Some weapons name their only sight mode after themselves (RK-5C): that says nothing.
-            if (!string.IsNullOrEmpty(f.Sight) && !string.Equals(f.Sight.Trim(), (f.Weapon ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase)) return f.Sight.ToUpperInvariant();
-            if (f.MagSize > 1) return f.Auto ? "AUTO" : "SEMI";
+            if (!string.IsNullOrEmpty(f.Sight) && !string.Equals(f.Sight.Trim(), (f.Weapon ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase)) return f.Sight.Trim();
+            if (f.MagSize > 1) return f.Auto ? "Auto" : "Semi";
             return "";
         }
 
@@ -77,12 +80,10 @@ namespace RavenfieldController
             return r;
         }
 
-        // In the weapon panel (v0.67.9): short name + count, "FRAG ×2".
-        public static string GrenadeShort(HudFacts f)
-        {
-            if (string.IsNullOrEmpty(f.Grenade)) return null;
-            return Short(f.Grenade, 10).ToUpperInvariant() + " ×" + Count(f.GrenadeCount);
-        }
+        // In the weapon panel, beside its picture: "×2".
+        public static string GrenadeShort(HudFacts f) => string.IsNullOrEmpty(f.Grenade) ? null : "×" + Count(f.GrenadeCount);
+        // Width of one slot in a row of n when w units are free: never wider than a comfortable cell.
+        public static float SlotWidth(int n, float w) => n <= 0 ? 0f : System.Math.Min(62f, (float)System.Math.Floor(w / n));
 
         public static string GrenadeText(HudFacts f)
         {
@@ -100,15 +101,36 @@ namespace RavenfieldController
             return s.Length <= max ? s : s.Substring(0, max - 1).TrimEnd() + "…";
         }
 
-        public static string SquadTitle(HudFacts f)
+        // Title of the bottom left housing: the squad (and how many more than fit), else what is left in it.
+        public static string LeftTitle(HudFacts f, bool squad)
         {
-            string o = f.SquadOrder == 0 ? "FOLLOWING" : f.SquadOrder == 1 ? "MOVING" : "HOLDING";   // Nick 9 Dec: status words
-            return "SQUAD  ·  " + (f.SquadPosts ?? o);
+            string more = SquadExtra(f);
+            return squad ? "SQUAD" + (more != null ? "  " + more : "") + (f.SquadOnShot ? "  ·  ON YOUR SHOT" : "") : f.Seated ? "VEHICLE" : "SOLDIER";
+        }
+        // One word or two under a squadmate's name: what matters most about him.
+        public static string MemberStatus(float health, bool dead, bool aboard, PostKind? post, bool inPlace, int order)
+        {
+            if (dead) return "Down";
+            if (MemberCritical(health, false)) return "Wounded";
+            if (post.HasValue)
+            {
+                if (!inPlace) return "On the way";
+                switch (post.Value)
+                {
+                    case PostKind.Overwatch: return "Overwatch";
+                    case PostKind.Surround: return "In the ring";
+                    case PostKind.Suppress: return "Suppressing";
+                    case PostKind.Cover: return "Covering";
+                    default: return "In position";
+                }
+            }
+            if (aboard) return "On board";
+            return order == 0 ? "Following" : order == 1 ? "Moving" : "Holding";
         }
         public static int SquadShown(HudFacts f) => f.SquadCount < MaxSquadShown ? (f.SquadCount < 0 ? 0 : f.SquadCount) : MaxSquadShown;
-        public const int SquadPerRow = 5;   // v0.67.1 board Squad 1: compact cells, a second row past five
-        public static int SquadRows(HudFacts f) => SquadShown(f) > SquadPerRow ? 2 : 1;
-        public static string MemberText(float health, bool dead) => dead ? "—" : HealthText(health);
+        public const int SquadPerRow = 3;   // name, state and health bar each
+        public static int SquadRows(HudFacts f) => (SquadShown(f) + SquadPerRow - 1) / SquadPerRow;
+        public static float MemberFraction(float health, float max, bool dead) => dead ? 0f : Clamp01(health / (max > 0f ? max : 100f));
         public static bool MemberCritical(float health, bool dead) => !dead && health < LowHealth;
         public static string SquadExtra(HudFacts f) => f.SquadCount > MaxSquadShown ? "+" + (f.SquadCount - MaxSquadShown) : null;
 
