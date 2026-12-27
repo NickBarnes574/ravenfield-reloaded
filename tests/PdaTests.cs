@@ -115,6 +115,10 @@ static class PdaTests
         Eq(true, BeaconModel.Block(BeaconState.Carried, 0f, 250f, "hold P").Contains("hold P"), "says how"); Eq(true, BeaconModel.Block(BeaconState.Linking, 0f, 250f, "") != null, "linking");
         Eq(null, BeaconModel.Block(BeaconState.Online, 250f, 250f, ""), "in range"); Eq("The beacon is 251 m away, it reaches 250 m", BeaconModel.Block(BeaconState.Online, 250.4f, 250f, ""), "out of range");
         Eq(null, BeaconModel.Reach(BeaconState.Online, true, 250f, 250f), "lands in range"); Eq(true, BeaconModel.Reach(BeaconState.Online, true, 260f, 250f) != null, "too far"); Eq(true, BeaconModel.Reach(BeaconState.Carried, true, 0f, 250f) != null, "no beacon, no call");
+        Eq(true, BeaconModel.AtHand(2.5f, -1f, 60f), "next to it"); Eq(false, BeaconModel.AtHand(2.6f, 0f, 0f), "too far to use"); Eq(false, BeaconModel.AtHand(2f, 0f, 61f), "looking away");
+        Eq(true, BeaconModel.AtHand(0.5f, 0f, 170f), "standing on it"); Eq(false, BeaconModel.AtHand(1f, 2.1f, 0f), "a floor below");
+        var grab = new BeaconGrab(); Eq(false, grab.Update(false, true), "pressed elsewhere"); Eq(false, grab.Update(true, true), "that press doesn't count"); Eq(false, grab.Update(true, false), "let go");
+        Eq(true, grab.Update(true, true), "a new press picks it up"); Eq(true, grab.Spent && !grab.Update(true, true), "once"); Eq(false, grab.Update(false, false) || grab.Spent, "free again");
         var kept = BeaconModel.Keep(new V2(300f, 400f), 250f); Eq(true, Near(kept.X, 150f, 0.01f) && Near(kept.Y, 200f, 0.01f) && BeaconModel.Keep(new V2(3f, 4f), 250f).X == 3f, "view stays in the circle");
 
         Console.WriteLine("Pda: " + (run - failed) + "/" + run + " passed");

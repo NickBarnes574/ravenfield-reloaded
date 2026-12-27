@@ -1,7 +1,10 @@
 // The PDA beacon in the game: a small relay on a tripod that you set up and pick up again. Rules: BeaconModel (tested).
 // Only in play when the PDA is on (Pda.Configured); with the PDA off, fire support by binoculars works as it did.
 // Log: BepInEx/pda/.
+using System.Reflection;
+using HarmonyLib;
 using UnityEngine;
+using KB = SteelInput.KeyBinds;
 using M = RavenfieldController.BeaconModel;
 
 namespace RavenfieldController
@@ -11,6 +14,9 @@ namespace RavenfieldController
         const int Level = 4194305;        // level geometry + terrain (as SquadTactics)
 
         static object match; static GameObject go; static Renderer lamp; static float upAt; static bool told; static float range;
+        static bool yours;                // you picked it up, so you have it, whichever soldier you play from then on
+        static readonly BeaconGrab grab = new BeaconGrab(); static bool atHand;
+        static readonly FieldInfo hoverSeat = AccessTools.Field(typeof(FpsActorController), "useRayHoverSeat");
 
         internal static BeaconState State { get { return go == null ? BeaconState.Carried : Time.time - upAt < M.LinkSeconds ? BeaconState.Linking : BeaconState.Online; } }
         internal static bool Placed { get { return go != null; } }
@@ -38,11 +44,27 @@ namespace RavenfieldController
         internal static void Tick()
         {
             var now = GameModeBase.activeGameMode as SpecOpsMode;
-            if (!ReferenceEquals(now, match)) { match = now; range = 0f; Remove(); }      // not ==: the old mode is a destroyed object by now
+            if (!ReferenceEquals(now, match)) { match = now; range = 0f; yours = false; Remove(); }      // not ==: the old mode is a destroyed object by now
+            atHand = AtHand();
+            if (grab.Update(atHand, SteelInput.GetButton(KB.Use))) { Use(); atHand = false; }
             if (go == null) return;
             bool on = State == BeaconState.Online;
             if (lamp != null) lamp.material.color = Mathf.Repeat(Time.time, on ? 1.6f : 0.4f) < (on ? 0.8f : 0.2f) ? (on ? Theme.Success : Theme.Accent) : Theme.Background;
             if (on && !told) { told = true; Toast.Show("Beacon online: PDA and fire support reach " + Range.ToString("0") + " m from it", 3.5f); FireSupport.Log("beacon online"); }
+        }
+
+        // The control prompt's words (Hud), null = Use does something else here. Nick, 27 Dec: he went back to the beacon and held X,
+        // which did nothing; only D-pad right picked it up.
+        internal static string Prompt { get { return atHand ? "Pick up the beacon" : null; } }
+
+        // A seat you look at, a soldier to revive and the game's own prompt come first.
+        static bool AtHand()
+        {
+            var a = LocalPlayer.actor; var c = LocalPlayer.controller;
+            if (go == null || !Pda.Offered || a == null || a.dead || c == null || a.IsSeated() || !c.inputEnabled || !Wheels.CanOpen() || Plugin.WheelOpen || Kit.AnyOpen || MenuNav.MenuMode || GameManager.IsPaused()) return false;
+            if (Revive.Prompt != null || hoverSeat.GetValue(c) as Seat != null || KeyboardGlyphGenerator.instance != null && !KeyboardGlyphGenerator.IsHidden()) return false;
+            var cam = c.fpCamera.transform; var feet = a.Position();
+            return M.AtHand(Flat(At, feet), At.y - feet.y, Vector3.Angle(cam.forward, At + Vector3.up * 0.5f - cam.position)) && Why() == null;
         }
 
         static void Remove() { if (go != null) Object.Destroy(go); go = null; lamp = null; }
@@ -50,10 +72,8 @@ namespace RavenfieldController
         static float Carrier(out string name)
         {
             var op = SquadRoles.Holder(SquadJob.Radio); name = op != null ? op.name : "";
-            return op == null || op == LocalPlayer.actor ? 0f : Vector3.Distance(op.Position(), LocalPlayer.actor.Position());
+            return yours || op == null || op == LocalPlayer.actor ? 0f : Vector3.Distance(op.Position(), LocalPlayer.actor.Position());
         }
-
-        internal static bool CanPickUp { get { return go != null && M.Act(State, 0f, Vector3.Distance(At, LocalPlayer.actor.Position())) == BeaconAct.PickUp; } }
 
         // Why holding the button would do nothing, null = it sets it up or picks it up.
         internal static string Why()
@@ -76,10 +96,10 @@ namespace RavenfieldController
         internal static void Use()
         {
             string why = Why();
-            if (why != null) { Toast.Show(why, 3f); return; }
+            if (why != null) { Toast.Show(why, 3f); FireSupport.Log("beacon button: " + why); return; }
             if (go != null)
             {
-                Remove(); FireSupport.Log("beacon picked up");
+                Remove(); yours = true; FireSupport.Log("beacon picked up by " + LocalPlayer.actor.name);
                 Toast.Show("Beacon picked up"); Plugin.Rumble(0.15f, 0.05f, 40);
                 return;
             }
@@ -123,6 +143,14 @@ namespace RavenfieldController
             g.transform.SetParent(go.transform, false); g.transform.localPosition = at; g.transform.localScale = size; g.transform.localRotation = turn;
             var r = g.GetComponent<Renderer>(); r.material.color = c;
             return r;
+        }
+
+        // Use is for the beacon: not for a ladder that happens to be near.
+        internal static class Patches
+        {
+            [HarmonyPatch(typeof(FpsActorController), "UseButtonHeld")]
+            [HarmonyPrefix]
+            static bool Use() { return !atHand && !grab.Spent; }
         }
     }
 }
