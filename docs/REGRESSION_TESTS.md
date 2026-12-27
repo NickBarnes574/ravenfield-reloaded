@@ -1048,3 +1048,4 @@ Death (Hud > DeathCard on):
 - [ ] Match: a hit leaves red that drains, the number flashes; ammo count ticks and the reserve beside it does not shift; a completed objective lights up green once.
 - [ ] Bright map (snow, desert): HUD panels readable, no dark ring inside them.
 - [ ] Settings, Menu animations off: nothing moves, in the menus and in a match.
+- Title font: after a start, LogOutput.log says "[Font] title font ready", and menu titles are drawn in Barlow Condensed (narrow), not Roboto and not white boxes. After changing the .ttf, run `python3 tools/make_font_bundle.py`.
