@@ -1,13 +1,13 @@
 {
-  "published": "2026-12-12 13:28 UTC",
+  "published": "2026-12-27 05:38 UTC",
   "reloaded": {
-    "version": "0.81.0",
-    "commit": "7859191"
+    "version": "0.85.20.68",
+    "commit": "fd62826"
   },
   "coop": {
-    "commit": "3d023d5"
+    "commit": "f85faf8"
   },
-  "notes": "UX-03e refinements: lobby focus, honest launch prompts, SAVE PRESET focus, empty details, army wording",
+  "notes": "Co-op recheck: newest Spec Ops build + co-op vehicle drops",
   "files": [
     {
       "name": "RavenM-LICENSE.txt",
@@ -16,13 +16,13 @@
     },
     {
       "name": "RavenM.dll",
-      "size": 1899008,
-      "sha256": "26cbc58b34cc49cfcc5a056d0ac8644cff816503a419f1e08ad1b5a188132ce8"
+      "size": 1899520,
+      "sha256": "4914647ba3f563430bc9afc5f0a3c8044c771eec7c68faaf4152f48b29ab73b7"
     },
     {
       "name": "RavenfieldReloaded-linux.zip",
-      "size": 2880430,
-      "sha256": "fd21cad2731f41298574ad3eca26d2d799c7e48549a00703fd9a7a1798b49d81"
+      "size": 3774463,
+      "sha256": "026a2d5b29e8a581931567002d5572966770510bd4d6f37b8068234abddc7fa2"
     }
   ]
 }
