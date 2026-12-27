@@ -87,6 +87,14 @@ static class SquadRolesTests
         Eq(true, SquadRolesModel.Cancel(true, false, true, false, 1f), "everybody aboard");
         Eq(true, SquadRolesModel.Cancel(false, false, false, false, 41f), "taking too long");
 
+        Eq(0, SquadRolesModel.BagWait(100f, 130f), "your next bag after 30 s");
+        Eq(12, SquadRolesModel.BagWait(100f, 118.4f), "and how long until then");
+        Eq(0, SquadRolesModel.BagWait(0f, 500f), "a soldier you take over with an empty bag gets one at once");
+        Eq(true, SquadRolesModel.LowAmmo(60, 120, 30), "half the spare rounds gone");
+        Eq(false, SquadRolesModel.LowAmmo(90, 120, 30), "enough left");
+        Eq(false, SquadRolesModel.LowAmmo(0, 0, 0), "a bag is not a weapon that needs ammo (0.85.20.62 threw bags at himself all mission)");
+        Eq(false, SquadRolesModel.LowAmmo(0, 1, 0), "nor is something a bag can't refill");
+
         Eq(true, SquadRolesModel.InRange(35f, true, false), "medic: the whole squad when it's quiet");
         Eq(false, SquadRolesModel.InRange(35f, false, false), "holding a position: not that far");
         Eq(true, SquadRolesModel.InRange(15f, true, true), "in a fight: someone close");

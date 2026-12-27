@@ -26,6 +26,7 @@ namespace RavenfieldController
         public const float CombatRange = 20f;        // in a fight they only go to someone this close
         public const float TossPatience = 6f, TossSettle = 1.5f;   // the game's throw hasn't come: we throw it; then let the throw finish
         public const float ErrandSeconds = 40f, AskedSeconds = 60f, RestSeconds = 12f, HelpedSeconds = 3f;
+        public const float BagSeconds = 30f, BagInHand = 1.5f;   // your next bag, as often as the squad throws one; a throw that takes longer got stuck
 
         // Machine gunner: rounds passing close by keep an enemy's head down for a moment.
         public const int GunMagazine = 75;           // a belt or drum, not a rifle magazine
@@ -219,6 +220,20 @@ namespace RavenfieldController
         public static bool InRange(float distance, bool following, bool fighting)
         {
             return distance <= (fighting ? CombatRange : following ? FollowRange : HoldRange);
+        }
+
+        // Your own medic or ammo bag: the game gives you one and never another. Seconds until the next, 0 = now.
+        public static int BagWait(float lastThrown, float now)
+        {
+            float left = lastThrown + BagSeconds - now;
+            return left <= 0f ? 0 : (int)System.Math.Ceiling(left);
+        }
+
+        // A weapon that an ammo bag can help. The game also counts things that never take ammo from one, such as the bags
+        // themselves, so their carrier counted as low for the whole mission and kept throwing bags for himself.
+        public static bool LowAmmo(int spare, int maxSpare, int perResupply)
+        {
+            return maxSpare > 0 && perResupply > 0 && spare < maxSpare && spare <= maxSpare / 2;
         }
 
         // Close enough to work on the vehicle: the hull within reach, or as near as the ground allows (where he was sent,
