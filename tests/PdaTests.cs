@@ -108,6 +108,8 @@ static class PdaTests
 
         // The beacon.
         Eq("500,320,240", string.Join(",", new[] { 971f, 400f, 200f }.Select(h => BeaconModel.Range(h).ToString("0")).ToArray()), "beacon range by map size");
+        Eq(971f, BeaconModel.MapHalf(971f, 800f, 60f, 700f), "orthographic minimap"); Eq(1000f, (float)Math.Round(BeaconModel.MapHalf(0f, 1732.05f, 60f, 740f)), "perspective minimap");
+        Eq(740f, BeaconModel.MapHalf(0f, 0f, 0f, 740f), "at least as far as the flags"); Eq(400f, BeaconModel.MapHalf(0f, 0f, 0f, 0f), "nothing known");
         Eq(BeaconAct.SetUp, BeaconModel.Act(BeaconState.Carried, 40f, 0f), "operator close enough"); Eq(BeaconAct.OperatorFar, BeaconModel.Act(BeaconState.Carried, 41f, 0f), "operator away");
         Eq(BeaconAct.PickUp, BeaconModel.Act(BeaconState.Linking, 999f, 4f), "pick up needs no operator"); Eq(BeaconAct.TooFar, BeaconModel.Act(BeaconState.Online, 0f, 6f), "walk to it");
         Eq(true, BeaconModel.Block(BeaconState.Carried, 0f, 250f, "hold P").Contains("hold P"), "says how"); Eq(true, BeaconModel.Block(BeaconState.Linking, 0f, 250f, "") != null, "linking");

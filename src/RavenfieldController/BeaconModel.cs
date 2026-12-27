@@ -19,6 +19,16 @@ namespace RavenfieldController
 
         public static float Range(float mapHalf) { return Math.Max(RangeMin, Math.Min(RangeMax, mapHalf * MapShare)); }
 
+        // Half the map's width. size = the minimap camera's own half height when it is orthographic, 0 when it isn't: Workshop maps
+        // can have a perspective one (Spencer Mill's), which sees this much from its height above the ground. flags = half the
+        // distance between the outermost flags, a map is never smaller than that.
+        public static float MapHalf(float size, float height, float fov, float flags)
+        {
+            float seen = size > 0f ? size : height > 0f && fov > 0f && fov < 170f ? height * (float)Math.Tan(fov * Math.PI / 360.0) : 0f;
+            float half = Math.Max(seen, flags);
+            return half > 1f ? half : 400f;
+        }
+
         // What holding the button does. carrier = meters to the radio operator (0 = you, or nobody in particular has it).
         public static BeaconAct Act(BeaconState s, float carrier, float beacon)
         {

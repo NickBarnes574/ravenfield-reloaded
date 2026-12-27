@@ -109,7 +109,7 @@ namespace RavenfieldController
             shot.nearClipPlane = 0.03f; shot.fieldOfView = 60f;
             Shot(0f);
             c.SetOverrideCamera(shot, CameraRenderOptions.DefaultThirdPerson);
-            FireSupport.Log("PDA opened, " + SquadTactics.Mates().Count + " squadmates, map half " + mapHalf.ToString("0") + " m");
+            FireSupport.Log("PDA opened, " + SquadTactics.Mates().Count + " squadmates, map half " + Beacon.MapHalf().ToString("0") + " m, beacon range " + Beacon.Range.ToString("0") + " m");
         }
 
         // The tablet in his left hand, screen towards his face. Its picture is one frame of the view from above.
@@ -233,32 +233,30 @@ namespace RavenfieldController
         }
 
         // ================================================================ the view from above
-        static Vector3 centre; static float ground, half, mapHalf; static Vector3 mapMid, north = Vector3.forward, east = Vector3.right;
+        static Vector3 centre; static float ground, half; static Vector3 north = Vector3.forward, east = Vector3.right;
         static Vector3 at; static bool hasAt;                       // what the crosshair is on
 
-        // The same area and the same way up as the tactical map.
+        // The same way up as the tactical map.
         static void Area()
         {
             var c = MinimapCamera.instance != null ? MinimapCamera.instance.camera : null;
-            mapHalf = 400f; mapMid = LocalPlayer.actor.Position(); north = Vector3.forward;
+            north = Vector3.forward;
             if (c != null)
             {
-                mapMid = c.transform.position; north = c.transform.up; north.y = 0f;
+                north = c.transform.up; north.y = 0f;
                 north = north.sqrMagnitude < 0.01f ? Vector3.forward : north.normalized;
-                if (c.orthographic) mapHalf = c.orthographicSize;
             }
             east = Vector3.Cross(Vector3.up, north);
         }
 
+        // Only the beacon's range stops it (Nick, 27 Dec 01:35 UTC): the crosshair has to reach objectives at the very edge of the map.
         static void Move(V2 v)
         {
-            var o = centre + east * v.X + north * v.Y - mapMid;
-            float x = Mathf.Clamp(Vector3.Dot(o, east), -mapHalf, mapHalf), y = Mathf.Clamp(Vector3.Dot(o, north), -mapHalf, mapHalf);
-            centre = mapMid + east * x + north * y;
+            centre += east * v.X + north * v.Y;
             var b = Beacon.At; var k = BeaconModel.Keep(new V2(centre.x - b.x, centre.z - b.z), Beacon.Range);
             centre.x = b.x + k.X; centre.z = b.z + k.Y;
         }
-        static float HalfMax() { return M.HalfMax(Mathf.Min(mapHalf, Beacon.Range * 1.1f)); }     // the whole circle fits
+        static float HalfMax() { return M.HalfMax(Beacon.Range * 1.1f); }     // the whole circle fits
 
         // Places the camera and reads what is under the crosshair. follow: how fast the height follows the terrain (1 = at once).
         static void Aim(float follow)

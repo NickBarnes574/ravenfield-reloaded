@@ -15,7 +15,15 @@ namespace RavenfieldController
         internal static BeaconState State { get { return go == null ? BeaconState.Carried : Time.time - upAt < M.LinkSeconds ? BeaconState.Linking : BeaconState.Online; } }
         internal static bool Placed { get { return go != null; } }
         internal static Vector3 At { get { return go != null ? go.transform.position : Vector3.zero; } }
-        internal static float Range { get { if (range <= 0f) { var c = MinimapCamera.instance != null ? MinimapCamera.instance.camera : null; range = M.Range(c != null && c.orthographic ? c.orthographicSize : 400f); } return range; } }
+        internal static float Range { get { if (range <= 0f) range = M.Range(MapHalf()); return range; } }
+        internal static float MapHalf()
+        {
+            var c = MinimapCamera.instance != null ? MinimapCamera.instance.camera : null;
+            var b = new Bounds(); int n = 0;
+            foreach (var s in ActorManager.instance.spawnPoints) if (s != null) { if (n++ == 0) b = new Bounds(s.transform.position, Vector3.zero); else b.Encapsulate(s.transform.position); }
+            float flags = Mathf.Max(b.extents.x, b.extents.z);
+            return c == null ? M.MapHalf(0f, 0f, 0f, flags) : M.MapHalf(c.orthographic ? c.orthographicSize : 0f, n > 0 ? c.transform.position.y - b.center.y : 0f, c.fieldOfView, flags);
+        }
         static float Flat(Vector3 a, Vector3 b) { a.y = 0f; b.y = 0f; return Vector3.Distance(a, b); }
         static float Away(Vector3 p) { return go != null ? Flat(p, At) : 0f; }
         internal static bool InRange(Vector3 p) { return go != null && Away(p) <= Range; }

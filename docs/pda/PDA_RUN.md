@@ -1,4 +1,4 @@
-# PDA command view and fire support: test run for 0.85.20.64
+# PDA command view and fire support: test run for 0.85.20.65
 
 Spec Ops, single player, Native and Enhanced. Status: Implemented, Built, Automated-test verified (rules only). **Untested in game.**
 
