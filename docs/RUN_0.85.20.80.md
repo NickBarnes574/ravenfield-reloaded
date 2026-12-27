@@ -6,4 +6,4 @@ It builds and its automated tests pass. The screens were rendered from the mod's
 2. PLAY: new picture on the Instant Action card.
 3. Start any match: the map picture sits in its own panel, with mode, armies and match settings on the left. Below the bar: Map, Battlefield, Deploy.
 
-Your own pictures in `BepInEx/Reloaded/Images/` (`splash.png`, `instant-action.png`) win over the new ones. Move them away to see the new art.
+On Nick's laptop `BepInEx/Reloaded/Images/splash.png` and `instant-action.png` were replaced by the new art. The previous two are in `Images/old/`; copy them back to undo.

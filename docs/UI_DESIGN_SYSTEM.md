@@ -275,6 +275,15 @@ The main HUD panels are small worn devices, like the Spec Ops PDA: painted metal
 - Only what the game reported is shown: no line for an unknown time, objectives or weapon.
 - Reference: `docs/design/references/service-record.png` (rendered from the mod's own code, made-up matches).
 
+#### 8.4.5 Splash and loading screens (approved by Nick 2026-12-27, "Yes that looks great let's do it")
+
+- Art style: scenes rendered from the game's own low-poly models, dark and cool with one warm light. Splash = night raid with the title top left in the title font. Instant Action card = dusk assault. Custom content = hangar.
+- Both loading screens share one worn strip (`LoadingBand`): what is loading, the percentage, a 6 px Accent bar, facts below. The version line stays plain under it.
+- Custom content: header strip as on Home, the hangar picture in a housing, the strip. Details and problems lie over the picture.
+- Map: details housing left (name, mode, both armies with portraits, match facts, one control tip), map picture right in its own housing. The whole picture always shows, at most twice its own size, over a blurred copy of itself.
+- Facts only say what the match says (`LoadingModel.Facts`). Spec Ops has no bot count or respawn row. Steps: Map, Battlefield, Deploy.
+- References: `docs/design/references/loading-content.png` and `loading-map.png` (rendered from the mod's own code, made-up match data).
+
 ### 8.5 Match lifecycle
 
 Loading: real map art and mode/configuration context, genuine progress or an indeterminate indicator. Death: compact reason/timer if reliable, fast access to deploy, no invented killer information. Victory/defeat: mode-aware result, reliable statistics, replay/edit/return actions and map list advancement. Maintain the same visual hierarchy and input prompts across transitions.
