@@ -42,7 +42,23 @@ static class MortarTests
         Eq("Pick up the mortar first", M.SetUp("Pick up the mortar first", 0f, "", 5), "nobody has it");
         Eq("TALON-8 has the mortar and is 63 m away", M.SetUp(null, 62.6f, "TALON-8", 5), "the mortarman is far away");
         Eq(null, M.SetUp(null, 12f, "TALON-8", 5), "go ahead");
-        Eq(true, M.Danger(7f, 300f) > 13f && M.Danger(7f, 40f) < 13f, "a long shot needs more room");
+        Eq(true, M.Danger(300f) > M.Danger(40f) && M.Danger(40f) > M.Blast, "a long shot needs more room, and nobody in the blast is safe");
+
+        // Nick, 27 Dec 06:19 UTC: people 10 feet away weren't hurt, two direct hits left a jeep smoking.
+        Eq(1f, M.Force(3.05f), "full force 10 feet away"); Eq(0f, M.Force(M.Blast), "nothing at the edge"); Near(0.5f, M.Force(9f), 0.001f, "half way out");
+        Near(100f, M.Damage * M.Force(M.Lethal), 0.1f, "a soldier with full health falls up to here"); Eq(true, M.Lethal > 10f && M.Lethal < M.Blast, "about 10 m");
+        Eq(true, M.VehicleDamage(0f, 1000f, false) >= 1000f && M.VehicleDamage(4f, 1000f, false) >= 1000f, "one hit or a close miss destroys a jeep");
+        float tank = M.VehicleDamage(0f, 3000f, true); Eq(true, tank < 3000f && 2f * tank >= 3000f, "armor takes two hits");
+        Eq(0f, M.VehicleDamage(M.Blast, 1000f, false), "out of the blast");
+
+        var behind = new V3(0f, 2f, -8f);
+        var same = M.Orbit(behind, 0f, 0f, 0f); Near(0f, (same - behind).Length, 0.001f, "untouched: the camera's own place");
+        var side = M.Orbit(behind, 90f, 0f, 0f); Near(-8f, side.X, 0.001f, "turned right: it stands on the left"); Near(2f, side.Y, 0.001f, "same height");
+        foreach (float pitch in new[] { -90f, -30f, 30f, 90f }) Near(behind.Length, M.Orbit(behind, 40f, pitch, 0.5f).Length, 0.001f, "same distance, " + pitch);
+        Eq(true, M.Orbit(behind, 0f, 90f, 0f).Z < 0f, "never over the top"); Eq(true, M.Orbit(behind, 0f, -90f, 0f).Y < -5f, "from below in the air");
+        Eq(true, M.Orbit(new V3(0f, 15f, -26f), 0f, -90f, 1f).Y > 0f, "not under the ground at the impact");
+        Eq(false, M.ImpactOver(2f, 99f), "stays a few seconds"); Eq(true, M.ImpactOver(M.ImpactSeconds, 99f), "then goes back");
+        Eq(false, M.ImpactOver(4f, 0.2f), "stays while you look around"); Eq(true, M.ImpactOver(M.ImpactMost, 0f), "but not forever");
 
         Eq(0f, M.Iris(0f), "closed"); Eq(1f, M.Iris(M.IrisSeconds), "open");
         Near(-1f, M.Round(0f), 0.001f, "the round is at the crate"); Near(1f, M.Round(M.LiftUntil), 0.001f, "over the muzzle"); Near(0f, M.Round(M.DropUntil), 0.001f, "in the tube");

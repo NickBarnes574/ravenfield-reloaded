@@ -1,6 +1,7 @@
 // The view straight down on the live battlefield, shared by the PDA (Pda.cs) and the mortar sight (SquadMortar.cs), one at a time.
-//   - Enemies your side doesn't know about are left out of the picture (the game's minimap rule, plus whoever your squad is
-//     aiming at and whoever is tagged), so looking down is never free reconnaissance.
+//   - You see everybody who stands in the open (Nick, 27 Dec 06:19 UTC: he could only spot marked soldiers through the sight,
+//     because unknown enemies were left out of the picture). Icons stay for the enemies your side knows about: the game's
+//     minimap rule, plus whoever your squad is aiming at and whoever is tagged.
 //   - No fog, trees and buildings visible from high up, and your ears stay with your soldier.
 using System;
 using System.Collections.Generic;
@@ -27,13 +28,13 @@ namespace RavenfieldController
             view = c;
             Scenery(true);
             Camera.onPreCull += Before; Camera.onPostRender += After;
-            Look(true); Veil(true);
+            Look(true);
         }
         internal static void Off()
         {
             Camera.onPreCull -= Before; Camera.onPostRender -= After; After(null);
-            Unveil(); Scenery(false);
-            view = null; Around = null;
+            Scenery(false);
+            view = null;
         }
 
         // Kept for the whole match: the game remembers every camera it has shown (PostProcessingManager).
@@ -79,12 +80,11 @@ namespace RavenfieldController
             lod = QualitySettings.lodBias; QualitySettings.lodBias = lod * 4f;
         }
 
-        // ---------- only what your side knows ----------
+        // ---------- the enemies your side knows about: they get an icon ----------
         internal class Contact { public float Seen; public Vector3 At; public Vehicle In; public string Art; public Color Col; }   // as he was when last seen
         internal static readonly Dictionary<Actor, Contact> contacts = new Dictionary<Actor, Contact>();
-        static readonly Dictionary<Component, Renderer[]> hidden = new Dictionary<Component, Renderer[]>();
         internal static readonly HashSet<Vehicle> drawn = new HashSet<Vehicle>();
-        static float nextLook, nextVeil;
+        static float nextLook;
 
         internal static void Look(bool now)
         {
@@ -106,31 +106,5 @@ namespace RavenfieldController
             }
         }
         internal static bool Known(Actor a) { Contact c; return contacts.TryGetValue(a, out c) && Time.time - c.Seen <= M.KnownSeconds; }
-
-        internal static Vector3? Around;                              // where your round hit: whoever is near it is in the picture
-        internal static void Veil(bool now)
-        {
-            if (!now && Time.time < nextVeil) return;
-            nextVeil = Time.time + 0.5f;                              // often enough for a new weapon or a new soldier
-            var want = new HashSet<Component>();
-            var me = LocalPlayer.actor;
-            foreach (var a in ActorManager.instance.actors)
-            {
-                if (a == null || a.dead || a.team == me.team || a.team < 0 || Known(a) || Around != null && Vector3.Distance(a.Position(), Around.Value) < MortarModel.SeenAround) continue;
-                want.Add(a);
-                if (a.IsSeated() && a.seat.vehicle != null && !a.seat.vehicle.seats.Any(s => s != null && s.IsOccupied() && Known(s.occupant))) want.Add(a.seat.vehicle);
-            }
-            foreach (var x in hidden.Keys.ToList()) if (!want.Contains(x)) Show(x);
-            foreach (var x in want)
-            {
-                Renderer[] had; hidden.TryGetValue(x, out had);
-                var off = x.GetComponentsInChildren<Renderer>(true).Where(r => !r.forceRenderingOff).ToArray();
-                if (off.Length == 0) continue;
-                foreach (var r in off) r.forceRenderingOff = true;
-                hidden[x] = had == null ? off : had.Concat(off).ToArray();
-            }
-        }
-        static void Show(Component x) { foreach (var r in hidden[x]) if (r != null) r.forceRenderingOff = false; hidden.Remove(x); }
-        internal static void Unveil() { foreach (var x in hidden.Keys.ToList()) Show(x); }
     }
 }

@@ -47,6 +47,7 @@ namespace RavenfieldController
         {
             var now = GameModeBase.activeGameMode as SpecOpsMode;
             if (!ReferenceEquals(now, match)) { match = now; range = 0f; yours = false; Remove(); }      // not ==: the old mode is a destroyed object by now
+            if (now == null) { atHand = false; return; }          // in the menus the game's buttons may not exist yet (540 warnings in Nick's log, 27 Dec)
             atHand = AtHand();
             if (grab.Update(atHand, SteelInput.GetButton(KB.Use))) { Use(); atHand = false; }
             if (go == null) return;

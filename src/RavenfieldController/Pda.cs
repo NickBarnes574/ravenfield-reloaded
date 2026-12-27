@@ -5,8 +5,7 @@
 //     drag = where he looks). X adds a waypoint. LB = orders wheel, RB = support wheel. D-pad up/down picks who.
 //   - Orders go through SquadTactics (single soldiers, surround, overwatch...) and the game's own squad orders; support
 //     through FireSupport, So03Drops, So05Drones and So02Rewards. Nothing is decided here.
-//   - Not free reconnaissance: enemies your side doesn't see are left out of the picture (the game's minimap rule, plus
-//     whoever your squad is aiming at and whoever is tagged).
+//   - You see everybody in the open; icons only for the enemies your side knows about (SkyView.cs).
 //   - The battle goes on: your soldier stands still, and a hit drops you back into him at once.
 //   - D-pad right or P opens it and puts it away (Nick, 26 Dec 23:43 UTC); View stays the tactical map. Single player.
 // A runtime exception closes it and turns it off for the match (logged). Log: BepInEx/pda/.
@@ -98,7 +97,6 @@ namespace RavenfieldController
             fwd = c.fpCamera.transform.forward; fwd.y = 0f; fwd = fwd.sqrMagnitude < 0.01f ? a.transform.forward : fwd.normalized;
             eye = c.fpCamera.transform.position;
             Tablet(a);
-            SkyView.Unveil();                                                        // the soldier's shot shows the world as you see it
             shot.nearClipPlane = 0.03f; shot.fieldOfView = 60f;
             Shot(0f);
             c.SetOverrideCamera(shot, CameraRenderOptions.DefaultThirdPerson);
@@ -179,7 +177,7 @@ namespace RavenfieldController
         {
             var c = LocalPlayer.controller;
             live = true;
-            SkyView.Look(true); SkyView.Veil(true);
+            SkyView.Look(true);
             c.SetOverrideCamera(map, CameraRenderOptions.DefaultThirdPerson);
             map.clearFlags = CameraClearFlags.SolidColor; map.backgroundColor = Theme.Background;   // set to Depth by the call above
             SkyView.Ears(false);
@@ -281,7 +279,7 @@ namespace RavenfieldController
                     if (raised >= M.OpenSeconds) GoLive();
                     return;
                 }
-                SkyView.Look(false); SkyView.Veil(false);
+                SkyView.Look(false);
                 Control(Time.unscaledDeltaTime);
                 if (Showing) Aim(1f - Mathf.Exp(-5f * Time.unscaledDeltaTime));
             }

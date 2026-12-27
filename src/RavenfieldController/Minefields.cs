@@ -221,7 +221,7 @@ namespace RavenfieldController
         }
         static bool OnWheels(Vehicle v) { return v != null && !v.dead && !v.isTurret && !v.IsAircraft() && !(v is Boat) && !ImInsertion.Owns(v); }
 
-        static Collider[] Hull(Vehicle v)
+        internal static Collider[] Hull(Vehicle v)
         {
             Collider[] c;
             if (!hulls.TryGetValue(v, out c)) { c = v.GetComponentsInChildren<Collider>().Where(x => x != null && !x.isTrigger).ToArray(); hulls[v] = c; }

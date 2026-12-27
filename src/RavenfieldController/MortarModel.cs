@@ -29,8 +29,21 @@ namespace RavenfieldController
 
         // Meters the round may land off: more the farther it goes.
         public static float Spread(float range) { return 1f + range / 100f; }
+        // Nick, 27 Dec 06:19 UTC: "a lot more damage", two direct hits left a jeep smoking and people 10 feet away weren't hurt.
+        // The game's own round reaches 7 m and loses most of its force on the way.
+        public const float Damage = 300f, Blast = 14f, Full = 4f;    // in the middle (a soldier has 100), where it ends, full force up to here
+        public const float Raise = 1f;               // it goes off this high, so a bump in the ground doesn't shield whoever is next to it
+        public static float Force(float d) { return d <= Full ? 1f : d >= Blast ? 0f : (Blast - d) / (Blast - Full); }
+        public static readonly float Lethal = Blast - (Blast - Full) * 100f / Damage;
+        // Vehicles, by the gap between the blast and the hull. Light ones are destroyed by a hit or a close miss, armor takes two hits.
+        public const float HullFull = 2f, LightShare = 1.3f, ArmoredShare = 0.55f;
+        public static float VehicleDamage(float gap, float maxHealth, bool armored)
+        {
+            float k = gap <= HullFull ? 1f : gap >= Blast ? 0f : (Blast - gap) / (Blast - HullFull);
+            return maxHealth * k * (armored ? ArmoredShare : LightShare);
+        }
         // Friendly soldiers this close to the aim are in danger.
-        public static float Danger(float blast, float range) { return blast * 1.4f + Spread(range); }
+        public static float Danger(float range) { return Blast + 1f + Spread(range); }
 
         // Up and across speed for a target this far away and this much higher, g > 0. time = seconds until it lands.
         public static void Solve(float flat, float dy, float g, out float up, out float across, out float time)
@@ -62,13 +75,13 @@ namespace RavenfieldController
         }
 
         // ---------- the sight ----------
-        public const float HalfWide = 70f, HalfClose = 28f, PanShare = 0.75f;   // meters from the middle to the edge of the screen; hold to look closer
+        public const float HalfWide = 50f, HalfClose = 18f, PanShare = 1f;   // meters from the middle to the edge of the screen; hold to look closer
         public const float Porthole = 0.44f;         // radius as a part of the screen height
         public const float IrisSeconds = 0.3f;
         // How far the opening is: 0 = closed, 1 = open.
         public static float Iris(float t) { return Smooth(t / IrisSeconds); }
         // Meters between the marks on the crosshair.
-        public static int Tick(float half) { return half > 45f ? 20 : 10; }
+        public static int Tick(float half) { return half > 45f ? 20 : half > 25f ? 10 : 5; }
 
         // ---------- the ride ----------
         public const float EnterFirst = 0.7f, EnterReload = 1.7f, Dolly = 0.6f;  // into the sight: at once, or after he has the next round
@@ -77,7 +90,6 @@ namespace RavenfieldController
         public const float SettleSeconds = 2f;       // before the hit it settles on a place from which you see the target
         public const float ImpactSeconds = 2.8f;     // "a few seconds after impact"
         public const float ViewBack = 26f, ViewUp = 15f;
-        public const float SeenAround = 25f;         // enemies this close to the hit are in the picture
 
         public static float BackSeconds(float range) { return 1.3f + range / 300f; }
         public static float BackLift(float range) { return Math.Min(60f, 10f + range * 0.2f); }
@@ -85,6 +97,25 @@ namespace RavenfieldController
         // Behind and below the round on its way up, above it on the way down. rise = its vertical speed as a part of the first.
         public const float ChaseBack = 8f;
         public static float ChaseUp(float rise) { return 2.5f - 4.5f * Clamp(rise, -1f, 1f); }
+
+        // Turning the camera around the round (Nick, 27 Dec 06:19 UTC): right stick or mouse, from the launch until the way back.
+        public const float TurnPerSecond = 130f, TurnPerMouse = 3f, TurnDeadzone = 0.12f;
+        public const float StayAfterTurn = 1f, ImpactMost = 8f;  // at the impact it stays while you look around, but not forever
+        public const float HighMost = 85f, LowFlight = -60f, LowImpact = 6f;
+        // from = the camera's own place seen from the round; yaw to the right, pitch up over it, in degrees. settle: 1 = at the impact,
+        // where it may not go under the ground.
+        public static V3 Orbit(V3 from, float yaw, float pitch, float settle)
+        {
+            float far = from.Length, flat = (float)Math.Sqrt(from.X * from.X + from.Z * from.Z);
+            if (far < 0.01f) return from;
+            double round = Math.Atan2(from.X, from.Z) + yaw * Math.PI / 180.0;
+            float up = (float)(Math.Atan2(from.Y, flat) * 180.0 / Math.PI);
+            double e = Clamp(up + pitch, Math.Min(up, Low(settle)), Math.Max(up, HighMost)) * Math.PI / 180.0;
+            float across = (float)Math.Cos(e) * far;
+            return new V3((float)Math.Sin(round) * across, (float)Math.Sin(e) * far, (float)Math.Cos(round) * across);
+        }
+        static float Low(float settle) { return LowFlight + (LowImpact - LowFlight) * Clamp(settle, 0f, 1f); }
+        public static bool ImpactOver(float t, float sinceTurn) { return t >= ImpactMost || t >= ImpactSeconds && sinceTurn >= StayAfterTurn; }
 
         // May this press skip to the sight? Not before the round is on its way.
         public static bool CanSkip(MortarPhase p) { return p == MortarPhase.Fly || p == MortarPhase.Impact || p == MortarPhase.Back; }

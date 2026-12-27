@@ -313,6 +313,7 @@ namespace RavenfieldController
                 var c = LocalPlayer.controller;
                 var src = c != null && c.fpCamera != null ? c.fpCamera : Camera.main;
                 if (src != null) feedCam.CopyFrom(src);
+                feedCam.layerCullDistances = new float[32];      // nobody disappears with distance, as in SkyView
                 feedCam.enabled = false;
             }
             return feedCam;

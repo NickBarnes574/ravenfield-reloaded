@@ -2,9 +2,8 @@
 // an old WW2 bomber"; 05:55 UTC: the soldier launching it, the camera following the round to the impact and back).
 // Rules and numbers: MortarModel (tested). Single player.
 //   - The mortarman (SquadJob.Mortar, SquadRoles) carries it. Set it up from the squad wheel, under Support; Use aims it.
-//   - The sight is a camera straight down (SkyView), so enemies your side doesn't know about are left out, except whoever is
-//     next to the spot where your round hits.
-//   - The round is the game's own mortar projectile with its own blast, on its own flight path, fired in your name.
+//   - The sight is a camera straight down (SkyView). Everybody in the open is visible, known enemies also have their icon.
+//   - The round is the game's own mortar projectile on its own flight path, fired in your name, with a stronger blast of ours.
 //   - Your soldier stands at the tube all the while: a hit brings you back into him at once. Any press skips the camera ride.
 //   - It is as loud as a gun: enemies near the tube notice you.
 // A runtime exception closes it and turns it off for the match (logged). Log: "[Mortar]" in BepInEx/LogOutput.log.
@@ -75,7 +74,7 @@ namespace RavenfieldController
             aim = new V2(f.x, f.z) * 120f; upAt = Time.time; told = false;
             ControlHints.Used(Hint.Mortar);
             Toast.Show("Setting up the mortar"); Plugin.Rumble(0.25f, 0.1f, 60);
-            Log("set up at " + p.ToString("F0") + ", " + left + " shells, round " + round.name + ", blast " + blast.ToString("0.0") + " m");
+            Log("set up at " + p.ToString("F0") + ", " + left + " shells, round " + round.name + ", its own blast " + own + ", ours " + M.Damage + " damage over " + M.Blast + " m");
         }
 
         // An arm's length in front of you: firm, nearly flat ground with open sky.
@@ -134,7 +133,7 @@ namespace RavenfieldController
         }
 
         // ================================================================ the round: the game's own
-        static GameObject round; static float gravity, blast; static AudioClip bang; static float loud = 1f; static AudioSource sound;
+        static GameObject round; static float gravity; static string own; static AudioClip bang; static float loud = 1f; static AudioSource sound;
         static bool LoadRound()
         {
             if (round != null) return true;
@@ -146,7 +145,7 @@ namespace RavenfieldController
                     var p = w != null && w.configuration != null ? w.configuration.projectilePrefab : null;
                     var e = p != null ? p.GetComponent<ExplodingProjectile>() : null;
                     if (e == null || round != null && p.name.IndexOf("Mortar", StringComparison.OrdinalIgnoreCase) < 0) continue;
-                    round = p; blast = Mathf.Max(2f, e.explosionConfiguration.damageRange);
+                    round = p; own = e.explosionConfiguration.damage.ToString("0") + " over " + e.explosionConfiguration.damageRange.ToString("0.0") + " m";
                     gravity = Mathf.Max(1f, -Physics.gravity.y * e.configuration.gravityMultiplier);
                     var s = w.GetComponent<AudioSource>(); bang = s != null ? s.clip : null; loud = s != null ? s.volume : 1f;
                 }
@@ -189,9 +188,11 @@ namespace RavenfieldController
             var g = UnityEngine.Object.Instantiate(round, from, Quaternion.LookRotation(v));
             var p = g.GetComponent<ExplodingProjectile>();
             p.configuration.speed = v.magnitude; p.configuration.inheritVelocity = false; p.configuration.lifetime = time + 5f;
+            p.explosionConfiguration = Blast(); p.armorDamage = Vehicle.ArmorRating.AntiTank;
+            g.transform.localScale *= 1.5f;                      // a larger burst to go with it
             p.killCredit = me; p.sourceWeapon = null;            // no weapon: it starts by itself in Start
             if (g.GetComponentInChildren<TrailRenderer>(true) == null) Trail(g);
-            left--; firedAt = Time.time;
+            left--; firedAt = Time.time; turnTo = turn = Vector2.zero; turnedAt = -99f;
             var s = new Shot { P = p, At = Time.time, Flight = time, Target = to, Last = from };
             shots.Add(s); ride = s;
             me.Highlight();                                      // as any loud shot
@@ -199,6 +200,54 @@ namespace RavenfieldController
             Plugin.Rumble(0.7f, 0.5f, 160);
             Puff(from, v.normalized);
             Log("fired at " + target.ToString("F0") + ", " + Flat(target, At).ToString("0") + " m, " + time.ToString("0.0") + " s, " + left + " left");
+        }
+
+        // ---------- the blast ----------
+        static ExplodingProjectile.ExplosionConfiguration Blast()
+        {
+            const float k = M.Full / M.Blast, down = -1f / (1f - k);
+            var fall = new AnimationCurve(new Keyframe(0f, 1f, 0f, 0f), new Keyframe(k, 1f, 0f, down), new Keyframe(1f, 0f, down, 0f));      // MortarModel.Force
+            return new ExplodingProjectile.ExplosionConfiguration
+            {
+                damage = M.Damage, damageRange = M.Blast, damageFalloff = fall,
+                balanceDamage = M.Damage, balanceRange = M.Blast * 1.4f, balanceFalloff = fall, force = M.Damage,
+            };
+        }
+
+        // Who was near before it went off, for the vehicles' share and for the log.
+        class Before { public Shot S; public Vector3 At; public readonly Dictionary<Actor, float> Men = new Dictionary<Actor, float>(); public readonly Dictionary<Vehicle, float> Cars = new Dictionary<Vehicle, float>(); }
+        static Before Look(Shot s, Vector3 at)
+        {
+            var b = new Before { S = s, At = at };
+            foreach (var a in ActorManager.instance.actors) if (a != null && !a.dead && !a.fallenOver && Vector3.Distance(a.CenterPosition(), at) < M.Blast) b.Men[a] = a.health;
+            foreach (var v in ActorManager.instance.vehicles) if (v != null && !v.dead && v.gameObject.activeInHierarchy && Vector3.Distance(v.transform.position, at) < M.Blast + 15f) b.Cars[v] = v.health;
+            return b;
+        }
+        static void Landed(Before b)
+        {
+            string cars = "";
+            foreach (var c in b.Cars)
+            {
+                var v = c.Key; if (v == null) continue;
+                float gap = Gap(v, b.At); bool armored = v.armorDamagedBy == Vehicle.ArmorRating.AntiTank;
+                float more = M.VehicleDamage(gap, v.maxHealth, armored) - (c.Value - v.health);       // the game's own blast has taken its part
+                if (gap >= M.Blast) continue;
+                if (!v.dead && more > 0f) v.Damage(new DamageInfo(DamageInfo.DamageSourceType.Explosion, LocalPlayer.actor, null) { healthDamage = more, isSplashDamage = true, point = v.transform.position });
+                cars += ", " + v.name.Replace("(Clone)", "").Trim() + (armored ? " (armored)" : "") + " " + gap.ToString("0.0") + " m: " + c.Value.ToString("0") + " -> " + v.health.ToString("0") + " of " + v.maxHealth.ToString("0");
+            }
+            int dead = b.Men.Keys.Count(a => a == null || a.dead), hurt = b.Men.Count(a => a.Key != null && !a.Key.dead && a.Key.health < a.Value - 0.5f);
+            Log("hit at " + b.At.ToString("F0") + ", " + Flat(b.At, b.S.Target).ToString("0.0") + " m off; soldiers in the blast " + b.Men.Count + ": " + dead + " killed, " + hurt + " hurt" + cars);
+        }
+        static float Gap(Vehicle v, Vector3 at)
+        {
+            float best = Vector3.Distance(v.transform.position, at);
+            foreach (var c in Minefields.Hull(v))
+            {
+                if (c == null || !c.enabled) continue;
+                var mesh = c as MeshCollider;                    // ClosestPoint doesn't work on a hollow mesh
+                best = Mathf.Min(best, Vector3.Distance(mesh != null && !mesh.convex ? c.bounds.ClosestPoint(at) : c.ClosestPoint(at), at));
+            }
+            return best;
         }
 
         static void Trail(GameObject g)
@@ -297,7 +346,7 @@ namespace RavenfieldController
             north = c.FacingDirection(); north.y = 0f; north = north.sqrMagnitude < 0.01f ? go.transform.forward : north.normalized;
             east = Vector3.Cross(Vector3.up, north);
             ground = At.y;
-            SkyView.On(map); SkyView.Unveil();
+            SkyView.On(map);
             Turn(); Stand();
             Go(MortarPhase.Enter); enter = M.EnterFirst;
             Use(shot, false); Shoulder(1f);
@@ -335,7 +384,7 @@ namespace RavenfieldController
         static void Go(MortarPhase p)
         {
             phase = p; t = 0f;
-            if (p == MortarPhase.Sight) { Hands(false); Use(map, false); Aim(1f); SkyView.Around = null; SkyView.Look(true); SkyView.Veil(true); ride = null; }
+            if (p == MortarPhase.Sight) { Hands(false); Use(map, false); Aim(1f); SkyView.Look(true); ride = null; }
         }
 
         // ---------- the soldier at the tube ----------
@@ -424,6 +473,32 @@ namespace RavenfieldController
             return at + back * 5f + Vector3.up * 35f;
         }
 
+        // Right stick or mouse turns the camera around the round, on top of its own way.
+        static Vector2 turnTo, turn; static float turnedAt = -99f;      // degrees: x to the right, y up over it
+        static bool Turned { get { return turn.sqrMagnitude > 0.01f; } }
+        static void Steer(Gamepad pad, bool on, bool kb)
+        {
+            float dt = Time.deltaTime; var add = Vector2.zero;
+            var rs = on ? pad.RightStick : Vector2.zero; float m = rs.magnitude;
+            if (m > M.TurnDeadzone) add = rs / m * (Mathf.Min(1f, (m - M.TurnDeadzone) / (1f - M.TurnDeadzone)) * M.TurnPerSecond * dt);
+            if (kb) add += new Vector2(Input.GetAxis("Mouse X"), Input.GetAxis("Mouse Y")) * M.TurnPerMouse;
+            if (add.sqrMagnitude > 1e-6f)
+            {
+                turnedAt = Time.time;
+                turnTo.x += add.x; turnTo.y = Mathf.Clamp(turnTo.y - (Plugin.Instance.InvertLook ? -add.y : add.y), -90f, 90f);     // up = you look up, as everywhere
+            }
+            turn = Vector2.Lerp(turn, turnTo, 1f - Mathf.Exp(-12f * dt));
+        }
+        static Vector3 Around(Vector3 mid, Vector3 at, float settle)
+        {
+            if (!Turned) return at;
+            var d = at - mid; var o = V(M.Orbit(new V3(d.x, d.y, d.z), turn.x, turn.y, settle));
+            // Not into a wall or a hillside.
+            var from = mid + Vector3.up * settle; var way = mid + o - from; RaycastHit h;
+            if (Physics.SphereCast(from, 0.3f, way.normalized, out h, way.magnitude, Level, QueryTriggerInteraction.Ignore)) return from + way.normalized * Mathf.Max(1f, h.distance - 0.2f);
+            return mid + o;
+        }
+
         static void Chase()
         {
             var s = ride; var f = s.Target - At; f.y = 0f; f = f.normalized;
@@ -433,7 +508,9 @@ namespace RavenfieldController
             Vector3 p; Quaternion q; ShoulderPose(out p, out q);
             float leave = M.Smooth(age / M.ChaseIn), settle = M.Settle(s.Flight - age);
             var at = Vector3.Lerp(Vector3.Lerp(p, chase, leave), viewAt, settle);
-            var look = Vector3.Lerp(s.Last, s.Target, settle) - at;
+            var mid = Vector3.Lerp(s.Last, s.Target, settle);
+            at = Around(mid, at, settle);
+            var look = mid - at;
             shot.transform.position = at;
             if (look.sqrMagnitude > 0.01f) shot.transform.rotation = Quaternion.Slerp(shot.transform.rotation, Quaternion.LookRotation(look), 1f - Mathf.Exp(-14f * Time.deltaTime));
         }
@@ -482,7 +559,7 @@ namespace RavenfieldController
             if (Pressed(Btn.Y, KeyCode.G)) { Close(null); PackUp(); return; }
             t += Time.deltaTime;
             SkyView.Look(false);
-            if (phase == MortarPhase.Sight) { SkyView.Veil(false); Sight(pad, on, kb, fire); return; }
+            if (phase == MortarPhase.Sight) { Sight(pad, on, kb, fire); return; }
 
             // One press ends the ride: straight back to the sight.
             if (M.CanSkip(phase) && (fire || Pressed(Btn.A, KeyCode.Space) || Pressed(Btn.X, KeyCode.None))) { if (left > 0) Go(MortarPhase.Sight); else Close("No shells left"); return; }
@@ -497,26 +574,25 @@ namespace RavenfieldController
                     Hands(true); Hold(M.Round(t), t > M.LiftUntil); Shoulder(1f);
                     if (t < M.FireAt) break;
                     recoil = Time.time; Hands(false); Fire(); viewAt = ViewOf(ride.Target);
-                    SkyView.Veil(true); Go(MortarPhase.Fly); Use(shot, true);
+                    Go(MortarPhase.Fly); Use(shot, true);
                     break;
                 case MortarPhase.Fly:
-                    SkyView.Veil(false); Chase();
-                    if (ride.Hit) { SkyView.Around = ride.Last; SkyView.Veil(true); viewAt = Flat(ride.Last, ride.Target) > 6f ? ViewOf(ride.Last) : viewAt; Go(MortarPhase.Impact); }
+                    Steer(pad, on, kb); Chase();
+                    if (ride.Hit) { viewAt = Flat(ride.Last, ride.Target) > 6f ? ViewOf(ride.Last) : viewAt; Go(MortarPhase.Impact); }
                     else if (t > ride.Flight + 4f) Back();            // never seen to land
                     break;
                 case MortarPhase.Impact:
                 {
-                    SkyView.Veil(false);
-                    float k = 1f - Mathf.Exp(-4f * Time.deltaTime);
-                    var from = ride.Last + Quaternion.Euler(0f, 3f * t, 0f) * (viewAt - ride.Last);       // a slow drift around it
+                    Steer(pad, on, kb);
+                    float k = 1f - Mathf.Exp((Turned ? -12f : -4f) * Time.deltaTime);
+                    var from = Around(ride.Last, ride.Last + Quaternion.Euler(0f, 3f * t, 0f) * (viewAt - ride.Last), 1f);       // a slow drift around it
                     shot.transform.position = Vector3.Lerp(shot.transform.position, from, k);
                     shot.transform.rotation = Quaternion.Slerp(shot.transform.rotation, Quaternion.LookRotation(ride.Last + Vector3.up - shot.transform.position), k);
-                    if (t >= M.ImpactSeconds) Back();
+                    if (M.ImpactOver(t, Time.time - turnedAt)) Back();
                     break;
                 }
                 case MortarPhase.Back:
                 {
-                    SkyView.Veil(false);
                     Vector3 p; Quaternion q; ShoulderPose(out p, out q);
                     float far = Flat(backFrom, p), k = M.Smooth(t / M.BackSeconds(far));
                     var at = Vector3.Lerp(backFrom, p, k) + Vector3.up * (4f * k * (1f - k) * M.BackLift(far));
@@ -525,7 +601,7 @@ namespace RavenfieldController
                     shot.transform.rotation = Quaternion.Slerp(backTurn, Quaternion.LookRotation(look), M.Smooth(2f * k));
                     if (t < M.BackSeconds(far)) break;
                     if (left <= 0) { Close("No shells left"); break; }
-                    SkyView.Around = null; SkyView.Unveil(); SkyView.Ears(false); ride = null;
+                    SkyView.Ears(false); ride = null;
                     Go(MortarPhase.Enter); enter = M.EnterReload; Shoulder(1f);
                     break;
                 }
@@ -559,7 +635,7 @@ namespace RavenfieldController
             if (blocked) { Say("Something is in the way of the round"); return; }
             if (close > 0 && Time.time - warnAt > M.WarnSeconds) { warnAt = Time.time; Say("Friendly soldiers there. Fire again if you mean it"); Plugin.Rumble(0.3f, 0.3f, 120); return; }
             warnAt = -99f; note = null;
-            SkyView.Unveil(); Turn(); Stand();
+            Turn(); Stand();
             Go(MortarPhase.Drop); Use(shot, false); Shoulder(1f);
         }
         static void Say(string s) { note = s; noteUntil = Time.time + M.WarnSeconds; }
@@ -574,7 +650,7 @@ namespace RavenfieldController
             ground = Mathf.Lerp(ground, target.y, follow);
             map.transform.position = new Vector3(x, ground + up, z); map.transform.rotation = Quaternion.LookRotation(Vector3.down, north); map.farClipPlane = up + 600f;
             float time; blocked = hasTarget && Blocked(Muzzle, Launch(Muzzle, target, out time));
-            float danger = M.Danger(blast, Flat(target, At)); int team = LocalPlayer.actor.team;
+            float danger = M.Danger(Flat(target, At)); int team = LocalPlayer.actor.team;
             close = ActorManager.instance.actors.Count(a => a != null && !a.dead && a.team == team && Vector3.Distance(a.Position(), target) < danger);
         }
 
@@ -612,6 +688,7 @@ namespace RavenfieldController
                 float open = phase == MortarPhase.Enter ? 1f - M.Iris(t - (enter - M.IrisSeconds)) : 1f;
                 if (open < 1f) Mask(mid, open * (w + h) / 2f, w, h);
                 if (phase == MortarPhase.Fly) Pda.Label(new Vector2(mid.x, h * 0.84f), "Impact in " + Mathf.Max(0f, ride.Flight - (Time.time - ride.At)).ToString("0.0") + " s", Theme.TextPrimary);
+                if (phase == MortarPhase.Fly || phase == MortarPhase.Impact) hints.Add(new KeyValuePair<string, string>("RS|Mouse", "Turn the camera"));
                 if (M.CanSkip(phase)) hints.Add(new KeyValuePair<string, string>("A|Space", left > 0 ? "Back to the sight" : "Skip"));
                 hints.Add(new KeyValuePair<string, string>("B|E", "Close"));
             }
@@ -671,7 +748,7 @@ namespace RavenfieldController
                 for (float x = tick; x < r - 24f; x += tick, n++) { float arm = n % 5 == 0 ? 12f : 6f; Pda.Line(mid + d * x - side * arm, mid + d * x + side * arm, 1.5f, sure); }
             }
             Pda.Box(new Rect(mid.x - 2f, mid.y - 2f, 4f, 4f), sure, 2f);
-            Pda.Ring(mid, Px(blast), 2f, sure);
+            Pda.Ring(mid, Px(M.Lethal), 2f, sure); Pda.Ring(mid, Px(M.Blast), 1f, Theme.Alpha(sure, 0.5f));      // kills inside, hurts up to here
 
             // The rim, with the compass around it.
             Mask(mid, r * M.Iris(t), w, h);
@@ -713,6 +790,30 @@ namespace RavenfieldController
         // ================================================================ hooks
         internal static class Patches
         {
+            // Our round goes off a little above the ground, and vehicles get their full share of it.
+            [HarmonyPatch(typeof(ExplodingProjectile), "Explode")]
+            [HarmonyPrefix]
+            static void Blow(ExplodingProjectile __instance, ref Vector3 position, out Before __state)
+            {
+                __state = null;
+                if (shots.Count == 0) return;
+                try
+                {
+                    var s = shots.FirstOrDefault(x => !x.Hit && ReferenceEquals(x.P, __instance)); if (s == null) return;
+                    var up = position + Vector3.up * M.Raise;
+                    if (!Physics.Linecast(position, up, Level, QueryTriggerInteraction.Ignore)) position = up;
+                    __state = Look(s, position);
+                }
+                catch (Exception e) { Plugin.Log.LogWarning("[Mortar] blast: " + e); }
+            }
+            [HarmonyPatch(typeof(ExplodingProjectile), "Explode")]
+            [HarmonyPostfix]
+            static void Blown(Before __state)
+            {
+                if (__state == null) return;
+                try { Landed(__state); } catch (Exception e) { Plugin.Log.LogWarning("[Mortar] blast: " + e); }
+            }
+
             // Use is for the mortar: not for a ladder that happens to be near.
             [HarmonyPatch(typeof(FpsActorController), "UseButtonHeld")]
             [HarmonyPrefix]

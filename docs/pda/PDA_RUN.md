@@ -54,8 +54,9 @@ Logs: BepInEx/pda/pda-*.txt. Claude reads these from the laptop.
 
 ## Choices and limits
 
-- The view shows only enemies your side knows about: highlighted on the game's minimap, aimed at by a squadmate, or tagged. Others are
-  left out of the picture, so the PDA is no free reconnaissance.
+- Since 0.85.20.71 the view shows everybody in the open. Icons are only for enemies your side knows about: highlighted on the game's
+  minimap, aimed at by a squadmate, or tagged. Before that, unknown enemies were left out of the picture, which looked like a fault
+  (Nick, 27 Dec, about the mortar sight).
 - The battle goes on while you look. Your soldier stands still, and a hit puts the PDA away at once.
 - Artillery and the strike rule out a stealth victory; smoke doesn't.
 - The strike uses the Skirmish airdrop plane. Off in co-op for now.
