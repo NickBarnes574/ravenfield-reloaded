@@ -281,6 +281,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(Revive.Patches));         // Spec Ops: revive wounded soldiers, both sides
             harmony.PatchAll(typeof(ControlHints.Patches));   // first-time hints: a hit is no quiet moment
             harmony.PatchAll(typeof(Beacon.Patches));         // Spec Ops: Use picks up the PDA beacon
+            harmony.PatchAll(typeof(RadarSabotage.Patches));  // Spec Ops: Use plants a charge on the radar
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(StartupPatches));
@@ -962,6 +963,7 @@ namespace RavenfieldController
                 Reticles.DrawOnFoot();
                 ImInsertion.DrawGui();
                 Revive.DrawGui();
+                RadarSabotage.DrawGui();
                 Layouts.DrawHints();
                 ControlHints.DrawGui();
                 float vh = ViewHoldProgress;

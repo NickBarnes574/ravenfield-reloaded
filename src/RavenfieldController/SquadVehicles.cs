@@ -55,7 +55,7 @@ namespace RavenfieldController
 
         internal static int Free(Vehicle v)
         {
-            return Mathf.Max(0, v.EmptySeats() - SquadTactics.Mates().Count(a => !a.IsSeated() && With(Ai(a), v)));
+            return Mathf.Max(0, v.EmptySeats() - PilotRescue.Seats(v) - SquadTactics.Mates().Count(a => !a.IsSeated() && With(Ai(a), v)));
         }
 
         // Could your people use it at all: no enemies or strangers in it, on its wheels, and not the one a side objective is about.

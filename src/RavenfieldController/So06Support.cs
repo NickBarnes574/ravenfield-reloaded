@@ -277,7 +277,7 @@ namespace RavenfieldController
             foreach (var k in M.Specials)
             {
                 int n; used.TryGetValue(k, out n);
-                string why = M.Problem(k, density, On(k), n, callsUp, Extra, Exfil) ?? Room(M.Bots(k, density));
+                string why = M.Problem(k, density, On(k), n, callsUp, Extra, Exfil) ?? (k != M.Vehicle && RadarSabotage.Down ? "their radar is destroyed" : null) ?? Room(M.Bots(k, density));
                 if (why == null && lastSeen < 0f) why = "player never seen";
                 if (why == null)
                 {
@@ -308,6 +308,7 @@ namespace RavenfieldController
                     pending.RemoveAt(i);
                     if (p.Fails) { unanswered++; Log(p.Kind + " call unanswered (rolled)"); So04Encounters.Say("p eyes", M.UnansweredLine); continue; }
                     if (Exfil) { Log(p.Kind + " call dropped: exfil called meanwhile"); continue; }
+                    if (p.Kind != M.Vehicle && RadarSabotage.Down) { unanswered++; Log(p.Kind + " call unanswered: their radar is destroyed"); So04Encounters.Say("p eyes", M.UnansweredLine); continue; }
                     var aim = lastSeen > 0f ? lastKnown : p.Aim;
                     string why = p.Kind == M.Paras ? StartDrop(aim, t) : p.Kind == M.Vehicle ? CreateVehicle(aim, t) : CreateAir(aim, t);
                     if (why != null) { Log(p.Kind + " call came to nothing: " + why); So04Encounters.Say("p eyes", M.UnansweredLine); }
@@ -379,7 +380,7 @@ namespace RavenfieldController
             {
                 if (g.Vehicle == null || g.Vehicle.dead) { if (!g.Returned) { g.Returned = true; Log("called attack helicopter shot down"); } return; }
                 if (g.OnStationAt < 0f && (Ground(g.Vehicle.transform.position, g.Aim) <= M.AirOnStation || t - g.Born > M.AirMaxTransit)) { g.OnStationAt = t; Log("called attack helicopter on station"); }
-                if (Exfil || (g.OnStationAt >= 0f && t - g.OnStationAt >= M.AirStation)) { Leave(g, t); return; }
+                if (Exfil || RadarSabotage.Down || (g.OnStationAt >= 0f && t - g.OnStationAt >= M.AirStation)) { Leave(g, t); return; }
             }
             if (!g.Alive || g.Returned) return;
             if (g.ChuteBy >= 0f)
@@ -634,7 +635,7 @@ namespace RavenfieldController
                 g.Squad.SetNotAlert(limitSpeed: false);
                 g.Squad.AssignOrder(MoveOrder(g.Vehicle.transform.position + d.normalized * 3000f));
             }
-            Log("called attack helicopter leaves (" + (Exfil ? "exfil called" : "time up") + ")");
+            Log("called attack helicopter leaves (" + (Exfil ? "exfil called" : RadarSabotage.Down ? "their radar is destroyed" : "time up") + ")");
         }
 
         static void UpdateLeaving(Group g, float t)

@@ -86,7 +86,7 @@ namespace RavenfieldController
             return g;
         }
 
-        static bool ArmyHasAttackHeli()
+        internal static bool ArmyHasAttackHeli()
         {
             try { return GameManager.instance.gameInfo.team[so.attackingTeam].vehicleSlot[VehicleSpawner.VehicleSpawnType.AttackHelicopter].All().Any(v => v != null && v.prefab != null && v.prefab.GetComponent<Helicopter>() != null); }
             catch { return false; }
@@ -216,7 +216,7 @@ namespace RavenfieldController
             return null;
         }
 
-        static SpawnPoint Nearest(Vector3 p, out float bd)
+        internal static SpawnPoint Nearest(Vector3 p, out float bd)
         {
             SpawnPoint best = null; bd = 1e9f;
             foreach (var sp in ActorManager.instance.spawnPoints) { if (sp == null) continue; float d = Ground(sp.transform.position, p); if (d < bd) { bd = d; best = sp; } }

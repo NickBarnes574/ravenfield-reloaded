@@ -792,7 +792,7 @@ namespace RavenfieldController
                 if (facts.OnFoot && !facts.MapOpen)
                 {
                     ReadInteract(interact);
-                    label = Revive.Prompt ?? Beacon.Prompt ?? InteractModel.Label(interact);
+                    label = Revive.Prompt ?? Beacon.Prompt ?? RadarSabotage.Prompt ?? InteractModel.Label(interact);
                     if (label != null) spec = GamePrompt.Spec(GamePromptKind.Single, "Use", null, KeyFor(SteelInput.KeyBinds.Use));
                 }
             }

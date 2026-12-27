@@ -65,7 +65,7 @@ namespace RavenfieldController
 
         static void Log(string s) { So01Director.Write("[" + So01Director.Now() + "] " + s); }
         static float Rand(float a, float b) { return a + (float)rng.NextDouble() * (b - a); }
-        static bool Theirs(Squad s) { return So09Dogs.Owns(s); }                  // dog handlers
+        static bool Theirs(Squad s) { return So09Dogs.Owns(s) || PilotRescue.Owns(s); }     // dog handlers, a rescued pilot
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
         static Vector3 Turn(Vector3 v, float degrees) { return Quaternion.Euler(0f, degrees, 0f) * v; }
 

@@ -58,10 +58,12 @@ namespace RavenfieldController
             return ar != null ? Convert.ToUInt32(ar.GetValue(node, null)) : 0;
         }
 
+        internal static uint AreaAt(Vector3 p) { return Area(Node(p)); }   // SideOps: the connected part of the map a point is in
+
         static bool Down(Vector3 p, float up, float length, out RaycastHit hit) { return Physics.Raycast(new Ray(p + Vector3.up * up, Vector3.down), out hit, length, SolidMask); }
 
         // The game's own landing zone test (PathfindingManager.TryScoreLandingZone) plus a flatness check for our own points.
-        static void Measure(ImZone z, ref Vector3 p, uint area)
+        internal static void Measure(ImZone z, ref Vector3 p, uint area)
         {
             RaycastHit hit;
             if (!Down(p, 6f, 20f, out hit)) { z.Flat = false; return; }
@@ -124,10 +126,10 @@ namespace RavenfieldController
         }
 
         // ================================================================ helicopter
-        static List<ImSeat> SeatsOf(Vehicle v) { return v.seats.Select((s, i) => new ImSeat { Driver = i == 0, Gun = s != null && s.weapons != null && s.weapons.Length > 0, Enclosed = s != null && s.enclosed }).ToList(); }
+        internal static List<ImSeat> SeatsOf(Vehicle v) { return v.seats.Select((s, i) => new ImSeat { Driver = i == 0, Gun = s != null && s.weapons != null && s.weapons.Length > 0, Enclosed = s != null && s.enclosed }).ToList(); }
 
         // The army's own transport helicopter when it is one and the squad fits, as the extraction does; else the built-in one.
-        static GameObject Choose(SpecOpsMode so, int people)
+        internal static GameObject Choose(SpecOpsMode so, int people)
         {
             try
             {

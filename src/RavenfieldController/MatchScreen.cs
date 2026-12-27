@@ -797,7 +797,7 @@ namespace RavenfieldController
             Func<So01Settings> cur = () =>
             {
                 var d = new Dictionary<string, string>();
-                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KDogs, So01Settings.KTactics, So11ThreatModel.KLimit, So01Settings.KSeed, ImInsertionModel.Key }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KPilot, So01Settings.KRadar, So01Settings.KDogs, So01Settings.KTactics, So11ThreatModel.KLimit, So01Settings.KSeed, ImInsertionModel.Key }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
                 { var v = get(k); if (v != null) d[k] = v; }
                 return So01Settings.From(d);
             };
@@ -924,6 +924,8 @@ namespace RavenfieldController
             toggle4("Exfil ambush", So01Settings.KExfil, c => c.ExfilAmbush, "Enemies hit the landing zone as the extraction helicopter comes in. The helicopter can't be shot down", stdPlus);
             // SO-08 (Nick 25 Dec): optional objective, own toggle.
             toggle4("Enemy convoy", So01Settings.KConvoy, c => c.Convoy, "Some missions have a cargo convoy circling the map. Destroy it for a reward. It never fails the mission", stdPlus);
+            toggle4("Downed pilot", So01Settings.KPilot, c => c.Pilot, "Some missions have a pilot to rescue: get him up and bring him to a helicopter for a reward. It never fails the mission", stdPlus);
+            toggle4("Radar sabotage", So01Settings.KRadar, c => c.Radar, "Some missions have a radar to destroy: enemy aircraft stay away and you get a strike. It never fails the mission", stdPlus);
             // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On with Enhanced; each follows its density table.
             toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades", stdPlus);
             toggle4("Enemy FPV drones", So01Settings.KDroneFpv, c => c.DroneFpv, "Explosive drones dive at you or your vehicle. Listen for the whine and shoot them", () => cur().Density < 2 ? "Brutal only" : null);

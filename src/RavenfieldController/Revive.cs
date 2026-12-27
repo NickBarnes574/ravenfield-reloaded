@@ -241,6 +241,7 @@ namespace RavenfieldController
         static void Join(AiActorController ai, Body b, Actor by)
         {
             ai.ReleaseDefaultMovementOverride();                      // left over from what he was doing when he fell
+            if (PilotRescue.Revived(ai)) return;                      // a squad of his own
             var with = by.controller as AiActorController;
             var squad = b.Ours ? LocalPlayer.squad : b.Squad != null && !b.Squad.disbanded && b.Squad.members.Count > 0 ? b.Squad : by.controller.GetSquad();
             if (squad != null && ai.squad != squad) ai.ChangeToSquad(squad);

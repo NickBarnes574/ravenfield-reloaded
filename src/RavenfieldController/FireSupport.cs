@@ -326,6 +326,16 @@ namespace RavenfieldController
             return M.Problem(k, Any, left[(int)k], leftAll, SquadRoles.Block(SquadJob.Radio), hasAt, Ready(k), calls.Any(c => c.Kind == k), laser) ?? Beacon.Reach(hasAt, at);
         }
 
+        // Earned with an optional objective (the radar): one more precision strike. False = fire support or strikes are off.
+        internal static bool GiveStrike()
+        {
+            var s = match != null && !broken && Configured ? ForThisMatch() : null;
+            if (s == null || s.Calls[(int)FireKind.Strike] <= 0 || !Ready(FireKind.Strike)) return false;
+            left[(int)FireKind.Strike]++; leftAll++;
+            Log("earned one more strike; " + left[(int)FireKind.Strike] + " left, " + leftAll + " of any type");
+            return true;
+        }
+
         // Null = on its way, otherwise the reason. Friendlies near it: it has to be asked for twice.
         public static string Request(FireKind k, Vector3 at, Vector3 end, bool laser)
         {
