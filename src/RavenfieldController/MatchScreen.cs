@@ -47,6 +47,7 @@ namespace RavenfieldController
         // UX-03b: the row belongs to More Match Settings (less common and mode-specific rules), and whether its value
         // differs from the game's default (counted on the More Match Settings row, marked on the row itself).
         public bool More;
+        public bool Hidden;             // SO-11: inside a closed group; still counted with the others
         public Func<bool> Differs;
         public RowKind Kind
         {
@@ -565,6 +566,15 @@ namespace RavenfieldController
                 if (fields.Count > 0) list.Add(new SettingDef { Label = mode.name.ToUpperInvariant() + " RULES", Header = true, More = true });
                 foreach (var f in fields) { var d = FieldDef(s, bb, layered, mode, f); if (d != null) { d.More = true; list.Add(d); } }
             }
+            // SO-01b: Enhanced Spec Ops (Reloaded's own rows, stored as "x:so01.*" fields of the Spec Ops mode).
+            if (!scripted && mode.sourceMod != null && mode.sourceMod.isOfficialContent && mode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase))
+            {
+                TakeoverDef(s, bb, layered, mode, list); // squad takeover (Native and Enhanced, single player)
+                EnhancedDefs(s, bb, layered, mode, list, rebuild);
+                DropDefs(s, bb, layered, mode, list);   // SO-03 vehicle drops (Native and Enhanced, co-op too)
+                FireDefs(s, bb, layered, mode, list);   // FS-01b fire support (Native and Enhanced, single player)
+                DroneDefs(s, bb, layered, mode, list);  // SO-05 drones (Native and Enhanced, single player)
+            }
             // UX-03b: rows that differ from the game's default say so on a second line (Nick 12 Dec: "indicate when
             // additional match rules differ from their defaults").
             foreach (var d in list) if (d.Differs != null && d.Sub == null) { var df = d.Differs; d.Sub = () => df() ? "Changed from default" : null; }
@@ -658,6 +668,491 @@ namespace RavenfieldController
             d.Reset = () => set(kk, null);
             d.IsOverridden = () => layered && own(kk) != null;
             return d;
+        }
+
+        // Squad takeover (Nick 25 Dec): killed in Spec Ops = you take over the next soldier of your squad. Default On.
+        static void TakeoverDef(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            const string key = SquadTakeoverModel.KOn;
+            Func<string> own = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<bool> on = () => (own() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null)) != "0";
+            Action<string> set = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef { Label = "YOUR SQUAD", Header = true, More = true });
+            list.Add(new SettingDef
+            {
+                Label = "Take over a squadmate when killed", IsToggle = true, More = true,
+                IsOn = on, Value = () => on() ? "On" : "Off",
+                Change = x => set(on() ? "0" : "1"),
+                Reset = () => set(null),
+                IsOverridden = () => layered && own() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !on(),
+                Sub = () => on() ? "The next soldier takes command. The mission fails when nobody is left" : "The mission fails when you are killed",
+            });
+            // Revive (Nick 27 Dec). Default On.
+            const string vk = ReviveModel.KOn;
+            Func<string> vown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(vk, out var v) ? v : null;
+            Func<bool> von = () => (vown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(vk, out var v) ? v : null)) != "0";
+            Action<string> vset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(vk); else s.Fields[vk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Revive wounded soldiers", IsToggle = true, More = true,
+                IsOn = von, Value = () => von() ? "On" : "Off",
+                Change = x => vset(von() ? "0" : "1"),
+                Reset = () => vset(null),
+                IsOverridden = () => layered && vown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !von(),
+                Sub = () => von() ? "Everyone on both sides carries one shot. Hold Use at the body, back up with 30% health" : "Nobody gets up again",
+            });
+            // Squad specialists (Nick 26 Dec). Default On.
+            const string rk = SquadRolesModel.KOn;
+            Func<string> rown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(rk, out var v) ? v : null;
+            Func<bool> ron = () => (rown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(rk, out var v) ? v : null)) != "0";
+            Action<string> rset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(rk); else s.Fields[rk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Squad specialists", IsToggle = true, More = true,
+                IsOn = ron, Value = () => ron() ? "On" : "Off",
+                Change = x => rset(ron() ? "0" : "1"),
+                Reset = () => rset(null),
+                IsOverridden = () => layered && rown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !ron(),
+                Sub = () => ron() ? "Drones, radio and launcher can be picked up when their carrier falls. Support, repairs, machine gun and marksman can't" : "Every soldier is the same, and call-ins always work",
+            });
+            // Mortarman (Nick 27 Dec). Default On, part of the specialists.
+            const string mok = MortarModel.KOn;
+            Func<string> moown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(mok, out var v) ? v : null;
+            Func<bool> moon = () => (moown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(mok, out var v) ? v : null)) != "0";
+            Action<string> moset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(mok); else s.Fields[mok] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Mortarman", IsToggle = true, More = true,
+                IsOn = moon, Value = () => moon() ? "On" : "Off",
+                Change = x => moset(moon() ? "0" : "1"),
+                Reset = () => moset(null),
+                IsOverridden = () => layered && moown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : ron() ? null : "Turn on Squad specialists first",
+                Differs = () => !moon(),
+                Sub = () => moon() ? "Carries a mortar you can set up and fire. A full squad of 6 becomes 7" : "No mortar, the squad is as large as you choose",
+            });
+            // Squad switch (Nick 26 Dec). Default On.
+            const string sk = SquadSwitchModel.KOn;
+            Func<string> sown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(sk, out var v) ? v : null;
+            Func<bool> son = () => (sown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(sk, out var v) ? v : null)) != "0";
+            Action<string> sset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(sk); else s.Fields[sk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Switch between squadmates", IsToggle = true, More = true,
+                IsOn = son, Value = () => son() ? "On" : "Off",
+                Change = x => sset(son() ? "0" : "1"),
+                Reset = () => sset(null),
+                IsOverridden = () => layered && sown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !son(),
+                Sub = () => son() ? "On foot, hold D-pad up (keyboard: " + SquadSwitch.Key + ") and pick a soldier" : "You stay the soldier you start as",
+            });
+            // PDA command view (Nick 26 Dec). Default On.
+            const string pk = PdaModel.KOn;
+            Func<string> pown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(pk, out var v) ? v : null;
+            Func<bool> pon = () => (pown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(pk, out var v) ? v : null)) != "0";
+            Action<string> pset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(pk); else s.Fields[pk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "PDA command view", IsToggle = true, More = true,
+                IsOn = pon, Value = () => pon() ? "On" : "Off",
+                Change = x => pset(pon() ? "0" : "1"),
+                Reset = () => pset(null),
+                IsOverridden = () => layered && pown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !pon(),
+                Sub = () => pon() ? "D-pad right shows the battlefield live from above, within range of a beacon you set up" : "No PDA, and fire support needs no beacon",
+            });
+        }
+
+        static bool enhancedOpen;       // SO-11: the Advanced switches are shown (this game session)
+
+        // SO-01b rows: Mission (Native default), difficulty (SO-11, the former density; Relaxed default), insertion, and the
+        // single switches in a group that opens in place.
+        static void EnhancedDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list, Action rebuild)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So01Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in new[] { So01Settings.KMission, So01Settings.KDensity, So01Settings.KGarrisons, So01Settings.KPatrols, So01Settings.KMarksmen, So01Settings.KObservers, So01Settings.KHeli, So01Settings.KSide, So01Settings.KConvoy, So01Settings.KPilot, So01Settings.KRadar, So01Settings.KDogs, So01Settings.KTactics, So11ThreatModel.KLimit, So01Settings.KSeed, ImInsertionModel.Key }.Concat(So01Settings.So04Keys).Concat(So01Settings.So05Keys).Concat(So01Settings.So06Keys).Concat(So01Settings.So07Keys))
+                { var v = get(k); if (v != null) d[k] = v; }
+                return So01Settings.From(d);
+            };
+            Func<string> coop = () => CoopBridge.Present && CoopBridge.Active ? "Native only in co-op for now" : null;
+            Func<string> needsEnhanced = () => coop() ?? (cur().Enhanced ? null : "Set Mission to Enhanced first");
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            var mission = new[] { "Native", "Enhanced" };
+            list.Add(new SettingDef { Label = "ENHANCED SPEC OPS", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Mission",
+                Choices = () => mission, ChoiceIndex = () => cur().Enhanced ? 1 : 0,
+                Value = () => mission[cur().Enhanced ? 1 : 0],
+                Change = x => set(So01Settings.KMission, cur().Enhanced ? "0" : "1"),
+                Locked = coop,
+                Differs = () => cur().Enhanced,
+                Sub = () => cur().Enhanced ? "Adds outpost garrisons and extra patrols to the game's own mission" : "The game's own mission, unchanged",
+            }, So01Settings.KMission);
+            finish(new SettingDef
+            {
+                Label = "Difficulty",
+                Choices = () => So01Settings.Densities, ChoiceIndex = () => cur().Density,
+                Value = () => So01Settings.Densities[cur().Density],
+                Change = x => set(So01Settings.KDensity, Wrap(cur().Density + x, So01Settings.Densities.Length).ToString(Inv)),
+                Locked = needsEnhanced,
+                Differs = () => cur().Density != 0,
+                Sub = () => So11ThreatModel.About(cur().Density, cur().ThreatLimit),
+            }, So01Settings.KDensity);
+            // IM-05a (D5: on foot until the landings are proven).
+            finish(new SettingDef
+            {
+                Label = "Insertion method",
+                Choices = () => ImInsertionModel.Order.Select(i => ImInsertionModel.Methods[i]).ToArray(), ChoiceIndex = () => Array.IndexOf(ImInsertionModel.Order, cur().Insertion),
+                Value = () => ImInsertionModel.Methods[cur().Insertion],
+                Change = x => { int m = ImInsertionModel.Order[Wrap(Array.IndexOf(ImInsertionModel.Order, cur().Insertion) + x, ImInsertionModel.Order.Length)]; set(ImInsertionModel.Key, m == ImInsertionModel.OnFoot ? null : m.ToString(Inv)); },
+                Locked = needsEnhanced,
+                Differs = () => cur().Insertion != 0,
+                Sub = () => ImInsertionModel.About[cur().Insertion],
+            }, ImInsertionModel.Key);
+            // SO-11 (Nick 27 Dec): the single switches sit behind this row. The difficulty never changes them.
+            int first = list.Count + 1;
+            Func<int> changed = () => list.Skip(first).TakeWhile(d => !d.Header).Count(d => d.Differs != null && d.Differs());
+            list.Add(new SettingDef
+            {
+                Label = "Advanced: enemy switches", More = true,
+                RouteLabel = enhancedOpen ? "Hide" : "Show",
+                Value = () => (changed() == 0 ? "All default" : changed() + " changed") + (enhancedOpen ? "  ·  Hide" : "  ·  Show"),
+                Activate = () => { enhancedOpen = !enhancedOpen; if (rebuild != null) rebuild(); },
+                Sub = () => "What the enemy may use. Your choices stay the same at every difficulty",
+            });
+            finish(new SettingDef
+            {
+                Label = "Main threats per mission",
+                Choices = () => So11ThreatModel.LimitOrder.Select(i => So11ThreatModel.LimitLabel(cur().Density, i)).ToArray(), ChoiceIndex = () => Array.IndexOf(So11ThreatModel.LimitOrder, cur().ThreatLimit),
+                Value = () => So11ThreatModel.LimitLabel(cur().Density, cur().ThreatLimit),
+                Change = x => { int l = So11ThreatModel.LimitOrder[Wrap(Array.IndexOf(So11ThreatModel.LimitOrder, cur().ThreatLimit) + x, So11ThreatModel.LimitOrder.Length)]; set(So11ThreatModel.KLimit, l == So11ThreatModel.ByDifficulty ? null : l.ToString(Inv)); },
+                Locked = needsEnhanced,
+                Differs = () => cur().ThreatLimit != So11ThreatModel.ByDifficulty,
+                Sub = () => "Mines and ambushes, hunter teams, dogs, drones, paratroopers, vehicles, helicopters or mortars",
+            }, So11ThreatModel.KLimit);
+            Action<string, string, Func<So01Settings, bool>> toggle = (label, key, read) => finish(new SettingDef
+            {
+                Label = label, IsToggle = true,
+                IsOn = () => read(cur()), Value = () => read(cur()) ? "On" : "Off",
+                Change = x => set(key, read(cur()) ? "0" : "1"),
+                Locked = needsEnhanced,
+                Differs = () => !read(cur()),
+            }, key);
+            toggle("Outpost garrisons", So01Settings.KGarrisons, c => c.Garrisons);
+            toggle("Extra infantry patrols", So01Settings.KPatrols, c => c.Patrols);
+            toggle("Marksmen in garrisons", So01Settings.KMarksmen, c => c.Marksmen);
+            toggle("Observers in garrisons (flares)", So01Settings.KObservers, c => c.Observers);
+            // IM-04: enemy eyes in the air, one row for the observation drones (default On) and the helicopter patrol (Nick 16 Dec: default Off).
+            finish(new SettingDef
+            {
+                Label = "Enemy aerial reconnaissance",
+                Choices = () => cur().AirReconIndex == 3 ? So01Settings.AirRecon : So01Settings.AirRecon.Take(3).ToArray(), ChoiceIndex = () => cur().AirReconIndex,
+                Value = () => So01Settings.AirRecon[cur().AirReconIndex],
+                Change = x =>
+                {
+                    int i = So01Settings.NextAirRecon(cur().AirReconIndex, x);
+                    set(So01Settings.KDroneObs, i == 0 ? "0" : null); set(So01Settings.KHeli, i == 2 ? "1" : null);
+                },
+                Locked = needsEnhanced,
+                Differs = () => cur().AirReconIndex != 1,
+                Sub = () => cur().AttackHeli && cur().Density < 1 ? "The helicopter needs Standard or Brutal"
+                    : "They report you after 3 s in view, and patrols come looking. Shoot the drones down or stay under cover",
+            }, So01Settings.KDroneObs);
+            var air = list[list.Count - 1];
+            air.Reset = () => { set(So01Settings.KDroneObs, null); set(So01Settings.KHeli, null); };
+            air.IsOverridden = () => layered && (own(So01Settings.KDroneObs) != null || own(So01Settings.KHeli) != null);
+            // SO-02 (Nick 16 Dec): default Off; Standard = 1, Heavy = 2 optional objectives with fixed rewards.
+            finish(new SettingDef
+            {
+                Label = "Optional side objectives", IsToggle = true,
+                IsOn = () => cur().SideObjectives, Value = () => cur().SideObjectives ? "On" : "Off",
+                Change = x => set(So01Settings.KSide, cur().SideObjectives ? null : "1"),
+                Locked = () => needsEnhanced() ?? (cur().Density < 1 ? "Not on Relaxed" : null),
+                Differs = () => cur().SideObjectives,
+                Sub = () => "Steal a vehicle or grab intel for a reward. Standard adds 1, Brutal 2. They never block the mission",
+            }, So01Settings.KSide);
+            // SO-04 enemy encounters (Nick 17 Dec, D8): own toggles, default On with Enhanced; each still follows its density table.
+            Action<string, string, Func<So01Settings, bool>, string, Func<string>> toggle4 = (label, key, read, sub, lockWhy) => finish(new SettingDef
+            {
+                Label = label, IsToggle = true,
+                IsOn = () => read(cur()), Value = () => read(cur()) ? "On" : "Off",
+                Change = x => set(key, read(cur()) ? "0" : null),
+                Locked = () => needsEnhanced() ?? (lockWhy != null ? lockWhy() : null),
+                Differs = () => !read(cur()),
+                Sub = () => sub,
+            }, key);
+            Func<string> stdPlus = () => cur().Density < 1 ? "Not on Relaxed" : null;
+            toggle4("Mines", So01Settings.KMines, c => c.Mines, "Anti-tank mines on roads, bouncing mines near objectives. Anti-tank soldiers on both sides lay more. Shoot a mine to clear it", null);
+            toggle4("Road ambushes", So01Settings.KAmbush, c => c.Ambushes, "Enemies hidden beside a road open fire on passing vehicles. Standard adds 1, Brutal 2", stdPlus);
+            toggle4("Hunter-killer team", So01Settings.KHunter, c => c.Hunters, "Stay in contact too long and veterans move on your last known position", stdPlus);
+            toggle4("Counterattacks", So01Settings.KCounter, c => c.Counters, "Enemy reinforcements may retake a flag after you clear it or wipe out its garrison", null);
+            toggle4("Mortar spotters", So01Settings.KSpotter, c => c.Spotters, "A garrison observer calls mortar fire on you while he can see you. Kill him to stop it", () => stdPlus() ?? (cur().Observers ? null : "Needs observers in garrisons"));
+            toggle4("Exfil ambush", So01Settings.KExfil, c => c.ExfilAmbush, "Enemies hit the landing zone as the extraction helicopter comes in. The helicopter can't be shot down", stdPlus);
+            // SO-08 (Nick 25 Dec): optional objective, own toggle.
+            toggle4("Enemy convoy", So01Settings.KConvoy, c => c.Convoy, "Some missions have a cargo convoy circling the map. Destroy it for a reward. It never fails the mission", stdPlus);
+            toggle4("Downed pilot", So01Settings.KPilot, c => c.Pilot, "Some missions have a pilot to rescue: get him up and bring him to a helicopter for a reward. It never fails the mission", stdPlus);
+            toggle4("Radar sabotage", So01Settings.KRadar, c => c.Radar, "Some missions have a radar to destroy: enemy aircraft stay away and you get a strike. It never fails the mission", stdPlus);
+            // SO-05 enemy drones (Nick 17 Dec, D8): own toggles, default On with Enhanced; each follows its density table.
+            toggle4("Enemy bomb drones", So01Settings.KDroneBomb, c => c.DroneBomb, "Once alerted, the enemy sends a drone that hovers over you and drops grenades", stdPlus);
+            toggle4("Enemy FPV drones", So01Settings.KDroneFpv, c => c.DroneFpv, "Explosive drones dive at you or your vehicle. Listen for the whine and shoot them", () => cur().Density < 2 ? "Brutal only" : null);
+            // SO-06 support flares (Nick 25 Dec): the flare color tells what is coming. Red stays the game's own reaction.
+            toggle4("Paratrooper flares (green)", So01Settings.KFlareParas, c => c.FlareParas, "A plane drops a squad near where you were last seen. Kill the soldier before he fires the flare to stop it", null);
+            toggle4("Vehicle flares (yellow)", So01Settings.KFlareVehicles, c => c.FlareVehicles, "A crewed jeep or APC drives in from out of sight. Kill the soldier before he fires the flare to stop it", stdPlus);
+            toggle4("Air support flares (purple)", So01Settings.KFlareAir, c => c.FlareAir, "An attack helicopter hunts you for a while, then leaves. Kill the soldier before he fires the flare to stop it", stdPlus);
+            // SO-07 (Nick 25 Dec): what makes missions less predictable. Default Random / On with Enhanced.
+            var styles = So07ThreatModel.Styles.Select(z => z.Label).ToArray();
+            finish(new SettingDef
+            {
+                Label = "Enemy style",
+                Choices = () => styles, ChoiceIndex = () => (int)cur().Style,
+                Value = () => styles[(int)cur().Style],
+                Change = z => { int v = Wrap((int)cur().Style + z, styles.Length); set(So01Settings.KStyle, v == 0 ? null : v.ToString(Inv)); },
+                Locked = needsEnhanced,
+                Differs = () => cur().Style != EnemyStyle.Random,
+                Sub = () => So07ThreatModel.Of(cur().Style).Sub,
+            }, So01Settings.KStyle);
+            toggle4("Rising alert", So01Settings.KAlert, c => c.Alert, "Noise, finished objectives and time on the map bring a stronger response. Staying quiet calms it down", null);
+            toggle4("Enemies search for you", So01Settings.KSearch, c => c.Search, "They go to where you were last seen and search there. Get out of sight and move to lose them", null);
+            toggle4("Smarter soldiers", So01Settings.KTactics, c => c.Tactics, "They notice a fallen comrade, take cover, fall back when beaten and search in a line. Aim and numbers stay the same", null);
+            toggle4("Attack dogs", So01Settings.KDogs, c => c.Dogs, "After losing you, they sometimes send a handler with a dog that follows your tracks. Cross water or drive off to break the trail", null);
+            toggle4("Unreliable intel", So01Settings.KIntel, c => c.Intel, "HQ marks enemy outposts on the map, but some are missing or wrong. One objective may have extra guards", null);
+            toggle4("Enemy officer", So01Settings.KOfficer, c => c.Officer, "An officer with a radio pack speeds up the enemy response. Kill him to slow it down", stdPlus);
+            toggle4("Extraction can move", So01Settings.KExfilMoves, c => c.ExfilMoves, "If enemies hold the landing zone, the helicopter may send you to another one", null);
+            finish(new SettingDef
+            {
+                Label = "Encounter seed", IsNumber = true,
+                Value = () => cur().Seed == 0 ? "Random each match" : cur().Seed.ToString(Inv),
+                Change = x => { int v = Mathf.Clamp(cur().Seed + x * Instance.Step(), 0, 999999); set(So01Settings.KSeed, v == 0 ? null : v.ToString(Inv)); },
+                Locked = needsEnhanced,
+                Differs = () => cur().Seed != 0,
+                Sub = () => "Repeats our encounter choices only; the game's own mission stays random",
+            }, So01Settings.KSeed);
+            if (!enhancedOpen) for (int i = first; i < list.Count; i++) list[i].Hidden = true;
+        }
+
+        // SO-03 (Nick 16 Dec): vehicle drops picked per player, called in from the squad wheel with a smoke grenade.
+        // Player 1 = you (the host in co-op), Player 2 = the co-op guest. Stored as "x:so03.*" fields of Spec Ops.
+        static void DropDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (string.IsNullOrEmpty(v)) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So03Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in new[] { So03DropModel.KOn, So03DropModel.KP1, So03DropModel.KP2 }) { var v = get(k); if (v != null) d[k] = v; }
+                return So03Settings.From(d);
+            };
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            list.Add(new SettingDef { Label = "VEHICLE DROPS", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Vehicle drops", IsToggle = true,
+                IsOn = () => cur().On, Value = () => cur().On ? "On" : "Off",
+                Change = x => set(So03DropModel.KOn, cur().On ? null : "1"),
+                Differs = () => cur().On,
+                Sub = () => "Hold LB, pick a drop, throw the smoke: about 10 s later it comes down on parachutes (helicopters are flown in)",
+            }, So03DropModel.KOn);
+            Func<string> needsOn = () => cur().On ? null : "Turn Vehicle drops on first";
+            Action<int> player = p =>
+            {
+                string key = p == 2 ? So03DropModel.KP2 : So03DropModel.KP1;
+                finish(new SettingDef
+                {
+                    Label = p == 2 ? "Player 2 drops (co-op guest)" : "Player 1 drops (you / co-op host)",
+                    RouteLabel = "Choose",
+                    Value = () => So03Drops.Summary(cur().For(p)),
+                    Activate = () => So03Drops.EditSlots(p, cur().For(p), v => set(key, v)),
+                    Locked = needsOn,
+                    Differs = () => cur().Count(p) > 0,
+                    Sub = () => p == 2 ? "Used when a friend joins your co-op match" : "Up to " + So03DropModel.MaxSlots + " drops, each used once per mission",
+                }, key);
+            };
+            player(1); player(2);
+        }
+
+        // FS-01b fire support: a budget per mission, Off by default (Nick 14 Dec).
+        static void FireDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (string.IsNullOrEmpty(v)) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<FireSettings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in FireSettings.Keys) { var v = get(k); if (v != null) d[k] = v; }
+                return FireSettings.From(d);
+            };
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            Func<string> coop = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null;
+            list.Add(new SettingDef { Label = "FIRE SUPPORT", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Fire support", IsToggle = true,
+                IsOn = () => cur().On, Value = () => cur().On ? "On" : "Off",
+                Change = x => set(FireSettings.KOn, cur().On ? null : "1"),
+                Locked = coop,
+                Differs = () => cur().On,
+                Sub = () => "Called from the PDA, or raise binoculars and hold LB. Needs your radio operator",
+            }, FireSettings.KOn);
+            Func<string> needsOn = () => coop() ?? (cur().On ? null : "Turn Fire support on first");
+            Action<FireKind, string> calls = (k, sub) => finish(new SettingDef
+            {
+                Label = FireSupportModel.Name(k), IsNumber = true,
+                Value = () => cur().Calls[(int)k] + " per mission",
+                Change = x =>
+                {
+                    int n = Mathf.Clamp(cur().Calls[(int)k] + x, 0, FireSettings.MaxCalls);
+                    set(FireSettings.Key(k), n == FireSettings.Default(k) && get(FireSettings.Key(k)) == own(FireSettings.Key(k)) ? null : n.ToString(Inv));
+                },
+                Locked = () => needsOn() ?? (FireSupportModel.Spec(k).Mod && !FireSupport.ModThere ? FireSupportModel.NeedsMod : null),
+                Differs = () => cur().Calls[(int)k] != FireSettings.Default(k),
+                Sub = () => sub,
+            }, FireSettings.Key(k));
+            finish(new SettingDef
+            {
+                Label = "Calls in total", IsNumber = true,
+                Value = () => cur().Limit + " per mission",
+                Change = x =>
+                {
+                    int n = Mathf.Clamp(cur().Limit + x, 1, FireSettings.MaxLimit);
+                    set(FireSettings.KMax, n == FireSettings.DefaultLimit && get(FireSettings.KMax) == own(FireSettings.KMax) ? null : n.ToString(Inv));
+                },
+                Locked = needsOn,
+                Differs = () => cur().Limit != FireSettings.DefaultLimit,
+                Sub = () => "Of all types together. The numbers below are the most of each type",
+            }, FireSettings.KMax);
+            foreach (FireGroup g in Enum.GetValues(typeof(FireGroup)))
+                foreach (var k in FireSettings.Kinds)
+                    if (FireSupportModel.Spec(k).Group == g) calls(k, FireSupportModel.Detail(k) + ". About " + FireSupportModel.Spec(k).Delay.ToString("0", Inv) + " seconds after the call");
+        }
+
+        // SO-05 (Nick 17 Dec, D3): your own drones, a number of charges per type per mission, launched from the squad
+        // wheel (over you), the call-in wheel (binoculars up + LB: to the mark) or the tactical map. Native and Enhanced.
+        static void DroneDefs(MatchSettings s, MatchSettings bb, bool layered, GameModeInfo mode, List<SettingDef> list)
+        {
+            Func<string, string> own = key => s.FieldsMode == mode.name && s.Fields.TryGetValue(key, out var v) ? v : null;
+            Func<string, string> get = key => own(key) ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(key, out var v) ? v : null);
+            Action<string, string> set = (key, v) =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (string.IsNullOrEmpty(v)) s.Fields.Remove(key); else s.Fields[key] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            Func<So05Settings> cur = () =>
+            {
+                var d = new Dictionary<string, string>();
+                foreach (var k in So05Settings.Keys) { var v = get(k); if (v != null) d[k] = v; }
+                return So05Settings.From(d);
+            };
+            Action<SettingDef, string> finish = (d, key) =>
+            {
+                d.More = true;
+                d.Reset = () => set(key, null);
+                d.IsOverridden = () => layered && own(key) != null;
+                list.Add(d);
+            };
+            Func<string> coop = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null;
+            list.Add(new SettingDef { Label = "DRONES", Header = true, More = true });
+            finish(new SettingDef
+            {
+                Label = "Drones", IsToggle = true,
+                IsOn = () => cur().On, Value = () => cur().On ? "On" : "Off",
+                Change = x => set(So05Settings.KOn, cur().On ? null : "1"),
+                Locked = coop,
+                Differs = () => cur().On,
+                Sub = () => "Hold LB to launch one over you, or raise binoculars and hold LB to send it to a spot. You fly it from its camera",
+            }, So05Settings.KOn);
+            Func<string> needsOn = () => coop() ?? (cur().On ? null : "Turn Drones on first");
+            Action<string, string, DroneType, string> charges = (label, key, type, sub) => finish(new SettingDef
+            {
+                Label = label, IsNumber = true,
+                Value = () => cur().For(type) + " per mission",
+                Change = x => set(key, Mathf.Clamp(cur().For(type) + x, 0, So05Settings.MaxCharges) == So05Settings.DefaultCharges ? null : Mathf.Clamp(cur().For(type) + x, 0, So05Settings.MaxCharges).ToString(Inv)),
+                Locked = needsOn,
+                Differs = () => cur().For(type) != So05Settings.DefaultCharges,
+                Sub = () => sub,
+            }, key);
+            charges("Recon drones", So05Settings.KRecon, DroneType.Recon, "Tag enemies from the air. Keeps circling and tagging when you go back to your soldier");
+            charges("Bomb drones", So05Settings.KBomb, DroneType.Bomb, So05DroneModel.BombsPerDrone + " bombs each, dropped where the marker shows");
+            charges("FPV drones", So05Settings.KFpv, DroneType.Fpv, "Fast, one way, explodes on impact. Wrecks light vehicles, hurts armor");
         }
 
         static string FieldDefault(SortableConfigurationField f)

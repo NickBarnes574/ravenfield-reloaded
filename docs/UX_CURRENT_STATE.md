@@ -306,6 +306,7 @@ One **Editing** row (`Camera.Editing`: Helicopter, Plane, Armored, Light vehicle
 | Aim zoom (LT) | `CamAimZoom` | Third-person LT zoom as share of FOV | float · 0.2–1 · **0.8** helicopter, **0.45** others | Player preference | |
 | Aim distance *(Advanced)* | `CamAimDistance` | Camera distance while aiming, share of third-person distance | float · 0.3–1.5 · **0.6** helicopter, **1** others | Player preference | |
 | Aim height *(Advanced)* | `CamAimHeight` | Metres up while aiming | float · −2–6 · **1.25** helicopter, **0** others | Player preference | |
+| Aim angle *(Advanced)* | `CamAimAngle` | Degrees the camera swings up over the vehicle while aiming (negative = lower); Standard chase turns the view with it, War Thunder modes move the camera only so the aim stays at screen centre | float · −15–30 · **0** all | Player preference | Added 14 Dec (Nick) |
 
 Two further rows are global but shown in the type groups: **Follow travel** (`Camera.HeliFollowTravel`, helicopter group, table above) and **Chase camera lag** (`Camera.ChaseLag`, "All vehicles").
 

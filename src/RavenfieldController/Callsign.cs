@@ -49,7 +49,7 @@ namespace RavenfieldController
             string cs = Effective(so);
             if (CoopBridge.Present && CoopBridge.Active) { ApplyCoop(so, cs); return; }
             for (int i = 0; i < so.attackerActors.Length; i++)
-                if (so.attackerActors[i] != null) so.attackerActors[i].name = RadioScript.ActorName(cs, i);
+                if (so.attackerActors[i] != null) so.attackerActors[i].name = RadioScript.ActorName(cs, SquadTakeover.Number(so, i));
         }
 
         // COOP-04c (Nick 11 Dec): co-op Spec Ops. Each player's squad goes by that player's callsign. The host names

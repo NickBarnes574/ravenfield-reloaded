@@ -25,3 +25,5 @@ replaces it once Nick approves v0.48.
 | Selected-location panel | Shows the selected spawn | Always the deploy target; moving focus no longer changes it (v0.48.1) | Matches |
 | Focus ring | Thin accent outline on the component | 3 px ring right outside the card edge, corner radius = card radius + 3 (v0.48.1, all menus) | Matches |
 | Vehicle chips | Real vehicles | Wrap onto a second line when they don't fit (v0.48.2) | Matches |
+| Spec Ops briefing rows (0.85.20.66) | 62 px, state word and distance on the right | 58 px in a scrolling list: name over "state, distance, detail" | Technically necessary: the panel lost height to the loadout strip in 0.82 |
+| Spec Ops callsign card (0.85.20.66) | Squad dots row | One line: "You are Red-1, 6 squad members, Ready" | Technically necessary: same height loss |

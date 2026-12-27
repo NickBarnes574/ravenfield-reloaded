@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.81.4";
+        public const string Version = "0.85.20.71";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -53,15 +53,16 @@ namespace RavenfieldController
         static int polledFrame = -1;
 
         public enum PressMode { Hold, Toggle }
-        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr, hqErr;
+        static bool radioErr, coopLoadErr, coopInsertErr, tagsErr, mapErr, hqErr, so03Err;
         public enum LandMode { Legacy, Smooth, Modern }   // shown as Legacy / Standard / War Thunder (ModSettings.OptionLabel); names kept so saved configs load
 
         ConfigEntry<float> yawSpeed, pitchSpeed, lookCurve, aimSpeedMult, turnBoost, turnBoostDelay, turnBoostRamp, deadzone, outerDeadzone;
         ConfigEntry<bool> padUnfocused;
         ConfigEntry<bool> invertLookY, invertFlightPitch, sprintToggle, showOverlay;
-        ConfigEntry<PressMode> mapMode, leanMode;
-        ConfigEntry<float> wheelHoldTime;
+        ConfigEntry<PressMode> mapMode;
+        ConfigEntry<float> wheelHoldTime, wheelDeadzone;
         public float WheelHold => wheelHoldTime.Value;
+        internal Wheel GameWheel => wheel;   // UX-05a gameplay tour (GameplayTour)
         ConfigEntry<KeyCode> overlayKey;
         ConfigEntry<bool> componentGallery, vehicleCameraReport;
         public bool ComponentGalleryOn => componentGallery != null && componentGallery.Value;
@@ -79,6 +80,8 @@ namespace RavenfieldController
         ConfigEntry<float> flightAssist;
         public bool PlaneModern => planeMode.Value == LandMode.Modern;
         public bool HeliModern => heliMode.Value == LandMode.Modern;
+        public bool InvertLook => invertLookY.Value;
+        public bool InvertFlightPitch => invertFlightPitch.Value;   // SO-05d: the FPV's Helicopter mode follows it
         // Style for the aircraft the player is in now.
         LandMode AirMode => Extras.InPlane() ? planeMode.Value : heliMode.Value;
         public bool AircraftModern => AirMode == LandMode.Modern;
@@ -112,11 +115,14 @@ namespace RavenfieldController
         Btn wheelButton;
         float xHeldFor = -1f, dUpHeldFor = -1f, dDownHeldFor = -1f;
         bool grenadePad, grenadePadHeld;
+        static bool so05Err, fireErr;
+#if IM01_PROBE
+        bool im01Err;
+#endif
         float weaponHeldFor = -1f, squadHeldFor = -1f, seatHeldFor = -1f;
         internal static bool FreeLookActive;
         internal static Vector4 Flight;
         readonly List<KB> pulses = new List<KB>();
-        float leanLatched;
         float fullYawTime;
 
         void Awake()
@@ -136,8 +142,8 @@ namespace RavenfieldController
             outerDeadzone = Config.Bind("Sticks", "OuterDeadzone", 0.95f, new ConfigDescription("Stick deflection that counts as fully pushed.", new AcceptableValueRange<float>(0.6f, 1f)));
             invertFlightPitch = Config.Bind("Vehicles", "InvertFlightPitch", false, "Invert pitch for helicopters and planes.");
             sprintToggle = Config.Bind("Controls", "SprintAutoHold", true, "Click the left stick to sprint until you stop moving. Controller only: Ravenfield's own Toggle Sprint now applies to the keyboard.");
-            mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Map on the View button: hold to show, or press to toggle. Only used while the tactical map (Tactical Map) is off: then View opens the tactical map.");
-            leanMode = Config.Bind("Controls", "LeanButtons", PressMode.Hold, "Lean on d-pad left/right: hold, or press to toggle.");
+            mapMode = Config.Bind("Controls", "MapButton", PressMode.Hold, "Only used while the tactical map (Tactical Map) is off. Toggle: tap View shows or hides Ravenfield's map, hold View opens deployment. Hold (legacy): the map shows while View is held, and hold D-pad up opens deployment.");
+            wheelDeadzone = Config.Bind("Controls", "WheelDeadzone", WheelModel.DefaultDeadzone, new ConfigDescription("How far to push the stick before a wheel item is picked (the centre cancels). Bounded so a wheel can always be cancelled and always be picked.", new AcceptableValueRange<float>(WheelModel.MinDeadzone, WheelModel.MaxDeadzone)));
             wheelHoldTime = Config.Bind("Controls", "WheelHoldTime", 0.22f, new ConfigDescription("Seconds to hold Y or LB before the weapon or squad wheel opens. A shorter press is a tap.", new AcceptableValueRange<float>(0.1f, 0.6f)));
             showOverlay = Config.Bind("Debug", "ShowOverlay", false, "Show controller debug info on screen.");
             overlayKey = Config.Bind("Debug", "OverlayKey", KeyCode.F8, "Key that toggles the debug overlay.");
@@ -159,7 +165,7 @@ namespace RavenfieldController
             planeZoomFov = Config.Bind("Vehicles", "PlaneZoomFOV", 0f, new ConfigDescription("Field of view when zoomed with LT in planes. 0 = the game's normal zoom.", new AcceptableValueRange<float>(0f, 80f)));
             markersOn = Config.Bind("Markers", "Enabled", true, "In aircraft, tap LB to place a marker where you're aiming (tap again on a marker to remove it). Double-tap LB to clear all. With binoculars up, RT (or left click) tags in the same way, enemy soldiers included.");
             maxMarkers = Config.Bind("Markers", "MaxMarkers", 3, new ConfigDescription("Most markers at once. Placing another removes the oldest.", new AcceptableValueRange<int>(1, 10)));
-            markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance to each marker.");
+            markerDistance = Config.Bind("Markers", "ShowDistance", true, "Show the distance under your own spots and marked friendly vehicles. Tagged enemies only show an icon.");
             markVehicles = Config.Bind("Markers", "MarkVehicles", true, "Tapping X on a vehicle (or near an enemy vehicle) marks it and follows it until it's destroyed.");
             markerLifetime = Config.Bind("Markers", "MarkerLifetime", 0f, new ConfigDescription("Seconds before a marker disappears on its own. 0 = never.", new AcceptableValueRange<float>(0f, 300f)));
             planeMode = Config.Bind("Vehicles", "PlaneControls", LandMode.Smooth, "Planes. Legacy: the game's own camera. Standard: a fluid chase camera (hold RB to orbit). War Thunder: the plane flies toward where you look. Right stick moves the aim, left stick up/down is throttle and left/right rolls by hand, LT zooms for finer aim, hold RB to look around. Gunner seats aim where the camera looks.");
@@ -184,6 +190,11 @@ namespace RavenfieldController
             CameraSettings.MigrateAdaptive(Config);
             CameraSettings.MigrateTypes(Config);
             Reticles.Bind(Config);
+            RoleGear.Bind(Config);
+            SquadSwitch.Bind(Config);
+            SquadTactics.Bind(Config);
+            Pda.Bind(Config);
+            Silencers.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
@@ -192,10 +203,12 @@ namespace RavenfieldController
             Skin.Bind(Config);
             Reloaded.Bind(Config);
             Hud.Bind(Config);
+            ControlHints.Bind(Config);
             Objectives.Bind(Config);
             RadioComms.Bind(Config);
             HqRadio.Bind(Config);
             HudShots.Bind(Config);
+            GameplayTrace.Bind(Config);
             PlayerTags.Bind(Config);
             MapMarkers.Bind(Config);
             Callsign.Bind(Config);
@@ -208,9 +221,12 @@ namespace RavenfieldController
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
             WeaponPicker.Bind(Config);
+            VehicleStore.Bind(Config);   // UX-V01b-1: vehicle favorites / recent
+            SandboxPause.Register();     // UX-V01c: SANDBOX > VEHICLE SPAWNER in the pause menu (PauseModel extra section)
             SettingsTab.Bind(Config);
             PerfTrace.Bind(Config);
             PerfFixes.Bind(Config);
+            LoadAhead.Bind(Config);
             MenuPreload.Bind(Config);
             EventSystemGuard.Bind(Config);
             Logger.LogInfo("Settings registry: " + Registry.All.Count + " settings");
@@ -235,25 +251,62 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(TacticalPatches));
             harmony.PatchAll(typeof(MapVehiclePatch));
             harmony.PatchAll(typeof(SquadOrderPatches));
+            harmony.PatchAll(typeof(SquadVehicles.Patches));  // the squad gets in and out with you
+            harmony.PatchAll(typeof(VehicleYield.Patches));   // friendly soldiers step aside for vehicles
             harmony.PatchAll(typeof(LoadingPatches));
             harmony.PatchAll(typeof(DeployCoverPatch));
+            harmony.PatchAll(typeof(So01Director.Patches));   // SO-01b Enhanced Spec Ops (inert unless armed)
+            harmony.PatchAll(typeof(ImInsertion.Patches));    // IM-05a helicopter insertion (inert unless chosen in Enhanced)
+            harmony.PatchAll(typeof(So04Encounters.Patches)); // explosions near a mine clear it (inert without mines)
+            harmony.PatchAll(typeof(Minefields.Patches));     // mines: a soldier kneels while he lays them
+            harmony.PatchAll(typeof(So03Drops.Patches));      // SO-03 vehicle drops: smoke marker throw + burst hooks (inert without a pending drop)
+            harmony.PatchAll(typeof(So05Drones.Patches));     // SO-05 drones: explosions near a drone damage it (inert without drones)
+            harmony.PatchAll(typeof(AiTactics.Patches));      // SO-10 soldier tactics (inert unless Enhanced)
+            harmony.PatchAll(typeof(So09Dogs.Patches));       // SO-09 attack dogs: knives and kicks reach them (inert without a dog)
+            harmony.PatchAll(typeof(So06Support.Patches));    // SO-06 enemy support flares: FireFlare wind-up and kinds (inert unless Enhanced)
+#if SO01_PROBE
+            harmony.PatchAll(typeof(So01Probe.Patches));   // SO-01a dev-only native capability probe (read only)
+#endif
+#if IM01_PROBE
+            // IM-01 dev-only immersion probes (timing; tests on F5 twice). A failure here must never stop the mod from loading.
+            try { ImProbe.Init(harmony); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }
+#endif
+#if FS01_PROBE
+            harmony.PatchAll(typeof(FsProbe.Patches));     // FS-01a dev-only fire support capability probe (read only)
+#endif
             harmony.PatchAll(typeof(DeathPatches));
+            harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
+            harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
+            harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
+            harmony.PatchAll(typeof(SquadTakeover.Patches));  // Spec Ops: take over the next squadmate when killed
+            harmony.PatchAll(typeof(Revive.Patches));         // Spec Ops: revive wounded soldiers, both sides
+            harmony.PatchAll(typeof(ControlHints.Patches));   // first-time hints: a hit is no quiet moment
+            harmony.PatchAll(typeof(Beacon.Patches));         // Spec Ops: Use picks up the PDA beacon
+            harmony.PatchAll(typeof(SquadMortar.Patches));    // Spec Ops: the seventh squadmate, Use aims the mortar
+            harmony.PatchAll(typeof(RadarSabotage.Patches));  // Spec Ops: Use plants a charge on the radar
+            harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(StartupPatches));
             harmony.PatchAll(typeof(DeployEscapePatch));
             harmony.PatchAll(typeof(GamePromptPatches));
+            harmony.PatchAll(typeof(FireSupport.CrewPatches));
             harmony.PatchAll(typeof(StabilizedTurretUpdatePatch));
             harmony.PatchAll(typeof(TankTurretInputPatch));
             harmony.PatchAll(typeof(MountedTurretInputPatch));
             MapLists.Patch(harmony);
+            LoadAhead.Patch(harmony);   // PERF-01b: unpack several content files at once
             PerfTrace.Init(harmony);   // PERF-0: dev-only, patches nothing unless [Debug] PerfTrace is on
+            ExplorerOnDemand.Hold();
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
+        bool switchErr, silencerErr;
         void Update()
         {
             PerfTrace.Tick();
             PerfFixes.Tick();
+            LoadAhead.Tick();
+            ExplorerOnDemand.Tick();
             MenuPreload.Tick();
             EventSystemGuard.Tick();
             UiDump.Tick();
@@ -262,6 +315,23 @@ namespace RavenfieldController
             try { HudShots.Tick(); } catch (Exception e) { Logger.LogWarning("HUD shots: " + e.Message); }
             Skin.Tick();
             try { CoopBridge.Tick(); } catch { }
+            try { So03Drops.Tick(); } catch (Exception e) { if (!so03Err) { so03Err = true; Logger.LogWarning("SO-03 drops: " + e); } }
+            try { So05Drones.Tick(); } catch (Exception e) { if (!so05Err) { so05Err = true; Logger.LogWarning("SO-05 drones: " + e); } }
+            try { FireSupport.Tick(); } catch (Exception e) { if (!fireErr) { fireErr = true; Logger.LogWarning("Fire support: " + e); } }
+            Pda.Tick();
+            SquadMortar.Tick();
+            Revive.Tick();       // before the jobs: someone back up keeps his
+            SquadRoles.Tick();   // before the gear: it says who wears what
+            try { SquadSwitch.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Squad switch: " + e); } }
+            try { SquadTactics.Tick(); } catch (Exception e) { if (!switchErr) { switchErr = true; Logger.LogWarning("Soldier orders: " + e); } }
+            SquadVehicles.Tick();
+            VehicleYield.Tick();
+            try { Silencers.Tick(); } catch (Exception e) { if (!silencerErr) { silencerErr = true; Logger.LogWarning("Silencers: " + e); } }
+            RoleGear.Tick();
+            ControlHints.Tick();
+#if IM01_PROBE
+            if (!im01Err) try { ImProbe.Tick(); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }
+#endif
             try { Callsign.CoopTick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop callsign: " + e); } }
             try { CoopInsert.Tick(); } catch (Exception e) { if (!coopInsertErr) { coopInsertErr = true; Logger.LogWarning("Coop insert: " + e); } }
             try { CoopLoad.Tick(); } catch (Exception e) { if (!coopLoadErr) { coopLoadErr = true; Logger.LogWarning("Coop loading: " + e); } }
@@ -304,14 +374,16 @@ namespace RavenfieldController
             Pad.StickOuter = outerDeadzone.Value;
             Pad.IgnoreUnfocused = padUnfocused.Value;
             Pad.Poll();
+            GameplayTrace.Tick(Pad);
             Profiles.Tick(Pad);
             Array.Copy(Held, WasHeld, Held.Length);
             Array.Clear(Values, 0, Values.Length);
             Flight = Vector4.zero;
             Map();
+            UpdateSoldierKey();
             // Quick grenade: RB on the pad or the keyboard key, on foot.
             {
-                bool kb = !MenuNav.MenuMode && Application.isFocused;
+                bool kb = !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting && !SkyView.Up;
                 bool gp = grenadePad || (kb && Input.GetKeyDown(ExtraSlots.GrenadeKey));
                 bool gh = grenadePadHeld || (kb && Input.GetKey(ExtraSlots.GrenadeKey));
                 grenadePad = grenadePadHeld = false;
@@ -324,11 +396,13 @@ namespace RavenfieldController
 
         void Map()
         {
+            if (!Pad.Connected || Pad.Interrupted) CancelView(Pad.Connected ? "focus lost" : "no controller");
             if (!Pad.Connected) return;
             if (MenuNav.MenuMode)
             {
                 // Menus are driven by MenuNav; only Start passes through (to close the pause menu).
                 if (wheel.IsOpen) wheel.Close();
+                CancelView("menu");
                 // Start closes the pause menu; on other screens it jumps to the main button (MenuNav).
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start));
                 if (Pad.Held(Btn.Start)) startFromMenu = true;
@@ -337,6 +411,14 @@ namespace RavenfieldController
             // A Start press that a menu used (DEPLOY, a screen's main action) must not reach the game's pause toggle
             // when gameplay resumes while it is still held: it waits for the release.
             if (startFromMenu && !Pad.Held(Btn.Start)) startFromMenu = false;
+            // SO-05: flying a drone: the drone reads the pad itself; the soldier gets nothing but Start (pause).
+            if (So05Drones.Piloting || SkyView.Up)
+            {
+                if (wheel.IsOpen) wheel.Close();
+                CancelView(Pda.Showing ? "PDA" : SquadMortar.Showing ? "mortar" : "drone");
+                SetB(KB.TogglePauseMenu, Pad.Held(Btn.Start) && !startFromMenu);
+                return;
+            }
 
             Vector2 ls = Pad.LeftStick, rs = Pad.RightStick;
             if (southpaw.Value) { var t = ls; ls = rs; rs = t; }
@@ -349,12 +431,19 @@ namespace RavenfieldController
             wasSeated = seatedNow;
             if (aimMode.Value == PressMode.Toggle)
             {
-                if (Pad.LTHeld && !ltWasHeld) aimLatched = !aimLatched;
+                if (LtFree && !ltWasHeld) aimLatched = !aimLatched;
                 AimHeld = aimLatched;
             }
-            else AimHeld = Pad.LTHeld;
-            ltWasHeld = Pad.LTHeld;
+            else AimHeld = LtFree;
+            ltWasHeld = LtFree;
             float dt = Time.unscaledDeltaTime;
+            // UX-05c: hold timers run on the wall clock (summed frame deltas ran about half speed on the Proton laptop,
+            // 0.85.0.1 trace). Aim and look speeds keep the frame delta.
+            float now = Time.realtimeSinceStartup;
+            float hdt = lastHoldClock > 0f ? Mathf.Clamp(now - lastHoldClock, 0f, 0.1f) : 0f;
+            lastHoldClock = now;
+            Wheel.Deadzone = wheelDeadzone.Value;
+            RadialLock();
 
             // Movement (game convention: X axes are negative to the right).
             Set(KB.Horizontal, -ls.x);
@@ -412,19 +501,10 @@ namespace RavenfieldController
             bool orbitFree = seated && !Extras.InAircraft() && !SeatCaps.Current.ActiveOffensive;   // a horn is not a gun (v0.67.0)
             OrbitStick = seated && !wheel.IsOpen && (FreeLookActive || orbitFree) ? rs : Vector2.zero;
 
-            // Lean on the d-pad (left = positive in the game's convention). In vehicles the d-pad picks seats.
-            if (seated) { }
-            else if (leanMode.Value == PressMode.Toggle)
-            {
-                if (Pad.Pressed(Btn.DLeft)) leanLatched = leanLatched > 0f ? 0f : 1f;
-                if (Pad.Pressed(Btn.DRight)) leanLatched = leanLatched < 0f ? 0f : -1f;
-                if (ls.magnitude > 0.9f && sprintLatched) leanLatched = 0f;
-                Set(KB.Lean, leanLatched);
-            }
-            else Set(KB.Lean, (Pad.Held(Btn.DLeft) ? 1f : 0f) - (Pad.Held(Btn.DRight) ? 1f : 0f));
+            // D-pad right on foot is the PDA and its beacon (Pda.Tick; Nick 26 Dec: the D-pad no longer leans, the keyboard still does).
 
             // Triggers and buttons.
-            SetB(KB.Fire, Pad.RTHeld);
+            SetB(KB.Fire, RtFree);
             if (!PadToggleSync.Drive(PadToggleSync.Aim, OptionToggle.Id.ToggleAim, AimHeld)) SetB(KB.Aim, AimHeld);
             SetB(KB.Jump, Pad.Held(Btn.A));
 
@@ -437,7 +517,7 @@ namespace RavenfieldController
                 crouch = crouchLatched;
             }
             else crouch = Pad.Held(Btn.B);
-            if (Pad.Held(Btn.B)) crouchHeldFor += dt; else { crouchHeldFor = 0f; proneFired = false; }
+            if (Pad.Held(Btn.B)) crouchHeldFor += hdt; else { crouchHeldFor = 0f; proneFired = false; }
             if (!seated && holdCrouchProne.Value && crouchHeldFor > 0.5f && !proneFired)
             {
                 proneFired = true;
@@ -446,9 +526,9 @@ namespace RavenfieldController
             }
             if (!PadToggleSync.Drive(PadToggleSync.Crouch, OptionToggle.Id.ToggleCrouch, crouch)) SetB(KB.Crouch, crouch);
             SetB(KB.Countermeasures, Pad.Held(Btn.B));
-            UpdateView(dt);
+            UpdateView(hdt);
             // In aircraft X places markers; elsewhere it reloads.
-            if (seated) HandleSeatedX(dt);
+            if (seated) HandleSeatedX(hdt);
             else
             {
                 // On foot (Battlefield-style): X tap = reload, X hold = use / interact.
@@ -456,20 +536,30 @@ namespace RavenfieldController
                 if (Pad.Pressed(Btn.X)) xHeldFor = 0f;
                 if (xHeldFor >= 0f)
                 {
-                    if (Pad.Held(Btn.X)) { xHeldFor += dt; if (xHeldFor > 0.3f) SetB(KB.Use, true); }
+                    if (Pad.Held(Btn.X)) { xHeldFor += hdt; if (xHeldFor > 0.3f) SetB(KB.Use, true); }
                     else { if (xHeldFor <= 0.3f) HoldFor(KB.Reload, 0.2f); xHeldFor = -1f; }
                 }
                 // RB = quick grenade (run after Map, together with the keyboard key).
                 grenadePad = Pad.Pressed(Btn.RB); grenadePadHeld = Pad.Held(Btn.RB);
-                // D-pad up: tap = semi/full auto, hold = loadout.
-                if (Pad.Pressed(Btn.DUp)) dUpHeldFor = 0f;
-                if (dUpHeldFor >= 0f)
+                // D-pad up: fire mode on press (UX-05 D2). Only the legacy hold-map mode keeps tap = fire mode on release,
+                // hold = deployment (there View hold shows the map, D3).
+                if (ViewRouting.DUpHoldDeploys(LegacyHoldMap))
                 {
-                    if (Pad.Held(Btn.DUp)) { dUpHeldFor += dt; if (dUpHeldFor > 0.35f) { pulses.Add(KB.OpenLoadout); dUpHeldFor = -1f; } }
-                    else { FireMode.Toggle(); dUpHeldFor = -1f; }
+                    if (Pad.Pressed(Btn.DUp)) dUpHeldFor = 0f;
+                    if (dUpHeldFor >= 0f)
+                    {
+                        if (Pad.Held(Btn.DUp)) { dUpHeldFor += hdt; if (dUpHeldFor >= ViewRouting.HoldSeconds) { pulses.Add(KB.OpenLoadout); Pad.Consume(Btn.DUp); GameplayTrace.Note("loadout", "legacy hold DUp -> OpenLoadout (press consumed)"); dUpHeldFor = -1f; } }
+                        else { FireMode.Toggle(); dUpHeldFor = -1f; }
+                    }
+                }
+                else
+                {
+                    dUpHeldFor = -1f;
+                    // Spec Ops with squadmates: tap = fire mode on release, hold = soldier wheel (UpdateWheels).
+                    if (Pad.Pressed(Btn.DUp) && !SquadSwitch.Available) { FireMode.Toggle(); GameplayTrace.Note("firemode", "DUp press"); }
                 }
             }
-            UpdateWheels(dt);
+            UpdateWheels(hdt);
             if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); LookDegrees = Vector2.zero; }
             // The Y wheel is picked with the left stick (Nick 2026-12-08: the right thumb is holding Y): stand still meanwhile.
             if (wheel.IsOpen && wheel.LeftStick) { Set(KB.Horizontal, 0f); Set(KB.Vertical, 0f); Set(KB.Sprint, 0f); }
@@ -488,7 +578,7 @@ namespace RavenfieldController
                 if (Pad.Pressed(Btn.DDown)) dDownHeldFor = 0f;
                 if (dDownHeldFor >= 0f)
                 {
-                    if (Pad.Held(Btn.DDown)) { dDownHeldFor += dt; if (dDownHeldFor > 0.3f) { SetB(KB.Prone, true); dDownHeldFor = -1f; } }
+                    if (Pad.Held(Btn.DDown)) { dDownHeldFor += hdt; if (dDownHeldFor > 0.3f) { SetB(KB.Prone, true); dDownHeldFor = -1f; } }
                     else { ExtraSlots.ToggleBinoculars(); dDownHeldFor = -1f; }
                 }
             }
@@ -543,16 +633,130 @@ namespace RavenfieldController
             {
                 seatHeldFor = -1f;
                 HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
+                if (!ViewRouting.DUpHoldDeploys(LegacyHoldMap) && (SquadSwitch.Available || soldierHeldFor >= 0f))
+                    HandleWheelButton(Btn.DUp, ref soldierHeldFor, dt, canWheel && SquadSwitch.Available, KB.FireMode, () => SquadSwitch.BuildWheel(wheel, "DUp"), FireMode.Toggle);
             }
+            if (seated) soldierHeldFor = -1f;
             // In aircraft, tapping LB spots: place/remove a marker (double-tap clears all). Hold still opens the squad wheel.
             Action lbTap = seated && Extras.InAircraft() && markersOn.Value ? (Action)MarkerTap : null;
             HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel, "LB"), lbTap);
 
-            if (wheel.IsOpen)
+            if (wheel.IsOpen && (GameplayTour.HoldsWheel || SoldierKeyWheel)) { }   // a tour wheel: no live selection, never confirmed
+            else if (wheel.IsOpen)
             {
-                if (!canWheel) wheel.Close();
+                if (!canWheel) CancelWheel(LocalPlayer.actor == null || LocalPlayer.actor.dead ? "dead" : "menu");
                 else if (wheel.UpdateSelection(wheel.LeftStick ? Pad.LeftStick : Pad.RightStick)) Pad.Rumble(0.15f, 0.05f, 25);
             }
+        }
+
+        // ---- UX-05c radial input lock (D7) ----
+        // While a gameplay wheel is open: B cancels it (nothing runs, the opening button's release is swallowed), and
+        // every other button or trigger that goes down is consumed until it is released, so it neither acts while the
+        // wheel is open nor fires when the wheel closes (no jump, crouch, reload, fire, seat change, grenade...).
+        // Movement keeps working with right-stick wheels; aim and flight sticks are zeroed as before. Start still
+        // pauses (the menu closes the wheel without running it).
+        float lastHoldClock;
+        bool rtLock, ltLock;
+        bool RtFree => Pad.RTHeld && !rtLock;
+        bool LtFree => Pad.LTHeld && !ltLock;
+        internal static bool FireLocked => Instance != null && Instance.rtLock;
+        static readonly Btn[] lockable = { Btn.A, Btn.B, Btn.X, Btn.Y, Btn.LB, Btn.RB, Btn.LStick, Btn.RStick, Btn.DUp, Btn.DDown, Btn.DLeft, Btn.DRight, Btn.Back };
+
+        // Something that read the pad itself (the PDA) went away: whatever is held does nothing until it is let go.
+        internal static void HoldInputs()
+        {
+            if (Instance == null || Pad == null || !Pad.Connected) return;
+            foreach (var b in lockable) if (Pad.Held(b)) Pad.Consume(b);
+            Instance.rtLock = Pad.RTHeld; Instance.ltLock = Pad.LTHeld;
+        }
+
+        void RadialLock()
+        {
+            if (!Pad.RTHeld) rtLock = false;
+            if (!Pad.LTHeld) ltLock = false;
+            if (!wheel.IsOpen || GameplayTour.HoldsWheel) return;
+            if (Pad.Pressed(Btn.B))
+            {
+                if (!wheel.Back()) CancelWheel("B");      // out of a sub-wheel first
+                Pad.Consume(Btn.B);
+                Pad.Rumble(0.1f, 0.1f, 30);
+            }
+            // 0.85.1.5 (Nick 14 Dec): Start cancels the wheel first; the press is not consumed, so Pause still opens.
+            else if (Pad.Pressed(Btn.Start)) CancelWheel("Start");
+            // A or RB opens the sub-wheel you point at, and chooses once the button was let go.
+            else if (Pad.Pressed(Btn.A) && wheelButton != Btn.A || Pad.Pressed(Btn.RB) && wheelButton != Btn.RB)
+            {
+                if (wheel.Press()) Pad.Rumble(0.15f, 0.05f, 25);
+                if (Pad.Pressed(Btn.A)) Pad.Consume(Btn.A);
+                if (Pad.Pressed(Btn.RB)) Pad.Consume(Btn.RB);
+            }
+            // Death, leaving or losing the vehicle, or another vehicle cancels a pending choice (no stale pick, and a
+            // seat wheel can't stay open once the D-pad up handler stops running on foot).
+            else if (WheelContext() != wheelCtx) CancelWheel("context " + wheelCtx + " -> " + WheelContext());
+            else
+                foreach (var b in lockable)
+                    if (b != wheelButton && Pad.Held(b)) Pad.Consume(b);
+            if (Pad.RTHeld) rtLock = true;
+            if (Pad.LTHeld) ltLock = true;
+        }
+
+        string wheelCtx = "";
+
+        static string WheelContext()
+        {
+            var me = LocalPlayer.actor;
+            if (me == null || me.dead) return "dead";
+            if (!me.IsSeated()) return "foot";
+            var v = me.seat != null ? me.seat.vehicle : null;
+            return v == null ? "seated" : "vehicle " + v.GetInstanceID();
+        }
+
+        // Close without running anything; the opening button's release is swallowed.
+        void CancelWheel(string why)
+        {
+            wheel.Cancel(why);
+            Pad.Consume(wheelButton);
+            ResetWheelHold(wheelButton);
+        }
+
+        // Keyboard: hold SquadSwitch.Key = the soldier wheel, the mouse points, release = switch. Runs without a pad too.
+        float soldierHeldFor = -1f;
+        bool soldierKey; Vector2 soldierAim; KeyCode soldierWith;
+        internal static bool WheelOpen => Instance != null && Instance.wheel.IsOpen;
+        internal static bool SoldierKeyWheel => Instance != null && Instance.soldierKey && Instance.wheel.IsOpen;
+        void UpdateSoldierKey()
+        {
+            if (soldierKey && !wheel.IsOpen) soldierKey = false;          // closed by something else (B, a menu)
+            if (soldierKey)
+            {
+                if (!Application.isFocused || MenuNav.MenuMode || !Wheels.CanOpen() || WheelContext() != wheelCtx) { wheel.Cancel("keyboard"); soldierKey = false; return; }
+                if (wheel.TakeRecentre()) soldierAim = Vector2.zero;      // a sub-wheel opened: point again
+                soldierAim = Vector2.ClampMagnitude(soldierAim + new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) * 0.15f, 1f);
+                wheel.UpdateSelection(soldierAim);
+                if (Input.GetKeyUp(soldierWith)) { wheel.Confirm(); soldierKey = wheel.IsOpen; }   // it stays open on a sub-wheel: press again to choose
+                return;
+            }
+            if (wheel.IsOpen || MenuNav.MenuMode || !Application.isFocused) return;
+            var k = SquadSwitch.Key;
+            bool one = SquadTactics.SingleKey != KeyCode.None && Input.GetKeyDown(SquadTactics.SingleKey);      // the command wheel and single soldiers work the same way
+            bool orders = one || SquadTactics.Key != KeyCode.None && Input.GetKeyDown(SquadTactics.Key);
+            if (orders) k = one ? SquadTactics.SingleKey : SquadTactics.Key; else if (k == KeyCode.None || !Input.GetKeyDown(k)) return;
+            var me = LocalPlayer.actor;
+            if (!Wheels.CanOpen() || me == null) return;
+            if (one) { if (!SquadTactics.Available) return; Wheels.BuildSoldierWheel(wheel, ""); }
+            else if (orders) Wheels.BuildSquadWheel(wheel, "");
+            else { if (!SquadSwitch.Available || me.IsSeated()) return; SquadSwitch.BuildWheel(wheel, ""); }
+            soldierWith = k;
+            if (!wheel.IsOpen) return;
+            wheel.Key = k.ToString(); wheel.LeftStick = false;
+            soldierAim = Vector2.zero; soldierKey = true; wheelCtx = WheelContext();
+        }
+
+        void ResetWheelHold(Btn b)
+        {
+            if (b == Btn.Y || b == Btn.RB) weaponHeldFor = -1f;
+            else if (b == Btn.LB) squadHeldFor = -1f;
+            else if (b == Btn.DUp) seatHeldFor = soldierHeldFor = -1f;
         }
 
         void HandleWheelButton(Btn b, ref float heldFor, float dt, bool canWheel, KB tapBind, Action open, Action tapAction = null)
@@ -565,6 +769,7 @@ namespace RavenfieldController
                 if (!wheel.IsOpen && canWheel && open != null && heldFor >= wheelHoldTime.Value)
                 {
                     wheelButton = b;
+                    wheelCtx = WheelContext();
                     open();
                     wheel.LeftStick = WheelModel.PickWithLeftStick(b.ToString());
                     if (wheel.IsOpen) Pad.Rumble(0.2f, 0.1f, 40);
@@ -604,49 +809,93 @@ namespace RavenfieldController
             Flight.z = 0f; Flight.w = 0f;
         }
 
-        // View. In a Spec Ops mission (Objectives.Active): hold = a look at the objective panel (tracking is changed in
-        // the pause menu, OBJECTIVES), tap = map, toggled. Elsewhere the MapButton setting (hold or toggle) as before.
-        float viewHeldFor = -1f;
+        // View (UX-05b, 0.85.0, Nick 13 Dec D1-D3/D6): tap = tactical map (or the game's map with the tactical map off),
+        // hold 0.40 s = deployment, on the death card a press = deployment at once. Full map open: a press closes it.
+        // Resolved by TapHoldModel (never both); every press that opens or closes something is consumed until release
+        // (Gamepad.Consume), so the screen on top never sees its release. Spec Ops has no pad peek any more (D1): the
+        // tactical map opens on OBJECTIVES; the keyboard Tab peek and the HUD mission panel stay.
+        // Legacy (TacticalMap off + MapButton Hold): the map shows while View is held, and hold D-pad up opens deployment.
         bool mapOut;
         bool startFromMenu;   // Start went down on a menu and is still held (see Map)
         // The game's own big map, from the LB squad wheel (Nick 2026-12-08, v0.58.2: View is the tactical map).
         bool wheelMap;
         public bool GameMapOpen => wheelMap;
         public void ToggleGameMap() { wheelMap = !wheelMap; }
-        const float ViewHold = 0.35f;   // same hold time as D-pad up (loadout)
+        readonly TapHoldModel viewTap = new TapHoldModel(ViewRouting.HoldSeconds);
+        internal static float TourViewHold;   // GameplayTour: show the hold hint at this progress (0 = live)
+        internal static float ViewHoldProgress => TourViewHold > 0f ? TourViewHold : Instance != null && Instance.viewTap.Pending && Instance.viewTap.HeldFor >= ViewRouting.IndicatorAfter ? Instance.viewTap.Progress : 0f;
+        internal bool LegacyHoldMap => !Tactical.Enabled && mapMode.Value == PressMode.Hold;
+
+        ViewFacts ReadViewFacts()
+        {
+            var a = LocalPlayer.actor;
+            return new ViewFacts
+            {
+                Dead = a == null || a.dead,
+                Seated = a != null && !a.dead && a.IsSeated(),
+                Tactical = Tactical.Enabled,
+                LegacyHoldMap = LegacyHoldMap,
+                FullMapOpen = wheelMap || (!Tactical.Enabled && mapLatched),
+                WheelOpen = wheel.IsOpen,
+            };
+        }
+
+        // A menu took over (pause, deploy, a Kit screen): drop a pending View press without a tap or hold.
+        void CancelView(string why)
+        {
+            if (viewTap.Cancel(Pad.Held(Btn.Back) || Pad.IsConsumed(Btn.Back)) == TapHoldEvent.Cancel) GameplayTrace.Note("view", "cancel (" + why + ")");
+        }
+
+        void OpenDeployFromView(string why)
+        {
+            pulses.Add(KB.OpenLoadout);
+            Pad.Consume(Btn.Back);
+            GameplayTrace.Note("view", why + " -> OpenLoadout (press consumed)");
+        }
 
         void UpdateView(float dt)
         {
-            // Nick 2026-12-08 (v0.58.1): with the tactical map on, View opens it (View again or B closes it, in
-            // TacticalScreen). Spec Ops keeps hold View = objectives panel, so there it opens on release of a tap.
-            bool tactical = Tactical.Enabled;
-            if (!Objectives.Active)
+            Objectives.PanelHeld = false;   // D1: no pad peek
+            if (GameManager.gameOver) { CancelView("match over"); mapOut = false; return; }
+            var f = ReadViewFacts();
+            GamePrompt.LegacyHoldMap = f.LegacyHoldMap;
+            bool tactical = f.Tactical;
+            if (tactical) mapLatched = false; else wheelMap = false;
+
+            if (Pad.Pressed(Btn.Back))
             {
-                viewHeldFor = -1f; Objectives.PanelHeld = false;
-                if (tactical)
+                var act = ViewRouting.OnPress(f);
+                switch (act)
                 {
-                    mapLatched = false;
-                    // View closes the wheel-opened map first; otherwise it opens the tactical map.
-                    if (Pad.Pressed(Btn.Back)) { if (wheelMap) wheelMap = false; else Tactical.Request(); }
-                    mapOut = wheelMap;
-                    return;
+                    case ViewAction.Ignore: GameplayTrace.Note("view", "ignored (wheel open)"); break;
+                    case ViewAction.OpenDeploy: viewTap.Cancel(true); OpenDeployFromView("death card press"); break;
+                    case ViewAction.CloseFullMap:
+                        viewTap.Cancel(true); wheelMap = false; mapLatched = false; Pad.Consume(Btn.Back);
+                        GameplayTrace.Note("view", "close full map (press consumed)");
+                        break;
                 }
-                wheelMap = false;
-                mapOut = Latch(mapMode.Value, Btn.Back, ref mapLatched);
+            }
+            if (f.LegacyHoldMap)
+            {
+                viewTap.Cancel(Pad.Held(Btn.Back));
+                mapLatched = false;
+                mapOut = Pad.Held(Btn.Back) && !f.Dead && !f.WheelOpen;
                 return;
             }
-            if (Pad.Pressed(Btn.Back)) viewHeldFor = 0f;
-            if (viewHeldFor >= 0f)
+            if (f.WheelOpen) CancelView("wheel open");
+            else
             {
-                if (Pad.Held(Btn.Back)) { viewHeldFor += dt; if (viewHeldFor > ViewHold) Objectives.PanelHeld = true; }
-                else
+                var e = viewTap.Update(Pad.Held(Btn.Back), Time.realtimeSinceStartup, ViewRouting.Context(f));
+                if (e == TapHoldEvent.Tap)
                 {
-                    if (!Objectives.PanelHeld) { if (tactical) { if (wheelMap) wheelMap = false; else Tactical.Request(); } else mapLatched = !mapLatched; }
-                    Objectives.PanelHeld = false; viewHeldFor = -1f;
+                    GameplayTrace.Note("view", "tap after " + Mathf.RoundToInt(viewTap.LastHeld * 1000f) + " ms in " + viewTap.Context);
+                    if (ViewRouting.OnTap(f) == ViewAction.OpenTactical) { GameplayTrace.Note("view", "tactical request"); Tactical.Request(); }
+                    else { mapLatched = !mapLatched; GameplayTrace.Note("view", mapLatched ? "game map open" : "game map closed"); }
                 }
+                else if (e == TapHoldEvent.Hold) OpenDeployFromView("hold " + Mathf.RoundToInt(ViewRouting.HoldSeconds * 1000f) + " ms in " + viewTap.Context);
+                else if (e == TapHoldEvent.Cancel) GameplayTrace.Note("view", "cancel (context " + viewTap.Context + " -> " + ViewRouting.Context(f) + ")");
             }
-            if (tactical) { mapLatched = false; mapOut = wheelMap; }
-            else { wheelMap = false; mapOut = mapLatched; }
+            mapOut = tactical ? wheelMap : mapLatched;
         }
 
         bool Latch(PressMode mode, Btn b, ref bool latched)
@@ -678,7 +927,7 @@ namespace RavenfieldController
         bool preCullHooked;
 
         // First-person vehicle motion samples the vehicle every physics step.
-        void FixedUpdate() { try { VehicleMotion.Sample(); } catch { } }
+        void FixedUpdate() { try { VehicleMotion.Sample(); } catch { } try { Revive.Pull(); } catch { } }
 
         void LateUpdate()
         {
@@ -698,14 +947,31 @@ namespace RavenfieldController
 
         void OnGUI()
         {
+            PerfBench.DrawBanner();   // PERF-01a: only in a benchmark launch
             if (Loading.Covering || Blackout.Covering) { if (showOverlay.Value) PerfTrace.DrawOverlay(); return; }   // the loading curtain or a blackout covers the screen: no wheels, markers or toasts over it
             wheel.Draw();
-            if (!MenuNav.MenuMode)
+            if (!MenuNav.MenuMode && (So05Drones.Piloting || So05Drones.FeedShowing))
+            {
+                // SO-05: flying a drone: the feed HUD replaces the soldier's overlays (markers stay: the recon drone tags).
+                So05Drones.DrawGui();
+                Markers.Draw(markerDistance.Value);
+            }
+            else if (!MenuNav.MenuMode && Pda.Showing) Pda.DrawGui();
+            else if (!MenuNav.MenuMode && SquadMortar.Showing) SquadMortar.DrawGui();
+            else if (!MenuNav.MenuMode)
             {
                 Markers.Draw(markerDistance.Value);
+                FireSupport.DrawGui();
                 Extras.DrawVehicleCrosshair();
+                Reticles.DrawTourCard();
                 Reticles.DrawOnFoot();
+                ImInsertion.DrawGui();
+                Revive.DrawGui();
+                RadarSabotage.DrawGui();
                 Layouts.DrawHints();
+                ControlHints.DrawGui();
+                float vh = ViewHoldProgress;
+                if (vh > 0f) ImguiKit.HoldHint("View|", "Hold: deployment", vh);   // pad only: the keyboard has no hold-View (M stays the game map)
                 TankControls.DrawAimDot();
                 ModernFlight.DrawReticle();
             }
@@ -791,6 +1057,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if ((Plugin.SuppressLook || ModernFlight.SuppressLook) && (input == KB.AimX || input == KB.AimY)) { __result = 0f; return; }
+            if (So05Drones.Piloting || SkyView.Up) { __result = 0f; return; }   // SO-05: the soldier stands still while you fly a drone
             __result += Plugin.Values[(int)input];
         }
 
@@ -799,7 +1066,8 @@ namespace RavenfieldController
         static void GetButton(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             __result |= Plugin.Held[(int)input];
         }
 
@@ -808,7 +1076,8 @@ namespace RavenfieldController
         static void GetButtonDown(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             int i = (int)input;
             __result |= Plugin.Held[i] && !Plugin.WasHeld[i];
         }
@@ -818,7 +1087,8 @@ namespace RavenfieldController
         static void GetButtonUp(KB input, ref bool __result)
         {
             Plugin.EnsurePolled();
-            if (input == KB.Fire && ExtraSlots.SuppressFire) { __result = false; return; }
+            if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
             int i = (int)input;
             __result |= !Plugin.Held[i] && Plugin.WasHeld[i];
         }

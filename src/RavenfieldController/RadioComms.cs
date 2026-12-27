@@ -31,7 +31,11 @@ namespace RavenfieldController
         static IngameDialog bound;
         static GameObject canvas, panel, portraitBox;
         static RectTransform panelRt, boxRt, header, screen, window, footer;
-        static Text roleText;
+        static Text roleText, nameText;
+        static string speaker = "";
+        // A line is up in the side position (under the objective panel): the objective list keeps short meanwhile.
+        public static bool SideShowing => lastVisible && !lastCenter && !ReferenceEquals(bound, null);
+        public static bool Showing => lastVisible && !ReferenceEquals(bound, null);   // a line is up, wherever it is
         static readonly List<RectTransform> wave = new List<RectTransform>();
         static Image backing;
         static CanvasGroup vanilla, group, boxGroup;
@@ -86,6 +90,7 @@ namespace RavenfieldController
                 if (was != text) Plugin.Log.LogInfo("[Radio] script: \"" + Short(was) + "\" -> \"" + Short(text) + "\"");
             }
             fullText = text ?? "";
+            speaker = overrideName ?? "";
         }
 
         // Our portrait for the current speaker (Nick's art), or null = the game's animated one.
@@ -222,7 +227,12 @@ namespace RavenfieldController
             float y = inner;
             Put(header, inner, y, sw, HeaderH); y += HeaderH + Tokens.Space.M;
             Put(screen, inner, y, sw, ScreenH); y += ScreenH + Tokens.Space.M;
-            var nrt = d.title.rectTransform; Put(nrt, inner, y, sw * 0.62f, NameH);
+            // 0.85.20.66: our own name label. The game's one came out empty in Nick's 1280x720 screenshots (most likely its
+            // cut-off: it drops a line that doesn't fit the row, and the row is only 20 pixels there); it stays the source of the name and is not drawn.
+            string nm = !string.IsNullOrEmpty(d.title.text) ? d.title.text : speaker;
+            if (nameText.text != nm) nameText.text = nm;
+            if (d.title.enabled) d.title.enabled = false;
+            Put(nameText.rectTransform, inner, y, sw * 0.62f, NameH);
             Put((RectTransform)roleText.transform, inner + sw * 0.62f, y, sw * 0.38f, NameH); y += NameH + Tokens.Space.S;
             Put(window, inner, y, sw, tw);
             var trt = d.text.rectTransform; Put(trt, inner + tp, y + tp, sw - tp * 2f, tw - tp * 2f); y += tw + Tokens.Space.M;
@@ -247,7 +257,6 @@ namespace RavenfieldController
             panelRt.sizeDelta = new Vector2(DevW, y);
             // The game sets its own font size once at Start (DialogPlayerBase.SetFontSize); ours wins.
             if (d.text.fontSize != TS.Body) d.text.fontSize = TS.Body;
-            if (d.title.fontSize != TS.ItemTitle) d.title.fontSize = TS.ItemTitle;
 
             // Waveform moves while the line is typing (the game's blips play then).
             bool talking = d.text.text.Length > 0 && d.text.text.Length < measure.text.Length;
@@ -327,6 +336,8 @@ namespace RavenfieldController
             var rgo = Kit.Child("Role", panel.transform);
             roleText = Kit.Txt(rgo, "", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight);
 
+            nameText = Kit.Txt(Kit.Child("Speaker", panel.transform), "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
+
             window = Box("Text Window", panel.transform, Theme.Background, true);
             var wr = Kit.Child("Ring", window); Kit.Fill(wr, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             var wri = wr.AddComponent<Image>(); wri.sprite = Kit.RingSprite(1.5f); wri.type = Image.Type.Sliced; wri.color = Theme.Divider; wri.raycastTarget = false;
@@ -363,9 +374,6 @@ namespace RavenfieldController
 
             // Name and text: our type scale, left aligned, wrapping.
             Move(d.title.rectTransform, panel.transform, d.title);
-            d.title.fontSize = TS.ItemTitle; d.title.fontStyle = FontStyle.Bold; d.title.color = Theme.TextPrimary;
-            d.title.alignment = TextAnchor.MiddleLeft; d.title.resizeTextForBestFit = false;
-            d.title.horizontalOverflow = HorizontalWrapMode.Overflow;
             Move(d.text.rectTransform, panel.transform, d.text);
             d.text.fontSize = TS.Body; d.text.color = Theme.TextPrimary; d.text.resizeTextForBestFit = false;
             d.text.alignment = TextAnchor.UpperLeft; d.text.horizontalOverflow = HorizontalWrapMode.Wrap; d.text.verticalOverflow = VerticalWrapMode.Overflow;
@@ -412,7 +420,7 @@ namespace RavenfieldController
                 m.Rt.SetParent(m.Parent, false); m.Rt.SetSiblingIndex(m.Sibling);
                 m.Rt.anchorMin = m.AMin; m.Rt.anchorMax = m.AMax; m.Rt.pivot = m.Pivot; m.Rt.offsetMin = m.OMin; m.Rt.offsetMax = m.OMax;
                 var t = m.Rt.GetComponent<Text>();
-                if (t != null) { t.fontSize = m.FontSize; t.resizeTextForBestFit = m.BestFit; t.alignment = m.Align; t.horizontalOverflow = m.HWrap; t.verticalOverflow = m.VWrap; t.color = m.Color; }
+                if (t != null) { t.fontSize = m.FontSize; t.resizeTextForBestFit = m.BestFit; t.alignment = m.Align; t.horizontalOverflow = m.HWrap; t.verticalOverflow = m.VWrap; t.color = m.Color; t.enabled = true; }
                 var fit = m.Rt.GetComponent<AspectRatioFitter>(); if (fit != null) fit.enabled = true;
             }
             moved.Clear();

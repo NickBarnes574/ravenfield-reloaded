@@ -70,6 +70,7 @@ namespace RavenfieldController
             y += nameH + gap;
             // The art takes the rest: cover-cropped, aspect preserved (Kit.Picture), rounded control corners.
             mapPic = Kit.Picture(left.transform, new Vector2(pad, y), new Vector2(-pad, -pad - cap), Vector2.zero, Vector2.one);
+            Kit.ShowWhole(mapPic);
             Kit.Round(mapPic.transform.parent.GetComponent<Image>(), Kit.Radius.Control);
             fallback = Kit.Child("No preview", mapPic.transform.parent);
             Kit.Fill(fallback, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -269,6 +270,7 @@ namespace RavenfieldController
     {
         public static readonly MoreMatchSettings Instance = new MoreMatchSettings();
         SettingsPanel panel;
+        List<SettingDef> all = new List<SettingDef>();      // with the rows of a closed group
         MatchSettings s;
         Func<MapEntryData> map;
         Action onDone;
@@ -300,7 +302,8 @@ namespace RavenfieldController
         void Rebuild()
         {
             var defs = MatchScreen.MakeDefs(s, map, () => panel.Refresh(), () => { Rebuild(); onDone?.Invoke(); }, "", null, 2);
-            panel.Set(defs);
+            all = defs;
+            panel.Set(defs.Where(d => !d.Hidden));
             var rows = defs.Where(d => !d.Header).ToList();
             var m = map();
             var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
@@ -309,6 +312,14 @@ namespace RavenfieldController
         }
 
         int FirstRow() { for (int k = 0; k < panel.Defs.Count; k++) if (!panel.Defs[k].Header) return k; return 0; }
+
+        // Capture tour (SO-01b): focus a row by its label so the shot shows it (scrolls the list).
+        public static void FocusLabel(string label)
+        {
+            var i = Instance;
+            if (i.panel == null) return;
+            for (int k = 0; k < i.panel.Defs.Count; k++) if (!i.panel.Defs[k].Header && i.panel.Defs[k].Label == label) { i.panel.Rows.Focus(k); return; }
+        }
 
         public override bool OnDirection(Vector2 d) => panel.Direction(MenuNav.CurrentFocus, d);
 
@@ -324,7 +335,7 @@ namespace RavenfieldController
             // Keep the summary line current after left/right changes.
             if (Time.frameCount % 15 == 0 && s != null)
             {
-                var rows = panel.Defs.Where(d => !d.Header).ToList();
+                var rows = all.Where(d => !d.Header).ToList();
                 int changed = rows.Count(d => d.Differs != null && d.Differs());
                 var m = map();
                 var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();

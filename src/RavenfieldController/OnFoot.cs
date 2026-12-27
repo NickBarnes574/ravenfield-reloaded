@@ -170,22 +170,16 @@ namespace RavenfieldController
     {
         static string text;
         static float until;
-        static GUIStyle style;
 
         public static void Show(string t) { text = t; until = Time.unscaledTime + 1.3f; }
         public static void Show(string t, float seconds) { text = t; until = Time.unscaledTime + seconds; }
 
+        public static bool Showing { get { return text != null && Time.unscaledTime <= until; } }
+
         public static void Draw()
         {
             if (text == null || Time.unscaledTime > until) return;
-            if (style == null) style = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
-            float s = Screen.height / 1080f;
-            style.fontSize = Mathf.RoundToInt(26 * s);
-            float alpha = Mathf.Clamp01((until - Time.unscaledTime) / 0.3f);
-            var r = new Rect(0, Screen.height * 0.72f, Screen.width, 40 * s);
-            var sh = r; sh.x += 2; sh.y += 2;
-            style.normal.textColor = new Color(0, 0, 0, 0.7f * alpha); GUI.Label(sh, text, style);
-            style.normal.textColor = new Color(1f, 0.85f, 0.4f, alpha); GUI.Label(r, text, style);
+            ImguiKit.Notice(text, Mathf.Clamp01((until - Time.unscaledTime) / 0.3f));
         }
     }
 }

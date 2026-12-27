@@ -51,7 +51,15 @@ namespace RavenfieldController
 
             if (pad != null && Kit.AnyOpen && MenuNav.MenuMode && !Typing) InjectKeys(pad);
             // Deploy screen: M = View (loadout presets), like on Kit screens.
-            else if (pad != null && !Kit.AnyOpen && Screens.DeployActive && MenuNav.MenuMode && !Typing && Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
+            // 0.82.3/0.82.5: F = Y (loadout), Tab = X (cycle spawn), Z / C = LB / RB (presets), as the deploy footer shows them.
+            else if (pad != null && !Kit.AnyOpen && Screens.DeployActive && MenuNav.MenuMode && !Typing)
+            {
+                if (Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
+                if (Input.GetKey(KeyCode.F)) pad.Inject(Btn.Y);
+                if (Input.GetKey(KeyCode.Tab)) pad.Inject(Btn.X);   // 0.82.5: cycle spawn
+                if (Input.GetKey(KeyCode.Z)) pad.Inject(Btn.LB);    // previous preset
+                if (Input.GetKey(KeyCode.C)) pad.Inject(Btn.RB);    // next preset
+            }
             // Startup screen (v0.62.1): M = View (loading details).
             else if (pad != null && !Kit.AnyOpen && Startup.Showing && Input.GetKey(KeyCode.M)) pad.Inject(Btn.Back);
         }

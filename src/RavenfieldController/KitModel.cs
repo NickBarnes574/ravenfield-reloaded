@@ -43,6 +43,7 @@ namespace RavenfieldController
         public const string Monitor = "monitor";
         public const string Camera = "camera";
         public const string Volume2 = "volume-2";
+        public const string VolumeX = "volume-x";
         public const string Shield = "shield";
         public const string Settings = "settings";
         public const string Search = "search";
@@ -74,5 +75,27 @@ namespace RavenfieldController
         public const string RefreshCw = "refresh-cw";
         public const string Image = "image";
         public const string SlidersHorizontal = "sliders-horizontal";
+        // UX-05c wheel orders and seat roles
+        public const string Flag = "flag";
+        public const string Compass = "compass";
+        public const string Plane = "plane";
+        public const string SteeringWheel = "steering-wheel";
+        public const string Crosshair = "crosshair";
+        public const string User = "user";
+        public const string UserPlus = "user-plus";
+        public const string Hand = "hand";
+        public const string Car = "car";
+        public const string MapPin = "map-pin";
+        // Command wheel (Nick, 26 Dec): what the tactical library has no drawing for.
+        public const string Drone = "drone";
+        public const string Bomb = "bomb";
+        public const string Split = "split";
+        public const string Undo2 = "undo-2";
+        public const string Ellipsis = "ellipsis";
+        public const string Cloud = "cloud";
+        // Fire support types (Nick, 26 Dec).
+        public const string Rocket = "rocket";
+        public const string Flame = "flame";
+        public const string Biohazard = "biohazard";
     }
 }

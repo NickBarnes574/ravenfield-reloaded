@@ -39,7 +39,8 @@ static class ControlsRefTests
         var sq = ControlsRefModel.SquadPad(true);
         Eq(true, sq.ContainsKey("LB"), "squad LB");
         Eq("Map", ControlsRefModel.SquadPad(false)["View"], "View without tactical map");
-        Eq("Squad map", ControlsRefModel.SquadWheel(false)[5], "wheel last item");
+        Eq("Silencers: on or off for you and the squad", ControlsRefModel.SquadWheel(false)[2], "wheel: silencers");
+        Eq("Squad map", ControlsRefModel.SquadWheel(false)[5], "wheel: maps after the orders");
 
         // Keyboard rows: every tab has rows, no empty bind lists, no duplicate labels.
         foreach (RefTab t in Enum.GetValues(typeof(RefTab)))

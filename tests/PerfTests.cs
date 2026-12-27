@@ -54,8 +54,10 @@ static class PerfTests
         // Probes: outer counts toward frame work, nested does not; both are charged to open stages.
         m.BeginProbe("GameManager.StartGame", 3000);
         m.BeginProbe("ProjectilePoolManager.InitializePools", 3100);
+        Eq("GameManager.StartGame > ProjectilePoolManager.InitializePools", m.OpenProbes(), "open probes");
         Eq(400.0, m.EndProbe("ProjectilePoolManager.InitializePools", 3500, "pools 40"), "nested ms");
         Eq(900.0, m.EndProbe("GameManager.StartGame", 3900), "outer ms");
+        Eq("nothing timed", m.OpenProbes(), "no open probes");
         Eq(900.0, m.TotalProbedMs, "only outer counted");
         Eq(900.0, m.Stage("LevelLoad").ProbedMs, "stage probed outer only");
         Eq(400.0, m.Stage("LevelLoad").Probes["ProjectilePoolManager.InitializePools"].TotalMs, "stage keeps nested");

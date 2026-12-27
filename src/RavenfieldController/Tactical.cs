@@ -4,6 +4,8 @@
 //   right = the map with flags, objectives, you, your squad, the squad order, a focus ring and the map cursor.
 // Two contexts, picked by the input you touch: LS / D-pad = the list, RS = the map cursor. Hold LB = the order
 // wheel (same convention as the gameplay squad wheel: hold, flick RS, release LB). A on the map = Move here.
+// Nick, 27 Dec 05:32 UTC: "the wheel for quick orders, the PDA for planning, the map only for looking". The map takes orders
+// only where the PDA can't (other modes, no radio operator, sitting in a vehicle, out of the beacon's reach): takesOrders.
 // Orders are the game's own (FpsActorController.SquadOrderGoto/Attack/Defend/EnterVehicle/Regroup) and are
 // recorded once in SquadOrders. The game stays authoritative; nothing hidden by the stock map is shown.
 using System;
@@ -47,9 +49,28 @@ namespace RavenfieldController
         public static void Open()
         {
             if (TacticalScreen.Instance.IsOpen) return;
+            TakeCursor();
+            TacticalScreen.Instance.Open();
+        }
+
+        // Our windows in a match (this map, VehiclesScreen) need a free cursor and no aiming. The game gives that while its
+        // strategy screen is open, so that one is opened with its own picture hidden.
+        static CanvasGroup stock;
+        internal static void TakeCursor()
+        {
             Internal = true;
             try { StrategyUi.Show(); } finally { Internal = false; }
-            TacticalScreen.Instance.Open();
+            // The private canvas may sit on another object than the StrategyUi component; the group must cover it.
+            var cv = AccessTools.Field(typeof(StrategyUi), "canvas").GetValue(StrategyUi.instance) as Canvas;
+            var go = cv != null ? cv.gameObject : StrategyUi.instance.gameObject;
+            stock = go.GetComponent<CanvasGroup>() ?? go.AddComponent<CanvasGroup>();
+            stock.alpha = 0f; stock.blocksRaycasts = false; stock.interactable = false;
+        }
+        internal static void GiveCursorBack()
+        {
+            if (stock != null) { stock.alpha = 1f; stock.blocksRaycasts = true; stock.interactable = true; }
+            Internal = true;
+            try { if (StrategyUi.instance != null && StrategyUi.IsOpen()) StrategyUi.Hide(); } finally { Internal = false; }
         }
 
         // View button / M (Plugin.UpdateView). Goes through StrategyUi.Show like the game's own squad map key.
@@ -58,6 +79,7 @@ namespace RavenfieldController
         {
             if (TacticalScreen.Instance.IsOpen || !CanOpen() || (LoadoutUi.instance != null && LoadoutUi.IsOpen())) return;
             OpenedFrame = Time.frameCount;
+            GameplayTrace.Note("tactical", "open");
             try { Open(); } catch (Exception e) { Plugin.Log.LogWarning("[Tactical] open: " + e); }
         }
 
@@ -90,8 +112,9 @@ namespace RavenfieldController
         [HarmonyPostfix]
         static void Hide()
         {
-            if (Tactical.Internal || !TacticalScreen.Instance.IsOpen) return;
-            TacticalScreen.Instance.Close();
+            if (Tactical.Internal) return;
+            if (TacticalScreen.Instance.IsOpen) TacticalScreen.Instance.Close();
+            if (VehiclesScreen.Instance.IsOpen) VehiclesScreen.Instance.Close();
         }
     }
 
@@ -104,13 +127,14 @@ namespace RavenfieldController
         TacTab tab = TacTab.Squad;
         TacContext ctx = TacContext.List;
         bool specOps;
+        bool takesOrders = true;          // decided when the map opens (Pda.TakesOrders)
         int listFocus;                    // remembered list highlight
         V2 cursor = new V2(0.5f, 0.5f);   // map units
         float zoom = 1f, cx = 0.5f, cy = 0.5f;
         int snapped = -1;
         float lbHeld = -1f;
         bool mouseWheel;
-        readonly Wheel wheel = new Wheel { Outer = 105f, InnerRatio = 0.72f, ShowHints = false };   // board Tactical R3
+        readonly Wheel wheel = new Wheel { Outer = 190f, InnerRatio = 0.5f, ShowHints = false };   // board Tactical R3; 0.85.1.2 (Nick 14 Dec): was 105 px, labels unreadable
 
         // ---------- layout ----------
         const float ListW = 500f;          // wireframe 340 of 1280
@@ -197,12 +221,12 @@ namespace RavenfieldController
 
         // ---------- open / close ----------
         Transform savedParent; Vector2 sAMin, sAMax, sOMin, sOMax, sPivot; Vector3 sScale;
-        CanvasGroup strategyGroup;
         readonly Dictionary<Image, Color> hiddenButtons = new Dictionary<Image, Color>();
 
         public override void OnShown()
         {
             specOps = Objectives.Active;
+            takesOrders = !Pda.TakesOrders;
             if (Plugin.Instance.GameMapOpen) Plugin.Instance.ToggleGameMap();   // one map at a time
             tab = specOps ? TacTab.Objectives : TacTab.Squad;
             ctx = TacContext.List; snapped = -1; lbHeld = -1f; wheel.Close(); mouseWheel = false;
@@ -210,13 +234,6 @@ namespace RavenfieldController
             cursor = Norm(LocalPlayer.actor.Position());
             SubText.text = Screens.PauseInfo();
             BuildTabs();
-
-            // Hide the stock strategy screen's own chrome (it stays "open" for the game: cursor free, IsOpen true).
-            // The private canvas may sit on another object than the StrategyUi component; the group must cover it.
-            var scv = AccessTools.Field(typeof(StrategyUi), "canvas").GetValue(StrategyUi.instance) as Canvas;
-            var sg = scv != null ? scv.gameObject : StrategyUi.instance.gameObject;
-            strategyGroup = sg.GetComponent<CanvasGroup>() ?? sg.AddComponent<CanvasGroup>();
-            strategyGroup.alpha = 0f; strategyGroup.blocksRaycasts = false; strategyGroup.interactable = false;
 
             // Borrow the minimap image (with its blips and flag buttons) into our viewport.
             var map = MinimapUi.instance.minimap.rectTransform;
@@ -249,12 +266,9 @@ namespace RavenfieldController
                     map.SetParent(savedParent != null ? savedParent : mm.strategyParent, false);
                     map.anchorMin = sAMin; map.anchorMax = sAMax; map.pivot = sPivot; map.offsetMin = sOMin; map.offsetMax = sOMax; map.localScale = sScale;
                 }
-                if (strategyGroup != null) { strategyGroup.alpha = 1f; strategyGroup.blocksRaycasts = true; strategyGroup.interactable = true; }
             }
             catch (Exception e) { Plugin.Log.LogWarning("[Tactical] restore: " + e.Message); }
-            Tactical.Internal = true;
-            try { if (StrategyUi.instance != null && StrategyUi.IsOpen()) StrategyUi.Hide(); }
-            finally { Tactical.Internal = false; }
+            Tactical.GiveCursorBack();
         }
 
         void BuildTabs()
@@ -264,6 +278,15 @@ namespace RavenfieldController
             Kit.Tab(TabRow, "OBJECTIVES", tab == TacTab.Objectives, () => SetTab(TacTab.Objectives));
             Kit.Tab(TabRow, "SQUAD", tab == TacTab.Squad, () => SetTab(TacTab.Squad));
             Kit.Glyph(TabRow, "RB");
+        }
+
+        // UX-05a gameplay tour: map cursor context, the order wheel (closed by the tour, never confirmed), objectives tab.
+        internal void TourState(string s)
+        {
+            if (!IsOpen) { Plugin.Log.LogWarning("[GameplayTour] tactical map not open for " + s); return; }
+            if (s == "map") { if (wheel.IsOpen) wheel.Close(); ctx = TacContext.Map; }
+            else if (s == "wheel" && takesOrders) { ctx = TacContext.Map; OpenWheel(false); }
+            else if (s == "objectives") { if (wheel.IsOpen) { wheel.Close(); ctx = TacContext.List; } if (specOps) SetTab(TacTab.Objectives); }
         }
 
         void SetTab(TacTab t)
@@ -293,11 +316,12 @@ namespace RavenfieldController
         {
             if (ctx == TacContext.Wheel)
             {
-                if (pad.Pressed(Btn.B) && !mouseWheel) { wheel.Close(); ctx = backCtx; lbHeld = -1f; }
+                if (pad.Pressed(Btn.A) && !mouseWheel) { wheel.Press(); if (!wheel.IsOpen) { ctx = backCtx; lbHeld = -1f; } }
+                else if (pad.Pressed(Btn.B) && !mouseWheel && !wheel.Back()) { wheel.Close(); ctx = backCtx; lbHeld = -1f; }
                 return true;
             }
             // View again closes (Nick 2026-12-08); not on the frame the same press opened it.
-            if (pad.Pressed(Btn.Back) && Time.frameCount > Tactical.OpenedFrame + 1) { Close(); return true; }
+            if (pad.Pressed(Btn.Back) && Time.frameCount > Tactical.OpenedFrame + 1) { pad.Consume(Btn.Back); GameplayTrace.Note("view", "tactical close (press consumed)"); Close(); return true; }
             return ctx == TacContext.Map && pad.Pressed(Btn.A);
         }
 
@@ -341,8 +365,9 @@ namespace RavenfieldController
             var next = TacticalModel.NextContext(ctx, pad.LeftStick.magnitude, dpad, pad.RightStick.magnitude);
             if (next == TacContext.Map && ctx == TacContext.List) { ctx = TacContext.Map; mouseWheel = false; }
 
+            if (!takesOrders && (pad.Pressed(Btn.LB) || pad.Pressed(Btn.X) || pad.Pressed(Btn.Y) || ctx == TacContext.Map && pad.Pressed(Btn.A))) SayWhere();
             // Hold LB = order wheel (WheelHoldTime, like the gameplay squad wheel); release = order.
-            if (pad.Pressed(Btn.LB) && HasSquad && ctx != TacContext.Wheel) lbHeld = 0f;
+            if (pad.Pressed(Btn.LB) && CanCall && ctx != TacContext.Wheel) lbHeld = 0f;
             if (lbHeld >= 0f)
             {
                 if (pad.Held(Btn.LB))
@@ -353,7 +378,7 @@ namespace RavenfieldController
                 else
                 {
                     lbHeld = -1f;
-                    if (wheel.IsOpen && !mouseWheel) { wheel.Confirm(); ctx = backCtx; }
+                    if (wheel.IsOpen && !mouseWheel) { wheel.Confirm(); if (!wheel.IsOpen) ctx = backCtx; }   // still open = a sub-wheel
                 }
             }
             if (wheel.IsOpen && !mouseWheel) { if (wheel.UpdateSelection(pad.RightStick)) Pad(0.15f, 0.05f, 25); return; }
@@ -361,10 +386,10 @@ namespace RavenfieldController
             if (ctx == TacContext.Map)
             {
                 cursor = TacticalModel.MoveCursor(cursor, pad.RightStick.x, pad.RightStick.y, dt, Tactical.CursorSpeed, Tactical.Deadzone, zoom);
-                if (pad.Pressed(Btn.A)) MoveHere();
+                if (takesOrders && pad.Pressed(Btn.A)) MoveHere();
             }
-            if (pad.Pressed(Btn.Y)) FollowMe();
-            if (pad.Pressed(Btn.X)) HoldFire();
+            if (takesOrders && pad.Pressed(Btn.Y)) FollowMe();
+            if (takesOrders && pad.Pressed(Btn.X)) HoldFire();
             if (pad.Pressed(Btn.RStick)) CentreOnPlayer();
             bool lt = pad.LTHeld, rt = pad.RTHeld;
             if (rt && !prevRT) Zoom(1);
@@ -386,16 +411,17 @@ namespace RavenfieldController
                 var c = WheelScreenCentre();
                 var d = new Vector2(mp.x - c.x, mp.y - c.y) / (wheel.Outer * Screen.height / 1080f);
                 wheel.UpdateSelection(d.magnitude > 0.35f ? d.normalized : Vector2.zero);
-                if (Input.GetMouseButtonDown(0)) { wheel.Confirm(); ctx = backCtx; mouseWheel = false; }
-                else if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape)) { wheel.Close(); ctx = backCtx; mouseWheel = false; }
+                if (Input.GetMouseButtonDown(0)) { if (!wheel.Enter()) { wheel.Confirm(); ctx = backCtx; mouseWheel = false; } }
+                else if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape)) { if (!wheel.Back()) { wheel.Close(); ctx = backCtx; mouseWheel = false; } }
                 return;
             }
             if (!over) { if (moved && ctx == TacContext.Map) { ctx = TacContext.List; snapped = -1; } return; }
             if (moved) { ctx = TacContext.Map; cursor = ScreenToMap(mp); }
             float scroll = Input.mouseScrollDelta.y;
             if (scroll != 0f) Zoom(scroll > 0f ? 1 : -1);
-            if (Input.GetMouseButtonDown(0)) { ctx = TacContext.Map; cursor = ScreenToMap(mp); MoveHere(); }
-            else if (Input.GetMouseButtonDown(1) && HasSquad) { ctx = TacContext.Map; cursor = ScreenToMap(mp); OpenWheel(true); }
+            if (!takesOrders) { if (Input.GetMouseButtonDown(0) || Input.GetMouseButtonDown(1)) SayWhere(); }
+            else if (Input.GetMouseButtonDown(0)) { ctx = TacContext.Map; cursor = ScreenToMap(mp); MoveHere(); }
+            else if (Input.GetMouseButtonDown(1) && CanCall) { ctx = TacContext.Map; cursor = ScreenToMap(mp); OpenWheel(true); }
         }
 
         // ---------- view ----------
@@ -586,13 +612,16 @@ namespace RavenfieldController
             caption.text = tab == TacTab.Objectives ? "MISSION OBJECTIVES  ·  " + ObjectiveModel.ProgressText(Objectives.Tracker.Done, objs.Count) : TacticalModel.SquadCaption(members.Count);
         }
 
-        GameObject CreateRow(RectTransform parent)
+        GameObject CreateRow(RectTransform parent) { return MakeRow(parent, 24f, go => { int i = list.IndexOf(go); if (i >= 0) Activate(i); }); }
+
+        // Icon, name, a line below, a word and a bar on the right. Also the rows of the Vehicles window (VehiclesScreen).
+        internal static GameObject MakeRow(RectTransform parent, float iconSize, Action<GameObject> click)
         {
             var go = Kit.Child("RF Tactical Row", parent);
             go.AddComponent<LayoutElement>().preferredHeight = 72;
             var b = Kit.MakeCard(go, Theme.Interactive);
             var ic = Kit.Child("Icon", go.transform);
-            Kit.Fill(ic, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(18, -12), new Vector2(42, 12));
+            Kit.Fill(ic, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(30 - iconSize / 2f, -iconSize / 2f), new Vector2(30 + iconSize / 2f, iconSize / 2f));
             ic.AddComponent<Image>().raycastTarget = false;
             var name = Kit.Label(go.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.45f), new Vector2(1, 1), new Vector2(56, 0), new Vector2(-110, -6));
             name.name = "Name"; name.horizontalOverflow = HorizontalWrapMode.Wrap; name.resizeTextForBestFit = true; name.resizeTextMinSize = TS.Secondary; name.resizeTextMaxSize = TS.Body;
@@ -604,8 +633,24 @@ namespace RavenfieldController
             var fill = Kit.Child("Fill", bar.transform);
             Kit.Fill(fill, Vector2.zero, new Vector2(1, 1), Vector2.zero, Vector2.zero);
             Kit.Img(fill, Theme.TextPrimary, true);
-            b.onClick.AddListener(() => { int i = list.IndexOf(go); if (i >= 0) Activate(i); });
+            b.onClick.AddListener(() => click(go));
             return go;
+        }
+
+        internal static void FillRow(GameObject go, string icon, string name, bool usable, string sub, string right, float health)
+        {
+            var img = go.transform.Find("Icon").GetComponent<Image>();
+            img.sprite = Icons.Get(icon); img.enabled = img.sprite != null; img.preserveAspect = true; img.color = usable ? Theme.TextPrimary : Theme.TextDisabled;
+            var n = go.transform.Find("Name").GetComponent<Text>(); n.text = name; n.color = usable ? Theme.TextPrimary : Theme.TextDisabled;
+            var s = go.transform.Find("Sub").GetComponent<Text>(); s.text = sub; s.color = Theme.TextSecondary;
+            go.transform.Find("Right").GetComponent<Text>().text = right;
+            FillBar(go.transform.Find("Bar"), health);
+        }
+        static void FillBar(Transform bar, float health)
+        {
+            var fill = (RectTransform)bar.Find("Fill");
+            fill.anchorMax = new Vector2(health, 1);
+            fill.GetComponent<Image>().color = health < 0.3f ? Theme.Danger : Theme.TextPrimary;
         }
 
         void BindRow(GameObject go, int i)
@@ -637,9 +682,7 @@ namespace RavenfieldController
                 sub.text = m.Weapon; sub.color = Theme.TextSecondary; sub.fontStyle = FontStyle.Normal;
                 right.text = m.State;
                 bar.SetActive(true);
-                var fill = (RectTransform)bar.transform.Find("Fill");
-                fill.anchorMax = new Vector2(m.Health, 1);
-                fill.GetComponent<Image>().color = m.Health < 0.3f ? Theme.Danger : Theme.TextPrimary;
+                FillBar(bar.transform, m.Health);
             }
         }
 
@@ -704,7 +747,7 @@ namespace RavenfieldController
             var sq = LocalPlayer.controller.playerSquad;
             bool hold = sq != null && sq.engagementRule == Squad.EngagementRule.HoldFire;
             detailLine1.text = "Rules of engagement  " + Theme.Rich(Tokens.Colors.TextPrimary) + (hold ? "Hold fire" : "Fire at will") + "</color>";
-            var v = sq != null ? sq.squadVehicle : null;
+            var v = sq != null ? SquadVehicles.Theirs : null;     // the game leaves Squad.squadVehicle empty for your squad
             detailLine2.text = "Squad vehicle  " + Theme.Rich(Tokens.Colors.TextPrimary) + (v != null ? Tactical.VehicleName(v) : "none") + "</color>";
         }
 
@@ -774,8 +817,14 @@ namespace RavenfieldController
             foreach (var o in TacticalModel.OrdersFor(t.Kind))
             {
                 var order = o; var tt = t;
-                items.Add(new WheelItem(TacticalModel.OrderLabel(o, t.Name), () => Issue(order, tt), "") { Sub = o == TacOrder.Board ? t.Name : "" });
+                items.Add(new WheelItem(TacticalModel.OrderWord(o), () => Issue(order, tt), o == TacOrder.Board ? t.Name : "") { Name = TacticalModel.OrderLabel(o, t.Name), Icon = TacticalArt.Art(TacticalArt.OrderArt(o)) });
             }
+            // SO-02b/c (Nick 16 Dec, D3): side objective rewards at the map point.
+            Vector3 rw;
+            bool rok = t.Kind == TacTargetKind.Objective && Objectives.TargetOf(t.ObjKey, out rw) || WorldAt(t.At, out rw);
+            So02Rewards.AddItems(items, rok, rw, "map");
+            So05Drones.AddItems(items, rok, rw);   // SO-05: launch a drone to the map point
+            wheel.StyleIcons(200f);
             wheel.Open(TacticalModel.WheelTitle(t.Kind, t.Name), items, "LB");
             wheel.LeftStick = false;
             backCtx = ctx == TacContext.Wheel ? backCtx : ctx;
@@ -791,7 +840,9 @@ namespace RavenfieldController
             var r = viewport.rect;
             var p = ToView(wheelAt);
             float rad = wheel.Outer * (viewport.lossyScale.x > 0 ? 1080f / Screen.height / viewport.lossyScale.x : 1f);
-            var placed = TacticalModel.PlaceWheel(p.x - r.xMin, p.y - r.yMin, rad + WheelPad, r.width, r.height);
+            // + the title plate under the ring (0.85.1.2), so neither leaves the map.
+            float plate = 66f * rad / Mathf.Max(1f, wheel.Outer);
+            var placed = TacticalModel.PlaceWheel(p.x - r.xMin, p.y - r.yMin, rad + WheelPad + plate, r.width, r.height);
             var world = viewport.TransformPoint(new Vector3(r.xMin + placed.X, r.yMin + placed.Y, 0f));
             return RectTransformUtility.WorldToScreenPoint(null, world);
         }
@@ -831,6 +882,10 @@ namespace RavenfieldController
             Toast.Show("Squad: " + TacticalModel.OrderTitle(SquadOrders.Kind, SquadOrders.Name, 1));
         }
 
+        bool CanCall { get { return takesOrders && (HasSquad || So02Rewards.Any || So05Drones.Any); } }
+
+        static void SayWhere() { Toast.Show(TacticalModel.OrdersElsewhere(UiInput.UsingPad, Pda.Key.ToString(), SquadTactics.WheelKey.ToString()), 3f); }
+
         void MoveHere()
         {
             if (!HasSquad) return;
@@ -859,7 +914,7 @@ namespace RavenfieldController
         // close, shown once as B Close; zoom and center only in the map context.
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            bool squad = HasSquad;
+            bool squad = HasSquad && takesOrders;
             if (ctx == TacContext.Wheel)
             {
                 p.Add(new KeyValuePair<string, string>("RS", "Pick"));

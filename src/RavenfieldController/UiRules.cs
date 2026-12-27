@@ -16,7 +16,7 @@ namespace RavenfieldController
         {
             { "A", "Click" }, { "B", "Esc" }, { "X", "Del" }, { "Y", "F" }, { "View", "M" }, { "Start", "Enter" },
             { "LB", "Tab" }, { "RB", "" }, { "LT", "Q" }, { "RT", "E" },
-            { "DUp", "↑" }, { "DDown", "↓" }, { "DLeft", "←" }, { "DRight", "→" }, { "DLR", "← →" },
+            { "DUp", "↑" }, { "DDown", "↓" }, { "DLeft", "←" }, { "DRight", "→" }, { "DLR", "← →" }, { "DAll", "Arrows" },
             { "R3", "Right-click" }, { "L3", "Shift" }, { "RS", "Wheel" },
         };
 

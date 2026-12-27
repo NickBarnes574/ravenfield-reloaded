@@ -26,7 +26,11 @@ namespace RavenfieldController
 
         static GameObject root;
         static CanvasGroup group;
-        static Image picture, pictureBox;
+        static Image picture;
+        static RawImage backdrop;
+        static RectTransform panel, details;
+        static GameObject noPicture;
+        static bool mayCrop;
         static Text nameText, modeText, listText, tipText;
         static RectTransform teamsRow, tipRow;
         static GameObject tipCard;
@@ -119,6 +123,7 @@ namespace RavenfieldController
                 facts.MenuOpen = IngameMenuUi.instance != null && IngameMenuUi.IsOpen();
             }
             UpdateTip();
+            LayoutPanel();
             var step = LoadingModel.Next(facts);
             if (step == CurtainStep.Fade)
             {
@@ -173,7 +178,7 @@ namespace RavenfieldController
                 if (string.IsNullOrEmpty(name)) name = t == 0 ? "Eagle" : "Raven";
                 try { if (TeamConfigPanel.loadedConfigs != null && t < TeamConfigPanel.loadedConfigs.Length) file = TeamConfigPanel.loadedConfigs[t]; } catch { }
                 var chip = Kit.Child("Team " + t, teamsRow);
-                Kit.Img(chip, Theme.HudBacking, true);
+                Kit.Img(chip, Theme.Surface, true);   // the page behind is dark now
                 var hl = chip.AddComponent<HorizontalLayoutGroup>();
                 hl.padding = new RectOffset(10, 12, 5, 5); hl.spacing = Tokens.Space.XS + 2; hl.childAlignment = TextAnchor.MiddleLeft;
                 hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
@@ -192,6 +197,7 @@ namespace RavenfieldController
         static void SetBackground(MapEntryData e)
         {
             Sprite s = null;
+            bool own = false;
             try
             {
                 if (e != null && e.hasLoadedMetaData && !string.IsNullOrEmpty(e.metaData.loadingScreenBackgroundImage) && e.sourceMod != null)
@@ -205,10 +211,56 @@ namespace RavenfieldController
                     }
                     s = bgSprite;
                 }
+                own = s != null;
                 if (s == null && e != null) s = e.image != null ? e.image : e.GetOrLoadImage();
             }
             catch (Exception x) { Plugin.Log.LogWarning("[Loading] background: " + x.Message); }
-            Kit.SetPicture(picture, s);
+            picture.sprite = s; picture.enabled = s != null;
+            noPicture.SetActive(s == null);
+            mayCrop = own || (e != null && e.IsOfficial());
+            SetBackdrop(s);
+            laidOut = Vector2.zero;
+            Canvas.ForceUpdateCanvases();
+            LayoutPanel();
+        }
+
+        // The panel around a picture that doesn't fill it: a dimmed, blurred copy of the same picture.
+        static RenderTexture blur;
+        static Texture blurOf;
+        static void SetBackdrop(Sprite s)
+        {
+            Texture tex = s != null ? s.texture : null;
+            if (tex != null && (s.rect.width < tex.width || s.rect.height < tex.height)) tex = null;   // part of a shared sheet: plain panel
+            if (tex == null || tex != blurOf || blur == null || !blur.IsCreated())
+            {
+                if (blur != null) { blur.Release(); UnityEngine.Object.Destroy(blur); }
+                blur = null; blurOf = tex;
+                try { if (tex != null) blur = Kit.Blur(tex, "RF Loading Blur"); } catch (Exception x) { Plugin.Log.LogWarning("[Loading] backdrop: " + x.Message); }
+            }
+            backdrop.texture = blur; backdrop.enabled = blur != null;
+        }
+
+        // Sizes the panel to the screen and the picture to the panel; again only when the canvas size changes.
+        static Vector2 laidOut;
+        static void LayoutPanel()
+        {
+            var size = ((RectTransform)root.transform).rect.size;
+            if (size == laidOut || size.x <= 1f || size.y <= 1f) return;
+            laidOut = size;
+            const float inset = Tokens.Metrics.PageInset;
+            float h = Mathf.Max(0f, size.y - PanelBottom - inset);
+            float w = LoadingModel.PanelWidth(size.x - 2 * inset - TextW - Tokens.Space.XXL, h);
+            panel.sizeDelta = new Vector2(w, h);
+            details.sizeDelta = new Vector2(TextW, h);
+            var s = picture.sprite;
+            if (s == null) return;
+            float pw, ph;
+            LoadingModel.ArtSize(s.rect.width, s.rect.height, w, h, mayCrop, out pw, out ph);
+            picture.rectTransform.sizeDelta = new Vector2(pw, ph);
+            // Cover the panel with the backdrop, keeping its proportions.
+            if (w <= 0f || h <= 0f) return;
+            float box = w / h, art = s.rect.width / s.rect.height;
+            backdrop.uvRect = art < box ? new Rect(0f, (1f - art / box) / 2f, 1f, art / box) : new Rect((1f - box / art) / 2f, 0f, box / art, 1f);
         }
 
         static void UpdateProgress()
@@ -244,6 +296,9 @@ namespace RavenfieldController
         }
 
         // ---------- build ----------
+        const float PanelBottom = LoadingBand.Top + Tokens.Space.XXXL;   // panel and text end this far above the bottom edge, clear of the band
+        const float TextW = 520f;          // text column: a two-word name at TS.Display fits on one line
+        const float BackdropAlpha = 0.3f; // over Surface: clearly behind the picture
         static void Build()
         {
             root = Kit.MakeCanvas("RF Loading", 31000);   // above everything the game draws (splash is 32000)
@@ -253,25 +308,37 @@ namespace RavenfieldController
 
             var bg = Kit.Place(Kit.Child("Background", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(bg, Theme.Background, false).raycastTarget = true;   // swallows clicks meant for the screens underneath
-            picture = Kit.Picture(root.transform, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one);
-            pictureBox = picture.transform.parent.GetComponent<Image>();
-            if (pictureBox != null) pictureBox.color = Theme.Background;
 
-            // Scrim from the left so text stays readable on any picture (wireframe: 94% -> 80% at 45% -> 25%).
-            var scrim = Kit.Place(Kit.Child("Scrim", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var si = scrim.AddComponent<RawImage>(); si.texture = ScrimTexture(); si.raycastTarget = false;
+            // Right: the map's picture in a rounded panel (Nick 27 Dec). Everything around it, and all text, sits on the dark page.
+            var pg = Kit.Child("Map Panel", root.transform);
+            panel = (RectTransform)pg.transform;
+            panel.anchorMin = panel.anchorMax = panel.pivot = Vector2.one;
+            panel.anchoredPosition = new Vector2(-Tokens.Metrics.PageInset, -Tokens.Metrics.PageInset);
+            Kit.Round(Kit.Img(pg, Theme.Surface, true), Kit.Radius.Panel);
+            pg.AddComponent<Mask>().showMaskGraphic = true;   // rounded clip
+            var bd = Kit.Place(Kit.Child("Backdrop", pg.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            backdrop = bd.AddComponent<RawImage>(); backdrop.raycastTarget = false; backdrop.color = Theme.White(BackdropAlpha);
+            var pic = Kit.Child("Picture", pg.transform);
+            picture = pic.AddComponent<Image>(); picture.raycastTarget = false;
+            var prt = picture.rectTransform;
+            prt.anchorMin = prt.anchorMax = prt.pivot = new Vector2(0.5f, 0.5f); prt.anchoredPosition = Vector2.zero;
+            noPicture = Kit.Child("No picture", pg.transform);
+            Kit.Fill(noPicture, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            Icons.Place(noPicture.transform, IconId.Image, new Vector2(0.5f, 0.5f), Vector2.zero, Tokens.Metrics.IconSize * 2f, Theme.TextDisabled);
+            var ring = Kit.Place(Kit.Child("Ring", pg.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            var ri = ring.AddComponent<Image>(); ri.sprite = Kit.RingSprite(2f, Tokens.Metrics.PanelRadius); ri.type = Image.Type.Sliced; ri.color = Theme.Divider; ri.raycastTarget = false;
 
-            // Left block, bottom-left: caption, map name, mode line, teams, map list line.
+            // Left: map list line, map name, mode line, teams; bottom edge level with the panel's.
             var left = Kit.Child("Details", root.transform);
-            var lrt = (RectTransform)left.transform;
-            lrt.anchorMin = lrt.anchorMax = Vector2.zero; lrt.pivot = Vector2.zero;
-            lrt.anchoredPosition = new Vector2(Tokens.Metrics.PageInset, LoadingBand.Top + 24);   // context block above the shared band
+            details = (RectTransform)left.transform;
+            details.anchorMin = details.anchorMax = Vector2.zero; details.pivot = Vector2.zero;
+            details.anchoredPosition = new Vector2(Tokens.Metrics.PageInset, PanelBottom);
             var vl = left.AddComponent<VerticalLayoutGroup>();
-            vl.spacing = 10; vl.childAlignment = TextAnchor.LowerLeft;
+            vl.spacing = Tokens.Space.M; vl.childAlignment = TextAnchor.LowerLeft;
             vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = vl.childForceExpandHeight = false;
-            var fit = left.AddComponent<ContentSizeFitter>(); fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             listText = Kit.Txt(Kit.Child("List", left.transform), "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft);   // board Startup 6: map list caption
             nameText = Kit.Txt(Kit.Child("Map", left.transform), "", TS.Display, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft);
+            nameText.horizontalOverflow = HorizontalWrapMode.Wrap;   // long Workshop names wrap inside the column
             modeText = Kit.Txt(Kit.Child("Mode", left.transform), "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.LowerLeft);
             var teams = Kit.Child("Teams", left.transform);
             teamsRow = (RectTransform)teams.transform;
@@ -290,23 +357,6 @@ namespace RavenfieldController
             tipText.horizontalOverflow = HorizontalWrapMode.Overflow;
 
             root.SetActive(false);
-        }
-
-        static Texture2D scrimTex;
-        static Texture2D ScrimTexture()
-        {
-            if (scrimTex != null) return scrimTex;
-            const int W = 256;
-            scrimTex = new Texture2D(W, 1, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
-            Color c = Theme.Background;
-            for (int x = 0; x < W; x++)
-            {
-                float t = x / (float)(W - 1);
-                c.a = t < 0.45f ? Mathf.Lerp(0.94f, 0.80f, t / 0.45f) : Mathf.Lerp(0.80f, 0.25f, (t - 0.45f) / 0.55f);
-                scrimTex.SetPixel(x, 0, c);
-            }
-            scrimTex.Apply();
-            return scrimTex;
         }
     }
 

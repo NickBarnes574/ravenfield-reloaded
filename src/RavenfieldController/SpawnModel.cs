@@ -171,6 +171,34 @@ namespace RavenfieldController
         // Column edges as fractions of the screen width: 25% loadout, 48% map, 27% deployment points of the
         // content width (the screen less a side margin, in reference pixels on a 1080-high canvas).
         public const float Margin = Tokens.Metrics.PageInset, LeftShare = 0.25f, MapShare = 0.48f;
+        // UX-04 B2: the spawn list's share of the screen width (the map takes the rest): about 23% at 16:9, 27% at
+        // 16:10, never under 20% (21:9) or over 30% (4:3).
+        public static float ListShare(float aspect)
+        {
+            float v = 0.27f - (aspect - 1.6f) * 0.25f;
+            return v < 0.2f ? 0.2f : v > 0.3f ? 0.3f : v;
+        }
+
+        // Share of the panels' width for the PRESETS column at the left (0.82.3): a little narrower than the spawn
+        // list, narrower still on wide screens so the map keeps its height-limited square.
+        public static float PresetShare(float aspect)
+        {
+            float v = 0.2f - (aspect - 1.6f) * 0.15f;
+            return v < 0.15f ? 0.15f : v > 0.21f ? 0.21f : v;
+        }
+
+        // Header score bars (0.82.5): fill per team. Tickets count down, so a bar is the share of the most that team
+        // has had this match (best[] keeps it); scores that count up are shown against the leader. -1 = no bar.
+        public static float ScoreBar(int[] cur, int[] best, int team, bool countsDown)
+        {
+            if (cur == null || cur.Length < 2 || team < 0 || team > 1) return -1f;
+            if (best != null && best.Length >= 2) for (int t = 0; t < 2; t++) if (cur[t] > best[t]) best[t] = cur[t];
+            float den = countsDown ? (best != null ? best[team] : cur[team]) : Math.Max(cur[0], cur[1]);
+            if (den <= 0f) return countsDown ? 0f : 0f;
+            float v = cur[team] / den;
+            return v < 0f ? 0f : v > 1f ? 1f : v;
+        }
+
         public static void Columns(float aspect, out float left, out float right)
         {
             float w = 1080f * (aspect > 0.1f ? aspect : 16f / 9f);

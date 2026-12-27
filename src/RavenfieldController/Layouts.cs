@@ -36,10 +36,10 @@ namespace RavenfieldController
                     d["A"] = "Jump"; d["B"] = "Crouch (hold: prone)";
                     d["X"] = "Reload (hold: use / get in)"; d["Y"] = "Next weapon (hold: wheel)";
                     d["LB"] = "Squad order (hold: wheel)"; d["RB"] = "Throw grenade";
-                    d["DUp"] = "Fire mode (hold: loadout)"; d["DLR"] = "Lean left / right";
+                    d["DUp"] = ViewRouting.DUpOnFootLabel(p.LegacyHoldMap); d["DLR"] = "Right: PDA (hold: beacon)";
                     d["DDown"] = ExtraSlots.BinocularsOn ? "Binoculars (hold: prone)" : "Prone";
                     if (ExtraSlots.BinocularsUp) d["RT"] = "Tag target";
-                    d["View"] = "Map"; d["Start"] = "Pause";
+                    d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
                     break;
                 case Ctx.Ground:
                     d["LS"] = "Drive"; d["RS"] = modernLand ? "Camera (turret follows)" : "Aim / look";
@@ -48,7 +48,7 @@ namespace RavenfieldController
                     d["B"] = "Countermeasures"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Squad order (hold: wheel)"; d["RB"] = "Free look";
                     d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
-                    d["View"] = "Map"; d["Start"] = "Pause";
+                    d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
                     break;
                 case Ctx.Plane:
                     if (p.PlaneModern)
@@ -65,7 +65,7 @@ namespace RavenfieldController
                     d["B"] = "Flares"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Marker (hold: squad wheel)";
                     d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
-                    d["View"] = "Map"; d["Start"] = "Pause";
+                    d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
                     break;
                 case Ctx.Helicopter:
                     if (p.HeliModern)
@@ -82,7 +82,7 @@ namespace RavenfieldController
                     d["B"] = "Flares"; d["X"] = "Reload (hold: get out)"; d["Y"] = "Next weapon";
                     d["LB"] = "Marker (hold: squad wheel)";
                     d["DUp"] = "Seat 1 (hold: seat wheel)"; d["DLR"] = "Previous / next seat";
-                    d["View"] = "Map"; d["Start"] = "Pause";
+                    d["View"] = ViewRouting.LayoutLabel(Tactical.Enabled, p.LegacyHoldMap); d["Start"] = "Pause";
                     break;
                 case Ctx.Menus:
                     d["LS"] = "Move highlight"; d["DUp"] = "Move highlight"; d["DLR"] = "Move / change value"; d["DDown"] = "Move highlight";
@@ -151,8 +151,8 @@ namespace RavenfieldController
             float s = Screen.height / 1080f;
             if (text == null)
             {
-                text = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
-                chip = new GUIStyle(GUI.skin.label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
+                text = new GUIStyle(ImguiKit.Label) { alignment = TextAnchor.MiddleLeft, fontStyle = FontStyle.Bold };
+                chip = new GUIStyle(ImguiKit.Label) { alignment = TextAnchor.MiddleCenter, fontStyle = FontStyle.Bold };
             }
             text.fontSize = Mathf.RoundToInt(17 * s); chip.fontSize = Mathf.RoundToInt(13 * s);
             float x = 24 * s, y = Screen.height * 0.30f, rowH = 34 * s;
@@ -221,9 +221,9 @@ namespace RavenfieldController
             if (white == null) { white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply(); }
             if (lbl == null)
             {
-                lbl = new GUIStyle(GUI.skin.label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip };
-                head = new GUIStyle(GUI.skin.label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-                sub = new GUIStyle(GUI.skin.label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };
+                lbl = new GUIStyle(ImguiKit.Label) { fontSize = 17, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleLeft, wordWrap = false, clipping = TextClipping.Clip };
+                head = new GUIStyle(ImguiKit.Label) { fontSize = 24, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+                sub = new GUIStyle(ImguiKit.Label) { fontSize = 15, alignment = TextAnchor.MiddleCenter };
             }
         }
 

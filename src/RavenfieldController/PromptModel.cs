@@ -7,6 +7,7 @@
 //   "LT+RB"      a combination: hold the first, press the second
 //   "hold:B"     hold the button
 //   "RB|G"       gameplay prompt: pad button(s) left of the bar, the bound keyboard KeyCode name right of it
+//   "LB|hold:J"  the same, and the key is held too
 // Button names: A B X Y LB RB LT RT LS RS L3 R3 View Start DUp DDown DLeft DRight DLR DAll.
 using System.Collections.Generic;
 
@@ -42,8 +43,11 @@ namespace RavenfieldController
                 spec = spec.Substring(0, bar);
                 if (device == PromptDevice.Keyboard)
                 {
+                    bool holdKey = key.StartsWith("hold:");
+                    if (holdKey) key = key.Substring(5);
                     if (key.Length == 0 || key == "None") return null;
-                    parts.Clear();   // "hold:" belongs to the pad side (the mod's hold layout); keys are pressed
+                    parts.Clear();   // a "hold:" in front belongs to the pad side (the mod's hold layout); keys are pressed unless they say so
+                    if (holdKey) parts.Add(new PromptPart(PartKind.Hold, "", "Hold"));
                     parts.Add(new PromptPart(PartKind.Key, spec, KeyName(key)));
                     return parts;
                 }

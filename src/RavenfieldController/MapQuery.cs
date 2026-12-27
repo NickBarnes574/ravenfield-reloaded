@@ -207,11 +207,31 @@ namespace RavenfieldController
             return char.ToUpperInvariant(j[0]) + j.Substring(1) + " vehicles";
         }
 
+        // Workshop maps are often named after their file ("wooded_hills", "Spencer mill's"). Use the Workshop title when it is
+        // the same name written properly; otherwise underscores become spaces and all-lowercase names get capitals.
+        public static string PrettyName(string name, string modTitle)
+        {
+            name = (name ?? "").Trim(); modTitle = (modTitle ?? "").Trim();
+            if (name.Length == 0) return name;
+            if (modTitle.Length > 0 && Letters(name) == Letters(modTitle) && Letters(name).Length > 0 && modTitle.IndexOf('_') < 0
+                && (name.IndexOf('_') >= 0 || Capitals(modTitle) >= Capitals(name))) return modTitle;
+            string s = name.IndexOf(' ') < 0 ? name.Replace('_', ' ').Trim() : name;
+            if (s != s.ToLowerInvariant()) return s;
+            var c = s.ToCharArray();
+            for (int i = 0; i < c.Length; i++) if (i == 0 || c[i - 1] == ' ' || c[i - 1] == '-' || c[i - 1] == '(') c[i] = char.ToUpperInvariant(c[i]);
+            return new string(c);
+        }
+        static string Letters(string s) => new string(s.Where(char.IsLetterOrDigit).ToArray()).ToLowerInvariant();
+        static int Capitals(string s) => s.Count(char.IsUpper);
+
+        // Where a map comes from; a mod named like its only map would just repeat the title above it.
+        public static string SourceWord(MapFacts m) => m.Official ? "Official" : m.Mod.Length == 0 ? "Custom" : Letters(m.Mod) == Letters(m.Name) ? "Workshop map" : m.Mod;
+
         // UX-03c battlefield line under the map name: real metadata only, unknown parts left out.
         // "Official · Desert · 60 suggested bots · Ground and air vehicles"; scripted maps say so.
         public static string BattlefieldLine(MapFacts m)
         {
-            var p = new List<string> { m.Official ? "Official" : (m.Mod.Length > 0 ? m.Mod : "Custom") };
+            var p = new List<string> { SourceWord(m) };
             if (m.Biome.Length > 0) p.Add(m.Biome);
             if (m.Bots > 0) p.Add(m.Bots + " suggested bots");
             string v = VehicleWords(m);
@@ -224,7 +244,7 @@ namespace RavenfieldController
         public static List<KeyValuePair<string, string>> DetailRows(MapFacts m)
         {
             var r = new List<KeyValuePair<string, string>>();
-            Fact(r, "Source", m.Official ? "Official" : (m.Mod.Length > 0 ? m.Mod : "Custom"));
+            Fact(r, "Source", SourceWord(m));
             if (m.Biome.Length > 0) Fact(r, "Biome", m.Biome);
             if (m.Terrain.Length > 0) Fact(r, "Terrain", m.Terrain);
             if (m.Bots > 0) Fact(r, "Suggested bots", m.Bots.ToString());

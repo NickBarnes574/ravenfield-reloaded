@@ -125,7 +125,10 @@ namespace RavenfieldController
             dist = baseDist * CameraModel.Distance(cp, ze); // live, so the setting applies straight away
             // Past a shallow upward angle the camera stops swinging down behind the vehicle (it would dig
             // into the ground) and just tilts up from there.
-            Vector3 orbitFwd = Quaternion.Euler(Mathf.Max(pitch, -OrbitLowest), yaw, 0f) * Vector3.forward;
+            // Aim angle swings the orbit position only: the view direction is the aim (the reticle sits at screen centre),
+            // so the camera rises over the vehicle and the vehicle sits lower in the frame.
+            float orbitPitch = Mathf.Clamp(Mathf.Max(pitch, -OrbitLowest) + CameraModel.Angle(cp, ze), -OrbitLowest, 80f);
+            Vector3 orbitFwd = Quaternion.Euler(orbitPitch, yaw, 0f) * Vector3.forward;
             Vector3 pos = pivot + Vector3.up * height - orbitFwd * dist + Quaternion.Euler(0f, yaw, 0f) * Vector3.right * cp.Side;   // side: per-vehicle override (CAM-5)
 
             // Keep the camera out of its own vehicle, terrain and buildings (CAM-1: sphere cast, pull in at once, ease out).

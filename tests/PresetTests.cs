@@ -130,6 +130,23 @@ static class PresetTests
         Eq("alpha,Bravo,Charlie", Names(Presets.Filter(presets, PresetFilter.All, "side:0", chk, null)), "all, by name");
         Eq("Charlie,alpha,Bravo", Names(Presets.Filter(presets, PresetFilter.All, "side:0", chk, "charlie")), "default first");
         Eq("Bravo", Names(Presets.Filter(presets, PresetFilter.ThisArmy, "side:0", chk, null)), "this army");
+        Eq("alpha,Bravo", Names(Presets.ForDeploy(presets, "side:0", null)), "deploy column: global + this army");
+        string sn, ss;
+        Presets.SelectorText(2, 1, "Eagle loadout 2", out sn, out ss);
+        Eq("EAGLE LOADOUT 2|2 / 2", sn + "|" + ss, "selector: active preset");
+        Presets.SelectorText(3, -1, null, out sn, out ss);
+        Eq("Custom loadout|3 presets  ·  not saved", sn + "|" + ss, "selector: no match");
+        Presets.SelectorText(0, -1, null, out sn, out ss);
+        Eq("No presets yet", sn, "selector: none");
+        Eq(0, Presets.StepIndex(3, 2, 1), "RB wraps last -> first");
+        Eq(2, Presets.StepIndex(3, 0, -1), "LB wraps first -> last");
+        Eq(1, Presets.StepIndex(3, 0, 1), "RB next");
+        Eq(0, Presets.StepIndex(3, -1, 1), "RB from custom -> first");
+        Eq(2, Presets.StepIndex(3, -1, -1), "LB from custom -> last");
+        Eq(-1, Presets.StepIndex(0, -1, 1), "no presets");
+        Eq(0, Presets.StepIndex(1, 0, 1), "one preset stays");
+        Eq("Charlie,alpha", Names(Presets.ForDeploy(presets, "side:1", "charlie")), "deploy column: other army, default first");
+        Eq("alpha", Names(Presets.ForDeploy(presets, "", null)), "deploy column: no army key -> global only");
         Eq("alpha,Bravo", Names(Presets.Filter(presets, PresetFilter.Compatible, "side:0", chk, null)), "compatible");
         Eq("All armies  ·  Compatible", Presets.Summary(b, chk(b), false), "summary global");
         Eq("EAGLE  ·  Default  ·  In use", Presets.Summary(a, chk(a), true), "summary default, nothing stored = in use");
@@ -157,6 +174,23 @@ static class PresetTests
         Eq(32, junk.Name.Length, "long name cut");
         Eq(false, junk.Stored.Any(s => s), "junk lines ignored");
 
+        // ---- cosmetic icon (deployment refinement): optional line, backward compatible ----
+        Eq(false, Presets.Lines(mixed).Any(l => l.StartsWith("icon=")), "no icon = no icon line (old format unchanged)");
+        Eq("", back.Icon, "old file has no icon");
+        Eq("loadout.custom", TacticalIcons.Loadout(back.Icon), "no icon shows Custom");
+        mixed.Icon = "loadout.recon";
+        var withIcon = Presets.Parse(Presets.Lines(mixed), "mixed");
+        Eq("loadout.recon", withIcon.Icon, "icon round trip");
+        Eq("123", withIcon.Items[0].WorkshopId, "icon keeps the other fields");
+        Eq("file:marines", withIcon.ArmyKey, "icon keeps team scope");
+        Eq("loadout.recon", Presets.Duplicate(mixed, presets).Icon, "duplicate keeps the icon");
+        Eq("loadout.recon", mixed.Clone().Icon, "clone keeps the icon");
+        var odd = Presets.Parse(new[] { "name=Odd", "icon=loadout.laser_shark" }, "odd");
+        Eq("loadout.laser_shark", odd.Icon, "unknown icon kept as written (not overwritten)");
+        Eq("loadout.custom", TacticalIcons.Loadout(odd.Icon), "unknown icon shows Custom");
+        Eq("icon=loadout.laser_shark", Presets.Lines(odd).FirstOrDefault(l => l.StartsWith("icon=")), "unknown icon written back unchanged");
+        mixed.Icon = "";
+
         var mem = new PresetMemory();
         mem.Defaults["file:a|b"] = "kit"; mem.LastUsed["side:0"] = "kit"; mem.LastUsed["side:1"] = "other";
         var mem2 = PresetMemory.Parse(mem.Lines());
@@ -183,6 +217,76 @@ static class PresetTests
         Eq(true, Presets.EditorAccepts(3, rpg, false), "large gear in gear 4");
         Eq(false, Presets.EditorAccepts(2, rpg, false), "no large gear in gear 3");
         Eq(true, Presets.EditorAccepts(5, frag, false), "grenade slot takes grenades");
+
+        var numbered = new List<LoadoutPreset> { P("EAGLE loadout"), P("EAGLE loadout 2") };
+        Eq("EAGLE loadout 3", Presets.UniqueName("EAGLE loadout 2", numbered), "numbered name counts on, not 'X 2 2'");
+        Eq("EAGLE loadout 3", Presets.UniqueName("EAGLE loadout", numbered), "plain name skips taken numbers");
+
+        // ---------- UX-04d: names, the one save form, overwrite, legacy files ----------
+        var lib = new List<LoadoutPreset> { P("Assault", "AK-5C"), P("Recon", "SIG-AR") };
+        LoadoutPreset clash;
+        Eq(PresetNameState.Empty, Presets.NameState("   ", lib, null, out clash), "blank name is empty");
+        Eq(PresetNameState.Duplicate, Presets.NameState("  assault ", lib, null, out clash), "duplicate ignores case and spaces");
+        Eq("assault", clash != null ? clash.Id : null, "clash names the existing preset");
+        Eq(PresetNameState.Ok, Presets.NameState("Assault", lib, "assault", out clash), "own name is fine when editing");
+        Eq(PresetNameState.Ok, Presets.NameState("Sniper", lib, null, out clash), "new name ok");
+
+        var eqp = P("x", "M4", "Pistol", "Medkit", "-", null, "Frag");
+        var form = new PresetForm { Name = " Sniper ", Icon = "loadout.recon", ForArmy = true };
+        var made = Presets.FromForm(eqp, form, "file:eagle", "EAGLE", lib, null);
+        Eq("Sniper", made.Name, "form name cleaned");
+        Eq("sniper", made.Id, "new id from the name");
+        Eq("loadout.recon", made.Icon, "form icon");
+        Eq("file:eagle", made.ArmyKey, "only for this army");
+        Eq("EAGLE", made.ArmyLabel, "army label");
+        Eq(true, made.Stored[3] && made.Items[3] == null, "nothing stored as nothing");
+        Eq(false, made.Stored[4], "unsaved slot stays unsaved");
+        Eq(true, made.Stored[5] && made.Items[5].Name == "Frag", "extra slot saved");
+        eqp.Items[0].Name = "Changed";
+        Eq("M4", made.Items[0].Name, "form copies the equipment (no shared items)");
+        var global = Presets.FromForm(eqp, new PresetForm { Name = "G", ForArmy = true }, "", "", lib, null);
+        Eq(true, global.Global, "no army known -> all armies");
+        Eq(true, Presets.FromForm(eqp, new PresetForm { Name = "G2" }, "file:eagle", "EAGLE", lib, null).Global, "all armies by default");
+
+        var old = lib[0];
+        var replaced = Presets.FromForm(P("y", "Kv-SMG"), new PresetForm { Name = "ASSAULT", Icon = "loadout.medic" }, "file:eagle", "EAGLE", lib, old);
+        Eq(true, ReferenceEquals(old, replaced), "overwrite updates the existing preset");
+        Eq("assault", replaced.Id, "overwrite keeps the id (same file, default and last-used pointers)");
+        Eq("ASSAULT", replaced.Name, "overwrite takes the typed name");
+        Eq("Kv-SMG", replaced.Items[0].Name, "overwrite takes the new equipment");
+        Eq(2, lib.Count, "overwrite adds no preset");
+
+        var memo = new PresetMemory();
+        Presets.ApplyDefault(memo, "file:eagle", "sniper", true);
+        Eq("sniper", memo.DefaultFor("file:eagle"), "default set");
+        Presets.ApplyDefault(memo, "file:eagle", "other", false);
+        Eq("sniper", memo.DefaultFor("file:eagle"), "clearing another preset's default leaves it");
+        Presets.ApplyDefault(memo, "file:eagle", "sniper", false);
+        Eq(null, memo.DefaultFor("file:eagle"), "default cleared");
+        Presets.ApplyDefault(memo, "", "sniper", true);
+        Eq(0, memo.Defaults.Count, "no army -> no default");
+
+        var f1 = new PresetForm { Name = "A" }; var f2 = f1.Clone();
+        Eq(true, f1.SameAs(f2), "form clone same (dirty check)");
+        f2.Default = true;
+        Eq(false, f1.SameAs(f2), "changed form is dirty");
+
+        // A v0.50 file (no icon, no army) and a file whose items are missing or restricted: read and written back
+        // byte for byte; checking it never changes it.
+        var legacy = new[] { "# Ravenfield: Reloaded loadout preset", "version=1", "name=Old Kit", "slot.primary=SIG-AR", "pack.primary=Modern Arms",
+            "workshop.primary=123", "slot.secondary=Gone Pistol", "pack.secondary=Removed Pack", "workshop.secondary=999", "slot.gear1=-", "slot.gear2=Kv-SMG" };
+        var lp = Presets.Parse(legacy, "old-kit");
+        Eq(string.Join("\n", legacy), string.Join("\n", Presets.Lines(lp).ToArray()), "legacy file round trips unchanged");
+        var lc = Presets.Check(lp, find, current, true, true);
+        Eq(PresetSlotState.Missing, lc.Slots[1].State, "missing pack item reported");
+        Eq(string.Join("\n", legacy), string.Join("\n", Presets.Lines(lp).ToArray()), "checking keeps missing refs in the file");
+        var edited = lp.Clone(); edited.Name = "Old Kit 2";
+        Eq("Gone Pistol", edited.Items[1].Name, "editing a copy keeps the missing item");
+        Eq("999", edited.Items[1].WorkshopId, "missing item keeps its Workshop id");
+        var legacyMem = PresetMemory.Parse(new[] { "# Ravenfield: Reloaded loadout preset defaults and last used, per army", "version=1", "default=file:eagle|old-kit", "last=side:1|recon", "junk" });
+        Eq("old-kit", legacyMem.DefaultFor("file:eagle"), "legacy memory default");
+        Eq("recon", legacyMem.LastFor("side:1"), "legacy memory last used");
+        Eq(4, legacyMem.Lines().Count, "memory written back without the junk line");
 
         Console.WriteLine("Presets: " + (run - failed) + "/" + run + " passed");
         return failed;

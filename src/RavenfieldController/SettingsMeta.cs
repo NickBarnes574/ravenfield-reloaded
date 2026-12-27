@@ -23,7 +23,7 @@ namespace RavenfieldController
             "Sticks.Deadzone", "Sticks.OuterDeadzone", "Sticks.SwapSticks",
             "Rumble.Enabled", "Rumble.Strength",
             "Controls.AimButton", "Controls.CrouchButton", "Controls.HoldCrouchForProne", "Controls.SprintAutoHold",
-            "Controls.AutoSprint", "Controls.LeanButtons", "Controls.MapButton", "Controls.WheelHoldTime",
+            "Controls.AutoSprint", "Controls.MapButton", "Controls.WheelHoldTime", "Controls.WheelDeadzone",
             "Controls.TacticalCursorSpeed", "Controls.TacticalCursorDeadzone", "Controls.TacticalSnapping", "Controls.TacticalSnapDistance",
             "Vehicles.InvertFlightPitch", "Vehicles.PlaneAssistStrength", "Vehicles.LandTurretTraverseSpeed", "Vehicles.LandTurretElevationSpeed",
         };
@@ -32,7 +32,7 @@ namespace RavenfieldController
         static readonly HashSet<string> Stored = new HashSet<string>
         {
             "Game.DefaultConfiguration", "Game.SpecOpsCallsign", "Game.LastMapList", "Game.FavoriteMaps", "Game.RecentMaps",
-            "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.RecentWeapons",
+            "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.SquadSilencers", "Game.RecentWeapons", "Game.FavoriteVehicles", "Game.RecentVehicles",
             "Loadout.GrenadeSlotWeapon", "Loadout.BinocularSlotWeapon",
             "Camera.Migrated", "Camera.AdaptiveMigrated", "Camera.PreAdaptive", "Camera.TypesMigrated", "Profiles.Schema",   // migration markers/backup
         };
@@ -40,14 +40,14 @@ namespace RavenfieldController
         // Keys still in players' files but no longer read by any code (kept untouched; no cleanup in UX-02).
         public static readonly HashSet<string> Orphans = new HashSet<string>
         {
-            "Controls.SquadCallButton", "Debug.UiDump", "Debug.LoadoutDiagnostics", "Game.LastPlaylist", "Game.FavouriteWeapons",
+            "Controls.SquadCallButton", "Debug.UiDump", "Debug.LoadoutDiagnostics", "Game.LastPlaylist", "Game.FavouriteWeapons", "Game.SilencedWeapons",
             "Hud.MissionMarker", "Look.SpeedX", "Look.SpeedY", "Movement.SprintToggle", "Playlists.AutoAdvance",
             "Playlists.CountdownSeconds", "Settings.LoadingPriority", "Vehicles.HeliAimHeight", "Vehicles.HeliAimDistance2",
             "Vehicles.HeliAimZoom2", "Vehicles.HeliAimDistance", "Vehicles.HeliAimZoom", "Vehicles.AircraftControls",
             "Vehicles.SmoothAircraftCamera", "Vehicles.SmoothLandCamera", "Vehicles.LandWarThunderCamera",
             "Vehicles.LandWarThunderAiming", "Vehicles.LandWarThunderDriving", "Vehicles.ThirdPersonCrosshair",
             "Vehicles.SmoothChaseCamera", "Vehicles.ChaseCameraLag", "Vehicles.CustomAircraftFOV", "Vehicles.AircraftFOV",
-            "Vehicles.AircraftZoomFOV",
+            "Vehicles.AircraftZoomFOV", "Controls.LeanButtons",
         };
 
         // Bound and read only to carry old values into their replacements (hidden rows).
@@ -63,8 +63,8 @@ namespace RavenfieldController
         static readonly HashSet<string> DeferredKeys = new HashSet<string>
         {
             "Interface.ReloadedFrontend", "Interface.ModernMatchSetup", "Interface.ModernMenus", "Interface.RebuiltScreens",
-            "Interface.DeployMapLayout", "Interface.ReloadedSplash", "Interface.SplashSeconds", "Interface.ReloadedLoading",
-            "Interface.AfterActionReport", "Interface.ReloadedStartup", "Interface.StartupDetails", "Interface.ModernWeaponPicker",
+            "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash", "Interface.SplashSeconds", "Interface.ReloadedLoading",
+            "Interface.AfterActionReport", "Interface.ReloadedStartup", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.ModernWeaponPicker",
             "Hud.ReloadedHud", "Hud.RadioComms", "Hud.RadioScript", "Controls.TacticalMap", "Controls.PerControllerProfiles",
             "Controls.GrenadeSlot", "Controls.BinocularSlot",
         };

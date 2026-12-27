@@ -17,6 +17,7 @@ namespace RavenfieldController
         public int Mag, MagSize, Spare;     // ammo < 0 = infinite (the game's convention)
         public bool InfiniteSpare;          // configuration.spareAmmo == -2
         public bool Auto;
+        public bool Silenced;               // the shot stays quiet: the game's own silenced guns or a silencer (Silencers)
         public string Sight;                // alternative sight mode name, null when the weapon has none
         public bool Reloading;
         public float ReloadProgress;        // 0..1, only meaningful while Reloading
@@ -28,6 +29,7 @@ namespace RavenfieldController
         public bool MapOpen;                // the game's map slides over the right half
         // Squad (AI members only, like the game). Order: 0 follow, 1 go to, 2 hold (IngameUI.PlayerOrderState).
         public int SquadCount, SquadOrder;
+        public string SquadPosts;        // soldiers with a place of their own (SquadTactics.PanelState), null = none
         public float[] SquadHealth = new float[HudModel.MaxSquadShown];
         public bool[] SquadDead = new bool[HudModel.MaxSquadShown];
     }
@@ -51,6 +53,12 @@ namespace RavenfieldController
 
         // Right-hand caption: the sight mode when the weapon has several, else AUTO / SEMI for magazines.
         public static string ModeText(HudFacts f)
+        {
+            string mode = FireMode(f);
+            return !f.Silenced ? mode : mode.Length > 0 ? "SILENCED  ·  " + mode : "SILENCED";
+        }
+
+        static string FireMode(HudFacts f)
         {
             // Some weapons name their only sight mode after themselves (RK-5C): that says nothing.
             if (!string.IsNullOrEmpty(f.Sight) && !string.Equals(f.Sight.Trim(), (f.Weapon ?? "").Trim(), System.StringComparison.OrdinalIgnoreCase)) return f.Sight.ToUpperInvariant();
@@ -93,7 +101,7 @@ namespace RavenfieldController
         public static string SquadTitle(HudFacts f)
         {
             string o = f.SquadOrder == 0 ? "FOLLOWING" : f.SquadOrder == 1 ? "MOVING" : "HOLDING";   // Nick 9 Dec: status words
-            return "SQUAD  ·  " + o;
+            return "SQUAD  ·  " + (f.SquadPosts ?? o);
         }
         public static int SquadShown(HudFacts f) => f.SquadCount < MaxSquadShown ? (f.SquadCount < 0 ? 0 : f.SquadCount) : MaxSquadShown;
         public const int SquadPerRow = 5;   // v0.67.1 board Squad 1: compact cells, a second row past five
@@ -193,6 +201,8 @@ namespace RavenfieldController
 
     internal static class GamePrompt
     {
+        internal static bool LegacyHoldMap;   // set by Plugin: TacticalMap off + MapButton Hold (ViewRouting)
+
         // Pad button for a game bind under the mod's fixed on-foot layout (Layouts.For(OnFoot)); null = not on the pad.
         public static string PadFor(string bind)
         {
@@ -203,7 +213,7 @@ namespace RavenfieldController
                 case "Aim": return "LT";
                 case "Reload": return "X";
                 case "FireMode": return "DUp";
-                case "OpenLoadout": return "hold:DUp";
+                case "OpenLoadout": return ViewRouting.DeployPad(LegacyHoldMap, false);   // UX-05b: hold View (legacy hold-map mode: hold D-pad up)
                 case "Kick": return "R3";
                 case "Jump": return "A";
                 case "Crouch": return "B";
@@ -213,7 +223,6 @@ namespace RavenfieldController
                 case "AimX": case "AimY": return "RS";
                 case "Horizontal": case "Vertical": return "LS";
                 case "Map": return "View";
-                case "Lean": return "DLR";
                 case "Call": return "LB";
             }
             return null;

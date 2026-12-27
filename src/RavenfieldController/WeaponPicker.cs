@@ -118,6 +118,8 @@ namespace RavenfieldController
         // Picking: the only path that changes the loadout (highlighting/previewing only updates the details pane).
         internal static void Confirm(Entry entry)
         {
+            if (DeployTour.Refuse("equip")) return;
+            UxJourney.Note("EQUIP", entry != null ? entry.name : "nothing");   // UX-04 journey counts
             var lo = LoadoutUi.instance;
             if (lo == null || ui == null) return;
             var extra = ExtraSlots.pending;
@@ -160,11 +162,14 @@ namespace RavenfieldController
                 + ", game picker's entry: " + LoadoutDiag.Name(gameEntry) + ", loadout " + LoadoutDiag.Describe(before) + ", from " + (returnFocus != null ? returnFocus.name : "-"));
 
             string team = TeamName();
+            var sw = System.Diagnostics.Stopwatch.StartNew();
             var items = BuildItems(w, e => ExtraSlots.Accepts(extra, e), equipped, true, out var tagOrder);
+            double buildMs = sw.Elapsed.TotalMilliseconds;
 
             string title = extra != ExtraSlots.Kind.None ? ExtraSlots.Title(extra) : targetSlot <= LoadoutRules.Secondary ? SlotName(w.slot) : "GEAR  ·  SLOT " + (targetSlot + 1);
             string context = (team.Length > 0 ? team + "  ·  " : "") + "equipped: " + (equipped != null ? equipped.name : "nothing");
             EquipmentBrowser.Instance.Show(title, context, items, tagOrder);
+            EquipmentBrowser.Instance.View.LogOpen(SlotTitle(), buildMs);
         }
 
         // Every weapon the game's picker w would list (its slot type and tags), as browser items, NOTHING first.
@@ -225,6 +230,7 @@ namespace RavenfieldController
                     it.Pellets = Mathf.Max(1, c.projectilesPerShot);
                     if (c.cooldown > 0.001f) it.FireRate = 60f / c.cooldown;
                     it.Auto = c.auto;
+                    it.Sound = SilencerModel.EquipmentLine(Silencers.Fit(wp), Silencers.IsGun(wp));
                     if (c.ammo > 0) it.Magazine = c.ammo;
                     if (c.spareAmmo > 0) it.Spare = c.spareAmmo;
                     if (c.reloadTime > 0f) it.Reload = c.reloadTime;

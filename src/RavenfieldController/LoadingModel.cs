@@ -48,6 +48,22 @@ namespace RavenfieldController
             return f.SinceLeftLoading >= StartTimeout ? CurtainStep.Fade : CurtainStep.Keep;
         }
 
+        // Map picture in the loading panel (Nick 27 Dec: framed, not blown up until it is pixelated). The whole picture shows,
+        // at most MaxUpscale times its own size: many Workshop pictures are small and have the title drawn on them.
+        // mayCrop (official art and a map's own loading picture): fills the panel when that cuts off little.
+        public const float MaxUpscale = 2f, MaxCrop = 0.15f;
+        public static void ArtSize(float w, float h, float boxW, float boxH, bool mayCrop, out float outW, out float outH)
+        {
+            outW = outH = 0f;
+            if (w <= 0f || h <= 0f || boxW <= 0f || boxH <= 0f) return;
+            float fit = Math.Min(boxW / w, boxH / h), cover = Math.Max(boxW / w, boxH / h);
+            float scale = mayCrop && cover <= MaxUpscale && 1f - fit / cover <= MaxCrop ? cover : Math.Min(fit, MaxUpscale);
+            outW = w * scale; outH = h * scale;
+        }
+
+        // Width of the picture panel between the text column and the page edge: never wider than 16:9 (ultrawide screens).
+        public static float PanelWidth(float room, float height) => Math.Max(0f, Math.Min(room, height * 16f / 9f));
+
         public static int Percent(float p) => (int)Math.Round(Math.Max(0f, Math.Min(1f, p)) * 100f);
 
         // Stage caption on the shared band (board Startup 6).
@@ -90,9 +106,10 @@ namespace RavenfieldController
                 new KeyValuePair<string, string>("hold:LB|", "Squad orders. A ring on the ground shows where they will go."),
                 new KeyValuePair<string, string>("View|", "Tactical map: objectives, your squad and orders on the map."),
                 new KeyValuePair<string, string>("hold:Y|", "Weapon wheel. Pick with the left stick, release to equip."),
-                new KeyValuePair<string, string>("hold:DUp|", "In a vehicle: seat wheel. On foot: change loadout."),
+                new KeyValuePair<string, string>("hold:View|", "Deployment and loadout, on foot or in a vehicle."),
+                new KeyValuePair<string, string>("hold:DUp|", "In a vehicle: seat wheel."),
             };
-            if (specOps) l.Add(new KeyValuePair<string, string>("hold:View|", "Shows every objective marker while held."));
+            if (specOps) l.Add(new KeyValuePair<string, string>("View|", "In a mission the tactical map opens on your objectives."));
             return l;
         }
 
@@ -110,6 +127,9 @@ namespace RavenfieldController
         public bool Accepted;        // the player pressed Fire: ready to respawn
         public bool ShowTime;        // the mode shows the respawn time (GameModeBase.ShowRemainingTimeToPlayerSpawn)
         public int Seconds;
+        public string TakeoverBy = "";   // Spec Ops: the squadmate you are about to take over ("" = none)
+        public string ReviveBy = "";     // Spec Ops: the squadmate who is coming to revive you ("" = nobody)
+        public bool CanTakeOver;         // ... and you may take over someone instead
     }
 
     internal static class DeathModel
@@ -130,6 +150,8 @@ namespace RavenfieldController
         // Countdown panel: caption + value.
         public static void Countdown(DeathFacts f, out string caption, out string value)
         {
+            if (f.ReviveBy.Length > 0) { caption = "Help is coming"; value = f.ReviveBy; return; }
+            if (f.TakeoverBy.Length > 0) { caption = "Taking command"; value = f.TakeoverBy; return; }
             if (!f.SpawnOnMap) { caption = "No spawn chosen"; value = "Open the deploy screen"; return; }
             caption = "Redeploy at " + f.Spawn;
             if (!f.Accepted) value = "When you are ready";
@@ -138,11 +160,12 @@ namespace RavenfieldController
         }
 
         // Prompts: [spec, label] pairs; spec pad side + the player's key.
+        // UX-05b: View opens deployment at once on the death card (the pad side; the keyboard keeps the game's own key).
         public static List<KeyValuePair<string, string>> Prompts(DeathFacts f, string fireKey, string loadoutKey)
         {
             var l = new List<KeyValuePair<string, string>>();
             if (f.SpawnOnMap && !f.Accepted) l.Add(new KeyValuePair<string, string>("RT|" + (fireKey ?? ""), "Redeploy"));
-            l.Add(new KeyValuePair<string, string>("hold:DUp|" + (loadoutKey ?? ""), f.SpawnOnMap ? "Change loadout" : "Deploy screen"));
+            l.Add(new KeyValuePair<string, string>(ViewRouting.DeployPad(false, true) + "|" + (loadoutKey ?? ""), f.SpawnOnMap ? "Change loadout" : "Deploy screen"));
             return l;
         }
     }

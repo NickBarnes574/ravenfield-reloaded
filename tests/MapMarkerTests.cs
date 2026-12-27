@@ -30,6 +30,13 @@ static class MapMarkerTests
         Eq(MapVehicle.Plane, MapMarkerModel.Kind("Plane", "Vehicle"), "plane");
         Eq(MapVehicle.Boat, MapMarkerModel.Kind("Boat", "Vehicle"), "boat");
         Eq(MapVehicle.Other, MapMarkerModel.Kind("AnimationDrivenVehicle", "Vehicle"), "other");
+        Eq(MapVehicle.Apc, MapMarkerModel.KindOfSpawn("Apc").Value, "spawn APC");
+        Eq(MapVehicle.TransportHeli, MapMarkerModel.KindOfSpawn("TransportHelicopter").Value, "spawn transport heli");
+        Eq(MapVehicle.Bomber, MapMarkerModel.KindOfSpawn("BomberPlane").Value, "spawn bomber");
+        Eq(MapVehicle.AttackBoat, MapMarkerModel.KindOfSpawn("AttackBoat").Value, "spawn attack boat");
+        Eq(MapVehicle.Car, MapMarkerModel.KindOfSpawn("Quad").Value, "spawn quad = light vehicle");
+        Eq(false, MapMarkerModel.KindOfSpawn("HoverTank").HasValue, "unknown spawn type -> class names");
+        Eq(false, MapMarkerModel.KindOfSpawn(null).HasValue, "not from a spawner");
 
         Eq(MapStyle.Local, MapMarkerModel.VehicleStyle(true, true, 0, 0), "you aboard wins");
         Eq(MapStyle.Teammate, MapMarkerModel.VehicleStyle(false, true, 0, 0), "teammate aboard");

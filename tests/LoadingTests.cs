@@ -13,6 +13,13 @@ static class LoadingTests
 
     static CurtainFacts InLevel(float since) => new CurtainFacts { SinceShown = 20f, SinceLeftLoading = since };
 
+    static string Art(float w, float h, bool crop)
+    {
+        float ow, oh;
+        LoadingModel.ArtSize(w, h, 1208, 774, crop, out ow, out oh);
+        return Math.Round(ow) + "x" + Math.Round(oh);
+    }
+
     public static int Run()
     {
         // Curtain: stays through loading, black frames and the pre-deploy world; fades on something real.
@@ -50,8 +57,8 @@ static class LoadingTests
         Eq("RAVEN  Desert Guard", LoadingModel.TeamLabel("Raven", "Desert Guard"), "team with army file");
         Eq("Map list: Weekend  ·  map 3 of 8", LoadingModel.ListLine("Weekend", 2, 8), "list line");
         Eq("", LoadingModel.ListLine("Weekend", 0, 0), "no list");
-        Eq(4, LoadingModel.Tips(false).Count, "tips");
-        Eq(5, LoadingModel.Tips(true).Count, "spec ops tip");
+        Eq(5, LoadingModel.Tips(false).Count, "tips");
+        Eq(6, LoadingModel.Tips(true).Count, "spec ops tip");
         foreach (var t in LoadingModel.Tips(true))
             Eq(null, PromptModel.Parts(t.Key, PromptDevice.Keyboard), "tip is pad only: " + t.Key);
         Eq(2, LoadingModel.PickTip(5, -3), "pick wraps negatives");
@@ -67,6 +74,8 @@ static class LoadingTests
         Eq("You died", DeathModel.Caption(n), "no killer caption");
         Eq("No killer reported", DeathModel.Detail(n), "no killer detail");
         string cap, val;
+        DeathModel.Countdown(new DeathFacts { TakeoverBy = "TALON-2" }, out cap, out val);
+        Eq("Taking command|TALON-2", cap + "|" + val, "Spec Ops squad takeover");
         DeathModel.Countdown(n, out cap, out val);
         Eq("No spawn chosen|Open the deploy screen", cap + "|" + val, "no spawn");
         var s = new DeathFacts { SpawnOnMap = true, Spawn = "B" };
@@ -82,11 +91,24 @@ static class LoadingTests
         s.Accepted = false;
         Eq("RT|Mouse0", DeathModel.Prompts(s, "Mouse0", "L")[0].Key, "redeploy prompt");
         Eq("Deploy screen", DeathModel.Prompts(n, "Mouse0", "L")[0].Value, "no spawn points to deploy");
+        Eq("View|L", DeathModel.Prompts(s, "Mouse0", "L")[1].Key, "UX-05b: View opens deployment on the death card (keyboard keeps its key)");
+        Eq("Change loadout", DeathModel.Prompts(s, "Mouse0", "L")[1].Value, "loadout prompt label");
 
         // Shared band stage caption (v0.62.7).
         Eq("LOADING MAP", LoadingModel.Stage(false, false), "stage while the game loads");
         Eq("RESTARTING", LoadingModel.Stage(false, true), "stage on restart");
         Eq("PREPARING BATTLEFIELD", LoadingModel.Stage(true, false), "stage after the level loaded");
+
+        // Map picture in its panel (0.85.20.68).
+        Eq("774x774", Art(1024, 1024, false), "square art shown whole");
+        Eq("512x512", Art(256, 256, false), "small art at most twice its size");
+        Eq("1208x680", Art(1920, 1080, false), "Workshop wide art whole");
+        Eq("1376x774", Art(1920, 1080, true), "official wide art fills the panel");
+        Eq("774x774", Art(1024, 1024, true), "official square art isn't cut");
+        Eq("1024x576", Art(512, 288, true), "too small to fill");
+        Eq("0x0", Art(0, 0, true), "no art");
+        Eq(1376f, LoadingModel.PanelWidth(1800f, 774f), "ultrawide panel stays 16:9");
+        Eq(1016f, LoadingModel.PanelWidth(1016f, 774f), "16:10 uses the room there is");
 
         Console.WriteLine("Loading: " + (run - failed) + "/" + run + " passed");
         return failed;

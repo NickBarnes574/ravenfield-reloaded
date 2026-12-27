@@ -8,7 +8,37 @@ namespace RavenfieldController
     internal static class ImguiKit
     {
         static Texture2D white;
-        static GUIStyle label, small, keycap;
+        static GUIStyle label, small, keycap, notice, help;
+
+        // Base style for all drawn text: the menus' Roboto instead of IMGUI's built-in Arial (0.85.20.66), so prompts,
+        // messages, wheels and the PDA read as the same interface. Copy it: new GUIStyle(ImguiKit.Label).
+        static GUIStyle baseLabel;
+        internal static GUIStyle Label
+        {
+            get
+            {
+                if (baseLabel == null) baseLabel = new GUIStyle(GUI.skin.label) { font = Kit.Font };
+                return baseLabel;
+            }
+        }
+
+        // A short message in the HUD pill (Toast.Show), below the middle of the screen.
+        internal static void Notice(string text, float alpha)
+        {
+            Styles();
+            float scale = Screen.height / 1080f;
+            var old = GUI.matrix; var oldColor = GUI.color;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            GUI.color = Theme.White(alpha);
+            float w = Screen.width / scale, h = Screen.height / scale;
+            const float pad = 24f, maxW = 900f;
+            var c = new GUIContent(text);
+            float tw = Mathf.Min(maxW, notice.CalcSize(c).x + 2), th = Mathf.Max(28f, notice.CalcHeight(c, tw));
+            var bar = new Rect((w - tw) / 2f - pad, h * 0.72f, tw + 2 * pad, th + 18f);
+            Round(bar, Theme.Alpha(Theme.HudBacking, Theme.HudBacking.a * alpha), Mathf.Min(23f, bar.height / 2f));
+            GUI.Label(new Rect(bar.x + pad, bar.y + 9f, tw, th), c, notice);
+            GUI.matrix = old; GUI.color = oldColor;
+        }
 
         internal static void FitLabel(Rect r, string text, GUIStyle style, int size, int minSize)
         {
@@ -49,8 +79,8 @@ namespace RavenfieldController
             {
                 float w = PartWidth(p);
                 var r = new Rect(x, cy - GlyphH / 2f, w, GlyphH);
-                if (p.Kind == PartKind.Glyph && Glyphs.Get(p.Button) != null) Glyphs.Draw(r, p.Button);
-                else if (p.Kind == PartKind.Glyph || p.Kind == PartKind.Key) { Round(r, Theme.Thumbnail, 8); GUI.Label(r, p.Text, keycap); }
+                if (p.Kind == PartKind.Glyph && Glyphs.Get(p.Button) != null) Glyphs.Draw(r, p.Button, GUI.color.a);
+                else if (p.Kind == PartKind.Glyph || p.Kind == PartKind.Key) { Round(r, Theme.Alpha(Theme.Thumbnail, Theme.Thumbnail.a * GUI.color.a), 8); GUI.Label(r, p.Text, keycap); }
                 else GUI.Label(r, p.Text, small);
                 x += w + 6;
             }
@@ -85,16 +115,64 @@ namespace RavenfieldController
             GUI.matrix = old;
         }
 
+        // UX-05b (D6): a transient hold hint, one prompt in the HintBar pill with the hold progress filling its lower
+        // edge. Shown only while a hold is under way (Plugin.ViewHoldProgress), never as permanent HUD.
+        internal static void HoldHint(string spec, string text, float progress)
+        {
+            Styles();
+            var parts = PromptModel.Parts(spec, Glyphs.Device);
+            if (parts == null) return;
+            float scale = Screen.height / 1080f;
+            var old = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            float w = Screen.width / scale, h = Screen.height / scale;
+            const float pad = 16f;
+            float total = PromptWidth(parts, text) + 2 * pad;
+            var bar = new Rect((w - total) / 2f, h - 64, total, 46);
+            Round(bar, Theme.HudBacking, 23);
+            // Progress track: 4 px (the focus ring width, Tokens) along the pill's lower edge, inset by its radius.
+            var track = new Rect(bar.x + 23, bar.yMax - 8, bar.width - 46, 4);
+            Round(track, Theme.Alpha(Theme.TextPrimary, 0.18f), 2);
+            Round(new Rect(track.x, track.y, track.width * Mathf.Clamp01(progress), track.height), Theme.Accent, 2);
+            Hint(bar.x + pad, bar.center.y - 2, parts, text);
+            GUI.matrix = old;
+        }
+
+        // First-time control hint (ControlHints): the prompt with its title, and one line of help under it. Same pill, place and
+        // backing as HoldHint, as a panel (radius 12) because it has two rows.
+        internal static void HintCard(string spec, string title, string line, float alpha)
+        {
+            Styles();
+            var parts = PromptModel.Parts(spec, Glyphs.Device);
+            if (parts == null) return;
+            float scale = Screen.height / 1080f;
+            var old = GUI.matrix; var oldColor = GUI.color;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            GUI.color = Theme.White(alpha);
+            float w = Screen.width / scale, h = Screen.height / scale;
+            const float pad = Tokens.Space.L, maxW = 620f;      // clear of the health and weapon panels at 16:10 and up
+            var c = new GUIContent(line);
+            float top = PromptWidth(parts, title), lw = Mathf.Min(maxW, help.CalcSize(c).x + 2f), lh = help.CalcHeight(c, lw);
+            float width = Mathf.Max(top, lw) + 2f * pad, height = GlyphH + Tokens.Space.S + lh + 2f * Tokens.Space.M;
+            var card = new Rect((w - width) / 2f, h - 18f - height, width, height);      // same bottom edge as the pills
+            Round(card, Theme.Alpha(Theme.HudBacking, Theme.HudBacking.a * alpha), Tokens.Metrics.PanelRadius);
+            Hint(card.center.x - top / 2f, card.y + Tokens.Space.M + GlyphH / 2f, parts, title);
+            GUI.Label(new Rect(card.center.x - lw / 2f, card.yMax - Tokens.Space.M - lh, lw, lh), c, help);
+            GUI.matrix = old; GUI.color = oldColor;
+        }
+
         static void Styles()
         {
             if (white != null) return;
             white = new Texture2D(1, 1); white.SetPixel(0, 0, Color.white); white.Apply();
-            label = new GUIStyle(GUI.skin.label) { fontSize = Tokens.TypeScale.Body - 1, alignment = TextAnchor.MiddleLeft };
+            label = new GUIStyle(Label) { fontSize = Tokens.TypeScale.Body - 1, alignment = TextAnchor.MiddleLeft };
             label.normal.textColor = Theme.TextPrimary;
             small = new GUIStyle(label) { fontSize = Tokens.TypeScale.Secondary, alignment = TextAnchor.MiddleCenter };
             small.normal.textColor = Theme.TextSecondary;
+            help = new GUIStyle(small) { wordWrap = true };
             keycap = new GUIStyle(label) { fontSize = Tokens.TypeScale.SmallStatus - 1, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             keycap.normal.textColor = Theme.TextPrimary;
+            notice = new GUIStyle(label) { fontSize = Tokens.TypeScale.Body, alignment = TextAnchor.MiddleCenter, wordWrap = true };
         }
     }
 }

@@ -16,6 +16,7 @@ namespace RavenfieldController
 
         public static Sprite Get(string id)
         {
+            id = TacticalArt.Resolve(id);   // stable Reloaded ids (loadout.*, vehicle.*) -> Lucide Tactical 2.0 art
             if (string.IsNullOrEmpty(id) || missing.Contains(id)) return null;
             Sprite s;
             if (sprites.TryGetValue(id, out s) && s != null) return s;
@@ -28,6 +29,13 @@ namespace RavenfieldController
         }
 
         public static bool Has(string id) => Get(id) != null;
+
+        // The texture behind an icon, for IMGUI overlays (reticles, world markers). Null when there is no art.
+        public static Texture2D Tex(string id)
+        {
+            var s = Get(id);
+            return s != null ? s.texture : null;
+        }
 
         // A size x size icon under parent, tinted. With no art for the id, a Text with fallback (or nothing) instead;
         // either way the returned object has a LayoutElement sized for rows.

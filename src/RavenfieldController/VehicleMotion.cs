@@ -72,6 +72,7 @@ namespace RavenfieldController
                 if (VehicleMotionModel.IsScreenView(type, cam == seat.camera))
                 {
                     VehicleMotionModel.ScreenShift(p, out shiftX, out shiftY);
+                    Remember(cam, true, default(MotionPose), null, false);
                     State += ", screen";
                     Shift(cam);
                     return;
@@ -86,6 +87,7 @@ namespace RavenfieldController
                 ct.SetPositionAndRotation(ct.position + off, r * ct.rotation);
                 writtenLocalPos = ct.localPosition; writtenLocalRot = ct.localRotation;
                 appliedCam = cam; applied = true;
+                Remember(cam, false, p, vt, false);
             }
             catch { applied = false; }
         }
@@ -110,6 +112,44 @@ namespace RavenfieldController
             ct.SetPositionAndRotation(ct.position + off, r * ct.rotation);
             writtenLocalPos = ct.localPosition; writtenLocalRot = ct.localRotation;
             appliedCam = cam; applied = true;
+            Remember(cam, false, p, vt, true);
+        }
+
+        // ---------- HUD projection (Nick 16 Dec: objective markers bounced with the camera over bumps) ----------
+        // HUD markers are placed in LateUpdate, before this file moves the camera (PreCull), so they sat still while
+        // the picture shook. WorldToScreen projects as the camera will be drawn: the last motion pose applied to the
+        // camera where it is now (the pose is smoothed, so one frame behind is close), or as-is once it's applied.
+        static Camera rememberCam; static int rememberFrame = -10; static bool rememberScreen, rememberThird;
+        static MotionPose rememberPose; static Transform rememberVehicle;
+        static void Remember(Camera cam, bool screen, MotionPose p, Transform vt, bool third)
+        {
+            rememberCam = cam; rememberFrame = Time.frameCount; rememberScreen = screen; rememberPose = p; rememberVehicle = vt; rememberThird = third;
+        }
+
+        public static Vector3 WorldToScreen(Camera cam, Vector3 world)
+        {
+            if (cam == null) return Vector3.zero;
+            bool recent = cam == rememberCam && Time.frameCount - rememberFrame <= 2;
+            bool alreadyOn = (applied && appliedCam == cam) || (shiftFrame == Time.frameCount && shifted.Contains(cam));
+            if (!recent || alreadyOn) return cam.WorldToScreenPoint(world);
+            if (rememberScreen)
+            {
+                // Off-centre projection: m02/m12 += 2 * shift moves the picture by -shift of its size.
+                var sp = cam.WorldToScreenPoint(world);
+                if (sp.z > 0f) { sp.x -= shiftX * cam.pixelWidth; sp.y -= shiftY * cam.pixelHeight; }
+                return sp;
+            }
+            if (rememberVehicle == null) return cam.WorldToScreenPoint(world);
+            var ct = cam.transform; var p = rememberPose; var vt = rememberVehicle;
+            Vector3 pos = ct.position; Quaternion rot = ct.rotation;
+            Vector3 off = vt.TransformDirection(new Vector3(p.X, p.Y, p.Z));
+            Quaternion r = rememberThird
+                ? Quaternion.AngleAxis(p.Yaw, ct.up) * Quaternion.AngleAxis(p.Pitch, ct.right) * Quaternion.AngleAxis(-p.Roll, ct.forward)
+                : Quaternion.AngleAxis(p.Yaw, vt.up) * Quaternion.AngleAxis(p.Pitch, vt.right) * Quaternion.AngleAxis(-p.Roll, vt.forward);
+            ct.SetPositionAndRotation(pos + off, r * rot);
+            var res = cam.WorldToScreenPoint(world);
+            ct.SetPositionAndRotation(pos, rot);
+            return res;
         }
 
         // Screen views: an off-centre projection shifts the whole picture without changing perspective. The sky

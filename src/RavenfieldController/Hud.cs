@@ -169,7 +169,7 @@ namespace RavenfieldController
         // Settings description pane; the element of the focused row gets the Accent focus outline.
         public static void DrawPreview(Rect box, string key)
         {
-            if (previewLabel == null) previewLabel = new GUIStyle(GUI.skin.label) { fontSize = TS.SmallStatus - 4, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip };
+            if (previewLabel == null) previewLabel = new GUIStyle(ImguiKit.Label) { fontSize = TS.SmallStatus - 4, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Clip };
             const float W = 1920f, H = 1080f;
             float pad = Tokens.Space.M, sc = Mathf.Min((box.width - 2 * pad) / W, (box.height - 2 * pad) / H);
             var scr = new Rect(box.center.x - W * sc / 2, box.center.y - H * sc / 2, W * sc, H * sc);
@@ -268,12 +268,13 @@ namespace RavenfieldController
                 f.Mag = w.ammo; f.Spare = w.spareAmmo; f.InfiniteSpare = w.HasInfiniteSpareAmmo();
                 f.MagSize = w.configuration != null ? w.configuration.ammo : 0;
                 f.Auto = w.configuration != null && w.configuration.auto;
+                f.Silenced = Silencers.IsSilenced(w);
                 var sightOwner = w.useParentWeaponSightModes && w.parentWeapon != null ? w.parentWeapon : w;
                 f.Sight = sightOwner.GetSightModeIndex() >= 0 ? sightOwner.GetSightMode().name : null;
                 f.Reloading = w.reloading && w.configuration != null && !w.configuration.advancedReload;
                 f.ReloadProgress = f.Reloading ? w.GetReloadProgress() : 0f;
             }
-            else { f.Weapon = ""; f.Mag = 0; f.MagSize = 0; f.Spare = 0; f.InfiniteSpare = false; f.Sight = null; f.Reloading = false; }
+            else { f.Weapon = ""; f.Mag = 0; f.MagSize = 0; f.Spare = 0; f.InfiniteSpare = false; f.Silenced = false; f.Sight = null; f.Reloading = false; }
         }
 
         static void ReadSlots(HudFacts f, Actor a)
@@ -296,6 +297,7 @@ namespace RavenfieldController
             if (f.SquadCount > 0)
             {
                 f.SquadOrder = (int)IngameUI.GetPlayerOrderState(sq);
+                f.SquadPosts = SquadTactics.PanelState();
                 int n = HudModel.SquadShown(f);
                 for (int i = 0; i < n; i++)
                 {
@@ -306,6 +308,7 @@ namespace RavenfieldController
                 }
             }
         }
+        static string shownPosts;
         static readonly Actor[] squadActors = new Actor[HudModel.MaxSquadShown];
 
         static readonly FieldInfo opennessField = AccessTools.Field(typeof(MinimapUi), "minimapOpenness");
@@ -424,7 +427,7 @@ namespace RavenfieldController
         static readonly GameObject[] squadRows = new GameObject[2];
         const float SquadRowH = 30f;   // second member row (6+ members)
         static int shownSquadRows = -1;
-        class SquadCell { public GameObject Go; public Image Dot; public CanvasGroup Group; public Text Health; public int H = int.MinValue; public bool Dead; public Color Team; }
+        class SquadCell { public GameObject Go; public Image Dot, Role; public GameObject Cross; public string Icon; public CanvasGroup Group; public Text Health; public int H = int.MinValue; public bool Dead; public Color Team; }
         static int shownSquad = -1, shownOrder = -1;
         static bool shownMap;
 
@@ -434,6 +437,7 @@ namespace RavenfieldController
         static Text promptLabel;
         static int shownPromptVersion = -1;
         static bool shownPromptOn;
+        internal static bool PromptShowing { get { return OwnsPrompts && shownPromptOn; } }
         public static bool OwnsPrompts => root != null && root.activeSelf;
         static IngameUI markedUi;
         static Texture stockHitmarker;
@@ -456,7 +460,7 @@ namespace RavenfieldController
 
         // Cached shown values: texts change only when these do.
         static int shownHealth = int.MinValue, shownMag = int.MinValue, shownSpare = int.MinValue, shownSlot = -2, shownGrenades = int.MinValue, shownMagSize = -1;
-        static bool shownLow, shownInf, shownAuto, shownGrenadeOn;
+        static bool shownLow, shownInf, shownAuto, shownSilenced, shownGrenadeOn;
         static string shownWeapon, shownSight, shownGrenadeName;
         static readonly string[] shownSlots = new string[5];
 
@@ -479,7 +483,7 @@ namespace RavenfieldController
             // the bar and capture panel stay up in vehicles; the rest is on-foot only until the vehicle HUD).
             // Dead (kill cam, waiting to deploy) the bar stays too; the deploy screen hides the banner itself.
             ModeBanner.Hide("hud", Enabled && facts.InMatch && bar.Bar);
-            bool show = Enabled && facts.InMatch && !Kit.AnyOpen && !LoadoutUi.IsOpen()
+            bool show = Enabled && facts.InMatch && !SkyView.Up && !Kit.AnyOpen && !LoadoutUi.IsOpen()
                 && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
             StyleHitmarker();
             if (show && root == null) Build();
@@ -634,7 +638,13 @@ namespace RavenfieldController
                 var di = Kit.Child("Dot", c.Go.transform);
                 c.Dot = di.AddComponent<Image>(); c.Dot.sprite = Kit.DotSprite(); c.Dot.raycastTarget = false;
                 var dle = di.AddComponent<LayoutElement>(); dle.preferredWidth = dle.preferredHeight = 12;
-                Cross(Kit.Child("Cross", c.Go.transform), 14, Theme.TextSecondary);
+                c.Cross = Kit.Child("Cross", c.Go.transform);
+                Cross(c.Cross, 14, Theme.TextSecondary);
+                // Spec Ops specialists (Nick, 26 Dec): one team-colored job icon in place of the dot and cross, same width.
+                var ro = Kit.Child("Role", c.Go.transform);
+                c.Role = ro.AddComponent<Image>(); c.Role.raycastTarget = false; c.Role.preserveAspect = true;
+                var rle = ro.AddComponent<LayoutElement>(); rle.preferredWidth = rle.preferredHeight = 22;
+                ro.SetActive(false);
                 c.Health = Kit.Txt(Kit.Child("Health", c.Go.transform), "", TS.SmallStatus, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft);
                 c.Go.SetActive(false);
                 cells[i] = c;
@@ -782,7 +792,7 @@ namespace RavenfieldController
                 if (facts.OnFoot && !facts.MapOpen)
                 {
                     ReadInteract(interact);
-                    label = InteractModel.Label(interact);
+                    label = Revive.Prompt ?? Beacon.Prompt ?? RadarSabotage.Prompt ?? SquadMortar.Prompt ?? InteractModel.Label(interact);
                     if (label != null) spec = GamePrompt.Spec(GamePromptKind.Single, "Use", null, KeyFor(SteelInput.KeyBinds.Use));
                 }
             }
@@ -929,9 +939,9 @@ namespace RavenfieldController
         // Weapon panel contents (on foot, and the mounted weapon when seated).
         static void RefreshWeapon(HudFacts f)
         {
-            if (!ReferenceEquals(f.Weapon, shownWeapon) || !ReferenceEquals(f.Sight, shownSight) || f.Auto != shownAuto || f.MagSize != shownMagSize)
+            if (!ReferenceEquals(f.Weapon, shownWeapon) || !ReferenceEquals(f.Sight, shownSight) || f.Auto != shownAuto || f.Silenced != shownSilenced || f.MagSize != shownMagSize)
             {
-                shownWeapon = f.Weapon; shownSight = f.Sight; shownAuto = f.Auto; shownMagSize = f.MagSize;
+                shownWeapon = f.Weapon; shownSight = f.Sight; shownAuto = f.Auto; shownSilenced = f.Silenced; shownMagSize = f.MagSize;
                 weaponName.text = HudModel.Short(f.Weapon, 18);
                 mode.text = HudModel.ModeText(f);
                 shownMag = int.MinValue;
@@ -980,7 +990,7 @@ namespace RavenfieldController
             bool any = f.SquadCount > 0;
             if (squadPanel.activeSelf != any) squadPanel.SetActive(any);
             if (!any) { shownSquad = -1; return; }
-            if (f.SquadOrder != shownOrder) { shownOrder = f.SquadOrder; squadTitle.text = HudModel.SquadTitle(f); }
+            if (f.SquadOrder != shownOrder || f.SquadPosts != shownPosts) { shownOrder = f.SquadOrder; shownPosts = f.SquadPosts; squadTitle.text = HudModel.SquadTitle(f); }
             int n = HudModel.SquadShown(f);
             if (f.SquadCount != shownSquad)
             {
@@ -1006,7 +1016,15 @@ namespace RavenfieldController
             {
                 var c = cells[i]; var a = squadActors[i];
                 var team = Screens.TeamColorOf(a != null ? a.team : 0);
-                if (team != c.Team) { c.Team = team; c.Dot.color = team; }
+                if (team != c.Team) { c.Team = team; c.Dot.color = team; c.Role.color = team; }
+                string icon = f.SquadDead[i] ? c.Icon : SquadRoles.IconOf(a);
+                if (icon != c.Icon)
+                {
+                    c.Icon = icon;
+                    var sp = icon != null ? Icons.Get(icon) : null;
+                    if (sp != null) c.Role.sprite = sp;
+                    c.Role.gameObject.SetActive(sp != null); c.Dot.gameObject.SetActive(sp == null); c.Cross.SetActive(sp == null);
+                }
                 bool dead = f.SquadDead[i];
                 int h = dead ? int.MinValue + 1 : (int)Mathf.Max(1f, f.SquadHealth[i]);
                 if (h != c.H || dead != c.Dead)

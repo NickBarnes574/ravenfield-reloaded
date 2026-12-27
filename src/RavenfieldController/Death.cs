@@ -29,7 +29,7 @@ namespace RavenfieldController
         static Color killerColor;
         static bool dying;           // set by the death, cleared when you are alive again
 
-        static GameObject root, card, camBox, countBox;
+        static GameObject root, scrim, card, camBox, countBox;
         static Image bar;
         static RawImage cam;
         static Text caption, title, detail, countCap, countValue;
@@ -57,6 +57,20 @@ namespace RavenfieldController
             catch (Exception e) { Plugin.Log.LogWarning("[Death] killer facts: " + e.Message); }
         }
 
+        // UX-05a gameplay tour: the card with fixture killer facts over the live game (never while really dead).
+        static bool preview;
+        internal static void TourPreview(bool show)
+        {
+            if (show == preview) return;
+            preview = show;
+            if (show)
+            {
+                facts.HasKiller = true; facts.Killer = "Raven Rifleman (fixture)"; facts.Weapon = "AK-47"; facts.Vehicle = ""; facts.Distance = 84f;
+                killerColor = Theme.TeamRaven;
+            }
+            else if (root != null) root.SetActive(false);
+        }
+
         // True while the card replaces the game's death UI (the patches keep the game's canvases off then).
         public static bool Replacing => Enabled && dying;
 
@@ -65,7 +79,7 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             if (a == null || !a.dead) dying = false;
-            bool show = Enabled && dying && a != null && !GameManager.gameOver && !GameManager.IsSpectating()
+            bool show = Enabled && (dying || preview) && a != null && !GameManager.gameOver && !GameManager.IsSpectating()
                 && !LoadoutUi.IsOpen() && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) && !Kit.AnyOpen && !Loading.Covering
                 && GameModeBase.activeGameMode != null;
             if (!show) { if (root != null && root.activeSelf) root.SetActive(false); return; }
@@ -109,13 +123,23 @@ namespace RavenfieldController
         {
             var gm = GameModeBase.activeGameMode;
             bool respawn = gm.allowDefaultRespawn;
-            if (countBox.activeSelf != respawn) countBox.SetActive(respawn);
+            // Spec Ops squad takeover: the same panel says who takes command; the card steps aside once the view moves to him.
+            facts.TakeoverBy = SquadTakeover.NextName;
+            bool takeover = facts.TakeoverBy.Length > 0, clear = takeover && SquadTakeover.Viewing;
+            if (card.activeSelf == clear) { card.SetActive(!clear); scrim.SetActive(!clear); }
+            facts.ReviveBy = takeover ? "" : Revive.Helper;
+            bool help = facts.ReviveBy.Length > 0;
+            facts.CanTakeOver = help && SquadTakeover.CanTakeOver(gm as SpecOpsMode);
+            bool count = respawn || takeover || help;
+            if (countBox.activeSelf != count) countBox.SetActive(count);
             var ctrl = LocalPlayer.controller as FpsActorController;
             SpawnPoint sp = null;
             try { sp = MinimapUi.SelectedSpawnPoint(); } catch { }
             facts.SpawnOnMap = sp != null && sp.owner == GameManager.PlayerTeam();
             facts.Spawn = facts.SpawnOnMap ? (Screens.LetterOf(sp) ?? sp.shortName) : "";
-            facts.Accepted = ctrl != null && ctrl.hasAcceptedLoadoutAfterDeath;
+            bool wasAccepted = facts.Accepted;
+            facts.Accepted = !preview && ctrl != null && ctrl.hasAcceptedLoadoutAfterDeath;   // the tour fixture shows the not-yet-accepted prompts (RT Redeploy)
+            if (facts.Accepted && !wasAccepted && UnityEngine.Time.unscaledTime - DeployPatches.DeployedAt > 1f) UxJourney.Note("DEPLOY", "death card redeploy at " + facts.Spawn);   // UX-04 journey counts
             facts.ShowTime = gm.ShowRemainingTimeToPlayerSpawn();
             facts.Seconds = facts.ShowTime ? gm.TimeToPlayerRespawn() : 0;
             string c, v;
@@ -123,6 +147,7 @@ namespace RavenfieldController
             countCap.text = c.ToUpperInvariant(); countValue.text = v;
 
             var prompts = respawn ? DeathModel.Prompts(facts, Hud.KeyFor(SteelInput.KeyBinds.Fire), Hud.KeyFor(SteelInput.KeyBinds.OpenLoadout)) : new List<KeyValuePair<string, string>>();
+            if (facts.CanTakeOver) prompts.Add(new KeyValuePair<string, string>(GamePrompt.Spec(GamePromptKind.Single, "Use", null, Hud.KeyFor(SteelInput.KeyBinds.Use)), "Take over a squadmate instead"));
             string key = "";
             foreach (var p in prompts) key += p.Key + "=" + p.Value + ";";
             if (key == promptKey) return;
@@ -137,7 +162,7 @@ namespace RavenfieldController
             root = Kit.MakeCanvas("RF Death", 4);   // under the Reloaded HUD (5): the objectives bar stays above the scrim
             Kit.TrackMenuScale(root.GetComponent<CanvasScaler>());
             root.GetComponent<GraphicRaycaster>().enabled = false;
-            var scrim = Kit.Place(Kit.Child("Scrim", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
+            scrim = Kit.Place(Kit.Child("Scrim", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(scrim, Theme.PauseScrim, false);
 
             // Card, top-left: team-colored bar, kill cam picture, caption / killer / detail.

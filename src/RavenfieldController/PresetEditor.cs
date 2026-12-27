@@ -16,6 +16,7 @@ namespace RavenfieldController
     {
         public static readonly PresetEditor Instance = new PresetEditor();
         protected override bool Modal => true;
+        protected override bool CoversFooter => true;   // over the preset manager: only the editor's prompts show (0.84.1)
 
         LoadoutPreset target, draft;
         Action<LoadoutPreset> onSaved;
@@ -23,6 +24,7 @@ namespace RavenfieldController
         const float PanelW = 1100f, RowH = 76f, Pad = 32f;
         Text title, sub;
         GameObject nameRow; Text nameText;
+        GameObject iconRow; Text iconText; Image iconImage;   // deployment refinement: cosmetic icon (PresetIconPicker)
         class Row { public GameObject go; public int slot; public Image pic; public Text label, name, state; }
         readonly List<Row> rows = new List<Row>();
 
@@ -58,6 +60,14 @@ namespace RavenfieldController
             Kit.Label(nameRow.transform, "NAME", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), new Vector2(cp + 4, 0), new Vector2(cp + 120, 0));
             nameText = Kit.Label(nameRow.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(cp + 120, 0), new Vector2(-cp, 0));
 
+            iconRow = Kit.Child("RF Preset Icon", lc.transform);
+            iconRow.AddComponent<LayoutElement>().preferredHeight = 64;
+            Kit.MakeCard(iconRow, Theme.Interactive).onClick.AddListener(() => ChooseIcon());
+            Kit.Label(iconRow.transform, "ICON", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0, 1), new Vector2(cp + 4, 0), new Vector2(cp + 120, 0));
+            iconImage = Icons.Place(iconRow.transform, TacticalIcons.CustomLoadout, new Vector2(0, 0.5f), new Vector2(cp + 120, 0), 40, Theme.TextPrimary);
+            if (iconImage != null) iconImage.rectTransform.pivot = new Vector2(0, 0.5f);
+            iconText = Kit.Label(iconRow.transform, "", TS.Body, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(cp + 176, 0), new Vector2(-cp, 0));
+
             for (int i = 0; i < LoadoutPreset.SlotCount; i++)
             {
                 var r = new Row { slot = i };
@@ -87,10 +97,18 @@ namespace RavenfieldController
         {
             if (draft == null) return;
             nameText.text = draft.Name;
+            string icon = TacticalIcons.Loadout(draft.Icon);
+            iconText.text = TacticalIcons.Label(icon) + "  ·  cosmetic";
+            if (iconImage != null) { var sp = Icons.Get(icon); if (sp != null) iconImage.sprite = sp; }
             var c = PresetStore.Check(draft);
             bool large = Gear2Large();
             int unavailable = c.UnavailableCount;
-            sub.text = Presets.AssociationText(draft) + "  ·  " + (unavailable == 0 ? "everything available" : unavailable + " unavailable") + "  ·  your current loadout is not changed";
+            LoadoutPreset clash;
+            bool dup = Presets.NameState(draft.Name, PresetStore.All, target.Id, out clash) == PresetNameState.Duplicate;
+            nameText.text = draft.Name + (dup ? "   ! name already used" : "");
+            nameText.color = dup ? Theme.Warning : Theme.TextPrimary;
+            sub.text = Presets.AssociationText(draft) + "  ·  " + (unavailable == 0 ? "everything available" : unavailable + " unavailable") + "  ·  your current loadout is not changed"
+                + (Presets.SameContent(draft, target) ? "" : "  ·  unsaved changes");
             foreach (var r in rows)
             {
                 int i = r.slot;
@@ -116,6 +134,8 @@ namespace RavenfieldController
         }
 
         // ---------- actions ----------
+        internal void TourPick(int slot) { PickFor(slot); }   // capture tour: the slot picker (B closes it, nothing saved)
+
         void PickFor(int slot)
         {
             var lo = LoadoutUi.instance;
@@ -162,10 +182,37 @@ namespace RavenfieldController
             }, Presets.MaxName);
         }
 
+        void ChooseIcon()
+        {
+            PresetIconPicker.Show(draft.Name, Presets.AssociationText(draft), draft.Icon, icon =>
+            {
+                draft.Icon = icon; Refresh();
+                MenuNav.RequestFocus(iconRow);
+            });
+        }
+
+        // UX-04d: a name another preset uses is never silently changed: SAVE asks (editing never replaces another preset).
         void Save()
         {
-            draft.Name = Presets.UniqueName(draft.Name, PresetStore.All, target.Id);
+            LoadoutPreset clash;
+            if (Presets.NameState(draft.Name, PresetStore.All, target.Id, out clash) == PresetNameState.Duplicate)
+            {
+                string free = Presets.UniqueName(draft.Name, PresetStore.All, target.Id);
+                ActionMenu.Show("\"" + clash.Name + "\" already exists", "Two presets can't share a name. Saving never replaces another preset.", new List<KeyValuePair<string, Action>>
+                {
+                    new KeyValuePair<string, Action>("Save as \"" + free + "\"", () => { draft.Name = free; Commit(); }),
+                    new KeyValuePair<string, Action>("Keep editing", () => MenuNav.RequestFocus(nameRow)),
+                });
+                return;
+            }
+            Commit();
+        }
+
+        void Commit()
+        {
+            if (DeployTour.Refuse("save edited preset")) return;
             target.Name = draft.Name;
+            target.Icon = draft.Icon;
             for (int i = 0; i < LoadoutPreset.SlotCount; i++) { target.Items[i] = draft.Items[i]; target.Stored[i] = draft.Stored[i]; }
             PresetStore.Save(target);
             Toast.Show("PRESET SAVED");
@@ -203,30 +250,34 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             var r = FocusedRow();
-            p.Add(new KeyValuePair<string, string>("A", r != null ? "Change" : focus == nameRow ? "Rename" : "Select"));
+            p.Add(new KeyValuePair<string, string>("A", r != null ? "Change" : focus == nameRow ? "Rename" : focus == iconRow ? "Choose icon" : "Select"));
             if (r != null) p.Add(new KeyValuePair<string, string>("X", "Empty slot"));
             p.Add(new KeyValuePair<string, string>("Start", "Save"));
             p.Add(new KeyValuePair<string, string>("B", "Cancel"));
         }
     }
 
-    // The equipment browser for one preset slot: like the loadout picker, but picking only changes the
-    // preset being edited (and weapons the army doesn't allow can be picked, with a note).
+    // The equipment browser for one preset slot (UX-04c: the same list browser as the loadout picker): picking
+    // only changes the preset being edited, never the current loadout; weapons the army doesn't allow can be
+    // picked, with a note (a preset may be meant for another army). B cancels without changing the draft.
     internal class PresetSlotBrowser : KitScreen
     {
         public static readonly PresetSlotBrowser Instance = new PresetSlotBrowser();
-        EquipmentView view;
+        internal EquipmentList view;
         Action<EquipItem> picked;
         bool ltWas;
 
         protected override void Build()
         {
-            view = new EquipmentView(this, Body, TabRow);
+            view = new EquipmentList(this, Body, TabRow);
             view.SubText = SubText;
+            view.EquipVerb = "PUT IN PRESET";
+            view.Footnote = "Changes only this preset, not your current loadout";
             view.OnPick = it => { var cb = picked; Close(); cb?.Invoke(it); };
             view.OnSecondary = it => ToggleFav(it);
             view.DetailNote = it => it.Note ?? "";
             Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => Close(), 200);
+            view.EquipButton = Kit.Button(ActionRow, "PUT IN PRESET", Kit.Style.Primary, () => view.Pick(view.Current), 380);
         }
 
         public void Show(string title, string context, List<EquipItem> items, List<string> tagOrder, Action<EquipItem> onPick)
@@ -245,19 +296,10 @@ namespace RavenfieldController
             view.SetFavorite(e, WeaponPicker.IsFavorite(e));
         }
 
-        public override bool OnTab(int dir) { view.CycleTab(dir); return true; }
-        public override bool OnPrimary() { var it = view.Focused(); if (it != null) view.Pick(it); return true; }
-
-        public override bool OnInput(Gamepad pad, GameObject focus)
-        {
-            bool lt = pad.LTHeld;
-            if (lt && !ltWas) view.CycleSort();
-            ltWas = lt;
-            if (pad.Pressed(Btn.X)) view.OpenSearch();
-            else if (pad.Pressed(Btn.Y)) view.CyclePack();
-            else if (pad.Pressed(Btn.RStick)) { var it = view.Focused(); if (it != null) ToggleFav(it); }
-            return false;
-        }
+        public override bool OnTab(int dir) { view.CycleTag(dir); return true; }
+        public override bool OnPrimary() { var it = view.Focused() ?? view.Current; if (it != null) view.Pick(it); return true; }   // as EquipmentBrowser (0.83.10)
+        public override bool OnDirection(Vector2 d) => view.Direction(MenuNav.CurrentFocus, d);
+        public override bool OnInput(Gamepad pad, GameObject focus) { return EquipInput.Handle(view, pad, ref ltWas, true); }
 
         public override void Tick()
         {
@@ -266,16 +308,6 @@ namespace RavenfieldController
             view.Tick();
         }
 
-        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
-        {
-            var it = view.Focused();
-            p.Add(new KeyValuePair<string, string>("A", "Put in preset"));
-            p.Add(new KeyValuePair<string, string>("X", "Search"));
-            if (view.HasPacks) p.Add(new KeyValuePair<string, string>("Y", "Weapon pack"));
-            p.Add(new KeyValuePair<string, string>("LT", "Sort"));
-            if (it != null && !it.Nothing) p.Add(new KeyValuePair<string, string>("R3", it.Favorite ? "Unfavorite" : "Favorite"));
-            p.Add(new KeyValuePair<string, string>("LB RB", "Category"));
-            p.Add(new KeyValuePair<string, string>("B", "Cancel"));
-        }
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus) { EquipInput.Prompts(view, p, "Put in preset", false); }
     }
 }

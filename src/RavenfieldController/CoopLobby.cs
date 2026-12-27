@@ -101,10 +101,10 @@ namespace RavenfieldController
             Kit.Img(av, Theme.Thumbnail, true);
             person = Kit.Child("Person", av.transform);
             Kit.Fill(person, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            CoopEntry.Person(person.transform, Avatar / 2, 11, 0.72f, Theme.TextSecondary);
+            Icons.Place(person.transform, IconId.User, new Vector2(0.5f, 0.5f), Vector2.zero, Tokens.Metrics.IconSize * 1.5f, Theme.TextSecondary);
             plus = Kit.Child("Plus", av.transform);
             Kit.Fill(plus, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            CoopEntry.Bar(plus.transform, 18, 30, 28, 4, Theme.TextSecondary); CoopEntry.Bar(plus.transform, 30, 18, 4, 28, Theme.TextSecondary);
+            Icons.Place(plus.transform, IconId.UserPlus, new Vector2(0.5f, 0.5f), Vector2.zero, Tokens.Metrics.IconSize * 1.5f, Theme.TextSecondary);
             plus.SetActive(false);
             float x = 16 + Avatar + Tokens.Space.L;
             name = Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(x, 2), new Vector2(-200, -8));

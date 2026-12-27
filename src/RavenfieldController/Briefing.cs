@@ -14,15 +14,15 @@ namespace RavenfieldController
 {
     internal static partial class Screens
     {
-        class BriefRow { public Button Btn; public Image Icon; public Text Name, Status, Tag, Dist; public int Key = -1; }
+        class BriefRow { public Button Btn; public Image Icon; public Text Name, State, Status; public int Key = -1; }
 
         static GameObject briefRoot, briefIns, briefSquad, progGo, presetsBtn;
         static RawImage presetsGlyph, callsignGlyph;
-        static Text briefInsLine, squadTitle, squadLine, progValue, callsignLine;
-        static RectTransform progFill, squadDots;
+        static Text briefInsLine, squadTitle, progValue, callsignLine;
+        static RectTransform progFill;
+        static ScrollRect briefScroll;
         static readonly List<BriefRow> briefRows = new List<BriefRow>();
         static readonly List<Image> briefMarks = new List<Image>();
-        static readonly List<Image> squadDotImgs = new List<Image>();
         static Image briefRing;
         static float briefReadAt;
         static bool briefShown;
@@ -30,26 +30,29 @@ namespace RavenfieldController
 
         internal static bool SpecOpsDeploy => deployBuilt && GameModeBase.activeGameMode is SpecOpsMode;
 
-        const float BriefRowH = 62f;
-        const int MaxBriefRows = 8;
+        // 0.85.20.66: the panel is shorter since the loadout strip moved under it (0.82), so the fixed rows were squeezed
+        // and their two lines overlapped. Every row is a title over one status line; the list scrolls past what fits.
+        const float BriefRowH = 58f, BriefInsH = 56f, BriefSquadH = 88f;
+        const int MaxBriefRows = 16;
 
         // LOADOUT PRESETS: a full-width card at the bottom of the loadout column (Nick 2026-12-08), all modes.
+        // UX-04 B2: PRESETS sits at the right end of the YOUR LOADOUT caption row (visual 01), all modes.
         static void BuildPresetsButton(Transform parent, Font font)
         {
             presetsBtn = Make("RF Loadout Presets", parent);
             Kit.MakeCard(presetsBtn, Tac.Card).onClick.AddListener(() => PresetsScreen.Show());
-            var lt = Make("Label", presetsBtn.transform, false);
-            Stretch((RectTransform)lt.transform, Vector2.zero, Vector2.one, new Vector2(18, 0), new Vector2(-60, 0));
-            AddText(lt, font, "LOADOUT PRESETS", TS.SectionLabel, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
             var g = Make("Glyph", presetsBtn.transform, false);
-            Place(g, new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-14, 0), new Vector2(30, 30));
+            Place(g, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(10, 0), new Vector2(24, 24));
             presetsGlyph = g.AddComponent<RawImage>(); presetsGlyph.raycastTarget = false;
+            var lt = Make("Label", presetsBtn.transform, false);
+            Stretch((RectTransform)lt.transform, Vector2.zero, Vector2.one, new Vector2(40, 0), new Vector2(-12, 0));
+            AddText(lt, font, "PRESETS", TS.SectionLabel, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
         }
 
         static void PlacePresetsButton(float l, float g)
         {
             if (presetsBtn == null) return;
-            Stretch((RectTransform)presetsBtn.transform, new Vector2(0, 0), new Vector2(l, 0), new Vector2(Side, Bottom), new Vector2(-g, Bottom + 56f));
+            Place(presetsBtn, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 1), new Vector2(-PanelPad, -4), new Vector2(150, 30));
         }
 
         static void BuildBriefing(Font font)
@@ -61,43 +64,53 @@ namespace RavenfieldController
             vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
             briefRoot.AddComponent<LayoutElement>().flexibleHeight = 1f;
 
-            for (int i = 0; i < MaxBriefRows; i++) briefRows.Add(MakeBriefRow(i, font));
-
-            // Space between the list and the cards below it.
-            var sp = Make("Gap", briefRoot.transform, false);
-            sp.AddComponent<LayoutElement>().preferredHeight = Tokens.Space.S;
+            var box = Make("List", briefRoot.transform, false);
+            var ble = box.AddComponent<LayoutElement>(); ble.minHeight = BriefRowH; ble.preferredHeight = 0f; ble.flexibleHeight = 1f;
+            box.AddComponent<RectMask2D>();
+            var bi0 = box.AddComponent<Image>(); bi0.sprite = Flat(); bi0.color = Theme.RaycastOnly;   // catches the scroll wheel
+            var content = Make("Content", box.transform, false);
+            var crt = (RectTransform)content.transform;
+            crt.anchorMin = new Vector2(0, 1); crt.anchorMax = new Vector2(1, 1); crt.pivot = new Vector2(0.5f, 1);
+            crt.anchoredPosition = Vector2.zero; crt.sizeDelta = Vector2.zero;
+            var cl = content.AddComponent<VerticalLayoutGroup>();
+            cl.spacing = SpawnRowGap; cl.padding = new RectOffset(4, 4, 4, 4);   // room for the focus ring, as in the spawn list
+            cl.childControlWidth = cl.childControlHeight = true; cl.childForceExpandWidth = true; cl.childForceExpandHeight = false;
+            content.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            briefScroll = box.AddComponent<ScrollRect>();
+            briefScroll.viewport = (RectTransform)box.transform; briefScroll.content = crt; briefScroll.horizontal = false; briefScroll.vertical = true;
+            briefScroll.movementType = ScrollRect.MovementType.Clamped; briefScroll.scrollSensitivity = BriefRowH; briefScroll.inertia = false;
+            briefRoot.AddComponent<KitScrollCue>().Scroll = briefScroll;   // shows that the list goes on
+            for (int i = 0; i < MaxBriefRows; i++) briefRows.Add(MakeBriefRow(i, font, content.transform));
 
             briefIns = Make("Insertion", briefRoot.transform, false);
-            briefIns.AddComponent<LayoutElement>().preferredHeight = 100f;
-            AddImage(briefIns, Tac.Panel, true);
-            InfoLine(briefIns.transform, font, "Caption", 14, 20, TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary).text = "INSERTION POINT";
-            InfoLine(briefIns.transform, font, "Name", 38, 30, TS.ItemTitle, FontStyle.Bold, Tac.Text).text = "Predetermined insertion";
-            briefInsLine = InfoLine(briefIns.transform, font, "Line", 70, 22, TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary);
+            FixedHeight(briefIns, BriefInsH);
+            InfoLine(briefIns.transform, font, "Caption", 6, 20, TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary).text = "INSERTION POINT";
+            briefInsLine = InfoLine(briefIns.transform, font, "Line", 28, 22, TS.SmallStatus, FontStyle.Normal, Tac.Text);
+            KitFitLabel.Attach(briefInsLine);
 
             // v0.67.7 (board Briefing 4): the squad card is the CALLSIGN card; A / click opens the on-screen keyboard.
             briefSquad = Make("Squad", briefRoot.transform, false);
-            briefSquad.AddComponent<LayoutElement>().preferredHeight = 136f;
+            FixedHeight(briefSquad, BriefSquadH);
             Kit.MakeCard(briefSquad, Tac.Card).onClick.AddListener(() => Callsign.Edit());
-            InfoLine(briefSquad.transform, font, "Caption", 14, 20, TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary).text = "CALLSIGN";
+            InfoLine(briefSquad.transform, font, "Caption", 8, 18, TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary).text = "CALLSIGN";
             var eg = Make("Edit Glyph", briefSquad.transform, false);
-            Place(eg, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-62, -24), new Vector2(26, 26));
+            Place(eg, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-62, -20), new Vector2(26, 26));
             callsignGlyph = eg.AddComponent<RawImage>(); callsignGlyph.raycastTarget = false;
             var et = Make("Edit", briefSquad.transform, false);
-            Place(et, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-16, -24), new Vector2(44, 22));
+            Place(et, new Vector2(1, 1), new Vector2(1, 1), new Vector2(1, 0.5f), new Vector2(-16, -20), new Vector2(44, 22));
             AddText(et, font, "Edit", TS.SmallStatus, FontStyle.Normal, Tac.Text, TextAnchor.MiddleRight);
-            squadTitle = InfoLine(briefSquad.transform, font, "Title", 38, 30, TS.ItemTitle, FontStyle.Bold, Tac.Text);
-            callsignLine = InfoLine(briefSquad.transform, font, "Names", 70, 22, TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary);
-            squadDots = Row(briefSquad.transform, "Dots", TextAnchor.MiddleLeft, 10);
-            Stretch(squadDots, new Vector2(0, 1), new Vector2(1, 1), new Vector2(18, -122), new Vector2(-18, -98));
-            squadLine = Label(squadDots, "Line", "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
-            squadLine.gameObject.AddComponent<LayoutElement>().preferredWidth = 260f;
+            squadTitle = InfoLine(briefSquad.transform, font, "Title", 28, 28, TS.ItemTitle, FontStyle.Bold, Tac.Text);
+            callsignLine = InfoLine(briefSquad.transform, font, "Names", 58, 22, TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary);
+            KitFitLabel.Attach(callsignLine);
 
             // Score pill: MISSION PROGRESS + bar in place of the team names and flag dots.
             if (pill != null)
             {
                 progGo = Make("RF Progress", pill.transform, false);
                 progGo.transform.SetAsFirstSibling();
-                var le = progGo.AddComponent<LayoutElement>(); le.preferredWidth = 340f; le.preferredHeight = 40f;
+                // The pill has no layout group since 0.82.5: place the block itself (it stayed 100 px wide, so the caption and
+                // the count overlapped). Caption and count, bar under them, the time below (BriefTick moves it).
+                Place(progGo, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(0.5f, 1), Vector2.zero, new Vector2(340, 36));
                 var cap = Make("Caption", progGo.transform, false);
                 Stretch((RectTransform)cap.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -22), Vector2.zero);
                 AddText(cap, font, "MISSION PROGRESS", TS.SectionLabel - 2, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleLeft);
@@ -116,6 +129,11 @@ namespace RavenfieldController
             briefRoot.SetActive(false);
         }
 
+        static void FixedHeight(GameObject go, float h)
+        {
+            var le = go.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = h; le.flexibleHeight = 0f;
+        }
+
         static Text InfoLine(Transform parent, Font font, string name, float top, float h, int size, FontStyle style, Color c)
         {
             var g = Make(name, parent, false);
@@ -123,32 +141,33 @@ namespace RavenfieldController
             return AddText(g, font, "", size, style, c, TextAnchor.MiddleLeft);
         }
 
-        static BriefRow MakeBriefRow(int i, Font font)
+        static BriefRow MakeBriefRow(int i, Font font, Transform parent)
         {
             var r = new BriefRow();
-            var go = Make("Objective " + i, briefRoot.transform, false);
-            go.AddComponent<LayoutElement>().preferredHeight = BriefRowH;
+            var go = Make("Objective " + i, parent, false);
+            FixedHeight(go, BriefRowH);
             r.Btn = Kit.MakeCard(go, Tac.Card);
             r.Btn.onClick.AddListener(() => { if (r.Key >= 0) Objectives.Toggle(r.Key); });
             var ic = Make("Icon", go.transform, false);
-            Place(ic, new Vector2(0, 1), new Vector2(0, 1), new Vector2(0.5f, 0.5f), new Vector2(28, -21), new Vector2(22, 22));
+            Place(ic, new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(0.5f, 0.5f), new Vector2(24, 0), new Vector2(22, 22));
             r.Icon = ic.AddComponent<Image>(); r.Icon.raycastTarget = false;
             var nm = Make("Name", go.transform, false);
-            Stretch((RectTransform)nm.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(50, -34), new Vector2(-170, -6));
-            r.Name = AddText(nm, font, "", TS.Body, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
-            r.Name.horizontalOverflow = HorizontalWrapMode.Wrap; r.Name.verticalOverflow = VerticalWrapMode.Truncate;
+            Stretch((RectTransform)nm.transform, new Vector2(0, 1), new Vector2(1, 1), new Vector2(BriefTextX, -32), new Vector2(-12, -6));
+            r.Name = AddText(nm, font, "", TS.Secondary, FontStyle.Bold, Tac.Text, TextAnchor.MiddleLeft);
+            KitFitLabel.Attach(r.Name);   // one line, then an ellipsis: never a word on its own
+            // Second line: the state word in its color, then distance and details.
+            var tg = Make("State", go.transform, false);
+            Stretch((RectTransform)tg.transform, new Vector2(0, 0), new Vector2(0, 0), new Vector2(BriefTextX, 5), new Vector2(BriefTextX + 90, 29));
+            r.State = AddText(tg, font, "", TS.SmallStatus, FontStyle.Bold, Tac.TextSecondary, TextAnchor.MiddleLeft);
             var st = Make("Status", go.transform, false);
-            Stretch((RectTransform)st.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(50, 6), new Vector2(-18, 28));
+            Stretch((RectTransform)st.transform, new Vector2(0, 0), new Vector2(1, 0), new Vector2(BriefTextX, 5), new Vector2(-12, 29));
             r.Status = AddText(st, font, "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleLeft);
-            var tg = Make("Tag", go.transform, false);
-            Stretch((RectTransform)tg.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-170, -34), new Vector2(-80, -6));
-            r.Tag = AddText(tg, font, "", TS.SectionLabel - 2, FontStyle.Bold, Tac.Accent, TextAnchor.MiddleRight);
-            var ds = Make("Distance", go.transform, false);
-            Stretch((RectTransform)ds.transform, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-76, -34), new Vector2(-16, -6));
-            r.Dist = AddText(ds, font, "", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, TextAnchor.MiddleRight);
+            KitFitLabel.Attach(r.Status);
             go.SetActive(false);
             return r;
         }
+
+        const float BriefTextX = 44f;
 
         // Per frame from DeployTick. show = the map column is up (not under the weapon picker).
         static void BriefTick(bool show)
@@ -170,13 +189,15 @@ namespace RavenfieldController
                 if (listBox != null) listBox.gameObject.SetActive(!spec);
                 if (selPanel != null) selPanel.SetActive(!spec);
                 SetText(mapCap, spec ? "AREA OF OPERATIONS" : "BATTLEFIELD");
-                SetText(spawnCap, spec ? "MISSION OBJECTIVES" : "DEPLOYMENT POINTS");
+                SetText(spawnCap, spec ? "MISSION OBJECTIVES" : "SPAWN POINTS");
+                if (spawnCount != null) spawnCount.gameObject.SetActive(!spec);
                 var legend = mapPanel != null ? mapPanel.transform.Find("Legend") : null;
                 if (legend != null) legend.gameObject.SetActive(!spec);
                 if (pillLeft != null) pillLeft.gameObject.SetActive(!spec);
                 if (pillRight != null) pillRight.gameObject.SetActive(!spec);
                 if (pillDots != null) pillDots.gameObject.SetActive(!spec);
                 if (progGo != null) progGo.SetActive(spec);
+                if (pillTime != null) Stretch(pillTime.rectTransform, new Vector2(0.5f, 0), new Vector2(0.5f, 1), new Vector2(spec ? -100 : -46, spec ? -4 : 0), new Vector2(spec ? 100 : 46, spec ? -40 : -16));
                 briefReadAt = 0f;
             }
             if (!spec) { HideBriefMarks(); return; }
@@ -203,13 +224,10 @@ namespace RavenfieldController
                 var s = tr.StateOf(o);
                 r.Key = o.Key;
                 string name, status;
-                BriefingModel.Split(o.Text, o.Completed, o.Failed, out name, out status, s == ObjState.Tracked);
-                if (r.Name.text != name) r.Name.text = name;
-                if (r.Status.text != status) r.Status.text = status;
+                ObjectiveModel.Parts(o.Text, out name, out status);
+                KitFitLabel.SetText(r.Name, name);
                 r.Name.color = o.Completed || o.Failed ? Tac.TextSecondary : Tac.Text;
                 Objectives.SetIcon(r.Icon, s);
-                string tag = s == ObjState.Tracked ? ObjectiveModel.StateWord(s) : "";
-                if (r.Tag.text != tag) r.Tag.text = tag;
                 Vector3 pos;
                 float d = -1f;
                 if (so != null && !o.Completed && !o.Failed && Objectives.TargetOf(o.Key, out pos))
@@ -217,10 +235,18 @@ namespace RavenfieldController
                     d = Vector2.Distance(new Vector2(pos.x, pos.z), new Vector2(ins.x, ins.z));
                     if (nearest < 0f || d < nearest) nearest = d;
                 }
-                string dist = ObjectiveModel.DistanceText(d);
-                if (r.Dist.text != dist) r.Dist.text = dist;
+                bool open = s == ObjState.Pending || s == ObjState.Tracked;
+                string word = s == ObjState.Pending ? "" : ObjectiveModel.StateWord(s);
+                if (r.State.text != word)
+                {
+                    r.State.text = word; r.State.color = Objectives.StateColor(s);
+                    var srt = r.Status.rectTransform;
+                    srt.offsetMin = new Vector2(BriefTextX + (word.Length > 0 ? r.State.preferredWidth + 8 : 0), srt.offsetMin.y);
+                }
+                string line = ObjectiveModel.Line(open ? d >= 0f ? ObjectiveModel.DistanceText(d) : status.Length > 0 ? "" : "No location" : "", status);
+                KitFitLabel.SetText(r.Status, word.Length > 0 && line.Length > 0 ? "·  " + line : line);
             }
-            if (briefInsLine != null) briefInsLine.text = BriefingModel.InsertionLine(nearest);
+            if (briefInsLine != null) KitFitLabel.SetText(briefInsLine, BriefingModel.InsertionLine(nearest));
 
             // Squad: the mode's attacker squad minus you. "Down" only once the mission is under way.
             int members = 0, down = 0;
@@ -229,22 +255,11 @@ namespace RavenfieldController
                 {
                     if (a == null || a == me) continue;
                     bool isDown = spawnedIn == so && a.dead;
-                    if (members >= squadDotImgs.Count)
-                    {
-                        var dot = Dot(squadDots, 14, Tac.Eagle);
-                        dot.transform.SetSiblingIndex(squadDotImgs.Count);
-                        squadDotImgs.Add(dot);
-                    }
-                    var di = squadDotImgs[members];
-                    if (!di.gameObject.activeSelf) di.gameObject.SetActive(true);
-                    di.color = isDown ? Tac.TextDisabled : Tac.Eagle;
                     members++; if (isDown) down++;
                 }
-            for (int i = members; i < squadDotImgs.Count; i++) if (squadDotImgs[i].gameObject.activeSelf) squadDotImgs[i].gameObject.SetActive(false);
             string cs = Callsign.Effective(so);
             squadTitle.text = cs;
-            callsignLine.text = BriefingModel.CallsignLine(cs, members);
-            squadLine.text = BriefingModel.SquadSummary(members, down);
+            KitFitLabel.SetText(callsignLine, BriefingModel.CallsignLine(cs, members, down));
             var etex = UiInput.UsingPad ? Glyphs.Get("A") : null;
             if (callsignGlyph.texture != etex) callsignGlyph.texture = etex;
             callsignGlyph.enabled = etex != null;
@@ -349,8 +364,8 @@ namespace RavenfieldController
         static void BriefReset()
         {
             briefRoot = briefIns = briefSquad = progGo = presetsBtn = null;
-            presetsGlyph = callsignGlyph = null; briefInsLine = squadTitle = squadLine = progValue = callsignLine = null; progFill = squadDots = null;
-            briefRows.Clear(); squadDotImgs.Clear();
+            presetsGlyph = callsignGlyph = null; briefInsLine = squadTitle = progValue = callsignLine = null; progFill = null; briefScroll = null;
+            briefRows.Clear();
             foreach (var mk in briefMarks) if (mk != null) Object.Destroy(mk.gameObject);
             briefMarks.Clear();
             if (briefRing != null) Object.Destroy(briefRing.gameObject);

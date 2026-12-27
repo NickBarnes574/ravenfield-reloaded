@@ -8,6 +8,8 @@ static class CamOverrideTests
     static void Near(float want, float got, string what) { run++; if (Math.Abs(want - got) > 0.001f) { failed++; Console.WriteLine("FAIL CamOverride " + what + ": want " + want + " got " + got); } }
     static void Eq(object want, object got, string what) { run++; if (!Equals(want, got)) { failed++; Console.WriteLine("FAIL CamOverride " + what + ": want [" + want + "] got [" + got + "]"); } }
 
+    static CamOverride Single(CamField f, float v) { var x = new CamOverride(); x.Set(f, v); return x; }
+
     public static int Run()
     {
         run = failed = 0;
@@ -20,6 +22,12 @@ static class CamOverrideTests
         Near(1.1f, p.ThirdDistance, "override distance");
         Near(0.6f, p.Side, "override side");
         Near(0.6f, p.AimDistance, "unset field keeps type (heli aim 60%)");
+        o.Set(CamField.AimAngle, 10f);
+        Near(10f, CamOverrideModel.Apply(type, o).AimAngle, "override aim angle");
+        Near(11f, CamOverrideModel.Stepped(CamField.AimAngle, 10f, 1, 90f), "aim angle +1 degree");
+        Near(30f, CamOverrideModel.Stepped(CamField.AimAngle, 30f, 1, 90f), "aim angle max");
+        Eq("aim angle 10° higher", CamOverrideModel.Describe(Single(CamField.AimAngle, 10f), (f, v) => ModSettings.FormatFloat(CamOverrideModel.FormatKeys[(int)f], v)), "aim angle summary");
+        o.Clear(CamField.AimAngle);
         o.Clear(CamField.Side);
         Near(0f, CamOverrideModel.Apply(type, o).Side, "cleared field back to type");
 

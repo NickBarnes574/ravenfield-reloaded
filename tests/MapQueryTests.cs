@@ -108,6 +108,13 @@ static class MapQueryTests
         Eq("Custom", MapQuery.BattlefieldLine(new MapFacts()), "unknown metadata left out");
         Eq("Ground, air and sea vehicles", MapQuery.VehicleWords(new MapFacts { Ground = true, Air = true, Naval = true }), "three vehicle kinds");
         Eq("My Mod · plays its own mode", MapQuery.BattlefieldLine(new MapFacts { Mod = "My Mod", Scripted = true }), "custom scripted map");
+        Eq("Workshop map", MapQuery.BattlefieldLine(new MapFacts { Name = "Wooded Hills", Mod = "Wooded Hills" }), "mod named like its map isn't repeated");
+        Eq("Wooded Hills", MapQuery.PrettyName("wooded_hills", "Wooded Hills"), "Workshop title for a file name");
+        Eq("Spencer Mill's", MapQuery.PrettyName("Spencer mill's", "Spencer Mill's"), "better capitals");
+        Eq("Old Town", MapQuery.PrettyName("old_town", "Map Pack 3"), "file name cleaned up");
+        Eq("Bob's Farm", MapQuery.PrettyName("bob's farm", ""), "no capital after an apostrophe");
+        Eq("Dustbowl", MapQuery.PrettyName("Dustbowl", "dustbowl"), "worse title ignored");
+        Eq("RAVEN base", MapQuery.PrettyName("RAVEN base", "Other"), "own capitals kept");
         var dr = MapQuery.DetailRows(bf);
         Eq("Source=Official|Biome=Desert|Suggested bots=60|Vehicles=Ground and air|Game modes=Any", string.Join("|", dr.Select(k => k.Key + "=" + k.Value).ToArray()), "detail rows, unknown terrain left out");
         Console.WriteLine("MapQuery: " + (run - failed) + "/" + run + " passed");

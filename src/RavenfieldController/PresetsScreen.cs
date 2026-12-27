@@ -1,11 +1,14 @@
-// Saved loadout presets (v0.50, wireframes Loadouts / LoadoutSave / LoadoutConfirm): a modal KitScreen over
-// the deploy screen, opened with View (keyboard M) or the PRESETS button in the loadout caption.
-// Left: filter tabs (LB/RB: All, Compatible, This army), "+ Save current loadout", the presets. Right: the
-// highlighted preset slot by slot, each slot with its state as an icon and a word (never color alone).
-// A / Start applies (a confirm lists unavailable slots first; they keep the current item), Y edit (PresetEditor),
-// X delete, View more (rename, duplicate, association, army default). The logic is Presets (pure,
-// tested); this file reads the game (weapons, team rules, the current loadout) and draws it.
-// Files: BepInEx/Reloaded/Loadouts/<id>.txt, plus _memory.txt (army defaults, last used per army).
+// Saved loadout presets (v0.50; UX-04d preset manager 0.84.0): a modal KitScreen over the deploy screen, opened
+// with View (keyboard M), the deploy preset card or the briefing's PRESETS button.
+// Left: filter tabs (LB/RB: All, Compatible, This army), "+ Save current loadout", the presets (icon, name, state),
+// and an empty state with an action when nothing is listed. Right: the highlighted preset (icon, name, army,
+// compatibility) slot by slot with the real artwork, each slot's state as an icon and a word, and explicit APPLY /
+// EDIT / DUPLICATE / MORE buttons. Browsing never changes the loadout. A / Start applies (a partly available preset
+// explains first what can't be applied; those slots keep the current item and the file keeps every item), X edits
+// (PresetEditor: a draft, never the current loadout), Y saves the current loadout (PresetSaveForm, the one save
+// form), View more (duplicate, rename, icon, replace, association, army default, delete). The logic is Presets
+// (pure, tested); this file reads the game (weapons, team rules, the current loadout) and draws it.
+// Files: BepInEx/Reloaded/Loadouts/<id>.txt, plus _memory.txt (army defaults, last used per army). Unchanged formats.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -51,6 +54,7 @@ namespace RavenfieldController
 
         public static void Save(LoadoutPreset p)
         {
+            if (DeployTour.Refuse("save preset")) return;
             try
             {
                 Directory.CreateDirectory(Folder);
@@ -197,6 +201,8 @@ namespace RavenfieldController
         public static List<int> Apply(LoadoutPreset p)
         {
             var kept = new List<int>();
+            if (DeployTour.Refuse("apply preset")) return kept;
+            UxJourney.Note("PRESET", "apply " + p.Name);   // UX-04 journey counts
             var lo = LoadoutUi.instance;
             var cur = LoadoutDiag.Current();
             if (lo == null || cur == null) return kept;
@@ -257,25 +263,29 @@ namespace RavenfieldController
             Instance.Rebuild(PresetStore.ById(PresetStore.Memory.LastFor(Instance.ArmyNow())));
         }
 
-        // Layout (reference pixels). Panel = the wireframe's modal: list column + preview column.
-        const float PanelW = 1640f, ListW = 700f, RowH = 84f, SlotH = 70f, Pad = 32f;
+        // Layout (reference pixels). Panel = list column + preview column.
+        const float PanelW = 1640f, ListW = 700f, RowH = 84f, SlotH = 60f, Pad = 32f, RowIcon = 40f, PvIcon = 56f;
         RectTransform tabRow;
-        Text title, sub, emptyText;
+        Text title, sub;
         KitList list;
-        GameObject saveRow;
+        GameObject saveRow, emptyHolder;
         List<LoadoutPreset> shownList = new List<LoadoutPreset>();
         PresetFilter filter = PresetFilter.All;
         string armyKey = "", armyLabel = "";
         readonly Dictionary<LoadoutPreset, PresetCheck> checks = new Dictionary<LoadoutPreset, PresetCheck>();
+        List<LoadoutPreset> tourFixture;   // capture tour only: display-only presets instead of the saved ones (never saved)
 
         // Preview
+        Image pvIcon;
         Text pvName, pvMeta, pvSummary;
-        Button applyBtn; Text applyLbl;
+        GameObject pvStatus;
+        Button applyBtn, editBtn, dupBtn, moreBtn, saveCurBtn; Text applyLbl;
         class SlotRow { public GameObject go; public Image pic; public Text slot, name, note, state; }
         readonly List<SlotRow> slotRows = new List<SlotRow>();
         object previewKey = "none";
 
         string ArmyNow() { PresetStore.Army(out string k, out _); return k; }
+        List<LoadoutPreset> Source => tourFixture ?? PresetStore.All;
 
         protected override void Build()
         {
@@ -297,7 +307,7 @@ namespace RavenfieldController
             tabRow = (RectTransform)tr.transform;
 
             float top = Pad + 96;
-            // Left: the list, with "+ Save current loadout" first.
+            // Left: the list, with "+ Save current loadout" first and the empty state after the rows.
             var left = Kit.Child("List", panel.transform);
             Kit.Fill(left, new Vector2(0, 0), new Vector2(0, 1), new Vector2(Pad, Pad), new Vector2(Pad + ListW, -top));
             list = new KitList(left.transform, "Presets", Tokens.Metrics.CardGap, MakeRow, BindRow);
@@ -308,48 +318,65 @@ namespace RavenfieldController
             sb.onClick.AddListener(() => SaveFlow());
             Kit.Label(saveRow.transform, "+  Save current loadout", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Metrics.CardPadding + 4, 0), new Vector2(-Tokens.Metrics.CardPadding, 0));
             list.Leader = saveRow;
-            emptyText = Kit.Label(left.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperCenter, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.L, -200), new Vector2(-Tokens.Space.L, -88));
-            emptyText.horizontalOverflow = HorizontalWrapMode.Wrap;
+            emptyHolder = Kit.Child("RF Empty Holder", list.Content);
+            Kit.VLayout((RectTransform)emptyHolder.transform, 0, 0);
+            list.Trailer = emptyHolder;
 
-            // Right: preview of the highlighted preset.
+            // Right: preview of the highlighted preset (or of the current loadout on the save row).
             var right = Kit.Child("Preview", panel.transform);
             Kit.Fill(right, new Vector2(0, 0), new Vector2(1, 1), new Vector2(Pad + ListW + Tokens.Metrics.ColumnGap, Pad), new Vector2(-Pad, -top));
-            Kit.Img(right, Theme.Surface, true);
+            Kit.Round(Kit.Img(right, Theme.Surface, true), Kit.Radius.Panel);
             float p = Tokens.Space.XL, y = -p;
-            pvName = Kit.Label(right.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p, y - 40), new Vector2(-p, y));
-            y -= 42;
-            pvMeta = Kit.Label(right.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p, y - 26), new Vector2(-p, y));
-            y -= 26 + Tokens.Space.M;
+            pvIcon = Icons.Place(right.transform, TacticalIcons.CustomLoadout, new Vector2(0, 1), new Vector2(p, y - 34), PvIcon, Theme.TextPrimary);
+            if (pvIcon != null) pvIcon.rectTransform.pivot = new Vector2(0, 0.5f);
+            float tx = p + PvIcon + Tokens.Space.M;
+            pvName = Kit.Label(right.transform, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(tx, y - 40), new Vector2(-p - 260, y));
+            KitFitLabel.Attach(pvName);
+            pvMeta = Kit.Label(right.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(tx, y - 68), new Vector2(-p, y - 42));
+            // Compatibility status, top right (icon + word, never color alone).
+            var st = Kit.Child("Status", right.transform);
+            Kit.Fill(st, new Vector2(1, 1), new Vector2(1, 1), new Vector2(-p - 260, y - 34), new Vector2(-p, y));
+            var shl = st.AddComponent<HorizontalLayoutGroup>();
+            shl.childAlignment = TextAnchor.MiddleRight; shl.childControlWidth = true; shl.childControlHeight = true; shl.childForceExpandWidth = false; shl.childForceExpandHeight = false;
+            pvStatus = KitControls.Status(st.transform, StatusKind.Confirmed, "Compatible");
+            y -= 68 + Tokens.Space.M;
             var div = Kit.Child("Divider", right.transform);
             Kit.Fill(div, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p, y - 1), new Vector2(-p, y));
             Kit.Img(div, Theme.Divider, false);
             y -= Tokens.Space.S;
-            for (int i = 0; i < LoadoutPreset.SlotCount; i++) { slotRows.Add(MakeSlotRow(right.transform, y)); y -= SlotH; }
+            float bottomH = Tokens.Metrics.PrimaryButtonHeight + 44;
+            var slots = Kit.Child("Slots", right.transform);
+            Kit.Fill(slots, Vector2.zero, Vector2.one, new Vector2(p, p + bottomH), new Vector2(-p, y));
+            var svl = slots.AddComponent<VerticalLayoutGroup>();
+            svl.spacing = 0; svl.childControlWidth = true; svl.childControlHeight = true; svl.childForceExpandHeight = false; svl.childForceExpandWidth = true;
+            for (int i = 0; i < LoadoutPreset.SlotCount; i++) slotRows.Add(MakeSlotRow(slots.transform));
 
-            var bottom = Kit.Child("Bottom", right.transform);
-            Kit.Fill(bottom, new Vector2(0, 0), new Vector2(1, 0), new Vector2(p, p), new Vector2(-p, p + Tokens.Metrics.PrimaryButtonHeight));
-            pvSummary = Kit.Label(bottom.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, Vector2.zero, new Vector2(0.55f, 1), Vector2.zero, Vector2.zero);
+            pvSummary = Kit.Label(right.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(p, p + Tokens.Metrics.PrimaryButtonHeight + 8), new Vector2(-p, p + bottomH));
             pvSummary.horizontalOverflow = HorizontalWrapMode.Wrap;
-            var br = Kit.Child("Buttons", bottom.transform);
-            Kit.Fill(br, new Vector2(0.55f, 0), Vector2.one, Vector2.zero, Vector2.zero);
+            // Explicit actions for the previewed preset (mouse); the controller has A / X / View for the same (UX-04d).
+            var br = Kit.Child("Buttons", right.transform);
+            Kit.Fill(br, new Vector2(0, 0), new Vector2(1, 0), new Vector2(p, p), new Vector2(-p, p + Tokens.Metrics.PrimaryButtonHeight));
             var bhl = br.AddComponent<HorizontalLayoutGroup>();
-            bhl.childAlignment = TextAnchor.MiddleRight; bhl.childControlWidth = true; bhl.childControlHeight = true; bhl.childForceExpandWidth = false; bhl.childForceExpandHeight = true;
-            applyBtn = Kit.Button(br.transform, "APPLY", Kit.Style.Primary, () => { var f = FocusedPreset() ?? previewKey as LoadoutPreset; if (f != null) ApplyFlow(f); }, 260);
+            bhl.childAlignment = TextAnchor.MiddleRight; bhl.spacing = Tokens.Space.M; bhl.childControlWidth = true; bhl.childControlHeight = true; bhl.childForceExpandWidth = false; bhl.childForceExpandHeight = true;
+            moreBtn = Kit.Button(br.transform, "MORE", Kit.Style.Secondary, () => { var f = Previewed(); if (f != null) More(f); }, 140);
+            dupBtn = Kit.Button(br.transform, "DUPLICATE", Kit.Style.Secondary, () => { var f = Previewed(); if (f != null) Duplicate(f); }, 190);
+            editBtn = Kit.Button(br.transform, "EDIT", Kit.Style.Secondary, () => { var f = Previewed(); if (f != null) Edit(f); }, 140);
+            applyBtn = Kit.Button(br.transform, "APPLY", Kit.Style.Primary, () => { var f = Previewed(); if (f != null) ApplyFlow(f); }, 260);
             applyLbl = applyBtn.GetComponentInChildren<Text>();
+            saveCurBtn = Kit.Button(br.transform, "SAVE AS PRESET", Kit.Style.Primary, () => SaveFlow(), 300);
 
             Kit.Button(ActionRow, "CLOSE", Kit.Style.Secondary, () => Close(), 200);
         }
 
-        SlotRow MakeSlotRow(Transform parent, float y)
+        static SlotRow MakeSlotRow(Transform parent)
         {
-            float p = Tokens.Space.XL;
             var r = new SlotRow();
             r.go = Kit.Child("Slot", parent);
-            Kit.Fill(r.go, new Vector2(0, 1), new Vector2(1, 1), new Vector2(p, y - SlotH + 6), new Vector2(-p, y));
-            r.pic = Kit.Picture(r.go.transform, Vector2.zero, new Vector2(100, 0), new Vector2(0, 0), new Vector2(0, 1));
-            r.slot = Kit.Label(r.go.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(0, 0.5f), new Vector2(0.72f, 1), new Vector2(116, 0), Vector2.zero);
-            r.name = Kit.Label(r.go.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0), new Vector2(0.72f, 0.5f), new Vector2(116, 2), Vector2.zero);
-            r.note = Kit.Label(r.go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.Warning, TextAnchor.UpperLeft, new Vector2(0, 0.5f), new Vector2(0.72f, 1), new Vector2(116, 0), Vector2.zero);
+            r.go.AddComponent<LayoutElement>().preferredHeight = SlotH;
+            r.pic = Kit.Picture(r.go.transform, new Vector2(0, 4), new Vector2(96, -4), new Vector2(0, 0), new Vector2(0, 1));
+            r.slot = Kit.Label(r.go.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(0.72f, 1), new Vector2(112, 2), new Vector2(0, -4));
+            r.name = Kit.Label(r.go.transform, "", TS.Body, FontStyle.Normal, Theme.TextPrimary, TextAnchor.UpperLeft, new Vector2(0, 0), new Vector2(0.72f, 0.5f), new Vector2(112, 4), new Vector2(0, -2));
+            r.note = Kit.Label(r.go.transform, "", TS.SmallStatus, FontStyle.Normal, Theme.Warning, TextAnchor.LowerLeft, new Vector2(0, 0.5f), new Vector2(1, 1), new Vector2(112, 2), new Vector2(0, -4));
             r.state = Kit.Label(r.go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.72f, 0), Vector2.one, Vector2.zero, Vector2.zero);
             return r;
         }
@@ -361,10 +388,12 @@ namespace RavenfieldController
             var b = Kit.MakeCard(go, Theme.Interactive);
             b.onClick.AddListener(() => { int i = list.IndexOf(go); if (i >= 0 && i < shownList.Count) ApplyFlow(shownList[i]); });
             go.AddComponent<KitRightClick>().action = () => { int i = list.IndexOf(go); if (i >= 0 && i < shownList.Count) { MenuNav.RequestFocus(go); More(shownList[i]); } };
-            float cp = Tokens.Metrics.CardPadding;
-            var n = Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(cp + 4, 0), new Vector2(-(cp + Tokens.Metrics.CheckIndicator + 8), -4));
+            float cp = Tokens.Metrics.CardPadding, tx = cp + 4 + RowIcon + Tokens.Space.M;
+            var ic = Icons.Place(go.transform, TacticalIcons.CustomLoadout, new Vector2(0, 0.5f), new Vector2(cp + 4, 0), RowIcon, Theme.TextPrimary);
+            if (ic != null) { ic.rectTransform.pivot = new Vector2(0, 0.5f); ic.name = "Icon"; }
+            var n = Kit.Label(go.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(tx, 0), new Vector2(-(cp + Tokens.Metrics.CheckIndicator + 8), -4));
             n.name = "Name";
-            var s = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(cp + 4, 4), new Vector2(-cp, -2));
+            var s = Kit.Label(go.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(tx, 4), new Vector2(-cp, -2));
             s.name = "Summary";
             return go;
         }
@@ -375,6 +404,8 @@ namespace RavenfieldController
             var c = CheckOf(p);
             bool isDefault = PresetStore.Memory.DefaultFor(armyKey) == p.Id;
             go.transform.Find("Name").GetComponent<Text>().text = p.Name;
+            var ic = go.transform.Find("Icon");
+            if (ic != null) { var sp = Icons.Get(TacticalIcons.Loadout(p.Icon)); var img = ic.GetComponent<Image>(); if (sp != null && img.sprite != sp) img.sprite = sp; }
             var s = go.transform.Find("Summary").GetComponent<Text>();
             s.text = Presets.Summary(p, c, isDefault);
             s.color = c.Compatible ? Theme.TextSecondary : Theme.Warning;
@@ -402,17 +433,33 @@ namespace RavenfieldController
                 Kit.Tab(tabRow, Presets.FilterTitle(f), f == filter, () => { filter = ff; Rebuild(FocusedPreset()); });
             }
             Kit.Glyph(tabRow, "RB");
+            var src = Source;
             string def = PresetStore.Memory.DefaultFor(armyKey);
-            shownList = Presets.Filter(PresetStore.All, filter, armyKey, CheckOf, def);
+            shownList = Presets.Filter(src, filter, armyKey, CheckOf, def);
             list.SetCount(shownList.Count);
-            sub.text = (armyLabel.Length > 0 ? armyLabel + "  ·  " : "") + PresetStore.All.Count + (PresetStore.All.Count == 1 ? " preset" : " presets") + "  ·  saved in BepInEx/Reloaded/Loadouts";
-            emptyText.text = shownList.Count > 0 ? "" : PresetStore.All.Count == 0 ? "No presets yet. Save your current loadout to make one."
-                : filter == PresetFilter.ThisArmy ? "No presets belong to " + (armyLabel.Length > 0 ? armyLabel : "this army") + ". Change a preset's association with View."
-                : "No preset has everything available for this army.";
+            sub.text = (armyLabel.Length > 0 ? armyLabel + "  ·  " : "") + src.Count + (src.Count == 1 ? " preset" : " presets") + "  ·  saved in BepInEx/Reloaded/Loadouts";
+            BuildEmpty(src.Count);
             int at = focus != null ? shownList.IndexOf(focus) : -1;
             if (at < 0 && shownList.Count > 0 && focus == null) at = 0;
             if (at >= 0) list.Focus(at); else MenuNav.RequestFocus(saveRow);
             previewKey = "none";
+        }
+
+        // Empty states (UX-04d): no presets at all (action: save the current loadout) or none in this filter (action: show all).
+        void BuildEmpty(int total)
+        {
+            Kit.Clear(emptyHolder.transform);
+            bool empty = shownList.Count == 0;
+            emptyHolder.SetActive(empty);
+            if (!empty) return;
+            GameObject es;
+            if (total == 0)
+                es = KitControls.EmptyState(emptyHolder.transform, EmptyKind.Empty, "No saved presets yet", "Save your current loadout to reuse it on any deploy screen. Saving never changes what you have equipped.", "SAVE CURRENT LOADOUT", () => SaveFlow(), IconId.Save, 340);
+            else if (filter == PresetFilter.ThisArmy)
+                es = KitControls.EmptyState(emptyHolder.transform, EmptyKind.Filtered, "No presets for " + (armyLabel.Length > 0 ? armyLabel : "this army"), "Make a preset army-only with More, or when you save one.", "SHOW ALL PRESETS", () => { filter = PresetFilter.All; Rebuild(null); }, null, 300);
+            else
+                es = KitControls.EmptyState(emptyHolder.transform, EmptyKind.Filtered, "No preset has everything available", "Presets with missing or restricted items are under ALL PRESETS. Applying one explains what stays.", "SHOW ALL PRESETS", () => { filter = PresetFilter.All; Rebuild(null); }, null, 300);
+            es.AddComponent<LayoutElement>().minHeight = 320;
         }
 
         LoadoutPreset FocusedPreset()
@@ -421,31 +468,53 @@ namespace RavenfieldController
             return i >= 0 && i < shownList.Count ? shownList[i] : null;
         }
 
+        // The preset the preview shows (the buttons act on it, also when the mouse moved focus away).
+        LoadoutPreset Previewed() => FocusedPreset() ?? previewKey as LoadoutPreset;
+
         public override void Tick()
         {
             if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) { Close(); return; }
             var f = FocusedPreset();
-            object key = f != null ? (object)f : MenuNav.CurrentFocus == saveRow ? (object)"current" : previewKey;
+            object key = f != null ? (object)f : MenuNav.CurrentFocus == saveRow || shownList.Count == 0 ? (object)"current" : previewKey;
             if (key == previewKey) return;
             previewKey = key;
-            if (f != null) Preview(f); else PreviewCurrent();
+            if (f != null) Preview(f); else if (key is LoadoutPreset lp) Preview(lp); else PreviewCurrent();
+        }
+
+        void SetIcon(string id)
+        {
+            if (pvIcon == null) return;
+            var sp = Icons.Get(TacticalIcons.Loadout(id));
+            if (sp != null) pvIcon.sprite = sp;
+        }
+
+        void ShowButtons(bool preset)
+        {
+            foreach (var b in new[] { applyBtn, editBtn, dupBtn, moreBtn }) b.gameObject.SetActive(preset);
+            saveCurBtn.gameObject.SetActive(!preset);
         }
 
         void Preview(LoadoutPreset p)
         {
             var c = CheckOf(p);
             bool isDefault = PresetStore.Memory.DefaultFor(armyKey) == p.Id;
+            SetIcon(p.Icon);
             pvName.text = p.Name.ToUpperInvariant();
             pvMeta.text = Presets.AssociationText(p) + (isDefault ? "  ·  Default for " + armyLabel : "") + (c.InUse ? "  ·  In use" : "");
+            int n = c.UnavailableCount;
+            pvStatus.SetActive(true);
+            KitControls.SetStatus(pvStatus, c.InUse ? StatusKind.Confirmed : n == 0 ? StatusKind.Confirmed : StatusKind.Warning,
+                c.InUse ? "Equipped" : n == 0 ? "Compatible" : n + " unavailable");
             bool large = c.Slots[Presets.Gear2].Weapon != null && c.Slots[Presets.Gear2].Weapon.Kind == SlotKind.LargeGear;
             for (int i = 0; i < slotRows.Count; i++)
             {
                 var r = slotRows[i]; var s = c.Slots[i]; var it = p.Items[i];
                 bool hide = s.State == PresetSlotState.NotSaved && !p.Stored[i] && i >= Presets.Grenade;
                 bool covered = i == Presets.Gear3 && large;   // large gear takes slots 4 and 5
-                r.go.SetActive(!hide && !covered);
+                bool show = !hide && !covered;
+                if (r.go.activeSelf != show) r.go.SetActive(show);
                 r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2);
-                r.name.text = !p.Stored[i] ? "Not saved" : it == null ? "Nothing" : it.Name;
+                r.name.text = !p.Stored[i] ? "Not saved (keeps the current item)" : it == null ? "Nothing" : it.Name;
                 r.name.color = s.Unavailable || s.State == PresetSlotState.NotSaved ? Theme.TextSecondary : Theme.TextPrimary;
                 // Unavailable: the reason takes the slot label's line.
                 r.note.text = s.Unavailable ? r.slot.text + "  ·  " + s.Reason : "";
@@ -455,32 +524,38 @@ namespace RavenfieldController
                 var e = s.Weapon != null ? s.Weapon.Ref as Entry : null;
                 Kit.SetPicture(r.pic, e != null ? WeaponPicker.SpriteOf(e) : it == null && p.Stored[i] ? WeaponPicker.NothingSprite : null);
             }
-            int n = c.UnavailableCount;
-            pvSummary.text = c.InUse ? "This preset is equipped." : n == 0 ? "Everything is available." : n + (n == 1 ? " item is" : " items are") + " unavailable. Those slots keep what you have now.";
+            pvSummary.text = c.InUse ? "This preset is equipped." : n == 0 ? "Everything is available. Applying changes your current loadout, not the preset."
+                : n + (n == 1 ? " item is" : " items are") + " unavailable. Applying keeps your current item in " + (n == 1 ? "that slot" : "those slots") + "; the preset keeps " + (n == 1 ? "it" : "them") + ".";
             pvSummary.color = n == 0 ? Theme.TextSecondary : Theme.Warning;
-            applyBtn.gameObject.SetActive(true);
-            applyLbl.text = n == 0 ? "APPLY" : "REVIEW & APPLY";
+            ShowButtons(true);
+            applyLbl.text = c.InUse ? "EQUIPPED" : n == 0 ? "APPLY" : "REVIEW & APPLY";
+            Kit.SetEnabled(applyBtn, !c.InUse, Kit.Style.Primary);   // 0.84.1: nothing to apply when it is already equipped
         }
 
         void PreviewCurrent()
         {
             var cur = PresetStore.CurrentSlots();
+            SetIcon(TacticalIcons.CustomLoadout);
             pvName.text = "YOUR CURRENT LOADOUT";
-            pvMeta.text = "Save it as a preset with A";
+            pvMeta.text = "What you have equipped now";
+            pvStatus.SetActive(false);
             var lo = LoadoutDiag.Current();
             bool large = lo != null && LoadoutRules.IsLarge(LoadoutDiag.KindOf(lo.Gear2)) && lo.Gear2 != null;
             for (int i = 0; i < slotRows.Count; i++)
             {
                 var r = slotRows[i];
                 bool on = i == Presets.Grenade ? ExtraSlots.GrenadeOn : i == Presets.Binoculars ? ExtraSlots.BinocularsOn : true;
-                r.go.SetActive(on && !(i == Presets.Gear3 && large));
+                bool show = on && !(i == Presets.Gear3 && large);
+                if (r.go.activeSelf != show) r.go.SetActive(show);
                 var e = cur[i] as Entry;
                 r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2);
                 r.name.text = e != null ? e.name : "Nothing"; r.name.color = Theme.TextPrimary;
                 r.note.text = ""; r.state.text = "";
                 Kit.SetPicture(r.pic, e != null ? WeaponPicker.SpriteOf(e) : WeaponPicker.NothingSprite);
             }
-            pvSummary.text = ""; applyBtn.gameObject.SetActive(false);
+            pvSummary.text = "Save it as a preset to reuse it. Your loadout itself is changed on the deploy screen.";
+            pvSummary.color = Theme.TextSecondary;
+            ShowButtons(false);
         }
 
         // Icon + word, never color alone.
@@ -498,66 +573,110 @@ namespace RavenfieldController
         }
 
         // ---------- actions ----------
-        void ApplyFlow(LoadoutPreset p)
+        void ApplyFlow(LoadoutPreset p) { checks.Remove(p); QuickApply(p, () => Close()); }
+
+        // Apply from anywhere (this screen, the deploy screen's preset card): equipped -> says so; everything
+        // available -> applies; otherwise the confirm lists what can't be applied, what stays, and that the saved
+        // preset keeps everything. done runs after an apply. Applying never writes the preset file.
+        internal static void QuickApply(LoadoutPreset p, Action done)
         {
-            var c = CheckOf(p);
+            if (p == null) return;
+            PresetStore.EnsureLoaded();
+            var c = PresetStore.Check(p);
             if (c.InUse) { Toast.Show("ALREADY EQUIPPED"); return; }
-            if (c.Compatible) { DoApply(p); return; }
+            Action apply = () =>
+            {
+                var kept = PresetStore.Apply(p);
+                Toast.Show(kept.Count == 0 ? "PRESET APPLIED" : "PRESET APPLIED, " + kept.Count + " KEPT");
+                if (done != null) done();
+            };
+            if (c.Compatible) { apply(); return; }
+            ApplyConfirm(p, c, apply);
+        }
+
+        static void ApplyConfirm(LoadoutPreset p, PresetCheck c, Action apply)
+        {
             var cur = PresetStore.CurrentSlots();
             var lines = Presets.UnavailableLines(p, c, i => cur[i] is Entry e ? e.name : "nothing");
             int avail = c.Slots.Count(s => s.Available && s.State != PresetSlotState.Equipped);
+            int n = c.UnavailableCount;
+            string head = n + (n == 1 ? " item can't be applied" : " items can't be applied") + " here. " + (n == 1 ? "That slot keeps" : "Those slots keep") + " what you have now:";
+            string tail = "The saved preset is not changed: it keeps every item, so they apply again when the pack is back or the army allows them.";
             var items = new List<KeyValuePair<string, Action>>
             {
-                new KeyValuePair<string, Action>(avail > 0 ? "Apply the " + avail + " available " + (avail == 1 ? "item" : "items") : "Apply anyway (nothing changes)", () => DoApply(p)),
-                new KeyValuePair<string, Action>("Edit preset first", () => Edit(p)),
+                new KeyValuePair<string, Action>(avail > 0 ? "Apply the " + avail + " available " + (avail == 1 ? "item" : "items") : "Apply anyway (nothing changes)", apply),
+                new KeyValuePair<string, Action>("Edit preset first", () => QuickEdit(p, null)),
                 new KeyValuePair<string, Action>("Cancel", null),
             };
-            ActionMenu.Show("Apply \"" + p.Name + "\"?", string.Join("\n", lines.ToArray()) + "\n\nThe saved preset is not changed.", items);
+            ActionMenu.Show("Apply \"" + p.Name + "\"?", head + "\n" + string.Join("\n", lines.ToArray()) + "\n\n" + tail, items);
         }
 
-        void DoApply(LoadoutPreset p)
+        // Edit a preset slot by slot (PresetEditor). Editing never applies it (D6).
+        internal static void QuickEdit(LoadoutPreset p, Action<LoadoutPreset> saved)
         {
-            var kept = PresetStore.Apply(p);
-            Toast.Show(kept.Count == 0 ? "PRESET APPLIED" : "PRESET APPLIED, " + kept.Count + " KEPT");
-            Close();
+            if (p == null) return;
+            PresetStore.EnsureLoaded();
+            PresetStore.Catalog(true);
+            if (Instance.IsOpen) { Instance.Edit(p); return; }
+            PresetEditor.Edit(p, saved);
         }
 
-        // Save flow (wireframe LoadoutSave): name with the on-screen keyboard, Start saves. Then the optional
-        // part: all armies (default) or this army, and default for this army.
+        // "+ Save current loadout" from the deploy screen: the manager opens on the save form (one save path).
+        internal static void ShowAndSave()
+        {
+            Show();
+            if (Instance.IsOpen) Instance.SaveFlow();
+        }
+
+        // UX-04d: the one save form, filled from the current loadout.
         void SaveFlow()
         {
-            string suggestion = Presets.UniqueName((armyLabel.Length > 0 ? armyLabel + " " : "") + "loadout", PresetStore.All);
-            RenameBox.Show("Name this preset", suggestion, name =>
-            {
-                name = Presets.CleanName(name);
-                if (name.Length == 0) return;
-                var p = PresetStore.FromCurrent(name, false);
-                PresetStore.Save(p);
-                Rebuild(p);
-                Toast.Show("PRESET SAVED");
-                if (armyKey.Length == 0) return;
-                ActionMenu.Show("Optional: \"" + p.Name + "\"", "Presets are for all armies unless you choose one. An army's default goes on at the start of a match.", new List<KeyValuePair<string, Action>>
-                {
-                    new KeyValuePair<string, Action>("Done (all armies)", null),
-                    new KeyValuePair<string, Action>("Only for " + armyLabel, () => SetArmy(p, true)),
-                    new KeyValuePair<string, Action>("Only for " + armyLabel + ", as its default", () => { SetArmy(p, true); SetDefault(p, true); }),
-                });
-            }, Presets.MaxName);
+            string suggestion = Presets.UniqueName((armyLabel.Length > 0 ? armyLabel + " " : "") + "loadout", Source);
+            var eq = PresetStore.FromCurrent(suggestion, false);
+            PresetSaveForm.Show("SAVE CURRENT LOADOUT", eq, new PresetForm { Name = suggestion }, armyKey, armyLabel, saved => Rebuild(saved));
         }
 
-        // Edit (Y): slot by slot with the equipment browser (PresetEditor); saving returns here.
+        // DUPLICATE: the same form, filled from the preset (its equipment, icon and army; missing items stay).
+        void Duplicate(LoadoutPreset p)
+        {
+            bool other = !p.Global && p.ArmyKey != armyKey;
+            var f = new PresetForm { Name = Presets.UniqueName(p.Name + " copy", PresetStore.All), Icon = p.Icon, ForArmy = !p.Global };
+            PresetSaveForm.Show("DUPLICATE PRESET", p, f, other ? p.ArmyKey : armyKey, other ? p.ArmyLabel : armyLabel, saved => Rebuild(saved));
+        }
+
+        // Edit (X): slot by slot with the equipment browser (PresetEditor); saving returns here.
         void Edit(LoadoutPreset p) => PresetEditor.Edit(p, saved => Rebuild(saved));
 
-        void Rename(LoadoutPreset p)
+        void Rename(LoadoutPreset p) => RenameStep(p, p.Name);
+
+        void RenameStep(LoadoutPreset p, string start)
         {
-            RenameBox.Show("Rename preset", p.Name, name =>
+            RenameBox.Show("Rename preset", start, name =>
             {
                 name = Presets.CleanName(name);
                 if (name.Length == 0 || name == p.Name) return;
-                p.Name = Presets.UniqueName(name, PresetStore.All, p.Id);
-                PresetStore.Save(p);
-                Rebuild(p);
+                LoadoutPreset clash;
+                if (Presets.NameState(name, PresetStore.All, p.Id, out clash) == PresetNameState.Duplicate)
+                {
+                    string free = Presets.UniqueName(name, PresetStore.All, p.Id);
+                    string typed = name;
+                    ActionMenu.Show("\"" + clash.Name + "\" already exists", "Two presets can't share a name. Renaming never replaces another preset.", new List<KeyValuePair<string, Action>>
+                    {
+                        new KeyValuePair<string, Action>("Use \"" + free + "\"", () => DoRename(p, free)),
+                        new KeyValuePair<string, Action>("Choose another name", () => RenameStep(p, typed)),
+                        new KeyValuePair<string, Action>("Cancel", null),
+                    });
+                    return;
+                }
+                DoRename(p, name);
             }, Presets.MaxName);
+        }
+
+        void DoRename(LoadoutPreset p, string name)
+        {
+            p.Name = name;
+            PresetStore.Save(p);
+            Rebuild(p);
         }
 
         void Delete(LoadoutPreset p)
@@ -572,6 +691,15 @@ namespace RavenfieldController
                     Rebuild(null);
                     if (shownList.Count > 0) list.Focus(Mathf.Clamp(i, 0, shownList.Count - 1));
                 }),
+            });
+        }
+
+        void ReplaceWithCurrent(LoadoutPreset p)
+        {
+            ActionMenu.Show("Replace \"" + p.Name + "\"?", "Its equipment becomes your current loadout. Name, icon, army and default stay. This can't be undone.", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Keep it", null),
+                new KeyValuePair<string, Action>("Replace with current loadout", () => { PresetStore.ReplaceWithCurrent(p); Rebuild(p); Toast.Show("PRESET UPDATED"); }),
             });
         }
 
@@ -591,20 +719,26 @@ namespace RavenfieldController
         void SetDefault(LoadoutPreset p, bool on)
         {
             if (armyKey.Length == 0) return;
-            if (on) PresetStore.Memory.Defaults[armyKey] = p.Id; else PresetStore.Memory.Defaults.Remove(armyKey);
+            Presets.ApplyDefault(PresetStore.Memory, armyKey, p.Id, on);
             PresetStore.SaveMemory();
             Rebuild(p);
         }
 
+        // View / MORE: contextual management (Apply, Edit and Save current have their own buttons).
         void More(LoadoutPreset p)
         {
             bool isDefault = armyKey.Length > 0 && PresetStore.Memory.DefaultFor(armyKey) == p.Id;
             bool mine = !p.Global && p.ArmyKey == armyKey;
             var items = new List<KeyValuePair<string, Action>>
             {
+                new KeyValuePair<string, Action>("Duplicate", () => Duplicate(p)),
                 new KeyValuePair<string, Action>("Rename", () => Rename(p)),
-                new KeyValuePair<string, Action>("Duplicate", () => { var d = Presets.Duplicate(p, PresetStore.All); PresetStore.Save(d); Rebuild(d); }),
-                new KeyValuePair<string, Action>("Replace with current loadout", () => { PresetStore.ReplaceWithCurrent(p); Rebuild(p); Toast.Show("PRESET UPDATED"); }),
+                new KeyValuePair<string, Action>("Change icon", () => PresetIconPicker.Show(p.Name, Presets.AssociationText(p), p.Icon, icon =>
+                {
+                    if (icon == TacticalIcons.Loadout(p.Icon) && p.Icon.Length > 0) return;
+                    p.Icon = icon; PresetStore.Save(p); Rebuild(p); Toast.Show("ICON SAVED");
+                })),
+                new KeyValuePair<string, Action>("Replace with current loadout", () => ReplaceWithCurrent(p)),
             };
             if (armyKey.Length > 0)
             {
@@ -618,7 +752,50 @@ namespace RavenfieldController
             ActionMenu.Show(p.Name, items);
         }
 
-        // ---------- input ----------
+        // ---------- capture tour (display only; Base closes the screen, OnHidden drops the fixture) ----------
+        internal void TourState(string state)
+        {
+            if (state == "empty") { tourFixture = new List<LoadoutPreset>(); filter = PresetFilter.All; Rebuild(null); return; }
+            if (state == "filtered-empty") { tourFixture = new List<LoadoutPreset>(PresetStore.All); filter = PresetFilter.ThisArmy; tourFixture.RemoveAll(x => !x.Global && x.ArmyKey == armyKey); Rebuild(null); return; }
+            if (state == "incompatible" || state == "apply-confirm")
+            {
+                var bad = TourIncompatible();
+                tourFixture = new List<LoadoutPreset>(PresetStore.All) { bad };
+                filter = PresetFilter.All;
+                Rebuild(bad);
+                if (state == "apply-confirm") { checks.Remove(bad); ApplyConfirm(bad, PresetStore.Check(bad), null); }
+                return;
+            }
+            if (state == "more") { var p = FocusedPreset(); if (p != null) More(p); return; }
+            if (state == "save-row") { MenuNav.RequestFocus(saveRow); return; }
+            if (state == "save-form") { SaveFlow(); return; }
+            if (state == "save-duplicate")
+            {
+                var taken = PresetStore.All.Count > 0 ? PresetStore.All[0].Name : "Assault";
+                var eq = PresetStore.FromCurrent(taken, false);
+                PresetSaveForm.Show("SAVE CURRENT LOADOUT", eq, new PresetForm { Name = taken, Icon = "loadout.assault", Default = armyKey.Length > 0 }, armyKey, armyLabel, null);
+                return;
+            }
+        }
+
+        // A display-only preset: the current primary (OK), a weapon from a removed pack (missing) and, when this army
+        // bans something, a restricted weapon. Never saved (the tour refuses saving and applying).
+        LoadoutPreset TourIncompatible()
+        {
+            var cur = PresetStore.CurrentSlots();
+            var p = new LoadoutPreset { Id = "tour-incompatible", Name = "Tour: Partly unavailable", Icon = "loadout.recon" };
+            p.Stored[Presets.Primary] = true; p.Items[Presets.Primary] = PresetStore.ItemOf(cur[Presets.Primary] as Entry);
+            p.Stored[Presets.Secondary] = true; p.Items[Presets.Secondary] = new PresetItem { Name = "Removed Pistol", Pack = "Removed Pack", WorkshopId = "999" };
+            var banned = PresetStore.Catalog().Values.FirstOrDefault(w => !w.Allowed && w.Kind == SlotKind.Gear);
+            p.Stored[Presets.Gear1] = true; p.Items[Presets.Gear1] = banned != null ? new PresetItem { Name = banned.Name, Pack = banned.Pack, WorkshopId = banned.WorkshopId } : null;
+            p.Stored[Presets.Gear2] = true; p.Items[Presets.Gear2] = PresetStore.ItemOf(cur[Presets.Gear2] as Entry);
+            p.Stored[Presets.Gear3] = true; p.Items[Presets.Gear3] = PresetStore.ItemOf(cur[Presets.Gear3] as Entry);
+            return p;
+        }
+
+        public override void OnHidden() { if (tourFixture != null) filter = PresetFilter.All; tourFixture = null; }
+
+        // ---------- input (UX-04d: A apply, X edit, Y save current, View more, LB / RB filter, B back) ----------
         public override bool OnTab(int dir)
         {
             int n = Enum.GetValues(typeof(PresetFilter)).Length;
@@ -631,29 +808,39 @@ namespace RavenfieldController
         {
             var p = FocusedPreset();
             if (p != null) ApplyFlow(p); else if (MenuNav.CurrentFocus == saveRow) SaveFlow();
+            else return false;
             return true;
+        }
+
+        // The preview is not a navigation region (as the UX-04c browser's details): Left / Right on the list stay put.
+        public override bool OnDirection(Vector2 d)
+        {
+            var f = MenuNav.CurrentFocus;
+            if (Mathf.Abs(d.x) > Mathf.Abs(d.y) && (FocusedPreset() != null || f == saveRow)) return true;
+            return false;
         }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {
+            if (pad.Pressed(Btn.Y)) { SaveFlow(); return true; }
             var p = FocusedPreset();
             if (p == null) return false;
-            if (pad.Pressed(Btn.X)) Delete(p);
-            else if (pad.Pressed(Btn.Y)) Edit(p);
-            else if (pad.Pressed(Btn.Back)) More(p);
+            if (pad.Pressed(Btn.X)) { Edit(p); return true; }
+            if (pad.Pressed(Btn.Back)) { More(p); return true; }
             return false;
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             bool onPreset = FocusedPreset() != null;
-            p.Add(new KeyValuePair<string, string>("A", onPreset ? "Apply" : focus == saveRow ? "Save" : "Select"));
+            bool inUse = onPreset && CheckOf(FocusedPreset()).InUse;
+            if (!inUse) p.Add(new KeyValuePair<string, string>("A", onPreset ? "Apply" : focus == saveRow ? "Save current" : "Select"));
             if (onPreset)
             {
-                p.Add(new KeyValuePair<string, string>("Y", "Edit"));
-                p.Add(new KeyValuePair<string, string>("X", "Delete"));
+                p.Add(new KeyValuePair<string, string>("X", "Edit"));
                 p.Add(new KeyValuePair<string, string>("View", "More"));
             }
+            p.Add(new KeyValuePair<string, string>("Y", "Save current"));
             p.Add(new KeyValuePair<string, string>("LB RB", "Filter"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
         }
