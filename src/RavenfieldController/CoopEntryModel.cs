@@ -1,5 +1,5 @@
 // COOP-01b (Milestone 03): pure rules for the co-op entry screens. Address/port validation for the direct-IP LAN
-// join (decision 2), and what the session screen says for each co-op phase. No Unity, no RavenM: tests in
+// join (decision 2), joining a Steam friend over the internet (27 Dec), and what the session screen says for each co-op phase. No Unity, no RavenM: tests in
 // tests/CoopEntryTests.cs.
 using System;
 
@@ -20,13 +20,48 @@ namespace RavenfieldController
     {
         public const int DefaultPort = 27515;
 
+        // ---------- through Steam (RavenM SteamRoute): "steam:<friend code>", no port ----------
+        public const string Steam = "steam:";
+        public static bool IsSteam(string address) { return (address ?? "").StartsWith(Steam); }
+        // A friend code typed in place of an IP address: digits only.
+        public static bool IsCode(string host)
+        {
+            host = (host ?? "").Trim();
+            uint n;
+            foreach (var c in host) if (c < '0' || c > '9') return false;
+            return uint.TryParse(host, out n) && n > 0;
+        }
+
+        // One "address|name" entry of CoopBridge.FriendsHosting.
+        public static bool Friend(string entry, out string address, out string name)
+        {
+            int i = (entry ?? "").IndexOf('|');
+            address = i > 0 ? entry.Substring(0, i) : ""; name = i > 0 ? entry.Substring(i + 1).Trim() : "";
+            if (name.Length == 0) name = "Steam friend";
+            return IsSteam(address);
+        }
+        public static string FriendsLine(string[] names)
+        {
+            if (names == null || names.Length == 0) return "Nobody is hosting yet";
+            return names.Length == 1 ? names[0] + " is hosting" : names.Length + " friends are hosting";
+        }
+
+        // How the guest gets in, for the host's waiting screen. code / lan may be empty.
+        public static string Invite(string code, string lan, int port)
+        {
+            string local = string.IsNullOrEmpty(lan) ? "" : lan + "  port " + port;
+            if (string.IsNullOrEmpty(code)) return local.Length > 0 ? "Your guest joins with  " + local + "." : "No network address found. Check this computer is connected to your network.";
+            return "A Steam friend picks you under Join Session, or types your friend code  " + code + "." + (local.Length > 0 ? "\nOn the same network they can also use  " + local + "." : "");
+        }
+
         // Host part of a direct-IP address: IPv4 only (Steam's IP parser takes no host names).
         public static string CheckHost(string host)
         {
             host = (host ?? "").Trim();
-            if (host.Length == 0) return "Enter the host's address, for example 192.168.1.20.";
+            if (host.Length == 0) return "Enter the host's Steam friend code, or their address on your network.";
+            if (IsCode(host)) return null;
             var parts = host.Split('.');
-            if (parts.Length != 4) return "Use the host's IP address: four numbers separated by dots, for example 192.168.1.20.";
+            if (parts.Length != 4) return "Use the host's Steam friend code (numbers only) or an address like 192.168.1.20.";
             foreach (var p in parts)
             {
                 int n;
@@ -45,9 +80,9 @@ namespace RavenfieldController
         }
 
         // null when both are fine; otherwise the first problem.
-        public static string Check(string host, string port) { return CheckHost(host) ?? CheckPort(port); }
+        public static string Check(string host, string port) { return CheckHost(host) ?? (IsCode(host) ? null : CheckPort(port)); }
 
-        public static string Combine(string host, string port) { return (host ?? "").Trim() + ":" + (port ?? "").Trim(); }
+        public static string Combine(string host, string port) { return IsCode(host) ? Steam + host.Trim() : (host ?? "").Trim() + ":" + (port ?? "").Trim(); }
 
         // "192.168.1.20:27515" -> host + port; missing parts fall back to "" and the default port.
         public static void Split(string address, out string host, out string port)
@@ -55,6 +90,7 @@ namespace RavenfieldController
             host = ""; port = DefaultPort.ToString();
             address = (address ?? "").Trim();
             if (address.Length == 0) return;
+            if (IsSteam(address)) { host = address.Substring(Steam.Length); return; }
             int i = address.LastIndexOf(':');
             if (i < 0) { host = address; return; }
             host = address.Substring(0, i);
@@ -78,7 +114,7 @@ namespace RavenfieldController
             if (error.StartsWith("Host unreachable") || error.StartsWith("No answer"))
             {
                 headline = "The host didn't answer.";
-                advice = "Check the address and port, that the host chose Host Session, and that both computers are on the same network with UDP port " + port + " open.";
+                advice = "Check that the host chose Host Session and that Steam is online on both computers. By address, both computers must be on the same network with UDP port " + port + " open.";
             }
             else if (error.StartsWith("Rejected"))
             {
@@ -95,13 +131,14 @@ namespace RavenfieldController
             else if (error.StartsWith("Host stopped answering") || error.StartsWith("Connection lost") || error.StartsWith("Host timed you out"))
             {
                 headline = "Lost the connection to the host.";
-                advice = "Check that both computers are still on the same network, then join again.";
+                advice = "Check that both computers are still online, then join again.";
             }
             else if (error.StartsWith("Could not listen"))
             {
                 headline = "Couldn't host a session.";
                 advice = "UDP port " + port + " is in use. Close other copies of the game and try again.";
             }
+            else if (error.StartsWith("That is your own")) { headline = "That is your own friend code."; advice = "Type the code from the host's screen."; }
             else if (error.StartsWith("Not an address")) { headline = "That isn't a valid address."; }
             else if (error.Length == 0) { headline = "The session ended."; }
             else { headline = "Co-op stopped."; advice = error; }
@@ -141,7 +178,7 @@ namespace RavenfieldController
         public static string DownloadLabel(int fixable) { return "DOWNLOAD " + fixable + (fixable == 1 ? " MOD" : " MODS"); }
 
         // What the session screen shows. phase/role are CoopApi strings ("Hosting", "Host"...).
-        public static CoopStatusView Status(string phase, string role, int peers, string peerName, string error, string address, string lan, int port)
+        public static CoopStatusView Status(string phase, string role, int peers, string peerName, string error, string address, string lan, int port, string code = "")
         {
             var v = new CoopStatusView();
             bool host = role == "Host";
@@ -151,12 +188,12 @@ namespace RavenfieldController
                 case "Hosting":
                     v.Title = "HOSTING"; v.Busy = true; v.InSession = true; v.CanContinue = true;
                     v.Line = "Waiting for a guest to join.";
-                    v.Detail = lan.Length > 0 ? "Your guest joins with  " + lan + "  port " + port + "." : "No network address found. Check this computer is connected to your network.";
+                    v.Detail = Invite(code, lan, port);
                     break;
                 case "Connecting":
                     v.Title = "CONNECTING"; v.Busy = true;
-                    v.Line = "Connecting to " + address + "...";
-                    v.Detail = "This can take up to 20 seconds.";
+                    v.Line = IsSteam(address) ? "Connecting to your friend through Steam..." : "Connecting to " + address + "...";
+                    v.Detail = IsSteam(address) ? "This can take up to 40 seconds." : "This can take up to 20 seconds.";
                     break;
                 case "Checking":
                     v.Title = "CONNECTED"; v.Busy = true; v.InSession = true;

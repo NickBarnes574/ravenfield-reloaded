@@ -72,6 +72,8 @@ static class StageDTests
         var g0 = LobbyModel.GuestRow(h);
         Eq(true, g0.Open, "open slot");
         Eq("Your guest joins with 192.168.86.20  port 7777", g0.Role, "open slot address");
+        h.Code = "123456789";
+        Eq("Steam friend code 123456789  ·  same network: 192.168.86.20  port 7777", LobbyModel.GuestRow(h).Role, "open slot steam code");
         Eq("Waiting for a guest to join", LobbyModel.Connection(h, out ok), "waiting connection");
         Eq(false, ok, "waiting not ok");
         Eq(h.Block, LobbyModel.Status(h, out att), "host blocker shown verbatim");
@@ -105,8 +107,8 @@ static class StageDTests
         Eq(true, att, "editing attention");
         g.HostEditing = false; g.GuardNote = "The host changed the match. Ready again when you are.";
         Eq(g.GuardNote, LobbyModel.Status(g, out att), "guard note");
-        Eq("In Nick's session · direct LAN · Guest view", LobbyModel.Subtitle(g), "guest subtitle");
-        Eq("Hosting · direct LAN · Host view", LobbyModel.Subtitle(h), "host subtitle");
+        Eq("In Nick's session · Guest view", LobbyModel.Subtitle(g), "guest subtitle");
+        Eq("Hosting · Host view", LobbyModel.Subtitle(h), "host subtitle");
 
         // ---------- Quick Play row ----------
         bool en;

@@ -13,6 +13,6 @@ BepInEx/patchers/RavenfieldController first. Your settings and profiles are kept
 5. Properties > Controller > "Disable Steam Input".
 6. Start the game. On Apple Silicon it runs through Rosetta, which BepInEx needs.
 
-Settings: pause the game > MOD SETTINGS (or press View/Share in the pause menu).
+Settings: the Settings tab in the main menu, or pause the game > Settings.
 Uninstall: clear the launch option.
 Problems? Send BepInEx/LogOutput.log.

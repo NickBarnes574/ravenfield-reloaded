@@ -127,46 +127,49 @@ namespace RavenfieldController
         protected override string Sub => "Choose how you want to play.";
         protected override Choice Left => new Choice { Title = "SINGLE PLAYER", Line1 = "Fight against AI on your own.", Line2 = "Configure a match or build a map rotation.", Icon = CoopEntry.Icon.One,
             Pick = () => CoopEntry.OpenHubFrom(CoopEntry.Resume.PlayMode) };
-        protected override Choice Right => new Choice { Title = "CO-OP", Line1 = "Fight alongside a friend.", Line2 = "Host or join a session on your network.", Icon = CoopEntry.Icon.Two,
+        protected override Choice Right => new Choice { Title = "CO-OP", Line1 = "Fight alongside a friend.", Line2 = "Host or join a session, over the internet or at home.", Icon = CoopEntry.Icon.Two,
             Pick = () => CoopChoiceScreen.Instance.Open() };
     }
 
-    // Visual 11. Wording adapted to the approved scope: two players, direct LAN (no invitations).
+    // Visual 11. Wording adapted to the approved scope: two players, direct LAN or a Steam friend over the internet (27 Dec).
     internal class CoopChoiceScreen : ChoiceScreen
     {
         public static readonly CoopChoiceScreen Instance = new CoopChoiceScreen();
         protected override string Heading => "CO-OP";
         protected override string Sub => "Create or join a cooperative session.";
-        protected override Choice Left => new Choice { Title = "HOST SESSION", Line1 = "Create a cooperative lobby.", Line2 = "Set up the match. Your friend joins with your address.", Icon = CoopEntry.Icon.HostPlus,
+        protected override Choice Left => new Choice { Title = "HOST SESSION", Line1 = "Create a cooperative lobby.", Line2 = "Set up the match. A Steam friend can join from anywhere.", Icon = CoopEntry.Icon.HostPlus,
             Pick = CoopEntry.Host };
         protected override Choice Right => new Choice { Title = "JOIN SESSION", Line1 = "Join a friend's lobby.", Line2 = "Play using the host's match configuration.", Icon = CoopEntry.Icon.Two,
             Pick = () => JoinScreen.Instance.Open() };
     }
 
-    // ================= join: host address + port (direct IP, decision 2) =================
+    // ================= join: a Steam friend, or host address + port (direct IP, decision 2) =================
     internal class JoinScreen : KitScreen
     {
         public static readonly JoinScreen Instance = new JoinScreen();
         string host = "", port = CoopEntryModel.DefaultPort.ToString(), error = "";
-        GameObject hostRow, portRow;
+        GameObject friendRow, hostRow, portRow;
         Button connect;
-        Text hostValue, portValue, errorText;
+        Text friendValue, hostValue, portValue, errorText;
+        readonly List<KeyValuePair<string, string>> friends = new List<KeyValuePair<string, string>>();     // address, name
+        float nextLook;
         // Panel width from the Settings value rows at 1080p (no form-width token).
         const float PanelW = 760f, RowH = 84f;
 
         protected override void Build()
         {
             TitleText.text = "JOIN SESSION";
-            SubText.text = "Connect to a host on your network.";
+            SubText.text = "Pick a Steam friend who is hosting, or type their friend code or address.";
             var panel = Kit.Child("Form", Body);
-            Kit.Fill(panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-PanelW / 2, -420), new Vector2(PanelW / 2, -40));
-            hostRow = Row(panel.transform, "HOST ADDRESS", 0, out hostValue, () => RenameBox.Show("HOST ADDRESS", host, v => { host = v.Trim(); error = ""; Refresh(); }, 15));
-            portRow = Row(panel.transform, "PORT", 1, out portValue, () => RenameBox.Show("PORT", port, v => { port = v.Trim(); error = ""; Refresh(); }, 5));
-            var hint = Kit.Label(panel.transform, "The host's address shows on their screen after they choose Host Session.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft,
-                new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -2 * (RowH + Tokens.Metrics.CardGap) - 40), new Vector2(0, -2 * (RowH + Tokens.Metrics.CardGap)));
+            Kit.Fill(panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-PanelW / 2, -520), new Vector2(PanelW / 2, -40));
+            friendRow = Row(panel.transform, "STEAM FRIEND", 0, out friendValue, PickFriend);
+            hostRow = Row(panel.transform, "CODE OR ADDRESS", 1, out hostValue, () => RenameBox.Show("CODE OR ADDRESS", host, v => { host = v.Trim(); error = ""; Refresh(); }, 15));
+            portRow = Row(panel.transform, "PORT", 2, out portValue, () => RenameBox.Show("PORT", port, v => { port = v.Trim(); error = ""; Refresh(); }, 5));
+            var hint = Kit.Label(panel.transform, "The host's code and address show on their screen after they choose Host Session. You must be Steam friends to join over the internet.", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft,
+                new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -3 * (RowH + Tokens.Metrics.CardGap) - 60), new Vector2(0, -3 * (RowH + Tokens.Metrics.CardGap)));
             hint.horizontalOverflow = HorizontalWrapMode.Wrap;
             errorText = Kit.Label(panel.transform, "", TS.Body, FontStyle.Bold, Theme.Danger, TextAnchor.UpperLeft,
-                new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -2 * (RowH + Tokens.Metrics.CardGap) - 110), new Vector2(0, -2 * (RowH + Tokens.Metrics.CardGap) - 50));
+                new Vector2(0, 1), new Vector2(1, 1), new Vector2(4, -3 * (RowH + Tokens.Metrics.CardGap) - 130), new Vector2(0, -3 * (RowH + Tokens.Metrics.CardGap) - 70));
             errorText.horizontalOverflow = HorizontalWrapMode.Wrap;
             connect = Kit.Button(ActionRow, "CONNECT", Kit.Style.Primary, Connect, 240);
         }
@@ -188,15 +191,43 @@ namespace RavenfieldController
             // The last address this copy joined (RavenM remembers it), split into address + port.
             if (host.Length == 0) { string h, p; CoopEntryModel.Split(CoopBridge.LastAddress, out h, out p); if (h != "127.0.0.1") host = h; port = p; }
             error = "";
+            Look();
+            MenuNav.RequestFocus(friends.Count > 0 || host.Length == 0 ? friendRow : connect.gameObject);
+        }
+
+        // Steam friends who host now; a friend can start hosting while this screen is open.
+        void Look()
+        {
+            nextLook = Time.unscaledTime + 1f;
+            friends.Clear();
+            foreach (var e in CoopBridge.FriendsHosting) { string a, n; if (CoopEntryModel.Friend(e, out a, out n)) friends.Add(new KeyValuePair<string, string>(a, n)); }
             Refresh();
-            MenuNav.RequestFocus(host.Length > 0 ? connect.gameObject : hostRow);
+        }
+        public override void Tick() { if (friendValue != null && Time.unscaledTime >= nextLook) Look(); }
+
+        void PickFriend()
+        {
+            Look();
+            if (friends.Count == 0) { error = "No Steam friend is hosting yet. Ask them to choose Host Session, or type their friend code."; Refresh(); return; }
+            if (friends.Count == 1) { Join(friends[0].Key); return; }
+            var items = new List<KeyValuePair<string, Action>>();
+            foreach (var f in friends) { var address = f.Key; items.Add(new KeyValuePair<string, Action>(f.Value, () => Join(address))); }
+            ActionMenu.Show("Join which friend?", items);
+        }
+
+        void Join(string address)
+        {
+            if (!CoopBridge.Join(address)) { error = "A co-op session is already running. Leave it first."; Refresh(); return; }
+            SessionScreen.Instance.Open();
         }
 
         void Refresh()
         {
+            friendValue.text = CoopEntryModel.FriendsLine(friends.ConvertAll(f => f.Value).ToArray());
+            friendValue.color = friends.Count > 0 ? Theme.TextPrimary : Theme.TextSecondary;
             hostValue.text = host.Length > 0 ? host : "Not set";
             hostValue.color = host.Length > 0 ? Theme.TextPrimary : Theme.TextSecondary;
-            portValue.text = port;
+            portValue.text = CoopEntryModel.IsCode(host) ? "Not needed" : port;
             errorText.text = error;
         }
 
@@ -204,16 +235,15 @@ namespace RavenfieldController
         {
             var e = CoopEntryModel.Check(host, port);
             if (e != null) { error = e; Refresh(); MenuNav.RequestFocus(CoopEntryModel.CheckHost(host) != null ? hostRow : portRow); return; }
-            if (!CoopBridge.Join(CoopEntryModel.Combine(host, port))) { error = "A co-op session is already running. Leave it first."; Refresh(); return; }
-            SessionScreen.Instance.Open();
+            Join(CoopEntryModel.Combine(host, port));
         }
 
-        // Menu connects from anywhere on the form.
-        public override bool OnPrimary() { Connect(); return true; }
+        // Menu connects from anywhere on the form; on the friend row it joins the friend.
+        public override bool OnPrimary() { if (MenuNav.CurrentFocus == friendRow) PickFriend(); else Connect(); return true; }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
-            p.Add(new KeyValuePair<string, string>("A", focus == hostRow || focus == portRow ? "Edit" : "Select"));
+            p.Add(new KeyValuePair<string, string>("A", focus == friendRow ? "Join" : focus == hostRow || focus == portRow ? "Edit" : "Select"));
             p.Add(new KeyValuePair<string, string>("Start", "Connect"));
             p.Add(new KeyValuePair<string, string>("B", "Back"));
         }
@@ -235,7 +265,7 @@ namespace RavenfieldController
         protected override void Build()
         {
             TitleText.text = "CO-OP SESSION";
-            SubText.text = "Direct connection on your local network.";
+            SubText.text = "Two players, over the internet or on your own network.";
             var panel = Kit.Child("Status", Body);
             Kit.Fill(panel, new Vector2(0.5f, 1), new Vector2(0.5f, 1), new Vector2(-PanelW / 2, -560), new Vector2(PanelW / 2, -40));   // tall enough for six mod lines (COOP-02b)
             Kit.Img(panel, Theme.Surface, true);
@@ -270,7 +300,7 @@ namespace RavenfieldController
             // COOP-02a: once in the lobby, the session lives on the hub's CO-OP tab.
             if (!leaving && CoopEntry.InLobby && Kit.Top == this) { CoopEntry.OpenLobby(); return; }
             view = CoopEntryModel.Status(phase, CoopBridge.Role, CoopBridge.Peers, CoopBridge.PeerName, CoopBridge.LastError, CoopBridge.LastAddress,
-                CoopEntryModel.FirstLan(CoopBridge.LanAddresses), CoopBridge.Port);
+                CoopEntryModel.FirstLan(CoopBridge.LanAddresses), CoopBridge.Port, CoopBridge.SteamCode);
             // COOP-02b: refused for content: list the mods and offer the download / join again.
             bool content = phase == "Off" && CoopEntryModel.IsContent(CoopBridge.LastError);
             bool dl = content && CoopBridge.ContentDownloading, done = content && !dl && CoopBridge.ContentFinished;

@@ -1,14 +1,17 @@
 Ravenfield: Reloaded - Windows install
-=======================================
-Upgrading from "Ravenfield Controller"? Delete BepInEx/plugins/RavenfieldController and
-BepInEx/patchers/RavenfieldController first. Your settings and profiles are kept.
+======================================
+Full guide with troubleshooting:
+https://github.com/NickBarnes574/ravenfield-reloaded/blob/main/docs/INSTALL_WINDOWS.md
 
 1. In Steam, right-click Ravenfield > Manage > Browse local files.
-2. Extract everything in this zip into that folder (winhttp.dll should sit next to ravenfield.exe).
-3. Turn Steam Input off for Ravenfield: right-click Ravenfield > Properties > Controller >
-   "Disable Steam Input".
-4. Start the game normally. Plug in your controller (Xbox, PlayStation, 8BitDo, Switch Pro...).
+2. Copy everything in this zip into that folder. winhttp.dll must sit next to ravenfield.exe.
+3. Playing with a controller? Right-click Ravenfield > Properties > Controller > Disable Steam Input.
+4. Start the game from Steam. You should see the Ravenfield: Reloaded picture, then a new main menu.
 
-Settings: pause the game > MOD SETTINGS (or press View/Share in the pause menu).
-Uninstall: delete winhttp.dll (or the whole BepInEx folder).
-Problems? Send BepInEx\LogOutput.log.
+Upgrading from "Ravenfield Controller"? First delete BepInEx\plugins\RavenfieldController and
+BepInEx\patchers\RavenfieldController. Your settings and profiles are kept.
+
+Settings:  the Settings tab in the main menu, or pause the game > Settings.
+Co-op:     both players need the same Reloaded version. Instant Action > Co-op.
+Remove it: delete winhttp.dll (or also the BepInEx folder, which holds your Reloaded settings).
+Problems?  Send BepInEx\LogOutput.log.

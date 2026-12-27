@@ -113,6 +113,7 @@ namespace RavenfieldController
         public bool MyReady, PeerReady;
         public string Block;            // CoopEntryModel.LaunchBlock (null = the host may start)
         public string Lan; public int Port;
+        public string Code;             // the host's Steam friend code ("" = local network only)
         public bool HostEditing;
         public string GuardNote;        // CoopReadyGuard.Note ("" = none)
     }
@@ -130,7 +131,7 @@ namespace RavenfieldController
 
         static string Or(string a, string b) => string.IsNullOrEmpty(a) ? b : a;
 
-        public static string Subtitle(LobbyFacts f) => (f.Host ? "Hosting" : "In " + Or(f.Other, "the host") + "'s session") + " · direct LAN · " + (f.Host ? "Host view" : "Guest view");
+        public static string Subtitle(LobbyFacts f) => (f.Host ? "Hosting" : "In " + Or(f.Other, "the host") + "'s session") + " · " + (f.Host ? "Host view" : "Guest view");
 
         public static LobbyRow HostRow(LobbyFacts f) => new LobbyRow
         {
@@ -142,7 +143,7 @@ namespace RavenfieldController
         public static LobbyRow GuestRow(LobbyFacts f)
         {
             if (f.Host && f.Peers <= 0)
-                return new LobbyRow { Name = "Open slot", Open = true, Role = string.IsNullOrEmpty(f.Lan) ? "No network address found" : "Your guest joins with " + f.Lan + "  port " + f.Port };
+                return new LobbyRow { Name = "Open slot", Open = true, Role = !string.IsNullOrEmpty(f.Code) ? "Steam friend code " + f.Code + (string.IsNullOrEmpty(f.Lan) ? "" : "  ·  same network: " + f.Lan + "  port " + f.Port) : string.IsNullOrEmpty(f.Lan) ? "No network address found" : "Your guest joins with " + f.Lan + "  port " + f.Port };
             bool ready = f.Host ? f.PeerReady : f.MyReady;
             return new LobbyRow { Name = f.Host ? Or(f.Other, "Guest") : Or(f.Me, "You"), Role = f.Host ? "Guest" : "Guest · you", State = ready ? "Ready" : "Not ready", Ok = ready };
         }
