@@ -168,7 +168,7 @@ namespace RavenfieldController
             {
                 Host = CoopBridge.IsHost, Peers = CoopBridge.Peers, Me = CoopBridge.LocalName, Other = CoopBridge.PeerName,
                 Rtt = CoopBridge.RoundTripMs, MyReady = CoopBridge.LocalReady, PeerReady = CoopBridge.PeerReady,
-                Block = CoopBridge.LaunchBlock, Lan = CoopEntryModel.FirstLan(CoopBridge.LanAddresses), Port = CoopBridge.Port,
+                Block = CoopBridge.LaunchBlock, Lan = CoopEntryModel.FirstLan(CoopBridge.LanAddresses), Port = CoopBridge.Port, Code = CoopBridge.SteamCode,
                 HostEditing = CoopBridge.HostEditing, GuardNote = guard.Note,
             };
         }
