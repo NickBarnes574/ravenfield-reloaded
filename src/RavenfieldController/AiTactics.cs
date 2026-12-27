@@ -48,9 +48,6 @@ namespace RavenfieldController
         static int searches;                              // places looked at this tick
         static int alarms, holds, backs, covers, sweeps, spreads, heard, left;
 
-        // Squads another part moves itself (dog handlers).
-        public static Func<Squad, bool> Foreign;
-
         static bool Live { get { return so != null && !broken; } }
 
         public static void Reset()
@@ -68,7 +65,7 @@ namespace RavenfieldController
 
         static void Log(string s) { So01Director.Write("[" + So01Director.Now() + "] " + s); }
         static float Rand(float a, float b) { return a + (float)rng.NextDouble() * (b - a); }
-        static bool Theirs(Squad s) { return Foreign != null && Foreign(s); }
+        static bool Theirs(Squad s) { return So09Dogs.Owns(s); }                  // dog handlers
         static Vector3 Flat(Vector3 v) { v.y = 0f; return v; }
         static Vector3 Turn(Vector3 v, float degrees) { return Quaternion.Euler(0f, degrees, 0f) * v; }
 
