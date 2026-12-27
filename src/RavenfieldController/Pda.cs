@@ -78,24 +78,13 @@ namespace RavenfieldController
         static Vector3 eye, fwd, screenAt, screenOut;
         static float viewDistance;
 
-        // Kept for the whole match: the game remembers every camera it has shown (PostProcessingManager).
-        static Camera Cam(Camera old, string name)
-        {
-            if (old != null) return old;
-            var c = new GameObject(name).AddComponent<Camera>();
-            c.CopyFrom(LocalPlayer.controller.fpCamera);
-            c.enabled = false; c.targetTexture = null;
-            c.layerCullDistances = new float[32];
-            return c;
-        }
-
         static void Open()
         {
             var a = LocalPlayer.actor; var c = LocalPlayer.controller;
             match = GameModeBase.activeGameMode as SpecOpsMode;
             Showing = true; live = false; raised = 0f; hp = a.health;
             who = null; step = PdaTwoStep.None; down = false; button = Btn.Count;
-            shot = Cam(shot, "Reloaded PDA shot"); map = Cam(map, "Reloaded PDA map");
+            shot = SkyView.Cam(shot, "Reloaded PDA shot"); map = SkyView.Cam(map, "Reloaded PDA map");
             stance = c.allowChangeStance; c.allowChangeStance = false;      // whatever is held or toggled, he stays as he is
 
             Area();
@@ -104,14 +93,12 @@ namespace RavenfieldController
             half = Mathf.Min(half, HalfMax());
             map.fieldOfView = M.Fov; map.useOcclusionCulling = false; map.nearClipPlane = 1f;
             Aim(1f);
-            Scenery(true);
-            Camera.onPreCull += Before; Camera.onPostRender += After;
-            Look(true); Veil(true);
+            SkyView.On(map);
 
             fwd = c.fpCamera.transform.forward; fwd.y = 0f; fwd = fwd.sqrMagnitude < 0.01f ? a.transform.forward : fwd.normalized;
             eye = c.fpCamera.transform.position;
             Tablet(a);
-            Unveil();                                                        // the soldier's shot shows the world as you see it
+            SkyView.Unveil();                                                        // the soldier's shot shows the world as you see it
             shot.nearClipPlane = 0.03f; shot.fieldOfView = 60f;
             Shot(0f);
             c.SetOverrideCamera(shot, CameraRenderOptions.DefaultThirdPerson);
@@ -192,21 +179,10 @@ namespace RavenfieldController
         {
             var c = LocalPlayer.controller;
             live = true;
-            Look(true); Veil(true);
+            SkyView.Look(true); SkyView.Veil(true);
             c.SetOverrideCamera(map, CameraRenderOptions.DefaultThirdPerson);
             map.clearFlags = CameraClearFlags.SolidColor; map.backgroundColor = Theme.Background;   // set to Depth by the call above
-            Ears(false);
-        }
-
-        // You keep hearing the battle where your soldier stands, not from up there.
-        static void Ears(bool native)
-        {
-            var c = LocalPlayer.controller; var e = c != null ? c.audioListenerAutoParent : null;
-            if (e == null) return;
-            e.enabled = native;
-            if (native) { e.UpdateParent(); return; }
-            e.transform.SetParent(c.fpCamera.transform, false);
-            e.transform.localPosition = Vector3.zero; e.transform.localRotation = Quaternion.identity;
+            SkyView.Ears(false);
         }
 
         // The button that was held for the PDA doesn't fire your gun when it closes under your finger.
@@ -220,15 +196,14 @@ namespace RavenfieldController
             Showing = false;
             if (wheel.IsOpen) wheel.Cancel("PDA closed");
             step = PdaTwoStep.None; down = false;
-            Camera.onPreCull -= Before; Camera.onPostRender -= After; After(null);
-            Unveil(); Scenery(false);
+            SkyView.Off();
             var c = LocalPlayer.controller;
             if (c != null)
             {
                 c.allowChangeStance = stance;
                 if (shot != null) c.CancelOverrideCameraIfSetTo(shot);
                 if (map != null) c.CancelOverrideCameraIfSetTo(map);
-                Ears(true);
+                SkyView.Ears(true);
             }
             Hand(LocalPlayer.actor, null);
             foreach (var x in new UnityEngine.Object[] { tablet, picture }) if (x != null) UnityEngine.Object.Destroy(x);
@@ -279,80 +254,6 @@ namespace RavenfieldController
             map.farClipPlane = up + 600f;
         }
 
-        // No fog between you and the ground, for this camera only (as the game's own minimap render does).
-        static bool fog, fogTaken;
-        static void Before(Camera c) { if (c == map && c != null && !fogTaken) { fogTaken = true; fog = RenderSettings.fog; RenderSettings.fog = false; } }
-        static void After(Camera c) { if (fogTaken && (c == null || c == map)) { fogTaken = false; RenderSettings.fog = fog; } }
-
-        // Trees and buildings stay visible from high up.
-        // By reflection: UnityEngine.TerrainModule isn't among the build references.
-        static readonly Dictionary<UnityEngine.Object, float> trees = new Dictionary<UnityEngine.Object, float>();
-        static readonly Type terrain = Type.GetType("UnityEngine.Terrain, UnityEngine.TerrainModule");
-        static readonly System.Reflection.PropertyInfo treeDistance = terrain != null ? terrain.GetProperty("treeDistance") : null;
-        static float lod = -1f;
-        static void Scenery(bool far)
-        {
-            foreach (var t in trees) if (t.Key != null) treeDistance.SetValue(t.Key, t.Value, null);
-            trees.Clear();
-            if (lod > 0f) { QualitySettings.lodBias = lod; lod = -1f; }
-            if (!far) return;
-            if (treeDistance != null) foreach (var t in UnityEngine.Object.FindObjectsOfType(terrain)) { trees[t] = (float)treeDistance.GetValue(t, null); treeDistance.SetValue(t, 99999f, null); }
-            lod = QualitySettings.lodBias; QualitySettings.lodBias = lod * 4f;
-        }
-
-        // ---------- only what your side knows ----------
-        class Contact { public float Seen; public Vector3 At; public Vehicle In; public string Art; public Color Col; }   // as he was when last seen
-        static readonly Dictionary<Actor, Contact> contacts = new Dictionary<Actor, Contact>();
-        static readonly Dictionary<Component, Renderer[]> hidden = new Dictionary<Component, Renderer[]>();
-        static readonly HashSet<Vehicle> drawn = new HashSet<Vehicle>();
-        static float nextLook, nextVeil;
-
-        static void Look(bool now)
-        {
-            if (!now && Time.time < nextLook) return;
-            nextLook = Time.time + 0.2f;
-            var me = LocalPlayer.actor;
-            var aimed = new HashSet<Actor>();
-            foreach (var m in SquadTactics.Mates()) { var ai = m.controller as AiActorController; if (ai != null && ai.HasSpottedTarget() && ai.target != null) aimed.Add(ai.target); }
-            foreach (var a in ActorManager.instance.actors)
-            {
-                if (a == null || a.team == me.team || a.team < 0) continue;
-                if (a.dead) { contacts.Remove(a); continue; }
-                var v = a.IsSeated() ? a.seat.vehicle : null;
-                if (!(a.IsHighlighted() || aimed.Contains(a) || Markers.Tagged(a, v) || v != null && v.IsHighlighted())) continue;
-                Contact c;
-                if (!contacts.TryGetValue(a, out c)) contacts[a] = c = new Contact();
-                c.Seen = Time.time; c.At = a.CenterPosition(); c.In = v;
-                Markers.LookOf(a, out c.Art, out c.Col);
-            }
-        }
-        static bool Known(Actor a) { Contact c; return contacts.TryGetValue(a, out c) && Time.time - c.Seen <= M.KnownSeconds; }
-
-        static void Veil(bool now)
-        {
-            if (!now && Time.time < nextVeil) return;
-            nextVeil = Time.time + 0.5f;                              // often enough for a new weapon or a new soldier
-            var want = new HashSet<Component>();
-            var me = LocalPlayer.actor;
-            foreach (var a in ActorManager.instance.actors)
-            {
-                if (a == null || a.dead || a.team == me.team || a.team < 0 || Known(a)) continue;
-                want.Add(a);
-                if (a.IsSeated() && a.seat.vehicle != null && !a.seat.vehicle.seats.Any(s => s != null && s.IsOccupied() && Known(s.occupant))) want.Add(a.seat.vehicle);
-            }
-            foreach (var x in hidden.Keys.ToList()) if (!want.Contains(x)) Show(x);
-            foreach (var x in want)
-            {
-                Renderer[] had; hidden.TryGetValue(x, out had);
-                var off = x.GetComponentsInChildren<Renderer>(true).Where(r => !r.forceRenderingOff).ToArray();
-                if (off.Length == 0) continue;
-                foreach (var r in off) r.forceRenderingOff = true;
-                hidden[x] = had == null ? off : had.Concat(off).ToArray();
-            }
-        }
-        static void Show(Component x) { foreach (var r in hidden[x]) if (r != null) r.forceRenderingOff = false; hidden.Remove(x); }
-        static void Unveil() { foreach (var x in hidden.Keys.ToList()) Show(x); }
-
         // ================================================================ per frame (Plugin.Update)
         static Actor who;                         // null = the whole squad
         static PdaTwoStep step; static Vector3 first; static bool down; static float downAt; static Vector3 downPoint;
@@ -384,7 +285,7 @@ namespace RavenfieldController
                     if (raised >= M.OpenSeconds) GoLive();
                     return;
                 }
-                Look(false); Veil(false);
+                SkyView.Look(false); SkyView.Veil(false);
                 Control(Time.unscaledDeltaTime);
                 if (Showing) Aim(1f - Mathf.Exp(-5f * Time.unscaledDeltaTime));
             }
@@ -806,11 +707,11 @@ namespace RavenfieldController
 
             // Enemies your side knows about.
             // The same icon and alert color as their tags; one for everybody in a vehicle.
-            drawn.Clear();
-            foreach (var e in contacts)
+            SkyView.drawn.Clear();
+            foreach (var e in SkyView.contacts)
             {
                 var c = e.Value;
-                if (e.Key == null || e.Key.dead || !Known(e.Key) || c.Art == null || c.In != null && !drawn.Add(c.In)) continue;
+                if (e.Key == null || e.Key.dead || !SkyView.Known(e.Key) || c.Art == null || c.In != null && !SkyView.drawn.Add(c.In)) continue;
                 Icon(P(c.At), c.Art, c.Col, IconS * 0.8f, Time.time - c.Seen < 1f ? 1f : 0.55f);
             }
 
