@@ -102,11 +102,11 @@ namespace RavenfieldController
     // which draws the picture (1920 x 1080). Drawn in PdaFrame.cs.
     internal static class PdaFrameModel
     {
-        public const float Side = 44f, Top = 36f, Bottom = 62f, OuterRadius = 46f;
+        public const float Side = 44f, Top = 36f, Bottom = 36f, OuterRadius = 46f;
         public const float Cap = 320f;               // left and right part that is never stretched; the middle takes the rest
-        public const float Status = 30f;             // the line along the top of the screen; with it the crosshair is in the middle of what is left
+        public const float Status = 30f;             // the line along the top of the screen
         public const float LightRight = 236f, LightTop = 13f, LightWidth = 30f, LightHeight = 10f;
-        public const float StripInset = 196f, StripMiddle = 31f;       // the strip with the button labels, its middle above the lower edge
+        public const float HintsUp = Bottom - 18f + 12f;               // the usual button bar ends 18 above the edge: here 12 above the casing
 
         // How much of the screen the map gets.
         public static float MapShare(float w, float h) { return (w - 2f * Side) * (h - Top - Bottom) / (w * h); }

@@ -117,6 +117,8 @@ namespace RavenfieldController
             return x + 4 + tw;
         }
 
+        internal static float HintsUp;      // the centred bar this much higher: over the PDA's casing
+
         // A rounded bar of button prompts centred at the bottom of the screen (used by the game menus).
         // leftAt >= 0: a footer row starting at that x (reference pixels, 1080 high), no backing pill,
         // centred `fromBottom` px above the bottom edge (the deploy screen's footer).
@@ -136,31 +138,10 @@ namespace RavenfieldController
             float total = 0f;
             foreach (var it in shown) total += PromptWidth(it.Key, it.Value) + gap;
             total += 2 * pad - gap;
-            var bar = leftAt >= 0f ? new Rect(leftAt - pad, h - fromBottom - 23, total, 46) : new Rect((w - total) / 2f, h - 64, total, 46);
+            var bar = leftAt >= 0f ? new Rect(leftAt - pad, h - fromBottom - 23, total, 46) : new Rect((w - total) / 2f, h - 64 - HintsUp, total, 46);
             if (leftAt < 0f) Round(bar, Theme.HudBacking, 23);
             float x = bar.x + pad;
             foreach (var it in shown) x = Hint(x, bar.center.y, it.Key, it.Value) + gap;
-            GUI.matrix = old;
-        }
-
-        // The same prompts in one centred row without a bar, its middle this far above the lower edge: printed on the PDA's casing.
-        // Smaller when there is no room for it between the two sides.
-        internal static void HintRow(List<KeyValuePair<string, string>> items, float above, float side)
-        {
-            Styles();
-            var shown = new List<KeyValuePair<List<PromptPart>, string>>();
-            const float gap = Tokens.Space.XL; float total = -gap;
-            foreach (var it in items)
-            {
-                var parts = PromptModel.Parts(it.Key, Glyphs.Device); if (parts == null) continue;
-                shown.Add(new KeyValuePair<List<PromptPart>, string>(parts, it.Value)); total += PromptWidth(parts, it.Value) + gap;
-            }
-            if (shown.Count == 0) return;
-            float scale = Screen.height / 1080f, w = Screen.width / scale, h = Screen.height / scale, k = Mathf.Min(1f, (w - 2f * side) / total);
-            var old = GUI.matrix;
-            GUI.matrix = Matrix4x4.TRS(new Vector3(Screen.width / 2f, (h - above) * scale, 0f), Quaternion.identity, new Vector3(scale * k, scale * k, 1f));
-            float x = -total / 2f;
-            foreach (var it in shown) x = Hint(x, 0f, it.Key, it.Value) + gap;
             GUI.matrix = old;
         }
 

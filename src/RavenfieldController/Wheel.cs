@@ -96,6 +96,7 @@ namespace RavenfieldController
         {
             if (IsOpen && OnClose != null) { try { OnClose(); } catch (Exception) { } }
             OnClose = null;
+            if (IsOpen && Plugin.Pad != null) Plugin.Pad.HoldStick(LeftStick);
             IsOpen = false;
         }
 

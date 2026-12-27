@@ -298,13 +298,14 @@ namespace RavenfieldController
         }
 
         // A flag a response may come from: no objective, no garrison there now or wiped out there, no other live group's home, in the band, unseen.
-        internal static SpawnPoint PickFlag(Vector3 from, float min, float max, SpawnPoint landTo, out string why)
+        internal static SpawnPoint PickFlag(Vector3 from, float min, float max, SpawnPoint landTo, out string why, bool onFoot = false)
         {
             why = null;
             var used = new HashSet<SpawnPoint>(So01Director.garrisons.Where(g => g.Squad != null).Select(g => g.Spawn));
             foreach (var g in groups) if (g.Home != null) used.Add(g.Home);
             var cands = new List<SpawnPoint>();
             int band = 0, seen = 0, land = 0;
+            uint area = onFoot ? ImInsertion.AreaAt(from) : 0;      // SO-09: a flag on a ship or an island is no use to somebody who walks
             foreach (var sp in ActorManager.instance.spawnPoints)
             {
                 if (sp == null || !sp.isActiveAndEnabled || used.Contains(sp)) continue;
@@ -313,10 +314,11 @@ namespace RavenfieldController
                 float d = So01Director.Ground(sp.transform.position, from);
                 if (!So04EncounterModel.InBand(d, min, max)) { band++; continue; }
                 if (landTo != null && !SpawnPointNeighborManager.HasLandConnection(sp, landTo)) { land++; continue; }
+                if (area != 0 && ImInsertion.AreaAt(sp.transform.position) != area) { land++; continue; }
                 if (Seen(sp.transform.position)) { seen++; continue; }
                 cands.Add(sp);
             }
-            if (cands.Count == 0) { why = "no unused flag " + min.ToString("0") + "-" + max.ToString("0") + " m away" + (landTo != null ? " with a land route" : "") + " out of sight (" + band + " out of range, " + land + " no land route, " + seen + " in sight)"; return null; }
+            if (cands.Count == 0) { why = "no unused flag " + min.ToString("0") + "-" + max.ToString("0") + " m away" + (landTo != null || onFoot ? " with a land route" : "") + " out of sight (" + band + " out of range, " + land + " no land route, " + seen + " in sight)"; return null; }
             return cands.OrderBy(sp => So01Director.Ground(sp.transform.position, from)).First();
         }
 

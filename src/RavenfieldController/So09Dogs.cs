@@ -10,11 +10,14 @@
 //   - the game has no animals. The dog walks on the native infantry navmesh (PathfindingManager.RequestPath) and is a native
 //     Destructible, so bullets, explosions and hit markers work as on any prop. Knives and kicks reach it through the
 //     two small patches below. The game's AI can't aim at an animal: your squad's hits are rolled, as against drones.
+//   - handlers on duty (Watch): soldiers the mission already has, one of a foot patrol or of an objective's guards, with a dog.
+//     Their squad stays with whoever commands it. The dog growls before it is sure, then the squad is alerted.
 // A failure removes the dogs and stops SO-09 for the match; the soldiers go on with native AI.
 using System;
 using System.Collections.Generic;
 using System.Linq;
 using HarmonyLib;
+using Ravenfield.SpecOps;
 using UnityEngine;
 using M = RavenfieldController.So09DogModel;
 
@@ -29,6 +32,9 @@ namespace RavenfieldController
         {
             public GameObject Go; public Transform[] Bones; public Destructible Hull; public float HullSeen; public AudioSource Audio;
             public DogState State = DogState.Heel; public float Since;
+            public Actor Lead; public Squad Pack; public int Side = 1;          // its handler, and the squad he belongs to
+            public bool Watch; public SpecOpsPatrol Patrol; public float Hunch, NextFollow;    // on duty from the start; Patrol = null for guards
+            public bool Led { get { return Lives(Lead) && Lead.controller != null && Lead.controller.GetSquad() == Pack; } }   // the game reuses the dead: the same object can be somebody else
             public Vector3 Pos, Vel, Up = Vector3.up; public float Yaw;
             public List<Vector3> Path; public int At, Ask; public float NextPath; public Vector3 PathTo; public bool Asked;
             public Vector3 Goal; public float Speed;
@@ -48,10 +54,18 @@ namespace RavenfieldController
         static So01Ledger ledger;
         static float contact, lastTeam, rolledFor, nextScent, nextTick, nextOrder, nextSquadFire, searchNext;
         static int used, misses, bites, killed, found, searchStep;
-        static bool hunting, plain, atHome, said;
-        static float huntAt, searchTurn; static Vector3 ordered;
+        static bool hunting, plain, atHome, said, warned;
+        static float huntAt, searchTurn, stuckAt; static Vector3 ordered, stuckPos;
+        static int watch, watchMade; static float watchFrom, nextWatch;
 
-        public static Actor Handler { get; private set; }
+        static Actor Handler;                                  // of the tracking team
+        static IEnumerable<Dog> Trackers { get { return dogs.Where(d => !d.Watch); } }
+        // Everyone who leads a dog (his look: RoleGear).
+        public static IEnumerable<Actor> Handlers()
+        {
+            if (Handler != null) yield return Handler;
+            foreach (var d in dogs) if (d.Watch && d.Lead != null && (d.Led || d.Lead.dead)) yield return d.Lead;
+        }
         // Squads the search, spread and formation code must not touch.
         public static bool Owns(Squad s) { return s != null && s == squad; }
         // A living team on your trail counts like any alert enemy squad (native stealth rule).
@@ -67,15 +81,17 @@ namespace RavenfieldController
             dogs.Clear(); soldiers = new List<Actor>(); squad = null; home = null; Handler = null; trail.Clear(); ledger = null;
             so = null; set = null; active = broken = false;
             contact = 0f; lastTeam = -9999f; rolledFor = -999f; nextScent = nextTick = nextOrder = nextSquadFire = searchNext = 0f;
-            used = misses = bites = killed = found = searchStep = 0; hunting = plain = atHome = said = false;
+            used = misses = bites = killed = found = searchStep = 0; hunting = plain = atHome = said = warned = false;
+            stuckAt = 0f; watch = watchMade = 0; watchFrom = -1f; nextWatch = 0f;
         }
 
         public static void Begin(SpecOpsMode mode, So01Settings s, int seed)
         {
-            if (mode == null || s == null || !s.Enhanced || !s.Dogs) return;
+            if (mode == null || s == null || !s.Enhanced || !s.Dogs && !s.DogWatch) return;
             so = mode; set = s; rng = new System.Random(seed ^ 0x909); active = true;
             ledger = new So01Ledger { Budget = M.Teams[s.Density] * M.Soldiers[s.Density] };
-            Log("SO-09 dog teams: up to " + M.Teams[s.Density] + ", " + M.Soldiers[s.Density] + " soldiers and " + M.Dogs[s.Density] + " dog(s) each");
+            watch = s.DogWatch ? M.WatchDogs(s.Density, So01Director.Bool(mode, "tinyMap"), rng.NextDouble) : 0;
+            Log("SO-09 handlers on duty: " + watch + "; tracking teams: " + (s.Dogs ? "up to " + M.Teams[s.Density] + ", " + M.Soldiers[s.Density] + " soldiers and " + M.Dogs[s.Density] + " dog(s) each" : "none, not a main threat of this mission"));
         }
 
         public static void Update(SpecOpsMode mode)
@@ -87,7 +103,7 @@ namespace RavenfieldController
                 float t = Time.time, dt = Time.deltaTime;
                 if (dt <= 0f) return;
                 if (t >= nextScent) { nextScent = t + 0.5f; Scent(t); }
-                if (t >= nextTick) { nextTick = t + 0.5f; if (ImAwareness.SpottedNow) contact += 0.5f; Decide(t); Team(t); }
+                if (t >= nextTick) { nextTick = t + 0.5f; if (ImAwareness.SpottedNow) contact += 0.5f; OnDuty(t); Decide(t); Team(t); }
                 foreach (var d in dogs) Step(d, t, dt);
                 if (t >= nextSquadFire) { nextSquadFire = t + M.SquadTick; SquadFire(); }
                 for (int i = dogs.Count - 1; i >= 0; i--)
@@ -103,7 +119,7 @@ namespace RavenfieldController
             }
         }
 
-        public static string Summary() { return !active ? "" : "; dog teams " + used + ", found someone " + found + ", bites " + bites + ", dogs killed " + killed + (broken ? ", DOGS STOPPED" : ""); }
+        public static string Summary() { return !active ? "" : "; dog handlers on duty " + watchMade + " of " + watch + ", dog teams " + used + ", found someone " + found + ", bites " + bites + ", dogs killed " + killed + (broken ? ", DOGS STOPPED" : ""); }
 
         // ---------- the trail your team leaves ----------
         static void Scent(float t)
@@ -121,7 +137,7 @@ namespace RavenfieldController
         static void Decide(float t)
         {
             float seen = ImAwareness.LastSeen;
-            bool alive = soldiers.Any(Lives) || dogs.Any(d => !d.Dead);
+            bool alive = soldiers.Any(Lives) || Trackers.Any(d => !d.Dead);
             if (M.Problem(set.Dogs, set.Density, used, alive, contact, t - seen, t - lastTeam, So01Director.Bool(so, "exfiltrationSpawned"), seen <= rolledFor) != null) return;
             rolledFor = seen;
             float chance = Mathf.Min(1f, M.ChanceNow(set.Density, misses) + So11Threats.DogBonus);
@@ -132,7 +148,7 @@ namespace RavenfieldController
         static void Create(float t)
         {
             var last = ImAwareness.LastKnown; string why;
-            var from = So04Encounters.PickFlag(last, M.SpawnMin, M.SpawnMax, null, out why);
+            var from = So04Encounters.PickFlag(last, M.SpawnMin, M.SpawnMax, null, out why, true);
             if (from == null) { misses++; Log("skip dog team: " + why); return; }
             var at = So04Encounters.FlagPositions(from, M.Soldiers[set.Density]);
             if (at == null) { misses++; Log("skip dog team: " + from.shortName + " has no spawn position on the infantry navmesh"); return; }
@@ -146,8 +162,8 @@ namespace RavenfieldController
             squad.allowRequestNewOrders = false;
             squad.SetAlert();
             used++; misses = 0; contact = 0f; lastTeam = t; hunting = plain = atHome = said = false; searchStep = 0;
-            Send(last); nextOrder = t + 3f;
-            for (int i = 0; i < M.Dogs[set.Density]; i++) dogs.Add(Spawn(at[0] + Quaternion.Euler(0f, 140f * i, 0f) * Vector3.right * 1.3f, t));
+            Send(last); nextOrder = t + 3f; stuckAt = t; stuckPos = at[0];
+            for (int i = 0; i < M.Dogs[set.Density]; i++) dogs.Add(Spawn(at[0] + Quaternion.Euler(0f, 140f * i, 0f) * Vector3.right * 1.3f, t, Handler, squad, i % 2 == 0 ? 1 : -1));
             Log("DOG TEAM " + used + " from " + from.shortName + " (" + Ground(from.transform.position, last).ToString("0") + " m from the last known position): " + soldiers.Count + " soldiers, " + M.Dogs[set.Density] + " dog(s), scent marks " + trail.Count);
             So04Encounters.Say("p eyes", "They're bringing a tracking dog. Cross water or take a vehicle to break your trail, and listen for barking.");
         }
@@ -172,19 +188,23 @@ namespace RavenfieldController
         static void Team(float t)
         {
             if (squad == null || !soldiers.Any(Lives) || squad.members.Count == 0) return;
-            var lead = dogs.FirstOrDefault(d => !d.Dead);
+            var lead = Trackers.FirstOrDefault(d => !d.Dead);
             if (hunting)
             {
                 // The native attack order always knows where you are: once nobody sees you, back to the dog's nose.
                 if (t - Mathf.Max(ImAwareness.LastSeen, huntAt) < So07ThreatModel.LoseSight) return;
-                if (dogs.Any(d => d.State == DogState.Alert || d.State == DogState.Attack || d.State == DogState.Bay)) return;
+                if (Trackers.Any(d => d.State == DogState.Alert || d.State == DogState.Attack || d.State == DogState.Bay)) return;
                 hunting = false; plain = false; nextOrder = searchNext = 0f;
                 Log("dog team lost you" + (lead != null ? ": the dog picks up the trail" : ""));
-                if (lead != null) foreach (var d in dogs) if (!d.Dead && Lives(Handler)) StartCast(d, t, ImAwareness.LastKnown);
+                stuckAt = t;
+                if (lead != null) foreach (var d in Trackers) if (!d.Dead && Lives(Handler)) StartCast(d, t, ImAwareness.LastKnown);
             }
             if (squad.AnyMemberHasSpottedTarget()) { Hunt(t); return; }
             if (lead != null && Lives(Handler) && lead.State != DogState.Guard && !plain)
             {
+                // Standing around on the way to you: no way there. In 0.85.20.67 a team sat on a ship at sea for the whole mission.
+                if (lead.State != DogState.Heel || Ground(Handler.Position(), stuckPos) > M.StuckMove || Ground(Handler.Position(), ordered) < 25f) { stuckAt = t; stuckPos = Handler.Position(); }
+                else if (t - stuckAt > M.StuckSeconds) { GiveUp(t, "the dog team can't get to you from " + home.shortName); return; }
                 if (t < nextOrder) return;
                 nextOrder = t + 2.5f;
                 if (lead.State == DogState.Heel) { if (Ground(ordered, ImAwareness.LastKnown) > ImAwarenessModel.Same) Send(ImAwareness.LastKnown); return; }   // seen somewhere else on the way
@@ -199,7 +219,7 @@ namespace RavenfieldController
                 atHome = true;
                 squad.AssignOrder(new Order(Order.OrderType.Defend, home, home, enabled: true));
                 squad.SetNotAlert(limitSpeed: true);
-                foreach (var d in dogs) if (!d.Dead && Lives(Handler)) Set(d, DogState.Heel, t);
+                foreach (var d in Trackers) if (!d.Dead && Lives(Handler)) Set(d, DogState.Heel, t);
                 Log("dog team gave up: back to " + home.shortName);
                 return;
             }
@@ -222,26 +242,30 @@ namespace RavenfieldController
             if (d.Go == null) { d.State = DogState.Dead; d.Since = -999f; return; }
             if (!d.Dead) Hull(d, t);
             if (d.Dead) { Animate(d, DogMove.Dead, t, dt); return; }
-            bool led = Lives(Handler);
-            if (!led && (d.State == DogState.Heel || d.State == DogState.Cast || d.State == DogState.Track)) { Set(d, DogState.Guard, t); if (Handler != null) d.Goal = Handler.Position(); Log("the handler is dead: the dog stays with the body"); }
+            bool led = d.Led;
+            if (led && d.State == DogState.Guard) Set(d, DogState.Heel, t);        // his friends got him back on his feet
+            if (!led && (d.State == DogState.Heel || d.State == DogState.Cast || d.State == DogState.Track)) { Set(d, DogState.Guard, t); d.Goal = d.Lead != null && d.Lead.dead ? d.Lead.Position() : d.Pos; Log("the handler is dead: the dog stays with the body"); }
             var move = DogMove.Stand; float speed = 0f;
             switch (d.State)
             {
                 case DogState.Heel:
-                    var by = Handler.Position() + Handler.transform.right * (dogs.IndexOf(d) % 2 == 0 ? 1.3f : -1.3f);
+                    var by = d.Lead.Position() + d.Lead.transform.right * 1.3f * d.Side;
                     float off = Ground(d.Pos, by);
                     d.Goal = by; speed = off > 0.6f ? Mathf.Clamp(off * 1.6f, 0.8f, M.HeelSpeed) : 0f;
-                    if (Look(d, t)) return;
-                    if (!atHome && !hunting && !plain && (Ground(d.Pos, ImAwareness.LastKnown) < 25f || Sniffs(d, t) || t - d.Since > 20f && squad.OrderIsDone())) StartCast(d, t, Ground(d.Pos, ImAwareness.LastKnown) < 60f ? ImAwareness.LastKnown : d.Pos);
+                    if (d.Watch ? OnWatch(d, t, dt, ref speed, ref move) : Look(d, t)) return;
+                    if (!d.Watch && !atHome && !hunting && !plain && (Ground(d.Pos, ImAwareness.LastKnown) < 25f || Sniffs(d, t) || t - d.Since > 20f && squad.OrderIsDone())) StartCast(d, t, Ground(d.Pos, ImAwareness.LastKnown) < 60f ? ImAwareness.LastKnown : d.Pos);
                     break;
                 case DogState.Cast:
                 case DogState.Track:
                     if (Look(d, t)) return;
                     Nose(d, t);
-                    float ahead = Ground(d.Pos, Handler.Position());
+                    if (d.State == DogState.Heel) break;
+                    if (d.Watch && !So07Threat.IsSearching(d.Patrol)) { Set(d, DogState.Heel, t); break; }      // they see you, or gave up
+                    if (d.Watch && t >= d.NextFollow) { d.NextFollow = t + 2.5f; So07Threat.FollowDog(d.Patrol, d.Pos); }
+                    float ahead = Ground(d.Pos, d.Lead.Position());
                     bool waits = M.Waits(d.Waiting, ahead);
                     if (waits && !d.Waiting) d.WaitFrom = t;
-                    if (waits) { d.StepEnd += dt; if (t - d.WaitFrom > M.WaitMax) { GiveUp(t, "the handler can't follow the dog"); return; } }
+                    if (waits) { d.StepEnd += dt; if (t - d.WaitFrom > M.WaitMax) { if (d.Watch) Leash(d, t, "the handler can't follow the dog"); else GiveUp(t, "the handler can't follow the dog"); return; } }
                     d.Waiting = waits;
                     speed = d.Waiting ? 0f : d.State == DogState.Track ? M.TrackSpeed : M.WalkSpeed * 1.4f;
                     if (d.Waiting) move = DogMove.Sit;
@@ -269,7 +293,86 @@ namespace RavenfieldController
         {
             Log(why + ": the team searches without a trail");
             plain = true; searchStep = 0; searchNext = 0f; searchTurn = (float)(rng.NextDouble() * 6.28);
-            foreach (var d in dogs) if (d.State == DogState.Cast || d.State == DogState.Track) Set(d, DogState.Heel, t);
+            foreach (var d in Trackers) if (d.State == DogState.Cast || d.State == DogState.Track) Set(d, DogState.Heel, t);
+        }
+
+        // ---------- handlers on duty ----------
+        // A soldier the mission already has gets a dog, out of your sight. Patrols first, then an objective's guards, in turn.
+        static void OnDuty(float t)
+        {
+            if (watchFrom < 0f) watchFrom = t;
+            if (watchMade >= watch || t < nextWatch) return;
+            nextWatch = t + 3f;
+            if (t - watchFrom > M.WatchSetup) { Log("handlers on duty: " + watchMade + " of " + watch + ", no more soldiers for the rest"); nextWatch = float.MaxValue; return; }
+            if (So01Director.Bool(so, "exfiltrationSpawned")) return;
+            var walks = new List<KeyValuePair<Squad, SpecOpsPatrol>>(); var guards = new List<KeyValuePair<Squad, SpecOpsPatrol>>();
+            foreach (var p in so.activePatrols) if (p != null && p.squad != null && p.type == PathfindingBox.Type.Infantry && p.squad.squadVehicle == null) walks.Add(new KeyValuePair<Squad, SpecOpsPatrol>(p.squad, p));
+            foreach (var c in so.activeScenarios) if (c != null && c.squad != null) guards.Add(new KeyValuePair<Squad, SpecOpsPatrol>(c.squad, null));
+            // The other kind only after a minute, when this one has nobody (a map without foot patrols).
+            var first = watchMade % 2 == 0 ? walks : guards; var second = first == walks ? guards : walks;
+            if (Assign(first, t)) return;
+            if (t - watchFrom > 60f) Assign(second, t);
+        }
+
+        static bool Assign(List<KeyValuePair<Squad, SpecOpsPatrol>> from, float t)
+        {
+            foreach (var kv in from.OrderBy(x => rng.Next()).ToList())
+            {
+                var s = kv.Key;
+                if (s.members.Count < 2 || s.isAlert || dogs.Any(d => d.Pack == s)) continue;
+                var at = s.Leader().actor.Position();
+                if (so.attackerActors.Any(a => Lives(a) && Ground(a.Position(), at) < M.WatchClear) || So04Encounters.Seen(at)) continue;
+                // Not the leader (he sets the pace), not the officer, nobody at a gun.
+                var who = s.aiMembers.Where(ai => ai != null && Lives(ai.actor) && ai != s.Leader() && !ai.actor.IsSeated() && !ai.actor.fallenOver && !RoleGear.HasRadioPack(ai.actor)).Select(ai => ai.actor).LastOrDefault();
+                if (who == null || So04Encounters.Seen(who.Position())) continue;
+                var d0 = Spawn(who.Position() + who.transform.right * 1.3f, t, who, s, 1);
+                d0.Watch = true; d0.Patrol = kv.Value; dogs.Add(d0); watchMade++;
+                Log("HANDLER ON DUTY " + watchMade + ": " + who.name + (kv.Value != null ? " in a foot patrol" : " guards " + (s.order != null && s.order.target != null ? s.order.target.shortName : "an objective")) + ", " + Ground(who.Position(), LocalPlayer.actor != null ? LocalPlayer.actor.Position() : at).ToString("0") + " m from you");
+                return true;
+            }
+            return false;
+        }
+
+        // A dog on duty beside its handler. Calm: it needs a moment, stands still and growls, that is your warning. Alert: like
+        // every other dog, and it takes up a trail when its patrol searches. True = it found someone.
+        static bool OnWatch(Dog d, float t, float dt, ref float speed, ref DogMove move)
+        {
+            if (!warned && LocalPlayer.actor != null && !LocalPlayer.actor.dead && Ground(d.Pos, LocalPlayer.actor.Position()) < M.WatchHeard)
+            {
+                warned = true;
+                So04Encounters.Say("p eyes", "They have a dog handler near you. Keep well away from the dog, or lie still. It growls before it barks.");
+            }
+            if (d.Pack.isAlert)
+            {
+                d.Hunch = 0f;
+                if (Look(d, t)) return true;
+                ScentTrail.Mark m;
+                if (d.Patrol != null && !ImAwareness.SpottedNow && So07Threat.IsSearching(d.Patrol) && trail.Freshest(d.Pos.x, d.Pos.y, d.Pos.z, t, d.Mark.At, out m)) { Nose(d, t); d.NextFollow = 0f; }
+                return false;
+            }
+            if (t >= d.NextLook)
+            {
+                d.NextLook = t + 0.2f;
+                Actor best = null; float bd = M.WatchSight;
+                foreach (var a in so.attackerActors)
+                {
+                    if (!Lives(a)) continue;
+                    float dist = Vector3.Distance(d.Pos, a.Position());
+                    if (dist < bd && M.WatchNotices(dist, !Physics.Linecast(d.Pos + Vector3.up * 0.7f, a.CenterPosition(), Sight), a.stance == Actor.Stance.Prone)) { best = a; bd = dist; }
+                }
+                d.Target = best;
+                d.Hunch = best != null ? d.Hunch + 0.2f / M.WatchNeed(bd) : Mathf.Max(0f, d.Hunch - 0.1f);
+                if (d.Hunch >= 1f) { d.Hunch = 0f; Found(d, best, t); return true; }
+            }
+            if (d.Hunch > 0.15f && d.Target != null) { speed = 0f; move = DogMove.Stand; Face(d, d.Target.Position(), dt); Voice(d, M.Sound.Growl, t, 1.6f); }
+            return false;
+        }
+
+        // Back beside its handler.
+        static void Leash(Dog d, float t, string why)
+        {
+            Log(why + ": the patrol searches on without it");
+            Set(d, DogState.Heel, t);
         }
 
         static bool Sniffs(Dog d, float t) { ScentTrail.Mark m; return trail.Freshest(d.Pos.x, d.Pos.y, d.Pos.z, t, -999f, out m); }
@@ -283,7 +386,7 @@ namespace RavenfieldController
                 d.Mark = m; d.Goal = new Vector3(m.X, m.Y, m.Z); d.StepEnd = t + M.CastSeconds;
                 if (!first) return;
                 Set(d, DogState.Track, t);
-                Log("the dog found your trail, " + (t - m.At).ToString("0") + " s old");
+                Log((d.Watch ? "a patrol's dog" : "the dog") + " found your trail, " + (t - m.At).ToString("0") + " s old");
                 if (!said) { said = true; So04Encounters.Say("p eyes", "The dog has your scent. They're following your tracks."); }
                 return;
             }
@@ -292,6 +395,7 @@ namespace RavenfieldController
                 if (Ground(d.Pos, d.Goal) > 2.5f && t < d.StepEnd) return;
                 // Water, a vehicle or an old trail: look around the place where it ends.
                 Log("the trail ended " + (t - d.Mark.At).ToString("0") + " s behind you");
+                if (d.Watch) { Set(d, DogState.Heel, t); return; }            // the patrol searches around this place
                 float at = d.Mark.At; StartCast(d, t, d.Pos); d.Mark = new ScentTrail.Mark { At = at };
             }
             if (!d.Waiting && (Ground(d.Pos, d.Goal) < 3f || t > d.StepEnd))
@@ -322,13 +426,24 @@ namespace RavenfieldController
             d.NextLook = t + 0.2f;
             var a = Nearest(d.Pos, M.SightRange, true);
             if (a == null) return false;
+            Found(d, a, t);
+            return true;
+        }
+
+        static void Found(Dog d, Actor a, float t)
+        {
             found++;
             d.Target = a; d.Vel = Vector3.zero; Set(d, DogState.Alert, t); d.NextVoice = 0f;
             Log("the dog found " + (a == LocalPlayer.actor ? "you" : a.name) + " at " + Vector3.Distance(d.Pos, a.Position()).ToString("0") + " m");
             ImAwareness.DroneSighting(a.Position());
+            if (d.Watch)
+            {
+                // His squad reacts like to any other find: a patrol goes there, guards take their positions.
+                if (d.Led && d.Pack.members.Count > 0 && !So07Threat.Investigate(d.Patrol, a.Position()) && !d.Pack.isAlert) d.Pack.SetAlert();
+                return;
+            }
             if (squad != null && squad.members.Count > 0 && soldiers.Any(Lives)) Hunt(t);
-            foreach (var o in dogs) if (o != d && (o.State == DogState.Heel || o.State == DogState.Cast || o.State == DogState.Track)) { o.Target = a; Set(o, DogState.Alert, t); }
-            return true;
+            foreach (var o in Trackers) if (o != d && (o.State == DogState.Heel || o.State == DogState.Cast || o.State == DogState.Track)) { o.Target = a; Set(o, DogState.Alert, t); }
         }
 
         static float Attack(Dog d, float t, float dt, ref DogMove move)
@@ -358,7 +473,7 @@ namespace RavenfieldController
 
         static void Bite(Dog d, float t)
         {
-            var info = new DamageInfo(DamageInfo.DamageSourceType.Melee, Lives(Handler) ? Handler : null, null);
+            var info = new DamageInfo(DamageInfo.DamageSourceType.Melee, d.Led ? d.Lead : null, null);
             info.healthDamage = M.BiteDamage; info.balanceDamage = M.BiteBalance;
             info.point = d.Target.CenterPosition(); info.direction = d.Go.transform.forward; info.impactForce = d.Go.transform.forward * 60f;
             if (!d.Target.Damage(info)) return;
@@ -384,7 +499,9 @@ namespace RavenfieldController
         static void Lost(Dog d, float t, string why)
         {
             Log("the dog gives up the chase: " + why);
-            if (Lives(Handler)) StartCast(d, t, d.Pos); else { Set(d, DogState.Guard, t); d.Goal = Handler != null ? Handler.Position() : d.Pos; }
+            if (!d.Led) { Set(d, DogState.Guard, t); d.Goal = d.Lead != null && d.Lead.dead ? d.Lead.Position() : d.Pos; }
+            else if (d.Watch) Set(d, DogState.Heel, t);
+            else StartCast(d, t, d.Pos);
         }
 
         // ---------- moving ----------
@@ -466,7 +583,7 @@ namespace RavenfieldController
             var by = d.Hull.lastDamageEvent.sourceActor;
             Log("DOG DOWN (by " + (by == null ? "something" : by == LocalPlayer.actor ? "you" : by.name) + ")");
             // The others know roughly where that came from.
-            if (Lives(by) && by.team == so.attackingTeam && soldiers.Any(a => Lives(a) && Vector3.Distance(a.Position(), d.Pos) < 60f)) ImAwareness.Glimpse(by.Position());
+            if (Lives(by) && by.team == so.attackingTeam && (d.Pack.aiMembers.Any(ai => ai != null && Lives(ai.actor) && Vector3.Distance(ai.actor.Position(), d.Pos) < 60f))) ImAwareness.Glimpse(by.Position());
         }
 
         static void Hurt(Dog d, float amount, Actor src, DamageInfo.DamageSourceType type)
@@ -539,10 +656,10 @@ namespace RavenfieldController
             return meshes[team] = m;
         }
 
-        static Dog Spawn(Vector3 at, float t)
+        static Dog Spawn(Vector3 at, float t, Actor lead, Squad pack, int side)
         {
             Vector3 q; float gap = So01Director.SnapWalkable(at, out q);
-            var d = new Dog { Pos = gap >= 0f && gap < 4f ? q : at, Since = t, HullSeen = M.Health, Yaw = Handler.transform.eulerAngles.y };
+            var d = new Dog { Pos = gap >= 0f && gap < 4f ? q : at, Since = t, HullSeen = M.Health, Yaw = lead.transform.eulerAngles.y, Lead = lead, Pack = pack, Side = side, Mark = new ScentTrail.Mark { At = -999f } };
             var go = d.Go = new GameObject("Reloaded attack dog");
             go.transform.position = d.Pos;
             d.Bones = new Transform[DogRig.Count];

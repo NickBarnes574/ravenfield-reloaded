@@ -317,3 +317,5 @@ Hud.ShowCompass
 Hud.CompassOpacity
 Hud.CompassScale
 Hud.FirstTimeHints
+Interface.MenuSoundVolume
+Hud.QuietPanels

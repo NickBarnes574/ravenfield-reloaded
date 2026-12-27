@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.74";
+        public const string Version = "0.85.20.75";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -220,6 +220,7 @@ namespace RavenfieldController
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
+            UiSounds.Bind(Config);
             WeaponPicker.Bind(Config);
             VehicleStore.Bind(Config);   // UX-V01b-1: vehicle favorites / recent
             SandboxPause.Register();     // UX-V01c: SANDBOX > VEHICLE SPAWNER in the pause menu (PauseModel extra section)
@@ -357,6 +358,7 @@ namespace RavenfieldController
                 // View in the pause menu also opens Settings.
                 if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen() && !Options.IsOpen() && !Kit.AnyOpen && Pad.Pressed(Btn.Back)) SettingsTab.OpenStandalone();
                 else if (!Startup.BlocksInput && !Blackout.BlocksInput) menuNav.Update(Pad, Time.unscaledDeltaTime);
+                UiSounds.Flush();
             }
             catch (Exception e) { Logger.LogWarning("Menu navigation error: " + e); }
         }
@@ -560,10 +562,11 @@ namespace RavenfieldController
                     if (Pad.Pressed(Btn.DUp) && !SquadSwitch.Available) { FireMode.Toggle(); GameplayTrace.Note("firemode", "DUp press"); }
                 }
             }
+            bool wheelWas = wheel.IsOpen;     // the sticks were read before this frame's choice closed it (then Gamepad.HoldStick)
             UpdateWheels(hdt);
-            if (wheel.IsOpen) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); LookDegrees = Vector2.zero; }
+            if (wheel.IsOpen || wheelWas) { Set(KB.AimX, 0f); Set(KB.AimY, 0f); ZeroFlightStick(); LookDegrees = Vector2.zero; }
             // The Y wheel is picked with the left stick (Nick 2026-12-08: the right thumb is holding Y): stand still meanwhile.
-            if (wheel.IsOpen && wheel.LeftStick) { Set(KB.Horizontal, 0f); Set(KB.Vertical, 0f); Set(KB.Sprint, 0f); }
+            if ((wheel.IsOpen || wheelWas) && wheel.LeftStick) { Set(KB.Horizontal, 0f); Set(KB.Vertical, 0f); Set(KB.Sprint, 0f); }
             SetB(KB.Kick, Pad.Held(Btn.RStick));
             SetB(KB.ThirdPersonToggle, Pad.Held(Btn.RStick));
             if (seated)

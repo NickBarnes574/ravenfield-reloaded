@@ -1,6 +1,6 @@
 // The title font (Barlow Condensed SemiBold, approved by Nick 27 Dec 2026): screen and panel titles, tabs, buttons and big
-// numbers. Everything else is Roboto. The font file is embedded and written to BepInEx/cache, because Unity loads a font
-// only from disk; if that fails, titles stay bold Roboto as before.
+// numbers. Everything else is Roboto. Unity's Text gets no letters from new Font(path), only from a font asset, so the font
+// is embedded as a small asset bundle (tools/make_font_bundle.py); if that fails, titles stay bold Roboto as before.
 using System;
 using System.IO;
 using UnityEngine;
@@ -10,7 +10,6 @@ namespace RavenfieldController
 {
     internal static class TitleFont
     {
-        const string File = "BarlowCondensed-SemiBold.ttf";
         static Font font;
         static bool tried;
 
@@ -28,21 +27,28 @@ namespace RavenfieldController
 
         static Font Load()
         {
-            string dir = Path.Combine(BepInEx.Paths.CachePath, "RavenfieldReloaded"), path = Path.Combine(dir, File);
             byte[] data;
-            using (var s = typeof(TitleFont).Assembly.GetManifestResourceStream("fonts." + File))
+            using (var s = typeof(TitleFont).Assembly.GetManifestResourceStream("fonts.title-font.bundle"))
             {
-                if (s == null) return null;
+                if (s == null) { Plugin.Log.LogWarning("[Font] title font: not in this build"); return null; }
                 var ms = new MemoryStream(); s.CopyTo(ms); data = ms.ToArray();
             }
-            var have = new FileInfo(path);
-            if (!have.Exists || have.Length != data.Length) { Directory.CreateDirectory(dir); System.IO.File.WriteAllBytes(path, data); }
-            var f = new Font(path);
-            // A font that did not load still gives a Font object; its letters then have no width.
+            var bundle = AssetBundle.LoadFromMemory(data);
+            if (bundle == null) { Plugin.Log.LogWarning("[Font] title font: the bundle doesn't load"); return null; }
+            var f = bundle.LoadAsset<Font>("title-font");
+            bundle.Unload(false);
+            if (f == null) { Plugin.Log.LogWarning("[Font] title font: no font in the bundle"); return null; }
+            var plain = Kit.Font;
+            f.material.shader = plain != null && plain.material != null ? plain.material.shader : Shader.Find("GUI/Text Shader");
             CharacterInfo ci;
             f.RequestCharactersInTexture("AM0", Tokens.TypeScale.Display, FontStyle.Normal);
-            if (!f.GetCharacterInfo('M', out ci, Tokens.TypeScale.Display, FontStyle.Normal) || ci.advance < 5) { UnityEngine.Object.Destroy(f); return null; }
-            UnityEngine.Object.DontDestroyOnLoad(f);
+            bool letters = f.GetCharacterInfo('M', out ci, Tokens.TypeScale.Display, FontStyle.Normal) && ci.advance >= 5;
+            if (!letters || f.material.mainTexture == null)    // without its letter sheet a text is drawn as white boxes
+            {
+                Plugin.Log.LogWarning("[Font] title font: " + (letters ? "no letter sheet" : "no letters"));
+                return null;
+            }
+            f.hideFlags = f.material.hideFlags = f.material.mainTexture.hideFlags = HideFlags.DontUnloadUnusedAsset;
             return f;
         }
 

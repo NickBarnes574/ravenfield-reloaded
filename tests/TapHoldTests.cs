@@ -107,6 +107,14 @@ static class TapHoldTests
         Eq("Map (while held)", ViewRouting.LayoutLabel(false, true), "layout label, legacy");
         Eq("Fire mode (Spec Ops, hold: switch soldier)", ViewRouting.DUpOnFootLabel(false), "D-pad up label");
 
+        // The picking stick after a wheel closes.
+        var st = new StickLatch();
+        Eq(false, st.Step(1f, 0f), "stick: free by default");
+        st.Hold(0f, 0f); Eq(false, st.Held, "stick: centered already, nothing to hold");
+        st.Hold(0.9f, 0f); Eq(true, st.Step(0.9f, 0f), "stick: ignored while still pushed");
+        Eq(true, st.Step(0.4f, 0.2f), "stick: and on its way back"); Eq(false, st.Step(0.05f, 0f), "stick: centered"); Eq(false, st.Step(0.9f, 0f), "stick: works again");
+        st.Hold(0.9f, 0f); Eq(false, st.Step(-0.8f, 0.1f), "stick: pushed the other way is a new push");
+
         Console.WriteLine("TapHold: " + run + " run, " + failed + " failed");
         return failed;
     }

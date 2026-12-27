@@ -154,20 +154,21 @@ namespace RavenfieldController
                 if (dir.x != 0f) numericHeldTime += dt; else numericHeldTime = 0f;
                 if (fire && dir.x != 0f)
                 {
+                    UiSounds.Play(UiSound.Adjust);
                     if (IsSlider(focus)) AdjustSlider(focus, (int)dir.x);
                     else if (focus.GetComponent<KitValueRow>() is KitValueRow vr) vr.Step((int)dir.x);
                     else AdjustNumber(focus, (int)dir.x);
                 }
                 if (fire && dir.y != 0f) { editing = false; Move(dir); }
-                if (pad.Pressed(Btn.A) || pad.Pressed(Btn.B)) editing = false;
+                if (pad.Pressed(Btn.A) || pad.Pressed(Btn.B)) { editing = false; UiSounds.Play(pad.Pressed(Btn.A) ? UiSound.Select : UiSound.Back); }
                 return;
             }
 
             // UX-01 direct rows: left/right change the value and never move the highlight.
             var direct = focus != null ? focus.GetComponent<KitValueRow>() : null;
             if (direct != null && !direct.IsDirect) direct = null;
-            if (fire && dir.x != 0f && direct != null && direct.Input(dir.x > 0f ? RowInput.Right : RowInput.Left)) fire = false;
-            if (fire && Kit.AnyOpen && Kit.Top.OnDirection(dir)) fire = false;
+            if (fire && dir.x != 0f && direct != null && direct.Input(dir.x > 0f ? RowInput.Right : RowInput.Left)) { fire = false; UiSounds.Play(UiSound.Adjust); }
+            if (fire && Kit.AnyOpen && Kit.Top.OnDirection(dir)) { fire = false; UiSounds.Play(UiSound.Move); }
             if (fire) Move(dir);
 
             bool deployHere = Screens.DeployActive && InputScope.DeployOwnsInput && !Kit.AnyOpen && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen());
@@ -175,6 +176,9 @@ namespace RavenfieldController
             // spawn rows in 0.82.2).
             if (pad.Pressed(Btn.LB) && !(deployHere && Screens.PresetStep(-1))) SwitchTab(-1);
             if (pad.Pressed(Btn.RB) && !(deployHere && Screens.PresetStep(1))) SwitchTab(1);
+            if (pad.Pressed(Btn.LB) || pad.Pressed(Btn.RB)) UiSounds.Play(UiSound.Page);
+            else if (pad.Pressed(Btn.Start)) UiSounds.Play(UiSound.Primary);
+            else if (deployHere && (pad.Pressed(Btn.Back) || pad.Pressed(Btn.Y) || pad.Pressed(Btn.X))) UiSounds.Play(UiSound.Select);
             if (pad.Pressed(Btn.Start) && Kit.AnyOpen) Kit.Top.Primary();
             else if (pad.Pressed(Btn.Start) && deployHere && Screens.DeployStart(true)) { }   // UX-04 D4: one-press deploy
             else if (pad.Pressed(Btn.Start) && !(IngameMenuUi.instance != null && IngameMenuUi.IsOpen())) JumpToPrimary();
@@ -192,19 +196,21 @@ namespace RavenfieldController
                     else if (pad.Pressed(Btn.Y)) Screens.DeployFocusRegion(DeployRegion.Loadout);
                     // 0.82.5 (Nick's concept): X cycles the spawn point; B in the loadout strip goes back to the list.
                     else if (pad.Pressed(Btn.X) && Screens.DeployCycleSpawn(1)) { return; }
-                    else if (pad.Pressed(Btn.B) && Screens.LoadoutRegionActive) { Screens.DeployFocusRegion(DeployRegion.List); return; }
+                    else if (pad.Pressed(Btn.B) && Screens.LoadoutRegionActive) { UiSounds.Play(UiSound.Back); Screens.DeployFocusRegion(DeployRegion.List); return; }
                 }
             }
 
             bool consumed = Kit.AnyOpen && Kit.Top.OnInput(pad, focus);
+            if (consumed && pad.AnyPressed) UiSounds.Play(pad.LTPressed || pad.RTPressed ? UiSound.Page : pad.Pressed(Btn.B) ? UiSound.Back : UiSound.Select);
             if (!consumed && pad.Pressed(Btn.A) && focus != null)
             {
+                UiSounds.Play(UiSound.Select);
                 if (direct != null) direct.Input(RowInput.A);
                 else if (valueField) editing = true;
                 else if (!IsTextField(focus)) Click(focus);
                 else if (focus.GetComponent<InputField>() is InputField inf) inf.ActivateInputField();
             }
-            if (!consumed && pad.Pressed(Btn.B)) Back();
+            if (!consumed && pad.Pressed(Btn.B)) { UiSounds.Play(UiSound.Back); Back(); }
 
             if (Kit.AnyOpen && Kit.Top.OwnsRightStick) return;
             if (deployHere) return;   // UX-04 0.82.5: the right stick zooms the deploy map (ZoomTick)
@@ -240,6 +246,7 @@ namespace RavenfieldController
             }
             if (best != null)
             {
+                UiSounds.Play(UiSound.Move);
                 SetFocus(best);
                 ScrollIntoView(best);
             }
@@ -809,6 +816,8 @@ namespace RavenfieldController
                         // A hovered disabled button (Start Rotation) used to take the ring and then lose it to the
                         // 0.25 s validation, and anything outside a modal must never own focus.
                         if (!IsUsable(go)) return;
+                        if (Input.GetMouseButtonDown(0)) UiSounds.Play(UiSound.Select);
+                        else if (go != focus) UiSounds.Play(UiSound.Move);
                         focus = go; // the real mouse already sends hover events
                         // 0.78.6: screens read CurrentFocus for the hovered item too (the Rotation details followed
                         // only stick/keys and showed MATCH 01 under a ring on 02, 1280x800 capture).

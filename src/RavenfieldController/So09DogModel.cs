@@ -5,6 +5,9 @@
 // The trigger: the enemy has had your team in sight for a while, then lost it for a while. Each time that happens the enemy
 // may send for a dog team; a no makes the next yes likelier. The dog never knows where you are: it follows the ground your
 // team really walked on in the last minutes. Water and vehicles leave no scent.
+// Nick 27 Dec, later: "I haven't seen any dogs either. It would be cool to maybe have dog handlers spawn regularly as well".
+// So most missions also start with handlers on duty: a soldier of a foot patrol or an objective's guards has a dog with him.
+// No extra soldiers, and no main threat (SO-11): these dogs notice less, warn you first, and only track when their patrol searches.
 // Every number is PROVISIONAL until it has been played.
 using System;
 using System.Collections.Generic;
@@ -53,6 +56,25 @@ namespace RavenfieldController
         public const float LostMin = 35f, LostMax = 240f;         // how long they must have lost you; later it's too old
         public const float TeamGap = 360f;
         public const float SpawnMin = 90f, SpawnMax = 500f;       // from the last known position
+
+        // ---------- handlers on duty from the start ----------
+        // One roll for each dog, by difficulty. The first goes to a foot patrol, the second to an objective's guards, and so on.
+        static readonly float[][] Watch = { new[] { 0.8f }, new[] { 0.95f, 0.6f }, new[] { 1f, 0.85f, 0.5f } };
+        public static int WatchDogs(int density, bool tiny, Func<double> roll)
+        {
+            int n = 0;
+            foreach (var chance in Watch[density]) if (roll() < chance) n++;
+            return tiny ? Math.Min(n, 1) : n;
+        }
+        public const float WatchClear = 60f, WatchSetup = 240f;   // never appears this close to you; seconds to find soldiers for all of them
+        public const float WatchSight = 20f, WatchSense = 5f;     // a calm dog notices less than one that is hunting; half as far when you lie down
+        public const float WatchHeard = 130f;                     // HQ warns you once
+        // Seconds a calm dog needs until it is sure. It stands still and growls all that time.
+        public static float WatchNeed(float dist) { return 1.2f + 2.8f * Math.Max(0f, Math.Min(1f, (dist - WatchSense) / (WatchSight - WatchSense))); }
+        public static bool WatchNotices(float dist, bool clear, bool prone) { float k = prone ? 0.5f : 1f; return dist <= WatchSense * k || clear && dist <= WatchSight * k; }
+
+        // A team that hasn't moved for this long on the way to you can't get there.
+        public const float StuckSeconds = 45f, StuckMove = 6f;
 
         // Why no dog team comes now (null = roll for it).
         public static string Problem(bool on, int density, int used, bool alive, float contact, float unseen, float sinceLast, bool exfil, bool rolled)

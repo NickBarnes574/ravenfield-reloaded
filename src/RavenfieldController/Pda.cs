@@ -760,9 +760,10 @@ namespace RavenfieldController
             Status(w, me);
             if (cased) PdaFrame.Case(w, h, Beacon.State == BeaconState.Online ? F.Bars(Flat(Beacon.At, me.Position()), Beacon.Range) > 1 ? Theme.Success : Theme.Warning : Theme.Danger);
             GUI.matrix = old; GUI.color = oldC;
-            wheel.Draw();
-            // The labels are printed on the casing, under the screen.
-            if (!wheel.IsOpen) { if (cased) ImguiKit.HintRow(Hints(), F.StripMiddle, F.StripInset + Tokens.Space.M); else ImguiKit.HintBar(Hints()); }
+            // The usual button bar (Nick, 27 Dec 17:10 UTC: not printed on the casing), the wheel's too, on the screen above the casing.
+            ImguiKit.HintsUp = cased ? F.HintsUp : 0f;
+            try { wheel.Draw(); if (!wheel.IsOpen) ImguiKit.HintBar(Hints()); }
+            finally { ImguiKit.HintsUp = 0f; }
         }
 
         static Vector3 Middle(List<Actor> l, Actor me)

@@ -10,6 +10,28 @@ namespace RavenfieldController
 {
     internal enum TapHoldEvent { None, Tap, Hold, Cancel }
 
+    // A stick that just picked something on a wheel (Nick 27 Dec 2026): it reads as centered until it really was there, or until
+    // it is pushed clearly another way, so closing the wheel never turns the camera or walks off with the last push.
+    internal sealed class StickLatch
+    {
+        public const float Centre = 0.15f, Push = 0.5f;
+        float x, y;
+        public bool Held { get; private set; }
+
+        public void Hold(float nowX, float nowY) { x = nowX; y = nowY; Held = Length(x, y) >= Centre; }
+
+        // Every frame with the stick as it is; true = read it as centered.
+        public bool Step(float nowX, float nowY)
+        {
+            if (!Held) return false;
+            float now = Length(nowX, nowY);
+            if (now < Centre || now >= Push && nowX * x + nowY * y < 0f) Held = false;
+            return Held;
+        }
+
+        static float Length(float a, float b) => (float)System.Math.Sqrt(a * a + b * b);
+    }
+
     internal sealed class TapHoldModel
     {
         enum State { Idle, Pending, Consumed }

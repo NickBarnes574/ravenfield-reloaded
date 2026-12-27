@@ -17,8 +17,8 @@ from the LB wheel don't need it. With the PDA off in the match settings there is
 
 **The device (27 Dec):** the live view sits in a worn casing with a faint reflection on the glass. The screen comes on while your soldier raises
 it. The green light means a good link to the beacon; it turns yellow near the edge of the beacon's range. The line at the top shows the
-link, who has the radio and a distance scale; the button labels are on the casing under the screen. Check: no jump when the camera reaches the
-screen, labels readable at 1280x720, nothing important hidden by the casing.
+link, who has the radio and a distance scale; the button bar is the usual one, at the bottom of the screen. Check: no jump when the camera reaches the
+screen, text readable at 1280x720, nothing important hidden by the casing.
 
 | Controller | Keyboard and mouse | What it does |
 |---|---|---|

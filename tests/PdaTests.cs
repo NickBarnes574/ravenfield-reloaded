@@ -25,8 +25,8 @@ static class PdaTests
         // The casing: the picture's sizes are the code's, the map stays large and the crosshair in the middle of it.
         string art = System.IO.File.ReadAllText("tools/gen_pda.py");
         Eq(true, art.Contains("SIDE, TOP, BOTTOM, SCREEN_R, OUTER_R = " + C.Side + ", " + C.Top + ", " + C.Bottom + ", 10, " + C.OuterRadius) && art.Contains("CAP = 1920, 1080, " + C.Cap), "same sizes as the picture");
-        Eq(true, C.MapShare(1920f, 1080f) > 0.86f && C.MapShare(1728f, 1080f) > 0.85f && C.MapShare(2520f, 1080f) > 0.87f, "the map keeps the screen");
-        Eq(true, Math.Abs(C.Top + C.Status - C.Bottom) <= 6f, "crosshair in the middle"); Eq(true, 2f * C.Cap < 1440f, "fits 4:3");
+        Eq(true, C.MapShare(1920f, 1080f) > 0.88f && C.MapShare(1728f, 1080f) > 0.88f && C.MapShare(2520f, 1080f) > 0.89f, "the map keeps the screen");
+        Eq(true, C.Top == C.Bottom, "crosshair in the middle"); Eq(true, 2f * C.Cap < 1440f, "fits 4:3");
         Eq(0f, C.Open(0f) + C.Backlight(C.DarkSeconds), "off at first"); Eq(2f, C.Open(C.OnSeconds) + C.Backlight(C.OnSeconds), "on"); Eq(true, C.OnSeconds < M.OpenSeconds, "on before the camera is there");
         bool faint = true; for (int i = 0; i <= 20; i++) for (int j = 0; j <= 20; j++) { float g = C.Glare(i / 20f, j / 20f); if (g < 0f || g > C.GlareMax) faint = false; }
         Eq(true, faint, "the reflection never hides the map");

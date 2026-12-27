@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 W, H, CAP = 1920, 1080, 320
-SIDE, TOP, BOTTOM, SCREEN_R, OUTER_R = 44, 36, 62, 10, 46
+SIDE, TOP, BOTTOM, SCREEN_R, OUTER_R = 44, 36, 36, 10, 46
 rng = np.random.default_rng(7)
 Y, X = np.mgrid[0:H, 0:W].astype(np.float32) + 0.5
 
@@ -50,10 +50,6 @@ z += 4 * smooth(0, 4, -guard)
 diag = (mx + my) / 1.414
 grip = (np.abs((diag - 78) % 17 - 8.5) < 2.4) & (diag > 78) & (diag < 163) & (guard < -5)
 z -= 2.2 * np.asarray(Image.fromarray((grip * 255).astype(np.uint8)).resize((W, H)), np.float32) / 255
-
-# The strip under the screen that the button labels are printed on.
-strip = box(196, H - 53, W - 196, H - 9, 9)
-z -= 2.6 * smooth(1.5, -1.5, strip)
 
 # Side keys.
 keys = [(9, 392, 31, 462), (9, 478, 31, 548), (W - 31, 392, W - 9, 462), (W - 31, 478, W - 9, 548), (W - 31, 564, W - 9, 634)]
@@ -106,14 +102,13 @@ rub = smooth(0, 1.5, -guard)[..., None]
 col = col * (1 - rub) + base * 0.62 * rub                        # rubber is darker
 col = np.where((key_all < 0)[..., None], base * 0.78, col)
 col = np.where((screw < 0)[..., None], base * 1.5, col)
-col = np.where((strip < 0)[..., None], base * 0.66, col)
 col = np.where((led < 0)[..., None], base * 0.3, col)
 col *= light[..., None]
 col *= (0.93 + 0.14 * noise(90))[..., None]                      # uneven, handled plastic
 
 # Wear: paint gone along the edges that get knocked, fine scratches, a little dust.
 ridge = smooth(9, 5, -outer) * smooth(0.5, 3, -outer) * smooth(-1, 1, guard)
-edge = ridge + 0.55 * smooth(2.5, 0.5, np.abs(key_all + 2)) + 0.35 * smooth(2, 0.5, np.abs(strip))
+edge = ridge + 0.55 * smooth(2.5, 0.5, np.abs(key_all + 2))
 chips = noise(34) * 0.5 + noise(6) * 0.32 + noise(3) * 0.18
 worn = np.clip(edge, 0, 1) * smooth(0.555, 0.60, chips) + 0.22 * ridge     # bare spots, and a rubbed shine all along the edge
 scr = Image.new("L", (W, H)); d = ImageDraw.Draw(scr)

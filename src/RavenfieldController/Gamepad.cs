@@ -92,6 +92,8 @@ namespace RavenfieldController
 
             LeftStick = Stick(Axis(0), Axis(1));
             RightStick = Stick(Axis(2), Axis(3));
+            if (leftLatch.Step(LeftStick.x, LeftStick.y)) LeftStick = Vector2.zero;
+            if (rightLatch.Step(RightStick.x, RightStick.y)) RightStick = Vector2.zero;
             LeftTrigger = Mathf.Clamp01(Axis(4));
             RightTrigger = Mathf.Clamp01(Axis(5));
             // Trigger press edges (UX-01, Match regions): on past 0.6, off below 0.3, so a resting finger never repeats.
@@ -99,6 +101,15 @@ namespace RavenfieldController
             rtOn = rtOn ? RightTrigger > 0.3f : RightTrigger > 0.6f;
             // SDL reads the pad whatever window has focus: with two game copies open both acted on it.
             if (IgnoreUnfocused && !Application.isFocused) Interrupt();
+        }
+
+        // A wheel closed: the stick that was picking does nothing until it has been back in the middle. Every wheel, and
+        // whatever it opened (mortar, strikes, PDA, drones), because they all read the sticks here.
+        readonly StickLatch leftLatch = new StickLatch(), rightLatch = new StickLatch();
+        public void HoldStick(bool left)
+        {
+            if (left) { leftLatch.Hold(LeftStick.x, LeftStick.y); if (leftLatch.Held) LeftStick = Vector2.zero; }
+            else { rightLatch.Hold(RightStick.x, RightStick.y); if (rightLatch.Held) RightStick = Vector2.zero; }
         }
 
         // Held buttons are dropped without a release edge and stay consumed until they come up again.

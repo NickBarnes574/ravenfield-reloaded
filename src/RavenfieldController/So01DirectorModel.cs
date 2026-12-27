@@ -64,6 +64,7 @@ namespace RavenfieldController
         public bool Pilot = true, Radar = true;   // SideOps: rescue a downed pilot, sabotage a radar
         public bool Tactics = true;           // SO-10 soldier tactics
         public bool Dogs = true;              // SO-09 dog handlers and attack dogs
+        public bool DogWatch = true;          // same switch, but SO-11 leaves it alone: handlers on patrol are no main threat
         public int Insertion;                 // IM-05a: 0 on foot (default until the landings are proven, D5), 1 helicopter
 
         // IM-04: one row for enemy eyes in the air. It writes the two older switches, so saved settings keep working. The last
@@ -114,7 +115,7 @@ namespace RavenfieldController
             if (f.TryGetValue(KRadar, out v)) s.Radar = v != "0";
             if (f.TryGetValue(So11ThreatModel.KLimit, out v)) s.ThreatLimit = So11ThreatModel.ReadLimit(v);
             if (f.TryGetValue(KTactics, out v)) s.Tactics = v != "0";
-            if (f.TryGetValue(KDogs, out v)) s.Dogs = v != "0";
+            if (f.TryGetValue(KDogs, out v)) s.Dogs = s.DogWatch = v != "0";
             if (f.TryGetValue(ImInsertionModel.Key, out v)) s.Insertion = ImInsertionModel.Read(v);
             if (f.TryGetValue(KSeed, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Seed = Math.Max(0, i);
             return s;
