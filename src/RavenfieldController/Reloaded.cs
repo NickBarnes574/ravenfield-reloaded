@@ -26,16 +26,16 @@ namespace RavenfieldController
         {
             splashOn = c.Bind("Interface", "ReloadedSplash", true, "Show the Ravenfield: Reloaded splash image at startup instead of the game's intro. Put your own image at BepInEx/Reloaded/Images/splash.png (or .jpg) to replace it.");
             splashSeconds = c.Bind("Interface", "SplashSeconds", 4f, new ConfigDescription("How long the startup splash stays up (any key or A skips it).", new AcceptableValueRange<float>(1f, 10f)));
-            musicOn = c.Bind("Interface", "CustomMenuMusic", true, "Play your own main menu music: drop .ogg, .wav or .mp3 files into BepInEx/Reloaded/MenuMusic (they play in name order and loop). With no files the original music plays.");
-            musicVolume = c.Bind("Interface", "MenuMusicVolume", 0.8f, new ConfigDescription("Volume of custom menu music (also follows the game's music volume).", new AcceptableValueRange<float>(0f, 1f)));
+            musicOn = c.Bind("Interface", "CustomMenuMusic", true, "Reloaded's music from the intro video through the menus and the deploy screen, until shortly after you deploy. Put your own .ogg, .wav or .mp3 files into BepInEx/Reloaded/MenuMusic to replace it (they play in name order and loop). Off: the game's original menu music.");
+            musicVolume = c.Bind("Interface", "MenuMusicVolume", 0.8f, new ConfigDescription("Volume of Reloaded's menu music (also follows the game's music volume).", new AcceptableValueRange<float>(0f, 1f)));
             defaultConfig = c.Bind("Game", "DefaultConfiguration", "", "Game configuration loaded automatically in Instant Action when the game starts. Empty = vanilla. Set it with the SET AS DEFAULT button next to the configuration picker.");
             try
             {
                 Directory.CreateDirectory(MusicFolder);
                 string readme = Path.Combine(MusicFolder, "README.txt");
-                // Also replaces the text of older versions, which named a settings page that is gone.
-                if (!File.Exists(readme) || File.ReadAllText(readme).Contains("Mod Settings > Feedback"))
-                    File.WriteAllText(readme, "Drop .ogg, .wav or .mp3 files here to replace the main menu music.\nThey play in file name order and loop. Remove them to get the original music back.\nThe main menu picks up changes by itself after a few seconds.\nVolume and on/off: Settings > Audio > Menu music.\n");
+                // Also replaces the text of older versions, from before Reloaded had a track of its own.
+                if (!File.Exists(readme) || File.ReadAllText(readme).Contains("to get the original music back"))
+                    File.WriteAllText(readme, "Drop .ogg, .wav or .mp3 files here to replace the main menu music.\nThey play in file name order and loop. Remove them to get Reloaded's own track back.\nThe main menu picks up changes by itself after a few seconds.\nVolume and on/off: Settings > Audio > Menu music.\n");
             }
             catch (Exception e) { Plugin.Log.LogWarning("Could not create " + MusicFolder + ": " + e.Message); }
             CustomImages.EnsureFolder();
@@ -59,6 +59,8 @@ namespace RavenfieldController
         static float splashShown;   // seconds the splash was really on screen: a long frame (scene loading, 0.73.10) counts as 0.1 s
         static readonly MethodInfo gotoNext = AccessTools.Method(typeof(GotoMenu), "GotoNextScene");
         static GotoMenu splashObj; static float splashCheckAt;
+        // The splash is still to come or up (not past a minute: then something else happened).
+        public static bool SplashComing => splashOn != null && splashOn.Value && (SplashShowing || (!splashDone && MainMenu.instance == null && Time.realtimeSinceStartup < 60f));
         public static bool SplashShowing => splashCanvas != null || splashObj != null;
 
         static Texture2D SplashTexture()
@@ -161,17 +163,30 @@ namespace RavenfieldController
             if (t >= 1f) { UnityEngine.Object.Destroy(splashCanvas); splashCanvas = null; splashLeaving = false; }
         }
 
-        // ---------- menu music ----------
+        // ---------- menu music (played by MenuMusicPlayer) ----------
         static List<AudioClip> tracks;
-        static bool loading;
-        static MenuMusic swapped;
-        static AudioClip[] originalClips;
-        static float originalVolume;
-        static bool tracksChanged;   // the folder was read again: start over with the new tracks
-        static readonly List<AudioClip> oldTracks = new List<AudioClip>();
+        static bool loading, ownBefore;
+        static MenuMusic menuPlayer;
         static readonly FolderWatch musicWatch = new FolderWatch();
         static readonly FieldInfo musicIndex = AccessTools.Field(typeof(MenuMusic), "index");
         static float musicLookAt;
+
+        // Reloaded's own track, a file next to the plugin like the intro video. Tracks in the folder replace it.
+        static string BuiltInTrack => Path.Combine(Path.GetDirectoryName(typeof(Reloaded).Assembly.Location), "menu-music.ogg");
+
+        // Reloaded plays the music, not the game (also while the tracks are still being read).
+        public static bool OwnMusic => musicOn != null && musicOn.Value && MenuMusicPlayer.Source != null && (tracks == null || tracks.Count > 0);
+        // The intro video waits for this, because reading a track can cost a long frame.
+        public static bool MusicReady => musicOn == null || !musicOn.Value || (tracks != null && !loading);
+        // The game's music slider times Reloaded's own, on the game's volume curve.
+        public static float MusicVolume => MusicModel.Slider(GameSlider(OptionSlider.Id.MusicVolume)) * musicVolume.Value;
+
+        // Also before the game has made its options (splash, intro video).
+        public static float GameSlider(OptionSlider.Id id)
+        {
+            try { if (Options.instance != null) return Options.GetSlider(id); } catch { }
+            return PlayerPrefs.GetFloat("s_" + id, 1f);
+        }
 
         static string[] TrackFiles()
         {
@@ -200,61 +215,41 @@ namespace RavenfieldController
             if (mm.audio != null) mm.audio.Stop();
         }
 
-        // After the intro video, which plays over the menu with its music muted: from the start.
+        // After the intro video, which plays with the game's own menu music muted: from the start.
         public static void RestartMusic()
         {
             var menu = MainMenu.instance;
-            if (menu != null && menu.music != null) Restart(menu.music);
+            if (!OwnMusic && menu != null && menu.music != null) Restart(menu.music);
         }
 
         static void MusicTick()
         {
-            var menu = MainMenu.instance;
-            if (menu == null || menu.music == null) return;
-            var mm = menu.music;
-            bool want = musicOn.Value;
-            if (want && !loading && Time.unscaledTime >= musicLookAt)
+            // From the first frame on, so the track is there before the intro video. Later only in the menu.
+            bool look = tracks == null || (MainMenu.instance != null && !IntroVideo.Showing);
+            if (look && musicOn.Value && !loading && Time.unscaledTime >= musicLookAt)
             {
                 musicLookAt = Time.unscaledTime + 1.5f;
                 var files = TrackFiles();
+                if (files.Length == 0 && File.Exists(BuiltInTrack)) files = new[] { BuiltInTrack };
                 if (musicWatch.Look(Signature(files))) Plugin.Instance.StartCoroutine(LoadTracks(files));
             }
-            if (want && tracks != null && tracks.Count > 0)
+            var menu = MainMenu.instance;
+            if (menu == null || menu.music == null) return;
+            var mm = menu.music;
+            bool own = OwnMusic;
+            if (own && (mm != menuPlayer || !ownBefore))
             {
-                if (swapped != mm)
+                // The menu may be set to ambient sound instead of music: no ambience under ours.
+                var sw = UnityEngine.Object.FindObjectOfType<MusicSwitch>();
+                if (sw != null)
                 {
-                    swapped = mm;
-                    originalClips = mm.clips;
-                    originalVolume = mm.audio != null ? mm.audio.volume : 1f;
-                    // The menu may be set to ambient sound instead of music: switch to music.
-                    var sw = UnityEngine.Object.FindObjectOfType<MusicSwitch>();
-                    if (sw != null)
-                    {
-                        if (sw.backgroundMusic != null) sw.backgroundMusic.SetActive(true);
-                        if (sw.backgroundSound != null) sw.backgroundSound.SetActive(false);
-                    }
-                    for (var t = mm.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true);
-                    tracksChanged = true;
+                    if (sw.backgroundMusic != null) sw.backgroundMusic.SetActive(true);
+                    if (sw.backgroundSound != null) sw.backgroundSound.SetActive(false);
                 }
-                if (tracksChanged) { mm.clips = tracks.ToArray(); Restart(mm); DropOldTracks(); }
-                if (mm.audio != null) mm.audio.volume = originalVolume * musicVolume.Value;
+                if (mm.audio != null) mm.audio.Stop();
             }
-            else if (swapped == mm && mm != null)
-            {
-                // Turned off or the folder is empty: back to the game's music.
-                mm.clips = originalClips;
-                if (mm.audio != null) mm.audio.volume = originalVolume;
-                Restart(mm);
-                swapped = null;
-                DropOldTracks();
-            }
-        }
-
-        static void DropOldTracks()
-        {
-            tracksChanged = false;
-            foreach (var c in oldTracks) if (c != null) UnityEngine.Object.Destroy(c);
-            oldTracks.Clear();
+            else if (!own && ownBefore) { for (var t = mm.transform; t != null; t = t.parent) if (!t.gameObject.activeSelf) t.gameObject.SetActive(true); Restart(mm); }
+            menuPlayer = mm; ownBefore = own;
         }
 
         static IEnumerator LoadTracks(string[] files)
@@ -283,9 +278,11 @@ namespace RavenfieldController
                 catch (Exception e) { Unplayable(f, e.Message); }
                 finally { req.Dispose(); }
             }
-            Plugin.Log.LogInfo("Menu music: " + list.Count + " custom track(s) loaded");
-            if (tracks != null) oldTracks.AddRange(tracks);
-            tracks = list; tracksChanged = true;
+            Plugin.Log.LogInfo("Menu music: " + list.Count + " track(s) loaded" + (list.Count > 0 ? ", first " + list[0].name : ""));
+            var old = tracks;
+            tracks = list;
+            MenuMusicPlayer.SetTracks(list);
+            if (old != null) foreach (var c in old) if (c != null) UnityEngine.Object.Destroy(c);
             loading = false;
         }
 

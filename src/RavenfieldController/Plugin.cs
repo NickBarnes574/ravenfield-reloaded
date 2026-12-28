@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.85";
+        public const string Version = "0.85.20.86";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -218,6 +218,7 @@ namespace RavenfieldController
             Aar.Bind(Config);
             Startup.Bind(Config);
             IntroVideo.Bind(Config);
+            MenuMusicPlayer.Init();
             MapLists.Bind(Config);
             MatchScreen.Bind(Config);
             Frontend.Bind(Config);
@@ -290,6 +291,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(RadarSabotage.Patches));  // Spec Ops: Use plants a charge on the radar
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
+            harmony.PatchAll(typeof(MenuMusicPlayer.Patches));   // menu music until you deploy, no map sound before that
             harmony.PatchAll(typeof(ServiceRecord.Patches));  // kills per weapon for the service record
             harmony.PatchAll(typeof(StartupPatches));
             harmony.PatchAll(typeof(DeployEscapePatch));
@@ -343,6 +345,7 @@ namespace RavenfieldController
             if (Input.GetKeyDown(overlayKey.Value)) showOverlay.Value = !showOverlay.Value;
             EnsurePolled();
             UiInput.Tick(Pad);
+            MenuMusicPlayer.Tick();   // outside the menus' try: an error there must not leave the map silent
             try
             {
                 Extras.EnsurePauseButton(() => SettingsTab.OpenStandalone());

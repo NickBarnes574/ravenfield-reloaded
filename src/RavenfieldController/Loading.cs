@@ -427,7 +427,7 @@ namespace RavenfieldController
     {
         // TR-1: only when the start really runs. RavenM's prefix can hold it (host waiting for a guest's mods).
         [HarmonyPostfix, HarmonyPatch(typeof(GameManager), "StartLevel")]
-        static void StartLevel(bool __runOriginal) { if (__runOriginal) Loading.Begin(false); }
+        static void StartLevel(bool __runOriginal) { if (__runOriginal) { MenuMusicPlayer.LevelStarting(); Loading.Begin(false); } }
 
         // TR-1: map list next map and AAR Change map arm the game's restart and go through the menu scene
         // (SceneManager.LoadScene(1), synchronous). The curtain goes up now, in restart mode, so the frozen AAR and the
@@ -439,8 +439,8 @@ namespace RavenfieldController
             try
             {
                 bool armed = restartArmed != null && GameManager.instance != null && (bool)restartArmed.GetValue(GameManager.instance);
-                if (armed) Loading.Begin(true);
-                else ReturnCover.Begin();   // TR-2: every other return to the menu gets a blackout
+                if (armed) { MenuMusicPlayer.LevelStarting(); Loading.Begin(true); }
+                else { MenuMusicPlayer.LeavingMatch(); ReturnCover.Begin(); }   // TR-2: every other return to the menu gets a blackout
             }
             catch (Exception e) { Plugin.Log.LogWarning("[Loading] return: " + e.Message); }
         }
@@ -449,7 +449,7 @@ namespace RavenfieldController
         static void RestartLevel()
         {
             bool noGameplay;
-            if (GameManager.IsIngame(out noGameplay)) Loading.Begin(true);
+            if (GameManager.IsIngame(out noGameplay)) { MenuMusicPlayer.LevelStarting(); Loading.Begin(true); }
         }
 
         [HarmonyPostfix, HarmonyPatch(typeof(LoadingScreen), "Start")]

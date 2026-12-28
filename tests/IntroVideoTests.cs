@@ -28,7 +28,11 @@ static class IntroVideoTests
         Eq(IntroStep.Wait, IntroVideoModel.Next(f), "preparing");
         f.SinceShown = IntroVideoModel.PrepareLimit;
         Eq(IntroStep.Fail, IntroVideoModel.Next(f), "never ready");
-        f.Prepared = true;
+        f.Prepared = true; f.SinceShown = 1f;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "waits for the music");
+        f.MusicReady = true;
+        Eq(IntroStep.Play, IntroVideoModel.Next(f), "music ready");
+        f.MusicReady = false; f.SinceShown = IntroVideoModel.PrepareLimit;
         Eq(IntroStep.Play, IntroVideoModel.Next(f), "ready at the last moment still plays");
         f.Playing = true;
         Eq(IntroStep.Wait, IntroVideoModel.Next(f), "playing");

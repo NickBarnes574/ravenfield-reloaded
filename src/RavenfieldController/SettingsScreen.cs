@@ -681,7 +681,7 @@ namespace RavenfieldController
                 case "MusicFolder":
                     {
                         var d = new SettingDef { Label = it.Text, Value = () => MenuMusicModel.Label(Reloaded.TrackCount), IsAction = true, RouteLabel = "Open folder", Activate = () => Folders.Open(Reloaded.MusicFolder, "the menu music folder") };
-                        descs[d] = "Opens the folder in your file manager. Put .ogg, .wav or .mp3 files in it, or take them out.\n\nThe main menu picks up changes by itself after a few seconds. Several tracks play in file name order and start over. With no tracks, the game's original music plays.\n\nFull path\n" + Reloaded.MusicFolder;
+                        descs[d] = "Opens the folder in your file manager. Put .ogg, .wav or .mp3 files in it, or take them out.\n\nThe main menu picks up changes by itself after a few seconds. Several tracks play in file name order and start over. With no tracks, Reloaded's own track plays.\n\nFull path\n" + Reloaded.MusicFolder;
                         l.Add(d);
                         break;
                     }

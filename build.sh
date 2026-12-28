@@ -35,7 +35,8 @@ mcs -langversion:latest -nostdlib -target:library -nowarn:414 $DEFINES -out:"$OU
 mcs -langversion:latest -nostdlib -target:library -out:"$OUT/RavenfieldReloaded.Patcher.dll" \
     -r:"$M/mscorlib.dll" -r:"$M/netstandard.dll" -r:"$M/System.dll" -r:"$M/System.Core.dll" \
     -r:"$B/BepInEx.dll" -r:"$B/Mono.Cecil.dll" src/Patcher/*.cs
+cp "$ROOT/assets/music/menu-music.ogg" "$OUT/"
 cp "$ROOT/assets/video/intro.webm" "$OUT/"   # the intro video ships as a file next to the plugin: VideoPlayer reads files
 echo "Built into $OUT"
-echo "Install: copy RavenfieldReloaded.dll and intro.webm to BepInEx/plugins/RavenfieldReloaded/"
+echo "Install: copy RavenfieldReloaded.dll, intro.webm and menu-music.ogg to BepInEx/plugins/RavenfieldReloaded/"
 echo "         copy RavenfieldReloaded.Patcher.dll to BepInEx/patchers/RavenfieldReloaded/"

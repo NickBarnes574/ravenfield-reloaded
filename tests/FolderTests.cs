@@ -19,7 +19,7 @@ static class FolderTests
 
         eq(true, MenuMusicModel.IsTrack("a/Song.MP3") && MenuMusicModel.IsTrack("x.ogg") && MenuMusicModel.IsTrack("x.wav"), "music files");
         eq(false, MenuMusicModel.IsTrack("README.txt") || MenuMusicModel.IsTrack("song.ogg.part") || MenuMusicModel.IsTrack(null), "other files");
-        eq("Original music|1 track|3 tracks", MenuMusicModel.Label(0) + "|" + MenuMusicModel.Label(1) + "|" + MenuMusicModel.Label(3), "row value");
+        eq("Built-in track|1 track|3 tracks", MenuMusicModel.Label(0) + "|" + MenuMusicModel.Label(1) + "|" + MenuMusicModel.Label(3), "row value");
 
         var watch = new FolderWatch();
         eq(true, watch.Look("a"), "first look loads at once");

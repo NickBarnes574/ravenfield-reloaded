@@ -1146,3 +1146,17 @@ Death (Hud > DeathCard on):
 - [ ] The log has `[Startup] the picture changed N times`, about one per five seconds after the video.
 - [ ] Details (View) stays readable over the changing pictures. With a problem list open the picture stands still.
 - [ ] Mods > Reload content: changes there too. Menu animations off: changes at once.
+
+## 0.85.20.86 Music from the intro to the drop
+
+- [ ] Start the game: the music starts with the intro video, a little quieter under it, and doesn't restart when the video ends or is skipped. Same with the video off: it starts with the splash.
+- [ ] Menu, start a match, loading, deploy screen: one track without a gap or a restart.
+- [ ] Loading and deploy screen on an official map, a Workshop map and a map made in the editor: no map sound, not even for a moment. Menu clicks can still be heard.
+- [ ] Deploy in Spec Ops (plane, helicopter), Battle and Skirmish: map sound fades in, music goes on about 7 s and fades out.
+- [ ] Die and respawn: the map is heard on the deploy screen, no music.
+- [ ] Restart, next map, end match: music comes back with the loading screen or the menu, the old match is silent at once.
+- [ ] Pause menu on the deploy screen: music goes on. Spectating: sound comes in.
+- [ ] Map editor: no music, its sounds work.
+- [ ] Reloaded menu music off: the game's own music in the menu, still no map sound before deploying.
+- [ ] Music volume and Menu music volume change the music at once or after Apply.
+- [ ] * Co-op: host and guest hear the map only after their own deploy.

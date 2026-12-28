@@ -39,7 +39,7 @@ namespace RavenfieldController
 
         public static bool IsTrack(string file) => Types.Contains(Path.GetExtension(file ?? "").ToLowerInvariant());
 
-        public static string Label(int tracks) => tracks <= 0 ? "Original music" : tracks == 1 ? "1 track" : tracks + " tracks";
+        public static string Label(int tracks) => tracks <= 0 ? "Built-in track" : tracks == 1 ? "1 track" : tracks + " tracks";
     }
 
     // Says when the music folder has to be loaded again: its files changed and then held still for one more

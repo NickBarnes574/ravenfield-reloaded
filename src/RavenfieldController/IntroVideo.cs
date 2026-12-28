@@ -39,6 +39,9 @@ namespace RavenfieldController
         static readonly List<AudioSource> muted = new List<AudioSource>();
 
         public static bool Showing => root != null;
+        // For the menu music, which starts with the video and is quieter under it.
+        public static bool Playing => root != null && facts.Playing && !leaving;
+        public static bool Pending => root != null ? !facts.Playing && !leaving : Reloaded.SplashComing && Wanted;
         // Nothing underneath gets the press that skips it, nor the rest of that press.
         public static bool BlocksInput => root != null || releaseUntil >= 0f;
         public static bool HidesOverlays => root != null && group.alpha > 0.5f;
@@ -147,6 +150,7 @@ namespace RavenfieldController
             float dt = Mathf.Min(Time.unscaledDeltaTime, IntroVideoModel.MaxFrame);
             facts.SinceShown += dt;
             facts.Prepared = player.isPrepared;
+            facts.MusicReady = Reloaded.MusicReady;
             long frame = player.frame;
             if (frame != lastFrame) { lastFrame = frame; facts.SinceAdvance = 0f; } else facts.SinceAdvance += dt;
 
@@ -180,7 +184,7 @@ namespace RavenfieldController
             if (Time.unscaledTime < muteAt) return;
             muteAt = Time.unscaledTime + 0.25f;
             foreach (var a in UnityEngine.Object.FindObjectsOfType<AudioSource>())
-                if (a != sound && !a.mute) { a.mute = true; muted.Add(a); }
+                if (a != sound && a != MenuMusicPlayer.Source && !a.mute) { a.mute = true; muted.Add(a); }
         }
 
         static void Close()

@@ -38,8 +38,11 @@ namespace RavenfieldController
                     source = go.AddComponent<AudioSource>();
                     source.playOnAwake = false; source.spatialBlend = 0f; source.priority = 0;
                     source.ignoreListenerPause = true;     // the pause menu pauses the rest
+                    source.ignoreListenerVolume = true;    // the map is silent until you deploy (MenuMusicPlayer)
                 }
-                if (source.outputAudioMixerGroup == null && GameManager.instance != null) source.outputAudioMixerGroup = GameManager.instance.masterMixerGroup;
+                // While the map is held silent, past the game's mixer, with the effects volume applied here.
+                bool around = MenuMusicPlayer.MapHeld;
+                source.outputAudioMixerGroup = around || GameManager.instance == null ? null : GameManager.instance.masterMixerGroup;
                 AudioClip clip;
                 if (!clips.TryGetValue(s, out clip) || clip == null)
                 {
@@ -47,7 +50,7 @@ namespace RavenfieldController
                     clips[s] = clip = AudioClip.Create("Reloaded menu " + s, data.Length, 1, UiSoundModel.Rate, false);
                     clip.SetData(data, 0);
                 }
-                source.PlayOneShot(clip, UiSoundModel.Gain(volume.Value));
+                source.PlayOneShot(clip, UiSoundModel.Gain(volume.Value) * (around ? MusicModel.Slider(Reloaded.GameSlider(OptionSlider.Id.SfxVolume)) : 1f));
             }
             catch (System.Exception e) { broken = true; Plugin.Log.LogWarning("[Sounds] menu sounds off: " + e.Message); }
         }

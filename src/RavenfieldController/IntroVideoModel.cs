@@ -11,6 +11,7 @@ namespace RavenfieldController
     internal class IntroFacts
     {
         public bool Prepared;       // the first picture is ready
+        public bool MusicReady;     // the track that starts with it has been read
         public bool Playing;        // Play was called
         public bool Error;          // the player reported one
         public bool Ended;          // the last frame was reached
@@ -23,6 +24,7 @@ namespace RavenfieldController
     {
         public const string File = "intro.webm";
         public const float PrepareLimit = 6f;   // black for longer than this: go on without it
+        public const float MusicLimit = 3f;     // most it waits for the music
         public const float StuckLimit = 3f;     // a picture that stands still this long: go on
         public const float MaxFrame = 0.1f;     // most that one frame counts toward the limits above
 
@@ -48,7 +50,7 @@ namespace RavenfieldController
             if (f.Error) return IntroStep.Fail;
             if (!f.Playing)
             {
-                if (f.Prepared) return IntroStep.Play;
+                if (f.Prepared && (f.MusicReady || f.SinceShown >= MusicLimit)) return IntroStep.Play;
                 return f.SinceShown >= PrepareLimit ? IntroStep.Fail : IntroStep.Wait;
             }
             if (f.Ended) return IntroStep.End;
