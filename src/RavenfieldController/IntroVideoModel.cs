@@ -37,7 +37,7 @@ namespace RavenfieldController
         public const float StuckLimit = 3f;     // a picture that stands still this long: go on
         // The soldier stares at the drone here (seconds, picture 268), and the picture stands still anyway. It waits there
         // while the menu scene comes up, in one or two frames of over two seconds that would freeze a moving picture.
-        public const float BreakAt = 268f / 24f;
+        public const float BreakAt = 304f / 24f;
         const float WithBreak = 40f;            // a video shorter than this has no such moment: it waits before its first picture
         public static float BreakFor(double length) { return length >= WithBreak ? BreakAt : 0f; }
         // The title stands on black for 2.4 s and would fade in the last 0.9 s. The start screen takes over just before that.

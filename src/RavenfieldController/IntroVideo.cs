@@ -102,7 +102,7 @@ namespace RavenfieldController
 
             sound = root.AddComponent<AudioSource>();
             sound.playOnAwake = false; sound.spatialBlend = 0f; sound.priority = 0;
-            fullVolume = SavedVolume("s_SfxVolume"); sound.volume = fullVolume;   // no mixer group: the game's mixers come with the menu
+            fullVolume = Level * SavedVolume("s_SfxVolume"); sound.volume = fullVolume;   // no mixer group: the game's mixers come with the menu
 
             buzz = root.AddComponent<AudioSource>();
             buzz.playOnAwake = false; buzz.spatialBlend = 0f; buzz.priority = 0; buzz.loop = true; buzz.volume = 0f;
@@ -180,6 +180,7 @@ namespace RavenfieldController
             if (handover <= 0f) buzz.Stop();
         }
 
+        const float Level = 0.6f;   // the film's own sound, so that the music comes through (Nick, 28 Dec)
         static float fullVolume = 1f;
         // One of the game's volume sliders as it was saved, on the game's own curve (Options.VolumeDB).
         static float SavedVolume(string key)
