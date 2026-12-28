@@ -101,6 +101,7 @@ namespace RavenfieldController
             if (splash == null || splash == splashSeen || (splashDone && splashCanvas == null)) return;
             if (splashCanvas == null)
             {
+                if (IntroVideo.InsteadOfSplash(splash)) return;
                 var tex = SplashTexture();
                 if (tex == null) { splashSeen = splash; return; }
                 splashCanvas = new GameObject("Reloaded Splash", typeof(RectTransform));
@@ -126,17 +127,23 @@ namespace RavenfieldController
                 splashShown = 0f;
             }
             splashShown += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            float t = splashShown, dur = splashSeconds.Value;
+            float t = splashShown, dur = IntroVideo.SplashIsShort ? 1f : splashSeconds.Value;
             splashImage.color = Theme.White(Mathf.Clamp01(t / 0.6f));
             var pad = Plugin.Pad;
             bool skip = t > 0.3f && pad != null && pad.Connected && (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.B));
             if (t >= dur || skip)
             {
-                if (skip) IntroVideo.SplashSkipped();
                 splashSeen = splash; splashDone = true;
                 splashLeaving = true; leaveStart = Time.unscaledTime; fadeStart = -1f;
                 if (gotoNext != null) gotoNext.Invoke(splash, null);
             }
+        }
+
+        // The intro video is at its black moment: on to the menu, no splash picture any more.
+        public static void OpenMenu(GotoMenu intro)
+        {
+            splashSeen = intro; splashDone = true;
+            if (intro != null && gotoNext != null) gotoNext.Invoke(intro, null);
         }
 
         static bool splashLeaving;
@@ -153,7 +160,6 @@ namespace RavenfieldController
                 if ((introGone && MainMenu.instance != null && Time.unscaledTime - leaveStart > 0.4f) || Time.unscaledTime - leaveStart > 20f)
                 {
                     fadeStart = Time.unscaledTime;
-                    if (MainMenu.instance != null) IntroVideo.SplashLeaving();
                     splashFade.Start(Kit.Animations ? Tokens.Motion.CoverOutMs : 0f, true);
                 }
                 return;

@@ -1,8 +1,10 @@
 // Intro video (Nick 27 Dec): BepInEx/plugins/RavenfieldReloaded/intro.webm, a drone chase rendered for this mod.
-// The splash picture stays up while the menu scene loads (that ends in one frame of over a second, which would
-// freeze a video), fades to black, and the video then plays over the startup screen while the game loads custom content underneath. Any
-// button, key or click skips it. It fades out into whatever is there by then: the startup screen or Home. If the
-// file is missing or can't be played, the launch goes on as without it. Rules in IntroVideoModel.cs (pure, tested).
+// It is the first thing on screen, in the game's own intro scene, while the menu scene loads behind it. That load ends
+// in one frame of over a second, which would freeze a picture: the video has a black moment for it (BreakAt) and waits
+// there until the menu is up. The rest plays over the startup screen while the game loads custom content underneath.
+// Any button, key or click skips it. It fades out into whatever is there by then: the startup screen or Home, or before
+// the menu is up the splash picture. The same happens if the file is missing or can't be played. Rules in
+// IntroVideoModel.cs (pure, tested).
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -34,7 +36,9 @@ namespace RavenfieldController
         static readonly IntroFacts facts = new IntroFacts();
         static long lastFrame;
         static bool leaving, skipped;
-        static float releaseUntil = -1f, muteAt;
+        static float releaseUntil = -1f, muteAt, askedAt;
+        static int smooth;   // short frames in a row since the menu scene came
+        static GotoMenu intro;
         static readonly CoverFade fade = new CoverFade();
         static readonly List<AudioSource> muted = new List<AudioSource>();
 
@@ -62,26 +66,27 @@ namespace RavenfieldController
             }
         }
 
-        // A press on the splash picture skips both.
-        public static void SplashSkipped()
+        // In the game's intro scene: true while the video is up instead of the splash picture.
+        public static bool InsteadOfSplash(GotoMenu scene)
         {
-            if (Wanted) Plugin.Log.LogInfo("[Intro] skipped on the splash");
-            wanted = false;
+            if (root != null) return !leaving;
+            if (!Wanted) return false;
+            wanted = false;   // once per launch
+            intro = scene;
+            try { Build(); }
+            catch (Exception e) { Plugin.Log.LogWarning("[Intro] " + e); Close(); return false; }
+            return true;
         }
 
-        // The splash is about to fade out and the menu scene is there: black underneath it, so the picture fades into that.
-        public static void SplashLeaving()
-        {
-            if (!Wanted || root != null) return;
-            wanted = false;   // once per launch
-            try { Build(); }
-            catch (Exception e) { Plugin.Log.LogWarning("[Intro] " + e); Close(); }
-        }
+        // The game's intro scene moves on by itself, on its timer or any key. Not before the video lets it.
+        public static bool HoldsMenu => root != null && !facts.MenuAsked && !leaving;
+        // It was skipped before the menu was there: the splash picture only has to bridge the rest of that load.
+        public static bool SplashIsShort => skipped;
 
         static void Build()
         {
-            // Above the startup screen (31500), below the splash (32000).
-            root = Kit.MakeCanvas("RF Intro Video", 31900);
+            // Above the splash (32000), which it fades into when it is skipped early.
+            root = Kit.MakeCanvas("RF Intro Video", 32010);
             UnityEngine.Object.DontDestroyOnLoad(root);
             group = root.AddComponent<CanvasGroup>();
             var bg = Kit.Place(Kit.Child("Black", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
@@ -95,7 +100,7 @@ namespace RavenfieldController
 
             sound = root.AddComponent<AudioSource>();
             sound.playOnAwake = false; sound.spatialBlend = 0f; sound.priority = 0;
-            if (GameManager.instance != null) sound.outputAudioMixerGroup = GameManager.instance.masterMixerGroup;
+            fullVolume = SavedVolume("s_SfxVolume"); sound.volume = fullVolume;   // no mixer group: the game's mixers come with the menu
 
             player = root.AddComponent<VideoPlayer>();
             player.playOnAwake = false; player.isLooping = false; player.waitForFirstFrame = true; player.skipOnDrop = true;
@@ -112,8 +117,17 @@ namespace RavenfieldController
 
             lastFrame = -1; muteAt = 0f; leaving = skipped = false;
             facts.Prepared = facts.Playing = facts.Error = facts.Ended = facts.Pressed = false;
-            facts.SinceShown = facts.SinceAdvance = 0f;
+            facts.MenuUp = facts.MenuAsked = facts.MenuReady = facts.AtBreak = facts.Paused = false;
+            facts.SinceShown = facts.SinceAdvance = facts.SinceBreak = 0f; smooth = 0;
             Plugin.Log.LogInfo("[Intro] preparing " + FilePath);
+        }
+
+        static float fullVolume = 1f;
+        // One of the game's volume sliders as it was saved, on the game's own curve (Options.VolumeDB).
+        static float SavedVolume(string key)
+        {
+            float db = 1f - Mathf.Pow(80f, 1f - PlayerPrefs.GetFloat(key, 1f));
+            return Mathf.Clamp01(Mathf.Pow(10f, db / 20f));
         }
 
         static bool AnyPress()
@@ -140,18 +154,26 @@ namespace RavenfieldController
             {
                 float t = fade.Step(Time.unscaledDeltaTime);
                 group.alpha = 1f - MotionModel.Smooth(t);
-                sound.volume = 1f - t;
+                sound.volume = fullVolume * (1f - t);
                 if (t >= 1f) Close();
                 return;
             }
-            // Nothing counts, and the video doesn't start, before the splash picture has faded away over it.
             if (AnyPress()) facts.Pressed = true;
-            if (Reloaded.SplashShowing && !facts.Pressed) return;
             float dt = Mathf.Min(Time.unscaledDeltaTime, IntroVideoModel.MaxFrame);
             facts.SinceShown += dt;
             facts.Prepared = player.isPrepared;
             facts.MusicReady = Reloaded.MusicReady;
             long frame = player.frame;
+            if (facts.MenuAsked && !facts.MenuUp)
+            {
+                bool there = MainMenu.instance != null && (intro == null || !intro.gameObject.scene.isLoaded);
+                smooth = there && Time.unscaledDeltaTime < CoverFade.SmoothFrame ? smooth + 1 : 0;
+                facts.MenuUp = smooth >= 60 || (smooth >= 5 && Startup.Settled);
+            }
+            facts.MenuReady = MenuPreload.Ready;
+            facts.AtBreak = player.time >= IntroVideoModel.BreakFor(player.length);
+            if (facts.Paused || facts.MenuAsked) facts.SinceBreak += dt;
+            if (facts.Paused) facts.SinceAdvance = 0f;
             if (frame != lastFrame) { lastFrame = frame; facts.SinceAdvance = 0f; } else facts.SinceAdvance += dt;
 
             switch (IntroVideoModel.Next(facts))
@@ -163,12 +185,15 @@ namespace RavenfieldController
                     Plugin.Log.LogInfo("[Intro] playing " + player.width + "x" + player.height + ", " + player.frameCount + " frames, " + player.audioTrackCount + " audio track(s), black for " + facts.SinceShown.ToString("0.0") + " s");
                     try { Directory.CreateDirectory(Reloaded.Folder); File.WriteAllText(SeenPath, "The intro video has played. Delete this file to see it again with the setting on First launch.\n"); } catch { }
                     break;
+                case IntroStep.Pause: facts.Paused = true; picture.enabled = false; player.Pause(); Plugin.Log.LogInfo("[Intro] black at frame " + frame + ", menu " + (facts.MenuReady ? "ready" : "still loading")); break;
+                case IntroStep.OpenMenu: facts.MenuAsked = true; askedAt = Time.unscaledTime; Reloaded.OpenMenu(intro); break;
+                case IntroStep.Resume: facts.Paused = false; player.Play(); Plugin.Log.LogInfo("[Intro] menu up after " + (Time.unscaledTime - askedAt).ToString("0.0") + " s, going on"); break;
                 case IntroStep.Skip: skipped = true; Leave("skipped"); break;
                 case IntroStep.End: Leave("done"); break;
                 case IntroStep.Fail: Leave(facts.Error ? "error" : facts.Playing ? "stuck" : "not ready in time"); break;
             }
             // The texture exists once the first picture has been decoded.
-            if (facts.Playing && !picture.enabled && player.texture != null && player.frame >= 0) { picture.texture = player.texture; picture.enabled = true; }
+            if (facts.Playing && !facts.Paused && !picture.enabled && player.texture != null && player.frame >= 0) { picture.texture = player.texture; picture.enabled = true; }
         }
 
         static void Leave(string why)

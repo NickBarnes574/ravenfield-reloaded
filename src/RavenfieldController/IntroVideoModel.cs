@@ -6,7 +6,7 @@ namespace RavenfieldController
     // Names are what the config file and the settings row show ("Every launch", "First launch", "Off").
     internal enum IntroVideoMode { EveryLaunch, FirstLaunch, Off }
 
-    internal enum IntroStep { Wait, Play, Skip, End, Fail }
+    internal enum IntroStep { Wait, Play, Pause, OpenMenu, Resume, Skip, End, Fail }
 
     internal class IntroFacts
     {
@@ -16,6 +16,12 @@ namespace RavenfieldController
         public bool Error;          // the player reported one
         public bool Ended;          // the last frame was reached
         public bool Pressed;        // any button, key or click
+        public bool MenuUp;         // the menu scene is there and its long frames are over
+        public bool MenuAsked;      // the menu scene was told to come up
+        public bool MenuReady;      // it has loaded far enough to come up at once
+        public bool AtBreak;        // the video has reached its black moment
+        public bool Paused;         // and waits there
+        public float SinceBreak;    // seconds since then
         public float SinceShown;    // seconds since the black screen went up (long frames count as 0.1 s)
         public float SinceAdvance;  // seconds since the picture last moved on (same clock)
     }
@@ -26,6 +32,13 @@ namespace RavenfieldController
         public const float PrepareLimit = 6f;   // black for longer than this: go on without it
         public const float MusicLimit = 3f;     // most it waits for the music
         public const float StuckLimit = 3f;     // a picture that stands still this long: go on
+        // The video turns black here for a moment (seconds). It waits there while the menu scene comes up, one frame of
+        // over a second that would freeze a moving picture.
+        public const float BreakAt = 8.0f;
+        const float WithBreak = 33f;            // a video shorter than this has no such moment: it waits before its first picture
+        public static float BreakFor(double length) { return length >= WithBreak ? BreakAt : 0f; }
+        public const float LoadLimit = 8f;      // black for longer than this: bring the menu up as far as it is
+        public const float MenuLimit = 25f;     // it never came up: go on
         public const float MaxFrame = 0.1f;     // most that one frame counts toward the limits above
 
         // Null = play it, otherwise the reason for the log.
@@ -46,6 +59,8 @@ namespace RavenfieldController
 
         public static IntroStep Next(IntroFacts f)
         {
+            // The menu is on its way: nothing can be shown or left before it is there.
+            if (f.MenuAsked && !f.MenuUp) return f.SinceBreak >= MenuLimit ? IntroStep.Fail : IntroStep.Wait;
             if (f.Pressed) return IntroStep.Skip;
             if (f.Error) return IntroStep.Fail;
             if (!f.Playing)
@@ -53,7 +68,13 @@ namespace RavenfieldController
                 if (f.Prepared && (f.MusicReady || f.SinceShown >= MusicLimit)) return IntroStep.Play;
                 return f.SinceShown >= PrepareLimit ? IntroStep.Fail : IntroStep.Wait;
             }
+            if (f.Paused)
+            {
+                if (f.MenuUp) return IntroStep.Resume;
+                return f.MenuReady || f.SinceBreak >= LoadLimit ? IntroStep.OpenMenu : IntroStep.Wait;
+            }
             if (f.Ended) return IntroStep.End;
+            if (f.AtBreak && !f.MenuUp) return IntroStep.Pause;
             return f.SinceAdvance >= StuckLimit ? IntroStep.Fail : IntroStep.Wait;
         }
     }

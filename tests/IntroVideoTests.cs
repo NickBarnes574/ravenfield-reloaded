@@ -45,6 +45,30 @@ static class IntroVideoTests
         f.Pressed = true;
         Eq(IntroStep.Skip, IntroVideoModel.Next(f), "a press always wins");
         Eq(IntroStep.Skip, IntroVideoModel.Next(new IntroFacts { Pressed = true }), "a press while preparing");
+
+        // The black moment, where the menu scene comes up.
+        Eq(IntroVideoModel.BreakAt, IntroVideoModel.BreakFor(38.0), "the video with the opening has one");
+        Eq(0f, IntroVideoModel.BreakFor(29.5), "the first version has none: wait before it");
+        f = new IntroFacts { Prepared = true, Playing = true, AtBreak = true };
+        Eq(IntroStep.Pause, IntroVideoModel.Next(f), "black moment: wait for the menu");
+        f.Paused = true;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "menu still loading");
+        f.SinceBreak = IntroVideoModel.LoadLimit;
+        Eq(IntroStep.OpenMenu, IntroVideoModel.Next(f), "loading takes too long: bring it up anyway");
+        f.SinceBreak = 0f; f.MenuReady = true;
+        Eq(IntroStep.OpenMenu, IntroVideoModel.Next(f), "menu loaded");
+        f.MenuAsked = true;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "menu coming up");
+        f.Pressed = true;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "a press while it comes up waits for it");
+        f.SinceBreak = IntroVideoModel.MenuLimit;
+        Eq(IntroStep.Fail, IntroVideoModel.Next(f), "the menu never comes");
+        f.SinceBreak = 1f; f.MenuUp = true;
+        Eq(IntroStep.Skip, IntroVideoModel.Next(f), "then the press counts");
+        f.Pressed = false;
+        Eq(IntroStep.Resume, IntroVideoModel.Next(f), "menu up: go on");
+        f.Paused = false;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "the black moment comes once");
         Console.WriteLine("Intro video: " + (run - failed) + "/" + run);
         return failed;
     }

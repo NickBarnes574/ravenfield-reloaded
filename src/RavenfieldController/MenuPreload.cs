@@ -29,6 +29,9 @@ namespace RavenfieldController
                 "Performance (P16): load the main menu in the background while the startup splash shows, instead of freezing on the splash for several seconds when it ends.");
         }
 
+        // Loaded as far as it can without showing it, or nothing to wait for.
+        public static bool Ready => !On || (op != null && op.progress >= 0.9f);
+
         static int NextIndex() => SceneManager.GetActiveScene().buildIndex + 1;
 
         static void Mark(string what)
@@ -128,6 +131,6 @@ namespace RavenfieldController
     internal static class MenuPreloadPatches
     {
         [HarmonyPrefix, HarmonyPatch(typeof(GotoMenu), "GotoNextScene")]
-        static bool GotoNextScene(GotoMenu __instance) => MenuPreload.GoNext(__instance);
+        static bool GotoNextScene(GotoMenu __instance) => !IntroVideo.HoldsMenu && MenuPreload.GoNext(__instance);
     }
 }

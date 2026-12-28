@@ -1147,6 +1147,13 @@ Death (Hud > DeathCard on):
 - [ ] Details (View) stays readable over the changing pictures. With a problem list open the picture stands still.
 - [ ] Mods > Reload content: changes there too. Menu animations off: changes at once.
 
+## Intro video first, no splash picture before it
+- [ ] Start the game: the video is the first thing on screen. No splash picture.
+- [ ] After the two soldiers look up it is black for a few seconds while the menu loads (the music goes on), then the drone comes in. No frozen picture.
+- [ ] Press a button in the first 8 seconds: a splash picture until the menu is there, then the startup screen or Home.
+- [ ] Press a button during the black moment: it goes on to the startup screen or Home once the menu is there.
+- [ ] Intro video Off, or without `intro.webm`: splash picture as before.
+
 ## 0.85.20.86 Music from the intro to the drop
 
 - [ ] Start the game: the music starts with the intro video, a little quieter under it, and doesn't restart when the video ends or is skipped. Same with the video off: it starts with the splash.

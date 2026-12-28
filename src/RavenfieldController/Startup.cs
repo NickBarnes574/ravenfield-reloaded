@@ -96,6 +96,8 @@ namespace RavenfieldController
         // Home must not open over the problem list.
         public static bool HoldHome => stage == StartupStage.Problems;
         public static bool Showing => root != null && root.activeSelf;
+        // Built (in one long frame, right after the menu comes up), or not coming.
+        public static bool Settled => finished || !Enabled || root != null;
 
         public static void Tick()
         {
