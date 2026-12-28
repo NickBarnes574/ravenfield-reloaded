@@ -98,7 +98,9 @@
     "windowScalePercent": 96,
     "valueMs": 700,
     "coverInMs": 250,
-    "coverOutMs": 400
+    "coverOutMs": 400,
+    "pictureMs": 5000,
+    "pictureFadeMs": 1000
   },
   "depth": {
     "topLight": 0.04,

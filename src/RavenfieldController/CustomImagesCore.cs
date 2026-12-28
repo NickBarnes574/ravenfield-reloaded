@@ -60,6 +60,17 @@ namespace RavenfieldController
             return l[i];
         }
 
+        // The pictures that follow it while content loads: every other one once, in random order, and it last. Then again from the start.
+        public static List<string> After(IEnumerable<string> names, string first, System.Random r)
+        {
+            var l = new List<string>(names);
+            l.Sort(System.StringComparer.Ordinal);
+            l.Remove(first);
+            for (int i = l.Count - 1; i > 0; i--) { int k = r.Next(i + 1); var t = l[i]; l[i] = l[k]; l[k] = t; }
+            if (l.Count > 0 && first != null) l.Add(first);
+            return l;
+        }
+
         // An empty file is no picture: the built-in one shows (the same as deleting it).
         public const int SmallestPicture = 64;
 

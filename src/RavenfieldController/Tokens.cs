@@ -139,6 +139,8 @@ namespace RavenfieldController
             public const int ValueMs = 700;
             public const int CoverInMs = 250;
             public const int CoverOutMs = 400;
+            public const int PictureMs = 5000;
+            public const int PictureFadeMs = 1000;
         }
     }
 }

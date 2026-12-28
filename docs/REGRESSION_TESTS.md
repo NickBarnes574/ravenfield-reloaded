@@ -1138,3 +1138,11 @@ Death (Hud > DeathCard on):
 - [ ] Without `intro.webm` next to the plugin, or with a broken one: startup as before. The log says why (`[Intro] ...`).
 - [ ] Accepting a Steam co-op invite that starts the game: no video.
 - [ ] Few or no mods: Home is ready under the video and takes no input until it is over.
+
+## Next build after 0.85.20.85: changing pictures while custom content loads
+
+- [ ] With many mods, skip the intro video: the picture on the loading screen changes every five seconds, one fading into the next. No jump, no dark gap, no picture twice within ten.
+- [ ] The bar and the numbers keep moving during a fade; the loading time is the same as before.
+- [ ] The log has `[Startup] the picture changed N times`, about one per five seconds after the video.
+- [ ] Details (View) stays readable over the changing pictures. With a problem list open the picture stands still.
+- [ ] Mods > Reload content: changes there too. Menu animations off: changes at once.

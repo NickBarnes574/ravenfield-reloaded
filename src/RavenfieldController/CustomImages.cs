@@ -27,13 +27,33 @@ namespace RavenfieldController
         }
 
         // The built-in splash and loading pictures (assets/splash, assets/art/loading-*): another one every start.
-        public static Texture2D NextBuiltIn(string prefix)
+        public static Texture2D NextBuiltIn(string prefix) { string name; return NextBuiltIn(prefix, out name); }
+
+        public static List<string> BuiltIn(string prefix)
+        {
+            var names = new List<string>();
+            foreach (var n in typeof(CustomImages).Assembly.GetManifestResourceNames()) if (n.StartsWith(prefix, StringComparison.Ordinal)) names.Add(n);
+            return names;
+        }
+
+        // Read again every time, for a caller that destroys it afterwards (Glyphs.Resource keeps what it reads).
+        public static Texture2D Fresh(string resource)
+        {
+            using (var s = typeof(CustomImages).Assembly.GetManifestResourceStream(resource))
+            {
+                if (s == null) return null;
+                var ms = new MemoryStream();
+                s.CopyTo(ms);
+                return Glyphs.FromBytes(ms.ToArray());
+            }
+        }
+
+        public static Texture2D NextBuiltIn(string prefix, out string pick)
         {
             string file = Path.Combine(Reloaded.Folder, "last-" + prefix.TrimEnd('.', '-').Replace('.', '-') + ".txt"), last = "";
             try { if (File.Exists(file)) last = File.ReadAllText(file).Trim(); } catch { }
-            var names = new List<string>();
-            foreach (var n in typeof(CustomImages).Assembly.GetManifestResourceNames()) if (n.StartsWith(prefix, StringComparison.Ordinal)) names.Add(n);
-            string pick = CustomArt.PickNext(names, last, new System.Random().Next());
+            var names = BuiltIn(prefix);
+            pick = CustomArt.PickNext(names, last, new System.Random().Next());
             if (pick == null) return null;
             try { Directory.CreateDirectory(Reloaded.Folder); File.WriteAllText(file, pick); } catch (Exception e) { Plugin.Log.LogWarning("[Images] " + file + ": " + e.Message); }
             Plugin.Log.LogInfo("[Images] " + pick + " (1 of " + names.Count + ")");

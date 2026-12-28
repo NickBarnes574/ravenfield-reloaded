@@ -157,6 +157,7 @@ namespace RavenfieldController
                 if (reload) Plugin.Log.LogInfo("[Startup] reload done"); else Plugin.Log.LogInfo("[Startup] into Home after " + (contentDoneAt >= 0f ? (now - contentDoneAt).ToString("0.0") + " s of preparing" : "?"));
                 return;
             }
+            if (stage != StartupStage.Problems) TickPictures(Time.unscaledDeltaTime);   // still while there is something to read over it
             Refresh(now);
             if (stage == StartupStage.Problems && PerfBench.Running && !acked) { PerfBench.Problems = errorLines.Count; Continue(dlg); }   // nobody is there to press Continue
             else if (IntroVideo.BlocksInput) { }   // the press that skips it is not for this screen
@@ -371,8 +372,75 @@ namespace RavenfieldController
         {
             finished = true; reload = false;
             stage = StartupStage.Done;
-            if (root != null) { UnityEngine.Object.Destroy(root); root = null; }
+            if (root != null)
+            {
+                if (below != null) Drop(below.sprite);
+                Drop(nextArt); nextArt = null;
+                Plugin.Log.LogInfo("[Startup] the picture changed " + changes + " times");
+                UnityEngine.Object.Destroy(root); root = null;
+            }
             workerRows.Clear();
+        }
+
+        // ---------- pictures ----------
+        // Another one every five seconds, fading over the last (Nick 28 Dec). Only two are loaded besides the first.
+        static PictureCycle cycle;
+        static List<string> order;
+        static int at, changes;
+        static Image below, above;
+        static Sprite firstArt, nextArt;
+        static string firstName;
+
+        static void FirstPicture()
+        {
+            var art = CustomImages.NextBuiltIn(Pictures, out firstName);
+            firstArt = art != null ? Kit.Sprite(art) : null;
+        }
+
+        static void StartPictures(Transform clip)
+        {
+            below = Kit.Picture(clip, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one);
+            above = Kit.Picture(clip, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one);
+            above.transform.parent.GetComponent<Image>().color = Theme.Clear;   // the one below shows through
+            Kit.SetPicture(below, firstArt);
+            order = CustomArt.After(CustomImages.BuiltIn(Pictures), firstName, new System.Random());
+            at = changes = 0; nextArt = null;
+            cycle = new PictureCycle(Tokens.Motion.PictureMs, Kit.Animations ? Tokens.Motion.PictureFadeMs : 0f);
+        }
+        const string Pictures = "art.loading-";
+
+        static void TickPictures(float dt)
+        {
+            if (order.Count == 0 || Reloaded.SplashShowing || IntroVideo.Showing) return;   // nobody sees it yet: the first one starts its five seconds afterwards
+            float t = cycle.Step(dt, nextArt != null);
+            if (cycle.WantsNext && nextArt == null) LoadNext();
+            if (nextArt == null || (t <= 0f && !cycle.Fading)) return;
+            if (above.sprite != nextArt) Kit.SetPicture(above, nextArt);
+            above.color = Theme.White(MotionModel.Smooth(t));
+            if (t < 1f) return;
+            var old = below.sprite;
+            Kit.SetPicture(below, nextArt);
+            Kit.SetPicture(above, null);
+            nextArt = null; changes++;
+            Drop(old);
+        }
+
+        static void LoadNext()
+        {
+            string name = order[at];
+            at = (at + 1) % order.Count;
+            if (name == firstName) { nextArt = firstArt; return; }
+            var tex = CustomImages.Fresh(name);
+            if (tex != null) nextArt = Sprite.Create(tex, new Rect(0, 0, tex.width, tex.height), new Vector2(0.5f, 0.5f));
+            else { Plugin.Log.LogWarning("[Startup] picture " + name + " can't be read"); order.Remove(name); at = 0; }
+        }
+
+        // The first one stays: the page backdrop is made from it.
+        static void Drop(Sprite s)
+        {
+            if (s == null || s == firstArt) return;
+            var tex = s.texture;
+            UnityEngine.Object.Destroy(s); UnityEngine.Object.Destroy(tex);
         }
 
         // ---------- build ----------
@@ -410,9 +478,8 @@ namespace RavenfieldController
             var bg = Kit.Place(Kit.Child("Background", root.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Img(bg, Theme.Background, false).raycastTarget = true;   // the game's menu underneath gets no clicks
 
-            var art = CustomImages.NextBuiltIn("art.loading-");
-            var sprite = art != null ? Kit.Sprite(art) : null;
-            if (KitBackdrop.Current == null) KitBackdrop.Show(sprite);   // until the menu has the chosen map's picture
+            FirstPicture();
+            if (KitBackdrop.Current == null) KitBackdrop.Show(firstArt);   // until the menu has the chosen map's picture
             KitBackdrop.Page(root.transform);
 
             // Strip and wordmark where Home draws them (KitScreen header), so the hand-over doesn't move them.
@@ -423,13 +490,13 @@ namespace RavenfieldController
                 new Vector2(0, 1), new Vector2(0.6f, 1), new Vector2(edge + Tokens.Space.L, -118), new Vector2(0, -24));
             word.supportRichText = true;
 
-            // One of the base pictures (Nick 27 Dec: "there's nothing for the custom content loading screen"), in a housing between the two strips.
+            // The base pictures, one after the other (Nick 27 Dec: "there's nothing for the custom content loading screen"), in a housing between the two strips.
             var pp = Kit.Place(Kit.Child("Picture Panel", root.transform), Vector2.zero, Vector2.one, new Vector2(Inset, LoadingBand.Above), new Vector2(-Inset, -118 - Tokens.Metrics.ColumnGap));
             KitHousing.Round(pp);
             var clip = Kit.Place(Kit.Child("Clip", pp.transform), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             Kit.Round(Kit.Img(clip, Theme.Background, true), Kit.Radius.Panel);
             clip.AddComponent<Mask>().showMaskGraphic = true;
-            Kit.SetPicture(Kit.Picture(clip.transform, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.one), sprite);
+            StartPictures(clip.transform);
 
             // Prompt row (problems only), bottom-left like a Kit footer.
             var pr = Kit.Child("Prompts", root.transform);
