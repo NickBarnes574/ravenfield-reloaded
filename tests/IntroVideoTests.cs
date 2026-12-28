@@ -71,6 +71,18 @@ static class IntroVideoTests
         Eq(IntroStep.Resume, IntroVideoModel.Next(f), "menu up: go on");
         f.Paused = false;
         Eq(IntroStep.Wait, IntroVideoModel.Next(f), "the stare comes once");
+
+        // The start screen at the end.
+        Eq(true, IntroVideoModel.TitleFor(42.4) > 41.2f && IntroVideoModel.TitleFor(42.4) < 41.5f, "just before the title fades");
+        Eq(float.MaxValue, IntroVideoModel.TitleFor(29.5), "the first version has no start screen");
+        f = new IntroFacts { Prepared = true, Playing = true, AtBreak = true, MenuUp = true, MenuAsked = true, AtTitle = true };
+        Eq(IntroStep.Title, IntroVideoModel.Next(f), "the title is up: start screen");
+        f.Waiting = true; f.SinceAdvance = 600f; f.SinceShown = 600f; f.SinceBreak = 600f;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "it waits as long as it takes");
+        f.Error = true; f.Ended = true;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "nothing but a press ends it");
+        f.Pressed = true;
+        Eq(IntroStep.Start, IntroVideoModel.Next(f), "a press starts");
         Console.WriteLine("Intro video: " + (run - failed) + "/" + run);
         return failed;
     }

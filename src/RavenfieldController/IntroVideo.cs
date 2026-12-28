@@ -2,6 +2,7 @@
 // It is the first thing on screen, in the game's own intro scene, while the menu scene loads behind it. That load ends
 // in a freeze of over two seconds, so the video waits for it on a picture that stands still anyway: a soldier staring at
 // the drone. A paused video has no sound, so the buzz in that moment is a sound of its own (assets/video/stare.pcm).
+// It ends on a start screen: the title stays on black with "Press Start" (or the key) until any press, with the music on.
 // Any button, key or click skips the video, which fades out into the splash picture (menu not there yet), the startup
 // screen or Home. Without the video: the splash picture as before. Rules in IntroVideoModel.cs (pure, tested).
 using System;
@@ -45,7 +46,7 @@ namespace RavenfieldController
 
         public static bool Showing => root != null;
         // For the menu music, which starts with the video and is quieter under it.
-        public static bool Playing => root != null && facts.Playing && !leaving;
+        public static bool Playing => root != null && facts.Playing && !facts.Waiting && !leaving;
         public static bool Pending => root != null ? !facts.Playing && !leaving : Reloaded.SplashComing && Wanted;
         // Nothing underneath gets the press that skips it, nor the rest of that press.
         public static bool BlocksInput => root != null || releaseUntil >= 0f;
@@ -122,7 +123,7 @@ namespace RavenfieldController
 
             lastFrame = -1; muteAt = 0f; leaving = skipped = false;
             facts.Prepared = facts.Playing = facts.Error = facts.Ended = facts.Pressed = false;
-            facts.MenuUp = facts.MenuAsked = facts.MenuReady = facts.AtBreak = facts.Paused = facts.Still = false;
+            facts.MenuUp = facts.MenuAsked = facts.MenuReady = facts.AtBreak = facts.Paused = facts.Still = facts.AtTitle = facts.Waiting = false; prompt = null;
             facts.SinceShown = facts.SinceAdvance = facts.SinceBreak = 0f; smooth = 0;
             Plugin.Log.LogInfo("[Intro] preparing " + FilePath);
         }
@@ -140,6 +141,32 @@ namespace RavenfieldController
                 clip.SetData(v, 0);
                 return clip;
             }
+        }
+
+        static CanvasGroup prompt;
+        static float promptFor;
+        // Under the title: Start on the controller, Space on the keyboard. It changes with the device in use. Any press counts.
+        static void StartPrompt()
+        {
+            var row = Kit.Place(Kit.Child("Start", picture.transform), new Vector2(0.5f, 0.245f), new Vector2(0.5f, 0.245f), new Vector2(-300f, -20f), new Vector2(300f, 20f));
+            prompt = row.AddComponent<CanvasGroup>(); prompt.alpha = 0f; promptFor = 0f;
+            var hl = row.AddComponent<HorizontalLayoutGroup>();
+            hl.spacing = Tokens.Space.S; hl.childAlignment = TextAnchor.MiddleCenter;
+            hl.childControlWidth = hl.childControlHeight = true; hl.childForceExpandWidth = hl.childForceExpandHeight = false;
+            row.transform.localScale = Vector3.one * 2.2f;
+            Word(row, "Press"); PromptView.Make((RectTransform)row.transform, "Start|Space", null); Word(row, "to start");
+        }
+        static void Word(GameObject row, string s)
+        {
+            var t = Kit.Txt(Kit.Child(s, row.transform), s, Tokens.TypeScale.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleCenter);
+            t.gameObject.AddComponent<LayoutElement>().preferredWidth = t.preferredWidth + 2;
+        }
+        static void PromptStep()
+        {
+            promptFor += Mathf.Min(Time.unscaledDeltaTime, IntroVideoModel.MaxFrame);
+            float a = MotionModel.Smooth(Mathf.Clamp01(promptFor / 0.6f));
+            if (Kit.Animations) a *= 0.75f + 0.25f * Mathf.Cos(Mathf.Max(0f, promptFor - 0.6f) * 2.6f);   // breathes slowly
+            prompt.alpha = a;
         }
 
         // Into the stare and out of it, one sound fades over into the other. The picture is held once the video is silent.
@@ -204,6 +231,8 @@ namespace RavenfieldController
             }
             facts.MenuReady = MenuPreload.Ready;
             facts.AtBreak = player.time >= IntroVideoModel.BreakFor(player.length);
+            facts.AtTitle = player.time >= IntroVideoModel.TitleFor(player.length);
+            if (facts.Waiting) { facts.SinceAdvance = 0f; PromptStep(); }
             if (facts.Paused || facts.MenuAsked) facts.SinceBreak += dt;
             if (facts.Paused) facts.SinceAdvance = 0f;
             if (frame != lastFrame) { lastFrame = frame; facts.SinceAdvance = 0f; } else facts.SinceAdvance += dt;
@@ -220,6 +249,8 @@ namespace RavenfieldController
                 case IntroStep.Pause: facts.Paused = true; facts.Still = false; stareFrom = Time.realtimeSinceStartup; buzz.Play(); Plugin.Log.LogInfo("[Intro] stare at frame " + frame + ", menu " + (facts.MenuReady ? "ready" : "still loading")); break;
                 case IntroStep.OpenMenu: facts.MenuAsked = true; askedAt = Time.unscaledTime; Reloaded.OpenMenu(intro); break;
                 case IntroStep.Resume: facts.Paused = false; player.Play(); Plugin.Log.LogInfo("[Intro] menu up after " + (Time.unscaledTime - askedAt).ToString("0.00") + " s, stare " + (Time.realtimeSinceStartup - stareFrom).ToString("0.00") + " s, going on"); break;
+                case IntroStep.Title: facts.Waiting = true; player.Pause(); StartPrompt(); Plugin.Log.LogInfo("[Intro] start screen at frame " + frame); break;
+                case IntroStep.Start: skipped = true; Leave("started after " + promptFor.ToString("0.0") + " s"); break;
                 case IntroStep.Skip: skipped = true; Leave("skipped"); break;
                 case IntroStep.End: Leave("done"); break;
                 case IntroStep.Fail: Leave(facts.Error ? "error" : facts.Playing ? "stuck" : "not ready in time"); break;

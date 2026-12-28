@@ -1150,6 +1150,7 @@ Death (Hud > DeathCard on):
 ## Intro video first, no splash picture before it
 - [ ] Start the game: the video is the first thing on screen. No splash picture.
 - [ ] After the zoom on the smoker he stares for about 3 seconds while the menu comes up. The buzz and the music go on without a click or a gap. Then back to the two soldiers. No black screen.
+- [ ] At the end the title stays on black. "Press [Start] to start" comes in below it (the Space key without a controller; it changes with the device in use). It waits, also after custom content has loaded, and the music plays. Any press goes to the startup screen or Home.
 - [ ] Press a button in the first 11 seconds: a splash picture until the menu is there, then the startup screen or Home.
 - [ ] Press a button during the stare: it goes on to the startup screen or Home once the menu is there.
 - [ ] Intro video Off, or without `intro.webm`: splash picture as before.
