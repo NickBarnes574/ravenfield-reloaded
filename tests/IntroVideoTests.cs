@@ -24,15 +24,31 @@ static class IntroVideoTests
         Eq("joining a friend", IntroVideoModel.WhyNot(IntroVideoMode.EveryLaunch, false, true, false, new[] { "x", "+connect_lobby", "1" }), "Steam invite");
         Eq(null, IntroVideoModel.WhyNot(IntroVideoMode.EveryLaunch, false, true, false, null), "no arguments");
 
-        var f = new IntroFacts();
+        // Logo screens, with the menu coming up under the last one.
+        var f = new IntroFacts { Prepared = true, MusicReady = true, MenuReady = true };
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "logo screens first");
+        f.CardsRead = true; f.MenuReady = false;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "last one up, menu still loading");
+        f.SinceRead = IntroVideoModel.LoadLimit;
+        Eq(IntroStep.OpenMenu, IntroVideoModel.Next(f), "loading takes too long: bring it up anyway");
+        f.SinceRead = 0f; f.MenuReady = true;
+        Eq(IntroStep.OpenMenu, IntroVideoModel.Next(f), "menu loaded");
+        f.MenuAsked = true;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "menu coming up");
+        f.SinceAsked = IntroVideoModel.MenuLimit;
+        Eq(IntroStep.Fail, IntroVideoModel.Next(f), "the menu never comes");
+        f.SinceAsked = 1f; f.MenuUp = true;
+        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "the last one fades out first");
+        f.CardsOver = true;
+        Eq(IntroStep.Play, IntroVideoModel.Next(f), "then the video");
+
+        f = new IntroFacts { CardsRead = true, CardsOver = true, MenuAsked = true, MenuUp = true };
         Eq(IntroStep.Wait, IntroVideoModel.Next(f), "preparing");
-        f.SinceShown = IntroVideoModel.PrepareLimit;
+        f.SinceOver = IntroVideoModel.PrepareLimit;
         Eq(IntroStep.Fail, IntroVideoModel.Next(f), "never ready");
-        f.Prepared = true; f.SinceShown = 1f;
+        f.Prepared = true; f.SinceOver = 1f;
         Eq(IntroStep.Wait, IntroVideoModel.Next(f), "waits for the music");
-        f.MusicReady = true;
-        Eq(IntroStep.Play, IntroVideoModel.Next(f), "music ready");
-        f.MusicReady = false; f.SinceShown = IntroVideoModel.PrepareLimit;
+        f.SinceOver = IntroVideoModel.PrepareLimit;
         Eq(IntroStep.Play, IntroVideoModel.Next(f), "ready at the last moment still plays");
         f.Playing = true;
         Eq(IntroStep.Wait, IntroVideoModel.Next(f), "playing");
@@ -44,31 +60,19 @@ static class IntroVideoTests
         Eq(IntroStep.Fail, IntroVideoModel.Next(f), "error");
         f.Pressed = true;
         Eq(IntroStep.Skip, IntroVideoModel.Next(f), "a press always wins");
-        Eq(IntroStep.Skip, IntroVideoModel.Next(new IntroFacts { Pressed = true }), "a press while preparing");
 
-        // The black moment, where the menu scene comes up.
-        Eq(IntroVideoModel.BreakAt, IntroVideoModel.BreakFor(38.0), "the video with the opening has one");
-        Eq(0f, IntroVideoModel.BreakFor(29.5), "the first version has none: wait before it");
-        f = new IntroFacts { Prepared = true, Playing = true, AtBreak = true };
-        Eq(IntroStep.Pause, IntroVideoModel.Next(f), "black moment: wait for the menu");
-        f.Paused = true;
-        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "menu still loading");
-        f.SinceBreak = IntroVideoModel.LoadLimit;
-        Eq(IntroStep.OpenMenu, IntroVideoModel.Next(f), "loading takes too long: bring it up anyway");
-        f.SinceBreak = 0f; f.MenuReady = true;
-        Eq(IntroStep.OpenMenu, IntroVideoModel.Next(f), "menu loaded");
-        f.MenuAsked = true;
-        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "menu coming up");
-        f.Pressed = true;
-        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "a press while it comes up waits for it");
-        f.SinceBreak = IntroVideoModel.MenuLimit;
-        Eq(IntroStep.Fail, IntroVideoModel.Next(f), "the menu never comes");
-        f.SinceBreak = 1f; f.MenuUp = true;
-        Eq(IntroStep.Skip, IntroVideoModel.Next(f), "then the press counts");
-        f.Pressed = false;
-        Eq(IntroStep.Resume, IntroVideoModel.Next(f), "menu up: go on");
-        f.Paused = false;
-        Eq(IntroStep.Wait, IntroVideoModel.Next(f), "the black moment comes once");
+        var c = new IntroCards(4);
+        Eq(0f, c.Alpha, "starts black");
+        c.Step(1f); Eq(1f, c.Alpha, "first one stands"); Eq(0, c.Index, "first one");
+        c.Step(1.5f); Eq(1, c.Index, "second after one slot");
+        c.Step(2.5f); c.Step(2.5f); Eq(3, c.Index, "last one"); Eq(false, c.Read, "not read yet");
+        c.Step(1.5f); Eq(true, c.Read, "read");
+        c.Step(60f); Eq(1f, c.Alpha, "stays as long as it has to"); Eq(false, c.Over, "still there");
+        c.Leave(); c.Step(0.2f); Eq(true, c.Alpha > 0f && c.Alpha < 1f, "fades out"); c.Step(0.2f); Eq(true, c.Over, "over"); Eq(0f, c.Alpha, "gone");
+        c = new IntroCards(4);
+        c.Step(1f); c.Skip(); c.Step(0.2f); Eq(true, c.Alpha < 1f, "a press fades it at once"); c.Step(0.2f); Eq(3, c.Index, "then the last one");
+        c.Step(0.36f); Eq(true, c.Read, "which needn't be read"); c.Skip(); c.Step(5f); Eq(1f, c.Alpha, "and doesn't go on a press");
+        Eq(true, new IntroCards(0).Over && new IntroCards(0).Read, "none in this build");
         Console.WriteLine("Intro video: " + (run - failed) + "/" + run);
         return failed;
     }

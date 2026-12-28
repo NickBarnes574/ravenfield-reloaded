@@ -127,7 +127,7 @@ namespace RavenfieldController
                 splashShown = 0f;
             }
             splashShown += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
-            float t = splashShown, dur = IntroVideo.SplashIsShort ? 1f : splashSeconds.Value;
+            float t = splashShown, dur = splashSeconds.Value;
             splashImage.color = Theme.White(Mathf.Clamp01(t / 0.6f));
             var pad = Plugin.Pad;
             bool skip = t > 0.3f && pad != null && pad.Connected && (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.B));
@@ -139,7 +139,7 @@ namespace RavenfieldController
             }
         }
 
-        // The intro video is at its black moment: on to the menu, no splash picture any more.
+        // The last logo screen is up: on to the menu, no splash picture any more.
         public static void OpenMenu(GotoMenu intro)
         {
             splashSeen = intro; splashDone = true;
