@@ -40,6 +40,7 @@ namespace RavenfieldController
             { "Controls.BinocularSlot", SettingTakesEffect.NextSpawn },
             { "Interface.ReloadedSplash", SettingTakesEffect.NextLaunch },
             { "Interface.SplashSeconds", SettingTakesEffect.NextLaunch },
+            { "Interface.IntroVideo", SettingTakesEffect.NextLaunch },
         };
 
         // Settings that change the screens you're using right now, so they're main-menu only.

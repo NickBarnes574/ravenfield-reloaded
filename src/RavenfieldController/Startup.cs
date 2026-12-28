@@ -159,6 +159,7 @@ namespace RavenfieldController
             }
             Refresh(now);
             if (stage == StartupStage.Problems && PerfBench.Running && !acked) { PerfBench.Problems = errorLines.Count; Continue(dlg); }   // nobody is there to press Continue
+            else if (IntroVideo.BlocksInput) { }   // the press that skips it is not for this screen
             else if (stage == StartupStage.Problems) ProblemInput(dlg);
             else DetailsInput();
             bool showDetails = detailsOpen && stage == StartupStage.Loading;

@@ -130,6 +130,7 @@ namespace RavenfieldController
             bool skip = t > 0.3f && pad != null && pad.Connected && (pad.Pressed(Btn.A) || pad.Pressed(Btn.Start) || pad.Pressed(Btn.B));
             if (t >= dur || skip)
             {
+                if (skip) IntroVideo.SplashSkipped();
                 splashSeen = splash; splashDone = true;
                 splashLeaving = true; leaveStart = Time.unscaledTime; fadeStart = -1f;
                 if (gotoNext != null) gotoNext.Invoke(splash, null);
@@ -150,6 +151,7 @@ namespace RavenfieldController
                 if ((introGone && MainMenu.instance != null && Time.unscaledTime - leaveStart > 0.4f) || Time.unscaledTime - leaveStart > 20f)
                 {
                     fadeStart = Time.unscaledTime;
+                    if (MainMenu.instance != null) IntroVideo.SplashLeaving();
                     splashFade.Start(Kit.Animations ? Tokens.Motion.CoverOutMs : 0f, true);
                 }
                 return;
@@ -196,6 +198,13 @@ namespace RavenfieldController
         {
             if (musicIndex != null) musicIndex.SetValue(mm, 0);
             if (mm.audio != null) mm.audio.Stop();
+        }
+
+        // After the intro video, which plays over the menu with its music muted: from the start.
+        public static void RestartMusic()
+        {
+            var menu = MainMenu.instance;
+            if (menu != null && menu.music != null) Restart(menu.music);
         }
 
         static void MusicTick()

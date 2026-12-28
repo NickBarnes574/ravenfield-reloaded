@@ -23,7 +23,7 @@ namespace RavenfieldController
 
         public static bool Showing => queue.Items.Exists(i => Time.unscaledTime < i.Until);
 
-        static bool Covered => Loading.Covering || Blackout.Covering || Startup.Showing;
+        static bool Covered => Loading.Covering || Blackout.Covering || Startup.Showing || IntroVideo.Showing;
 
         // ================================================================ controllers
         static float connectedAt = -10f;

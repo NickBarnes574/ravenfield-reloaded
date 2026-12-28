@@ -63,7 +63,7 @@ namespace RavenfieldController
         static readonly HashSet<string> DeferredKeys = new HashSet<string>
         {
             "Interface.ReloadedFrontend", "Interface.ModernMatchSetup", "Interface.ModernMenus", "Interface.RebuiltScreens",
-            "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash", "Interface.SplashSeconds", "Interface.ReloadedLoading",
+            "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash", "Interface.SplashSeconds", "Interface.IntroVideo", "Interface.ReloadedLoading",
             "Interface.AfterActionReport", "Interface.ReloadedStartup", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.ModernWeaponPicker",
             "Hud.ReloadedHud", "Hud.RadioComms", "Hud.RadioScript", "Controls.TacticalMap", "Controls.PerControllerProfiles",
             "Controls.GrenadeSlot", "Controls.BinocularSlot",

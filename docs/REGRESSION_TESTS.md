@@ -1128,3 +1128,13 @@ Death (Hud > DeathCard on):
 - [ ] Your menu music off: original music. On again: your track.
 - [ ] After a match, the menu music starts from the first track.
 - [ ] Support > Log file: Open folder works too.
+
+## 0.85.20.85 Intro video
+
+- [ ] Start the game: splash picture, fade to black, then the video with sound while custom content loads. It ends on the title over black and fades into the startup screen or Home. The menu music starts after it, not under it.
+- [ ] A controller button, a trigger, a key and a click each skip it (a stick does not). The same press does nothing on the screen underneath, also when the startup screen waits with Continue.
+- [ ] A press on the splash picture skips the picture and the video.
+- [ ] Settings > Support > Intro video: Every launch, First launch (not again once it has played), Off. Locked while Reloaded splash is off.
+- [ ] Without `intro.webm` next to the plugin, or with a broken one: startup as before. The log says why (`[Intro] ...`).
+- [ ] Accepting a Steam co-op invite that starts the game: no video.
+- [ ] Few or no mods: Home is ready under the video and takes no input until it is over.
