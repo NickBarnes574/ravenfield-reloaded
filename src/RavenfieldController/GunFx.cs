@@ -114,7 +114,7 @@ namespace RavenfieldController
             if (n.Ours)
             {
                 var e = p as ExplodingProjectile; var entry = w.weaponEntry; var gr = p as GrenadeProjectile;
-                float blast = e != null && e.explosionConfiguration != null ? e.explosionConfiguration.damageRange : gr != null ? 5f : 0f;
+                float blast = e != null && e.explosionConfiguration != null ? Mathf.Max(e.explosionConfiguration.damageRange, e.explosionConfiguration.balanceRange) : gr != null ? 5f : 0f;
                 bool rocket = p is Rocket || e != null && e.trailParticles != null && blast > 1f && !(w is MountedWeapon) && entry != null && entry.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor && p.configuration.speed < 260f;      // a grenade launcher counts as anti-armor too, but its grenade has no motor
                 n.Kind = GunFxModel.KindOf(quiet, w is MountedWeapon, rocket, blast, p.configuration.speed, p.configuration.damage, c.projectilesPerShot, c.auto, entry != null && entry.slot == WeaponManager.WeaponSlot.Secondary, c.ammo);
                 if (guns.Count < 60 && g == null && named.Add(w.name)) Plugin.Log.LogInfo("[FX] gun " + w.name.Replace("(Clone)", "") + ": " + n.Kind);
@@ -192,7 +192,7 @@ namespace RavenfieldController
             foreach (var r in p.GetComponentsInChildren<Renderer>(true))
             {
                 if (r is LineRenderer) { o.Leave = true; break; }      // a Workshop round with an effect of its own (lasers and the like)
-                var ps = r.GetComponent<ParticleSystem>();
+                var ps = r is ParticleSystemRenderer ? r.GetComponent<ParticleSystem>() : null;      // a round's mesh can share its object with its explosion
                 if (ps != null)
                 {
                     // An explosive round carries its explosion with it; only what plays in flight counts, and rockets' trails are not ours.
@@ -200,7 +200,7 @@ namespace RavenfieldController
                     if (!ps.main.playOnAwake || !ps.gameObject.activeInHierarchy) continue;
                     if (LowPolyFx.Strange(ps, false)) { o.Leave = true; break; }
                 }
-                if (!r.enabled) continue; l.Add(r);
+                if (!r.enabled && !(ex != null && ex.renderers != null && Array.IndexOf(ex.renderers, r) >= 0)) continue; l.Add(r);      // off since its last explosion, on again in a moment
                 var m = r.sharedMaterial; var t = r as TrailRenderer;
                 foreach (var x in new[] { t != null ? t.startColor : Color.white, Tint(m, "_EmissionColor"), Tint(m, "_TintColor"), Tint(m, "_Color") }) { float h, s, v; Color.RGBToHSV(x, out h, out s, out v); if (s * Mathf.Min(1f, v) > best) { best = s * Mathf.Min(1f, v); c = x; } }
             }
@@ -324,6 +324,15 @@ namespace RavenfieldController
             [HarmonyPatch(typeof(Projectile), nameof(Projectile.StartTravelling))]
             [HarmonyPostfix]
             static void Fired(Projectile __instance) { if (failed) return; try { Launch(__instance); } catch (Exception e) { Stop(e); } }
+
+            // An explosive round switches its own pictures on again after that.
+            [HarmonyPatch(typeof(ExplodingProjectile), nameof(ExplodingProjectile.StartTravelling))]
+            [HarmonyPostfix]
+            static void FiredShell(ExplodingProjectile __instance)
+            {
+                if (!On) return;
+                try { Own o; if (own.TryGetValue(__instance, out o) && !o.Leave && o.R != null) foreach (var r in o.R) if (r != null) r.enabled = false; } catch (Exception e) { Stop(e); }
+            }
         }
     }
 }
