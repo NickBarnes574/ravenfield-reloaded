@@ -56,4 +56,6 @@ Nick's favorite rifle, as the second gun of our own (29 Dec 2026), modeled from 
 - Its builds are written with the gun in front, `m21:art,...`. Each gun lists its own ready and saved builds.
 - Known: the hand that pulls the charging handle does it where the M4's is, not at the M21's operating rod.
 
-Status 0.85.20.174: Built, Automated-test verified (parts, builds, model file). Untested in game. `GUNLAB=12,13,14,15,16`.
+Nick on the first pictures: "it looks kinda short". Side photos agreed: everything ahead of the receiver was 34 mm short and the butt as much too long. Fixed in 0.85.20.176, whole length 1,121 mm.
+
+Status 0.85.20.176: Built, Automated-test verified (parts, builds, model file). Untested in game. `GUNLAB=12,13,14,15,16`.

@@ -80,10 +80,10 @@ namespace RavenfieldController
         {
             Id = "m21", Name = "M21", Model = "m21", Setting = "GunSignalDmr", Prefab = "DMR", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
             Mounts = new[] { Rail, M14 }, Plain = "art,m14hider,m21,none,none,m14,walnut,own,own",
-            Top = 0.040f, SightAt = 0f, SecondEnd = 0.140f,
+            Top = 0.040f, SightAt = 0f, SecondEnd = 0.160f,
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.163f, SeatZ = 0.016f, BoreAtAim = -0.0593f, FrontIron = new string[0],
-            TopPiece = "top_rail", RailsPiece = "rails", QuietMuzzle = "m14silencer", Painted = new[] { "olive", "wood" }, Rear = 0.566f, SideDown = 0.024f, CamoFrom = -0.57f,
-            Rails = new Dictionary<string, GunRails> { { "m21", new GunRails { UnderOut = 0.064f, SideOut = 0.032f, End = 0.256f } } },
+            TopPiece = "top_rail", RailsPiece = "rails", QuietMuzzle = "m14silencer", Painted = new[] { "olive", "wood" }, Rear = 0.532f, SideDown = 0.024f, CamoFrom = -0.54f,
+            Rails = new Dictionary<string, GunRails> { { "m21", new GunRails { UnderOut = 0.064f, SideOut = 0.032f, End = 0.290f } } },
             Ready = new[]
             {
                 Pair("Standard", "m21:art,m14hider,m21,none,none,m14,walnut,own,own"),
@@ -132,7 +132,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Barrel, Id = "carbine", Name = "Standard barrel", Mount = GunSpec.M4Barrel, Length = 0.368f, Text = "The middle ground, with the classic front sight." },
             new GunPart { Slot = GunSlot.Barrel, Id = "short", Name = "Short barrel", Mount = GunSpec.M4Barrel, Length = 0.262f, Raise = -0.15f, Aim = 1.25f, Hip = 0.9f, Text = "Quick to raise indoors. Less accurate far away." },
             new GunPart { Slot = GunSlot.Barrel, Id = "long", Name = "Long barrel", Mount = GunSpec.M4Barrel, Length = 0.457f, Raise = 0.15f, Aim = 0.7f, Hip = 1.1f, Text = "A long rail and a heavy barrel for accurate shots." },
-            new GunPart { Slot = GunSlot.Barrel, Id = "m21", Name = "M21 barrel", Mount = GunSpec.M14, Length = 0.498f, Text = "A selected barrel, bedded for accuracy." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "m21", Name = "M21 barrel", Mount = GunSpec.M14, Length = 0.532f, Text = "A selected barrel, bedded for accuracy." },
 
             new GunPart { Slot = GunSlot.Under, Id = None, Name = "Nothing", Text = "Leave the rail free." },
             new GunPart { Slot = GunSlot.Under, Id = "vgrip", Name = "Magpul RVG grip", Mount = GunSpec.Rail, Back = 0.090f, Recoil = 0.85f, Text = "A straight vertical grip. A firm hold that tames the recoil." },
