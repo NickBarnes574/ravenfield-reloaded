@@ -1,8 +1,8 @@
 // Equipment grid (v0.49, wireframe "Equipment browser"; since UX-04c 0.83.0 only the team editor's WEAPONS page
-// uses the grid, the player and preset pickers use the list in EquipmentList.cs): a KitScreen with category tabs (LB/RB), search
+// uses the grid, presets use the list in EquipmentList.cs, your own loadout LoadoutScreen.cs): a KitScreen with category tabs (LB/RB), search
 // (X, on-screen keyboard), weapon pack filter (Y), sorting (LT / Q), favorites (R3 / right-click), recent picks,
 // an optional dimmed list of weapons the team's rules don't allow (View), and a details pane with stats.
-// Highlighting only previews; A (or a click) equips through WeaponPicker.Confirm. B / Esc / Backspace cancel.
+// A turns a weapon on or off for the team.
 // The list logic is EquipmentQuery (pure, tested); this file only draws it.
 using System;
 using System.Collections.Generic;
@@ -14,8 +14,8 @@ using TS = RavenfieldController.Tokens.TypeScale;
 
 namespace RavenfieldController
 {
-    // The browser itself (categories, toolbar, card grid, details), hosted by a screen: the player's
-    // EquipmentBrowser (equip mode) or the team editor's WEAPONS page (team mode: A turns a weapon on or off).
+    // The browser itself (categories, toolbar, card grid, details), hosted by the
+    // team editor's WEAPONS page (team mode: A turns a weapon on or off).
     internal class EquipmentView
     {
         public bool TeamMode;
@@ -343,7 +343,7 @@ namespace RavenfieldController
             if (it.Nothing)
             {
                 detailMeta.text = "Leave this slot empty";
-                effectText.text = WeaponPicker.EffectLine(null);
+                effectText.text = "";
                 foreach (var s in stats) s.bar.transform.parent.gameObject.SetActive(false);
                 compareText.text = ""; tagsText.text = "";
                 return;
@@ -353,7 +353,7 @@ namespace RavenfieldController
             if (it.Equipped && !TeamMode) meta.Add("EQUIPPED");
             if (it.Favorite) meta.Add("★ Favorite");
             detailMeta.text = string.Join("  ·  ", meta.ToArray());
-            effectText.text = it.Restricted ? it.RestrictReason : TeamMode ? "" : WeaponPicker.EffectLine(e);
+            effectText.text = it.Restricted ? it.RestrictReason : "";
             // Bars against the best value in the current list (so they compare what you can choose between).
             var pool = items.Where(i => !i.Nothing).ToList();
             float maxD = pool.Max(i => i.ShotDamage ?? 0f), maxR = pool.Max(i => i.FireRate ?? 0f), maxM = pool.Max(i => (float)(i.Magazine ?? 0)), maxL = pool.Max(i => i.Reload ?? 0f), maxZ = pool.Max(i => i.Zoom ?? 0f);
@@ -376,74 +376,7 @@ namespace RavenfieldController
         }
     }
 
-    // The player's equipment browser screen (loadout slot picker). UX-04c: the list browser (EquipmentList).
-    // Opened straight from a deploy strip slot (no intermediate editor). A / click / EQUIP equips once and returns
-    // to the slot (WeaponPicker.RestoreFocus); B / Esc / Backspace cancel through the game's own cancel.
-    internal class EquipmentBrowser : KitScreen
-    {
-        public static readonly EquipmentBrowser Instance = new EquipmentBrowser();
-        public EquipmentList View;
-        bool ltWas, rtWas; Button customize; LayoutElement cancelSize, equipSize;
-
-        protected override void Build()
-        {
-            View = new EquipmentList(this, Body, TabRow);
-            View.SubText = SubText;
-            View.OnPick = it => WeaponPicker.Confirm(it.Ref as Entry);
-            View.OnSecondary = it => { if (it.Ref is Entry e) WeaponPicker.ToggleFavorite(e); };
-            var cancel = Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => WeaponPicker.Cancel(), 200);
-            customize = Kit.Button(ActionRow, "CUSTOMIZE", Kit.Style.Secondary, () => WeaponPicker.Customize(View.Current), 200);      // guns with parts only (GunKit)
-            customize.gameObject.SetActive(false); cancelSize = cancel.GetComponent<LayoutElement>();
-            View.EquipButton = Kit.Button(ActionRow, "EQUIP", Kit.Style.Primary, () => View.Pick(View.Current), 340);
-            equipSize = View.EquipButton.GetComponent<LayoutElement>();
-        }
-
-        public void Show(string title, string context, List<EquipItem> list, List<string> tagOrder)
-        {
-            if (!IsOpen) Open();
-            TitleText.text = title;
-            View.BaseContext = context;
-            View.Load(list, tagOrder);
-        }
-
-        internal void SetFavorite(Entry e, bool fav) { if (View != null) View.SetFavorite(e, fav); }
-
-        public override bool OnBack() { WeaponPicker.Cancel(); return true; }
-        public override bool OnTab(int dir) { View.CycleTag(dir); return true; }
-        public override bool OnDirection(Vector2 d) => View.Direction(MenuNav.CurrentFocus, d);
-
-        // Start / Enter: equip the focused item (A and clicks do the same through the row's button).
-        // 0.83.10: Start / Enter do what the EQUIP button shows (footer "Enter Equip X"): the focused row, else the row
-        // the rail / header would return to; nothing when no eligible result is listed.
-        public override bool OnPrimary() { var it = View.Focused() ?? View.Current; if (it != null) View.Pick(it); return true; }
-
-        public override bool OnInput(Gamepad pad, GameObject focus)
-        {
-            bool rt = pad.RTHeld, press = rt && !rtWas; rtWas = rt;
-            if (press && WeaponPicker.CanCustomize(View.Focused())) { WeaponPicker.Customize(View.Focused()); return false; }
-            return EquipInput.Handle(View, pad, ref ltWas, true);
-        }
-
-        public override void Tick()
-        {
-            if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.Q)) View.CycleSort();
-            if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.E)) WeaponPicker.Customize(View.Focused());
-            View.Tick();
-            bool can = WeaponPicker.CanCustomize(View.Current);
-            if (customize.gameObject.activeSelf != can)      // three buttons share the room of two
-            {
-                customize.gameObject.SetActive(can); cancelSize.minWidth = cancelSize.preferredWidth = can ? 150f : 200f; equipSize.minWidth = equipSize.preferredWidth = can ? 300f : 340f;
-            }
-        }
-
-        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus) 
-        {
-            EquipInput.Prompts(View, p, "Equip", true);
-            if (WeaponPicker.CanCustomize(View.Focused())) p.Add(new KeyValuePair<string, string>("RT", "Customize"));
-        }
-    }
-
-    // Shared pad bindings and footer for the two list hosts (player picker, preset slot picker).
+    // Shared pad bindings and footer for the list hosts (preset slot picker, vehicle lists).
     internal static class EquipInput
     {
         public static bool Handle(EquipmentList v, Gamepad pad, ref bool ltWas, bool favorites)

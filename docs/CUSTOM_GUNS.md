@@ -8,8 +8,11 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `GunModelFile.cs`, `assets/weapons/m4.bin` | the model, 38 pieces, written by `export.py`, then `fixfaces.py` (turns single faces that are the wrong way round), from our own Blender scripts |
 | `GunKit.cs` | hangs the pieces on the game's rifle, sights, scopes, laser, light, numbers |
 | `StageLight.cs` | the preview's own light: on a camera, it puts the map's sun, ambient light and fog aside while that camera draws |
-| `GunScreen.cs` | the customize screen and the 3D stage |
-| `tools/gun_lab` | developer plugin: plays builds and the screen by itself, takes pictures, quits (separate game copy only) |
+| `GunScreen.cs` | the 3D stage for a gun with parts |
+| `LoadoutScreen.cs`, `LoadoutModel.cs` | the loadout screen: weapons, parts and saved builds in one place (rules pure, `tests/LoadoutScreenTests.cs`) |
+| `LoadoutStand.cs` | the 3D stage for every other weapon, from the model other players see you carry; a weapon without one shows its flat picture |
+| `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
+| `tools/loadout_lab` | the same for the loadout screen |
 
 Settings: `Game.CustomGuns` (on), `Game.GunPatriot` (the build), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
 

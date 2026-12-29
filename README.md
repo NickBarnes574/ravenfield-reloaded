@@ -24,7 +24,7 @@ You need the Steam version of Ravenfield. You don't need any other mod, and your
 - A new main menu, match setup, map browser, pause menu, deploy screen and settings screen in one style.
 - Map lists you can save and play one after another, with their own settings for each map.
 - Custom armies: choose the skins, weapons and vehicles each side uses.
-- An equipment browser with search, favorites and loadout presets.
+- One loadout screen for weapons and attachments, with 3D models, search, favorites and loadout presets.
 - A report after each match, and faster loading when you have many Workshop mods.
 
 ### On the battlefield
