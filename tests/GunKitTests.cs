@@ -28,6 +28,8 @@ static class GunKitTests
         check(GunKitModel.Fov(2f) == 30f && GunKitModel.ZoomText(new[] { 1.5f, 3f, 6f }) == "1.5× to 6.0×", "gun kit: zoom");
         check(Enumerable.Range(0, 400).Select(i => GunKitModel.Camo(i % 20 * 0.03f, i / 20 * 0.03f)).Distinct().Count() == 3, "gun kit: camouflage uses three colors");
 
+        check(plain[GunSlot.MagazineColor] == "own" && GunBuild.Parse("holo,hider,carbine,none,none,p30,light,tan,olive")[GunSlot.MagazineColor] == "olive" && GunBuild.Parse("holo,hider,carbine,none,none,p30,light,tan")[GunSlot.MagazineColor] == "own", "gun kit: magazine color, and builds saved before it existed");
+
         // Saved builds: written and read back, bad lines skipped, free names.
         var kept = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>(GunKitModel.Ready);
         var back = GunKitModel.ReadSaved("no tab\n\tno name\n" + GunKitModel.WriteSaved(kept));
