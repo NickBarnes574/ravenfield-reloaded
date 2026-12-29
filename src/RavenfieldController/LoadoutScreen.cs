@@ -21,7 +21,7 @@ namespace RavenfieldController
         public static readonly LoadoutScreen Instance = new LoadoutScreen();
 
         enum Area { List, Tiles, Options }
-        const int Builds = 8, TileCount = 9;                                     // tiles 0 to 7 are the gun's part slots, 8 the saved builds
+        const int Builds = 9, TileCount = 10;                                    // tiles 0 to 8 are the gun's part slots, 9 the saved builds (one low, wide tile under them)
 
         // One line of the left panel: a weapon, a part, or a saved build.
         class Line { public EquipItem Item; public GunPart Part; public string Name, Build; public bool Save, Mine; }
@@ -30,7 +30,7 @@ namespace RavenfieldController
         class Kept { public List<EquipItem> Items; public List<string> Tags; }
 
         // Reference pixels (1920x1080) of this screen's own layout; the panels are as wide as the lists it replaces.
-        const float ListW = 440f, DetailsW = 480f, Cap = 40f, StripH = 80f, RowH = 60f, TileH = 72f, ThumbW = 96f, CueW = 4f, GlyphW = 56f;
+        const float ListW = 440f, DetailsW = 480f, Cap = 40f, StripH = 80f, RowH = 60f, TileH = 72f, WideH = 48f, ThumbW = 96f, CueW = 4f, GlyphW = 56f;
         const float SwatchW = 22f, SwatchH = 26f;
         const float PreviewWait = 0.12f;                                         // seconds on a weapon before its model is built
 
@@ -55,7 +55,7 @@ namespace RavenfieldController
             if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) return;
             var s = Instance; if (s.IsOpen) { s.GoSlot(slot); return; }
             s.kept.Clear(); s.filter = null; s.search = ""; s.area = Area.List; s.optTile = -1; s.tile = 0; s.build = GunKit.Build; s.slot = WeaponPicker.Slots().Contains(slot) ? slot : 0;
-            try { s.mine = File.Exists(FilePath) ? M.ReadSaved(File.ReadAllText(FilePath)) : new List<KeyValuePair<string, string>>(); } catch (Exception x) { Plugin.Log.LogWarning("[Guns] saved builds: " + x.Message); }
+            try { s.mine = File.Exists(FilePath) ? M.ReadSaved(File.ReadAllText(FilePath)).Select(k => new KeyValuePair<string, string>(k.Key, GunBuild.Parse(k.Value).ToString())).ToList() : new List<KeyValuePair<string, string>>(); } catch (Exception x) { Plugin.Log.LogWarning("[Guns] saved builds: " + x.Message); }
             s.Open();
         }
 
@@ -89,6 +89,12 @@ namespace RavenfieldController
                 int n = i; var t = SlotCard(tilesBox, () => OpenTile(n)); tiles.Add(t);
                 int col = i % LoadoutModel.Columns, row = i / LoadoutModel.Columns; float g = Tokens.Metrics.CardGap; float w = 1f / LoadoutModel.Columns;
                 Kit.Fill(t.Go, new Vector2(col * w, 1), new Vector2((col + 1) * w, 1), new Vector2(col == 0 ? 0f : g / 2, -(row + 1) * TileH - row * g), new Vector2(col == LoadoutModel.Columns - 1 ? 0f : -g / 2, -row * (TileH + g)));
+                if (i == Builds)
+                {
+                    Kit.Fill(t.Go, new Vector2(0, 1), Vector2.one, new Vector2(0, -row * (TileH + g) - WideH), new Vector2(0, -row * (TileH + g)));
+                    Kit.Fill(t.Caption.gameObject, Vector2.zero, new Vector2(0.4f, 1), new Vector2(Tokens.Space.L, 0), Vector2.zero); t.Caption.alignment = TextAnchor.MiddleLeft;
+                    Kit.Fill(t.Name.gameObject, new Vector2(0.4f, 0), Vector2.one, Vector2.zero, new Vector2(-Tokens.Space.L, 0)); t.Name.alignment = TextAnchor.MiddleRight;
+                }
                 t.Caption.text = i < Builds ? M.SlotNames[i].ToUpperInvariant() : "SAVED BUILDS";
             }
 
@@ -245,7 +251,7 @@ namespace RavenfieldController
                 var r = rows[i]; bool on = i < visible && off + i < lines.Count; if (r.Go.activeSelf != on) r.Go.SetActive(on); if (!on) continue;
                 var l = lines[off + i]; var it = l.Item; string meta = it != null ? (it.Nothing ? "Leave this slot empty" : (it.Favorite ? "★ " : "") + it.Pack) : l.Mine ? "Yours" : l.Build != null ? "Ready made" : "";
                 var art = it != null && !it.Nothing ? WeaponPicker.SpriteOf(it.Ref as Entry) : null; r.Art.sprite = art; r.Art.enabled = art != null; r.Status.text = l.Part != null ? l.Part.Short : "";
-                var paint = l.Part != null && l.Part.Slot == GunSlot.Paint ? GunKit.Colors(l.Part.Id) : new Color[0];
+                var paint = l.Part == null ? new Color[0] : l.Part.Slot == GunSlot.Paint ? GunKit.Colors(l.Part.Id) : l.Part.Slot == GunSlot.MagazineColor ? GunKit.MagazineColors(l.Part.Id, build) : new Color[0];
                 for (int k = 0; k < r.Colors.Length; k++) { int n = k - (r.Colors.Length - paint.Length); r.Colors[k].enabled = n >= 0 && n < paint.Length; if (r.Colors[k].enabled) r.Colors[k].color = paint[n]; }
                 float room = -CheckRoom - (art != null ? ThumbW + Tokens.Space.S : r.Status.text.Length > 0 ? 120f : SwatchW * paint.Length);
                 r.Title.rectTransform.anchorMin = new Vector2(0, meta.Length > 0 ? 0.42f : 0f); r.Title.alignment = meta.Length > 0 ? TextAnchor.LowerLeft : TextAnchor.MiddleLeft; r.Title.rectTransform.offsetMax = new Vector2(room, 0); r.Meta.rectTransform.offsetMax = new Vector2(room, 0);
@@ -269,7 +275,7 @@ namespace RavenfieldController
 
         void Layout(bool parts)
         {
-            float s = Tokens.Space.S, h = parts ? 3 * TileH + 2 * Tokens.Metrics.CardGap + Tokens.Space.M : 0f;
+            float s = Tokens.Space.S, h = parts ? 3 * (TileH + Tokens.Metrics.CardGap) + WideH + Tokens.Space.M : 0f;
             if (tilesBox.gameObject.activeSelf != parts) tilesBox.gameObject.SetActive(parts);
             Kit.Fill(tilesBox.gameObject, Vector2.zero, new Vector2(1, 0), new Vector2(Tokens.Space.M, Tokens.Space.M), new Vector2(-Tokens.Space.M, h));
             Kit.Fill(viewBox.gameObject, Vector2.zero, Vector2.one, new Vector2(s, parts ? h + s : s), new Vector2(-s, -s));
@@ -482,7 +488,7 @@ namespace RavenfieldController
             if (parts)
             {
                 if (optTile >= 0 && h != null && h.Build != null) now = GunBuild.Parse(h.Build); else if (h != null && h.Part != null) { now = build.Copy(); now.Fit(h.Part.Slot, h.Part.Id); }
-                int s = optTile >= 0 ? optTile : area == Area.Tiles ? tile : -1; if (s >= 0 && s < (int)GunSlot.Paint) look = (GunSlot)s;
+                int s = optTile >= 0 ? optTile : area == Area.Tiles ? tile : -1; if (s >= 0 && s < Builds && s != (int)GunSlot.Paint) look = (GunSlot)s;
             }
             string weapon = it == null || it.Nothing ? "" : it.Order + it.Name, wanted = weapon + "/" + (parts ? now + "/" + look : "");
             if (wanted != wantedKey) { bool same = wantedKey.StartsWith(weapon + "/") && stageKey.StartsWith(weapon + "/"); wantedKey = wanted; previewAt = Time.unscaledTime + (same || stageKey.Length == 0 ? 0f : PreviewWait); }
@@ -520,7 +526,7 @@ namespace RavenfieldController
             {
                 var was = build; var now = build.Copy(); text = M.Describe(build);
                 if (h != null && h.Build != null) { now = GunBuild.Parse(h.Build); name = h.Name; text = M.Describe(now); }
-                else if (h != null && h.Part != null) { note = build.Also(h.Part.Slot, h.Part.Id); warn = note.Length > 0; now.Fit(h.Part.Slot, h.Part.Id); name = h.Part.Name; text = h.Part.Slot == GunSlot.Paint ? "Paint for the whole gun. It changes nothing else." : h.Part.Text; }
+                else if (h != null && h.Part != null) { note = build.Also(h.Part.Slot, h.Part.Id); warn = note.Length > 0; now.Fit(h.Part.Slot, h.Part.Id); name = h.Part.Name; text = h.Part.Slot == GunSlot.Paint ? "Paint for the whole gun. It changes nothing else." : h.Part.Text ?? ""; }
                 else if (h != null && h.Save) name = "Save this build";
                 else was = new GunBuild();                                       // the slots: your gun against the plain one
                 if (note.Length == 0) note = now.Launcher ? "The launcher is the second fire mode." : h == null ? "Compared with the standard parts." : "";

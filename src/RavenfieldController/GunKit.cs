@@ -53,7 +53,7 @@ namespace RavenfieldController
         public static void Bind(ConfigFile c)
         {
             on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 with parts you choose. Off = the game's rifle. Applies the next time you get the gun.");
-            saved = c.Bind("Game", "GunPatriot", new GunBuild().ToString(), "The parts on your PATRIOT: sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint. Change it in the game: Customize in the weapon list.");
+            saved = c.Bind("Game", "GunPatriot", new GunBuild().ToString(), "The parts on your PATRIOT: sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game: Customize in the weapon list.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: the flashlight on your gun on or off. On a controller it is on the squad wheel.");
         }
 
@@ -107,18 +107,44 @@ namespace RavenfieldController
         // The colors of a paint for the customize screen, darkest use first.
         public static Color[] Colors(string id) { var c = PaintOf(id) ?? new uint[] { 0x2B2E34 }; return (IsCamo(id) ? c : c.Take(1)).Select(x => Theme.Hex((int)x)).ToArray(); }
 
-        static Material Paint(string id)
+        // What a magazine is painted in: null = as the model comes.
+        static uint[] MagazineOf(string id)
+        {
+            switch (id)
+            {
+                case "black": return new uint[] { 0x26282C };
+                case "gray": return new uint[] { 0x55575A };
+                case "earth": return new uint[] { 0x79634A };
+                case "sand": return new uint[] { 0xB49F7A };
+                case "olive": return new uint[] { 0x4B5337 };
+                default: return null;
+            }
+        }
+        // The colors of a magazine color on this build, for the customize screen.
+        public static Color[] MagazineColors(string id, GunBuild b)
+        {
+            if (id == "gun") return Colors(b[GunSlot.Paint]);
+            string mag = b[GunSlot.Magazine]; var c = MagazineOf(id) ?? new uint[] { mag == "30" || mag == "dual" ? 0x5E4F3Cu : 0x26282Cu };
+            return new[] { Theme.Hex((int)c[0]) };
+        }
+
+        static Material Paint(string id) { return Paint(id, false); }
+        // magazine: id is "own", a magazine color, or a paint of the gun; it covers the tan of the EPM too.
+        static Material Paint(string id, bool magazine)
         {
             Material m;
-            if (paints.TryGetValue(id, out m) && m != null) return m;
+            string key = magazine ? "magazine " + id : id;
+            if (paints.TryGetValue(key, out m) && m != null) return m;
             var c = PaintOf(id); var g = Model; bool camo = IsCamo(id);
+            if (magazine) { var one = MagazineOf(id); if (one != null) c = one; else if (id == "own") c = null; }
             var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { name = "Reloaded gun " + id, wrapMode = TextureWrapMode.Clamp, filterMode = camo ? FilterMode.Bilinear : FilterMode.Point };
             var px = new Color[TexW * TexH];
             foreach (var kv in g.Colors)
             {
                 var rgb = g.Rgb[kv.Value]; Color plain = new Color32(rgb[0], rgb[1], rgb[2], 255);
                 if (c != null && !camo && kv.Key == "metal") plain = Theme.Hex((int)c[0]);
-                if (c != null && !camo && kv.Key == "poly") plain = Theme.Hex((int)c[1]);
+                if (c != null && !camo && kv.Key == "poly") plain = Theme.Hex((int)c[c.Length > 1 ? 1 : 0]);
+                if (c != null && !camo && magazine && kv.Key == "tan2") plain = Theme.Hex((int)c[0]);
                 for (int e = 0; e < 2; e++)
                 {
                     var k = plain; if (e == 1) for (int i = 0; i < 3; i++) k[i] = Mathf.Min(1f, k[i] * 1.22f + .03f);   // worn edges
@@ -133,21 +159,21 @@ namespace RavenfieldController
             m = new Material(tmp.GetComponent<Renderer>().sharedMaterial) { name = "Reloaded gun " + id, color = Color.white, mainTexture = tex };
             UnityEngine.Object.Destroy(tmp);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.28f);
-            return paints[id] = m;
+            return paints[key] = m;
         }
 
         static Mesh Piece(string name, bool camo)
         {
             string key = name + (camo ? "+" : ""); Mesh m;
             if (meshes.TryGetValue(key, out m) && m != null) return m;
-            var g = Model; var p = g.Pieces[name]; int metal = g.Colors["metal"], poly = g.Colors["poly"];
+            var g = Model; var p = g.Pieces[name]; int metal = g.Colors["metal"], poly = g.Colors["poly"], tan = name.StartsWith("mag_") ? g.Colors["tan2"] : -1;
             var v = new Vector3[p.Count]; var n = new Vector3[p.Count]; var uv = new Vector2[p.Count];
             for (int i = 0; i < p.Count; i++)
             {
                 v[i] = new Vector3(p.Pos[i * 3], p.Pos[i * 3 + 1], p.Pos[i * 3 + 2]);
                 n[i] = new Vector3(p.Normal[i * 3], p.Normal[i * 3 + 1], p.Normal[i * 3 + 2]).normalized;
                 int c = p.Color[i];
-                if (camo && (c / 2 == metal || c / 2 == poly))
+                if (camo && (c / 2 == metal || c / 2 == poly || c / 2 == tan))
                 {
                     float up = v[i].y + (Mathf.Abs(n[i].y) > 0.7f ? v[i].x : 0f), along = v[i].z + (Mathf.Abs(n[i].z) > 0.7f ? v[i].x : 0f);
                     uv[i] = new Vector2(Mathf.Clamp01((along - CamoZ) / CamoW), Mathf.Lerp((Strip + 1f) / TexH, 1f, Mathf.Clamp01((up - CamoY) / CamoH)));
@@ -161,11 +187,12 @@ namespace RavenfieldController
 
         static GameObject Hang(string piece, GunBuild b, Transform on, int layer)
         {
-            string paint = b[GunSlot.Paint];
+            string paint = b[GunSlot.Paint]; bool magazine = piece.StartsWith("mag_");
+            if (magazine && b[GunSlot.MagazineColor] != "gun") paint = b[GunSlot.MagazineColor];
             var go = new GameObject("Reloaded " + piece) { layer = layer };
             go.transform.SetParent(on, false);
             go.AddComponent<MeshFilter>().sharedMesh = Piece(piece, IsCamo(paint));
-            go.AddComponent<MeshRenderer>().sharedMaterial = Paint(paint);
+            go.AddComponent<MeshRenderer>().sharedMaterial = Paint(paint, magazine);
             return go;
         }
 

@@ -8,7 +8,7 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal enum GunSlot { Sight, Muzzle, Barrel, Under, Side, Magazine, Stock, Paint }
+    internal enum GunSlot { Sight, Muzzle, Barrel, Under, Side, Magazine, Stock, Paint, MagazineColor }
 
     internal class GunPart
     {
@@ -32,7 +32,7 @@ namespace RavenfieldController
     internal static class GunKitModel
     {
         public const string None = "none";
-        public static readonly string[] SlotNames = { "Sight", "Muzzle", "Barrel", "Under the barrel", "Side rail", "Magazine", "Stock", "Paint" };
+        public static readonly string[] SlotNames = { "Sight", "Muzzle", "Barrel", "Under the barrel", "Side rail", "Magazine", "Stock", "Paint", "Magazine color" };
         public static readonly GunSlot[] PartSlots = { GunSlot.Sight, GunSlot.Muzzle, GunSlot.Barrel, GunSlot.Under, GunSlot.Side, GunSlot.Magazine, GunSlot.Stock };
 
         // The first of each slot is what the plain gun carries.
@@ -77,6 +77,13 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Paint, Id = "tan", Name = "Tan" }, new GunPart { Slot = GunSlot.Paint, Id = "olive", Name = "Olive" },
             new GunPart { Slot = GunSlot.Paint, Id = "woodland", Name = "Woodland" }, new GunPart { Slot = GunSlot.Paint, Id = "desert", Name = "Desert" },
             new GunPart { Slot = GunSlot.Paint, Id = "snow", Name = "Snow" }, new GunPart { Slot = GunSlot.Paint, Id = "night", Name = "Night" }, new GunPart { Slot = GunSlot.Paint, Id = "rust", Name = "Rust" },
+
+            // Magazines have a color of their own (Nick, 29 Dec 2026), after the ones real magazines come in.
+            new GunPart { Slot = GunSlot.MagazineColor, Id = "own", Name = "As it comes", Text = "The color this magazine is made in." },
+            new GunPart { Slot = GunSlot.MagazineColor, Id = "gun", Name = "Same as the gun", Text = "Painted together with the gun, camouflage too." },
+            new GunPart { Slot = GunSlot.MagazineColor, Id = "black", Name = "Black" }, new GunPart { Slot = GunSlot.MagazineColor, Id = "gray", Name = "Gray" },
+            new GunPart { Slot = GunSlot.MagazineColor, Id = "earth", Name = "Dark earth" }, new GunPart { Slot = GunSlot.MagazineColor, Id = "sand", Name = "Sand" },
+            new GunPart { Slot = GunSlot.MagazineColor, Id = "olive", Name = "Olive" },
         };
 
         public static List<GunPart> For(GunSlot s) { return Parts.Where(p => p.Slot == s).ToList(); }
@@ -92,11 +99,11 @@ namespace RavenfieldController
         // Builds that come with the mod, on the Saved builds page before your own.
         public static readonly KeyValuePair<string, string>[] Ready =
         {
-            Pair("Standard", "holo,hider,carbine,none,none,30,light,black"),
-            Pair("Patrol", "carry,hider,carbine,none,none,30,light,black"),
-            Pair("Raider", "reddot,silencer,short,vgrip,laser,p30,light,olive"),
-            Pair("Grenadier", "combat,brake,carbine,launcher,light,30,wide,tan"),
-            Pair("Marksman", "scope,silencer,long,bipod,none,20,precision,woodland"),
+            Pair("Standard", "holo,hider,carbine,none,none,30,light,black,own"),
+            Pair("Patrol", "carry,hider,carbine,none,none,30,light,black,own"),
+            Pair("Raider", "reddot,silencer,short,vgrip,laser,p30,light,olive,earth"),
+            Pair("Grenadier", "combat,brake,carbine,launcher,light,30,wide,tan,own"),
+            Pair("Marksman", "scope,silencer,long,bipod,none,20,precision,woodland,gun"),
         };
         static KeyValuePair<string, string> Pair(string name, string parts) { return new KeyValuePair<string, string>(name, parts); }
         public const int MaxSaved = 20;
@@ -146,7 +153,7 @@ namespace RavenfieldController
     // What sits on one gun. Never holds a combination that doesn't fit.
     internal class GunBuild
     {
-        readonly string[] ids = new string[8];
+        readonly string[] ids = new string[9];
         public GunBuild() { for (int i = 0; i < ids.Length; i++) ids[i] = GunKitModel.For((GunSlot)i)[0].Id; }
 
         public string this[GunSlot s] { get { return ids[(int)s]; } }

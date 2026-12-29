@@ -23,6 +23,7 @@ static class LoadoutScreenTests
         check(LoadoutModel.Tile(2, 9, 1, 0) == 2 && LoadoutModel.Tile(1, 9, 1, 0) == 2, "right stops at the last column");
         check(LoadoutModel.Tile(1, 9, 0, 1) == 4 && LoadoutModel.Tile(7, 9, 0, 1) == 7 && LoadoutModel.Tile(1, 9, 0, -1) == 1, "up and down stay in the column");
         check(LoadoutModel.Tile(4, 8, 0, 1) == 7 && LoadoutModel.Tile(5, 8, 0, 1) == 7, "down into a short last row");
+        check(LoadoutModel.Tile(6, 10, 0, 1) == 9 && LoadoutModel.Tile(8, 10, 0, 1) == 9 && LoadoutModel.Tile(9, 10, 0, -1) == 6 && LoadoutModel.Tile(9, 10, -1, 0) == -1 && LoadoutModel.Tile(9, 10, 1, 0) == 9, "the wide tile under the parts");
 
         // Large gear picked for the third or fifth slot lands in the fourth.
         var after = new Loadout<string> { Primary = "gun", Gear2 = "launcher" };

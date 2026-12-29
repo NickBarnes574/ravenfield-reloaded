@@ -20,8 +20,10 @@ Only your own gun, single player only. Soldiers keep the game's rifle. Part stre
 
 Real things they are modeled after (Nick's list, 29 Dec): M4A1 with a rail handguard, M68 CCO (Aimpoint CompM4), ACOG TA31RCO, EOTech EXPS3, the carry handle sight, EPM, PMAG and PMAG D-60. Shapes from photos, no logos.
 
+Magazines have their own color slot (`GunSlot.MagazineColor`): as it comes (EPM tan, polymer black), same as the gun, or one of five.
+
 Second weapon (launcher): D-pad up goes full auto, semi-auto, launcher, full auto (`FireModeModel`, for every gun with one). Keyboard: the game's fire mode key (X) switches between rifle and launcher.
 
 0.85.20.115 drew the whole gun inside out ("all see through"): the export turned every triangle around, but gun space is left-handed like Unity's. Fixed in 0.85.20.116, and a test checks each triangle against its normal.
 
-Status 0.85.20.116: Built, Automated-test verified (the pure parts and the model file). Untested in game.
+Status 0.85.20.118: Built, Automated-test verified (the pure parts and the model file). Untested in game.
