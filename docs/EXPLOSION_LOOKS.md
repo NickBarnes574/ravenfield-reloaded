@@ -37,3 +37,13 @@ No studio publishes a per-weapon recipe for Battlefield or Call of Duty; what is
   (https://realtimevfx.com/t/stylized-frag-launcher-explosion-overwatch-inspiration-breakdown-posted/1894?page=2).
 - A real frag grenade is smoke and metal, not a fireball
   (https://www.wearethemighty.com/mighty-trending/grenades-movies-real-life-difference/).
+
+## Muzzle flashes and tracers (29 Dec 2026)
+Nick: the game's own look really bad; look at pictures and videos first. Shapes: GunFxModel.cs. Seen in public still
+frames of YouTube videos (not kept here):
+- Battlefield 6, HK MG4 (NAR8MrinKQ0): a ragged, nearly white burst with a warm edge. -> `Burst`
+- Black Ops Cold War, flash concealment (ub5WMbg8K_w): three to five prongs around the front sight. -> prongs
+- Escape from Tarkov, muzzle devices compared (tiapMW4Ypy4): the device decides the size and shape. -> one flash per kind of gun
+- Real .50 and tank gun in slow motion (dpr4a89YzE8, UPR7JiYe7JA): a ball that swallows the barrel. -> Heavy, Cannon
+- Stylized flashes (G3RWhrZri9Q, D6e7ENEMXqk): swept shards and loose bits read well in simple shapes. -> `Bits`
+- Real tracers at night (p0_Zf7LUR_U): thin, long, straight, slightly apart. -> `Tracer`

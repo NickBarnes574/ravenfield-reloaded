@@ -28,7 +28,7 @@ elif which=='cannon':
     span=15
 else:
     for i,id in enumerate((100,101,102)):
-        for j in range(3): put(id,(-3+j*3.4+i*.6,0,.8-i*.8),0,(.09,.09,2.4))
+        for j in range(3): put(id,(-3+j*3.4+i*.6,0,.8-i*.8),0,(.05,.05,3.1))
     span=11
 cam=bpy.data.cameras.new('c'); cam.type='ORTHO'; cam.ortho_scale=span; co=bpy.data.objects.new('c',cam); sc.collection.objects.link(co); sc.camera=co; co.location=(0 if which!='guns' else .05,-20,0); co.rotation_euler=(math.pi/2,0,0)
 s=bpy.data.lights.new('s','SUN'); s.energy=3; so=bpy.data.objects.new('s',s); so.rotation_euler=(.8,0,-1); sc.collection.objects.link(so)
