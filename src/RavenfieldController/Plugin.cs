@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.102";
+        public const string Version = "0.85.20.103";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -280,6 +280,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(FsProbe.Patches));     // FS-01a dev-only fire support capability probe (read only)
 #endif
             harmony.PatchAll(typeof(DeathPatches));
+            harmony.PatchAll(typeof(GunFx.Patches));          // muzzle gas, flames and tracers
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
@@ -956,6 +957,7 @@ namespace RavenfieldController
             try { Objectives.LateTick(); } catch (Exception e) { Logger.LogWarning("Objective marker: " + e.Message); }
             try { MapMarkers.Tick(); } catch (Exception e) { if (!mapErr) { mapErr = true; Logger.LogWarning("Map markers: " + e); } }
             try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
+            GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one
             try { RadioComms.LateTick(); } catch (Exception e) { if (!radioErr) { radioErr = true; Logger.LogWarning("Radio comms: " + e); } }
         }

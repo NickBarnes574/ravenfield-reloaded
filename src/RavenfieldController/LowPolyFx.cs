@@ -64,7 +64,7 @@ namespace RavenfieldController
         static readonly Color Fire = Rgb(1f, .56f, .22f);
         static Color Rgb(float r, float g, float b) { Color c = Color.white; c.r = r; c.g = g; c.b = b; return c; }     // in-world colors, not UI
 
-        static Mesh Shape(FxMesh m, string name)
+        internal static Mesh Shape(FxMesh m, string name)
         {
             int n = m.V.Length; var v = new Vector3[n]; var no = new Vector3[n]; var uv = new Vector2[n]; var ix = new int[n];
             for (int i = 0; i < n; i++) { v[i] = new Vector3(m.V[i].X, m.V[i].Y, m.V[i].Z); ix[i] = i; }
@@ -110,6 +110,8 @@ namespace RavenfieldController
             m.globalIlluminationFlags = MaterialGlobalIlluminationFlags.None;
             return m;
         }
+        // The same paint for the guns (GunFx.cs).
+        internal static Material Painted() { if (material == null) material = Paint(); return material; }
         static Texture2D Picture() { return new Texture2D(FxPaint.Width, FxPaint.Height, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, hideFlags = HideFlags.HideAndDontSave }; }
 
         static ParticleSystem List(string name, Mesh[] shapes)
@@ -211,9 +213,9 @@ namespace RavenfieldController
             var r = ps.GetComponent<ParticleSystemRenderer>();
             if (r != null && r.enabled) { r.enabled = false; hidden.Add(r); }
         }
-        static void HideAll(GameObject g) { if (g != null) foreach (var p in g.GetComponentsInChildren<ParticleSystem>(true)) Hide(p); }
+        internal static void HideAll(GameObject g) { if (g != null) foreach (var p in g.GetComponentsInChildren<ParticleSystem>(true)) Hide(p); }
         // Rounds and vehicles are reused by the game: with the switch off they must show their own effect again.
-        static void ShowAll(GameObject g)
+        internal static void ShowAll(GameObject g)
         {
             if (g == null || hidden.Count == 0) return;
             foreach (var p in g.GetComponentsInChildren<ParticleSystem>(true)) { var r = p.GetComponent<ParticleSystemRenderer>(); if (r != null && hidden.Remove(r)) r.enabled = true; }
@@ -237,7 +239,7 @@ namespace RavenfieldController
         // Where the player looks from. Not Camera.main: that can be another camera of the scene, far away, and then every
         // explosion is drawn as a distant one. Watcher: the FX lab's own camera.
         internal static Camera Watcher; static bool told;
-        static Vector3 Eye(out float zoom)
+        internal static Vector3 Eye(out float zoom)
         {
             var c = LocalPlayer.controller; var cam = Watcher != null ? Watcher : c != null ? c.GetActiveCamera() : null; if (cam == null) cam = Camera.main;
             zoom = cam != null ? Mathf.Clamp01(cam.fieldOfView / 60f) : 1f;
@@ -297,7 +299,7 @@ namespace RavenfieldController
             var r = p.GetComponent<ParticleSystemRenderer>(); var m = r != null ? r.sharedMaterial : null; if (m == null) return false;
             string n = m.name.ToLowerInvariant(); return n.Contains("magic") || n.Contains("plasma") || n.Contains("sparkle") || n.Contains("ghost") || n.Contains("lightning");
         }
-        static bool Strange(ParticleSystem p, bool children) { return p != null && p.GetComponentsInChildren<ParticleSystem>(true).Any(Strange); }
+        internal static bool Strange(ParticleSystem p, bool children) { return p != null && p.GetComponentsInChildren<ParticleSystem>(true).Any(Strange); }
         static float Max(ParticleSystem.MinMaxCurve c) { return c.mode == ParticleSystemCurveMode.Constant ? c.constant : c.mode == ParticleSystemCurveMode.TwoConstants ? c.constantMax : c.curveMultiplier; }
         static Ramp Tint(ParticleSystem.MinMaxGradient g)
         {

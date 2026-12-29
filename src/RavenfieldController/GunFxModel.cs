@@ -156,8 +156,9 @@ namespace RavenfieldController
         }
 
         // The gas of a shot. (x, y, z) = the muzzle, d = where it points. Backblast: from the rear end, d pointing backwards.
+        // share: far away or in a big fight fewer, larger puffs do.
         // up: any direction across the barrel, a sniper's brake blows to both sides of it.
-        public static void Gas(GasSim q, GunFlash k, V3 at, V3 d, V3 up)
+        public static void Gas(GasSim q, GunFlash k, V3 at, V3 d, V3 up, float share = 1f)
         {
             int n; float from, to, go, life, open, thick;
             switch (k)
@@ -174,6 +175,7 @@ namespace RavenfieldController
                 case GunFlash.Backblast: n = 44; from = .10f; to = .85f; go = 30f; life = 1.1f; open = .17f; thick = .50f; break;
                 default: n = 46; from = .22f; to = 1.5f; go = 34f; life = 1.7f; open = .20f; thick = .55f; break;
             }
+            if (share < 1f) { n = Math.Max(2, (int)(n * share)); to *= 1.25f; }
             V3 side = V3.Cross(up, d).Unit; up = V3.Cross(d, side);
             for (int i = 0; i < n; i++)
             {
@@ -205,14 +207,22 @@ namespace RavenfieldController
             return m;
         }
 
-        // The gun a weapon counts as, from what the game knows of it.
-        public static GunFlash KindOf(bool mounted, bool explosiveRound, float damage, int pellets, bool auto, bool sidearm, bool scoped, int magazine)
+        // The gun a weapon counts as, from what the game knows of it. rocket: it drives itself; blast: how far its round's
+        // explosion reaches (0 = a bullet).
+        public static GunFlash KindOf(bool silenced, bool mounted, bool rocket, float blast, float speed, float damage, int pellets, bool auto, bool sidearm, int magazine)
         {
-            if (mounted) return explosiveRound || damage > 220f ? GunFlash.Cannon : GunFlash.Heavy;
+            if (silenced) return GunFlash.Silenced;
+            if (rocket) return GunFlash.Rocket;
+            if (blast > 1f) return speed < 150f ? GunFlash.Launcher : mounted ? (auto ? GunFlash.Heavy : GunFlash.Cannon) : GunFlash.Sniper;
+            if (mounted) return damage > 220f && !auto ? GunFlash.Cannon : damage < 60f ? GunFlash.MachineGun : GunFlash.Heavy;
             if (pellets > 2) return GunFlash.Shotgun;
             if (sidearm) return GunFlash.Pistol;
-            if (!auto && (scoped || damage >= 90f)) return GunFlash.Sniper;
+            if (!auto && damage >= 80f) return GunFlash.Sniper;      // the game's own line for a sniper rifle
             return auto && magazine >= 60 ? GunFlash.MachineGun : GunFlash.Rifle;
         }
+
+        // A round in flight: how thick it has to be to stay about one dot of the screen wide.
+        public static float Wide(bool tracer, float away) { return Math.Min(.16f, Math.Max(tracer ? .018f : .011f, away * (tracer ? .0016f : .0010f))); }
+        public static float Long(bool tracer, float speed, float flown) { return Math.Min(flown, speed * (tracer ? .010f : .004f)); }
     }
 }
