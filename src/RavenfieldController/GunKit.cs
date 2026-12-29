@@ -267,7 +267,7 @@ namespace RavenfieldController
                 {
                     picture.localPosition = new Vector3(0f, picture.localPosition.y, Seat.z + p.Line);
                     glass.localPosition = new Vector3(0f, Seat.y + (p.Id == "holo" ? 0.069f : 0.100f), Seat.z + p.Line);
-                    glass.localScale = p.Id == "holo" ? new Vector3(0.0325f, 0.034f, 0.02f) : new Vector3(0.0286f, 0.0286f, 0.02f);
+                    glass.localScale = p.Id == "holo" ? new Vector3(0.0325f, 0.030f, 0.02f) : new Vector3(0.0286f, 0.0286f, 0.02f);
                     if (p.Id == "reddot")
                     {
                         glass.GetComponent<MeshFilter>().sharedMesh = Disc();
@@ -482,6 +482,7 @@ namespace RavenfieldController
             static void Switched(Weapon __instance)
             {
                 var me = LocalPlayer.controller;
+                if (LocalPlayer.actor != null && LocalPlayer.actor.activeWeapon == __instance && __instance.activeSubWeaponIndex >= 0) ControlHints.Used(Hint.Launcher);
                 if (guns.Count > 0 && guns.ContainsKey(__instance) && me != null && LocalPlayer.actor != null && LocalPlayer.actor.activeWeapon == __instance) me.SetupWeaponFov(__instance);
             }
 
