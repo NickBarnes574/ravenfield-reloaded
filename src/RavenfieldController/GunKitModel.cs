@@ -38,11 +38,11 @@ namespace RavenfieldController
         // The first of each slot is what the plain gun carries.
         public static readonly GunPart[] Parts =
         {
-            new GunPart { Slot = GunSlot.Sight, Id = "holo", Name = "Holographic sight", Zoom = new[] { 2f }, Line = 0.071f, Text = "A wide window with a ring and a dot. Quick to find your target." },
-            new GunPart { Slot = GunSlot.Sight, Id = "reddot", Name = "Red dot", Zoom = new[] { 2f }, Line = 0.070f, Raise = -0.05f, Text = "One small dot in a short tube. A little lighter." },
-            new GunPart { Slot = GunSlot.Sight, Id = "irons", Name = "Iron sights", Zoom = new[] { 1.5f }, Line = 0.064f, Raise = -0.1f, Text = "A small folding rear sight. The lightest, with a clear view around it." },
-            new GunPart { Slot = GunSlot.Sight, Id = "carry", Name = "Carry handle", Zoom = new[] { 1.5f }, Line = 0.064f, Raise = -0.05f, Text = "The classic carry handle with its own rear sight." },
-            new GunPart { Slot = GunSlot.Sight, Id = "combat", Name = "Combat scope", Zoom = new[] { 4f }, Line = 0.068f, Scope = true, Raise = 0.1f, Text = "Fixed four times zoom for medium and long range. Slower to use up close." },
+            new GunPart { Slot = GunSlot.Sight, Id = "holo", Name = "EXPS3 holographic sight", Zoom = new[] { 2f }, Line = 0.071f, Text = "A wide window with a ring and a dot. Quick to find your target." },
+            new GunPart { Slot = GunSlot.Sight, Id = "reddot", Name = "M68 CCO red dot", Zoom = new[] { 2f }, Line = 0.070f, Raise = -0.05f, Text = "One small dot in a short tube. A little lighter." },
+            new GunPart { Slot = GunSlot.Sight, Id = "irons", Name = "Folding iron sights", Zoom = new[] { 1.5f }, Line = 0.064f, Raise = -0.1f, Text = "A small folding rear sight. The lightest, with a clear view around it." },
+            new GunPart { Slot = GunSlot.Sight, Id = "carry", Name = "Carry handle sight", Zoom = new[] { 1.5f }, Line = 0.064f, Raise = -0.05f, Text = "The classic carry handle with its own rear sight." },
+            new GunPart { Slot = GunSlot.Sight, Id = "combat", Name = "ACOG 4×32 scope", Zoom = new[] { 4f }, Line = 0.068f, Scope = true, Raise = 0.1f, Text = "The RCO: fixed four times zoom for medium and long range. Slower to use up close." },
             new GunPart { Slot = GunSlot.Sight, Id = "scope", Name = "Variable scope", Zoom = new[] { 1.5f, 3f, 6f }, Line = 0.071f, Scope = true, Raise = 0.2f, Text = "Three zoom steps, up to six times. The heaviest sight." },
 
             new GunPart { Slot = GunSlot.Muzzle, Id = "hider", Name = "Flash hider", Length = 0.042f, Text = "The standard muzzle." },
@@ -63,13 +63,13 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Side, Id = "laser", Name = "Laser", Hip = 0.65f, Text = "A red dot shows where you aim. Tighter shots from the hip." },
             new GunPart { Slot = GunSlot.Side, Id = "light", Name = "Flashlight", Text = "Lights up night maps and tunnels." },
 
-            new GunPart { Slot = GunSlot.Magazine, Id = "30", Name = "30 rounds", Text = "The standard steel magazine." },
-            new GunPart { Slot = GunSlot.Magazine, Id = "p30", Name = "30 rounds, polymer", Text = "The same size, another look." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "30", Name = "EPM, 30 rounds", Text = "The Army's tan aluminum magazine." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "p30", Name = "PMAG, 30 rounds", Text = "Ribbed polymer with a window. Works the same." },
             new GunPart { Slot = GunSlot.Magazine, Id = "20", Name = "20 rounds", Rounds = 20, Reload = 0.85f, Raise = -0.05f, Text = "Short and light, quick to change." },
             new GunPart { Slot = GunSlot.Magazine, Id = "dual", Name = "Two taped together", Raise = 0.05f, Text = "Every second reload is much faster." },
-            new GunPart { Slot = GunSlot.Magazine, Id = "drum", Name = "60 round drum", Rounds = 60, Reload = 1.4f, Raise = 0.2f, Text = "Fire for longer. Heavy, and slow to change." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "drum", Name = "PMAG D-60, 60 rounds", Rounds = 60, Reload = 1.4f, Raise = 0.2f, Text = "Fire for longer. Heavy, and slow to change." },
 
-            new GunPart { Slot = GunSlot.Stock, Id = "light", Name = "Light stock", Text = "The standard stock." },
+            new GunPart { Slot = GunSlot.Stock, Id = "light", Name = "M4 stock", Text = "The standard sliding stock." },
             new GunPart { Slot = GunSlot.Stock, Id = "wide", Name = "Padded stock", Recoil = 0.85f, Raise = 0.05f, Text = "Sits firmly in the shoulder, so the gun kicks less." },
             new GunPart { Slot = GunSlot.Stock, Id = "precision", Name = "Marksman stock", Recoil = 0.75f, Aim = 0.85f, Raise = 0.15f, Text = "A raised cheek rest. The steadiest and the slowest." },
 
@@ -208,6 +208,20 @@ namespace RavenfieldController
             else if (under != GunKitModel.None) l.Add("under_" + under + (under == "bipod" && !prone ? "up" : "") + rail);
             if (side != GunKitModel.None) l.Add("side_" + side + rail);
             return l;
+        }
+    }
+
+    // One button for everything a gun can shoot (Nick, 29 Dec 2026: no way on the controller to reach the launcher):
+    // full auto, semi-auto, then each second weapon on it, and back to the start.
+    internal static class FireModeModel
+    {
+        public enum Step { None, Semi, Auto, NextWeapon }
+        // weapon: -1 = the gun itself, else the second weapon in use. canAuto: the gun came as an automatic.
+        public static Step Next(int weapon, int weapons, bool canAuto, bool auto)
+        {
+            if (weapon < 0 && canAuto && auto) return Step.Semi;
+            if (weapons > 0) return Step.NextWeapon;
+            return canAuto ? Step.Auto : Step.None;
         }
     }
 }

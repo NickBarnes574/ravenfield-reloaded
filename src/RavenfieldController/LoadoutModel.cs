@@ -92,10 +92,18 @@ namespace RavenfieldController
             var was = e == null ? new List<KeyValuePair<string, string>>() : EquipmentQuery.Facts(e);
             foreach (var kv in EquipmentQuery.Facts(i))
             {
-                string w = was.Where(k => k.Key == kv.Key).Select(k => k.Value).FirstOrDefault(); if (w == kv.Value) w = null;
-                l.Add(new LoadoutFact { Name = kv.Key, Now = kv.Value, Was = w, Better = w == null ? 0 : Better(kv.Key, i, e) });
+                string w = was.Where(k => k.Key == kv.Key).Select(k => k.Value).FirstOrDefault(); if (w == kv.Value || kv.Key == "Sound") w = null;      // the sound line is too long for two
+                l.Add(new LoadoutFact { Name = kv.Key, Now = kv.Value, Was = Short(w, kv.Value), Better = w == null ? 0 : Better(kv.Key, i, e) });
             }
             return l;
+        }
+
+        // "20 rounds" before "30 rounds" is just "20": the unit is said once.
+        static string Short(string was, string now)
+        {
+            if (was == null) return null;
+            int a = was.IndexOf(' '), b = now.IndexOf(' ');
+            return a > 0 && b > 0 && was.Substring(a) == now.Substring(b) ? was.Substring(0, a) : was;
         }
 
         static int Better(string fact, EquipItem a, EquipItem b)

@@ -44,7 +44,7 @@ namespace RavenfieldController
         readonly List<Card> cards = new List<Card>(); readonly List<RowView> rows = new List<RowView>(); readonly List<Card> tiles = new List<Card>();
         Image cue, flat; RawImage view; KitFacts facts; Button deploy;
 
-        bool mouseDrives, dragging, wasTop, dirty, ltWas; Vector3 lastMouse; GameObject asked, seen; float askedUntil, previewAt, lastMove; int streak;
+        bool mouseDrives, dragging, wasTop, dirty; Vector3 lastMouse; GameObject asked, seen; float askedUntil, previewAt, lastMove; int streak;
         string previewKey = "", stageKey = "", wantedKey = ""; bool gunUp, standUp;
         static string FilePath { get { return Path.Combine(BepInEx.Paths.ConfigPath, "RavenfieldReloaded.gun-builds.txt"); } }
 
@@ -505,7 +505,7 @@ namespace RavenfieldController
                 standUp = model = e != null && LoadoutStand.Show(e); if (!model) LoadoutStand.Close(); else view.color = Theme.White();
                 note = e == null ? (it != null ? "This slot stays empty" : "") : "No attachments for this one yet";
             }
-            view.enabled = model; flat.sprite = model ? null : WeaponPicker.SpriteOf(e); flat.enabled = flat.sprite != null; KitFitLabel.SetText(stageNote, note); stageNote.text = note;
+            view.enabled = model; flat.sprite = model ? null : WeaponPicker.SpriteOf(e); flat.enabled = flat.sprite != null; stageNote.text = note;
         }
 
         static string Shift(string was, string now, int better)

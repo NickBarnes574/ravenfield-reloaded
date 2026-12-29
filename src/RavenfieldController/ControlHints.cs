@@ -114,7 +114,7 @@ namespace RavenfieldController
         // ================================================================ can it be used right now
         static string Spec(Hint h)
         {
-            return M.Spec(h, Plugin.Instance.LegacyHoldMap, Hud.KeyFor(KB.Use), SquadTactics.Key.ToString(), Pda.Key.ToString(), ExtraSlots.BinocularsKey.ToString(), SquadSwitch.Key.ToString(), Silencers.Key.ToString());
+            return M.Spec(h, Plugin.Instance.LegacyHoldMap, Hud.KeyFor(KB.Use), SquadTactics.Key.ToString(), Pda.Key.ToString(), ExtraSlots.BinocularsKey.ToString(), SquadSwitch.Key.ToString(), Silencers.Key.ToString(), Hud.KeyFor(KB.FireMode));
         }
 
         static bool Can(Hint h)
@@ -141,6 +141,7 @@ namespace RavenfieldController
                         || FireSupport.Any && SquadRoles.Block(SquadJob.Radio) == null && (!Pda.Offered || Beacon.State == BeaconState.Online));
                 case Hint.Drones: return foot && So05Drones.Any && SquadRoles.Block(SquadJob.Drone) == null;
                 case Hint.Mortar: return foot && SquadMortar.Offered && !SquadMortar.Placed && SquadMortar.Why() == null;
+                case Hint.Launcher: return foot && me.activeWeapon != null && me.activeWeapon.alternativeWeapons != null && me.activeWeapon.alternativeWeapons.Count > 0;
                 case Hint.Switch: return foot && SquadSwitch.Available;
                 default:
                     return foot && GameModeBase.activeGameMode is SpecOpsMode && Silencers.On && !Silencers.SquadOn && me.activeWeapon != null && Silencers.Fit(me.activeWeapon) == SilencerFit.Yes;

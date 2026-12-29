@@ -22,12 +22,7 @@ namespace RavenfieldController
             turn = new GameObject("Turn").transform; turn.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false);
             cam.enabled = false; cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 20f; cam.allowHDR = false; cam.allowMSAA = true;
-            Lamp(new Vector3(38f, 35f, 0f), 1.0f); Lamp(new Vector3(-15f, -120f, 0f), 0.45f);
-        }
-        static void Lamp(Vector3 angles, float strength)
-        {
-            var l = new GameObject("Light").AddComponent<Light>(); l.transform.SetParent(cam.transform, false); l.transform.localRotation = Quaternion.Euler(angles);
-            l.type = LightType.Directional; l.cullingMask = 1 << Layer; l.intensity = strength; l.shadows = LightShadows.None;
+            cam.gameObject.AddComponent<StageLight>().Studio();
         }
 
         static void Put(GunBuild b)
@@ -96,18 +91,18 @@ namespace RavenfieldController
             if (!MatchPreviewRig.Usable) return picture;
             const int W = 768, H = 384; Ensure();
             bool was = cam.enabled; string before = shown; var target = cam.targetTexture; var pos = cam.transform.localPosition; var rot = cam.transform.localRotation; var back = cam.backgroundColor;
-            var tmp = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4); var active = RenderTexture.active; bool fog = RenderSettings.fog;
+            var tmp = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4); var active = RenderTexture.active;
             Texture2D t = null;
             try
             {
-                Put(b); cam.targetTexture = tmp; cam.backgroundColor = Theme.Clear; RenderSettings.fog = false;
+                Put(b); cam.targetTexture = tmp; cam.backgroundColor = Theme.Clear;
                 float len = b.Reach + 0.42f; Pose(len / 1.9f / 2f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), new Vector3(0f, -0.045f, (b.Reach - 0.4f) * 0.5f), 0f, 0f);
                 cam.Render(); RenderTexture.active = tmp;
                 t = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = "Reloaded gun picture", wrapMode = TextureWrapMode.Clamp }; t.ReadPixels(new Rect(0, 0, W, H), 0, 0); t.Apply(false, true);
             }
             finally
             {
-                RenderSettings.fog = fog; RenderTexture.active = active; cam.targetTexture = target; cam.backgroundColor = back; cam.transform.localPosition = pos; cam.transform.localRotation = rot; cam.enabled = was;
+                RenderTexture.active = active; cam.targetTexture = target; cam.backgroundColor = back; cam.transform.localPosition = pos; cam.transform.localRotation = rot; cam.enabled = was;
                 RenderTexture.ReleaseTemporary(tmp); if (before != null && before != s) Put(GunBuild.Parse(before));
             }
             if (picture != null) { UnityEngine.Object.Destroy(picture.texture); UnityEngine.Object.Destroy(picture); }

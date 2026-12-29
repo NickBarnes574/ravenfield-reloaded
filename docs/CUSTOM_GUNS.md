@@ -5,8 +5,9 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | File | What |
 | --- | --- |
 | `GunKitModel.cs` | slots, parts, their numbers, what fits together, saved builds (pure, `tests/GunKitTests.cs`) |
-| `GunModelFile.cs`, `assets/weapons/m4.bin` | the model, 38 pieces, written by `export.py`, then `fixfaces.py` (turns inside-out faces), from our own Blender scripts |
+| `GunModelFile.cs`, `assets/weapons/m4.bin` | the model, 38 pieces, written by `export.py`, then `fixfaces.py` (turns single faces that are the wrong way round), from our own Blender scripts |
 | `GunKit.cs` | hangs the pieces on the game's rifle, sights, scopes, laser, light, numbers |
+| `StageLight.cs` | the preview's own light: on a camera, it puts the map's sun, ambient light and fog aside while that camera draws |
 | `GunScreen.cs` | the customize screen and the 3D stage |
 | `tools/gun_lab` | developer plugin: plays builds and the screen by itself, takes pictures, quits (separate game copy only) |
 
@@ -14,4 +15,10 @@ Settings: `Game.CustomGuns` (on), `Game.GunPatriot` (the build), `Keyboard.GunLi
 
 Only your own gun, single player only. Soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
-Status 0.85.20.115: Built, Automated-test verified (the pure parts). 0.85.20.114 ran by itself in a separate copy (six builds and the screen, no errors); not played by Nick.
+Real things they are modeled after (Nick's list, 29 Dec): M4A1 with a rail handguard, M68 CCO (Aimpoint CompM4), ACOG TA31RCO, EOTech EXPS3, the carry handle sight, EPM, PMAG and PMAG D-60. Shapes from photos, no logos.
+
+Second weapon (launcher): D-pad up goes full auto, semi-auto, launcher, full auto (`FireModeModel`, for every gun with one). Keyboard: the game's fire mode key (X) switches between rifle and launcher.
+
+0.85.20.115 drew the whole gun inside out ("all see through"): the export turned every triangle around, but gun space is left-handed like Unity's. Fixed in 0.85.20.116, and a test checks each triangle against its normal.
+
+Status 0.85.20.116: Built, Automated-test verified (the pure parts and the model file). Untested in game.

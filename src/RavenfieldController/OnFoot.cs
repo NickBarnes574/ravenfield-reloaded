@@ -57,19 +57,32 @@ namespace RavenfieldController
             catch (System.Exception e) { Plugin.Log.LogWarning("Semi-auto sound fix failed: " + e.Message); }
         }
 
+        static readonly System.Reflection.MethodInfo switchWeapon = HarmonyLib.AccessTools.Method(typeof(Actor), "SwitchFireMode");
+
+        // The next thing the gun can shoot: full auto, semi-auto, its second weapon (a grenade launcher), full auto again.
         public static void Toggle()
         {
             var a = LocalPlayer.actor;
             if (a == null || a.dead || a.activeWeapon == null) return;
-            Weapon w = a.activeWeapon.GetActiveSubWeapon() ?? a.activeWeapon;
-            if (w is ThrowableWeapon) return;
-            int id = w.GetInstanceID();
-            if (!originalAuto.TryGetValue(id, out bool orig)) originalAuto[id] = orig = w.configuration.auto;
-            if (!orig) { Toast.Show("Semi-auto only"); return; }
+            Weapon gun = a.activeWeapon;
+            if (gun is ThrowableWeapon) return;
+            int id = gun.GetInstanceID(), subs = gun.alternativeWeapons != null ? gun.alternativeWeapons.Count : 0;
+            if (!originalAuto.TryGetValue(id, out bool orig)) originalAuto[id] = orig = gun.configuration.auto;
             try
             {
-                if (w.configuration.auto) { w.SetSingleFire(); Toast.Show("Semi-auto"); }
-                else { w.SetAutoFire(); Toast.Show("Full auto"); }
+                switch (FireModeModel.Next(gun.activeSubWeaponIndex, subs, orig, gun.configuration.auto))
+                {
+                    case FireModeModel.Step.None: Toast.Show("Semi-auto only"); return;
+                    case FireModeModel.Step.Semi: gun.SetSingleFire(); Toast.Show("Semi-auto"); break;
+                    case FireModeModel.Step.Auto: gun.SetAutoFire(); Toast.Show("Full auto"); break;
+                    case FireModeModel.Step.NextWeapon:
+                        int before = gun.activeSubWeaponIndex;
+                        switchWeapon.Invoke(a, null);                       // the game's own switch, as on the keyboard; it refuses while reloading
+                        if (gun.activeSubWeaponIndex == before) return;
+                        if (gun.activeSubWeaponIndex >= 0) Toast.Show(gun.GetActiveSubWeapon().displayName);
+                        else { if (orig && !gun.configuration.auto) gun.SetAutoFire(); Toast.Show(orig ? "Full auto" : gun.displayName); }
+                        break;
+                }
                 Plugin.Rumble(0.1f, 0.25f, 40);
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("Fire mode switch failed: " + e.Message); }

@@ -33,7 +33,7 @@ static class GunKitTests
         var back = GunKitModel.ReadSaved("no tab\n\tno name\n" + GunKitModel.WriteSaved(kept));
         check(back.Count == kept.Count && back.Select(k => k.Key + k.Value).SequenceEqual(kept.Select(k => k.Key + k.Value)), "gun kit: saved builds come back as written, ready builds are valid");
         check(GunKitModel.FreeName(back) == "Build 1" && GunKitModel.FreeName(GunKitModel.ReadSaved("Build 1\tholo\nBuild 2\tx")) == "Build 3", "gun kit: free names");
-        check(GunKitModel.Describe(new GunBuild()) == "The standard parts" && GunKitModel.Describe(GunBuild.Parse("reddot,silencer")) == "Red dot, Silencer", "gun kit: a build in words");
+        check(GunKitModel.Describe(new GunBuild()) == "The standard parts" && GunKitModel.Describe(GunBuild.Parse("reddot,silencer")) == "M68 CCO red dot, Silencer", "gun kit: a build in words");
 
         // Every piece a build can ask for is in the model file.
         var f = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/m4.bin")));
@@ -47,6 +47,22 @@ static class GunKitTests
         foreach (var p in GunKitModel.For(GunSlot.Stock)) check(f.Pieces.ContainsKey("stock_" + p.Id), "gun kit: stock " + p.Id);
         check(f.Pieces.ContainsKey("handle") && f.Pieces.ContainsKey("launcher_tube") && f.Colors.ContainsKey("metal"), "gun kit: moving parts and colors");
         check(f.Pieces.Values.All(p => p.Tris.All(i => i < p.Count) && p.Pos.All(v => Math.Abs(v) < 0.6f)), "gun kit: sound meshes");
+        // Every triangle faces the way its normal points: the other way round the game draws only the far inside walls (0.85.20.115).
+        foreach (var kv in f.Pieces)
+        {
+            var p = kv.Value; int wrong = 0;
+            for (int i = 0; i < p.Tris.Length; i += 3)
+            {
+                int a = p.Tris[i] * 3, b = p.Tris[i + 1] * 3, c = p.Tris[i + 2] * 3;
+                float ux = p.Pos[b] - p.Pos[a], uy = p.Pos[b + 1] - p.Pos[a + 1], uz = p.Pos[b + 2] - p.Pos[a + 2], vx = p.Pos[c] - p.Pos[a], vy = p.Pos[c + 1] - p.Pos[a + 1], vz = p.Pos[c + 2] - p.Pos[a + 2];
+                if ((uy * vz - uz * vy) * p.Normal[a] + (uz * vx - ux * vz) * p.Normal[a + 1] + (ux * vy - uy * vx) * p.Normal[a + 2] < 0f) wrong++;
+            }
+            check(wrong == 0, "gun kit: " + kv.Key + " has " + wrong + " triangles inside out");
+        }
+
+        // One button: auto, semi, launcher, auto.
+        check(FireModeModel.Next(-1, 1, true, true) == FireModeModel.Step.Semi && FireModeModel.Next(-1, 1, true, false) == FireModeModel.Step.NextWeapon && FireModeModel.Next(0, 1, true, false) == FireModeModel.Step.NextWeapon, "fire mode: a gun with a launcher");
+        check(FireModeModel.Next(-1, 0, true, false) == FireModeModel.Step.Auto && FireModeModel.Next(-1, 0, false, false) == FireModeModel.Step.None && FireModeModel.Next(-1, 1, false, false) == FireModeModel.Step.NextWeapon, "fire mode: plain guns");
         Console.WriteLine("GunKitTests: " + run + " checks, " + failed + " failed");
         return failed;
     }
