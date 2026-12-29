@@ -145,7 +145,7 @@ namespace RavenfieldController
                 float dt = Mathf.Min(Time.deltaTime, .1f);
                 if (dt > 0f)
                 {
-                    if (on.Value) { Vehicles(); Blasts(); }
+                    if (on.Value) { Vehicles(); Blasts(); } else watched.Clear();      // switched on again: every vehicle is looked at afresh
                     Tracks(dt);
                     sim.Step(dt);
                     foreach (var l in Lights) l.Step(dt);
@@ -419,7 +419,7 @@ namespace RavenfieldController
                 }
             }
             float x = all.extents.x, z = all.extents.z;
-            float w = Mathf.Clamp(Mathf.Sqrt(x * z) * 1.15f, 1.2f, 3.4f);
+            float w = Mathf.Clamp(Mathf.Sqrt(x * z) * 1.15f, .95f, 3.4f);
             if (sized.Add(v.name)) Plugin.Log.LogInfo("[FX] " + v.name + ": " + x.ToString("0.0") + " x " + z.ToString("0.0") + " m, smoke size " + w.ToString("0.0"));
             return w;
         }
