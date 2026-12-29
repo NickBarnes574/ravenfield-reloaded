@@ -220,6 +220,8 @@ namespace RavenfieldController
             float slow = (float)Math.Sqrt(s / 4f);      // bigger = slower and longer
             // small rounds come many at a time (autocannons): fewer puffs, and gone sooner
             bool small = s < 2f; float half = far ? (small ? .2f : .4f) : small ? .45f : 1f;
+            // the largest: more and relatively smaller puffs, or they look like boulders
+            float big = far ? 0f : Math.Max(0f, Math.Min(1f, (s - 5f) / 9f)), fine = 1f - .28f * big; half *= 1f + .5f * big;
             // the first instant
             for (int i = 0; i < (far || small ? 1 : 3); i++)
             {
@@ -234,7 +236,7 @@ namespace RavenfieldController
                 var p = Base(q, x, y + s * .12f, z);
                 p.Vx = ((float)Math.Cos(a) * side + nx * .7f) * v; p.Vz = ((float)Math.Sin(a) * side + nz * .7f) * v; p.Vy = (up + Math.Max(0f, ny) * .25f) * v;
                 p.Drag = 4.6f / slow; p.Rise = s * q.R(.22f, .42f) / slow; p.Wind = .6f;
-                p.Ramp = Ramp.Blast; p.Size = s * q.R(.15f, .33f) * (far ? 1.5f : 1f); p.Grow = .22f * slow; p.Life = q.R(1.3f, 2.6f) * slow; p.Hold = .45f;
+                p.Ramp = Ramp.Blast; p.Size = s * q.R(.15f, .33f) * fine * (far ? 1.5f : 1f); p.Grow = .22f * slow; p.Life = q.R(1.3f, 2.6f) * slow; p.Hold = .45f;
                 p.Step0 = q.R(0f, .10f); p.Step1 = 1f; p.StepTime = p.Life * q.R(.75f, .95f);
                 q.Add(p);
             }
@@ -247,7 +249,7 @@ namespace RavenfieldController
                 p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.15f * wide / slow; p.Vz = q.N() * s * 1.15f * wide / slow; p.Vy = s * (.4f + 2.3f * t) / slow;
                 p.Drag = 1.7f / slow; p.Rise = s * (.10f + .20f * t) / slow; p.Wind = .5f + t;
                 p.Ramp = Ramp.Soot; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
-                p.Size = s * (.14f + .17f * t) * q.R(.7f, 1.3f) * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow; p.Hold = .6f;
+                p.Size = s * (.14f + .17f * t) * q.R(.7f, 1.3f) * fine * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow; p.Hold = .6f;
                 q.Add(p);
             }
             if ((ground || wet) && ny > .3f)
@@ -256,7 +258,7 @@ namespace RavenfieldController
                     float a = (i + q.R(-.4f, .4f)) * 6.2832f / (18 * half), v = s * q.R(2.6f, 4.4f) / slow;
                     var p = Base(q, x, y + s * .02f, z);
                     p.Vx = (float)Math.Cos(a) * v; p.Vz = (float)Math.Sin(a) * v; p.Vy = s * q.R(0f, .5f); p.Drag = 3.6f / slow; p.Rise = s * .04f; p.Ground = true;
-                    p.Ramp = wet ? Ramp.White : Ramp.Dust; p.Step0 = q.R(0f, .5f); p.Step1 = 1f; p.StepTime = 2f; p.Size = s * q.R(.08f, .17f); p.Grow = .3f * slow; p.Life = q.R(1.2f, 2.3f) * slow; p.Hold = .4f;
+                    p.Ramp = wet ? Ramp.White : Ramp.Dust; p.Step0 = q.R(0f, .5f); p.Step1 = 1f; p.StepTime = 2f; p.Size = s * q.R(.08f, .17f) * (1f - .55f * big); p.Grow = .3f * slow; p.Life = q.R(1.2f, 2.3f) * slow; p.Hold = .4f;
                     q.Add(p);
                 }
             if (far) return;

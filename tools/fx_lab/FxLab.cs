@@ -82,7 +82,7 @@ public class FxLab : BaseUnityPlugin
             Look(13f, 2.2f, 2.6f); Throw("frag", 3f); yield return Shots(n + "grenade", .05f, .25f, .6f, 1.5f, 3f); yield return new WaitForSeconds(3f);
             Look(38f, 3f, 9f); ActorManager.Explode(null, null, spot + Vector3.up * .3f, Blast(30f), Vehicle.ArmorRating.AntiTank, false); if (!ours) ActorManager.CreateExplosionEffect(spot, Vector3.up, 3f);
             yield return Shots(n + "bomb", .1f, .5f, 1.5f, 3.5f); yield return new WaitForSeconds(5f);
-            Look(22f, 2.5f, 3f); Throw("smoke", .5f); yield return Shots(n + "smoke", 1f, 5f, 12f);
+            Look(22f, 2.5f, 3f); Throw("smoke", .5f); yield return Shots(n + "smoke", 1f, 5f, 12f); if (thrown != null) Destroy(thrown.gameObject);      // or its cloud hides the rockets
             var v = VehicleSpawner.SpawnVehicleAt(spot + Vector3.right * 30f + Vector3.up, Quaternion.Euler(0, 40, 0), 1, VehicleSpawner.VehicleSpawnType.Jeep, RarityTier.Common, RarityTierFallback.LowerThenHigher, false);
             W(n + "vehicle " + (v != null ? v.name : "none"));
             if (v != null)
@@ -143,12 +143,13 @@ public class FxLab : BaseUnityPlugin
         float t = 0f; foreach (var a in at) { while (t < a) { yield return null; t += Time.deltaTime; } Shot(name + " " + a.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)); }
     }
     // Drops a real grenade at the spot. Waits for nothing: the fuse is cut to a tenth of a second.
+    GrenadeProjectile thrown;
     void Throw(string word, float up)
     {
         var w = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.name.ToLowerInvariant().Contains(word) && Proj(x) != null);
         if (w == null) { W("no " + word + " grenade"); return; }
         var g = Instantiate(Proj(w).gameObject, spot + Vector3.up * .15f, Quaternion.LookRotation(Vector3.up)).GetComponent<GrenadeProjectile>();
-        W("grenade " + w.name); g.enabled = true;
+        W("grenade " + w.name); g.enabled = true; thrown = g;
         AccessTools.Method(typeof(GrenadeProjectile), "Explode").Invoke(g, null);
     }
     static GrenadeProjectile Proj(WeaponManager.WeaponEntry x) { var w = x.prefab.GetComponent<Weapon>(); var c = w != null ? w.configuration : null; return c != null && c.projectilePrefab != null ? c.projectilePrefab.GetComponent<GrenadeProjectile>() : null; }

@@ -267,8 +267,7 @@ namespace RavenfieldController
             Describe(g, all);
             if (best == null || lasts < 5f) return;                 // a flashbang or a script's own effect stays as it is
             float size = Max(best.main.startSize) * Mathf.Max(1f, best.transform.lossyScale.x);
-            float reach = Mathf.Clamp(size * .5f + Max(best.main.startSpeed) * .6f, 4.5f, 9f);
-            if (also != null) foreach (var c in also.GetComponentsInChildren<Collider>(true)) reach = Mathf.Clamp(c.bounds.extents.x, 4.5f, 9f);
+            float reach = Mathf.Clamp(size * .5f, 4.5f, 9f);        // the game's own: 7 m (seen in its pictures; the box that blocks the AI's sight is smaller)
             var ramp = Tint(best.main.startColor);
             Plugin.Log.LogInfo("[FX] smoke cloud " + g.name + ": " + reach.ToString("0.0") + " m to each side");
             foreach (var p in all) Hide(p);
@@ -310,6 +309,7 @@ namespace RavenfieldController
             {
                 var t = tracks[i];
                 bool run = !t.Off && t.At != null && t.At.gameObject.activeInHierarchy && Time.time < t.Until;
+                if (run && t.Kind == K.Burn && t.Ps == null) { var v = t.Owner as Vehicle; run = v != null && v.burning && !v.dead; }      // put out
                 if (run && t.Kind == K.Trail) { var p = t.Owner as Projectile; run = p != null && p.enabled; }
                 if (!run) { tracks.RemoveAt(i); continue; }
                 if (!on.Value && t.Kind != K.Signal) { ShowAll(t.At.gameObject); tracks.RemoveAt(i); continue; }
@@ -351,12 +351,19 @@ namespace RavenfieldController
             var am = ActorManager.instance; if (am == null || am.vehicles == null) return;
             foreach (var v in am.vehicles)
             {
-                if (v == null || watched.ContainsKey(v)) continue;
+                if (v == null) continue;
+                if (watched.ContainsKey(v)) { Burning(v); continue; }
                 float w = Width(v); watched[v] = w;
                 Watch(v, v.smokeParticles, K.Damage, w); Watch(v, v.fireParticles, K.Burn, w);
             }
             gone.Clear(); foreach (var v in watched.Keys) if (v == null) gone.Add(v);
             foreach (var v in gone) watched.Remove(v);
+        }
+        // Some vehicles (the jeep) have no fire of their own: they only smoke until they blow up. Ours burn.
+        static void Burning(Vehicle v)
+        {
+            if (!v.burning || v.dead || v.fireParticles != null || tracks.Any(t => t.Owner == v && t.Kind == K.Burn)) return;
+            tracks.Add(new Track { Kind = K.Burn, At = v.smokeParticles != null ? v.smokeParticles.transform : v.transform, Owner = v, Size = watched[v], Until = float.MaxValue });
         }
         static void Watch(Vehicle v, ParticleSystem ps, K kind, float w)
         {
