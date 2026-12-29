@@ -22,7 +22,7 @@ namespace RavenfieldController
             turn = new GameObject("Turn").transform; turn.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false);
             cam.enabled = false; cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 20f; cam.allowHDR = false; cam.allowMSAA = true;
-            cam.gameObject.AddComponent<StageLight>().Studio();
+            cam.gameObject.AddComponent<StageLight>().Studio(0.62f);
         }
 
         static void Put(GunBuild b)

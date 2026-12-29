@@ -23,7 +23,13 @@ namespace RavenfieldController
             lamps.Add(l);
         }
         // Key from the upper left, a cooler one from behind and a soft one from above: edges stand out from the background.
-        public void Studio() { Lamp(new Vector3(36f, 38f, 0f), 1.35f); Lamp(new Vector3(18f, -140f, 0f), 0.75f); Lamp(new Vector3(70f, -30f, 0f), 0.45f); }
+        // power: 1 for the game's textured guns; our plain painted ones need less, or black reads as bare metal (0.85.20.118).
+        public void Studio(float power = 1f)
+        {
+            Lamp(new Vector3(36f, 38f, 0f), 1.35f * power); Lamp(new Vector3(18f, -140f, 0f), 0.75f * power); Lamp(new Vector3(70f, -30f, 0f), 0.45f * power);
+            Ambient *= power; mirror = 0.35f * power * power;
+        }
+        float mirror = 0.35f;
 
         void OnPreCull()
         {
@@ -37,7 +43,7 @@ namespace RavenfieldController
             foreach (var l in lamps) if (l != null) l.enabled = true;
             fog = RenderSettings.fog; mode = RenderSettings.ambientMode; sky = RenderSettings.ambientLight; strength = RenderSettings.ambientIntensity; reflections = RenderSettings.reflectionIntensity; probe = RenderSettings.ambientProbe;
             var flat = new SphericalHarmonicsL2(); flat.AddAmbientLight(Ambient);
-            RenderSettings.fog = false; RenderSettings.ambientMode = AmbientMode.Custom; RenderSettings.ambientProbe = flat; RenderSettings.reflectionIntensity = 0.35f;
+            RenderSettings.fog = false; RenderSettings.ambientMode = AmbientMode.Custom; RenderSettings.ambientProbe = flat; RenderSettings.reflectionIntensity = mirror;
         }
         void OnPostRender() { Back(); }
         void OnDisable() { Back(); }
