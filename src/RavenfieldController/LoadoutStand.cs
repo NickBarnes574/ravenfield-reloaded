@@ -16,7 +16,7 @@ namespace RavenfieldController
         const int Layer = MatchPreviewRig.Layer;
         const float FieldOfView = 26f, Yaw = -28f, Pitch = 8f, Margin = 1.12f;     // as GunStage
         static readonly Vector3 Home = new Vector3(800f, 9000f, 0f);
-        static GameObject root, model; static Transform holder; static Camera cam; static RenderTexture rt; static Entry shown;
+        static GameObject root, model; static Transform holder; static Camera cam; static RenderTexture rt; static Entry shown; internal static string Note = "";      // how the last model was laid down, for tools/loadout_lab
         static readonly HashSet<Entry> flat = new HashSet<Entry>();               // could not be shown, don't try again
         static Vector3 size; static float yaw = Yaw, pitch = Pitch, yawWanted = Yaw, pitchWanted = Pitch, zoom = 1f, zoomNow = 1f;
 
@@ -59,23 +59,28 @@ namespace RavenfieldController
                 // Which way it points: the muzzle, read as the game does for the gun in your soldier's hands (slants under 0.4 don't count).
                 var fwd = Vector3.forward; var muzzle = w.configuration.muzzles != null ? w.configuration.muzzles.FirstOrDefault(m => m != null) : null;
                 if (muzzle != null) { var f = copy.transform.InverseTransformDirection(muzzle.forward); for (int i = 0; i < 3; i++) if (Mathf.Abs(f[i]) < 0.4f) f[i] = 0f; if (f.sqrMagnitude > 0.1f) fwd = f; }
-                var held = w.thirdPersonRotation; bool guns = e.slot == WeaponManager.WeaponSlot.Primary || e.slot == WeaponManager.WeaponSlot.Secondary;
+                // Its own third-person muzzle: the model others see is made apart from yours and can lie any way in the prefab. Then it is
+                // laid down the way a soldier holds it (Held).
+                var others = w.configuration.optionalThirdPersonMuzzles; bool apart = others != null && others.Any(m => m != null && m.IsChildOf(body));
+                var held = w.thirdPersonRotation; var second = apart ? null : Second(copy.transform, body, w.configuration.muzzles); bool guns = e.slot == WeaponManager.WeaponSlot.Primary || e.slot == WeaponManager.WeaponSlot.Secondary;
                 var hidden = new HashSet<GameObject>((w.cullInThirdPerson ?? new GameObject[0]).Where(g => g != null));
                 foreach (var r in copy.GetComponentsInChildren<Renderer>(true))
                 {
                     bool keep = r is MeshRenderer || r is SkinnedMeshRenderer, inside = false;
-                    for (var t = r.transform; t != null && t != copy.transform; t = t.parent) { if (hidden.Contains(t.gameObject)) keep = false; if (t == body) inside = true; }
+                    for (var t = r.transform; t != null && t != copy.transform; t = t.parent) { if (hidden.Contains(t.gameObject)) keep = false; if (t == body || second != null && t == second) inside = true; }
                     if (!keep || !inside) r.enabled = false;
                 }
                 if (MatchPreviewRig.Strip(copy) > 0) return null;
                 foreach (var t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
                 for (var t = body; t != null && t != copy.transform; t = t.parent) t.gameObject.SetActive(true);
-                copy.transform.localRotation = Quaternion.FromToRotation(fwd, Vector3.forward); copy.SetActive(true);
+                if (apart) Held(copy.transform, body, held); else copy.transform.localRotation = Quaternion.FromToRotation(fwd, Vector3.forward);
+                copy.SetActive(true);
                 Bounds b; if (!Box(copy, out b)) return null;
                 // Some Workshop guns have a muzzle that points elsewhere and would stand on end or face the wrong way. Then the shape
                 // decides: the longest side lies along the barrel with the muzzle in front, and the barrel sits above the middle. Without
-                // a muzzle on the gun: as a soldier holds it (Actor.SpawnWeapon; in the hand a gun's top points along x).
-                if (guns)
+                // a muzzle on the gun: as a soldier holds it.
+                Note = "box before " + b.size.ToString("F2") + ", points " + fwd.ToString("F2") + (apart ? ", as held" : "") + (second != null ? ", second gun " + second.name : "");
+                if (guns && !apart)
                 {
                     var room = b; room.Expand(Longest(b.size) * 0.5f); bool there = muzzle != null && room.Contains(muzzle.position); var at = there ? muzzle.position - b.center : Vector3.zero;
                     if (b.size.y > b.size.z * 1.2f || at.z < -0.2f * b.size.z)
@@ -87,16 +92,39 @@ namespace RavenfieldController
                             var ahead = Vector3.zero; ahead[along] = at[along] < 0f ? -1f : 1f; var top = Vector3.zero; top[high] = at[high] < 0f ? -1f : 1f;
                             copy.transform.rotation = Quaternion.Inverse(Quaternion.LookRotation(ahead, top)) * copy.transform.rotation;
                         }
-                        else { body.SetParent(copy.transform, false); body.localEulerAngles = held; copy.transform.localRotation = Quaternion.Euler(0f, 0f, 90f); }
+                        else Held(copy.transform, body, held);
                         if (!Box(copy, out b)) return null;
                     }
                 }
+                Note += ", box after " + b.size.ToString("F2");
                 float longest = Mathf.Max(b.size.x, b.size.y, b.size.z); if (longest < 0.001f) return null;
                 copy.transform.localScale *= 1f / longest; if (!Box(copy, out b)) return null;
                 copy.transform.position += holder.position - b.center; size = b.size; good = true; return copy;
             }
             finally { if (!good && copy != null) UnityEngine.Object.DestroyImmediate(copy); }
         }
+
+        // As a soldier holds it: the game (Actor.SpawnWeapon) gives the model thirdPersonRotation in place of its own rotation, and in the
+        // hand a gun then points along -x with its top along z. On the stand that is z and y.
+        static void Held(Transform copy, Transform body, Vector3 held)
+        {
+            body.SetParent(copy, false); body.localEulerAngles = held; copy.localRotation = Quaternion.Inverse(Quaternion.LookRotation(Vector3.left, Vector3.forward));
+        }
+
+        // The other gun of a pair: other players only ever see the one in the body, but a second muzzle sits on a gun beside it, about as
+        // detailed as the first.
+        static Transform Second(Transform top, Transform body, Transform[] muzzles)
+        {
+            if (muzzles == null || body.parent == null || !muzzles.Any(m => m != null && m.IsChildOf(body))) return null;
+            foreach (var m in muzzles)
+            {
+                if (m == null || m.IsChildOf(body)) continue;
+                var t = m; while (t != null && t != top && t.parent != body.parent) t = t.parent;
+                if (t != null && t != top && Points(t) * 2 > Points(body)) return t;
+            }
+            return null;
+        }
+        static int Points(Transform t) { return t.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null).Select(f => f.sharedMesh.vertexCount).DefaultIfEmpty(0).Max(); }
 
         // The room the weapon takes. Starts at its most detailed piece and takes in what touches it; loose pieces (spare rounds, light
         // cones, markers far off) are switched off, or the weapon would be tiny and off center.
