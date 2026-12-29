@@ -13,7 +13,7 @@ namespace RavenfieldController
 {
     internal class MapGrid
     {
-        public static readonly string[] Cats = { "ALL", "★ FAVORITES", "RECENT", "OFFICIAL", "CUSTOM", "SCRIPTED" };
+        public static readonly string[] Cats = { "ALL", "★ FAVORITES", "RECENT", "RELOADED", "OFFICIAL", "CUSTOM", "SCRIPTED" };
         public int Cat;
         public RectTransform Grid;
         public ScrollRect Scroll;
@@ -85,7 +85,7 @@ namespace RavenfieldController
 
         public void Load()
         {
-            all = Lookup.Maps().OrderBy(m => m.IsOfficial() ? 0 : 1).ThenBy(m => Lookup.MapName(m)).ToList();
+            all = Lookup.Maps().OrderBy(m => OwnMaps.Is(m) ? 0 : m.IsOfficial() ? 1 : 2).ThenBy(m => Lookup.MapName(m)).ToList();
             facts.Clear();
             var recent = MatchScreen.Recent;
             for (int i = 0; i < all.Count; i++) facts[all[i]] = FactsFor(all[i], i, recent);
@@ -106,7 +106,7 @@ namespace RavenfieldController
         }
 
         public MapFacts FactsOf(MapEntryData m) { MapFacts f; return m != null && facts.TryGetValue(m, out f) ? f : null; }
-        public IEnumerable<string> ModTitles() => facts.Values.Where(f => !f.Official).Select(f => f.Mod);
+        public IEnumerable<string> ModTitles() => facts.Values.Where(f => !f.Official && !f.Own).Select(f => f.Mod);
 
         IEnumerable<MapEntryData> InCategory()
         {
@@ -114,9 +114,10 @@ namespace RavenfieldController
             {
                 case 1: { var f = MatchScreen.Favorites; return all.Where(m => f.Contains(m.sceneName)); }
                 case 2: return MatchScreen.Recent.Select(sc => all.FirstOrDefault(m => string.Equals(m.sceneName, sc, StringComparison.OrdinalIgnoreCase))).Where(m => m != null);
-                case 3: return all.Where(m => m.IsOfficial());
-                case 4: return all.Where(m => !m.IsOfficial());
-                case 5: return all.Where(m => m.metaData.hasBuiltInGameMode);
+                case 3: return all.Where(m => OwnMaps.Is(m));
+                case 4: return all.Where(m => m.IsOfficial());
+                case 5: return all.Where(m => !m.IsOfficial() && !OwnMaps.Is(m));
+                case 6: return all.Where(m => m.metaData.hasBuiltInGameMode);
             }
             return all;
         }
@@ -205,7 +206,7 @@ namespace RavenfieldController
             try { s = m.GetOrLoadImage(); } catch { }
             Kit.SetPicture(pic, s);
             bool own = false;
-            try { own = m.IsOfficial() || System.IO.File.Exists(m.sceneName + ".png"); } catch { }
+            try { own = m.IsOfficial() || OwnMaps.Is(m) || System.IO.File.Exists(m.sceneName + ".png"); } catch { }
             var box = pic.transform.parent;
             var fb = box.Find("Fallback"); if (fb != null) fb.gameObject.SetActive(s == null);
             var cap = box.Find("ModIcon"); if (cap != null) cap.gameObject.SetActive(s != null && !own);
@@ -460,7 +461,7 @@ namespace RavenfieldController
                 if (initials != null) initials.GetComponentInChildren<Text>().text = MapQuery.Initials(Lookup.MapName(m));
                 MapGrid.ShowPicture(pic, m);
                 KitFitLabel.SetText(name, Lookup.MapName(m) + (MatchScreen.Favorites.Contains(m.sceneName) ? "  ★" : ""));
-                KitFitLabel.SetText(source, f == null ? "" : (f.Official ? "Official battlefield" : "Custom battlefield") + (f.Scripted ? "  ·  plays its own mode" : ""));
+                KitFitLabel.SetText(source, f == null ? "" : (f.Own ? "Reloaded battlefield" : f.Official ? "Official battlefield" : "Custom battlefield") + (f.Scripted ? "  ·  plays its own mode" : ""));
                 facts.Set(f != null ? MapQuery.DetailRows(f) : null);
             }
             string key = noteKind + noteText;

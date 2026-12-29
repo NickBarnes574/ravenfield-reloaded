@@ -147,7 +147,7 @@ namespace RavenfieldController
             if (n != null)
             {
                 nextMap = Lookup.MapName(n.Map);
-                var m = Lookup.Scripted(n.Map) ? null : Effective(running, n).Mode;
+                var m = Lookup.Scripted(n.Map) ? null : OwnMaps.Mode(n.Map, Effective(running, n).Mode);
                 nextMode = Lookup.Scripted(n.Map) ? "map's own mode" : m ?? (GameManager.GetDefaultGameMode() != null ? GameManager.GetDefaultGameMode().name : null);
             }
             return true;
@@ -181,7 +181,7 @@ namespace RavenfieldController
             ids = new List<MapListEntry>(running.Entries);
             Session = new ListSession { Name = l.Name };
             foreach (var e in ids)
-                Session.Rows.Add(new ListRow { Map = Lookup.MapName(e.Map), Mode = Lookup.Scripted(e.Map) ? "Scripted" : Effective(running, e).Mode ?? DefaultMode() });
+                Session.Rows.Add(new ListRow { Map = Lookup.MapName(e.Map), Mode = Lookup.Scripted(e.Map) ? "Scripted" : OwnMaps.Mode(e.Map, Effective(running, e).Mode) ?? DefaultMode() });
             if (running.Shuffle) ShuffleRun(-1);
         }
 
@@ -208,7 +208,7 @@ namespace RavenfieldController
             c.Index = runIndex; c.Count = running.Entries.Count; c.Last = IsLast();
             var cur = running.Entries[runIndex];
             c.CurMap = Lookup.MapName(cur.Map);
-            c.CurLine = Lookup.Scripted(cur.Map) ? "Map's own mode" : Effective(running, cur).Mode ?? DefaultMode();
+            c.CurLine = Lookup.Scripted(cur.Map) ? "Map's own mode" : OwnMaps.Mode(cur.Map, Effective(running, cur).Mode) ?? DefaultMode();
             int id = ids.IndexOf(cur);
             int attempts = Session != null && id >= 0 && id < Session.Rows.Count ? Session.Rows[id].Attempts : 1;
             AarListModel.Apply(c, running.Rules, outcome, attempts, autoAdvance.Value, countdown.Value);
@@ -448,7 +448,7 @@ namespace RavenfieldController
             if (last) { nextLine.text = "MAP LIST COMPLETE"; nextHint.text = ""; nextBar.fillAmount = 0f; return; }
             var e = nextEntry;
             var eff = Effective(running, e);
-            string modeName = Lookup.Scripted(e.Map) ? "Scripted" : eff.Mode ?? "";
+            string modeName = Lookup.Scripted(e.Map) ? "Scripted" : OwnMaps.Mode(e.Map, eff.Mode) ?? "";
             nextLine.text = "NEXT:  " + Lookup.MapName(e.Map).ToUpperInvariant() + (modeName.Length > 0 ? "  ·  " + modeName.ToUpperInvariant() : "")
                 + (auto ? "   in " + Mathf.Max(0, Mathf.CeilToInt(left)) + " s" : "");
             nextHint.text = waiting || !auto ? "Hold Y or press Enter to continue  ·  Hold B or press Backspace to end the map list"

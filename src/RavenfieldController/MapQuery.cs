@@ -10,6 +10,7 @@ namespace RavenfieldController
     {
         public string Id = "", Name = "", Mod = "";      // Mod: the mod's title ("" for official maps)
         public bool Official, Scripted, Ground, Air, Naval;
+        public bool Own => !Official && Mod == MapQuery.OwnSource;   // made for Ravenfield: Reloaded, plays Spec Ops only
         public int Bots;                                  // suggested bots; 0 = the map doesn't say
         public string Biome = "", Terrain = "";           // "" = Unknown in the map's metadata
         public int Order;                                 // today's order (official first, then name)
@@ -101,7 +102,7 @@ namespace RavenfieldController
         public static bool Passes(MapFacts m, MapFilter f)
         {
             if (f.Source == "official" && !m.Official) return false;
-            if (f.Source == "mods" && m.Official) return false;
+            if (f.Source == "mods" && (m.Official || m.Own)) return false;
             if (f.Source.Length > 0 && f.Source != "official" && f.Source != "mods" && !string.Equals(m.Mod, f.Source, StringComparison.OrdinalIgnoreCase)) return false;
             switch (f.Vehicles)
             {
@@ -225,6 +226,7 @@ namespace RavenfieldController
         static int Capitals(string s) => s.Count(char.IsUpper);
 
         // Where a map comes from; a mod named like its only map would just repeat the title above it.
+        public const string OwnSource = "Ravenfield: Reloaded";
         public static string SourceWord(MapFacts m) => m.Official ? "Official" : m.Mod.Length == 0 ? "Custom" : Letters(m.Mod) == Letters(m.Name) ? "Workshop map" : m.Mod;
 
         // UX-03c battlefield line under the map name: real metadata only, unknown parts left out.
@@ -236,7 +238,7 @@ namespace RavenfieldController
             if (m.Bots > 0) p.Add(m.Bots + " suggested bots");
             string v = VehicleWords(m);
             if (v.Length > 0) p.Add(v);
-            if (m.Scripted) p.Add("plays its own mode");
+            if (m.Scripted) p.Add("plays its own mode"); else if (m.Own) p.Add("Spec Ops only");
             return string.Join(" · ", p.ToArray());
         }
 
@@ -250,7 +252,7 @@ namespace RavenfieldController
             if (m.Bots > 0) Fact(r, "Suggested bots", m.Bots.ToString());
             string v = VehicleWords(m);
             if (v.Length > 0) Fact(r, "Vehicles", v.Replace(" vehicles", ""));
-            Fact(r, "Game modes", m.Scripted ? "Map's own (scripted)" : "Any");
+            Fact(r, "Game modes", m.Scripted ? "Map's own (scripted)" : m.Own ? "Spec Ops" : "Any");
             return r;
         }
         static void Fact(List<KeyValuePair<string, string>> r, string label, string value) { r.Add(new KeyValuePair<string, string>(label, value)); }

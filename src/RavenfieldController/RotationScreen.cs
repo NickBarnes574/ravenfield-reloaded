@@ -135,7 +135,7 @@ namespace RavenfieldController
         public static string Summary(string scene, MatchSettings eff)
         {
             if (!string.IsNullOrEmpty(scene) && Lookup.Scripted(scene)) return "Map's own mode";
-            string mode = eff.Mode ?? (GameManager.GetDefaultGameMode() != null ? GameManager.GetDefaultGameMode().name : "");
+            string mode = OwnMaps.Mode(scene, eff.Mode) ?? (GameManager.GetDefaultGameMode() != null ? GameManager.GetDefaultGameMode().name : "");
             return mode + "  ·  " + ((eff.Night ?? false) ? "Night" : "Day");
         }
 
