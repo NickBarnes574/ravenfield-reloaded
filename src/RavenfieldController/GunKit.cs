@@ -278,6 +278,8 @@ namespace RavenfieldController
                 }
             }
             // Zoom, and the steps of the variable scope as the game's sight modes (Next/Previous scope).
+            // The launcher keeps the game's own view, or its ladder sight runs off the screen under a scope's zoom.
+            foreach (var alt in f.W.alternativeWeapons) if (alt != null && alt.useParentWeaponSightModes) { alt.useParentWeaponSightModes = false; alt.configuration.aimFov = c.aimFov; }
             c.aimFov = M.Fov(p.Zoom[0]);
             bool steps = p.Zoom.Length > 1;
             c.sightModes = steps ? p.Zoom.Select(z => new Weapon.SightMode { overrideFov = true, fov = M.Fov(z), name = M.ZoomText(new[] { z }) }).ToArray() : new Weapon.SightMode[0];
@@ -310,9 +312,7 @@ namespace RavenfieldController
         {
             if (black == null)
             {
-                var sniper = WeaponManager.instance.allWeapons.Where(e => e != null && e.prefab != null && Official(e)).Select(e => Child(e.prefab.transform, "FP Scope")).FirstOrDefault(q => q != null && q.GetComponent<MeshRenderer>() != null);
-                var like = sniper != null ? sniper.GetComponent<MeshRenderer>().sharedMaterial : null;
-                black = like != null ? new Material(like) : new Material(Shader.Find("Sprites/Default")); black.name = "Reloaded scope"; black.color = Color.black;
+                black = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded scope", color = Color.black };      // the sniper's own scope material needs its picture, without one it draws nothing
                 amber = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded scope mark", color = Theme.Hex(0xE23A1E) };      // lit scope mark, part of the world
             }
             var root = new GameObject("Reloaded scope") { layer = layer }; root.transform.SetParent(f.W.transform, false);
