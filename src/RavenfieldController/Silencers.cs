@@ -81,7 +81,7 @@ namespace RavenfieldController
             foreach (var w in a.weapons)
             {
                 if (w == null) continue;
-                if (SquadOn && !fitted.ContainsKey(w) && Fit(w) == SilencerFit.Yes) Set(w, a, true);
+                if ((SquadOn || GunKit.OwnSilencer(w)) && !fitted.ContainsKey(w) && Fit(w) == SilencerFit.Yes) Set(w, a, true);
                 any |= IsSilenced(w);
             }
             return any;
@@ -123,14 +123,14 @@ namespace RavenfieldController
         static void Follow(Actor a)
         {
             if (SquadOn) TryFit(a);
-            else foreach (var w in a.weapons) if (w != null && fitted.ContainsKey(w)) Set(w, a, false);
+            else foreach (var w in a.weapons) if (w != null && fitted.ContainsKey(w) && !GunKit.OwnSilencer(w)) Set(w, a, false);
         }
 
         // You can't shoot while your hands are at the barrel.
         static IEnumerator Swap(Actor me)
         {
             var w = me.IsSeated() ? null : Root(me.activeWeapon);
-            if (w != null && w.unholstered && Fit(w) == (fitted.ContainsKey(w) ? SilencerFit.Quiet : SilencerFit.Yes))
+            if (w != null && w.unholstered && !GunKit.OwnSilencer(w) && Fit(w) == (fitted.ContainsKey(w) ? SilencerFit.Quiet : SilencerFit.Yes))
             {
                 swapping = true;
                 w.LockWeapon();
@@ -255,6 +255,7 @@ namespace RavenfieldController
             }
             if (f.Imposter != null && a.weaponImposterRenderers != null && a.weaponImposterRenderers.ContainsKey(w)) a.weaponImposterRenderers[w] = f.Imposter;
             foreach (var r in f.Tubes) if (r != null) UnityEngine.Object.Destroy(r.gameObject);
+            GunKit.Quiet(w, false);
             Plugin.Log.LogInfo("[Silencer] off: " + a.name + ", " + NameOf(w));
         }
 
@@ -289,6 +290,7 @@ namespace RavenfieldController
         // ================================================================ the tube on the barrel
         static string Dress(Weapon w, Actor a, Fitted f, bool pistol)
         {
+            if (GunKit.Dressed(w)) { GunKit.Quiet(w, true); return "our own gun"; }
             var prefab = w.weaponEntry != null ? w.weaponEntry.prefab : null;
             if (prefab == null) return "no prefab";
             if (M.DrawnWithOne(w.weaponEntry.name)) return "has one already";
@@ -498,7 +500,7 @@ namespace RavenfieldController
             [HarmonyPostfix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Spawned(Actor __instance, Weapon __result)
             {
-                if (__result != null && !__instance.aiControlled && SquadOn && Fit(__result) == SilencerFit.Yes) Set(__result, __instance, true);
+                if (__result != null && !__instance.aiControlled && (SquadOn || On && GunKit.OwnSilencer(__result)) && Fit(__result) == SilencerFit.Yes) Set(__result, __instance, true);
             }
 
             [HarmonyPostfix, HarmonyPatch(typeof(Projectile), "Damage")]

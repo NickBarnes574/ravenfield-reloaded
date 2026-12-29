@@ -1,0 +1,91 @@
+// Developer plugin, never shipped: spawns the player with the PATRIOT in several builds, looks, aims, shoots and reloads by
+// itself, takes real screenshots and writes results.txt next to this DLL, then closes the game. For a separate copy of the
+// game, not for a player's own install. build.sh <game dir> [out dir]. GUNLAB=1,3 plays only those builds.
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using BepInEx;
+using HarmonyLib;
+using UnityEngine;
+
+[BepInPlugin("nick.gunlab", "Gun lab", "1.0")]
+public class GunLab : BaseUnityPlugin
+{
+    static bool on, aim, fire, prone; string dir; bool started; int errors; float since;
+    void Awake()
+    {
+        dir = Path.GetDirectoryName(Info.Location); DontDestroyOnLoad(gameObject); Application.runInBackground = true; Application.logMessageReceived += OnLog; W("== start " + DateTime.Now);
+        var h = new Harmony("nick.gunlab"); var t = typeof(FpsActorController);
+        foreach (var n in new[] { "Aiming", "Fire", "Prone", "IsSprinting" }) h.Patch(AccessTools.Method(t, n), postfix: new HarmonyMethod(typeof(GunLab), n + "Is"));
+    }
+    static void AimingIs(ref bool __result) { if (on) __result = aim; }
+    static void FireIs(ref bool __result) { if (on) __result = fire; }
+    static void ProneIs(ref bool __result) { if (on) __result = prone; }
+    static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
+    void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
+    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
+    void Update()
+    {
+        if (started || Time.frameCount % 30 != 0) return;
+        if (!GameManager.IsInMainMenu() || !ModManager.instance.contentHasFinishedLoading) { since = 0f; return; }
+        since += Time.unscaledDeltaTime * 30f; if (since < 6f) return;
+        started = true; StartCoroutine(Safe());
+    }
+    IEnumerator Safe()
+    {
+        var r = Run();
+        while (true) { object c; try { if (!r.MoveNext()) break; c = r.Current; } catch (Exception e) { W("FAILED " + e); break; } yield return c; }
+        W("== done"); yield return new WaitForSecondsRealtime(1f); Application.Quit();
+    }
+    IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".jpg"), t.EncodeToJPG(90)); Destroy(t); }
+
+    IEnumerator Run()
+    {
+        var p = GameModeParameters.GetDefault(); p.configuration.SetInt("countTeam0", 1); p.configuration.SetInt("countTeam1", 1); if (Environment.GetEnvironmentVariable("GUNLAB_NIGHT") != null) p.nightMode = true;
+        W("starting Dustbowl"); GameManager.StartLevel(MapEntryData.CreateBasicBuiltIn("Dustbowl"), p);
+        float t0 = Time.realtimeSinceStartup; while (!GameManager.instance.ingame && Time.realtimeSinceStartup - t0 < 120f) yield return null;
+        yield return new WaitForSecondsRealtime(8f);
+        var kit = AccessTools.TypeByName("RavenfieldController.GunKit"); var made = AccessTools.TypeByName("RavenfieldController.GunBuild");
+        var parse = AccessTools.Method(made, "Parse"); var build = AccessTools.Property(kit, "Build");
+        var builds = new[] {
+            "holo,hider,carbine,none,none,30,light,black", "carry,hider,carbine,none,none,30,wide,black", "reddot,silencer,short,vgrip,laser,p30,wide,olive",
+            "combat,brake,carbine,launcher,light,30,wide,black", "scope,silencer,long,bipod,none,20,precision,desert", "irons,brake,long,agrip,none,drum,light,woodland" };
+        var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
+        var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15");
+        var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
+        on = true;
+        for (int i = 0; i < builds.Length; i++)
+        {
+            if (only != null && !only.Split(',').Contains((i + 1).ToString())) continue;
+            build.SetValue(null, parse.Invoke(null, new object[] { builds[i] }), null); aim = fire = prone = false;
+            W("--- " + (i + 1) + ": " + builds[i]);
+            if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+            var look = Quaternion.Euler(0f, 40f, 0f);
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = entry });
+            try { LoadoutUi.Hide(); } catch (Exception e) { W("hide: " + e.Message); }
+            yield return new WaitForSeconds(.5f); yield return Shot(i + 1 + "-a-raising"); yield return new WaitForSeconds(2.5f);
+            var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }
+            var c = w.configuration; W(w.name + " ammo " + w.ammo + "/" + w.spareAmmo + ", reload " + c.reloadTime + ", raise " + c.unholsterTime + ", aimFov " + c.aimFov + ", loud " + c.loud + ", kick " + c.kickback + ", spread hip " + c.followupMaxSpreadHip + " aim " + c.followupMaxSpreadAim + " base " + c.spread + ", alternatives " + w.alternativeWeapons.Count);
+            foreach (var r in w.GetComponentsInChildren<Renderer>(true)) if (r.enabled && r.name.StartsWith("Reloaded") && !r.isVisible) W("  not seen: " + r.name);
+            var hands = ctrl.fpViewModelCamera; W("hands camera fov " + hands.fieldOfView + ", muzzle " + hands.transform.InverseTransformPoint(c.muzzles[0].position).ToString("F3"));
+            yield return Shot(i + 1 + "-b-hip");
+            fire = true; yield return new WaitForSeconds(.35f); yield return Shot(i + 1 + "-c-hip-firing"); fire = false; yield return new WaitForSeconds(1f);
+            aim = true; yield return new WaitForSeconds(1f);
+            W("aimed: gun shift " + w.transform.localPosition.ToString("F4") + ", hands fov " + hands.fieldOfView + ", main fov " + ctrl.fpCamera.fieldOfView); yield return Shot(i + 1 + "-d-aiming");
+            fire = true; yield return new WaitForSeconds(.25f); yield return Shot(i + 1 + "-e-aim-firing"); fire = false; yield return new WaitForSeconds(.6f);
+            if (w.HasAnyAltSightModes()) { w.NextSightMode(); w.NextSightMode(); ctrl.SetupWeaponFov(w); yield return new WaitForSeconds(.6f); W("sight mode " + w.GetSightMode().name); yield return Shot(i + 1 + "-f-zoomed"); }
+            aim = false; yield return new WaitForSeconds(.6f);
+            if (w.alternativeWeapons.Count > 0) { w.SwitchFireMode(); yield return new WaitForSeconds(1.6f); yield return Shot(i + 1 + "-g-launcher"); aim = true; yield return new WaitForSeconds(.8f); yield return Shot(i + 1 + "-g-launcher-aim"); fire = true; yield return new WaitForSeconds(.1f); fire = false; yield return new WaitForSeconds(1.0f); aim = false; yield return Shot(i + 1 + "-g-launcher-reload"); yield return new WaitForSeconds(3f); w.SwitchFireMode(); yield return new WaitForSeconds(1.4f); }
+            w.Reload(); W("reloading " + w.reloading + " in " + c.reloadTime); float s = 0f; int k = 0; foreach (float at in new[] { .25f, .45f, .7f }) { while (s < at * c.reloadTime) { yield return null; s += Time.deltaTime; } yield return Shot(i + 1 + "-h-reload" + k++); }
+            while (w.reloading && s < 8f) { yield return null; s += Time.deltaTime; } W("reloaded after " + s.ToString("0.00") + " s, ammo " + w.ammo);
+            prone = true; yield return new WaitForSeconds(1.5f); yield return Shot(i + 1 + "-i-prone"); prone = false; yield return new WaitForSeconds(1f);
+            var cam = new GameObject("outside").AddComponent<Camera>(); cam.CopyFrom(ctrl.fpCamera); cam.cullingMask = ~(1 << 5 | 1 << 18); cam.fieldOfView = 40f; cam.depth = 50f; cam.nearClipPlane = .05f;
+            foreach (var r in me.weaponImposterRenderers.ContainsKey(w) ? me.weaponImposterRenderers[w] : new Renderer[0]) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            var at0 = me.CenterPosition(); cam.transform.position = at0 + look * new Vector3(-1.5f, .5f, 1.2f); cam.transform.LookAt(at0 + Vector3.up * .2f + look * Vector3.forward * .3f); yield return null; yield return Shot(i + 1 + "-j-outside"); Destroy(cam.gameObject);
+            float sum = 0f; for (int q = 0; q < 90; q++) { yield return null; sum += Time.unscaledDeltaTime; } W("frame " + (sum / 90f * 1000f).ToString("0.0") + " ms");
+        }
+    }
+}

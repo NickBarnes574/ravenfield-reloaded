@@ -157,7 +157,7 @@ namespace RavenfieldController
                 Revive.AddItems(more);                              // send someone to a soldier who is down (Nick, 27 Dec)
                 SquadRoles.AddItems(more);                          // kits to recover, repairs (Nick, 26 Dec)
                 int now = more.Count(x => x.Enabled);
-                if (Silencers.On) more.Add(SilencerItem()); more.Add(recruit);
+                if (Silencers.On) more.Add(SilencerItem()); if (GunKit.HasTorch) more.Add(TorchItem()); more.Add(recruit);
                 AddMaps(more);
                 items.Add(new WheelItem("More", null, now > 0 ? "Someone to revive, a repair or something to recover, silencers, recruit, maps" : "Silencers, recruit, maps")
                     { Icon = IconId.Ellipsis, Badge = now > 0 ? now.ToString() : "", Children = WheelItem.Fold(more) });
@@ -167,7 +167,10 @@ namespace RavenfieldController
                 items.Add(recruit);
                 items.Add(FireItem());
                 items.Add(SquadVehicles.Item());
-                if (Silencers.On) items.Add(SilencerItem());
+                // the first ring stays at eight: with a flashlight on the gun, light and silencers share one place
+                if (Silencers.On && GunKit.HasTorch) items.Add(WheelItem.Group("Gun", IconId.Flashlight, "Silencers, flashlight", new List<WheelItem> { SilencerItem(), TorchItem() }));
+                else if (GunKit.HasTorch) items.Add(TorchItem());
+                else if (Silencers.On) items.Add(SilencerItem());
                 So03Drops.AddItems(items);                          // co-op Spec Ops: vehicle drops
                 So05Drones.AddItems(items, false, Vector3.zero);
                 AddMaps(items);
@@ -189,6 +192,12 @@ namespace RavenfieldController
                 Toast.Show(holding ? "Squad: fire at will" : "Squad: holding fire");
             }, holding ? "The squad is holding fire. Lets them shoot again" : "The squad stops shooting")
             { Name = holding ? "Fire at will" : "Hold fire", Sub = "No squad", Enabled = HasSquad, Icon = TacticalArt.Art(holding ? TacticalArt.Attack : TacticalArt.Hold) };
+        }
+
+        // The flashlight on your own gun, only while a gun that has one is in your hands (GunKit).
+        static WheelItem TorchItem()
+        {
+            return new WheelItem("Light", GunKit.ToggleTorch, GunKit.TorchOn ? "On. Turn the flashlight on your gun off" : "Off. Turn the flashlight on your gun on") { Name = "Flashlight", Current = GunKit.TorchOn, Icon = IconId.Flashlight };
         }
 
         // Nick, 26 Dec: one switch for you and the whole squad, not one per gun.

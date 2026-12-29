@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.104";
+        public const string Version = "0.85.20.110";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -195,6 +195,7 @@ namespace RavenfieldController
             SquadTactics.Bind(Config);
             Pda.Bind(Config);
             Silencers.Bind(Config);
+            GunKit.Bind(Config);
             LowPolyFx.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
@@ -282,6 +283,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(DeathPatches));
             harmony.PatchAll(typeof(GunFx.Patches));          // muzzle gas, flames and tracers
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
+            harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
@@ -310,7 +312,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
-        bool switchErr, silencerErr;
+        bool switchErr, silencerErr, gunErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -957,6 +959,7 @@ namespace RavenfieldController
             try { Objectives.LateTick(); } catch (Exception e) { Logger.LogWarning("Objective marker: " + e.Message); }
             try { MapMarkers.Tick(); } catch (Exception e) { if (!mapErr) { mapErr = true; Logger.LogWarning("Map markers: " + e); } }
             try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
+            try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one
             try { RadioComms.LateTick(); } catch (Exception e) { if (!radioErr) { radioErr = true; Logger.LogWarning("Radio comms: " + e); } }
