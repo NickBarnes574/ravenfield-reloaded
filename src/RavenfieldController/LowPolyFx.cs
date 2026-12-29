@@ -184,7 +184,7 @@ namespace RavenfieldController
         // Between matches.
         static void Clear()
         {
-            sim.Count = 0; tracks.Clear(); waiting.Clear(); recent.Clear(); watched.Clear(); drewA = drewB = drewC = drewD = drewE = false; nextLook = 0f;
+            told = false; sim.Count = 0; tracks.Clear(); waiting.Clear(); recent.Clear(); watched.Clear(); drewA = drewB = drewC = drewD = drewE = false; nextLook = 0f;
             foreach (var h in hidden) if (h != null) h.enabled = true;
             hidden.Clear(); Lights.Clear();
             if (root != null) UnityEngine.Object.Destroy(root);
@@ -234,18 +234,29 @@ namespace RavenfieldController
             if (waiting.Count < 24) waiting.Add(new Boom { At = at, N = n, Size = size, T = Time.time, Kind = kind });
         }
 
+        // Where the player looks from. Not Camera.main: that can be another camera of the scene, far away, and then every
+        // explosion is drawn as a distant one. Watcher: the FX lab's own camera.
+        internal static Camera Watcher; static bool told;
+        static Vector3 Eye(out float zoom)
+        {
+            var c = LocalPlayer.controller; var cam = Watcher != null ? Watcher : c != null ? c.GetActiveCamera() : null; if (cam == null) cam = Camera.main;
+            zoom = cam != null ? Mathf.Clamp01(cam.fieldOfView / 60f) : 1f;
+            return cam != null ? cam.transform.position : GameManager.GetPlayerCameraPosition();
+        }
+
         static void Blasts()
         {
             float now = Time.time;
             recent.RemoveAll(b => now - b.T > .35f);
             if (waiting.Count == 0) return;
             waiting.Sort((x, y) => y.Size.CompareTo(x.Size));       // the largest first: smaller ones in the same place belong to it
-            var cam = Camera.main; var eye = cam != null ? cam.transform.position : GameManager.GetPlayerCameraPosition();
+            float zoom; var eye = Eye(out zoom);
             foreach (var w in waiting)
             {
                 if (recent.Any(o => (o.At - w.At).sqrMagnitude < o.Size * o.Size * .3f && w.Size <= o.Size * 1.15f)) continue;
                 recent.Add(w);
-                float dist = Vector3.Distance(eye, w.At);
+                float dist = Vector3.Distance(eye, w.At) * zoom;      // through a scope it is closer
+                if (!told) { told = true; Plugin.Log.LogInfo("[FX] first explosion: " + w.Kind + ", " + w.Size.ToString("0.0") + " m, " + dist.ToString("0") + " m from the eye" + (dist > FarBlast ? " (simplified)" : "")); }
                 bool wet = WaterLevel.IsInWater(w.At + Vector3.down * .3f);
                 RaycastHit hit; bool ground = !wet && Physics.Raycast(w.At + Vector3.up * .3f, Vector3.down, out hit, .8f + w.Size * .35f, Ground);
                 FxRecipes.Blast(sim, w.Kind, w.At.x, w.At.y, w.At.z, w.N.x, w.N.y, w.N.z, w.Size, ground, wet, dist > FarBlast || sim.Count > MaxPuffs * .7f);

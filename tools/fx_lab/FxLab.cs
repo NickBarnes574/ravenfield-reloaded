@@ -72,6 +72,7 @@ public class FxLab : BaseUnityPlugin
         }
         W("spot " + spot + " unevenness " + best);
         var go = new GameObject("FX lab camera"); cam = go.AddComponent<Camera>(); cam.enabled = false; cam.fieldOfView = 55f; cam.farClipPlane = 2000f; cam.nearClipPlane = .1f; cam.allowHDR = true; cam.cullingMask = ~(1 << 5);
+        var fx = AccessTools.TypeByName("RavenfieldController.LowPolyFx"); var watcher = fx != null ? AccessTools.Field(fx, "Watcher") : null; if (watcher != null) watcher.SetValue(null, cam); else W("no Watcher: explosions may be drawn as distant ones");
         rt = new RenderTexture(1280, 720, 24); tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
         ConfigEntryBase on = null; foreach (var i in BepInEx.Bootstrap.Chainloader.PluginInfos.Values) if (i.Instance != null) foreach (var k in i.Instance.Config.Keys) if (k.Key == "LowPolyEffects") on = i.Instance.Config[k];
         if (on == null) { W("no LowPolyEffects setting"); yield break; }
@@ -92,14 +93,14 @@ public class FxLab : BaseUnityPlugin
                 v.Damage(DamageInfo.DefaultDamage(v.maxHealth * .6f)); yield return Shots(n + "damaged", 3f);
                 v.burnTime = 4f; v.Damage(DamageInfo.DefaultDamage(v.maxHealth * 2f)); yield return Shots(n + "burning", 3f);
                 float w = 0f; while (v != null && !v.dead && w < 30f) { w += Time.deltaTime; yield return null; }
-                W("burnt for " + (w + 3f).ToString("0.0") + " s, dead " + (v != null && v.dead)); yield return Shots(n + "wreck", .06f, .25f, .7f, 8f);
+                W("burnt for " + (w + 3f).ToString("0.0") + " s, dead " + (v != null && v.dead)); yield return Shots(n + "wreck", .6f, .75f, 1.1f, 2f, 8f);
                 spot = was;
             }
             // real rounds in flight, then where they hit: infantry rocket, wire-guided missile, tank shell, C4 (Reloaded's mines are made of it)
             foreach (var kind in new[] { "rocket", "missile", "c4", "shell" })
             {
                 var pf = Round(kind); W(n + kind + " " + (pf != null ? pf.name + " (" + pf.GetType().Name + ", blast " + ((ExplodingProjectile)pf).explosionConfiguration.damageRange + " m)" : "none")); if (pf == null) continue;
-                Look(24f, 3f, 3f); var from = kind == "c4" ? spot + Vector3.up * .1f : spot + new Vector3(-55f, 7f, 0f);
+                Look(kind == "c4" ? 18f : kind == "shell" ? 60f : 11f, 2.4f, kind == "shell" ? 14f : 2.2f); var from = kind == "c4" ? spot + Vector3.up * .1f : spot + new Vector3(-55f, 7f, 0f);
                 var o = Instantiate(pf.gameObject, from, Quaternion.LookRotation(kind == "c4" ? Vector3.down : spot - from)).GetComponent<ExplodingProjectile>();
                 var sticky = o as RemoteDetonatedProjectile;
                 try { o.StartTravelling(); } catch (NullReferenceException) { }      // a wire-guided one looks for the launcher that fired it
