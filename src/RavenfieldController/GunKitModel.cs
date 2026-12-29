@@ -81,7 +81,7 @@ namespace RavenfieldController
         {
             Id = "m21", Name = "M21", Model = "m21", Setting = "GunSignalDmr", Prefab = "DMR", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
             Mounts = new[] { Rail, M14 }, Plain = "art,m14hider,m21,none,none,m14,walnut,own,own",
-            Top = 0.040f, SightAt = 0f, SecondEnd = 0.170f,      // clear of the magazine's front (-0.026)
+            Top = 0.040f, SightAt = 0f, SecondEnd = 0.178f,      // clear of the magazine's front (-0.026)
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.163f, SeatZ = 0.016f, BoreAtAim = -0.0593f, FrontIron = new string[0],
             TopPiece = "top_rail", RailsPiece = "rails", QuietMuzzle = "m14silencer", Painted = new[] { "olive", "wood" }, Rear = 0.532f, SideDown = 0.024f, CamoFrom = -0.54f,
             Rails = new Dictionary<string, GunRails> { { "m21", new GunRails { UnderOut = 0.064f, SideOut = 0.032f, End = 0.290f } } },

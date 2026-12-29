@@ -12,7 +12,7 @@ namespace RavenfieldController
         const int Layer = MatchPreviewRig.Layer;
         const float FieldOfView = 26f;
         static readonly Vector3 Home = new Vector3(400f, 9000f, 0f);
-        static StageLight light; const float OnStage = 0.45f, InLists = 0.9f;      // black stays black on the gray stage, and shows on the dark rows
+        static StageLight light; const float OnStage = 0.19f, InLists = 0.9f;      // black stays black on the gray stage, and shows on the dark rows
         static GameObject root, gun; static Transform turn; static Camera cam; static RenderTexture rt; static string shown; static GunBuild shownBuild;
         static Vector3 look, lookWanted; static float far = 2f, farWanted = 2f, yaw = -28f, pitch = 8f, yawWanted = -28f, pitchWanted = 8f, zoom = 1f;
 
