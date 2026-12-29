@@ -39,7 +39,7 @@ namespace RavenfieldController
 
         class Fitted
         {
-            public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform AltScope;
+            public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform AltScope, UpOutside, DownOutside;
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
             public GameObject Muzzle, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public Transform Scope;
         }
@@ -217,10 +217,10 @@ namespace RavenfieldController
         static GunPlace MuzzlePlace(GunBuild b, string id) { return new GunPlace { Name = "muzzle_" + id, Z = b.Part(GunSlot.Barrel).Length }; }
 
         // A whole gun without a rifle of the game under it, for pictures and the loadout screen.
-        public static GameObject Show(GunBuild b, Transform parent, int layer)
+        public static GameObject Show(GunBuild b, Transform parent, int layer, bool prone = true)
         {
             var root = new GameObject("Reloaded gun").transform; root.SetParent(parent, false); root.gameObject.layer = layer;
-            foreach (var p in b.Pieces(true)) Hang(p, b, root, layer);
+            foreach (var p in b.Pieces(prone)) Hang(p, b, root, layer);
             Hang("handle", b, root, layer); Hang("mag_" + b[GunSlot.Magazine], b, root, layer);
             if (b.Launcher) Hang(b.SecondPlace("moving_"), b, root, layer);
             Hang(MuzzlePlace(b, b[GunSlot.Muzzle]), b, root, layer);
@@ -274,19 +274,19 @@ namespace RavenfieldController
             Sight(f, body, layer);
             Numbers(f);
             Extras(f, hold);
-            Copy(w, e, a, b);
+            Copy(f, e, a);
             guns[w] = f;
             w.FindRenderers(false); if (f.AltScope != null) HideForAlt(f);                                                  // so hiding, showing and the scope know our pieces
             Plugin.Log.LogInfo("[Guns] " + e.name + ": " + b + ", " + hold.GetComponentsInChildren<MeshFilter>(true).Sum(x => x.sharedMesh != null ? x.sharedMesh.triangles.Length / 3 : 0) + " triangles on the body");
         }
 
         // ================================================================ the weapon under the barrel
-        static readonly FieldInfo volume = AccessTools.Field(typeof(Weapon), "weaponVolume"), hidden = AccessTools.Field(typeof(Weapon), "nonScopeRenderers");
+        static readonly FieldInfo volume = AccessTools.Field(typeof(Weapon), "weaponVolume"), hidden = AccessTools.Field(typeof(Weapon), "nonScopeRenderers"), calm = AccessTools.Field(typeof(Weapon), "followupSpreadDissipateRate");
 
         static void Second(Fitted f, Entry e, Transform original, Transform hold, int layer)
         {
             var b = f.B; var part = b.Part(GunSlot.Under); var at = b.SecondPlace("moving_"); f.Kind = b.Second;
-            f.Alt = f.W.alternativeWeapons != null && f.W.alternativeWeapons.Count > 0 ? f.W.alternativeWeapons[0] : null;
+            f.Alt = f.W.GetComponentsInChildren<Weapon>(true).FirstOrDefault(x => x != f.W);      // the game lists it in alternativeWeapons only a moment later (Weapon.Start)
             var gl = Child(f.Body, "AR-15 Nade Launcher"); f.Tube = gl != null ? Child(gl, "AR-15 Nade Launcher Barrel") : null; f.Shell = f.Tube != null ? Child(f.Tube, "Grenade Shell") : null;
             if (f.Tube != null) f.TubeRest = Child(Child(original, gl.name), f.Tube.name).localPosition;
             if (part.Id == "launcher" && f.Tube != null) Hang(at, b, Holder(b.Gun, f.Tube, f.TubeRest + gl.localPosition, layer), layer);      // slides with the game's own barrel
@@ -298,8 +298,8 @@ namespace RavenfieldController
                 if (f.Shell != null) f.ShellLooks = f.Shell.GetComponentsInChildren<Renderer>(true);
             }
             else { f.Moving = Hang(at, b, hold, layer).transform; f.MovingRest = f.Moving.localPosition; }
-            if (f.Alt == null) return;
-            var c = f.Alt.configuration; var point = c.muzzles != null && c.muzzles.Length > 0 ? c.muzzles[0] : null;
+            if (f.Alt == null) throw new Exception("no second weapon on " + e.prefab.name);
+            f.Alt.displayName = part.Name; var c = f.Alt.configuration; var point = c.muzzles != null && c.muzzles.Length > 0 ? c.muzzles[0] : null;
             if (point != null && point.IsChildOf(f.Body)) point.position = hold.TransformPoint(new Vector3(at.X, at.Y - part.MuzzleDown, at.Z + part.MuzzleFront));
             if (f.Kind == GunSecond.Shotgun) Shotgun(f.Alt);
         }
@@ -311,11 +311,12 @@ namespace RavenfieldController
             var from = all.FirstOrDefault(x => x.name.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 || x.name.IndexOf("eagle", StringComparison.OrdinalIgnoreCase) >= 0) ?? all.FirstOrDefault();
             if (from == null) throw new Exception("no shotgun in the game to take the M26's shots from");
             var c = w.configuration; var s = from.configuration;
-            c.projectilePrefab = s.projectilePrefab; c.projectilesPerShot = s.projectilesPerShot; c.auto = false; c.spread = s.spread; c.cooldown = Mathf.Max(0.6f, s.cooldown);     // the bolt is worked by hand
+            c.projectilePrefab = s.projectilePrefab; w.OnProjectilePrefabChanged(); c.projectilesPerShot = s.projectilesPerShot; c.auto = false; c.spread = s.spread; c.cooldown = Mathf.Max(0.6f, s.cooldown);     // the bolt is worked by hand
             c.kickback = s.kickback; c.randomKick = s.randomKick; c.snapMagnitude = s.snapMagnitude; c.snapDuration = s.snapDuration; c.snapFrequency = s.snapFrequency; c.rattleMagnitude = s.rattleMagnitude; c.rattleDuration = s.rattleDuration; c.rattleFrequency = s.rattleFrequency;
             c.followupSpreadGain = s.followupSpreadGain; c.followupMaxSpreadHip = s.followupMaxSpreadHip; c.followupMaxSpreadAim = s.followupMaxSpreadAim; c.followupSpreadStayTime = s.followupSpreadStayTime; c.followupSpreadDissipateTime = s.followupSpreadDissipateTime;
             c.kickbackProneMultiplier = s.kickbackProneMultiplier; c.spreadProneMultiplier = s.spreadProneMultiplier; c.followupSpreadProneMultiplier = s.followupSpreadProneMultiplier; c.snapProneMultiplier = s.snapProneMultiplier;
             c.loud = true; c.ammo = w.ammo = ShotRounds; c.spareAmmo = w.spareAmmo = ShotSpare; c.resupplyNumber = ShotRounds; c.forceAutoReload = false; c.autoReloadDelay = 0f;
+            calm.SetValue(w, c.followupMaxSpreadHip / Mathf.Max(0.01f, c.followupSpreadDissipateTime));      // the game works this out once, before us
             var mine = w.GetComponent<AudioSource>(); var theirs = from.GetComponent<AudioSource>();
             if (mine != null && theirs != null) { mine.clip = theirs.clip; mine.volume = theirs.volume; mine.pitch = theirs.pitch; volume.SetValue(w, theirs.volume); }
             w.audioMode = from.audioMode; w.fireClips = from.fireClips; w.fireSoundDelay = from.fireSoundDelay; w.reflectionSound = from.reflectionSound; w.reflectionVolume = from.reflectionVolume;
@@ -355,15 +356,18 @@ namespace RavenfieldController
         }
 
         // Your third-person copy: a shadow, and seen by the outside camera.
-        static void Copy(Weapon w, Entry e, Actor a, GunBuild b)
+        static void Copy(Fitted f, Entry e, Actor a)
         {
+            var w = f.W; var b = f.B;
             Renderer[] copy;
             if (a.weaponImposterRenderers == null || !a.weaponImposterRenderers.TryGetValue(w, out copy)) return;
             var alive = copy.FirstOrDefault(r => r != null); if (alive == null || w.thirdPersonTransform == null) return;
             var hand = a.controller.TpWeaponParent(); var root = alive.transform; while (root != null && root.parent != hand) root = root.parent;
             var held = root != null ? Child(root, w.thirdPersonTransform.name) : null; if (held == null) return;
             Bare(held);
-            var made = Show(b, held, held.gameObject.layer).transform; made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
+            var made = Show(b, held, held.gameObject.layer, false).transform; made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
+            f.UpOutside = Child(made, "Reloaded under_bipodup");
+            if (f.UpOutside != null) { f.DownOutside = Hang(b.Pieces(true).First(p => p.Name == "under_bipod"), b, made, held.gameObject.layer).transform; f.DownOutside.gameObject.SetActive(false); }
             var ours = made.GetComponentsInChildren<Renderer>(true);
             foreach (var r in ours) { r.shadowCastingMode = alive.shadowCastingMode; r.enabled = alive.enabled; }
             a.weaponImposterRenderers[w] = copy.Concat(ours).ToArray();
@@ -395,7 +399,7 @@ namespace RavenfieldController
             }
             // Zoom, and the steps of the variable scope as the game's sight modes (Next/Previous scope).
             // The launcher keeps the game's own view, or its ladder sight runs off the screen under a scope's zoom.
-            foreach (var alt in f.W.alternativeWeapons) if (alt != null) { alt.useParentWeaponSightModes = false; alt.configuration.aimFov = f.Kind == GunSecond.Shotgun ? M.Fov(p.Zoom[0]) : c.aimFov; }
+            if (f.Alt != null) { f.Alt.useParentWeaponSightModes = false; f.Alt.configuration.aimFov = f.Kind == GunSecond.Shotgun ? M.Fov(p.Zoom[0]) : c.aimFov; }
             c.aimFov = M.Fov(p.Zoom[0]);
             bool steps = p.Zoom.Length > 1;
             c.sightModes = steps ? p.Zoom.Select(z => new Weapon.SightMode { overrideFov = true, fov = M.Fov(z), name = M.ZoomText(new[] { z }) }).ToArray() : new Weapon.SightMode[0];
@@ -501,7 +505,8 @@ namespace RavenfieldController
             if (f.B.HasLight)
             {
                 var go = new GameObject("Reloaded gun light"); f.Torch = go.AddComponent<Light>();
-                f.Torch.type = LightType.Spot; f.Torch.spotAngle = 48f; f.Torch.range = 55f; f.Torch.intensity = 1.9f; f.Torch.color = Theme.Hex(0xFFF4DC); f.Torch.shadows = LightShadows.None; f.Torch.enabled = false;
+                f.Torch.type = LightType.Spot; f.Torch.spotAngle = 48f; f.Torch.range = 55f; f.Torch.intensity = 1.9f; f.Torch.color = Theme.Hex(0xFFF4DC); f.Torch.shadows = LightShadows.None; f.Torch.cullingMask = ~(1 << f.W.gameObject.layer | 1 << 18);      // not the gun and hands right behind it
+                 f.Torch.enabled = false;
             }
         }
 
@@ -545,7 +550,7 @@ namespace RavenfieldController
                 if (f.Up != null)
                 {
                     bool prone = w.user != null && w.user.stance == Actor.Stance.Prone;
-                    if (prone != f.Prone) { f.Prone = prone; f.Up.SetActive(!prone); f.Down.SetActive(prone); }
+                    if (prone != f.Prone) { f.Prone = prone; f.Up.SetActive(!prone); f.Down.SetActive(prone); if (f.UpOutside != null) { f.UpOutside.gameObject.SetActive(!prone); f.DownOutside.gameObject.SetActive(prone); } }
                 }
                 if (f.Dot != null) Laser(f, mine && !w.GetActiveSubWeapon().reloading && !LocalPlayer.controller.IsSprinting(), main);
                 if (f.Torch != null)

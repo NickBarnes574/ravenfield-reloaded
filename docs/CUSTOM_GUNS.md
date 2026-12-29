@@ -39,4 +39,6 @@ Under the barrel (Nick's list, 29 Dec 20:15 UTC): M203, M320, M26 shotgun, Harri
 
 Second weapons borrow the PATRIOT GL's launcher and its hands. The M203 moves as that one does. The M320's barrel swings out on its hinge while the game's slides (`SecondMotion`). The M26 takes pellets, spread, kick and sound from the game's shotgun, 5 rounds and 25 spare, at least 0.6 s between shots; its magazine follows the hand, and it aims with the rifle's sight. The left hand is the game's, so it does not touch the swung M320 barrel exactly.
 
-Status 0.85.20.140: Built, Automated-test verified (the pure parts and both model files). Untested in game.
+Trial of 0.85.20.140 in the separate copy (29 Dec): M203, M320, bipod, PEQ-15 and flashlight work; the M26 was still a grenade launcher, because the game lists a second weapon only after its Start. Fixed in 0.85.20.170.
+
+Status 0.85.20.170: Built, Automated-test verified (the pure parts and both model files). The M26 as a shotgun is untested in game.
