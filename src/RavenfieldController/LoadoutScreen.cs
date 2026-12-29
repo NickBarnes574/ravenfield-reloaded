@@ -203,7 +203,7 @@ namespace RavenfieldController
             {
                 var c = cards[i]; bool on = i < l.Count; if (c.Go.activeSelf != on) c.Go.SetActive(on); if (!on) continue;
                 var e = WeaponPicker.InSlot(l[i]); bool here = l[i] == slot;
-                c.Caption.text = LoadoutModel.SlotName(l[i], large); c.Caption.color = here ? Theme.TextPrimary : Theme.TextSecondary; KitFitLabel.SetText(c.Name, e != null ? e.name : "Nothing"); c.Name.color = e != null ? Theme.TextPrimary : Theme.TextSecondary;
+                c.Caption.text = LoadoutModel.SlotName(l[i], large); c.Caption.color = here ? Theme.TextPrimary : Theme.TextSecondary; KitFitLabel.SetText(c.Name, e != null ? Plain(e.name) : "Nothing"); c.Name.color = e != null ? Theme.TextPrimary : Theme.TextSecondary;
                 Art(c.Art, WeaponPicker.SpriteOf(e)); c.Bar.enabled = here;
             }
             TitleText.text = "LOADOUT"; string team = ""; try { team = GameManager.instance.GetTeamName(GameManager.PlayerTeam()).ToUpperInvariant(); } catch { }
@@ -226,7 +226,7 @@ namespace RavenfieldController
             if (optTile < 0)
             {
                 var k = Items(); var f = filter ?? new LoadoutFilter();
-                foreach (var i in EquipmentQuery.List(k.Items, f.Collection, f.Tag, f.Pack, search, sort, false)) lines.Add(new Line { Item = i, Name = i.Nothing ? "Nothing" : i.Name });
+                foreach (var i in EquipmentQuery.List(k.Items, f.Collection, f.Tag, f.Pack, search, sort, false)) lines.Add(new Line { Item = i, Name = i.Nothing ? "Nothing" : Plain(i.Name) });
                 caption.text = LoadoutModel.ListTitle(slot); int n = lines.Count(l => !l.Item.Nothing); count.text = n.ToString(); empty.text = lines.Count == 0 || n == 0 && lines.Count <= 1 && (search.Length > 0 || filter != null && !filter.Any) ? LoadoutModel.Empty(filter, search) : "";
             }
             else
@@ -255,7 +255,7 @@ namespace RavenfieldController
             for (int i = 0; i < rows.Count; i++)
             {
                 var r = rows[i]; bool on = i < visible && off + i < lines.Count; if (r.Go.activeSelf != on) r.Go.SetActive(on); if (!on) continue;
-                var l = lines[off + i]; var it = l.Item; string meta = it != null ? (it.Nothing ? "Leave this slot empty" : (it.Favorite ? "★ " : "") + it.Pack) : l.Mine ? "Yours" : l.Build != null ? "Ready made" : "";
+                var l = lines[off + i]; var it = l.Item; string meta = it != null ? (it.Nothing ? "Leave this slot empty" : (it.Favorite ? "★ " : "") + Plain(it.Pack)) : l.Mine ? "Yours" : l.Build != null ? "Ready made" : "";
                 var art = it != null && !it.Nothing ? WeaponPicker.SpriteOf(it.Ref as Entry) : null; Art(r.Art, art); r.Status.text = l.Part != null ? l.Part.Short : "";
                 var paint = l.Part == null ? new Color[0] : l.Part.Slot == GunSlot.Paint ? GunKit.Colors(l.Part.Id) : l.Part.Slot == GunSlot.MagazineColor ? GunKit.MagazineColors(l.Part.Id, build) : new Color[0];
                 for (int k = 0; k < r.Colors.Length; k++) { int n = k - (r.Colors.Length - paint.Length); r.Colors[k].enabled = n >= 0 && n < paint.Length; if (r.Colors[k].enabled) r.Colors[k].color = paint[n]; }
@@ -319,7 +319,7 @@ namespace RavenfieldController
         bool EquipIt(EquipItem i)
         {
             var e = i.Ref as Entry; int at = WeaponPicker.Equip(slot, e); if (at < 0) return false;
-            if (at != slot) { slot = at; Toast.Show(i.Name + " takes gear slots 4 and 5"); }
+            if (at != slot) { slot = at; Toast.Show(Plain(i.Name) + " takes gear slots 4 and 5"); }
             Items(); Strip(); Rows(cur); dirty = true; return true;
         }
 
@@ -528,7 +528,7 @@ namespace RavenfieldController
 
         void Read(Line h, EquipItem it, bool parts)
         {
-            string name = it == null || it.Nothing ? "Nothing" : it.Name, text = "", note = ""; bool warn = false; var l = new List<KeyValuePair<string, string>>();
+            string name = it == null || it.Nothing ? "Nothing" : Plain(it.Name), text = "", note = ""; bool warn = false; var l = new List<KeyValuePair<string, string>>();
             if (parts && (optTile >= 0 || area == Area.Tiles))
             {
                 var was = build; var now = build.Copy(); text = M.Describe(build);
@@ -550,6 +550,8 @@ namespace RavenfieldController
             detailName.text = name; detailText.text = text; facts.Set(l); detailNote.text = note; detailNote.color = warn ? Theme.Warning : Theme.TextSecondary;
         }
 
+        // Some Workshop weapons color their names, too dark to read here.
+        static string Plain(string s) { return System.Text.RegularExpressions.Regex.Replace(s ?? "", "</?(color|size|b|i)[^>]*>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase); }
         static string Percent(float v) { return Mathf.RoundToInt(v * 100f) + "%"; }
 
         // A gun with parts: every number a part can change, before and after.

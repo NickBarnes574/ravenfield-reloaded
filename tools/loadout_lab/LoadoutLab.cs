@@ -63,11 +63,12 @@ public class LoadoutLab : BaseUnityPlugin
         {
             Do("GoSlot", slot); yield return Wait(.3f); if ((int)Get("slot") != slot) { W("slot " + slot + " is not there now"); continue; }
             var lines = (IList)Get("lines"); var names = new List<string>(); foreach (var l in lines) names.Add((string)AccessTools.Field(l.GetType(), "Name").GetValue(l));
+            var raw = lines.Cast<object>().Select(l => AccessTools.Field(l.GetType(), "Item").GetValue(l)).Select(i => (string)AccessTools.Field(i.GetType(), "Name").GetValue(i)).ToList();
             float worst = 0f; int seen = 0; var flat = new List<string>();
-            foreach (var n in names.Skip(1))
+            foreach (var n in raw.Skip(1))
             {
                 Do("TourWeapon", n); t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < .32f) { yield return null; worst = Mathf.Max(worst, Time.unscaledDeltaTime); }
-                if (Stand == "flat picture") flat.Add(n); if (seen++ < 60) yield return Shot("w" + slot + "-" + seen.ToString("00"));
+                if (Stand == "flat picture") flat.Add(n); if (seen++ < 120) yield return Shot("w" + slot + "-" + seen.ToString("00"));
             }
             W("slot " + slot + ": " + names.Count + " lines, flat: " + string.Join(", ", flat.ToArray()) + ", slowest frame " + (worst * 1000f).ToString("0") + " ms");
         }

@@ -27,7 +27,7 @@ namespace RavenfieldController
             holder = new GameObject("Weapon").transform; holder.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false); cam.enabled = false;
             cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Theme.Thumbnail; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 20f; cam.allowHDR = false; cam.allowMSAA = true;
-            cam.gameObject.AddComponent<StageLight>().Studio();
+            cam.gameObject.AddComponent<StageLight>().Studio(0.62f);
         }
 
         public static bool Can(Entry e) { return e != null && e.prefab != null && MatchPreviewRig.Usable && !flat.Contains(e); }
@@ -59,6 +59,7 @@ namespace RavenfieldController
                 // Which way it points: the muzzle, read as the game does for the gun in your soldier's hands (slants under 0.4 don't count).
                 var fwd = Vector3.forward; var muzzle = w.configuration.muzzles != null ? w.configuration.muzzles.FirstOrDefault(m => m != null) : null;
                 if (muzzle != null) { var f = copy.transform.InverseTransformDirection(muzzle.forward); for (int i = 0; i < 3; i++) if (Mathf.Abs(f[i]) < 0.4f) f[i] = 0f; if (f.sqrMagnitude > 0.1f) fwd = f; }
+                var held = w.thirdPersonRotation; bool guns = e.slot == WeaponManager.WeaponSlot.Primary || e.slot == WeaponManager.WeaponSlot.Secondary;
                 var hidden = new HashSet<GameObject>((w.cullInThirdPerson ?? new GameObject[0]).Where(g => g != null));
                 foreach (var r in copy.GetComponentsInChildren<Renderer>(true))
                 {
@@ -71,6 +72,13 @@ namespace RavenfieldController
                 for (var t = body; t != null && t != copy.transform; t = t.parent) t.gameObject.SetActive(true);
                 copy.transform.localRotation = Quaternion.FromToRotation(fwd, Vector3.forward); copy.SetActive(true);
                 Bounds b; if (!Box(copy, out b)) return null;
+                // Some Workshop guns have a muzzle that points elsewhere and would stand on end: hold them as a soldier does instead
+                // (Actor.SpawnWeapon; in the hand a gun's top points along x).
+                if (guns && b.size.y > b.size.z * 1.2f)
+                {
+                    body.SetParent(copy.transform, false); body.localEulerAngles = held; copy.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
+                    if (!Box(copy, out b)) return null;
+                }
                 float longest = Mathf.Max(b.size.x, b.size.y, b.size.z); if (longest < 0.001f) return null;
                 copy.transform.localScale *= 1f / longest; if (!Box(copy, out b)) return null;
                 copy.transform.position += holder.position - b.center; size = b.size; good = true; return copy;
@@ -78,11 +86,42 @@ namespace RavenfieldController
             finally { if (!good && copy != null) UnityEngine.Object.DestroyImmediate(copy); }
         }
 
+        // The room the weapon takes. Starts at its most detailed piece and takes in what touches it; loose pieces (spare rounds, light
+        // cones, markers far off) are switched off, or the weapon would be tiny and off center.
+        class Piece { public Renderer R; public Bounds B; public int Detail; }
         static bool Box(GameObject g, out Bounds b)
         {
-            b = new Bounds(); bool any = false;
-            foreach (var r in g.GetComponentsInChildren<Renderer>()) { if (!r.enabled) continue; if (!any) { b = r.bounds; any = true; } else b.Encapsulate(r.bounds); }
-            return any;
+            b = new Bounds(); var all = new List<Piece>(); var baked = new Mesh();
+            foreach (var r in g.GetComponentsInChildren<Renderer>())
+            {
+                if (!r.enabled) continue;
+                var skin = r as SkinnedMeshRenderer; var f = r.GetComponent<MeshFilter>(); var mesh = skin != null ? skin.sharedMesh : f != null ? f.sharedMesh : null;
+                if (mesh == null || mesh.vertexCount == 0) { r.enabled = false; continue; }
+                var box = r.bounds;
+                if (skin != null) { skin.BakeMesh(baked); baked.RecalculateBounds(); box = World(baked.bounds, Matrix4x4.TRS(r.transform.position, r.transform.rotation, Vector3.one)); }      // its own bounds are a rough guess
+                var m = r.sharedMaterial; bool glass = m == null || m.renderQueue >= 2900; all.Add(new Piece { R = r, B = box, Detail = glass ? 0 : mesh.vertexCount });
+            }
+            UnityEngine.Object.Destroy(baked); if (all.Count == 0) return false;
+            var core = all.OrderByDescending(p => p.Detail).First(); b = core.B; all.Remove(core); bool grew = true;
+            while (grew)
+            {
+                grew = false;
+                foreach (var p in all.ToList())
+                {
+                    float size = Longest(b.size); var near = b; near.Expand(size * 0.12f);
+                    if (!near.Intersects(p.B) || p.Detail < 100 && Longest(p.B.size) > size * 2f) continue;
+                    if (p.Detail > 0) b.Encapsulate(p.B); all.Remove(p); grew = true;
+                }
+            }
+            foreach (var p in all) p.R.enabled = false;
+            return true;
+        }
+        static float Longest(Vector3 v) { return Mathf.Max(v.x, v.y, v.z); }
+        static Bounds World(Bounds b, Matrix4x4 m)
+        {
+            var o = new Bounds(m.MultiplyPoint3x4(b.center), Vector3.zero);
+            for (int i = 0; i < 8; i++) o.Encapsulate(m.MultiplyPoint3x4(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1))));
+            return o;
         }
 
         public static void Turn(float dx, float dy) { yawWanted += dx; pitchWanted = Mathf.Clamp(pitchWanted + dy, -70f, 80f); }
