@@ -40,7 +40,7 @@ namespace RavenfieldController
         static GameModeParameters armedFor;
         static So01Settings armed;
 
-        public static void Arm(GameModeParameters p, MatchSettings s)
+        public static void Arm(GameModeParameters p, MatchSettings s, bool ownMission = false)
         {
             try
             {
@@ -49,6 +49,7 @@ namespace RavenfieldController
                 bool fields = s != null && s.FieldsMode != null && p != null && p.gameMode != null && string.Equals(s.FieldsMode, p.gameMode.name, StringComparison.OrdinalIgnoreCase);
                 armedFor = specOps ? p : null;
                 armed = specOps ? So01Settings.From(fields ? s.Fields : null) : null;
+                if (armed != null && ownMission) armed.Enhanced = false;   // the map brings its own guards, alarms and side tasks
             }
             catch (Exception e) { armedFor = null; armed = null; Plugin.Log.LogWarning("[SO01] arm failed (native): " + e.Message); }
         }

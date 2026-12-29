@@ -108,6 +108,11 @@ static class MapQueryTests
         Eq("Custom", MapQuery.BattlefieldLine(new MapFacts()), "unknown metadata left out");
         Eq("Ground, air and sea vehicles", MapQuery.VehicleWords(new MapFacts { Ground = true, Air = true, Naval = true }), "three vehicle kinds");
         Eq("My Mod · plays its own mode", MapQuery.BattlefieldLine(new MapFacts { Mod = "My Mod", Scripted = true }), "custom scripted map");
+        var own = new MapFacts { Name = "Mountain Base", Mod = MapQuery.OwnSource, Ground = true, Air = true };
+        Eq("Ravenfield: Reloaded · Ground and air vehicles · Spec Ops only", MapQuery.BattlefieldLine(own), "own map says what it is made for");
+        Eq("Spec Ops", MapQuery.DetailRows(own).Last().Value, "own map's game mode");
+        Eq("0", MapQuery.Apply(new[] { own }, "", new MapFilter { Source = "mods" }).Count().ToString(), "an own map is not a mod");
+        Eq("Any", MapQuery.DetailRows(new MapFacts { Mod = "Other" }).Last().Value, "a mod map plays any mode");
         Eq("Workshop map", MapQuery.BattlefieldLine(new MapFacts { Name = "Wooded Hills", Mod = "Wooded Hills" }), "mod named like its map isn't repeated");
         Eq("Wooded Hills", MapQuery.PrettyName("wooded_hills", "Wooded Hills"), "Workshop title for a file name");
         Eq("Spencer Mill's", MapQuery.PrettyName("Spencer mill's", "Spencer Mill's"), "better capitals");

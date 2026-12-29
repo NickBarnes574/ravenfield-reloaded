@@ -470,7 +470,7 @@ namespace RavenfieldController
         {
             length = bots = respawn = true;
             if (map != null && map.metaData.hasBuiltInGameMode) { length = bots = respawn = false; return; }
-            var mode = Lookup.Mode(modeName) ?? GameManager.GetDefaultGameMode();
+            var mode = Lookup.Mode(OwnMaps.Mode(map, modeName)) ?? GameManager.GetDefaultGameMode();
             var cfg = mode != null ? mode.configuration : null;
             if (cfg == null) return;
             length = cfg.showGameLengthConfig; bots = cfg.showBotCountConfig; respawn = cfg.showRespawnTimeConfig;
@@ -488,7 +488,7 @@ namespace RavenfieldController
             int team = eff.Team ?? 0;
             return new EntryFactsInput
             {
-                Mode = eff.Mode ?? (GameManager.GetDefaultGameMode() != null ? GameManager.GetDefaultGameMode().name : ""),
+                Mode = OwnMaps.Mode(map, eff.Mode) ?? (GameManager.GetDefaultGameMode() != null ? GameManager.GetDefaultGameMode().name : ""),
                 Scripted = map != null && map.metaData.hasBuiltInGameMode,
                 Night = eff.Night ?? false,
                 Length = labels[Mathf.Clamp(eff.Length ?? 1, 0, labels.Length - 1)],
@@ -518,7 +518,8 @@ namespace RavenfieldController
             var list = new List<SettingDef>();
             var bb = b ?? new MatchSettings();
             bool layered = b != null;
-            var mode = Lookup.Mode(s.Mode ?? bb.Mode) ?? GameManager.GetDefaultGameMode();
+            string only = OwnMaps.ModeOf(map());   // Reloaded's own maps are made for one mode
+            var mode = Lookup.Mode(only ?? s.Mode ?? bb.Mode) ?? GameManager.GetDefaultGameMode();
             var cfg = mode.configuration;
             bool scripted = map() != null && map().metaData.hasBuiltInGameMode;
 
@@ -527,8 +528,8 @@ namespace RavenfieldController
                 Label = "Game mode",
                 RouteLabel = "Choose mode",
                 Value = () => scripted ? "Map's own mode" : mode.name,
-                IsOverridden = () => layered && s.Mode != null && !scripted,
-                Activate = scripted ? (Action)(() => Toast.Show("This map uses its own game mode")) : () => ModePicker.Show("For: " + context, mode.name, m =>
+                IsOverridden = () => layered && s.Mode != null && !scripted && only == null,
+                Activate = scripted ? (Action)(() => Toast.Show("This map uses its own game mode")) : only != null ? (Action)(() => Toast.Show("This map is made for " + only)) : () => ModePicker.Show("For: " + context, mode.name, m =>
                 {
                     s.Mode = m.name;
                     if (s.FieldsMode != null && s.FieldsMode != m.name) { s.Fields.Clear(); s.FieldsMode = null; }
@@ -609,7 +610,7 @@ namespace RavenfieldController
             if (!scripted && mode.sourceMod != null && mode.sourceMod.isOfficialContent && mode.name.Equals("spec ops", StringComparison.OrdinalIgnoreCase))
             {
                 TakeoverDef(s, bb, layered, mode, list); // squad takeover (Native and Enhanced, single player)
-                EnhancedDefs(s, bb, layered, mode, list, rebuild);
+                if (only == null) EnhancedDefs(s, bb, layered, mode, list, rebuild);   // an own map brings its own mission
                 DropDefs(s, bb, layered, mode, list);   // SO-03 vehicle drops (Native and Enhanced, co-op too)
                 FireDefs(s, bb, layered, mode, list);   // FS-01b fire support (Native and Enhanced, single player)
                 DroneDefs(s, bb, layered, mode, list);  // SO-05 drones (Native and Enhanced, single player)
@@ -636,7 +637,7 @@ namespace RavenfieldController
             {
                 var m = map();
                 if (m != null && m.metaData.hasBuiltInGameMode) return "Map's own mode";
-                var mode = Lookup.Mode(s.Mode) ?? GameManager.GetDefaultGameMode();
+                var mode = Lookup.Mode(OwnMaps.Mode(m, s.Mode)) ?? GameManager.GetDefaultGameMode();
                 return mode != null ? mode.name : "";
             };
             return new SettingDef
@@ -1291,7 +1292,7 @@ namespace RavenfieldController
             PushRecent(map.sceneName);
             MapLists.ReturnToRotation = false;
             var p = Current.Build(map);
-            Plugin.Log.LogInfo("Match: " + Lookup.MapName(map) + " (" + (Current.Mode ?? "default mode") + ")");
+            Plugin.Log.LogInfo("Match: " + Lookup.MapName(map) + " (" + (OwnMaps.Mode(map, Current.Mode) ?? "default mode") + ")");
             Blackout.Through("start match", () => { Kit.CloseAll(); GameManager.StartLevel(map, p); });
             return true;
         }

@@ -80,7 +80,7 @@ namespace RavenfieldController
         // ---------- to the game's parameters ----------
         public GameModeParameters Build(MapEntryData map)
         {
-            var mode = Lookup.Mode(Mode) ?? GameManager.GetDefaultGameMode();
+            var mode = Lookup.Mode(OwnMaps.Mode(map, Mode)) ?? GameManager.GetDefaultGameMode();
             var p = new GameModeParameters
             {
                 gameMode = mode,
@@ -98,7 +98,7 @@ namespace RavenfieldController
             p.configuration.SetDropdown("gameLength", Length ?? 1);
             try { p.playerHasAllWeapons = GameManager.instance.gameInfo.activeMutators.Contains(ModManager.instance.builtInMutators[0]); } catch { }
             if (mode.sourceMod.isOfficialContent && mode.name.Equals("haunted", StringComparison.InvariantCultureIgnoreCase)) p.nightMode = true;
-            So01Director.Arm(p, this);   // SO-01b: Native/Enhanced Spec Ops for exactly this parameters object
+            So01Director.Arm(p, this, OwnMaps.Is(map));   // SO-01b: Native/Enhanced Spec Ops for exactly this parameters object
             So03Drops.Arm(p, this);       // SO-03: vehicle drops for exactly this parameters object
             So05Drones.Arm(p, this);      // SO-05: player drones for exactly this parameters object
             FireSupport.Arm(p, this);     // FS-01b: artillery, smoke and strikes for exactly this parameters object
