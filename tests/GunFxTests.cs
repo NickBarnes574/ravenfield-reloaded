@@ -33,7 +33,7 @@ static class GunFxTests
         }
         True(GunFxModel.Chance(GunFlash.Silenced, .1f) < .1f && GunFxModel.Chance(GunFlash.Silenced, 5f) > .3f, "a silencer shows its first shot at most");
         True(GunFxModel.Chance(GunFlash.Rifle, .1f) < .5f, "most rifle shots show no flame");
-        True(Enumerable.Range(0, 40).Count(i => GunFxModel.IsTracer(GunFlash.Rifle, i)) == 10 && !GunFxModel.IsTracer(GunFlash.Shotgun, 3), "every fourth round");
+        True(Enumerable.Range(0, 30).Count(i => GunFxModel.IsTracer(GunFlash.Rifle, i)) == 10 && !GunFxModel.IsTracer(GunFlash.Shotgun, 2), "every third round");
         Func<bool, bool, bool, float, float, float, int, bool, bool, int, GunFlash> K = GunFxModel.KindOf;
         True(K(true, false, false, 0, 300, 70, 1, true, false, 30) == GunFlash.Silenced, "silenced");
         True(K(false, false, false, 0, 300, 40, 1, true, false, 30) == GunFlash.Rifle, "rifle");
@@ -45,8 +45,14 @@ static class GunFxTests
         True(K(false, false, true, 6, 70, 50, 1, false, false, 1) == GunFlash.Rocket, "rocket");
         True(K(false, true, false, 8, 400, 500, 1, false, false, 1) == GunFlash.Cannon, "tank cannon");
         True(K(false, true, false, 2, 400, 90, 1, true, false, 200) == GunFlash.Heavy, "autocannon");
-        True(GunFxModel.Wide(true, 0f) < .02f && GunFxModel.Wide(true, 60f) > .09f && GunFxModel.Wide(true, 900f) <= .16f, "tracer stays visible");
-        True(GunFxModel.Long(true, 300f, 1f) == 1f && GunFxModel.Long(true, 300f, 50f) <= 3.01f, "tracer length");
+        True(GunFxModel.Wide(true, 0f) < .02f && GunFxModel.Wide(true, 60f) > .09f && GunFxModel.Wide(true, 900f) <= .30f && GunFxModel.Wide(false, 30f) > .04f, "tracer stays visible");
+        True(GunFxModel.Long(true, 300f, 1f) == 1f && GunFxModel.Long(true, 300f, 50f) <= 3.31f, "tracer length");
+        True(K(false, false, false, 2, 400, 60, 1, true, false, 100) == GunFlash.Heavy, "a machine gun with explosive rounds");
+        foreach (GunFlash k in Enum.GetValues(typeof(GunFlash)))
+        {
+            float s, t, l; GunFxModel.InView(k, true, true, out s, out t, out l); True(s <= .35f && t <= .3f && l <= .4f, k + " leaves the scope clear");
+            GunFxModel.InView(k, false, false, out s, out t, out l); True((k == GunFlash.Cannon || k == GunFlash.Heavy) == t < 1f, k + " from the hip");
+        }
         Console.WriteLine("GunFxTests: " + (run - failed) + "/" + run);
         return failed;
     }

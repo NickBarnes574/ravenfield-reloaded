@@ -52,5 +52,5 @@ frames of YouTube videos (not kept here):
 
 Nick on the first pictures (29 Dec, 05:38 UTC): "very exaggerated and cartoony ... a lot of times you don't always see a muzzle flash, and it's
 more of a smokey hot burst of gas"; wants to judge it on video. So: every shot gives see-through gas that glows for an instant, spreads and
-fades (`GasSim`); only some shots show a small, uneven flame (`Chance`); every fourth automatic round is a tracer, the rest faint streaks.
+fades (`GasSim`); only some shots show a small, uneven flame (`Chance`); every third automatic round is a tracer, the rest faint streaks.
 Videos: tools/gun_preview (Clip.cs writes the frames, clips.py renders them, join.py labels and joins). In the game since 0.85.20.103 (GunFx.cs).

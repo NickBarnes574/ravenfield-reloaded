@@ -115,7 +115,7 @@ namespace RavenfieldController
             {
                 var e = p as ExplodingProjectile; var entry = w.weaponEntry; var gr = p as GrenadeProjectile;
                 float blast = e != null && e.explosionConfiguration != null ? e.explosionConfiguration.damageRange : gr != null ? 5f : 0f;
-                bool rocket = p is Rocket || e != null && !(w is MountedWeapon) && entry != null && entry.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor && p.configuration.speed < 260f;
+                bool rocket = p is Rocket || e != null && e.trailParticles != null && blast > 1f && !(w is MountedWeapon) && entry != null && entry.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor && p.configuration.speed < 260f;      // a grenade launcher counts as anti-armor too, but its grenade has no motor
                 n.Kind = GunFxModel.KindOf(quiet, w is MountedWeapon, rocket, blast, p.configuration.speed, p.configuration.damage, c.projectilesPerShot, c.auto, entry != null && entry.slot == WeaponManager.WeaponSlot.Secondary, c.ammo);
                 if (guns.Count < 60 && g == null && named.Add(w.name)) Plugin.Log.LogInfo("[FX] gun " + w.name.Replace("(Clone)", "") + ": " + n.Kind);
             }
@@ -131,9 +131,14 @@ namespace RavenfieldController
             var f = mine ? main.transform.TransformDirection(hands.transform.InverseTransformDirection(muzzle.forward)) : muzzle.forward;
             if (Vector3.Dot(f, aim) < .8f) f = aim.normalized;      // some Workshop guns have a muzzle point that looks elsewhere
             bool rocket = g.Kind == GunFlash.Rocket, burns = dice.NextDouble() < GunFxModel.Chance(g.Kind, since);
-            if (burns) Burn(g.Kind, muzzle, f, mine, false, 0f, d);
-            if (d < GasRange && (mine || gas.Count < MaxGas * .7f)) Puff(g.Kind, at, f, k, mine ? 1f : d < 25f ? .8f : d < 60f ? .5f : .3f);
             bool mounted = w is MountedWeapon; RaycastHit h;
+            // Looking along the barrel: your own gun in first person, or a vehicle's from the driver's or gunner's place.
+            var c = LocalPlayer.controller; bool own = c != null && w.user != null && !w.user.aiControlled;
+            bool along = mine || own && c.firstPerson && LowPolyFx.Watcher == null && away < 9f && Vector3.Dot((at - eye).normalized, f) > .8f;
+            bool aiming = along && w.aiming, scope = aiming && !mounted && zoom < .6f; float share = 1f, thick = 1f, life = 1f;
+            if (along) GunFxModel.InView(g.Kind, aiming, scope, out share, out thick, out life);
+            if (burns && !scope) Burn(g.Kind, muzzle, f, mine, false, 0f, d);
+            if (d < GasRange && (own || gas.Count < MaxGas * .7f)) Puff(g.Kind, at, f, k, along ? share : own || d < 25f ? .8f : d < 60f ? .5f : .3f, thick, life);
             if (rocket && !mounted)
             {
                 // out of the back, unless there is a wall right behind
@@ -141,16 +146,17 @@ namespace RavenfieldController
                 if (!Physics.Raycast(rear, -f, .8f, 1))
                 {
                     Burn(GunFlash.Backblast, muzzle, f, mine, true, tube, d);
-                    if (d < GasRange * 2f) Puff(GunFlash.Backblast, rear, -f, 1f, d < 60f ? 1f : .5f);
+                    if (d < GasRange * 2f) Puff(GunFlash.Backblast, rear, -f, 1f, d < 60f ? 1f : .5f, 1f, 1f);
                     if (d < GasRange && Physics.Raycast(rear, Vector3.down, out h, 3f, 1)) GunFxModel.Dust(LowPolyFx.Sim, GunFlash.Backblast, rear.x, h.point.y, rear.z, -f.x, -f.z);
                 }
             }
             if (g.Kind == GunFlash.Cannon && d < GasRange * 2f && Physics.Raycast(at, Vector3.down, out h, 3.2f, 1)) GunFxModel.Dust(LowPolyFx.Sim, g.Kind, at.x, h.point.y, at.z, f.x, f.z);
         }
         static V3 Of(Vector3 v) { return new V3(v.x, v.y, v.z); }
-        static void Puff(GunFlash kind, Vector3 at, Vector3 f, float k, float share)
+        static void Puff(GunFlash kind, Vector3 at, Vector3 f, float k, float share, float thick, float life)
         {
             int first = gas.Count; GunFxModel.Gas(gas, kind, Of(at), Of(f), Mathf.Abs(f.y) > .95f ? new V3(1, 0, 0) : new V3(0, 1, 0), share);
+            if (thick < 1f || life < 1f) for (int i = first; i < gas.Count; i++) { gas.P[i].Thick *= thick; gas.P[i].Life *= life; }
             if (k < .99f || k > 1.01f) for (int i = first; i < gas.Count; i++) { gas.P[i].From *= k; gas.P[i].To *= k; gas.P[i].V = gas.P[i].V * k; gas.P[i].Lift *= k; }
         }
         static void Burn(GunFlash kind, Transform muzzle, Vector3 f, bool mine, bool back, float behind, float d)
@@ -182,9 +188,18 @@ namespace RavenfieldController
         {
             Own o; if (own.TryGetValue(p, out o)) return o;
             o.Ramp = Ramp.Ember; var l = new List<Renderer>(); Color c = Color.white; float best = 0f;
+            var ex = p as ExplodingProjectile;
             foreach (var r in p.GetComponentsInChildren<Renderer>(true))
             {
-                if (r is ParticleSystemRenderer || r is LineRenderer) { o.Leave = true; break; }      // a Workshop round with an effect of its own (lasers and the like)
+                if (r is LineRenderer) { o.Leave = true; break; }      // a Workshop round with an effect of its own (lasers and the like)
+                var ps = r.GetComponent<ParticleSystem>();
+                if (ps != null)
+                {
+                    // An explosive round carries its explosion with it; only what plays in flight counts, and rockets' trails are not ours.
+                    if (ex != null && (Under(r, ex.impactParticles) || Under(r, ex.trailParticles) || ex.activateOnExplosion != null && r.transform.IsChildOf(ex.activateOnExplosion.transform))) continue;
+                    if (!ps.main.playOnAwake || !ps.gameObject.activeInHierarchy) continue;
+                    if (LowPolyFx.Strange(ps, false)) { o.Leave = true; break; }
+                }
                 if (!r.enabled) continue; l.Add(r);
                 var m = r.sharedMaterial; var t = r as TrailRenderer;
                 foreach (var x in new[] { t != null ? t.startColor : Color.white, Tint(m, "_EmissionColor"), Tint(m, "_TintColor"), Tint(m, "_Color") }) { float h, s, v; Color.RGBToHSV(x, out h, out s, out v); if (s * Mathf.Min(1f, v) > best) { best = s * Mathf.Min(1f, v); c = x; } }
@@ -196,6 +211,7 @@ namespace RavenfieldController
             if (named.Add("round " + p.name)) Plugin.Log.LogInfo("[FX] round " + p.name.Replace("(Clone)", "") + ": " + string.Join(", ", l.ConvertAll(r => r.GetType().Name + " " + (r.sharedMaterial != null ? r.sharedMaterial.name + " (" + r.sharedMaterial.shader.name + ")" : "none")).ToArray()) + (o.Leave ? " left alone" : o.Colored ? " " + o.Ramp : ""));
             return o;
         }
+        static bool Under(Component c, Component top) { return top != null && c.transform.IsChildOf(top.transform); }
         static Color Tint(Material m, string n) { return m != null && m.HasProperty(n) ? m.GetColor(n) : Color.white; }
 
         static void Launch(Projectile p)
@@ -214,7 +230,7 @@ namespace RavenfieldController
             flying[p] = x;
         }
         static Material faint;
-        static Material Faint() { if (faint == null) { Color c = Color.white; c.g = .95f; c.b = .84f; c.a = .22f; faint = new Material(thin.shader) { name = "RL bullet streak", color = c, hideFlags = HideFlags.HideAndDontSave }; } return faint; }      // in-world color, not UI
+        static Material Faint() { if (faint == null) { Color c = Color.white; c.g = .95f; c.b = .84f; c.a = .55f; faint = new Material(thin.shader) { name = "RL bullet streak", color = c, hideFlags = HideFlags.HideAndDontSave }; } return faint; }      // in-world color, not UI
         static void Land(Round x) { if (!ReferenceEquals(x.P, null)) flying.Remove(x.P); x.P = null; if (x.Go != null) x.Go.SetActive(false); }
 
         // ---------------------------------------------------------------- every frame, after everything has moved
@@ -243,13 +259,13 @@ namespace RavenfieldController
                     if (!x.Go.activeSelf) x.Go.SetActive(true);
                 }
                 if (dt > 0f) gas.Step(dt);
-                Draw();
+                Draw(eye);
             }
             catch (Exception e) { Stop(e); }
         }
 
         static float litAt = -9f; static Color lit;
-        static void Draw()
+        static void Draw(Vector3 eye)
         {
             if (gas.Count == 0 && !drew) return;
             if (Time.time - litAt > 1f || Time.time < litAt)
@@ -261,9 +277,9 @@ namespace RavenfieldController
             }
             for (int i = 0; i < gas.Count; i++)
             {
-                var p = gas.P[i]; GasSim.LookAt(ref gas.P[i], look); float g = look[3]; Color c = lit;
-                c.r = look[0] * (lit.r + (1f - lit.r) * g); c.g = look[1] * (lit.g + (1f - lit.g) * g); c.b = look[2] * (lit.b + (1f - lit.b) * g); c.a = look[4];
-                list[i] = new ParticleSystem.Particle { position = new Vector3(p.At.X, p.At.Y, p.At.Z), startSize = GasSim.SizeAt(ref gas.P[i]), startColor = c, startLifetime = 1000f, remainingLifetime = 500f, randomSeed = (uint)(p.Mesh + 1) * 2654435761u, rotation3D = new Vector3(p.Tilt, p.Turn, 0f) };
+                var p = gas.P[i]; GasSim.LookAt(ref gas.P[i], look); float size = GasSim.SizeAt(ref gas.P[i]), near = Vector3.Distance(eye, new Vector3(p.At.X, p.At.Y, p.At.Z)); float g = look[3]; Color c = lit;
+                c.r = look[0] * (lit.r + (1f - lit.r) * g); c.g = look[1] * (lit.g + (1f - lit.g) * g); c.b = look[2] * (lit.b + (1f - lit.b) * g); c.a = look[4] * Mathf.Clamp01((near - size * .8f) / (size * 1.5f));      // never a wall of smoke right at the eye
+                list[i] = new ParticleSystem.Particle { position = new Vector3(p.At.X, p.At.Y, p.At.Z), startSize = size, startColor = c, startLifetime = 1000f, remainingLifetime = 500f, randomSeed = (uint)(p.Mesh + 1) * 2654435761u, rotation3D = new Vector3(p.Tilt, p.Turn, 0f) };
             }
             cloud.SetParticles(list, gas.Count); drew = gas.Count > 0;
         }

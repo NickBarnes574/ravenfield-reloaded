@@ -133,8 +133,8 @@ namespace RavenfieldController
             return m;
         }
 
-        // Every fourth round of an automatic gun is a tracer; the others are only a faint streak.
-        public static bool IsTracer(GunFlash k, int shot) { return k == GunFlash.Cannon || (k == GunFlash.Rifle || k == GunFlash.MachineGun || k == GunFlash.Heavy) && shot % 4 == 3; }
+        // Every third round of an automatic gun is a tracer; the others are only a faint streak.
+        public static bool IsTracer(GunFlash k, int shot) { return k == GunFlash.Cannon || (k == GunFlash.Rifle || k == GunFlash.MachineGun || k == GunFlash.Heavy) && shot % 3 == 2; }
 
         // How often a shot shows any flame at all. Most of what a gun gives off is hot gas and smoke (Nick, 29 Dec: "a lot of
         // times you don't always see a muzzle flash, it's more of a smokey hot burst of gas").
@@ -186,6 +186,17 @@ namespace RavenfieldController
             }
         }
 
+        // Your own shots seen from behind the gun: the same gas right in front of your eyes must not hide what you aim at.
+        // How much of it there is, how solid, how long it stays.
+        public static void InView(GunFlash k, bool aiming, bool scope, out float share, out float thick, out float life)
+        {
+            share = 1f; thick = 1f; life = 1f;
+            bool big = k == GunFlash.Cannon || k == GunFlash.Heavy;
+            if (big) { share = .35f; thick = .30f; life = .35f; }
+            else if (scope) { share = .3f; thick = .22f; life = .4f; }
+            else if (aiming) { share = .7f; thick = k == GunFlash.Launcher || k == GunFlash.Rocket || k == GunFlash.Shotgun || k == GunFlash.Sniper ? .35f : .7f; life = .6f; }
+        }
+
         // The dust a backblast or a cannon sweeps off the ground below it: solid lumps with the explosions' other puffs.
         public static void Dust(FxSim q, GunFlash k, float x, float floor, float z, float dx, float dz)
         {
@@ -213,7 +224,7 @@ namespace RavenfieldController
         {
             if (silenced) return GunFlash.Silenced;
             if (rocket) return GunFlash.Rocket;
-            if (blast > 1f) return speed < 150f ? GunFlash.Launcher : mounted ? (auto ? GunFlash.Heavy : GunFlash.Cannon) : GunFlash.Sniper;
+            if (blast > 1f) return speed < 150f ? GunFlash.Launcher : auto ? GunFlash.Heavy : mounted ? GunFlash.Cannon : GunFlash.Sniper;
             if (mounted) return damage > 220f && !auto ? GunFlash.Cannon : damage < 60f ? GunFlash.MachineGun : GunFlash.Heavy;
             if (pellets > 2) return GunFlash.Shotgun;
             if (sidearm) return GunFlash.Pistol;
@@ -222,7 +233,7 @@ namespace RavenfieldController
         }
 
         // A round in flight: how thick it has to be to stay about one dot of the screen wide.
-        public static float Wide(bool tracer, float away) { return Math.Min(.16f, Math.Max(tracer ? .018f : .011f, away * (tracer ? .0016f : .0010f))); }
-        public static float Long(bool tracer, float speed, float flown) { return Math.Min(flown, speed * (tracer ? .010f : .004f)); }
+        public static float Wide(bool tracer, float away) { return Math.Min(.30f, Math.Max(tracer ? .018f : .012f, away * (tracer ? .0026f : .0017f))); }
+        public static float Long(bool tracer, float speed, float flown) { return Math.Min(flown, speed * (tracer ? .011f : .007f)); }
     }
 }
