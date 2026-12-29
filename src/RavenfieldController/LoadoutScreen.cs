@@ -563,7 +563,7 @@ namespace RavenfieldController
         }
 
         // Some Workshop weapons color their names, too dark to read here.
-        static string Plain(string s) { return System.Text.RegularExpressions.Regex.Replace(s ?? "", "</?(color|size|b|i)[^>]*>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase); }
+        static string Plain(string s) { return System.Text.RegularExpressions.Regex.Replace(GunKit.Called(s ?? ""), "</?(color|size|b|i)[^>]*>", "", System.Text.RegularExpressions.RegexOptions.IgnoreCase); }
         static string Percent(float v) { return Mathf.RoundToInt(v * 100f) + "%"; }
 
         // A gun with parts: every number a part can change, before and after.

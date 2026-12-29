@@ -47,6 +47,7 @@ namespace RavenfieldController
         public bool Borrows { get { return Prefab != Carrier; } }                  // then shots, sound and numbers still come from Prefab
         public string[] Mounts; public string Plain;                               // Plain: the build it comes with
         public float Top, SightAt;                                                 // height of the top rail, and where a sight with Back = 0 sits
+        public bool Borrowed { get { return Prefab != Carrier; } }                 // a different rifle from the game's gun it stands in for, with that gun's shots
         public float SecondEnd;                                                    // second weapons keep one place on every barrel, where the game's hand reaches: as if the rail ended here
         // The game's gun under it: its moving pieces, where our zero lies on its body, and how high its bore is under the eye when aiming.
         public string Magazine, Pull; public float SeatY, SeatZ, BoreAtAim;
@@ -80,7 +81,7 @@ namespace RavenfieldController
         {
             Id = "m21", Name = "M21", Model = "m21", Setting = "GunSignalDmr", Prefab = "DMR", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
             Mounts = new[] { Rail, M14 }, Plain = "art,m14hider,m21,none,none,m14,walnut,own,own",
-            Top = 0.040f, SightAt = 0f, SecondEnd = 0.160f,
+            Top = 0.040f, SightAt = 0f, SecondEnd = 0.170f,      // clear of the magazine's front (-0.026)
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.163f, SeatZ = 0.016f, BoreAtAim = -0.0593f, FrontIron = new string[0],
             TopPiece = "top_rail", RailsPiece = "rails", QuietMuzzle = "m14silencer", Painted = new[] { "olive", "wood" }, Rear = 0.532f, SideDown = 0.024f, CamoFrom = -0.54f,
             Rails = new Dictionary<string, GunRails> { { "m21", new GunRails { UnderOut = 0.064f, SideOut = 0.032f, End = 0.290f } } },

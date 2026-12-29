@@ -188,7 +188,7 @@ namespace RavenfieldController
                     }
                     it.Pellets = Mathf.Max(1, c.projectilesPerShot);
                     if (c.cooldown > 0.001f) it.FireRate = 60f / c.cooldown;
-                    it.Auto = c.auto;
+                    var own = GunKit.SpecOf(e); it.Auto = c.auto && (own == null || !own.Borrowed);      // our guns on borrowed hands are semi-auto (GunKit.Shoots)
                     it.Sound = SilencerModel.EquipmentLine(Silencers.Fit(wp), Silencers.IsGun(wp));
                     if (c.ammo > 0) it.Magazine = c.ammo;
                     if (c.spareAmmo > 0) it.Spare = c.spareAmmo;

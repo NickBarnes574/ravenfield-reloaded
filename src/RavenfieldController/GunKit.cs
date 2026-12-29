@@ -29,7 +29,7 @@ namespace RavenfieldController
     {
         static readonly Quaternion SeatTurn = Quaternion.Euler(90f, 0f, 0f);     // our gun on the game's body: its axes are turned a quarter
         const float AimSeconds = 0.157f;                         // the game's own blend into that pose
-        const float ScopeAhead = 0.4f, ScopeHole = 0.19f;        // the mask, as far away as the game's
+        const float ScopeAhead = 0.4f, ScopeHole = 0.19f, ScopeFar = 3f;        // the mask, as far away as the game's; farther when zoomed in
 
         // Poses of the game's rifle body, from its animations: aiming, and aiming its launcher over the first mark.
         static readonly Vector3 AimPose = new Vector3(0f, -0.0753f, 0.2192f), LauncherPose = new Vector3(0.039f, -0.0725f, 0.1853f);
@@ -78,6 +78,12 @@ namespace RavenfieldController
             if (!On || e == null || e.prefab == null || !Official(e)) return null;
             foreach (var g in GunSpec.All) if (g.Prefab == e.prefab.name) return g;
             return null;
+        }
+        // The name in the lists: a gun that is a different rifle from the game's goes by its own.
+        public static string Called(string name)
+        {
+            if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) if (g.Borrowed) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
+            return name;
         }
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
         static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
@@ -339,7 +345,8 @@ namespace RavenfieldController
         static void Shoots(Weapon w, Entry real, GunSpec gun)
         {
             var from = real.prefab.GetComponent<Weapon>(); var c = w.configuration; var s = from.configuration;
-            Shot(c, s); w.OnProjectilePrefabChanged(); c.auto = s.auto; c.cooldown = s.cooldown; c.loud = s.loud; c.effectiveRange = s.effectiveRange;
+            Shot(c, s); w.OnProjectilePrefabChanged(); c.auto = false;      // the real M21 is semi-auto; the game's SIGNAL DMR is not
+             c.cooldown = s.cooldown; c.loud = s.loud; c.effectiveRange = s.effectiveRange;
             c.ammo = w.ammo = s.ammo; c.spareAmmo = w.spareAmmo = s.spareAmmo; c.resupplyNumber = s.resupplyNumber; c.reloadTime = s.reloadTime; c.unholsterTime = s.unholsterTime; c.forceAutoReload = s.forceAutoReload; c.autoReloadDelay = s.autoReloadDelay;
             c.aimSensitivityMultiplier = s.aimSensitivityMultiplier; c.applyHeat = false; w.displayName = gun.Name;
             string clip = Sound(w, from, "Reloaded " + gun.Name + " sound");
@@ -574,7 +581,10 @@ namespace RavenfieldController
                 foreach (var scope in new[] { f.Scope, f.AltScope })
                 {
                     if (scope == null || !scope.gameObject.activeInHierarchy || LocalPlayer.controller == null || LocalPlayer.controller.fpViewModelCamera == null) continue;
-                    float half = ScopeAhead * Mathf.Tan(LocalPlayer.controller.fpViewModelCamera.fieldOfView * 0.5f * Mathf.Deg2Rad), k = half * 0.92f / ScopeHole;
+                    // Zoomed in it moves away instead of shrinking: a line a tenth of a millimetre wide is lost to rounding far from the middle of the map (9x, 0.85.20.176).
+                    var eye = LocalPlayer.controller.fpViewModelCamera; float tan = Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad);
+                    float ahead = Mathf.Clamp(ScopeAhead * 0.5f / tan, ScopeAhead, Mathf.Max(ScopeAhead, Mathf.Min(ScopeFar, eye.farClipPlane * 0.8f))), k = ahead * tan * 0.92f / ScopeHole;
+                    if (scope == f.Scope) scope.localPosition = new Vector3(0f, 0f, ahead) - f.Shift; else scope.localPosition = Quaternion.Inverse(AltTurn) * (new Vector3(0f, 0f, ahead) - AltShift(f));
                     scope.localScale = new Vector3(k, k, 1f);
                 }
                 if (f.Up != null)
