@@ -1,0 +1,353 @@
+// Low-poly explosions, smoke and fire (Nick, 29 Dec 2026): the look of the loading pictures and the intro video, solid
+// faceted lumps instead of soft transparent sprites. Pure (no Unity): shapes, colors and movement; LowPolyFx.cs draws
+// it. tests/FxTests.cs, and tools/fx_preview renders these same numbers in Blender.
+//
+//   - Everything is a "puff": a lump of about 80 flat faces with a place, a size, a turn and a paint. Puffs are solid,
+//     so they never fade: they grow fast and shrink away at the end.
+//   - Paint is a tile in one small picture: a color row (Ramp) and a step along it. Inside a tile, across = small
+//     differences between faces, up = how far the face looks down. That last one is what makes smoke glow from below
+//     while its top is already dark, without a lamp per cloud.
+//   - Metres, seconds, y up.
+// In-world effect colors, not UI: the design tokens hold none of these.
+using System;
+using System.Collections.Generic;
+
+namespace RavenfieldController
+{
+    internal enum Ramp { Blast, Flame, Soot, Grey, White, Dust, Yellow, Green, Purple, Orange, Red, Blue, Flash, Ember, Debris, Exhaust }
+    internal enum FxShape { Puff, Shard }
+
+    internal static class FxPaint
+    {
+        public const int Steps = 32, Ramps = 16, Cell = 8, Width = Steps * Cell, Height = Ramps * Cell;
+
+        // Ramp keys: at, r, g, b, glow 0..1 (glow = shines by itself instead of taking light).
+        static readonly float[][][] keys =
+        {
+            /* Blast   */ new[] { K(0f, 1f, .93f, .66f, 1f), K(.10f, 1f, .78f, .32f, 1f), K(.24f, 1f, .50f, .12f, 1f), K(.38f, .86f, .27f, .06f, .92f), K(.50f, .40f, .15f, .08f, .45f), K(.62f, .23f, .16f, .14f, .14f), K(.8f, .25f, .23f, .22f, 0f), K(1f, .37f, .35f, .34f, 0f) },
+            /* Flame   */ new[] { K(0f, 1f, .90f, .52f, 1f), K(.22f, 1f, .72f, .24f, 1f), K(.55f, 1f, .44f, .10f, 1f), K(.85f, .88f, .22f, .06f, .95f), K(1f, .50f, .12f, .05f, .8f) },
+            /* Soot    */ new[] { K(0f, .95f, .38f, .09f, .75f), K(.12f, .60f, .24f, .09f, .5f), K(.30f, .27f, .17f, .14f, .16f), K(.5f, .22f, .205f, .20f, 0f), K(1f, .34f, .33f, .33f, 0f) },
+            /* Grey    */ new[] { K(0f, .33f, .32f, .31f, 0f), K(1f, .52f, .51f, .50f, 0f) },
+            /* White   */ new[] { K(0f, .78f, .79f, .80f, 0f), K(1f, .90f, .91f, .92f, 0f) },
+            /* Dust    */ new[] { K(0f, .45f, .36f, .26f, 0f), K(1f, .62f, .53f, .41f, 0f) },
+            /* Yellow  */ Signal(1.00f, .74f, .10f),
+            /* Green   */ Signal(.22f, .66f, .24f),
+            /* Purple  */ Signal(.52f, .24f, .80f),
+            /* Orange  */ Signal(1.00f, .36f, .07f),
+            /* Red     */ Signal(.88f, .14f, .10f),
+            /* Blue    */ Signal(.16f, .40f, .90f),
+            /* Flash   */ new[] { K(0f, 1f, .98f, .86f, 1f), K(1f, 1f, .84f, .45f, 1f) },
+            /* Ember   */ new[] { K(0f, 1f, .86f, .46f, 1f), K(.6f, 1f, .44f, .10f, 1f), K(1f, .45f, .10f, .04f, .7f) },
+            /* Debris  */ new[] { K(0f, .13f, .12f, .11f, 0f), K(1f, .20f, .18f, .16f, 0f) },
+            /* Exhaust */ new[] { K(0f, 1f, .62f, .22f, 1f), K(.10f, .74f, .62f, .52f, .25f), K(.25f, .70f, .70f, .70f, 0f), K(1f, .82f, .82f, .83f, 0f) },
+        };
+        static float[] K(float at, float r, float g, float b, float glow) { return new[] { at, r, g, b, glow }; }
+        // Colored smoke shines a little by itself, so its color stays clear in the shade (the air drop picture).
+        static float[][] Signal(float r, float g, float b) { return new[] { K(0f, r, g, b, .22f), K(1f, r + (1f - r) * .14f, g + (1f - g) * .14f, b + (1f - b) * .14f, .16f) }; }
+
+        // Where faces that look up are ahead of faces that look down along the ramp: tops cool first.
+        public static float TopLead(Ramp r) { return r == Ramp.Blast ? .26f : r == Ramp.Soot ? .20f : r == Ramp.Flame ? .10f : 0f; }
+
+        // tone 0..1 = this face's own small difference, down 0 (looks up) .. 1 (looks down). Out: r, g, b, glow.
+        public static void At(Ramp ramp, float step, float tone, float down, float[] into)
+        {
+            var ks = keys[(int)ramp];
+            float t = step + TopLead(ramp) * (1f - down) * Math.Min(1f, step * 6f);
+            t = t < 0f ? 0f : t > 1f ? 1f : t;
+            int i = 0; while (i < ks.Length - 2 && t > ks[i + 1][0]) i++;
+            var a = ks[i]; var b = ks[i + 1];
+            float f = b[0] <= a[0] ? 0f : (t - a[0]) / (b[0] - a[0]); f = f < 0f ? 0f : f > 1f ? 1f : f;
+            float glow = a[4] + (b[4] - a[4]) * f;
+            float m = 1f + (tone - .5f) * (glow > .6f ? .16f : .20f);
+            for (int c = 0; c < 3; c++) { float v = (a[c + 1] + (b[c + 1] - a[c + 1]) * f) * m; into[c] = v < 0f ? 0f : v > 1f ? 1f : v; }
+            into[3] = glow;
+        }
+
+        public static int Tile(Ramp r, float step) { int s = (int)(step * Steps); return (int)r * Steps + (s < 0 ? 0 : s >= Steps ? Steps - 1 : s); }
+    }
+
+    // A lump: flat triangles, three corners each, with the place inside a tile per face.
+    internal sealed class FxMesh
+    {
+        public V3[] V; public float[] U, Down;      // per face: U = tone, Down = 0..1
+        public int Faces { get { return V.Length / 3; } }
+
+        public static FxMesh Lump(int seed) { return Lump(seed, .17f, 1f); }
+
+        // An icosahedron cut once (80 faces), corners pushed in and out.
+        public static FxMesh Lump(int seed, float rough, float stretch)
+        {
+            var r = new Random(seed * 7919 + 13);
+            float p = (1f + (float)Math.Sqrt(5)) / 2f;
+            var pts = new List<V3>();
+            foreach (var v in new[] { new V3(-1, p, 0), new V3(1, p, 0), new V3(-1, -p, 0), new V3(1, -p, 0), new V3(0, -1, p), new V3(0, 1, p), new V3(0, -1, -p), new V3(0, 1, -p), new V3(p, 0, -1), new V3(p, 0, 1), new V3(-p, 0, -1), new V3(-p, 0, 1) }) pts.Add(v.Unit);
+            int[] f = { 0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8, 3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1 };
+            var mid = new Dictionary<long, int>(); var o = new List<int>();
+            for (int i = 0; i < f.Length; i += 3)
+            {
+                int a = f[i], b = f[i + 1], c = f[i + 2], ab = Mid(pts, mid, a, b), bc = Mid(pts, mid, b, c), ca = Mid(pts, mid, c, a);
+                o.AddRange(new[] { a, ab, ca, b, bc, ab, c, ca, bc, ab, bc, ca });
+            }
+            // A turn first, or every lump shows the same top.
+            float ang = (float)(r.NextDouble() * 6.283), tilt = (float)(r.NextDouble() * 3.14);
+            for (int i = 0; i < pts.Count; i++)
+            {
+                var v = pts[i];
+                v = new V3(v.X * C(ang) + v.Z * S(ang), v.Y, v.Z * C(ang) - v.X * S(ang));
+                v = new V3(v.X, v.Y * C(tilt) - v.Z * S(tilt), v.Y * S(tilt) + v.Z * C(tilt));
+                v = v * (1f + ((float)r.NextDouble() * 2f - 1f) * rough);
+                pts[i] = new V3(v.X, v.Y * stretch, v.Z);
+            }
+            return Flat(pts, o, r);
+        }
+        static float C(float a) { return (float)Math.Cos(a); }
+        static float S(float a) { return (float)Math.Sin(a); }
+        static int Mid(List<V3> p, Dictionary<long, int> seen, int a, int b)
+        {
+            long k = a < b ? a * 100000L + b : b * 100000L + a; int i;
+            if (seen.TryGetValue(k, out i)) return i;
+            p.Add(((p[a] + p[b]) * .5f).Unit); seen[k] = p.Count - 1; return p.Count - 1;
+        }
+
+        // A flat splinter for debris and sparks.
+        public static FxMesh Shard(int seed)
+        {
+            var r = new Random(seed * 104729 + 7);
+            var p = new List<V3> { new V3(0, 1f, 0), new V3(-.55f, -.6f, -.25f), new V3(.6f, -.45f, -.2f), new V3(.05f, -.5f, .4f) };
+            for (int i = 0; i < 4; i++) p[i] = p[i] + new V3((float)r.NextDouble() - .5f, (float)r.NextDouble() - .5f, (float)r.NextDouble() - .5f) * .35f;
+            return Flat(p, new List<int> { 0, 2, 1, 0, 3, 2, 0, 1, 3, 1, 2, 3 }, r);
+        }
+
+        static FxMesh Flat(List<V3> p, List<int> o, Random r)
+        {
+            var m = new FxMesh { V = new V3[o.Count], U = new float[o.Count / 3], Down = new float[o.Count / 3] };
+            var c = new V3(0, 0, 0); foreach (var v in p) c = c + v * (1f / p.Count);
+            for (int i = 0; i < o.Count; i += 3)
+            {
+                V3 a = p[o[i]], b = p[o[i + 1]], d = p[o[i + 2]];
+                var n = V3.Cross(b - a, d - a);
+                if (V3.Dot(n, a - c) < 0f) { var t = b; b = d; d = t; n = n * -1f; }     // always outwards (Unity: clockwise seen from outside = this cross product)
+                m.V[i] = a; m.V[i + 1] = b; m.V[i + 2] = d;
+                m.U[i / 3] = (float)r.NextDouble(); m.Down[i / 3] = .5f - n.Unit.Y * .5f;
+            }
+            return m;
+        }
+    }
+
+    internal struct Puff
+    {
+        public float X, Y, Z, Vx, Vy, Vz;       // place, speed
+        public float Drag, Rise, Wind, Fall;    // drag 1/s towards (wind, Rise m/s); Fall = gravity share instead (debris)
+        public float Size, Grow, Hold;          // full radius; seconds to grow; share of its life before it shrinks
+        public float Age, Life, Delay;
+        public float Step0, Step1, StepTime;    // along the ramp, and how many seconds that takes
+        public float Turn, Spin, Tilt;          // degrees; the turn is around the up axis, so undersides stay undersides
+        public Ramp Ramp; public FxShape Shape; public bool Ground;
+        public uint Seed;                       // picks one of the lumps and keeps it
+        public float Radius { get { return FxSim.SizeAt(ref this); } }
+        public float Step { get { return StepTime <= 0f ? Step1 : Step0 + (Step1 - Step0) * Math.Min(1f, Age / StepTime); } }
+    }
+
+    // All puffs of a match, a fixed number: when it is full, the oldest thick smoke goes first.
+    internal sealed class FxSim
+    {
+        public readonly Puff[] P; public int Count;
+        public float WindX = .8f, WindZ = .35f;
+        readonly Random r;
+        uint seed = 1;
+        public int Dropped;
+
+        public FxSim(int max, int randomSeed) { P = new Puff[max]; r = new Random(randomSeed); }
+
+        public float R(float a, float b) { return a + (b - a) * (float)r.NextDouble(); }
+        public float N() { return (R(-1f, 1f) + R(-1f, 1f) + R(-1f, 1f)) * .58f; }      // about a bell, never far out
+
+        public static float SizeAt(ref Puff p)
+        {
+            if (p.Age < 0f || p.Age >= p.Life) return 0f;
+            float g = p.Grow <= 0f ? 1f : Math.Min(1f, p.Age / p.Grow); g = 1f - (1f - g) * (1f - g) * (1f - g);
+            float s = p.Age / p.Life, h = p.Hold;
+            float k = s <= h ? 1f : 1f - (s - h) / (1f - h);
+            k = k <= 0f ? 0f : (float)Math.Sqrt(k) * (.55f + .45f * k);
+            return p.Size * (.25f + .75f * g) * k;
+        }
+
+        public void Add(Puff p)
+        {
+            p.Age = -p.Delay; p.Seed = seed++; if (seed == 0) seed = 1;
+            if (p.Life <= 0f) return;
+            if (Count < P.Length) { P[Count++] = p; return; }
+            int worst = -1; float w = .35f;      // never cut a fresh puff for another one
+            for (int i = 0; i < Count; i += 3) { float s = P[i].Age / P[i].Life; if (s > w) { w = s; worst = i; } }
+            Dropped++;
+            if (worst >= 0) P[worst] = p;
+        }
+
+        public void Step(float dt)
+        {
+            for (int i = 0; i < Count; i++)
+            {
+                P[i].Age += dt;
+                if (P[i].Age >= P[i].Life) { P[i] = P[--Count]; i--; continue; }
+                if (P[i].Age < 0f) continue;
+                if (P[i].Fall > 0f) P[i].Vy -= 9.81f * P[i].Fall * dt;
+                float k = 1f - (float)Math.Exp(-P[i].Drag * dt);
+                P[i].Vx += (WindX * P[i].Wind - P[i].Vx) * k; P[i].Vz += (WindZ * P[i].Wind - P[i].Vz) * k;
+                if (P[i].Fall <= 0f) P[i].Vy += (P[i].Rise - P[i].Vy) * k;
+                P[i].X += P[i].Vx * dt; P[i].Y += P[i].Vy * dt; P[i].Z += P[i].Vz * dt;
+                P[i].Turn += P[i].Spin * dt;
+                if (P[i].Shape == FxShape.Shard) P[i].Tilt += P[i].Spin * .7f * dt;
+            }
+        }
+    }
+
+    // The recipes. `s` is the size of the thing in metres: the reach of an explosion, the width of a fire.
+    internal static class FxRecipes
+    {
+        // How big to draw an explosion whose damage reaches `range` metres. The damage range itself would fill the screen
+        // for grenades: between 1.1 m (autocannon rounds) and 14 m (the largest bombs).
+        public static float BlastSize(float range) { return Math.Max(1.1f, Math.Min(14f, .7f + range * .34f)); }
+
+        static Puff Base(FxSim q, float x, float y, float z)
+        {
+            return new Puff { X = x, Y = y, Z = z, Turn = q.R(0, 360), Tilt = q.R(-12, 12), Spin = q.R(-25, 25), Hold = .55f, Grow = .2f, Life = 1f, Drag = 2f, Wind = 1f };
+        }
+
+        // far = true: a third of the puffs, for explosions a long way off. ground: a skirt of dust and thrown earth; wet: of water.
+        // (nx, ny, nz): away from what was hit.
+        public static void Blast(FxSim q, float x, float y, float z, float nx, float ny, float nz, float s, bool ground, bool wet, bool far)
+        {
+            float slow = (float)Math.Sqrt(s / 4f);      // bigger = slower and longer
+            // small rounds come many at a time (autocannons): fewer puffs, and gone sooner
+            bool small = s < 2f; float half = far ? (small ? .2f : .4f) : small ? .45f : 1f;
+            // the first instant
+            for (int i = 0; i < (far || small ? 1 : 3); i++)
+            {
+                var p = Base(q, x + q.N() * s * .15f + nx * s * .2f, y + s * .2f, z + q.N() * s * .15f + nz * s * .2f);
+                p.Ramp = Ramp.Flash; p.Size = s * q.R(.42f, .62f); p.Grow = .05f; p.Life = .13f * slow; p.StepTime = p.Life; p.Step1 = 1f; p.Hold = .4f; q.Add(p);
+            }
+            // the fireball: thrown out, brakes hard, rolls upwards and turns into smoke from the top down
+            int n = (int)(26 * half) + 1;
+            for (int i = 0; i < n; i++)
+            {
+                float a = q.R(0, 6.2832f), up = q.R(.05f, 1f), side = (float)Math.Sqrt(1f - up * up * .8f), v = s * q.R(.8f, 3.9f) / slow;
+                var p = Base(q, x, y + s * .12f, z);
+                p.Vx = ((float)Math.Cos(a) * side + nx * .7f) * v; p.Vz = ((float)Math.Sin(a) * side + nz * .7f) * v; p.Vy = (up + Math.Max(0f, ny) * .25f) * v;
+                p.Drag = 4.6f / slow; p.Rise = s * q.R(.22f, .42f) / slow; p.Wind = .6f;
+                p.Ramp = Ramp.Blast; p.Size = s * q.R(.15f, .33f) * (far ? 1.5f : 1f); p.Grow = .22f * slow; p.Life = q.R(1.3f, 2.6f) * slow; p.Hold = .45f;
+                p.Step0 = q.R(0f, .10f); p.Step1 = 1f; p.StepTime = p.Life * q.R(.75f, .95f);
+                q.Add(p);
+            }
+            // the smoke that is left standing: a stem and a head that leans with the wind
+            n = (int)(30 * half) + 1;
+            for (int i = 0; i < n; i++)
+            {
+                float t = (i + q.R(0f, 1f)) / n;       // 0 = low, 1 = the head
+                var p = Base(q, x + q.N() * s * .22f, y + s * .15f, z + q.N() * s * .22f); float wide = .25f + .75f * t * t;
+                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.5f * wide; p.Vz = q.N() * s * 1.5f * wide; p.Vy = s * (.5f + 3.2f * t) / slow;
+                p.Drag = 1.7f / slow; p.Rise = s * (.10f + .20f * t) / slow; p.Wind = .5f + t;
+                p.Ramp = Ramp.Soot; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
+                p.Size = s * (.15f + .21f * t) * q.R(.75f, 1.3f) * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.3f + 2.1f * t) * q.R(.9f, 1.1f) * slow; p.Hold = .5f;
+                q.Add(p);
+            }
+            if ((ground || wet) && ny > .3f)
+                for (int i = 0; i < (int)(18 * half); i++)
+                {
+                    float a = (i + q.R(-.4f, .4f)) * 6.2832f / (18 * half), v = s * q.R(2.6f, 4.4f) / slow;
+                    var p = Base(q, x, y + s * .02f, z);
+                    p.Vx = (float)Math.Cos(a) * v; p.Vz = (float)Math.Sin(a) * v; p.Vy = s * q.R(0f, .5f); p.Drag = 3.6f / slow; p.Rise = s * .04f; p.Ground = true;
+                    p.Ramp = wet ? Ramp.White : Ramp.Dust; p.Step0 = q.R(0f, .5f); p.Step1 = 1f; p.StepTime = 2f; p.Size = s * q.R(.08f, .17f); p.Grow = .3f * slow; p.Life = q.R(1.2f, 2.3f) * slow; p.Hold = .4f;
+                    q.Add(p);
+                }
+            if (far) return;
+            for (int i = 0; i < (small ? 5 : 16); i++)
+            {
+                float a = q.R(0, 6.2832f), v = q.R(5f, 13f) * (float)Math.Sqrt(s / 3f), up = q.R(.35f, 1f); bool hot = i % 2 == 0;
+                var p = Base(q, x, y + s * .1f, z);
+                p.Shape = FxShape.Shard; p.Vx = ((float)Math.Cos(a) * (1.1f - up * .6f) + nx) * v; p.Vz = ((float)Math.Sin(a) * (1.1f - up * .6f) + nz) * v; p.Vy = up * v;
+                p.Fall = 1f; p.Drag = .35f; p.Wind = 0f; p.Spin = q.R(-700, 700); p.Tilt = q.R(0, 360);
+                p.Ramp = hot ? Ramp.Ember : ground ? (i % 4 == 1 ? Ramp.Dust : Ramp.Debris) : Ramp.Debris; p.Step1 = 1f; p.Size = (hot ? .045f : .075f) * (float)Math.Sqrt(s) * q.R(.6f, 1.4f); p.Grow = 0f; p.Life = q.R(.7f, 1.7f); p.StepTime = p.Life; p.Hold = .6f;
+                q.Add(p);
+            }
+        }
+
+        // Things that go on: called every frame, puffs per second from `rate`; `carry` keeps the fraction. Half as many
+        // when the list is nearly full (a dozen burning wrecks).
+        static int Due(FxSim q, ref float carry, float rate, float dt) { carry += rate * dt * (q.Count > q.P.Length * .65f ? .5f : 1f); int n = (int)carry; carry -= n; return Math.Min(n, 6); }
+
+        // Flames of a burning thing s metres wide: pointed licks that get smaller and redder as they climb.
+        public static void Flames(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
+        {
+            for (int i = Due(q, ref carry, 22f, dt); i > 0; i--)
+            {
+                float a = q.R(0, 6.2832f), d = (float)Math.Sqrt(q.R(0f, 1f)) * s * .42f;
+                var p = Base(q, x + (float)Math.Cos(a) * d, y + q.R(-.05f, .15f) * s, z + (float)Math.Sin(a) * d);
+                float mid = 1f - d / (s * .42f);
+                p.Vy = s * q.R(.5f, .9f) + .4f; p.Rise = (s * 1.25f + .8f) * (.7f + .6f * mid); p.Drag = 3f; p.Wind = .35f;
+                p.Vx = -(float)Math.Cos(a) * d * .7f; p.Vz = -(float)Math.Sin(a) * d * .7f;
+                p.Ramp = Ramp.Flame; p.Step0 = (1f - mid) * .3f; p.Step1 = 1f; p.Size = s * q.R(.17f, .30f) * (.75f + .4f * mid); p.Grow = .1f; p.Hold = .12f; p.Life = q.R(.55f, 1f) * (float)Math.Sqrt(.6f + s * .4f); p.StepTime = p.Life;
+                q.Add(p);
+            }
+        }
+
+        // The tall black column over a fire (the title picture). Glows from below where it starts.
+        public static void FireSmoke(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
+        {
+            for (int i = Due(q, ref carry, 7f, dt); i > 0; i--)
+            {
+                var p = Base(q, x + q.N() * s * .16f, y + s * .75f, z + q.N() * s * .16f);
+                p.Vy = 2.2f + s * .5f; p.Rise = 1.9f + s * .35f; p.Drag = 1.2f; p.Wind = 1f; p.Vx = q.N() * s * .55f; p.Vz = q.N() * s * .55f;
+                p.Ramp = Ramp.Soot; p.Step0 = 0f; p.Step1 = 1f; p.Life = q.R(5.5f, 7.5f); p.StepTime = p.Life; p.Size = s * q.R(.36f, .76f); p.Grow = 4.2f; p.Hold = .62f;
+                q.Add(p);
+            }
+        }
+
+        // A damaged engine: thin and grey.
+        public static void DamageSmoke(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
+        {
+            for (int i = Due(q, ref carry, 5f, dt); i > 0; i--)
+            {
+                var p = Base(q, x + q.N() * .1f, y, z + q.N() * .1f);
+                p.Vy = 1.8f; p.Rise = 1.7f; p.Drag = 1.2f; p.Ramp = Ramp.Grey; p.Step0 = q.R(0f, .3f); p.Step1 = 1f; p.Life = q.R(2f, 3f); p.StepTime = p.Life; p.Size = s * q.R(.22f, .34f); p.Grow = 1.4f; p.Hold = .5f;
+                q.Add(p);
+            }
+        }
+
+        // Signal smoke, the air drop picture: a narrow foot that opens into a tall, thick, billowing head.
+        // About 15 m tall with s = 1.
+        public static void Signal(FxSim q, Ramp ramp, float x, float y, float z, float s, float dt, ref float carry)
+        {
+            for (int i = Due(q, ref carry, 9f, dt); i > 0; i--)
+            {
+                var p = Base(q, x + q.N() * .12f * s, y + .1f * s, z + q.N() * .12f * s);
+                float a = q.R(0, 6.2832f), d = q.R(0f, .95f) * s;
+                p.Vx = (float)Math.Cos(a) * d * 1.6f; p.Vz = (float)Math.Sin(a) * d * 1.6f; p.Vy = 2.6f * s;
+                p.Rise = q.R(1.7f, 2.3f) * s; p.Drag = .5f; p.Wind = .55f; p.Spin = q.R(-14, 14);
+                p.Ramp = ramp; p.Step0 = q.R(0f, .6f); p.Step1 = p.Step0 + .4f; p.Life = q.R(6f, 8f); p.StepTime = p.Life; p.Size = s * q.R(.85f, 1.9f); p.Grow = 6f; p.Hold = .78f;
+                q.Add(p);
+            }
+        }
+
+        // A smoke grenade: a wide bank of white smoke, reach metres to each side, that hides what is in it.
+        public static void Screen(FxSim q, Ramp ramp, float x, float y, float z, float reach, float dt, float age, ref float carry)
+        {
+            for (int i = Due(q, ref carry, age < 2f ? 16f : 6.5f, dt); i > 0; i--)
+            {
+                float a = q.R(0, 6.2832f), d = (float)Math.Sqrt(q.R(0.02f, 1f)) * reach * .82f;
+                var p = Base(q, x + (float)Math.Cos(a) * d * .15f, y + .3f, z + (float)Math.Sin(a) * d * .15f);
+                float go = 1.1f;      // drag 1.1: it ends d metres out
+                p.Vx = (float)Math.Cos(a) * d * go; p.Vz = (float)Math.Sin(a) * d * go; p.Vy = q.R(.2f, 1.5f) * (1.2f - d / reach) * reach * .35f; p.Drag = go; p.Rise = q.R(.02f, .12f); p.Wind = .12f; p.Spin = q.R(-10, 10);
+                p.Ramp = ramp; p.Step0 = q.R(0f, .7f); p.Step1 = p.Step0 + .3f; p.Life = q.R(7f, 10f); p.StepTime = p.Life; p.Size = reach * q.R(.26f, .42f); p.Grow = 2.2f; p.Hold = .7f;
+                q.Add(p);
+            }
+        }
+
+        // One puff of a rocket's trail; the caller spaces them along the way.
+        public static void Trail(FxSim q, float x, float y, float z, float s)
+        {
+            var p = Base(q, x + q.N() * .05f, y + q.N() * .05f, z + q.N() * .05f);
+            p.Rise = .25f; p.Drag = 1f; p.Wind = .4f; p.Ramp = Ramp.Exhaust; p.Step1 = 1f; p.Life = q.R(1.1f, 1.8f); p.StepTime = p.Life; p.Size = s * q.R(.8f, 1.25f); p.Grow = .35f; p.Hold = .35f;
+            q.Add(p);
+        }
+    }
+}

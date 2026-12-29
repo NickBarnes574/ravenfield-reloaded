@@ -17,7 +17,7 @@ namespace RavenfieldController
 {
     internal static class SignalSmoke
     {
-        internal sealed class Column { public GameObject Go; public Component Ps; public float StopAt, GoneAt = -1f; public SignalKind Kind; }
+        internal sealed class Column { public GameObject Go; public Component Ps; public float StopAt, GoneAt = -1f; public SignalKind Kind; public object Fx; }
 
         static readonly List<Column> live = new List<Column>();
         static Component source; static bool looked;
@@ -47,6 +47,13 @@ namespace RavenfieldController
         // null = nothing to draw with (the caller keeps the native smoke).
         public static Column Spawn(Vector3 at, SignalKind kind, float seconds)
         {
+            if (LowPolyFx.On)     // the low-poly column (Nick, 29 Dec): one empty object marks the place
+            {
+                var g = new GameObject("RL Signal Smoke (" + SignalSmokeModel.ColorName(kind) + ")"); g.transform.position = at + Vector3.up * 0.1f;
+                var lp = new Column { Go = g, StopAt = Time.time + seconds, Kind = kind, Fx = LowPolyFx.Signal(g.transform, kind) };
+                live.Add(lp);
+                return lp;
+            }
             if (failed) return null;
             var src = Source();
             if (src == null) return null;
@@ -85,7 +92,8 @@ namespace RavenfieldController
         {
             if (c == null || c.Go == null || c.GoneAt >= 0f) return;
             if (after > 0f) { c.StopAt = Math.Min(c.StopAt, Time.time + after); return; }
-            try { Set(Get(c.Ps, "emission"), "enabled", false); } catch { }
+            if (c.Fx != null) LowPolyFx.StopSignal(c.Fx);
+            else try { Set(Get(c.Ps, "emission"), "enabled", false); } catch { }
             c.GoneAt = Time.time + SignalSmokeModel.Fade;
         }
 

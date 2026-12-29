@@ -1,0 +1,60 @@
+// Low-poly explosions, smoke and fire (FxModel.cs): shapes, paint, limits, how long and how big things get.
+using System;
+using System.Linq;
+using RavenfieldController;
+
+static class FxTests
+{
+    static int run, failed;
+    static void True(bool c, string what) { run++; if (!c) { failed++; Console.WriteLine("FAIL FxTests " + what); } }
+    delegate void Emit(FxSim q, float dt, float t);
+    // Runs a recipe and returns the highest point and the widest reach (centers) that thick puffs get to.
+    static float[] Play(Emit e, float seconds, out FxSim q)
+    {
+        q = new FxSim(1500, 3); float top = 0f, wide = 0f; const float dt = .02f;
+        for (float t = 0f; t < seconds; t += dt)
+        {
+            e(q, dt, t); q.Step(dt);
+            for (int i = 0; i < q.Count; i++) if (q.P[i].Shape == FxShape.Puff && FxSim.SizeAt(ref q.P[i]) > .1f) { top = Math.Max(top, q.P[i].Y); wide = Math.Max(wide, Math.Abs(q.P[i].X)); }
+        }
+        return new[] { top, wide };
+    }
+
+    public static int Run()
+    {
+        for (int k = 1; k <= 4; k++)
+        {
+            var m = FxMesh.Lump(k);
+            True(m.Faces == 80, "80 faces"); True(m.V.All(v => v.Length > .75f && v.Length < 1.25f), "about 1 m radius");
+            bool outward = true;
+            for (int i = 0; i < m.V.Length; i += 3) if (V3.Dot(V3.Cross(m.V[i + 1] - m.V[i], m.V[i + 2] - m.V[i]), m.V[i]) <= 0f) outward = false;
+            True(outward, "faces look outwards"); True(m.Down.Any(d => d > .9f) && m.Down.Any(d => d < .1f), "tops and undersides");
+        }
+        // Paint: every tile is a real color; smoke over a fire is dark on top and still glows underneath.
+        var c = new float[4]; bool ok = true;
+        foreach (Ramp r in Enum.GetValues(typeof(Ramp))) for (int s = 0; s <= 32; s++) { FxPaint.At(r, s / 32f, 1f, .5f, c); ok &= c.All(v => v >= 0f && v <= 1f); }
+        True(ok, "colors in range"); True(Enum.GetValues(typeof(Ramp)).Length == FxPaint.Ramps, "one row per ramp");
+        FxPaint.At(Ramp.Soot, .15f, .5f, 1f, c); float under = c[3]; FxPaint.At(Ramp.Soot, .15f, .5f, 0f, c); True(under > c[3] + .15f, "glows from below");
+        FxPaint.At(Ramp.Blast, 1f, .5f, 1f, c); True(c[3] == 0f, "ends as plain smoke");
+        True(FxPaint.Tile(Ramp.Exhaust, 1f) == FxPaint.Steps * FxPaint.Ramps - 1 && FxPaint.Tile(Ramp.Blast, 0f) == 0 && FxPaint.Tile(Ramp.Flame, -1f) == 32, "tiles stay in their row");
+        // Sizes.
+        True(FxRecipes.BlastSize(0f) == 1.1f && FxRecipes.BlastSize(500f) == 14f && FxRecipes.BlastSize(12f) > FxRecipes.BlastSize(6f), "blast size limits");
+        FxSim q;
+        foreach (float s in new[] { 1.2f, 3f, 5f, 14f })
+        {
+            var g = Play((x, dt, t) => { if (t == 0f) FxRecipes.Blast(x, 0, 0, 0, 0, 1, 0, s, true, false, false); }, 12f, out q);
+            True(q.Count == 0, "explosion of " + s + " m is gone after 12 s"); True(g[0] > s * 1.5f && g[0] < s * 5f, "column height " + s + ": " + g[0]); True(g[1] < s * 3f, "stays near " + s + ": " + g[1]);
+        }
+        var sig = Play((x, dt, t) => { FxRecipes.Signal(x, Ramp.Orange, 0, 0, 0, 1f, dt, ref carry); }, 25f, out q);
+        True(sig[0] > 11f && sig[0] < 22f, "signal column height " + sig[0]); True(q.Count < 110, "signal puffs " + q.Count);
+        carry = 0f; var bank = Play((x, dt, t) => FxRecipes.Screen(x, Ramp.White, 0, 0, 0, 6f, dt, t, ref carry), 15f, out q);
+        True(bank[1] > 3.5f && bank[1] < 8f, "smoke bank reach " + bank[1]); True(q.Count < 110, "bank puffs " + q.Count);
+        // Never more than fits, never a broken number; a full list still takes new explosions.
+        q = new FxSim(400, 1); float a1 = 0f, a2 = 0f;
+        for (int i = 0; i < 600; i++) { if (i % 10 == 0) FxRecipes.Blast(q, i, 0, 0, 0, 1, 0, 4f, true, false, false); FxRecipes.Flames(q, 0, 0, 0, 3f, .02f, ref a1); FxRecipes.FireSmoke(q, 0, 0, 0, 3f, .02f, ref a2); q.Step(.02f); }
+        True(q.Count <= 400, "limit"); True(q.P.Take(q.Count).All(p => !float.IsNaN(p.X + p.Y + p.Z + p.Size)), "numbers"); True(q.P.Take(q.Count).Any(p => p.X > 500f), "new ones still show when it is full");
+        Console.WriteLine("FxTests: " + (run - failed) + "/" + run);
+        return failed;
+    }
+    static float carry;
+}
