@@ -188,13 +188,14 @@ namespace RavenfieldController
 
         // Your own shots seen from behind the gun: the same gas right in front of your eyes must not hide what you aim at.
         // How much of it there is, how solid, how long it stays.
-        public static void InView(GunFlash k, bool aiming, bool scope, out float share, out float thick, out float life)
+        public static void InView(GunFlash k, bool mounted, bool aiming, bool scope, out float share, out float thick, out float life)
         {
             share = 1f; thick = 1f; life = 1f;
-            bool big = k == GunFlash.Cannon || k == GunFlash.Heavy;
+            bool big = k == GunFlash.Cannon || k == GunFlash.Heavy && mounted;
             if (big) { share = .35f; thick = .30f; life = .35f; }
             else if (scope) { share = .3f; thick = .22f; life = .4f; }
             else if (aiming && (k == GunFlash.Launcher || k == GunFlash.Rocket || k == GunFlash.Shotgun || k == GunFlash.Sniper)) { share = .7f; thick = .35f; life = .6f; }
+            else if (k == GunFlash.Heavy) { share = .8f; thick = .75f; life = .7f; }      // a heavy machine gun in your hands
             else if (aiming) { thick = 1.15f; life = .85f; }       // a rifle's small puff may be seen (at .7 it was hardly there, 29 Dec)
         }
 

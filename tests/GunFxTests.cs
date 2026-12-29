@@ -50,8 +50,8 @@ static class GunFxTests
         True(K(false, false, false, 2, 400, 60, 1, true, false, 100) == GunFlash.Heavy, "a machine gun with explosive rounds");
         foreach (GunFlash k in Enum.GetValues(typeof(GunFlash)))
         {
-            float s, t, l; GunFxModel.InView(k, true, true, out s, out t, out l); True(s <= .35f && t <= .3f && l <= .4f, k + " leaves the scope clear");
-            GunFxModel.InView(k, false, false, out s, out t, out l); True((k == GunFlash.Cannon || k == GunFlash.Heavy) == t < 1f, k + " from the hip");
+            float s, t, l; GunFxModel.InView(k, true, true, true, out s, out t, out l); True(s <= .35f && t <= .3f && l <= .4f, k + " leaves the scope clear");
+            GunFxModel.InView(k, true, false, false, out s, out t, out l); True((k == GunFlash.Cannon || k == GunFlash.Heavy) == t < 1f, k + " from the hip");
         }
         Console.WriteLine("GunFxTests: " + (run - failed) + "/" + run);
         return failed;

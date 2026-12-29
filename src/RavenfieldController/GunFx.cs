@@ -136,7 +136,7 @@ namespace RavenfieldController
             var c = LocalPlayer.controller; bool own = c != null && w.user != null && !w.user.aiControlled;
             bool along = mine || own && c.firstPerson && LowPolyFx.Watcher == null && away < 9f && Vector3.Dot((at - eye).normalized, f) > .8f;
             bool aiming = along && w.aiming, scope = aiming && !mounted && zoom < .6f; float share = 1f, thick = 1f, life = 1f;
-            if (along) GunFxModel.InView(g.Kind, aiming, scope, out share, out thick, out life);
+            if (along) GunFxModel.InView(g.Kind, mounted, aiming, scope, out share, out thick, out life);
             if (burns && !scope) Burn(g.Kind, muzzle, f, mine, false, 0f, d);
             if (d < GasRange && (own || gas.Count < MaxGas * .7f)) Puff(g.Kind, at, f, k, along ? share : own || d < 25f ? .8f : d < 60f ? .5f : .3f, thick, life);
             if (rocket && !mounted)
