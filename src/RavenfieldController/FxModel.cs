@@ -206,7 +206,7 @@ namespace RavenfieldController
     {
         // How big to draw an explosion whose damage reaches `range` metres. The damage range itself would fill the screen
         // for grenades: between 1.1 m (autocannon rounds) and 14 m (the largest bombs).
-        public static float BlastSize(float range) { return Math.Max(1.1f, Math.Min(14f, .7f + range * .34f)); }
+        public static float BlastSize(float range) { return Math.Max(1.1f, Math.Min(14f, .65f + range * .30f)); }
 
         static Puff Base(FxSim q, float x, float y, float z)
         {
@@ -230,7 +230,7 @@ namespace RavenfieldController
             int n = (int)(26 * half) + 1;
             for (int i = 0; i < n; i++)
             {
-                float a = q.R(0, 6.2832f), up = q.R(.05f, 1f), side = (float)Math.Sqrt(1f - up * up * .8f), v = s * q.R(.8f, 3.9f) / slow;
+                float a = q.R(0, 6.2832f), up = q.R(.05f, 1f), side = (float)Math.Sqrt(1f - up * up * .8f), v = s * q.R(.8f, 3.3f) / slow;
                 var p = Base(q, x, y + s * .12f, z);
                 p.Vx = ((float)Math.Cos(a) * side + nx * .7f) * v; p.Vz = ((float)Math.Sin(a) * side + nz * .7f) * v; p.Vy = (up + Math.Max(0f, ny) * .25f) * v;
                 p.Drag = 4.6f / slow; p.Rise = s * q.R(.22f, .42f) / slow; p.Wind = .6f;
@@ -239,15 +239,15 @@ namespace RavenfieldController
                 q.Add(p);
             }
             // the smoke that is left standing: a stem and a head that leans with the wind
-            n = (int)(30 * half) + 1;
+            n = (int)(42 * half) + 1;
             for (int i = 0; i < n; i++)
             {
                 float t = (i + q.R(0f, 1f)) / n;       // 0 = low, 1 = the head
                 var p = Base(q, x + q.N() * s * .22f, y + s * .15f, z + q.N() * s * .22f); float wide = .25f + .75f * t * t;
-                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.5f * wide; p.Vz = q.N() * s * 1.5f * wide; p.Vy = s * (.5f + 3.2f * t) / slow;
+                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.15f * wide / slow; p.Vz = q.N() * s * 1.15f * wide / slow; p.Vy = s * (.4f + 2.3f * t) / slow;
                 p.Drag = 1.7f / slow; p.Rise = s * (.10f + .20f * t) / slow; p.Wind = .5f + t;
                 p.Ramp = Ramp.Soot; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
-                p.Size = s * (.15f + .21f * t) * q.R(.75f, 1.3f) * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.3f + 2.1f * t) * q.R(.9f, 1.1f) * slow; p.Hold = .5f;
+                p.Size = s * (.14f + .17f * t) * q.R(.7f, 1.3f) * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow; p.Hold = .6f;
                 q.Add(p);
             }
             if ((ground || wet) && ny > .3f)
@@ -293,11 +293,11 @@ namespace RavenfieldController
         // The tall black column over a fire (the title picture). Glows from below where it starts.
         public static void FireSmoke(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
         {
-            for (int i = Due(q, ref carry, 7f, dt); i > 0; i--)
+            for (int i = Due(q, ref carry, 10f, dt); i > 0; i--)
             {
                 var p = Base(q, x + q.N() * s * .16f, y + s * .75f, z + q.N() * s * .16f);
-                p.Vy = 2.2f + s * .5f; p.Rise = 1.9f + s * .35f; p.Drag = 1.2f; p.Wind = 1f; p.Vx = q.N() * s * .55f; p.Vz = q.N() * s * .55f;
-                p.Ramp = Ramp.Soot; p.Step0 = 0f; p.Step1 = 1f; p.Life = q.R(5.5f, 7.5f); p.StepTime = p.Life; p.Size = s * q.R(.36f, .76f); p.Grow = 4.2f; p.Hold = .62f;
+                p.Vy = 2.2f + s * .5f; p.Rise = 1.9f + s * .35f; p.Drag = 1.2f; p.Wind = 1f; p.Vx = q.N() * s * .8f; p.Vz = q.N() * s * .8f;
+                p.Ramp = Ramp.Soot; p.Step0 = 0f; p.Step1 = 1f; p.Life = q.R(5.5f, 7.5f); p.StepTime = p.Life; p.Size = s * q.R(.40f, .92f); p.Grow = 4.2f; p.Hold = .62f;
                 q.Add(p);
             }
         }
@@ -305,10 +305,10 @@ namespace RavenfieldController
         // A damaged engine: thin and grey.
         public static void DamageSmoke(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
         {
-            for (int i = Due(q, ref carry, 5f, dt); i > 0; i--)
+            for (int i = Due(q, ref carry, 8f, dt); i > 0; i--)
             {
                 var p = Base(q, x + q.N() * .1f, y, z + q.N() * .1f);
-                p.Vy = 1.8f; p.Rise = 1.7f; p.Drag = 1.2f; p.Ramp = Ramp.Grey; p.Step0 = q.R(0f, .3f); p.Step1 = 1f; p.Life = q.R(2f, 3f); p.StepTime = p.Life; p.Size = s * q.R(.22f, .34f); p.Grow = 1.4f; p.Hold = .5f;
+                p.Vy = 1.8f; p.Rise = 1.7f; p.Drag = 1.2f; p.Ramp = Ramp.Grey; p.Step0 = q.R(0f, .3f); p.Step1 = 1f; p.Life = q.R(2f, 3f); p.StepTime = p.Life; p.Size = s * q.R(.24f, .42f); p.Grow = 1.4f; p.Hold = .5f;
                 q.Add(p);
             }
         }

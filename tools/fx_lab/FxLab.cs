@@ -61,10 +61,13 @@ public class FxLab : BaseUnityPlugin
         W("in the match: " + GameManager.instance.ingame + ", " + SystemInfo.graphicsDeviceName + " " + SystemInfo.graphicsDeviceType + ", color space " + QualitySettings.activeColorSpace);
         // Open, flat ground near a flag.
         var f = ActorManager.instance.spawnPoints[0].transform.position; float best = 1e9f; spot = f;
-        for (int i = 0; i < 400; i++)
+        for (int i = 0; i < 1500; i++)
         {
-            var c = f + Quaternion.Euler(0, i * 37f, 0) * Vector3.forward * (15f + i * .35f); RaycastHit h; if (!Physics.Raycast(c + Vector3.up * 80f, Vector3.down, out h, 200f, 1)) continue;
+            var c = f + Quaternion.Euler(0, i * 37f, 0) * Vector3.forward * (15f + i * .12f); RaycastHit h; if (!Physics.Raycast(c + Vector3.up * 80f, Vector3.down, out h, 200f, 1)) continue;
             float bad = 0f; for (int k = 0; k < 12; k++) { RaycastHit g; var q = h.point + Quaternion.Euler(0, k * 30f, 0) * Vector3.forward * (k % 2 == 0 ? 8f : 20f); if (!Physics.Raycast(q + Vector3.up * 40f, Vector3.down, out g, 120f, 1)) { bad += 50f; continue; } bad += Mathf.Abs(g.point.y - h.point.y); }
+            // nothing between the camera and the spot, the vehicle's place included
+            foreach (var side in new[] { 0f, 30f }) foreach (float back in new[] { 13f, 22f, 38f, 60f }) if (Physics.Linecast(h.point + new Vector3(side, 3f, -back), h.point + new Vector3(side, 2f, 0f), ~0, QueryTriggerInteraction.Ignore)) bad += back == 60f ? 10f : 25f;
+            if (Physics.CheckSphere(h.point + new Vector3(30f, 4f, 0f), 3f, ~0, QueryTriggerInteraction.Ignore)) bad += 40f;
             if (bad < best) { best = bad; spot = h.point; }
         }
         W("spot " + spot + " unevenness " + best);
