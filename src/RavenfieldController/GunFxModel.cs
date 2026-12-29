@@ -12,7 +12,7 @@ using System.Collections.Generic;
 
 namespace RavenfieldController
 {
-    internal enum GunFlash { Pistol, Rifle, MachineGun, Sniper, Shotgun, Heavy, Cannon }
+    internal enum GunFlash { Pistol, Rifle, MachineGun, Sniper, Shotgun, Heavy, Cannon, Silenced, Launcher, Rocket, Backblast }
 
     internal sealed class GunMesh
     {
@@ -70,45 +70,129 @@ namespace RavenfieldController
         }
     }
 
+    // Hot gas: thin, see-through lumps that shoot out, stop almost at once, spread and fade. The first moment they glow.
+    internal struct GasPuff { public V3 At, V; public float Drag, Lift, From, To, Life, Age, Thick, Hot, Turn, Tilt, Spin, Dark; public int Mesh; }
+    internal sealed class GasSim
+    {
+        public readonly GasPuff[] P; public int Count; readonly Random r;
+        public GasSim(int most, int seed) { P = new GasPuff[most]; r = new Random(seed); }
+        public float R(float a, float b) { return a + (b - a) * (float)r.NextDouble(); }
+        public float N() { return R(-1f, 1f) + R(-1f, 1f); }
+        public int Next() { return r.Next(1 << 20); }
+        public void Add(GasPuff p) { if (Count < P.Length) P[Count++] = p; }
+        public void Step(float dt)
+        {
+            for (int i = Count - 1; i >= 0; i--)
+            {
+                P[i].Age += dt; if (P[i].Age >= P[i].Life) { P[i] = P[--Count]; continue; }
+                float k = (float)Math.Exp(-P[i].Drag * dt); P[i].At = P[i].At + P[i].V * ((1f - k) / P[i].Drag) + new V3(0, P[i].Lift * dt, 0); P[i].V = P[i].V * k; P[i].Turn += P[i].Spin * dt;
+            }
+        }
+        public static float SizeAt(ref GasPuff p) { float t = p.Age / p.Life; return p.From + (p.To - p.From) * (float)Math.Sqrt(t); }
+        // r, g, b, glow (0 = lit by the sun), how solid
+        public static void LookAt(ref GasPuff p, float[] o)
+        {
+            float t = p.Age / p.Life, h = Math.Max(0f, 1f - p.Age / p.Hot), c = .80f - .42f * p.Dark;
+            o[0] = c + (1f - c) * h; o[1] = c * .985f + (.80f - c * .985f) * h; o[2] = c * .96f + (.55f - c * .96f) * h; o[3] = h * .65f;
+            o[4] = p.Thick * (1f - t) * (1f - t * .35f);
+        }
+    }
+
     internal static class GunFxModel
     {
         public const int Variants = 4;
 
         // How long a flash stands, seconds: about two frames, the cannon a little more.
-        public static float Life(GunFlash k) { return k == GunFlash.Cannon ? .10f : k == GunFlash.Heavy || k == GunFlash.Sniper || k == GunFlash.Shotgun ? .055f : .042f; }
+        public static float Life(GunFlash k) { return k == GunFlash.Cannon || k == GunFlash.Backblast ? .10f : k == GunFlash.Silenced ? .03f : k == GunFlash.Heavy || k == GunFlash.Sniper || k == GunFlash.Shotgun ? .055f : .042f; }
 
         public static GunMesh Flash(GunFlash k, int variant)
         {
             var r = new Random((int)k * 101 + variant * 17 + 3); var m = new GunMesh(); V3 o = new V3(0, 0, 0), ahead = new V3(0, 0, 1);
             Func<float, float, float> R = (a, b) => a + (b - a) * (float)r.NextDouble();
-            // prongs: n tongues around the barrel, leaning `lean` outwards (0 = straight ahead, 1 = sideways)
-            Action<int, float, float, float, float> prongs = (n, lean, len, wide, tip) =>
+            // one crooked lick of flame ahead and a few much shorter, uneven ones: no star around the muzzle, that looks drawn
+            Action<float, float, int> lick = (len, wide, more) =>
             {
-                float t = R(0, 6.283f);
-                for (int i = 0; i < n; i++)
-                {
-                    float a = t + i * 6.2832f / n + R(-.3f, .3f), l = lean * R(.7f, 1.25f);
-                    m.Tongue(o, new V3((float)Math.Cos(a) * l, (float)Math.Sin(a) * l, 1f - l * .55f), len * R(.6f, 1.3f), wide * R(.8f, 1.2f), .3f, tip, 4, r);
-                }
+                m.Tongue(new V3(0, 0, len * .04f), new V3(R(-.08f, .08f), R(-.08f, .08f), 1f), len * R(.7f, 1.15f), wide, 0f, .20f, 6, r);
+                for (int i = 0; i < more; i++) { float t = R(0, 6.283f), l = R(.15f, .45f); m.Tongue(new V3(0, 0, len * .03f), new V3((float)Math.Cos(t) * l, (float)Math.Sin(t) * l, 1f), len * R(.25f, .7f), wide * R(.35f, .65f), .2f, .26f, 4, r); }
             };
             int seed = variant * 7 + (int)k + 1;
             switch (k)
             {
-                case GunFlash.Pistol: m.Burst(new V3(0, 0, .055f), .036f, 1.4f, seed, r); prongs(5, .7f, .11f, .034f, .27f); m.Tongue(o, ahead, R(.13f, .20f), .045f, 0f, .22f, 5, r); m.Bits(2, .14f, .26f, .05f, .012f, r); break;
-                case GunFlash.Rifle: m.Burst(new V3(0, 0, .075f), .046f, 1.5f, seed, r); prongs(variant % 2 == 0 ? 5 : 4, .85f, .21f, .046f, .28f); m.Tongue(o, ahead, R(.22f, .36f), .062f, 0f, .22f, 5, r); m.Bits(3, .22f, .48f, .10f, .016f, r); break;
-                case GunFlash.MachineGun: m.Burst(new V3(0, 0, .14f), .092f, 1.55f, seed, r); prongs(7, .75f, .31f, .075f, .25f); m.Tongue(o, ahead, R(.38f, .58f), .11f, 0f, .20f, 5, r); m.Bits(5, .32f, .75f, .17f, .022f, r); break;
-                case GunFlash.Sniper:
-                    m.Burst(new V3(0, 0, .12f), .085f, 1.5f, seed, r); m.Tongue(o, ahead, R(.34f, .48f), .11f, 0f, .20f, 6, r); prongs(4, .6f, .22f, .06f, .26f);
-                    foreach (float s in new[] { -1f, 1f }) { m.Burst(new V3(s * .13f, 0, .035f), .062f, 1f, seed + (s > 0 ? 3 : 5), r); m.Tongue(o, new V3(s, R(-.12f, .12f), R(.1f, .4f)), R(.34f, .48f), .115f, .1f, .26f, 5, r); m.Tongue(o, new V3(s, R(.2f, .5f), R(0f, .3f)), R(.2f, .3f), .07f, .3f, .29f, 4, r); }
-                    m.Bits(4, .3f, .65f, .2f, .02f, r); break;
-                case GunFlash.Shotgun: m.Burst(new V3(0, 0, .15f), .10f, 1.5f, seed, r); prongs(8, .55f, .37f, .085f, .27f); m.Tongue(o, ahead, R(.32f, .46f), .12f, 0f, .22f, 6, r); m.Bits(10, .32f, .85f, .30f, .020f, r); break;
-                case GunFlash.Heavy: m.Burst(new V3(0, 0, .28f), .19f, 1.6f, seed, r); prongs(7, .75f, .62f, .15f, .25f); m.Tongue(o, ahead, R(.8f, 1.15f), .22f, 0f, .20f, 6, r); m.Bits(5, .7f, 1.5f, .3f, .045f, r); break;
-                default:
-                    m.Burst(new V3(0, 0, 1.2f), .85f, 1.5f, seed, r); prongs(8, .7f, 2.6f, .62f, .30f); m.Tongue(o, ahead, R(3.2f, 4.2f), .95f, 0f, .24f, 7, r);
-                    foreach (float s in new[] { -1f, 1f }) { m.Burst(new V3(s * .8f, 0, .3f), .42f, 1f, seed + (s > 0 ? 3 : 5), r); m.Tongue(o, new V3(s, R(-.1f, .2f), R(.1f, .4f)), R(1.8f, 2.4f), .6f, .1f, .30f, 5, r); }
-                    m.Bits(8, 2.6f, 5.2f, 1.2f, .13f, r); break;
+                case GunFlash.Pistol: lick(.075f, .024f, 2); break;
+                case GunFlash.Rifle: lick(.13f, .032f, 3); break;
+                case GunFlash.MachineGun: lick(.21f, .055f, 4); m.Bits(2, .2f, .45f, .10f, .012f, r); break;
+                case GunFlash.Sniper: lick(.22f, .07f, 2); foreach (float s in new[] { -1f, 1f }) m.Tongue(o, new V3(s, R(-.1f, .25f), R(.1f, .5f)), R(.12f, .24f), .05f, .1f, .26f, 4, r); break;
+                case GunFlash.Shotgun: lick(.25f, .085f, 4); m.Bits(7, .30f, .95f, .20f, .013f, r); break;
+                case GunFlash.Heavy: lick(.55f, .14f, 4); m.Bits(3, .5f, 1.1f, .2f, .03f, r); break;
+                case GunFlash.Silenced: lick(.045f, .018f, 1); break;
+                case GunFlash.Launcher: lick(.06f, .035f, 2); break;
+                case GunFlash.Rocket: lick(.16f, .07f, 3); break;
+                case GunFlash.Backblast: lick(1.15f, .26f, 4); m.Bits(5, .9f, 2.2f, .4f, .035f, r); break;
+                default: m.Burst(new V3(0, 0, .75f), .42f, 1.8f, seed, r); lick(2.1f, .62f, 5); m.Bits(5, 1.8f, 3.6f, .7f, .07f, r); break;
             }
             return m;
+        }
+
+        // Every fourth round of an automatic gun is a tracer; the others are only a faint streak.
+        public static bool IsTracer(GunFlash k, int shot) { return k == GunFlash.Cannon || (k == GunFlash.Rifle || k == GunFlash.MachineGun || k == GunFlash.Heavy) && shot % 4 == 3; }
+
+        // How often a shot shows any flame at all. Most of what a gun gives off is hot gas and smoke (Nick, 29 Dec: "a lot of
+        // times you don't always see a muzzle flash, it's more of a smokey hot burst of gas").
+        public static float Chance(GunFlash k, float sinceLast)
+        {
+            switch (k)
+            {
+                case GunFlash.Silenced: return sinceLast > 1.5f ? .5f : .04f;       // the first shot burns the air inside
+                case GunFlash.Pistol: return .40f;
+                case GunFlash.Rifle: return .35f;
+                case GunFlash.MachineGun: return .50f;
+                case GunFlash.Sniper: return .60f;
+                case GunFlash.Shotgun: return .65f;
+                case GunFlash.Heavy: return .70f;
+                case GunFlash.Launcher: return .10f;
+                case GunFlash.Rocket: return .35f;
+                default: return 1f;
+            }
+        }
+
+        // The gas of a shot. (x, y, z) = the muzzle, d = where it points. Backblast: from the rear end, d pointing backwards.
+        // up: any direction across the barrel, a sniper's brake blows to both sides of it.
+        public static void Gas(GasSim q, GunFlash k, V3 at, V3 d, V3 up)
+        {
+            int n; float from, to, go, life, open, thick;
+            switch (k)
+            {
+                case GunFlash.Silenced: n = 5; from = .012f; to = .075f; go = 2.2f; life = .50f; open = .12f; thick = .30f; break;
+                case GunFlash.Pistol: n = 5; from = .012f; to = .065f; go = 4f; life = .20f; open = .22f; thick = .28f; break;
+                case GunFlash.Rifle: n = 7; from = .014f; to = .085f; go = 6f; life = .22f; open = .22f; thick = .24f; break;
+                case GunFlash.MachineGun: n = 8; from = .018f; to = .12f; go = 7f; life = .28f; open = .22f; thick = .26f; break;
+                case GunFlash.Sniper: n = 16; from = .022f; to = .19f; go = 9f; life = .60f; open = .20f; thick = .32f; break;
+                case GunFlash.Shotgun: n = 14; from = .025f; to = .18f; go = 9f; life = .60f; open = .26f; thick = .34f; break;
+                case GunFlash.Heavy: n = 11; from = .05f; to = .34f; go = 13f; life = .45f; open = .22f; thick = .38f; break;
+                case GunFlash.Launcher: n = 12; from = .03f; to = .17f; go = 5f; life = .75f; open = .30f; thick = .36f; break;
+                case GunFlash.Rocket: n = 12; from = .05f; to = .28f; go = 5f; life = .90f; open = .45f; thick = .42f; break;
+                case GunFlash.Backblast: n = 44; from = .10f; to = .85f; go = 30f; life = 1.1f; open = .17f; thick = .50f; break;
+                default: n = 46; from = .22f; to = 1.5f; go = 34f; life = 1.7f; open = .20f; thick = .55f; break;
+            }
+            V3 side = V3.Cross(up, d).Unit; up = V3.Cross(d, side);
+            for (int i = 0; i < n; i++)
+            {
+                float t = (i + q.R(.1f, 1f)) / n, w = open * (1.3f - .7f * t); var way = d + side * (q.N() * w) + up * (q.N() * w); float v = go * (.12f + .88f * t);
+                if (k == GunFlash.Sniper && i % 2 == 0 || k == GunFlash.Cannon && i % 4 == 0) { way = side * (i % 4 == 0 && i % 8 < 4 ? 1f : i % 4 == 2 ? -1f : i % 8 < 4 ? 1f : -1f) + d * q.R(-.1f, .4f) + up * q.R(-.2f, .3f); v *= .6f; }
+                q.Add(new GasPuff { At = at + way * (from * 1.2f), V = way * v, Drag = 9f, Lift = .10f + to * .5f, From = from * q.R(.7f, 1.2f), To = to * q.R(.6f, 1.25f) * (.55f + .45f * t), Life = life * q.R(.65f, 1.15f), Thick = thick, Hot = Math.Min(.07f, life * .06f + .010f),
+                    Turn = q.R(0, 360), Tilt = q.R(-40, 40), Spin = q.R(-60, 60), Dark = k == GunFlash.Cannon || k == GunFlash.Backblast ? q.R(0f, .5f) : q.R(0f, .2f), Mesh = q.Next() % 4 });
+            }
+        }
+
+        // The dust a backblast or a cannon sweeps off the ground below it: solid lumps with the explosions' other puffs.
+        public static void Dust(FxSim q, GunFlash k, float x, float floor, float z, float dx, float dz)
+        {
+            bool tank = k == GunFlash.Cannon;
+            for (int i = 0; i < 16; i++)
+            {
+                float a = q.R(0, 6.2832f), t = q.R(.2f, 1f), away = tank ? .8f : 1.6f, s = (tank ? .5f : .26f) * q.R(.5f, 1.2f);
+                q.Add(new Puff { X = x + dx * away, Y = floor - s * .55f, Z = z + dz * away, Vx = ((float)Math.Cos(a) * .8f + dx) * 11f * t, Vz = ((float)Math.Sin(a) * .8f + dz) * 11f * t, Drag = 3.4f, Rise = .05f, Wind = .4f, Turn = q.R(0, 360), Size = s, Grow = .25f, Hold = .3f, Life = q.R(.8f, 1.5f), Ramp = Ramp.Dust, Step0 = q.R(0f, .5f), Step1 = 1f, StepTime = 1.4f, Delay = .02f });
+            }
         }
 
         // A tracer: a slim faceted needle, thick near its front, 1 long and 1 wide (the caller scales it), nose at 0, tail at -z.

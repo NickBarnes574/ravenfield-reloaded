@@ -47,3 +47,10 @@ frames of YouTube videos (not kept here):
 - Real .50 and tank gun in slow motion (dpr4a89YzE8, UPR7JiYe7JA): a ball that swallows the barrel. -> Heavy, Cannon
 - Stylized flashes (G3RWhrZri9Q, D6e7ENEMXqk): swept shards and loose bits read well in simple shapes. -> `Bits`
 - Real tracers at night (p0_Zf7LUR_U): thin, long, straight, slightly apart. -> `Tracer`
+- Recoilless launchers (kNc-bIYvNEw, P439jWJTQ-0, WuFArCaSzQ4): nearly everything comes out of the back, plus dust. -> Backblast, `Dust`
+- Grenade launcher (hPhpXJa6WSM): smoke, hardly any flame. Silencer (7pOXunRYJIw): a wisp of gas, a glow on the first shot.
+
+Nick on the first pictures (29 Dec, 05:38 UTC): "very exaggerated and cartoony ... a lot of times you don't always see a muzzle flash, and it's
+more of a smokey hot burst of gas"; wants to judge it on video. So: every shot gives see-through gas that glows for an instant, spreads and
+fades (`GasSim`); only some shots show a small, uneven flame (`Chance`); every fourth automatic round is a tracer, the rest faint streaks.
+Videos: tools/gun_preview (Clip.cs writes the frames, clips.py renders them, join.py labels and joins). Not in the game yet.

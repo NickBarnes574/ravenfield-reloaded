@@ -1,5 +1,12 @@
 using System;using System.IO;using System.Globalization;using RavenfieldController;
 static class D{static void Main(){var C=CultureInfo.InvariantCulture;var o=new float[4];
 using(var w=new StreamWriter("/tmp/gun/m.txt")){foreach(GunFlash k in Enum.GetValues(typeof(GunFlash)))for(int v=0;v<4;v++){var m=GunFxModel.Flash(k,v);P(w,(int)k*4+v,m,C,o);}
-P(w,100,GunFxModel.Tracer(Ramp.Ember,.45f),C,o);P(w,101,GunFxModel.Tracer(Ramp.Red,.3f),C,o);P(w,102,GunFxModel.Tracer(Ramp.Green,.3f),C,o);}}
+P(w,100,GunFxModel.Tracer(Ramp.Ember,.45f),C,o);P(w,101,GunFxModel.Tracer(Ramp.Red,.3f),C,o);P(w,102,GunFxModel.Tracer(Ramp.Green,.3f),C,o);
+int id=200;foreach(var k in new[]{GunFlash.Silenced,GunFlash.Shotgun,GunFlash.Launcher,GunFlash.Rocket,GunFlash.Cannon})foreach(float at in new[]{.02f,.12f,.45f}){var q=new FxSim(600,3);bool rocket=k==GunFlash.Rocket;
+ GunFxModel.Smoke(q,k,0,1.5f,0,0,0,1,1f,0f);if(rocket)GunFxModel.Smoke(q,GunFlash.Backblast,0,1.5f,-1.1f,0,0,-1,1f,0f);
+ for(float t=0;t<at;t+=.01f)q.Step(.01f);S(w,id,q,C,o);
+ if(at<GunFxModel.Life(k)){A(w,id,GunFxModel.Flash(k,1),1,1.5f,0,C,o);if(rocket)A(w,id,GunFxModel.Flash(GunFlash.Backblast,1),-1,1.5f,-1.1f,C,o);}id++;}}}
+static void A(StreamWriter w,int id,GunMesh m,float s,float y,float z,CultureInfo C,float[] o){var c=new GunMesh();for(int i=0;i<m.V.Count;i++)c.V.Add(new V3(m.V[i].X*s,m.V[i].Y+y,m.V[i].Z*s+z));c.Tone.AddRange(m.Tone);c.Tile.AddRange(m.Tile);P(w,id,c,C,o);}
+static void S(StreamWriter w,int id,FxSim q,CultureInfo C,float[] o){var L=new[]{FxMesh.Lump(1),FxMesh.Lump(2),FxMesh.Lump(3),FxMesh.Lump(4)};for(int i=0;i<q.Count;i++){var p=q.P[i];float s=FxSim.SizeAt(ref q.P[i]);if(s<.002f)continue;var m=L[p.Seed%4];double a=p.Turn/57.2958,b=p.Tilt/57.2958;
+for(int f=0;f<m.Faces;f++){FxPaint.At(p.Ramp,p.Step,m.U[f],m.Down[f],o);w.Write(id);for(int k=0;k<3;k++){var v=m.V[f*3+k];double y=v.Y*Math.Cos(b)-v.Z*Math.Sin(b),z=v.Y*Math.Sin(b)+v.Z*Math.Cos(b);w.Write(string.Format(C," {0} {1} {2}",p.X+s*(v.X*Math.Cos(a)+z*Math.Sin(a)),p.Y+s*y,p.Z+s*(z*Math.Cos(a)-v.X*Math.Sin(a))));}w.WriteLine(string.Format(C," {0} {1} {2} {3}",o[0],o[1],o[2],o[3]));}}}
 static void P(StreamWriter w,int id,GunMesh m,CultureInfo C,float[] o){for(int f=0;f<m.Faces;f++){int t=m.Tile[f];FxPaint.At((Ramp)(t/FxPaint.Steps),(t%FxPaint.Steps+.5f)/FxPaint.Steps,m.Tone[f],.8f,o);w.Write(id);for(int k=0;k<3;k++){var v=m.V[f*3+k];w.Write(string.Format(C," {0} {1} {2}",v.X,v.Y,v.Z));}w.WriteLine(string.Format(C," {0} {1} {2} {3}",o[0],o[1],o[2],o[3]));}Console.WriteLine(id+" faces "+m.Faces+" reach "+m.Reach);}}
