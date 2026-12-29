@@ -72,12 +72,24 @@ namespace RavenfieldController
                 for (var t = body; t != null && t != copy.transform; t = t.parent) t.gameObject.SetActive(true);
                 copy.transform.localRotation = Quaternion.FromToRotation(fwd, Vector3.forward); copy.SetActive(true);
                 Bounds b; if (!Box(copy, out b)) return null;
-                // Some Workshop guns have a muzzle that points elsewhere and would stand on end: hold them as a soldier does instead
-                // (Actor.SpawnWeapon; in the hand a gun's top points along x).
-                if (guns && b.size.y > b.size.z * 1.2f)
+                // Some Workshop guns have a muzzle that points elsewhere and would stand on end or face the wrong way. Then the shape
+                // decides: the longest side lies along the barrel with the muzzle in front, and the barrel sits above the middle. Without
+                // a muzzle on the gun: as a soldier holds it (Actor.SpawnWeapon; in the hand a gun's top points along x).
+                if (guns)
                 {
-                    body.SetParent(copy.transform, false); body.localEulerAngles = held; copy.transform.localRotation = Quaternion.Euler(0f, 0f, 90f);
-                    if (!Box(copy, out b)) return null;
+                    var room = b; room.Expand(Longest(b.size) * 0.5f); bool there = muzzle != null && room.Contains(muzzle.position); var at = there ? muzzle.position - b.center : Vector3.zero;
+                    if (b.size.y > b.size.z * 1.2f || at.z < -0.2f * b.size.z)
+                    {
+                        Plugin.Log.LogInfo("[Loadout] model of " + e.name + " turned: size " + b.size.ToString("F2") + ", muzzle " + (there ? at.ToString("F2") : "none"));
+                        if (there)
+                        {
+                            int along = b.size.y > b.size.z ? (b.size.y > b.size.x ? 1 : 0) : b.size.z > b.size.x ? 2 : 0, one = (along + 1) % 3, two = (along + 2) % 3, high = b.size[one] > b.size[two] ? one : two;
+                            var ahead = Vector3.zero; ahead[along] = at[along] < 0f ? -1f : 1f; var top = Vector3.zero; top[high] = at[high] < 0f ? -1f : 1f;
+                            copy.transform.rotation = Quaternion.Inverse(Quaternion.LookRotation(ahead, top)) * copy.transform.rotation;
+                        }
+                        else { body.SetParent(copy.transform, false); body.localEulerAngles = held; copy.transform.localRotation = Quaternion.Euler(0f, 0f, 90f); }
+                        if (!Box(copy, out b)) return null;
+                    }
                 }
                 float longest = Mathf.Max(b.size.x, b.size.y, b.size.z); if (longest < 0.001f) return null;
                 copy.transform.localScale *= 1f / longest; if (!Box(copy, out b)) return null;
@@ -109,7 +121,8 @@ namespace RavenfieldController
                 foreach (var p in all.ToList())
                 {
                     float size = Longest(b.size); var near = b; near.Expand(size * 0.12f);
-                    if (!near.Intersects(p.B) || p.Detail < 100 && Longest(p.B.size) > size * 2f) continue;
+                    bool twin = p.Detail > core.Detail / 2 && (p.B.center - b.center).magnitude < size * 1.5f;      // a pair of pistols
+                    if (!twin && !near.Intersects(p.B) || p.Detail < 100 && Longest(p.B.size) > size * 2f) continue;
                     if (p.Detail > 0) b.Encapsulate(p.B); all.Remove(p); grew = true;
                 }
             }

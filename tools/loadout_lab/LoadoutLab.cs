@@ -50,6 +50,7 @@ public class LoadoutLab : BaseUnityPlugin
     {
         T = AccessTools.TypeByName("RavenfieldController.LoadoutScreen"); Nav = AccessTools.TypeByName("RavenfieldController.MenuNav"); Picker = AccessTools.TypeByName("RavenfieldController.WeaponPicker"); S = AccessTools.Field(T, "Instance").GetValue(null);
         var glyphs = AccessTools.Field(AccessTools.TypeByName("RavenfieldController.Glyphs"), "ForceDevice"); glyphs.SetValue(null, Enum.ToObject(AccessTools.TypeByName("RavenfieldController.PromptDevice"), 0));
+        var kit = AccessTools.TypeByName("RavenfieldController.GunKit"); AccessTools.Property(kit, "Build").SetValue(null, AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunBuild"), "Parse").Invoke(null, new object[] { "", null }), null);      // always from the plain gun
         var p = GameModeParameters.GetDefault(); p.configuration.SetInt("countTeam0", 4); p.configuration.SetInt("countTeam1", 4);
         W("starting Dustbowl, screen " + Screen.width + "x" + Screen.height); GameManager.StartLevel(MapEntryData.CreateBasicBuiltIn("Dustbowl"), p);
         float t0 = Time.realtimeSinceStartup; while (!GameManager.instance.ingame && Time.realtimeSinceStartup - t0 < 120f) yield return null;
