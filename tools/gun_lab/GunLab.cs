@@ -69,14 +69,14 @@ public class GunLab : BaseUnityPlugin
         var kit = AccessTools.TypeByName("RavenfieldController.GunKit"); var made = AccessTools.TypeByName("RavenfieldController.GunBuild");
         var parse = AccessTools.Method(made, "Parse"); var build = AccessTools.Property(kit, "Build");
         var builds = new[] {
-            "holo,hider,carbine,none,none,30,light,black", "carry,hider,carbine,none,none,p30,light,black", "reddot,hider,carbine,vgrip,laser,30,light,black",
-            "combat,hider,carbine,launcher,light,30,light,black", "scope,silencer,long,bipod,none,20,precision,desert", "irons,brake,long,agrip,none,drum,light,woodland",
+            "holo,hider,carbine,none,none,30,light,black", "carry,hider,carbine,none,none,p30,light,black,earth", "reddot,hider,carbine,vgrip,laser,30,light,black,black",
+            "combat,hider,carbine,launcher,light,30,light,black", "scope,silencer,long,bipod,none,20,precision,desert,gun", "irons,brake,long,agrip,none,drum,light,black,olive",
             "the game's own PATRIOT", "the game's own PATRIOT GL" };        // 7 and 8: to compare with, only when asked for
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
-        if (only == null || only.Contains("ui")) yield return Screens(entry);
+        if (only == null || only.Contains("ui")) { build.SetValue(null, parse.Invoke(null, new object[] { builds[0] }), null); yield return Screens(entry); }
         on = true;
         for (int i = 0; i < builds.Length; i++)
         {
