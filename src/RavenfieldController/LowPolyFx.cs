@@ -337,7 +337,10 @@ namespace RavenfieldController
                 var a = t.At.position; t.Since += dt;
                 switch (t.Kind)
                 {
-                    case K.Damage: FxRecipes.DamageSmoke(sim, a.x, a.y, a.z, t.Size, Bad(t.Owner as Vehicle), dt, ref t.C1); break;
+                    case K.Damage:
+                        // A moving vehicle leaves more smoke, or its trail falls apart into single balls.
+                        float go = t.Since > dt && dt > 0f ? Mathf.Min(2f, (a - t.Last).magnitude / dt / 7f) : 0f; t.Last = a;
+                        FxRecipes.DamageSmoke(sim, a.x, a.y, a.z, t.Size, Bad(t.Owner as Vehicle), dt * (1f + go), ref t.C1); break;
                     case K.Burn:
                     case K.Wreck:
                         FxRecipes.Flames(sim, a.x, a.y, a.z, t.Size * (t.Kind == K.Wreck ? 1f : .8f), dt, ref t.C1);
@@ -393,7 +396,8 @@ namespace RavenfieldController
             foreach (var p in ps.GetComponentsInChildren<ParticleSystem>(true)) Hide(p);
             tracks.Add(new Track { Kind = kind, Ps = ps, At = ps.transform, Owner = v, Size = w, Until = float.MaxValue });
         }
-        // How wide its fire is: the narrower side of its solid parts.
+        // How large its fire and smoke are: from the ground its solid parts cover, so a tank smokes more than a jeep.
+        static readonly HashSet<string> sized = new HashSet<string>();
         static float Width(Vehicle v)
         {
             float x = 0f, z = 0f;
@@ -402,7 +406,9 @@ namespace RavenfieldController
                 if (c.isTrigger) continue;
                 var e = v.transform.InverseTransformVector(c.bounds.extents); x = Mathf.Max(x, Mathf.Abs(e.x)); z = Mathf.Max(z, Mathf.Abs(e.z));
             }
-            return Mathf.Clamp(Mathf.Min(x, z) * 1.5f, 1.2f, 3f);
+            float w = Mathf.Clamp(Mathf.Sqrt(x * z) * 1.15f, 1.2f, 3.4f);
+            if (sized.Add(v.name)) Plugin.Log.LogInfo("[FX] " + v.name + ": " + x.ToString("0.0") + " x " + z.ToString("0.0") + " m, smoke size " + w.ToString("0.0"));
+            return w;
         }
 
         // Something that was just switched on in place of the whole thing: its explosion, fire and smoke become ours by name

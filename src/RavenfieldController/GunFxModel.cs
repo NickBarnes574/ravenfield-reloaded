@@ -200,7 +200,7 @@ namespace RavenfieldController
         // The thin line that curls up from a hot muzzle once the shooting stops.
         public static void Wisp(GasSim q, V3 at, float heat, float k)
         {
-            q.Add(new GasPuff { At = at, V = new V3(q.N() * .05f, .22f, q.N() * .05f) * k, Drag = 1.5f, Lift = .30f * k, From = .006f * k, To = q.R(.035f, .06f) * k, Life = q.R(.8f, 1.4f), Thick = .20f * heat, Hot = .001f, Turn = q.R(0, 360), Tilt = q.R(-40, 40), Spin = q.R(-60, 60), Dark = q.R(0f, .2f), Mesh = q.Next() % 4 });
+            q.Add(new GasPuff { At = at, V = new V3(q.N() * .05f, .22f, q.N() * .05f) * k, Drag = 1.5f, Lift = .30f * k, From = .006f * k, To = q.R(.035f, .06f) * k, Life = q.R(.8f, 1.4f), Thick = .32f * heat, Hot = .001f, Turn = q.R(0, 360), Tilt = q.R(-40, 40), Spin = q.R(-60, 60), Dark = q.R(0f, .2f), Mesh = q.Next() % 4 });
         }
 
         // Fast gas is drawn out along its way, that is what makes it look shot out: how many times longer than wide.
@@ -255,7 +255,7 @@ namespace RavenfieldController
         }
 
         // A round in flight: how thick it has to be to stay about one dot of the screen wide.
-        public static float Wide(bool tracer, float away) { return Math.Min(.55f, Math.Max(tracer ? .040f : .024f, away * (tracer ? .0046f : .0031f))); }
+        public static float Wide(bool tracer, float away) { return Math.Min(.55f, Math.Max(tracer ? .040f : .026f, away * (tracer ? .0046f : .0036f))); }
         public static float Long(bool tracer, float speed, float flown) { return Math.Min(flown, speed * (tracer ? .018f : .012f)); }
     }
 }

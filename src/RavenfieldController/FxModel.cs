@@ -181,6 +181,7 @@ namespace RavenfieldController
         public Ramp Ramp; public FxShape Shape; public bool Ground;
         public float Smoke;                     // a burning piece: a small puff behind it every Smoke seconds
         public float SmokeIn;
+        public bool Sinks;                      // it stops climbing just before it shrinks, so the column behind it swallows it
         public bool Lands; public float Floor;  // stops where it falls
         public float CapS, CapA, CapB, CapT, CapLift, HomeX, HomeY, HomeZ;    // part of a mushroom's cap: size of the blast, place around the ring, place around its roll, slowness
         public uint Seed;                       // picks one of the lumps and keeps it
@@ -253,7 +254,8 @@ namespace RavenfieldController
                 if (P[i].Fall > 0f) P[i].Vy -= 9.81f * P[i].Fall * dt;
                 float k = 1f - (float)Math.Exp(-P[i].Drag * dt);
                 P[i].Vx += (WindX * P[i].Wind - P[i].Vx) * k; P[i].Vz += (WindZ * P[i].Wind - P[i].Vz) * k;
-                if (P[i].Fall <= 0f) P[i].Vy += (P[i].Rise - P[i].Vy) * k;
+                if (P[i].Sinks && P[i].Age > (P[i].Hold - .08f) * P[i].Life) P[i].Vy -= P[i].Vy * Math.Min(1f, 5f * dt);
+                else if (P[i].Fall <= 0f) P[i].Vy += (P[i].Rise - P[i].Vy) * k;
                 P[i].X += P[i].Vx * dt; P[i].Y += P[i].Vy * dt; P[i].Z += P[i].Vz * dt;
                 P[i].Turn += P[i].Spin * dt;
                 if (P[i].CapS > 0f) Cap(ref P[i]);
@@ -493,7 +495,7 @@ namespace RavenfieldController
             {
                 var p = Base(q, x + q.N() * s * .16f, y + s * .75f, z + q.N() * s * .16f);
                 p.Vy = 2.2f + s * .5f; p.Rise = 1.9f + s * .35f; p.Drag = 1.2f; p.Wind = 1f; p.Vx = q.N() * s * .8f; p.Vz = q.N() * s * .8f;
-                p.Ramp = Ramp.Soot; p.Step0 = 0f; p.Step1 = 1f; Climb(ref p, q.R(6f, 8f), s * q.R(.95f, 1.6f));
+                p.Ramp = Ramp.Soot; p.Step0 = 0f; p.Step1 = 1f; Climb(ref p, q.R(7.6f, 8.2f), s * q.R(.95f, 1.6f));
                 q.Add(p);
             }
         }
@@ -509,12 +511,13 @@ namespace RavenfieldController
                 var p = Base(q, x + q.N() * .08f * s, y, z + q.N() * .08f * s);
                 p.Vy = 2.4f + 1.4f * bad; p.Rise = 2.1f + 1.5f * bad; p.Drag = .8f; p.Vx = q.N() * .22f * s; p.Vz = q.N() * .22f * s;
                 bool black = q.R(0f, 1f) < bad * 1.6f - .15f; p.Ramp = black ? Ramp.Soot : Ramp.Grey; p.Step0 = black ? q.R(.30f, .5f) : q.R(0f, .3f); p.Step1 = 1f;
-                Climb(ref p, q.R(3.6f, 4.6f) + 2.6f * bad, s * q.R(.75f, 1.15f) * (.85f + .85f * bad));
+                Climb(ref p, q.R(4.8f, 5.2f) + 2.6f * bad, s * q.R(.75f, 1.15f) * (.85f + .85f * bad));
                 q.Add(p);
             }
         }
-        // Grows all the way up and is gone soon after its largest.
-        static void Climb(ref Puff p, float life, float size) { p.Life = life; p.StepTime = life; p.Size = size; p.Grow = life * 1.5f; p.Hold = .88f; }
+        // Grows all the way up. All live about as long, so the top stays closed, and the oldest stop climbing and shrink inside
+        // the full-grown ones that overtake them: the column ends in its largest lumps, never in a point.
+        static void Climb(ref Puff p, float life, float size) { p.Life = life; p.StepTime = life; p.Size = size; p.Grow = life * 1.5f; p.Hold = .80f; p.Sinks = true; }
 
         // Signal smoke: the air drop picture's color and lumps, but thin and very tall, so a pilot sees it from far away
         // (Nick, 29 Dec: thinner than a smoke grenade's cloud, easily seen from a plane or helicopter). With s = 1 about

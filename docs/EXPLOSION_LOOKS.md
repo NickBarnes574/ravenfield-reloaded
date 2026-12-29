@@ -64,3 +64,6 @@ be more"; damaged vehicles smoke "from larger smoke to smaller smoke ... should 
 - Bullets twice as wide, tracers a bit more, both longer.
 - Damaged vehicles (Battlefield 6: em0--jnyDO4; burning ships: ogInJ5UdX4o): narrow foot, wider all the way up, darker, taller and wider with
   the damage (`DamageSmoke`, `Climb`); wrecks and burning vehicles use the same growth.
+- 0.85.20.121, after filming .120 in the game: the column still ended in a shrinking point with loose balls. The oldest lumps now stop climbing
+  just before they shrink (`Puff.Sinks`), so full-grown ones cover them. Smoke size comes from the ground a vehicle covers (tank > jeep),
+  a moving vehicle leaves more smoke, plain rifle and sniper rounds are a bit wider far away, the wisp after a burst is easier to see.
