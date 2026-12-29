@@ -43,4 +43,4 @@ Trial of 0.85.20.140 in the separate copy (29 Dec): M203, M320, bipod, PEQ-15 an
 
 Trial of 0.85.20.170 (29 Dec): the M26 is a shotgun and loads its magazine, all launchers load, the bipod folds outside, the flashlight leaves the gun alone. Aiming with the M26 was off center (the game marks the rifle as put away while its second weapon is out). Fixed in 0.85.20.172.
 
-Status 0.85.20.172: Built, Automated-test verified (the pure parts and both model files). Aiming with the M26 is untested in game.
+Status 0.85.20.172: Built, Automated-test verified, ran in the separate copy (29 Dec): M26 aims through the EXPS3 and the ACOG, the laser stays on, 14 to 16 ms a frame. Not yet played by Nick. Not checked: the M26's sound, the flashlight at night.
