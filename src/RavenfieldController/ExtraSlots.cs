@@ -247,6 +247,7 @@ namespace RavenfieldController
         {
             var lo = LoadoutUi.instance;
             if (lo == null || lo.gearWeaponSelection == null) return;
+            if (WeaponPicker.On) { LoadoutScreen.Show(k == Kind.Grenade ? GrenadeSlot : BinocularSlot); return; }
             targetSlotField?.SetValue(lo, -1); // the game's WeaponSelected then changes none of its own slots
             pending = k;
             LoadoutDiag.Log("open " + Title(k) + " picker, current " + LoadoutDiag.Name(EntryFor(k)));
@@ -254,8 +255,6 @@ namespace RavenfieldController
             lo.SetLoadoutVisible(false);
             lo.SetMinimapVisible(false);
         }
-
-        public static Entry PendingEquipped => pending != Kind.None ? EntryFor(pending) : null;
 
         // Called before the game's LoadoutUi.WeaponSelected.
         public static void Picked(Entry e)
@@ -417,6 +416,12 @@ namespace RavenfieldController
 
         [HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.OpenWeaponSelector))]
         [HarmonyPrefix]
-        static void OpenGame() => ExtraSlots.Cancelled();
+        static bool OpenGame(int slot)
+        {
+            ExtraSlots.Cancelled();
+            if (!WeaponPicker.On) return true;
+            LoadoutScreen.Show(slot);          // our loadout screen instead of the game's picker
+            return false;
+        }
     }
 }

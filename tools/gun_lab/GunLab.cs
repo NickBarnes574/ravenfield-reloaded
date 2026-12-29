@@ -42,24 +42,6 @@ public class GunLab : BaseUnityPlugin
     }
     IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".jpg"), t.EncodeToJPG(90)); Destroy(t); }
 
-    // The customize screen, page by page.
-    IEnumerator Screens(WeaponManager.WeaponEntry entry)
-    {
-        var t = AccessTools.TypeByName("RavenfieldController.GunScreen"); if (t == null) { W("no customize screen"); yield break; }
-        var s = AccessTools.Field(t, "Instance").GetValue(null); Action back = () => AccessTools.Method(t, "OnBack").Invoke(s, null); Action next = () => AccessTools.Method(t, "OnTab").Invoke(s, new object[] { 1 });
-        var focus = AccessTools.Method(AccessTools.TypeByName("RavenfieldController.MenuNav"), "RequestFocus", new[] { typeof(GameObject) });
-        Func<int, GameObject> row = i => ((IDictionary)AccessTools.Field(t, "rows").GetValue(s)).Keys.Cast<GameObject>().ElementAt(i);
-        AccessTools.Method(t, "Show").Invoke(null, new object[] { entry, null, null }); yield return new WaitForSecondsRealtime(1.5f); yield return Shot("0-a-parts");
-        for (int slot = 0; slot < 7; slot++)
-        {
-            row(slot).GetComponent<UnityEngine.UI.Button>().onClick.Invoke(); yield return new WaitForSecondsRealtime(.4f); focus.Invoke(null, new object[] { row(slot == 0 ? 4 : 1) });
-            yield return new WaitForSecondsRealtime(1.2f); yield return Shot("0-b-slot" + slot); back(); yield return new WaitForSecondsRealtime(.4f);
-        }
-        next(); yield return new WaitForSecondsRealtime(.4f); focus.Invoke(null, new object[] { row(4) }); yield return new WaitForSecondsRealtime(1.2f); yield return Shot("0-c-paint");
-        next(); yield return new WaitForSecondsRealtime(.4f); focus.Invoke(null, new object[] { row(4) }); yield return new WaitForSecondsRealtime(1.2f); yield return Shot("0-d-builds"); back(); yield return new WaitForSecondsRealtime(.5f);
-        var sp = AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "Picture").Invoke(null, null) as Sprite; W("list picture " + (sp != null ? sp.texture.width + "x" + sp.texture.height : "none"));
-    }
-
     IEnumerator Run()
     {
         var p = GameModeParameters.GetDefault(); p.configuration.SetInt("countTeam0", 1); p.configuration.SetInt("countTeam1", 1); if (Environment.GetEnvironmentVariable("GUNLAB_NIGHT") != null) p.nightMode = true;
@@ -71,22 +53,22 @@ public class GunLab : BaseUnityPlugin
         var builds = new[] {
             "holo,hider,carbine,none,none,30,light,black", "carry,hider,carbine,none,none,p30,light,black", "reddot,hider,carbine,vgrip,laser,30,light,black",
             "combat,hider,carbine,launcher,light,30,light,black", "scope,silencer,long,bipod,none,20,precision,desert", "irons,brake,long,agrip,none,drum,light,woodland",
-            "the game's own PATRIOT", "the game's own PATRIOT GL" };        // 7 and 8: to compare with, only when asked for
+            "holo,hider,short,m26,both,p30,light,black", "reddot,hider,carbine,m320,laser,p30,light,black", "combat,hider,long,m26,light,30,wide,tan",
+            "the game's own PATRIOT", "the game's own PATRIOT GL" };        // 10 and 11: to compare with, only when asked for
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
-        if (only == null || only.Contains("ui")) yield return Screens(entry);
         on = true;
         for (int i = 0; i < builds.Length; i++)
         {
-            if (only != null ? !only.Split(',').Contains((i + 1).ToString()) : i > 5) continue;
-            guns.Value = i < 6;
-            if (i < 6) build.SetValue(null, parse.Invoke(null, new object[] { builds[i] }), null); aim = fire = prone = false;
+            if (only != null ? !only.Split(',').Contains((i + 1).ToString()) : i > 8) continue;
+            guns.Value = i < 9;
+            if (i < 9) build.SetValue(null, parse.Invoke(null, new object[] { builds[i] }), null); aim = fire = prone = false;
             W("--- " + (i + 1) + ": " + builds[i]);
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
-            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = i == 7 && gl != null ? gl : entry });
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = i == 10 && gl != null ? gl : entry });
             try { LoadoutUi.Hide(); } catch (Exception e) { W("hide: " + e.Message); }
             yield return new WaitForSeconds(.5f); yield return Shot(i + 1 + "-a-raising"); yield return new WaitForSeconds(2.5f);
             var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }
@@ -101,6 +83,19 @@ public class GunLab : BaseUnityPlugin
             if (w.HasAnyAltSightModes()) { w.NextSightMode(); w.NextSightMode(); ctrl.SetupWeaponFov(w); yield return new WaitForSeconds(.6f); W("sight mode " + w.GetSightMode().name); yield return Shot(i + 1 + "-f-zoomed"); }
             aim = false; yield return new WaitForSeconds(.6f);
             if (w.alternativeWeapons.Count > 0) { var tog = AccessTools.Method(AccessTools.TypeByName("RavenfieldController.FireMode"), "Toggle"); for (int q = 0; q < 2; q++) { tog.Invoke(null, null); yield return new WaitForSeconds(.8f); W("D-pad up: auto " + c.auto + ", weapon " + w.activeSubWeaponIndex); } yield return new WaitForSeconds(.8f); yield return Shot(i + 1 + "-g-launcher"); aim = true; yield return new WaitForSeconds(.8f); yield return Shot(i + 1 + "-g-launcher-aim"); fire = true; yield return new WaitForSeconds(.1f); fire = false; yield return new WaitForSeconds(1.0f); aim = false; yield return Shot(i + 1 + "-g-launcher-reload"); yield return new WaitForSeconds(3f); w.SwitchFireMode(); yield return new WaitForSeconds(1.4f); aim = true; yield return new WaitForSeconds(1f); W("rifle again: main fov " + ctrl.fpCamera.fieldOfView); yield return Shot(i + 1 + "-g-rifle-again"); aim = false; yield return new WaitForSeconds(.6f); }
+            if (w.alternativeWeapons.Count > 0)
+            {
+                // The second weapon itself: hip, shot, through its sight, shot, loading.
+                var alt = w.alternativeWeapons[0]; w.EquipSubWeapon(0); ctrl.SetupWeaponFov(w); yield return new WaitForSeconds(1.2f); yield return Shot(i + 1 + "-g1-second"); var q2 = alt.configuration;
+                W("second weapon: ammo " + alt.ammo + "/" + alt.spareAmmo + ", pellets " + q2.projectilesPerShot + ", " + (q2.projectilePrefab != null ? q2.projectilePrefab.name : "no projectile") + ", cooldown " + q2.cooldown + ", reload " + q2.reloadTime + ", muzzle " + hands.transform.InverseTransformPoint(q2.muzzles[0].position).ToString("F3"));
+                int had = alt.ammo; fire = true; yield return null; yield return null; yield return Shot(i + 1 + "-g2-second-firing"); fire = false; yield return new WaitForSeconds(1.2f); W("fired: ammo " + had + " to " + alt.ammo);
+                if (alt.ammo == 0) { float z = 0f; while ((alt.reloading || alt.ammo == 0) && z < 6f) { yield return null; z += Time.deltaTime; } }
+                aim = true; yield return new WaitForSeconds(1f); W("second aimed: shift " + w.transform.localPosition.ToString("F4") + ", turned " + w.transform.localEulerAngles.ToString("F2") + ", main fov " + ctrl.fpCamera.fieldOfView); yield return Shot(i + 1 + "-g3-second-aiming");
+                fire = true; yield return null; yield return null; yield return Shot(i + 1 + "-g4-second-aim-firing"); fire = false; aim = false; yield return new WaitForSeconds(.6f);
+                if (!alt.reloading) w.Reload(); W("second reloading " + alt.reloading); float y = 0f; int n = 0;
+                foreach (float at2 in new[] { .3f, .6f, .9f, 1.2f, 1.5f, 1.8f, 2.1f, 2.6f, 3.1f }) { while (y < at2) { yield return null; y += Time.deltaTime; } yield return Shot(i + 1 + "-g5-loading-" + ++n); }
+                while (alt.reloading && y < 8f) { yield return null; y += Time.deltaTime; } W("second loaded after " + y.ToString("0.00") + " s, ammo " + alt.ammo); w.EquipSubWeapon(-1); ctrl.SetupWeaponFov(w); yield return new WaitForSeconds(1f);
+            }
             w.Reload(); W("reloading " + w.reloading + " in " + c.reloadTime); float s = 0f; int k = 0; foreach (float at in new[] { .25f, .45f, .7f }) { while (s < at * c.reloadTime) { yield return null; s += Time.deltaTime; } yield return Shot(i + 1 + "-h-reload" + k++); }
             while (w.reloading && s < 8f) { yield return null; s += Time.deltaTime; } W("reloaded after " + s.ToString("0.00") + " s, ammo " + w.ammo);
             prone = true; yield return new WaitForSeconds(1.5f); yield return Shot(i + 1 + "-i-prone"); prone = false; yield return new WaitForSeconds(1f);

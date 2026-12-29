@@ -1,5 +1,5 @@
 // UX-04c (0.83.0, Controller First Proposal rev 2, visual 03): the list-based equipment browser used by the
-// player's loadout picker (EquipmentBrowser) and the saved-preset slot picker (PresetSlotBrowser).
+// saved-preset slot picker (PresetSlotBrowser) and the vehicle lists. Your own loadout: LoadoutScreen.
 // Three panels: left COLLECTION (All / Favorites / Recent) + GAME TAGS (the game's own weapon tags), center a
 // vertical list (thumbnail, name, source pack, state), right the focused item (art, real stats as label/value
 // rows with units, what is equipped now, slot impact). Search, Source (Workshop / mod pack) and Sort are
@@ -821,7 +821,7 @@ namespace RavenfieldController
         public static readonly SourcePicker Instance = new SourcePicker();
         protected override bool Modal => true;
         protected override bool CoversFooter => true;
-        RectTransform list; ScrollRect scroll;
+        RectTransform list; ScrollRect scroll; Text caption;
         Action<int> pick;
 
         protected override void Build()
@@ -830,16 +830,16 @@ namespace RavenfieldController
             var rt = (RectTransform)p.transform;
             rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f); rt.sizeDelta = new Vector2(640, 720);
             KitHousing.Round(p);
-            Kit.Label(p.transform, "SOURCE", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.XL, -64), new Vector2(-Tokens.Space.XL, -Tokens.Space.L));
+            caption = Kit.Label(p.transform, "", TS.ItemTitle, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(1, 1), new Vector2(Tokens.Space.XL, -64), new Vector2(-Tokens.Space.XL, -Tokens.Space.L));
             list = Kit.VScroll(p.transform, "Sources", out scroll);
             Kit.Fill(scroll.gameObject, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.L, Tokens.Space.L), new Vector2(-Tokens.Space.L, -72));
             Kit.VLayout(list, Tokens.Metrics.CardGap, 4);
         }
 
-        public static void Show(List<string> names, List<int> counts, int current, Action<int> onPick)
+        public static void Show(List<string> names, List<int> counts, int current, Action<int> onPick, string heading = "SOURCE")
         {
             var m = Instance;
-            m.Open();
+            m.Open(); m.caption.text = heading;
             m.pick = onPick;
             Kit.Clear(m.list);
             GameObject focus = null;
@@ -852,7 +852,7 @@ namespace RavenfieldController
                 var t = Kit.Label(go.transform, names[i], TS.Body, i == current ? FontStyle.Bold : FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.L, 0), new Vector2(-120, 0));
                 KitFitLabel.Attach(t);
                 Kit.Label(go.transform, counts[i].ToString(), TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-110, 0), new Vector2(-48, 0));
-                Selection.Mark(go, i == current, Theme.Interactive, new Vector2(1, 0.5f), new Vector2(-14, 12));
+                Selection.Mark(go, i == current, Theme.Interactive, new Vector2(1, 0.5f), new Vector2(-14, 0));
                 if (i == current || focus == null) focus = go;
             }
             m.scroll.verticalNormalizedPosition = 1f;

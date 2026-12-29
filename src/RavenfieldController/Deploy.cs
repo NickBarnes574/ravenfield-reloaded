@@ -1421,8 +1421,11 @@ namespace RavenfieldController
         // picker, dialog, pause, the Battle Plan tab or a text field; a blocked destination explains itself instead.
         // The click goes through the game's own deploy (DeployPatches: tour guard, co-op barrier, alive respawn
         // confirm), so wave timing and Spec Ops READY stay native.
+        static int deployStarted = -1;      // Enter reaches this twice when the loadout screen used it (MenuNav, then DeployTick)
+        internal static string DeployButtonText { get { return deployBuilt && deployLbl != null && deployLbl.text.Length > 0 ? deployLbl.text : "DEPLOY"; } }
         public static bool DeployStart(bool fromPad)
         {
+            if (deployStarted == Time.frameCount) return true;
             if (!deployBuilt || deployBtn == null || !LoadoutUi.IsOpen() || MinimapUi.instance == null) return false;
             var f = ModelFacts();
             if (!DeployModel.ShortcutOwned(f) || !InputScope.DeployOwnsInput) return false;
@@ -1432,6 +1435,7 @@ namespace RavenfieldController
                 string why = DeployModel.Blocked(ModelPoints(), f);
                 if (why != null) { Toast.Show(why); var first = DeploySpawnFocus(); if (first != null) MenuNav.RequestFocus(first); return true; }
             }
+            deployStarted = Time.frameCount;
             deployBtn.onClick.Invoke();
             return true;
         }

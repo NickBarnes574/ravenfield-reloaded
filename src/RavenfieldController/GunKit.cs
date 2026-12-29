@@ -1,12 +1,15 @@
 // The player's own low-poly guns with parts to choose (Nick, 29 Dec 2026, after Metal Gear Solid 5 and the Bacon Loadout
-// Editor). First gun: the game's M4, the PATRIOT. Parts and numbers: GunKitModel.cs (tested); model: assets/weapons/m4.bin.
+// Editor). First gun: the game's M4, the PATRIOT. Guns, parts and numbers: GunKitModel.cs (tested); models: assets/weapons,
+// one file per gun and attachments.bin with everything that fits a rail or a muzzle thread, on any gun.
 //
 // The game's rifle stays underneath: its hands, animations, sounds and scripts do the work, only its meshes are taken off
 // and ours hung on the same moving pieces (body, magazine, charging handle, launcher tube). So reloading works as before.
 //   - Aiming: the game's aim pose fits its own sight. Ours sit at other heights, so the whole gun moves by the difference.
 //   - Dot and ring: the game's own trick, a picture far ahead that only shows through a pane of glass.
 //   - Scopes: the game's way too, a black mask with a hole that replaces the gun while you look through it.
-//   - Launcher: the game's PATRIOT GL is taken instead, with the same model on it.
+//   - Second weapons: the game's PATRIOT GL is taken instead, with the same model on it. The M203 moves as the game's own,
+//     the M320's barrel swings out instead, and the M26 is that launcher with a shotgun's numbers: its magazine follows the
+//     hand, and it aims with the rifle's sight.
 // Single player, your gun only. Soldiers keep the game's rifle. Everything changes on your copy, never on the prefab.
 using System;
 using System.Collections.Generic;
@@ -24,25 +27,28 @@ namespace RavenfieldController
 {
     internal static class GunKit
     {
-        public const string Prefab = "AR-15", LauncherPrefab = "AR-15 GL";
-        // Our gun on the game's body: its axes are turned a quarter, and our zero is the front of the receiver.
-        static readonly Vector3 Seat = new Vector3(0f, -0.112f, 0.026f);
-        static readonly Quaternion SeatTurn = Quaternion.Euler(90f, 0f, 0f);
-        const float BoreAtAim = -0.0493f;                        // height of the bore below the eye in the game's aim pose
+        static readonly Quaternion SeatTurn = Quaternion.Euler(90f, 0f, 0f);     // our gun on the game's body: its axes are turned a quarter
         const float AimSeconds = 0.157f;                         // the game's own blend into that pose
         const float ScopeAhead = 0.4f, ScopeHole = 0.19f;        // the mask, as far away as the game's
 
+        // Poses of the game's rifle body, from its animations: aiming, and aiming its launcher over the first mark.
+        static readonly Vector3 AimPose = new Vector3(0f, -0.0753f, 0.2192f), LauncherPose = new Vector3(0.039f, -0.0725f, 0.1853f);
+        const float LauncherTilt = 1.3f;                         // degrees between the two
+        static readonly Vector3 ShellRest = new Vector3(0f, -0.2367f, -0.0424f);    // the loaded shell on the body in those animations
+        const int ShotRounds = 5, ShotSpare = 25;                // the M26: a five round magazine and five more
+
         class Fitted
         {
+            public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform AltScope;
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
             public GameObject Muzzle, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public Transform Scope;
         }
 
         static ConfigEntry<bool> on;
-        static ConfigEntry<string> saved;
+        static readonly Dictionary<string, ConfigEntry<string>> saved = new Dictionary<string, ConfigEntry<string>>();
         static ConfigEntry<KeyCode> torchKey;
-        static GunModelFile model;
-        static bool failed, torchOn = true, swapped;
+        static readonly Dictionary<string, GunModelFile> models = new Dictionary<string, GunModelFile>();
+        static bool failed, torchOn = true; static GunSpec swapped;
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
         static readonly Dictionary<Weapon, Fitted> guns = new Dictionary<Weapon, Fitted>();
@@ -53,33 +59,42 @@ namespace RavenfieldController
         public static void Bind(ConfigFile c)
         {
             on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 with parts you choose. Off = the game's rifle. Applies the next time you get the gun.");
-            saved = c.Bind("Game", "GunPatriot", new GunBuild().ToString(), "The parts on your PATRIOT: sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game: Customize in the weapon list.");
+            foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: the flashlight on your gun on or off. On a controller it is on the squad wheel.");
         }
 
         static bool Coop { get { return CoopBridge.Present && CoopBridge.Active; } }
         public static bool On { get { return on != null && on.Value && !failed && !Coop; } }
-        public static GunBuild Build { get { return GunBuild.Parse(saved.Value); } set { saved.Value = value.ToString(); } }
+        // Your build of a gun; keeping one saves it for the gun it is for.
+        public static GunBuild BuildOf(GunSpec g) { return GunBuild.Parse(saved[g.Id].Value, g); }
+        public static GunBuild BuildOf(Entry e) { var g = SpecOf(e); return g != null ? BuildOf(g) : null; }
+        public static void Keep(GunBuild b) { saved[b.Gun.Id].Value = b.ToString(); }
+        public static GunBuild Build { get { return BuildOf(GunSpec.M4); } set { Keep(value); } }       // the M4's
 
         static bool Official(Entry e) { return e.sourceMod == null || e.sourceMod.isOfficialContent; }
-        public static bool Fits(Entry e) { return On && e != null && e.prefab != null && e.prefab.name == Prefab && Official(e); }
-        static Entry WithLauncher() { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == LauncherPrefab && Official(e)); }
+        // Which of our guns stands in for this one of the game (null = none).
+        public static GunSpec SpecOf(Entry e)
+        {
+            if (!On || e == null || e.prefab == null || !Official(e)) return null;
+            foreach (var g in GunSpec.All) if (g.Prefab == e.prefab.name) return g;
+            return null;
+        }
+        public static bool Fits(Entry e) { return SpecOf(e) != null; }
+        static Entry WithSecond(GunSpec g) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == g.SecondPrefab && Official(e)); }
 
         public static bool Dressed(Weapon w) { return w != null && guns.ContainsKey(w); }
         // The build has a silencer of its own, whatever the squad's switch says.
         public static bool OwnSilencer(Weapon w) { Fitted f; return w != null && guns.TryGetValue(w, out f) && f.B.Stats().Quiet; }
 
         // ================================================================ meshes and paint
-        static GunModelFile Model
+        const string Shared = "attachments";
+        static GunModelFile Model(string name)
         {
-            get
+            GunModelFile g; if (models.TryGetValue(name, out g)) return g;
+            using (var s = typeof(GunKit).Assembly.GetManifestResourceStream("weapons." + name + ".bin"))
             {
-                if (model != null) return model;
-                using (var s = typeof(GunKit).Assembly.GetManifestResourceStream("weapons.m4.bin"))
-                {
-                    var b = new byte[s.Length]; int n = 0; while (n < b.Length) { int k = s.Read(b, n, b.Length - n); if (k <= 0) break; n += k; }
-                    return model = GunModelFile.Read(b);
-                }
+                var b = new byte[s.Length]; int n = 0; while (n < b.Length) { int k = s.Read(b, n, b.Length - n); if (k <= 0) break; n += k; }
+                return models[name] = GunModelFile.Read(b);
             }
         }
 
@@ -135,7 +150,8 @@ namespace RavenfieldController
             Material m;
             string key = magazine ? "magazine " + id : id;
             if (paints.TryGetValue(key, out m) && m != null) return m;
-            var c = PaintOf(id); var g = Model; bool camo = IsCamo(id);
+            var c = PaintOf(id); var g = Model(Shared);      // every model file has the same colors
+            bool camo = IsCamo(id);
             if (magazine) { var one = MagazineOf(id); if (one != null) c = one; else if (id == "own") c = null; }
             var tex = new Texture2D(TexW, TexH, TextureFormat.RGBA32, false) { name = "Reloaded gun " + id, wrapMode = TextureWrapMode.Clamp, filterMode = camo ? FilterMode.Bilinear : FilterMode.Point };
             var px = new Color[TexW * TexH];
@@ -162,11 +178,13 @@ namespace RavenfieldController
             return paints[key] = m;
         }
 
-        static Mesh Piece(string name, bool camo)
+        // A piece from the gun's own model or the shared attachments. at: where it goes, so a camouflage runs on across the parts.
+        static Mesh Piece(GunSpec gun, GunPlace at, bool camo)
         {
-            string key = name + (camo ? "+" : ""); Mesh m;
+            var g = Model(gun.Model); string name = at.Name, file = gun.Model; if (!g.Pieces.ContainsKey(name)) { g = Model(Shared); file = Shared; }
+            string key = file + "/" + name + (camo ? "+" + at.Y.ToString("0.000") + "," + at.Z.ToString("0.000") : ""); Mesh m;
             if (meshes.TryGetValue(key, out m) && m != null) return m;
-            var g = Model; var p = g.Pieces[name]; int metal = g.Colors["metal"], poly = g.Colors["poly"], tan = name.StartsWith("mag_") ? g.Colors["tan2"] : -1;
+            var p = g.Pieces[name]; int metal = g.Colors["metal"], poly = g.Colors["poly"], tan = name.StartsWith("mag_") ? g.Colors["tan2"] : -1;
             var v = new Vector3[p.Count]; var n = new Vector3[p.Count]; var uv = new Vector2[p.Count];
             for (int i = 0; i < p.Count; i++)
             {
@@ -175,7 +193,7 @@ namespace RavenfieldController
                 int c = p.Color[i];
                 if (camo && (c / 2 == metal || c / 2 == poly || c / 2 == tan))
                 {
-                    float up = v[i].y + (Mathf.Abs(n[i].y) > 0.7f ? v[i].x : 0f), along = v[i].z + (Mathf.Abs(n[i].z) > 0.7f ? v[i].x : 0f);
+                    float up = at.Y + v[i].y + (Mathf.Abs(n[i].y) > 0.7f ? v[i].x : 0f), along = at.Z + v[i].z + (Mathf.Abs(n[i].z) > 0.7f ? v[i].x : 0f);
                     uv[i] = new Vector2(Mathf.Clamp01((along - CamoZ) / CamoW), Mathf.Lerp((Strip + 1f) / TexH, 1f, Mathf.Clamp01((up - CamoY) / CamoH)));
                 }
                 else uv[i] = new Vector2((c + 0.5f) * Cell / TexW, Strip * 0.5f / TexH);
@@ -185,25 +203,27 @@ namespace RavenfieldController
             return meshes[key] = m;
         }
 
-        static GameObject Hang(string piece, GunBuild b, Transform on, int layer)
+        static GameObject Hang(string piece, GunBuild b, Transform on, int layer) { return Hang(new GunPlace { Name = piece }, b, on, layer); }
+        static GameObject Hang(GunPlace at, GunBuild b, Transform on, int layer)
         {
-            string paint = b[GunSlot.Paint]; bool magazine = piece.StartsWith("mag_");
+            string paint = b[GunSlot.Paint]; bool magazine = at.Name.StartsWith("mag_");
             if (magazine && b[GunSlot.MagazineColor] != "gun") paint = b[GunSlot.MagazineColor];
-            var go = new GameObject("Reloaded " + piece) { layer = layer };
-            go.transform.SetParent(on, false);
-            go.AddComponent<MeshFilter>().sharedMesh = Piece(piece, IsCamo(paint));
+            var go = new GameObject("Reloaded " + at.Name) { layer = layer };
+            go.transform.SetParent(on, false); go.transform.localPosition = new Vector3(at.X, at.Y, at.Z); go.transform.localRotation = Quaternion.Euler(0f, 0f, at.Turn);
+            go.AddComponent<MeshFilter>().sharedMesh = Piece(b.Gun, at, IsCamo(paint));
             go.AddComponent<MeshRenderer>().sharedMaterial = Paint(paint, magazine);
             return go;
         }
+        static GunPlace MuzzlePlace(GunBuild b, string id) { return new GunPlace { Name = "muzzle_" + id, Z = b.Part(GunSlot.Barrel).Length }; }
 
-        // A whole gun without a rifle of the game under it, for pictures and the customize screen. Slot names on the pieces.
+        // A whole gun without a rifle of the game under it, for pictures and the loadout screen.
         public static GameObject Show(GunBuild b, Transform parent, int layer)
         {
             var root = new GameObject("Reloaded gun").transform; root.SetParent(parent, false); root.gameObject.layer = layer;
             foreach (var p in b.Pieces(true)) Hang(p, b, root, layer);
             Hang("handle", b, root, layer); Hang("mag_" + b[GunSlot.Magazine], b, root, layer);
-            if (b.Launcher) Hang("launcher_tube", b, root, layer);
-            Hang("muzzle_" + b[GunSlot.Muzzle], b, root, layer).transform.localPosition = new Vector3(0f, 0f, b.Part(GunSlot.Barrel).Length);
+            if (b.Launcher) Hang(b.SecondPlace("moving_"), b, root, layer);
+            Hang(MuzzlePlace(b, b[GunSlot.Muzzle]), b, root, layer);
             return root.gameObject;
         }
 
@@ -217,10 +237,11 @@ namespace RavenfieldController
         // ================================================================ dressing the game's rifle
         static Transform Child(Transform t, string name) { foreach (Transform c in t) if (c.name == name) return c; return null; }
 
-        static Transform Holder(Transform on, Vector3 rest, int layer)
+        static Vector3 Seat(GunSpec g) { return new Vector3(0f, g.SeatY, g.SeatZ); }
+        static Transform Holder(GunSpec g, Transform on, Vector3 rest, int layer)
         {
             var h = new GameObject("Reloaded parts") { layer = layer }.transform;
-            h.SetParent(on, false); h.localPosition = Seat - rest; h.localRotation = SeatTurn;
+            h.SetParent(on, false); h.localPosition = Seat(g) - rest; h.localRotation = SeatTurn;
             return h;
         }
 
@@ -229,30 +250,24 @@ namespace RavenfieldController
             foreach (var f in body.GetComponentsInChildren<MeshFilter>(true)) if (!keep.Contains(f.name)) f.sharedMesh = null;    // the renderers stay: the game switches them on and off
         }
 
-        static void Dress(Weapon w, Entry e, Actor a)
+        static void Dress(Weapon w, Entry e, Actor a, GunBuild b)
         {
-            var b = Build; int layer = w.gameObject.layer;
-            var body = Child(w.transform, "AR-15"); var original = Child(e.prefab.transform, "AR-15");
+            var gun = b.Gun; int layer = w.gameObject.layer;
+            var body = Child(w.transform, gun.Prefab); var original = Child(e.prefab.transform, gun.Prefab);
             if (body == null || original == null) throw new Exception("no body on " + e.prefab.name);
             Func<string, Vector3> rest = n => { var t = Child(original, n); return t != null ? t.localPosition : Vector3.zero; };
             var f = new Fitted { W = w, B = b, Body = body, Plain = w.configuration.reloadTime };
-            var hold = Holder(body, Vector3.zero, layer);
-            Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
+            var hold = Holder(gun, body, Vector3.zero, layer);
+            if (b.Second == GunSecond.Shotgun) Bare(body, "Sight", "Sight Glass"); else Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
 
-            foreach (var p in b.Pieces(false)) { var g = Hang(p, b, hold, layer); if (p.StartsWith("under_bipodup")) f.Up = g; }
-            if (f.Up != null) { f.Down = Hang(f.Up.name.Replace("Reloaded ", "").Replace("bipodup", "bipod"), b, hold, layer); f.Down.SetActive(false); }
-            var mag = Child(body, "AR-15 Magazine"); if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(mag, rest("AR-15 Magazine"), layer), layer);
-            var pull = Child(body, "Charging Handle"); if (pull != null) Hang("handle", b, Holder(pull, rest("Charging Handle"), layer), layer);
-            if (b.Launcher)
-            {
-                var gl = Child(body, "AR-15 Nade Launcher"); var tube = gl != null ? Child(gl, "AR-15 Nade Launcher Barrel") : null;
-                if (tube != null) Hang("launcher_tube", b, Holder(tube, Child(Child(original, gl.name), tube.name).localPosition + gl.localPosition, layer), layer);
-                else Hang("launcher_tube", b, hold, layer);
-            }
+            foreach (var p in b.Pieces(false)) { var g = Hang(p, b, hold, layer); if (p.Name == "under_bipodup") f.Up = g; }
+            if (f.Up != null) { f.Down = Hang(b.Pieces(true).First(p => p.Name == "under_bipod"), b, hold, layer); f.Down.SetActive(false); }
+            var mag = Child(body, gun.Magazine); if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer), layer);
+            var pull = Child(body, gun.Pull); if (pull != null) Hang("handle", b, Holder(gun, pull, rest(gun.Pull), layer), layer);
+            if (b.Launcher) Second(f, e, original, hold, layer);
 
             // The end of the barrel: our part, and the point the game fires from.
-            float barrel = b.Part(GunSlot.Barrel).Length;
-            f.Muzzle = Hang("muzzle_" + b[GunSlot.Muzzle], b, hold, layer); f.Muzzle.transform.localPosition = new Vector3(0f, 0f, barrel);
+            f.Muzzle = Hang(MuzzlePlace(b, b[GunSlot.Muzzle]), b, hold, layer);
             var point = w.configuration.muzzles != null && w.configuration.muzzles.Length > 0 ? w.configuration.muzzles[0] : null;
             if (point != null && point.IsChildOf(body)) point.position = hold.TransformPoint(new Vector3(0f, 0f, b.Reach));
 
@@ -261,8 +276,82 @@ namespace RavenfieldController
             Extras(f, hold);
             Copy(w, e, a, b);
             guns[w] = f;
-            w.FindRenderers(false);                                                    // so hiding, showing and the scope know our pieces
+            w.FindRenderers(false); if (f.AltScope != null) HideForAlt(f);                                                  // so hiding, showing and the scope know our pieces
             Plugin.Log.LogInfo("[Guns] " + e.name + ": " + b + ", " + hold.GetComponentsInChildren<MeshFilter>(true).Sum(x => x.sharedMesh != null ? x.sharedMesh.triangles.Length / 3 : 0) + " triangles on the body");
+        }
+
+        // ================================================================ the weapon under the barrel
+        static readonly FieldInfo volume = AccessTools.Field(typeof(Weapon), "weaponVolume"), hidden = AccessTools.Field(typeof(Weapon), "nonScopeRenderers");
+
+        static void Second(Fitted f, Entry e, Transform original, Transform hold, int layer)
+        {
+            var b = f.B; var part = b.Part(GunSlot.Under); var at = b.SecondPlace("moving_"); f.Kind = b.Second;
+            f.Alt = f.W.alternativeWeapons != null && f.W.alternativeWeapons.Count > 0 ? f.W.alternativeWeapons[0] : null;
+            var gl = Child(f.Body, "AR-15 Nade Launcher"); f.Tube = gl != null ? Child(gl, "AR-15 Nade Launcher Barrel") : null; f.Shell = f.Tube != null ? Child(f.Tube, "Grenade Shell") : null;
+            if (f.Tube != null) f.TubeRest = Child(Child(original, gl.name), f.Tube.name).localPosition;
+            if (part.Id == "launcher" && f.Tube != null) Hang(at, b, Holder(b.Gun, f.Tube, f.TubeRest + gl.localPosition, layer), layer);      // slides with the game's own barrel
+            else if (part.Id == "m320")
+            {
+                // Its barrel turns on the hinge at the front right.
+                f.Moving = new GameObject("Reloaded hinge") { layer = layer }.transform; f.Moving.SetParent(hold, false); f.Moving.localPosition = f.MovingRest = new Vector3(at.X + SecondMotion.HingeX, at.Y, at.Z + SecondMotion.HingeZ);
+                Hang(at, b, f.Moving, layer).transform.localPosition = new Vector3(-SecondMotion.HingeX, 0f, -SecondMotion.HingeZ);
+                if (f.Shell != null) f.ShellLooks = f.Shell.GetComponentsInChildren<Renderer>(true);
+            }
+            else { f.Moving = Hang(at, b, hold, layer).transform; f.MovingRest = f.Moving.localPosition; }
+            if (f.Alt == null) return;
+            var c = f.Alt.configuration; var point = c.muzzles != null && c.muzzles.Length > 0 ? c.muzzles[0] : null;
+            if (point != null && point.IsChildOf(f.Body)) point.position = hold.TransformPoint(new Vector3(at.X, at.Y - part.MuzzleDown, at.Z + part.MuzzleFront));
+            if (f.Kind == GunSecond.Shotgun) Shotgun(f.Alt);
+        }
+
+        // The M26 shoots like the game's own shotgun: its pellets, spread, kick and sound.
+        static void Shotgun(Weapon w)
+        {
+            var all = WeaponManager.instance.allWeapons.Where(e => e != null && e.prefab != null && Official(e)).Select(e => e.prefab.GetComponent<Weapon>()).Where(x => x != null && x.configuration != null && x.configuration.projectilesPerShot >= 5 && x.configuration.projectilePrefab != null).ToList();
+            var from = all.FirstOrDefault(x => x.name.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 || x.name.IndexOf("eagle", StringComparison.OrdinalIgnoreCase) >= 0) ?? all.FirstOrDefault();
+            if (from == null) throw new Exception("no shotgun in the game to take the M26's shots from");
+            var c = w.configuration; var s = from.configuration;
+            c.projectilePrefab = s.projectilePrefab; c.projectilesPerShot = s.projectilesPerShot; c.auto = false; c.spread = s.spread; c.cooldown = Mathf.Max(0.6f, s.cooldown);     // the bolt is worked by hand
+            c.kickback = s.kickback; c.randomKick = s.randomKick; c.snapMagnitude = s.snapMagnitude; c.snapDuration = s.snapDuration; c.snapFrequency = s.snapFrequency; c.rattleMagnitude = s.rattleMagnitude; c.rattleDuration = s.rattleDuration; c.rattleFrequency = s.rattleFrequency;
+            c.followupSpreadGain = s.followupSpreadGain; c.followupMaxSpreadHip = s.followupMaxSpreadHip; c.followupMaxSpreadAim = s.followupMaxSpreadAim; c.followupSpreadStayTime = s.followupSpreadStayTime; c.followupSpreadDissipateTime = s.followupSpreadDissipateTime;
+            c.kickbackProneMultiplier = s.kickbackProneMultiplier; c.spreadProneMultiplier = s.spreadProneMultiplier; c.followupSpreadProneMultiplier = s.followupSpreadProneMultiplier; c.snapProneMultiplier = s.snapProneMultiplier;
+            c.loud = true; c.ammo = w.ammo = ShotRounds; c.spareAmmo = w.spareAmmo = ShotSpare; c.resupplyNumber = ShotRounds; c.forceAutoReload = false; c.autoReloadDelay = 0f;
+            var mine = w.GetComponent<AudioSource>(); var theirs = from.GetComponent<AudioSource>();
+            if (mine != null && theirs != null) { mine.clip = theirs.clip; mine.volume = theirs.volume; mine.pitch = theirs.pitch; volume.SetValue(w, theirs.volume); }
+            w.audioMode = from.audioMode; w.fireClips = from.fireClips; w.fireSoundDelay = from.fireSoundDelay; w.reflectionSound = from.reflectionSound; w.reflectionVolume = from.reflectionVolume;
+            w.playerFireSound = null; var bank = from.playerFireSound;
+            if (bank != null && bank.transform != from.transform && bank.GetComponentInChildren<Weapon>(true) == null)
+            {
+                var copy = UnityEngine.Object.Instantiate(bank.gameObject, w.transform); copy.name = "Reloaded M26 sound"; copy.SetActive(true);
+                w.playerFireSound = copy.GetComponent<SoundBank>(); GameManager.SetOutputAudioMixer(w.playerFireSound.audioSource, AudioMixer.FirstPerson);
+            }
+            Plugin.Log.LogInfo("[Guns] M26: shots of " + from.name + ", " + c.projectilesPerShot + " pellets, " + c.cooldown + " s between shots, sound " + (mine != null && mine.clip != null ? mine.clip.name : "none") + (bank != null ? " + bank" : ""));
+        }
+
+        // The moving part of the M320 and the M26 while the game's hand loads its launcher. After the animations.
+        static void Load(Fitted f)
+        {
+            if (f.Moving == null || f.Tube == null) return;
+            float forward = f.TubeRest.y - f.Tube.localPosition.y; bool loading = f.Alt != null && f.Alt.reloading;
+            var shell = f.Shell != null ? f.Tube.localPosition + f.Shell.localPosition - ShellRest : Vector3.zero;       // on the body: y runs back, z up
+            if (f.Kind == GunSecond.Shotgun)
+            {
+                var m = loading && f.Shell != null ? SecondMotion.Magazine(shell.x, -shell.y, -shell.z) : new float[4];
+                f.Moving.localPosition = f.MovingRest + new Vector3(m[0], m[1], m[2]); f.Moving.localRotation = Quaternion.Euler(m[3], 0f, 0f);
+                return;
+            }
+            f.Moving.localRotation = Quaternion.Euler(0f, SecondMotion.Swing(forward), 0f);
+            if (f.ShellLooks != null) { bool see = loading && -shell.z > 0.02f; foreach (var r in f.ShellLooks) if (r != null) r.forceRenderingOff = !see; }     // seen in the hand, not where the slid barrel would be
+        }
+
+        // Aiming the M26: the game would show its launcher sight, we turn the gun so that the rifle's own sight is before the eye.
+        static Quaternion AltTurn { get { return Quaternion.Euler(LauncherTilt, 0f, 0f); } }
+        static Vector3 AltShift(Fitted f) { return AimPose + f.Shift - AltTurn * LauncherPose; }
+        // Looking through a scope hides the rifle; the M26 has to hide it too.
+        static void HideForAlt(Fitted f)
+        {
+            var all = (List<Renderer>)hidden.GetValue(f.W); if (all == null) return;
+            var masks = f.AltScope.GetComponentsInChildren<Renderer>(true); all.RemoveAll(r => masks.Contains(r)); hidden.SetValue(f.Alt, new List<Renderer>(all));
         }
 
         // Your third-person copy: a shadow, and seen by the outside camera.
@@ -274,7 +363,7 @@ namespace RavenfieldController
             var hand = a.controller.TpWeaponParent(); var root = alive.transform; while (root != null && root.parent != hand) root = root.parent;
             var held = root != null ? Child(root, w.thirdPersonTransform.name) : null; if (held == null) return;
             Bare(held);
-            var made = Show(b, held, held.gameObject.layer).transform; made.localPosition = Seat; made.localRotation = SeatTurn;
+            var made = Show(b, held, held.gameObject.layer).transform; made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
             var ours = made.GetComponentsInChildren<Renderer>(true);
             foreach (var r in ours) { r.shadowCastingMode = alive.shadowCastingMode; r.enabled = alive.enabled; }
             a.weaponImposterRenderers[w] = copy.Concat(ours).ToArray();
@@ -283,17 +372,17 @@ namespace RavenfieldController
         // ================================================================ sights
         static void Sight(Fitted f, Transform body, int layer)
         {
-            var p = f.B.Part(GunSlot.Sight); var c = f.W.configuration;
+            var p = f.B.Part(GunSlot.Sight); var c = f.W.configuration; var g = f.B.Gun;
             var picture = Child(body, "Sight"); var glass = Child(body, "Sight Glass");
             bool see = p.Id == "holo" || p.Id == "reddot";
-            f.Shift = new Vector3(0f, -BoreAtAim - p.Line, 0f);
+            f.Shift = new Vector3(0f, -g.BoreAtAim - f.B.Line, 0f);
             if (picture != null && glass != null)
             {
                 if (!see) { picture.GetComponent<MeshFilter>().sharedMesh = null; glass.GetComponent<MeshFilter>().sharedMesh = null; }
                 else
                 {
-                    picture.localPosition = new Vector3(0f, picture.localPosition.y, Seat.z + p.Line);
-                    glass.localPosition = new Vector3(0f, Seat.y + (p.Id == "holo" ? 0.069f : 0.100f), Seat.z + p.Line);
+                    picture.localPosition = new Vector3(0f, picture.localPosition.y, g.SeatZ + f.B.Line);
+                    glass.localPosition = new Vector3(0f, g.SeatY - g.SightAt + p.Back + (p.Id == "holo" ? -0.015f : 0.030f), g.SeatZ + f.B.Line);
                     glass.localScale = p.Id == "holo" ? new Vector3(0.0325f, 0.030f, 0.02f) : new Vector3(0.0286f, 0.0286f, 0.02f);
                     if (p.Id == "reddot")
                     {
@@ -306,12 +395,19 @@ namespace RavenfieldController
             }
             // Zoom, and the steps of the variable scope as the game's sight modes (Next/Previous scope).
             // The launcher keeps the game's own view, or its ladder sight runs off the screen under a scope's zoom.
-            foreach (var alt in f.W.alternativeWeapons) if (alt != null) { alt.useParentWeaponSightModes = false; alt.configuration.aimFov = c.aimFov; }
+            foreach (var alt in f.W.alternativeWeapons) if (alt != null) { alt.useParentWeaponSightModes = false; alt.configuration.aimFov = f.Kind == GunSecond.Shotgun ? M.Fov(p.Zoom[0]) : c.aimFov; }
             c.aimFov = M.Fov(p.Zoom[0]);
             bool steps = p.Zoom.Length > 1;
             c.sightModes = steps ? p.Zoom.Select(z => new Weapon.SightMode { overrideFov = true, fov = M.Fov(z), name = M.ZoomText(new[] { z }) }).ToArray() : new Weapon.SightMode[0];
             altSights.SetValue(f.W, steps); smoothSights.SetValue(f.W, false);          // the game's second mode tilts the gun, ours don't
-            if (p.Scope) c.scopeAimObject = Mask(f, p.Id, layer);
+            if (p.Scope) { f.Scope = Mask(f, p.Id, layer); c.scopeAimObject = f.Scope.gameObject; }
+            if (f.Kind != GunSecond.Shotgun || f.Alt == null) return;
+            f.Alt.configuration.sightModes = new Weapon.SightMode[0]; altSights.SetValue(f.Alt, false); smoothSights.SetValue(f.Alt, false);       // no distance marks
+            if (p.Scope)
+            {
+                var back = Quaternion.Inverse(AltTurn); f.AltScope = Mask(f, p.Id, layer); f.Alt.configuration.scopeAimObject = f.AltScope.gameObject;
+                f.AltScope.localPosition = back * (new Vector3(0f, 0f, ScopeAhead) - AltShift(f)); f.AltScope.localRotation = back;
+            }
         }
 
         static Mesh Disc()
@@ -335,7 +431,7 @@ namespace RavenfieldController
         }
 
         // The view through a scope: black all around a round hole, thin black lines, one amber mark.
-        static GameObject Mask(Fitted f, string id, int layer)
+        static Transform Mask(Fitted f, string id, int layer)
         {
             if (black == null)
             {
@@ -370,8 +466,8 @@ namespace RavenfieldController
                 foreach (float s in new[] { -1f, 1f }) { int k = v.Count; float h = R * .085f, x = s * R * .038f, th = R * .013f; v.Add(new Vector3(0, 0, 0)); v.Add(new Vector3(x, -h, 0)); v.Add(new Vector3(x - s * th, -h, 0)); v.Add(new Vector3(0, -th * 2.4f, 0)); t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 1, k, k + 2, k + 3, k, k + 3, k + 2 }); }
             else line(-R * .008f, R * .008f, -R * .008f, R * .008f);
             Plate("mark", v, t, amber, root.transform, layer).transform.localPosition = new Vector3(0f, 0f, -0.002f);
-            root.SetActive(false); f.Scope = root.transform;
-            return root;
+            root.SetActive(false);
+            return root.transform;
         }
 
         static GameObject Plate(string name, List<Vector3> v, List<int> t, Material m, Transform on, int layer)
@@ -396,14 +492,13 @@ namespace RavenfieldController
 
         static void Extras(Fitted f, Transform hold)
         {
-            string side = f.B[GunSlot.Side];
-            if (side == "laser")
+            if (f.B.HasLaser)
             {
                 if (spot == null) spot = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded laser", color = Theme.Hex(0xFF2A1C) };     // the laser's own light
                 var go = new GameObject("Reloaded laser dot"); go.AddComponent<MeshFilter>().sharedMesh = Disc();
                 f.Dot = go.AddComponent<MeshRenderer>(); f.Dot.sharedMaterial = spot; f.Dot.shadowCastingMode = ShadowCastingMode.Off; f.Dot.enabled = false;
             }
-            if (side == "light")
+            if (f.B.HasLight)
             {
                 var go = new GameObject("Reloaded gun light"); f.Torch = go.AddComponent<Light>();
                 f.Torch.type = LightType.Spot; f.Torch.spotAngle = 48f; f.Torch.range = 55f; f.Torch.intensity = 1.9f; f.Torch.color = Theme.Hex(0xFFF4DC); f.Torch.shadows = LightShadows.None; f.Torch.enabled = false;
@@ -432,21 +527,27 @@ namespace RavenfieldController
                 var w = f.W; bool mine = f == held && w.unholstered && !w.isHidden;
                 bool aim = mine && w.aiming && !w.reloading && w.GetActiveSubWeapon() == w;
                 f.Aim = Mathf.MoveTowards(f.Aim, aim ? 1f : 0f, Time.deltaTime / AimSeconds);
-                w.transform.localPosition = f.Shift * Mathf.SmoothStep(0f, 1f, f.Aim);
+                bool altAim = f.Kind == GunSecond.Shotgun && mine && f.Alt != null && f.Alt.aiming && !f.Alt.reloading && w.GetActiveSubWeapon() == f.Alt;
+                f.AltAim = Mathf.MoveTowards(f.AltAim, altAim ? 1f : 0f, Time.deltaTime / AimSeconds);
+                float turnTo = Mathf.SmoothStep(0f, 1f, f.AltAim);
+                w.transform.localPosition = f.Shift * Mathf.SmoothStep(0f, 1f, f.Aim) + (turnTo > 0f ? AltShift(f) * turnTo : Vector3.zero);
+                if (turnTo > 0f || f.AltMoved) { w.transform.localRotation = Quaternion.Slerp(Quaternion.identity, AltTurn, turnTo); f.AltMoved = turnTo > 0f; }
+                Load(f);
                 if (w.animator != null && w.gameObject.activeInHierarchy) w.animator.speed = w.reloading && w.GetActiveSubWeapon() == w ? f.Pace : 1f;
 
                 // The hole fills the same part of the screen at every zoom: the eye sees less of the world, so the mask shrinks with it.
-                if (f.Scope != null && f.Scope.gameObject.activeInHierarchy && LocalPlayer.controller != null && LocalPlayer.controller.fpViewModelCamera != null)
+                foreach (var scope in new[] { f.Scope, f.AltScope })
                 {
+                    if (scope == null || !scope.gameObject.activeInHierarchy || LocalPlayer.controller == null || LocalPlayer.controller.fpViewModelCamera == null) continue;
                     float half = ScopeAhead * Mathf.Tan(LocalPlayer.controller.fpViewModelCamera.fieldOfView * 0.5f * Mathf.Deg2Rad), k = half * 0.92f / ScopeHole;
-                    f.Scope.localScale = new Vector3(k, k, 1f);
+                    scope.localScale = new Vector3(k, k, 1f);
                 }
                 if (f.Up != null)
                 {
                     bool prone = w.user != null && w.user.stance == Actor.Stance.Prone;
                     if (prone != f.Prone) { f.Prone = prone; f.Up.SetActive(!prone); f.Down.SetActive(prone); }
                 }
-                if (f.Dot != null) Laser(f, mine && !w.reloading && !LocalPlayer.controller.IsSprinting(), main);
+                if (f.Dot != null) Laser(f, mine && !w.GetActiveSubWeapon().reloading && !LocalPlayer.controller.IsSprinting(), main);
                 if (f.Torch != null)
                 {
                     f.Torch.enabled = f == held && torchOn && main != null && !w.isHidden;
@@ -478,7 +579,7 @@ namespace RavenfieldController
         {
             Fitted f; if (!guns.TryGetValue(w, out f) || f.B.Stats().Quiet || f.Quiet == quiet) return;
             f.Quiet = quiet;
-            f.Muzzle.GetComponent<MeshFilter>().sharedMesh = Piece("muzzle_" + (quiet ? "silencer" : f.B[GunSlot.Muzzle]), IsCamo(f.B[GunSlot.Paint]));
+            f.Muzzle.GetComponent<MeshFilter>().sharedMesh = Piece(f.B.Gun, MuzzlePlace(f.B, quiet ? "silencer" : f.B[GunSlot.Muzzle]), IsCamo(f.B[GunSlot.Paint]));
             var m = w.configuration.muzzles; float reach = f.B.Part(GunSlot.Barrel).Length + GunKitModel.Find(GunSlot.Muzzle, quiet ? "silencer" : f.B[GunSlot.Muzzle]).Length;
             if (m != null && m.Length > 0 && m[0].IsChildOf(f.Body)) m[0].position = f.Muzzle.transform.parent.TransformPoint(new Vector3(0f, 0f, reach));
         }
@@ -490,17 +591,17 @@ namespace RavenfieldController
             [HarmonyPrefix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Take(Actor __instance, ref Entry entry)
             {
-                swapped = false;
-                try { if (!__instance.aiControlled && Fits(entry) && Build.Launcher) { var gl = WithLauncher(); if (gl != null) { entry = gl; swapped = true; } } }
+                swapped = null;
+                try { var g = __instance.aiControlled ? null : SpecOf(entry); if (g != null && BuildOf(g).Launcher) { var gl = WithSecond(g); if (gl != null) { entry = gl; swapped = g; } } }
                 catch (Exception e) { Plugin.Log.LogWarning("[Guns] launcher: " + e.Message); }
             }
 
             [HarmonyPostfix, HarmonyPriority(Priority.First), HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Spawned(Actor __instance, Entry entry, Weapon __result)
             {
-                bool ours = swapped; swapped = false;
-                if (__result == null || __instance.aiControlled || !(ours || Fits(entry))) return;
-                try { Dress(__result, entry, __instance); }
+                var ours = swapped ?? SpecOf(entry); swapped = null;
+                if (__result == null || __instance.aiControlled || ours == null) return;
+                try { Dress(__result, entry, __instance, BuildOf(ours)); }
                 catch (Exception e) { failed = true; Plugin.Log.LogWarning("[Guns] the game's own rifle until the game restarts: " + e); }
             }
 
@@ -511,6 +612,17 @@ namespace RavenfieldController
                 var me = LocalPlayer.controller;
                 if (LocalPlayer.actor != null && LocalPlayer.actor.activeWeapon == __instance && __instance.activeSubWeaponIndex >= 0) ControlHints.Used(Hint.Launcher);
                 if (guns.Count > 0 && guns.ContainsKey(__instance) && me != null && LocalPlayer.actor != null && LocalPlayer.actor.activeWeapon == __instance) me.SetupWeaponFov(__instance);
+            }
+
+            // The gun and the weapon under it both report a sight setting to the same animations, and the scope's third step
+            // would tilt the launcher to its third mark. Only the one in use speaks; the M26 has no marks.
+            [HarmonyPrefix, HarmonyPatch(typeof(Weapon), "UpdateSightModeAnimation")]
+            static bool SightMode(Weapon __instance)
+            {
+                Fitted f; if (guns.Count == 0) return true;
+                if (guns.TryGetValue(__instance, out f)) return __instance.activeSubWeaponIndex < 0;
+                if (__instance.parentWeapon == null || !guns.TryGetValue(__instance.parentWeapon, out f) || f.Kind != GunSecond.Shotgun) return true;
+                __instance.animator.SetInteger(Weapon.SIGHT_MODE_PARAMETER_HASH, 0); return false;
             }
 
             // Two magazines taped together: every second reload is only a turn of the hand.
