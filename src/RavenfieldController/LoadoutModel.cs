@@ -56,14 +56,18 @@ namespace RavenfieldController
             return slot;
         }
 
-        // The tile next to tile i of n: -1 = out to the left (back to the list), i = stay.
-        public static int Tile(int i, int n, int dx, int dy)
+        public static int TileRows(int parts) { return (parts + Columns - 1) / Columns; }
+
+        // The tile next to tile i. There are as many part tiles as the gun has choices, and under them, in a row of its own, the wide
+        // one with number `parts`. -1 = out to the left (back to the list), i = stay.
+        public static int Tile(int i, int parts, int dx, int dy)
         {
+            if (i >= parts) return dx < 0 ? -1 : dy < 0 && parts > 0 ? (TileRows(parts) - 1) * Columns : parts;
             if (dx < 0) return i % Columns == 0 ? -1 : i - 1;
-            if (dx > 0) return i % Columns == Columns - 1 || i + 1 >= n ? i : i + 1;
+            if (dx > 0) return i % Columns == Columns - 1 || i + 1 >= parts ? i : i + 1;
             int to = i + dy * Columns;
             if (to < 0) return i;
-            return to < n ? to : i / Columns < (n - 1) / Columns ? n - 1 : i;
+            return to < parts ? to : i / Columns < TileRows(parts) - 1 ? parts - 1 : parts;
         }
 
         // Everything, favorites, recent, the game's kinds, then the packs. Empty ones are left out.

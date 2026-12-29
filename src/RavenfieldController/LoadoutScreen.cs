@@ -34,7 +34,7 @@ namespace RavenfieldController
         const float SwatchW = 22f, SwatchH = 26f;
         const float PreviewWait = 0.12f;                                         // seconds on a weapon before its model is built
 
-        int slot; Area area; int tile, optTile = -1;
+        int slot; Area area; int tile, optTile = -1; List<int> slots = new List<int>();       // slots: the part slots with a tile now
         List<Line> lines = new List<Line>(); int cur, off, visible = 1, listCur, listOff;
         readonly Dictionary<int, Kept> kept = new Dictionary<int, Kept>();
         LoadoutFilter filter; string search = ""; EquipSort sort = EquipSort.Default;
@@ -87,11 +87,8 @@ namespace RavenfieldController
             for (int i = 0; i < TileCount; i++)
             {
                 int n = i; var t = SlotCard(tilesBox, () => OpenTile(n)); tiles.Add(t);
-                int col = i % LoadoutModel.Columns, row = i / LoadoutModel.Columns; float g = Tokens.Metrics.CardGap; float w = 1f / LoadoutModel.Columns;
-                Kit.Fill(t.Go, new Vector2(col * w, 1), new Vector2((col + 1) * w, 1), new Vector2(col == 0 ? 0f : g / 2, -(row + 1) * TileH - row * g), new Vector2(col == LoadoutModel.Columns - 1 ? 0f : -g / 2, -row * (TileH + g)));
                 if (i == Builds)
                 {
-                    Kit.Fill(t.Go, new Vector2(0, 1), Vector2.one, new Vector2(0, -row * (TileH + g) - WideH), new Vector2(0, -row * (TileH + g)));
                     Kit.Fill(t.Caption.gameObject, Vector2.zero, new Vector2(0.4f, 1), new Vector2(Tokens.Space.L, 0), Vector2.zero); t.Caption.alignment = TextAnchor.MiddleLeft;
                     Kit.Fill(t.Name.gameObject, new Vector2(0.4f, 0), Vector2.one, Vector2.zero, new Vector2(-Tokens.Space.L, 0)); t.Name.alignment = TextAnchor.MiddleRight;
                 }
@@ -270,8 +267,23 @@ namespace RavenfieldController
         }
 
         // ---------------------------------------------------------------- the parts under the gun
+        // Only the slots this gun has a choice for get a tile (the M21 has one barrel).
+        void Place()
+        {
+            var now = build.Gun.Slots().Select(s => (int)s).ToList(); if (now.SequenceEqual(slots)) return; slots = now;
+            float g = Tokens.Metrics.CardGap, w = 1f / LoadoutModel.Columns, below = -LoadoutModel.TileRows(now.Count) * (TileH + g);
+            for (int i = 0; i < Builds; i++)
+            {
+                int at = now.IndexOf(i), col = at % LoadoutModel.Columns, row = at / LoadoutModel.Columns; tiles[i].Go.SetActive(at >= 0); if (at < 0) continue;
+                Kit.Fill(tiles[i].Go, new Vector2(col * w, 1), new Vector2((col + 1) * w, 1), new Vector2(col == 0 ? 0f : g / 2, -(row + 1) * TileH - row * g), new Vector2(col == LoadoutModel.Columns - 1 ? 0f : -g / 2, -row * (TileH + g)));
+            }
+            Kit.Fill(tiles[Builds].Go, new Vector2(0, 1), Vector2.one, new Vector2(0, below - WideH), new Vector2(0, below));
+            if (tile != Builds && !now.Contains(tile)) tile = now.Count > 0 ? now[0] : Builds;
+        }
+
         void Tiles()
         {
+            Place();
             for (int i = 0; i < tiles.Count; i++)
             {
                 string on = i < Builds ? build.Part((GunSlot)i).Name : M.ReadyFor(build.Gun).Concat(mine).Where(k => k.Value == build.ToString()).Select(k => k.Key).FirstOrDefault() ?? "Not saved";
@@ -281,7 +293,7 @@ namespace RavenfieldController
 
         void Layout(bool parts)
         {
-            float s = Tokens.Space.S, h = parts ? 3 * (TileH + Tokens.Metrics.CardGap) + WideH + Tokens.Space.M : 0f;
+            float s = Tokens.Space.S, h = parts ? LoadoutModel.TileRows(slots.Count) * (TileH + Tokens.Metrics.CardGap) + WideH + Tokens.Space.M : 0f;
             if (tilesBox.gameObject.activeSelf != parts) tilesBox.gameObject.SetActive(parts);
             Kit.Fill(tilesBox.gameObject, Vector2.zero, new Vector2(1, 0), new Vector2(Tokens.Space.M, Tokens.Space.M), new Vector2(-Tokens.Space.M, h));
             Kit.Fill(viewBox.gameObject, Vector2.zero, Vector2.one, new Vector2(s, parts ? h + s : s), new Vector2(-s, -s));
@@ -399,8 +411,8 @@ namespace RavenfieldController
             if (area == Area.Tiles)
             {
                 if (!tilesBox.gameObject.activeSelf) { area = Area.List; Ask(); return true; }
-                int to = LoadoutModel.Tile(tile, TileCount, dx, dy);
-                if (to < 0) { if (optTile >= 0) area = Area.Options; else area = Area.List; } else tile = to;
+                int at = slots.IndexOf(tile), to = LoadoutModel.Tile(at < 0 ? slots.Count : at, slots.Count, dx, dy);
+                if (to < 0) { if (optTile >= 0) area = Area.Options; else area = Area.List; } else tile = to < slots.Count ? slots[to] : Builds;
                 Ask(); return true;
             }
             if (dy != 0 && lines.Count > 0)

@@ -18,12 +18,14 @@ static class LoadoutScreenTests
         check(LoadoutModel.Step(s, 4, 1) == 0, "a slot that is gone goes to the first");
         check(LoadoutModel.SlotName(3, true) == "GEAR 4 + 5" && LoadoutModel.SlotName(5, false) == "GRENADE", "slot names");
 
-        // The nine tiles, three in a row.
+        // The part tiles, three in a row, and the wide one under them.
         check(LoadoutModel.Tile(0, 9, -1, 0) == -1 && LoadoutModel.Tile(3, 9, -1, 0) == -1 && LoadoutModel.Tile(4, 9, -1, 0) == 3, "left leaves the tiles only from the first column");
         check(LoadoutModel.Tile(2, 9, 1, 0) == 2 && LoadoutModel.Tile(1, 9, 1, 0) == 2, "right stops at the last column");
-        check(LoadoutModel.Tile(1, 9, 0, 1) == 4 && LoadoutModel.Tile(7, 9, 0, 1) == 7 && LoadoutModel.Tile(1, 9, 0, -1) == 1, "up and down stay in the column");
+        check(LoadoutModel.Tile(1, 9, 0, 1) == 4 && LoadoutModel.Tile(7, 9, 0, 1) == 9 && LoadoutModel.Tile(1, 9, 0, -1) == 1, "up and down stay in the column");
         check(LoadoutModel.Tile(4, 8, 0, 1) == 7 && LoadoutModel.Tile(5, 8, 0, 1) == 7, "down into a short last row");
-        check(LoadoutModel.Tile(6, 10, 0, 1) == 9 && LoadoutModel.Tile(8, 10, 0, 1) == 9 && LoadoutModel.Tile(9, 10, 0, -1) == 6 && LoadoutModel.Tile(9, 10, -1, 0) == -1 && LoadoutModel.Tile(9, 10, 1, 0) == 9, "the wide tile under the parts");
+        check(LoadoutModel.Tile(6, 9, 0, 1) == 9 && LoadoutModel.Tile(8, 9, 0, 1) == 9 && LoadoutModel.Tile(9, 9, 0, -1) == 6 && LoadoutModel.Tile(9, 9, -1, 0) == -1 && LoadoutModel.Tile(9, 9, 1, 0) == 9 && LoadoutModel.Tile(9, 9, 0, 1) == 9, "the wide tile under the parts");
+        check(LoadoutModel.Tile(7, 8, 1, 0) == 7 && LoadoutModel.Tile(7, 8, 0, 1) == 8 && LoadoutModel.Tile(8, 8, 0, -1) == 6 && LoadoutModel.Tile(8, 8, -1, 0) == -1, "a gun with eight choices");
+        check(LoadoutModel.TileRows(9) == 3 && LoadoutModel.TileRows(7) == 3 && LoadoutModel.TileRows(6) == 2, "rows of tiles");
 
         // Large gear picked for the third or fifth slot lands in the fourth.
         var after = new Loadout<string> { Primary = "gun", Gear2 = "launcher" };
