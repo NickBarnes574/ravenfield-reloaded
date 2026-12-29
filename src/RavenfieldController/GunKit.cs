@@ -35,7 +35,7 @@ namespace RavenfieldController
         class Fitted
         {
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
-            public GameObject Muzzle, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet;
+            public GameObject Muzzle, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public Transform Scope;
         }
 
         static ConfigEntry<bool> on;
@@ -343,7 +343,7 @@ namespace RavenfieldController
                 foreach (float s in new[] { -1f, 1f }) { int k = v.Count; float h = R * .085f, x = s * R * .038f, th = R * .013f; v.Add(new Vector3(0, 0, 0)); v.Add(new Vector3(x, -h, 0)); v.Add(new Vector3(x - s * th, -h, 0)); v.Add(new Vector3(0, -th * 2.4f, 0)); t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 1, k, k + 2, k + 3, k, k + 3, k + 2 }); }
             else line(-R * .008f, R * .008f, -R * .008f, R * .008f);
             Plate("mark", v, t, amber, root.transform, layer).transform.localPosition = new Vector3(0f, 0f, -0.002f);
-            root.SetActive(false);
+            root.SetActive(false); f.Scope = root.transform;
             return root;
         }
 
@@ -408,6 +408,12 @@ namespace RavenfieldController
                 w.transform.localPosition = f.Shift * Mathf.SmoothStep(0f, 1f, f.Aim);
                 if (w.animator != null && w.gameObject.activeInHierarchy) w.animator.speed = w.reloading && w.GetActiveSubWeapon() == w ? f.Pace : 1f;
 
+                // The hole fills the same part of the screen at every zoom: the eye sees less of the world, so the mask shrinks with it.
+                if (f.Scope != null && f.Scope.gameObject.activeInHierarchy && LocalPlayer.controller != null && LocalPlayer.controller.fpViewModelCamera != null)
+                {
+                    float half = ScopeAhead * Mathf.Tan(LocalPlayer.controller.fpViewModelCamera.fieldOfView * 0.5f * Mathf.Deg2Rad), k = half * 0.92f / ScopeHole;
+                    f.Scope.localScale = new Vector3(k, k, 1f);
+                }
                 if (f.Up != null)
                 {
                     bool prone = w.user != null && w.user.stance == Actor.Stance.Prone;

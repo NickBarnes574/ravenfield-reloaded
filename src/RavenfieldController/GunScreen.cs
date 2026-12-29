@@ -59,7 +59,7 @@ namespace RavenfieldController
                 case GunSlot.Side: lookWanted = new Vector3(0f, 0f, 0.18f); farWanted = 0.95f; yawWanted = -140f; pitchWanted = 8f; break;      // on the gun's left
                 case GunSlot.Magazine: lookWanted = new Vector3(0f, -0.12f, -0.05f); farWanted = 1.15f; yawWanted = -25f; pitchWanted = 4f; break;
                 case GunSlot.Stock: lookWanted = new Vector3(0f, -0.04f, -0.28f); farWanted = 1.1f; yawWanted = -18f; pitchWanted = 8f; break;
-                default: lookWanted = new Vector3(0f, -0.04f, (b.Reach - 0.4f) * 0.5f); farWanted = 1.75f + Mathf.Max(0f, b.Reach - 0.41f) * 1.6f; yawWanted = -28f; pitchWanted = 8f; break;
+                default: lookWanted = new Vector3(0f, -0.04f, (b.Reach - 0.4f) * 0.5f); farWanted = 1.4f + Mathf.Max(0f, b.Reach - 0.41f) * 1.3f; yawWanted = -28f; pitchWanted = 8f; break;
             }
         }
 

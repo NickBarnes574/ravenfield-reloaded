@@ -19,10 +19,10 @@ public class GunLab : BaseUnityPlugin
     {
         dir = Path.GetDirectoryName(Info.Location); DontDestroyOnLoad(gameObject); Application.runInBackground = true; Application.logMessageReceived += OnLog; W("== start " + DateTime.Now);
         var h = new Harmony("nick.gunlab"); var t = typeof(FpsActorController);
-        foreach (var n in new[] { "Aiming", "Fire", "Prone", "IsSprinting" }) h.Patch(AccessTools.Method(t, n), postfix: new HarmonyMethod(typeof(GunLab), n + "Is"));
+        foreach (var n in new[] { "Aiming", "WantsToFire", "Prone", "IsSprinting" }) h.Patch(AccessTools.Method(t, n), postfix: new HarmonyMethod(typeof(GunLab), n + "Is"));
     }
     static void AimingIs(ref bool __result) { if (on) __result = aim; }
-    static void FireIs(ref bool __result) { if (on) __result = fire; }
+    static void WantsToFireIs(ref bool __result) { if (on) __result = fire; }
     static void ProneIs(ref bool __result) { if (on) __result = prone; }
     static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
     void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
@@ -70,20 +70,23 @@ public class GunLab : BaseUnityPlugin
         var parse = AccessTools.Method(made, "Parse"); var build = AccessTools.Property(kit, "Build");
         var builds = new[] {
             "holo,hider,carbine,none,none,30,light,black", "carry,hider,carbine,none,none,30,wide,black", "reddot,silencer,short,vgrip,laser,p30,wide,olive",
-            "combat,brake,carbine,launcher,light,30,wide,black", "scope,silencer,long,bipod,none,20,precision,desert", "irons,brake,long,agrip,none,drum,light,woodland" };
+            "combat,brake,carbine,launcher,light,30,wide,black", "scope,silencer,long,bipod,none,20,precision,desert", "irons,brake,long,agrip,none,drum,light,woodland",
+            "the game's own PATRIOT", "the game's own PATRIOT GL" };        // 7 and 8: to compare with, only when asked for
+        var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
-        var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15");
+        var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         if (only == null || only.Contains("ui")) yield return Screens(entry);
         on = true;
         for (int i = 0; i < builds.Length; i++)
         {
-            if (only != null && !only.Split(',').Contains((i + 1).ToString())) continue;
-            build.SetValue(null, parse.Invoke(null, new object[] { builds[i] }), null); aim = fire = prone = false;
+            if (only != null ? !only.Split(',').Contains((i + 1).ToString()) : i > 5) continue;
+            guns.Value = i < 6;
+            if (i < 6) build.SetValue(null, parse.Invoke(null, new object[] { builds[i] }), null); aim = fire = prone = false;
             W("--- " + (i + 1) + ": " + builds[i]);
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
-            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = entry });
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = i == 7 && gl != null ? gl : entry });
             try { LoadoutUi.Hide(); } catch (Exception e) { W("hide: " + e.Message); }
             yield return new WaitForSeconds(.5f); yield return Shot(i + 1 + "-a-raising"); yield return new WaitForSeconds(2.5f);
             var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }
