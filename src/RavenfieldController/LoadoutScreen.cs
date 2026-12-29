@@ -235,8 +235,8 @@ namespace RavenfieldController
                 if (optTile == Builds)
                 {
                     caption.text = "SAVED BUILDS"; lines.Add(new Line { Save = true, Name = "Save this build" });
-                    foreach (var k in mine) lines.Add(new Line { Name = k.Key, Build = k.Value, Mine = true });
-                    foreach (var k in M.Ready) lines.Add(new Line { Name = k.Key, Build = k.Value });
+                    foreach (var k in M.SavedFor(build.Gun, mine)) lines.Add(new Line { Name = k.Key, Build = k.Value, Mine = true });
+                    foreach (var k in M.ReadyFor(build.Gun)) lines.Add(new Line { Name = k.Key, Build = k.Value });
                 }
                 else { caption.text = M.SlotNames[optTile].ToUpperInvariant(); foreach (var p in build.Gun.Parts((GunSlot)optTile)) lines.Add(new Line { Part = p, Name = p.Name }); }
             }
@@ -257,7 +257,7 @@ namespace RavenfieldController
                 var r = rows[i]; bool on = i < visible && off + i < lines.Count; if (r.Go.activeSelf != on) r.Go.SetActive(on); if (!on) continue;
                 var l = lines[off + i]; var it = l.Item; string meta = it != null ? (it.Nothing ? "Leave this slot empty" : (it.Favorite ? "★ " : "") + Plain(it.Pack)) : l.Mine ? "Yours" : l.Build != null ? "Ready made" : "";
                 var art = it != null && !it.Nothing ? WeaponPicker.SpriteOf(it.Ref as Entry) : null; Art(r.Art, art); r.Status.text = l.Part != null ? l.Part.Short : "";
-                var paint = l.Part == null ? new Color[0] : l.Part.Slot == GunSlot.Paint ? GunKit.Colors(l.Part.Id) : l.Part.Slot == GunSlot.MagazineColor ? GunKit.MagazineColors(l.Part.Id, build) : new Color[0];
+                var paint = l.Part == null ? new Color[0] : l.Part.Slot == GunSlot.Paint ? GunKit.Colors(l.Part.Id, build) : l.Part.Slot == GunSlot.MagazineColor ? GunKit.MagazineColors(l.Part.Id, build) : new Color[0];
                 for (int k = 0; k < r.Colors.Length; k++) { int n = k - (r.Colors.Length - paint.Length); r.Colors[k].enabled = n >= 0 && n < paint.Length; if (r.Colors[k].enabled) r.Colors[k].color = paint[n]; }
                 float room = -CheckRoom - (art != null ? ThumbW + Tokens.Space.S : r.Status.text.Length > 0 ? 120f : SwatchW * paint.Length);
                 r.Title.rectTransform.anchorMin = new Vector2(0, meta.Length > 0 ? 0.42f : 0f); r.Title.alignment = meta.Length > 0 ? TextAnchor.LowerLeft : TextAnchor.MiddleLeft; r.Title.rectTransform.offsetMax = new Vector2(room, 0); r.Meta.rectTransform.offsetMax = new Vector2(room, 0);
@@ -274,7 +274,7 @@ namespace RavenfieldController
         {
             for (int i = 0; i < tiles.Count; i++)
             {
-                string on = i < Builds ? build.Part((GunSlot)i).Name : M.Ready.Concat(mine).Where(k => k.Value == build.ToString()).Select(k => k.Key).FirstOrDefault() ?? "Not saved";
+                string on = i < Builds ? build.Part((GunSlot)i).Name : M.ReadyFor(build.Gun).Concat(mine).Where(k => k.Value == build.ToString()).Select(k => k.Key).FirstOrDefault() ?? "Not saved";
                 KitFitLabel.SetText(tiles[i].Name, on); tiles[i].Go.GetComponent<Image>().color = i == optTile ? Theme.InteractiveSelected : Theme.Interactive;
             }
         }

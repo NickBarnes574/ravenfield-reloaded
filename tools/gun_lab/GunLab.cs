@@ -54,21 +54,23 @@ public class GunLab : BaseUnityPlugin
             "holo,hider,carbine,none,none,30,light,black", "carry,hider,carbine,none,none,p30,light,black", "reddot,hider,carbine,vgrip,laser,30,light,black",
             "combat,hider,carbine,launcher,light,30,light,black", "scope,silencer,long,bipod,none,20,precision,desert", "irons,brake,long,agrip,none,drum,light,woodland",
             "holo,hider,short,m26,both,p30,light,black", "reddot,hider,carbine,m320,laser,p30,light,black", "combat,hider,long,m26,light,30,wide,tan",
-            "the game's own PATRIOT", "the game's own PATRIOT GL" };        // 10 and 11: to compare with, only when asked for
+            "the game's own PATRIOT", "the game's own PATRIOT GL",        // 10 and 11: to compare with, only when asked for
+            "m21:art,m14hider,m21,none,none,m14,walnut,own,own", "m21:m14irons,m14hider,m21,none,none,m14short,walnut,own,own", "m21:holo,m14silencer,m21,bipod,both,m14,marksman,own,own", "m21:combat,m14hider,m21,m26,laser,m14,marksman,woodland,gun", "m21:scope,m14hider,m21,launcher,none,m14,walnut,own,own" };        // 12 to 16: the M21, on the SIGNAL DMR
         var guns = AccessTools.Field(kit, "on").GetValue(null) as BepInEx.Configuration.ConfigEntry<bool>;
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15"); var gl = WeaponManager.instance.allWeapons.FirstOrDefault(x => x.prefab != null && x.prefab.name == "AR-15 GL");
+        var dmr = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "DMR");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
         for (int i = 0; i < builds.Length; i++)
         {
             if (only != null ? !only.Split(',').Contains((i + 1).ToString()) : i > 8) continue;
-            guns.Value = i < 9;
-            if (i < 9) build.SetValue(null, parse.Invoke(null, new object[] { builds[i], null }), null); aim = fire = prone = false;
+            bool ours = i < 9 || i > 10; guns.Value = ours;
+            if (ours) build.SetValue(null, parse.Invoke(null, new object[] { builds[i], null }), null); aim = fire = prone = false;
             W("--- " + (i + 1) + ": " + builds[i]);
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);
-            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = i == 10 && gl != null ? gl : entry });
+            me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { primary = i > 10 ? dmr : i == 10 && gl != null ? gl : entry });
             try { LoadoutUi.Hide(); } catch (Exception e) { W("hide: " + e.Message); }
             yield return new WaitForSeconds(.5f); yield return Shot(i + 1 + "-a-raising"); yield return new WaitForSeconds(2.5f);
             var w = me.activeWeapon; if (w == null) { W("no weapon"); continue; }

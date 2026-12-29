@@ -48,7 +48,7 @@ namespace RavenfieldController
         static readonly Dictionary<string, ConfigEntry<string>> saved = new Dictionary<string, ConfigEntry<string>>();
         static ConfigEntry<KeyCode> torchKey;
         static readonly Dictionary<string, GunModelFile> models = new Dictionary<string, GunModelFile>();
-        static bool failed, torchOn = true; static GunSpec swapped;
+        static bool failed, torchOn = true; static GunSpec swapped; static Entry chosen;
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
         static readonly Dictionary<Weapon, Fitted> guns = new Dictionary<Weapon, Fitted>();
@@ -58,7 +58,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 with parts you choose. Off = the game's rifle. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 and the SIGNAL DMR our own M21, with parts you choose. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: the flashlight on your gun on or off. On a controller it is on the squad wheel.");
         }
@@ -80,7 +80,7 @@ namespace RavenfieldController
             return null;
         }
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
-        static Entry WithSecond(GunSpec g) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == g.SecondPrefab && Official(e)); }
+        static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
 
         public static bool Dressed(Weapon w) { return w != null && guns.ContainsKey(w); }
         // The build has a silencer of its own, whatever the squad's switch says.
@@ -120,7 +120,12 @@ namespace RavenfieldController
         }
 
         // The colors of a paint for the customize screen, darkest use first.
-        public static Color[] Colors(string id) { var c = PaintOf(id) ?? new uint[] { 0x2B2E34 }; return (IsCamo(id) ? c : c.Take(1)).Select(x => Theme.Hex((int)x)).ToArray(); }
+        public static Color[] Colors(string id, GunBuild b)
+        {
+            if (id != "own") return Colors(id);
+            var g = Model(Shared); var rgb = g.Rgb[g.Colors[b[GunSlot.Stock] == "walnut" ? "wood" : "olive"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) };
+        }
+        static Color[] Colors(string id) { var c = PaintOf(id) ?? new uint[] { 0x2B2E34 }; return (IsCamo(id) ? c : c.Take(1)).Select(x => Theme.Hex((int)x)).ToArray(); }
 
         // What a magazine is painted in: null = as the model comes.
         static uint[] MagazineOf(string id)
@@ -138,17 +143,17 @@ namespace RavenfieldController
         // The colors of a magazine color on this build, for the customize screen.
         public static Color[] MagazineColors(string id, GunBuild b)
         {
-            if (id == "gun") return Colors(b[GunSlot.Paint]);
+            if (id == "gun") return b[GunSlot.Paint] == "own" ? MagazineColors("own", b) : Colors(b[GunSlot.Paint]);
             string mag = b[GunSlot.Magazine]; var c = MagazineOf(id) ?? new uint[] { mag == "30" || mag == "dual" ? 0x5E4F3Cu : 0x26282Cu };
             return new[] { Theme.Hex((int)c[0]) };
         }
 
-        static Material Paint(string id) { return Paint(id, false); }
+        static readonly string[] MagazinePaint = { "metal", "poly", "tan2" };
         // magazine: id is "own", a magazine color, or a paint of the gun; it covers the tan of the EPM too.
-        static Material Paint(string id, bool magazine)
+        static Material Paint(GunSpec gun, string id, bool magazine)
         {
             Material m;
-            string key = magazine ? "magazine " + id : id;
+            string key = magazine ? "magazine " + id : gun.Id + " " + id; var painted = magazine ? MagazinePaint : gun.Painted;
             if (paints.TryGetValue(key, out m) && m != null) return m;
             var c = PaintOf(id); var g = Model(Shared);      // every model file has the same colors
             bool camo = IsCamo(id);
@@ -158,9 +163,7 @@ namespace RavenfieldController
             foreach (var kv in g.Colors)
             {
                 var rgb = g.Rgb[kv.Value]; Color plain = new Color32(rgb[0], rgb[1], rgb[2], 255);
-                if (c != null && !camo && kv.Key == "metal") plain = Theme.Hex((int)c[0]);
-                if (c != null && !camo && kv.Key == "poly") plain = Theme.Hex((int)c[c.Length > 1 ? 1 : 0]);
-                if (c != null && !camo && magazine && kv.Key == "tan2") plain = Theme.Hex((int)c[0]);
+                if (c != null && !camo && Array.IndexOf(painted, kv.Key) >= 0) plain = Theme.Hex((int)c[kv.Key == "poly" && c.Length > 1 ? 1 : 0]);
                 for (int e = 0; e < 2; e++)
                 {
                     var k = plain; if (e == 1) for (int i = 0; i < 3; i++) k[i] = Mathf.Min(1f, k[i] * 1.22f + .03f);   // worn edges
@@ -182,19 +185,19 @@ namespace RavenfieldController
         static Mesh Piece(GunSpec gun, GunPlace at, bool camo)
         {
             var g = Model(gun.Model); string name = at.Name, file = gun.Model; if (!g.Pieces.ContainsKey(name)) { g = Model(Shared); file = Shared; }
-            string key = file + "/" + name + (camo ? "+" + at.Y.ToString("0.000") + "," + at.Z.ToString("0.000") : ""); Mesh m;
+            string key = file + "/" + name + (camo ? "+" + gun.Id + at.Y.ToString("0.000") + "," + at.Z.ToString("0.000") : ""); Mesh m;
             if (meshes.TryGetValue(key, out m) && m != null) return m;
-            var p = g.Pieces[name]; int metal = g.Colors["metal"], poly = g.Colors["poly"], tan = name.StartsWith("mag_") ? g.Colors["tan2"] : -1;
+            var p = g.Pieces[name]; var painted = (name.StartsWith("mag_") ? MagazinePaint : gun.Painted).Select(x => g.Colors[x]).ToArray();
             var v = new Vector3[p.Count]; var n = new Vector3[p.Count]; var uv = new Vector2[p.Count];
             for (int i = 0; i < p.Count; i++)
             {
                 v[i] = new Vector3(p.Pos[i * 3], p.Pos[i * 3 + 1], p.Pos[i * 3 + 2]);
                 n[i] = new Vector3(p.Normal[i * 3], p.Normal[i * 3 + 1], p.Normal[i * 3 + 2]).normalized;
                 int c = p.Color[i];
-                if (camo && (c / 2 == metal || c / 2 == poly || c / 2 == tan))
+                if (camo && Array.IndexOf(painted, c / 2) >= 0)
                 {
                     float up = at.Y + v[i].y + (Mathf.Abs(n[i].y) > 0.7f ? v[i].x : 0f), along = at.Z + v[i].z + (Mathf.Abs(n[i].z) > 0.7f ? v[i].x : 0f);
-                    uv[i] = new Vector2(Mathf.Clamp01((along - CamoZ) / CamoW), Mathf.Lerp((Strip + 1f) / TexH, 1f, Mathf.Clamp01((up - CamoY) / CamoH)));
+                    uv[i] = new Vector2(Mathf.Clamp01((along - gun.CamoFrom) / CamoW), Mathf.Lerp((Strip + 1f) / TexH, 1f, Mathf.Clamp01((up - CamoY) / CamoH)));
                 }
                 else uv[i] = new Vector2((c + 0.5f) * Cell / TexW, Strip * 0.5f / TexH);
             }
@@ -211,7 +214,7 @@ namespace RavenfieldController
             var go = new GameObject("Reloaded " + at.Name) { layer = layer };
             go.transform.SetParent(on, false); go.transform.localPosition = new Vector3(at.X, at.Y, at.Z); go.transform.localRotation = Quaternion.Euler(0f, 0f, at.Turn);
             go.AddComponent<MeshFilter>().sharedMesh = Piece(b.Gun, at, IsCamo(paint));
-            go.AddComponent<MeshRenderer>().sharedMaterial = Paint(paint, magazine);
+            go.AddComponent<MeshRenderer>().sharedMaterial = Paint(b.Gun, paint, magazine);
             return go;
         }
         static GunPlace MuzzlePlace(GunBuild b, string id) { return new GunPlace { Name = "muzzle_" + id, Z = b.Part(GunSlot.Barrel).Length }; }
@@ -228,10 +231,10 @@ namespace RavenfieldController
         }
 
         static float pictureFailed = -99f;
-        public static Sprite Picture()
+        public static Sprite Picture(Entry e0)
         {
             if (Time.unscaledTime - pictureFailed < 10f) return null;
-            try { return GunStage.Picture(Build); } catch (Exception e) { pictureFailed = Time.unscaledTime; Plugin.Log.LogWarning("[Guns] picture: " + e.Message); return null; }
+            try { return GunStage.Picture(BuildOf(e0)); } catch (Exception e) { pictureFailed = Time.unscaledTime; Plugin.Log.LogWarning("[Guns] picture: " + e.Message); return null; }
         }
 
         // ================================================================ dressing the game's rifle
@@ -253,10 +256,11 @@ namespace RavenfieldController
         static void Dress(Weapon w, Entry e, Actor a, GunBuild b)
         {
             var gun = b.Gun; int layer = w.gameObject.layer;
-            var body = Child(w.transform, gun.Prefab); var original = Child(e.prefab.transform, gun.Prefab);
+            var body = Child(w.transform, gun.Carrier); var original = Child(e.prefab.transform, gun.Carrier);
             if (body == null || original == null) throw new Exception("no body on " + e.prefab.name);
             Func<string, Vector3> rest = n => { var t = Child(original, n); return t != null ? t.localPosition : Vector3.zero; };
-            var f = new Fitted { W = w, B = b, Body = body, Plain = w.configuration.reloadTime };
+            var f = new Fitted { W = w, B = b, Body = body, Plain = w.configuration.reloadTime };      // how long its animation takes
+            if (gun.Borrows) Shoots(w, chosen, gun);
             var hold = Holder(gun, body, Vector3.zero, layer);
             if (b.Second == GunSecond.Shotgun) Bare(body, "Sight", "Sight Glass"); else Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
 
@@ -305,18 +309,18 @@ namespace RavenfieldController
             if (f.Kind == GunSecond.Shotgun) Shotgun(f.Alt);
         }
 
-        // The M26 shoots like the game's own shotgun: its pellets, spread, kick and sound.
-        static void Shotgun(Weapon w)
+        // One gun shoots like another of the game's: what flies, how it kicks and spreads.
+        static void Shot(Weapon.Configuration c, Weapon.Configuration s)
         {
-            var all = WeaponManager.instance.allWeapons.Where(e => e != null && e.prefab != null && Official(e)).Select(e => e.prefab.GetComponent<Weapon>()).Where(x => x != null && x.configuration != null && x.configuration.projectilesPerShot >= 5 && x.configuration.projectilePrefab != null).ToList();
-            var from = all.FirstOrDefault(x => x.name.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 || x.name.IndexOf("eagle", StringComparison.OrdinalIgnoreCase) >= 0) ?? all.FirstOrDefault();
-            if (from == null) throw new Exception("no shotgun in the game to take the M26's shots from");
-            var c = w.configuration; var s = from.configuration;
-            c.projectilePrefab = s.projectilePrefab; w.OnProjectilePrefabChanged(); c.projectilesPerShot = s.projectilesPerShot; c.auto = false; c.spread = s.spread; c.cooldown = Mathf.Max(0.6f, s.cooldown);     // the bolt is worked by hand
+            c.projectilePrefab = s.projectilePrefab; c.projectilesPerShot = s.projectilesPerShot; c.spread = s.spread;
             c.kickback = s.kickback; c.randomKick = s.randomKick; c.snapMagnitude = s.snapMagnitude; c.snapDuration = s.snapDuration; c.snapFrequency = s.snapFrequency; c.rattleMagnitude = s.rattleMagnitude; c.rattleDuration = s.rattleDuration; c.rattleFrequency = s.rattleFrequency;
             c.followupSpreadGain = s.followupSpreadGain; c.followupMaxSpreadHip = s.followupMaxSpreadHip; c.followupMaxSpreadAim = s.followupMaxSpreadAim; c.followupSpreadStayTime = s.followupSpreadStayTime; c.followupSpreadDissipateTime = s.followupSpreadDissipateTime;
             c.kickbackProneMultiplier = s.kickbackProneMultiplier; c.spreadProneMultiplier = s.spreadProneMultiplier; c.followupSpreadProneMultiplier = s.followupSpreadProneMultiplier; c.snapProneMultiplier = s.snapProneMultiplier;
-            c.loud = true; c.ammo = w.ammo = ShotRounds; c.spareAmmo = w.spareAmmo = ShotSpare; c.resupplyNumber = ShotRounds; c.forceAutoReload = false; c.autoReloadDelay = 0f;
+        }
+        // Its sound. Returns what it is, for the log.
+        static string Sound(Weapon w, Weapon from, string name)
+        {
+            var c = w.configuration;
             calm.SetValue(w, c.followupMaxSpreadHip / Mathf.Max(0.01f, c.followupSpreadDissipateTime));      // the game works this out once, before us
             var mine = w.GetComponent<AudioSource>(); var theirs = from.GetComponent<AudioSource>();
             if (mine != null && theirs != null) { mine.clip = theirs.clip; mine.volume = theirs.volume; mine.pitch = theirs.pitch; volume.SetValue(w, theirs.volume); }
@@ -324,10 +328,33 @@ namespace RavenfieldController
             w.playerFireSound = null; var bank = from.playerFireSound;
             if (bank != null && bank.transform != from.transform && bank.GetComponentInChildren<Weapon>(true) == null)
             {
-                var copy = UnityEngine.Object.Instantiate(bank.gameObject, w.transform); copy.name = "Reloaded M26 sound"; copy.SetActive(true);
+                var copy = UnityEngine.Object.Instantiate(bank.gameObject, w.transform); copy.name = name; copy.SetActive(true);
                 w.playerFireSound = copy.GetComponent<SoundBank>(); GameManager.SetOutputAudioMixer(w.playerFireSound.audioSource, AudioMixer.FirstPerson);
             }
-            Plugin.Log.LogInfo("[Guns] M26: shots of " + from.name + ", " + c.projectilesPerShot + " pellets, " + c.cooldown + " s between shots, sound " + (mine != null && mine.clip != null ? mine.clip.name : "none") + (bank != null ? " + bank" : ""));
+            return (mine != null && mine.clip != null ? mine.clip.name : "none") + (bank != null ? " + bank" : "");
+        }
+        // A gun on borrowed hands keeps the numbers of the game's gun it stands in for.
+        static void Shoots(Weapon w, Entry real, GunSpec gun)
+        {
+            var from = real.prefab.GetComponent<Weapon>(); var c = w.configuration; var s = from.configuration;
+            Shot(c, s); w.OnProjectilePrefabChanged(); c.auto = s.auto; c.cooldown = s.cooldown; c.loud = s.loud; c.effectiveRange = s.effectiveRange;
+            c.ammo = w.ammo = s.ammo; c.spareAmmo = w.spareAmmo = s.spareAmmo; c.resupplyNumber = s.resupplyNumber; c.reloadTime = s.reloadTime; c.unholsterTime = s.unholsterTime; c.forceAutoReload = s.forceAutoReload; c.autoReloadDelay = s.autoReloadDelay;
+            c.aimSensitivityMultiplier = s.aimSensitivityMultiplier; c.applyHeat = false; w.displayName = gun.Name;
+            string clip = Sound(w, from, "Reloaded " + gun.Name + " sound");
+            Plugin.Log.LogInfo("[Guns] " + gun.Name + ": shots of " + from.name + ", " + c.ammo + "/" + c.spareAmmo + " rounds, " + c.cooldown + " s between shots, " + (c.auto ? "full auto" : "semi-auto") + ", reload " + c.reloadTime + " s, sound " + clip);
+        }
+
+        // The M26 shoots like the game's own shotgun: its pellets, spread, kick and sound.
+        static void Shotgun(Weapon w)
+        {
+            var all = WeaponManager.instance.allWeapons.Where(e => e != null && e.prefab != null && Official(e)).Select(e => e.prefab.GetComponent<Weapon>()).Where(x => x != null && x.configuration != null && x.configuration.projectilesPerShot >= 5 && x.configuration.projectilePrefab != null).ToList();
+            var from = all.FirstOrDefault(x => x.name.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 || x.name.IndexOf("eagle", StringComparison.OrdinalIgnoreCase) >= 0) ?? all.FirstOrDefault();
+            if (from == null) throw new Exception("no shotgun in the game to take the M26's shots from");
+            var c = w.configuration; var s = from.configuration;
+            Shot(c, s); w.OnProjectilePrefabChanged(); c.auto = false; c.cooldown = Mathf.Max(0.6f, s.cooldown);     // the bolt is worked by hand
+            c.loud = true; c.ammo = w.ammo = ShotRounds; c.spareAmmo = w.spareAmmo = ShotSpare; c.resupplyNumber = ShotRounds; c.forceAutoReload = false; c.autoReloadDelay = 0f;
+            var clip = Sound(w, from, "Reloaded M26 sound");
+            Plugin.Log.LogInfo("[Guns] M26: shots of " + from.name + ", " + c.projectilesPerShot + " pellets, " + c.cooldown + " s between shots, sound " + clip);
         }
 
         // The moving part of the M320 and the M26 while the game's hand loads its launcher. After the animations.
@@ -585,28 +612,36 @@ namespace RavenfieldController
         {
             Fitted f; if (!guns.TryGetValue(w, out f) || f.B.Stats().Quiet || f.Quiet == quiet) return;
             f.Quiet = quiet;
-            f.Muzzle.GetComponent<MeshFilter>().sharedMesh = Piece(f.B.Gun, MuzzlePlace(f.B, quiet ? "silencer" : f.B[GunSlot.Muzzle]), IsCamo(f.B[GunSlot.Paint]));
-            var m = w.configuration.muzzles; float reach = f.B.Part(GunSlot.Barrel).Length + GunKitModel.Find(GunSlot.Muzzle, quiet ? "silencer" : f.B[GunSlot.Muzzle]).Length;
+            f.Muzzle.GetComponent<MeshFilter>().sharedMesh = Piece(f.B.Gun, MuzzlePlace(f.B, quiet ? f.B.Gun.QuietMuzzle : f.B[GunSlot.Muzzle]), IsCamo(f.B[GunSlot.Paint]));
+            var m = w.configuration.muzzles; float reach = f.B.Part(GunSlot.Barrel).Length + GunKitModel.Find(GunSlot.Muzzle, quiet ? f.B.Gun.QuietMuzzle : f.B[GunSlot.Muzzle]).Length;
             if (m != null && m.Length > 0 && m[0].IsChildOf(f.Body)) m[0].position = f.Muzzle.transform.parent.TransformPoint(new Vector3(0f, 0f, reach));
         }
 
         // ================================================================ game hooks
         public static class Patches
         {
-            // With a launcher fitted you get the game's rifle that has one.
+            // With a launcher fitted you get the game's rifle that has one, and a gun on borrowed hands the rifle it borrows them from.
             [HarmonyPrefix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Take(Actor __instance, ref Entry entry)
             {
                 swapped = null;
-                try { var g = __instance.aiControlled ? null : SpecOf(entry); if (g != null && BuildOf(g).Launcher) { var gl = WithSecond(g); if (gl != null) { entry = gl; swapped = g; } } }
+                chosen = null;
+                try
+                {
+                    var g = __instance.aiControlled ? null : SpecOf(entry); if (g == null) return;
+                    bool second = BuildOf(g).Launcher; if (!second && !g.Borrows) return;
+                    var other = Of(second ? g.SecondPrefab : g.Carrier); if (other != null) { chosen = entry; entry = other; swapped = g; }
+                }
                 catch (Exception e) { Plugin.Log.LogWarning("[Guns] launcher: " + e.Message); }
             }
 
             [HarmonyPostfix, HarmonyPriority(Priority.First), HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Spawned(Actor __instance, Entry entry, Weapon __result)
             {
-                var ours = swapped ?? SpecOf(entry); swapped = null;
+                var ours = swapped ?? SpecOf(entry); swapped = null; var picked = chosen;
                 if (__result == null || __instance.aiControlled || ours == null) return;
+                if (picked == null && ours.Borrows) return;                              // its hands are missing: the game's own gun
+                if (picked != null) __result.weaponEntry = picked;                       // the one you chose: its picture, and what you get again after a revive
                 try { Dress(__result, entry, __instance, BuildOf(ours)); }
                 catch (Exception e) { failed = true; Plugin.Log.LogWarning("[Guns] the game's own rifle until the game restarts: " + e); }
             }

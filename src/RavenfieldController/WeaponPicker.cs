@@ -207,7 +207,7 @@ namespace RavenfieldController
             catch { return false; }
         }
 
-        // The PATRIOT with your parts: what the list says is what you get.
+        // A gun with your parts: what the list says is what you get.
         static void Built(EquipItem it, Entry e)
         {
             if (!GunKit.Fits(e)) return;
@@ -230,7 +230,7 @@ namespace RavenfieldController
         internal static Sprite SpriteOf(Entry e)
         {
             if (e == null) return null;
-            if (GunKit.Fits(e)) { var own = GunKit.Picture(); if (own != null) return own; }      // your own gun as you built it
+            if (GunKit.Fits(e)) { var own = GunKit.Picture(e); if (own != null) return own; }      // your own gun as you built it
             if (e.uiSprite != null) return e.uiSprite;
             var w = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
             return w != null ? w.uiSprite : null;

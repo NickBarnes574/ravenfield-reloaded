@@ -53,15 +53,30 @@ static class GunKitTests
         // Every piece a build can ask for is in the model file.
         var f = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/m4.bin"))); var shared = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/attachments.bin")));
         check(f.Colors.SequenceEqual(shared.Colors) && !f.Pieces.Keys.Any(shared.Pieces.ContainsKey), "gun kit: both model files share their colors and no piece");
-        foreach (var kv in shared.Pieces) f.Pieces[kv.Key] = kv.Value;
-        foreach (var b in GunKitModel.For(GunSlot.Barrel)) foreach (var u in GunKitModel.For(GunSlot.Under)) foreach (var d in GunKitModel.For(GunSlot.Side)) foreach (var o in GunKitModel.For(GunSlot.Sight))
+        var m21 = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/m21.bin")));
+        check(m21.Colors.SequenceEqual(shared.Colors) && !m21.Pieces.Keys.Any(shared.Pieces.ContainsKey), "gun kit: the M21's file has the same colors and none of the shared pieces");
+        foreach (var g in GunSpec.All)
         {
-            var k = new GunBuild(); k.Fit(GunSlot.Sight, o.Id); k.Fit(GunSlot.Side, d.Id); k.Fit(GunSlot.Under, u.Id); k.Fit(GunSlot.Barrel, b.Id);
-            foreach (var p in k.Pieces(true).Concat(k.Pieces(false)).Select(q => q.Name).Concat(k.Launcher ? new[] { k.SecondPlace("moving_").Name } : new string[0])) if (!f.Pieces.ContainsKey(p)) check(false, "gun kit: piece " + p + " is missing");
+            var own = (g == GunSpec.M21 ? m21 : f).Pieces; Func<string, bool> has = n => own.ContainsKey(n) || shared.Pieces.ContainsKey(n);
+            foreach (var b in g.Parts(GunSlot.Barrel)) foreach (var u in g.Parts(GunSlot.Under)) foreach (var d in g.Parts(GunSlot.Side)) foreach (var o in g.Parts(GunSlot.Sight)) foreach (var t in g.Parts(GunSlot.Stock))
+            {
+                var k = new GunBuild(g); check(k.Fit(GunSlot.Sight, o.Id) && k.Fit(GunSlot.Side, d.Id) && k.Fit(GunSlot.Under, u.Id) && k.Fit(GunSlot.Barrel, b.Id) && k.Fit(GunSlot.Stock, t.Id), "gun kit: its own parts fit " + g.Name);
+                foreach (var p in k.Pieces(true).Concat(k.Pieces(false)).Select(q => q.Name).Concat(k.Launcher ? new[] { k.SecondPlace("moving_").Name } : new string[0])) if (!has(p)) check(false, "gun kit: piece " + p + " is missing on the " + g.Name);
+            }
+            foreach (var p in g.Parts(GunSlot.Muzzle)) check(has("muzzle_" + p.Id), "gun kit: muzzle " + p.Id);
+            foreach (var p in g.Parts(GunSlot.Magazine)) check(has("mag_" + p.Id), "gun kit: magazine " + p.Id);
+            check(has("handle") && has("muzzle_" + g.QuietMuzzle) && g.Painted.All(shared.Colors.ContainsKey) && GunKitModel.Find(GunSlot.Muzzle, g.QuietMuzzle).Quiet, "gun kit: moving parts, silencer and paint of the " + g.Name);
+            check(new GunBuild(g).ToString() == GunBuild.Parse(g.Plain, g).ToString() && new GunBuild(g).ToString().EndsWith(g.Plain), "gun kit: every plain part fits the " + g.Name);
+            foreach (var r0 in GunKitModel.ReadyFor(g)) check(GunBuild.Parse(r0.Value).ToString() == r0.Value && GunBuild.GunOf(r0.Value) == g, "gun kit: ready build " + r0.Key + " of the " + g.Name);
         }
-        foreach (var p in GunKitModel.For(GunSlot.Muzzle)) check(f.Pieces.ContainsKey("muzzle_" + p.Id), "gun kit: muzzle " + p.Id);
-        foreach (var p in GunKitModel.For(GunSlot.Magazine)) check(f.Pieces.ContainsKey("mag_" + p.Id), "gun kit: magazine " + p.Id);
-        foreach (var p in GunKitModel.For(GunSlot.Stock)) check(f.Pieces.ContainsKey("stock_" + p.Id), "gun kit: stock " + p.Id);
+        // The M21: the same attachments, builds of its own.
+        var sniper = new GunBuild(GunSpec.M21);
+        check(new[] { "holo", "reddot", "combat", "scope", "art" }.All(x => GunBuild.Parse("", GunSpec.M21).Fit(GunSlot.Sight, x)) && !sniper.Fit(GunSlot.Sight, "carry") && !sniper.Fit(GunSlot.Magazine, "30") && !new GunBuild().Fit(GunSlot.Stock, "walnut") && new GunBuild().Fit(GunSlot.Sight, "art"), "M21: takes what rails carry, not the M4's own parts, and the other way round");
+        check(sniper.Gun.Parts(GunSlot.Under).Count == GunSpec.M4.Parts(GunSlot.Under).Count && sniper.Gun.Parts(GunSlot.Side).Count == GunSpec.M4.Parts(GunSlot.Side).Count, "M21: everything under the barrel and on the side fits both");
+        var nam = GunBuild.Parse("m21:art,m14silencer"); check(nam.Gun == GunSpec.M21 && nam.Stats().Quiet && nam.Stats().Rounds == 20 && GunBuild.Parse(nam.ToString()).ToString() == nam.ToString() && GunBuild.Parse(nam.ToString(), GunSpec.M4).ToString() == GunSpec.M4.Plain, "M21: a saved build knows its gun");
+        check(!sniper.Pieces(false).Any(k => k.Name == "rails") && GunBuild.Parse("m21:holo,m14hider,m21,vgrip").Pieces(false).Any(k => k.Name == "rails") && !GunBuild.Parse("m21:m14irons").Pieces(false).Any(k => k.Name == "top_rail" || k.Name.StartsWith("sight_")), "M21: rails only with something on them");
+        var both = GunKitModel.ReadSaved("a\tholo\nb\tm21:art\n"); check(GunKitModel.SavedFor(GunSpec.M21, both).Single().Key == "b" && GunKitModel.SavedFor(GunSpec.M4, both).Single().Key == "a", "saved builds: each gun shows its own");
+        foreach (var kv in m21.Pieces) f.Pieces["m21 " + kv.Key] = kv.Value; foreach (var kv in shared.Pieces) f.Pieces[kv.Key] = kv.Value;
         check(f.Pieces.ContainsKey("handle") && f.Colors.ContainsKey("metal"), "gun kit: moving parts and colors");
         check(f.Pieces.Values.All(p => p.Tris.All(i => i < p.Count) && p.Pos.All(v => Math.Abs(v) < 0.6f)), "gun kit: sound meshes");
         // Every triangle faces the way its normal points: the other way round the game draws only the far inside walls (0.85.20.115).

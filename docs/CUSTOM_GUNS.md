@@ -14,7 +14,7 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
-Settings: `Game.CustomGuns` (on), `Game.GunPatriot` (the build), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
+Settings: `Game.CustomGuns` (on), `Game.GunPatriot` and `Game.GunSignalDmr` (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
 
 Only your own gun, single player only. Soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
@@ -44,3 +44,16 @@ Trial of 0.85.20.140 in the separate copy (29 Dec): M203, M320, bipod, PEQ-15 an
 Trial of 0.85.20.170 (29 Dec): the M26 is a shotgun and loads its magazine, all launchers load, the bipod folds outside, the flashlight leaves the gun alone. Aiming with the M26 was off center (the game marks the rifle as put away while its second weapon is out). Fixed in 0.85.20.172.
 
 Status 0.85.20.172: Built, Automated-test verified, ran in the separate copy (29 Dec): M26 aims through the EXPS3 and the ACOG, the laser stays on, 14 to 16 ms a frame. Not yet played by Nick. Not checked: the M26's sound, the flashlight at night.
+
+## The M21
+
+Nick's favorite rifle, as the second gun of our own (29 Dec 2026), modeled from photos of the real one, no other mod's files. In the lists it stands in for the SIGNAL DMR.
+
+- It borrows the PATRIOT's hands and animations (`GunSpec.Carrier`), 51 mm further forward so the trigger lies under the finger. That way every shared attachment works on it, second weapons too. `Shoots` gives it the SIGNAL DMR's rounds, damage, spread, kick, rate of fire, reload time and sound.
+- Its own parts have the mount `M14`: walnut and fiberglass stock, flash hider with the front sight, long silencer, 20 and 10 rounds, the rifle's own iron sights. The ART scope (3 to 9 times) is a rail sight, so the M4 takes it too. The M4's folding sights and carry handle need its front post (`FrontPost`) and don't fit.
+- Its rails are bolted on, so they only show with something on them (`TopPiece`, `RailsPiece`).
+- A paint covers the stock (`Painted`), not the metal. "As it comes" is walnut or olive.
+- Its builds are written with the gun in front, `m21:art,...`. Each gun lists its own ready and saved builds.
+- Known: the hand that pulls the charging handle does it where the M4's is, not at the M21's operating rod.
+
+Status 0.85.20.174: Built, Automated-test verified (parts, builds, model file). Untested in game. `GUNLAB=12,13,14,15,16`.

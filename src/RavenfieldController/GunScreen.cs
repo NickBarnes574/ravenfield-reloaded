@@ -44,8 +44,8 @@ namespace RavenfieldController
                 case GunSlot.Under: lookWanted = new Vector3(0f, -0.06f, 0.16f); farWanted = 1.15f; yawWanted = -30f; pitchWanted = -6f; break;
                 case GunSlot.Side: lookWanted = new Vector3(0f, 0f, 0.18f); farWanted = 0.95f; yawWanted = -140f; pitchWanted = 8f; break;      // on the gun's left
                 case GunSlot.Magazine: case GunSlot.MagazineColor: lookWanted = new Vector3(0f, -0.12f, -0.05f); farWanted = 1.15f; yawWanted = -25f; pitchWanted = 4f; break;
-                case GunSlot.Stock: lookWanted = new Vector3(0f, -0.04f, -0.28f); farWanted = 1.1f; yawWanted = -18f; pitchWanted = 8f; break;
-                default: lookWanted = new Vector3(0f, -0.045f, (b.Reach - 0.4f) * 0.5f + 0.03f); farWanted = 1.42f + (b.Reach - 0.304f) * 1.62f; yawWanted = -28f; pitchWanted = 8f; break;
+                case GunSlot.Stock: lookWanted = new Vector3(0f, -0.04f - 0.4f * (b.Gun.Rear - 0.43f), -0.65f * b.Gun.Rear); farWanted = 1.1f + (b.Gun.Rear - 0.43f) * 2f; yawWanted = -18f; pitchWanted = 8f; break;
+                default: lookWanted = new Vector3(0f, -0.045f, (b.Reach - b.Gun.Rear) * 0.5f + 0.045f); farWanted = 1.42f + (b.Reach + b.Gun.Rear - 0.734f) * 1.62f; yawWanted = -28f; pitchWanted = 8f; break;
             }
         }
 
@@ -84,10 +84,10 @@ namespace RavenfieldController
         }
 
         // A side view of the whole gun for the lists, on nothing. Kept until the build changes.
-        static Sprite picture; static string pictured;
+        static readonly System.Collections.Generic.Dictionary<string, Sprite> pictures = new System.Collections.Generic.Dictionary<string, Sprite>(); static readonly System.Collections.Generic.Dictionary<string, string> pictured = new System.Collections.Generic.Dictionary<string, string>();
         public static Sprite Picture(GunBuild b)
         {
-            string s = b.Gun.Id + ":" + b; if (picture != null && pictured == s) return picture;
+            string s = b.Gun.Id + ":" + b; Sprite picture; pictures.TryGetValue(b.Gun.Id, out picture); string of; if (picture != null && pictured.TryGetValue(b.Gun.Id, out of) && of == s) return picture;
             if (!MatchPreviewRig.Usable) return picture;
             const int W = 768, H = 384; Ensure();
             bool was = cam.enabled; string before = shown; var kept = shownBuild; var target = cam.targetTexture; var pos = cam.transform.localPosition; var rot = cam.transform.localRotation; var back = cam.backgroundColor;
@@ -96,7 +96,7 @@ namespace RavenfieldController
             try
             {
                 Put(b); cam.targetTexture = tmp; cam.backgroundColor = Theme.Clear;
-                float len = b.Reach + 0.42f; Pose(len / 1.9f / 2f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), new Vector3(0f, -0.045f, (b.Reach - 0.4f) * 0.5f), 0f, 0f);
+                float len = b.Reach + b.Gun.Rear; Pose(len / 1.9f / 2f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), new Vector3(0f, -0.045f, (b.Reach - b.Gun.Rear) * 0.5f), 0f, 0f);
                 cam.Render(); RenderTexture.active = tmp;
                 t = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = "Reloaded gun picture", wrapMode = TextureWrapMode.Clamp }; t.ReadPixels(new Rect(0, 0, W, H), 0, 0); t.Apply(false, true);
             }
@@ -106,7 +106,7 @@ namespace RavenfieldController
                 RenderTexture.ReleaseTemporary(tmp); if (before != null && before != s) Put(kept);
             }
             if (picture != null) { UnityEngine.Object.Destroy(picture.texture); UnityEngine.Object.Destroy(picture); }
-            pictured = s; return picture = Kit.Sprite(t);
+            pictured[b.Gun.Id] = s; return pictures[b.Gun.Id] = Kit.Sprite(t);
         }
     }
 }
