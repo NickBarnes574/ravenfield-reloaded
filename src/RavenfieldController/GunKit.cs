@@ -279,7 +279,7 @@ namespace RavenfieldController
             }
             // Zoom, and the steps of the variable scope as the game's sight modes (Next/Previous scope).
             // The launcher keeps the game's own view, or its ladder sight runs off the screen under a scope's zoom.
-            foreach (var alt in f.W.alternativeWeapons) if (alt != null && alt.useParentWeaponSightModes) { alt.useParentWeaponSightModes = false; alt.configuration.aimFov = c.aimFov; }
+            foreach (var alt in f.W.alternativeWeapons) if (alt != null) { alt.useParentWeaponSightModes = false; alt.configuration.aimFov = c.aimFov; }
             c.aimFov = M.Fov(p.Zoom[0]);
             bool steps = p.Zoom.Length > 1;
             c.sightModes = steps ? p.Zoom.Select(z => new Weapon.SightMode { overrideFov = true, fov = M.Fov(z), name = M.ZoomText(new[] { z }) }).ToArray() : new Weapon.SightMode[0];
@@ -475,6 +475,14 @@ namespace RavenfieldController
                 if (__result == null || __instance.aiControlled || !(ours || Fits(entry))) return;
                 try { Dress(__result, entry, __instance); }
                 catch (Exception e) { failed = true; Plugin.Log.LogWarning("[Guns] the game's own rifle until the game restarts: " + e); }
+            }
+
+            // The game sets the aiming view when you take a gun, not when you switch to its launcher and back.
+            [HarmonyPostfix, HarmonyPatch(typeof(Weapon), "EquipSubWeapon")]
+            static void Switched(Weapon __instance)
+            {
+                var me = LocalPlayer.controller;
+                if (guns.Count > 0 && guns.ContainsKey(__instance) && me != null && LocalPlayer.actor != null && LocalPlayer.actor.activeWeapon == __instance) me.SetupWeaponFov(__instance);
             }
 
             // Two magazines taped together: every second reload is only a turn of the hand.
