@@ -29,8 +29,8 @@ namespace RavenfieldController
         class Card { public GameObject Go; public Text Caption, Name; public Image Art, Bar; }
         class Kept { public List<EquipItem> Items; public List<string> Tags; }
 
-        // Reference pixels (1920x1080) of this screen's own layout; the panels are as wide as the lists it replaces.
-        const float ListW = 440f, DetailsW = 480f, Cap = 40f, StripH = 80f, RowH = 60f, TileH = 72f, WideH = 48f, ThumbW = 96f, CueW = 4f, GlyphW = 56f;
+        // Reference pixels (1920x1080) of this screen's own layout; the list is wide enough for the long names of Workshop weapons.
+        const float ListW = 500f, DetailsW = 480f, Cap = 40f, StripH = 80f, RowH = 60f, TileH = 72f, WideH = 48f, ThumbW = 80f, ThumbH = 44f, CueW = 4f, GlyphW = 56f;
         const float SwatchW = 22f, SwatchH = 26f;
         const float PreviewWait = 0.12f;                                         // seconds on a weapon before its model is built
 
@@ -127,12 +127,12 @@ namespace RavenfieldController
 
         static Card SlotCard(Transform on, Action click)
         {
-            var c = new Card { Go = Kit.Child("RF Slot", on) }; float l = Tokens.Space.L, half = 0.5f; bool part = !(on.GetComponent<HorizontalLayoutGroup>() != null);
+            var c = new Card { Go = Kit.Child("RF Slot", on) }; float l = Tokens.Space.L, half = 0.6f; bool part = !(on.GetComponent<HorizontalLayoutGroup>() != null);
             var le = c.Go.AddComponent<LayoutElement>(); le.flexibleWidth = 1f; le.preferredWidth = 0f; le.minWidth = 0f;
             Kit.MakeCard(c.Go, Theme.Interactive).onClick.AddListener(() => click());
             float right = part ? -l : -(ThumbW + Tokens.Space.S);
             c.Caption = Kit.Label(c.Go.transform, "", TS.SmallStatus, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, new Vector2(0, half), Vector2.one, new Vector2(l, 0), new Vector2(right, -Tokens.Space.XS));
-            c.Name = Kit.Label(c.Go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, half), new Vector2(l, Tokens.Space.XS), new Vector2(right, -Tokens.Space.XS)); KitFitLabel.Attach(c.Name);
+            c.Name = Kit.Label(c.Go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextPrimary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, half), new Vector2(l, Tokens.Space.XS), new Vector2(right, 0)); KitFitLabel.Attach(c.Name);      // tall enough for two lines
             if (part) return c;
             c.Go.AddComponent<NoNavStop>();                                     // LB / RB, Tab or a click: never in the way of the list
             c.Art = Thumb(c.Go.transform, Tokens.Space.S);
@@ -142,7 +142,13 @@ namespace RavenfieldController
 
         static Image Thumb(Transform on, float right)
         {
-            var i = Kit.Place(Kit.Child("Art", on), new Vector2(1, 0), Vector2.one, new Vector2(-ThumbW - right, Tokens.Space.S), new Vector2(-right, -Tokens.Space.S)).AddComponent<Image>(); i.preserveAspect = true; i.raycastTarget = false; return i;
+// Every picture on the same dark box: some weapons bring one of their own, some have none.
+            var box = Kit.Place(Kit.Child("Art Box", on), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-ThumbW - right, -ThumbH / 2), new Vector2(-right, ThumbH / 2)); Kit.Img(box, Theme.Thumbnail, true).raycastTarget = false;
+            var i = Kit.Place(Kit.Child("Art", box.transform), Vector2.zero, Vector2.one, new Vector2(3, 3), new Vector2(-3, -3)).AddComponent<Image>(); i.preserveAspect = true; i.raycastTarget = false; return i;
+        }
+        static void Art(Image i, Sprite s)
+        {
+            i.sprite = s; var box = i.transform.parent.gameObject; if (box.activeSelf != (s != null)) box.SetActive(s != null);
         }
 
         static Text Para(GameObject on, float min, int size, FontStyle style, Color c)
@@ -198,7 +204,7 @@ namespace RavenfieldController
                 var c = cards[i]; bool on = i < l.Count; if (c.Go.activeSelf != on) c.Go.SetActive(on); if (!on) continue;
                 var e = WeaponPicker.InSlot(l[i]); bool here = l[i] == slot;
                 c.Caption.text = LoadoutModel.SlotName(l[i], large); c.Caption.color = here ? Theme.TextPrimary : Theme.TextSecondary; KitFitLabel.SetText(c.Name, e != null ? e.name : "Nothing"); c.Name.color = e != null ? Theme.TextPrimary : Theme.TextSecondary;
-                c.Art.sprite = WeaponPicker.SpriteOf(e); c.Art.enabled = c.Art.sprite != null; c.Bar.enabled = here;
+                Art(c.Art, WeaponPicker.SpriteOf(e)); c.Bar.enabled = here;
             }
             TitleText.text = "LOADOUT"; string team = ""; try { team = GameManager.instance.GetTeamName(GameManager.PlayerTeam()).ToUpperInvariant(); } catch { }
             SubText.text = team.Length > 0 ? "Pick your weapons for " + team + ", then deploy" : "Pick your weapons, then deploy";
@@ -250,7 +256,7 @@ namespace RavenfieldController
             {
                 var r = rows[i]; bool on = i < visible && off + i < lines.Count; if (r.Go.activeSelf != on) r.Go.SetActive(on); if (!on) continue;
                 var l = lines[off + i]; var it = l.Item; string meta = it != null ? (it.Nothing ? "Leave this slot empty" : (it.Favorite ? "★ " : "") + it.Pack) : l.Mine ? "Yours" : l.Build != null ? "Ready made" : "";
-                var art = it != null && !it.Nothing ? WeaponPicker.SpriteOf(it.Ref as Entry) : null; r.Art.sprite = art; r.Art.enabled = art != null; r.Status.text = l.Part != null ? l.Part.Short : "";
+                var art = it != null && !it.Nothing ? WeaponPicker.SpriteOf(it.Ref as Entry) : null; Art(r.Art, art); r.Status.text = l.Part != null ? l.Part.Short : "";
                 var paint = l.Part == null ? new Color[0] : l.Part.Slot == GunSlot.Paint ? GunKit.Colors(l.Part.Id) : l.Part.Slot == GunSlot.MagazineColor ? GunKit.MagazineColors(l.Part.Id, build) : new Color[0];
                 for (int k = 0; k < r.Colors.Length; k++) { int n = k - (r.Colors.Length - paint.Length); r.Colors[k].enabled = n >= 0 && n < paint.Length; if (r.Colors[k].enabled) r.Colors[k].color = paint[n]; }
                 float room = -CheckRoom - (art != null ? ThumbW + Tokens.Space.S : r.Status.text.Length > 0 ? 120f : SwatchW * paint.Length);

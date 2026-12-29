@@ -852,7 +852,7 @@ namespace RavenfieldController
                 var t = Kit.Label(go.transform, names[i], TS.Body, i == current ? FontStyle.Bold : FontStyle.Normal, Theme.TextPrimary, TextAnchor.MiddleLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.L, 0), new Vector2(-120, 0));
                 KitFitLabel.Attach(t);
                 Kit.Label(go.transform, counts[i].ToString(), TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(1, 0), Vector2.one, new Vector2(-110, 0), new Vector2(-48, 0));
-                Selection.Mark(go, i == current, Theme.Interactive, new Vector2(1, 0.5f), new Vector2(-14, 12));
+                Selection.Mark(go, i == current, Theme.Interactive, new Vector2(1, 0.5f), new Vector2(-14, 0));
                 if (i == current || focus == null) focus = go;
             }
             m.scroll.verticalNormalizedPosition = 1f;
