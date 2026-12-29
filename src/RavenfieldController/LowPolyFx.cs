@@ -258,8 +258,8 @@ namespace RavenfieldController
                 float dist = Vector3.Distance(eye, w.At) * zoom;      // through a scope it is closer
                 if (!told) { told = true; Plugin.Log.LogInfo("[FX] first explosion: " + w.Kind + ", " + w.Size.ToString("0.0") + " m, " + dist.ToString("0") + " m from the eye" + (dist > FarBlast ? " (simplified)" : "")); }
                 bool wet = WaterLevel.IsInWater(w.At + Vector3.down * .3f);
-                RaycastHit hit; bool ground = !wet && Physics.Raycast(w.At + Vector3.up * .3f, Vector3.down, out hit, .8f + w.Size * .35f, Ground);
-                FxRecipes.Blast(sim, w.Kind, w.At.x, w.At.y, w.At.z, w.N.x, w.N.y, w.N.z, w.Size, ground, wet, dist > FarBlast || sim.Count > MaxPuffs * .7f);
+                var hit = new RaycastHit(); bool ground = !wet && Physics.Raycast(w.At + Vector3.up * .3f, Vector3.down, out hit, .8f + w.Size * .35f, Ground);
+                FxRecipes.Blast(sim, w.Kind, w.At.x, w.At.y, w.At.z, w.N.x, w.N.y, w.N.z, w.Size, ground, wet, dist > FarBlast || sim.Count > MaxPuffs * .7f, ground ? hit.point.y : float.NaN);
                 if (dist < 400f)
                 {
                     var l = Lights.OrderBy(k => k.L.enabled ? k.Left : 0f).First();

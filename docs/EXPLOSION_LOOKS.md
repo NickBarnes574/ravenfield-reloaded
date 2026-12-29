@@ -14,7 +14,7 @@ Code: `FxRecipes.Blast` and its `looks` table in FxModel.cs; which round is whic
 
 Rounds under 2 m (autocannons) use fewer pieces; beyond 170 m explosions are simplified.
 
-## What game footage shows (29 Dec, 0.85.20.99 to .101)
+## What game footage shows (29 Dec, 0.85.20.99 to .102)
 Nick asked for looks based on how modern Battlefield and Call of Duty explosions look. Seen in the public still frames of
 YouTube videos (no video was played; the pictures are not kept here):
 - Fireballs are torn, not domes: tongues of different length with a white-hot heart off to one side. Battlefield 6

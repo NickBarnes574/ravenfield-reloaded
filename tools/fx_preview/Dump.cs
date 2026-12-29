@@ -35,7 +35,7 @@ static class Dump
                     case "rocket": if (t == 0f) FxRecipes.Blast(q, BlastKind.Rocket, 0, 0, 0, -.94f, .34f, 0, FxRecipes.BlastSize(7f), true, false, false); break;
                     case "shell": if (t == 0f) FxRecipes.Blast(q, BlastKind.Shell, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(12f), true, false, false); break;
                     case "charge": if (t == 0f) FxRecipes.Blast(q, BlastKind.Charge, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(16f), true, false, false); break;
-                    case "vehicle": if (t == 0f) FxRecipes.Blast(q, BlastKind.Fuel, 0, .9f, 0, 0, 1, 0, 4.6f, true, false, false); break;
+                    case "vehicle": if (t == 0f) FxRecipes.Blast(q, BlastKind.Fuel, 0, .9f, 0, 0, 1, 0, 4.6f, true, false, false, 0f); break;
                     case "bomb": if (t == 0f) FxRecipes.Blast(q, BlastKind.Shell, 0, 0, 0, 0, 1, 0, 14f, true, false, false); break;
                     case "wreck": FxRecipes.Flames(q, 0, 1.0f, 0, 2.6f, dt, ref c1); FxRecipes.FireSmoke(q, 0, 1.0f, 0, 2.6f, dt, ref c2); break;
                     case "signal": FxRecipes.Signal(q, Ramp.Yellow, 0, 0, 0, 1f, dt, ref c3); FxRecipes.Screen(q, Ramp.White, 32, 0, 0, 7f, dt, t, ref c4); break;     // with a smoke grenade next to it
