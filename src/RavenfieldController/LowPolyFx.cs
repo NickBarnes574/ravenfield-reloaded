@@ -270,6 +270,7 @@ namespace RavenfieldController
             float reach = Mathf.Clamp(size * .5f + Max(best.main.startSpeed) * .6f, 4.5f, 9f);
             if (also != null) foreach (var c in also.GetComponentsInChildren<Collider>(true)) reach = Mathf.Clamp(c.bounds.extents.x, 4.5f, 9f);
             var ramp = Tint(best.main.startColor);
+            Plugin.Log.LogInfo("[FX] smoke cloud " + g.name + ": " + reach.ToString("0.0") + " m to each side");
             foreach (var p in all) Hide(p);
             tracks.Add(new Track { Kind = K.Cloud, Ps = best, At = g.transform, Size = reach, Ramp = ramp, Until = Time.time + 60f });
         }

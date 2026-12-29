@@ -86,10 +86,29 @@ public class FxLab : BaseUnityPlugin
             {
                 var was = spot; spot += Vector3.right * 30f; yield return new WaitForSeconds(2f); spot.y = v.transform.position.y; Look(17f, 2.4f, 4.5f);
                 v.Damage(DamageInfo.DefaultDamage(v.maxHealth * .6f)); yield return Shots(n + "damaged", 3f);
-                v.Damage(DamageInfo.DefaultDamage(v.maxHealth * 2f)); yield return Shots(n + "burning", 3f);
+                v.burnTime = 4f; v.Damage(DamageInfo.DefaultDamage(v.maxHealth * 2f)); yield return Shots(n + "burning", 3f);
                 float w = 0f; while (v != null && !v.dead && w < 30f) { w += Time.deltaTime; yield return null; }
-                W("burnt for " + (w + 3f).ToString("0.0") + " s, dead " + (v != null && v.dead)); yield return Shots(n + "wreck", .4f, .9f, 8f, 14f);
+                W("burnt for " + (w + 3f).ToString("0.0") + " s, dead " + (v != null && v.dead)); yield return Shots(n + "wreck", .06f, .25f, .7f, 8f);
                 spot = was;
+            }
+            // real rounds in flight, then where they hit: infantry rocket, wire-guided missile, tank shell, C4 (Reloaded's mines are made of it)
+            foreach (var kind in new[] { "rocket", "missile", "shell", "c4" })
+            {
+                var pf = Round(kind); W(n + kind + " " + (pf != null ? pf.name + " (" + pf.GetType().Name + ", blast " + ((ExplodingProjectile)pf).explosionConfiguration.damageRange + " m)" : "none")); if (pf == null) continue;
+                Look(24f, 3f, 3f); var from = kind == "c4" ? spot + Vector3.up * .1f : spot + new Vector3(-55f, 7f, 0f);
+                var o = Instantiate(pf.gameObject, from, Quaternion.LookRotation(kind == "c4" ? Vector3.down : spot - from)).GetComponent<ExplodingProjectile>();
+                var sticky = o as RemoteDetonatedProjectile;
+                try { o.StartTravelling(); } catch (NullReferenceException) { }      // a wire-guided one looks for the launcher that fired it
+                if (sticky != null) { sticky.enabled = false; sticky.transform.rotation = Quaternion.LookRotation(Vector3.up); yield return new WaitForSeconds(.5f); sticky.Detonate(); }
+                else if (o is WireGuidedMissile) ((WireGuidedMissile)o).controlLossDistance = -1f;      // no launcher here: it flies straight on
+                bool flew = false; float ft = 0f;
+                while (sticky == null && o != null && ft < 6f)
+                {
+                    if (!o.enabled) break;
+                    if (!flew && (o.transform.position - from).magnitude > 38f) { flew = true; Shot(n + kind + " flying"); }
+                    yield return null; ft += Time.deltaTime;
+                }
+                W("  flew " + ft.ToString("0.0") + " s"); yield return Shots(n + kind, .06f, .3f, .9f); yield return new WaitForSeconds(4f);
             }
             // how expensive: the same storm of explosions, frame time with the camera on
             Look(60f, 6f, 6f); cam.enabled = true; float sum = 0f, worst = 0f; int frames = 0;
@@ -103,6 +122,18 @@ public class FxLab : BaseUnityPlugin
             W(n + "storm: " + (sum / frames).ToString("0.0") + " ms a frame, worst " + worst.ToString("0.0") + " ms, " + frames + " frames");
             yield return new WaitForSeconds(8f);
         }
+    }
+    static Projectile Round(string kind)
+    {
+        if (kind == "c4") { var so = Resources.FindObjectsOfTypeAll<RemoteDetonatedProjectile>().FirstOrDefault(); return so; }
+        foreach (var p in Resources.FindObjectsOfTypeAll<ExplodingProjectile>().Where(x => !x.gameObject.scene.IsValid() && x.explosionConfiguration != null && x.explosionConfiguration.damage > 20f).OrderBy(x => x.name))
+        {
+            var t = p.GetType();
+            if (kind == "rocket" && t == typeof(Rocket)) return p;
+            if (kind == "missile" && t == typeof(WireGuidedMissile)) return p;
+            if (kind == "shell" && t == typeof(ExplodingProjectile)) return p;
+        }
+        return null;
     }
     IEnumerator Shots(string name, params float[] at)
     {

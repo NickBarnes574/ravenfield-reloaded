@@ -331,13 +331,15 @@ namespace RavenfieldController
         // A smoke grenade: a wide bank of white smoke, reach metres to each side, that hides what is in it.
         public static void Screen(FxSim q, Ramp ramp, float x, float y, float z, float reach, float dt, float age, ref float carry)
         {
-            for (int i = Due(q, ref carry, age < 2f ? 16f : 6.5f, dt); i > 0; i--)
+            // The game's smoke grenade hides things within a second, so most of the bank is there at once and is then only kept up.
+            for (int i = Due(q, ref carry, age < 1.2f ? 40f : 7f, dt); i > 0; i--)
             {
-                float a = q.R(0, 6.2832f), d = (float)Math.Sqrt(q.R(0.02f, 1f)) * reach * .82f;
+                float a = q.R(0, 6.2832f), d = (float)Math.Sqrt(q.R(0.02f, 1f)) * reach * .85f, dome = 1f - d * d / (reach * reach);
                 var p = Base(q, x + (float)Math.Cos(a) * d * .15f, y + .3f, z + (float)Math.Sin(a) * d * .15f);
-                float go = 1.1f;      // drag 1.1: it ends d metres out
-                p.Vx = (float)Math.Cos(a) * d * go; p.Vz = (float)Math.Sin(a) * d * go; p.Vy = q.R(.2f, 1.5f) * (1.2f - d / reach) * reach * .35f; p.Drag = go; p.Rise = q.R(.02f, .12f); p.Wind = .12f; p.Spin = q.R(-10, 10);
-                p.Ramp = ramp; p.Step0 = q.R(0f, .7f); p.Step1 = p.Step0 + .3f; p.Life = q.R(7f, 10f); p.StepTime = p.Life; p.Size = reach * q.R(.26f, .42f); p.Grow = 2.2f; p.Hold = .7f;
+                float go = 1.9f;      // drag: it ends d metres out, and h metres up
+                float h = q.R(.05f, .78f) * dome * reach;
+                p.Vx = (float)Math.Cos(a) * d * .85f * go; p.Vz = (float)Math.Sin(a) * d * .85f * go; p.Vy = h * go; p.Drag = go; p.Rise = q.R(.02f, .10f); p.Wind = .12f; p.Spin = q.R(-10, 10);
+                p.Ramp = ramp; p.Step0 = q.R(0f, .7f); p.Step1 = p.Step0 + .3f; p.Life = q.R(7f, 10f); p.StepTime = p.Life; p.Size = reach * q.R(.30f, .48f); p.Grow = 1.1f; p.Hold = .72f;
                 q.Add(p);
             }
         }

@@ -49,6 +49,10 @@ static class FxTests
         True(sig[0] > 11f && sig[0] < 22f, "signal column height " + sig[0]); True(q.Count < 110, "signal puffs " + q.Count);
         carry = 0f; var bank = Play((x, dt, t) => FxRecipes.Screen(x, Ramp.White, 0, 0, 0, 6f, dt, t, ref carry), 15f, out q);
         True(bank[1] > 3.5f && bank[1] < 8f, "smoke bank reach " + bank[1]); True(q.Count < 110, "bank puffs " + q.Count);
+        // It hides a standing soldier's surroundings soon: after 1.5 s something thick covers most of a 9 m wide, 3 m high view.
+        carry = 0f; Play((x, dt, t) => FxRecipes.Screen(x, Ramp.White, 0, 0, 0, 6f, dt, t, ref carry), 1.5f, out q);
+        int hid = 0, all = 0; for (float vx = -4.5f; vx <= 4.5f; vx += .5f) for (float vy = .5f; vy <= 3f; vy += .5f) { all++; for (int i = 0; i < q.Count; i++) { float rr = FxSim.SizeAt(ref q.P[i]) * .9f; if ((q.P[i].X - vx) * (q.P[i].X - vx) + (q.P[i].Y - vy) * (q.P[i].Y - vy) < rr * rr) { hid++; break; } } }
+        True(hid > all * .9f, "smoke bank hides after 1.5 s: " + hid + " of " + all);
         // Never more than fits, never a broken number; a full list still takes new explosions.
         q = new FxSim(400, 1); float a1 = 0f, a2 = 0f;
         for (int i = 0; i < 600; i++) { if (i % 10 == 0) FxRecipes.Blast(q, i, 0, 0, 0, 1, 0, 4f, true, false, false); FxRecipes.Flames(q, 0, 0, 0, 3f, .02f, ref a1); FxRecipes.FireSmoke(q, 0, 0, 0, 3f, .02f, ref a2); q.Step(.02f); }
