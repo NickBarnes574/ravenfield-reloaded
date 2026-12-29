@@ -140,11 +140,11 @@ namespace RavenfieldController
         // The pressure wave: a flat ring of radius 1 around +y, with a low ridge.
         public static FxMesh Ring()
         {
-            const int n = 28; var r = new Random(9); var m = new FxMesh { V = new V3[n * 12], U = new float[n * 4], Down = new float[n * 4] }; int k = 0;
+            const int n = 44; var r = new Random(9); var m = new FxMesh { V = new V3[n * 12], U = new float[n * 4], Down = new float[n * 4] }; int k = 0;
             for (int i = 0; i < n; i++)
             {
                 V3 a = new V3(C(i * 6.2832f / n), 0, S(i * 6.2832f / n)), b = new V3(C((i + 1) * 6.2832f / n), 0, S((i + 1) * 6.2832f / n)); float tone = (float)r.NextDouble();
-                V3 up = new V3(0, .034f, 0), ai = a * .90f, bi = b * .90f, at = a * .97f + up, bt = b * .97f + up;      // high enough to see from eye level
+                V3 up = new V3(0, .022f, 0), ai = a * .955f, bi = b * .955f, at = a * .985f + up, bt = b * .985f + up;      // high enough to see from eye level
                 foreach (var t in new[] { new[] { at, a, b }, new[] { at, b, bt }, new[] { ai, at, bt }, new[] { ai, bt, bi } })
                 {
                     var c = V3.Cross(t[1] - t[0], t[2] - t[0]); bool flip = c.Y < 0f;       // seen from above
@@ -302,12 +302,12 @@ namespace RavenfieldController
         }
         static readonly Look[] looks =
         {
-            /* Shell  */ new Look { Star = 5, Fire = .5f, FireSpeed = .85f, FireLong = .5f, Tongues = 5, Core = .8f, Smoke = .75f, SmokeHigh = .9f, Ramp = Ramp.Dust, Pockets = .06f, Skirt = .9f, Haze = 1.4f, Spikes = 20, SpikeRamp = Ramp.Dust, Sparks = 12, Chunks = 34, Earth = 1f, Ring = 2.2f, RingRamp = Ramp.Dust },
-            /* Frag   */ new Look { Star = 10, Flash = 1.15f, Fire = .3f, FireLong = .35f, Tongues = 4, Core = .7f, Smoke = .6f, SmokeHigh = .6f, SmokeLong = .8f, Ramp = Ramp.Grey, Skirt = 1.2f, SkirtFast = 1.25f, Haze = 1.2f, Spikes = 22, SpikeRamp = Ramp.Grey, SpikeLow = .5f, Sparks = 26, Chunks = 16, Reach = 1.6f },
+            /* Shell  */ new Look { Star = 5, Fire = .5f, FireSpeed = .85f, FireLong = .5f, Tongues = 5, Core = .8f, Smoke = .75f, SmokeHigh = .9f, Ramp = Ramp.Dust, Pockets = .06f, Skirt = .9f, Haze = 1.4f, Spikes = 16, SpikeRamp = Ramp.Dust, Sparks = 12, Chunks = 34, Earth = 1f, Ring = 2.2f, RingRamp = Ramp.Dust },
+            /* Frag   */ new Look { Star = 10, Flash = 1.15f, Fire = .3f, FireLong = .35f, Tongues = 4, Core = .7f, Smoke = .6f, SmokeHigh = .6f, SmokeLong = .8f, Ramp = Ramp.Grey, Skirt = 1.2f, SkirtFast = 1.25f, Haze = 1.2f, Spikes = 14, SpikeLow = .5f, Sparks = 26, Chunks = 16, Reach = 1.6f },
             /* Rocket */ new Look { Star = 8, Flash = 1.1f, Fire = .7f, FireLong = .6f, Tongues = 6, Core = 1.2f, Smoke = .7f, SmokeLong = .9f, Pockets = .15f, Skirt = .7f, Haze = 1.2f, Fan = .75f, Sparks = 40, Chunks = 26, Reach = 1.3f, Jet = 1f, Ring = 1.7f, RingRamp = Ramp.Flash },
-            /* Charge */ new Look { Star = 9, Flash = 1.35f, Fire = .75f, FireSpeed = 1.2f, FireLong = .45f, Tongues = 7, Core = .8f, Smoke = 1.15f, SmokeHigh = .75f, Pockets = .08f, Skirt = 1.7f, SkirtFast = 1.35f, Haze = 1.7f, Spikes = 30, SpikeLow = .35f, Sparks = 14, Chunks = 54, Reach = 1.15f, Ring = 3.2f },
+            /* Charge */ new Look { Star = 9, Flash = 1.35f, Fire = .75f, FireSpeed = 1.2f, FireLong = .45f, Tongues = 7, Core = .8f, Smoke = 1.15f, SmokeHigh = .75f, Pockets = .08f, Skirt = 1.7f, SkirtFast = 1.35f, Haze = 1.7f, Spikes = 20, SpikeLow = .35f, Sparks = 14, Chunks = 54, Reach = 1.15f, Ring = 2.5f, RingRamp = Ramp.Dust },
             /* Fuel   */ new Look { Star = 0, Flash = .8f, Fire = 1.5f, FireSpeed = .95f, FireLong = 1.35f, Tongues = 8, Core = 1.3f, Smoke = 1.35f, SmokeHigh = 1.15f, SmokeLong = 1.2f, Pockets = .3f, Skirt = .5f, Sparks = 16, Chunks = 30, Burning = 7 },
-            /* Big    */ new Look { Star = 10, Flash = 1.2f, Fire = .8f, FireSpeed = .85f, FireLong = .4f, Tongues = 8, Smoke = 0f, Skirt = 1.7f, SkirtFast = 1.3f, Haze = 2f, Spikes = 34, SpikeLow = .3f, Sparks = 14, Chunks = 48, Burning = 6, Reach = 1.2f, Ring = 3.4f },
+            /* Big    */ new Look { Star = 10, Flash = 1.2f, Fire = .8f, FireSpeed = .85f, FireLong = .4f, Tongues = 8, Smoke = 0f, Skirt = 1.7f, SkirtFast = 1.3f, Haze = 2f, Spikes = 24, SpikeLow = .3f, Sparks = 14, Chunks = 48, Burning = 6, Reach = 1.2f, Ring = 2.8f, RingRamp = Ramp.Dust },
         };
 
         // Large explosions become a mushroom cloud whatever set them off, except burning fuel: a vehicle keeps its own look.
@@ -329,14 +329,14 @@ namespace RavenfieldController
             for (int i = 0; i < (far || small ? 1 : 3); i++)
             {
                 var p = Base(q, x + q.N() * s * .15f + nx * s * .2f, y + s * .2f, z + q.N() * s * .15f + nz * s * .2f);
-                p.Ramp = Ramp.Flash; p.Size = s * k.Flash * q.R(.42f, .62f); p.Grow = .05f; p.Life = .13f * slow; p.StepTime = p.Life; p.Step1 = 1f; p.Hold = .4f; q.Add(p);
+                p.Ramp = Ramp.Flash; p.Size = s * k.Flash * q.R(.28f, .42f); p.Grow = .05f; p.Life = .13f * slow; p.StepTime = p.Life; p.Step1 = 1f; p.Hold = .4f; q.Add(p);
             }
             if (k.Ring > 0f && !far && !small)
             {
                 bool flat = ground || wet; float ax = flat ? 0f : nx, ay = flat ? 1f : ny, az = flat ? 0f : nz;
                 var p = Base(q, x + ax * .15f, y + ay * .15f, z + az * .15f); p.Shape = FxShape.Ring; p.Ramp = wet ? Ramp.White : k.RingRamp; p.Drag = 0f; p.Wind = 0f; p.Spin = 0f;
                 p.Turn = (float)(Math.Atan2(ax, az) * 57.2958); p.Tilt = (float)(Math.Acos(Math.Max(-1f, Math.Min(1f, ay))) * 57.2958);
-                p.Size = s * k.Ring * .85f; p.Life = .32f * slow; p.Grow = p.Life * 1.5f; p.Hold = 1f; p.Step1 = 1f; p.StepTime = p.Life; q.Add(p);
+                p.Size = s * k.Ring * .85f; p.Life = .32f * slow; p.Grow = p.Life * 1.5f; p.Hold = 1f; p.Step0 = .7f; p.Step1 = 1f; p.StepTime = p.Life; q.Add(p);
             }
             // the white-hot heart, to one side: game footage shows it for a moment longer than the flash, with orange around it
             float ox = q.N() * s * .16f, oz = q.N() * s * .16f;
@@ -367,8 +367,8 @@ namespace RavenfieldController
                     bool fire = c < k.Star; float a = turn + c * 2.39996f, up = (.10f + .85f * ((c * .618f + .1f) % 1f)) * (fire ? 1f : 1f - k.SpikeLow * .7f), side = (float)Math.Sqrt(1f - up * up);
                     var p = Base(q, x, y + s * .08f, z); p.Shape = FxShape.Spike; p.Drag = 0f; p.Wind = 0f; p.Spin = 0f;
                     p.Vx = (float)Math.Cos(a) * side + nx * (fire ? .7f : 0f); p.Vy = up; p.Vz = (float)Math.Sin(a) * side + nz * (fire ? .7f : 0f); FxSim.Aim(ref p); p.Vx = p.Vy = p.Vz = 0f;
-                    p.Ramp = fire ? Ramp.Flash : wet ? Ramp.White : k.SpikeRamp == Ramp.Debris && c % 2 == 0 ? Ramp.Dust : k.SpikeRamp; p.Step1 = 1f;
-                    p.Size = s * (fire ? q.R(1.0f, 1.75f) : q.R(.7f, 1.7f)); p.Grow = (fire ? .06f : .16f) * slow; p.Life = (fire ? q.R(.14f, .24f) : q.R(.32f, .6f)) * slow; p.StepTime = p.Life; p.Hold = fire ? .4f : .25f; q.Add(p);
+                    p.Ramp = fire ? Ramp.Flash : wet ? Ramp.White : k.SpikeRamp == Ramp.Debris && c % 2 == 0 ? Ramp.Dust : k.SpikeRamp; p.Step0 = fire ? 0f : q.R(.5f, 1f); p.Step1 = 1f;
+                    p.Size = s * (fire ? q.R(1.0f, 1.75f) : q.R(.6f, 1.25f)); p.Grow = (fire ? .06f : .11f) * slow; p.Life = (fire ? q.R(.14f, .24f) : q.R(.18f, .34f)) * slow; p.StepTime = p.Life; p.Hold = fire ? .4f : .25f; q.Add(p);
                 }
             // a shaped charge: a tongue of fire back along the way it came
             if (k.Jet > 0f)
@@ -380,26 +380,26 @@ namespace RavenfieldController
                     p.Ramp = Ramp.Blast; p.Size = s * q.R(.10f, .17f) * (1.35f - .7f * t); p.Grow = .1f * slow; p.Life = q.R(.7f, 1.2f) * slow; p.Hold = .3f; p.Step1 = 1f; p.StepTime = p.Life * .9f; q.Add(p);
                 }
             // the smoke that is left standing: a stem and a head that leans with the wind
-            n = k.Smoke <= 0f ? 0 : (int)(58 * half * k.Smoke) + 1;
+            n = k.Smoke <= 0f ? 0 : (int)(74 * half * k.Smoke) + 1;
             for (int i = 0; i < n; i++)
             {
                 float t = (i + q.R(0f, 1f)) / n;       // 0 = low, 1 = the head
                 var p = Base(q, x + q.N() * s * .22f, y + s * .15f, z + q.N() * s * .22f); float wide = .25f + .75f * t * t;
-                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.15f * wide / slow; p.Vz = q.N() * s * 1.15f * wide / slow; p.Vy = s * (.4f + 2.3f * t) * k.SmokeHigh / slow;
-                p.Drag = 1.7f / slow; p.Rise = s * (.10f + .20f * t) * k.SmokeHigh / slow; p.Wind = .5f + t;
+                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.15f * wide / slow; p.Vz = q.N() * s * 1.15f * wide / slow; p.Vy = s * (.05f + 2.65f * t) * k.SmokeHigh / slow;
+                p.Drag = 1.7f / slow; p.Rise = s * (.01f + .29f * t) * k.SmokeHigh / slow; p.Wind = .5f + t;
                 p.Ramp = k.Ramp == Ramp.Soot || i % 3 == 0 ? Ramp.Soot : k.Ramp; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
                 if (q.R(0f, 1f) < k.Pockets) { p.Ramp = Ramp.Blast; p.Step0 = q.R(.1f, .24f); p.Step1 = 1f; p.StepTime = q.R(2.2f, 3.6f) * slow; }      // still burning inside the smoke
-                p.Size = s * (.12f + .13f * t) * q.R(.65f, 1.35f) * fine * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow * k.SmokeLong; p.Hold = .6f;
+                p.Size = s * (.12f + .085f * t) * q.R(.7f, 1.3f) * fine * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow * k.SmokeLong; p.Hold = .6f;
                 q.Add(p);
             }
             if (kind == BlastKind.Big) Mushroom(q, x, y, z, s, far);
-            if ((ground || wet) && ny > .3f)
+            if ((ground || wet) && (ny > .3f || kind == BlastKind.Charge || kind == BlastKind.Big))
             {
                 n = (int)(38 * half * k.Skirt);
                 for (int i = 0; i < n; i++)
                 {
-                    float a = (i + q.R(-.4f, .4f)) * 6.2832f / n, t = q.R(.12f, 1f), v = s * 4.6f * t * k.SkirtFast / slow, big1 = s * (.17f - .11f * t) * q.R(.7f, 1.3f) * (1f - .3f * big);
-                    var p = Base(q, x, y - big1 * .4f, z);      // half in the ground: a bank of dust, not balls
+                    float a = (i + q.R(-.4f, .4f)) * 6.2832f / n, t = q.R(.12f, 1f), v = s * 4.6f * t * k.SkirtFast / slow, big1 = s * (.36f - .20f * t) * q.R(.75f, 1.25f) * (1f - .2f * big);
+                    var p = Base(q, x, y - big1 * .74f, z);      // only its top shows: a bank of dust, not balls
                     p.Vx = (float)Math.Cos(a) * v; p.Vz = (float)Math.Sin(a) * v; p.Vy = 0f; p.Drag = 3.6f / slow; p.Rise = s * .015f; p.Ground = true;
                     p.Ramp = wet ? Ramp.White : Ramp.Dust; p.Step0 = q.R(0f, .5f); p.Step1 = 1f; p.StepTime = 2f; p.Size = big1; p.Grow = .3f * slow; p.Life = q.R(1.2f, 2.3f) * slow * k.Haze; p.Hold = .4f;
                     q.Add(p);
