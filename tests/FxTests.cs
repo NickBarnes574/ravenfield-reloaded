@@ -40,11 +40,17 @@ static class FxTests
         // Sizes.
         True(FxRecipes.BlastSize(0f) == 1.1f && FxRecipes.BlastSize(500f) == 14f && FxRecipes.BlastSize(12f) > FxRecipes.BlastSize(6f), "blast size limits");
         FxSim q;
-        foreach (float s in new[] { 1.2f, 3f, 5f, 14f })
+        foreach (BlastKind kind in Enum.GetValues(typeof(BlastKind))) foreach (float s in new[] { 1.2f, 3f, 5f, 14f })
         {
-            var g = Play((x, dt, t) => { if (t == 0f) FxRecipes.Blast(x, 0, 0, 0, 0, 1, 0, s, true, false, false); }, 12f, out q);
-            True(q.Count == 0, "explosion of " + s + " m is gone after 12 s"); True(g[0] > s * 1.5f && g[0] < s * 5f, "column height " + s + ": " + g[0]); True(g[1] < s * 3f, "stays near " + s + ": " + g[1]);
+            bool cloud = FxRecipes.KindFor(kind, s) == BlastKind.Big;
+            var g = Play((x, dt, t) => { if (t == 0f) FxRecipes.Blast(x, kind, 0, 0, 0, 0, 1, 0, s, true, false, false); }, 16f, out q);
+            True(q.Count == 0, kind + " of " + s + " m is gone after 16 s"); True(g[0] > s * 1.1f && g[0] < s * 5.5f, kind + " height " + s + ": " + g[0]); True(g[1] < s * 5.5f, kind + " stays near " + s + ": " + g[1]);
+            if (cloud) True(g[0] > s * 2.6f, "mushroom stands tall " + s + ": " + g[0]);
+            FxSim now; Play((x, dt, t) => { if (t == 0f) FxRecipes.Blast(x, kind, 0, 0, 0, 0, 1, 0, s, true, false, false); }, 1f, out now); True(now.Count < 330, kind + " puffs " + now.Count);
         }
+        True(FxRecipes.KindFor(BlastKind.Shell, 14f) == BlastKind.Big && FxRecipes.KindFor(BlastKind.Fuel, 14f) == BlastKind.Fuel && FxRecipes.KindFor(BlastKind.Frag, 3f) == BlastKind.Frag, "only large blasts become mushrooms");
+        foreach (var m in new[] { FxMesh.Streak(), FxMesh.Ring() }) True(m.V.All(v => v.Length < 1.05f) && m.Down.Length == m.Faces, "streak and ring meshes");
+        q = new FxSim(50, 1); q.Add(new Puff { Shape = FxShape.Shard, Y = 2f, Fall = 1f, Life = 5f, Size = .1f, Hold = 1f, Lands = true, Floor = .5f }); for (int i = 0; i < 100; i++) q.Step(.02f); True(q.P[0].Y == .5f, "pieces stay where they fall");
         var sig = Play((x, dt, t) => { FxRecipes.Signal(x, Ramp.Orange, 0, 0, 0, 1f, dt, ref carry); }, 25f, out q);
         True(sig[0] > 85f && sig[0] < 120f, "signal column height " + sig[0]); True(sig[1] < 14f, "signal column stays narrow, wind included: " + sig[1]); True(q.Count < 210, "signal puffs " + q.Count);
         carry = 0f; var bank = Play((x, dt, t) => FxRecipes.Screen(x, Ramp.White, 0, 0, 0, 6f, dt, t, ref carry), 15f, out q);
@@ -55,7 +61,7 @@ static class FxTests
         True(hid > all * .9f, "smoke bank hides after 1.5 s: " + hid + " of " + all);
         // Never more than fits, never a broken number; a full list still takes new explosions.
         q = new FxSim(400, 1); float a1 = 0f, a2 = 0f;
-        for (int i = 0; i < 600; i++) { if (i % 10 == 0) FxRecipes.Blast(q, i, 0, 0, 0, 1, 0, 4f, true, false, false); FxRecipes.Flames(q, 0, 0, 0, 3f, .02f, ref a1); FxRecipes.FireSmoke(q, 0, 0, 0, 3f, .02f, ref a2); q.Step(.02f); }
+        for (int i = 0; i < 600; i++) { if (i % 10 == 0) FxRecipes.Blast(q, BlastKind.Shell, i, 0, 0, 0, 1, 0, 4f, true, false, false); FxRecipes.Flames(q, 0, 0, 0, 3f, .02f, ref a1); FxRecipes.FireSmoke(q, 0, 0, 0, 3f, .02f, ref a2); q.Step(.02f); }
         True(q.Count <= 400, "limit"); True(q.P.Take(q.Count).All(p => !float.IsNaN(p.X + p.Y + p.Z + p.Size)), "numbers"); True(q.P.Take(q.Count).Any(p => p.X > 500f), "new ones still show when it is full");
         Console.WriteLine("FxTests: " + (run - failed) + "/" + run);
         return failed;

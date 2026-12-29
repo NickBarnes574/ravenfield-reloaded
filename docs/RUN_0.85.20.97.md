@@ -1,7 +1,7 @@
-# 0.85.20.96: low-poly explosions, smoke and fire
+# 0.85.20.97: low-poly explosions, smoke and fire
 
 Status: Automated-test verified (shapes, sizes, limits). 0.85.20.94 ran twice by itself in a separate copy of the game
-(Dustbowl, 25-27 ms a frame with many explosions, no errors). 0.85.20.96 itself: Built, untested in game.
+(Dustbowl, 25-27 ms a frame with many explosions, no errors). 0.85.20.97 itself: Built, untested in game.
 
 Switch: Settings > Graphics > Low-poly explosions and smoke (on by default).
 
@@ -13,3 +13,4 @@ To look at in a match:
 5. A long fight: does the frame rate stay as it was?
 
 Not replaced: fires built into a map, flares, water splashes, magic and plasma effects of mods.
+6. Each explosion type has its own look (docs/EXPLOSION_LOOKS.md); large bombs and strikes make a mushroom cloud.

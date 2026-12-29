@@ -75,13 +75,14 @@ public class FxLab : BaseUnityPlugin
         rt = new RenderTexture(1280, 720, 24); tex = new Texture2D(1280, 720, TextureFormat.RGB24, false);
         ConfigEntryBase on = null; foreach (var i in BepInEx.Bootstrap.Chainloader.PluginInfos.Values) if (i.Instance != null) foreach (var k in i.Instance.Config.Keys) if (k.Key == "LowPolyEffects") on = i.Instance.Config[k];
         if (on == null) { W("no LowPolyEffects setting"); yield break; }
-        foreach (bool ours in new[] { false, true })
+        foreach (bool ours in Environment.GetEnvironmentVariable("FXLAB_BOTH") != null ? new[] { false, true } : new[] { true })
         {
             on.BoxedValue = ours; string n = ours ? "ours " : "game "; yield return new WaitForSeconds(1f);
             // a frag grenade, a tank shell, a bomb: the real rounds where there are some
             Look(13f, 2.2f, 2.6f); Throw("frag", 3f); yield return Shots(n + "grenade", .05f, .25f, .6f, 1.5f, 3f); yield return new WaitForSeconds(3f);
-            Look(38f, 3f, 9f); ActorManager.Explode(null, null, spot + Vector3.up * .3f, Blast(30f), Vehicle.ArmorRating.AntiTank, false); if (!ours) ActorManager.CreateExplosionEffect(spot, Vector3.up, 3f);
-            yield return Shots(n + "bomb", .1f, .5f, 1.5f, 3.5f); yield return new WaitForSeconds(5f);
+            Look(85f, 3f, 24f); ActorManager.Explode(null, null, spot + Vector3.up * .3f, Blast(45f), Vehicle.ArmorRating.AntiTank, false); if (!ours) ActorManager.CreateExplosionEffect(spot, Vector3.up, 3f);
+            yield return Shots(n + "bomb", .1f, .4f, 1.5f, 4f, 7f); yield return new WaitForSeconds(6f);
+            if (ours) yield return Signals();
             Look(22f, 2.5f, 3f); Throw("smoke", .5f); yield return Shots(n + "smoke", 1f, 5f, 12f); if (thrown != null) Destroy(thrown.gameObject);      // or its cloud hides the rockets
             var v = VehicleSpawner.SpawnVehicleAt(spot + Vector3.right * 30f + Vector3.up, Quaternion.Euler(0, 40, 0), 1, VehicleSpawner.VehicleSpawnType.Jeep, RarityTier.Common, RarityTierFallback.LowerThenHigher, false);
             W(n + "vehicle " + (v != null ? v.name : "none"));
@@ -125,6 +126,16 @@ public class FxLab : BaseUnityPlugin
             W(n + "storm: " + (sum / frames).ToString("0.0") + " ms a frame, worst " + worst.ToString("0.0") + " ms, " + frames + " frames");
             yield return new WaitForSeconds(8f);
         }
+    }
+    // Reloaded's signal smoke through its own code: from the ground and from a helicopter's height.
+    IEnumerator Signals()
+    {
+        var t = AccessTools.TypeByName("RavenfieldController.SignalSmoke"); var m = t != null ? AccessTools.Method(t, "Spawn") : null; if (m == null) { W("no signal smoke"); yield break; }
+        for (int i = 0; i < 3; i++) m.Invoke(null, new object[] { spot + new Vector3(i * 90f - 90f, 0f, i == 1 ? 0f : 40f), Enum.ToObject(m.GetParameters()[1].ParameterType, i), 25f });
+        Look(110f, 3f, 48f); yield return Shots("ours signal ground", 4f, 14f);
+        cam.transform.position = spot + new Vector3(30f, 120f, -320f); cam.transform.LookAt(spot + Vector3.up * 45f); yield return Shots("ours signal air", .1f);
+        cam.transform.position = spot + new Vector3(60f, 200f, -800f); cam.transform.LookAt(spot + Vector3.up * 45f); yield return Shots("ours signal air far", .1f);
+        yield return new WaitForSeconds(24f);
     }
     static Projectile Round(string kind)
     {

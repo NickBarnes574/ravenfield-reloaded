@@ -15,7 +15,9 @@ using System.Collections.Generic;
 namespace RavenfieldController
 {
     internal enum Ramp { Blast, Flame, Soot, Grey, White, Dust, Yellow, Green, Purple, Orange, Red, Blue, Flash, Ember, Debris, Exhaust }
-    internal enum FxShape { Puff, Shard }
+    internal enum FxShape { Puff, Shard, Streak, Ring }
+    // What went off (Nick, 29 Dec: every explosion its own character). Big = a mushroom cloud.
+    internal enum BlastKind { Shell, Frag, Rocket, Charge, Fuel, Big }
 
     internal static class FxPaint
     {
@@ -118,6 +120,30 @@ namespace RavenfieldController
             return Flat(p, new List<int> { 0, 2, 1, 0, 3, 2, 0, 1, 3, 1, 2, 3 }, r);
         }
 
+        // A spark in flight: a thin needle along +z, 1 m long, thick end in front.
+        public static FxMesh Streak()
+        {
+            var p = new List<V3> { new V3(0, 0, .5f), new V3(.035f, 0, .3f), new V3(-.018f, .03f, .3f), new V3(-.018f, -.03f, .3f), new V3(0, 0, -.5f) };
+            return Flat(p, new List<int> { 0, 1, 2, 0, 2, 3, 0, 3, 1, 4, 2, 1, 4, 3, 2, 4, 1, 3 }, new Random(5));
+        }
+
+        // The pressure wave: a flat ring of radius 1 around +y, with a low ridge.
+        public static FxMesh Ring()
+        {
+            const int n = 28; var r = new Random(9); var m = new FxMesh { V = new V3[n * 12], U = new float[n * 4], Down = new float[n * 4] }; int k = 0;
+            for (int i = 0; i < n; i++)
+            {
+                V3 a = new V3(C(i * 6.2832f / n), 0, S(i * 6.2832f / n)), b = new V3(C((i + 1) * 6.2832f / n), 0, S((i + 1) * 6.2832f / n)); float tone = (float)r.NextDouble();
+                V3 up = new V3(0, .010f, 0), ai = a * .93f, bi = b * .93f, at = a * .97f + up, bt = b * .97f + up;
+                foreach (var t in new[] { new[] { at, a, b }, new[] { at, b, bt }, new[] { ai, at, bt }, new[] { ai, bt, bi } })
+                {
+                    var c = V3.Cross(t[1] - t[0], t[2] - t[0]); bool flip = c.Y < 0f;       // seen from above
+                    m.V[k * 3] = t[0]; m.V[k * 3 + 1] = flip ? t[2] : t[1]; m.V[k * 3 + 2] = flip ? t[1] : t[2]; m.U[k] = tone; m.Down[k] = .3f; k++;
+                }
+            }
+            return m;
+        }
+
         static FxMesh Flat(List<V3> p, List<int> o, Random r)
         {
             var m = new FxMesh { V = new V3[o.Count], U = new float[o.Count / 3], Down = new float[o.Count / 3] };
@@ -143,6 +169,10 @@ namespace RavenfieldController
         public float Step0, Step1, StepTime;    // along the ramp, and how many seconds that takes
         public float Turn, Spin, Tilt;          // degrees; the turn is around the up axis, so undersides stay undersides
         public Ramp Ramp; public FxShape Shape; public bool Ground;
+        public float Smoke;                     // a burning piece: a small puff behind it every Smoke seconds
+        public float SmokeIn;
+        public bool Lands; public float Floor;  // stops where it falls
+        public float CapS, CapA, CapB, CapT, HomeX, HomeY, HomeZ;    // part of a mushroom's cap: size of the blast, place around the ring, place around its roll, slowness
         public uint Seed;                       // picks one of the lumps and keeps it
         public float Radius { get { return FxSim.SizeAt(ref this); } }
         public float Step { get { return StepTime <= 0f ? Step1 : Step0 + (Step1 - Step0) * Math.Min(1f, Age / StepTime); } }
@@ -183,6 +213,26 @@ namespace RavenfieldController
             if (worst >= 0) P[worst] = p;
         }
 
+        // A streak points where it flies.
+        static void Aim(ref Puff p)
+        {
+            float flat = (float)Math.Sqrt(p.Vx * p.Vx + p.Vz * p.Vz);
+            p.Turn = (float)(Math.Atan2(p.Vx, p.Vz) * 57.2958); p.Tilt = (float)(-Math.Atan2(p.Vy, flat) * 57.2958);
+        }
+
+        // The cap of a mushroom cloud: a thick ring that climbs, widens and rolls outwards over its rim. (X, Z) hold the
+        // wind's push, Y the ground; the place itself is worked out from the age, so it never comes apart.
+        public const float CapHigh = 2.7f;
+        void Cap(ref Puff p)
+        {
+            float t = Math.Max(0f, p.Age) / p.CapT, e = 1f - (float)Math.Exp(-t * .95f), s = p.CapS;
+            float ring = s * (.10f + .62f * e), roll = s * (.16f + .25f * e), b = p.CapB - 2.6f * (1f - (float)Math.Exp(-t * .55f));
+            float out_ = Math.Max(0f, ring + roll * (float)Math.Cos(b));
+            float drift = p.Age * p.Wind * .5f;
+            p.X = p.HomeX + WindX * drift + out_ * (float)Math.Cos(p.CapA); p.Z = p.HomeZ + WindZ * drift + out_ * (float)Math.Sin(p.CapA);
+            p.Y = p.HomeY + s * (.35f + CapHigh * e) + roll * .8f * (float)Math.Sin(b) + .12f * s * t * .3f;
+        }
+
         public void Step(float dt)
         {
             for (int i = 0; i < Count; i++)
@@ -196,6 +246,15 @@ namespace RavenfieldController
                 if (P[i].Fall <= 0f) P[i].Vy += (P[i].Rise - P[i].Vy) * k;
                 P[i].X += P[i].Vx * dt; P[i].Y += P[i].Vy * dt; P[i].Z += P[i].Vz * dt;
                 P[i].Turn += P[i].Spin * dt;
+                if (P[i].CapS > 0f) Cap(ref P[i]);
+                if (P[i].Lands && P[i].Y < P[i].Floor && P[i].Vy < 0f) { P[i].Y = P[i].Floor; P[i].Vx = P[i].Vy = P[i].Vz = P[i].Spin = P[i].Fall = 0f; P[i].Smoke = 0f; }
+                if (P[i].Shape == FxShape.Streak) Aim(ref P[i]);
+                if (P[i].Smoke > 0f && (P[i].SmokeIn -= dt) <= 0f && P[i].Age < P[i].Life * .8f && Count < P.Length * .8f)
+                {
+                    P[i].SmokeIn = P[i].Smoke; float late = P[i].Age / P[i].Life;
+                    Add(new Puff { X = P[i].X, Y = P[i].Y, Z = P[i].Z, Vx = P[i].Vx * .1f, Vy = P[i].Vy * .1f, Vz = P[i].Vz * .1f, Drag = 2f, Rise = .5f, Wind = .6f, Turn = R(0, 360), Tilt = R(-12, 12),
+                        Size = P[i].Size * R(1.3f, 2f) * (1.1f - .6f * late), Grow = .3f, Hold = .3f, Life = R(.7f, 1.2f), StepTime = .9f, Step0 = .12f, Step1 = 1f, Ramp = Ramp.Blast });
+                }
                 if (P[i].Shape == FxShape.Shard) P[i].Tilt += P[i].Spin * .7f * dt;
             }
         }
@@ -213,10 +272,39 @@ namespace RavenfieldController
             return new Puff { X = x, Y = y, Z = z, Turn = q.R(0, 360), Tilt = q.R(-12, 12), Spin = q.R(-25, 25), Hold = .55f, Grow = .2f, Life = 1f, Drag = 2f, Wind = 1f };
         }
 
+        // What each kind looks like. Research (docs/EXPLOSION_LOOKS.md): what blows up decides the look (fuel = slow fire and
+        // black smoke, high explosive = a flash, dust and metal), and the layers start a few frames apart.
+        sealed class Look
+        {
+            public float Flash = 1f;                                        // size of the first instant
+            public float Fire = 1f, FireSpeed = 1f, FireLong = 1f;          // how much fireball, how far it is thrown, how long it lasts
+            public float Smoke = 1f, SmokeHigh = 1f, SmokeLong = 1f; public Ramp Ramp = Ramp.Soot;
+            public float Skirt = 1f, SkirtFast = 1f;                        // dust along the ground
+            public int Sparks, Chunks, Burning; public float Reach = 1f;    // needles of light, thrown pieces, burning pieces with a trail; how far
+            public float Earth;                                             // a fountain of soil
+            public float Jet;                                               // fire back out of the hole it made
+            public float Ring; public Ramp RingRamp = Ramp.White;           // pressure wave
+        }
+        static readonly Look[] looks =
+        {
+            /* Shell  */ new Look { Fire = .45f, FireSpeed = .8f, FireLong = .6f, Smoke = .7f, SmokeHigh = .9f, Ramp = Ramp.Dust, Skirt = .8f, Sparks = 10, Chunks = 14, Earth = 1f, Ring = 2.2f, RingRamp = Ramp.Dust },
+            /* Frag   */ new Look { Flash = 1.15f, Fire = .4f, FireLong = .5f, Smoke = .6f, SmokeHigh = .6f, SmokeLong = .8f, Ramp = Ramp.Grey, Skirt = 1.2f, SkirtFast = 1.25f, Sparks = 26, Chunks = 8, Reach = 1.6f },
+            /* Rocket */ new Look { Flash = .9f, Fire = .55f, FireLong = .7f, Smoke = .7f, SmokeLong = .9f, Skirt = .5f, Sparks = 20, Chunks = 10, Reach = 1.3f, Jet = 1f, Ring = 1.7f, RingRamp = Ramp.Flash },
+            /* Charge */ new Look { Flash = 1.35f, Fire = .8f, FireSpeed = 1.2f, FireLong = .6f, Smoke = .9f, SmokeHigh = .7f, Ramp = Ramp.Dust, Skirt = 1.7f, SkirtFast = 1.35f, Sparks = 12, Chunks = 18, Ring = 3.2f },
+            /* Fuel   */ new Look { Flash = .8f, Fire = 1.35f, FireSpeed = .85f, FireLong = 1.5f, Smoke = 1.25f, SmokeHigh = 1.15f, SmokeLong = 1.2f, Skirt = .5f, Sparks = 8, Chunks = 10, Burning = 7 },
+            /* Big    */ new Look { Flash = 1.2f, Fire = .8f, FireLong = .8f, Smoke = 0f, Skirt = 1.6f, SkirtFast = 1.3f, Sparks = 14, Chunks = 16, Burning = 6, Reach = 1.2f, Ring = 3.4f },
+        };
+
+        // Large explosions become a mushroom cloud whatever set them off, except burning fuel: a vehicle keeps its own look.
+        public const float MushroomFrom = 6.5f;
+        public static BlastKind KindFor(BlastKind k, float s) { return k == BlastKind.Fuel ? k : s >= (k == BlastKind.Charge ? 8f : MushroomFrom) ? BlastKind.Big : k; }
+
         // far = true: a third of the puffs, for explosions a long way off. ground: a skirt of dust and thrown earth; wet: of water.
         // (nx, ny, nz): away from what was hit.
-        public static void Blast(FxSim q, float x, float y, float z, float nx, float ny, float nz, float s, bool ground, bool wet, bool far)
+        public static void Blast(FxSim q, BlastKind kind, float x, float y, float z, float nx, float ny, float nz, float s, bool ground, bool wet, bool far)
         {
+            kind = KindFor(kind, s); var k = looks[(int)kind];
+            if (kind == BlastKind.Big && !ground && !wet) { kind = BlastKind.Fuel; k = looks[(int)kind]; }      // in the air there is no ground to rise from
             float slow = (float)Math.Sqrt(s / 4f);      // bigger = slower and longer
             // small rounds come many at a time (autocannons): fewer puffs, and gone sooner
             bool small = s < 2f; float half = far ? (small ? .2f : .4f) : small ? .45f : 1f;
@@ -226,49 +314,117 @@ namespace RavenfieldController
             for (int i = 0; i < (far || small ? 1 : 3); i++)
             {
                 var p = Base(q, x + q.N() * s * .15f + nx * s * .2f, y + s * .2f, z + q.N() * s * .15f + nz * s * .2f);
-                p.Ramp = Ramp.Flash; p.Size = s * q.R(.42f, .62f); p.Grow = .05f; p.Life = .13f * slow; p.StepTime = p.Life; p.Step1 = 1f; p.Hold = .4f; q.Add(p);
+                p.Ramp = Ramp.Flash; p.Size = s * k.Flash * q.R(.42f, .62f); p.Grow = .05f; p.Life = .13f * slow; p.StepTime = p.Life; p.Step1 = 1f; p.Hold = .4f; q.Add(p);
+            }
+            if (k.Ring > 0f && !far && !small)
+            {
+                bool flat = ground || wet; float ax = flat ? 0f : nx, ay = flat ? 1f : ny, az = flat ? 0f : nz;
+                var p = Base(q, x + ax * .15f, y + ay * .15f, z + az * .15f); p.Shape = FxShape.Ring; p.Ramp = wet ? Ramp.White : k.RingRamp; p.Drag = 0f; p.Wind = 0f; p.Spin = 0f;
+                p.Turn = (float)(Math.Atan2(ax, az) * 57.2958); p.Tilt = (float)(Math.Acos(Math.Max(-1f, Math.Min(1f, ay))) * 57.2958);
+                p.Size = s * k.Ring; p.Life = .30f * slow; p.Grow = p.Life * 1.5f; p.Hold = 1f; p.Step1 = 1f; p.StepTime = p.Life; q.Add(p);
             }
             // the fireball: thrown out, brakes hard, rolls upwards and turns into smoke from the top down
-            int n = (int)(26 * half) + 1;
+            int n = (int)(26 * half * k.Fire) + 1;
             for (int i = 0; i < n; i++)
             {
-                float a = q.R(0, 6.2832f), up = q.R(.05f, 1f), side = (float)Math.Sqrt(1f - up * up * .8f), v = s * q.R(.8f, 3.3f) / slow;
+                float a = q.R(0, 6.2832f), up = q.R(.05f, 1f), side = (float)Math.Sqrt(1f - up * up * .8f), v = s * q.R(.8f, 3.3f) * k.FireSpeed / slow;
                 var p = Base(q, x, y + s * .12f, z);
                 p.Vx = ((float)Math.Cos(a) * side + nx * .7f) * v; p.Vz = ((float)Math.Sin(a) * side + nz * .7f) * v; p.Vy = (up + Math.Max(0f, ny) * .25f) * v;
                 p.Drag = 4.6f / slow; p.Rise = s * q.R(.22f, .42f) / slow; p.Wind = .6f;
-                p.Ramp = Ramp.Blast; p.Size = s * q.R(.15f, .33f) * fine * (far ? 1.5f : 1f); p.Grow = .22f * slow; p.Life = q.R(1.3f, 2.6f) * slow; p.Hold = .45f;
+                p.Ramp = Ramp.Blast; p.Size = s * q.R(.15f, .33f) * fine * (far ? 1.5f : 1f); p.Grow = .22f * slow; p.Life = q.R(1.3f, 2.6f) * slow * k.FireLong; p.Hold = .45f;
                 p.Step0 = q.R(0f, .10f); p.Step1 = 1f; p.StepTime = p.Life * q.R(.75f, .95f);
                 q.Add(p);
             }
+            // a shaped charge: a tongue of fire back along the way it came
+            if (k.Jet > 0f)
+                for (int i = 0; i < (int)(12 * half) + 1; i++)
+                {
+                    float t = q.R(.2f, 1f), v = s * 12f * t / slow, open = .15f * t;
+                    var p = Base(q, x + nx * .2f, y + s * .08f, z + nz * .2f);
+                    p.Vx = (nx + q.N() * open) * v; p.Vy = (ny + q.N() * open) * v; p.Vz = (nz + q.N() * open) * v; p.Drag = 5.5f / slow; p.Rise = s * .15f; p.Wind = .6f;
+                    p.Ramp = Ramp.Blast; p.Size = s * q.R(.10f, .17f) * (1.35f - .7f * t); p.Grow = .1f * slow; p.Life = q.R(.7f, 1.2f) * slow; p.Hold = .3f; p.Step1 = 1f; p.StepTime = p.Life * .9f; q.Add(p);
+                }
             // the smoke that is left standing: a stem and a head that leans with the wind
-            n = (int)(42 * half) + 1;
+            n = k.Smoke <= 0f ? 0 : (int)(42 * half * k.Smoke) + 1;
             for (int i = 0; i < n; i++)
             {
                 float t = (i + q.R(0f, 1f)) / n;       // 0 = low, 1 = the head
                 var p = Base(q, x + q.N() * s * .22f, y + s * .15f, z + q.N() * s * .22f); float wide = .25f + .75f * t * t;
-                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.15f * wide / slow; p.Vz = q.N() * s * 1.15f * wide / slow; p.Vy = s * (.4f + 2.3f * t) / slow;
-                p.Drag = 1.7f / slow; p.Rise = s * (.10f + .20f * t) / slow; p.Wind = .5f + t;
-                p.Ramp = Ramp.Soot; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
-                p.Size = s * (.14f + .17f * t) * q.R(.7f, 1.3f) * fine * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow; p.Hold = .6f;
+                p.Delay = (.10f + .25f * (1f - t)) * slow; p.Vx = q.N() * s * 1.15f * wide / slow; p.Vz = q.N() * s * 1.15f * wide / slow; p.Vy = s * (.4f + 2.3f * t) * k.SmokeHigh / slow;
+                p.Drag = 1.7f / slow; p.Rise = s * (.10f + .20f * t) * k.SmokeHigh / slow; p.Wind = .5f + t;
+                p.Ramp = k.Ramp == Ramp.Soot || i % 3 == 0 ? Ramp.Soot : k.Ramp; p.Step0 = q.R(0f, .12f); p.Step1 = q.R(.85f, 1f); p.StepTime = 3.2f * slow;
+                p.Size = s * (.14f + .17f * t) * q.R(.7f, 1.3f) * fine * (far ? 1.5f : 1f); p.Grow = .8f * slow; p.Life = (2.5f + 1.3f * t) * q.R(.92f, 1.06f) * slow * k.SmokeLong; p.Hold = .6f;
                 q.Add(p);
             }
+            if (kind == BlastKind.Big) Mushroom(q, x, y, z, s, far);
             if ((ground || wet) && ny > .3f)
-                for (int i = 0; i < (int)(18 * half); i++)
+            {
+                n = (int)(24 * half * k.Skirt);
+                for (int i = 0; i < n; i++)
                 {
-                    float a = (i + q.R(-.4f, .4f)) * 6.2832f / (18 * half), v = s * q.R(2.6f, 4.4f) / slow;
+                    float a = (i + q.R(-.4f, .4f)) * 6.2832f / n, v = s * q.R(2.6f, 4.4f) * k.SkirtFast / slow;
                     var p = Base(q, x, y + s * .02f, z);
                     p.Vx = (float)Math.Cos(a) * v; p.Vz = (float)Math.Sin(a) * v; p.Vy = s * q.R(0f, .5f); p.Drag = 3.6f / slow; p.Rise = s * .04f; p.Ground = true;
-                    p.Ramp = wet ? Ramp.White : Ramp.Dust; p.Step0 = q.R(0f, .5f); p.Step1 = 1f; p.StepTime = 2f; p.Size = s * q.R(.08f, .17f) * (1f - .55f * big); p.Grow = .3f * slow; p.Life = q.R(1.2f, 2.3f) * slow; p.Hold = .4f;
+                    p.Ramp = wet ? Ramp.White : Ramp.Dust; p.Step0 = q.R(0f, .5f); p.Step1 = 1f; p.StepTime = 2f; p.Size = s * q.R(.055f, .135f) * (1f - .45f * big); p.Grow = .3f * slow; p.Life = q.R(1.2f, 2.3f) * slow; p.Hold = .4f;
                     q.Add(p);
                 }
+                // a shell digs in first: soil shoots up in a narrow spray and falls back
+                n = (int)(40 * half * (wet ? 1f : k.Earth));
+                for (int i = 0; i < n; i++)
+                {
+                    float a = q.R(0, 6.2832f), t = q.R(.25f, 1f), v = (float)Math.Sqrt(2f * 9.81f * s * 3f) * t, open = q.R(.03f, .30f) * (1.3f - .7f * t);
+                    var p = Base(q, x + (float)Math.Cos(a) * s * .12f, y, z + (float)Math.Sin(a) * s * .12f);
+                    p.Vx = (float)Math.Cos(a) * v * open; p.Vz = (float)Math.Sin(a) * v * open; p.Vy = v; p.Fall = 1f; p.Drag = .25f; p.Wind = 0f;
+                    p.Ramp = wet ? Ramp.White : i % 3 == 0 ? Ramp.Debris : Ramp.Dust; p.Step0 = q.R(0f, .4f); p.Step1 = p.Step0 + .2f; p.StepTime = 1.5f; p.Size = s * q.R(.05f, .13f) * (1.3f - .5f * t) * fine; p.Grow = .15f; p.Life = 2f * v / 9.81f * q.R(.8f, 1f) + .15f; p.Hold = .55f;
+                    q.Add(p);
+                }
+            }
             if (far) return;
-            for (int i = 0; i < (small ? 5 : 16); i++)
+            // what flies: needles of light, pieces, burning pieces with a trail of their own
+            float few = small ? .3f : 1f, far_ = (float)Math.Sqrt(s / 3f) * k.Reach;
+            for (int i = 0; i < (int)(k.Sparks * few); i++)
             {
-                float a = q.R(0, 6.2832f), v = q.R(5f, 13f) * (float)Math.Sqrt(s / 3f), up = q.R(.35f, 1f); bool hot = i % 2 == 0;
+                float a = q.R(0, 6.2832f), up = q.R(.08f, .95f), v = q.R(14f, 30f) * far_, side = (float)Math.Sqrt(1f - up * up);
+                var p = Base(q, x, y + s * .1f, z); p.Shape = FxShape.Streak; p.Vx = ((float)Math.Cos(a) * side + nx * .6f) * v; p.Vz = ((float)Math.Sin(a) * side + nz * .6f) * v; p.Vy = up * v;
+                p.Fall = 1f; p.Drag = 1.6f; p.Wind = 0f; p.Spin = 0f; p.Ramp = Ramp.Ember; p.Step1 = 1f; p.Size = q.R(.5f, 1.2f) * (float)Math.Sqrt(s / 2.5f); p.Grow = 0f; p.Life = q.R(.25f, .7f) * (float)Math.Sqrt(slow); p.StepTime = p.Life; p.Hold = .2f; q.Add(p);
+            }
+            for (int i = 0; i < (int)(k.Chunks * few) + 2; i++)
+            {
+                float a = q.R(0, 6.2832f), v = q.R(5f, 13f) * far_, up = q.R(.35f, 1f); bool hot = i % 3 == 0;
                 var p = Base(q, x, y + s * .1f, z);
                 p.Shape = FxShape.Shard; p.Vx = ((float)Math.Cos(a) * (1.1f - up * .6f) + nx) * v; p.Vz = ((float)Math.Sin(a) * (1.1f - up * .6f) + nz) * v; p.Vy = up * v;
-                p.Fall = 1f; p.Drag = .35f; p.Wind = 0f; p.Spin = q.R(-700, 700); p.Tilt = q.R(0, 360);
-                p.Ramp = hot ? Ramp.Ember : ground ? (i % 4 == 1 ? Ramp.Dust : Ramp.Debris) : Ramp.Debris; p.Step1 = 1f; p.Size = (hot ? .045f : .075f) * (float)Math.Sqrt(s) * q.R(.6f, 1.4f); p.Grow = 0f; p.Life = q.R(.7f, 1.7f); p.StepTime = p.Life; p.Hold = .6f;
+                p.Fall = 1f; p.Drag = .35f; p.Wind = 0f; p.Spin = q.R(-700, 700); p.Tilt = q.R(0, 360); p.Lands = ground; p.Floor = y - .1f;
+                p.Ramp = hot ? Ramp.Ember : ground && kind != BlastKind.Fuel ? (i % 2 == 1 ? Ramp.Dust : Ramp.Debris) : Ramp.Debris; p.Step1 = 1f; p.Size = (hot ? .045f : .085f) * (float)Math.Sqrt(s) * q.R(.6f, 1.6f); p.Grow = 0f; p.Life = q.R(1f, 2.4f) * (float)Math.Sqrt(slow); p.StepTime = p.Life; p.Hold = .7f;
+                q.Add(p);
+            }
+            for (int i = 0; i < (int)(k.Burning * few); i++)
+            {
+                float a = (i + q.R(-.3f, .3f)) * 6.2832f / k.Burning, v = q.R(7f, 12f) * far_, up = q.R(.6f, 1f);
+                var p = Base(q, x, y + s * .2f, z); p.Shape = FxShape.Shard; p.Vx = (float)Math.Cos(a) * v * .75f; p.Vz = (float)Math.Sin(a) * v * .75f; p.Vy = up * v; p.Fall = 1f; p.Drag = .2f; p.Wind = 0f; p.Spin = q.R(-500, 500); p.Lands = ground; p.Floor = y - .1f;
+                p.Ramp = Ramp.Ember; p.Step1 = .7f; p.Size = .12f * (float)Math.Sqrt(s) * q.R(.8f, 1.3f); p.Grow = 0f; p.Life = q.R(1.6f, 2.6f) * (float)Math.Sqrt(slow); p.StepTime = p.Life; p.Hold = .8f; p.Smoke = .07f * (float)Math.Sqrt(slow); q.Add(p);
+            }
+        }
+
+        // The mushroom: a cap that climbs to about three times s and rolls over its rim, still burning inside while its top is
+        // dark; under it a stem that is drawn up after it.
+        static void Mushroom(FxSim q, float x, float y, float z, float s, bool far)
+        {
+            float slow = (float)Math.Sqrt(s / 4f); int n = far ? 26 : 64;
+            for (int i = 0; i < n; i++)
+            {
+                var p = Base(q, x, y, z); p.HomeX = x; p.HomeY = y; p.HomeZ = z; p.Drag = 0f; p.Spin = q.R(-12, 12);
+                p.CapS = s * q.R(.92f, 1.06f); p.CapT = slow; p.CapA = i * 2.39996f + q.R(-.2f, .2f); p.CapB = q.R(-.5f, 3.6f); p.Delay = q.R(0f, .12f) * slow;
+                p.Ramp = Ramp.Blast; p.Step0 = q.R(0f, .08f); p.Step1 = 1f; p.Size = s * q.R(.19f, .33f) * (far ? 1.4f : 1f); p.Grow = 1.1f * slow; p.Life = q.R(5.6f, 6.6f) * slow; p.StepTime = p.Life * .72f; p.Hold = .72f;
+                q.Add(p);
+            }
+            n = far ? 12 : 40;
+            for (int i = 0; i < n; i++)
+            {
+                float t = (i + q.R(0f, 1f)) / n, a = q.R(0, 6.2832f), d = (float)Math.Sqrt(q.R(0f, 1f)) * s * (.10f + .16f * (1f - t) * (1f - t));
+                var p = Base(q, x + (float)Math.Cos(a) * d, y + s * .1f, z + (float)Math.Sin(a) * d);
+                float high = s * (.15f + 2.65f * t), drag = .95f / slow;       // it ends `high` up, as fast as the cap climbs
+                p.Vy = high * drag; p.Drag = drag; p.Rise = 0f; p.Wind = .5f * t; p.Delay = q.R(.05f, .3f) * slow;
+                p.Ramp = t < .25f && i % 2 == 0 ? Ramp.Dust : Ramp.Soot; p.Step0 = q.R(0f, .1f); p.Step1 = 1f; p.StepTime = 4f * slow; p.Size = s * q.R(.13f, .22f) * (1.25f - .35f * t) * (far ? 1.4f : 1f); p.Grow = .9f * slow; p.Life = (4.4f + 1.4f * t) * q.R(.95f, 1.05f) * slow; p.Hold = .65f;
                 q.Add(p);
             }
         }

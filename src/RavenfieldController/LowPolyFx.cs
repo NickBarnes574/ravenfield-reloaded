@@ -38,9 +38,9 @@ namespace RavenfieldController
         public static FxSim Sim { get { return sim; } }
 
         // ---------------------------------------------------------------- drawing
-        static GameObject root; static ParticleSystem puffs, shards; static Material material;
-        static readonly ParticleSystem.Particle[] a = new ParticleSystem.Particle[MaxPuffs], b = new ParticleSystem.Particle[MaxPuffs];
-        static bool drewA, drewB;
+        static GameObject root; static ParticleSystem puffs, shards, streaks, rings; static Material material;
+        static readonly ParticleSystem.Particle[] a = new ParticleSystem.Particle[MaxPuffs], b = new ParticleSystem.Particle[MaxPuffs], c1 = new ParticleSystem.Particle[MaxPuffs], d1 = new ParticleSystem.Particle[MaxPuffs];
+        static bool drewA, drewB, drewC, drewD;
 
         static bool Ready()
         {
@@ -56,6 +56,8 @@ namespace RavenfieldController
             if (material == null) material = Paint();
             puffs = List("Puffs", Enumerable.Range(1, 4).Select(i => Shape(FxMesh.Lump(i), "RL puff " + i)).ToArray());
             shards = List("Splinters", Enumerable.Range(4, 2).Select(i => Shape(FxMesh.Shard(i), "RL splinter " + i)).ToArray());
+            streaks = List("Sparks", new[] { Shape(FxMesh.Streak(), "RL spark") }); rings = List("Pressure waves", new[] { Shape(FxMesh.Ring(), "RL ring") });
+            foreach (var ps in new[] { streaks, rings }) ps.GetComponent<ParticleSystemRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             Plugin.Log.LogInfo("[FX] low-poly effects ready (" + material.shader.name + ", " + QualitySettings.activeColorSpace + ")");
             return true;
         }
@@ -134,7 +136,7 @@ namespace RavenfieldController
             if (failed || on == null) return;
             var gm = GameManager.instance;
             if (gm == null || !gm.ingame) { if (sim.Count > 0 || tracks.Count > 0 || root != null) Clear(); return; }
-            if (!on.Value && sim.Count == 0 && tracks.Count == 0 && !drewA && !drewB) return;
+            if (!on.Value && sim.Count == 0 && tracks.Count == 0 && !drewA && !drewB && !drewC && !drewD) return;
             try
             {
                 Ready();
@@ -157,7 +159,7 @@ namespace RavenfieldController
 
         static void Draw()
         {
-            int n = 0, m = 0;
+            int n = 0, m = 0, k = 0, w = 0;
             for (int i = 0; i < sim.Count; i++)
             {
                 float s = FxSim.SizeAt(ref sim.P[i]); if (s < .004f) continue;
@@ -168,22 +170,24 @@ namespace RavenfieldController
                     remainingLifetime = Clock * (1f - (FxPaint.Tile(p.Ramp, p.Step) + .5f) / (FxPaint.Steps * FxPaint.Ramps)),
                     rotation3D = new Vector3(p.Tilt, p.Turn, 0f),
                 };
-                if (p.Shape == FxShape.Puff) a[n++] = q; else b[m++] = q;
+                if (p.Shape == FxShape.Puff) a[n++] = q; else if (p.Shape == FxShape.Shard) b[m++] = q; else if (p.Shape == FxShape.Streak) c1[k++] = q; else d1[w++] = q;
             }
             if (n > 0 || drewA) puffs.SetParticles(a, n);
             if (m > 0 || drewB) shards.SetParticles(b, m);
-            drewA = n > 0; drewB = m > 0;
+            if (k > 0 || drewC) streaks.SetParticles(c1, k);
+            if (w > 0 || drewD) rings.SetParticles(d1, w);
+            drewA = n > 0; drewB = m > 0; drewC = k > 0; drewD = w > 0;
         }
         static readonly Color32 White = new Color32(255, 255, 255, 255);
 
         // Between matches.
         static void Clear()
         {
-            sim.Count = 0; tracks.Clear(); waiting.Clear(); recent.Clear(); watched.Clear(); drewA = drewB = false; nextLook = 0f;
+            sim.Count = 0; tracks.Clear(); waiting.Clear(); recent.Clear(); watched.Clear(); drewA = drewB = drewC = drewD = false; nextLook = 0f;
             foreach (var h in hidden) if (h != null) h.enabled = true;
             hidden.Clear(); Lights.Clear();
             if (root != null) UnityEngine.Object.Destroy(root);
-            root = null; puffs = shards = null;
+            root = null; puffs = shards = streaks = rings = null;
         }
 
         sealed class Lamp
@@ -215,16 +219,18 @@ namespace RavenfieldController
         }
 
         // ---------------------------------------------------------------- explosions
-        struct Boom { public Vector3 At, N; public float Size, T; public bool Shown; }
+        struct Boom { public Vector3 At, N; public float Size, T; public BlastKind Kind; }
         static readonly List<Boom> waiting = new List<Boom>(), recent = new List<Boom>();
-        static Vector3 hitNormal = Vector3.up; static int hitFrame = -1; static bool skip;
+        static Vector3 hitNormal = Vector3.up; static int hitFrame = -1; static bool skip; static BlastKind hitKind = BlastKind.Shell;
+        // What kind of round it is: rockets and missiles, charges (C4, Reloaded's mines are made of it), everything else a shell.
+        static BlastKind KindOf(ExplodingProjectile p) { return p is RemoteDetonatedProjectile ? BlastKind.Charge : p is Rocket ? BlastKind.Rocket : BlastKind.Shell; }
 
         const int Ground = 1;       // layer 0: ground, buildings
-        internal static void AddBlast(Vector3 at, float size) { AddBlast(at, Time.frameCount == hitFrame ? hitNormal : Vector3.up, size); }
-        internal static void AddBlast(Vector3 at, Vector3 n, float size)
+        internal static void AddBlast(Vector3 at, float size) { bool round = Time.frameCount == hitFrame; AddBlast(at, round ? hitNormal : Vector3.up, size, round ? hitKind : BlastKind.Shell); }
+        internal static void AddBlast(Vector3 at, Vector3 n, float size, BlastKind kind)
         {
             if (!On || skip || size <= 0f || float.IsNaN(at.x + at.y + at.z)) return;
-            if (waiting.Count < 24) waiting.Add(new Boom { At = at, N = n, Size = size, T = Time.time });
+            if (waiting.Count < 24) waiting.Add(new Boom { At = at, N = n, Size = size, T = Time.time, Kind = kind });
         }
 
         static void Blasts()
@@ -241,7 +247,7 @@ namespace RavenfieldController
                 float dist = Vector3.Distance(eye, w.At);
                 bool wet = WaterLevel.IsInWater(w.At + Vector3.down * .3f);
                 RaycastHit hit; bool ground = !wet && Physics.Raycast(w.At + Vector3.up * .3f, Vector3.down, out hit, .8f + w.Size * .35f, Ground);
-                FxRecipes.Blast(sim, w.At.x, w.At.y, w.At.z, w.N.x, w.N.y, w.N.z, w.Size, ground, wet, dist > FarBlast || sim.Count > MaxPuffs * .7f);
+                FxRecipes.Blast(sim, w.Kind, w.At.x, w.At.y, w.At.z, w.N.x, w.N.y, w.N.z, w.Size, ground, wet, dist > FarBlast || sim.Count > MaxPuffs * .7f);
                 if (dist < 400f)
                 {
                     var l = Lights.OrderBy(k => k.L.enabled ? k.Left : 0f).First();
@@ -393,7 +399,7 @@ namespace RavenfieldController
             {
                 string n = p.gameObject.name.ToLowerInvariant();
                 if (Strange(p) || n.Contains("tracer")) continue;
-                if (n.Contains("explosion")) { Hide(p); if (!boom) { boom = true; AddBlast(p.transform.position + Vector3.up * .4f, Vector3.up, 2.6f); } }
+                if (n.Contains("explosion")) { Hide(p); if (!boom) { boom = true; AddBlast(p.transform.position + Vector3.up * .4f, Vector3.up, 2.6f, BlastKind.Fuel); } }
                 else if (n.Contains("fire") && !fire) { fire = true; Hide(p); tracks.Add(new Track { Kind = K.Burn, Ps = p, At = p.transform, Size = Mathf.Clamp(Max(p.main.startSize) * .55f, .8f, 3f), Until = Time.time + 60f }); }
                 else if (n.Contains("smoke") || n.Contains("damage")) { Hide(p); tracks.Add(new Track { Kind = K.Damage, Ps = p, At = p.transform, Size = Mathf.Clamp(Max(p.main.startSize) * .5f, 1f, 2.6f), Until = Time.time + 60f }); }
             }
@@ -419,7 +425,7 @@ namespace RavenfieldController
             [HarmonyPrefix]
             static void RoundBefore(ExplodingProjectile __instance, Vector3 up)
             {
-                hitNormal = up; hitFrame = Time.frameCount;
+                hitNormal = up; hitFrame = Time.frameCount; hitKind = KindOf(__instance);
                 try { skip = On && Strange(__instance.impactParticles, true); } catch { skip = false; }
             }
 
@@ -443,9 +449,14 @@ namespace RavenfieldController
             }
 
             [HarmonyPatch(typeof(GrenadeProjectile), "Explode")]
+            [HarmonyPrefix]
+            static void GrenadeBefore() { hitNormal = Vector3.up; hitFrame = Time.frameCount; hitKind = BlastKind.Frag; }
+
+            [HarmonyPatch(typeof(GrenadeProjectile), "Explode")]
             [HarmonyPostfix]
             static void Grenade(GrenadeProjectile __instance)
             {
+                hitFrame = -1;
                 try
                 {
                     if (!On) return;
@@ -484,7 +495,7 @@ namespace RavenfieldController
                     var g = UnityEngine.Object.Instantiate(ActorManager.instance.genericExplosionPrefab, position, SMath.LookRotationRespectUp(Vector3.forward, upDirection));
                     g.transform.localScale = Vector3.one * size;
                     HideAll(g);
-                    AddBlast(position, upDirection.normalized, Mathf.Clamp(size * 3f, 1.8f, 14f));
+                    AddBlast(position, upDirection.normalized, Mathf.Clamp(size * 3f, 1.8f, 14f), BlastKind.Shell);
                     return false;
                 }
                 catch (Exception e) { Once(e); return true; }
@@ -502,7 +513,7 @@ namespace RavenfieldController
                     if (__instance.deathParticles != null) { Describe(__instance.gameObject, __instance.GetComponentsInChildren<ParticleSystem>(true)); HideAll(__instance.deathParticles.gameObject); }
                     if (__instance.activateOnDeath != null) foreach (var g in __instance.activateOnDeath) if (g != null) Remains(g);      // torn-off wings and the like
                     var mid = __instance.transform.position + Vector3.up * w * .3f;
-                    AddBlast(mid, Vector3.up, w * 1.6f + .6f);
+                    AddBlast(mid, Vector3.up, w * 1.6f + .6f, BlastKind.Fuel);
                     foreach (var t in tracks) if (t.Owner == __instance) t.Off = true;
                     var at = __instance.fireParticles != null ? __instance.fireParticles.transform : __instance.transform;
                     if (!WaterLevel.IsInWater(at.position)) tracks.Add(new Track { Kind = K.Wreck, At = at, Owner = __instance, Size = w, Until = Time.time + 60f });

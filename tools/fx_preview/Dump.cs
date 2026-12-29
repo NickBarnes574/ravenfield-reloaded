@@ -12,9 +12,9 @@ static class Dump
     {
         string dir = a[0]; Directory.CreateDirectory(dir);
         using (var w = new StreamWriter(dir + "/meshes.txt"))
-            for (int k = 0; k < 6; k++)
+            for (int k = 0; k < 8; k++)
             {
-                var m = k < 4 ? FxMesh.Lump(k + 1) : FxMesh.Shard(k);
+                var m = k < 4 ? FxMesh.Lump(k + 1) : k < 6 ? FxMesh.Shard(k) : k == 6 ? FxMesh.Streak() : FxMesh.Ring();
                 w.WriteLine("mesh " + k);
                 for (int i = 0; i < m.V.Length; i++) w.WriteLine(string.Format(C, "{0} {1} {2} {3} {4}", m.V[i].X, m.V[i].Y, m.V[i].Z, m.U[i / 3], m.Down[i / 3]));
             }
@@ -31,9 +31,12 @@ static class Dump
             {
                 switch (p[0])
                 {
-                    case "grenade": if (t == 0f) FxRecipes.Blast(q, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(6f), true, false, false); break;
-                    case "tank": if (t == 0f) FxRecipes.Blast(q, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(12f), true, false, false); break;
-                    case "bomb": if (t == 0f) FxRecipes.Blast(q, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(34f), true, false, false); break;
+                    case "grenade": if (t == 0f) FxRecipes.Blast(q, BlastKind.Frag, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(8f), true, false, false); break;
+                    case "rocket": if (t == 0f) FxRecipes.Blast(q, BlastKind.Rocket, 0, 0, 0, -.94f, .34f, 0, FxRecipes.BlastSize(7f), true, false, false); break;
+                    case "shell": if (t == 0f) FxRecipes.Blast(q, BlastKind.Shell, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(12f), true, false, false); break;
+                    case "charge": if (t == 0f) FxRecipes.Blast(q, BlastKind.Charge, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(16f), true, false, false); break;
+                    case "vehicle": if (t == 0f) FxRecipes.Blast(q, BlastKind.Fuel, 0, .9f, 0, 0, 1, 0, 4.6f, true, false, false); break;
+                    case "bomb": if (t == 0f) FxRecipes.Blast(q, BlastKind.Shell, 0, 0, 0, 0, 1, 0, 14f, true, false, false); break;
                     case "wreck": FxRecipes.Flames(q, 0, 1.0f, 0, 2.6f, dt, ref c1); FxRecipes.FireSmoke(q, 0, 1.0f, 0, 2.6f, dt, ref c2); break;
                     case "signal": FxRecipes.Signal(q, Ramp.Yellow, 0, 0, 0, 1f, dt, ref c3); FxRecipes.Screen(q, Ramp.White, 32, 0, 0, 7f, dt, t, ref c4); break;     // with a smoke grenade next to it
                     case "air": FxRecipes.Signal(q, Ramp.Yellow, 0, 0, 0, 1f, dt, ref c3); FxRecipes.Signal(q, Ramp.Green, -90, 0, 60, 1f, dt, ref c4); FxRecipes.Signal(q, Ramp.Purple, 110, 0, 40, 1f, dt, ref c1); break;
@@ -47,7 +50,7 @@ static class Dump
                 for (int i = 0; i < q.Count; i++)
                 {
                     float s = FxSim.SizeAt(ref q.P[i]); if (s <= .003f) continue; var f = q.P[i];
-                    w.WriteLine(string.Format(C, "{0} {1} {2} {3} {4} {5} {6} {7}", f.X, f.Y, f.Z, s, f.Turn, f.Tilt, f.Shape == FxShape.Puff ? f.Seed % 4 : 4 + f.Seed % 2, FxPaint.Tile(f.Ramp, f.Step)));
+                    w.WriteLine(string.Format(C, "{0} {1} {2} {3} {4} {5} {6} {7}", f.X, f.Y, f.Z, s, f.Turn, f.Tilt, f.Shape == FxShape.Puff ? f.Seed % 4 : f.Shape == FxShape.Shard ? 4 + f.Seed % 2 : f.Shape == FxShape.Streak ? 6u : 7u, FxPaint.Tile(f.Ramp, f.Step)));
                 }
             Console.WriteLine(arg + " " + q.Count);
         }
