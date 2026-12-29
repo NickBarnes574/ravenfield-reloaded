@@ -238,6 +238,7 @@ namespace RavenfieldController
                 }
             }
             catch { }
+            Built(it, e);
             return it;
         }
 
@@ -245,6 +246,24 @@ namespace RavenfieldController
         {
             try { return shouldRemove != null && (bool)shouldRemove.Invoke(w, new object[] { e }); }
             catch { return false; }
+        }
+
+        // The PATRIOT with your parts: what the list says is what you get.
+        static void Built(EquipItem it, Entry e)
+        {
+            if (!GunKit.Fits(e)) return;
+            var s = GunKit.Build.Stats(); var c = e.prefab.GetComponent<Weapon>().configuration;
+            it.Magazine = s.Rounds > 0 ? s.Rounds : c.ammo; it.Reload = c.reloadTime * s.Reload; it.Zoom = s.Zoom[s.Zoom.Length - 1];
+            if (s.Quiet) it.Sound = "Silencer fitted";
+        }
+
+        // Customize (GunScreen) from the list: the row and the details follow the new build.
+        internal static bool CanCustomize(EquipItem it) { return it != null && !it.Restricted && GunKit.Fits(it.Ref as Entry) && MatchPreviewRig.Usable; }
+        internal static void Customize(EquipItem it)
+        {
+            if (!CanCustomize(it)) return;
+            var e = it.Ref as Entry;
+            GunScreen.Show(e, () => Confirm(e), () => { Built(it, e); var v = EquipmentBrowser.Instance.View; if (v != null) v.RefreshArt(it); });
         }
 
         internal static string SourceName(Entry e)
@@ -268,6 +287,7 @@ namespace RavenfieldController
         internal static Sprite SpriteOf(Entry e)
         {
             if (e == null) return null;
+            if (GunKit.Fits(e)) { var own = GunKit.Picture(); if (own != null) return own; }      // your own gun as you built it
             if (e.uiSprite != null) return e.uiSprite;
             var w = e.prefab != null ? e.prefab.GetComponent<Weapon>() : null;
             return w != null ? w.uiSprite : null;

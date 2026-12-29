@@ -42,6 +42,24 @@ public class GunLab : BaseUnityPlugin
     }
     IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".jpg"), t.EncodeToJPG(90)); Destroy(t); }
 
+    // The customize screen, page by page.
+    IEnumerator Screens(WeaponManager.WeaponEntry entry)
+    {
+        var t = AccessTools.TypeByName("RavenfieldController.GunScreen"); if (t == null) { W("no customize screen"); yield break; }
+        var s = AccessTools.Field(t, "Instance").GetValue(null); Action back = () => AccessTools.Method(t, "OnBack").Invoke(s, null); Action next = () => AccessTools.Method(t, "OnTab").Invoke(s, new object[] { 1 });
+        var focus = AccessTools.Method(AccessTools.TypeByName("RavenfieldController.MenuNav"), "RequestFocus", new[] { typeof(GameObject) });
+        Func<int, GameObject> row = i => ((IDictionary)AccessTools.Field(t, "rows").GetValue(s)).Keys.Cast<GameObject>().ElementAt(i);
+        AccessTools.Method(t, "Show").Invoke(null, new object[] { entry, null, null }); yield return new WaitForSecondsRealtime(1.5f); yield return Shot("0-a-parts");
+        for (int slot = 0; slot < 7; slot++)
+        {
+            row(slot).GetComponent<UnityEngine.UI.Button>().onClick.Invoke(); yield return new WaitForSecondsRealtime(.4f); focus.Invoke(null, new object[] { row(slot == 0 ? 4 : 1) });
+            yield return new WaitForSecondsRealtime(1.2f); yield return Shot("0-b-slot" + slot); back(); yield return new WaitForSecondsRealtime(.4f);
+        }
+        next(); yield return new WaitForSecondsRealtime(.4f); focus.Invoke(null, new object[] { row(4) }); yield return new WaitForSecondsRealtime(1.2f); yield return Shot("0-c-paint");
+        next(); yield return new WaitForSecondsRealtime(.4f); focus.Invoke(null, new object[] { row(4) }); yield return new WaitForSecondsRealtime(1.2f); yield return Shot("0-d-builds"); back(); yield return new WaitForSecondsRealtime(.5f);
+        var sp = AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "Picture").Invoke(null, null) as Sprite; W("list picture " + (sp != null ? sp.texture.width + "x" + sp.texture.height : "none"));
+    }
+
     IEnumerator Run()
     {
         var p = GameModeParameters.GetDefault(); p.configuration.SetInt("countTeam0", 1); p.configuration.SetInt("countTeam1", 1); if (Environment.GetEnvironmentVariable("GUNLAB_NIGHT") != null) p.nightMode = true;
@@ -56,6 +74,7 @@ public class GunLab : BaseUnityPlugin
         var only = Environment.GetEnvironmentVariable("GUNLAB"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller;
         var entry = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "AR-15");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
+        if (only == null || only.Contains("ui")) yield return Screens(entry);
         on = true;
         for (int i = 0; i < builds.Length; i++)
         {

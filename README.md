@@ -40,6 +40,7 @@ These work in the game's normal Spec Ops missions, in single player:
 - **Death isn't the end:** revive soldiers, take over a squadmate when you are killed, or switch soldiers at any time.
 - **PDA:** a live view from above for giving orders, once you set up a beacon.
 - **Silencers, mortar and vehicle orders** for you and the squad.
+- **Build your own M4**: the PATRIOT is a low-poly M4 with sights, silencer, grips, bipod, grenade launcher, laser, light, magazines, stocks and paint (single player).
 - **Optional extras** you turn on in the match settings: drones you fly yourself (recon, bomber and FPV), fire support such as artillery and
   laser-guided strikes, and vehicles dropped by parachute. Vehicle drops also work in co-op.
 
@@ -132,7 +133,7 @@ These are the default buttons, with Xbox names. In a match, **Pause > Controls**
 | View / Menu | Tactical map (hold: deploy screen) / pause | Same |
 
 **Keyboard:** Ravenfield's own keys still work. Reloaded adds G (grenade), B (binoculars), J (squad command wheel) and, in Spec Ops,
-H (switch soldier), K (send one soldier), P (PDA, hold for the beacon) and U (silencers).
+H (switch soldier), K (send one soldier), P (PDA, hold for the beacon) U (silencers) and L (the flashlight on your gun).
 
 ## For developers
 

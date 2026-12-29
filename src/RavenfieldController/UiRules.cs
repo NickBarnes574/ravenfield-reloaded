@@ -21,7 +21,7 @@ namespace RavenfieldController
         };
 
         // Footer prompt order: what the highlighted item does first, then screen actions, then leaving.
-        static readonly string[] order = { "A", "DLR", "DUp", "DDown", "X", "Y", "R3", "View", "LT", "LB", "Start", "B" };
+        static readonly string[] order = { "A", "DLR", "DUp", "DDown", "X", "Y", "R3", "View", "RT", "LT", "LB", "Start", "B" };
 
         public static int Rank(string keys)
         {

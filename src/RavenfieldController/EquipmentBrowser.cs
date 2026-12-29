@@ -383,7 +383,7 @@ namespace RavenfieldController
     {
         public static readonly EquipmentBrowser Instance = new EquipmentBrowser();
         public EquipmentList View;
-        bool ltWas;
+        bool ltWas, rtWas; Button customize; LayoutElement cancelSize, equipSize;
 
         protected override void Build()
         {
@@ -391,8 +391,11 @@ namespace RavenfieldController
             View.SubText = SubText;
             View.OnPick = it => WeaponPicker.Confirm(it.Ref as Entry);
             View.OnSecondary = it => { if (it.Ref is Entry e) WeaponPicker.ToggleFavorite(e); };
-            Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => WeaponPicker.Cancel(), 200);
+            var cancel = Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => WeaponPicker.Cancel(), 200);
+            customize = Kit.Button(ActionRow, "CUSTOMIZE", Kit.Style.Secondary, () => WeaponPicker.Customize(View.Current), 200);      // guns with parts only (GunKit)
+            customize.gameObject.SetActive(false); cancelSize = cancel.GetComponent<LayoutElement>();
             View.EquipButton = Kit.Button(ActionRow, "EQUIP", Kit.Style.Primary, () => View.Pick(View.Current), 340);
+            equipSize = View.EquipButton.GetComponent<LayoutElement>();
         }
 
         public void Show(string title, string context, List<EquipItem> list, List<string> tagOrder)
@@ -414,15 +417,30 @@ namespace RavenfieldController
         // the rail / header would return to; nothing when no eligible result is listed.
         public override bool OnPrimary() { var it = View.Focused() ?? View.Current; if (it != null) View.Pick(it); return true; }
 
-        public override bool OnInput(Gamepad pad, GameObject focus) { return EquipInput.Handle(View, pad, ref ltWas, true); }
+        public override bool OnInput(Gamepad pad, GameObject focus)
+        {
+            bool rt = pad.RTHeld, press = rt && !rtWas; rtWas = rt;
+            if (press && WeaponPicker.CanCustomize(View.Focused())) { WeaponPicker.Customize(View.Focused()); return false; }
+            return EquipInput.Handle(View, pad, ref ltWas, true);
+        }
 
         public override void Tick()
         {
             if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.Q)) View.CycleSort();
+            if (Kit.Top == this && !UiInput.Typing && Input.GetKeyDown(KeyCode.E)) WeaponPicker.Customize(View.Focused());
             View.Tick();
+            bool can = WeaponPicker.CanCustomize(View.Current);
+            if (customize.gameObject.activeSelf != can)      // three buttons share the room of two
+            {
+                customize.gameObject.SetActive(can); cancelSize.minWidth = cancelSize.preferredWidth = can ? 150f : 200f; equipSize.minWidth = equipSize.preferredWidth = can ? 300f : 340f;
+            }
         }
 
-        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus) { EquipInput.Prompts(View, p, "Equip", true); }
+        public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus) 
+        {
+            EquipInput.Prompts(View, p, "Equip", true);
+            if (WeaponPicker.CanCustomize(View.Focused())) p.Add(new KeyValuePair<string, string>("RT", "Customize"));
+        }
     }
 
     // Shared pad bindings and footer for the two list hosts (player picker, preset slot picker).

@@ -104,6 +104,9 @@ namespace RavenfieldController
             }
         }
 
+        // The colors of a paint for the customize screen, darkest use first.
+        public static Color[] Colors(string id) { var c = PaintOf(id) ?? new uint[] { 0x2B2E34 }; return (IsCamo(id) ? c : c.Take(1)).Select(x => Theme.Hex((int)x)).ToArray(); }
+
         static Material Paint(string id)
         {
             Material m;
@@ -175,6 +178,13 @@ namespace RavenfieldController
             if (b.Launcher) Hang("launcher_tube", b, root, layer);
             Hang("muzzle_" + b[GunSlot.Muzzle], b, root, layer).transform.localPosition = new Vector3(0f, 0f, b.Part(GunSlot.Barrel).Length);
             return root.gameObject;
+        }
+
+        static float pictureFailed = -99f;
+        public static Sprite Picture()
+        {
+            if (Time.unscaledTime - pictureFailed < 10f) return null;
+            try { return GunStage.Picture(Build); } catch (Exception e) { pictureFailed = Time.unscaledTime; Plugin.Log.LogWarning("[Guns] picture: " + e.Message); return null; }
         }
 
         // ================================================================ dressing the game's rifle

@@ -89,6 +89,41 @@ namespace RavenfieldController
             return z.Length == 1 ? t(z[0]) : t(z[0]) + " to " + t(z[z.Length - 1]);
         }
 
+        // Builds that come with the mod, on the Saved builds page before your own.
+        public static readonly KeyValuePair<string, string>[] Ready =
+        {
+            Pair("Standard", "holo,hider,carbine,none,none,30,light,black"),
+            Pair("Patrol", "carry,hider,carbine,none,none,30,light,black"),
+            Pair("Raider", "reddot,silencer,short,vgrip,laser,p30,light,olive"),
+            Pair("Grenadier", "combat,brake,carbine,launcher,light,30,wide,tan"),
+            Pair("Marksman", "scope,silencer,long,bipod,none,20,precision,woodland"),
+        };
+        static KeyValuePair<string, string> Pair(string name, string parts) { return new KeyValuePair<string, string>(name, parts); }
+        public const int MaxSaved = 20;
+
+        // Your own builds, one per line: name, a tab, the parts. Broken lines are skipped, broken parts become standard ones.
+        public static List<KeyValuePair<string, string>> ReadSaved(string text)
+        {
+            var l = new List<KeyValuePair<string, string>>();
+            foreach (var line in (text ?? "").Split('\n'))
+            {
+                int i = line.IndexOf('\t'); if (i <= 0) continue;
+                string name = line.Substring(0, i).Trim(); if (name.Length == 0 || l.Count >= MaxSaved) continue;
+                l.Add(new KeyValuePair<string, string>(name, GunBuild.Parse(line.Substring(i + 1).Trim()).ToString()));
+            }
+            return l;
+        }
+        public static string WriteSaved(IEnumerable<KeyValuePair<string, string>> l) { return string.Concat(l.Select(k => k.Key.Replace('\t', ' ').Replace('\n', ' ') + "\t" + k.Value + "\n").ToArray()); }
+        // "Build 1", "Build 2"...: the first that is free.
+        public static string FreeName(IEnumerable<KeyValuePair<string, string>> l) { var used = new HashSet<string>(l.Select(k => k.Key)); int n = 1; while (used.Contains("Build " + n)) n++; return "Build " + n; }
+
+        // One line on the build: only what differs from the standard gun.
+        public static string Describe(GunBuild b)
+        {
+            var plain = new GunBuild(); var l = PartSlots.Where(s => b[s] != plain[s]).Select(s => b.Part(s).Name).ToList();
+            return l.Count == 0 ? "The standard parts" : string.Join(", ", l.ToArray());
+        }
+
         // Aiming angle for a zoom, as the equipment list reads it the other way round (60 / aimFov).
         public static float Fov(float zoom) { return 60f / Math.Max(0.5f, zoom); }
 

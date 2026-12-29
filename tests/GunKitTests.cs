@@ -28,6 +28,13 @@ static class GunKitTests
         check(GunKitModel.Fov(2f) == 30f && GunKitModel.ZoomText(new[] { 1.5f, 3f, 6f }) == "1.5× to 6.0×", "gun kit: zoom");
         check(Enumerable.Range(0, 400).Select(i => GunKitModel.Camo(i % 20 * 0.03f, i / 20 * 0.03f)).Distinct().Count() == 3, "gun kit: camouflage uses three colors");
 
+        // Saved builds: written and read back, bad lines skipped, free names.
+        var kept = new System.Collections.Generic.List<System.Collections.Generic.KeyValuePair<string, string>>(GunKitModel.Ready);
+        var back = GunKitModel.ReadSaved("no tab\n\tno name\n" + GunKitModel.WriteSaved(kept));
+        check(back.Count == kept.Count && back.Select(k => k.Key + k.Value).SequenceEqual(kept.Select(k => k.Key + k.Value)), "gun kit: saved builds come back as written, ready builds are valid");
+        check(GunKitModel.FreeName(back) == "Build 1" && GunKitModel.FreeName(GunKitModel.ReadSaved("Build 1\tholo\nBuild 2\tx")) == "Build 3", "gun kit: free names");
+        check(GunKitModel.Describe(new GunBuild()) == "The standard parts" && GunKitModel.Describe(GunBuild.Parse("reddot,silencer")) == "Red dot, Silencer", "gun kit: a build in words");
+
         // Every piece a build can ask for is in the model file.
         var f = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/m4.bin")));
         foreach (var b in GunKitModel.For(GunSlot.Barrel)) foreach (var u in GunKitModel.For(GunSlot.Under)) foreach (var d in GunKitModel.For(GunSlot.Side)) foreach (var o in GunKitModel.For(GunSlot.Sight))
