@@ -21,7 +21,7 @@ namespace RavenfieldController
         static bool failed;
         static bool On { get { return LowPolyFx.On && !failed; } }
 
-        sealed class Gun { public GunFlash Kind; public bool Quiet, Ours; public int Shots; public float Last = -99f; }
+        sealed class Gun { public GunFlash Kind; public bool Quiet, Ours; public int Shots; public float Last = -99f, Heat, Wisp; public Transform Muzzle; public bool Own; }
         static readonly Dictionary<Weapon, Gun> guns = new Dictionary<Weapon, Gun>();
 
         static readonly GasSim gas = new GasSim(MaxGas, 41);
@@ -73,7 +73,7 @@ namespace RavenfieldController
             root = new GameObject("RL Gun effects");
             var g = new GameObject("Gas"); g.SetActive(false); g.transform.SetParent(root.transform, false);
             cloud = g.AddComponent<ParticleSystem>();
-            var main = cloud.main; main.playOnAwake = false; main.loop = true; main.maxParticles = MaxGas; main.simulationSpace = ParticleSystemSimulationSpace.World; main.startSpeed = 0f; main.startLifetime = 1000f; main.startRotation3D = true;
+            var main = cloud.main; main.playOnAwake = false; main.loop = true; main.maxParticles = MaxGas; main.simulationSpace = ParticleSystemSimulationSpace.World; main.startSpeed = 0f; main.startLifetime = 1000f; main.startRotation3D = true; main.startSize3D = true;
             var em = cloud.emission; em.enabled = false; var s = cloud.shape; s.enabled = false;
             var r = g.GetComponent<ParticleSystemRenderer>(); var shapes = new Mesh[4]; for (int i = 0; i < 4; i++) shapes[i] = LowPolyFx.Shape(FxMesh.Lump(i + 1), "RL gas " + i);
             r.renderMode = ParticleSystemRenderMode.Mesh; r.SetMeshes(shapes); r.alignment = ParticleSystemRenderSpace.World; r.sharedMaterial = thin; r.sortMode = ParticleSystemSortMode.Distance; r.enableGPUInstancing = false;
@@ -108,7 +108,7 @@ namespace RavenfieldController
         {
             Gun g; bool quiet = Silencers.IsSilenced(w);
             if (guns.TryGetValue(w, out g) && g.Quiet == quiet) return g;
-            var n = new Gun { Quiet = quiet }; if (g != null) { n.Shots = g.Shots; n.Last = g.Last; }
+            var n = new Gun { Quiet = quiet }; if (g != null) { n.Shots = g.Shots; n.Last = g.Last; n.Heat = g.Heat; }
             var c = w.configuration; var p = c != null && c.projectilePrefab != null ? c.projectilePrefab.GetComponent<Projectile>() : null;
             n.Ours = p != null && !(w is ThrowableWeapon) && !w.IsMeleeWeapon() && !(p is GrenadeProjectile && ((GrenadeProjectile)p).configuration.speed < 25f) && !(p is RigidbodyProjectile && !(p is GrenadeProjectile)) && !(p is RemoteDetonatedProjectile) && p.configuration.speed > 20f;
             if (n.Ours)
@@ -125,7 +125,7 @@ namespace RavenfieldController
 
         static void Shot(Weapon w, Gun g, Transform muzzle, Vector3 aim)
         {
-            float now = Time.time, since = now - g.Last; g.Last = now;
+            float now = Time.time, since = now - g.Last; g.Last = now; g.Heat = GunFxModel.Heat(g.Heat, since, g.Kind); g.Muzzle = muzzle;
             float zoom; var eye = LowPolyFx.Eye(out zoom); float away = Vector3.Distance(eye, muzzle.position), d = away * zoom; if (d > FlameRange || !Ready()) return;
             Camera main, hands; bool mine = InHands(w, out main, out hands); float k = 1f; var at = muzzle.position; if (mine) at = Place(at, main, hands, out k);
             var f = mine ? main.transform.TransformDirection(hands.transform.InverseTransformDirection(muzzle.forward)) : muzzle.forward;
@@ -133,14 +133,14 @@ namespace RavenfieldController
             bool rocket = g.Kind == GunFlash.Rocket, burns = dice.NextDouble() < GunFxModel.Chance(g.Kind, since);
             bool mounted = w is MountedWeapon; RaycastHit h;
             // Looking along the barrel: your own gun in first person, or a vehicle's from the driver's or gunner's place.
-            var c = LocalPlayer.controller; bool own = c != null && w.user != null && !w.user.aiControlled;
+            var c = LocalPlayer.controller; bool own = c != null && w.user != null && !w.user.aiControlled; g.Own = own;
             bool along = mine || own && c.firstPerson && LowPolyFx.Watcher == null && away < 9f && Vector3.Dot((at - eye).normalized, f) > .8f;
             bool aiming = along && w.aiming, scope = aiming && !mounted && (w.configuration.scopeAimObject != null || zoom < .35f);      // a rifle zooms in a little too, that is no scope
             float share = 1f, thick = 1f, life = 1f;
             if (aiming && !mounted && named.Add("aim " + w.name)) Plugin.Log.LogInfo("[FX] aiming " + w.name.Replace("(Clone)", "") + ": view " + (zoom * 60f).ToString("0") + (scope ? ", through a scope" : ""));
             if (along) GunFxModel.InView(g.Kind, mounted, aiming, scope, out share, out thick, out life);
             if (burns && !scope) Burn(g.Kind, muzzle, f, mine, false, 0f, d);
-            if (d < GasRange && (own || gas.Count < MaxGas * .7f)) Puff(g.Kind, at, f, k, along ? share : own || d < 25f ? .8f : d < 60f ? .5f : .3f, thick, life);
+            if (d < GasRange && (own || gas.Count < MaxGas * .7f)) Puff(g.Kind, at, f, k, along ? share : own || d < 25f ? .8f : d < 60f ? .5f : .3f, thick, life, g.Heat);
             if (rocket && !mounted)
             {
                 // out of the back, unless there is a wall right behind
@@ -148,16 +148,16 @@ namespace RavenfieldController
                 if (!Physics.Raycast(rear, -f, .8f, 1))
                 {
                     Burn(GunFlash.Backblast, muzzle, f, mine, true, tube, d);
-                    if (d < GasRange * 2f) Puff(GunFlash.Backblast, rear, -f, 1f, d < 60f ? 1f : .5f, 1f, 1f);
+                    if (d < GasRange * 2f) Puff(GunFlash.Backblast, rear, -f, 1f, d < 60f ? 1f : .5f, 1f, 1f, 0f);
                     if (d < GasRange && Physics.Raycast(rear, Vector3.down, out h, 3f, 1)) GunFxModel.Dust(LowPolyFx.Sim, GunFlash.Backblast, rear.x, h.point.y, rear.z, -f.x, -f.z);
                 }
             }
             if (g.Kind == GunFlash.Cannon && d < GasRange * 2f && Physics.Raycast(at, Vector3.down, out h, 3.2f, 1)) GunFxModel.Dust(LowPolyFx.Sim, g.Kind, at.x, h.point.y, at.z, f.x, f.z);
         }
         static V3 Of(Vector3 v) { return new V3(v.x, v.y, v.z); }
-        static void Puff(GunFlash kind, Vector3 at, Vector3 f, float k, float share, float thick, float life)
+        static void Puff(GunFlash kind, Vector3 at, Vector3 f, float k, float share, float thick, float life, float heat)
         {
-            int first = gas.Count; GunFxModel.Gas(gas, kind, Of(at), Of(f), Mathf.Abs(f.y) > .95f ? new V3(1, 0, 0) : new V3(0, 1, 0), share);
+            int first = gas.Count; GunFxModel.Gas(gas, kind, Of(at), Of(f), Mathf.Abs(f.y) > .95f ? new V3(1, 0, 0) : new V3(0, 1, 0), share, heat);
             if (thick != 1f || life != 1f) for (int i = first; i < gas.Count; i++) { gas.P[i].Thick *= thick; gas.P[i].Life *= life; }
             if (k < .99f || k > 1.01f) for (int i = first; i < gas.Count; i++) { gas.P[i].From *= k; gas.P[i].To *= k; gas.P[i].V = gas.P[i].V * k; gas.P[i].Lift *= k; }
         }
@@ -232,7 +232,7 @@ namespace RavenfieldController
             flying[p] = x;
         }
         static Material faint;
-        static Material Faint() { if (faint == null) { Color c = Color.white; c.g = .95f; c.b = .84f; c.a = .55f; faint = new Material(thin.shader) { name = "RL bullet streak", color = c, hideFlags = HideFlags.HideAndDontSave }; } return faint; }      // in-world color, not UI
+        static Material Faint() { if (faint == null) { Color c = Color.white; c.g = .95f; c.b = .84f; c.a = .75f; faint = new Material(thin.shader) { name = "RL bullet streak", color = c, hideFlags = HideFlags.HideAndDontSave }; } return faint; }      // in-world color, not UI
         static void Land(Round x) { if (!ReferenceEquals(x.P, null)) flying.Remove(x.P); x.P = null; if (x.Go != null) x.Go.SetActive(false); }
 
         // ---------------------------------------------------------------- every frame, after everything has moved
@@ -260,10 +260,25 @@ namespace RavenfieldController
                     float wide = GunFxModel.Wide(x.Tracer, Vector3.Distance(eye, t.position) * zoom); me.localScale = new Vector3(wide, wide, GunFxModel.Long(x.Tracer, x.P.velocity.magnitude, flown));
                     if (!x.Go.activeSelf) x.Go.SetActive(true);
                 }
-                if (dt > 0f) gas.Step(dt);
+                if (dt > 0f) { Wisps(eye, now, dt); gas.Step(dt); }
                 Draw(eye);
             }
             catch (Exception e) { Stop(e); }
+        }
+
+        // A hot barrel goes on smoking for a moment after the last shot.
+        static void Wisps(Vector3 eye, float now, float dt)
+        {
+            foreach (var p in guns)
+            {
+                var g = p.Value; if (g.Heat < .3f || p.Key == null) continue;
+                float since = now - g.Last; if (since < .15f) continue;
+                float heat = GunFxModel.Cool(g.Heat, since); if (heat < .22f || since > 4f) { g.Heat = heat; g.Last = now; continue; }
+                if (g.Muzzle == null || !g.Muzzle.gameObject.activeInHierarchy || gas.Count > MaxGas * .7f || !g.Own && (g.Muzzle.position - eye).sqrMagnitude > 900f) continue;
+                g.Wisp += dt * 14f; if (g.Wisp < 1f) continue; g.Wisp = Mathf.Min(1f, g.Wisp - 1f);
+                float k = 1f; var at = g.Muzzle.position; Camera main, hands; if (InHands(p.Key, out main, out hands)) { if (p.Key.aiming && main.fieldOfView < 21f) continue; at = Place(at, main, hands, out k); }
+                GunFxModel.Wisp(gas, Of(at), heat, k);
+            }
         }
 
         static float litAt = -9f; static Color lit;
@@ -281,7 +296,9 @@ namespace RavenfieldController
             {
                 var p = gas.P[i]; GasSim.LookAt(ref gas.P[i], look); float size = GasSim.SizeAt(ref gas.P[i]), near = Vector3.Distance(eye, new Vector3(p.At.X, p.At.Y, p.At.Z)); float g = look[3]; Color c = lit;
                 c.r = look[0] * (lit.r + (1f - lit.r) * g); c.g = look[1] * (lit.g + (1f - lit.g) * g); c.b = look[2] * (lit.b + (1f - lit.b) * g); c.a = look[4] * Mathf.Clamp01((near - size * .8f) / (size * 1.5f));      // never a wall of smoke right at the eye
-                list[i] = new ParticleSystem.Particle { position = new Vector3(p.At.X, p.At.Y, p.At.Z), startSize = size, startColor = c, startLifetime = 1000f, remainingLifetime = 500f, randomSeed = (uint)(p.Mesh + 1) * 2654435761u, rotation3D = new Vector3(p.Tilt, p.Turn, 0f) };
+                float speed = p.V.Length, long_ = GunFxModel.Stretch(speed); var turn = new Vector3(p.Tilt, p.Turn, 0f);
+                if (long_ > 1.05f) turn = Quaternion.LookRotation(new Vector3(p.V.X, p.V.Y, p.V.Z)).eulerAngles;
+                list[i] = new ParticleSystem.Particle { position = new Vector3(p.At.X, p.At.Y, p.At.Z), startSize3D = new Vector3(size, size, size * long_), startColor = c, startLifetime = 1000f, remainingLifetime = 500f, randomSeed = (uint)(p.Mesh + 1) * 2654435761u, rotation3D = turn };
             }
             cloud.SetParticles(list, gas.Count); drew = gas.Count > 0;
         }

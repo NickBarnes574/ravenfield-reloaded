@@ -45,14 +45,17 @@ static class GunFxTests
         True(K(false, false, true, 6, 70, 50, 1, false, false, 1) == GunFlash.Rocket, "rocket");
         True(K(false, true, false, 8, 400, 500, 1, false, false, 1) == GunFlash.Cannon, "tank cannon");
         True(K(false, true, false, 2, 400, 90, 1, true, false, 200) == GunFlash.Heavy, "autocannon");
-        True(GunFxModel.Wide(true, 0f) < .02f && GunFxModel.Wide(true, 60f) > .09f && GunFxModel.Wide(true, 900f) <= .30f && GunFxModel.Wide(false, 30f) > .04f, "tracer stays visible");
-        True(GunFxModel.Long(true, 300f, 1f) == 1f && GunFxModel.Long(true, 300f, 50f) <= 3.31f, "tracer length");
+        True(GunFxModel.Wide(true, 0f) < .05f && GunFxModel.Wide(true, 60f) > .2f && GunFxModel.Wide(true, 900f) <= .56f && GunFxModel.Wide(false, 30f) > .04f, "tracer stays visible");
+        True(GunFxModel.Long(true, 300f, 1f) == 1f && GunFxModel.Long(true, 300f, 50f) <= 5.41f, "tracer length");
         True(K(false, false, false, 2, 400, 60, 1, true, false, 100) == GunFlash.Heavy, "a machine gun with explosive rounds");
         foreach (GunFlash k in Enum.GetValues(typeof(GunFlash)))
         {
             float s, t, l; GunFxModel.InView(k, true, true, true, out s, out t, out l); True(s <= .35f && t <= .3f && l <= .4f, k + " leaves the scope clear");
             GunFxModel.InView(k, true, false, false, out s, out t, out l); True((k == GunFlash.Cannon || k == GunFlash.Heavy) == t < 1f, k + " from the hip");
         }
+        float two = GunFxModel.Heat(GunFxModel.Heat(0f, 9f, GunFlash.Rifle), .3f, GunFlash.Rifle), burst = 0f; for (int i = 0; i < 25; i++) burst = GunFxModel.Heat(burst, .1f, GunFlash.Rifle);
+        True(two < .2f && burst > .85f && GunFxModel.Cool(burst, 5f) < .1f, "a barrel gets hot in a long burst only");
+        True(GunFxModel.Stretch(20f) > 3f && GunFxModel.Stretch(0f) == 1f, "fast gas is drawn out");
         Console.WriteLine("GunFxTests: " + (run - failed) + "/" + run);
         return failed;
     }

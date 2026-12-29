@@ -493,21 +493,28 @@ namespace RavenfieldController
             {
                 var p = Base(q, x + q.N() * s * .16f, y + s * .75f, z + q.N() * s * .16f);
                 p.Vy = 2.2f + s * .5f; p.Rise = 1.9f + s * .35f; p.Drag = 1.2f; p.Wind = 1f; p.Vx = q.N() * s * .8f; p.Vz = q.N() * s * .8f;
-                p.Ramp = Ramp.Soot; p.Step0 = 0f; p.Step1 = 1f; p.Life = q.R(5.5f, 7.5f); p.StepTime = p.Life; p.Size = s * q.R(.40f, .92f); p.Grow = 4.2f; p.Hold = .62f;
+                p.Ramp = Ramp.Soot; p.Step0 = 0f; p.Step1 = 1f; Climb(ref p, q.R(6f, 8f), s * q.R(.95f, 1.6f));
                 q.Add(p);
             }
         }
 
-        // A damaged engine: thin and grey.
-        public static void DamageSmoke(FxSim q, float x, float y, float z, float s, float dt, ref float carry)
+        // A damaged vehicle: grey, then black.
+        // bad: 0 = just started to smoke (half its health gone), 1 = about to blow up. Narrow at the foot, wider and wider as it
+        // climbs, like a real column (Nick, 29 Dec, on the first one: "from larger smoke to smaller smoke ... like a burning
+        // popcorn bag"); the worse the damage, the darker, taller and wider.
+        public static void DamageSmoke(FxSim q, float x, float y, float z, float s, float bad, float dt, ref float carry)
         {
-            for (int i = Due(q, ref carry, 8f, dt); i > 0; i--)
+            for (int i = Due(q, ref carry, 9f + 4f * bad, dt); i > 0; i--)
             {
-                var p = Base(q, x + q.N() * .1f, y, z + q.N() * .1f);
-                p.Vy = 1.8f; p.Rise = 1.7f; p.Drag = 1.2f; p.Ramp = Ramp.Grey; p.Step0 = q.R(0f, .3f); p.Step1 = 1f; p.Life = q.R(2f, 3f); p.StepTime = p.Life; p.Size = s * q.R(.24f, .42f); p.Grow = 1.4f; p.Hold = .5f;
+                var p = Base(q, x + q.N() * .08f * s, y, z + q.N() * .08f * s);
+                p.Vy = 2.4f + 1.4f * bad; p.Rise = 2.1f + 1.5f * bad; p.Drag = .8f; p.Vx = q.N() * .22f * s; p.Vz = q.N() * .22f * s;
+                bool black = q.R(0f, 1f) < bad * 1.6f - .15f; p.Ramp = black ? Ramp.Soot : Ramp.Grey; p.Step0 = black ? q.R(.30f, .5f) : q.R(0f, .3f); p.Step1 = 1f;
+                Climb(ref p, q.R(3.6f, 4.6f) + 2.6f * bad, s * q.R(.75f, 1.15f) * (.85f + .85f * bad));
                 q.Add(p);
             }
         }
+        // Grows all the way up and is gone soon after its largest.
+        static void Climb(ref Puff p, float life, float size) { p.Life = life; p.StepTime = life; p.Size = size; p.Grow = life * 1.5f; p.Hold = .88f; }
 
         // Signal smoke: the air drop picture's color and lumps, but thin and very tall, so a pilot sees it from far away
         // (Nick, 29 Dec: thinner than a smoke grenade's cloud, easily seen from a plane or helicopter). With s = 1 about

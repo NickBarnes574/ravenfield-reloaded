@@ -158,33 +158,53 @@ namespace RavenfieldController
         // The gas of a shot. (x, y, z) = the muzzle, d = where it points. Backblast: from the rear end, d pointing backwards.
         // share: far away or in a big fight fewer, larger puffs do.
         // up: any direction across the barrel, a sniper's brake blows to both sides of it.
-        public static void Gas(GasSim q, GunFlash k, V3 at, V3 d, V3 up, float share = 1f)
+        public static void Gas(GasSim q, GunFlash k, V3 at, V3 d, V3 up, float share = 1f, float heat = .1f)
         {
             int n; float from, to, go, life, open, thick;
             switch (k)
             {
-                case GunFlash.Silenced: n = 5; from = .012f; to = .075f; go = 2.2f; life = .50f; open = .12f; thick = .30f; break;
-                case GunFlash.Pistol: n = 5; from = .012f; to = .065f; go = 4f; life = .20f; open = .22f; thick = .28f; break;
-                case GunFlash.Rifle: n = 7; from = .014f; to = .085f; go = 6f; life = .22f; open = .22f; thick = .24f; break;
-                case GunFlash.MachineGun: n = 8; from = .018f; to = .12f; go = 7f; life = .28f; open = .22f; thick = .26f; break;
-                case GunFlash.Sniper: n = 16; from = .022f; to = .19f; go = 9f; life = .60f; open = .20f; thick = .32f; break;
-                case GunFlash.Shotgun: n = 14; from = .025f; to = .18f; go = 9f; life = .60f; open = .26f; thick = .34f; break;
-                case GunFlash.Heavy: n = 11; from = .05f; to = .34f; go = 13f; life = .45f; open = .22f; thick = .38f; break;
-                case GunFlash.Launcher: n = 12; from = .03f; to = .17f; go = 5f; life = .75f; open = .30f; thick = .36f; break;
-                case GunFlash.Rocket: n = 12; from = .05f; to = .28f; go = 5f; life = .90f; open = .45f; thick = .42f; break;
-                case GunFlash.Backblast: n = 44; from = .10f; to = .85f; go = 30f; life = 1.1f; open = .17f; thick = .50f; break;
-                default: n = 46; from = .22f; to = 1.5f; go = 34f; life = 1.7f; open = .20f; thick = .55f; break;
+                case GunFlash.Silenced: n = 3; from = .012f; to = .060f; go = 9f; life = .45f; open = .07f; thick = .20f; break;
+                case GunFlash.Pistol: n = 3; from = .012f; to = .055f; go = 17f; life = .17f; open = .11f; thick = .20f; break;
+                case GunFlash.Rifle: n = 4; from = .014f; to = .075f; go = 26f; life = .19f; open = .10f; thick = .18f; break;
+                case GunFlash.MachineGun: n = 5; from = .018f; to = .10f; go = 28f; life = .23f; open = .11f; thick = .20f; break;
+                case GunFlash.Sniper: n = 11; from = .022f; to = .15f; go = 32f; life = .45f; open = .10f; thick = .24f; break;
+                case GunFlash.Shotgun: n = 9; from = .025f; to = .15f; go = 28f; life = .45f; open = .13f; thick = .25f; break;
+                case GunFlash.Heavy: n = 7; from = .05f; to = .28f; go = 34f; life = .36f; open = .12f; thick = .26f; break;
+                case GunFlash.Launcher: n = 8; from = .03f; to = .15f; go = 14f; life = .60f; open = .16f; thick = .26f; break;
+                case GunFlash.Rocket: n = 9; from = .05f; to = .26f; go = 13f; life = .80f; open = .28f; thick = .32f; break;
+                case GunFlash.Backblast: n = 44; from = .10f; to = .85f; go = 46f; life = 1.1f; open = .15f; thick = .46f; break;
+                default: n = 46; from = .22f; to = 1.5f; go = 55f; life = 1.6f; open = .17f; thick = .50f; break;
             }
+            bool small = Small(k);
+            if (small) thick *= .75f + .6f * heat;
             if (share < 1f) { n = Math.Max(2, (int)(n * share)); to *= 1.25f; }
             V3 side = V3.Cross(up, d).Unit; up = V3.Cross(d, side);
             for (int i = 0; i < n; i++)
             {
                 float t = (i + q.R(.1f, 1f)) / n, w = open * (1.3f - .7f * t); var way = d + side * (q.N() * w) + up * (q.N() * w); float v = go * (.12f + .88f * t);
                 if (k == GunFlash.Sniper && i % 2 == 0 || k == GunFlash.Cannon && i % 4 == 0) { way = side * (i % 4 == 0 && i % 8 < 4 ? 1f : i % 4 == 2 ? -1f : i % 8 < 4 ? 1f : -1f) + d * q.R(-.1f, .4f) + up * q.R(-.2f, .3f); v *= .6f; }
-                q.Add(new GasPuff { At = at + way * (from * 1.2f), V = way * v, Drag = 9f, Lift = .10f + to * .5f, From = from * q.R(.7f, 1.2f), To = to * q.R(.6f, 1.25f) * (.55f + .45f * t), Life = life * q.R(.65f, 1.15f), Thick = thick, Hot = Math.Min(.07f, life * .06f + .010f),
+                q.Add(new GasPuff { At = at + way * (from * 1.2f), V = way * v, Drag = small ? 13f : 10f, Lift = .10f + to * .5f, From = from * q.R(.7f, 1.2f), To = to * q.R(.6f, 1.25f) * (.55f + .45f * t), Life = life * q.R(.65f, 1.15f), Thick = thick, Hot = Math.Min(.07f, life * .06f + .010f),
                     Turn = q.R(0, 360), Tilt = q.R(-40, 40), Spin = q.R(-60, 60), Dark = k == GunFlash.Cannon || k == GunFlash.Backblast ? q.R(0f, .5f) : q.R(0f, .2f), Mesh = q.Next() % 4 });
             }
+            // Sustained fire: what the shots leave behind hangs in the air in front of the gun.
+            if (small && heat > .3f && q.R(0f, 1f) < heat)
+                q.Add(new GasPuff { At = at + d * q.R(.05f, .45f), V = d * q.R(1f, 3f) + side * (q.N() * .25f) + up * q.R(.1f, .5f), Drag = 3f, Lift = .28f, From = from * 2f, To = to * q.R(1.6f, 2.6f), Life = q.R(.7f, 1.3f) * (.6f + .6f * heat), Thick = .13f * heat, Hot = .001f,
+                    Turn = q.R(0, 360), Tilt = q.R(-40, 40), Spin = q.R(-40, 40), Dark = q.R(0f, .3f), Mesh = q.Next() % 4 });
         }
+        static bool Small(GunFlash k) { return k <= GunFlash.Heavy || k == GunFlash.Silenced; }
+
+        // How hot a barrel is, 0 to 1: a shot or two leave nearly nothing, about two seconds of automatic fire all of it.
+        public static float Heat(float heat, float since, GunFlash k) { return Math.Min(1f, Cool(heat, since) + (k == GunFlash.Shotgun || k == GunFlash.Sniper ? .16f : .075f)); }
+        public static float Cool(float heat, float since) { return heat * (float)Math.Exp(-Math.Max(0f, since) / 1.8f); }
+
+        // The thin line that curls up from a hot muzzle once the shooting stops.
+        public static void Wisp(GasSim q, V3 at, float heat, float k)
+        {
+            q.Add(new GasPuff { At = at, V = new V3(q.N() * .05f, .22f, q.N() * .05f) * k, Drag = 1.5f, Lift = .30f * k, From = .006f * k, To = q.R(.035f, .06f) * k, Life = q.R(.8f, 1.4f), Thick = .20f * heat, Hot = .001f, Turn = q.R(0, 360), Tilt = q.R(-40, 40), Spin = q.R(-60, 60), Dark = q.R(0f, .2f), Mesh = q.Next() % 4 });
+        }
+
+        // Fast gas is drawn out along its way, that is what makes it look shot out: how many times longer than wide.
+        public static float Stretch(float speed) { return 1f + Math.Min(3.2f, speed * .22f); }
 
         // Your own shots seen from behind the gun: the same gas right in front of your eyes must not hide what you aim at.
         // How much of it there is, how solid, how long it stays.
@@ -235,7 +255,7 @@ namespace RavenfieldController
         }
 
         // A round in flight: how thick it has to be to stay about one dot of the screen wide.
-        public static float Wide(bool tracer, float away) { return Math.Min(.30f, Math.Max(tracer ? .018f : .012f, away * (tracer ? .0026f : .0017f))); }
-        public static float Long(bool tracer, float speed, float flown) { return Math.Min(flown, speed * (tracer ? .011f : .007f)); }
+        public static float Wide(bool tracer, float away) { return Math.Min(.55f, Math.Max(tracer ? .040f : .024f, away * (tracer ? .0046f : .0031f))); }
+        public static float Long(bool tracer, float speed, float flown) { return Math.Min(flown, speed * (tracer ? .018f : .012f)); }
     }
 }

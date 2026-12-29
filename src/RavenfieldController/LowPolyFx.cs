@@ -337,7 +337,7 @@ namespace RavenfieldController
                 var a = t.At.position; t.Since += dt;
                 switch (t.Kind)
                 {
-                    case K.Damage: FxRecipes.DamageSmoke(sim, a.x, a.y, a.z, t.Size, dt, ref t.C1); break;
+                    case K.Damage: FxRecipes.DamageSmoke(sim, a.x, a.y, a.z, t.Size, Bad(t.Owner as Vehicle), dt, ref t.C1); break;
                     case K.Burn:
                     case K.Wreck:
                         FxRecipes.Flames(sim, a.x, a.y, a.z, t.Size * (t.Kind == K.Wreck ? 1f : .8f), dt, ref t.C1);
@@ -385,6 +385,8 @@ namespace RavenfieldController
             if (!v.burning || v.dead || v.fireParticles != null || tracks.Any(t => t.Owner == v && t.Kind == K.Burn)) return;
             tracks.Add(new Track { Kind = K.Burn, At = v.smokeParticles != null ? v.smokeParticles.transform : v.transform, Owner = v, Size = watched[v], Until = float.MaxValue });
         }
+        // The game starts the smoke at half health.
+        static float Bad(Vehicle v) { return v == null || v.dead ? .4f : Mathf.Clamp01(1f - 2f * v.GetHealthRatio()); }
         static void Watch(Vehicle v, ParticleSystem ps, K kind, float w)
         {
             if (ps == null) return;
