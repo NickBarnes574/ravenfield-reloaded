@@ -21,4 +21,4 @@ Second weapon (launcher): D-pad up goes full auto, semi-auto, launcher, full aut
 
 0.85.20.115 drew the whole gun inside out ("all see through"): the export turned every triangle around, but gun space is left-handed like Unity's. Fixed in 0.85.20.116, and a test checks each triangle against its normal.
 
-Status 0.85.20.116: Built, Automated-test verified (the pure parts and the model file). Untested in game.
+Status 0.85.20.117: Built, Automated-test verified (the pure parts and the model file). Untested in game.
