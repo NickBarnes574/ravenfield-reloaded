@@ -194,7 +194,8 @@ namespace RavenfieldController
             bool big = k == GunFlash.Cannon || k == GunFlash.Heavy;
             if (big) { share = .35f; thick = .30f; life = .35f; }
             else if (scope) { share = .3f; thick = .22f; life = .4f; }
-            else if (aiming) { share = .7f; thick = k == GunFlash.Launcher || k == GunFlash.Rocket || k == GunFlash.Shotgun || k == GunFlash.Sniper ? .35f : .7f; life = .6f; }
+            else if (aiming && (k == GunFlash.Launcher || k == GunFlash.Rocket || k == GunFlash.Shotgun || k == GunFlash.Sniper)) { share = .7f; thick = .35f; life = .6f; }
+            else if (aiming) { thick = 1.15f; life = .85f; }       // a rifle's small puff may be seen (at .7 it was hardly there, 29 Dec)
         }
 
         // The dust a backblast or a cannon sweeps off the ground below it: solid lumps with the explosions' other puffs.

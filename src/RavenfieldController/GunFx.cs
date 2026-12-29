@@ -156,7 +156,7 @@ namespace RavenfieldController
         static void Puff(GunFlash kind, Vector3 at, Vector3 f, float k, float share, float thick, float life)
         {
             int first = gas.Count; GunFxModel.Gas(gas, kind, Of(at), Of(f), Mathf.Abs(f.y) > .95f ? new V3(1, 0, 0) : new V3(0, 1, 0), share);
-            if (thick < 1f || life < 1f) for (int i = first; i < gas.Count; i++) { gas.P[i].Thick *= thick; gas.P[i].Life *= life; }
+            if (thick != 1f || life != 1f) for (int i = first; i < gas.Count; i++) { gas.P[i].Thick *= thick; gas.P[i].Life *= life; }
             if (k < .99f || k > 1.01f) for (int i = first; i < gas.Count; i++) { gas.P[i].From *= k; gas.P[i].To *= k; gas.P[i].V = gas.P[i].V * k; gas.P[i].Lift *= k; }
         }
         static void Burn(GunFlash kind, Transform muzzle, Vector3 f, bool mine, bool back, float behind, float d)
