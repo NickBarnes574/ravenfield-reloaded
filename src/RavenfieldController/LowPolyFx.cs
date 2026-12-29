@@ -1,6 +1,6 @@
 // Low-poly explosions, smoke and fire in the game (Nick, 29 Dec 2026). Shapes, colors and movement: FxModel.cs.
 //
-//   - Drawing: two of Unity's particle systems, one for lumps and one for splinters, used as plain drawing lists: we move
+//   - Drawing: five of Unity's particle systems, one for each kind of shape, used as plain drawing lists: we move
 //     every puff ourselves and hand the list over each frame. One material (the game's Standard shader, solid, takes
 //     light and casts shadows) with one small painted picture; a puff's "lifetime" only says which tile it shows.
 //   - Explosions: every explosion goes through ActorManager.Explode, so that is where ours start (Workshop weapons and
@@ -38,9 +38,9 @@ namespace RavenfieldController
         public static FxSim Sim { get { return sim; } }
 
         // ---------------------------------------------------------------- drawing
-        static GameObject root; static ParticleSystem puffs, shards, streaks, rings; static Material material;
-        static readonly ParticleSystem.Particle[] a = new ParticleSystem.Particle[MaxPuffs], b = new ParticleSystem.Particle[MaxPuffs], c1 = new ParticleSystem.Particle[MaxPuffs], d1 = new ParticleSystem.Particle[MaxPuffs];
-        static bool drewA, drewB, drewC, drewD;
+        static GameObject root; static ParticleSystem puffs, shards, streaks, rings, spikes; static Material material;
+        static readonly ParticleSystem.Particle[] a = new ParticleSystem.Particle[MaxPuffs], b = new ParticleSystem.Particle[MaxPuffs], c1 = new ParticleSystem.Particle[MaxPuffs], d1 = new ParticleSystem.Particle[MaxPuffs], e1 = new ParticleSystem.Particle[MaxPuffs];
+        static bool drewA, drewB, drewC, drewD, drewE;
 
         static bool Ready()
         {
@@ -56,7 +56,7 @@ namespace RavenfieldController
             if (material == null) material = Paint();
             puffs = List("Puffs", Enumerable.Range(1, 4).Select(i => Shape(FxMesh.Lump(i), "RL puff " + i)).ToArray());
             shards = List("Splinters", Enumerable.Range(4, 2).Select(i => Shape(FxMesh.Shard(i), "RL splinter " + i)).ToArray());
-            streaks = List("Sparks", new[] { Shape(FxMesh.Streak(), "RL spark") }); rings = List("Pressure waves", new[] { Shape(FxMesh.Ring(), "RL ring") });
+            streaks = List("Sparks", new[] { Shape(FxMesh.Streak(), "RL spark") }); rings = List("Pressure waves", new[] { Shape(FxMesh.Ring(), "RL ring") }); spikes = List("Jets", new[] { Shape(FxMesh.Spike(), "RL jet") });
             foreach (var ps in new[] { streaks, rings }) ps.GetComponent<ParticleSystemRenderer>().shadowCastingMode = ShadowCastingMode.Off;
             Plugin.Log.LogInfo("[FX] low-poly effects ready (" + material.shader.name + ", " + QualitySettings.activeColorSpace + ")");
             return true;
@@ -136,7 +136,7 @@ namespace RavenfieldController
             if (failed || on == null) return;
             var gm = GameManager.instance;
             if (gm == null || !gm.ingame) { if (sim.Count > 0 || tracks.Count > 0 || root != null) Clear(); return; }
-            if (!on.Value && sim.Count == 0 && tracks.Count == 0 && !drewA && !drewB && !drewC && !drewD) return;
+            if (!on.Value && sim.Count == 0 && tracks.Count == 0 && !drewA && !drewB && !drewC && !drewD && !drewE) return;
             try
             {
                 Ready();
@@ -159,7 +159,7 @@ namespace RavenfieldController
 
         static void Draw()
         {
-            int n = 0, m = 0, k = 0, w = 0;
+            int n = 0, m = 0, k = 0, w = 0, j = 0;
             for (int i = 0; i < sim.Count; i++)
             {
                 float s = FxSim.SizeAt(ref sim.P[i]); if (s < .004f) continue;
@@ -170,24 +170,25 @@ namespace RavenfieldController
                     remainingLifetime = Clock * (1f - (FxPaint.Tile(p.Ramp, p.Step) + .5f) / (FxPaint.Steps * FxPaint.Ramps)),
                     rotation3D = new Vector3(p.Tilt, p.Turn, 0f),
                 };
-                if (p.Shape == FxShape.Puff) a[n++] = q; else if (p.Shape == FxShape.Shard) b[m++] = q; else if (p.Shape == FxShape.Streak) c1[k++] = q; else d1[w++] = q;
+                if (p.Shape == FxShape.Puff) a[n++] = q; else if (p.Shape == FxShape.Shard) b[m++] = q; else if (p.Shape == FxShape.Streak) c1[k++] = q; else if (p.Shape == FxShape.Ring) d1[w++] = q; else e1[j++] = q;
             }
             if (n > 0 || drewA) puffs.SetParticles(a, n);
             if (m > 0 || drewB) shards.SetParticles(b, m);
             if (k > 0 || drewC) streaks.SetParticles(c1, k);
             if (w > 0 || drewD) rings.SetParticles(d1, w);
-            drewA = n > 0; drewB = m > 0; drewC = k > 0; drewD = w > 0;
+            if (j > 0 || drewE) spikes.SetParticles(e1, j);
+            drewA = n > 0; drewB = m > 0; drewC = k > 0; drewD = w > 0; drewE = j > 0;
         }
         static readonly Color32 White = new Color32(255, 255, 255, 255);
 
         // Between matches.
         static void Clear()
         {
-            sim.Count = 0; tracks.Clear(); waiting.Clear(); recent.Clear(); watched.Clear(); drewA = drewB = drewC = drewD = false; nextLook = 0f;
+            sim.Count = 0; tracks.Clear(); waiting.Clear(); recent.Clear(); watched.Clear(); drewA = drewB = drewC = drewD = drewE = false; nextLook = 0f;
             foreach (var h in hidden) if (h != null) h.enabled = true;
             hidden.Clear(); Lights.Clear();
             if (root != null) UnityEngine.Object.Destroy(root);
-            root = null; puffs = shards = streaks = rings = null;
+            root = null; puffs = shards = streaks = rings = spikes = null;
         }
 
         sealed class Lamp

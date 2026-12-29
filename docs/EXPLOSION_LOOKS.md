@@ -5,16 +5,29 @@ Code: `FxRecipes.Blast` and its `looks` table in FxModel.cs; which round is whic
 
 | Kind | Set off by | Character |
 |---|---|---|
-| Frag | grenades | hard white flash, little fire, a spray of glowing splinters, low grey smoke, gone quickly |
-| Rocket | RPG, TOW, homing missiles | a tongue of fire back out of the hit, bright ring, sparks |
-| Shell | tank and artillery rounds, mortars, anything unknown | soil shoots up in a narrow spray and rains back, brown smoke |
-| Charge | C4, Reloaded's mines | the widest pressure ring and dust skirt for its size, low and brown |
-| Fuel | vehicles, burning wreckage, fuel props | slow rolling orange fireball, black smoke, burning pieces with their own trails |
-| Big | any of the above from 6.5 m drawn size (C4: 8 m), never vehicles | mushroom cloud: rolling cap that still glows inside, stem, ground ring |
+| Frag | grenades | a white star, grey jets low over the ground, a spray of glowing splinters, little fire, gone quickly |
+| Rocket | RPG, TOW, homing missiles | white-hot points, a fan of sparks and a tongue of fire back out of the hit, bright ring |
+| Shell | tank and artillery rounds, mortars, anything unknown | brown jets, soil shoots up and rains back, brown smoke |
+| Charge | C4, Reloaded's mines | the hardest punch: large white star, dozens of dark pieces, wide ring, black smoke with a little fire inside, a carpet of dust |
+| Fuel | vehicles, burning wreckage, fuel props | large torn orange fireball, black smoke still burning inside, burning pieces with their own trails |
+| Big | any of the above from 6.5 m drawn size (C4: 8 m), never vehicles | star and jets, then a mushroom cloud: rolling cap that still glows inside, stem, dust |
 
 Rounds under 2 m (autocannons) use fewer pieces; beyond 170 m explosions are simplified.
 
-## Where the ideas come from
+## What game footage shows (29 Dec, 0.85.20.99)
+Nick asked for looks based on how modern Battlefield and Call of Duty explosions look. Seen in the public still frames of
+YouTube videos (no video was played; the pictures are not kept here):
+- Fireballs are torn, not domes: tongues of different length with a white-hot heart off to one side. Battlefield 6
+  destruction (8KHtocqN4QA), Black Ops Cold War reel by Beyond-FX (3WiBkQ_PqVc). -> `Tongues`, `Core`
+- Many dark pieces stand out against the fire (8KHtocqN4QA; Battlefield 4 C4 on a tank, 3iiZmf8EHzo). -> `Chunks`, mostly dark
+- C4 on a tank is mostly black-brown smoke and pieces, little fire (3iiZmf8EHzo). -> Charge
+- Fire keeps glowing in patches inside black smoke (DICE's Battlefield 1 effects reel, fX4e8jSp1Ko). -> `Pockets`
+- A hit starts as a spiky white star (Battlefield 2042, 5Yo1sqqekT8) and throws a fan of sparks (Modern Warfare II road
+  mines, 85DZamm5dr4). -> `Star`, `Fan`
+- A real warhead on open ground first throws straight jets of dust (US Air Force slow motion, annM0sQftdw). -> `Spikes`
+- Dust hangs low and wide long after the fire is gone (Battlefield 6 slow motion, NRaWtVfjEow). -> `Haze`
+
+## Where the other ideas come from
 No studio publishes a per-weapon recipe for Battlefield or Call of Duty; what is public are principles.
 - What blows up decides the look: fuel burns slowly with dark smoke, propane fast and bright (Just Cause 4's effects
   artist in PC Gamer, https://www.pcgamer.com/how-great-game-explosions-are-made). It must also read from far away.

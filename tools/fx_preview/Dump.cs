@@ -12,9 +12,9 @@ static class Dump
     {
         string dir = a[0]; Directory.CreateDirectory(dir);
         using (var w = new StreamWriter(dir + "/meshes.txt"))
-            for (int k = 0; k < 8; k++)
+            for (int k = 0; k < 9; k++)
             {
-                var m = k < 4 ? FxMesh.Lump(k + 1) : k < 6 ? FxMesh.Shard(k) : k == 6 ? FxMesh.Streak() : FxMesh.Ring();
+                var m = k < 4 ? FxMesh.Lump(k + 1) : k < 6 ? FxMesh.Shard(k) : k == 6 ? FxMesh.Streak() : k == 7 ? FxMesh.Ring() : FxMesh.Spike();
                 w.WriteLine("mesh " + k);
                 for (int i = 0; i < m.V.Length; i++) w.WriteLine(string.Format(C, "{0} {1} {2} {3} {4}", m.V[i].X, m.V[i].Y, m.V[i].Z, m.U[i / 3], m.Down[i / 3]));
             }
@@ -50,7 +50,7 @@ static class Dump
                 for (int i = 0; i < q.Count; i++)
                 {
                     float s = FxSim.SizeAt(ref q.P[i]); if (s <= .003f) continue; var f = q.P[i];
-                    w.WriteLine(string.Format(C, "{0} {1} {2} {3} {4} {5} {6} {7}", f.X, f.Y, f.Z, s, f.Turn, f.Tilt, f.Shape == FxShape.Puff ? f.Seed % 4 : f.Shape == FxShape.Shard ? 4 + f.Seed % 2 : f.Shape == FxShape.Streak ? 6u : 7u, FxPaint.Tile(f.Ramp, f.Step)));
+                    w.WriteLine(string.Format(C, "{0} {1} {2} {3} {4} {5} {6} {7}", f.X, f.Y, f.Z, s, f.Turn, f.Tilt, f.Shape == FxShape.Puff ? f.Seed % 4 : f.Shape == FxShape.Shard ? 4 + f.Seed % 2 : f.Shape == FxShape.Streak ? 6u : f.Shape == FxShape.Ring ? 7u : 8u, FxPaint.Tile(f.Ramp, f.Step)));
                 }
             Console.WriteLine(arg + " " + q.Count);
         }

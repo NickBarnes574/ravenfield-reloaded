@@ -1,7 +1,7 @@
-# 0.85.20.98: low-poly explosions, smoke and fire
+# 0.85.20.99: low-poly explosions, smoke and fire
 
 Status: Automated-test verified (shapes, sizes, limits). 0.85.20.94 and .97 ran by themselves in a separate copy of the game
-(Dustbowl, 25-27 ms a frame with many explosions, no errors). 0.85.20.98 itself: Built, untested in game.
+(Dustbowl, 25-27 ms a frame with many explosions, no errors). 0.85.20.99 itself: Built, untested in game.
 
 Switch: Settings > Graphics > Low-poly explosions and smoke (on by default).
 
