@@ -12,6 +12,7 @@ namespace RavenfieldController
         const int Layer = MatchPreviewRig.Layer;
         const float FieldOfView = 26f;
         static readonly Vector3 Home = new Vector3(400f, 9000f, 0f);
+        static StageLight light; const float OnStage = 0.45f, InLists = 0.9f;      // black stays black on the gray stage, and shows on the dark rows
         static GameObject root, gun; static Transform turn; static Camera cam; static RenderTexture rt; static string shown; static GunBuild shownBuild;
         static Vector3 look, lookWanted; static float far = 2f, farWanted = 2f, yaw = -28f, pitch = 8f, yawWanted = -28f, pitchWanted = 8f, zoom = 1f;
 
@@ -22,7 +23,7 @@ namespace RavenfieldController
             turn = new GameObject("Turn").transform; turn.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false);
             cam.enabled = false; cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 20f; cam.allowHDR = false; cam.allowMSAA = true;
-            cam.gameObject.AddComponent<StageLight>().Studio(0.28f);
+            light = cam.gameObject.AddComponent<StageLight>(); light.Studio(OnStage);
         }
 
         static void Put(GunBuild b)
@@ -95,14 +96,14 @@ namespace RavenfieldController
             Texture2D t = null;
             try
             {
-                Put(b); cam.targetTexture = tmp; cam.backgroundColor = Theme.Clear;
+                Put(b); light.Level(InLists); cam.targetTexture = tmp; cam.backgroundColor = Theme.Clear;
                 float len = b.Reach + b.Gun.Rear; Pose(len / 1.9f / 2f / Mathf.Tan(FieldOfView * 0.5f * Mathf.Deg2Rad), new Vector3(0f, -0.045f, (b.Reach - b.Gun.Rear) * 0.5f), 0f, 0f);
                 cam.Render(); RenderTexture.active = tmp;
                 t = new Texture2D(W, H, TextureFormat.RGBA32, false) { name = "Reloaded gun picture", wrapMode = TextureWrapMode.Clamp }; t.ReadPixels(new Rect(0, 0, W, H), 0, 0); t.Apply(false, true);
             }
             finally
             {
-                RenderTexture.active = active; cam.targetTexture = target; cam.backgroundColor = back; cam.transform.localPosition = pos; cam.transform.localRotation = rot; cam.enabled = was;
+                light.Level(OnStage); RenderTexture.active = active; cam.targetTexture = target; cam.backgroundColor = back; cam.transform.localPosition = pos; cam.transform.localRotation = rot; cam.enabled = was;
                 RenderTexture.ReleaseTemporary(tmp); if (before != null && before != s) Put(kept);
             }
             if (picture != null) { UnityEngine.Object.Destroy(picture.texture); UnityEngine.Object.Destroy(picture); }

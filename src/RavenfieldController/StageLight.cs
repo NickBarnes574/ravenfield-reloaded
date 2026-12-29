@@ -2,6 +2,7 @@
 // draws, only its own lamps shine. The map's sun, ambient light and fog are put aside and come back right after, so a gun looks
 // the same over the desert, in the woods and at night. The lamps are off the rest of the time, so stages never add up.
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -27,9 +28,15 @@ namespace RavenfieldController
         public void Studio(float power = 1f)
         {
             Lamp(new Vector3(36f, 38f, 0f), 1.35f * power); Lamp(new Vector3(18f, -140f, 0f), 0.75f * power); Lamp(new Vector3(70f, -30f, 0f), 0.45f * power);
-            Ambient *= power; mirror = 0.35f * power * power;
+            full = Ambient; strong = lamps.Select(l => l.intensity / power).ToArray(); Level(power);
         }
-        float mirror = 0.35f;
+        // The same light, stronger or weaker.
+        public void Level(float power)
+        {
+            for (int i = 0; i < strong.Length; i++) if (lamps[i] != null) lamps[i].intensity = strong[i] * power;
+            Ambient = full * power; mirror = 0.35f * power * power;
+        }
+        float mirror = 0.35f; Color full; float[] strong = new float[0];
 
         void OnPreCull()
         {

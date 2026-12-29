@@ -178,6 +178,8 @@ namespace RavenfieldController
             m = new Material(tmp.GetComponent<Renderer>().sharedMaterial) { name = "Reloaded gun " + id, color = Color.white, mainTexture = tex };
             UnityEngine.Object.Destroy(tmp);
             if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.28f);
+            // Painted, not polished: with highlights a black gun reads as gray metal in any light (trials of 0.85.20.118 to .175).
+            m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_GlossyReflections", 0f); m.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
             return paints[key] = m;
         }
 
