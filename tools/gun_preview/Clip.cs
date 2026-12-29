@@ -9,7 +9,7 @@ static void Main(string[] a){var all=new[]{
 new Scene{N="rifle",K=GunFlash.Rifle,Len=4.2f,Y=1.5f,At=Join(new[]{.3f,.8f,1.2f},Burst(1.9f,14,.1f))},
 new Scene{N="silenced",K=GunFlash.Silenced,Len=3.2f,Y=1.5f,At=Join(new[]{.3f,.9f},Burst(1.5f,8,.1f))},
 new Scene{N="pistol",K=GunFlash.Pistol,Len=2.4f,Y=1.5f,At=new[]{.3f,.7f,1.0f,1.3f,1.6f}},
-new Scene{N="mg",K=GunFlash.MachineGun,Len=3f,Y=1.5f,At=Burst(.3f,22,.09f)},
+new Scene{N="mg",K=GunFlash.MachineGun,Len=4.6f,Y=1.5f,At=Join(new[]{.3f},Burst(1.0f,24,.09f))},
 new Scene{N="shotgun",K=GunFlash.Shotgun,Len=3f,Y=1.5f,At=new[]{.3f,1.3f,2.2f},Pellets=8,TrLen=1.2f,TrWide=.012f},
 new Scene{N="sniper",K=GunFlash.Sniper,Len=2.6f,Y=1.5f,At=new[]{.3f,1.6f}},
 new Scene{N="launcher",K=GunFlash.Launcher,Len=2.8f,Y=1.5f,At=new[]{.3f,1.7f},Speed=60,TrLen=.12f,TrWide=.05f,Tr=Ramp.Debris},
