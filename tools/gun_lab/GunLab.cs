@@ -64,7 +64,7 @@ public class GunLab : BaseUnityPlugin
         {
             if (only != null ? !only.Split(',').Contains((i + 1).ToString()) : i > 8) continue;
             guns.Value = i < 9;
-            if (i < 9) build.SetValue(null, parse.Invoke(null, new object[] { builds[i] }), null); aim = fire = prone = false;
+            if (i < 9) build.SetValue(null, parse.Invoke(null, new object[] { builds[i], null }), null); aim = fire = prone = false;
             W("--- " + (i + 1) + ": " + builds[i]);
             if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
             var look = Quaternion.Euler(0f, 40f, 0f);

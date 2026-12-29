@@ -54,3 +54,13 @@ Nick on the first pictures (29 Dec, 05:38 UTC): "very exaggerated and cartoony .
 more of a smokey hot burst of gas"; wants to judge it on video. So: every shot gives see-through gas that glows for an instant, spreads and
 fades (`GasSim`); only some shots show a small, uneven flame (`Chance`); every third automatic round is a tracer, the rest faint streaks.
 Videos: tools/gun_preview (Clip.cs writes the frames, clips.py renders them, join.py labels and joins). In the game since 0.85.20.103 (GunFx.cs).
+
+### After Nick's first match (29 Dec, 0.85.20.120)
+"Tracers/bullets are too small. The smoke doesn't have any velocity ... a bit too much smoke ... very subtle ... sustained fire, there should
+be more"; damaged vehicles smoke "from larger smoke to smaller smoke ... should be bigger if it's that damaged".
+- Gas is a fast, narrow jet: about four times the speed, drawn out along its way (`Stretch`), half as many puffs, thinner.
+- Every barrel has a heat (`Heat`): haze and a wisp from the muzzle only after a long burst. Seen in M249 footage (jHWhYnwNnfo,
+  BczhT1ByrXA): thin blue-grey haze hangs around the gun, nothing like it after single shots.
+- Bullets twice as wide, tracers a bit more, both longer.
+- Damaged vehicles (Battlefield 6: em0--jnyDO4; burning ships: ogInJ5UdX4o): narrow foot, wider all the way up, darker, taller and wider with
+  the damage (`DamageSmoke`, `Climb`); wrecks and burning vehicles use the same growth.

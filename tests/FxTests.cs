@@ -22,6 +22,18 @@ static class FxTests
 
     public static int Run()
     {
+        // Smoke of a damaged vehicle: larger higher up, and larger the worse it is.
+        {
+            float[] top = new float[2];
+            for (int b = 0; b < 2; b++)
+            {
+                var sm = new FxSim(600, 5); float due = 0f; for (float t = 0f; t < 9f; t += .02f) { FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, b, .02f, ref due); sm.Step(.02f); }
+                float hi = 0f; for (int i = 0; i < sm.Count; i++) hi = Math.Max(hi, sm.P[i].Y);
+                float low = 0f, up = 0f; int nl = 0, nu = 0; for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]), h = sm.P[i].Y / hi; if (h < .25f) { low += r; nl++; } else if (h > .5f && h < .8f) { up += r; nu++; } }
+                True(up / nu > 1.5f * low / nl, "damage smoke widens as it climbs"); top[b] = up / nu;
+            }
+            True(top[1] > 1.4f * top[0], "worse damage, larger smoke");
+        }
         for (int k = 1; k <= 4; k++)
         {
             var m = FxMesh.Lump(k);
