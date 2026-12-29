@@ -315,17 +315,19 @@ namespace RavenfieldController
             }
         }
 
-        // Signal smoke, the air drop picture: a narrow foot that opens into a tall, thick, billowing head.
-        // About 15 m tall with s = 1.
+        // Signal smoke: the air drop picture's color and lumps, but thin and very tall, so a pilot sees it from far away
+        // (Nick, 29 Dec: thinner than a smoke grenade's cloud, easily seen from a plane or helicopter). With s = 1 about
+        // 100 m tall, 2 m wide at the foot and 8 m at the top, up after 12 s.
         public static void Signal(FxSim q, Ramp ramp, float x, float y, float z, float s, float dt, ref float carry)
         {
-            for (int i = Due(q, ref carry, 9f, dt); i > 0; i--)
+            for (int i = Due(q, ref carry, 14f, dt); i > 0; i--)
             {
-                var p = Base(q, x + q.N() * .12f * s, y + .1f * s, z + q.N() * .12f * s);
-                float a = q.R(0, 6.2832f), d = q.R(0f, .95f) * s;
-                p.Vx = (float)Math.Cos(a) * d * 1.6f; p.Vz = (float)Math.Sin(a) * d * 1.6f; p.Vy = 2.6f * s;
-                p.Rise = q.R(1.7f, 2.3f) * s; p.Drag = .5f; p.Wind = .55f; p.Spin = q.R(-14, 14);
-                p.Ramp = ramp; p.Step0 = q.R(0f, .6f); p.Step1 = p.Step0 + .4f; p.Life = q.R(6f, 8f); p.StepTime = p.Life; p.Size = s * q.R(.85f, 1.9f); p.Grow = 6f; p.Hold = .78f;
+                var p = Base(q, x + q.N() * .2f * s, y + .2f * s, z + q.N() * .2f * s);
+                float a = q.R(0, 6.2832f), d = (float)Math.Sqrt(q.R(0f, 1f)) * 2f * s;
+                const float slow = .28f;      // it drifts d metres out from its line, mostly on the way up
+                p.Vx = (float)Math.Cos(a) * d * slow; p.Vz = (float)Math.Sin(a) * d * slow; p.Vy = 8.6f * s;
+                p.Rise = q.R(7.4f, 8.2f) * s; p.Drag = slow; p.Wind = .9f; p.Spin = q.R(-14, 14);
+                p.Ramp = ramp; p.Step0 = q.R(0f, .6f); p.Step1 = p.Step0 + .4f; p.Life = q.R(12f, 13.5f); p.StepTime = p.Life; p.Size = s * q.R(1.7f, 3.3f); p.Grow = 13f; p.Hold = .84f;
                 q.Add(p);
             }
         }

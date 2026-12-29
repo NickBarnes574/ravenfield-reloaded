@@ -35,7 +35,8 @@ static class Dump
                     case "tank": if (t == 0f) FxRecipes.Blast(q, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(12f), true, false, false); break;
                     case "bomb": if (t == 0f) FxRecipes.Blast(q, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(34f), true, false, false); break;
                     case "wreck": FxRecipes.Flames(q, 0, 1.0f, 0, 2.6f, dt, ref c1); FxRecipes.FireSmoke(q, 0, 1.0f, 0, 2.6f, dt, ref c2); break;
-                    case "signal": FxRecipes.Signal(q, Ramp.Orange, 0, 0, 0, 1f, dt, ref c3); break;
+                    case "signal": FxRecipes.Signal(q, Ramp.Yellow, 0, 0, 0, 1f, dt, ref c3); FxRecipes.Screen(q, Ramp.White, 32, 0, 0, 7f, dt, t, ref c4); break;     // with a smoke grenade next to it
+                    case "air": FxRecipes.Signal(q, Ramp.Yellow, 0, 0, 0, 1f, dt, ref c3); FxRecipes.Signal(q, Ramp.Green, -90, 0, 60, 1f, dt, ref c4); FxRecipes.Signal(q, Ramp.Purple, 110, 0, 40, 1f, dt, ref c1); break;
                     case "screen": FxRecipes.Screen(q, Ramp.White, 0, 0, 0, 6f, dt, t, ref c4); break;
                     case "damage": FxRecipes.DamageSmoke(q, 0, 1.4f, 0, 2.4f, dt, ref c1); break;
                     case "trail": FxRecipes.Trail(q, -20f + t * 40f, 2f + t * 2f, 0, .22f); break;

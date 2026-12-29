@@ -46,7 +46,7 @@ static class FxTests
             True(q.Count == 0, "explosion of " + s + " m is gone after 12 s"); True(g[0] > s * 1.5f && g[0] < s * 5f, "column height " + s + ": " + g[0]); True(g[1] < s * 3f, "stays near " + s + ": " + g[1]);
         }
         var sig = Play((x, dt, t) => { FxRecipes.Signal(x, Ramp.Orange, 0, 0, 0, 1f, dt, ref carry); }, 25f, out q);
-        True(sig[0] > 11f && sig[0] < 22f, "signal column height " + sig[0]); True(q.Count < 110, "signal puffs " + q.Count);
+        True(sig[0] > 85f && sig[0] < 120f, "signal column height " + sig[0]); True(sig[1] < 14f, "signal column stays narrow, wind included: " + sig[1]); True(q.Count < 210, "signal puffs " + q.Count);
         carry = 0f; var bank = Play((x, dt, t) => FxRecipes.Screen(x, Ramp.White, 0, 0, 0, 6f, dt, t, ref carry), 15f, out q);
         True(bank[1] > 3.5f && bank[1] < 8f, "smoke bank reach " + bank[1]); True(q.Count < 110, "bank puffs " + q.Count);
         // It hides a standing soldier's surroundings soon: after 1.5 s something thick covers most of a 9 m wide, 3 m high view.

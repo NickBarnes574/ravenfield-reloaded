@@ -337,7 +337,7 @@ namespace RavenfieldController
         public static object Signal(Transform at, SignalKind kind)
         {
             if (!On) return null;
-            var t = new Track { Kind = K.Signal, At = at, Size = 1.15f, Until = float.MaxValue, Ramp = kind == SignalKind.Paras ? Ramp.Green : kind == SignalKind.Air ? Ramp.Purple : Ramp.Yellow };
+            var t = new Track { Kind = K.Signal, At = at, Size = 1f, Until = float.MaxValue, Ramp = kind == SignalKind.Paras ? Ramp.Green : kind == SignalKind.Air ? Ramp.Purple : Ramp.Yellow };
             tracks.Add(t); return t;
         }
         public static void StopSignal(object o) { var t = o as Track; if (t != null) t.Off = true; }

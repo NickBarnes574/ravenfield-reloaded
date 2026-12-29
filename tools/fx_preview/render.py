@@ -38,18 +38,19 @@ kind = name.split('@')[0]
 if kind in ('wreck', 'damage'): box((0, 0, .75), (4.4, 2.2, 1), (.05, .05, .05), .2); box((-.3, 0, 1.5), (2, 1.8, .7), (.04, .04, .04), .2)
 def man(x, y):     # 1.8 m, for scale
     c = (.05, .10, .28); box((x, y, .45), (.35, .25, .9), (.04, .05, .10)); box((x, y, 1.2), (.5, .3, .6), c); box((x, y, 1.66), (.25, .25, .28), (.03, .06, .2))
-w = {'grenade': 11, 'tank': 20, 'bomb': 48, 'wreck': 24, 'signal': 20, 'screen': 18, 'damage': 11, 'trail': 26}[kind]
+w = {'grenade': 11, 'tank': 20, 'bomb': 48, 'wreck': 24, 'signal': 118, 'air': 118, 'screen': 18, 'damage': 11, 'trail': 26}[kind]
 man(-w * .27, -w * .12); man(w * .3, w * .05)
 rng = np.random.default_rng(2)
-for i in range(60):
-    a, d = rng.uniform(0, 6.28), rng.uniform(1.6, 5) * w
-    if math.sin(a) < .15: continue
+for i in range(60 if w < 100 else 400):
+    a, d = rng.uniform(0, 6.28), rng.uniform(1.6 if w < 100 else .4, 5 if w < 100 else 3.5) * w
+    if math.sin(a) < .15 and kind != 'air': continue
     bpy.ops.mesh.primitive_cone_add(vertices=7, radius1=2.4, depth=9, location=(math.cos(a) * d, math.sin(a) * d, 5)); bpy.context.object.data.materials.append(material('t', (.035, .06, .04)))
 sun = bpy.data.lights.new('sun', 'SUN'); sun.energy = 1.0 if dusk else 3.6; sun.angle = .01; sun.color = (1, .55, .35) if dusk else (1, .95, .85)
 so = bpy.data.objects.new('sun', sun); so.rotation_euler = Euler((math.radians(78 if dusk else 48), 0, math.radians(-62))); sc.collection.objects.link(so)
 W = bpy.data.worlds.new('w'); sc.world = W; W.use_nodes = True; bg = W.node_tree.nodes['Background']; bg.inputs[0].default_value = (.10, .11, .22, 1) if dusk else (.36, .52, .72, 1); bg.inputs[1].default_value = .6 if dusk else .75
 cam = bpy.data.cameras.new('c'); cam.angle = math.radians(50); co = bpy.data.objects.new('c', cam); sc.collection.objects.link(co); sc.camera = co
 co.location = (0, -w * 1.25, 1.7 + w * .02); co.rotation_euler = (math.radians(90 + 13), 0, 0)
+if kind == 'air': co.location = (30, -330, 130); co.rotation_euler = (math.radians(76), 0, math.radians(4))      # from a helicopter 330 m away
 sc.render.engine = 'CYCLES'; sc.cycles.samples = 24; sc.cycles.use_denoising = False; sc.cycles.max_bounces = 3
 sc.render.resolution_x, sc.render.resolution_y = 720, 540; sc.view_settings.view_transform = 'Standard'
 sc.render.filepath = O + '/' + name.replace('@', '_') + ('_dusk' if dusk else '') + '.png'; bpy.ops.render.render(write_still=True)
