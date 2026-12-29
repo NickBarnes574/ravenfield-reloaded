@@ -238,7 +238,7 @@ namespace RavenfieldController
                     foreach (var k in mine) lines.Add(new Line { Name = k.Key, Build = k.Value, Mine = true });
                     foreach (var k in M.Ready) lines.Add(new Line { Name = k.Key, Build = k.Value });
                 }
-                else { caption.text = M.SlotNames[optTile].ToUpperInvariant(); foreach (var p in M.For((GunSlot)optTile)) lines.Add(new Line { Part = p, Name = p.Name }); }
+                else { caption.text = M.SlotNames[optTile].ToUpperInvariant(); foreach (var p in build.Gun.Parts((GunSlot)optTile)) lines.Add(new Line { Part = p, Name = p.Name }); }
             }
             if (toEquipped) { cur = Mathf.Max(0, lines.FindIndex(On)); if (lines.Count > 0 && !On(lines[cur])) cur = lines[0].Item != null && lines[0].Item.Nothing && lines.Count > 1 ? 1 : 0; off = Mathf.Max(0, cur - visible / 2); }
             cur = Mathf.Clamp(cur, 0, Mathf.Max(0, lines.Count - 1)); Rows(cur); Tiles(); dirty = true; Ask();
@@ -310,7 +310,7 @@ namespace RavenfieldController
             bool mouse = Input.GetMouseButtonUp(0);
             if (l.Item != null) { if (l.Item.Equipped) { if (!mouse && WeaponPicker.CanCustomize(l.Item)) EnterTiles(); } else EquipIt(l.Item); return; }
             if (l.Save) { Save(); return; }
-            if (l.Build != null) { build = GunBuild.Parse(l.Build); Keep(); Toast.Show(l.Name + " fitted"); Fill(false); return; }
+            if (l.Build != null) { build = GunBuild.Parse(l.Build, build.Gun); Keep(); Toast.Show(l.Name + " fitted"); Fill(false); return; }
             string also = build.Also(l.Part.Slot, l.Part.Id); build.Fit(l.Part.Slot, l.Part.Id); Keep(); if (also.Length > 0) Toast.Show(also);
             // A fits the part and goes back to the slots; with the mouse the parts stay, the slots are one click away anyway.
             if (mouse) Fill(false); else CloseOptions(true);
@@ -323,7 +323,7 @@ namespace RavenfieldController
             Items(); Strip(); Rows(cur); dirty = true; return true;
         }
 
-        void Keep() { GunKit.Build = build; foreach (var k in kept.Values) foreach (var i in k.Items) if (WeaponPicker.CanCustomize(i)) WeaponPicker.Refresh(i); Strip(); }
+        void Keep() { GunKit.Keep(build); foreach (var k in kept.Values) foreach (var i in k.Items) if (WeaponPicker.CanCustomize(i)) WeaponPicker.Refresh(i); Strip(); }
 
         void Save()
         {
@@ -445,7 +445,7 @@ namespace RavenfieldController
             if (!IsOpen) return;
             if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) { Close(); return; }
             bool top = Kit.Top == this;
-            if (top && !wasTop) { if (!WeaponPicker.Slots().Contains(slot)) slot = 0; build = GunKit.Build; Strip(); Fill(false); }      // a preset may have changed everything
+            if (top && !wasTop) { if (!WeaponPicker.Slots().Contains(slot)) slot = 0; build = GunKit.BuildOf(build.Gun); Strip(); Fill(false); }      // a preset may have changed everything
             wasTop = top;
             int fits = Mathf.Max(1, Mathf.FloorToInt((rowsBox.rect.height - 8f + Tokens.Metrics.CardGap) / (RowH + Tokens.Metrics.CardGap))); if (fits != visible) Rows(cur);
             if (top)
@@ -486,6 +486,7 @@ namespace RavenfieldController
         void Preview()
         {
             var h = Hot(); var it = Shown(); bool parts = WeaponPicker.CanCustomize(it);
+            if (parts) { var g = GunKit.SpecOf(it.Ref as Entry); if (g != build.Gun) { build = GunKit.BuildOf(g); Tiles(); } }      // each gun keeps its own parts
             string key = slot + "/" + (it != null ? it.Name + it.Order : "") + "/" + (h != null ? h.Name + h.Build + (h.Part != null ? h.Part.Id : "") : "-") + "/" + area + (area == Area.Tiles ? tile : -1) + "/" + optTile + "/" + build;
             if (dirty || key != previewKey) { dirty = false; previewKey = key; Read(h, it, parts); }
 
@@ -493,7 +494,7 @@ namespace RavenfieldController
             var now = build; GunSlot? look = null;
             if (parts)
             {
-                if (optTile >= 0 && h != null && h.Build != null) now = GunBuild.Parse(h.Build); else if (h != null && h.Part != null) { now = build.Copy(); now.Fit(h.Part.Slot, h.Part.Id); }
+                if (optTile >= 0 && h != null && h.Build != null) now = GunBuild.Parse(h.Build, build.Gun); else if (h != null && h.Part != null) { now = build.Copy(); now.Fit(h.Part.Slot, h.Part.Id); }
                 int s = optTile >= 0 ? optTile : area == Area.Tiles ? tile : -1; if (s >= 0 && s < Builds && s != (int)GunSlot.Paint) look = (GunSlot)s;
             }
             string weapon = it == null || it.Nothing ? "" : it.Order + it.Name, wanted = weapon + "/" + (parts ? now + "/" + look : "");
@@ -531,10 +532,10 @@ namespace RavenfieldController
             if (parts && (optTile >= 0 || area == Area.Tiles))
             {
                 var was = build; var now = build.Copy(); text = M.Describe(build);
-                if (h != null && h.Build != null) { now = GunBuild.Parse(h.Build); name = h.Name; text = M.Describe(now); }
+                if (h != null && h.Build != null) { now = GunBuild.Parse(h.Build, build.Gun); name = h.Name; text = M.Describe(now); }
                 else if (h != null && h.Part != null) { note = build.Also(h.Part.Slot, h.Part.Id); warn = note.Length > 0; now.Fit(h.Part.Slot, h.Part.Id); name = h.Part.Name; text = h.Part.Slot == GunSlot.Paint ? "Paint for the whole gun. It changes nothing else." : h.Part.Text ?? ""; }
                 else if (h != null && h.Save) name = "Save this build";
-                else was = new GunBuild();                                       // the slots: your gun against the plain one
+                else was = new GunBuild(build.Gun);                                       // the slots: your gun against the plain one
                 if (note.Length == 0) note = now.Launcher ? now.SecondText : h == null ? "Compared with the standard parts." : "";
                 PartFacts(l, it.Ref as Entry, was, now);
             }

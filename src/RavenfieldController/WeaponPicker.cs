@@ -211,7 +211,7 @@ namespace RavenfieldController
         static void Built(EquipItem it, Entry e)
         {
             if (!GunKit.Fits(e)) return;
-            var s = GunKit.Build.Stats(); var c = e.prefab.GetComponent<Weapon>().configuration;
+            var s = GunKit.BuildOf(e).Stats(); var c = e.prefab.GetComponent<Weapon>().configuration;
             it.Magazine = s.Rounds > 0 ? s.Rounds : c.ammo; it.Reload = c.reloadTime * s.Reload; it.Zoom = s.Zoom[s.Zoom.Length - 1];
             if (s.Quiet) it.Sound = "Silencer fitted";
         }
