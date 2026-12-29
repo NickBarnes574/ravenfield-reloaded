@@ -22,7 +22,7 @@ namespace RavenfieldController
             turn = new GameObject("Turn").transform; turn.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false);
             cam.enabled = false; cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 20f; cam.allowHDR = false; cam.allowMSAA = true;
-            cam.gameObject.AddComponent<StageLight>().Studio(0.62f);
+            cam.gameObject.AddComponent<StageLight>().Studio(0.40f);
         }
 
         static void Put(GunBuild b)
@@ -45,7 +45,7 @@ namespace RavenfieldController
                 case GunSlot.Side: lookWanted = new Vector3(0f, 0f, 0.18f); farWanted = 0.95f; yawWanted = -140f; pitchWanted = 8f; break;      // on the gun's left
                 case GunSlot.Magazine: case GunSlot.MagazineColor: lookWanted = new Vector3(0f, -0.12f, -0.05f); farWanted = 1.15f; yawWanted = -25f; pitchWanted = 4f; break;
                 case GunSlot.Stock: lookWanted = new Vector3(0f, -0.04f, -0.28f); farWanted = 1.1f; yawWanted = -18f; pitchWanted = 8f; break;
-                default: lookWanted = new Vector3(0f, -0.045f, (b.Reach - 0.4f) * 0.5f + 0.03f); farWanted = 1.32f + (b.Reach - 0.304f) * 1.62f; yawWanted = -28f; pitchWanted = 8f; break;
+                default: lookWanted = new Vector3(0f, -0.045f, (b.Reach - 0.4f) * 0.5f + 0.03f); farWanted = 1.42f + (b.Reach - 0.304f) * 1.62f; yawWanted = -28f; pitchWanted = 8f; break;
             }
         }
 
@@ -80,7 +80,7 @@ namespace RavenfieldController
             Ensure(); if (!cam.enabled) cam.enabled = true; Size(on);
             float k = Kit.Animations ? 1f - Mathf.Exp(-Time.unscaledDeltaTime * 9f) : 1f;
             look = Vector3.Lerp(look, lookWanted, k); far = Mathf.Lerp(far, farWanted * zoom, k); yaw = Mathf.Lerp(yaw, yawWanted, k); pitch = Mathf.Lerp(pitch, pitchWanted, k);
-            float wide = rt.width / (float)rt.height; Pose(far * Mathf.Max(1f, 1.25f / wide), look, yaw, pitch);          // the whole gun on narrow screens too
+            float wide = rt.width / (float)rt.height; Pose(far * Mathf.Max(1f, 1.5f / wide), look, yaw, pitch);          // the whole gun on narrow screens too
         }
 
         // A side view of the whole gun for the lists, on nothing. Kept until the build changes.
