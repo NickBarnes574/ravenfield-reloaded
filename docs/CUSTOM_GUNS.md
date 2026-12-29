@@ -14,4 +14,4 @@ Settings: `Game.CustomGuns` (on), `Game.GunPatriot` (the build), `Keyboard.GunLi
 
 Only your own gun, single player only. Soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
-Status 0.85.20.111: Built, Automated-test verified (the pure parts). Untested in game.
+Status 0.85.20.112: Built, Automated-test verified (the pure parts). Untested in game.
