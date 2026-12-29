@@ -5,7 +5,7 @@
 // Nick 13 Dec: it must never deploy, change the loadout or saved presets, or leave the player in a bad state:
 // pickers are closed through the game's own cancel, the preset editor is closed without saving, and while the
 // tour runs Active blocks the deploy click, equipping, applying and saving presets (DeployPatches,
-// WeaponPicker.Confirm, PresetStore.Apply/Save). If the deploy screen closes mid-tour it stops and restores.
+// WeaponPicker.Equip, PresetStore.Apply/Save). If the deploy screen closes mid-tour it stops and restores.
 using System;
 using System.Collections.Generic;
 using System.Reflection;
@@ -38,7 +38,7 @@ namespace RavenfieldController
             if (ReviewShots.Running) return true;
             if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) { Toast.Show("Capture tour: open the deploy screen first"); return false; }
             if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) { Toast.Show("Capture tour: close the pause menu first"); return false; }
-            if (WeaponPicker.Active) WeaponPicker.Cancel();
+            if (WeaponPicker.Active) LoadoutScreen.Instance.Close();
             startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
             startTactics = TacticsShown();
             // UX-04d: Shift+F6 with the preset manager open shoots only the preset states (targeted review shots).
@@ -80,22 +80,20 @@ namespace RavenfieldController
                 Step(p, mode + "deploy-loadout-region", () => { Base(); Screens.DeployFocusRegion(DeployRegion.Loadout); });
                 if (Screens.BattlePlanAllowed) Step(p, mode + "battle-plan", () => { Base(); LoadoutUi.instance.ShowTacticsTab(); });
                 Step(p, ReviewShots.NoShot + "deploy tab", Base);
-                // UX-04c list browser: one slot per kind, then each list state on a fresh picker (fixtures only
-                // set in-memory flags on that picker's items; nothing is equipped, favorited or saved).
-                Step(p, "equipment-primary", () => { Base(); Open(0); ReviewShots.Hold(0.6f); });
-                Step(p, "equipment-glyphs-xbox", () => { Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.4f); });
-                Step(p, "equipment-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
-                Step(p, "equipment-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
+                // The loadout screen: one slot per kind, then its states (nothing is equipped or saved).
+                Step(p, "loadout-primary", () => { Base(); Open(0); ReviewShots.Hold(0.6f); });
+                Step(p, "loadout-glyphs-xbox", () => { Glyphs.ForceDevice = PromptDevice.Xbox; ReviewShots.Hold(0.4f); });
+                Step(p, "loadout-glyphs-ps4", () => { Glyphs.ForceDevice = PromptDevice.PlayStation; ReviewShots.Hold(0.4f); });
+                Step(p, "loadout-glyphs-pc", () => { Glyphs.ForceDevice = PromptDevice.Keyboard; ReviewShots.Hold(0.4f); });
                 Step(p, ReviewShots.NoShot + "equipment glyphs auto", () => { Glyphs.ForceDevice = null; Base(); });
-                Step(p, "equipment-secondary", () => { Base(); Open(1); ReviewShots.Hold(0.6f); });
-                Step(p, "equipment-gear", () => { Base(); Open(2); ReviewShots.Hold(0.6f); });
-                Step(p, "equipment-gear-large", () => EqState("large-gear"));
-                Step(p, "equipment-extra-grenade", () => { Base(); ExtraSlots.OpenPicker(ExtraSlots.Kind.Grenade); ReviewShots.Hold(0.6f); });
-                foreach (var st in new[] { "tag", "search", "source", "favorites", "favorites-empty", "recent", "empty", "restricted", "filter-hides-equipped", "rail-focus", "tags-scrolled", "source-list", "large" })
+                Step(p, "loadout-secondary", () => { Base(); Open(1); ReviewShots.Hold(0.6f); });
+                Step(p, "loadout-gear", () => { Base(); Open(2); ReviewShots.Hold(0.6f); });
+                Step(p, "loadout-extra-grenade", () => { Base(); ExtraSlots.OpenPicker(ExtraSlots.Kind.Grenade); ReviewShots.Hold(0.6f); });
+                foreach (var st in new[] { "search", "filter", "empty", "attachments", "part", "paint", "builds" })
                 {
                     string state = st;
                     Step(p, ReviewShots.NoShot + "open primary", () => { Base(); Open(0); ReviewShots.Hold(0.5f); });
-                    Step(p, "equipment-" + state, () => EqState(state));
+                    Step(p, "loadout-" + state, () => EqState(state));
                 }
                 Step(p, ReviewShots.NoShot + "cancel picker", Base);
                 PresetSteps(p);
@@ -154,8 +152,8 @@ namespace RavenfieldController
 
         static void EqState(string state)
         {
-            if (EquipmentBrowser.Instance.IsOpen) EquipmentBrowser.Instance.View.TourState(state);
-            else Plugin.Log.LogWarning("[DeployTour] equipment browser not open for " + state);
+            if (LoadoutScreen.Instance.IsOpen) LoadoutScreen.Instance.TourState(state);
+            else Plugin.Log.LogWarning("[DeployTour] loadout screen not open for " + state);
             ReviewShots.Hold(0.5f);
         }
 
@@ -168,7 +166,7 @@ namespace RavenfieldController
         static void Base()
         {
             if (!LoadoutUi.IsOpen()) { Plugin.Log.LogWarning("[DeployTour] deploy screen closed, stopping"); ReviewShots.Stop(); return; }
-            if (WeaponPicker.Active) WeaponPicker.Cancel();
+            if (WeaponPicker.Active) LoadoutScreen.Instance.Close();
             else if (LoadoutUi.instance != null) LoadoutUi.instance.CancelWeaponSelection();
             int guard = 0;
             while (Kit.Depth > startDepth && Kit.Top != null && guard++ < 10) Kit.Top.Close();

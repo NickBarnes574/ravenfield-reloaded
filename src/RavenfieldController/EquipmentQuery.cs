@@ -1,5 +1,5 @@
 // Equipment browser model (pure C#, no Unity): what the browser lists, in what order, and how a weapon's
-// stats read. The browser screen (EquipmentBrowser) and the game glue (WeaponPicker) turn game weapons into
+// stats read. The screens (LoadoutScreen, EquipmentList) and the game glue (WeaponPicker) turn game weapons into
 // EquipItems and draw the result. Tested by tests/EquipmentTests.cs.
 using System;
 using System.Collections.Generic;

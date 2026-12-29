@@ -193,7 +193,7 @@ namespace RavenfieldController
                 {
                     int rs = 0;   // 0.82.6: LT / RT zoom the map on deploy (Screens.ZoomTick); Y / B move between list and loadout
                     if (rs != 0) Screens.DeployRegionStep(rs);
-                    else if (pad.Pressed(Btn.Y)) Screens.DeployFocusRegion(DeployRegion.Loadout);
+                    else if (pad.Pressed(Btn.Y)) { if (WeaponPicker.On) { LoadoutScreen.Show(0); return; } Screens.DeployFocusRegion(DeployRegion.Loadout); }   // 29 Dec: straight to the loadout screen
                     // 0.82.5 (Nick's concept): X cycles the spawn point; B in the loadout strip goes back to the list.
                     else if (pad.Pressed(Btn.X) && Screens.DeployCycleSpawn(1)) { return; }
                     else if (pad.Pressed(Btn.B) && Screens.LoadoutRegionActive) { UiSounds.Play(UiSound.Back); Screens.DeployFocusRegion(DeployRegion.List); return; }

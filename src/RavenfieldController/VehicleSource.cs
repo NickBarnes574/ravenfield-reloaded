@@ -530,6 +530,37 @@ namespace RavenfieldController
             return false;
         }
 
+        // Leaves only transforms and meshes on an inactive copy, so nothing on it can wake up. Returns what could not be removed.
+        // Also used for the weapons on the loadout screen (LoadoutStand).
+        internal static int Strip(GameObject copy)
+        {
+            // LOD groups: show only the most detailed level.
+            foreach (var g in copy.GetComponentsInChildren<LODGroup>(true))
+            {
+                var lods = g.GetLODs();
+                for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null) r.enabled = false;
+            }
+            // Dependents first, so Unity never refuses a removal ("Can't remove X because Y depends on it" logged
+            // thousands of errors in Nick's 0.85.20.2 run): scripts, then joints/colliders/filters, then the
+            // components others hang on (Rigidbody, Camera, Canvas, AudioSource, ParticleSystem, CanvasRenderer).
+            for (int pass = 0; pass < 6; pass++)
+            {
+                int rank = pass < 4 ? 0 : pass - 3;   // scripts get four passes: a script one of its neighbours [RequireComponent]s waits
+                foreach (var c in copy.GetComponentsInChildren<Component>(true))
+                {
+                    if (c == null || Keep.Any(k => k.IsInstanceOfType(c)) || StripRank(c) != rank) continue;
+                    if (rank == 0 && pass < 3 && Required(c)) continue;
+                    try { UnityEngine.Object.DestroyImmediate(c); } catch { }
+                }
+            }
+            // Safety (Nick's V01c review): the copy is only ever activated when nothing but transforms, meshes and
+            // mesh renderers is left, so no vehicle script (no Vehicle.Start registration), no audio and no physics
+            // can wake up. Anything left = skip the picture and count it.
+            int left = 0;
+            foreach (var c in copy.GetComponentsInChildren<Component>(true)) if (c != null && !Keep.Any(k => k.IsInstanceOfType(c))) left++;
+            return left;
+        }
+
         public static bool Render(GameObject prefab, Texture2D dest, float scale)
         {
             if (prefab == null) return false;
@@ -540,30 +571,7 @@ namespace RavenfieldController
             {
                 prefab.SetActive(false);
                 try { copy = UnityEngine.Object.Instantiate(prefab, root.transform); } finally { prefab.SetActive(was); }
-                // LOD groups: show only the most detailed level.
-                foreach (var g in copy.GetComponentsInChildren<LODGroup>(true))
-                {
-                    var lods = g.GetLODs();
-                    for (int i = 1; i < lods.Length; i++) foreach (var r in lods[i].renderers) if (r != null) r.enabled = false;
-                }
-                // Dependents first, so Unity never refuses a removal ("Can't remove X because Y depends on it" logged
-                // thousands of errors in Nick's 0.85.20.2 run): scripts, then joints/colliders/filters, then the
-                // components others hang on (Rigidbody, Camera, Canvas, AudioSource, ParticleSystem, CanvasRenderer).
-                for (int pass = 0; pass < 6; pass++)
-                {
-                    int rank = pass < 4 ? 0 : pass - 3;   // scripts get four passes: a script one of its neighbours [RequireComponent]s waits
-                    foreach (var c in copy.GetComponentsInChildren<Component>(true))
-                    {
-                        if (c == null || Keep.Any(k => k.IsInstanceOfType(c)) || StripRank(c) != rank) continue;
-                        if (rank == 0 && pass < 3 && Required(c)) continue;
-                        try { UnityEngine.Object.DestroyImmediate(c); } catch { }
-                    }
-                }
-                // Safety (Nick's V01c review): the copy is only ever activated when nothing but transforms, meshes and
-                // mesh renderers is left, so no vehicle script (no Vehicle.Start registration), no audio and no physics
-                // can wake up. Anything left = skip the picture and count it.
-                int left = 0;
-                foreach (var c in copy.GetComponentsInChildren<Component>(true)) if (c != null && !Keep.Any(k => k.IsInstanceOfType(c))) left++;
+                int left = Strip(copy);
                 Renders++;
                 if (left > 0) { Skipped++; Plugin.Log.LogWarning("[VehArt] match rig " + prefab.name + ": " + left + " components could not be removed; not rendered"); return false; }
                 foreach (var t in copy.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;

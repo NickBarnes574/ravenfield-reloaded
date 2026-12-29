@@ -45,7 +45,7 @@ namespace RavenfieldController
         public EquipSort Sort { get => sort; set => sort = value; }
         public Sprite Art(EquipItem it) => it.Nothing ? WeaponPicker.NothingSprite : WeaponPicker.SpriteOf(it.Ref as Entry);
         public Sprite DetailArt(EquipItem it) => Art(it);
-        public string Impact(EquipItem it) => WeaponPicker.EffectLine(it.Ref as Entry);
+        public string Impact(EquipItem it) => "";   // your own slots: LoadoutScreen
         public string Compare(EquipItem it, EquipItem current, HashSet<string> typeTags) => EquipmentQuery.Compare(it, current, typeTags);
         public string CurrentText(IList<EquipItem> items, EquipItem current) => current == null || current.Nothing ? "Nothing" : current.Name;
     }
