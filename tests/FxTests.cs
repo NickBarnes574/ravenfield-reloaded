@@ -30,6 +30,14 @@ static class FxTests
                 var sm = new FxSim(600, 5); float due = 0f; for (float t = 0f; t < 9f; t += .02f) { FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, b, .02f, ref due); sm.Step(.02f); }
                 float hi = 0f; for (int i = 0; i < sm.Count; i++) hi = Math.Max(hi, sm.P[i].Y);
                 float low = 0f, up = 0f; int nl = 0, nu = 0; for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]), h = sm.P[i].Y / hi; if (h < .25f) { low += r; nl++; } else if (h > .5f && h < .8f) { up += r; nu++; } }
+                // The top: over two more seconds the highest visible lump is always a large one (no point, no loose balls).
+                float worst = 99f; for (int n = 0; n < 100; n++)
+                {
+                    FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, b, .02f, ref due); sm.Step(.02f); int at = -1; float tip = 0f;
+                    for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]); if (r > .05f && sm.P[i].Y + r > tip) { tip = sm.P[i].Y + r; at = i; } }
+                    worst = Math.Min(worst, FxSim.SizeAt(ref sm.P[at]));
+                }
+                Console.WriteLine("  smoke top: smallest " + worst.ToString("0.00") + " m, middle " + (up / nu).ToString("0.00") + " m"); True(worst > .85f * up / nu, "the top never ends in a point");
                 True(up / nu > 1.5f * low / nl, "damage smoke widens as it climbs"); top[b] = up / nu;
             }
             True(top[1] > 1.4f * top[0], "worse damage, larger smoke");
