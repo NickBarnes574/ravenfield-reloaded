@@ -400,12 +400,25 @@ namespace RavenfieldController
         static readonly HashSet<string> sized = new HashSet<string>();
         static float Width(Vehicle v)
         {
-            float x = 0f, z = 0f;
-            foreach (var c in v.GetComponentsInChildren<Collider>())
+            // From the shape of each part, corner by corner: a part's world bounds depend on which way the vehicle faces, and are
+            // empty while it is switched off.
+            var all = new Bounds(); bool any = false; var back = Quaternion.Inverse(v.transform.rotation);
+            foreach (var c in v.GetComponentsInChildren<Collider>(true))
             {
                 if (c.isTrigger) continue;
-                var e = v.transform.InverseTransformVector(c.bounds.extents); x = Mathf.Max(x, Mathf.Abs(e.x)); z = Mathf.Max(z, Mathf.Abs(e.z));
+                Vector3 mid, half; var box = c as BoxCollider; var mesh = c as MeshCollider; var ball = c as SphereCollider; var pill = c as CapsuleCollider;
+                if (box != null) { mid = box.center; half = box.size * .5f; }
+                else if (mesh != null && mesh.sharedMesh != null) { mid = mesh.sharedMesh.bounds.center; half = mesh.sharedMesh.bounds.extents; }
+                else if (ball != null) { mid = ball.center; half = Vector3.one * ball.radius; }
+                else if (pill != null) { mid = pill.center; half = Vector3.one * pill.radius; half[pill.direction] = Mathf.Max(pill.radius, pill.height * .5f); }
+                else continue;
+                for (int i = 0; i < 8; i++)
+                {
+                    var p = back * (c.transform.TransformPoint(mid + Vector3.Scale(half, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1))) - v.transform.position);
+                    if (any) all.Encapsulate(p); else { all = new Bounds(p, Vector3.zero); any = true; }
+                }
             }
+            float x = all.extents.x, z = all.extents.z;
             float w = Mathf.Clamp(Mathf.Sqrt(x * z) * 1.15f, 1.2f, 3.4f);
             if (sized.Add(v.name)) Plugin.Log.LogInfo("[FX] " + v.name + ": " + x.ToString("0.0") + " x " + z.ToString("0.0") + " m, smoke size " + w.ToString("0.0"));
             return w;
