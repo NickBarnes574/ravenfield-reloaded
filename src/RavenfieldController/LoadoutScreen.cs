@@ -495,7 +495,7 @@ namespace RavenfieldController
             if (parts)
             {
                 if (optTile >= 0 && h != null && h.Build != null) now = GunBuild.Parse(h.Build, build.Gun); else if (h != null && h.Part != null) { now = build.Copy(); now.Fit(h.Part.Slot, h.Part.Id); }
-                int s = optTile >= 0 ? optTile : area == Area.Tiles ? tile : -1; if (s >= 0 && s < Builds && s != (int)GunSlot.Paint) look = (GunSlot)s;
+                int s = optTile; if (s >= 0 && s < Builds && s != (int)GunSlot.Paint) look = (GunSlot)s;
             }
             string weapon = it == null || it.Nothing ? "" : it.Order + it.Name, wanted = weapon + "/" + (parts ? now + "/" + look : "");
             if (wanted != wantedKey) { bool same = wantedKey.StartsWith(weapon + "/") && stageKey.StartsWith(weapon + "/"); wantedKey = wanted; previewAt = Time.unscaledTime + (same || stageKey.Length == 0 ? 0f : PreviewWait); }

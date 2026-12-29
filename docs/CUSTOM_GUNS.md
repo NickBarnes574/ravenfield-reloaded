@@ -41,4 +41,6 @@ Second weapons borrow the PATRIOT GL's launcher and its hands. The M203 moves as
 
 Trial of 0.85.20.140 in the separate copy (29 Dec): M203, M320, bipod, PEQ-15 and flashlight work; the M26 was still a grenade launcher, because the game lists a second weapon only after its Start. Fixed in 0.85.20.170.
 
-Status 0.85.20.170: Built, Automated-test verified (the pure parts and both model files). The M26 as a shotgun is untested in game.
+Trial of 0.85.20.170 (29 Dec): the M26 is a shotgun and loads its magazine, all launchers load, the bipod folds outside, the flashlight leaves the gun alone. Aiming with the M26 was off center (the game marks the rifle as put away while its second weapon is out). Fixed in 0.85.20.172.
+
+Status 0.85.20.172: Built, Automated-test verified (the pure parts and both model files). Aiming with the M26 is untested in game.

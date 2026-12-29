@@ -299,7 +299,8 @@ namespace RavenfieldController
             }
             else { f.Moving = Hang(at, b, hold, layer).transform; f.MovingRest = f.Moving.localPosition; }
             if (f.Alt == null) throw new Exception("no second weapon on " + e.prefab.name);
-            f.Alt.displayName = part.Name; var c = f.Alt.configuration; var point = c.muzzles != null && c.muzzles.Length > 0 ? c.muzzles[0] : null;
+            f.Alt.displayName = part.Name.Replace(" grenade launcher", "");      // the display has little room
+             var c = f.Alt.configuration; var point = c.muzzles != null && c.muzzles.Length > 0 ? c.muzzles[0] : null;
             if (point != null && point.IsChildOf(f.Body)) point.position = hold.TransformPoint(new Vector3(at.X, at.Y - part.MuzzleDown, at.Z + part.MuzzleFront));
             if (f.Kind == GunSecond.Shotgun) Shotgun(f.Alt);
         }
@@ -529,7 +530,7 @@ namespace RavenfieldController
             var held = InHand; var main = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null;
             foreach (var f in guns.Values)
             {
-                var w = f.W; bool mine = f == held && w.unholstered && !w.isHidden;
+                var w = f.W; bool mine = f == held && w.GetActiveSubWeapon().unholstered && !w.isHidden;      // with the second weapon out the game calls the rifle itself put away
                 bool aim = mine && w.aiming && !w.reloading && w.GetActiveSubWeapon() == w;
                 f.Aim = Mathf.MoveTowards(f.Aim, aim ? 1f : 0f, Time.deltaTime / AimSeconds);
                 bool altAim = f.Kind == GunSecond.Shotgun && mine && f.Alt != null && f.Alt.aiming && !f.Alt.reloading && w.GetActiveSubWeapon() == f.Alt;
