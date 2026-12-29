@@ -5,7 +5,7 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | File | What |
 | --- | --- |
 | `GunKitModel.cs` | slots, parts, their numbers, what fits together, saved builds (pure, `tests/GunKitTests.cs`) |
-| `GunModelFile.cs`, `assets/weapons/m4.bin` | the model, 38 pieces, written by `export.py`, then `fixfaces.py` (turns single faces that are the wrong way round), from our own Blender scripts |
+| `GunModelFile.cs`, `assets/weapons/m4.bin`, `attachments.bin` | the models: what only the M4 has, and the attachments every gun shares. Written by `export.py`, then `fixfaces.py` (turns single faces that are the wrong way round), from our own Blender scripts |
 | `GunKit.cs` | hangs the pieces on the game's rifle, sights, scopes, laser, light, numbers |
 | `StageLight.cs` | the preview's own light: on a camera, it puts the map's sun, ambient light and fog aside while that camera draws |
 | `GunScreen.cs` | the 3D stage for a gun with parts |
@@ -26,4 +26,17 @@ Second weapon (launcher): D-pad up goes full auto, semi-auto, launcher, full aut
 
 0.85.20.115 drew the whole gun inside out ("all see through"): the export turned every triangle around, but gun space is left-handed like Unity's. Fixed in 0.85.20.116, and a test checks each triangle against its normal.
 
-Status 0.85.20.118: Built, Automated-test verified (the pure parts and the model file). Untested in game.
+## Rails: one set of attachments for every gun
+
+Nick, 29 Dec: the attachments are Picatinny, so they should fit other weapons too, without custom versions per gun.
+
+- A `GunPart` names the mount it needs (`rail`, `5.56 thread`, `STANAG magazine well`, `buffer tube`, `M4 barrel`). Its model lies at its own mount in `attachments.bin` and knows nothing about the gun.
+- A `GunSpec` is one gun: the game's gun it stands in for, its model file, its mounts, and where its rails lie on each barrel. The slots and lists follow from the mounts (`gun.Slots()`, `gun.Parts(slot)`).
+- A new gun = a new `GunSpec` and its own model file, no change to any attachment. Sights bring their height over the rail, so aiming works out by itself.
+- `GunBuild` knows its gun. `GunKit.SpecOf(entry)`, `BuildOf(entry)` and `Keep(build)` give and save the build of each gun.
+
+Under the barrel (Nick's list, 29 Dec 20:15 UTC): M203, M320, M26 shotgun, Harris bipod, Magpul RVG and AFG. Side: PEQ-15, Surefire type flashlight, or both. All fit every barrel.
+
+Second weapons borrow the PATRIOT GL's launcher and its hands. The M203 moves as that one does. The M320's barrel swings out on its hinge while the game's slides (`SecondMotion`). The M26 takes pellets, spread, kick and sound from the game's shotgun, 5 rounds and 25 spare, at least 0.6 s between shots; its magazine follows the hand, and it aims with the rifle's sight. The left hand is the game's, so it does not touch the swung M320 barrel exactly.
+
+Status 0.85.20.140: Built, Automated-test verified (the pure parts and both model files). Untested in game.

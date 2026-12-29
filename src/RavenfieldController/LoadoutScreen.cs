@@ -535,7 +535,7 @@ namespace RavenfieldController
                 else if (h != null && h.Part != null) { note = build.Also(h.Part.Slot, h.Part.Id); warn = note.Length > 0; now.Fit(h.Part.Slot, h.Part.Id); name = h.Part.Name; text = h.Part.Slot == GunSlot.Paint ? "Paint for the whole gun. It changes nothing else." : h.Part.Text ?? ""; }
                 else if (h != null && h.Save) name = "Save this build";
                 else was = new GunBuild();                                       // the slots: your gun against the plain one
-                if (note.Length == 0) note = now.Launcher ? "The launcher is the second fire mode." : h == null ? "Compared with the standard parts." : "";
+                if (note.Length == 0) note = now.Launcher ? now.SecondText : h == null ? "Compared with the standard parts." : "";
                 PartFacts(l, it.Ref as Entry, was, now);
             }
             else if (it != null)

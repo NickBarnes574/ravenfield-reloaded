@@ -12,7 +12,7 @@ namespace RavenfieldController
         const int Layer = MatchPreviewRig.Layer;
         const float FieldOfView = 26f;
         static readonly Vector3 Home = new Vector3(400f, 9000f, 0f);
-        static GameObject root, gun; static Transform turn; static Camera cam; static RenderTexture rt; static string shown;
+        static GameObject root, gun; static Transform turn; static Camera cam; static RenderTexture rt; static string shown; static GunBuild shownBuild;
         static Vector3 look, lookWanted; static float far = 2f, farWanted = 2f, yaw = -28f, pitch = 8f, yawWanted = -28f, pitchWanted = 8f, zoom = 1f;
 
         static void Ensure()
@@ -27,9 +27,9 @@ namespace RavenfieldController
 
         static void Put(GunBuild b)
         {
-            string s = b.ToString(); if (s == shown && gun != null) return;
+            string s = b.Gun.Id + ":" + b; if (s == shown && gun != null) return;
             if (gun != null) { gun.SetActive(false); UnityEngine.Object.Destroy(gun); }
-            gun = GunKit.Show(b, turn, Layer); shown = s;
+            gun = GunKit.Show(b, turn, Layer); shown = s; shownBuild = b.Copy();
         }
 
         // Where to look for a slot, how close, and from which side.
@@ -87,10 +87,10 @@ namespace RavenfieldController
         static Sprite picture; static string pictured;
         public static Sprite Picture(GunBuild b)
         {
-            string s = b.ToString(); if (picture != null && pictured == s) return picture;
+            string s = b.Gun.Id + ":" + b; if (picture != null && pictured == s) return picture;
             if (!MatchPreviewRig.Usable) return picture;
             const int W = 768, H = 384; Ensure();
-            bool was = cam.enabled; string before = shown; var target = cam.targetTexture; var pos = cam.transform.localPosition; var rot = cam.transform.localRotation; var back = cam.backgroundColor;
+            bool was = cam.enabled; string before = shown; var kept = shownBuild; var target = cam.targetTexture; var pos = cam.transform.localPosition; var rot = cam.transform.localRotation; var back = cam.backgroundColor;
             var tmp = RenderTexture.GetTemporary(W, H, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.Default, 4); var active = RenderTexture.active;
             Texture2D t = null;
             try
@@ -103,7 +103,7 @@ namespace RavenfieldController
             finally
             {
                 RenderTexture.active = active; cam.targetTexture = target; cam.backgroundColor = back; cam.transform.localPosition = pos; cam.transform.localRotation = rot; cam.enabled = was;
-                RenderTexture.ReleaseTemporary(tmp); if (before != null && before != s) Put(GunBuild.Parse(before));
+                RenderTexture.ReleaseTemporary(tmp); if (before != null && before != s) Put(kept);
             }
             if (picture != null) { UnityEngine.Object.Destroy(picture.texture); UnityEngine.Object.Destroy(picture); }
             pictured = s; return picture = Kit.Sprite(t);
