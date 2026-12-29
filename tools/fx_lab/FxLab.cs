@@ -79,9 +79,9 @@ public class FxLab : BaseUnityPlugin
         {
             on.BoxedValue = ours; string n = ours ? "ours " : "game "; yield return new WaitForSeconds(1f);
             // a frag grenade, a tank shell, a bomb: the real rounds where there are some
-            Look(13f, 2.2f, 2.6f); Throw("frag", 3f); yield return Shots(n + "grenade", .05f, .25f, .6f, 1.5f, 3f); yield return new WaitForSeconds(3f);
+            Look(13f, 2.2f, 2.6f); Throw("frag", 3f); yield return Shots(n + "grenade", .05f, .15f, .25f, .6f, 1.5f, 3f); yield return new WaitForSeconds(3f);
             Look(85f, 3f, 24f); ActorManager.Explode(null, null, spot + Vector3.up * .3f, Blast(45f), Vehicle.ArmorRating.AntiTank, false); if (!ours) ActorManager.CreateExplosionEffect(spot, Vector3.up, 3f);
-            yield return Shots(n + "bomb", .1f, .4f, 1.5f, 4f, 7f); yield return new WaitForSeconds(6f);
+            yield return Shots(n + "bomb", .1f, .25f, .5f, 1.5f, 4f, 7f); yield return new WaitForSeconds(6f);
             if (ours) yield return Signals();
             Look(22f, 2.5f, 3f); Throw("smoke", .5f); yield return Shots(n + "smoke", 1f, 5f, 12f); if (thrown != null) Destroy(thrown.gameObject);      // or its cloud hides the rockets
             var v = VehicleSpawner.SpawnVehicleAt(spot + Vector3.right * 30f + Vector3.up, Quaternion.Euler(0, 40, 0), 1, VehicleSpawner.VehicleSpawnType.Jeep, RarityTier.Common, RarityTierFallback.LowerThenHigher, false);
@@ -96,7 +96,7 @@ public class FxLab : BaseUnityPlugin
                 spot = was;
             }
             // real rounds in flight, then where they hit: infantry rocket, wire-guided missile, tank shell, C4 (Reloaded's mines are made of it)
-            foreach (var kind in new[] { "rocket", "missile", "shell", "c4" })
+            foreach (var kind in new[] { "rocket", "missile", "c4", "shell" })
             {
                 var pf = Round(kind); W(n + kind + " " + (pf != null ? pf.name + " (" + pf.GetType().Name + ", blast " + ((ExplodingProjectile)pf).explosionConfiguration.damageRange + " m)" : "none")); if (pf == null) continue;
                 Look(24f, 3f, 3f); var from = kind == "c4" ? spot + Vector3.up * .1f : spot + new Vector3(-55f, 7f, 0f);
@@ -112,7 +112,7 @@ public class FxLab : BaseUnityPlugin
                     if (!flew && (o.transform.position - from).magnitude > 38f) { flew = true; Shot(n + kind + " flying"); }
                     yield return null; ft += Time.deltaTime;
                 }
-                W("  flew " + ft.ToString("0.0") + " s"); yield return Shots(n + kind, .06f, .3f, .9f); yield return new WaitForSeconds(4f);
+                W("  flew " + ft.ToString("0.0") + " s"); yield return Shots(n + kind, .06f, .14f, .22f, .4f, .9f); yield return new WaitForSeconds(kind == "shell" ? 14f : 5f);
             }
             // how expensive: the same storm of explosions, frame time with the camera on
             Look(60f, 6f, 6f); cam.enabled = true; float sum = 0f, worst = 0f; int frames = 0;
