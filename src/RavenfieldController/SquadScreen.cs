@@ -57,7 +57,7 @@ namespace RavenfieldController
             icon = Kit.Place(Kit.Child("Job", info), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(l, -InfoIcon / 2), new Vector2(l + InfoIcon, InfoIcon / 2)).AddComponent<Image>(); icon.raycastTarget = false; icon.preserveAspect = true; icon.color = Theme.TextPrimary;
             name = Kit.Label(info, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(x, 0), new Vector2(-right, 0)); TitleFont.Apply(name);
             text = Kit.Label(info, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(x, 0), new Vector2(-right, 0)); KitFitLabel.Attach(text);
-            var frame = Kit.Img(Kit.Place(Kit.Child("Weapon Frame", info), new Vector2(1, 0), Vector2.one, new Vector2(-(ArtW + GunW + l), s), new Vector2(-(GunW + l), -s)), Theme.Background, false); frame.raycastTarget = false;      // most weapon pictures have a black ground of their own
+            var frame = Kit.Img(Kit.Place(Kit.Child("Weapon Frame", info), new Vector2(1, 0), Vector2.one, new Vector2(-(ArtW + GunW + l), s), new Vector2(-(GunW + l), -s)), Color.black, false); frame.raycastTarget = false;      // pure black, no token: the ground most weapon pictures bring themselves, so their edge doesn't show
             art = Whole("Weapon", frame.transform).gameObject.AddComponent<Image>(); art.raycastTarget = false; art.preserveAspect = true;
             gun = Kit.Label(info, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(1, 0.5f), Vector2.one, new Vector2(-GunW, 0), new Vector2(-l, 0)); KitFitLabel.Attach(gun);
             parts = Kit.Label(info, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(1, 0), new Vector2(1, 0.5f), new Vector2(-GunW, 0), new Vector2(-l, 0)); KitFitLabel.Attach(parts);
@@ -134,7 +134,7 @@ namespace RavenfieldController
             var s = At(cur); bool you = cur == 0, none = !you && s == null; var e = you ? SquadStage.Yours : s != null ? SquadPlan.Main(s) : null; var b = e == null || !GunKit.Fits(e) ? null : you ? GunKit.BuildOf(e) : SquadPlan.Parts(s, e);
             icon.sprite = none ? Icons.Get("plus") : Icons.Get("tactical." + (you ? "role-squad-leader" : M.Icon(s.Kind))); icon.enabled = icon.sprite != null;
             edit.SetActive(!none); name.text = you ? "YOU" : none ? "EMPTY PLACE" : M.Name(s.Kind).ToUpperInvariant(); KitFitLabel.SetText(text, you ? "Your own weapons, parts and gear." : none ? "Nobody comes along here." : M.Text(s.Kind));
-            if (e != pictured || b + "" != picturedParts) { pictured = e; picturedParts = b + ""; art.sprite = e == null ? null : b != null ? GunStage.Picture(b) : WeaponPicker.SpriteOf(e); } art.enabled = art.sprite != null;
+            if (e != pictured || b + "" != picturedParts) { pictured = e; picturedParts = b + ""; art.sprite = e == null ? null : b != null ? GunStage.Picture(b) : WeaponPicker.SpriteOf(e); } art.enabled = art.transform.parent.GetComponent<Image>().enabled = art.sprite != null;
             KitFitLabel.SetText(gun, e != null ? LoadoutScreen.Plain(e.name) : ""); KitFitLabel.SetText(parts, e == null ? "" : b != null ? LoadoutModel.BuildLine(b, you) : you || s.Items[SquadSoldier.Main] != null ? "Main weapon" : "Standard for the job");
         }
 
