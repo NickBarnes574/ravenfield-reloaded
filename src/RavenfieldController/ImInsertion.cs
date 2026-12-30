@@ -64,7 +64,7 @@ namespace RavenfieldController
         static bool Down(Vector3 p, float up, float length, out RaycastHit hit) { return Physics.Raycast(new Ray(p + Vector3.up * up, Vector3.down), out hit, length, SolidMask); }
 
         // The game's own landing zone test (PathfindingManager.TryScoreLandingZone) plus a flatness check for our own points.
-        internal static void Measure(ImZone z, ref Vector3 p, uint area)
+        internal static void Measure(ImZone z, ref Vector3 p, uint area, bool drop = false)
         {
             RaycastHit hit;
             if (!Down(p, 6f, 20f, out hit)) { z.Flat = false; return; }
@@ -74,7 +74,7 @@ namespace RavenfieldController
             float gap = So01Director.GapAt(p);
             z.Walkable = gap >= 0f && gap <= 2f && (area == 0 || Area(Node(p)) == area);
             if (!z.Walkable) return;
-            for (int i = 0; i < 8 && z.Flat; i++)
+            for (int i = 0; i < 8 && z.Flat && !drop; i++)
             {
                 float a = i / 8f * 2f * Mathf.PI;
                 if (!Down(p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * 6f, 3f, 4.5f, out hit) || Mathf.Abs(hit.point.y - p.y) > 1.2f) z.Flat = false;
@@ -84,7 +84,7 @@ namespace RavenfieldController
                 && !Physics.CheckCapsule(p + new Vector3(0f, 10.2f, 0f), p + new Vector3(0f, 1010f, 0f), 10f, ClearMask);
         }
 
-        static bool Pick(SpecOpsMode so, Vector3 native, out Vector3 best)
+        static bool Pick(SpecOpsMode so, Vector3 native, out Vector3 best, bool drop = false)
         {
             best = native;
             var flags = ActorManager.instance.spawnPoints.Where(s => s != null && s.gameObject.activeInHierarchy).Select(s => s.transform.position).ToList();
@@ -108,8 +108,8 @@ namespace RavenfieldController
                     if (good.Count >= M.Choices || (good.Count > 0 && M.ZoneScore(c.Value) < M.ZoneScore(good[0].Value) - M.ScoreSlack)) break;
                     if (good.Count > 0 && !M.AlsoGood(M.ZoneScore(good[0].Value), M.ZoneScore(c.Value), good.Min(g => Flat(g.Key, p)))) continue;
                     tested++;
-                    if (M.DistanceProblem(c.Value) == null) Measure(c.Value, ref p, area);
-                    var problem = M.ZoneProblem(c.Value);
+                    if (M.DistanceProblem(c.Value, goalClear, flagClear) == null) Measure(c.Value, ref p, area, drop);
+                    var problem = M.ZoneProblem(c.Value, goalClear, flagClear, drop) ?? (ready ? Enemy(p, M.Helicopter) : null);      // ready: looked for again while you choose
                     if (problem == null) { good.Add(new KeyValuePair<Vector3, ImZone>(p, c.Value)); continue; }
                     int n; why.TryGetValue(problem, out n); why[problem] = n + 1;
                 }
@@ -117,11 +117,11 @@ namespace RavenfieldController
                 {
                     var g = good[UnityEngine.Random.Range(0, good.Count)];
                     best = g.Key;
-                    notes.Add("landing zone " + best.ToString("0") + " (" + (pass == 0 ? "a zone the game knows" : "found near the game's own start") + ", one of " + good.Count + " good ones), " + N(g.Value.Objective) + " m from the nearest objective, "
+                    notes.Add((drop ? "drop zone " : "landing zone ") + best.ToString("0") + " (" + (pass == 0 ? "a zone the game knows" : "found near the game's own start") + ", one of " + good.Count + " good ones), " + N(g.Value.Objective) + " m from the nearest objective, "
                         + N(g.Value.Flag) + " m from the nearest flag, " + N(g.Value.Native) + " m from the game's own start; " + tested + " of " + (pass == 0 ? known : around).Count + " looked at");
                     return true;
                 }
-                notes.Add((pass == 0 ? "zones the game knows: " : "own search: ") + tested + " looked at, none fits (" + string.Join(", ", why.Select(w => w.Value + " " + w.Key).ToArray()) + ")");
+                notes.Add((drop ? "to jump to, " : "") + (pass == 0 ? "zones the game knows: " : "own search: ") + tested + " looked at, none fits (" + string.Join(", ", why.Select(w => w.Value + " " + w.Key).ToArray()) + ")");
             }
             return false;
         }
@@ -663,7 +663,8 @@ namespace RavenfieldController
             [HarmonyPostfix]
             static void Sequence(SpecOpsMode __instance, ref IEnumerator __result)
             {
-                if (!wanted || __instance != match) return;
+                if (__instance != match) return;
+                if (!wanted) { foreach (var n in notes) Log(n); return; }      // on foot: why the other ways were closed
                 __result = method == M.Parachute ? Jump(__instance) : method == M.Vehicle ? DriveIn(__instance) : Ride(__instance);
             }
         }

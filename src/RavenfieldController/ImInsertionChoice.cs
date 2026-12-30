@@ -15,7 +15,8 @@ namespace RavenfieldController
     internal static partial class ImInsertion
     {
         static ConfigEntry<int> last;
-        static Vector3 nativeAt, airAt, roadAt; static bool hasAir, hasRoad, ready, choosing;
+        static Vector3 nativeAt, airAt, dropAt, roadAt; static float goalClear = M.ObjectiveClear, flagClear = M.FlagClear;      // dropAt: where a helicopter can land, else a place that is open enough for parachutes
+        static bool hasAir, hasDrop, hasRoad, ready, choosing;
         static readonly List<GameObject> marks = new List<GameObject>(); static int marksBefore;
         static float clearAt; static readonly string[] blocked = new string[M.Methods.Length];
 
@@ -35,49 +36,79 @@ namespace RavenfieldController
         }
         public static int Method { get { return method; } }
 
+        static bool Has(int m) { return m == M.OnFoot || (m == M.Vehicle ? hasRoad : m == M.Parachute ? hasDrop : hasAir); }
+        static Vector3 At(int m) { return m == M.OnFoot ? nativeAt : m == M.Vehicle ? roadAt : m == M.Parachute ? dropAt : airAt; }
+
         // Null = you can go in this way.
         public static string Problem(int m)
         {
             if (m == M.OnFoot) return null;
-            if (m == M.Vehicle ? !hasRoad : !hasAir) return M.NoWay(m);
-            if (Time.unscaledTime > clearAt) { clearAt = Time.unscaledTime + 1f; blocked[M.Vehicle] = Enemy(roadAt); blocked[M.Helicopter] = blocked[M.Parachute] = Enemy(airAt); }
+            if (!Has(m)) return M.NoWay(m);
+            if (Time.unscaledTime > clearAt) { clearAt = Time.unscaledTime + 1f; blocked[M.Vehicle] = Enemy(roadAt, M.Vehicle); blocked[M.Helicopter] = Enemy(airAt, M.Helicopter); blocked[M.Parachute] = Enemy(dropAt, M.Parachute); if (hasAir && blocked[M.Helicopter] != null || hasDrop && blocked[M.Parachute] != null) Elsewhere(); }
             return blocked[m];
         }
 
-        static string Enemy(Vector3 at)
+        // Someone walked up to the landing zone while you were choosing: another one without enemies, if there is any.
+        static float elsewhereAt; static int elsewhere;
+        static void Elsewhere()
+        {
+            if (Time.unscaledTime < elsewhereAt || elsewhere >= 6) return; elsewhereAt = Time.unscaledTime + 10f; elsewhere++; Vector3 p;
+            if (Pick(match, nativeAt, out p)) { airAt = dropAt = p; hasAir = hasDrop = true; blocked[M.Helicopter] = blocked[M.Parachute] = null; }
+            else if (blocked[M.Parachute] != null && Pick(match, nativeAt, out p, true)) { dropAt = p; blocked[M.Parachute] = null; if (method != M.Parachute) return; }
+            else return;
+            notes.Add("enemies at the first landing zone, moved to " + p.ToString("0"));
+            if (method == M.Helicopter || method == M.Parachute) Place(method);
+        }
+
+        static string Enemy(Vector3 at, int way)
         {
             int team = match.defendingTeam;
-            foreach (var a in ActorManager.instance.actors) if (a != null && !a.dead && a.team == team && Flat(a.Position(), at) < M.EnemyClear) return M.EnemyNear;
-            return Minefields.Near(at, M.MineClear) ? M.MinesNear : null;
+            foreach (var a in ActorManager.instance.actors) if (a != null && !a.dead && a.team == team && Flat(a.Position(), at) < M.EnemyClear) return M.EnemyNear(way);
+            return Minefields.Near(at, M.MineClear) ? M.MinesNear(way) : null;
         }
 
         // The start point nearest to p, over every way in that is still open: what garrisons and mines keep away from.
         internal static float Nearest(SpecOpsMode so, Vector3 p)
         {
             float d = So01Director.Ground(p, so.attackerSpawnPosition); if (so != match || !ready) return d;
-            d = Mathf.Min(d, So01Director.Ground(p, nativeAt)); if (hasAir) d = Mathf.Min(d, So01Director.Ground(p, airAt)); if (hasRoad) d = Mathf.Min(d, So01Director.Ground(p, roadAt)); return d;
+            d = Mathf.Min(d, So01Director.Ground(p, nativeAt)); if (hasAir) d = Mathf.Min(d, So01Director.Ground(p, airAt)); if (hasDrop) d = Mathf.Min(d, So01Director.Ground(p, dropAt)); if (hasRoad) d = Mathf.Min(d, So01Director.Ground(p, roadAt)); return d;
         }
         internal static List<Vector3> Places(SpecOpsMode so)
         {
-            var l = new List<Vector3>(); if (so != match || !ready) return l; l.Add(nativeAt); if (hasAir) l.Add(airAt); if (hasRoad) l.Add(roadAt); return l;
+            var l = new List<Vector3>(); if (so != match || !ready) return l; l.Add(nativeAt); if (hasAir) l.Add(airAt); if (hasDrop && !hasAir) l.Add(dropAt); if (hasRoad) l.Add(roadAt); return l;
         }
 
         // Before the briefing: look for all of them, then start with the one you used last.
         static Vector3 PlanAll(SpecOpsMode so, Vector3 native)
         {
-            nativeAt = airAt = roadAt = native; hasAir = hasRoad = false; clearAt = 0f;
+            nativeAt = airAt = dropAt = roadAt = native; hasAir = hasDrop = hasRoad = false; goalClear = M.ObjectiveClear; flagClear = M.FlagClear; clearAt = elsewhereAt = 0f; elsewhere = 0;
             if (So01Director.Bool(so, "tinyMap")) notes.Add("the flags of this map are too close together");
-            else { hasAir = Pick(so, native, out airAt); hasRoad = PlanRoad(so, native, out roadAt); }
+            else
+            {
+                hasAir = Pick(so, native, out airAt); hasRoad = PlanRoad(so, native, out roadAt);
+                if (!hasAir || !hasRoad)
+                {
+                    // Nothing that far from every flag and objective: as close as the game's own start then.
+                    var flags = ActorManager.instance.spawnPoints.Where(s => s != null && s.gameObject.activeInHierarchy).Select(s => Flat(s.transform.position, native)).ToList(); var goals = so.activeScenarios.Select(s => Flat(s.spawn.transform.position, native)).ToList();
+                    goalClear = M.Relaxed(goals.Count > 0 ? goals.Min() : M.ObjectiveClear, M.ObjectiveClear, M.ObjectiveFloor); flagClear = M.Relaxed(flags.Count > 0 ? flags.Min() : M.FlagClear, M.FlagClear, M.FlagFloor);
+                    if (goalClear < M.ObjectiveClear || flagClear < M.FlagClear)
+                    {
+                        notes.Add("again with " + goalClear.ToString("0") + " m to objectives and " + flagClear.ToString("0") + " m to flags");
+                        if (!hasAir) hasAir = Pick(so, native, out airAt); if (!hasRoad) hasRoad = PlanRoad(so, native, out roadAt);
+                    }
+                }
+                hasDrop = hasAir; dropAt = airAt; if (!hasAir) hasDrop = Pick(so, native, out dropAt, true);
+            }
             int setting = last != null && last.Value >= 0 && last.Value < M.Methods.Length ? last.Value : So01Director.Insertion;
             int m = M.Resolve(setting, hasAir, So06Support.Plane() != null, hasRoad, UnityEngine.Random.value, lastMethod);
             if (setting == M.Automatic) lastMethod = m;
-            if (m != M.OnFoot && (m == M.Vehicle ? !hasRoad : !hasAir)) { notes.Add(M.Methods[m] + ": " + M.NoWay(m) + ", on foot instead"); m = M.OnFoot; }
+            if (!Has(m)) { notes.Add(M.Methods[m] + ": " + M.NoWay(m) + ", on foot instead"); m = M.OnFoot; }
             ready = true; return Use(m, native);
         }
 
         static Vector3 Use(int m, Vector3 native)
         {
-            method = m; wanted = planned = m != M.OnFoot; zone = m == M.OnFoot ? native : m == M.Vehicle ? roadAt : airAt;
+            method = m; wanted = planned = m != M.OnFoot; zone = At(m);
             notes.Add("method " + M.Methods[m] + ", start at " + zone.ToString("0")); return zone;
         }
 
@@ -86,7 +117,11 @@ namespace RavenfieldController
             if (!Choosable || DeployTour.Refuse("choose how to go in")) return false;
             string why = Problem(m); if (why != null) { Toast.Show(why); return false; }
             if (remember && last.Value != m) last.Value = m;
-            if (m == method) return true;
+            return m == method || Place(m);
+        }
+
+        static bool Place(int m)
+        {
             int was = method;
             try
             {
