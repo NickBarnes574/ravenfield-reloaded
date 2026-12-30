@@ -45,7 +45,7 @@ namespace RavenfieldController
                 new SoldierPart("lenses", "Round goggles", "Amber glass in brass and leather."),
                 new SoldierPart("mask", "Gas mask", "Round goggles and two filters."),
                 new SoldierPart("goggles", "Orange goggles, pushed up", "Worn on a helmet or cap."),
-                new SoldierPart("fpv", "Video goggles", "The drone operator's, with two antennas."),
+                new SoldierPart("fpv", "Video goggles", "The drone operator's, one dark box with four antennas."),
                 new SoldierPart("headset", "Peltor headset", "Hearing protection with a microphone.") } },
             { SoldierSlot.Vest, new[] {
                 new SoldierPart("plate", "Vest", "Plate vest with magazines and a handheld radio."),
