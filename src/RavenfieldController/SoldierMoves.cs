@@ -57,9 +57,10 @@ namespace RavenfieldController
         static void Pose(Actor a, Vector3 eye, float fov)
         {
             Body b; bodies.TryGetValue(a, out b);
-            if (a.dead || a.fallenOver || a.ragdoll.state != ActiveRaggy.State.Animate || a.skinnedRenderer == null || !a.skinnedRenderer.isVisible || a.controller == null)
+            bool down = a.dead || a.fallenOver || a.ragdoll.state != ActiveRaggy.State.Animate;
+            if (down || a.skinnedRenderer == null || !a.skinnedRenderer.isVisible || a.controller == null)
             {
-                if (b != null) { Pace(b, 1f); b.State.On = 0f; b.Wrote = false; }
+                if (b != null) { Pace(b, 1f); b.Wrote = false; if (down) b.State.On = 0f; else b.State.Began = false; }   // getting up he eases in; coming into view he already moves right
                 return;
             }
             if (b == null) { b = Find(a); bodies[a] = b; }

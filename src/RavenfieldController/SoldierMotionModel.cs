@@ -99,7 +99,7 @@ namespace RavenfieldController
         static Q4 FromToKeep(Q4 r, V3 bone, V3 to) { return Q4.FromTo(r * bone, to) * r; }
 
         // How much faster the game's animation should run, so that part of the missing way comes from quicker steps.
-        public static float Pace(float speed, float clip) { return clip < 0.3f || speed < 0.3f ? 1f : Clamp((float)Math.Sqrt(speed / clip), 0.85f, 1.3f); }
+        public static float Pace(float speed, float clip) { return clip < 0.3f || speed < 0.3f ? 1f : Clamp((float)Math.Sqrt(speed / clip), 0.85f, 1.4f); }
 
         // How fast the feet of the game's own clips go, by the speed it plays them for (measured with tools/motion_lab).
         public static float ClipSpeed(V3 speed, bool crouch, bool sprint)
@@ -124,7 +124,7 @@ namespace RavenfieldController
             if (down)
             {
                 var stands = was + s.Slip[k]; stands = Q4.Turn(new V3(0f, 1f, 0f), -m.Turned) * stands - new V3(m.Speed.X, 0f, m.Speed.Z) * dt; var slip = stands - foot; slip.Y = 0f;
-                float far = Length(slip); if (far > 0.24f) slip = slip * (0.24f / far); s.Slip[k] = slip;
+                float far = Length(slip); float most = m.Sprint ? 0.36f : 0.24f; if (far > most) slip = slip * (most / far); s.Slip[k] = slip;
             }
             else s.Slip[k] = s.Slip[k] * (float)Math.Exp(-11f * dt);
             foot = foot + s.Slip[k] * on;
@@ -133,7 +133,7 @@ namespace RavenfieldController
         // ---------- everything, once a frame ----------
         public static void Apply(MotionState s, MotionInput m, ref V3 hips, Q4[] r, V3[] arm, V3[] p)
         {
-            float dt = Clamp(m.Dt, 0f, 0.05f); s.Time += dt; if (!s.Began) { s.Began = true; s.Speed = m.Speed; s.On = m.Weight; }
+            float dt = Clamp(m.Dt, 0f, 0.05f); s.Time += dt; if (!s.Began) { s.Began = true; s.Speed = m.Speed; s.On = m.Weight; s.Floor[0] = s.Floor[1] = 9f; s.Slip[0] = s.Slip[1] = new V3(); }
             s.On = Ease(s.On, m.Weight, 8f, dt); if (s.On < 0.01f) return; float on = s.On;
             var was = s.Speed; s.Speed = Mix(s.Speed, m.Speed, 1f - (float)Math.Exp(-6f * dt)); var push = dt > 0f ? (s.Speed - was) * (1f / dt) : new V3();
             float fast = Length(s.Speed), going = Clamp(fast / 1.2f, 0f, 1f); float t = s.Time; bool rifle = m.Gun != null && m.Gun.Kind == HoldKind.Rifle, pistol = m.Gun != null && m.Gun.Kind == HoldKind.Pistol;
@@ -179,7 +179,7 @@ namespace RavenfieldController
                 var see = Unit(m.Aim); see.Y += (Clamp(see.Y, -0.14f, 0.25f) - see.Y) * s.Low;      // nobody there: he looks at the slope, the gun does not
                 var aim = Unit(see + sway * (1f + going) + new V3(-s.Lag.X, s.Lag.Y - step * step * 0.05f * going, 0f) * 0.8f);
                 // Not shooting: the barrel sinks, but the stock stays where it is.
-                var side = Unit(Cross(up, aim)); aim = Q4.Turn(side, s.Low * (pistol ? 26f : 20f) - s.Kick * 90f) * aim; side = Unit(Cross(up, aim));
+                var side = Unit(Cross(up, aim)); aim = Q4.Turn(side, s.Low * (m.Crouch ? 12f : pistol ? 26f : 20f) - s.Kick * 90f) * aim; side = Unit(Cross(up, aim));
                 var want = Q4.Look(aim, Unit(Q4.Turn(aim, rifle ? 5f : 0f) * up)); V3 hand;
                 if (rifle)
                 {
@@ -196,7 +196,9 @@ namespace RavenfieldController
             }
 
             // The left hand holds the gun wherever the right one has it.
-            if ((rifle || pistol) && !m.Reload)
+            // A pistol only when it is held up: else the game has it at his chest, and his arm would go into it.
+            float grip = pistol ? on * s.Hold : on;
+            if ((rifle || pistol) && !m.Reload && grip > 0.01f)
             {
                 var place = rifle ? new V3(m.Gun.Muzzle.X, m.Gun.Muzzle.Y - 0.038f, Clamp(m.Gun.Muzzle.Z - 0.30f, 0.16f, 0.36f)) : new V3(m.Gun.Muzzle.X - 0.02f, m.Gun.Muzzle.Y - 0.10f, 0.055f);
                 var palm = Unit(rifle ? new V3(0.75f, 0.1f, 0.65f) : new V3(0.45f, 0.35f, 0.8f));                    // the way the hand points, seen from the gun
@@ -204,7 +206,7 @@ namespace RavenfieldController
                 var hold = Q4.Look(fingers, facing) * LeftGrip; var wrist = origin - fingers * 0.085f - facing * 0.03f;
                 // Too far for his arm: he takes the gun closer to himself.
                 float reach = Length(arm[11]) + Length(arm[12]) - 0.015f; for (int k = 0; k < 6 && Length(wrist - p[10]) > reach; k++) wrist = wrist - gun * front * 0.03f;
-                Reach(10, Mix(p[HandL], wrist, on), Mix(p[11] - Mix(p[10], p[12], 0.5f), new V3(-0.45f, -1f, 0f), on), r, arm, p); r[HandL] = Q4.Blend(r[HandL], hold, on);
+                Reach(10, Mix(p[HandL], wrist, grip), Mix(p[11] - Mix(p[10], p[12], 0.5f), new V3(-0.45f, -1f, 0f), grip), r, arm, p); r[HandL] = Q4.Blend(r[HandL], hold, grip);
             }
         }
         // The left hand bone, seen from a frame that looks along the fingers with the palm up: fingers run along the bone's -x, the palm looks along its -y.
