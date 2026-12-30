@@ -31,8 +31,9 @@ namespace RavenfieldController
         public static readonly string[] Short = { "Start away from the enemy", "Your squad flies in and lands", "Jump and steer your canopy", "", "Your squad drives in by road" };
         public static readonly int[] Offered = { OnFoot, Vehicle, Helicopter, Parachute };
         public const float EnemyClear = 90f, MineClear = 35f;      // metres around the start point, checked again before you deploy
-        public const string EnemyNear = "Enemies are too close to it", MinesNear = "There are mines too close to it";
-        public static string NoWay(int method) { return method == Vehicle ? "No road in on this map" : "No safe landing zone here"; }
+        public static string EnemyNear(int method) { return method == Vehicle ? "Enemies where you get out" : "Enemies at the landing zone"; }
+        public static string MinesNear(int method) { return method == Vehicle ? "Mines where you get out" : "Mines at the landing zone"; }
+        public static string NoWay(int method) { return method == Vehicle ? "No road in from here" : "No safe landing zone here"; }
         public static int Read(string v) { int i; return int.TryParse(v, out i) && i >= 0 && i < Methods.Length ? i : OnFoot; }
         // What this mission uses. roll: 0 to 1.
         public static int Resolve(int setting, bool zone, bool plane, bool road, double roll, int last = OnFoot)

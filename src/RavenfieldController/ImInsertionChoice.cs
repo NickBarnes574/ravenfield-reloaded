@@ -40,15 +40,25 @@ namespace RavenfieldController
         {
             if (m == M.OnFoot) return null;
             if (m == M.Vehicle ? !hasRoad : !hasAir) return M.NoWay(m);
-            if (Time.unscaledTime > clearAt) { clearAt = Time.unscaledTime + 1f; blocked[M.Vehicle] = Enemy(roadAt); blocked[M.Helicopter] = blocked[M.Parachute] = Enemy(airAt); }
+            if (Time.unscaledTime > clearAt) { clearAt = Time.unscaledTime + 1f; blocked[M.Vehicle] = Enemy(roadAt, M.Vehicle); blocked[M.Helicopter] = blocked[M.Parachute] = Enemy(airAt, M.Helicopter); if (hasAir && blocked[M.Helicopter] != null) Elsewhere(); }
             return blocked[m];
         }
 
-        static string Enemy(Vector3 at)
+        // Someone walked up to the landing zone while you were choosing: another one without enemies, if there is any.
+        static float elsewhereAt; static int elsewhere;
+        static void Elsewhere()
+        {
+            if (Time.unscaledTime < elsewhereAt || elsewhere >= 6) return; elsewhereAt = Time.unscaledTime + 10f; elsewhere++; Vector3 p;
+            if (!Pick(match, nativeAt, out p)) return;
+            airAt = p; blocked[M.Helicopter] = blocked[M.Parachute] = null; notes.Add("enemies at the first landing zone, moved to " + p.ToString("0"));
+            if (method == M.Helicopter || method == M.Parachute) Place(method);
+        }
+
+        static string Enemy(Vector3 at, int way)
         {
             int team = match.defendingTeam;
-            foreach (var a in ActorManager.instance.actors) if (a != null && !a.dead && a.team == team && Flat(a.Position(), at) < M.EnemyClear) return M.EnemyNear;
-            return Minefields.Near(at, M.MineClear) ? M.MinesNear : null;
+            foreach (var a in ActorManager.instance.actors) if (a != null && !a.dead && a.team == team && Flat(a.Position(), at) < M.EnemyClear) return M.EnemyNear(way);
+            return Minefields.Near(at, M.MineClear) ? M.MinesNear(way) : null;
         }
 
         // The start point nearest to p, over every way in that is still open: what garrisons and mines keep away from.
@@ -65,7 +75,7 @@ namespace RavenfieldController
         // Before the briefing: look for all of them, then start with the one you used last.
         static Vector3 PlanAll(SpecOpsMode so, Vector3 native)
         {
-            nativeAt = airAt = roadAt = native; hasAir = hasRoad = false; clearAt = 0f;
+            nativeAt = airAt = roadAt = native; hasAir = hasRoad = false; clearAt = elsewhereAt = 0f; elsewhere = 0;
             if (So01Director.Bool(so, "tinyMap")) notes.Add("the flags of this map are too close together");
             else { hasAir = Pick(so, native, out airAt); hasRoad = PlanRoad(so, native, out roadAt); }
             int setting = last != null && last.Value >= 0 && last.Value < M.Methods.Length ? last.Value : So01Director.Insertion;
@@ -86,7 +96,11 @@ namespace RavenfieldController
             if (!Choosable || DeployTour.Refuse("choose how to go in")) return false;
             string why = Problem(m); if (why != null) { Toast.Show(why); return false; }
             if (remember && last.Value != m) last.Value = m;
-            if (m == method) return true;
+            return m == method || Place(m);
+        }
+
+        static bool Place(int m)
+        {
             int was = method;
             try
             {

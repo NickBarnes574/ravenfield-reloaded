@@ -109,7 +109,7 @@ namespace RavenfieldController
                     if (good.Count > 0 && !M.AlsoGood(M.ZoneScore(good[0].Value), M.ZoneScore(c.Value), good.Min(g => Flat(g.Key, p)))) continue;
                     tested++;
                     if (M.DistanceProblem(c.Value) == null) Measure(c.Value, ref p, area);
-                    var problem = M.ZoneProblem(c.Value);
+                    var problem = M.ZoneProblem(c.Value) ?? (ready ? Enemy(p, M.Helicopter) : null);      // ready: looked for again while you choose
                     if (problem == null) { good.Add(new KeyValuePair<Vector3, ImZone>(p, c.Value)); continue; }
                     int n; why.TryGetValue(problem, out n); why[problem] = n + 1;
                 }
@@ -663,7 +663,8 @@ namespace RavenfieldController
             [HarmonyPostfix]
             static void Sequence(SpecOpsMode __instance, ref IEnumerator __result)
             {
-                if (!wanted || __instance != match) return;
+                if (__instance != match) return;
+                if (!wanted) { foreach (var n in notes) Log(n); return; }      // on foot: why the other ways were closed
                 __result = method == M.Parachute ? Jump(__instance) : method == M.Vehicle ? DriveIn(__instance) : Ride(__instance);
             }
         }
