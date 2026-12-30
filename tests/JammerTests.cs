@@ -57,6 +57,14 @@ static class JammerTests
         Eq(null, D.Sending(null, true, false, false, false, 2, 60f), "goes"); Eq("busy", D.Sending(null, true, false, true, false, 2, 60f), "busy"); Eq("in a vehicle", D.Sending(null, true, false, false, true, 2, 60f), "seated"); Eq("too far away", D.Sending(null, true, false, false, false, 2, 300f), "too far");
         True(SquadRolesModel.Recoverable(SquadJob.Demolition), "C4 is equipment: it can be picked up");
 
+        // The models: closed the right way round, small enough, inside the colliders' reach and the ground that was checked.
+        foreach (var part in new[] { new KeyValuePair<string, GearMesh>("base", JammerMesh.Base()), new KeyValuePair<string, GearMesh>("mast", JammerMesh.Mast()), new KeyValuePair<string, GearMesh>("ropes", JammerMesh.Ropes()), new KeyValuePair<string, GearMesh>("charge", JammerMesh.Charge()) })
+        {
+            var g = part.Value; double vol = 0; for (int i = 0; i < g.T.Count; i += 3) vol += V3.Dot(g.V[g.T[i]], V3.Cross(g.V[g.T[i + 1]], g.V[g.T[i + 2]])) / 6.0;
+            True(vol > 0, part.Key + ": faces look outward"); True(g.V.Count < 65000, part.Key + ": fits one mesh, " + g.V.Count); True(g.V.All(v => Math.Sqrt(v.X * v.X + v.Z * v.Z) < M.Ring), part.Key + ": on checked ground");
+            Console.WriteLine("JammerTests: " + part.Key + " " + g.T.Count / 3 + " triangles");
+        }
+
         // Words.
         Eq("Drone jammer at A", M.Brief(new[] { "A" }), "one"); Eq("Drone jammers at A, B and C", M.Brief(new[] { "A", "B", "C" }), "three"); Eq("", M.Brief(new string[0]), "none");
         Eq("Optional: Get away from the jammer, 12 s", M.Text(JammerEnd.Standing, 11.2f, "A"), "fuse"); Eq("Optional: Drone jammer at A is off", M.Text(JammerEnd.Cut, -1f, "A"), "cut");

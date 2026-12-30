@@ -23,11 +23,15 @@ The mortarman has a new icon (a burst), because the drawing of a charge now belo
 
 **Squad screens.** The header names the jammed objectives before you choose; the soldier page shows a weakness for each specialist.
 
+**Models.** More detail since 0.85.20.331 (Nick, 30 Dec: "Maybe a bit more detail"): JammerMesh.cs for the jammer and the planted C4, RoleGearModel.cs
+for the pack and the case. Our own soldiers wear the pack from soldiers.bin instead. A jammer has about 10,000 triangles in four objects and a lamp.
+Picture: preview.png, drawn from the real geometry but not taken in the game.
+
 ## Test run
 1. Squad screen: does the header name the jammers? Put the demolition soldier in a place. Does his pack look right from behind?
 2. About 20 s after you have control: one objective line per jammer, and a radio call.
 3. Fly each drone type at it: static, "JAMMED", then it flies back out and hovers with the feed back.
-4. Plant C4 yourself, send him for another, and in a mission without him cut the cables. Are the blast and the guards' reaction right?
+4. Does the jammer look right up close, and does it fall over without its ropes when it blows up? Plant C4 yourself, send him for another, and in a mission without him cut the cables. Are the blast and the guards' reaction right?
 5. A rocket at a jammer: how many does it take? Rifles: nothing.
 6. Afterwards the drone flies there freely.
 7. Let him fall: "Recover the C4", pick it up, plant.
@@ -40,5 +44,5 @@ match has no jammers.
 - Not in co-op. Soldiers don't walk around a jammer: it comes after the path scan, like the radar.
 - A blast now only hurts jammers and the radar inside its own range; before, some weapons could destroy the radar from anywhere on the map.
 
-Code: JammerModel.cs (rules, tests/JammerTests.cs), DroneJammers.cs, Demolition.cs, SquadRoles.cs (Task.Blast), RadarSabotage.cs (shared charge).
+Code: JammerMesh.cs (models), JammerModel.cs (rules, tests/JammerTests.cs), DroneJammers.cs, Demolition.cs, SquadRoles.cs (Task.Blast), RadarSabotage.cs (shared charge).
 Logs: "[Jammer]" and "[Roles]" in LogOutput.log.

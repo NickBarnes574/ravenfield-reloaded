@@ -754,23 +754,41 @@ namespace RavenfieldController
             PackStraps(m, f, 0.38f, GearPaint.OliveDark);
         }
 
-        // A flat satchel with six blocks of C4 strapped on, wired to the clacker on top.
-        static void Block(GearMesh m, V3 c, float sx, float sy, float sz)
+        // A satchel with six wrapped blocks of C4 behind two webbing straps, detonators wired to the firing device on top, a reel of
+        // cord on one side and pliers in a pocket on the other.
+        // One block, face toward `up` x `right`: wrapper folded at the ends, a label with two printed lines, tape around it.
+        static void Block(GearMesh m, V3 c, float sx, float sy, float sz, Axes a)
         {
-            m.Box(c, sx, sy, sz, GearPaint.Tan);
-            m.Box(c, sx * 1.02f, sy * 0.22f, sz * 1.06f, GearPaint.Signal);
+            m.Box(c, sx, sy, sz, a, GearPaint.Tan); m.Box(c, sx * 0.13f, sy * 1.03f, sz * 1.05f, a, GearPaint.Signal);
+            foreach (float s in new[] { 1f, -1f }) m.Box(c + a.R * (s * sx * 0.5f), sx * 0.05f, sy * 0.80f, sz * 0.80f, a, GearPaint.Brown);
+            var l = c + a.F * (sz * 0.5f) + a.R * (sx * 0.27f); m.Box(l, sx * 0.30f, sy * 0.52f, 0.004f, a, GearPaint.White);
+            foreach (float s in new[] { 0.13f, -0.10f }) m.Box(l + a.U * (sy * s) + a.F * 0.002f, sx * 0.22f, sy * 0.07f, 0.003f, a, GearPaint.Black);
         }
+        static void Wire(GearMesh m, float r, GearPaint col, params V3[] p) { for (int i = 0; i + 1 < p.Length; i++) m.Rod(p[i], p[i + 1], r, r, 5, col); }
         static void Demolition(GearMesh m, GearFit f)
         {
             m.On = GearFit.Chest;
-            int pack = m.V.Count; float back = PackBack(f);
-            m.Box(new V3(0f, 0.42f, back - 0.05f), 0.34f, 0.42f, 0.10f, GearPaint.OliveDark);
-            foreach (float x in new[] { -0.083f, 0.083f }) foreach (float y in new[] { 0.29f, 0.42f, 0.55f }) Block(m, new V3(x, y, back - 0.13f), 0.14f, 0.105f, 0.07f);
-            m.Box(new V3(0f, 0.42f, back - 0.15f), 0.03f, 0.43f, 0.055f, GearPaint.Black);
-            m.Box(new V3(0f, 0.655f, back - 0.07f), 0.13f, 0.05f, 0.08f, GearPaint.Dark);
-            m.Rod(new V3(0.04f, 0.68f, back - 0.07f), new V3(0.04f, 0.70f, back - 0.07f), 0.012f, 0.012f, 8, GearPaint.Signal);
-            m.Rod(new V3(-0.05f, 0.64f, back - 0.11f), new V3(-0.09f, 0.55f, back - 0.175f), 0.007f, 0.007f, 6, GearPaint.Signal);
-            m.Rod(new V3(0.05f, 0.64f, back - 0.11f), new V3(0.09f, 0.55f, back - 0.175f), 0.007f, 0.007f, 6, GearPaint.Signal);
+            int pack = m.V.Count; float back = PackBack(f); var a = Axes.Look(Behind, Up);
+            m.Box(new V3(0f, 0.42f, back - 0.05f), 0.34f, 0.42f, 0.10f, a, GearPaint.OliveDark, 0.96f);
+            m.Box(new V3(0f, 0.215f, back - 0.055f), 0.33f, 0.03f, 0.12f, GearPaint.Olive); m.Box(new V3(0f, 0.632f, back - 0.05f), 0.33f, 0.02f, 0.11f, GearPaint.Olive);
+            foreach (float x in new[] { -0.083f, 0.083f }) foreach (float y in new[] { 0.29f, 0.42f, 0.55f })
+            {
+                Block(m, new V3(x, y, back - 0.13f), 0.145f, 0.105f, 0.07f, a);
+                m.Rod(new V3(x + 0.045f, y + 0.045f, back - 0.13f), new V3(x + 0.045f, y + 0.066f, back - 0.13f), 0.006f, 0.006f, 6, GearPaint.Metal);      // detonator
+                Wire(m, 0.0035f, x < 0f ? GearPaint.Signal : GearPaint.Green, new V3(x + 0.045f, y + 0.064f, back - 0.13f), new V3(x * 0.35f, y + 0.066f, back - 0.172f), new V3(x * 0.20f, 0.60f, back - 0.18f), new V3(x * 0.45f, 0.655f, back - 0.115f));
+            }
+            // Webbing with buckles, across and down.
+            m.Box(new V3(0f, 0.42f, back - 0.15f), 0.024f, 0.43f, 0.05f, GearPaint.Black);
+            foreach (float y in new[] { 0.355f, 0.485f }) { m.Box(new V3(0f, y, back - 0.128f), 0.345f, 0.018f, 0.082f, GearPaint.Black); m.Box(new V3(0f, y, back - 0.178f), 0.04f, 0.032f, 0.012f, GearPaint.Metal); }
+            // The firing device: a box with a guarded switch, a lamp, a key and a short antenna.
+            m.Box(new V3(0f, 0.665f, back - 0.07f), 0.15f, 0.06f, 0.09f, GearPaint.Dark); m.Box(new V3(0f, 0.697f, back - 0.07f), 0.155f, 0.008f, 0.095f, GearPaint.Black);
+            m.Box(new V3(0.035f, 0.709f, back - 0.07f), 0.034f, 0.022f, 0.034f, GearPaint.Signal); m.Rod(new V3(-0.015f, 0.70f, back - 0.09f), new V3(-0.015f, 0.71f, back - 0.09f), 0.008f, 0.007f, 6, GearPaint.Green);
+            m.Rod(new V3(-0.015f, 0.70f, back - 0.05f), new V3(-0.015f, 0.72f, back - 0.05f), 0.005f, 0.005f, 6, GearPaint.Metal); m.Rod(new V3(-0.058f, 0.70f, back - 0.05f), new V3(-0.062f, 0.82f, back - 0.055f), 0.005f, 0.003f, 6, GearPaint.Black);
+            // The reel on his left, the pocket on his right.
+            var hub = new V3(-0.175f, 0.36f, back - 0.055f); foreach (float s in new[] { 0f, 0.036f }) m.Rod(hub - new V3(s, 0f, 0f), hub - new V3(s + 0.006f, 0f, 0f), 0.062f, 0.062f, 14, GearPaint.Dark);
+            for (int i = 0; i < 3; i++) m.Rod(hub - new V3(0.006f + i * 0.010f, 0f, 0f), hub - new V3(0.015f + i * 0.010f, 0f, 0f), 0.052f, 0.052f, 14, i == 1 ? GearPaint.Signal : GearPaint.Tan);
+            m.Box(new V3(0.19f, 0.33f, back - 0.055f), 0.045f, 0.16f, 0.085f, GearPaint.Olive); m.Box(new V3(0.19f, 0.405f, back - 0.055f), 0.049f, 0.03f, 0.089f, GearPaint.OliveDark);
+            foreach (float s in new[] { -0.018f, 0.018f }) m.Rod(new V3(0.19f, 0.41f, back - 0.055f + s), new V3(0.19f, 0.50f, back - 0.055f + s * 1.5f), 0.009f, 0.007f, 6, GearPaint.Signal);
             HangPack(m, pack, back);
             PackStraps(m, f, 0.38f, GearPaint.OliveDark);
         }
@@ -989,8 +1007,24 @@ namespace RavenfieldController
             }
             else if (job == SquadJob.Demolition)
             {
-                foreach (float x in new[] { -0.19f, 0f, 0.19f }) foreach (float z in new[] { -0.09f, 0.09f }) Block(m, new V3(x, 0.29f, z), 0.16f, 0.07f, 0.13f);
-                m.Box(new V3(0.1f, 0.35f, 0f), 0.10f, 0.05f, 0.07f, GearPaint.Dark);
+                // Open tray: foam around six blocks, the firing device, its reel and wires.
+                var flat = new Axes { R = new V3(1f, 0f, 0f), U = Behind, F = Up };                  // labels up, to be read from the front
+                foreach (float s in new[] { 1f, -1f }) { m.Box(new V3(s * 0.305f, 0.275f, 0f), 0.02f, 0.05f, 0.42f, GearPaint.OliveDark); m.Box(new V3(0f, 0.275f, s * 0.205f), 0.60f, 0.05f, 0.02f, GearPaint.OliveDark); }
+                m.Box(new V3(0f, 0.262f, 0f), 0.59f, 0.02f, 0.39f, GearPaint.Dark);
+                foreach (float x in new[] { -0.215f, -0.055f, 0.105f }) foreach (float z in new[] { -0.095f, 0.095f })
+                {
+                    Block(m, new V3(x, 0.30f, z), 0.145f, 0.15f, 0.07f, flat); m.Rod(new V3(x - 0.045f, 0.33f, z), new V3(x - 0.045f, 0.36f, z), 0.007f, 0.007f, 6, GearPaint.Metal);
+                    Wire(m, 0.0035f, z < 0f ? GearPaint.Signal : GearPaint.Green, new V3(x - 0.045f, 0.358f, z), new V3(x, 0.352f, z * 0.3f), new V3(0.19f, 0.348f, z * 0.2f), new V3(0.225f, 0.345f, 0.06f));
+                }
+                m.Box(new V3(0.24f, 0.305f, 0.09f), 0.09f, 0.08f, 0.14f, GearPaint.Dark); m.Box(new V3(0.24f, 0.352f, 0.115f), 0.036f, 0.018f, 0.04f, GearPaint.Signal); m.Rod(new V3(0.24f, 0.345f, 0.055f), new V3(0.24f, 0.355f, 0.055f), 0.009f, 0.008f, 6, GearPaint.Green);
+                m.Rod(new V3(0.212f, 0.34f, 0.04f), new V3(0.205f, 0.50f, 0.03f), 0.005f, 0.003f, 6, GearPaint.Black);
+                m.Rod(new V3(0.24f, 0.275f, -0.10f), new V3(0.24f, 0.282f, -0.10f), 0.062f, 0.062f, 14, GearPaint.Black); m.Rod(new V3(0.24f, 0.28f, -0.10f), new V3(0.24f, 0.325f, -0.10f), 0.048f, 0.048f, 14, GearPaint.Signal); m.Rod(new V3(0.24f, 0.322f, -0.10f), new V3(0.24f, 0.33f, -0.10f), 0.062f, 0.062f, 14, GearPaint.Black);
+                // Carry handles and steel corners.
+                foreach (float s in new[] { 1f, -1f })
+                {
+                    Wire(m, 0.009f, GearPaint.Metal, new V3(s * 0.31f, 0.15f, -0.07f), new V3(s * 0.345f, 0.13f, -0.07f), new V3(s * 0.345f, 0.13f, 0.07f), new V3(s * 0.31f, 0.15f, 0.07f));
+                    foreach (float z in new[] { 1f, -1f }) m.Box(new V3(s * 0.295f, 0.03f, z * 0.185f), 0.05f, 0.05f, 0.05f, GearPaint.Metal);
+                }
             }
             else if (job == SquadJob.Mortar)
             {

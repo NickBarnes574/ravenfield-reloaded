@@ -167,8 +167,8 @@ namespace RavenfieldController
             var p = Near(target, from + Vector3.up); var face = (p - from).ToGround();
             var g = new GameObject("Reloaded charge"); g.transform.SetParent(target.transform, true);
             g.transform.position = p; g.transform.rotation = Quaternion.LookRotation(face.sqrMagnitude > 0.001f ? face : target.transform.forward);
-            Part(g.transform, PrimitiveType.Cube, Vector3.zero, new Vector3(0.26f, 0.16f, 0.08f), Theme.Interactive, Quaternion.identity);
-            blink = Part(g.transform, PrimitiveType.Sphere, new Vector3(0.07f, 0.03f, -0.045f), Vector3.one * 0.035f, Theme.Danger, Quaternion.identity);
+            RoleGear.Prop(JammerMesh.Charge(), "Reloaded C4", Vector3.zero, Quaternion.identity).transform.SetParent(g.transform, false);
+            var l = JammerMesh.ChargeLamp; blink = Part(g.transform, PrimitiveType.Sphere, new Vector3(l.X, l.Y, l.Z), Vector3.one * 0.018f, Theme.Danger, Quaternion.identity);
             return g;
         }
 

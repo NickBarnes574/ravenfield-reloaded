@@ -20,7 +20,7 @@ namespace RavenfieldController
         internal class Jammer
         {
             public string Place = "", Last = ""; public float Reach, Fuse = -1f; public JammerEnd State;
-            public GameObject Go, Charge; public Transform Mast; public Renderer Lamp, ChargeLamp; public Destructible Health; public ObjectiveEntry Line;
+            public GameObject Go, Charge, Ropes; public Transform Mast; public Renderer Lamp, ChargeLamp; public Destructible Health; public ObjectiveEntry Line;
             public bool Live { get { return Go != null && State == JammerEnd.Standing; } }
         }
 
@@ -172,7 +172,7 @@ namespace RavenfieldController
         {
             var at = j.Go.transform.position; if (j.Charge != null) UnityEngine.Object.Destroy(j.Charge);
             ActorManager.CreateExplosionEffect(j.Mast.position + Vector3.up, Vector3.up, M.BlastScale);
-            j.Mast.localRotation = Quaternion.Euler(68f, 20f, 0f);
+            j.Mast.localRotation = Quaternion.Euler(68f, 20f, 0f); if (j.Ropes != null) UnityEngine.Object.Destroy(j.Ropes);
             foreach (var r in j.Go.GetComponentsInChildren<Renderer>()) r.material.color = Color.Lerp(r.material.color, Theme.Background, 0.85f);
             SideOps.Burn(match.exfilHelicopterPrefab, j.Go.transform, at + Vector3.up * 0.8f);
             Finish(j, JammerEnd.Destroyed);
@@ -210,30 +210,17 @@ namespace RavenfieldController
         }
 
         // ---------------------------------------------------------------- the model
-        // A case on short legs with a generator beside it and a mast with four flat antennas, about 3.4 m high.
+        // Shapes: JammerMesh.cs. A cabinet with a generator beside it and a mast with four flat antennas, about 3.5 m high.
+        static GameObject Mesh(Transform on, GearMesh m, string name) { var g = RoleGear.Prop(m, name, Vector3.zero, Quaternion.identity); g.transform.SetParent(on, false); return g; }
         static void Build(Jammer j, Vector3 at, Quaternion turn)
         {
             var go = new GameObject("Reloaded jammer"); go.SetActive(false);
             try
             {
-                var t = go.transform; t.position = at; t.rotation = turn; var no = Quaternion.identity; Func<Transform, PrimitiveType, Vector3, Vector3, Color, Quaternion, Renderer> part = RadarSabotage.Part;
-                part(t, PrimitiveType.Cube, new Vector3(0f, 0.62f, 0f), new Vector3(1.1f, 0.8f, 0.7f), Theme.Surface, no);                 // case
-                part(t, PrimitiveType.Cube, new Vector3(0f, 1.04f, 0f), new Vector3(1.16f, 0.06f, 0.76f), Theme.Background, no);            // lid
-                part(t, PrimitiveType.Cube, new Vector3(0f, 0.66f, 0.36f), new Vector3(0.8f, 0.5f, 0.03f), Theme.Interactive, no);          // panel
-                for (int i = -1; i <= 1; i++) part(t, PrimitiveType.Cube, new Vector3(i * 0.24f, 0.72f, 0.38f), new Vector3(0.16f, 0.05f, 0.02f), Theme.Background, no);
-                foreach (int x in new[] { -1, 1 }) foreach (int z in new[] { -1, 1 }) part(t, PrimitiveType.Cylinder, new Vector3(x * 0.46f, 0.12f, z * 0.26f), new Vector3(0.07f, 0.12f, 0.07f), Theme.Interactive, no);
-                part(t, PrimitiveType.Cube, new Vector3(1.05f, 0.32f, 0f), new Vector3(0.6f, 0.5f, 0.5f), Theme.Interactive, no);           // generator
-                part(t, PrimitiveType.Cylinder, new Vector3(1.25f, 0.68f, 0.12f), new Vector3(0.07f, 0.12f, 0.07f), Theme.Background, no);
-                part(t, PrimitiveType.Cylinder, new Vector3(0.66f, 0.3f, 0.2f), new Vector3(0.05f, 0.22f, 0.05f), Theme.Background, Quaternion.Euler(0f, 0f, 80f));   // the cable
-                j.Mast = RadarSabotage.Node(t, new Vector3(0f, 1.05f, 0f));
-                part(j.Mast, PrimitiveType.Cylinder, new Vector3(0f, 1.05f, 0f), new Vector3(0.1f, 1.05f, 0.1f), Theme.Interactive, no);
-                for (int i = 0; i < 4; i++)
-                {
-                    var q = Quaternion.Euler(0f, i * 90f, 0f);
-                    part(j.Mast, PrimitiveType.Cube, q * new Vector3(0f, 1.6f, 0.24f), new Vector3(0.3f, 0.8f, 0.06f), Theme.InteractiveDisabled, q);
-                    part(j.Mast, PrimitiveType.Cube, q * new Vector3(0f, 1.6f, 0.12f), new Vector3(0.06f, 0.06f, 0.2f), Theme.Background, q);
-                }
-                j.Lamp = part(j.Mast, PrimitiveType.Sphere, new Vector3(0f, 2.18f, 0f), Vector3.one * 0.14f, Theme.Danger, no);
+                var t = go.transform; t.position = at; t.rotation = turn;
+                Mesh(t, JammerMesh.Base(), "Reloaded jammer base"); j.Ropes = Mesh(t, JammerMesh.Ropes(), "Reloaded jammer ropes");
+                j.Mast = RadarSabotage.Node(t, new Vector3(0f, JammerMesh.MastFoot, 0f)); Mesh(j.Mast, JammerMesh.Mast(), "Reloaded jammer mast");
+                j.Lamp = RadarSabotage.Part(j.Mast, PrimitiveType.Sphere, new Vector3(0f, JammerMesh.Top, 0f), Vector3.one * 0.12f, Theme.Danger, Quaternion.identity);
                 var body = go.AddComponent<BoxCollider>(); body.center = new Vector3(0.35f, 0.55f, 0f); body.size = new Vector3(2f, 1.1f, 0.8f);
                 var high = go.AddComponent<BoxCollider>(); high.center = new Vector3(0f, 2.3f, 0f); high.size = new Vector3(0.7f, 1.7f, 0.7f);
                 j.Health = RadarSabotage.Armor(go, M.Health, M.HeavyShare, M.TankShare);
