@@ -210,7 +210,7 @@ namespace RavenfieldController
         // Nick, 26 Dec: one switch for you and the whole squad, not one per gun.
         static WheelItem SilencerItem()
         {
-            bool quiet = Silencers.SquadOn;
+            bool quiet = Silencers.AnyOn;
             return new WheelItem("Silencers", Silencers.Toggle, quiet ? "On. Take them off: loud again, full damage far away" : "Off. Put them on for you and the squad: enemies won't hear you, less damage far away") { Current = quiet, Icon = IconId.VolumeX };
         }
 

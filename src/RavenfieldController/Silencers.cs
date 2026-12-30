@@ -81,20 +81,28 @@ namespace RavenfieldController
             foreach (var w in a.weapons)
             {
                 if (w == null) continue;
-                if ((SquadOn || GunKit.OwnSilencer(w)) && !fitted.ContainsKey(w) && Fit(w) == SilencerFit.Yes) Set(w, a, true);
+                if ((SquadOn || Built(w)) && !fitted.ContainsKey(w) && Fit(w) == SilencerFit.Yes) Set(w, a, true);
                 any |= IsSilenced(w);
             }
             return any;
         }
 
         // ================================================================ the switch
+        // A silencer you built onto your gun is on by itself, until the switch takes it off with the squad's (Nick, 30 Dec:
+        // "the squad's silencers got removed, but mine stayed on"). It comes back with the switch, a new build or the next match.
+        static bool bare;
+        static bool Built(Weapon w) { return !bare && GunKit.OwnSilencer(w); }
+        public static void NewBuild() { bare = false; }
+        // What the switch shows: one of you has one on.
+        public static bool AnyOn { get { var me = LocalPlayer.actor; return SquadOn || On && me != null && me.weapons != null && me.weapons.Any(w => w != null && Built(w)); } }
+
         public static bool SquadOn { get { return On && squad != null && squad.Value; } }
 
         // The squad's guns change at once, the one in your hands after a moment.
         public static void SetSquad(bool on)
         {
-            if (!On || on == squad.Value) return;
-            squad.Value = on;
+            if (!On || on == squad.Value && bare == !on) return;
+            squad.Value = on; bare = !on;
             if (!on) SquadTactics.SilencedOnly = false;        // that order without silencers would stop the squad shooting
             foreach (var a in Mates()) Follow(a);
             var me = LocalPlayer.actor;
@@ -106,7 +114,7 @@ namespace RavenfieldController
         public static void Toggle()
         {
             if (!On) return;
-            SetSquad(!squad.Value); ControlHints.Used(Hint.Silencers);
+            SetSquad(!AnyOn); ControlHints.Used(Hint.Silencers);
             bool alone = Mates().Count == 0;
             Toast.Show(M.Told(squad.Value, alone, alone ? 0 : Mates().Count(a => !a.weapons.Any(IsSilenced))), 2.5f);
         }
@@ -123,14 +131,14 @@ namespace RavenfieldController
         static void Follow(Actor a)
         {
             if (SquadOn) TryFit(a);
-            else foreach (var w in a.weapons) if (w != null && fitted.ContainsKey(w) && !GunKit.OwnSilencer(w)) Set(w, a, false);
+            else foreach (var w in a.weapons) if (w != null && fitted.ContainsKey(w) && !Built(w)) Set(w, a, false);
         }
 
         // You can't shoot while your hands are at the barrel.
         static IEnumerator Swap(Actor me)
         {
             var w = me.IsSeated() ? null : Root(me.activeWeapon);
-            if (w != null && w.unholstered && !GunKit.OwnSilencer(w) && Fit(w) == (fitted.ContainsKey(w) ? SilencerFit.Quiet : SilencerFit.Yes))
+            if (w != null && w.unholstered && fitted.ContainsKey(w) != (SquadOn || Built(w)) && Fit(w) == (fitted.ContainsKey(w) ? SilencerFit.Quiet : SilencerFit.Yes))
             {
                 swapping = true;
                 w.LockWeapon();
@@ -148,13 +156,13 @@ namespace RavenfieldController
         // ================================================================ every frame (Plugin.Update)
         public static void Tick()
         {
-            if (!On || !GameManager.instance || !GameManager.instance.ingame) { swapping = false; return; }
+            if (!On || !GameManager.instance || !GameManager.instance.ingame) { swapping = bare = false; return; }
             var me = LocalPlayer.actor;
             if (Input.GetKeyDown(key.Value) && !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting && me != null && !me.dead) Toggle();
             if (Time.time < nextLook && nextLook - Time.time < 1f) return;
             nextLook = Time.time + 0.5f;
             Prune();
-            if (!SquadOn) return;
+            if (!SquadOn) { if (!bare && me != null && !me.dead && !swapping) TryFit(me); return; }      // yours, back after a new build
             // New guns: recruits, specialists, a soldier you traded places with, a weapon picked up.
             foreach (var a in Mates()) TryFit(a);
             if (me != null && !me.dead && !swapping) TryFit(me);
@@ -500,7 +508,8 @@ namespace RavenfieldController
             [HarmonyPostfix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Spawned(Actor __instance, Weapon __result)
             {
-                if (__result != null && !__instance.aiControlled && (SquadOn || On && GunKit.OwnSilencer(__result)) && Fit(__result) == SilencerFit.Yes) Set(__result, __instance, true);
+                if (__result != null && !__instance.aiControlled && bare) GunKit.Quiet(__result, false);
+                if (__result != null && !__instance.aiControlled && (SquadOn || On && Built(__result)) && Fit(__result) == SilencerFit.Yes) Set(__result, __instance, true);
             }
 
             [HarmonyPostfix, HarmonyPatch(typeof(Projectile), "Damage")]

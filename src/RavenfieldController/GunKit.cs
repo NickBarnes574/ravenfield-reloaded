@@ -41,7 +41,7 @@ namespace RavenfieldController
         {
             public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform AltScope, UpOutside, DownOutside;
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
-            public GameObject Muzzle, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public Transform Scope;
+            public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public Transform Scope;
         }
 
         static ConfigEntry<bool> on;
@@ -68,7 +68,7 @@ namespace RavenfieldController
         // Your build of a gun; keeping one saves it for the gun it is for.
         public static GunBuild BuildOf(GunSpec g) { return GunBuild.Parse(saved[g.Id].Value, g); }
         public static GunBuild BuildOf(Entry e) { var g = SpecOf(e); return g != null ? BuildOf(g) : null; }
-        public static void Keep(GunBuild b) { saved[b.Gun.Id].Value = b.ToString(); }
+        public static void Keep(GunBuild b) { saved[b.Gun.Id].Value = b.ToString(); Silencers.NewBuild(); }
         public static GunBuild Build { get { return BuildOf(GunSpec.M4); } set { Keep(value); } }       // the M4's
 
         static bool Official(Entry e) { return e.sourceMod == null || e.sourceMod.isOfficialContent; }
@@ -267,7 +267,7 @@ namespace RavenfieldController
             var body = Child(w.transform, gun.Carrier); var original = Child(e.prefab.transform, gun.Carrier);
             if (body == null || original == null) throw new Exception("no body on " + e.prefab.name);
             Func<string, Vector3> rest = n => { var t = Child(original, n); return t != null ? t.localPosition : Vector3.zero; };
-            var f = new Fitted { W = w, B = b, Body = body, Plain = w.configuration.reloadTime };      // how long its animation takes
+            var f = new Fitted { W = w, B = b, Body = body, Quiet = b.Stats().Quiet, Plain = w.configuration.reloadTime };      // how long its animation takes
             if (gun.Borrows) Sounds(w, chosen, gun);
             Own(w, b);
             var hold = Holder(gun, body, Vector3.zero, layer);
@@ -430,7 +430,7 @@ namespace RavenfieldController
             var held = root != null ? Child(root, w.thirdPersonTransform.name) : null; if (held == null) return;
             Bare(held);
             var made = Show(b, held, held.gameObject.layer, false).transform; made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
-            f.UpOutside = Child(made, "Reloaded under_bipodup");
+            f.UpOutside = Child(made, "Reloaded under_bipodup"); var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null;
             if (f.UpOutside != null) { f.DownOutside = Hang(b.Pieces(true).First(p => p.Name == "under_bipod"), b, made, held.gameObject.layer).transform; f.DownOutside.gameObject.SetActive(false); }
             var ours = made.GetComponentsInChildren<Renderer>(true);
             foreach (var r in ours) { r.shadowCastingMode = alive.shadowCastingMode; r.enabled = alive.enabled; }
@@ -655,13 +655,15 @@ namespace RavenfieldController
             if (f.Torch != null) UnityEngine.Object.Destroy(f.Torch.gameObject);
         }
 
-        // The squad's silencer switch: our own silencer at the end of the barrel instead of the general tube.
+        // The silencer switch: our own silencer at the end of the barrel instead of the general tube, and a built-on one gives way
+        // to what the plain gun has there.
         public static void Quiet(Weapon w, bool quiet)
         {
-            Fitted f; if (!guns.TryGetValue(w, out f) || f.B.Stats().Quiet || f.Quiet == quiet) return;
-            f.Quiet = quiet;
-            f.Muzzle.GetComponent<MeshFilter>().sharedMesh = Piece(f.B.Gun, MuzzlePlace(f.B, quiet ? f.B.Gun.QuietMuzzle : f.B[GunSlot.Muzzle]), IsCamo(f.B[GunSlot.Paint]));
-            var m = w.configuration.muzzles; float reach = f.B.Part(GunSlot.Barrel).Length + GunKitModel.Find(GunSlot.Muzzle, quiet ? f.B.Gun.QuietMuzzle : f.B[GunSlot.Muzzle]).Length;
+            Fitted f; if (!guns.TryGetValue(w, out f) || f.Quiet == quiet) return;
+            f.Quiet = quiet; string id = quiet == f.B.Stats().Quiet ? f.B[GunSlot.Muzzle] : quiet ? f.B.Gun.QuietMuzzle : new GunBuild(f.B.Gun)[GunSlot.Muzzle];
+            var mesh = Piece(f.B.Gun, MuzzlePlace(f.B, id), IsCamo(f.B[GunSlot.Paint]));
+            foreach (var x in new[] { f.Muzzle, f.MuzzleOutside }) if (x != null) x.GetComponent<MeshFilter>().sharedMesh = mesh;
+            var m = w.configuration.muzzles; float reach = f.B.Part(GunSlot.Barrel).Length + GunKitModel.Find(GunSlot.Muzzle, id).Length;
             if (m != null && m.Length > 0 && m[0].IsChildOf(f.Body)) m[0].position = f.Muzzle.transform.parent.TransformPoint(new Vector3(0f, 0f, reach));
         }
 
