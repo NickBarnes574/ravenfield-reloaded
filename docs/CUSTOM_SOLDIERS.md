@@ -6,7 +6,7 @@ Nick, 29 Dec 2026: the vanilla soldier types with more detail, plain colors, bla
 | --- | --- |
 | `SoldierKitModel.cs` | slots, parts, what fits together, the gear of each job, which pieces a choice is made of, near and far (pure, `tests/SoldierKitTests.cs`); reader of the model file |
 | `SoldierKit.cs` | the skins in the game's list, the gear on each soldier, the preview object |
-| `assets/soldiers/soldiers.bin` | the pieces, near and far version, the colors, the preview pose; written by `export.py` (project files, `ravenfield-mod/docs/soldiers/source/`) from our own models |
+| `assets/soldiers/soldiers.bin` | the pieces, near and far version, the colors, the preview pose; written by `export6.py` (project files, `ravenfield-mod/docs/soldiers/source-2/`) from our own models |
 
 Three factions (Eagle, Raven, Irregulars) in six colors are 18 more entries in the game's list of soldier skins. A team wears one like any other skin, and team files keep it by name. Other skins are not touched and keep the add-on role gear (`RoleGear.cs`).
 
@@ -21,6 +21,8 @@ For screens: `SoldierKit.Mine`, `Keep(build)`, `Reset()`, `Team(team)`, `SetTeam
 Only looks: skeleton, hitboxes and the fallen body are the game's. First-person arms keep the game's shape, in the uniform's color.
 
 The colors in `soldiers.bin` are deeper than in the design pictures on purpose: the game's sun is about four times brighter and yellow, and washed the first set out.
+
+Since 0.85.20.270 (Nick, 30 Dec: the first set looked "like cheap army men"): new models. Every corner carries a paint and a shade (0 to 255), baked from how open the spot is, so creases are dark and edges light; a paint has 8 shades. Team paints follow the uniform's color, the rest (leather, brass, the role gear) are the same on every team, so a job shows by its own colors. Heads are closed balaclavas; eyewear got `visor`, `glasses`, `mask` and `fpv`; the marksman's strips are their own pack, `ghillie`. A near soldier has 40,000 to 68,000 vertices, a far one up to 16,000. Status 0.85.20.270: Built, Automated-test verified, untested in game.
 
 Status 0.85.20.194: Built, Automated-test verified, ran clean in the separate copy on 29 Dec (`tools/soldier_lab`, Dustbowl, in daylight): all 18 skins load, no errors, no clear difference in speed. Not played by Nick, other maps and night not looked at. Known: a few pixels of the thigh near the belt of a Raven coat at a raised knee.
 

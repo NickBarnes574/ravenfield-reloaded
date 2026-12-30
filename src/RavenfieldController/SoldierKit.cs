@@ -93,7 +93,7 @@ namespace RavenfieldController
                 }
                 foreach (var t in g.Tris) tris.Add(first + t);
             }
-            var mesh = new Mesh { name = "Reloaded soldier preview" };
+            var mesh = new Mesh { name = "Reloaded soldier preview", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.SetTriangles(tris, 0); mesh.RecalculateBounds();
             var go = new GameObject("Reloaded soldier");
             go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = Material(b.Color);
@@ -160,19 +160,20 @@ namespace RavenfieldController
         // ================================================================ models
         static Vector3 At(SoldierPiece g, int i, float back) { return new Vector3(g.Pos[i * 3], g.Pos[i * 3 + 1] + back, g.Pos[i * 3 + 2]); }
         static Vector3 Normal(SoldierPiece g, int i) { return new Vector3(g.Normal[i * 3], g.Normal[i * 3 + 1], g.Normal[i * 3 + 2]).normalized; }
-        static Vector2 Uv(SoldierPiece g, int i) { return new Vector2((g.Color[i] / SoldierModelFile.Shades + 0.5f) / file.Paints, (g.Color[i] % SoldierModelFile.Shades + 0.5f) / SoldierModelFile.Shades); }
+        // Across: the paint. Up: its shade, smooth from corner to corner (texel centers, so neither paints nor ends mix).
+        static Vector2 Uv(SoldierPiece g, int i) { return new Vector2((g.Color[i] + 0.5f) / file.Paints, (g.Shade[i] / 255f * (file.Shades - 1) + 0.5f) / file.Shades); }
         static Color Paint(string color, int paint)
         {
             byte[] c; if (!Ready() && file == null || !file.Colors.TryGetValue(color, out c)) return Color.gray;
-            int i = (SoldierModelFile.Shades / 2 * file.Paints + paint) * 3; return new Color32(c[i], c[i + 1], c[i + 2], 255);
+            int i = (file.Shades / 2 * file.Paints + paint) * 3; return new Color32(c[i], c[i + 1], c[i + 2], 255);
         }
 
         static Material Material(string color)
         {
             Material m; if (paints.TryGetValue(color, out m) && m != null) return m;
             var c = file.Colors[color];
-            var tex = new Texture2D(file.Paints, SoldierModelFile.Shades, TextureFormat.RGBA32, false) { name = "Reloaded soldier " + color, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < SoldierModelFile.Shades; y++) for (int x = 0; x < file.Paints; x++) { int i = (y * file.Paints + x) * 3; tex.SetPixel(x, y, new Color32(c[i], c[i + 1], c[i + 2], 255)); }
+            var tex = new Texture2D(file.Paints, file.Shades, TextureFormat.RGBA32, false) { name = "Reloaded soldier " + color, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < file.Shades; y++) for (int x = 0; x < file.Paints; x++) { int i = (y * file.Paints + x) * 3; tex.SetPixel(x, y, new Color32(c[i], c[i + 1], c[i + 2], 255)); }
             tex.Apply(false, true);
             // a copy of the game's own soldier material: same shader, so night vision's glow keeps working
             m = new Material(ActorManager.instance.defaultActorSkin.characterSkin.materials[0]) { name = "Reloaded soldier " + color, color = Color.white, mainTexture = tex };
@@ -201,7 +202,7 @@ namespace RavenfieldController
                         weight0 = g.Weight[k] / 255f, weight1 = g.Weight[k + 1] / 255f, weight2 = g.Weight[k + 2] / 255f, weight3 = g.Weight[k + 3] / 255f };
                 }
             }
-            m = new Mesh { name = "Reloaded soldier " + key, vertices = v, normals = n, uv = uv, boneWeights = w, bindposes = bind, triangles = tris };
+            m = new Mesh { name = "Reloaded soldier " + key, indexFormat = count > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16, vertices = v, normals = n, uv = uv, boneWeights = w, bindposes = bind, triangles = tris };
             m.RecalculateBounds();
             UnityEngine.Object.DontDestroyOnLoad(m);
             return meshes[key] = m;
