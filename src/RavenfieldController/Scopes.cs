@@ -65,7 +65,14 @@ namespace RavenfieldController
         static bool WheelTurned { get { return Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f || Time.frameCount - wheelAt <= 2; } }
         public static bool CanZoom { get { return Up && view.Zoom.Variable && !MenuNav.MenuMode && !Plugin.WheelOpen; } }
 
-        static void Hide() { var was = view; bool wasUp = Up; Up = false; view = null; if (root != null && root.activeSelf) root.SetActive(false); if (wasUp && was.Changed != null) was.Changed(false); }
+        static void Hide() { var was = view; bool wasUp = Up; Up = false; view = null; if (root != null && root.activeSelf) root.SetActive(false); if (wasUp && was.Changed != null) was.Changed(false); if (wasUp) Unzoom(); }
+
+        // The gun went away while you looked through its scope (another weapon, a vehicle, death): the game would show one more frame zoomed in.
+        static void Unzoom()
+        {
+            var me = LocalPlayer.controller; if (me == null || me.fpParent == null || me.fpCamera == null) return;
+            ratio.SetValue(me.fpParent, 0f); me.fpCamera.fieldOfView = (float)normalFov.GetValue(me.fpParent);
+        }
 
         // Every frame, after the animations and the owners (Plugin.LateUpdate).
         public static void Tick()
