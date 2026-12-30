@@ -12,7 +12,7 @@ namespace RavenfieldController
     internal static class SquadStage
     {
         public const int Places = SquadSetup.Places + 1;
-        const int Layer = MatchPreviewRig.Layer; const float Tall = 2.12f, Feet = -0.06f, Facing = 14f;      // meters in the picture, a little floor under the boots, degrees off straight ahead
+        const int Layer = MatchPreviewRig.Layer; const float Tall = 2.24f, Feet = -0.06f, Facing = 14f;      // meters in the picture, a little floor under the boots, degrees off straight ahead
         static readonly Vector3 Home = new Vector3(1600f, 9000f, 0f);
         static GameObject root; static Camera cam; static RenderTexture rt; static readonly GameObject[] men = new GameObject[Places]; static readonly string[] shown = new string[Places];
 

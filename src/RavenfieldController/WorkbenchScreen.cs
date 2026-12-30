@@ -221,7 +221,7 @@ namespace RavenfieldController
             else if (r.Save) { name = "Save this build"; }
             else was = new GunBuild(build.Gun);                                                           // the slots: your gun against the plain one
             detailName.text = name; detailText.text = text;
-            detailNote.text = note.Length > 0 ? note : r.Part == null && r.Build == null ? "Compared with the standard parts. You carry it like this from your next deployment." : now.Launcher ? now.SecondText : "";
+            detailNote.text = note.Length > 0 ? note : r.Part == null && r.Build == null ? keep != null ? "Compared with the standard parts. This soldier brings it like this." : "Compared with the standard parts. You carry it like this from your next deployment." : now.Launcher ? now.SecondText : "";
             detailNote.color = note.Length > 0 ? Theme.Warning : Theme.TextSecondary;
             var l = new List<KeyValuePair<string, string>>(); LoadoutScreen.PartFacts(l, entry, was, now); facts.Set(l);
             GunStage.Set(now, page == Page.Parts ? open : null, false);

@@ -105,7 +105,7 @@ namespace RavenfieldController
     internal static class SquadPlan
     {
         static readonly System.Reflection.FieldInfo size = AccessTools.Field(typeof(SpecOpsMode), "nAttackers");
-        static SpecOpsMode match; static bool spawning;
+        static SpecOpsMode match; static bool spawning; static int spread;
         static readonly Dictionary<Actor, SquadSoldier> who = new Dictionary<Actor, SquadSoldier>();
         static readonly List<SquadSoldier> came = new List<SquadSoldier>();
 
@@ -162,8 +162,21 @@ namespace RavenfieldController
             if (wanted.Count > ai.Count) { Plugin.Log.LogWarning("[Squad] " + wanted.Count + " chosen, room for " + ai.Count); wanted.RemoveRange(ai.Count, wanted.Count - ai.Count); }
             for (int i = 0; i < wanted.Count; i++) { who[ai[i]] = wanted[i]; came.Add(wanted[i]); }
             m.attackerActors = m.attackerActors.Where(a => a != null && !a.aiControlled).Concat(ai.Take(wanted.Count)).ToArray(); size.SetValue(m, m.attackerActors.Length);
-            match = m; spawning = true;
+            match = m; spawning = true; spread = 0;
             Plugin.Log.LogInfo("[Squad] " + SquadStore.Now.Name + ": " + (came.Count == 0 ? "only you" : string.Join(", ", came.Select(s => M.Name(s.Kind)).ToArray())));
+        }
+
+        // The game puts everyone on one point. Yours start around you, where the ground is open and level with it.
+        const int Ground = 2232321;      // the game's own standing ground mask (SpecOpsMode.SpawnAttackers)
+        static Vector3 Beside(Vector3 at, int n)
+        {
+            var head = at + Vector3.up * 1.2f; RaycastHit hit;
+            foreach (float far in new[] { 2.2f, 1.4f })
+            {
+                var to = head + Quaternion.Euler(0f, 360f / SquadSetup.Places * n + 25f, 0f) * Vector3.forward * far;
+                if (!Physics.Linecast(head, to, Ground) && Physics.Raycast(to, Vector3.down, out hit, 2.4f, Ground) && Mathf.Abs(hit.point.y - at.y) < 1f) return hit.point;
+            }
+            return at;
         }
 
         // His weapons: what you chose, else what the game gave him. Only the anti-tank soldier brings a launcher.
@@ -198,9 +211,10 @@ namespace RavenfieldController
             static void After() { spawning = false; }
 
             [HarmonyPatch(typeof(Actor), "SpawnAt"), HarmonyPrefix]
-            static void Spawn(Actor __instance, WeaponManager.LoadoutSet __2)
+            static void Spawn(Actor __instance, ref Vector3 __0, WeaponManager.LoadoutSet __2)
             {
                 if (!spawning) return;
+                try { if (__instance.aiControlled) __0 = Beside(__0, spread++); } catch (Exception e) { Plugin.Log.LogWarning("[Squad] place: " + e.Message); }
                 try { Arm(__instance, __2); } catch (Exception e) { Plugin.Log.LogWarning("[Squad] weapons: " + e.Message); }
             }
         }

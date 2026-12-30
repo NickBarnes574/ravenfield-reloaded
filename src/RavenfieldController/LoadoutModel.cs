@@ -82,9 +82,9 @@ namespace RavenfieldController
         }
 
         // How much of the gun is yours: the parts that differ from the plain gun.
-        public static string BuildLine(GunBuild b)
+        public static string BuildLine(GunBuild b, bool yours = true)
         {
-            var plain = new GunBuild(b.Gun); int n = b.Gun.Slots().Count(s => b[s] != plain[s]); return n == 0 ? "Standard parts" : "Your build: " + n + (n == 1 ? " part" : " parts") + " changed";
+            var plain = new GunBuild(b.Gun); int n = b.Gun.Slots().Count(s => b[s] != plain[s]); return n == 0 ? "Standard parts" : (yours ? "Your build: " : "") + n + (n == 1 ? " part" : " parts") + " changed";
         }
 
         // Everything, favorites, recent, the game's kinds, then the packs. Empty ones are left out.
