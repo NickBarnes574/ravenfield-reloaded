@@ -204,7 +204,7 @@ public class LoadoutLab : BaseUnityPlugin
     static object The(string n) { return AccessTools.Field(Of(n), "Instance").GetValue(null); }
     static bool Up(string n) { return (bool)AccessTools.Property(Of(n), "IsOpen").GetValue(The(n), null); }
     static object Call(string n, string m, params object[] a) { return AccessTools.Method(Of(n), m).Invoke(The(n), a); }
-    static object Store(string p) { return AccessTools.Property(Of("SquadStore"), p).GetValue(null, null); }
+    static object Store(string p) { var f = AccessTools.Field(Of("SquadStore"), p); return f != null ? f.GetValue(null) : AccessTools.Property(Of("SquadStore"), p).GetValue(null, null); }
     static Array Mates { get { return (Array)AccessTools.Field(Of("SquadSetup"), "Mates").GetValue(Store("Now")); } }
     static string Kind(object m) { return m == null ? "nobody" : AccessTools.Field(m.GetType(), "Kind").GetValue(m).ToString(); }
     static string Line { get { return AccessTools.Field(Of("SquadSetup"), "Name").GetValue(Store("Now")) + ((bool)Store("Changed") ? " (changed)" : "") + ": " + string.Join(", ", Mates.Cast<object>().Select(Kind).ToArray()); } }
