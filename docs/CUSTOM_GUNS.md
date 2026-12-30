@@ -108,3 +108,24 @@ Now: the view opens from its middle in 0.16 s, the zoom glides, and shots go exa
 The marks are real mils at every zoom: 1 mil is 10 cm at 100 m and 1 m at 1000 m. The numbers count mils, and how many show follows the zoom. The scopes are models of our own from photos, no logos. Handling numbers (how much slower to raise) are our choices.
 
 Status 0.85.20.262: Built, Automated-test verified. Untested in game. `GUNLAB=17,18,19`.
+
+## Our own binoculars
+
+Nick, 30 Dec 2026: "I want to create our own good looking binoculars that match the reloaded style instead of relying on the vanilla squad leader kit."
+
+| File | What |
+| --- | --- |
+| `assets/weapons/binoculars.bin`, `assets/art/binoculars.png` | the model (our own shape, about 6,900 triangles) and its picture for the lists |
+| `Binoculars.cs` | model in place of the game's, both hands on them, rangefinder display |
+| `BinocularModel.cs` | marks, display, poses (pure, `tests/BinocularTests.cs`) |
+| `Scopes.cs` | the view and the zoom, shared with the scopes |
+| `tools/binocular_lab` | developer plugin: plays and photographs it |
+
+- The kit is still the item underneath, so the slot, tagging (RT / left click), call-ins (hold LB) and the strike's laser are the same code as before. Its radio is hidden and its name in the lists is BINOCULARS. Saved choices and presets keep working because the item's real name does not change.
+- Zoom 4, 6, 8, 12 times, same controls as the scopes; it stays where you left it. While you look through them D-pad down zooms out; it puts them away again once you stop aiming.
+- The rangefinder reads ground, water, vehicles and soldiers up to 4,000 m (the game's stopped at 999 and looked through soldiers).
+- Hands: the game holds them in the right hand and a radio in the left. Ours: each hand has a place on the binoculars, the arms are bent to reach it every frame.
+- Off with `Game.CustomGuns`, and in co-op, like our guns: then it is the game's kit.
+- Zoom steps, colors and the 4,000 m are our choices.
+
+Status 0.85.20.270: Built, Automated-test verified. Untested in game.

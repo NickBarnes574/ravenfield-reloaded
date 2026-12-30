@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.262";
+        public const string Version = "0.85.20.270";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -287,6 +287,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
             harmony.PatchAll(typeof(SoldierKit.Patches));      // our own soldiers in the game's list of skins
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
+            harmony.PatchAll(typeof(Binoculars.Patches));     // our own binoculars instead of the squad leader kit
             harmony.PatchAll(typeof(Scopes.Patches));         // looking through their scopes
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
@@ -317,7 +318,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
-        bool switchErr, silencerErr, scopeErr, gunErr;
+        bool switchErr, silencerErr, scopeErr, binocularErr, gunErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -985,6 +986,7 @@ namespace RavenfieldController
             try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
             SoldierMoves.Tick();   // right after the animations: guns hang on the hands it moves. Catches its own errors
             try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
+            try { Binoculars.Tick(); } catch (Exception e) { if (!binocularErr) { binocularErr = true; Logger.LogWarning("Binoculars: " + e); } }
             try { Scopes.Tick(); } catch (Exception e) { if (!scopeErr) { scopeErr = true; Logger.LogWarning("Scopes: " + e); } }
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one

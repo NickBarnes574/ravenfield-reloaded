@@ -58,7 +58,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 and the SIGNAL DMR our own M21, with parts you choose. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 and the SIGNAL DMR our own M21, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -82,6 +82,7 @@ namespace RavenfieldController
         // The name in the lists: our guns go by their own.
         public static string Called(string name)
         {
+            if (Binoculars.Called(name)) return Binoculars.Name;
             if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
             return name;
         }
@@ -213,6 +214,19 @@ namespace RavenfieldController
             m.RecalculateBounds();
             return meshes[key] = m;
         }
+
+        // A model that is not a part of a gun (Binoculars.cs), in its own colors.
+        internal static Mesh Loose(string file, string name, Func<Vector3, Vector3> turned)
+        {
+            var p = Model(file).Pieces[name]; var v = new Vector3[p.Count]; var n = new Vector3[p.Count]; var uv = new Vector2[p.Count];
+            for (int i = 0; i < p.Count; i++)
+            {
+                v[i] = turned(new Vector3(p.Pos[i * 3], p.Pos[i * 3 + 1], p.Pos[i * 3 + 2])); n[i] = turned(new Vector3(p.Normal[i * 3], p.Normal[i * 3 + 1], p.Normal[i * 3 + 2]).normalized);
+                uv[i] = new Vector2((p.Color[i] + 0.5f) * Cell / TexW, Strip * 0.5f / TexH);
+            }
+            var m = new Mesh { name = "Reloaded " + name, vertices = v, normals = n, uv = uv, triangles = p.Tris }; m.RecalculateBounds(); return m;
+        }
+        internal static Material PlainPaint { get { return Paint(GunSpec.M4, "black", false); } }       // "black" = as the model comes
 
         static GameObject Hang(string piece, GunBuild b, Transform on, int layer) { return Hang(new GunPlace { Name = piece }, b, on, layer); }
         static GameObject Hang(GunPlace at, GunBuild b, Transform on, int layer)
