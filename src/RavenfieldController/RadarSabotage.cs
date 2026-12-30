@@ -35,6 +35,7 @@ namespace RavenfieldController
         public static void Reset()
         {
             if (radar != null) UnityEngine.Object.Destroy(radar);
+            ours.Clear();
             on = broken = down = guardsDone = letGo = atHand = false; rng = null; wanted = new List<int>(); guarded = new HashSet<int>(); flag = last = "";
             nextTry = held = nextGuards = 0f; fuseAt = -1f; radar = charge = null; dish = mast = null; lamp = chargeLamp = null; health = null; entry = null;
         }
@@ -122,17 +123,19 @@ namespace RavenfieldController
         internal static string Prompt { get { return Live && atHand ? "Plant a charge" : null; } }
 
         // A seat you look at, a soldier to revive, the beacon and the game's own prompt come first.
-        static bool AtHand()
+        static bool AtHand() { return fuseAt < 0f && InHand(radar); }
+        internal static bool InHand(GameObject target)      // the jammers too
         {
             var a = LocalPlayer.actor; var c = LocalPlayer.controller;
-            if (fuseAt >= 0f || a == null || a.dead || c == null || a.IsSeated() || !c.inputEnabled || !Wheels.CanOpen() || Plugin.WheelOpen || Kit.AnyOpen || MenuNav.MenuMode || GameManager.IsPaused() || SquadSwitch.Awkward(a)) return false;
+            if (target == null || a == null || a.dead || c == null || a.IsSeated() || !c.inputEnabled || !Wheels.CanOpen() || Plugin.WheelOpen || Kit.AnyOpen || MenuNav.MenuMode || GameManager.IsPaused() || SquadSwitch.Awkward(a)) return false;
             if (Revive.Prompt != null || Beacon.Prompt != null || hoverSeat.GetValue(c) as Seat != null || KeyboardGlyphGenerator.instance != null && !KeyboardGlyphGenerator.IsHidden()) return false;
             var feet = a.Position(); var cam = c.fpCamera.transform;
-            var p = Near(feet + Vector3.up);
-            return M.AtHand(So01Director.Ground(p, feet), p.y - feet.y - 1f, Vector3.Angle(cam.forward, radar.transform.position + Vector3.up * 1.2f - cam.position));
+            var p = Near(target, feet + Vector3.up);
+            return M.AtHand(So01Director.Ground(p, feet), p.y - feet.y - 1f, Vector3.Angle(cam.forward, target.transform.position + Vector3.up * 1.2f - cam.position));
         }
 
-        static Vector3 Near(Vector3 from) { return radar.GetComponent<BoxCollider>().ClosestPoint(from); }
+        // The nearest point of it, off any of its boxes.
+        internal static Vector3 Near(GameObject target, Vector3 from) { return target.GetComponents<BoxCollider>().Select(b => b.ClosestPoint(from)).OrderBy(p => (p - from).sqrMagnitude).First(); }
 
         static void Hold()
         {
@@ -143,16 +146,30 @@ namespace RavenfieldController
             held += Time.deltaTime;
             if (held < M.PlantSeconds) return;
             held = 0f; letGo = false; atHand = false;
-            var me = LocalPlayer.actor;
-            var p = Near(me.Position() + Vector3.up);
-            charge = new GameObject("Reloaded charge"); charge.transform.SetParent(radar.transform, true);
-            charge.transform.position = p; charge.transform.rotation = Quaternion.LookRotation((p - me.Position()).ToGround().sqrMagnitude > 0.001f ? (p - me.Position()).ToGround() : radar.transform.forward);
-            Part(charge.transform, PrimitiveType.Cube, Vector3.zero, new Vector3(0.26f, 0.16f, 0.08f), Theme.Interactive, Quaternion.identity);
-            chargeLamp = Part(charge.transform, PrimitiveType.Sphere, new Vector3(0.07f, 0.03f, -0.045f), Vector3.one * 0.035f, Theme.Danger, Quaternion.identity);
-            fuseAt = Time.time + M.FuseSeconds;
             Plugin.Rumble(0.25f, 0.1f, 60);
-            Log("charge planted");
+            Plant(LocalPlayer.actor);
+        }
+
+        // Standing, with no charge on it yet.
+        internal static GameObject Open { get { return Live && !down && fuseAt < 0f ? radar : null; } }
+
+        internal static void Plant(Actor by)
+        {
+            charge = ChargeOn(radar, by.Position(), out chargeLamp);
+            fuseAt = Time.time + M.FuseSeconds;
+            Log("charge planted by " + (by == LocalPlayer.actor ? "you" : by.name));
             So04Encounters.Say("p eyes", "Charge is set. Twenty seconds, get clear!");
+        }
+
+        // A block of explosive with a lamp on the side somebody stands at.
+        internal static GameObject ChargeOn(GameObject target, Vector3 from, out Renderer blink)
+        {
+            var p = Near(target, from + Vector3.up); var face = (p - from).ToGround();
+            var g = new GameObject("Reloaded charge"); g.transform.SetParent(target.transform, true);
+            g.transform.position = p; g.transform.rotation = Quaternion.LookRotation(face.sqrMagnitude > 0.001f ? face : target.transform.forward);
+            Part(g.transform, PrimitiveType.Cube, Vector3.zero, new Vector3(0.26f, 0.16f, 0.08f), Theme.Interactive, Quaternion.identity);
+            blink = Part(g.transform, PrimitiveType.Sphere, new Vector3(0.07f, 0.03f, -0.045f), Vector3.one * 0.035f, Theme.Danger, Quaternion.identity);
+            return g;
         }
 
         static void Fuse(float t)
@@ -161,13 +178,17 @@ namespace RavenfieldController
             if (chargeLamp != null) chargeLamp.material.color = Mathf.Repeat(left, left > 5f ? 1f : 0.3f) < (left > 5f ? 0.15f : 0.12f) ? Theme.Danger : Theme.Background;
             if (left > 0f) return;
             fuseAt = -1f;
-            var p = charge != null ? charge.transform.position : radar.transform.position + Vector3.up;
+            Detonate(charge != null ? charge.transform.position : radar.transform.position + Vector3.up, health);
+        }
+
+        internal static void Detonate(Vector3 p, Destructible target)
+        {
             Blast(p);
-            if (!health.isDead)
+            if (!target.isDead)
             {
                 var info = new DamageInfo(DamageInfo.DamageSourceType.Explosion, LocalPlayer.actor, null);
                 info.healthDamage = 99999f; info.point = p; info.direction = Vector3.up;
-                health.Damage(info);
+                target.Damage(info);
             }
         }
 
@@ -243,19 +264,25 @@ namespace RavenfieldController
 
                 var body = radar.AddComponent<BoxCollider>(); body.center = new Vector3(0f, 1f, 0f); body.size = new Vector3(2.1f, 1.7f, 3.5f);
                 var high = radar.AddComponent<BoxCollider>(); high.center = new Vector3(0f, 3.4f, -0.55f); high.size = new Vector3(1.6f, 2f, 1.6f);
-                health = radar.AddComponent<Destructible>();
-                health.health = M.RadarHealth; health.armorDamagedBy = Vehicle.ArmorRating.HeavyArms;
-                health.heavyArmsMultiplier = M.HeavyShare; health.antiTankMultiplier = M.TankShare;
-                health.takeSplashDamage = true; health.showHitIndicator = true;
-                health.activateOnDeath = new GameObject[0]; health.disableOnDeath = new GameObject[0];
+                health = Armor(radar, M.RadarHealth, M.HeavyShare, M.TankShare);
                 radar.SetActive(true);
             }
             catch { UnityEngine.Object.Destroy(radar); radar = null; throw; }
         }
 
-        static Transform Node(Transform on, Vector3 at) { var g = new GameObject("part"); g.transform.SetParent(on, false); g.transform.localPosition = at; return g.transform; }
+        // The game's own breakable object: rockets, grenades and fire support hurt it, rifles don't.
+        static readonly HashSet<Destructible> ours = new HashSet<Destructible>();
+        internal static bool Ours(Destructible d) { return ours.Contains(d); }
+        internal static Destructible Armor(GameObject g, float hp, float heavy, float tank)
+        {
+            var d = g.AddComponent<Destructible>(); d.health = hp; d.armorDamagedBy = Vehicle.ArmorRating.HeavyArms; d.heavyArmsMultiplier = heavy; d.antiTankMultiplier = tank;
+            d.takeSplashDamage = true; d.showHitIndicator = true; d.activateOnDeath = new GameObject[0]; d.disableOnDeath = new GameObject[0];
+            ours.Add(d); return d;
+        }
 
-        static Renderer Part(Transform on, PrimitiveType t, Vector3 at, Vector3 size, Color c, Quaternion turn)
+        internal static Transform Node(Transform on, Vector3 at) { var g = new GameObject("part"); g.transform.SetParent(on, false); g.transform.localPosition = at; return g.transform; }
+
+        internal static Renderer Part(Transform on, PrimitiveType t, Vector3 at, Vector3 size, Color c, Quaternion turn)
         {
             var g = GameObject.CreatePrimitive(t);
             UnityEngine.Object.DestroyImmediate(g.GetComponent<Collider>());

@@ -8,7 +8,7 @@ using System.Linq;
 namespace RavenfieldController
 {
     // Who can stand in a place. Every specialist once, riflemen as many as you like.
-    internal enum SquadKind { Gunner, Marksman, Support, Radio, AntiTank, Mechanic, Mortarman, Rifleman }
+    internal enum SquadKind { Gunner, Marksman, Support, Radio, AntiTank, Mechanic, Mortarman, Demolition, Rifleman }
 
     // One soldier. A weapon that is null = his own pick: what the army and his job give him.
     internal sealed class SquadSoldier
@@ -57,6 +57,7 @@ namespace RavenfieldController
                 case SquadKind.AntiTank: return new[] { SquadJob.AntiTank };
                 case SquadKind.Mechanic: return new[] { SquadJob.Engineer };
                 case SquadKind.Mortarman: return new[] { SquadJob.Mortar };
+                case SquadKind.Demolition: return new[] { SquadJob.Demolition };
                 default: return new SquadJob[0];
             }
         }
@@ -76,7 +77,24 @@ namespace RavenfieldController
                 case SquadKind.AntiTank: return "Carries the launcher and lays mines.";
                 case SquadKind.Mechanic: return "Repairs your vehicles.";
                 case SquadKind.Mortarman: return "Sets up the mortar for you to aim.";
+                case SquadKind.Demolition: return "Blows up jammers and radars with C4, faster than anyone else.";
                 default: return "No special job. One more gun in the fight.";
+            }
+        }
+        // What he costs you (Nick, 30 Dec: "risk vs reward ... sacrifices and strategic decisions"). Only what the game really does.
+        public static string Weakness(SquadKind k)
+        {
+            switch (k)
+            {
+                case SquadKind.Gunner: return "Long bursts tell the enemy where you are.";
+                case SquadKind.Marksman: return "Jammers keep the drones out, the enemy can shoot them down, and he stands still while one is up.";
+                case SquadKind.Support: return "Adds little firepower, and has to walk up to whoever needs help.";
+                case SquadKind.Radio: return "Support only reaches as far as the beacon, and the calls run out.";
+                case SquadKind.AntiTank: return "Few rockets, and little use without vehicles to hit.";
+                case SquadKind.Mechanic: return "Little use when you go on foot.";
+                case SquadKind.Mortarman: return "Needs open, flat ground, can't hit anything close, and the shells run out.";
+                case SquadKind.Demolition: return "Has to walk right up to the target, with " + DemolitionModel.Charges + " charges for the whole mission.";
+                default: return "";
             }
         }
         // What the squad has to do without when nobody of this kind comes along.
@@ -91,6 +109,7 @@ namespace RavenfieldController
                 case SquadKind.AntiTank: return "Without an anti-tank soldier the squad has no launcher.";
                 case SquadKind.Mechanic: return "Without a mechanic nobody repairs your vehicles.";
                 case SquadKind.Mortarman: return "Without a mortarman there is no mortar.";
+                case SquadKind.Demolition: return "Without a demolition soldier it takes much longer to get rid of a drone jammer.";
                 default: return "";
             }
         }
@@ -109,11 +128,11 @@ namespace RavenfieldController
         }
 
         // Mate index per job, for the mission: -1 = nobody. mates = the soldiers who came, in order.
-        public static int[] Assign(IList<SquadSoldier> mates, bool drone, bool radio, bool mortar)
+        public static int[] Assign(IList<SquadSoldier> mates, bool drone, bool radio, bool mortar, bool demolition = true)
         {
             var r = new int[SquadRolesModel.Count]; for (int i = 0; i < r.Length; i++) r[i] = -1;
             for (int i = 0; i < mates.Count; i++) foreach (var j in Jobs(mates[i].Kind))
-                if (r[(int)j] < 0 && (j != SquadJob.Drone || drone) && (j != SquadJob.Radio || radio) && (j != SquadJob.Mortar || mortar)) r[(int)j] = i;
+                if (r[(int)j] < 0 && (j != SquadJob.Drone || drone) && (j != SquadJob.Radio || radio) && (j != SquadJob.Mortar || mortar) && (j != SquadJob.Demolition || demolition)) r[(int)j] = i;
             return r;
         }
 

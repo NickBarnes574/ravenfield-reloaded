@@ -9,10 +9,10 @@ static class SquadPlanTests
     public static int Run()
     {
         // the first squad is the one the missions always had
-        var full = Full(); check(full.Count == 7 && M.Kinds.Where(k => k != SquadKind.Rifleman).All(full.Has), "every specialist once");
-        var r = M.Assign(full.Mates, true, true, true); check(r.All(i => i >= 0), "every job has someone");
+        var full = Full(); check(full.Count == 7 && M.Kinds.Count(k => k != SquadKind.Rifleman && !full.Has(k)) == 1 && !full.Has(SquadKind.Demolition), "eight specialists, seven places: one stays at home");
+        var r = M.Assign(full.Mates, true, true, true); check(r.Count(i => i < 0) == 1 && r[(int)SquadJob.Demolition] < 0, "every job but the C4 has someone");
         check(r[(int)SquadJob.Drone] == r[(int)SquadJob.Marksman], "drone operator is the marksman");
-        var old = SquadRolesModel.Assign(7, 4, true, true, true); check(old.All(i => i >= 0), "as before");
+        var old = SquadRolesModel.Assign(7, 4, true, true, true); check(old.Count(i => i < 0) == 1, "as before"); old = SquadRolesModel.Assign(7, 4, true, true, true, true); check(old.All(i => i >= 0), "without a chosen squad somebody takes the C4 too");
         r = M.Assign(full.Mates, false, false, false); check(r[(int)SquadJob.Drone] < 0 && r[(int)SquadJob.Radio] < 0 && r[(int)SquadJob.Mortar] < 0 && r[(int)SquadJob.Marksman] == 1, "no drones, no call-ins, no mortar");
         r = M.Assign(new[] { new SquadSoldier(SquadKind.Rifleman), new SquadSoldier(SquadKind.Support) }, true, true, true); check(r[(int)SquadJob.Support] == 1 && r.Count(i => i >= 0) == 1, "only who came");
         check(M.Starters().Select(s => s.Id).Distinct().Count() == 3 && M.Starters().All(s => s.Name.Length <= M.MaxName), "starters");
@@ -38,6 +38,8 @@ static class SquadPlanTests
         check(M.UniqueName(new string('x', 40), new[] { new SquadSetup { Name = new string('x', 24) } }).Length <= M.MaxName, "long names");
         check(M.NewId("Full squad", all.Select(x => x.Id)) == "full-squad-2" && M.NewId("???", new string[0]) == "squad", "ids");
         foreach (var k in M.Kinds) check(M.Name(k).Length > 0 && M.Icon(k).Length > 0 && M.Text(k).Length > 0 && (k == SquadKind.Rifleman) == (M.Without(k).Length == 0), "words for " + k);
+        foreach (var k in M.Kinds) check((k == SquadKind.Rifleman) == (M.Weakness(k).Length == 0), "every specialist costs something: " + k);
+        check(M.Kinds.Select(M.Icon).Distinct().Count() == M.Kinds.Length, "nobody shares an icon");
         check(M.Name(SquadKind.Marksman) == "Marksman + drone" && M.Size(0) == "Only you" && M.Size(1) == "You and 1 soldier" && M.Size(7) == "You and 7 soldiers", "words");
         check(M.LeftBehind(SquadJob.Radio) == "No radio operator in your squad", "wheel line");
         Console.WriteLine("SquadPlanTests: " + run + " checks, " + failed + " failed");

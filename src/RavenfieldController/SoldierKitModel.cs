@@ -148,7 +148,7 @@ namespace RavenfieldController
         // The gear of a job. False: that job keeps the older add-on gear (RoleGear), over a soldier without a pack.
         public static bool Covers(GearRole r)
         {
-            switch (r) { case GearRole.Observer: case GearRole.Crew: case GearRole.Pilot: case GearRole.Handler: return false; default: return true; }
+            switch (r) { case GearRole.Observer: case GearRole.Crew: case GearRole.Pilot: case GearRole.Handler: case GearRole.Demolition: return false; default: return true; }
         }
 
         public static SoldierBuild For(string faction, string color, GearRole r)
@@ -166,7 +166,7 @@ namespace RavenfieldController
                 case GearRole.Engineer: pack = "tools"; if (!raven) eyes = "goggles"; break;
                 case GearRole.Mortarman: pack = "mortar"; if (light) head = "boonie"; break;
                 case GearRole.Crew: case GearRole.Pilot: pack = head = eyes = "none"; break;         // they bring their own helmets
-                case GearRole.Observer: case GearRole.Handler: pack = "none"; break;
+                case GearRole.Observer: case GearRole.Handler: case GearRole.Demolition: pack = "none"; break;      // RoleGear draws the charges
             }
             var k = (string[])b.keys.Clone();
             k[(int)SoldierSlot.Headgear] = head; k[(int)SoldierSlot.Eyewear] = eyes; k[(int)SoldierSlot.Pack] = pack;

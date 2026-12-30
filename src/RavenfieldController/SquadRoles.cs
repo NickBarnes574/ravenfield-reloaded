@@ -31,11 +31,11 @@ namespace RavenfieldController
         class Launcher { public WeaponManager.WeaponEntry Entry; public int Ammo, Spare; }
         class Fallen { public SquadJob Job; public Actor Body; public float At; }
 
-        enum Task { Care, Repair, Fetch }
+        enum Task { Care, Repair, Fetch, Blast }
         class Errand
         {
             public Task Task; public SquadJob Job; public SquadBag Bag; public AiActorController Ai; public Vector3 Goal; public bool Asked, InPlace, Reboard;
-            public Vehicle Vehicle; public Actor Patient; public Kit Kit; public float Since, NextGoto, NextHand, GainAt, Health; public int Serial;
+            public Vehicle Vehicle; public Actor Patient; public Kit Kit; public Demolition.Target Target; public float Since, NextGoto, NextHand, GainAt, Health; public int Serial;
         }
 
         static SpecOpsMode match;
@@ -147,9 +147,10 @@ namespace RavenfieldController
             var mates = so.attackerActors.Where(a => a != null && a.aiControlled && !a.dead).ToList();
             if (mates.Count == 0) { Plugin.Log.LogInfo("[Roles] no squadmates: no specialists"); return; }
             match = so; active = true;
+            bool c4 = So05Drones.JammersOn || So01Director.RadarPossible;      // something to blow up
             bool drones = So05Drones.Configured, radio = So03Drops.Configured || So01Director.SupportPossible || FireSupport.Configured || Pda.Configured; plan = SquadPlan.Came(so);
             if (plan != null && plan.Count != mates.Count) { Plugin.Log.LogWarning("[Roles] " + plan.Count + " soldiers chosen, " + mates.Count + " came"); plan = null; }
-            var r = plan != null ? SquadPlanModel.Assign(plan, drones, radio, SquadMortar.Configured) : M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), drones, radio, SquadMortar.Configured);
+            var r = plan != null ? SquadPlanModel.Assign(plan, drones, radio, SquadMortar.Configured, c4) : M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), drones, radio, SquadMortar.Configured, c4); if (r[(int)SquadJob.Demolition] >= 0) Demolition.Fill();
             int tank = r[(int)SquadJob.AntiTank]; if (tank >= 0 && LauncherSlot(mates[tank]) < 0) r[(int)SquadJob.AntiTank] = -1;      // this army has no launcher
             for (int i = 0; i < M.Count; i++) if (r[i] >= 0) { holders[i] = mates[r[i]]; inPlay[i] = true; }
             foreach (var a in mates) { a.hasMedipack = false; a.hasAmmoBox = false; }   // only the specialists throw bags
@@ -590,16 +591,17 @@ namespace RavenfieldController
             var ai = e.Ai;
             var a = ai != null ? ai.actor : null;
             if (a == null || a.dead) { End(e, "down"); return; }
-            float age = Time.time - e.Since;
+            float age = Time.time - e.Since - (e.Task == Task.Blast ? DemolitionModel.SendSeconds - M.AskedSeconds : 0f);     // a longer way to go
             if (M.Cancel(e.Asked, SquadOrders.Serial != e.Serial,
                 SquadOrders.Kind == OrderKind.Board && SquadOrders.Serial != e.Serial || InAircraft(e.Vehicle),
                 e.Task != Task.Care && (e.InPlace ? ai.IsTakingFire() : Fighting(ai)), age))
             {
-                if (e.Asked && age > M.AskedSeconds) Toast.Show(a.name + (e.Task == Task.Fetch ? " can't get to the " + M.Kit(e.Job) : " can't get to the vehicle"), 3f);
+                if (e.Asked && age > M.AskedSeconds) Toast.Show(a.name + (e.Task == Task.Fetch ? " can't get to the " + M.Kit(e.Job) : e.Task == Task.Blast ? " can't get to the " + e.Target.Name : " can't get to the vehicle"), 3f);
                 End(e, "called off after " + age.ToString("0") + " s, " + Flat(a.Position(), e.Goal).ToString("0.0") + " m from where he was going" + (e.Vehicle != null ? ", hull " + Hull(a, e.Vehicle).ToString("0.0") + " m" : "")
                     + (Fighting(ai) ? ", enemy in sight or under fire" : "") + (SquadOrders.Serial != e.Serial ? ", new order" : "") + (e.InPlace ? ", was working" : ""));
                 return;
             }
+            if (e.Task == Task.Blast) { BlastStep(e); return; }
             float reach = e.Task == Task.Repair ? 0.8f : 1.5f;
             switch (e.Task)
             {
@@ -908,6 +910,49 @@ namespace RavenfieldController
             foreach (var h in Physics.RaycastAll(from, dir, dir.magnitude, VehicleLayer, QueryTriggerInteraction.Ignore).OrderBy(x => x.distance))
                 if (h.collider.GetComponentInParent<Vehicle>() == v) return h.distance;
             return Flat(a.Position(), v.transform.position) - v.avoidanceRadius * 0.6f;
+        }
+
+        // ---------- demolition soldier: walk there, plant, get clear ----------
+        internal static bool Blasting(Actor a) { return errands.Any(e => e.Ai.actor == a && e.Task == Task.Blast); }
+
+        internal static void SendToBlast(Demolition.Target t)
+        {
+            var a = Holder(SquadJob.Demolition);
+            if (a == null || !a.aiControlled || !t.Open) return;
+            SquadTactics.Recall(a);                           // a post would hold him there
+            foreach (var x in errands.Where(x => x.Ai.actor == a).ToList()) End(x, "C4 asked");
+            if (a.IsSeated() || !Free(a)) { Toast.Show("The demolition soldier can't do that right now"); return; }
+            var near = RadarSabotage.Near(t.Go, a.Position() + Vector3.up); var side = a.Position() - near; side.y = 0f;
+            Vector3 stand = near + (side.sqrMagnitude > 0.01f ? side.normalized : Vector3.forward) * 0.9f, on;
+            stand.y = t.Go.transform.position.y; if (So01Director.SnapWalkable(stand, out on) >= 0f && Flat(on, stand) < 2f) stand = on;
+            Start(Task.Blast, SquadJob.Demolition, a, stand, true).Target = t;
+            Toast.Show(a.name + " takes C4 to the " + t.Name); Log(a.name + " sent to blow up the " + t.Name + ", " + Flat(a.Position(), stand).ToString("0") + " m");
+        }
+
+        // GainAt = when he started planting, NextHand = when the charge was on (0 = not yet).
+        static void BlastStep(Errand e)
+        {
+            var a = e.Ai.actor; float t = Time.time;
+            if (e.NextHand > 0f)                              // it is on: away from there, then back to the squad
+            {
+                if (e.Target.Go == null || Flat(a.Position(), e.Target.Go.transform.position) > DemolitionModel.Clear || t - e.NextHand > JammerModel.FuseSeconds) { End(e, "planted, clear"); return; }
+            }
+            else
+            {
+                if (!e.Target.Open) { End(e, "nothing left to blow up"); return; }
+                bool there = Flat(a.Position(), RadarSabotage.Near(e.Target.Go, a.Position() + Vector3.up)) <= DemolitionModel.WorkReach;
+                if (e.InPlace && !there) e.InPlace = false;
+                if (there)
+                {
+                    if (!e.InPlace) { e.InPlace = true; e.GainAt = t; e.Ai.CancelPath(true); }
+                    if (t - e.GainAt < DemolitionModel.WorkSeconds) return;
+                    if (Demolition.Left <= 0) { End(e, "no C4 left"); return; }
+                    e.Target.Plant(a); e.NextHand = t; e.InPlace = false; e.NextGoto = 0f;
+                    var away = LocalPlayer.actor.Position() - e.Target.Go.transform.position; away.y = 0f; Vector3 on, goal = e.Target.Go.transform.position + (away.sqrMagnitude > 1f ? away.normalized : Vector3.forward) * (DemolitionModel.Clear + 6f);
+                    e.Goal = So01Director.SnapWalkable(goal, out on) >= 0f ? on : goal;
+                }
+            }
+            if (t >= e.NextGoto) { e.NextGoto = t + 1.5f; e.Ai.Goto(e.Goal, true); }
         }
 
         // ================================================================ squad wheel

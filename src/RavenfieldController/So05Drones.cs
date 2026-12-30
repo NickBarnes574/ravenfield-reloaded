@@ -165,6 +165,7 @@ namespace RavenfieldController
                     now = GameModeBase.activeGameMode as SpecOpsMode;
             }
             catch { now = null; }
+            DroneJammers.Tick(now);
             if (!ReferenceEquals(now, match))
             {
                 // ReferenceEquals, not !=: by now the old SpecOpsMode is a destroyed Unity object and Unity's == calls it null,
@@ -203,6 +204,7 @@ namespace RavenfieldController
 
         public static bool Any { get { return match != null && !playerBroken && set != null && set.On && !Coop() && (left.Sum() > 0 || (mine != null && !mine.Dead)); } }
 
+        internal static bool JammersOn { get { var s = ForThisMatch(); return Configured && s.Jammers; } }
         // SquadRoles: your side has drones this match.
         internal static bool Configured { get { var s = ForThisMatch(); return s != null && s.On && s.Recon + s.Bomb + s.Fpv > 0; } }
 
@@ -264,7 +266,7 @@ namespace RavenfieldController
                 int n = left[(int)t];
                 if (n <= 0 && set.For(t) <= 0) continue;
                 var type = t;
-                string why = So05DroneModel.Unavailable(n, a != null && !a.dead, a != null && a.IsSeated(), false, Coop()) ?? SquadRoles.Block(SquadJob.Drone);
+                string why = So05DroneModel.Unavailable(n, a != null && !a.dead, a != null && a.IsSeated(), false, Coop()) ?? SquadRoles.Block(SquadJob.Drone) ?? JamBlock();
                 if (why == null && (t != DroneType.Recon) && Round(false) == null) why = "No explosive found in this game";
                 items.Add(new WheelItem(So05DroneModel.Word(t), () => Launch(type, hasAt, at), So05DroneModel.Detail(t))
                 {
@@ -274,11 +276,18 @@ namespace RavenfieldController
             }
         }
 
+        // It would lose the link in his hands.
+        static string JamBlock()
+        {
+            var op = SquadRoles.Holder(SquadJob.Drone) ?? LocalPlayer.actor;
+            return op != null && DroneJammers.Lost(op.Position()) ? (op == LocalPlayer.actor ? "Jammed here" : "Your operator is being jammed") : null;
+        }
+
         // ================================================================ player drone
         static void Launch(DroneType t, bool hasAt, Vector3 at)
         {
             var a = LocalPlayer.actor;
-            string why = So05DroneModel.Unavailable(left[(int)t], a != null && !a.dead, a != null && a.IsSeated(), mine != null && !mine.Dead, Coop()) ?? SquadRoles.Block(SquadJob.Drone);
+            string why = So05DroneModel.Unavailable(left[(int)t], a != null && !a.dead, a != null && a.IsSeated(), mine != null && !mine.Dead, Coop()) ?? SquadRoles.Block(SquadJob.Drone) ?? JamBlock();
             if (why != null) { Toast.Show(why); return; }
             // You fly it, the squad's operator launches it (Nick, 26 Dec).
             var me = a; a = SquadRoles.Holder(SquadJob.Drone) ?? me;
@@ -425,6 +434,9 @@ namespace RavenfieldController
             Log("feed off: " + why);
         }
 
+        // How far away it is for the radio, in signal units: the way to its operator, or a jammer near the drone.
+        static float Link(Drone d, Actor op) { return Mathf.Max(op != null ? Vector3.Distance(d.Pos, op.CenterPosition()) / So05DroneModel.RangeScale(d.Type) : 0f, DroneJammers.Units(d.Pos)); }
+
         // The feed shows the last frame and static for a moment, then you're back in your soldier.
         static void FeedLost(string why)
         {
@@ -448,9 +460,14 @@ namespace RavenfieldController
             mine.Used += dt;
             if (So05DroneModel.BatteryLeft(mine.Spec, mine.Used) <= 0f) { Kill(mine, "battery empty", false); return; }
             if (CheckHull(mine)) return;
-            float dist = Vector3.Distance(mine.Pos, op.CenterPosition()) / So05DroneModel.RangeScale(mine.Type);   // in signal units
+            float dist = Link(mine, op); bool jammed = DroneJammers.Lost(mine.Pos);
             if (mine.Recalling && !mine.Launching && So05DroneModel.Caught(Vector3.Distance(mine.Pos, op.Position() + Vector3.up * 1.35f))) { Recover(mine); return; }
-            if (dist >= So05DroneModel.SignalLost && !mine.Returning && !mine.Recalling) { mine.Returning = true; Log(mine.Name + ": signal lost at " + (dist * So05DroneModel.RangeScale(mine.Type)).ToString("0") + " m, flying back"); }
+            if (dist >= So05DroneModel.SignalLost && !mine.Returning && !mine.Recalling) 
+            {
+                mine.Returning = true; float away = Vector3.Distance(mine.Pos, op.CenterPosition());
+                if (jammed) { if (mine.FpvFlight) SetFpvFlight(mine, false); if (!Piloting) Toast.Show("Your drone is being jammed: it flies out of there", 3.5f); }     // it comes out hovering
+                Log(mine.Name + ": " + (jammed ? "jammed " : "signal lost ") + away.ToString("0") + " m away, flying back");
+            }
             if (mine.Returning && dist <= So05DroneModel.SignalBack) { mine.Returning = false; mine.Auto = false; Log(mine.Name + ": signal back"); }
             if (mine.Type == DroneType.Fpv && !mine.Armed && So05DroneModel.FpvArmed(false, Mathf.Min(Vector3.Distance(mine.Pos, a.CenterPosition()), Vector3.Distance(mine.Pos, op.CenterPosition()))))
             { mine.Armed = true; mine.ArmedAt = t; Log(mine.Name + ": armed (" + So05DroneModel.FpvSafeDistance.ToString("0") + " m from you)"); }
@@ -474,6 +491,7 @@ namespace RavenfieldController
             }
             else want = Idle(mine, dt);
             if (mine.Recalling) want = RecallStep(mine, op);
+            else if (mine.Returning && DroneJammers.Units(mine.Pos) > So05DroneModel.SignalBack) want = Toward(mine, DroneJammers.WayOut(mine.Pos), mine.Spec.Speed, true);
             else if (mine.Returning) want = Toward(mine, op.CenterPosition() + Vector3.up * 15f, mine.Spec.Speed, false);
             Move(mine, want, dt);
             if (!mine.Dead && mine.Type == DroneType.Recon && t >= nextTag) { nextTag = t + 0.25f; ReconTags(mine, 0.25f); }
@@ -553,7 +571,8 @@ namespace RavenfieldController
                 else Kill(d, "self-destruct", true);
                 return Vector3.zero;
             }
-            if (action)
+            if (action && DroneJammers.Lost(d.Pos)) Toast.Show("Jammed: no link to the drone");
+            else if (action)
             {
                 if (d.Type == DroneType.Recon) Markers.ToggleAtAim(Plugin.Instance.MaxMarkers);
                 else if (d.Type == DroneType.Bomb) DropBomb(d);
@@ -1703,7 +1722,7 @@ namespace RavenfieldController
             if (d == null || d.Launching) { GUI.matrix = old; return; }   // the launch is a plain third-person shot
             var a = owner;
             float home = a != null ? Vector3.Distance(d.Pos, a.CenterPosition()) : 0f;
-            float dist = home / So05DroneModel.RangeScale(d.Type);   // signal units (the FPV's static used to start at 250 m, not its own range)
+            float dist = Link(d, a);                                 // signal units (the FPV's static used to start at 250 m, not its own range)
             float signal = So05DroneModel.Signal(dist);
             if (signal < 1f) Static(w, h, (1f - signal) * 0.6f);
             // Soldier hit (D4) or the drone taking fire: a Danger edge.
@@ -1855,7 +1874,7 @@ namespace RavenfieldController
             string mode = d.Recalling ? "RETURN" : d.Returning ? "RTH" : d.Auto ? "AUTO" : d.Type == DroneType.Fpv ? (d.FpvFlight ? "FLIGHT" : "HOVER") : "HOLD";
             Osd(cx, h * 0.79f, mode, cell * 1.15f, true);
             bool fpvSafe = d.Type == DroneType.Fpv && !d.Armed, justArmed = d.Type == DroneType.Fpv && t - d.ArmedAt < 2.5f;
-            string warn = fpvSafe ? "SAFE" : justArmed ? "ARMED" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY" : signal < 0.6f ? "RSSI LOW" : null;
+            string warn = fpvSafe ? "SAFE" : justArmed ? "ARMED" : DroneJammers.Units(d.Pos) > So05DroneModel.SignalFull ? "JAMMED" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY" : signal < 0.6f ? "RSSI LOW" : null;
             if (warn != null && (blink || fpvSafe || justArmed)) Osd(cx, h * 0.58f, warn, cell * 1.15f, true);
             GUI.color = oldC;
         }
@@ -1957,7 +1976,7 @@ namespace RavenfieldController
             HdText(new Rect(pad, ty, 300f, row), kit, hd, d.Type == DroneType.Bomb && d.Bombs == 0 ? Theme.TextSecondary : Theme.TextPrimary);
 
             // Warnings in the middle, under the cross.
-            string warn = signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY, RETURN SOON" : signal < 0.6f ? "WEAK SIGNAL" : null;
+            string warn = DroneJammers.Units(d.Pos) > So05DroneModel.SignalFull ? "JAMMER NEARBY, TURN BACK" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY, RETURN SOON" : signal < 0.6f ? "WEAK SIGNAL" : null;
             if (warn != null && blink) HdTextCentre(new Rect(cx - 300f, cy + h * 0.2f, 600f, 34f), warn, hdBig, Theme.Danger);
             GUI.color = oldC;
         }

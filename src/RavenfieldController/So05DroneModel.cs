@@ -16,11 +16,12 @@ namespace RavenfieldController
     // Player drone settings: the "DRONES" section of the Spec Ops match settings (Native and Enhanced).
     internal class So05Settings
     {
-        public const string KOn = "x:so05.on", KRecon = "x:so05.recon", KBomb = "x:so05.bomb", KFpv = "x:so05.fpv";
-        public static readonly string[] Keys = { KOn, KRecon, KBomb, KFpv };
+        public const string KOn = "x:so05.on", KRecon = "x:so05.recon", KBomb = "x:so05.bomb", KFpv = "x:so05.fpv", KJam = "x:so05.jam";
+        public static readonly string[] Keys = { KOn, KRecon, KBomb, KFpv, KJam };
         public const int MaxCharges = 5, DefaultCharges = 2;
 
         public bool On;                                   // D3: off by default, like vehicle drops
+        public bool Jammers = true;                       // Nick, 30 Dec: drones shouldn't work everywhere
         public int Recon = DefaultCharges, Bomb = DefaultCharges, Fpv = DefaultCharges;
 
         public static So05Settings From(IDictionary<string, string> f)
@@ -29,6 +30,7 @@ namespace RavenfieldController
             if (f == null) return s;
             string v;
             if (f.TryGetValue(KOn, out v)) s.On = v == "1";
+            if (f.TryGetValue(KJam, out v)) s.Jammers = v != "0";
             s.Recon = Charges(f, KRecon); s.Bomb = Charges(f, KBomb); s.Fpv = Charges(f, KFpv);
             return s;
         }
@@ -42,7 +44,7 @@ namespace RavenfieldController
 
         public int For(DroneType t) { return t == DroneType.Recon ? Recon : t == DroneType.Bomb ? Bomb : Fpv; }
         public int Total { get { return Recon + Bomb + Fpv; } }
-        public override string ToString() { return (On ? "On" : "Off") + " (recon " + Recon + ", bomb " + Bomb + ", FPV " + Fpv + ")"; }
+        public override string ToString() { return (On ? "On" : "Off") + " (recon " + Recon + ", bomb " + Bomb + ", FPV " + Fpv + (Jammers ? ", jammers" : "") + ")"; }
     }
 
     internal class DroneSpec

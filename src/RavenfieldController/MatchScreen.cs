@@ -1179,6 +1179,15 @@ namespace RavenfieldController
                 Differs = () => cur().For(type) != So05Settings.DefaultCharges,
                 Sub = () => sub,
             }, key);
+            finish(new SettingDef
+            {
+                Label = "Drone jammers", IsToggle = true,
+                IsOn = () => cur().Jammers, Value = () => cur().Jammers ? "On" : "Off",
+                Change = x => set(So05Settings.KJam, cur().Jammers ? "0" : null),
+                Locked = needsOn,
+                Differs = () => !cur().Jammers,
+                Sub = () => "The enemy keeps drones away from some objectives until you destroy the jammer there. C4 is the quickest way",
+            }, So05Settings.KJam);
             charges("Recon drones", So05Settings.KRecon, DroneType.Recon, "Tag enemies from the air. Keeps circling and tagging when you go back to your soldier");
             charges("Bomb drones", So05Settings.KBomb, DroneType.Bomb, So05DroneModel.BombsPerDrone + " bombs each, dropped where the marker shows");
             charges("FPV drones", So05Settings.KFpv, DroneType.Fpv, "Fast, one way, explodes on impact. Wrecks light vehicles, hurts armor");

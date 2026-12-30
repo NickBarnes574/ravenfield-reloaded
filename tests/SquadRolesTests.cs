@@ -17,27 +17,28 @@ static class SquadRolesTests
     public static int Run()
     {
         // AntiTank, Drone, Radio, Support, Engineer, Gunner, Marksman, Mortar
-        Eq("0,1,2,3,4,5,1,-1", S(SquadRolesModel.Assign(6, 0, true, true)), "six squadmates: one job each, the drone operator is the marksman");
-        Eq("0,1,2,3,4,5,1,-1", S(SquadRolesModel.Assign(9, 0, true, true)), "more squadmates: the rest are plain soldiers");
-        Eq("0,1,2,0,1,2,1,-1", S(SquadRolesModel.Assign(3, 0, true, true)), "three squadmates: two jobs each");
-        Eq("0,0,0,0,0,0,-1,-1", S(SquadRolesModel.Assign(1, 0, true, true)), "one squadmate does it all, with the machine gun");
-        Eq("2,0,1,3,0,1,0,-1", S(SquadRolesModel.Assign(4, 2, true, true)), "the launcher stays with its carrier");
-        Eq("0,-1,-1,1,2,3,4,-1", S(SquadRolesModel.Assign(6, 0, false, false)), "no drones or call-ins this match: nobody for them, the marksman has his own place");
-        Eq("-1,0,1,2,3,4,0,-1", S(SquadRolesModel.Assign(6, -1, true, true)), "no launcher in this army");
-        Eq("-1,-1,-1,-1,-1,-1,-1,-1", S(SquadRolesModel.Assign(0, -1, true, true)), "alone");
+        Eq("0,1,2,3,4,5,1,-1,-1", S(SquadRolesModel.Assign(6, 0, true, true)), "six squadmates: one job each, the drone operator is the marksman");
+        Eq("0,1,2,3,4,5,1,-1,-1", S(SquadRolesModel.Assign(9, 0, true, true)), "more squadmates: the rest are plain soldiers");
+        Eq("0,1,2,0,1,2,1,-1,-1", S(SquadRolesModel.Assign(3, 0, true, true)), "three squadmates: two jobs each");
+        Eq("0,0,0,0,0,0,-1,-1,-1", S(SquadRolesModel.Assign(1, 0, true, true)), "one squadmate does it all, with the machine gun");
+        Eq("2,0,1,3,0,1,0,-1,-1", S(SquadRolesModel.Assign(4, 2, true, true)), "the launcher stays with its carrier");
+        Eq("0,-1,-1,1,2,3,4,-1,-1", S(SquadRolesModel.Assign(6, 0, false, false)), "no drones or call-ins this match: nobody for them, the marksman has his own place");
+        Eq("-1,0,1,2,3,4,0,-1,-1", S(SquadRolesModel.Assign(6, -1, true, true)), "no launcher in this army");
+        Eq("-1,-1,-1,-1,-1,-1,-1,-1,-1", S(SquadRolesModel.Assign(0, -1, true, true)), "alone");
 
-        Eq("0,1,2,3,4,5,1,6", S(SquadRolesModel.Assign(7, 0, true, true, true)), "seven squadmates: the seventh is the mortarman");
-        Eq("0,1,2,0,1,2,1,0", S(SquadRolesModel.Assign(3, 0, true, true, true)), "a small squad shares the mortar too");
+        Eq("0,1,2,3,4,5,1,6,-1", S(SquadRolesModel.Assign(7, 0, true, true, true)), "seven squadmates: the seventh is the mortarman");
+        Eq("0,1,2,0,1,2,1,0,-1", S(SquadRolesModel.Assign(3, 0, true, true, true)), "a small squad shares the mortar too");
+        Eq("0,1,2,3,4,5,1,6,0", S(SquadRolesModel.Assign(7, 0, true, true, true, true)), "something to blow up: somebody takes the C4 as well");
 
         var kits = Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Where(SquadRolesModel.Recoverable).ToArray();
-        Eq("AntiTank,Drone,Radio,Mortar", string.Join(",", kits.Select(k => k.ToString()).ToArray()), "equipment can be picked up, skills can't");
+        Eq("AntiTank,Drone,Radio,Mortar,Demolition", string.Join(",", kits.Select(k => k.ToString()).ToArray()), "equipment can be picked up, skills can't");
         foreach (SquadJob j in Enum.GetValues(typeof(SquadJob)))
         {
             Eq(SquadRolesModel.Recoverable(j), SquadRolesModel.LostRadio(j, "TALON-2", false).Contains("still with the body"), j + " radio line");
             Eq(!SquadRolesModel.Recoverable(j), SquadRolesModel.Lost(j, false).Contains("this mission"), j + " message");
         }
-        Eq(8, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Icon).Distinct().Count(), "an icon each");
-        Eq(8, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Gear).Distinct().Count(), "a look each");
+        Eq(9, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Icon).Distinct().Count(), "an icon each");
+        Eq(9, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Gear).Distinct().Count(), "a look each");
 
         Eq(null, SquadRolesModel.Block(SquadJob.Drone, false, false, false, false), "roles off: drones as before");
         Eq(null, SquadRolesModel.Block(SquadJob.Drone, true, true, false, false), "operator alive");
@@ -51,7 +52,7 @@ static class SquadRolesTests
         Eq(SquadJob.Support, SquadRolesModel.Shown(new[] { SquadJob.Drone, SquadJob.Support }).Value, "the irreplaceable job shows");
         Eq(false, SquadRolesModel.Shown(new SquadJob[0]).HasValue, "plain soldier");
 
-        Eq("0,1,0,1,0,1,0,-1", S(SquadRolesModel.Assign(2, 0, true, true)), "two squadmates: the machine gunner is never the marksman");
+        Eq("0,1,0,1,0,1,0,-1,-1", S(SquadRolesModel.Assign(2, 0, true, true)), "two squadmates: the machine gunner is never the marksman");
         Eq("Marksman + drone", SquadRolesModel.Label(new[] { SquadJob.Drone, SquadJob.Marksman }), "one soldier, both jobs");
         Eq("Marksman", SquadRolesModel.Label(new[] { SquadJob.Marksman }), "marksman without a drone");
         Eq(null, SquadRolesModel.Label(new SquadJob[0]), "no label for a plain soldier");
