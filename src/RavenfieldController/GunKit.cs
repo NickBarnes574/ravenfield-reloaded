@@ -68,7 +68,7 @@ namespace RavenfieldController
         // Your build of a gun; keeping one saves it for the gun it is for.
         public static GunBuild BuildOf(GunSpec g) { return GunBuild.Parse(saved[g.Id].Value, g); }
         public static GunBuild BuildOf(Entry e) { var g = SpecOf(e); return g != null ? BuildOf(g) : null; }
-        public static void Keep(GunBuild b) { saved[b.Gun.Id].Value = b.ToString(); Silencers.NewBuild(); }
+        public static void Keep(GunBuild b) { saved[b.Gun.Id].Value = b.ToString(); if (b.Stats().Quiet) Silencers.NewBuild(); }
         public static GunBuild Build { get { return BuildOf(GunSpec.M4); } set { Keep(value); } }       // the M4's
 
         static bool Official(Entry e) { return e.sourceMod == null || e.sourceMod.isOfficialContent; }
