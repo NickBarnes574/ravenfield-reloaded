@@ -64,7 +64,7 @@ namespace RavenfieldController
     // What a soldier carries over from one frame to the next.
     internal class MotionState
     {
-        public float Time, Up, Low = 1f, Hold, Kick, KickSpeed, LeanF, LeanS, On; public V3 Speed, Lag, LagSpeed; public bool Began;
+        public float Near = 1f, Time, Up, Low = 1f, Hold, Kick, KickSpeed, LeanF, LeanS, On; public V3 Speed, Lag, LagSpeed; public bool Began;
         public readonly V3[] Slip = new V3[2], Clip = new V3[2]; public readonly float[] Floor = { 9f, 9f }, Down = new float[2]; public float Drop;       // the feet: how far each is from where the clip has it, where that was, how low it comes, how firmly it stands
         public MotionState(float start) { Time = start; }
     }
@@ -197,7 +197,14 @@ namespace RavenfieldController
 
             // The left hand holds the gun wherever the right one has it.
             // A pistol only when it is held up: else the game has it at his chest, and his arm would go into it.
-            float grip = pistol ? on * s.Hold : on;
+            // The same for a rifle that hangs beside his leg or lies against him: a hand sent there would go through his body.
+            float near = 1f;
+            if (rifle && s.Hold < 0.99f && m.Gun != null)
+            {
+                var guard = p[HandR] + gun * new V3(m.Gun.Muzzle.X, m.Gun.Muzzle.Y - 0.05f, Clamp(m.Gun.Muzzle.Z - 0.30f, 0.16f, 0.36f)); var chest = Mix(p[6], p[10], 0.5f); var across = Unit(p[6] - p[10]); var out_ = guard - chest; var ahead = Unit(Cross(across, up));
+                near = Clamp((V3.Dot(out_, ahead) - 0.10f) / 0.08f, 0f, 1f) * Clamp((0.30f - V3.Dot(out_, across)) / 0.08f, 0f, 1f) * Clamp((out_.Y + 0.54f) / 0.10f, 0f, 1f);
+            }
+            s.Near = Ease(s.Near, near, 12f, dt); float grip = on * (pistol ? s.Hold : s.Hold + (1f - s.Hold) * s.Near);
             if ((rifle || pistol) && !m.Reload && grip > 0.01f)
             {
                 var place = rifle ? new V3(m.Gun.Muzzle.X, m.Gun.Muzzle.Y - 0.038f, Clamp(m.Gun.Muzzle.Z - 0.30f, 0.16f, 0.36f)) : new V3(m.Gun.Muzzle.X - 0.02f, m.Gun.Muzzle.Y - 0.10f, 0.055f);

@@ -92,6 +92,9 @@ static class SoldierMotionTests
         var small = new GunHold { Kind = HoldKind.Pistol, InHand = gun.InHand, Muzzle = new V3(-.03f, .12f, .25f), Rear = -.05f }; still.Gun = small; still.Alert = false; var calm = Go(still, 60, out rr);
         check(Gap(calm[12] - calm[2], plain[12] - plain[2]) < .06f, "calm with a pistol the left hand stays: " + Gap(calm[12] - calm[2], plain[12] - plain[2]));
         still.Alert = true; still.Fighting = true; var up2 = Go(still, 120, out rr); check(Gap(up2[8], up2[12]) < .2f, "a pistol held up has both hands: " + Gap(up2[8], up2[12])); still.Fighting = false; still.Gun = gun;
+        // a rifle that hangs down beside his leg: the left arm is not sent through him
+        var hang = new GunHold { Kind = HoldKind.Rifle, InHand = Q4.Look(new V3(-.3f, -.95f, 0f), new V3(0f, 0f, 1f)), Muzzle = gun.Muzzle, Rear = -.2f }; var turned = Stand(); hang.InHand = turned[8].Back * Q4.Look(new V3(.1f, -1f, .1f), new V3(0f, 0f, 1f)); still.Gun = hang; still.Alert = true; still.Sprint = true; var low2 = Go(still, 60, out rr); still.Gun = null; var bare = Go(still, 60, out rr);
+        check(Gap(low2[12], bare[12]) < .02f, "a rifle beside the leg leaves the left arm: " + Gap(low2[12], bare[12])); still.Sprint = false; still.Gun = gun;
         // left alone
         still.Weight = 0f; var off = Go(still, 30, out rr); for (int i = 0; i < 19; i++) if (Gap(off[i], plain[i]) > 1e-4f) { check(false, "weight 0 leaves bone " + i); break; }
         // recoil comes and goes, also at a poor frame rate
