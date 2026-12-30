@@ -37,11 +37,12 @@ static class BinocularTests
         var file = Path.Combine(src, "..", "..", "assets", "weapons", "binoculars.bin"); var g = GunModelFile.Read(File.ReadAllBytes(file)); var m = g.Pieces["binoculars"]; int wrong = 0;
         var other = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "..", "..", "assets", "weapons", "attachments.bin")));
         check(g.Colors.All(c => other.Colors[c.Key] == c.Value), "model: the colors of the guns");
-        for (int i = 0; i < m.Tris.Length; i += 3)
+        foreach (var name in new[] { "glove_r", "glove_l", "binoculars" }) { m = g.Pieces[name]; for (int i = 0; i < m.Tris.Length; i += 3)
         {
             Func<int, int, float> at = (k, c) => m.Pos[m.Tris[i + k] * 3 + c]; var e = new float[3]; var f = new float[3]; for (int c = 0; c < 3; c++) { e[c] = at(1, c) - at(0, c); f[c] = at(2, c) - at(0, c); }
             float dot = 0f; for (int c = 0; c < 3; c++) dot += (e[(c + 1) % 3] * f[(c + 2) % 3] - e[(c + 2) % 3] * f[(c + 1) % 3]) * m.Normal[m.Tris[i] * 3 + c]; if (dot < 0f) wrong++;
-        }
+        } }
+        var hand = g.Pieces["glove_r"]; float cuff = Enumerable.Range(0, hand.Count).Min(i => (float)Math.Sqrt(Math.Pow(hand.Pos[i * 3] - 0.092, 2) + Math.Pow(hand.Pos[i * 3 + 1] + 0.074, 2) + Math.Pow(hand.Pos[i * 3 + 2] + 0.058, 2))); check(cuff < 0.03f && hand.Tris.Length == g.Pieces["glove_l"].Tris.Length, "gloves: the wrist of Binoculars.cs is inside the cuff, " + cuff);
         check(wrong == 0, "model: " + wrong + " faces turned inside out");
         float wide = Enumerable.Range(0, m.Count).Max(i => m.Pos[i * 3]) - Enumerable.Range(0, m.Count).Min(i => m.Pos[i * 3]); check(wide > 0.12f && wide < 0.2f && m.Tris.Length / 3 < 9000, "model: size " + wide + ", " + m.Tris.Length / 3 + " triangles");
 

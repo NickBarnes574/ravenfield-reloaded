@@ -3,8 +3,8 @@
 // the zoom: Scopes.cs. Everything the binoculars did stays where it is: tagging and the slot (ExtraSlots), call-ins (So02Rewards),
 // the strike's laser (FireSupport).
 //   - The game's kit stays underneath as the thing you hold, so taking it, dropping it and the rest of the game work as before.
-//   - Its animations hold the binoculars in one hand. Ours are held in both: the binoculars go where the pose says, each hand has its
-//     place on them, and the arms reach there from the shoulders (two bones, elbows out and down). After the game's animations.
+//   - Its animations hold the binoculars in one hand. Ours are held in both: the binoculars go where the pose says, our gloved hands are
+//     closed around them, and the game's arms reach there from the shoulders (two bones, elbows out and down). After the game's animations.
 //   - Like our guns: only in single player, off with Game.CustomGuns, and changed on copies, never on the prefab.
 using System;
 using System.Collections.Generic;
@@ -23,22 +23,18 @@ namespace RavenfieldController
         const string Prefab = "Strategy Kit", Body = "Binocs", Radio = "Radio", View = "Binocs Scope";
         static readonly Quaternion MeshTurn = Quaternion.Euler(-90f, 0f, 0f);       // the game's model lies on its back
 
-        // The right hand and arm, from the game's own rig (docs/weapons/source/pose.py); the left ones are mirrored.
-        static readonly Vector3 GripAt = new Vector3(0.0627f, -0.1134f, 0.0307f), Elbow = new Vector3(0.55f, -1f, -0.25f);
-        static readonly Quaternion GripTurn = new Quaternion(0.4838f, -0.5980f, -0.4585f, 0.4450f);
+        // The arms are the game's own, up to the wrist; the hands are our gloves, part of the model (docs/weapons/source/gloves.py): with the
+        // game's hands, two lumps lay on the tubes. The right wrist, on the binoculars; which way the elbow points; the bones at rest,
+        // from the game's rig (docs/weapons/source/pose.py). The left ones are mirrored.
+        static readonly Vector3 WristAt = new Vector3(0.092f, -0.074f, -0.058f), Elbow = new Vector3(0.55f, -1f, -0.25f);
         static readonly Quaternion[] Rest = { new Quaternion(-0.2304f, 0.0889f, 0.7730f, 0.5845f), new Quaternion(-0.7093f, 0.4244f, 0.3502f, 0.4406f), new Quaternion(-0.6592f, 0.4588f, 0.3038f, 0.5125f) };       // upper arm, forearm, wrist
-        static readonly string[] FingerNames = { "Index.*", "Pinky.*", "Thumb.*", "Index.*.002", "Pinky.*.002", "Thumb.*.002", "Index.*.001", "Pinky.*.001", "Thumb.*.001" };
-        static readonly Quaternion[] FingerTurns = {
-            new Quaternion(-0.1163f, 0.0584f, -0.0674f, 0.9892f), new Quaternion(0.0689f, 0.0380f, -0.1424f, 0.9867f), new Quaternion(-0.6199f, 0.0517f, 0.4671f, 0.6284f),
-            new Quaternion(-0.0178f, 0.4423f, 0.0149f, 0.8966f), new Quaternion(0.0051f, 0.2665f, -0.0093f, 0.9638f), new Quaternion(-0.0028f, -0.0068f, -0.0078f, 0.9999f),
-            new Quaternion(0.0081f, 0.2757f, -0.0037f, 0.9612f), new Quaternion(0.0030f, 0.2796f, -0.0043f, 0.9601f), new Quaternion(-0.0326f, -0.2391f, 0.0011f, 0.9704f) };
 
-        class Arm { public bool Left; public Transform Upper, Fore, Wrist, Hand; public Transform[] Fingers; public float A, B; }
+        class Arm { public bool Left; public Transform Upper, Fore, Wrist, Hand; public float A, B; }
         class Pair { public Weapon W; public Transform Glasses; public Arm[] Arms; public ScopeView View; public ScopeZoom Zoom; public float Aim, Taken, Run; }
 
         static readonly List<Pair> pairs = new List<Pair>();
         static ScopeZoom zoom;                                       // stays where you left it
-        static Mesh mesh; static Sprite picture; static bool failed;
+        static Mesh mesh; static readonly Mesh[] gloves = new Mesh[2]; static Material paint; static Sprite picture; static bool failed;
         static GameObject display; static ScopeGraphic digits; static float nextReading, shownRange = float.NaN, shownZoom;
 
         static bool On { get { return GunKit.On && !failed; } }
@@ -54,13 +50,29 @@ namespace RavenfieldController
         // Our model in place of the game's, on anything made from the kit: yours, your outside copy, a soldier's, the one on the stage.
         public static void Reskin(Transform root)
         {
-            if (mesh == null) mesh = GunKit.Loose("binoculars", "binoculars", v => new Vector3(v.x, -v.z, v.y));
+            if (mesh == null) mesh = GunKit.Loose("binoculars", "binoculars", Lying);
             foreach (var f in root.GetComponentsInChildren<MeshFilter>(true))
             {
                 if (f.name == Radio) { f.sharedMesh = null; continue; }
                 if (f.name != Body) continue;
-                f.sharedMesh = mesh; var r = f.GetComponent<MeshRenderer>(); if (r != null) r.sharedMaterials = new[] { GunKit.PlainPaint };
+                f.sharedMesh = mesh; var r = f.GetComponent<MeshRenderer>(); if (r != null) r.sharedMaterials = new[] { Paint };
             }
+        }
+
+        static Vector3 Lying(Vector3 v) { return new Vector3(v.x, -v.z, v.y); }
+        // The paint of our guns, a little deeper: held this flat under the game's sun, olive and leather come out pale.
+        static Material Paint { get { if (paint == null) { paint = new Material(GunKit.PlainPaint) { name = "Reloaded binoculars" }; float k = 0.80f; paint.color = new Color { r = k, g = k, b = k, a = 1f }; } return paint; } }
+
+        static void Gloves(Pair p)
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                string piece = i == 0 ? "glove_r" : "glove_l"; if (gloves[i] == null) gloves[i] = GunKit.Loose("binoculars", piece, Lying);
+                var go = new GameObject("Reloaded " + piece) { layer = p.Glasses.gameObject.layer }; go.transform.SetParent(p.Glasses, false);
+                go.AddComponent<MeshFilter>().sharedMesh = gloves[i]; go.AddComponent<MeshRenderer>().sharedMaterial = Paint;
+                p.Arms[i].Hand.localScale = Vector3.one * 0.001f;             // the game's hand goes into the cuff
+            }
+            p.W.FindRenderers(false);                                         // so hiding, showing and the view know them
         }
 
         static Transform Deep(Transform t, string name) { return t.GetComponentsInChildren<Transform>(true).FirstOrDefault(x => x.name == name); }
@@ -74,7 +86,7 @@ namespace RavenfieldController
             if (a.aiControlled) return;
             var p = new Pair { W = w, Glasses = Deep(w.transform, Body), Zoom = zoom ?? (zoom = new ScopeZoom(M.Zoom)) };
             var arms = new[] { Find(w.transform, false), Find(w.transform, true) };
-            if (arms.All(x => x != null)) p.Arms = arms; else Plugin.Log.LogWarning("[Binoculars] these hands are not the game's: its own pose stays");
+            if (p.Glasses != null && arms.All(x => x != null)) { p.Arms = arms; Gloves(p); } else Plugin.Log.LogWarning("[Binoculars] these hands are not the game's: its own pose stays");
 
             // The game switches this object on when they are at your eyes. Its own black picture and numbers stay off.
             var c = w.configuration; var seen = c.scopeAimObject; if (seen == null) throw new Exception("no view on " + w.name);
@@ -92,8 +104,7 @@ namespace RavenfieldController
         static Arm Find(Transform root, bool left)
         {
             string s = left ? "L" : "R"; var a = new Arm { Left = left, Upper = Deep(root, "Arm." + s), Fore = Deep(root, "Arm." + s + ".001"), Wrist = Deep(root, "Wrist." + s), Hand = Deep(root, "Hand." + s) };
-            a.Fingers = FingerNames.Select(n => Deep(root, n.Replace("*", s))).ToArray();
-            if (a.Upper == null || a.Fore == null || a.Wrist == null || a.Hand == null || a.Fingers.Any(f => f == null)) return null;
+            if (a.Upper == null || a.Fore == null || a.Wrist == null || a.Hand == null) return null;
             a.A = Vector3.Distance(a.Upper.position, a.Fore.position); a.B = Vector3.Distance(a.Fore.position, a.Wrist.position) + Vector3.Distance(a.Wrist.position, a.Hand.position); return a;
         }
 
@@ -102,14 +113,13 @@ namespace RavenfieldController
 
         static void Reach(Arm a, Transform root, Vector3 at, Quaternion turn)
         {
-            var hand = at + turn * (a.Left ? Mirror(GripAt) : GripAt); var palm = turn * (a.Left ? Mirror(GripTurn) : GripTurn);
+            var hand = at + turn * (a.Left ? Mirror(WristAt) : WristAt);
             var from = root.InverseTransformPoint(a.Upper.position); var d = hand - from; float far = Mathf.Max(0.05f, d.magnitude), l = Mathf.Min(far, (a.A + a.B) * 0.995f); var u = d / far;
             float along = (a.A * a.A - a.B * a.B + l * l) / (2f * l), side = Mathf.Sqrt(Mathf.Max(0f, a.A * a.A - along * along));
             var pole = a.Left ? Mirror(Elbow) : Elbow; pole = (pole - Vector3.Dot(pole, u) * u).normalized; var elbow = from + u * along + pole * side;
             Func<int, Quaternion> rest = i => a.Left ? Mirror(Rest[i]) : Rest[i];
             var upper = Point(rest(0), elbow - from); var fore = Point(rest(1), hand - elbow); var wrist = fore * Quaternion.Inverse(rest(1)) * rest(2); var w = root.rotation;
-            a.Upper.rotation = w * upper; a.Fore.rotation = w * fore; a.Wrist.rotation = w * wrist; a.Hand.rotation = w * palm;
-            for (int i = 0; i < a.Fingers.Length; i++) { var q = FingerTurns[i]; a.Fingers[i].localRotation = a.Left ? new Quaternion(-q.x, q.y, -q.z, q.w) : q; }
+            a.Upper.rotation = w * upper; a.Fore.rotation = w * fore; a.Wrist.rotation = w * wrist; a.Hand.position = root.TransformPoint(hand);
         }
         static Quaternion Point(Quaternion rest, Vector3 to) { return Quaternion.FromToRotation(rest * Vector3.left, to) * rest; }      // a bone lies along its -x
 
@@ -174,6 +184,10 @@ namespace RavenfieldController
 
         public static class Patches
         {
+            // "Change Scope" with a mouse button: not how ours zoom, and it lies on the distance. Ours has its own hint (ControlHints).
+            [HarmonyPrefix, HarmonyPatch(typeof(KeyboardGlyphGenerator), "ShowCompoundBind")]
+            static bool NoScopeKeys(string __2) { return __2 != "Change Scope" || LocalPlayer.actor == null || !Scopes.Ours(LocalPlayer.actor.activeWeapon); }
+
             [HarmonyPostfix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Spawned(Actor __instance, Entry entry, Weapon __result)
             {
