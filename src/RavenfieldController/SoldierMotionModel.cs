@@ -18,12 +18,12 @@ namespace RavenfieldController
         }
         public static V3 operator *(Q4 q, V3 v) { var u = new V3(q.X, q.Y, q.Z); var t = V3.Cross(u, v) * 2f; return v + t * q.W + V3.Cross(u, t); }
         public Q4 Back { get { return new Q4(-X, -Y, -Z, W); } }
-        public static Q4 Turn(V3 axis, float degrees) { float a = degrees * (float)Math.PI / 360f, s = (float)Math.Sin(a); axis = Motion.Unit(axis); return new Q4(axis.X * s, axis.Y * s, axis.Z * s, (float)Math.Cos(a)); }
+        public static Q4 Turn(V3 axis, float degrees) { float a = degrees * (float)Math.PI / 360f, s = (float)Math.Sin(a); axis = SoldierMotion.Unit(axis); return new Q4(axis.X * s, axis.Y * s, axis.Z * s, (float)Math.Cos(a)); }
         public Q4 Unit() { float l = (float)Math.Sqrt(X * X + Y * Y + Z * Z + W * W); return l < 1e-6f ? One : new Q4(X / l, Y / l, Z / l, W / l); }
         // The shortest turn from one direction to another.
         public static Q4 FromTo(V3 a, V3 b)
         {
-            a = Motion.Unit(a); b = Motion.Unit(b); float d = V3.Dot(a, b);
+            a = SoldierMotion.Unit(a); b = SoldierMotion.Unit(b); float d = V3.Dot(a, b);
             if (d < -0.9999f) return Turn(Math.Abs(a.X) < 0.9f ? V3.Cross(a, new V3(1f, 0f, 0f)) : V3.Cross(a, new V3(0f, 1f, 0f)), 180f);
             var c = V3.Cross(a, b); return new Q4(c.X, c.Y, c.Z, 1f + d).Unit();
         }
@@ -35,7 +35,7 @@ namespace RavenfieldController
         // Looks along z with this way up.
         public static Q4 Look(V3 ahead, V3 up)
         {
-            var q = FromTo(new V3(0f, 0f, 1f), ahead); var x = q * new V3(0f, 1f, 0f); ahead = Motion.Unit(ahead); up = Motion.Unit(up - ahead * V3.Dot(up, ahead));
+            var q = FromTo(new V3(0f, 0f, 1f), ahead); var x = q * new V3(0f, 1f, 0f); ahead = SoldierMotion.Unit(ahead); up = SoldierMotion.Unit(up - ahead * V3.Dot(up, ahead));
             return FromTo2(x, up, ahead) * q;
         }
         static Q4 FromTo2(V3 a, V3 b, V3 axis) { float s = V3.Dot(V3.Cross(a, b), axis), c = V3.Dot(a, b); return Turn(axis, (float)(Math.Atan2(s, c) * 180.0 / Math.PI)); }
@@ -68,10 +68,10 @@ namespace RavenfieldController
         public MotionState(float start) { Time = start; }
     }
 
-    internal static class Motion
+    internal static class SoldierMotion
     {
         public const int Bones = 19, Chest = 2, Neck = 3, Head = 4, HandR = 8, HandL = 12, FootR = 15, FootL = 18;
-        static readonly int[] Parent = { -1, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 0, 16, 17 };
+        public static readonly int[] Parent = { -1, 0, 1, 2, 3, 2, 5, 6, 7, 2, 9, 10, 11, 0, 13, 14, 0, 16, 17 };
         static V3 Cross(V3 a, V3 b) { return V3.Cross(a, b); }
         static float Length(V3 a) { return a.Length; }
         public static V3 Unit(V3 a) { return a.Unit; }
@@ -96,6 +96,17 @@ namespace RavenfieldController
 
         // How much faster the game's animation should run, so that part of the missing way comes from quicker steps.
         public static float Pace(float speed, float clip) { return clip < 0.3f || speed < 0.3f ? 1f : Clamp((float)Math.Sqrt(speed / clip), 0.85f, 1.3f); }
+
+        // How fast the feet of the game's own clips go, by the speed it plays them for (measured with tools/motion_lab).
+        public static float ClipSpeed(V3 speed, bool crouch, bool sprint)
+        {
+            float v = (float)Math.Sqrt(speed.X * speed.X + speed.Z * speed.Z); if (v < 0.3f) return 0f;
+            if (sprint) return 3.3f * Clamp(v / 5.5f, 0.5f, 1f); if (crouch) return Clamp(v * 0.64f, 0.2f, 2f);
+            float ahead = v < 2f ? v * 0.685f : v < 3.2f ? 1.37f + (v - 2f) * 1.19f : 2.8f, side = v < 1.5f ? v * 0.5f : v < 3f ? 0.75f + (v - 1.5f) * 1.33f : 2.74f;
+            float z = speed.Z * speed.Z / (v * v); return (speed.Z < 0f ? Math.Min(v * 0.8f, 2.4f) : ahead) * z + side * (1f - z);
+        }
+        // Seen in a scope a far soldier is near: how far away he looks, in metres at a 60 degree view.
+        public static float Looks(float distance, float fieldOfView) { return distance * (float)Math.Tan(Clamp(fieldOfView, 1f, 170f) * Math.PI / 360.0) / 0.57735f; }
 
         // ---------- everything, once a frame ----------
         public static void Apply(MotionState s, MotionInput m, ref V3 hips, Q4[] r, V3[] arm, V3[] p)
@@ -125,8 +136,13 @@ namespace RavenfieldController
             Reach(FootR - 2, footR, kneeR + front * 0.02f, r, arm, p); Reach(FootL - 2, footL, kneeL + front * 0.02f, r, arm, p);
 
             // Recoil and the gun's own weight: it comes a moment after the body.
-            s.KickSpeed += m.Shots * 1.5f; s.KickSpeed += (-s.Kick * 420f - s.KickSpeed * 30f) * dt; s.Kick = Clamp(s.Kick + s.KickSpeed * dt, -0.01f, 0.06f);
-            s.LagSpeed = s.LagSpeed + (push * -0.55f - s.Lag * 90f - s.LagSpeed * 13f) * dt; s.Lag = s.Lag + s.LagSpeed * dt; float lag = Length(s.Lag); if (lag > 0.05f) s.Lag = s.Lag * (0.05f / lag);
+            s.KickSpeed += m.Shots * 1.5f; int parts = Math.Max(1, (int)Math.Ceiling(dt * 120f)); float h = dt / parts;      // small steps: springs blow up at a low frame rate
+            for (int i = 0; i < parts; i++)
+            {
+                s.KickSpeed += (-s.Kick * 420f - s.KickSpeed * 30f) * h; s.Kick = Clamp(s.Kick + s.KickSpeed * h, -0.01f, 0.06f);
+                s.LagSpeed = s.LagSpeed + (push * -0.55f - s.Lag * 90f - s.LagSpeed * 13f) * h; s.Lag = s.Lag + s.LagSpeed * h;
+            }
+            float lag = Length(s.Lag); if (lag > 0.05f) s.Lag = s.Lag * (0.05f / lag);
 
             bool shoulder = (rifle || pistol) && m.Alert && !m.Sprint && !m.Reload;
             s.Hold = Ease(s.Hold, shoulder ? 1f : 0f, shoulder ? 9f : 7f, dt); s.Low = Ease(s.Low, m.Fighting ? 0f : 1f, m.Fighting ? 12f : 3f, dt);

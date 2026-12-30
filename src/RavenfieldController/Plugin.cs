@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.217";
+        public const string Version = "0.85.20.230";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -192,7 +192,7 @@ namespace RavenfieldController
             Reticles.Bind(Config);
             RoleGear.Bind(Config);
             ImInsertion.Bind(Config);
-            SoldierKit.Bind(Config);
+            SoldierKit.Bind(Config); SoldierMoves.Bind(Config);
             SquadSwitch.Bind(Config);
             SquadTactics.Bind(Config);
             Pda.Bind(Config);
@@ -977,6 +977,7 @@ namespace RavenfieldController
             try { Objectives.LateTick(); } catch (Exception e) { Logger.LogWarning("Objective marker: " + e.Message); }
             try { MapMarkers.Tick(); } catch (Exception e) { if (!mapErr) { mapErr = true; Logger.LogWarning("Map markers: " + e); } }
             try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
+            SoldierMoves.Tick();   // right after the animations: guns hang on the hands it moves. Catches its own errors
             try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one
