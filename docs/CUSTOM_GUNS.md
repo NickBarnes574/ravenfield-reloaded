@@ -63,7 +63,7 @@ Status 0.85.20.176: Built, Automated-test verified (parts, builds, model file). 
 
 ## Our guns' own numbers
 
-Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. Only the player's gun has them; soldiers carry the game's own.
+Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); every other soldier carries the game's own.
 
 | | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) |
 |---|---|---|---|---|

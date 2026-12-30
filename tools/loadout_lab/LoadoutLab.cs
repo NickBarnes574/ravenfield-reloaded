@@ -223,6 +223,13 @@ public class LoadoutLab : BaseUnityPlugin
         Check(row != null, "the list has " + kind); if (row == null) yield break; AccessTools.Method(Nav, "RequestFocus").Invoke(null, new object[] { row }); yield return Wait(1f); yield return Shot("73-pick-" + place + "-" + kind); row.GetComponent<Button>().onClick.Invoke(); yield return Wait(1f);
         Check(!Up("SquadPick") && Up("SquadScreen") && Kind(Mates.GetValue(place - 1)) == kind, "place " + place + " is now " + Kind(Mates.GetValue(place - 1))); Check(Focus != null && Focus.name == "RF Place " + place, "the highlight is back on place " + place);
     }
+    // The gun wheel with the highlight on Silencers, to see that its line fits.
+    IEnumerator Wheel(string shot)
+    {
+        var plugin = AccessTools.Field(Of("Plugin"), "Instance").GetValue(null); var wheel = AccessTools.Property(Of("Plugin"), "GameWheel").GetValue(plugin, null); AccessTools.Method(Of("Wheels"), "BuildGunWheel").Invoke(null, new object[] { wheel, "" });
+        for (int i = 0; i < 12; i++) { AccessTools.Field(wheel.GetType(), "Selected").SetValue(wheel, 3); AccessTools.Field(wheel.GetType(), "hovered").SetValue(wheel, 3); yield return null; }
+        yield return Shot(shot); AccessTools.Method(wheel.GetType(), "Close").Invoke(wheel, new object[AccessTools.Method(wheel.GetType(), "Close").GetParameters().Length]); yield return Wait(.3f);
+    }
     IEnumerator Squad(string map)
     {
         string words = File.ReadAllText(Path.Combine(dir, "specops.txt")); bool few = words.Contains("few"), alone = words.Contains("alone"); string sq = "SquadScreen";
@@ -260,6 +267,12 @@ public class LoadoutLab : BaseUnityPlugin
         }
         W("  alive on your side: " + ActorManager.AliveActorsOnTeam(GameManager.PlayerTeam()).Count); yield return Shot("90-in");
         var cam = Camera.main; for (int i = 0; cam != null && i < Mathf.Min(men.Count, 4); i++) { var o = new GameObject("Lab camera").AddComponent<Camera>(); o.CopyFrom(cam); o.depth = 90; o.fieldOfView = 40f; var at = men[i].Position() + Vector3.up; o.transform.position = at + men[i].transform.forward * 3f + men[i].transform.right * 1.5f + Vector3.up * .4f; o.transform.LookAt(at); yield return Wait(.2f); yield return Shot("91-soldier-" + (i + 1)); Destroy(o.gameObject); }
+        // The silencer switch: off for all of you, and saving a build without a silencer must not turn it on again.
+        var quiet = Of("Silencers"); Func<bool> any = () => (bool)AccessTools.Property(quiet, "AnyOn").GetValue(null, null);
+        W("  silencers " + (any() ? "on" : "off")); if (!any()) { AccessTools.Method(quiet, "Toggle").Invoke(null, null); yield return Wait(4f); } Check(any(), "silencers on for all of you"); yield return Wheel("94-wheel-on"); AccessTools.Method(quiet, "Toggle").Invoke(null, null); yield return Wait(4f);
+        Check(!any(), "silencers off for all of you"); Check(LocalPlayer.actor.dead || !LocalPlayer.actor.weapons.Concat(men.Where(x => !x.dead).SelectMany(x => x.weapons)).Any(x => x != null && (bool)AccessTools.Method(quiet, "IsSilenced").Invoke(null, new object[] { x })), "nobody's gun is silent now"); yield return Wheel("95-wheel-off");
+        var spec21 = AccessTools.Field(Of("GunSpec"), "M21").GetValue(null); string old21 = AccessTools.Method(Of("GunKit"), "BuildOf", new[] { Of("GunSpec") }).Invoke(null, new[] { spec21 }).ToString(); Action<string> keep = t => AccessTools.Method(Of("GunKit"), "Keep").Invoke(null, new[] { AccessTools.Method(Of("GunBuild"), "Parse").Invoke(null, new object[] { t, spec21 }) });
+        keep("m21:art,m14hider,m21,none,none,m14,walnut,own,own"); yield return Wait(1f); Check(!any(), "saving an M21 without a silencer leaves the switch off"); keep(old21);
         yield return Wait(30f); Check((bool)runs.GetValue(mode), "the mission still runs half a minute later"); yield return Shot("92-later");
         // A death of yours must not bring the squad screen back.
         LocalPlayer.actor.KillSilently(); yield return Wait(8f); Check(!Up(sq) && !Open, "no squad screen after a death"); yield return Shot("93-after-death");

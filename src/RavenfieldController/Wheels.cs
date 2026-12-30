@@ -211,7 +211,7 @@ namespace RavenfieldController
         static WheelItem SilencerItem()
         {
             bool quiet = Silencers.AnyOn;
-            return new WheelItem("Silencers", Silencers.Toggle, quiet ? "On. Take them off: loud again, full damage far away" : "Off. Put them on for you and the squad: enemies won't hear you, less damage far away") { Current = quiet, Icon = IconId.VolumeX };
+            return new WheelItem("Silencers", Silencers.Toggle, quiet ? "On. Take them off: loud again, full damage far away" : "Off. Put them on: enemies won't hear you, less damage far away") { Current = quiet, Icon = IconId.VolumeX };
         }
 
         static void AddMaps(List<WheelItem> items)

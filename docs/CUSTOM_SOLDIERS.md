@@ -23,3 +23,7 @@ Only looks: skeleton, hitboxes and the fallen body are the game's. First-person 
 The colors in `soldiers.bin` are deeper than in the design pictures on purpose: the game's sun is about four times brighter and yellow, and washed the first set out.
 
 Status 0.85.20.194: Built, Automated-test verified, ran clean in the separate copy on 29 Dec (`tools/soldier_lab`, Dustbowl, in daylight): all 18 skins load, no errors, no clear difference in speed. Not played by Nick, other maps and night not looked at. Known: a few pixels of the thigh near the belt of a Raven coat at a raised knee.
+
+## On the squad screen
+
+`SquadStage.cs` shows eight soldiers in a row (one camera without perspective, one column each) and puts a weapon in their hands (`SquadStage.Arm`, also used by `SoldierStage`): our own guns directly, any other gun the way the game holds it, measured from the PATRIOT. `SquadPlanModel.Gear(kind)` says which gear a job wears. A team with another pack's skin shows the job icons instead.
