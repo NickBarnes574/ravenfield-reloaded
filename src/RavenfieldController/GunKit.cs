@@ -5,7 +5,7 @@
 // The game's rifle stays underneath: its hands, animations, sounds and scripts do the work, only its meshes are taken off
 // and ours hung on the same moving pieces (body, magazine, charging handle, launcher tube). So reloading works as before.
 //   - Aiming: the game's aim pose fits its own sight. Ours sit at other heights, so the whole gun moves by the difference.
-//   - Dot and ring: the game's own trick, a picture far ahead that only shows through a pane of glass.
+//   - Dot and ring: the game's own trick, a picture that only shows through a pane of glass.
 //     What it shows is drawn for your screen (ScopeModel.Floating), and the glass has a look of its own (ScopeModel.Glass).
 //   - Magnifier: swings in behind the holographic sight, then it is a scope.
 //   - Scopes: the game hides the gun while you look through one, Scopes.cs draws the view and zooms.
@@ -42,7 +42,7 @@ namespace RavenfieldController
         class Fitted
         {
             public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform UpOutside, DownOutside; public GameObject AltScope;
-            public Transform Mark, Magnifier; public string MarkId; public int MarkFor; public Mesh OwnMark; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
+            public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
             public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public GameObject Scope; public ScopeZoom Zoom; public ScopeView View; public float ZoomTo; public string ZoomName;
         }
@@ -490,7 +490,7 @@ namespace RavenfieldController
                     glass.localScale = new Vector3(wide * 2f, high * 2f, 0.02f); if (!window) glass.GetComponent<MeshFilter>().sharedMesh = Disc();
                     var r = picture.GetComponent<MeshRenderer>();
                     if (dotReticle == null) dotReticle = new Material(r.sharedMaterial) { name = "Reloaded sight mark", mainTexture = LightPicture() };
-                    r.sharedMaterial = dotReticle; f.Mark = picture; f.MarkId = p.Id; Mark(f);
+                    r.sharedMaterial = dotReticle; f.Mark = picture; f.MarkFar = picture.localPosition; f.MarkId = p.Id; f.Pane = glass; Mark(f, null);
                     // What you see of the glass itself.
                     if (windowGlass == null) windowGlass = Flat(ScopeModel.Glass(true), 1f); if (lensGlass == null) lensGlass = Flat(ScopeModel.Glass(false), 1f);
                     if (pane == null) pane = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded sight glass" };
@@ -543,15 +543,26 @@ namespace RavenfieldController
             m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
 
-        // The dot or ring, drawn for the size of the screen: its picture hangs a few metres ahead, so it stays on the target when the gun sways.
-        static void Mark(Fitted f)
+        // The dot or ring, drawn for the size of the screen. It belongs to a point some metres ahead of the gun, so it stays on the
+        // target when the gun sways. But it is light on the glass: you see it over everything behind the pane, the front sight too
+        // (Nick, 30 Dec 2026). So it is put just behind the pane, on the line from your eye to that point, at the size it has there.
+        static void Mark(Fitted f, Camera eye)
         {
-            if (f.Mark == null || f.MarkFor == Screen.height) return; f.MarkFor = Screen.height;
-            float ahead = Mathf.Max(1f, Mathf.Abs(f.Mark.localPosition.y)), pixel = ScopeModel.Pixel(M.Fov(f.B.Part(GunSlot.Sight).Zoom[0]), Screen.height);
-            var filter = f.Mark.GetComponent<MeshFilter>(); if (f.OwnMark != null) UnityEngine.Object.Destroy(f.OwnMark);
-            filter.sharedMesh = f.OwnMark = Flat(ScopeModel.Floating(f.MarkId, pixel), ahead); f.Mark.localScale = Vector3.one;
-            // The game's glass shader takes no colors from a mesh.
-            f.OwnMark.colors = null;
+            if (f.Mark == null) return;
+            if (f.MarkFor != Screen.height)
+            {
+                f.MarkFor = Screen.height; if (f.OwnMark != null) UnityEngine.Object.Destroy(f.OwnMark);
+                f.OwnMark = Flat(ScopeModel.Floating(f.MarkId, ScopeModel.Pixel(M.Fov(f.B.Part(GunSlot.Sight).Zoom[0]), Screen.height)), 1f);
+                f.OwnMark.colors = null;                         // the game's shader for this takes no colors from a mesh
+                f.Mark.GetComponent<MeshFilter>().sharedMesh = f.OwnMark;
+            }
+            Vector3 at = f.MarkFar; float size = Mathf.Max(1f, Mathf.Abs(f.MarkFar.y));
+            if (eye != null)
+            {
+                var from = f.Mark.parent.InverseTransformPoint(eye.transform.position); float plane = f.Pane.localPosition.y + 0.004f * Mathf.Sign(f.MarkFar.y), part = (plane - from.y) / (f.MarkFar.y - from.y);
+                if (part > 0.002f && part < 1f) { at = Vector3.Lerp(from, f.MarkFar, part); size = Mathf.Abs(plane - from.y); }
+            }
+            f.Mark.localPosition = at; f.Mark.localScale = Vector3.one * size;
         }
 
         // The light of the marks: nothing at the left, full at the right. A mesh picks its brightness across.
@@ -649,7 +660,7 @@ namespace RavenfieldController
                 if (f.View != null) f.View.Raised = Mathf.Max(f.Aim, f.AltAim);
                 if (f.Magnifier != null) Magnify(f);
                 if (f.Zoom != null && f == held) Zoomed(f);
-                if (f == held) Mark(f);
+                if (f == held) Mark(f, main);
                 if (f.Up != null)
                 {
                     bool prone = w.user != null && w.user.stance == Actor.Stance.Prone;

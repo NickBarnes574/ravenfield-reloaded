@@ -114,7 +114,7 @@ Status 0.85.20.262: Built, Automated-test verified. Untested in game. `GUNLAB=17
 Nick, 30 Dec 2026: "Can you also give the same treatment you did to the sniper scopes to the other optics as well?"
 
 - Every sight of our guns now comes closer frame by frame with a soft start and end (`ScopeView.Open`), not in the steps of the game's physics.
-- The dot or ring is drawn for the size of your screen (`ScopeModel.Floating`), sharp at any resolution. It still hangs a few metres ahead, so it stays on the target when the gun sways. The dots are a little and the ring twice their real size, or a 720 line screen could not show them.
+- The dot or ring is drawn for the size of your screen (`ScopeModel.Floating`), sharp at any resolution. It aims at a point some metres ahead of the gun, so it stays on the target when the gun sways, but lies on the glass: it shows over the front sight, never behind it. The dots are a little and the ring twice their real size, or a 720 line screen could not show them.
 - The glass has a light tint, a dark rim and a hint of sky on its coating (`ScopeModel.Glass`).
 - New: Micro T-2 (small red dot), EXPS3 with a 5× magnifier, SpecterDR (1.5× or 4×, one lever). The zoom controls are those of the scopes: while you aim over the EXPS3, zooming in swings the magnifier behind it, zooming out swings it away.
 - Iron sights keep their look, they only got the smooth zoom.
