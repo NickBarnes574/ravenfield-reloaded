@@ -36,7 +36,7 @@ namespace RavenfieldController
         internal class Drone
         {
             public DroneType Type; public bool Enemy; public DroneSpec Spec; public string Name = "";
-            public GameObject Go; public Transform Body, Cam; public Transform[] Rotors = new Transform[0]; public GameObject Payload;
+            public GameObject Go; public Transform Body, Cam; public Transform[] Rotors = new Transform[0]; public GameObject Payload; public Transform[] BombObjs = new Transform[0]; public Renderer[] Looks = new Renderer[0];
             public AudioSource Audio; public Destructible Hull; public float HullSeen;
             public Vector3 Vel; public float Yaw, Pitch, Used, Born, Ground;
             public bool Dead;
@@ -295,7 +295,7 @@ namespace RavenfieldController
             // (Nick, 25 Dec), unless launched at a marked point.
             d.Auto = t != DroneType.Fpv || hasAt;
             d.Target = hasAt ? at : a.Position();
-            if (d.Payload != null) d.Payload.SetActive(d.Bombs > 0);
+            ShowBombs(d);
             mine = d; owner = a; ControlHints.Used(Hint.Drones);
             left[(int)t]--;
             Pda.Close(null);                          // launched from the PDA: straight to the feed
@@ -304,8 +304,31 @@ namespace RavenfieldController
             BeginLaunch(d, fwd);
         }
 
+        // Bombs on the rack: the first n stay, the rest are gone (dropped).
+        static void ShowBombs(Drone d)
+        {
+            for (int i = 0; i < d.BombObjs.Length; i++) if (d.BombObjs[i] != null) d.BombObjs[i].gameObject.SetActive(i < d.Bombs);
+        }
+
+        // 30 Dec (Nick: the camera clipped through the FPV): the feed never draws your own drone. Its renderers are
+        // switched off just for the feed camera's render and back on after it, so everyone else still sees it.
+        static bool cullHooked; static Drone hidden;
+        static void HideOwn(Camera c)
+        {
+            if (c == null || c != feedCam || mine == null || mine.Dead || mine.Launching || hidden != null) return;
+            hidden = mine;
+            foreach (var r in mine.Looks) if (r != null) r.enabled = false;
+        }
+        static void ShowOwn(Camera c)
+        {
+            if (hidden == null || (c != null && c != feedCam)) return;
+            foreach (var r in hidden.Looks) if (r != null) r.enabled = true;
+            hidden = null;
+        }
+
         static Camera FeedCam()
         {
+            if (!cullHooked) { cullHooked = true; Camera.onPreCull += HideOwn; Camera.onPostRender += ShowOwn; }
             if (feedCam == null)
             {
                 var go = new GameObject("Reloaded drone feed");
@@ -826,13 +849,14 @@ namespace RavenfieldController
             if (d.Bombs <= 0) { Toast.Show("No bombs left"); return; }
             d.Bombs--;
             GameObject go;
-            if (d.Payload != null)
+            var one = d.Bombs < d.BombObjs.Length ? d.BombObjs[d.Bombs] : null;
+            if (one != null)
             {
-                // The model's own bomb falls (a copy at the same size), then the rack shows empty when none are left.
-                go = UnityEngine.Object.Instantiate(d.Payload);
+                // That bomb on the rack falls (a copy at the same size); the rack shows the ones left.
+                go = UnityEngine.Object.Instantiate(one.gameObject);
                 go.SetActive(true);
                 go.transform.localScale = d.Body.lossyScale;
-                d.Payload.SetActive(d.Bombs > 0);
+                ShowBombs(d);
             }
             else
             {
@@ -1134,7 +1158,8 @@ namespace RavenfieldController
             float size = t == DroneType.Fpv ? 1.6f : t == DroneType.Bomb ? 1.15f : enemy ? 2.4f : 1.9f;
             var lightCol = team == 1 ? Theme.TeamRaven : team == 0 ? Theme.TeamEagle : Theme.TeamNeutral;   // team light: yours vs theirs
             var parts = DroneMeshes.Build(t, root.transform, size, lightCol);
-            d.Body = parts.Body; d.Rotors = parts.Rotors; d.Payload = parts.Payload;
+            d.Body = parts.Body; d.Rotors = parts.Rotors; d.Payload = parts.Payload; d.BombObjs = parts.Bombs;
+            d.Looks = root.GetComponentsInChildren<Renderer>(true);
             // The camera pivot sits on the root (not the tilting body) at the model's camera position.
             var cam = new GameObject("camera").transform; cam.SetParent(root.transform, false); cam.localPosition = parts.CamMount.localPosition * size;
             d.Cam = cam;
@@ -1737,16 +1762,29 @@ namespace RavenfieldController
         }
 
         static GUIStyle osd;
+        // 30 Dec (Nick: polish the feed): two looks. The FPV is an analog racing feed (Betaflight-style character OSD,
+        // scanlines, grain, vignette); the bomb and recon drones are digital HD feeds (clean thin text, status bar,
+        // compass ribbon, gimbal and telemetry rows), like a commercial drone app. Both are the drone's own camera picture,
+        // a documented diegetic exception to the Kit styling: no panels, token colours only.
         static void DrawOsd(Drone d, float w, float h, float dist, float signal, float t)
+        {
+            if (d.Type == DroneType.Fpv) DrawFpvOsd(d, w, h, dist, signal, t);
+            else DrawHdOsd(d, w, h, dist, signal, t);
+        }
+
+        static void DrawFpvOsd(Drone d, float w, float h, float dist, float signal, float t)
         {
             if (osd == null)
             {
                 osd = new GUIStyle(ImguiKit.Label) { fontSize = Tokens.TypeScale.Heading, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, clipping = TextClipping.Overflow };
             }
             var oldC = GUI.color;
-            // Analog look: faint scanlines (render-to-texture low-res was dropped: it would misplace every world marker).
-            GUI.color = Theme.Shadow(0.07f);
+            // Analog look: vignette, faint scanlines, grain (render-to-texture low-res was dropped: it would misplace
+            // every world marker).
+            Vignette(w, h, 0.75f);
+            GUI.color = Theme.Shadow(0.08f);
             for (float y = 0f; y < h; y += 4f) GUI.DrawTexture(new Rect(0f, y, w, 1f), white);
+            Grain(w, h, 0.10f + (1f - signal) * 0.25f);
             if (signal < 1f || (Time.frameCount % 240) < 3) Glitch(w, h, signal);
             GUI.color = oldC;
 
@@ -1799,8 +1837,18 @@ namespace RavenfieldController
                     }
                 }
             }
-            // Centre crosshair (the OSD's small cross with a ring).
             float cx = w / 2f, cy = h / 2f;
+            // Heading (top centre) and the DVR recording mark (top left), as on a racing OSD.
+            Osd(cx, h * 0.09f, Mathf.RoundToInt(Heading(d)).ToString("000") + "\u00B0", cell, true);
+            if (blink) { GUI.color = Theme.Danger; GUI.DrawTexture(new Rect(lx - cell * 0.9f, h * 0.10f - cell * 0.25f, cell * 0.5f, cell * 0.5f), white, ScaleMode.StretchToFill, true, 0, Theme.Danger, 0, cell * 0.25f); GUI.color = oldC; }
+            Osd(lx, h * 0.10f, "REC", cell, false);
+            // Sidebars: two short dotted ladders either side of the centre, the middle tick wider (Betaflight style).
+            foreach (float sx in new[] { -1f, 1f })
+                for (int i = -3; i <= 3; i++)
+                    Dot(new Vector2(cx + sx * w * 0.17f, cy + i * h * 0.04f), i == 0 ? 12f : 5f, 4f);
+            // Battery bar under the pack voltage.
+            BatteryBar(new Rect(lx, h * 0.89f, cell * 5f, cell * 0.55f), bat);
+            // Centre crosshair (the OSD's small cross with a ring).
             Dot(new Vector2(cx, cy), 10f, 10f, true);
             foreach (var o in new[] { new Vector2(-24f, 0f), new Vector2(-16f, 0f), new Vector2(16f, 0f), new Vector2(24f, 0f), new Vector2(0f, -16f), new Vector2(0f, 16f) }) Dot(new Vector2(cx, cy) + o, 5f, 5f);
 
@@ -1811,6 +1859,172 @@ namespace RavenfieldController
             string warn = fpvSafe ? "SAFE" : justArmed ? "ARMED" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY" : signal < 0.6f ? "RSSI LOW" : null;
             if (warn != null && (blink || fpvSafe || justArmed)) Osd(cx, h * 0.58f, warn, cell * 1.15f, true);
             GUI.color = oldC;
+        }
+
+        static float Heading(Drone d)
+        {
+            var f = feedCam != null ? feedCam.transform.forward : d.Go.transform.forward;
+            f.y = 0f;
+            return f.sqrMagnitude < 1e-4f ? 0f : (Quaternion.LookRotation(f).eulerAngles.y + 360f) % 360f;
+        }
+
+        static GUIStyle hd, hdSmall, hdBig;
+        static void DrawHdOsd(Drone d, float w, float h, float dist, float signal, float t)
+        {
+            if (hd == null)
+            {
+                hd = new GUIStyle(ImguiKit.Label) { fontSize = Tokens.TypeScale.Body, alignment = TextAnchor.MiddleLeft, clipping = TextClipping.Overflow };
+                hdSmall = new GUIStyle(hd) { fontSize = Tokens.TypeScale.Secondary };
+                hdBig = new GUIStyle(hd) { fontSize = Tokens.TypeScale.ItemTitle, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            }
+            var oldC = GUI.color;
+            float cx = w / 2f, cy = h / 2f, pad = Tokens.Space.XL, row = Tokens.Space.XXL;
+            float bat = So05DroneModel.BatteryLeft(d.Spec, d.Used);
+            float height = d.Pos.y - d.Ground;
+            var hv = d.Vel; hv.y = 0f;
+            bool blink = ((int)(t * 2f)) % 2 == 0;
+            Vignette(w, h, 0.35f);
+            if (signal < 1f) Glitch(w, h, signal);
+
+            // Status bar: a soft dark band along the top (fades down), mode left, recording centre, link and battery right.
+            for (int i = 0; i < 8; i++) { GUI.color = Theme.Shadow(0.07f); GUI.DrawTexture(new Rect(0f, 0f, w, row * 2.2f * (1f - i / 8f)), white); }
+            GUI.color = oldC;
+            string mode = d.Recalling ? "RETURNING" : d.Returning ? "RETURN TO HOME" : d.Auto ? "AUTO" : "HOLD";
+            HdText(new Rect(pad, Tokens.Space.M, 400f, row), d.Spec.Short + "  \u2022  " + mode, hd, Theme.TextPrimary);
+            float recW = 170f;
+            if (blink) GUI.DrawTexture(new Rect(cx - recW / 2f, Tokens.Space.M + row / 2f - 6f, 12f, 12f), white, ScaleMode.StretchToFill, true, 0, Theme.Danger, 0, 6f);
+            HdText(new Rect(cx - recW / 2f + 20f, Tokens.Space.M, recW, row), "REC " + So05DroneModel.Clock(d.Used), hd, Theme.TextPrimary);
+            float rx = w - pad;
+            string pct = Mathf.RoundToInt(bat * 100f) + "%";
+            HdTextRight(new Rect(rx - 90f, Tokens.Space.M, 90f, row), pct, hd, So05DroneModel.LowBattery(bat) ? Theme.Danger : Theme.TextPrimary);
+            BatteryBar(new Rect(rx - 150f, Tokens.Space.M + row * 0.3f, 48f, row * 0.4f), bat);
+            SignalBars(new Rect(rx - 230f, Tokens.Space.M + row * 0.15f, 56f, row * 0.7f), signal);
+
+            // Compass ribbon under the bar: ticks every 15 degrees, letters at the cardinals, the home direction in Accent.
+            float head = Heading(d), span = 120f, rw = Mathf.Min(w * 0.42f, 760f), ry = Tokens.Space.M + row * 1.55f;
+            for (int deg = 0; deg < 360; deg += 15)
+            {
+                float off = Mathf.DeltaAngle(head, deg);
+                if (Mathf.Abs(off) > span / 2f) continue;
+                float x = cx + off / span * rw;
+                bool card = deg % 90 == 0;
+                GUI.color = Theme.Alpha(Theme.TextPrimary, 1f - Mathf.Abs(off) / (span / 2f) * 0.7f);
+                GUI.DrawTexture(new Rect(x - 1f, ry, 2f, card ? 14f : 8f), white);
+                if (card) { GUI.color = oldC; HdTextCentre(new Rect(x - 20f, ry + 14f, 40f, 22f), "NESW"[deg / 90].ToString(), hdSmall, Theme.TextPrimary); }
+            }
+            GUI.color = oldC;
+            GUI.DrawTexture(new Rect(cx - 1.5f, ry - 6f, 3f, 24f), white, ScaleMode.StretchToFill, true, 0, Theme.TextPrimary, 0, 0);
+            var op = owner;
+            if (op != null)
+            {
+                var to = op.Position() - d.Pos; to.y = 0f;
+                if (to.sqrMagnitude > 1f)
+                {
+                    float off = Mathf.Clamp(Mathf.DeltaAngle(head, Quaternion.LookRotation(to).eulerAngles.y), -span / 2f, span / 2f);
+                    GUI.DrawTexture(new Rect(cx + off / span * rw - 6f, ry + 2f, 12f, 12f), white, ScaleMode.StretchToFill, true, 0, Theme.Accent, 0, 6f);
+                }
+            }
+
+            // Gimbal pitch on the right edge: 0 at the top, straight down at the bottom.
+            float gx = w - pad - 6f, gy = cy - h * 0.16f, gh = h * 0.32f, pitch = Mathf.Clamp(d.Pitch, 0f, 90f);
+            GUI.DrawTexture(new Rect(gx, gy, 3f, gh), white, ScaleMode.StretchToFill, true, 0, Theme.Alpha(Theme.TextPrimary, 0.45f), 0, 1.5f);
+            GUI.DrawTexture(new Rect(gx - 7f, gy + gh * pitch / 90f - 3f, 17f, 6f), white, ScaleMode.StretchToFill, true, 0, Theme.TextPrimary, 0, 3f);
+            HdTextRight(new Rect(gx - 110f, gy + gh * pitch / 90f - 12f, 96f, 24f), "-" + Mathf.RoundToInt(pitch) + "\u00B0", hdSmall, Theme.TextPrimary);
+
+            // Centre: a thin cross with a gap, corner focus brackets, the zoom level.
+            float g = 10f, l = 22f;
+            foreach (var r in new[] { new Rect(cx - g - l, cy - 1f, l, 2f), new Rect(cx + g, cy - 1f, l, 2f), new Rect(cx - 1f, cy - g - l, 2f, l), new Rect(cx - 1f, cy + g, 2f, l) })
+            { GUI.color = Theme.Shadow(0.6f); GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), white); GUI.color = Theme.TextPrimary; GUI.DrawTexture(r, white); }
+            float bw = w * 0.12f, bh = h * 0.12f, bl = 28f;
+            GUI.color = Theme.Alpha(Theme.TextPrimary, 0.7f);
+            foreach (float sx in new[] { -1f, 1f }) foreach (float sy in new[] { -1f, 1f })
+            {
+                float x = cx + sx * bw, y = cy + sy * bh;
+                GUI.DrawTexture(new Rect(sx < 0 ? x : x - bl, y - 1f, bl, 2f), white);
+                GUI.DrawTexture(new Rect(x - 1f, sy < 0 ? y : y - bl, 2f, bl), white);
+            }
+            GUI.color = oldC;
+            bool zoomed = feedCam != null && feedCam.fieldOfView < d.Spec.Fov - 5f;
+            if (zoomed) HdTextCentre(new Rect(cx - 60f, cy + bh + Tokens.Space.M, 120f, 26f), (d.Spec.Fov / Mathf.Max(1f, feedCam.fieldOfView)).ToString("0.0", Inv) + "x", hdSmall, Theme.Accent);
+
+            // Telemetry row along the bottom, above the button hints: H, D, H.S, V.S like a drone app; type info right.
+            float ty = h - Tokens.Space.XXXL * 2.4f;
+            for (int i = 0; i < 6; i++) { GUI.color = Theme.Shadow(0.06f); GUI.DrawTexture(new Rect(0f, ty - row * 0.5f + i * row * 0.35f, w, h - ty + row), white); }
+            GUI.color = oldC;
+            var cells = new[] { "H  " + height.ToString("0") + " m", "D  " + (dist * So05DroneModel.RangeScale(d.Type)).ToString("0") + " m", "H.S  " + hv.magnitude.ToString("0.0", Inv) + " m/s", "V.S  " + d.Vel.y.ToString("0.0", Inv) + " m/s" };
+            float cw = 190f, x0 = cx - cw * cells.Length / 2f;
+            for (int i = 0; i < cells.Length; i++) HdTextCentre(new Rect(x0 + i * cw, ty, cw, row), cells[i], hd, Theme.TextPrimary);
+            string kit = d.Type == DroneType.Bomb ? "BOMBS  " + d.Bombs + " / " + So05DroneModel.BombsPerDrone : "AUTO TAG  ON";
+            HdText(new Rect(pad, ty, 300f, row), kit, hd, d.Type == DroneType.Bomb && d.Bombs == 0 ? Theme.TextSecondary : Theme.TextPrimary);
+
+            // Warnings in the middle, under the cross.
+            string warn = signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY, RETURN SOON" : signal < 0.6f ? "WEAK SIGNAL" : null;
+            if (warn != null && blink) HdTextCentre(new Rect(cx - 300f, cy + h * 0.2f, 600f, 34f), warn, hdBig, Theme.Danger);
+            GUI.color = oldC;
+        }
+
+        static void HdText(Rect r, string s, GUIStyle st, Color c) { var a = st.alignment; st.alignment = TextAnchor.MiddleLeft; Label(r, s, st, c); st.alignment = a; }
+        static void HdTextRight(Rect r, string s, GUIStyle st, Color c) { var a = st.alignment; st.alignment = TextAnchor.MiddleRight; Label(r, s, st, c); st.alignment = a; }
+        static void HdTextCentre(Rect r, string s, GUIStyle st, Color c) { Centered(r, s, st, c); }
+
+        // Battery: an outlined cell with a fill (Danger when low) and a small terminal nub.
+        static void BatteryBar(Rect r, float v)
+        {
+            var old = GUI.color;
+            GUI.color = Theme.Shadow(0.7f); GUI.DrawTexture(new Rect(r.x - 2f, r.y - 2f, r.width + 4f, r.height + 4f), white);
+            GUI.DrawTexture(r, white, ScaleMode.StretchToFill, true, 0, Theme.TextPrimary, 2f, 2f);
+            GUI.DrawTexture(new Rect(r.xMax + 1f, r.y + r.height * 0.3f, 3f, r.height * 0.4f), white, ScaleMode.StretchToFill, true, 0, Theme.TextPrimary, 0, 0);
+            float f = Mathf.Clamp01(v);
+            if (f > 0f) GUI.DrawTexture(new Rect(r.x + 3f, r.y + 3f, (r.width - 6f) * f, r.height - 6f), white, ScaleMode.StretchToFill, true, 0, So05DroneModel.LowBattery(v) ? Theme.Danger : Theme.TextPrimary, 0, 1f);
+            GUI.color = old;
+        }
+
+        // Link strength: four rising bars, lit by signal.
+        static void SignalBars(Rect r, float signal)
+        {
+            int lit = signal <= 0f ? 0 : Mathf.Clamp(Mathf.CeilToInt(signal * 4f), 1, 4);
+            float bw = r.width / 4f - 3f;
+            for (int i = 0; i < 4; i++)
+            {
+                float bh = r.height * (0.4f + 0.2f * i);
+                GUI.DrawTexture(new Rect(r.x + i * (bw + 3f), r.yMax - bh, bw, bh), white, ScaleMode.StretchToFill, true, 0, i < lit ? (lit <= 1 ? Theme.Danger : Theme.TextPrimary) : Theme.Alpha(Theme.TextPrimary, 0.25f), 0, 1f);
+            }
+        }
+
+        // Darkened corners: a radial texture made once (no asset), stretched over the screen.
+        static Texture2D vignette;
+        static void Vignette(float w, float h, float strength)
+        {
+            if (vignette == null)
+            {
+                const int n = 64;   // texture resolution: the gradient is smooth when stretched (bilinear)
+                vignette = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Clamp, filterMode = FilterMode.Bilinear };
+                for (int y = 0; y < n; y++)
+                    for (int x = 0; x < n; x++)
+                    {
+                        float dx = (x + 0.5f) / n * 2f - 1f, dy = (y + 0.5f) / n * 2f - 1f;
+                        float r = Mathf.Sqrt(dx * dx * 0.8f + dy * dy * 0.8f);
+                        vignette.SetPixel(x, y, Theme.Shadow(Mathf.Clamp01((r - 0.55f) / 0.6f)));
+                    }
+                vignette.Apply();
+            }
+            var old = GUI.color;
+            GUI.color = Theme.White(strength);
+            GUI.DrawTexture(new Rect(0f, 0f, w, h), vignette, ScaleMode.StretchToFill, true);
+            GUI.color = old;
+        }
+
+        // Analog grain: sparse light and dark specks, new every frame.
+        static void Grain(float w, float h, float amount)
+        {
+            var rng = new System.Random(Time.frameCount * 7919);
+            for (int i = 0; i < 160; i++)
+            {
+                float x = (float)rng.NextDouble() * w, y = (float)rng.NextDouble() * h, sz = 1f + (float)rng.NextDouble() * 2f;
+                GUI.color = rng.NextDouble() < 0.5 ? Theme.White(amount * (float)rng.NextDouble()) : Theme.Shadow(amount * (float)rng.NextDouble());
+                GUI.DrawTexture(new Rect(x, y, sz, sz), white);
+            }
+            GUI.color = Color.white;
         }
 
         // One OSD line: characters on a fixed grid with a dark outline. centred = x is the line's centre.

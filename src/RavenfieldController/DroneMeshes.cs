@@ -5,7 +5,7 @@ namespace RavenfieldController
 {
     // SO-05d: our own drone models, generated in code (no assets, no third-party meshes). One per type:
     //   FPV   - 7-inch X quad, open frame, battery strapped on top, up-tilted camera, warhead tube slung underneath.
-    //   Bomb  - heavy hexacopter, landing skids, drop rack with the bomb visible until released.
+    //   Bomb  - heavy hexacopter, landing skids, drop rack with its bombs visible until released (one object each).
     //   Recon - compact folding-arm quad, gimbal camera under the nose, nav lights.
     // Shapes take Nick's Workshop screenshots as a general reference for proportions only; nothing is copied or traced.
     // Built once per type and shared (meshes and materials are cached); each drone gets its own transforms.
@@ -24,7 +24,7 @@ namespace RavenfieldController
 
         internal class Parts
         {
-            public Transform Body, CamMount; public Transform[] Rotors; public GameObject Payload;
+            public Transform Body, CamMount; public Transform[] Rotors; public GameObject Payload; public Transform[] Bombs = new Transform[0];
         }
 
         // ------------------------------------------------------------------ public entry
@@ -41,118 +41,278 @@ namespace RavenfieldController
             return p;
         }
 
-        // ------------------------------------------------------------------ FPV
+        // ------------------------------------------------------------------ models (GENERATED: do not edit by hand)
+        // From tools/drone_models/spec.py (python3 tools/drone_models/emit.py writes this block; render.py draws the
+        // previews). 30 Dec (Nick: more detail): separate arms, motor bells and stators, wiring, battery straps and
+        // lead, camera cage, receiver whips, warhead fins and ties (FPV); folding clamps, ESCs, motor lights, braced
+        // gear, a three-bomb rack and a small gimbal (bomb); hinges, sensors, vents and a 3-axis gimbal (recon).
+        // BEGIN GENERATED
         static void Fpv(Parts p, Color team)
         {
             var k = new Kit();
-            float m = 0.115f;   // motor offset along x/z (about 330 mm motor to motor)
-            k.Box(new Vector3(0f, 0f, 0f), new Vector3(0.085f, 0.006f, 0.17f), Quaternion.identity, Carbon);                  // bottom plate
-            foreach (float s in new[] { 45f, -45f })
-                k.Box(Vector3.zero, new Vector3(0.024f, 0.007f, 0.36f), Quaternion.Euler(0f, s, 0f), Carbon);                    // arms (one piece per diagonal)
-            foreach (var c in new[] { new Vector3(0.03f, 0f, 0.045f), new Vector3(-0.03f, 0f, 0.045f), new Vector3(0.03f, 0f, -0.045f), new Vector3(-0.03f, 0f, -0.045f) })
-                k.Cyl(c + new Vector3(0f, 0.017f, 0f), 0.004f, 0.03f, 6, Quaternion.identity, Metal);                            // standoffs
-            k.Box(new Vector3(0f, 0.033f, 0f), new Vector3(0.07f, 0.004f, 0.11f), Quaternion.identity, Carbon);                  // top plate
-            k.Box(new Vector3(0f, 0.016f, -0.005f), new Vector3(0.036f, 0.018f, 0.036f), Quaternion.identity, Motor);            // FC / ESC stack
-            k.Box(new Vector3(0f, 0.056f, -0.005f), new Vector3(0.042f, 0.036f, 0.1f), Quaternion.identity, Pack);               // battery
-            foreach (float z in new[] { -0.03f, 0.02f })
-                k.Box(new Vector3(0f, 0.056f, z), new Vector3(0.046f, 0.04f, 0.01f), Quaternion.identity, Carbon);               // straps
-            var camTilt = Quaternion.Euler(-25f, 0f, 0f);
-            k.Box(new Vector3(0f, 0.016f, 0.07f), new Vector3(0.03f, 0.028f, 0.026f), camTilt, Carbon);                          // camera
-            k.Cyl(new Vector3(0f, 0.02f, 0.086f), 0.009f, 0.012f, 10, camTilt * Quaternion.Euler(90f, 0f, 0f), Lens);            // lens
-            k.Cyl(new Vector3(0f, 0.07f, -0.085f), 0.003f, 0.07f, 6, Quaternion.Euler(-35f, 0f, 0f), Carbon);                  // antenna
-            k.Cyl(new Vector3(0f, 0.097f, -0.105f), 0.008f, 0.014f, 8, Quaternion.Euler(-35f, 0f, 0f), Carbon);                 // antenna cap
-            // Warhead: a painted RPG round strapped underneath, nose forward.
-            var axisZ = Quaternion.Euler(90f, 0f, 0f);
-            k.Cyl(new Vector3(0f, -0.042f, 0.0f), 0.036f, 0.17f, 14, axisZ, Tan);
-            k.Cone(new Vector3(0f, -0.042f, 0.085f), 0.036f, 0.075f, 14, axisZ, Tan);
-            k.Cyl(new Vector3(0f, -0.042f, -0.115f), 0.018f, 0.06f, 10, axisZ, Olive);
-            k.Cyl(new Vector3(0f, -0.042f, 0.135f), 0.006f, 0.03f, 6, axisZ, Metal);                                             // fuse tip
-            foreach (float z in new[] { -0.05f, 0.04f })
-                k.Box(new Vector3(0f, -0.02f, z), new Vector3(0.012f, 0.03f, 0.008f), Quaternion.identity, Carbon);              // mounts
-            foreach (var c in Corners(m))
-                k.Cyl(c + new Vector3(0f, 0.016f, 0f), 0.016f, 0.022f, 12, Quaternion.identity, Motor);                          // motors
-            k.Box(new Vector3(0f, 0.012f, -0.084f), new Vector3(0.016f, 0.006f, 0.006f), Quaternion.identity, team);             // team light (rear)
+            k.Box(new Vector3(0f, 0f, 0f), new Vector3(0.07f, 0.006f, 0.15f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0.0598f, 0f, 0.0598f), new Vector3(0.026f, 0.007f, 0.17f), E(0f, 45f, 0f), Carbon);
+            k.Box(new Vector3(0.0288f, 0f, 0.0288f), new Vector3(0.036f, 0.0075f, 0.05f), E(0f, 45f, 0f), Carbon);
+            k.Cyl(new Vector3(0.115f, 0f, 0.115f), 0.02f, 0.008f, 12, Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0.115f, 0.009f, 0.115f), 0.0145f, 0.01f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.115f, 0.02f, 0.115f), 0.016f, 0.014f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(0.115f, 0.03f, 0.115f), 0.0045f, 0.008f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(0.0713f, 0.0055f, 0.0713f), new Vector3(0.006f, 0.003f, 0.11f), E(0f, 45f, 0f), Lens);
+            k.Box(new Vector3(0.0598f, 0f, -0.0598f), new Vector3(0.026f, 0.007f, 0.17f), E(0f, 135f, 0f), Carbon);
+            k.Box(new Vector3(0.0288f, 0f, -0.0288f), new Vector3(0.036f, 0.0075f, 0.05f), E(0f, 135f, 0f), Carbon);
+            k.Cyl(new Vector3(0.115f, 0f, -0.115f), 0.02f, 0.008f, 12, Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0.115f, 0.009f, -0.115f), 0.0145f, 0.01f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.115f, 0.02f, -0.115f), 0.016f, 0.014f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(0.115f, 0.03f, -0.115f), 0.0045f, 0.008f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(0.0713f, 0.0055f, -0.0713f), new Vector3(0.006f, 0.003f, 0.11f), E(0f, 135f, 0f), Lens);
+            k.Box(new Vector3(-0.0598f, 0f, 0.0598f), new Vector3(0.026f, 0.007f, 0.17f), E(0f, -45f, 0f), Carbon);
+            k.Box(new Vector3(-0.0288f, 0f, 0.0288f), new Vector3(0.036f, 0.0075f, 0.05f), E(0f, -45f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.115f, 0f, 0.115f), 0.02f, 0.008f, 12, Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(-0.115f, 0.009f, 0.115f), 0.0145f, 0.01f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.115f, 0.02f, 0.115f), 0.016f, 0.014f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(-0.115f, 0.03f, 0.115f), 0.0045f, 0.008f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(-0.0713f, 0.0055f, 0.0713f), new Vector3(0.006f, 0.003f, 0.11f), E(0f, -45f, 0f), Lens);
+            k.Box(new Vector3(-0.0598f, 0f, -0.0598f), new Vector3(0.026f, 0.007f, 0.17f), E(0f, -135f, 0f), Carbon);
+            k.Box(new Vector3(-0.0288f, 0f, -0.0288f), new Vector3(0.036f, 0.0075f, 0.05f), E(0f, -135f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.115f, 0f, -0.115f), 0.02f, 0.008f, 12, Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(-0.115f, 0.009f, -0.115f), 0.0145f, 0.01f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.115f, 0.02f, -0.115f), 0.016f, 0.014f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(-0.115f, 0.03f, -0.115f), 0.0045f, 0.008f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(-0.0713f, 0.0055f, -0.0713f), new Vector3(0.006f, 0.003f, 0.11f), E(0f, -135f, 0f), Lens);
+            k.Cyl(new Vector3(0.028f, 0.019f, 0.042f), 0.0035f, 0.032f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.028f, 0.019f, 0.042f), 0.0035f, 0.032f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.028f, 0.019f, -0.042f), 0.0035f, 0.032f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.028f, 0.019f, -0.042f), 0.0035f, 0.032f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, 0.036f, -0.004f), new Vector3(0.064f, 0.004f, 0.1f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, 0.014f, -0.004f), new Vector3(0.034f, 0.008f, 0.034f), Quaternion.identity, Motor);
+            k.Box(new Vector3(0f, 0.024f, -0.004f), new Vector3(0.03f, 0.006f, 0.03f), Quaternion.identity, Lens);
+            k.Box(new Vector3(0f, 0.028f, 0.012f), new Vector3(0.006f, 0.003f, 0.004f), Quaternion.identity, team);
+            k.Box(new Vector3(0f, 0.059f, -0.006f), new Vector3(0.042f, 0.04f, 0.098f), Quaternion.identity, Pack);
+            k.Box(new Vector3(0f, 0.0795f, -0.006f), new Vector3(0.043f, 0.002f, 0.06f), Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, 0.059f, -0.034f), new Vector3(0.047f, 0.044f, 0.012f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, 0.082f, -0.034f), new Vector3(0.016f, 0.004f, 0.014f), Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, 0.059f, 0.024f), new Vector3(0.047f, 0.044f, 0.012f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, 0.082f, 0.024f), new Vector3(0.016f, 0.004f, 0.014f), Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.012f, 0.05f, -0.062f), 0.0035f, 0.03f, 6, E(90f, 0f, 0f), Carbon);
+            k.Box(new Vector3(0.012f, 0.045f, -0.078f), new Vector3(0.016f, 0.008f, 0.01f), Quaternion.identity, Tan);
+            k.Box(new Vector3(0.019f, 0.02f, 0.07f), new Vector3(0.003f, 0.032f, 0.036f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(-0.019f, 0.02f, 0.07f), new Vector3(0.003f, 0.032f, 0.036f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, 0.02f, 0.07f), new Vector3(0.028f, 0.026f, 0.026f), E(-25f, 0f, 0f), Metal);
+            k.Cyl(new Vector3(0f, 0.025f, 0.085f), 0.0095f, 0.012f, 12, E(65f, 0f, 0f), Carbon);
+            k.Cyl(new Vector3(0f, 0.0275f, 0.091f), 0.0065f, 0.004f, 12, E(65f, 0f, 0f), Lens);
+            k.Cyl(new Vector3(0f, 0.068f, -0.082f), 0.003f, 0.06f, 6, E(-35f, 0f, 0f), Carbon);
+            k.Cyl(new Vector3(0f, 0.094f, -0.1f), 0.011f, 0.012f, 10, E(-35f, 0f, 0f), Carbon);
+            k.Cyl(new Vector3(0.02f, 0.05f, -0.07f), 0.0012f, 0.06f, 4, E(-50f, 0f, 35f), Lens);
+            k.Cyl(new Vector3(-0.02f, 0.05f, -0.07f), 0.0012f, 0.06f, 4, E(-50f, 0f, -35f), Lens);
+            k.Cyl(new Vector3(0f, -0.042f, 0.005f), 0.034f, 0.16f, 16, E(90f, 0f, 0f), Tan);
+            k.Cyl(new Vector3(0f, -0.042f, 0.095f), 0.03f, 0.02f, 16, E(90f, 0f, 0f), Tan);
+            k.Cone(new Vector3(0f, -0.042f, 0.105f), 0.03f, 0.06f, 16, E(90f, 0f, 0f), Tan);
+            k.Cyl(new Vector3(0f, -0.042f, 0.168f), 0.006f, 0.02f, 8, E(90f, 0f, 0f), Metal);
+            k.Cyl(new Vector3(0f, -0.042f, -0.1f), 0.017f, 0.05f, 10, E(90f, 0f, 0f), Olive);
+            k.Cyl(new Vector3(0f, -0.042f, -0.135f), 0.012f, 0.02f, 10, E(90f, 0f, 0f), Metal);
+            k.Box(new Vector3(0.017f, -0.025f, -0.128f), new Vector3(0.002f, 0.026f, 0.03f), E(0f, 0f, -45f), Olive);
+            k.Box(new Vector3(0.017f, -0.059f, -0.128f), new Vector3(0.002f, 0.026f, 0.03f), E(0f, 0f, -135f), Olive);
+            k.Box(new Vector3(-0.017f, -0.059f, -0.128f), new Vector3(0.002f, 0.026f, 0.03f), E(0f, 0f, -225f), Olive);
+            k.Box(new Vector3(-0.017f, -0.025f, -0.128f), new Vector3(0.002f, 0.026f, 0.03f), E(0f, 0f, -315f), Olive);
+            k.Cyl(new Vector3(0f, -0.042f, -0.045f), 0.0355f, 0.006f, 16, E(90f, 0f, 0f), Lens);
+            k.Box(new Vector3(0f, -0.012f, -0.045f), new Vector3(0.01f, 0.028f, 0.006f), Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0f, -0.042f, 0.045f), 0.0355f, 0.006f, 16, E(90f, 0f, 0f), Lens);
+            k.Box(new Vector3(0f, -0.012f, 0.045f), new Vector3(0.01f, 0.028f, 0.006f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, 0.012f, -0.08f), new Vector3(0.016f, 0.006f, 0.006f), Quaternion.identity, team);
             k.Make(p.Body, "frame");
-            p.Rotors = Rotors(p.Body, Corners(m), 0.031f, 3, 0.088f, 0.017f);
-            p.CamMount = Mount(p.Body, new Vector3(0f, 0.022f, 0.09f));
+            p.Rotors = Rotors(p.Body, new[] { new Vector3(0.115f, 0f, 0.115f), new Vector3(-0.115f, 0f, 0.115f), new Vector3(0.115f, 0f, -0.115f), new Vector3(-0.115f, 0f, -0.115f) }, 0.036f, 3, 0.088f, 0.017f);
+            p.CamMount = Mount(p.Body, new Vector3(0f, 0.024f, 0.092f));
         }
 
-        // ------------------------------------------------------------------ bomb (heavy hex)
         static void Bomb(Parts p, Color team)
         {
             var k = new Kit();
-            float r = 0.42f;
-            k.Cyl(new Vector3(0f, 0f, 0f), 0.13f, 0.05f, 12, Quaternion.identity, Carbon);                                       // hub
-            k.Cyl(new Vector3(0f, 0.04f, 0f), 0.09f, 0.04f, 12, Quaternion.identity, Metal);                                     // electronics dome
-            k.Box(new Vector3(0f, 0.085f, -0.01f), new Vector3(0.1f, 0.05f, 0.18f), Quaternion.identity, Pack);                  // battery
-            k.Cyl(new Vector3(0f, 0.13f, 0.06f), 0.005f, 0.06f, 6, Quaternion.identity, Carbon);                                 // GPS mast
-            k.Cyl(new Vector3(0f, 0.165f, 0.06f), 0.03f, 0.012f, 10, Quaternion.identity, Metal);                                // GPS puck
-            var motors = new List<Vector3>();
-            for (int i = 0; i < 6; i++)
-            {
-                float a = (30f + i * 60f) * Mathf.Deg2Rad;
-                var dir = new Vector3(Mathf.Sin(a), 0f, Mathf.Cos(a));
-                k.Cyl(dir * (r / 2f + 0.04f), 0.014f, r - 0.05f, 8, Quaternion.LookRotation(dir) * Quaternion.Euler(90f, 0f, 0f), Carbon);   // arm tube
-                var mp = dir * r;
-                k.Cyl(mp + new Vector3(0f, 0.02f, 0f), 0.03f, 0.035f, 12, Quaternion.identity, Motor);
-                k.Box(mp + new Vector3(0f, -0.005f, 0f), new Vector3(0.05f, 0.012f, 0.05f), Quaternion.LookRotation(dir), Carbon);          // motor mount
-                motors.Add(mp);
-            }
-            // Landing skids: two legs each side and a rail.
-            foreach (float x in new[] { 0.16f, -0.16f })
-            {
-                foreach (float z in new[] { 0.12f, -0.12f })
-                    k.Cyl(new Vector3(x * 0.85f, -0.11f, z), 0.008f, 0.2f, 6, Quaternion.Euler(0f, 0f, x > 0 ? -12f : 12f), Carbon);
-                k.Cyl(new Vector3(x, -0.21f, 0f), 0.01f, 0.36f, 6, Quaternion.Euler(90f, 0f, 0f), Carbon);
-            }
-            k.Box(new Vector3(0f, -0.05f, 0f), new Vector3(0.09f, 0.03f, 0.09f), Quaternion.identity, Metal);                    // release rack
-            k.Box(new Vector3(0f, 0.012f, -0.135f), new Vector3(0.03f, 0.012f, 0.012f), Quaternion.identity, team);              // team light
+            k.Cyl(new Vector3(0f, -0.012f, 0f), 0.13f, 0.008f, 12, Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0f, 0.022f, 0f), 0.13f, 0.008f, 12, Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0f, 0.005f, 0.1f), 0.006f, 0.034f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.0866f, 0.005f, 0.05f), 0.006f, 0.034f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.0866f, 0.005f, -0.05f), 0.006f, 0.034f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0f, 0.005f, -0.1f), 0.006f, 0.034f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.0866f, 0.005f, -0.05f), 0.006f, 0.034f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.0866f, 0.005f, 0.05f), 0.006f, 0.034f, 6, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0f, 0.005f, 0f), 0.07f, 0.028f, 12, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(0f, 0.05f, 0f), 0.085f, 0.045f, 12, Quaternion.identity, Metal);
+            k.Cone(new Vector3(0f, 0.0725f, 0f), 0.085f, 0.03f, 12, Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, 0.112f, -0.01f), new Vector3(0.1f, 0.05f, 0.18f), Quaternion.identity, Pack);
+            k.Box(new Vector3(0f, 0.112f, -0.01f), new Vector3(0.104f, 0.054f, 0.02f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, 0.14f, -0.01f), new Vector3(0.03f, 0.004f, 0.024f), Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0f, 0.15f, 0.07f), 0.005f, 0.07f, 6, Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0f, 0.188f, 0.07f), 0.034f, 0.012f, 12, Quaternion.identity, Metal);
+            k.Cone(new Vector3(0f, 0.194f, 0.07f), 0.034f, 0.008f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.07f, 0.09f, -0.09f), 0.004f, 0.09f, 6, E(-15f, 0f, 20f), Carbon);
+            k.Cyl(new Vector3(0.086f, 0.133f, -0.102f), 0.006f, 0.02f, 6, E(-15f, 0f, 20f), Lens);
+            k.Cyl(new Vector3(-0.07f, 0.09f, -0.09f), 0.004f, 0.09f, 6, E(-15f, 0f, -20f), Carbon);
+            k.Cyl(new Vector3(-0.086f, 0.133f, -0.102f), 0.006f, 0.02f, 6, E(-15f, 0f, -20f), Lens);
+            k.Cyl(new Vector3(0.13f, 0f, 0.2252f), 0.014f, 0.34f, 8, E(90f, 30f, 0f), Carbon);
+            k.Cyl(new Vector3(0.075f, 0f, 0.1299f), 0.022f, 0.05f, 8, E(90f, 30f, 0f), Metal);
+            k.Box(new Vector3(0.125f, 0f, 0.2165f), new Vector3(0.034f, 0.016f, 0.06f), E(0f, 30f, 0f), Lens);
+            k.Box(new Vector3(0.21f, -0.004f, 0.3637f), new Vector3(0.05f, 0.012f, 0.05f), E(0f, 30f, 0f), Carbon);
+            k.Cyl(new Vector3(0.21f, 0.012f, 0.3637f), 0.026f, 0.014f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.21f, 0.032f, 0.3637f), 0.03f, 0.026f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(0.21f, 0.05f, 0.3637f), 0.007f, 0.01f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(0.21f, -0.014f, 0.3637f), new Vector3(0.014f, 0.006f, 0.014f), E(0f, 30f, 0f), Lens);
+            k.Cyl(new Vector3(0.26f, 0f, 0f), 0.014f, 0.34f, 8, E(90f, 90f, 0f), Carbon);
+            k.Cyl(new Vector3(0.15f, 0f, 0f), 0.022f, 0.05f, 8, E(90f, 90f, 0f), Metal);
+            k.Box(new Vector3(0.25f, 0f, 0f), new Vector3(0.034f, 0.016f, 0.06f), E(0f, 90f, 0f), Lens);
+            k.Box(new Vector3(0.42f, -0.004f, 0f), new Vector3(0.05f, 0.012f, 0.05f), E(0f, 90f, 0f), Carbon);
+            k.Cyl(new Vector3(0.42f, 0.012f, 0f), 0.026f, 0.014f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.42f, 0.032f, 0f), 0.03f, 0.026f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(0.42f, 0.05f, 0f), 0.007f, 0.01f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(0.42f, -0.014f, 0f), new Vector3(0.014f, 0.006f, 0.014f), E(0f, 90f, 0f), Lens);
+            k.Cyl(new Vector3(0.13f, 0f, -0.2252f), 0.014f, 0.34f, 8, E(90f, 150f, 0f), Carbon);
+            k.Cyl(new Vector3(0.075f, 0f, -0.1299f), 0.022f, 0.05f, 8, E(90f, 150f, 0f), Metal);
+            k.Box(new Vector3(0.125f, 0f, -0.2165f), new Vector3(0.034f, 0.016f, 0.06f), E(0f, 150f, 0f), Lens);
+            k.Box(new Vector3(0.21f, -0.004f, -0.3637f), new Vector3(0.05f, 0.012f, 0.05f), E(0f, 150f, 0f), Carbon);
+            k.Cyl(new Vector3(0.21f, 0.012f, -0.3637f), 0.026f, 0.014f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.21f, 0.032f, -0.3637f), 0.03f, 0.026f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(0.21f, 0.05f, -0.3637f), 0.007f, 0.01f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(0.21f, -0.014f, -0.3637f), new Vector3(0.014f, 0.006f, 0.014f), E(0f, 150f, 0f), team);
+            k.Cyl(new Vector3(-0.13f, 0f, -0.2252f), 0.014f, 0.34f, 8, E(90f, 210f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.075f, 0f, -0.1299f), 0.022f, 0.05f, 8, E(90f, 210f, 0f), Metal);
+            k.Box(new Vector3(-0.125f, 0f, -0.2165f), new Vector3(0.034f, 0.016f, 0.06f), E(0f, 210f, 0f), Lens);
+            k.Box(new Vector3(-0.21f, -0.004f, -0.3637f), new Vector3(0.05f, 0.012f, 0.05f), E(0f, 210f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.21f, 0.012f, -0.3637f), 0.026f, 0.014f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.21f, 0.032f, -0.3637f), 0.03f, 0.026f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(-0.21f, 0.05f, -0.3637f), 0.007f, 0.01f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(-0.21f, -0.014f, -0.3637f), new Vector3(0.014f, 0.006f, 0.014f), E(0f, 210f, 0f), team);
+            k.Cyl(new Vector3(-0.26f, 0f, 0f), 0.014f, 0.34f, 8, E(90f, 270f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.15f, 0f, 0f), 0.022f, 0.05f, 8, E(90f, 270f, 0f), Metal);
+            k.Box(new Vector3(-0.25f, 0f, 0f), new Vector3(0.034f, 0.016f, 0.06f), E(0f, 270f, 0f), Lens);
+            k.Box(new Vector3(-0.42f, -0.004f, 0f), new Vector3(0.05f, 0.012f, 0.05f), E(0f, 270f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.42f, 0.012f, 0f), 0.026f, 0.014f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.42f, 0.032f, 0f), 0.03f, 0.026f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(-0.42f, 0.05f, 0f), 0.007f, 0.01f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(-0.42f, -0.014f, 0f), new Vector3(0.014f, 0.006f, 0.014f), E(0f, 270f, 0f), Lens);
+            k.Cyl(new Vector3(-0.13f, 0f, 0.2252f), 0.014f, 0.34f, 8, E(90f, 330f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.075f, 0f, 0.1299f), 0.022f, 0.05f, 8, E(90f, 330f, 0f), Metal);
+            k.Box(new Vector3(-0.125f, 0f, 0.2165f), new Vector3(0.034f, 0.016f, 0.06f), E(0f, 330f, 0f), Lens);
+            k.Box(new Vector3(-0.21f, -0.004f, 0.3637f), new Vector3(0.05f, 0.012f, 0.05f), E(0f, 330f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.21f, 0.012f, 0.3637f), 0.026f, 0.014f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.21f, 0.032f, 0.3637f), 0.03f, 0.026f, 14, Quaternion.identity, Motor);
+            k.Cyl(new Vector3(-0.21f, 0.05f, 0.3637f), 0.007f, 0.01f, 6, Quaternion.identity, Metal);
+            k.Box(new Vector3(-0.21f, -0.014f, 0.3637f), new Vector3(0.014f, 0.006f, 0.014f), E(0f, 330f, 0f), Lens);
+            k.Cyl(new Vector3(0.129f, -0.11f, 0.11f), 0.009f, 0.2f, 6, E(0f, 0f, -12f), Carbon);
+            k.Cyl(new Vector3(0.129f, -0.11f, -0.11f), 0.009f, 0.2f, 6, E(0f, 0f, -12f), Carbon);
+            k.Cyl(new Vector3(0.15f, -0.212f, 0f), 0.011f, 0.38f, 6, E(90f, 0f, 0f), Carbon);
+            k.Cyl(new Vector3(0.15f, -0.212f, 0.19f), 0.014f, 0.02f, 8, E(90f, 0f, 0f), Lens);
+            k.Cyl(new Vector3(0.15f, -0.212f, -0.19f), 0.014f, 0.02f, 8, E(90f, 0f, 0f), Lens);
+            k.Cyl(new Vector3(0.129f, -0.11f, 0f), 0.006f, 0.22f, 6, E(90f, 0f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.129f, -0.11f, 0.11f), 0.009f, 0.2f, 6, E(0f, 0f, 12f), Carbon);
+            k.Cyl(new Vector3(-0.129f, -0.11f, -0.11f), 0.009f, 0.2f, 6, E(0f, 0f, 12f), Carbon);
+            k.Cyl(new Vector3(-0.15f, -0.212f, 0f), 0.011f, 0.38f, 6, E(90f, 0f, 0f), Carbon);
+            k.Cyl(new Vector3(-0.15f, -0.212f, 0.19f), 0.014f, 0.02f, 8, E(90f, 0f, 0f), Lens);
+            k.Cyl(new Vector3(-0.15f, -0.212f, -0.19f), 0.014f, 0.02f, 8, E(90f, 0f, 0f), Lens);
+            k.Cyl(new Vector3(-0.129f, -0.11f, 0f), 0.006f, 0.22f, 6, E(90f, 0f, 0f), Carbon);
+            k.Box(new Vector3(0f, -0.04f, 0f), new Vector3(0.2f, 0.014f, 0.05f), Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, -0.028f, -0.03f), new Vector3(0.04f, 0.02f, 0.02f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(-0.07f, -0.052f, 0f), new Vector3(0.008f, 0.012f, 0.012f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, -0.052f, 0f), new Vector3(0.008f, 0.012f, 0.012f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0.07f, -0.052f, 0f), new Vector3(0.008f, 0.012f, 0.012f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, -0.025f, 0.14f), new Vector3(0.02f, 0.02f, 0.02f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, -0.045f, 0.145f), new Vector3(0.04f, 0.034f, 0.034f), Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0f, -0.045f, 0.164f), 0.011f, 0.006f, 12, E(90f, 0f, 0f), Lens);
             k.Make(p.Body, "frame");
-            // The bomb: its own object so it can disappear when dropped. Nose down, fins up.
-            var b = new Kit();
-            b.Cyl(new Vector3(0f, -0.13f, 0f), 0.04f, 0.13f, 12, Quaternion.identity, Olive);
-            b.Cone(new Vector3(0f, -0.195f, 0f), 0.04f, 0.05f, 12, Quaternion.Euler(180f, 0f, 0f), Olive);
-            b.Cyl(new Vector3(0f, -0.05f, 0f), 0.025f, 0.04f, 10, Quaternion.identity, Olive);
-            for (int i = 0; i < 4; i++)
-                b.Box(new Vector3(0f, -0.06f, 0f) + Quaternion.Euler(0f, i * 90f, 0f) * new Vector3(0f, 0f, 0.035f), new Vector3(0.004f, 0.05f, 0.03f), Quaternion.Euler(0f, i * 90f, 0f), Metal);
-            p.Payload = b.Make(p.Body, "bomb").gameObject;
-            p.Rotors = Rotors(p.Body, motors.ToArray(), 0.045f, 2, 0.2f, 0.03f);
-            p.CamMount = Mount(p.Body, new Vector3(0f, -0.04f, 0.13f));
+            var rack = new GameObject("bombs").transform; rack.SetParent(p.Body, false);
+            var bombs = new List<Transform>();
+            var b0 = new Kit();
+            b0.Cyl(new Vector3(-0.07f, -0.125f, 0f), 0.03f, 0.1f, 12, Quaternion.identity, Olive);
+            b0.Cone(new Vector3(-0.07f, -0.175f, 0f), 0.03f, 0.045f, 12, E(180f, 0f, 0f), Olive);
+            b0.Cyl(new Vector3(-0.07f, -0.2205f, 0f), 0.006f, 0.012f, 6, Quaternion.identity, Metal);
+            b0.Cyl(new Vector3(-0.07f, -0.14f, 0f), 0.0305f, 0.008f, 12, Quaternion.identity, Tan);
+            b0.Cyl(new Vector3(-0.07f, -0.065f, 0f), 0.018f, 0.03f, 10, Quaternion.identity, Olive);
+            b0.Box(new Vector3(-0.0544f, -0.068f, 0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 45f, 0f), Metal);
+            b0.Box(new Vector3(-0.0544f, -0.068f, -0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 135f, 0f), Metal);
+            b0.Box(new Vector3(-0.0856f, -0.068f, -0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 225f, 0f), Metal);
+            b0.Box(new Vector3(-0.0856f, -0.068f, 0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 315f, 0f), Metal);
+            bombs.Add(b0.Make(rack, "bomb 1"));
+            var b1 = new Kit();
+            b1.Cyl(new Vector3(0f, -0.125f, 0f), 0.03f, 0.1f, 12, Quaternion.identity, Olive);
+            b1.Cone(new Vector3(0f, -0.175f, 0f), 0.03f, 0.045f, 12, E(180f, 0f, 0f), Olive);
+            b1.Cyl(new Vector3(0f, -0.2205f, 0f), 0.006f, 0.012f, 6, Quaternion.identity, Metal);
+            b1.Cyl(new Vector3(0f, -0.14f, 0f), 0.0305f, 0.008f, 12, Quaternion.identity, Tan);
+            b1.Cyl(new Vector3(0f, -0.065f, 0f), 0.018f, 0.03f, 10, Quaternion.identity, Olive);
+            b1.Box(new Vector3(0.0156f, -0.068f, 0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 45f, 0f), Metal);
+            b1.Box(new Vector3(0.0156f, -0.068f, -0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 135f, 0f), Metal);
+            b1.Box(new Vector3(-0.0156f, -0.068f, -0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 225f, 0f), Metal);
+            b1.Box(new Vector3(-0.0156f, -0.068f, 0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 315f, 0f), Metal);
+            bombs.Add(b1.Make(rack, "bomb 2"));
+            var b2 = new Kit();
+            b2.Cyl(new Vector3(0.07f, -0.125f, 0f), 0.03f, 0.1f, 12, Quaternion.identity, Olive);
+            b2.Cone(new Vector3(0.07f, -0.175f, 0f), 0.03f, 0.045f, 12, E(180f, 0f, 0f), Olive);
+            b2.Cyl(new Vector3(0.07f, -0.2205f, 0f), 0.006f, 0.012f, 6, Quaternion.identity, Metal);
+            b2.Cyl(new Vector3(0.07f, -0.14f, 0f), 0.0305f, 0.008f, 12, Quaternion.identity, Tan);
+            b2.Cyl(new Vector3(0.07f, -0.065f, 0f), 0.018f, 0.03f, 10, Quaternion.identity, Olive);
+            b2.Box(new Vector3(0.0856f, -0.068f, 0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 45f, 0f), Metal);
+            b2.Box(new Vector3(0.0856f, -0.068f, -0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 135f, 0f), Metal);
+            b2.Box(new Vector3(0.0544f, -0.068f, -0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 225f, 0f), Metal);
+            b2.Box(new Vector3(0.0544f, -0.068f, 0.0156f), new Vector3(0.003f, 0.04f, 0.022f), E(0f, 315f, 0f), Metal);
+            bombs.Add(b2.Make(rack, "bomb 3"));
+            p.Payload = rack.gameObject; p.Bombs = bombs.ToArray();
+            p.Rotors = Rotors(p.Body, new[] { new Vector3(0.21f, 0f, 0.3637f), new Vector3(0.42f, 0f, 0f), new Vector3(0.21f, 0f, -0.3637f), new Vector3(-0.21f, 0f, -0.3637f), new Vector3(-0.42f, 0f, 0f), new Vector3(-0.21f, 0f, 0.3637f) }, 0.045f, 2, 0.2f, 0.032f);
+            p.CamMount = Mount(p.Body, new Vector3(0f, -0.045f, 0.17f));
         }
 
-        // ------------------------------------------------------------------ recon (compact folding quad)
         static void Recon(Parts p, Color team)
         {
             var k = new Kit();
-            k.Box(new Vector3(0f, 0f, 0f), new Vector3(0.09f, 0.055f, 0.19f), Quaternion.identity, Metal);                       // body
-            k.Box(new Vector3(0f, 0.032f, -0.01f), new Vector3(0.075f, 0.012f, 0.15f), Quaternion.identity, Metal);              // top shell
-            k.Box(new Vector3(0f, 0.004f, 0.098f), new Vector3(0.07f, 0.04f, 0.02f), Quaternion.Euler(-20f, 0f, 0f), Metal);     // nose
-            k.Box(new Vector3(0f, 0.01f, 0.108f), new Vector3(0.05f, 0.012f, 0.004f), Quaternion.Euler(-20f, 0f, 0f), Lens);     // obstacle sensors
-            var motors = new[] { new Vector3(0.14f, 0.012f, 0.1f), new Vector3(-0.14f, 0.012f, 0.1f), new Vector3(0.13f, 0.03f, -0.1f), new Vector3(-0.13f, 0.03f, -0.1f) };
-            foreach (var mp in motors)
-            {
-                var from = new Vector3(Mathf.Sign(mp.x) * 0.035f, mp.y * 0.5f, mp.z * 0.5f);
-                var mid = (from + mp) / 2f; var dir = mp - from;
-                k.Box(mid, new Vector3(0.018f, 0.014f, dir.magnitude), Quaternion.LookRotation(dir), Metal);                     // folding arm
-                k.Cyl(mp + new Vector3(0f, 0.01f, 0f), 0.013f, 0.02f, 10, Quaternion.identity, Carbon);
-                if (mp.z > 0f) k.Box(mp + new Vector3(0f, -0.025f, 0f), new Vector3(0.008f, 0.035f, 0.008f), Quaternion.identity, Carbon);   // front legs
-                k.Box(mp + new Vector3(0f, -0.006f, mp.z > 0 ? 0.012f : -0.012f), new Vector3(0.008f, 0.005f, 0.005f), Quaternion.identity, team);   // nav lights
-            }
-            // Gimbal camera under the nose.
-            k.Box(new Vector3(0f, -0.035f, 0.08f), new Vector3(0.02f, 0.02f, 0.02f), Quaternion.identity, Carbon);
-            k.Box(new Vector3(0f, -0.052f, 0.086f), new Vector3(0.036f, 0.03f, 0.032f), Quaternion.identity, Carbon);
-            k.Cyl(new Vector3(0f, -0.052f, 0.104f), 0.01f, 0.008f, 10, Quaternion.Euler(90f, 0f, 0f), Lens);
-            k.Box(new Vector3(0f, -0.032f, -0.075f), new Vector3(0.05f, 0.012f, 0.04f), Quaternion.identity, Carbon);            // battery latch
+            k.Box(new Vector3(0f, 0f, -0.01f), new Vector3(0.09f, 0.055f, 0.17f), Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, 0.032f, -0.015f), new Vector3(0.075f, 0.012f, 0.14f), Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, 0.04f, -0.05f), new Vector3(0.06f, 0.006f, 0.06f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, 0.002f, 0.085f), new Vector3(0.074f, 0.044f, 0.04f), E(-18f, 0f, 0f), Metal);
+            k.Cyl(new Vector3(0f, 0.042f, 0.03f), 0.016f, 0.01f, 12, Quaternion.identity, PropBlack);
+            k.Box(new Vector3(0.0455f, 0f, -0.03f), new Vector3(0.002f, 0.02f, 0.06f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0.018f, 0.008f, 0.106f), new Vector3(0.012f, 0.012f, 0.006f), E(-18f, 0f, 0f), Lens);
+            k.Box(new Vector3(0.018f, 0.006f, -0.096f), new Vector3(0.012f, 0.012f, 0.004f), Quaternion.identity, Lens);
+            k.Box(new Vector3(0.03f, -0.028f, -0.02f), new Vector3(0.012f, 0.004f, 0.012f), Quaternion.identity, Lens);
+            k.Box(new Vector3(-0.0455f, 0f, -0.03f), new Vector3(0.002f, 0.02f, 0.06f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(-0.018f, 0.008f, 0.106f), new Vector3(0.012f, 0.012f, 0.006f), E(-18f, 0f, 0f), Lens);
+            k.Box(new Vector3(-0.018f, 0.006f, -0.096f), new Vector3(0.012f, 0.012f, 0.004f), Quaternion.identity, Lens);
+            k.Box(new Vector3(-0.03f, -0.028f, -0.02f), new Vector3(0.012f, 0.004f, 0.012f), Quaternion.identity, Lens);
+            k.Box(new Vector3(0f, -0.018f, -0.097f), new Vector3(0.03f, 0.006f, 0.004f), Quaternion.identity, team);
+            k.Cyl(new Vector3(0.045f, 0.0048f, 0.045f), 0.009f, 0.03f, 8, Quaternion.identity, Carbon);
+            k.Box(new Vector3(0.0975f, 0.0084f, 0.0725f), new Vector3(0.02f, 0.014f, 0.1188f), E(-3.476f, 62.354f, 0f), Metal);
+            k.Cyl(new Vector3(0.15f, 0.018f, 0.1f), 0.016f, 0.012f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.15f, 0.03f, 0.1f), 0.0135f, 0.016f, 12, Quaternion.identity, Carbon);
+            k.Box(new Vector3(0.15f, -0.014f, 0.1f), new Vector3(0.008f, 0.038f, 0.008f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0.15f, 0.006f, 0.114f), new Vector3(0.008f, 0.005f, 0.005f), Quaternion.identity, team);
+            k.Cyl(new Vector3(-0.045f, 0.0048f, 0.045f), 0.009f, 0.03f, 8, Quaternion.identity, Carbon);
+            k.Box(new Vector3(-0.0975f, 0.0084f, 0.0725f), new Vector3(0.02f, 0.014f, 0.1188f), E(-3.476f, -62.354f, 0f), Metal);
+            k.Cyl(new Vector3(-0.15f, 0.018f, 0.1f), 0.016f, 0.012f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.15f, 0.03f, 0.1f), 0.0135f, 0.016f, 12, Quaternion.identity, Carbon);
+            k.Box(new Vector3(-0.15f, -0.014f, 0.1f), new Vector3(0.008f, 0.038f, 0.008f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(-0.15f, 0.006f, 0.114f), new Vector3(0.008f, 0.005f, 0.005f), Quaternion.identity, team);
+            k.Cyl(new Vector3(0.045f, 0.0128f, -0.045f), 0.009f, 0.03f, 8, Quaternion.identity, Carbon);
+            k.Box(new Vector3(0.09f, 0.0224f, -0.0725f), new Vector3(0.02f, 0.014f, 0.1072f), E(-10.3168f, 121.4296f, 0f), Metal);
+            k.Cyl(new Vector3(0.135f, 0.038f, -0.1f), 0.016f, 0.012f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(0.135f, 0.05f, -0.1f), 0.0135f, 0.016f, 12, Quaternion.identity, Carbon);
+            k.Box(new Vector3(0.135f, 0.026f, -0.114f), new Vector3(0.008f, 0.005f, 0.005f), Quaternion.identity, Lens);
+            k.Cyl(new Vector3(-0.045f, 0.0128f, -0.045f), 0.009f, 0.03f, 8, Quaternion.identity, Carbon);
+            k.Box(new Vector3(-0.09f, 0.0224f, -0.0725f), new Vector3(0.02f, 0.014f, 0.1072f), E(-10.3168f, -121.4296f, 0f), Metal);
+            k.Cyl(new Vector3(-0.135f, 0.038f, -0.1f), 0.016f, 0.012f, 12, Quaternion.identity, Metal);
+            k.Cyl(new Vector3(-0.135f, 0.05f, -0.1f), 0.0135f, 0.016f, 12, Quaternion.identity, Carbon);
+            k.Box(new Vector3(-0.135f, 0.026f, -0.114f), new Vector3(0.008f, 0.005f, 0.005f), Quaternion.identity, Lens);
+            k.Box(new Vector3(0f, -0.034f, -0.06f), new Vector3(0.05f, 0.012f, 0.03f), Quaternion.identity, Carbon);
+            k.Box(new Vector3(0f, -0.032f, 0.075f), new Vector3(0.026f, 0.012f, 0.02f), Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0f, -0.04f, 0.075f), 0.006f, 0.012f, 8, Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, -0.047f, 0.075f), new Vector3(0.048f, 0.004f, 0.012f), Quaternion.identity, Metal);
+            k.Box(new Vector3(0.022f, -0.06f, 0.08f), new Vector3(0.004f, 0.026f, 0.012f), Quaternion.identity, Metal);
+            k.Box(new Vector3(-0.022f, -0.06f, 0.08f), new Vector3(0.004f, 0.026f, 0.012f), Quaternion.identity, Metal);
+            k.Box(new Vector3(0f, -0.062f, 0.085f), new Vector3(0.036f, 0.028f, 0.032f), Quaternion.identity, Carbon);
+            k.Cyl(new Vector3(0f, -0.062f, 0.103f), 0.0115f, 0.006f, 14, E(90f, 0f, 0f), Metal);
+            k.Cyl(new Vector3(0f, -0.062f, 0.106f), 0.0085f, 0.002f, 14, E(90f, 0f, 0f), Lens);
             k.Make(p.Body, "frame");
-            p.Rotors = Rotors(p.Body, motors, 0.026f, 2, 0.12f, 0.016f);
-            p.CamMount = Mount(p.Body, new Vector3(0f, -0.055f, 0.11f));
+            p.Rotors = Rotors(p.Body, new[] { new Vector3(0.15f, 0.012f, 0.1f), new Vector3(-0.15f, 0.012f, 0.1f), new Vector3(0.135f, 0.032f, -0.1f), new Vector3(-0.135f, 0.032f, -0.1f) }, 0.028f, 2, 0.12f, 0.016f);
+            p.CamMount = Mount(p.Body, new Vector3(0f, -0.062f, 0.11f));
         }
+        // END GENERATED
 
         // ------------------------------------------------------------------ helpers
-        static Vector3[] Corners(float m)
-        {
-            return new[] { new Vector3(m, 0f, m), new Vector3(-m, 0f, m), new Vector3(m, 0f, -m), new Vector3(-m, 0f, -m) };
-        }
+        static Quaternion E(float x, float y, float z) { return Quaternion.Euler(x, y, z); }
 
         static Transform Mount(Transform body, Vector3 at)
         {
@@ -172,8 +332,10 @@ namespace RavenfieldController
                 k.Cyl(Vector3.zero, width * 0.45f, 0.012f, 8, Quaternion.identity, Metal);
                 for (int i = 0; i < blades; i++)
                 {
-                    var rot = Quaternion.Euler(0f, i * 360f / blades, 0f);
-                    k.Box(rot * new Vector3(0f, 0f, length / 2f), new Vector3(width, 0.002f, length), rot * Quaternion.Euler(0f, 0f, 12f), PropBlack);
+                    // Tapered blade: a wide root and a narrower tip, both pitched 12 degrees.
+                    var rot = Quaternion.Euler(0f, i * 360f / blades + 20f, 0f);
+                    k.Box(rot * new Vector3(0f, 0f, length * 0.225f), new Vector3(width, 0.002f, length * 0.45f), rot * Quaternion.Euler(0f, 0f, 12f), PropBlack);
+                    k.Box(rot * new Vector3(0f, 0f, length * 0.725f), new Vector3(width * 0.62f, 0.002f, length * 0.55f), rot * Quaternion.Euler(0f, 0f, 12f), PropBlack);
                 }
                 mesh = k.Mesh(out mats);
                 propCache[key] = mesh; propMats[key] = mats;
