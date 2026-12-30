@@ -13,6 +13,9 @@ namespace RavenfieldController
         // Light of the room from all sides; part of the picture, not of the interface. Bright enough that black guns keep their shapes.
         public Color Ambient = Theme.Hex(0x80858F);
 
+        // Behind every weapon and soldier: dark, so both a black gun and a pale one stand out (the middle gray of Thumbnail hid the black ones).
+        public static readonly Color Backdrop = Theme.Surface;
+
         readonly List<Light> lamps = new List<Light>(), dimmed = new List<Light>();
         bool on, fog; AmbientMode mode; Color sky; float strength, reflections; SphericalHarmonicsL2 probe;
 

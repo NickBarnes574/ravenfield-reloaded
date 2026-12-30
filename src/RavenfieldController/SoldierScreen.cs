@@ -167,7 +167,7 @@ namespace RavenfieldController
             root = new GameObject("RF Soldier Stage"); root.transform.position = Home; soldier = null; worn = "";      // a scene object: gone with the match
             turn = new GameObject("Turn").transform; turn.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false); cam.enabled = false; cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Theme.Thumbnail; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 30f; cam.allowHDR = false; cam.allowMSAA = true; cam.gameObject.AddComponent<StageLight>().Studio(0.62f);      // the light of LoadoutStand
+            cam.backgroundColor = StageLight.Backdrop; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 30f; cam.allowHDR = false; cam.allowMSAA = true; cam.gameObject.AddComponent<StageLight>().Studio(0.62f);      // the light of LoadoutStand
         }
 
         public static void Open(SoldierBuild b) { Ensure(); yaw = yawWanted = Facing; zoom = 1f; worn = ""; Set(b, null); height = heightWanted; far = farWanted; cam.enabled = true; }

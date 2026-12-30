@@ -36,8 +36,6 @@ namespace RavenfieldController
             return large && slot == LoadoutRules.Gear2 ? "GEAR 4 + 5" : LoadoutRules.SlotLabel(slot);
         }
 
-        public static string ListTitle(int slot) { return slot == 0 ? "PRIMARY WEAPONS" : slot == 1 ? "SECONDARY WEAPONS" : slot == Grenade ? "GRENADES" : slot == Binoculars ? "BINOCULARS" : "GEAR"; }
-
         public static int Step(IList<int> slots, int slot, int dir)
         {
             int i = slots.IndexOf(slot); if (i < 0) return slots[0];

@@ -12,9 +12,9 @@ namespace RavenfieldController
         const int Layer = MatchPreviewRig.Layer;
         const float FieldOfView = 26f;
         static readonly Vector3 Home = new Vector3(400f, 9000f, 0f);
-        static StageLight light; const float OnStage = 0.19f, InLists = 0.9f;      // black stays black on the gray stage, and shows on the dark rows
+        static StageLight light; const float OnStage = 0.8f, InLists = 0.9f;      // on the dark stage and the dark rows black needs light to show
         static GameObject root, gun; static Transform turn; static Camera cam; static RenderTexture rt; static string shown; static GunBuild shownBuild;
-        static Vector3 look, lookWanted; static float far = 2f, farWanted = 2f, yaw = -28f, pitch = 8f, yawWanted = -28f, pitchWanted = 8f, zoom = 1f;
+        static Vector3 look, lookWanted; static float far = 2f, farWanted = 2f, yaw = -28f, pitch = 8f, yawWanted = -28f, pitchWanted = 8f, zoom = 1f, room; static bool whole = true;
 
         static void Ensure()
         {
@@ -36,7 +36,7 @@ namespace RavenfieldController
         // Where to look for a slot, how close, and from which side.
         static void Aim(GunBuild b, GunSlot? slot)
         {
-            float end = b.Part(GunSlot.Barrel).Length;
+            float end = b.Part(GunSlot.Barrel).Length; whole = slot == null;
             switch (slot)
             {
                 case GunSlot.Sight: lookWanted = new Vector3(0f, 0.045f, -0.08f); farWanted = 1.0f; yawWanted = -35f; pitchWanted = 14f; break;
@@ -52,7 +52,7 @@ namespace RavenfieldController
 
         public static void Open(RawImage on, GunBuild b)
         {
-            Ensure(); Put(b); Aim(b, null); look = lookWanted; far = farWanted; yaw = yawWanted; pitch = pitchWanted; zoom = 1f; Size(on); cam.enabled = true;
+            Ensure(); Put(b); Aim(b, null); look = lookWanted; far = farWanted; yaw = yawWanted; pitch = pitchWanted; zoom = 1f; room = 0f; Size(on); cam.enabled = true;
         }
         public static void Close() { if (cam != null) cam.enabled = false; }
 
@@ -66,7 +66,7 @@ namespace RavenfieldController
             int w = Mathf.Clamp((int)(r.width * k), 64, 2560), h = Mathf.Clamp((int)(r.height * k), 64, 1440);
             if (rt != null && rt.width == w && rt.height == h) { if (on.texture != rt) on.texture = rt; if (cam.targetTexture != rt) cam.targetTexture = rt; return; }
             if (rt != null) { cam.targetTexture = null; rt.Release(); UnityEngine.Object.Destroy(rt); }
-            rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; cam.targetTexture = rt; cam.backgroundColor = Theme.Thumbnail; on.texture = rt; on.color = Color.white;
+            rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32) { antiAliasing = 4 }; cam.targetTexture = rt; cam.backgroundColor = StageLight.Backdrop; on.texture = rt; on.color = Color.white;
         }
 
         static void Pose(float d, Vector3 at, float y, float p)
@@ -81,7 +81,7 @@ namespace RavenfieldController
             Ensure(); if (!cam.enabled) cam.enabled = true; Size(on);
             float k = Kit.Animations ? 1f - Mathf.Exp(-Time.unscaledDeltaTime * 9f) : 1f;
             look = Vector3.Lerp(look, lookWanted, k); far = Mathf.Lerp(far, farWanted * zoom, k); yaw = Mathf.Lerp(yaw, yawWanted, k); pitch = Mathf.Lerp(pitch, pitchWanted, k);
-            float wide = rt.width / (float)rt.height; Pose(far * Mathf.Max(1f, 1.5f / wide), look, yaw, pitch);          // the whole gun on narrow screens too
+            float wide = rt.width / (float)rt.height, fit = Mathf.Max(whole ? 0.68f : 1f, 1.5f / wide); room = room <= 0f ? fit : Mathf.Lerp(room, fit, k); Pose(far * room, look, yaw, pitch);          // the whole gun on narrow screens too, and larger on wide ones
         }
 
         // A side view of the whole gun for the lists, on nothing. Kept until the build changes.
