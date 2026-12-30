@@ -27,7 +27,7 @@ namespace RavenfieldController
             holder = new GameObject("Weapon").transform; holder.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false); cam.enabled = false;
             cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = StageLight.Backdrop; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 20f; cam.allowHDR = false; cam.allowMSAA = true;
-            cam.gameObject.AddComponent<StageLight>().Studio(0.62f);
+            cam.gameObject.AddComponent<StageLight>().Studio(0.75f);
         }
 
         public static bool Can(Entry e) { return e != null && e.prefab != null && MatchPreviewRig.Usable && !flat.Contains(e); }
