@@ -241,7 +241,7 @@ namespace RavenfieldController
                 if (w == null || w.weaponEntry == null) continue;
                 switch (w.weaponEntry.type)
                 {
-                    case LoadoutType.AntiArmor: return GearRole.AntiTank;
+                    case LoadoutType.AntiArmor: if (a.actorIndex % 3 == 0) return GearRole.AntiTank; break;   // the game hands launchers to nearly half of them; as many rocket packs look all the same
                     case LoadoutType.ResupplyHealth: return GearRole.Support;
                     case LoadoutType.ResupplyAmmo: return GearRole.Gunner;
                     case LoadoutType.Repair: return GearRole.Engineer;

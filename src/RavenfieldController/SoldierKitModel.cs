@@ -50,7 +50,7 @@ namespace RavenfieldController
                 new SoldierPart("small", "Small pack", "The rifleman's pack."),
                 new SoldierPart("bedroll", "Pack with bedroll", "A small pack with a rolled blanket on top."),
                 new SoldierPart("ammo", "Ammo boxes", "The machine gunner's boxes and cartridge belt."),
-                new SoldierPart("drone", "Drone and strips", "The marksman's drone, and cloth strips on the shoulders."),
+                new SoldierPart("drone", "Drone and strips", "The operator's drone, and cloth strips on the shoulders."),
                 new SoldierPart("medic", "Medical pack", "White crosses on the back and arms."),
                 new SoldierPart("radio", "Radio", "Tall antenna and a handset on the chest."),
                 new SoldierPart("rockets", "Rockets", "Three rockets on a frame."),
@@ -158,7 +158,8 @@ namespace RavenfieldController
             switch (r)
             {
                 case GearRole.Gunner: pack = "ammo"; if (light) head = "beret"; break;
-                case GearRole.Marksman: case GearRole.DroneOperator: pack = "drone"; head = raven ? "hood+" : "boonie+"; break;
+                case GearRole.DroneOperator: pack = "drone"; head = raven ? "hood+" : "boonie+"; break;
+                case GearRole.Marksman: pack = "none"; head = raven ? "hood+" : "boonie+"; break;       // travels light
                 case GearRole.Support: pack = "medic"; break;
                 case GearRole.Radio: pack = "radio"; if (light) head = "boonie"; if (!raven) eyes = "headset"; break;
                 case GearRole.AntiTank: pack = "rockets"; if (light) head = "beret"; break;

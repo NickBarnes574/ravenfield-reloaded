@@ -125,7 +125,7 @@ public class SoldierLab : BaseUnityPlugin
             Look(mid, mid + new Vector3(0f, .6f, 8f), 40f); yield return Wait(.3f); yield return Shot("3-jobs-" + k[0] + "-back");
             foreach (var go in made) { Destroy(go.GetComponent<MeshFilter>().sharedMesh); Destroy(go); } made.Clear();
         }
-        W("jobs left to right (seen from the front, mirrored): " + string.Join(", ", jobsOf));
+        W("jobs left to right (seen from the front): " + string.Join(", ", jobsOf));
 
         // What it costs: the same 40 soldiers standing close to the camera, in the game's model, ours near, ours far, twice over.
         QualitySettings.vSyncCount = 0; Application.targetFrameRate = -1; var stock = ActorManager.instance.defaultActorSkin;
