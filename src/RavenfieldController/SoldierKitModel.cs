@@ -1,0 +1,253 @@
+// Our own soldiers: factions, colors and swappable gear, and which model pieces a choice is made of (docs/CUSTOM_SOLDIERS.md).
+// Pure rules, no Unity: tests/SoldierKitTests.cs. The running part is SoldierKit.cs.
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.Linq;
+
+namespace RavenfieldController
+{
+    internal enum SoldierSlot { Faction, Color, Headgear, Eyewear, Vest, Pack, Pads }
+
+    internal class SoldierPart
+    {
+        public readonly string Key, Name, Text;
+        public SoldierPart(string key, string name, string text) { Key = key; Name = name; Text = text; }
+    }
+
+    // One choice per slot. Never changes: With() gives a new one.
+    internal class SoldierBuild
+    {
+        static readonly Dictionary<SoldierSlot, SoldierPart[]> parts = new Dictionary<SoldierSlot, SoldierPart[]>
+        {
+            { SoldierSlot.Faction, new[] {
+                new SoldierPart("eagle", "Eagle", "Regular army: combat helmet, vest with pouches, knee and elbow pads."),
+                new SoldierPart("raven", "Raven", "Long field coats, steel helmets and goggles."),
+                new SoldierPart("irregulars", "Irregulars", "Light gear: caps and berets, a chest rig and a scarf.") } },
+            { SoldierSlot.Color, new[] {
+                new SoldierPart("olive", "Olive", "Olive drab."), new SoldierPart("tan", "Tan", "Desert tan."), new SoldierPart("orange", "Orange", "Soft orange."),
+                new SoldierPart("red", "Red", "Soft red."), new SoldierPart("blue", "Blue", "Soft blue."), new SoldierPart("gray", "Gray", "Light gray.") } },
+            { SoldierSlot.Headgear, new[] {
+                new SoldierPart("pasgt", "Combat helmet", "The classic helmet with a cloth band."),
+                new SoldierPart("steel", "Steel helmet", "Round, plain and a little flared."),
+                new SoldierPart("cap", "Field cap", "A soft cap with a short bill."),
+                new SoldierPart("beret", "Beret", "With a badge on the side."),
+                new SoldierPart("boonie", "Boonie hat", "Wide soft brim."),
+                new SoldierPart("boonie+", "Boonie hat with strips", "Cloth strips break up its outline."),
+                new SoldierPart("hood", "Hood", "Covers the head, leaves the face free."),
+                new SoldierPart("hood+", "Hood with strips", "Cloth strips break up its outline."),
+                new SoldierPart("none", "Nothing", "Bare head.") } },
+            { SoldierSlot.Eyewear, new[] {
+                new SoldierPart("none", "Nothing", "Eyes free."),
+                new SoldierPart("lenses", "Goggles", "Round goggles over the eyes."),
+                new SoldierPart("goggles", "Goggles, pushed up", "Worn on a helmet or cap."),
+                new SoldierPart("headset", "Headset", "Ear cups and a microphone.") } },
+            { SoldierSlot.Vest, new[] {
+                new SoldierPart("plate", "Vest", "Vest with three pouches and a radio."),
+                new SoldierPart("rig", "Chest rig and scarf", "Four pouches on light straps."),
+                new SoldierPart("coat", "Field coat", "Long coat with a high collar, harness and gaiters.") } },
+            { SoldierSlot.Pack, new[] {
+                new SoldierPart("small", "Small pack", "The rifleman's pack."),
+                new SoldierPart("bedroll", "Pack with bedroll", "A small pack with a rolled blanket on top."),
+                new SoldierPart("ammo", "Ammo boxes", "The machine gunner's boxes and cartridge belt."),
+                new SoldierPart("drone", "Drone and strips", "The marksman's drone, and cloth strips on the shoulders."),
+                new SoldierPart("medic", "Medical pack", "White crosses on the back and arms."),
+                new SoldierPart("radio", "Radio", "Tall antenna and a handset on the chest."),
+                new SoldierPart("rockets", "Rockets", "Three rockets on a frame."),
+                new SoldierPart("tools", "Tools", "Shovel, rope and tool pouches."),
+                new SoldierPart("mortar", "Mortar", "The tube and its base plate."),
+                new SoldierPart("none", "Nothing", "No pack.") } },
+            { SoldierSlot.Pads, new[] { new SoldierPart("none", "Nothing", "No pads."), new SoldierPart("pads", "Knee and elbow pads", "Hard pads on straps.") } },
+        };
+        const float BackShift = -0.026f;             // the vest is this much thicker behind than the coat and the rig: packs move in
+
+        readonly string[] keys;
+        SoldierBuild(string[] k) { keys = k; }
+
+        public static IEnumerable<SoldierSlot> AllSlots { get { return parts.Keys; } }
+        public static IEnumerable<SoldierPart> All(SoldierSlot s) { return parts[s]; }
+        public static SoldierPart Find(SoldierSlot s, string key) { return parts[s].FirstOrDefault(p => p.Key == key); }
+        public static string Name(SoldierSlot s, string key) { var p = Find(s, key); return p != null ? p.Name : key; }
+        public static string Text(SoldierSlot s, string key) { var p = Find(s, key); return p != null ? p.Text : ""; }
+
+        public string this[SoldierSlot s] { get { return keys[(int)s]; } }
+        public string Faction { get { return keys[0]; } }
+        public string Color { get { return keys[1]; } }
+
+        // The faction's own soldier, before anyone changes a part.
+        public static SoldierBuild Of(string faction, string color)
+        {
+            if (Find(SoldierSlot.Color, color) == null) color = "olive";
+            if (faction == "raven") return new SoldierBuild(new[] { "raven", color, "steel", "lenses", "coat", "small", "none" });
+            if (faction == "irregulars") return new SoldierBuild(new[] { "irregulars", color, "cap", "none", "rig", "bedroll", "none" });
+            return new SoldierBuild(new[] { "eagle", color, "pasgt", "none", "plate", "small", "pads" });
+        }
+
+        // What can't be worn together with the rest of this build.
+        public bool Fits(SoldierSlot s, string key)
+        {
+            if (Find(s, key) == null) return false;
+            string head = this[SoldierSlot.Headgear];
+            if (s == SoldierSlot.Eyewear && key == "goggles") return head == "pasgt" || head == "steel" || head == "cap";
+            if (s == SoldierSlot.Eyewear && key == "headset") return !head.StartsWith("hood");
+            if (s == SoldierSlot.Pads && key == "pads") return this[SoldierSlot.Vest] != "coat";
+            return true;
+        }
+
+        public IEnumerable<SoldierPart> Parts(SoldierSlot s) { return parts[s].Where(p => Fits(s, p.Key)); }
+        public IEnumerable<SoldierSlot> Slots() { return parts.Keys.Where(s => Parts(s).Count() > 1); }
+
+        // A new faction brings its own headgear, eyewear, vest and pads; color and pack stay. What no longer fits comes off.
+        public SoldierBuild With(SoldierSlot s, string key)
+        {
+            if (Find(s, key) == null || this[s] == key) return this;
+            string[] k;
+            if (s == SoldierSlot.Faction)
+            {
+                k = (string[])Of(key, Color).keys.Clone();
+                string pack = this[SoldierSlot.Pack];
+                if (pack != Of(Faction, Color)[SoldierSlot.Pack]) k[(int)SoldierSlot.Pack] = pack;      // one you picked, not the faction's
+            }
+            else
+            {
+                if (!Fits(s, key)) return this;
+                k = (string[])keys.Clone(); k[(int)s] = key;
+            }
+            return Tidy(k);
+        }
+
+        static SoldierBuild Tidy(string[] k)
+        {
+            var b = new SoldierBuild(k);
+            foreach (var s in new[] { SoldierSlot.Eyewear, SoldierSlot.Pads }) if (!b.Fits(s, b[s])) k[(int)s] = "none";
+            return b;
+        }
+
+        // The same soldier in another team's faction and color, wearing his own parts.
+        public SoldierBuild InTeam(string faction, string color)
+        {
+            var k = (string[])keys.Clone();
+            if (Find(SoldierSlot.Faction, faction) != null) k[0] = faction;
+            if (Find(SoldierSlot.Color, color) != null) k[1] = color;
+            return new SoldierBuild(k);
+        }
+
+        public string Write() { return string.Join(",", keys); }
+        public override string ToString() { return Write(); }
+
+        // Anything unknown falls back to the faction's own part, so an old or hand-edited setting never breaks.
+        public static SoldierBuild Read(string text)
+        {
+            var t = (text ?? "").Split(',').Select(x => x.Trim()).ToArray();
+            var k = (string[])Of(t[0], t.Length > 1 ? t[1] : "").keys.Clone();
+            for (int i = 2; i < k.Length && i < t.Length; i++) if (Find((SoldierSlot)i, t[i]) != null) k[i] = t[i];
+            return Tidy(k);
+        }
+
+        // ---------- roles ----------
+        // The gear of a job. False: that job keeps the older add-on gear (RoleGear), over a soldier without a pack.
+        public static bool Covers(GearRole r)
+        {
+            switch (r) { case GearRole.Observer: case GearRole.Crew: case GearRole.Pilot: case GearRole.Handler: return false; default: return true; }
+        }
+
+        public static SoldierBuild For(string faction, string color, GearRole r)
+        {
+            var b = Of(faction, color); bool raven = b.Faction == "raven", light = b.Faction == "irregulars";
+            string head = b[SoldierSlot.Headgear], eyes = b[SoldierSlot.Eyewear], pack = b[SoldierSlot.Pack];
+            switch (r)
+            {
+                case GearRole.Gunner: pack = "ammo"; if (light) head = "beret"; break;
+                case GearRole.Marksman: case GearRole.DroneOperator: pack = "drone"; head = raven ? "hood+" : "boonie+"; break;
+                case GearRole.Support: pack = "medic"; break;
+                case GearRole.Radio: pack = "radio"; if (light) head = "boonie"; if (!raven) eyes = "headset"; break;
+                case GearRole.AntiTank: pack = "rockets"; if (light) head = "beret"; break;
+                case GearRole.Engineer: pack = "tools"; if (!raven) eyes = "goggles"; break;
+                case GearRole.Mortarman: pack = "mortar"; if (light) head = "boonie"; break;
+                case GearRole.Crew: case GearRole.Pilot: pack = head = eyes = "none"; break;         // they bring their own helmets
+                case GearRole.Observer: case GearRole.Handler: pack = "none"; break;
+            }
+            var k = (string[])b.keys.Clone();
+            k[(int)SoldierSlot.Headgear] = head; k[(int)SoldierSlot.Eyewear] = eyes; k[(int)SoldierSlot.Pack] = pack;
+            return Tidy(k);
+        }
+
+        public SoldierBuild NoPack() { return With(SoldierSlot.Pack, "none"); }
+
+        // ---------- pieces of the model file ----------
+        // name -> how far back it moves (the pack lies against the vest).
+        public List<KeyValuePair<string, float>> Pieces()
+        {
+            string head = this[SoldierSlot.Headgear], eyes = this[SoldierSlot.Eyewear], vest = this[SoldierSlot.Vest], pack = this[SoldierSlot.Pack];
+            var l = new List<string> { "body", "v:" + vest };
+            if (vest != "coat") l.Add("cargo");
+            if (this[SoldierSlot.Pads] == "pads") l.Add("pads");
+            if (head != "none") { l.Add("h:" + head.TrimEnd('+')); if (head.EndsWith("+")) l.Add("h:" + head.TrimEnd('+') + "+strips"); }
+            if (eyes == "goggles") l.Add("e:goggles@" + head); else if (eyes != "none") l.Add("e:" + eyes);
+            if (pack != "none") l.Add("p:" + pack);
+            switch (pack)
+            {
+                case "bedroll": l.Add("p:small"); break;
+                case "ammo": case "radio": l.Add("p:" + pack + "!" + vest); break;
+                case "medic": l.Add("p:medic#"); if (vest == "plate") l.Add("p:medic!plate"); break;
+                case "drone": case "tools": l.Add("p:" + pack + "#"); break;
+            }
+            return l.Select(n => new KeyValuePair<string, float>(n, n[0] == 'p' && n[1] == ':' && n.IndexOf('!') < 0 && n.IndexOf('#') < 0 && vest != "plate" ? BackShift : 0f)).ToList();
+        }
+
+        // Level of detail: size on screen counts, so a scope brings the detail back. The gap keeps a soldier from flickering between both.
+        public const float NearIn = 22f, NearOut = 28f;
+        public static bool Near(float metres, float fovDegrees, bool wasNear)
+        {
+            double seen = metres * Math.Tan(Math.Max(1f, fovDegrees) * Math.PI / 360.0) / Math.Tan(30 * Math.PI / 180.0);
+            return seen < (wasNear ? NearOut : NearIn);
+        }
+    }
+
+    internal class SoldierPiece { public int Count; public float[] Pos; public sbyte[] Normal; public byte[] Color, Bone, Weight; public ushort[] Tris; }
+
+    // assets/soldiers/soldiers.bin, written by docs/soldiers/source/export.py from our own models. Space: the game's soldier mesh (z up, facing -y).
+    internal class SoldierModelFile
+    {
+        public const int Shades = 4;
+        public int Paints;                                                                               // paints per color; a vertex holds paint * 4 + shade
+        public readonly Dictionary<string, byte[]> Colors = new Dictionary<string, byte[]>();            // color -> rgb, shade by shade
+        public readonly float[][] Pose = new float[19][];                                                // the preview pose: 3 x 4 per bone
+        public readonly float[] Gun = new float[6];                                                      // where it holds a gun, and which way it points
+        public readonly Dictionary<string, SoldierPiece[]> Pieces = new Dictionary<string, SoldierPiece[]>();     // near, far
+
+        public static SoldierModelFile Read(byte[] data)
+        {
+            var g = new SoldierModelFile();
+            using (var r = new BinaryReader(new MemoryStream(data)))
+            {
+                if (new string(r.ReadChars(4)) != "RFSK" || r.ReadUInt16() != 1) throw new InvalidDataException("not a soldier model");
+                g.Paints = r.ReadUInt16(); int colors = r.ReadUInt16();
+                for (int i = 0; i < colors; i++) { var n = new string(r.ReadChars(r.ReadByte())); g.Colors[n] = r.ReadBytes(g.Paints * Shades * 3); }
+                for (int b = 0; b < 19; b++) { g.Pose[b] = new float[12]; for (int i = 0; i < 12; i++) g.Pose[b][i] = r.ReadSingle(); }
+                for (int i = 0; i < 6; i++) g.Gun[i] = r.ReadSingle();
+                int pieces = r.ReadUInt16();
+                for (int k = 0; k < pieces; k++)
+                {
+                    var name = new string(r.ReadChars(r.ReadByte())); var levels = new SoldierPiece[2];
+                    for (int l = 0; l < 2; l++)
+                    {
+                        int n = r.ReadUInt16(), t = r.ReadInt32();
+                        var p = levels[l] = new SoldierPiece { Count = n, Pos = new float[n * 3], Normal = new sbyte[n * 3], Color = new byte[n], Bone = new byte[n * 4], Weight = new byte[n * 4], Tris = new ushort[t] };
+                        for (int i = 0; i < n; i++)
+                        {
+                            for (int c = 0; c < 3; c++) p.Pos[i * 3 + c] = r.ReadSingle();
+                            for (int c = 0; c < 3; c++) p.Normal[i * 3 + c] = r.ReadSByte();
+                            p.Color[i] = r.ReadByte();
+                            for (int c = 0; c < 4; c++) p.Bone[i * 4 + c] = r.ReadByte();
+                            for (int c = 0; c < 4; c++) p.Weight[i * 4 + c] = r.ReadByte();
+                        }
+                        for (int i = 0; i < t; i++) p.Tris[i] = r.ReadUInt16();
+                    }
+                    g.Pieces[name] = levels;
+                }
+            }
+            return g;
+        }
+    }
+}

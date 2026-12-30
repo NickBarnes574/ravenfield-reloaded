@@ -323,4 +323,5 @@ Interface.MenuSoundVolume
 Hud.QuietPanels
 Game.CustomGuns
 Game.GunPatriot
+Game.SoldierGear
 Keyboard.GunLightKey
