@@ -96,6 +96,7 @@ namespace RavenfieldController
             string head = this[SoldierSlot.Headgear];
             if (s == SoldierSlot.Eyewear && key == "goggles") return head == "pasgt" || head == "fast" || head == "steel" || head == "cap";
             if (s == SoldierSlot.Eyewear && key == "headset") return !head.StartsWith("hood") && head != "fast";      // that helmet has its own
+            if (s == SoldierSlot.Eyewear && key == "fpv") return !head.StartsWith("boonie");        // its brim would go through them; a cap is worn backwards
             if (s == SoldierSlot.Pads && key == "pads") return this[SoldierSlot.Vest] != "coat";
             return true;
         }
@@ -190,7 +191,7 @@ namespace RavenfieldController
             var l = new List<string> { "body", "v:" + vest };
             if (vest != "coat") l.Add("cargo");
             if (this[SoldierSlot.Pads] == "pads") l.Add("pads");
-            if (head != "none") { l.Add("h:" + head.TrimEnd('+')); if (head.EndsWith("+")) l.Add("h:" + head.TrimEnd('+') + "+strips"); }
+            if (head != "none") { l.Add("h:" + head.TrimEnd('+') + (head == "cap" && eyes == "fpv" ? "@fpv" : "")); if (head.EndsWith("+")) l.Add("h:" + head.TrimEnd('+') + "+strips"); }
             if (eyes == "goggles") l.Add("e:goggles@" + head); else if (eyes != "none") l.Add("e:" + eyes);
             if (pack != "none" && pack != "ghillie") l.Add("p:" + pack);
             switch (pack)

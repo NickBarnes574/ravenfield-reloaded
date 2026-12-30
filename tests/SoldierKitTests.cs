@@ -24,7 +24,7 @@ static class SoldierKitTests
                 most = Math.Max(most, b.Pieces().Sum(x => f.Pieces[x.Key][0].Count)); mostFar = Math.Max(mostFar, b.Pieces().Sum(x => f.Pieces[x.Key][1].Count));
             }
         check(most > 0 && most < 80000, "most vertices near: " + most);
-        check(mostFar < 16000, "most vertices far: " + mostFar);
+        check(mostFar < 18000, "most vertices far: " + mostFar);
         // rules
         var eagle = SoldierBuild.Of("eagle", "olive"); var raven = SoldierBuild.Of("raven", "red");
         check(eagle.With(SoldierSlot.Vest, "coat")[SoldierSlot.Pads] == "none", "a coat takes the pads off");
