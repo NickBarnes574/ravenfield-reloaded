@@ -22,6 +22,7 @@ namespace RavenfieldController
         public static readonly float[] Zoom = { 4f, 6f, 8f, 12f };     // our choice: wider than every long range scope, still enough to tag at 800 m
         public const float Apart = 0.6f;                               // the two circles, from the middle, in lens radii
         public const float Farthest = 4000f;                           // the rangefinder gives up
+        public const float Before = 0.07f, Above = 0.03f;              // from the middle between a soldier's wrists to what they hold, metres
         public const float Every = 0.12f;                              // seconds between two readings
 
         static readonly HoldPose Away = new HoldPose(0.06f, -0.46f, 0.20f, 42f, -12f, 14f), Chest = new HoldPose(0.015f, -0.118f, 0.305f, -27f, -5f, 4f),
@@ -42,7 +43,7 @@ namespace RavenfieldController
         {
             var p = new ScopePicture { Soft = soft }; float m = ScopeModel.Mil(fov), w = Math.Max(0.0016f, soft * 0.35f);
             const float gap = 0.085f, side = 0.72f, low = 0.36f, box = 0.055f, corner = 0.020f;
-            const float glow = 0.0032f, faint = 0.30f;                    // a faint pale edge, so the black lines can be read before dark things
+            const float glow = 0.0032f, faint = 0.45f;                    // a faint pale edge, so the black lines can be read before dark things
             foreach (float s in new[] { -1f, 1f })
             {
                 p.Line(s * gap, 0f, s * side, 0f, w + glow, Pale, faint); p.Line(s * gap, 0f, s * side, 0f, w, Black);
