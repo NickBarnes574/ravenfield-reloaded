@@ -9,7 +9,8 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `GunKit.cs` | hangs the pieces on the game's rifle, sights, scopes, laser, light, numbers |
 | `StageLight.cs` | the preview's own light: on a camera, it puts the map's sun, ambient light and fog aside while that camera draws |
 | `GunScreen.cs` | the 3D stage for a gun with parts |
-| `LoadoutScreen.cs`, `LoadoutModel.cs` | the loadout screen: weapons, parts and saved builds in one place (rules pure, `tests/LoadoutScreenTests.cs`) |
+| `LoadoutScreen.cs`, `LoadoutModel.cs` | the weapon list (rules pure, `tests/LoadoutScreenTests.cs`) |
+| `WorkbenchScreen.cs` | the editor: parts, paint and saved builds of one gun, kept on confirm |
 | `LoadoutStand.cs` | the 3D stage for every other weapon, from the model other players see you carry; a weapon without one shows its flat picture |
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |

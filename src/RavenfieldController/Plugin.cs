@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.200";
+        public const string Version = "0.85.20.201";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -192,6 +192,7 @@ namespace RavenfieldController
             Reticles.Bind(Config);
             RoleGear.Bind(Config);
             ImInsertion.Bind(Config);
+            SoldierKit.Bind(Config);
             SquadSwitch.Bind(Config);
             SquadTactics.Bind(Config);
             Pda.Bind(Config);
@@ -284,6 +285,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(DeathPatches));
             harmony.PatchAll(typeof(GunFx.Patches));          // muzzle gas, flames and tracers
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
+            harmony.PatchAll(typeof(SoldierKit.Patches));      // our own soldiers in the game's list of skins
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
@@ -341,6 +343,7 @@ namespace RavenfieldController
             VehicleYield.Tick();
             try { Silencers.Tick(); } catch (Exception e) { if (!silencerErr) { silencerErr = true; Logger.LogWarning("Silencers: " + e); } }
             RoleGear.Tick();
+            SoldierKit.Tick();   // after the gear: it knows the jobs
             ControlHints.Tick();
 #if IM01_PROBE
             if (!im01Err) try { ImProbe.Tick(); } catch (Exception e) { im01Err = true; Logger.LogWarning("IM-01 probes off: " + e); }

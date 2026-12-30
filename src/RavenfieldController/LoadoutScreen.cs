@@ -62,7 +62,7 @@ namespace RavenfieldController
         protected override void Build()
         {
             float gap = Tokens.Metrics.ColumnGap, m = Tokens.Space.M, top = -(StripH + NameH);
-            Kit.Tab(TabRow, "WEAPONS", true, null); Kit.Tab(TabRow, "DEPLOY", false, () => OnPrimary());
+            Steps(TabRow, 0);
 
             strip = (RectTransform)Kit.Place(Kit.Child("RF Slots", Body), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -StripH), new Vector2(ListW, 0)).transform;
             var h = strip.gameObject.AddComponent<HorizontalLayoutGroup>(); h.spacing = Tokens.Space.XS; h.childAlignment = TextAnchor.MiddleCenter; h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = false; h.childForceExpandHeight = true;
@@ -92,7 +92,7 @@ namespace RavenfieldController
 
             // For the mouse; on the controller they are Y, X, B and the Menu button.
             find = Kit.Button(ActionRow, "FIND", Kit.Style.Secondary, Find, 130); edit = Kit.Button(ActionRow, "EDIT PARTS", Kit.Style.Secondary, Edit, 210);
-            Kit.Button(ActionRow, "NEXT: DEPLOY", Kit.Style.Primary, () => OnPrimary(), 300);
+            Kit.Button(ActionRow, SoldierScreen.Can ? "NEXT: SOLDIER" : "NEXT: DEPLOY", Kit.Style.Primary, () => OnPrimary(), 300);
             foreach (var b in ActionRow.GetComponentsInChildren<Button>()) b.gameObject.AddComponent<NoNavStop>();
         }
 
@@ -114,7 +114,15 @@ namespace RavenfieldController
             return c;
         }
 
-        static Text Para(GameObject on, int size, FontStyle style, Color c)
+        // Weapons, soldier, deploy: where you are, and a click to go there. The controller goes on with the Menu button and back with B.
+        internal static void Steps(RectTransform row, int here)
+        {
+            Kit.Tab(row, "WEAPONS", here == 0, () => { if (here == 1) { SoldierScreen.Instance.Close(); Show(0); } });
+            if (SoldierScreen.Can) Kit.Tab(row, "SOLDIER", here == 1, () => { if (here == 0) Instance.OnPrimary(); });
+            Kit.Tab(row, "DEPLOY", false, () => { if (here == 1) SoldierScreen.Instance.OnPrimary(); else Instance.Close(); });
+        }
+
+        internal static Text Para(GameObject on, int size, FontStyle style, Color c)
         {
             var t = Kit.Txt(Kit.Child("Line", on.transform), "", size, style, c, TextAnchor.UpperLeft); t.horizontalOverflow = HorizontalWrapMode.Wrap; t.verticalOverflow = VerticalWrapMode.Overflow; return t;
         }
@@ -278,7 +286,7 @@ namespace RavenfieldController
         void Jump(int dir) { mouseDrives = false; int to = LoadoutModel.JumpGroup(lines.Count, i => lines[i].Heading, cur, dir); if (to == cur) return; cur = to; Rows(cur); Ask(); }
 
         public override bool OnTab(int dir) { GoSlot(LoadoutModel.Step(WeaponPicker.Slots(), slot, dir)); return true; }
-        public override bool OnPrimary() { Close(); return true; }
+        public override bool OnPrimary() { Close(); if (SoldierScreen.Can) SoldierScreen.Show(); return true; }
 
         void Turn(float x, float y) { if (gunUp) GunStage.Turn(x, y); else if (standUp) LoadoutStand.Turn(x, y); }
         void Zoom(float d) { if (gunUp) GunStage.Zoom(d); else if (standUp) LoadoutStand.Zoom(d); }
@@ -323,7 +331,7 @@ namespace RavenfieldController
         {
             var i = Here; Action<string, string> add = (k, v) => p.Add(new KeyValuePair<string, string>(k, v));
             if (i != null && !i.Equipped) add("A", "Select"); if (WeaponPicker.CanCustomize(i)) add("X|X", "Edit parts");
-            add("LT RT|Q E", "Type"); add("Y|F", "Find"); add("View", "Presets"); add("Start", "Deploy menu"); add("B", "Back");
+            add("LT RT|Q E", "Type"); add("Y|F", "Find"); add("View", "Presets"); add("Start", SoldierScreen.Can ? "Soldier" : "Deploy menu"); add("B", "Back");
         }
 
         // ---------------------------------------------------------------- what you see and read

@@ -1,0 +1,23 @@
+# Our own soldiers
+
+Nick, 29 Dec 2026: the vanilla soldier types with more detail, plain colors, black faces; different looks per role; factions and colors players choose; no heavy armor. "The spirit of the game" rules out camouflage, flags and skin tones.
+
+| File | What |
+| --- | --- |
+| `SoldierKitModel.cs` | slots, parts, what fits together, the gear of each job, which pieces a choice is made of, near and far (pure, `tests/SoldierKitTests.cs`); reader of the model file |
+| `SoldierKit.cs` | the skins in the game's list, the gear on each soldier, the preview object |
+| `assets/soldiers/soldiers.bin` | the pieces, near and far version, the colors, the preview pose; written by `export.py` (project files, `ravenfield-mod/docs/soldiers/source/`) from our own models |
+
+Three factions (Eagle, Raven, Irregulars) in six colors are 18 more entries in the game's list of soldier skins. A team wears one like any other skin, and team files keep it by name. Other skins are not touched and keep the add-on role gear (`RoleGear.cs`).
+
+On a team of ours:
+
+- A soldier wears the gear of his job (`RoleGear.RoleOf`), or without a job that of what he carries: rockets, medic, ammo, tools. Observers, dog handlers and crews keep the add-on gear, over a soldier without a pack.
+- You wear your own parts in your team's faction and color. Setting `Game.SoldierGear`, empty = the faction's own gear.
+- Far away (22 to 28 m, by size on screen, so a scope brings it back) a simpler model takes over.
+
+For screens: `SoldierKit.Mine`, `Keep(build)`, `Reset()`, `Team(team)`, `SetTeam(team, faction, color)`, `Rgb(color)`, `Stage(build)` (a posed soldier without game scripts, child "Gun" = where the gun lies); `SoldierBuild.Slots()`, `Parts(slot)`, `With(slot, key)`, `Fits(slot, key)`, `Name`, `Text`.
+
+Only looks: skeleton, hitboxes and the fallen body are the game's. First-person arms keep the game's shape, in the uniform's color.
+
+Status 0.85.20.190: Built, Automated-test verified. Untested in game. The cost of big battles is not measured.

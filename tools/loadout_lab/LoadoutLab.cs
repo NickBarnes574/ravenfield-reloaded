@@ -137,15 +137,16 @@ public class LoadoutLab : BaseUnityPlugin
         foreach (var size in new[] { new[] { 1280, 800 }, new[] { 1920, 1080 }, new[] { 1720, 720 } })
         {
             Screen.SetResolution(size[0], size[1], false); yield return Wait(2f); yield return Shot("41-list-" + size[0] + "x" + size[1]); Do("Edit"); yield return Wait(1.2f); yield return Shot("42-workbench-" + size[0] + "x" + size[1]); BDo("OnBack"); yield return Wait(.6f);
-            Do("OnPrimary"); yield return Wait(.8f); yield return Shot("43-deploy-" + size[0] + "x" + size[1]); AccessTools.Method(T, "Show").Invoke(null, new object[] { 0 }); yield return Wait(1f);
+            Do("OnPrimary"); yield return Wait(1f); yield return Shot("44-soldier-" + size[0] + "x" + size[1]); SDo("OnPrimary"); yield return Wait(.8f); yield return Shot("43-deploy-" + size[0] + "x" + size[1]); AccessTools.Method(T, "Show").Invoke(null, new object[] { 0 }); yield return Wait(1f);
         }
         Screen.SetResolution(1280, 720, false); yield return Wait(1.5f); glyphs.SetValue(null, null);
-        Do("OnPrimary"); yield return Wait(.9f); Check(!Open && LoadoutUi.IsOpen(), "the Menu button goes on to the deploy menu"); yield return Shot("50-deploy");
+        Do("OnPrimary"); yield return Wait(1.2f); yield return Soldier();
+        SDo("OnPrimary"); yield return Wait(.9f); Check(!Open && !SOpen && LoadoutUi.IsOpen(), "the Menu button goes on to the deploy menu"); yield return Shot("50-deploy");
         yield return Wait(1f); Check(!Open, "the list does not come back by itself");
         if (spec) yield return Infil();
         AccessTools.Method(AccessTools.TypeByName("RavenfieldController.Screens"), "DeployStart").Invoke(null, new object[] { true }); W("deployed");
         t0 = Time.realtimeSinceStartup; float ride = spec ? 200f : 40f; bool shot = false; while ((LocalPlayer.actor.dead || LocalPlayer.actor.activeWeapon == null || spec && !(bool)AccessTools.Field(typeof(SpecOpsMode), "gameIsRunning").GetValue(GameModeBase.activeGameMode)) && Time.realtimeSinceStartup - t0 < ride) { if (!shot && Time.realtimeSinceStartup - t0 > 12f) { shot = true; yield return Shot("51-on-the-way"); } yield return null; }
-        yield return Wait(3f); W("in after " + (Time.realtimeSinceStartup - t0).ToString("0") + " s"); var w = LocalPlayer.actor.activeWeapon; Check(!LocalPlayer.actor.dead && w != null && w.weaponEntry != null && w.weaponEntry.name == gunName, "in with " + (w != null && w.weaponEntry != null ? w.weaponEntry.name : "nothing")); yield return Shot("52-in");
+        yield return Wait(3f); W("in after " + (Time.realtimeSinceStartup - t0).ToString("0") + " s"); var w = LocalPlayer.actor.activeWeapon; Check(!LocalPlayer.actor.dead && w != null && w.weaponEntry != null && w.weaponEntry.name == gunName, "in with " + (w != null && w.weaponEntry != null ? w.weaponEntry.name : "nothing")); yield return Shot("52-in"); W("  team skin " + GameManager.instance.gameInfo.team[GameManager.PlayerTeam()].skin.name);
         if (spec) yield break;
         // After a death it is straight to the deploy menu.
         LocalPlayer.actor.KillSilently(); t0 = Time.realtimeSinceStartup; while (!LoadoutUi.IsOpen() && Time.realtimeSinceStartup - t0 < 25f) { if (Time.realtimeSinceStartup - t0 > 8f) LoadoutUi.Show(false); yield return null; } yield return Wait(2f); Check(LoadoutUi.IsOpen() && !Open, "after a death: the deploy menu, not the list"); yield return Shot("53-after-death");
@@ -177,6 +178,24 @@ public class LoadoutLab : BaseUnityPlugin
         Check(!BOpen && Open && Kept(gun) == before && InSlot(0) == carried, gun + ": left without changes, nothing kept"); Check(Focus != null && Focus.name == "RF Row", gun + ": the highlight is back on the list");
         Do("Edit"); yield return Wait(1f); A(); yield return Wait(.6f); other = BRow(r => Of(r, "Part") != null && !BGet("build").ToString().Contains((string)Of(Of(r, "Part"), "Id"))); if (other != null) other.GetComponent<Button>().onClick.Invoke(); yield return Wait(.8f); now = BGet("build").ToString(); BDo("OnPrimary"); yield return Wait(1.2f);
         Check(!BOpen && Open && Kept(gun) == now && InSlot(0) == gun, gun + ": confirmed, kept and carried"); yield return Shot("27-" + g + "-confirmed");
+    }
+
+    Type ST { get { return AccessTools.TypeByName("RavenfieldController.SoldierScreen"); } }
+    object SS { get { return AccessTools.Field(ST, "Instance").GetValue(null); } }
+    object SDo(string m, params object[] a) { return AccessTools.Method(ST, m).Invoke(SS, a); }
+    bool SOpen { get { return (bool)AccessTools.Property(ST, "IsOpen").GetValue(SS, null); } }
+    GameObject SRow(string slot, string key) { foreach (DictionaryEntry kv in (IDictionary)AccessTools.Field(ST, "rows").GetValue(SS)) { var p = Of(kv.Value, "Part"); if (Of(kv.Value, "Slot").ToString() == slot && !(bool)Of(kv.Value, "Reset") && (key == null ? p == null : p != null && (string)Of(p, "Key") == key)) return (GameObject)kv.Key; } return null; }
+    IEnumerator Take(string slot, string key)
+    {
+        var r = SRow(slot, null); Check(r != null, "soldier: " + slot + " is in the list"); if (r == null) yield break; r.GetComponent<Button>().onClick.Invoke(); yield return Wait(.9f); yield return Shot("46-soldier-" + slot);
+        r = SRow(slot, key); Check(r != null, "soldier: " + slot + " has " + key); if (r == null) yield break; r.GetComponent<Button>().onClick.Invoke(); yield return Wait(1f); yield return Shot("47-soldier-" + slot + "-" + key.Replace('+', '_'));
+    }
+    // The soldier page: a faction, a color and gear, kept only when going on.
+    IEnumerator Soldier()
+    {
+        Check(SOpen && !Open, "the Menu button goes on to the soldier"); if (!SOpen) yield break; yield return Shot("45-soldier");
+        yield return Take("Faction", "raven"); yield return Take("Color", "tan"); yield return Take("Headgear", "hood"); yield return Take("Pack", "radio"); yield return Take("Vest", "plate"); yield return Take("Eyewear", "none"); W("  soldier " + AccessTools.Field(ST, "build").GetValue(SS));
+        SDo("OnBack"); yield return Wait(1f); Check(Open && !SOpen, "B goes back to the weapons"); Do("OnPrimary"); yield return Wait(1f); W("  after B " + AccessTools.Field(ST, "build").GetValue(SS)); yield return Take("Faction", "eagle"); yield return Take("Color", "blue"); yield return Take("Headgear", "beret");
     }
 
     // Spec Ops: every way in, what the map says about it, then the one named in specops.txt.

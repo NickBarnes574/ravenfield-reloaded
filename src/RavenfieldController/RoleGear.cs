@@ -101,11 +101,17 @@ namespace RavenfieldController
             GearRole job; jobs.TryGetValue(a, out job);
             bool mine = LocalPlayer.controller != null && LocalPlayer.squad != null && a.controller.GetSquad() == LocalPlayer.squad;
             var role = mine ? job : RoleGearModel.Pick(job, Seat(a), w != null ? w.Role : GearRole.None);   // your squad: specialists only, never crew gear
+            known[a] = role;
+            if (SoldierKit.Shows(a, role)) role = GearRole.None;                      // our own soldiers wear their job already
             if (a.accessoryRenderer.Count > 0) FitRadioPack(a);
             if (w != null && w.Role == role && w.Skin == a.skinnedRenderer.sharedMesh) return;
             if (w != null) { Strip(a, w); worn.Remove(a); }
             if (role != GearRole.None) Wear(a, role);
         }
+
+        // What he does, whether or not he wears add-on gear for it.
+        static readonly Dictionary<Actor, GearRole> known = new Dictionary<Actor, GearRole>();
+        public static GearRole RoleOf(Actor a) { GearRole r; return a != null && known.TryGetValue(a, out r) ? r : GearRole.None; }
 
         // ---------- on and off ----------
         static void Wear(Actor a, GearRole role)
@@ -127,6 +133,7 @@ namespace RavenfieldController
         public static void TakeOff(Actor a)
         {
             Worn w;
+            if (a != null) SoldierKit.TakePack(a);
             if (a == null || !worn.TryGetValue(a, out w)) return;
             Strip(a, w); worn.Remove(a);
         }
@@ -293,7 +300,7 @@ namespace RavenfieldController
 
         static void Forget()
         {
-            worn.Clear(); jobs.Clear();
+            worn.Clear(); jobs.Clear(); known.Clear();
             // Skins of mods that were unloaded.
             foreach (var k in built.Keys.Where(k => k == null).ToList()) { foreach (var m in built[k].Values) if (m != null) UnityEngine.Object.Destroy(m); built.Remove(k); }
             foreach (var k in packs.Keys.Where(k => k == null).ToList()) { if (packs[k] != null) { movedPacks.Remove(packs[k]); UnityEngine.Object.Destroy(packs[k]); } packs.Remove(k); }

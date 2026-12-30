@@ -27,7 +27,7 @@ done
 # Button/controller art, Lucide icons and the title font are embedded (resource names like glyphs.xbox.A.png, pads.ps5.png, icons.search.png).
 RES=""
 ROOT="$(cd "$(dirname "$0")" && pwd)"
-for f in $(cd "$ROOT/assets" && find glyphs pads splash slots portraits art icons fonts weapons -name "*.png" -o -name "*.jpg" -o -name "*.bundle" -o -name "*.bin"); do
+for f in $(cd "$ROOT/assets" && find glyphs pads splash slots portraits art icons fonts weapons soldiers -name "*.png" -o -name "*.jpg" -o -name "*.bundle" -o -name "*.bin"); do
     RES="$RES -resource:$ROOT/assets/$f,$(echo "$f" | tr '/' '.')"
 done
 RES="$RES -resource:$ROOT/assets/video/stare.pcm,video.stare.pcm"   # the buzz while the intro video stands still
