@@ -119,7 +119,7 @@ namespace RavenfieldController
                 var s = c.Slots[i]; var it = draft.Items[i];
                 r.label.text = Presets.SlotTitle(i, large && i == Presets.Gear2) + (s.Unavailable ? "  ·  " + s.Reason : "");
                 r.label.color = s.State == PresetSlotState.Missing ? Theme.Danger : s.Unavailable ? Theme.Warning : Theme.TextSecondary;
-                r.name.text = !draft.Stored[i] ? "Not saved (keeps the current item)" : it == null ? "Nothing" : it.Name;
+                r.name.text = !draft.Stored[i] ? "Not saved (keeps the current item)" : it == null ? "Nothing" : GunKit.Called(it.Name);
                 r.name.color = draft.Stored[i] ? Theme.TextPrimary : Theme.TextSecondary;
                 PresetsScreen.SetState(r.state, s.State == PresetSlotState.Equipped ? (it == null ? PresetSlotState.Empty : PresetSlotState.Ok) : s.State);
                 var e = s.Weapon != null ? s.Weapon.Ref as Entry : null;

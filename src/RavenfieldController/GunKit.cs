@@ -722,7 +722,7 @@ namespace RavenfieldController
             static void Shot(Weapon __instance, ref float ___lastFiredTimestamp, float __state)
             {
                 if (guns.Count == 0 || ___lastFiredTimestamp == __state || !guns.ContainsKey(__instance)) return;
-                ___lastFiredTimestamp = Mathf.Clamp(__state + __instance.configuration.cooldown, ___lastFiredTimestamp - Time.deltaTime, ___lastFiredTimestamp);
+                ___lastFiredTimestamp = Mathf.Clamp(__state + __instance.configuration.cooldown, ___lastFiredTimestamp - Mathf.Min(Time.deltaTime, 0.5f * __instance.configuration.cooldown), ___lastFiredTimestamp);      // after a stutter not two shots at once
             }
 
             // Two magazines taped together: every second reload is only a turn of the hand.

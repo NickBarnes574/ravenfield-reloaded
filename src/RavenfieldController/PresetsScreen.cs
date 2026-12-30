@@ -514,7 +514,7 @@ namespace RavenfieldController
                 bool show = !hide && !covered;
                 if (r.go.activeSelf != show) r.go.SetActive(show);
                 r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2);
-                r.name.text = !p.Stored[i] ? "Not saved (keeps the current item)" : it == null ? "Nothing" : it.Name;
+                r.name.text = !p.Stored[i] ? "Not saved (keeps the current item)" : it == null ? "Nothing" : GunKit.Called(it.Name);
                 r.name.color = s.Unavailable || s.State == PresetSlotState.NotSaved ? Theme.TextSecondary : Theme.TextPrimary;
                 // Unavailable: the reason takes the slot label's line.
                 r.note.text = s.Unavailable ? r.slot.text + "  ·  " + s.Reason : "";
@@ -549,7 +549,7 @@ namespace RavenfieldController
                 if (r.go.activeSelf != show) r.go.SetActive(show);
                 var e = cur[i] as Entry;
                 r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2);
-                r.name.text = e != null ? e.name : "Nothing"; r.name.color = Theme.TextPrimary;
+                r.name.text = e != null ? GunKit.Called(e.name) : "Nothing"; r.name.color = Theme.TextPrimary;
                 r.note.text = ""; r.state.text = "";
                 Kit.SetPicture(r.pic, e != null ? WeaponPicker.SpriteOf(e) : WeaponPicker.NothingSprite);
             }
@@ -597,7 +597,7 @@ namespace RavenfieldController
         static void ApplyConfirm(LoadoutPreset p, PresetCheck c, Action apply)
         {
             var cur = PresetStore.CurrentSlots();
-            var lines = Presets.UnavailableLines(p, c, i => cur[i] is Entry e ? e.name : "nothing");
+            var lines = Presets.UnavailableLines(p, c, i => cur[i] is Entry e ? GunKit.Called(e.name) : "nothing");
             int avail = c.Slots.Count(s => s.Available && s.State != PresetSlotState.Equipped);
             int n = c.UnavailableCount;
             string head = n + (n == 1 ? " item can't be applied" : " items can't be applied") + " here. " + (n == 1 ? "That slot keeps" : "Those slots keep") + " what you have now:";

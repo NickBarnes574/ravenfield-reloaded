@@ -1571,7 +1571,7 @@ namespace RavenfieldController
         static void SlotName(RectTransform button, WeaponManager.WeaponEntry entry)
         {
             var t = button != null ? button.Find("Text")?.GetComponent<Text>() : null;
-            if (t != null) t.text = entry != null ? entry.name : "Nothing";
+            if (t != null) t.text = entry != null ? GunKit.Called(entry.name) : "Nothing";
         }
 
         [HarmonyLib.HarmonyPatch(typeof(LoadoutUi), nameof(LoadoutUi.OnDeployClick))]
