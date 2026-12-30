@@ -63,6 +63,8 @@ namespace RavenfieldController
         // The game hands the wheel to its weapon keys a frame after Unity reports it (measured), so a turn counts for two more frames.
         static int wheelAt = -10;
         static bool WheelTurned { get { return Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f || Time.frameCount - wheelAt <= 2; } }
+        // The wheel turns the zoom right now, so it must not change the weapon.
+        public static bool TakesWheel { get { return CanZoom && WheelTurned; } }
         public static bool CanZoom { get { return Up && view.Zoom.Variable && !MenuNav.MenuMode && !Plugin.WheelOpen; } }
 
         static void Hide() { var was = view; bool wasUp = Up; Up = false; view = null; if (root != null && root.activeSelf) root.SetActive(false); if (wasUp && was.Changed != null) was.Changed(false); if (wasUp) Unzoom(); }
@@ -160,7 +162,7 @@ namespace RavenfieldController
             static bool Next(Actor __instance) { return Takes(__instance); }
             [HarmonyPrefix, HarmonyPatch(typeof(Actor), "PreviousWeapon")]
             static bool Previous(Actor __instance) { return Takes(__instance); }
-            static bool Takes(Actor a) { return a.aiControlled || !CanZoom || !WheelTurned; }
+            static bool Takes(Actor a) { return a.aiControlled || !TakesWheel; }
 
             // The game's own keys for the next and previous scope setting.
             [HarmonyPrefix, HarmonyPatch(typeof(Weapon), "NextSightMode")]

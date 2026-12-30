@@ -196,7 +196,11 @@ namespace RavenfieldController
         {
             // "Change Scope" with a mouse button: not how ours zoom, and it lies on the distance. Ours has its own hint (ControlHints).
             [HarmonyPrefix, HarmonyPatch(typeof(KeyboardGlyphGenerator), "ShowCompoundBind")]
-            static bool NoScopeKeys(string __2) { return __2 != "Change Scope" || LocalPlayer.actor == null || !Scopes.Ours(LocalPlayer.actor.activeWeapon); }
+            static bool NoScopeKeys(string __2)
+            {
+                if (__2 != "Change Scope" || LocalPlayer.actor == null || !Scopes.Ours(LocalPlayer.actor.activeWeapon)) return true;
+                FpsActorController.controlHints.aimMode.Reset(); return false;      // the game shows it once: keep that for its own guns
+            }
 
             [HarmonyPostfix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Spawned(Actor __instance, Entry entry, Weapon __result)
