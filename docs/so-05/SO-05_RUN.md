@@ -18,7 +18,8 @@ below are offline previews, not game screenshots.** Previews: project files rave
     all three bombs; each drop takes one off the rack.
   - Recon drone: arm hinges, obstacle sensors front, rear and below, side vents, GPS bump, a 3-axis gimbal.
   - Props are tapered (wide root, narrow tip).
-- **Feed screens:** the FPV keeps its analog racing look, now with a vignette, grain, heading, REC mark, sidebars and a
+- **CRT filter (Nick, 30 Dec):** the FPV feed looks like an analog tube: strong scanlines, animated static, a slow rolling band, a faint flicker and dark rounded corners; the bomb and recon HD feeds get fine scanlines and a little sensor noise. Static grows as the link weakens.
+- **Feed screens:** the FPV keeps its analog racing look, now with a vignette, heading, REC mark, sidebars and a
   battery bar. The bomb and recon drones get a clean digital HD feed: status bar (mode, REC timer, link bars,
   battery), compass ribbon with the home direction, gimbal pitch, focus brackets, zoom level and a telemetry row
   (H, D, H.S, V.S, bombs). The bomb drop point is a white impact mark (corner brackets, centre cross, "IMPACT n s") instead of the yellow circle (Nick, 30 Dec). Deviation, documented: the feed is the drone's camera picture, so it uses its own
