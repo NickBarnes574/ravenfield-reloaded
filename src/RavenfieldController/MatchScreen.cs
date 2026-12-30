@@ -797,6 +797,27 @@ namespace RavenfieldController
                 Differs = () => !moon(),
                 Sub = () => moon() ? "Carries a mortar you can set up and fire. A full squad of 6 becomes 7" : "No mortar, the squad is as large as you choose",
             });
+            // Bigger squads get noticed sooner (Nick 30 Dec). Default On.
+            const string zk = SquadStealthModel.KOn;
+            Func<string> zown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(zk, out var v) ? v : null;
+            Func<bool> zon = () => (zown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(zk, out var v) ? v : null)) != "0";
+            Action<string> zset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(zk); else s.Fields[zk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Squad size affects stealth", IsToggle = true, More = true,
+                IsOn = zon, Value = () => zon() ? "On" : "Off",
+                Change = x => zset(zon() ? "0" : "1"),
+                Reset = () => zset(null),
+                IsOverridden = () => layered && zown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
+                Differs = () => !zon(),
+                Sub = () => zon() ? SquadStealthModel.On : SquadStealthModel.Off,
+            });
             // Squad switch (Nick 26 Dec). Default On.
             const string sk = SquadSwitchModel.KOn;
             Func<string> sown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(sk, out var v) ? v : null;

@@ -118,7 +118,7 @@ namespace RavenfieldController
         // ---------------------------------------------------------------- the soldiers
         void Fill()
         {
-            TitleText.text = "SQUAD"; string jam = DroneJammers.Brief; SubText.text = M.Size(Now.Count) + (jam.Length > 0 ? ". " + jam : "") + (men ? "" : ". To see your soldiers here, choose Eagle, Raven or Irregulars under You"); Strip(); var team = men ? SoldierKit.Team(GameManager.PlayerTeam()) : null;
+            TitleText.text = "SQUAD"; string jam = DroneJammers.Brief, seen = SquadStealth.Brief(Now.Count); SubText.text = M.Size(Now.Count) + (seen.Length > 0 ? ". " + seen : "") + (jam.Length > 0 ? ". " + jam : "") + (men ? "" : ". To see your soldiers here, choose Eagle, Raven or Irregulars under You"); Strip(); var team = men ? SoldierKit.Team(GameManager.PlayerTeam()) : null;
             for (int i = 0; i < places.Length; i++)
             {
                 var p = places[i]; var s = At(i); bool you = i == 0, none = !you && s == null; var e = you ? SquadStage.Yours : s != null ? SquadPlan.Main(s) : null;
@@ -218,7 +218,7 @@ namespace RavenfieldController
         void Read(SquadKind? k)
         {
             var old = Here != null ? (SquadKind?)Here.Kind : null; var l = new List<KeyValuePair<string, string>>(); bool same = k == old, there = k.HasValue && k != SquadKind.Rifleman && Now.Has(k.Value);
-            title.text = k.HasValue ? M.Name(k.Value) : "Nobody"; text.text = k.HasValue ? M.Text(k.Value) + (M.Weakness(k.Value).Length > 0 ? "\n\nWeakness: " + M.Weakness(k.Value) : "") : "This place stays empty.";
+            title.text = k.HasValue ? M.Name(k.Value) : "Nobody"; text.text = k.HasValue ? M.Text(k.Value) + (M.Weakness(k.Value).Length > 0 ? "\n\nWeakness: " + M.Weakness(k.Value) : "") : SquadStealth.Active ? SquadStealthModel.Nobody : "This place stays empty.";
             var s = !k.HasValue ? null : there ? Now.Mates.First(x => x != null && x.Kind == k.Value) : same ? Here : new SquadSoldier(k.Value); var e = s != null ? SquadPlan.Main(s) : null; Action<string, string> fact = (n, v) => l.Add(new KeyValuePair<string, string>(n, v)); if (e != null) fact("Main weapon", LoadoutScreen.Plain(e.name)); facts.Set(l);
             note.text = same ? "" : there ? old.HasValue ? "Already in your squad: trades places with the " + M.Name(old.Value).ToLowerInvariant() + "." : "Already in your squad: moves to this place." : old.HasValue && old != SquadKind.Rifleman ? M.Without(old.Value) : "";
             if (!men) return; var team = SoldierKit.Team(GameManager.PlayerTeam()); view.enabled = s != null; if (s == null) { SoldierStage.Close(); return; }

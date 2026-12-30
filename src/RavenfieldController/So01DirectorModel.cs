@@ -47,6 +47,7 @@ namespace RavenfieldController
         public bool Revive = true;            // revive wounded soldiers, both sides (Nick 27 Dec): Native and Enhanced, default On
         public bool Roles = true;             // squad specialists (Nick 26 Dec): Native and Enhanced, default On
         public bool Mortar = true;            // mortarman and mortar (Nick 27 Dec): Native and Enhanced, default On, part of the specialists
+        public bool SquadSize = true;         // bigger squads get noticed sooner (Nick 30 Dec): Native and Enhanced, default On
         public bool Enhanced;                 // default Native (Nick D2)
         public int Density;                   // 0 Light (default), 1 Standard, 2 Heavy
         public bool Garrisons = true, Patrols = true, Marksmen = true, Observers = true;
@@ -84,6 +85,7 @@ namespace RavenfieldController
             if (f.TryGetValue(PdaModel.KOn, out v)) s.Pda = v != "0";
             if (f.TryGetValue(SquadRolesModel.KOn, out v)) s.Roles = v != "0";
             if (f.TryGetValue(MortarModel.KOn, out v)) s.Mortar = v != "0";
+            if (f.TryGetValue(SquadStealthModel.KOn, out v)) s.SquadSize = v != "0";
             if (f.TryGetValue(KMission, out v)) s.Enhanced = v == "1";
             if (f.TryGetValue(KDensity, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Density = Math.Max(0, Math.Min(2, i));
             if (f.TryGetValue(KGarrisons, out v)) s.Garrisons = v != "0";

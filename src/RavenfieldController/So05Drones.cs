@@ -165,7 +165,7 @@ namespace RavenfieldController
                     now = GameModeBase.activeGameMode as SpecOpsMode;
             }
             catch { now = null; }
-            DroneJammers.Tick(now);
+            DroneJammers.Tick(now); SquadStealth.Tick(now);
             if (!ReferenceEquals(now, match))
             {
                 // ReferenceEquals, not !=: by now the old SpecOpsMode is a destroyed Unity object and Unity's == calls it null,
