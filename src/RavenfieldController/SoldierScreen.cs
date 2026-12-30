@@ -19,16 +19,16 @@ namespace RavenfieldController
 
         SoldierBuild build, before; bool ours, changed; SoldierSlot? open; bool dirty, dragging; Row shown;      // ours: the team wears our soldiers, or a faction was picked here
         readonly Dictionary<GameObject, Row> rows = new Dictionary<GameObject, Row>();
-        RectTransform list; ScrollRect scroll; Text caption, detailName, detailText, detailNote; RawImage view;
+        RectTransform list; ScrollRect scroll; Text caption, detailName, detailText, detailNote; RawImage view; RectTransform steps; Text next; bool forSquad;      // forSquad: opened from the squad screen, and back to it
 
         public override bool OwnsRightStick { get { return true; } }
 
         public static bool Can { get { return MatchPreviewRig.Usable && SoldierKit.Skin("eagle", "olive") != null; } }
-        public static void Show() { var s = Instance; s.build = s.before = SoldierKit.Mine; s.ours = SoldierKit.Team(GameManager.PlayerTeam()) != null; s.changed = false; s.open = s.ours ? (SoldierSlot?)null : SoldierSlot.Faction; s.Open(); }      // another skin on the team: the factions first, each one shown
+        public static void Show() { var s = Instance; s.forSquad = SquadScreen.Instance.IsOpen; s.build = s.before = SoldierKit.Mine; s.ours = SoldierKit.Team(GameManager.PlayerTeam()) != null; s.changed = false; s.open = s.ours ? (SoldierSlot?)null : SoldierSlot.Faction; s.Open(); }      // another skin on the team: the factions first, each one shown
 
         protected override void Build()
         {
-            float gap = Tokens.Metrics.ColumnGap, s = Tokens.Space.S; LoadoutScreen.Steps(TabRow, 1);
+            float gap = Tokens.Metrics.ColumnGap, s = Tokens.Space.S; LoadoutScreen.Steps(TabRow, 1); steps = TabRow;
             var left = Kit.Place(Kit.Child("RF Soldier List", Body), Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(ListW, 0)); KitHousing.Round(left);
             caption = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), Vector2.one, new Vector2(Tokens.Space.L, -Cap), Vector2.zero);
             list = Kit.VScroll(left.transform, "Rows", out scroll);
@@ -42,11 +42,11 @@ namespace RavenfieldController
             var v = col.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.M; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
             detailName = LoadoutScreen.Para(col, TS.Heading, FontStyle.Bold, Theme.TextPrimary); detailText = LoadoutScreen.Para(col, TS.Body, FontStyle.Normal, Theme.TextSecondary); detailNote = LoadoutScreen.Para(col, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
 
-            Kit.Button(ActionRow, "BACK", Kit.Style.Secondary, () => OnBack(), 200); Kit.Button(ActionRow, "NEXT: DEPLOY", Kit.Style.Primary, () => OnPrimary(), 340);
+            Kit.Button(ActionRow, "BACK", Kit.Style.Secondary, () => OnBack(), 200); next = Kit.Button(ActionRow, "NEXT: DEPLOY", Kit.Style.Primary, () => OnPrimary(), 340).GetComponentInChildren<Text>();
             foreach (var b in ActionRow.GetComponentsInChildren<Button>()) b.gameObject.AddComponent<NoNavStop>();
         }
 
-        public override void OnShown() { Canvas.ForceUpdateCanvases(); SoldierStage.Open(build); Rebuild(null); }
+        public override void OnShown() { steps.gameObject.SetActive(!forSquad); KitFitLabel.SetText(next, forSquad ? "DONE" : "NEXT: DEPLOY"); Canvas.ForceUpdateCanvases(); SoldierStage.Open(build); Rebuild(null); }
         public override void OnHidden() { SoldierStage.Close(); }
 
         // ---------------------------------------------------------------- the list
@@ -108,7 +108,7 @@ namespace RavenfieldController
             });
             return true;
         }
-        void Leave() { Close(); LoadoutScreen.Show(0); }
+        void Leave() { Close(); if (!forSquad) LoadoutScreen.Show(0); }
 
         public override bool OnPrimary()
         {
@@ -162,7 +162,7 @@ namespace RavenfieldController
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             var r = Focused(); if (r != null) p.Add(new KeyValuePair<string, string>("A", r.Reset ? "Take it" : r.Part == null ? "Change" : "Wear"));
-            p.Add(new KeyValuePair<string, string>("RS|Drag", "Turn")); p.Add(new KeyValuePair<string, string>("LT RT", "Zoom")); p.Add(new KeyValuePair<string, string>("Start", "Deploy menu")); p.Add(new KeyValuePair<string, string>("B", open.HasValue && ours ? "Back" : "Weapons"));
+            p.Add(new KeyValuePair<string, string>("RS|Drag", "Turn")); p.Add(new KeyValuePair<string, string>("LT RT", "Zoom")); p.Add(new KeyValuePair<string, string>("Start", forSquad ? "Done" : "Deploy menu")); p.Add(new KeyValuePair<string, string>("B", open.HasValue && ours ? "Back" : "Weapons"));
         }
     }
 
@@ -183,7 +183,7 @@ namespace RavenfieldController
             cam.backgroundColor = StageLight.Backdrop; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 30f; cam.allowHDR = false; cam.allowMSAA = true; cam.gameObject.AddComponent<StageLight>().Studio(0.34f);      // about the light of our own guns: more washes the painted colors out
         }
 
-        public static void Open(SoldierBuild b) { Ensure(); yaw = yawWanted = Facing; zoom = 1f; worn = ""; Set(b, null); height = heightWanted; far = farWanted; cam.enabled = true; }
+        public static void Open(SoldierBuild b, WeaponManager.WeaponEntry gun = null, GunBuild parts = null) { Ensure(); carried = gun; carriedParts = parts; yaw = yawWanted = Facing; zoom = 1f; worn = ""; Set(b, null); height = heightWanted; far = farWanted; cam.enabled = true; }
         public static void Close() { if (cam != null) cam.enabled = false; Drop(); }
         static void Drop()
         {
@@ -191,6 +191,8 @@ namespace RavenfieldController
             soldier.SetActive(false); UnityEngine.Object.Destroy(soldier); soldier = null; worn = "";
         }
 
+        static WeaponManager.WeaponEntry carried; static GunBuild carriedParts;      // what he holds, null = your own gun
+        public static void Set(SoldierBuild b, SoldierSlot? slot, WeaponManager.WeaponEntry gun, GunBuild parts) { if (gun != carried || (parts + "") != (carriedParts + "")) { carried = gun; carriedParts = parts; worn = ""; } Set(b, slot); }
         public static void Set(SoldierBuild b, SoldierSlot? slot)
         {
             Ensure(); string s = b.Write();
@@ -198,7 +200,7 @@ namespace RavenfieldController
             {
                 Drop(); soldier = SoldierKit.Stage(b); if (soldier == null) return; soldier.transform.SetParent(turn, false); worn = s;
                 foreach (var t in soldier.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
-                var gun = soldier.transform.Find("Gun"); var carried = new[] { 0, 1 }.Select(WeaponPicker.InSlot).FirstOrDefault(GunKit.Fits); if (gun != null && carried != null) GunKit.Show(GunKit.BuildOf(carried), gun, Layer);      // only our own guns fit his hands
+                SquadStage.Arm(soldier, carried ?? SquadStage.Yours, carriedParts, Layer);
             }
             bool head = slot == SoldierSlot.Headgear || slot == SoldierSlot.Eyewear; heightWanted = head ? 1.52f : slot == SoldierSlot.Vest || slot == SoldierSlot.Pack ? 1.2f : Middle; farWanted = head ? 0.38f : slot == SoldierSlot.Vest || slot == SoldierSlot.Pack ? 0.62f : 1f;
             yawWanted = slot == SoldierSlot.Pack ? 180f + Facing : yawWanted > 150f ? Facing : yawWanted;

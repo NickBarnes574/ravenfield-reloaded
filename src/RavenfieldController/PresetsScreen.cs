@@ -223,7 +223,7 @@ namespace RavenfieldController
                 ExtraSlots.Set(slot == Presets.Grenade ? ExtraSlots.Kind.Grenade : ExtraSlots.Kind.Binoculars, s.Weapon != null ? (Entry)s.Weapon.Ref : null);
             }
             Army(out string army, out _);
-            if (army.Length > 0) { Memory.LastUsed[army] = p.Id; SaveMemory(); }
+            if (army.Length > 0 && p.Id.Length > 0) { Memory.LastUsed[army] = p.Id; SaveMemory(); }
             return kept;
         }
 

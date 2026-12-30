@@ -63,7 +63,7 @@ Status 0.85.20.176: Built, Automated-test verified (parts, builds, model file). 
 
 ## Our guns' own numbers
 
-Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. Only the player's gun has them; soldiers carry the game's own.
+Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); every other soldier carries the game's own.
 
 | | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) |
 |---|---|---|---|---|
@@ -81,3 +81,30 @@ Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they ha
 Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
 The game looks once a frame whether the next shot is due and counts on from there, so every gun fires a little slower than its number. Ours count on from when the shot was due (`Patches.Shot`). A silencer takes damage past 40 m (`SilencerModel`); the workbench shows it as "Damage at 100 m".
+
+## Scopes
+
+Nick, 30 Dec 2026: "the sniper scope when you zoom in looks kind of trash and skips for a second, and there's no way to zoom in or out from what I can tell. It would also be awesome to have different types of long range scopes. Like fixed and variable length and then super long distance."
+
+| File | What |
+| --- | --- |
+| `ScopeModel.cs` | the picture in the lens, the marks, the zoom ring (pure, `tests/ScopeTests.cs`) |
+| `Scopes.cs` | puts it on the screen, reads the controls, sets the camera. Any weapon can use it: make a `ScopeView`, `Scopes.Add` it |
+| `tools/scope_preview.py` | pictures of every scope without the game |
+
+What was wrong: the game blacks out for 0.2 s when a scope comes up, moves the camera's angle only with the physics steps, starts from no zoom again at every change, and hangs the picture on the swaying gun. The controller had no zoom button at all, the keyboard only the game's own scope keys.
+
+Now: the view opens from its middle in 0.16 s, the zoom glides, and shots go exactly where the middle points. D-pad up and down zoom (hold to keep turning), or the mouse wheel, or the game's scope keys. A scope stays at the zoom you left it at until the game restarts. While you look through a variable scope, D-pad up is not fire mode or the soldier wheel and D-pad down not binoculars or prone.
+
+| Scope | Zoom | Marks |
+| --- | --- | --- |
+| ACOG | 4, fixed | red arrow |
+| M3A (Leupold Mark 4 of the M24) | 10, fixed | dots |
+| Variable | 1.5 to 6 | lit ring and dot |
+| ART | 3 to 9 | plain cross, heavy posts |
+| Mark 5HD | 5 to 25 | numbered marks, wind dots |
+| ATACR | 7 to 35 | the same, finer, lit middle |
+
+The marks are real mils at every zoom: 1 mil is 10 cm at 100 m and 1 m at 1000 m. The numbers count mils, and how many show follows the zoom. The scopes are models of our own from photos, no logos. Handling numbers (how much slower to raise) are our choices.
+
+Status 0.85.20.262: Built, Automated-test verified. Untested in game. `GUNLAB=17,18,19`.

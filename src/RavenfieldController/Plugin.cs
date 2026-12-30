@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.252";
+        public const string Version = "0.85.20.262";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -298,6 +298,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(Beacon.Patches));         // Spec Ops: Use picks up the PDA beacon
             harmony.PatchAll(typeof(SquadMortar.Patches));    // Spec Ops: the seventh squadmate, Use aims the mortar
             harmony.PatchAll(typeof(RadarSabotage.Patches));  // Spec Ops: Use plants a charge on the radar
+            harmony.PatchAll(typeof(SquadPlan.Patches));      // Spec Ops: the squad you chose comes along
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
             harmony.PatchAll(typeof(AarPatches));
             harmony.PatchAll(typeof(MenuMusicPlayer.Patches));   // menu music until you deploy, no map sound before that

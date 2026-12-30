@@ -23,7 +23,7 @@ namespace RavenfieldController
         class Row { public GunSlot Slot; public GunPart Part; public string Name, Build; public bool Save, Mine; }
 
         const float ListW = 440f, DetailsW = 480f, Cap = 40f;      // reference pixels, as the equipment list's rail and details
-        Entry entry; Action<bool> done; string before; bool confirmed;
+        Entry entry; Action<bool> done; Action<GunBuild> keep; string before; bool confirmed;
         Page page; GunSlot? open; GunBuild build;
         readonly Dictionary<GameObject, Row> rows = new Dictionary<GameObject, Row>();
         RectTransform list; ScrollRect scroll; Text caption, detailName, detailText, detailNote; KitFacts facts; RawImage view; Row shown; bool dirty; bool dragging;
@@ -33,9 +33,10 @@ namespace RavenfieldController
         public override bool OwnsRightStick { get { return true; } }
 
         // done: called when it closes; true = the build was confirmed and kept, false = left without changes.
-        public static void Show(Entry e, Action<bool> done)
+        // start, keep: a squadmate's gun has parts of its own (SquadPlan); without them it is yours.
+        public static void Show(Entry e, Action<bool> done, GunBuild start = null, Action<GunBuild> keep = null)
         {
-            var s = Instance; s.entry = e; s.done = done; s.confirmed = false; s.page = Page.Parts; s.open = null; s.build = GunKit.BuildOf(e).Copy(); s.before = s.build.ToString();
+            var s = Instance; s.entry = e; s.done = done; s.confirmed = false; s.page = Page.Parts; s.open = null; s.build = (start ?? GunKit.BuildOf(e)).Copy(); s.keep = keep; s.before = s.build.ToString();
             try { s.mine = File.Exists(FilePath) ? M.ReadSaved(File.ReadAllText(FilePath)).Select(k => new KeyValuePair<string, string>(k.Key, GunBuild.Parse(k.Value).ToString())).ToList() : new List<KeyValuePair<string, string>>(); } catch (Exception x) { Plugin.Log.LogWarning("[Guns] saved builds: " + x.Message); }
             s.Open();
         }
@@ -173,7 +174,7 @@ namespace RavenfieldController
             return true;
         }
         public override bool OnTab(int dir) { Go((Page)(((int)page + dir + PageNames.Length) % PageNames.Length)); return true; }
-        public override bool OnPrimary() { if (DeployTour.Refuse("confirm a build")) return true; confirmed = true; GunKit.Keep(build); Close(); return true; }
+        public override bool OnPrimary() { if (DeployTour.Refuse("confirm a build")) return true; confirmed = true; if (keep != null) keep(build); else GunKit.Keep(build); Close(); return true; }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
         {

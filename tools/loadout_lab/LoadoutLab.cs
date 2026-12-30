@@ -1,5 +1,5 @@
 // Developer plugin, never shipped: plays the loadout screen by itself (weapon list, workbench, deploy menu; with specops.txt a Spec Ops mission
-// and every way in, "1 Island" in it = go in by 1 on Island; with all.txt every weapon), takes real
+// with the squad screen and every way in, "1 Island" in it = go in by 1 on Island; with all.txt every weapon), takes real
 // screenshots and writes results.txt next to this DLL, then closes the game. For a separate copy of the game, not for a
 // player's own install. build.sh <game dir> [out dir]. Runs under the same lab.sh as tools/gun_lab.
 // With a file only.txt next to this DLL (one weapon name per line) it shows just those weapons, from both sides, logs how each is
@@ -104,6 +104,7 @@ public class LoadoutLab : BaseUnityPlugin
         float t0 = Time.realtimeSinceStartup; while (!GameManager.instance.ingame && Time.realtimeSinceStartup - t0 < 120f) yield return null;
         t0 = Time.realtimeSinceStartup; while (!LoadoutUi.IsOpen() && Time.realtimeSinceStartup - t0 < 60f) yield return null;
         yield return Wait(6f); Check(LoadoutUi.IsOpen(), "deploy screen is up");
+        if (spec) { yield return Squad(map); yield break; }
         Check(Open, "the weapon list came first by itself"); if (!Open) { yield return Shot("00-not-offered"); AccessTools.Method(T, "Show").Invoke(null, new object[] { 0 }); yield return Wait(1.5f); }
         Check(Focus != null && Focus.name == "RF Row", "the highlight is on a weapon"); yield return Shot("01-primary");
         string only = Path.Combine(dir, "only.txt"); if (File.Exists(only)) { yield return Only(File.ReadAllLines(only).Select(l => l.Trim()).Where(l => l != "").ToList()); yield break; }
@@ -143,11 +144,9 @@ public class LoadoutLab : BaseUnityPlugin
         Do("OnPrimary"); yield return Wait(1.2f); yield return Soldier();
         SDo("OnPrimary"); yield return Wait(.9f); Check(!Open && !SOpen && LoadoutUi.IsOpen(), "the Menu button goes on to the deploy menu"); yield return Shot("50-deploy");
         yield return Wait(1f); Check(!Open, "the list does not come back by itself");
-        if (spec) yield return Infil();
         AccessTools.Method(AccessTools.TypeByName("RavenfieldController.Screens"), "DeployStart").Invoke(null, new object[] { true }); W("deployed");
-        t0 = Time.realtimeSinceStartup; float ride = spec ? 200f : 40f; bool shot = false; while ((LocalPlayer.actor.dead || LocalPlayer.actor.activeWeapon == null || spec && !(bool)AccessTools.Field(typeof(SpecOpsMode), "gameIsRunning").GetValue(GameModeBase.activeGameMode)) && Time.realtimeSinceStartup - t0 < ride) { if (!shot && Time.realtimeSinceStartup - t0 > 12f) { shot = true; yield return Shot("51-on-the-way"); } yield return null; }
+        t0 = Time.realtimeSinceStartup; float ride = 40f; bool shot = false; while ((LocalPlayer.actor.dead || LocalPlayer.actor.activeWeapon == null) && Time.realtimeSinceStartup - t0 < ride) { if (!shot && Time.realtimeSinceStartup - t0 > 12f) { shot = true; yield return Shot("51-on-the-way"); } yield return null; }
         yield return Wait(3f); W("in after " + (Time.realtimeSinceStartup - t0).ToString("0") + " s"); var w = LocalPlayer.actor.activeWeapon; Check(!LocalPlayer.actor.dead && w != null && w.weaponEntry != null && w.weaponEntry.name == gunName, "in with " + (w != null && w.weaponEntry != null ? w.weaponEntry.name : "nothing")); yield return Shot("52-in"); W("  team skin " + GameManager.instance.gameInfo.team[GameManager.PlayerTeam()].skin.name);
-        if (spec) yield break;
         // After a death it is straight to the deploy menu.
         LocalPlayer.actor.KillSilently(); t0 = Time.realtimeSinceStartup; while (!LoadoutUi.IsOpen() && Time.realtimeSinceStartup - t0 < 25f) { if (Time.realtimeSinceStartup - t0 > 8f) LoadoutUi.Show(false); yield return null; } yield return Wait(2f); Check(LoadoutUi.IsOpen() && !Open, "after a death: the deploy menu, not the list"); yield return Shot("53-after-death");
     }
@@ -198,6 +197,85 @@ public class LoadoutLab : BaseUnityPlugin
         SDo("OnBack"); yield return Wait(.8f); yield return Shot("48-soldier-keep"); var am = AccessTools.TypeByName("RavenfieldController.ActionMenu"); var menu = AccessTools.Field(am, "Instance").GetValue(null); Check((bool)AccessTools.Property(am, "IsOpen").GetValue(menu, null), "soldier: B with changes asks first");
         var leave = ((GameObject)AccessTools.Field(am, "Root").GetValue(menu)).GetComponentsInChildren<Button>().FirstOrDefault(b => b.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("Leave"))); if (leave != null) leave.onClick.Invoke();
         yield return Wait(1f); Check(Open && !SOpen, "B goes back to the weapons"); Do("OnPrimary"); yield return Wait(1f); W("  after B " + AccessTools.Field(ST, "build").GetValue(SS)); yield return Take("Faction", "eagle"); yield return Take("Color", "red"); yield return Take("Color", "olive"); yield return Take("Color", "blue"); yield return Take("Headgear", "beret");
+    }
+
+    // The squad screen (specops.txt; a word "few" at the end of it goes in with three soldiers, "alone" with nobody).
+    static Type Of(string n) { return AccessTools.TypeByName("RavenfieldController." + n); }
+    static object The(string n) { return AccessTools.Field(Of(n), "Instance").GetValue(null); }
+    static bool Up(string n) { return (bool)AccessTools.Property(Of(n), "IsOpen").GetValue(The(n), null); }
+    static object Call(string n, string m, params object[] a) { return AccessTools.Method(Of(n), m).Invoke(The(n), a); }
+    static object Store(string p) { return AccessTools.Property(Of("SquadStore"), p).GetValue(null, null); }
+    static Array Mates { get { return (Array)AccessTools.Field(Of("SquadSetup"), "Mates").GetValue(Store("Now")); } }
+    static string Kind(object m) { return m == null ? "nobody" : AccessTools.Field(m.GetType(), "Kind").GetValue(m).ToString(); }
+    static string Line { get { return AccessTools.Field(Of("SquadSetup"), "Name").GetValue(Store("Now")) + ((bool)Store("Changed") ? " (changed)" : "") + ": " + string.Join(", ", Mates.Cast<object>().Select(Kind).ToArray()); } }
+    static string MainOf(object m) { var e = AccessTools.Method(Of("SquadPlan"), "Main").Invoke(null, new[] { m }) as WeaponManager.WeaponEntry; return e != null ? e.name : "nothing"; }
+    void Stand2(int i) { AccessTools.Field(Of("SquadScreen"), "cur").SetValue(The("SquadScreen"), i); Call("SquadScreen", "Focus"); }
+    // Presses the entry of the open menu that starts with this.
+    IEnumerator Menu(string start)
+    {
+        yield return Wait(.6f); Check(Up("ActionMenu"), "a menu is open for: " + start); if (!Up("ActionMenu")) yield break;
+        var b = ((GameObject)AccessTools.Field(Of("ActionMenu"), "Root").GetValue(The("ActionMenu"))).GetComponentsInChildren<Button>().FirstOrDefault(x => x.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith(start))); Check(b != null, "it has: " + start); if (b != null) b.onClick.Invoke(); yield return Wait(.9f);
+    }
+    IEnumerator Pick(int place, string kind)
+    {
+        Stand2(place); yield return Wait(.3f); A(); yield return Wait(1.1f); Check(Up("SquadPick"), "A opens the soldiers for place " + place); if (!Up("SquadPick")) yield break; yield return Shot("72-pick-" + place);
+        GameObject row = null; foreach (DictionaryEntry kv in (IDictionary)AccessTools.Field(Of("SquadPick"), "rows").GetValue(The("SquadPick"))) if ((kv.Value ?? "nobody").ToString() == kind) row = (GameObject)kv.Key;
+        Check(row != null, "the list has " + kind); if (row == null) yield break; AccessTools.Method(Nav, "RequestFocus").Invoke(null, new object[] { row }); yield return Wait(1f); yield return Shot("73-pick-" + place + "-" + kind); row.GetComponent<Button>().onClick.Invoke(); yield return Wait(1f);
+        Check(!Up("SquadPick") && Up("SquadScreen") && Kind(Mates.GetValue(place - 1)) == kind, "place " + place + " is now " + Kind(Mates.GetValue(place - 1))); Check(Focus != null && Focus.name == "RF Place " + place, "the highlight is back on place " + place);
+    }
+    // The gun wheel with the highlight on Silencers, to see that its line fits.
+    IEnumerator Wheel(string shot)
+    {
+        var plugin = AccessTools.Field(Of("Plugin"), "Instance").GetValue(null); var wheel = AccessTools.Property(Of("Plugin"), "GameWheel").GetValue(plugin, null); AccessTools.Method(Of("Wheels"), "BuildGunWheel").Invoke(null, new object[] { wheel, "" });
+        for (int i = 0; i < 12; i++) { AccessTools.Field(wheel.GetType(), "Selected").SetValue(wheel, 3); AccessTools.Field(wheel.GetType(), "hovered").SetValue(wheel, 3); yield return null; }
+        yield return Shot(shot); AccessTools.Method(wheel.GetType(), "Close").Invoke(wheel, new object[AccessTools.Method(wheel.GetType(), "Close").GetParameters().Length]); yield return Wait(.3f);
+    }
+    IEnumerator Squad(string map)
+    {
+        string words = File.ReadAllText(Path.Combine(dir, "specops.txt")); bool few = words.Contains("few"), alone = words.Contains("alone"); string sq = "SquadScreen";
+        Check(Up(sq) && !Open, "the squad came first by itself"); if (!Up(sq)) { yield return Shot("70-not-offered"); yield break; } yield return Shot("70-squad"); W("  " + Line);
+        Check(Focus != null && Focus.name.StartsWith("RF Place"), "the highlight is on a soldier"); for (int i = 1; i < 8; i++) W("  place " + i + ": " + Kind(Mates.GetValue(i - 1)) + (Mates.GetValue(i - 1) != null ? " with " + MainOf(Mates.GetValue(i - 1)) : ""));
+        foreach (int i in new[] { 0, 3, 7 }) { Stand2(i); yield return Wait(.6f); yield return Shot("71-place-" + i); }
+        string first = Line; for (int i = 0; i < 3; i++) { Call(sq, "OnTab", 1); yield return Wait(1f); W("  RB: " + Line + (Up("ActionMenu") ? " (asks first)" : "")); if (Up("ActionMenu")) yield return Menu("Go on without"); yield return Shot("74-saved-" + i); }
+        Check(!(bool)Store("Changed"), "a squad just taken counts as unchanged: " + Line);
+        yield return Pick(2, "Rifleman"); yield return Pick(3, "nobody"); yield return Pick(3, "Marksman"); Check((bool)Store("Changed"), "changing a soldier counts as a change"); yield return Wait(.5f); yield return Shot("75-changed");
+        // A soldier's own weapon and parts.
+        Stand2(2); yield return Wait(.3f); Call(sq, "Edit"); yield return Wait(1.2f); Check(Open, "X opens his weapon list"); yield return Shot("76-his-weapons"); string mine = InSlot(0), gun = Items().Where(i => (bool)AccessTools.Method(Picker, "CanCustomize").Invoke(null, new[] { i })).Select(Name).FirstOrDefault(n => n.Contains("PATRIOT")); Check(gun != null, "he can have the M4");
+        if (gun != null)
+        {
+            string kept = Kept(gun); Do("TourWeapon", gun); yield return Wait(.8f); A(); yield return Wait(.7f); Check(MainOf(Mates.GetValue(1)) == gun, "he takes " + MainOf(Mates.GetValue(1))); Check(InSlot(0) == mine, "you keep " + InSlot(0));
+            Do("Edit"); yield return Wait(1.2f); Check(BOpen, "the workbench opens for him"); if (BOpen) { A(); yield return Wait(.9f); var other = BRow(r => Of(r, "Part") != null && !BGet("build").ToString().Contains((string)Of(Of(r, "Part"), "Id"))); if (other != null) other.GetComponent<Button>().onClick.Invoke(); yield return Wait(.8f); yield return Shot("77-his-parts"); string now = BGet("build").ToString(); BDo("OnPrimary"); yield return Wait(1.1f); var m = Mates.GetValue(1); Check((string)AccessTools.Field(m.GetType(), "Build").GetValue(m) == now, "his gun has the parts: " + now); Check(Kept(gun) == kept, "your own gun is as it was"); }
+        }
+        Do("OnTab", 1); yield return Wait(.9f); yield return Shot("78-his-sidearm"); Do("OnTab", 1); yield return Wait(.9f); yield return Shot("78-his-gear"); Do("OnPrimary"); yield return Wait(1.1f); Check(Up(sq) && !Open && !SOpen, "back on the squad"); yield return Shot("79-squad-after");
+        // You: weapons, look.
+        Stand2(0); yield return Wait(.3f); Call(sq, "Edit"); yield return Wait(1f); Check(Open, "X opens your weapon list"); yield return Shot("80-your-weapons"); Do("OnPrimary"); yield return Wait(1f); Check(Up(sq) && !SOpen, "and back to the squad, not to the soldier page"); A(); yield return Wait(1.1f); Check(SOpen, "A opens your look"); yield return Shot("81-your-look"); if (SOpen) SDo("OnPrimary"); yield return Wait(1f); Check(Up(sq) && !SOpen, "back on the squad after your look");
+        // Saving, switching and coming back.
+        string made = null; var saved = AccessTools.Method(Of("SquadStore"), "SaveNew").Invoke(null, new object[] { "Lab squad" }); Check(saved != null && !(bool)Store("Changed"), "saved: " + Line); made = Line; Call(sq, "Fill"); yield return Wait(.6f); yield return Shot("82-saved-new"); Call(sq, "OnTab", 1); yield return Wait(.8f); Check(Line != made, "another squad: " + Line); Call(sq, "OnTab", -1); yield return Wait(.8f); Check(Line == made, "and back: " + Line);
+        Call(sq, "Save"); yield return Wait(.7f); yield return Shot("83-save-menu"); yield return Menu("Delete"); yield return Shot("84-delete"); yield return Menu("Delete it"); Check(!((IList)Store("All")).Contains(saved), "the lab's squad is gone again");
+        var glyphs = AccessTools.Field(Of("Glyphs"), "ForceDevice"); glyphs.SetValue(null, Enum.ToObject(Of("PromptDevice"), 2)); yield return Wait(.8f); yield return Shot("85-keyboard"); glyphs.SetValue(null, Enum.ToObject(Of("PromptDevice"), 0));
+        foreach (var size in new[] { new[] { 1280, 800 }, new[] { 1920, 1080 }, new[] { 1720, 720 } }) { Screen.SetResolution(size[0], size[1], false); yield return Wait(2f); yield return Shot("86-squad-" + size[0] + "x" + size[1]); } Screen.SetResolution(1280, 720, false); yield return Wait(1.5f);
+        if (few || alone) { var a = Mates; for (int i = 0; i < a.Length; i++) if (alone || i != 0 && i != 1 && i != 2) a.SetValue(null, i); Call(sq, "Fill"); yield return Wait(.8f); yield return Shot("87-small-squad"); }
+        var chosen = Mates.Cast<object>().Where(m => m != null).ToList(); W("  going in: " + Line);
+        Call(sq, "OnPrimary"); yield return Wait(1f); Check(!Up(sq) && !Open && LoadoutUi.IsOpen(), "the Menu button goes on to the deploy menu"); yield return Shot("88-deploy"); yield return Infil();
+        AccessTools.Method(Of("Screens"), "DeployStart").Invoke(null, new object[] { true }); W("deployed"); var mode = (SpecOpsMode)GameModeBase.activeGameMode; var runs = AccessTools.Field(typeof(SpecOpsMode), "gameIsRunning"); float t0 = Time.realtimeSinceStartup; bool shot = false;
+        while ((LocalPlayer.actor.dead || LocalPlayer.actor.activeWeapon == null || !(bool)runs.GetValue(mode)) && Time.realtimeSinceStartup - t0 < 200f) { if (!shot && Time.realtimeSinceStartup - t0 > 12f) { shot = true; yield return Shot("89-on-the-way"); } yield return null; }
+        yield return Wait(4f); W("in after " + (Time.realtimeSinceStartup - t0).ToString("0") + " s"); Check(!LocalPlayer.actor.dead, "you are in"); var men = mode.attackerActors.Where(a => a != null && a.aiControlled).ToList(); Check(men.Count == chosen.Count, chosen.Count + " chosen, " + men.Count + " came");
+        for (int i = 0; i < men.Count; i++)
+        {
+            var guns = men[i].weapons.Where(w => w != null && w.weaponEntry != null).Select(w => w.weaponEntry).ToList(); string want = i < chosen.Count ? MainOf(chosen[i]) : "?"; Check(!men[i].dead && guns.Any(g => g.name == want), "soldier " + (i + 1) + " (" + (i < chosen.Count ? Kind(chosen[i]) : "?") + ") alive with " + want + ": " + string.Join(", ", guns.Select(g => g.name).ToArray()) + ", " + Vector3.Distance(men[i].Position(), LocalPlayer.actor.Position()).ToString("0") + " m away");
+            Check((i < chosen.Count && Kind(chosen[i]) == "AntiTank") == guns.Any(g => g.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor), "a launcher only with the anti-tank soldier");
+        }
+        W("  alive on your side: " + ActorManager.AliveActorsOnTeam(GameManager.PlayerTeam()).Count); yield return Shot("90-in");
+        var cam = Camera.main; for (int i = 0; cam != null && i < Mathf.Min(men.Count, 4); i++) { var o = new GameObject("Lab camera").AddComponent<Camera>(); o.CopyFrom(cam); o.depth = 90; o.fieldOfView = 40f; var at = men[i].Position() + Vector3.up; o.transform.position = at + men[i].transform.forward * 3f + men[i].transform.right * 1.5f + Vector3.up * .4f; o.transform.LookAt(at); yield return Wait(.2f); yield return Shot("91-soldier-" + (i + 1)); Destroy(o.gameObject); }
+        // The silencer switch: off for all of you, and saving a build without a silencer must not turn it on again.
+        var quiet = Of("Silencers"); Func<bool> any = () => (bool)AccessTools.Property(quiet, "AnyOn").GetValue(null, null);
+        W("  silencers " + (any() ? "on" : "off")); if (!any()) { AccessTools.Method(quiet, "Toggle").Invoke(null, null); yield return Wait(4f); } Check(any(), "silencers on for all of you"); yield return Wheel("94-wheel-on"); AccessTools.Method(quiet, "Toggle").Invoke(null, null); yield return Wait(4f);
+        Check(!any(), "silencers off for all of you"); Check(LocalPlayer.actor.dead || !LocalPlayer.actor.weapons.Concat(men.Where(x => !x.dead).SelectMany(x => x.weapons)).Any(x => x != null && (bool)AccessTools.Method(quiet, "IsSilenced").Invoke(null, new object[] { x })), "nobody's gun is silent now"); yield return Wheel("95-wheel-off");
+        var spec21 = AccessTools.Field(Of("GunSpec"), "M21").GetValue(null); string old21 = AccessTools.Method(Of("GunKit"), "BuildOf", new[] { Of("GunSpec") }).Invoke(null, new[] { spec21 }).ToString(); Action<string> keep = t => AccessTools.Method(Of("GunKit"), "Keep").Invoke(null, new[] { AccessTools.Method(Of("GunBuild"), "Parse").Invoke(null, new object[] { t, spec21 }) });
+        keep("m21:art,m14hider,m21,none,none,m14,walnut,own,own"); yield return Wait(1f); Check(!any(), "saving an M21 without a silencer leaves the switch off"); keep(old21);
+        yield return Wait(30f); Check((bool)runs.GetValue(mode), "the mission still runs half a minute later"); yield return Shot("92-later");
+        // A death of yours must not bring the squad screen back.
+        LocalPlayer.actor.KillSilently(); yield return Wait(8f); Check(!Up(sq) && !Open, "no squad screen after a death"); yield return Shot("93-after-death");
     }
 
     // Spec Ops: every way in, what the map says about it, then the one named in specops.txt.

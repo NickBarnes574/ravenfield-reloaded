@@ -162,7 +162,7 @@ namespace RavenfieldController
             if (Time.time < nextLook && nextLook - Time.time < 1f) return;
             nextLook = Time.time + 0.5f;
             Prune();
-            if (!SquadOn) { if (!bare && me != null && !me.dead && !swapping) TryFit(me); return; }      // yours, back after a new build
+            if (!SquadOn) { if (!bare) { foreach (var a in Mates()) TryFit(a); if (me != null && !me.dead && !swapping) TryFit(me); } return; }      // yours, back after a new build
             // New guns: recruits, specialists, a soldier you traded places with, a weapon picked up.
             foreach (var a in Mates()) TryFit(a);
             if (me != null && !me.dead && !swapping) TryFit(me);
@@ -508,7 +508,7 @@ namespace RavenfieldController
             [HarmonyPostfix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Spawned(Actor __instance, Weapon __result)
             {
-                if (__result != null && !__instance.aiControlled && bare) GunKit.Quiet(__result, false);
+                if (__result != null && bare) GunKit.Quiet(__result, false);
                 if (__result != null && !__instance.aiControlled && (SquadOn || On && Built(__result)) && Fit(__result) == SilencerFit.Yes) Set(__result, __instance, true);
             }
 
