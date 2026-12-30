@@ -248,6 +248,11 @@ namespace RavenfieldController
         // ================================================================ dressing the game's rifle
         static Transform Child(Transform t, string name) { foreach (Transform c in t) if (c.name == name) return c; return null; }
 
+        // How the M4 lies in a hand of the game's soldiers, for a soldier on a stage (SquadStage).
+        internal static Entry HandGun { get { return Of("AR-15"); } }
+        internal static Vector3 InHandSeat { get { return Seat(GunSpec.M4); } }
+        internal static Quaternion InHandTurn { get { return SeatTurn; } }
+
         static Vector3 Seat(GunSpec g) { return new Vector3(0f, g.SeatY, g.SeatZ); }
         static Transform Holder(GunSpec g, Transform on, Vector3 rest, int layer)
         {

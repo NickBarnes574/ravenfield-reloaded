@@ -164,7 +164,7 @@ namespace RavenfieldController
 
         // The soldiers you chose (SquadPlan), null = the game's own squad. One you gave a main weapon keeps it.
         static List<SquadSoldier> plan;
-        static bool HasOwn(int i) { return plan != null && i >= 0 && SquadPlan.Chosen(plan[i], SquadSoldier.Main) != null; }
+        static bool HasOwn(int i) { return plan != null && i >= 0 && SquadPlan.Main(plan[i]) != null; }
 
         static WeaponManager.WeaponEntry FindTool(EntryType type)
         {
@@ -181,12 +181,12 @@ namespace RavenfieldController
         {
             var a = holders[(int)SquadJob.Gunner];
             if (a == null) return;
-            string from = "the army";
-            var entry = Gun(Primaries(GameManager.instance.gameInfo.team[team].availableWeapons.All()));
-            if (entry == null) { from = "all installed weapons"; entry = Gun(Primaries(WeaponManager.instance.allWeapons)); }
+            var entry = ArmyGun(team); string from = entry != null ? "the army" : "all installed weapons"; if (entry == null) entry = BestGun(team);
             if (entry == null) { Plugin.Log.LogInfo("[Roles] no machine gun installed: " + a.name + " keeps his weapon"); return; }
             Rearm(a, entry, from);
         }
+        static WeaponManager.WeaponEntry ArmyGun(int team) { return Gun(Primaries(GameManager.instance.gameInfo.team[team].availableWeapons.All())); }
+        internal static WeaponManager.WeaponEntry BestGun(int team) { return ArmyGun(team) ?? Gun(Primaries(WeaponManager.instance.allWeapons)); }
         static WeaponManager.WeaponEntry Gun(List<WeaponManager.WeaponEntry> all)
         {
             var guns = all.Select(w => w.prefab.GetComponent<Weapon>()).ToList();

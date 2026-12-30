@@ -131,11 +131,27 @@ namespace RavenfieldController
             return w != null && w.Allowed ? w.Ref as Entry : null;
         }
 
-        // The parts on a squadmate's gun: his own, else the ones you gave that gun.
+        // His main weapon: what you gave him, else what someone with his job takes. The same every time, so the squad screen shows what comes.
+        // Our own guns first (Nick, 29 Dec: "so that reloaded feels like it's own thing"), as far as this army has them.
+        internal static Entry Main(SquadSoldier s)
+        {
+            var own = Chosen(s, SquadSoldier.Main); if (own != null || s == null) return own; int team = GameManager.PlayerTeam(); if (team < 0 || team > 1) return null;
+            if (s.Kind == SquadKind.Gunner) return SquadRoles.BestGun(team);
+            var all = (s.Kind == SquadKind.Marksman ? So01Director.FarPrimaries(team) : GameManager.instance.gameInfo.team[team].availableWeapons.All()
+                .Where(w => w != null && w.usableByAi && !w.hidden && w.slot == WeaponManager.WeaponSlot.Primary && w.type != EntryType.AntiArmor && w.distance != Entry.Distance.Far).ToList()).Where(w => w.prefab != null).ToList();
+            return all.OrderBy(w => GunKit.Fits(w) ? 0 : 1).ThenBy(w => Silencers.CanBeSilent(w.prefab.GetComponent<Weapon>()) ? 0 : 1).ThenBy(w => w.sourceMod == null || w.sourceMod.isOfficialContent ? 0 : 1).ThenBy(w => w.name, StringComparer.Ordinal).FirstOrDefault();
+        }
+        // The parts on it, null = a gun without parts.
+        internal static GunBuild Parts(SquadSoldier s, Entry e)
+        {
+            var g = GunKit.SpecOf(e); return g == null ? null : s.Build.Length > 0 && GunBuild.GunOf(s.Build) == g ? GunBuild.Parse(s.Build, g) : new GunBuild(g);
+        }
+
+        // The parts on a squadmate's gun, null = not one of the squad you chose.
         internal static GunBuild BuildFor(Actor a, Entry e, GunSpec g)
         {
             SquadSoldier s; if (match == null || !ReferenceEquals(match, GameModeBase.activeGameMode) || !who.TryGetValue(a, out s)) return null;
-            return s.Build.Length > 0 && GunBuild.GunOf(s.Build) == g && Chosen(s, SquadSoldier.Main) == e ? GunBuild.Parse(s.Build, g) : GunKit.BuildOf(g);
+            return Main(s) == e ? Parts(s, e) : new GunBuild(g);
         }
 
         static void Start(SpecOpsMode m)
@@ -154,7 +170,7 @@ namespace RavenfieldController
         static void Arm(Actor a, WeaponManager.LoadoutSet l)
         {
             SquadSoldier s; if (l == null || !who.TryGetValue(a, out s)) return;
-            l.primary = Chosen(s, SquadSoldier.Main) ?? l.primary; l.secondary = Chosen(s, SquadSoldier.Sidearm) ?? l.secondary; l.gear1 = Chosen(s, SquadSoldier.Gear) ?? l.gear1;
+            l.primary = Main(s) ?? l.primary; l.secondary = Chosen(s, SquadSoldier.Sidearm) ?? l.secondary; l.gear1 = Chosen(s, SquadSoldier.Gear) ?? l.gear1;
             Func<Entry, bool> launcher = e => e != null && e.type == EntryType.AntiArmor;
             if (s.Kind != SquadKind.AntiTank) { if (launcher(l.gear2)) l.gear2 = null; if (launcher(l.gear3)) l.gear3 = null; if (launcher(l.gear1) && s.Items[SquadSoldier.Gear] == null) l.gear1 = null; return; }
             if (launcher(l.gear1) || launcher(l.gear2) || launcher(l.gear3)) return;
