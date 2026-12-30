@@ -49,6 +49,7 @@ namespace RavenfieldController
         }
         public static void Keep(SoldierBuild b) { gear.Value = b.Write(); }
         public static void Reset() { gear.Value = ""; }
+        public static string GearText { get { return gear.Value ?? ""; } set { gear.Value = value ?? ""; } }      // the saved squads keep it, "" = the faction's own
 
         // The faction and color a team wears, null when it wears another skin.
         public static SoldierBuild Team(int team)

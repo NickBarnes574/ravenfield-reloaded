@@ -84,6 +84,7 @@ namespace RavenfieldController
         // Why the job's call-ins can't be used right now, null = go ahead.
         public static string Block(SquadJob j)
         {
+            if (SquadPlan.LeftBehind(j)) return SquadPlanModel.LeftBehind(j);      // you didn't bring one
             if (!On) return null;
             var a = Holder(j);
             bool ai = a != null && a.aiControlled;
@@ -146,17 +147,24 @@ namespace RavenfieldController
             var mates = so.attackerActors.Where(a => a != null && a.aiControlled && !a.dead).ToList();
             if (mates.Count == 0) { Plugin.Log.LogInfo("[Roles] no squadmates: no specialists"); return; }
             match = so; active = true;
-            var r = M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), So05Drones.Configured, So03Drops.Configured || So01Director.SupportPossible || FireSupport.Configured || Pda.Configured, SquadMortar.Configured);
+            bool drones = So05Drones.Configured, radio = So03Drops.Configured || So01Director.SupportPossible || FireSupport.Configured || Pda.Configured; plan = SquadPlan.Came(so);
+            if (plan != null && plan.Count != mates.Count) { Plugin.Log.LogWarning("[Roles] " + plan.Count + " soldiers chosen, " + mates.Count + " came"); plan = null; }
+            var r = plan != null ? SquadPlanModel.Assign(plan, drones, radio, SquadMortar.Configured) : M.Assign(mates.Count, mates.FindIndex(a => LauncherSlot(a) >= 0), drones, radio, SquadMortar.Configured);
+            int tank = r[(int)SquadJob.AntiTank]; if (tank >= 0 && LauncherSlot(mates[tank]) < 0) r[(int)SquadJob.AntiTank] = -1;      // this army has no launcher
             for (int i = 0; i < M.Count; i++) if (r[i] >= 0) { holders[i] = mates[r[i]]; inPlay[i] = true; }
             foreach (var a in mates) { a.hasMedipack = false; a.hasAmmoBox = false; }   // only the specialists throw bags
             bool medic = GiveTool(SquadJob.Support, EntryType.ResupplyHealth), ammo = GiveTool(SquadJob.Support, EntryType.ResupplyAmmo);
             if (!medic && !ammo) Without(SquadJob.Support);
             if (!GiveTool(SquadJob.Engineer, EntryType.Repair)) Without(SquadJob.Engineer);
-            GiveGun(so.attackingTeam);
-            GiveRifle(so.attackingTeam);
+            if (!HasOwn(r[(int)SquadJob.Gunner])) GiveGun(so.attackingTeam);
+            if (!HasOwn(r[(int)SquadJob.Marksman])) GiveRifle(so.attackingTeam);
             RecordLauncher();
             Log("specialists: " + string.Join(", ", Enumerable.Range(0, M.Count).Where(i => inPlay[i]).Select(i => (SquadJob)i + " = " + holders[i].name).ToArray()) + " (" + mates.Count + " squadmates)");
         }
+
+        // The soldiers you chose (SquadPlan), null = the game's own squad. One you gave a main weapon keeps it.
+        static List<SquadSoldier> plan;
+        static bool HasOwn(int i) { return plan != null && i >= 0 && SquadPlan.Chosen(plan[i], SquadSoldier.Main) != null; }
 
         static WeaponManager.WeaponEntry FindTool(EntryType type)
         {

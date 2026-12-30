@@ -51,7 +51,7 @@ namespace RavenfieldController
         static bool failed, torchOn = true; static GunSpec swapped; static Entry chosen;
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
-        static readonly Dictionary<Weapon, Fitted> guns = new Dictionary<Weapon, Fitted>();
+        static readonly Dictionary<Weapon, Fitted> guns = new Dictionary<Weapon, Fitted>(), mates = new Dictionary<Weapon, Fitted>();      // yours, your squadmates'
         static Material dotReticle, black, amber, spot;
         static Mesh disc;
         static readonly FieldInfo altSights = AccessTools.Field(typeof(Weapon), "hasAlternateSightModes"), smoothSights = AccessTools.Field(typeof(Weapon), "notifySmoothSightMode");
@@ -88,9 +88,9 @@ namespace RavenfieldController
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
         static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
 
-        public static bool Dressed(Weapon w) { return w != null && guns.ContainsKey(w); }
+        public static bool Dressed(Weapon w) { return w != null && (guns.ContainsKey(w) || mates.ContainsKey(w)); }
         // The build has a silencer of its own, whatever the squad's switch says.
-        public static bool OwnSilencer(Weapon w) { Fitted f; return w != null && guns.TryGetValue(w, out f) && f.B.Stats().Quiet; }
+        public static bool OwnSilencer(Weapon w) { Fitted f; return w != null && (guns.TryGetValue(w, out f) || mates.TryGetValue(w, out f)) && f.B.Stats().Quiet; }
 
         // ================================================================ meshes and paint
         const string Shared = "attachments";
@@ -419,6 +419,18 @@ namespace RavenfieldController
             var masks = f.AltScope.GetComponentsInChildren<Renderer>(true); all.RemoveAll(r => masks.Contains(r)); hidden.SetValue(f.Alt, new List<Renderer>(all));
         }
 
+        // A squadmate's gun (SquadPlan): only what others see of it, and its numbers. No second weapon under the barrel, the game's soldiers can't use one.
+        static void DressMate(Weapon w, GunBuild build)
+        {
+            var b = build.Copy(); if (b.Second != GunSecond.None) b.Fit(GunSlot.Under, GunKitModel.None); var held = w.thirdPersonTransform; if (held == null) return;
+            foreach (var x in mates.Keys.Where(x => x == null).ToList()) mates.Remove(x);
+            Bare(held); Own(w, b); var made = Show(b, held, held.gameObject.layer, false).transform; made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
+            var f = new Fitted { W = w, B = b, Body = held, Quiet = b.Stats().Quiet }; var end = Child(made, "Reloaded " + MuzzlePlace(b, b[GunSlot.Muzzle]).Name); f.MuzzleOutside = end != null ? end.gameObject : null; if (end == null) return;
+            var m = w.configuration.muzzles; if (m != null && m.Length > 0 && m[0] != null && m[0].IsChildOf(held)) m[0].position = made.TransformPoint(new Vector3(0f, 0f, b.Reach));
+            Numbers(f); mates[w] = f; w.FindRenderers(true);
+            Plugin.Log.LogInfo("[Guns] " + (w.user != null ? w.user.name : "a squadmate") + ": " + b);
+        }
+
         // Your third-person copy: a shadow, and seen by the outside camera.
         static void Copy(Fitted f, Entry e, Actor a)
         {
@@ -659,12 +671,12 @@ namespace RavenfieldController
         // to what the plain gun has there.
         public static void Quiet(Weapon w, bool quiet)
         {
-            Fitted f; if (!guns.TryGetValue(w, out f) || f.Quiet == quiet) return;
+            Fitted f; if (!guns.TryGetValue(w, out f) && !mates.TryGetValue(w, out f) || f.Quiet == quiet) return;
             f.Quiet = quiet; string id = quiet == f.B.Stats().Quiet ? f.B[GunSlot.Muzzle] : quiet ? f.B.Gun.QuietMuzzle : new GunBuild(f.B.Gun)[GunSlot.Muzzle];
             var mesh = Piece(f.B.Gun, MuzzlePlace(f.B, id), IsCamo(f.B[GunSlot.Paint]));
             foreach (var x in new[] { f.Muzzle, f.MuzzleOutside }) if (x != null) x.GetComponent<MeshFilter>().sharedMesh = mesh;
             var m = w.configuration.muzzles; float reach = f.B.Part(GunSlot.Barrel).Length + GunKitModel.Find(GunSlot.Muzzle, id).Length;
-            if (m != null && m.Length > 0 && m[0].IsChildOf(f.Body)) m[0].position = f.Muzzle.transform.parent.TransformPoint(new Vector3(0f, 0f, reach));
+            if (m != null && m.Length > 0 && m[0].IsChildOf(f.Body)) m[0].position = (f.Muzzle ?? f.MuzzleOutside).transform.parent.TransformPoint(new Vector3(0f, 0f, reach));
         }
 
         // ================================================================ game hooks
@@ -678,8 +690,8 @@ namespace RavenfieldController
                 chosen = null;
                 try
                 {
-                    var g = __instance.aiControlled ? null : SpecOf(entry); if (g == null) return;
-                    bool second = BuildOf(g).Launcher; if (!second && !g.Borrows) return;
+                    var g = SpecOf(entry); if (g == null || __instance.aiControlled && SquadPlan.BuildFor(__instance, entry, g) == null) return;
+                    bool second = !__instance.aiControlled && BuildOf(g).Launcher; if (!second && !g.Borrows) return;
                     var other = Of(second ? g.SecondPrefab : g.Carrier); if (other != null) { chosen = entry; entry = other; swapped = g; }
                 }
                 catch (Exception e) { Plugin.Log.LogWarning("[Guns] launcher: " + e.Message); }
@@ -689,9 +701,10 @@ namespace RavenfieldController
             static void Spawned(Actor __instance, Entry entry, Weapon __result)
             {
                 var ours = swapped ?? SpecOf(entry); swapped = null; var picked = chosen;
-                if (__result == null || __instance.aiControlled || ours == null) return;
+                if (__result == null || ours == null) return; var his = __instance.aiControlled ? SquadPlan.BuildFor(__instance, picked ?? entry, ours) : null; if (__instance.aiControlled && his == null) return;
                 if (picked == null && ours.Borrows) return;                              // its hands are missing: the game's own gun
                 if (picked != null) __result.weaponEntry = picked;                       // the one you chose: its picture, and what you get again after a revive
+                if (his != null) { try { DressMate(__result, his); } catch (Exception e) { Plugin.Log.LogWarning("[Guns] " + __instance.name + " keeps the game's own look: " + e); } return; }
                 try { Dress(__result, entry, __instance, BuildOf(ours)); }
                 catch (Exception e) { failed = true; Plugin.Log.LogWarning("[Guns] the game's own rifle until the game restarts: " + e); }
             }
