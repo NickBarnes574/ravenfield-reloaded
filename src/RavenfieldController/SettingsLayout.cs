@@ -328,7 +328,7 @@ namespace RavenfieldController
                     S("game.dropdown.DrawDistance", "Draw distance"),
                     Sp("Resolution", "Resolution"),
                     S("Interface.LowPolyEffects", "Low-poly explosions and smoke"),
-                    S("Game.CustomGuns", "Low-poly PATRIOT with parts you choose"),
+                    S("Game.CustomGuns", "Our own M4A1 and M21 with parts you choose"),
                     X("detail", "Advanced rendering detail"),
                     A("detail", "game.dropdown.AntiAliasing", "Anti-aliasing"),
                     A("detail", "game.toggle.HDR", "HDR"),

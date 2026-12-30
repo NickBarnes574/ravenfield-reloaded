@@ -47,7 +47,6 @@ namespace RavenfieldController
         public bool Borrows { get { return Prefab != Carrier; } }                  // then the sound still comes from Prefab
         public string[] Mounts; public string Plain;                               // Plain: the build it comes with
         public float Top, SightAt;                                                 // height of the top rail, and where a sight with Back = 0 sits
-        public bool Borrowed { get { return Prefab != Carrier; } }                 // a different rifle from the game's gun it stands in for
         public float SecondEnd;                                                    // second weapons keep one place on every barrel, where the game's hand reaches: as if the rail ended here
         // The game's gun under it: its moving pieces, where our zero lies on its body, and how high its bore is under the eye when aiming.
         public string Magazine, Pull; public float SeatY, SeatZ, BoreAtAim;

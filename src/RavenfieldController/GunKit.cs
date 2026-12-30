@@ -79,10 +79,10 @@ namespace RavenfieldController
             foreach (var g in GunSpec.All) if (g.Prefab == e.prefab.name) return g;
             return null;
         }
-        // The name in the lists: a gun that is a different rifle from the game's goes by its own.
+        // The name in the lists: our guns go by their own.
         public static string Called(string name)
         {
-            if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) if (g.Borrowed) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
+            if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
             return name;
         }
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
@@ -347,7 +347,7 @@ namespace RavenfieldController
         {
             var from = real.prefab.GetComponent<Weapon>(); var c = w.configuration; var s = from.configuration;
             Shot(c, s); c.loud = s.loud; c.forceAutoReload = s.forceAutoReload; c.autoReloadDelay = s.autoReloadDelay; c.aimSensitivityMultiplier = s.aimSensitivityMultiplier; c.applyHeat = false;
-            w.displayName = gun.Name; string clip = Sound(w, from, "Reloaded " + gun.Name + " sound");
+            string clip = Sound(w, from, "Reloaded " + gun.Name + " sound");
             Plugin.Log.LogInfo("[Guns] " + gun.Name + ": sound of " + from.name + " (" + clip + ")");
         }
 
@@ -355,7 +355,7 @@ namespace RavenfieldController
         static void Own(Weapon w, GunBuild b)
         {
             var g = b.Gun.Shots; var c = w.configuration; if (g == null) return;
-            c.projectilePrefab = Round(b, c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = 1;
+            c.projectilePrefab = Round(b, c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = 1; w.displayName = b.Gun.Name;
             c.auto = g.Auto; c.cooldown = 60f / g.Rpm; c.effectiveRange = g.Reach; c.ammo = w.ammo = g.Rounds; c.spareAmmo = w.spareAmmo = g.Spare; c.resupplyNumber = g.Resupply; c.reloadTime = g.Reload; c.unholsterTime = g.Raise;
             c.kickback = g.Kick; c.randomKick = g.KickRandom; c.snapMagnitude = g.Snap; c.snapDuration = g.SnapTime; c.snapFrequency = g.SnapSpeed; c.rattleMagnitude = 0f;
             c.spread = g.Spread; c.followupSpreadGain = g.Gain; c.followupMaxSpreadHip = g.MaxHip; c.followupMaxSpreadAim = g.MaxAim; c.followupSpreadStayTime = g.Stay; c.followupSpreadDissipateTime = g.Calm;
@@ -712,6 +712,17 @@ namespace RavenfieldController
                 if (guns.TryGetValue(__instance, out f)) return __instance.activeSubWeaponIndex < 0;
                 if (__instance.parentWeapon == null || !guns.TryGetValue(__instance.parentWeapon, out f) || f.Kind != GunSecond.Shotgun) return true;
                 __instance.animator.SetInteger(Weapon.SIGHT_MODE_PARAMETER_HASH, 0); return false;
+            }
+
+            // The game looks once a frame whether the next shot is due and counts on from there, so a gun lost up to a frame a shot:
+            // 720 a minute instead of 800, 605 at 30 pictures a second. Ours count on from when the shot was due.
+            [HarmonyPrefix, HarmonyPatch(typeof(Weapon), "Shoot", new[] { typeof(Vector3), typeof(bool) })]
+            static void Due(float ___lastFiredTimestamp, out float __state) { __state = ___lastFiredTimestamp; }
+            [HarmonyPostfix, HarmonyPatch(typeof(Weapon), "Shoot", new[] { typeof(Vector3), typeof(bool) })]
+            static void Shot(Weapon __instance, ref float ___lastFiredTimestamp, float __state)
+            {
+                if (guns.Count == 0 || ___lastFiredTimestamp == __state || !guns.ContainsKey(__instance)) return;
+                ___lastFiredTimestamp = Mathf.Clamp(__state + __instance.configuration.cooldown, ___lastFiredTimestamp - Time.deltaTime, ___lastFiredTimestamp);
             }
 
             // Two magazines taped together: every second reload is only a turn of the hand.

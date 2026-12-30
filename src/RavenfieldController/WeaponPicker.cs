@@ -173,7 +173,7 @@ namespace RavenfieldController
 
         static EquipItem Item(Entry e, int order, string team, WeaponSelectionUi w)
         {
-            var it = new EquipItem { Name = e.name, Pack = SourceName(e), Order = order, Ref = e };
+            var it = new EquipItem { Name = e.name, Shown = GunKit.Called(e.name), Pack = SourceName(e), Order = order, Ref = e };
             if (Removed(w, e)) { it.Restricted = true; it.RestrictReason = team.Length > 0 ? "Not allowed for " + team : "Not allowed for this team"; }
             try
             {
