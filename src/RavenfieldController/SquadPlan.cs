@@ -39,6 +39,7 @@ namespace RavenfieldController
             }
             catch (Exception e) { Plugin.Log.LogWarning("[Squad] couldn't read " + Folder + ": " + e.Message); }
             if (All.Count == 0) All.AddRange(M.Starters());
+            if (now != null) M.Gather(now);
             if (now == null) now = (All.FirstOrDefault(s => s.Id == "full-squad") ?? All[0]).Clone();
             Plugin.Log.LogInfo("[Squad] " + All.Count + " saved squads, you bring " + now.Name + " (" + now.Count + ")");
         }
@@ -69,7 +70,7 @@ namespace RavenfieldController
         public static int Take(SquadSetup s)
         {
             if (DeployTour.Refuse("take a squad")) return 0;
-            now = s.Clone(); int kept = 0;
+            now = M.Gather(s.Clone()); int kept = 0;
             if (s.Yours != null)
             {
                 foreach (var b in s.YourBuilds) GunKit.Keep(GunBuild.Parse(b));

@@ -216,12 +216,34 @@ public class LoadoutLab : BaseUnityPlugin
         yield return Wait(.6f); Check(Up("ActionMenu"), "a menu is open for: " + start); if (!Up("ActionMenu")) yield break;
         var b = ((GameObject)AccessTools.Field(Of("ActionMenu"), "Root").GetValue(The("ActionMenu"))).GetComponentsInChildren<Button>().FirstOrDefault(x => x.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith(start))); Check(b != null, "it has: " + start); if (b != null) b.onClick.Invoke(); yield return Wait(.9f);
     }
+    // The list of roles at the right of the squad screen and the role menu.
+    static bool Picking(string screen) { return (bool)AccessTools.Field(Of(screen), "picking").GetValue(The(screen)); }
+    static IList Choices(string screen) { return (IList)AccessTools.Field(Of("SquadColumns"), "choices").GetValue(The(screen)); }
+    static string Get(object c, string f) { return (AccessTools.Field(c.GetType(), f).GetValue(c) ?? "").ToString(); }
+    static GameObject CardOf(string screen, string name) { var l = Choices(screen); for (int i = 0; i < l.Count; i++) if (Get(l[i], "Name") == name) return (GameObject)((IList)AccessTools.Field(Of("SquadColumns"), "cards").GetValue(The(screen)))[i]; return null; }
+    static string NameOf(string kind) { return kind == "nobody" ? "Leave this place empty" : (string)AccessTools.Method(Of("SquadPlanModel"), "Name").Invoke(null, new[] { Enum.Parse(Of("SquadKind"), kind) }); }
+    void Tell(string screen) { foreach (var c in Choices(screen)) W("    " + Get(c, "Group") + " | " + Get(c, "Name") + " | " + Get(c, "Word") + (Get(c, "Now") == "True" ? " | now" : "") + (Get(c, "Off").Length > 0 ? " | off: " + Get(c, "Off") : "")); }
     IEnumerator Pick(int place, string kind)
     {
-        Stand2(place); yield return Wait(.3f); A(); yield return Wait(1.1f); Check(Up("SquadPick"), "A opens the soldiers for place " + place); if (!Up("SquadPick")) yield break; yield return Shot("72-pick-" + place);
-        GameObject row = null; foreach (DictionaryEntry kv in (IDictionary)AccessTools.Field(Of("SquadPick"), "rows").GetValue(The("SquadPick"))) if ((kv.Value ?? "nobody").ToString() == kind) row = (GameObject)kv.Key;
-        Check(row != null, "the list has " + kind); if (row == null) yield break; AccessTools.Method(Nav, "RequestFocus").Invoke(null, new object[] { row }); yield return Wait(1f); yield return Shot("73-pick-" + place + "-" + kind); row.GetComponent<Button>().onClick.Invoke(); yield return Wait(1f);
-        Check(!Up("SquadPick") && Up("SquadScreen") && Kind(Mates.GetValue(place - 1)) == kind, "place " + place + " is now " + Kind(Mates.GetValue(place - 1))); Check(Focus != null && Focus.name == "RF Place " + place, "the highlight is back on place " + place);
+        string sq = "SquadScreen"; Stand2(place); yield return Wait(.4f); A(); yield return Wait(1f); Check(Picking(sq), "A opens the roles for place " + place); if (!Picking(sq)) yield break; Tell(sq); yield return Shot("72-roles-" + place);
+        var row = CardOf(sq, NameOf(kind)); Check(row != null, "the list has " + kind); if (row == null) yield break; AccessTools.Method(Nav, "RequestFocus").Invoke(null, new object[] { row }); yield return Wait(1f); yield return Shot("73-role-" + place + "-" + kind); row.GetComponent<Button>().onClick.Invoke(); yield return Wait(1f);
+        var all = Mates.Cast<object>().Select(Kind).ToList(); int empty = all.IndexOf("nobody"); Check(!Picking(sq) && Up(sq) && (kind == "nobody" || all.Contains(kind)) && (empty < 0 || all.Skip(empty).All(k => k == "nobody")), "gave " + kind + ", no holes: " + Line); Check(Focus != null && Focus.name.StartsWith("RF Place"), "the highlight is back in the column");
+    }
+    // Takes a saved squad through the list behind Y.
+    IEnumerator Saved(string name, string shot)
+    {
+        Call("SquadScreen", "Saved"); yield return Wait(.9f); Check(Up("SavedSquads"), "Y opens the saved squads"); if (!Up("SavedSquads")) yield break; yield return Shot(shot); GameObject row = null; foreach (DictionaryEntry kv in (IDictionary)AccessTools.Field(Of("SavedSquads"), "rows").GetValue(The("SavedSquads"))) if (Get(kv.Value, "Name") == name) row = (GameObject)kv.Key;
+        Check(row != null, "it lists " + name); if (row != null) row.GetComponent<Button>().onClick.Invoke(); yield return Wait(.8f); if (Up("ActionMenu")) yield return Menu("Go on without"); Check(!Up("SavedSquads") && Line.StartsWith(name), "took it: " + Line);
+    }
+    // The role menu in the mission: open it, look at it, give a free role away, close it, and see that the mission goes on.
+    IEnumerator Roles(string tag, bool give)
+    {
+        string rs = "RolesScreen"; AccessTools.Method(Of(rs), "Request").Invoke(null, null); yield return Wait(1f); Check(Up(rs), "the role menu opens"); if (!Up(rs)) yield break; Check(Time.timeScale == 0f, "the mission stands still"); yield return Shot(tag + "-squad"); var team = ((IList)AccessTools.Field(Of(rs), "team").GetValue(The(rs))).Cast<Actor>().ToList(); W("  " + team.Count + " in the menu: " + string.Join(", ", team.Select(a => a.name).ToArray()));
+        int cur = (int)AccessTools.Field(Of(rs), "cur").GetValue(The(rs)); var who = team[cur]; Call(rs, "Pick"); yield return Wait(.9f); Check(Picking(rs), "the roles for " + who.name); Tell(rs); yield return Shot(tag + "-roles"); string to = null;
+        foreach (var c in Choices(rs)) if (Get(c, "Group") == "FREE" && Get(c, "Off").Length == 0 && Get(c, "Word") != "No role") { to = Get(c, "Name"); break; }
+        if (give) { Check(to != null, "a role is free: " + to); if (to != null) { CardOf(rs, to).GetComponent<Button>().onClick.Invoke(); yield return Wait(1f); yield return Shot(tag + "-given"); } }
+        for (int i = 0; i < 3 && Up(rs); i++) { Call(rs, "OnBack"); yield return Wait(.5f); } Check(!Up(rs) && Time.timeScale > 0f, "closed, and the mission goes on at " + Time.timeScale); if (!give || to == null) yield break;
+        yield return Wait(7f); var roles = ((IEnumerable)AccessTools.Method(Of("SquadRoles"), "RolesOf").Invoke(null, new object[] { who })).Cast<object>().Select(x => x.ToString()).ToArray(); Check(roles.Length > 0, who.name + " (" + to + ") now has: " + string.Join(", ", roles)); yield return Shot(tag + "-after");
     }
     // The gun wheel with the highlight on Silencers, to see that its line fits.
     IEnumerator Wheel(string shot)
@@ -236,9 +258,8 @@ public class LoadoutLab : BaseUnityPlugin
         Check(Up(sq) && !Open, "the squad came first by itself"); if (!Up(sq)) { yield return Shot("70-not-offered"); yield break; } yield return Shot("70-squad"); W("  " + Line);
         Check(Focus != null && Focus.name.StartsWith("RF Place"), "the highlight is on a soldier"); for (int i = 1; i < 8; i++) W("  place " + i + ": " + Kind(Mates.GetValue(i - 1)) + (Mates.GetValue(i - 1) != null ? " with " + MainOf(Mates.GetValue(i - 1)) : ""));
         foreach (int i in new[] { 0, 3, 7 }) { Stand2(i); yield return Wait(.6f); yield return Shot("71-place-" + i); }
-        string first = Line; for (int i = 0; i < 3; i++) { Call(sq, "OnTab", 1); yield return Wait(1f); W("  RB: " + Line + (Up("ActionMenu") ? " (asks first)" : "")); if (Up("ActionMenu")) yield return Menu("Go on without"); yield return Shot("74-saved-" + i); }
-        Check(!(bool)Store("Changed"), "a squad just taken counts as unchanged: " + Line);
-        yield return Pick(2, "Rifleman"); yield return Pick(3, "nobody"); yield return Pick(3, "Marksman"); Check((bool)Store("Changed"), "changing a soldier counts as a change"); yield return Wait(.5f); yield return Shot("75-changed");
+        yield return Saved("Quiet recon", "74-saved"); yield return Wait(.6f); yield return Shot("74-quiet-recon"); yield return Saved("Tank hunters", "74-saved-2"); yield return Shot("74-tank-hunters"); yield return Saved("Full squad", "74-saved-3"); Check(!(bool)Store("Changed"), "a squad just taken counts as unchanged: " + Line);
+        yield return Pick(2, "Rifleman"); yield return Pick(3, "nobody"); yield return Pick(7, "Demolition"); yield return Pick(3, "Marksman"); yield return Pick(1, "Radio"); Check((bool)Store("Changed"), "changing a soldier counts as a change"); yield return Wait(.5f); yield return Shot("75-changed");
         // A soldier's own weapon and parts.
         Stand2(2); yield return Wait(.3f); Call(sq, "Edit"); yield return Wait(1.2f); Check(Open, "X opens his weapon list"); yield return Shot("76-his-weapons"); string mine = InSlot(0), gun = Items().Where(i => (bool)AccessTools.Method(Picker, "CanCustomize").Invoke(null, new[] { i })).Select(Name).FirstOrDefault(n => n.Contains("PATRIOT")); Check(gun != null, "he can have the M4");
         if (gun != null)
@@ -250,11 +271,11 @@ public class LoadoutLab : BaseUnityPlugin
         // You: weapons, look.
         Stand2(0); yield return Wait(.3f); Call(sq, "Edit"); yield return Wait(1f); Check(Open, "X opens your weapon list"); yield return Shot("80-your-weapons"); Do("OnPrimary"); yield return Wait(1f); Check(Up(sq) && !SOpen, "and back to the squad, not to the soldier page"); A(); yield return Wait(1.1f); Check(SOpen, "A opens your look"); yield return Shot("81-your-look"); if (SOpen) SDo("OnPrimary"); yield return Wait(1f); Check(Up(sq) && !SOpen, "back on the squad after your look");
         // Saving, switching and coming back.
-        string made = null; var saved = AccessTools.Method(Of("SquadStore"), "SaveNew").Invoke(null, new object[] { "Lab squad" }); Check(saved != null && !(bool)Store("Changed"), "saved: " + Line); made = Line; Call(sq, "Fill"); yield return Wait(.6f); yield return Shot("82-saved-new"); Call(sq, "OnTab", 1); yield return Wait(.8f); Check(Line != made, "another squad: " + Line); Call(sq, "OnTab", -1); yield return Wait(.8f); Check(Line == made, "and back: " + Line);
-        Call(sq, "Save"); yield return Wait(.7f); yield return Shot("83-save-menu"); yield return Menu("Delete"); yield return Shot("84-delete"); yield return Menu("Delete it"); Check(!((IList)Store("All")).Contains(saved), "the lab's squad is gone again");
+        string made = null; var saved = AccessTools.Method(Of("SquadStore"), "SaveNew").Invoke(null, new object[] { "Lab squad" }); Check(saved != null && !(bool)Store("Changed"), "saved: " + Line); made = Line; Call(sq, "Refresh"); yield return Wait(.6f); yield return Shot("82-saved-new"); yield return Saved("Quiet recon", "82-list"); yield return Saved("Lab squad", "82-list-2"); Check(Line == made, "and back: " + Line);
+        Call(sq, "Saved"); yield return Wait(.8f); var kept2 = ((IList)Store("All")).Cast<object>().First(x => Get(x, "Name") == "Lab squad"); Call("SavedSquads", "More", kept2); yield return Wait(.7f); yield return Shot("83-rename-delete"); yield return Menu("Delete"); yield return Shot("84-delete"); yield return Menu("Delete it"); saved = kept2; Call("SavedSquads", "Close"); yield return Wait(.6f); Check(!((IList)Store("All")).Contains(saved), "the lab's squad is gone again");
         var glyphs = AccessTools.Field(Of("Glyphs"), "ForceDevice"); glyphs.SetValue(null, Enum.ToObject(Of("PromptDevice"), 2)); yield return Wait(.8f); yield return Shot("85-keyboard"); glyphs.SetValue(null, Enum.ToObject(Of("PromptDevice"), 0));
         foreach (var size in new[] { new[] { 1280, 800 }, new[] { 1920, 1080 }, new[] { 1720, 720 } }) { Screen.SetResolution(size[0], size[1], false); yield return Wait(2f); yield return Shot("86-squad-" + size[0] + "x" + size[1]); } Screen.SetResolution(1280, 720, false); yield return Wait(1.5f);
-        if (few || alone) { var a = Mates; for (int i = 0; i < a.Length; i++) if (alone || i != 0 && i != 1 && i != 2) a.SetValue(null, i); Call(sq, "Fill"); yield return Wait(.8f); yield return Shot("87-small-squad"); }
+        if (few || alone) { var a = Mates; for (int i = 0; i < a.Length; i++) if (alone || i != 0 && i != 1 && i != 2) a.SetValue(null, i); Call(sq, "Refresh"); yield return Wait(.8f); yield return Shot("87-small-squad"); }
         var chosen = Mates.Cast<object>().Where(m => m != null).ToList(); W("  going in: " + Line);
         Call(sq, "OnPrimary"); yield return Wait(1f); Check(!Up(sq) && !Open && LoadoutUi.IsOpen(), "the Menu button goes on to the deploy menu"); yield return Shot("88-deploy"); yield return Infil();
         AccessTools.Method(Of("Screens"), "DeployStart").Invoke(null, new object[] { true }); W("deployed"); var mode = (SpecOpsMode)GameModeBase.activeGameMode; var runs = AccessTools.Field(typeof(SpecOpsMode), "gameIsRunning"); float t0 = Time.realtimeSinceStartup; bool shot = false;
@@ -274,6 +295,8 @@ public class LoadoutLab : BaseUnityPlugin
         var spec21 = AccessTools.Field(Of("GunSpec"), "M21").GetValue(null); string old21 = AccessTools.Method(Of("GunKit"), "BuildOf", new[] { Of("GunSpec") }).Invoke(null, new[] { spec21 }).ToString(); Action<string> keep = t => AccessTools.Method(Of("GunKit"), "Keep").Invoke(null, new[] { AccessTools.Method(Of("GunBuild"), "Parse").Invoke(null, new object[] { t, spec21 }) });
         keep("m21:art,m14hider,m21,none,none,m14,walnut,own,own"); yield return Wait(1f); Check(!any(), "saving an M21 without a silencer leaves the switch off"); keep(old21);
         yield return Wait(30f); Check((bool)runs.GetValue(mode), "the mission still runs half a minute later"); yield return Shot("92-later");
+        // The role menu: everybody there, then with one soldier lost.
+        yield return Roles("96-all", false); if (men.Count(x => !x.dead) > 1) { var lost = men.First(x => !x.dead); W("  " + lost.name + " falls"); lost.KillSilently(); yield return Wait(2f); yield return Roles("97-one-down", true); } Check((bool)runs.GetValue(mode), "the mission still runs");
         // A death of yours must not bring the squad screen back.
         LocalPlayer.actor.KillSilently(); yield return Wait(8f); Check(!Up(sq) && !Open, "no squad screen after a death"); yield return Shot("93-after-death");
     }

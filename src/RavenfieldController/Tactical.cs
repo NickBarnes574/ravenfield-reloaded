@@ -53,7 +53,7 @@ namespace RavenfieldController
             TacticalScreen.Instance.Open();
         }
 
-        // Our windows in a match (this map, VehiclesScreen) need a free cursor and no aiming. The game gives that while its
+        // Our windows in a match (this map, VehiclesScreen, RolesScreen) need a free cursor and no aiming. The game gives that while its
         // strategy screen is open, so that one is opened with its own picture hidden.
         static CanvasGroup stock;
         internal static void TakeCursor()
@@ -115,6 +115,7 @@ namespace RavenfieldController
             if (Tactical.Internal) return;
             if (TacticalScreen.Instance.IsOpen) TacticalScreen.Instance.Close();
             if (VehiclesScreen.Instance.IsOpen) VehiclesScreen.Instance.Close();
+            if (RolesScreen.Instance.IsOpen) RolesScreen.Instance.Close();
         }
     }
 

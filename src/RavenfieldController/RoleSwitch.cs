@@ -54,6 +54,9 @@ namespace RavenfieldController
             var me = LocalPlayer.actor; if (me != null && !me.dead) l.Add(me);
             l.AddRange(Mates()); return l;
         }
+        // Who had the role last, while nobody has it.
+        internal static Actor Fallen(SquadJob j) { return On && Holder(j) == null ? fell[(int)j] : null; }
+        internal static Actor TakenBy(SquadJob j) { return On ? Holder(j) ?? Taker(j) : null; }
         internal static bool CanSwitch { get { return On && switching; } }
         internal static List<SquadJob> RolesOf(Actor a) { return On && a != null ? JobsOf(a) : new List<SquadJob>(); }
         // The roles of this mission, held or not. The marksman who flies the drones is one entry (Drone).
@@ -202,20 +205,13 @@ namespace RavenfieldController
             else if (a.weapons[ExtraSlots.BackSlot] != null) { bool inHand = a.activeWeapon == a.weapons[ExtraSlots.BackSlot]; Remove(a, ExtraSlots.BackSlot); if (inHand) a.SwitchToFirstAvailableWeapon(); }
         }
 
-        // ================================================================ command wheel: the free roles, each with whoever has least to give up
+        // ================================================================ command wheel: the role menu (RolesScreen), and repairs
         public static void AddItems(List<WheelItem> items)
         {
             if (!On || ImInsertion.Riding) return;
             var me = LocalPlayer.actor;
             if (me == null || me.dead) return;
-            if (switching)
-                foreach (var x in FreeRoles())
-                {
-                    var j = x; var l = Mates().Where(m => WhyNot(m, j) == null).ToList(); int i = M.Best(l.Select(m => M.Worth(JobsOf(m))).ToList());
-                    var a = i >= 0 ? l[i] : null; string was = a != null ? M.Label(JobsOf(a)) : null;
-                    items.Add(new WheelItem(M.Short(j), () => Assign(a, j), a != null ? M.Offer(a.name, j, was) : "Nobody can take this role right now")
-                    { Sub = a == null ? "nobody is free" : a.name + (was != null ? ", now " + was.ToLowerInvariant() : ""), Enabled = a != null, Icon = TacticalArt.Art(M.Icon(j)), Name = "New " + M.Name(j).ToLowerInvariant() });
-                }
+            if (switching) items.Add(RolesScreen.Item(FreeRoles()));
             RepairItem(items, me);
         }
     }

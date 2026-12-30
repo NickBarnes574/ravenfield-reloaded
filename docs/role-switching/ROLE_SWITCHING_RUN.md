@@ -4,7 +4,7 @@ Nick, 30 Dec 2026: "a primary weapon, secondary, and a hand gun ... whatever MGS
 dies", "a switch for allow role switching", and "just have a menu where you could assign roles to your soldiers ... as they get killed, they
 disappear from the menu, and their role becomes free".
 Status: Built (0.85.20.340), Automated-test verified. **Untested in game.** Single-player Spec Ops with Squad specialists on. Battles keep their
-loadout. The menu itself is not in this build: until it is, the free roles are on the squad wheel under More.
+loadout. The menus are in since 0.85.20.350: Squad wheel, More, Roles during a mission (`RolesScreen.cs`), and the squad screen before it (`SquadScreen.cs`), both on `SquadColumns.cs`.
 
 **Weapon slots.** Primary, secondary on the back (any long gun but no launcher), handgun; grenade and binoculars as before. Launcher, bags, tools
 and C4 come with the role. The secondary starts empty. Saved squads and loadouts keep their old gear for battles; nothing is deleted.
@@ -28,7 +28,7 @@ operator left: nobody has them until somebody takes that role. A squad that neve
 1. Loadout before a mission: three weapon slots. Put a sniper rifle on your back. In a battle: gear slots as before, same gear as before.
 2. In the mission: next weapon goes through all three, the gun is in your hands properly.
 3. Load an old saved squad: no "changed" mark right after loading.
-4. Let the radio operator fall. Call-ins say why they're off. Squad wheel, More, Radio: the soldier stands still for 5 s, then call-ins work.
+4. Let the radio operator fall. Call-ins say why they're off. Squad wheel, More, Roles, a soldier, Radio operator, then B: the soldier stands still for 5 s, then call-ins work.
 5. Give the medic and the mechanic role to someone: do they throw bags and repair?
 6. Give the launcher to someone after two rockets were used: two fewer.
 7. Give the machine gun to someone, then switch to that soldier and back.
@@ -42,3 +42,11 @@ operator left: nobody has them until somebody takes that role. A squad that neve
 
 Code: SquadRolesModel.cs (rules and words, tests/SquadRolesTests.cs), RoleSwitch.cs, SquadRoles.cs, LeaderGlass.cs, CarriedGun.cs, ExtraSlots.cs, SquadPlan.cs.
 Logs: "[Roles]" in LogOutput.log.
+
+## The menus (0.85.20.350)
+
+1. Squad screen: the column has eight places, empty ones at the end say "Add a soldier". Add one, change a role, trade two roles, leave a place empty. The soldier in front follows the highlight and shows the role you look at.
+2. Y: the saved squads. Take one, change something, take another (it asks first), save yours, rename it, delete it.
+3. In the mission: Roles stops everything, B lets it go on at normal speed. Health and distance are right, the dead are gone, their roles are under FREE.
+4. Two changes in one visit, then B: both take 5 s side by side. A gray role says who has it.
+5. Mouse and keyboard only, a small squad, all eight, and nobody but you. 1280x800, 1920x1080, 1720x720.

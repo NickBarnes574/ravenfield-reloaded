@@ -38,9 +38,13 @@ static class SquadRolesTests
         }
         Eq("Radio operator down: revive the soldier or give the role to somebody else", SquadRolesModel.Down(SquadJob.Radio, false, true), "while a revive is possible");
         Eq("Radio operator down: revive the soldier to get the job done again", SquadRolesModel.Down(SquadJob.Radio, false, false), "role switching off");
-        Eq(9, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Short).Distinct().Count(), "a word each on the wheel");
 
         // ---------- changing roles ----------
+        Eq("VIPER-6 stops being the anti-tank soldier: no launcher. The change takes 5 seconds and refills nothing.", SquadRolesModel.Price("VIPER-6", false, new[] { SquadJob.AntiTank }, true), "the price of a change");
+        Eq("You stop being the marksman + drone: no drones, nobody marks enemies for you. This happens at once.", SquadRolesModel.Price("You", true, new[] { SquadJob.Drone, SquadJob.Marksman }, false), "giving a role up");
+        Eq("The change takes 5 seconds and refills nothing.", SquadRolesModel.Price("VIPER-2", false, new SquadJob[0], true), "a rifleman gives up nothing");
+        Eq("every role is taken|1 role is free|3 roles are free", SquadRolesModel.Free(0) + "|" + SquadRolesModel.Free(1) + "|" + SquadRolesModel.Free(3), "header");
+        Eq(true, SquadRolesModel.Fallen(0) == "" && SquadRolesModel.Fallen(1).StartsWith("1 soldier is down.") && SquadRolesModel.Fallen(2).StartsWith("2 soldiers are down."), "below the column");
         Func<bool, bool, bool, bool, string, string, bool, bool, bool, bool, string> why = SquadRolesModel.WhyNot;
         Eq(null, why(true, false, false, true, null, null, false, false, false, false), "a free role: go ahead");
         Eq("Role switching is off in this match", why(false, false, false, true, null, null, false, false, false, false), "the setting");
@@ -55,8 +59,6 @@ static class SquadRolesTests
         Eq(1, SquadRolesModel.Best(new[] { 80f, 0f, 45f }), "the plain soldier is suggested first");
         Eq(-1, SquadRolesModel.Best(new float[0]), "nobody");
         Eq(true, SquadRolesModel.Worth(new[] { SquadJob.Engineer, SquadJob.Radio }) == SquadRolesModel.Worth(SquadJob.Radio) && SquadRolesModel.Worth(new SquadJob[0]) == 0f, "the most important role counts");
-        Eq("TALON-4 becomes the radio operator, no longer anti-tank soldier", SquadRolesModel.Offer("TALON-4", SquadJob.Radio, "Anti-tank soldier"), "what it costs");
-        Eq("TALON-4 becomes the mechanic", SquadRolesModel.Offer("TALON-4", SquadJob.Engineer, null), "a plain soldier gives nothing up");
         Eq("TALON-4 is changing to radio operator, 5 seconds", SquadRolesModel.Begins(SquadJob.Radio, false, "TALON-4"), "begins");
         Eq("You are the radio operator now", SquadRolesModel.Taken(SquadJob.Radio, true, null), "done");
         Eq(9, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Icon).Distinct().Count(), "an icon each");

@@ -26,4 +26,4 @@ Status 0.85.20.194: Built, Automated-test verified, ran clean in the separate co
 
 ## On the squad screen
 
-`SquadStage.cs` shows eight soldiers in a row (one camera without perspective, one column each) and puts a weapon in their hands (`SquadStage.Arm`, also used by `SoldierStage`): our own guns directly, any other gun the way the game holds it, measured from the PATRIOT. `SquadPlanModel.Gear(kind)` says which gear a job wears. A team with another pack's skin shows the job icons instead.
+`SquadStage.cs` shows up to eight soldiers in a group (one camera without perspective; the highlighted one in front, two beside, the rest smaller and darker behind; `Front(place)` changes who stands in front) and puts a weapon in their hands (`SquadStage.Arm`, also used by `SoldierStage`): our own guns directly, any other gun the way the game holds it, measured from the PATRIOT. `SquadPlanModel.Gear(kind)` says which gear a job wears. A team with another pack's skin gets a line that says which factions can be shown. Used by the squad screen and the role menu (`SquadColumns.cs`).

@@ -75,9 +75,16 @@ namespace RavenfieldController
             return awkward ? "Not possible right now" : null;
         }
 
+        // What a change costs, under the list of roles. was = the jobs given up. pair = the drone operator is the marksman too.
+        public static string Price(string name, bool you, ICollection<SquadJob> was, bool gives)
+        {
+            string time = gives ? "The change takes " + ChangeSeconds.ToString("0") + " seconds and refills nothing." : "This happens at once.", old = Label(was); if (old == null) return time;
+            var l = new List<string>(); foreach (var j in was) l.Add(Missing(j)); return (you ? "You stop" : name + " stops") + " being the " + old.ToLowerInvariant() + ": " + string.Join(", ", l.ToArray()) + ". " + time;
+        }
+        public static string Free(int roles) { return roles == 0 ? "every role is taken" : roles == 1 ? "1 role is free" : roles + " roles are free"; }
+        public static string Fallen(int soldiers) { return soldiers == 0 ? "" : (soldiers == 1 ? "1 soldier is down.\nThat role is free." : soldiers + " soldiers are down.\nTheir roles are free."); }
+
         static string Lower(SquadJob j) { return Name(j).ToLowerInvariant(); }
-        // "TALON-4 becomes the radio operator, no longer anti-tank soldier". was = the role given up, null = none.
-        public static string Offer(string name, SquadJob j, string was) { return name + " becomes the " + Lower(j) + (was != null ? ", no longer " + was.ToLowerInvariant() : ""); }
         public static string Begins(SquadJob j, bool you, string name) { return (you ? "You are" : name + " is") + " changing to " + Lower(j) + ", " + ChangeSeconds.ToString("0") + " seconds"; }
         public static string Taken(SquadJob j, bool you, string name) { return (you ? "You are" : name + " is") + " the " + Lower(j) + " now"; }
         public static string Plain(bool you, string name) { return (you ? "You are" : name + " is") + " a rifleman now"; }
@@ -223,22 +230,6 @@ namespace RavenfieldController
             var j = Shown(jobs);
             if (!j.HasValue) return null;
             return j == SquadJob.Drone && jobs.Contains(SquadJob.Marksman) ? "Marksman + drone" : Name(j.Value);
-        }
-
-        public static string Short(SquadJob j)       // on the ring of the command wheel
-        {
-            switch (j)
-            {
-                case SquadJob.Drone: return "Drones";
-                case SquadJob.Radio: return "Radio";
-                case SquadJob.Mortar: return "Mortar";
-                case SquadJob.Demolition: return "C4";
-                case SquadJob.Support: return "Medic";
-                case SquadJob.Engineer: return "Mechanic";
-                case SquadJob.Gunner: return "Gunner";
-                case SquadJob.Marksman: return "Marksman";
-                default: return "Anti-tank";
-            }
         }
 
         static string Who(SquadJob j, bool marksman) { return j == SquadJob.Drone && marksman ? "Drone operator and marksman" : Name(j); }

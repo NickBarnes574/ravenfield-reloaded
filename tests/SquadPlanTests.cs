@@ -24,6 +24,12 @@ static class SquadPlanTests
         M.Choose(s1, 1, null); check(s1.Mates[1] == null, "leave empty"); M.Choose(s1, 9, SquadKind.Radio); M.Choose(s1, -1, null); check(s1.Count == 4, "no such place");
         var keep = Full(); keep.Mates[0].Build = "x"; M.Choose(keep, 0, SquadKind.Gunner); check(keep.Mates[0].Build == "x", "the same soldier keeps his things");
 
+        // the column: no holes, and a hole in an older file is no difference
+        var hole = Full(); hole.Mates[1] = null; var tight = M.Gather(hole.Clone()); check(tight.Count == 6 && tight.Mates[6] == null && tight.Mates[1].Kind == SquadKind.Support && tight.Mates[5].Kind == SquadKind.Mortarman, "empty places last"); check(M.Same(hole, tight) && !M.Same(hole, Full()), "holes don't count");
+        foreach (var k in M.Kinds) check(M.KindOf(M.Jobs(k)) == k, "from the jobs back to the soldier: " + k); check(M.KindOf(new[] { SquadJob.Marksman }) == SquadKind.Marksman && M.KindOf(new SquadJob[0]) == SquadKind.Rifleman, "the marksman without drones");
+        foreach (var k in M.Kinds) check((M.Carries(k) == "None") == (k == SquadKind.Rifleman), "gear of " + k); check(M.Places(0) == "1 of 8" && M.Places(7) == "8 of 8", "size");
+        check(M.Starters().Select(M.About).Distinct().Count() == 3 && M.Starters().All(x => M.About(x) != "Saved by you"), "what the starters are for"); hole.Id = "full-squad"; check(M.About(hole) == "Saved by you" && M.About(new SquadSetup { Id = "mine" }) == "Saved by you", "yours");
+
         // the file
         var a = Full(); a.Name = "Night\traid"; a.Mates[3] = null; a.Mates[0].Items[SquadSoldier.Main] = new PresetItem { Name = "M249=x", Pack = "Some pack", WorkshopId = "123" }; a.Mates[1].Build = "m21:a,b";
         a.Yours = new LoadoutPreset(); a.Yours.Stored[0] = a.Yours.Stored[2] = true; a.Yours.Items[0] = new PresetItem { Name = "PATRIOT", Pack = "Vanilla" }; a.YourGear = "eagle,olive"; a.YourBuilds.Add("m4:x"); a.YourBuilds.Add("m21:y");

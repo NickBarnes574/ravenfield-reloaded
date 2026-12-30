@@ -38,7 +38,7 @@ namespace RavenfieldController
             if (ReviewShots.Running) return true;
             if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) { Toast.Show("Capture tour: open the deploy screen first"); return false; }
             if (IngameMenuUi.instance != null && IngameMenuUi.IsOpen()) { Toast.Show("Capture tour: close the pause menu first"); return false; }
-            if (WeaponPicker.Active) LoadoutScreen.Instance.Close(); if (SquadScreen.Instance.IsOpen) SquadScreen.Instance.Close();
+            if (WeaponPicker.Active) LoadoutScreen.Instance.Close(); if (SavedSquads.Instance.IsOpen) SavedSquads.Instance.Close(); if (SquadScreen.Instance.IsOpen) SquadScreen.Instance.Close();
             startW = Screen.width; startH = Screen.height; startMode = Screen.fullScreenMode;
             startTactics = TacticsShown();
             // UX-04d: Shift+F6 with the preset manager open shoots only the preset states (targeted review shots).
@@ -166,7 +166,7 @@ namespace RavenfieldController
         static void Base()
         {
             if (!LoadoutUi.IsOpen()) { Plugin.Log.LogWarning("[DeployTour] deploy screen closed, stopping"); ReviewShots.Stop(); return; }
-            if (WeaponPicker.Active) LoadoutScreen.Instance.Close(); if (SquadScreen.Instance.IsOpen) SquadScreen.Instance.Close();
+            if (WeaponPicker.Active) LoadoutScreen.Instance.Close(); if (SavedSquads.Instance.IsOpen) SavedSquads.Instance.Close(); if (SquadScreen.Instance.IsOpen) SquadScreen.Instance.Close();
             else if (LoadoutUi.instance != null) LoadoutUi.instance.CancelWeaponSelection();
             int guard = 0;
             while (Kit.Depth > startDepth && Kit.Top != null && guard++ < 10) Kit.Top.Close();

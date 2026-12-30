@@ -127,6 +127,32 @@ namespace RavenfieldController
             var old = s.Mates[place]; s.Mates[place] = other >= 0 ? s.Mates[other] : new SquadSoldier(kind.Value); if (other >= 0) s.Mates[other] = old;
         }
 
+        // The empty places last, so the column on the screen has no holes (0.85.20.350).
+        public static SquadSetup Gather(SquadSetup s) { var l = s.Mates.Where(m => m != null).ToList(); for (int i = 0; i < SquadSetup.Places; i++) s.Mates[i] = i < l.Count ? l[i] : null; return s; }
+
+        // The other way around: the soldier who fits what somebody does now. Nothing = a rifleman.
+        public static SquadKind KindOf(ICollection<SquadJob> jobs)
+        {
+            var j = SquadRolesModel.Shown(jobs); if (!j.HasValue) return SquadKind.Rifleman; return Kinds.First(k => Jobs(k).Contains(j.Value));
+        }
+
+        // What comes with the job, on top of the weapons.
+        public static string Carries(SquadKind k)
+        {
+            switch (k)
+            {
+                case SquadKind.Gunner: return "Machine gun";
+                case SquadKind.Marksman: return "Drones";
+                case SquadKind.Support: return "Medic and ammo bags";
+                case SquadKind.Radio: return "Radio, beacon";
+                case SquadKind.AntiTank: return "Launcher, mines";
+                case SquadKind.Mechanic: return "Wrench";
+                case SquadKind.Mortarman: return "Mortar";
+                case SquadKind.Demolition: return DemolitionModel.Charges + " C4 charges";
+                default: return "None";
+            }
+        }
+
         // Mate index per job, for the mission: -1 = nobody. mates = the soldiers who came, in order.
         public static int[] Assign(IList<SquadSoldier> mates, bool drone, bool radio, bool mortar, bool demolition = true)
         {
@@ -150,6 +176,17 @@ namespace RavenfieldController
                 Of("tank-hunters", "Tank hunters", SquadKind.AntiTank, SquadKind.Mechanic, SquadKind.Support, SquadKind.Gunner, SquadKind.Rifleman),
             };
         }
+
+        // One line for the list of saved squads: what the starters are for, as long as nobody changed who comes.
+        public static string About(SquadSetup s)
+        {
+            var start = Starters().FirstOrDefault(x => x.Id == s.Id); if (start == null || !Who(start).SequenceEqual(Who(s))) return "Saved by you";
+            return s.Id == "full-squad" ? "Every role except demolition" : s.Id == "quiet-recon" ? "Small and quiet, with drones and strikes" : "Launcher, mines and repairs";
+        }
+        static IEnumerable<SquadKind> Who(SquadSetup s) { return s.Mates.Where(m => m != null).Select(m => m.Kind); }
+
+        // "4 of 8", you included.
+        public static string Places(int mates) { return mates + 1 + " of " + (SquadSetup.Places + 1); }
 
         // ---------- the file ----------
         const string Split = "\t";
@@ -214,6 +251,7 @@ namespace RavenfieldController
         {
             if (a == null || b == null) return false; Func<string, bool> mates;
             mates = x => x.Length > 1 && char.IsDigit(x[0]) && !x.Substring(1).StartsWith(".gear=");
+            a = Gather(a.Clone()); b = Gather(b.Clone());
             if (!Lines(a).Where(mates).SequenceEqual(Lines(b).Where(mates))) return false; if (a.Yours == null || b.Yours == null) return true;
             bool back = a.Yours.Stored[Presets.Back] && b.Yours.Stored[Presets.Back];
             Func<string, bool> you = x => x.StartsWith("you.") && !battleOnly.Any(x.StartsWith) && (back || !x.StartsWith("you.back="));

@@ -157,10 +157,10 @@ namespace RavenfieldController
                 Revive.AddItems(more);                              // send someone to a soldier who is down (Nick, 27 Dec)
                 Demolition.AddItems(more);                          // send the C4 to a jammer or radar (Nick, 30 Dec)
                 SquadRoles.AddItems(more);                          // roles to fill, repairs (Nick, 26 Dec)
-                int now = more.Count(x => x.Enabled);
+                int now = more.Count(x => x.Enabled && !RolesScreen.Quiet(x));
                 if (Silencers.On) more.Add(SilencerItem()); more.Add(recruit);
                 AddMaps(more);
-                items.Add(new WheelItem("More", null, now > 0 ? "Someone to revive, a repair or something to recover, silencers, recruit, maps" : "Silencers, recruit, maps")
+                items.Add(new WheelItem("More", null, now > 0 ? "Someone to revive, a role to fill, a repair, silencers, recruit, maps" : "Roles, silencers, recruit, maps")
                     { Icon = IconId.Ellipsis, Badge = now > 0 ? now.ToString() : "", Children = WheelItem.Fold(more) });
             }
             else

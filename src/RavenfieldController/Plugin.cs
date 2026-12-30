@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.340";
+        public const string Version = "0.85.20.350";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -1118,7 +1118,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input) || RolesScreen.Swallows(input)) { __result = false; return; }
             __result |= Plugin.Held[(int)input];
         }
 
@@ -1128,7 +1128,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input) || RolesScreen.Swallows(input)) { __result = false; return; }
             int i = (int)input;
             __result |= Plugin.Held[i] && !Plugin.WasHeld[i];
         }
@@ -1139,7 +1139,7 @@ namespace RavenfieldController
         {
             Plugin.EnsurePolled();
             if (input == KB.Fire && (ExtraSlots.SuppressFire || SkyView.SwallowsFire)) { __result = false; return; }
-            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input)) { __result = false; return; }
+            if ((So05Drones.Piloting || SkyView.Up) && input != KB.TogglePauseMenu || VehiclesScreen.Swallows(input) || RolesScreen.Swallows(input)) { __result = false; return; }
             int i = (int)input;
             __result |= !Plugin.Held[i] && Plugin.WasHeld[i];
         }
