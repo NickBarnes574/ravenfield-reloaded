@@ -12,7 +12,7 @@ namespace RavenfieldController
         const int Layer = MatchPreviewRig.Layer;
         const float FieldOfView = 26f;
         static readonly Vector3 Home = new Vector3(400f, 9000f, 0f);
-        static StageLight light; const float OnStage = 0.8f, InLists = 0.9f;      // on the dark stage and the dark rows black needs light to show
+        static StageLight light; const float OnStage = 0.36f, InLists = 0.9f;      // 0.8 turned black into bare metal on the dark stage; the small pictures in the lists need more
         static GameObject root, gun; static Transform turn; static Camera cam; static RenderTexture rt; static string shown; static GunBuild shownBuild;
         static Vector3 look, lookWanted; static float far = 2f, farWanted = 2f, yaw = -28f, pitch = 8f, yawWanted = -28f, pitchWanted = 8f, zoom = 1f, room; static bool whole = true;
 
@@ -81,7 +81,7 @@ namespace RavenfieldController
             Ensure(); if (!cam.enabled) cam.enabled = true; Size(on);
             float k = Kit.Animations ? 1f - Mathf.Exp(-Time.unscaledDeltaTime * 9f) : 1f;
             look = Vector3.Lerp(look, lookWanted, k); far = Mathf.Lerp(far, farWanted * zoom, k); yaw = Mathf.Lerp(yaw, yawWanted, k); pitch = Mathf.Lerp(pitch, pitchWanted, k);
-            float wide = rt.width / (float)rt.height, fit = Mathf.Max(whole ? 0.68f : 1f, 1.5f / wide); room = room <= 0f ? fit : Mathf.Lerp(room, fit, k); Pose(far * room, look, yaw, pitch);          // the whole gun on narrow screens too, and larger on wide ones
+            float wide = rt.width / (float)rt.height, fit = Mathf.Max(whole ? 0.68f : 1f, (whole ? 1.3f : 1.5f) / wide); room = room <= 0f ? fit : Mathf.Lerp(room, fit, k); Pose(far * room, look, yaw, pitch);          // the whole gun on narrow screens too, and larger on wide ones
         }
 
         // A side view of the whole gun for the lists, on nothing. Kept until the build changes.
