@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.251";
+        public const string Version = "0.85.20.252";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -287,6 +287,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
             harmony.PatchAll(typeof(SoldierKit.Patches));      // our own soldiers in the game's list of skins
             harmony.PatchAll(typeof(GunKit.Patches));          // your own guns with parts, before the silencers
+            harmony.PatchAll(typeof(Scopes.Patches));         // looking through their scopes
             harmony.PatchAll(typeof(Silencers.Patches));      // silencers: yours come with the gun, damage at range
             harmony.PatchAll(typeof(SquadTactics.Patches));   // Spec Ops: orders for single soldiers
             harmony.PatchAll(typeof(SquadSwitch.Patches));    // Spec Ops: switch to a living squadmate
@@ -315,7 +316,7 @@ namespace RavenfieldController
             Logger.LogInfo("Ravenfield: Reloaded " + Version + " loaded");
         }
 
-        bool switchErr, silencerErr, gunErr;
+        bool switchErr, silencerErr, scopeErr, gunErr;
         void Update()
         {
             PerfTrace.Tick();
@@ -547,6 +548,7 @@ namespace RavenfieldController
             if (!PadToggleSync.Drive(PadToggleSync.Crouch, OptionToggle.Id.ToggleCrouch, crouch)) SetB(KB.Crouch, crouch);
             SetB(KB.Countermeasures, Pad.Held(Btn.B));
             UpdateView(hdt);
+            bool scoping = !seated && Scopes.Pad(Pad, hdt);        // looking through a scope: D-pad up and down zoom
             // In aircraft X places markers; elsewhere it reloads.
             if (seated) HandleSeatedX(hdt);
             else
@@ -563,7 +565,8 @@ namespace RavenfieldController
                 grenadePad = Pad.Pressed(Btn.RB); grenadePadHeld = Pad.Held(Btn.RB);
                 // D-pad up: fire mode on press (UX-05 D2). Only the legacy hold-map mode keeps tap = fire mode on release,
                 // hold = deployment (there View hold shows the map, D3).
-                if (ViewRouting.DUpHoldDeploys(LegacyHoldMap))
+                if (scoping) dUpHeldFor = -1f;
+                else if (ViewRouting.DUpHoldDeploys(LegacyHoldMap))
                 {
                     if (Pad.Pressed(Btn.DUp)) dUpHeldFor = 0f;
                     if (dUpHeldFor >= 0f)
@@ -593,6 +596,7 @@ namespace RavenfieldController
                 if (Pad.Pressed(Btn.DRight)) SeatStep.Request(LocalPlayer.actor, 1);
                 if (Pad.Pressed(Btn.DLeft)) SeatStep.Request(LocalPlayer.actor, -1);
             }
+            else if (scoping) dDownHeldFor = -1f;
             else if (ExtraSlots.HasBinoculars)
             {
                 // D-pad down: tap = binoculars up/down, hold = prone.
@@ -654,7 +658,8 @@ namespace RavenfieldController
             {
                 seatHeldFor = -1f;
                 HandleWheelButton(Btn.Y, ref weaponHeldFor, dt, canWheel, KB.NextWeapon, () => Wheels.BuildWeaponWheel(wheel, wheelButton.ToString()));
-                if (!ViewRouting.DUpHoldDeploys(LegacyHoldMap) && (SquadSwitch.Available || soldierHeldFor >= 0f))
+                if (Scopes.CanZoom) soldierHeldFor = -1f;
+                else if (!ViewRouting.DUpHoldDeploys(LegacyHoldMap) && (SquadSwitch.Available || soldierHeldFor >= 0f))
                     HandleWheelButton(Btn.DUp, ref soldierHeldFor, dt, canWheel && SquadSwitch.Available, KB.FireMode, () => SquadSwitch.BuildWheel(wheel, "DUp"), FireMode.Toggle);
             }
             if (seated) soldierHeldFor = -1f;
@@ -979,6 +984,7 @@ namespace RavenfieldController
             try { PlayerTags.Tick(); } catch (Exception e) { if (!tagsErr) { tagsErr = true; Logger.LogWarning("Player tags: " + e); } }
             SoldierMoves.Tick();   // right after the animations: guns hang on the hands it moves. Catches its own errors
             try { GunKit.Tick(); } catch (Exception e) { if (!gunErr) { gunErr = true; Logger.LogWarning("Guns: " + e); } }     // after the animations
+            try { Scopes.Tick(); } catch (Exception e) { if (!scopeErr) { scopeErr = true; Logger.LogWarning("Scopes: " + e); } }
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one
             try { RadioComms.LateTick(); } catch (Exception e) { if (!radioErr) { radioErr = true; Logger.LogWarning("Radio comms: " + e); } }

@@ -103,6 +103,7 @@ namespace RavenfieldController
                 Pair("Vietnam", "m21:art,m14silencer,m21,none,none,m14,walnut,own,own"),
                 Pair("Iron sights", "m21:m14irons,m14hider,m21,none,none,m14,walnut,own,own"),
                 Pair("Overwatch", "m21:art,m14hider,m21,bipod,none,m14,marksman,own,own"),
+                Pair("Long range", "m21:mk5,m14hider,m21,bipod,none,m14,marksman,own,own"),
                 Pair("Ghost", "m21:scope,m14silencer,m21,bipod,laser,m14,marksman,woodland,gun"),
             },
         };
@@ -146,8 +147,11 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Sight, Id = "irons", Name = "Folding iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.FrontPost, Back = 0.172f, Line = 0.030f, Raise = -0.1f, Text = "A small folding rear sight. The lightest, with a clear view around it." },
             new GunPart { Slot = GunSlot.Sight, Id = "carry", Name = "Carry handle sight", Zoom = new[] { 1.5f }, Mount = GunSpec.FrontPost, Back = 0.014f, Line = 0.030f, Raise = -0.05f, Text = "The classic carry handle with its own rear sight." },
             new GunPart { Slot = GunSlot.Sight, Id = "combat", Name = "ACOG 4×32 scope", Zoom = new[] { 4f }, Mount = GunSpec.Rail, Back = 0.100f, Line = 0.034f, Scope = true, Raise = 0.1f, Text = "The RCO: fixed four times zoom for medium and long range. Slower to use up close." },
-            new GunPart { Slot = GunSlot.Sight, Id = "scope", Name = "Variable scope", Zoom = new[] { 1.5f, 3f, 6f }, Mount = GunSpec.Rail, Back = 0.084f, Line = 0.037f, Scope = true, Raise = 0.2f, Text = "Three zoom steps, up to six times. The heaviest sight." },
-            new GunPart { Slot = GunSlot.Sight, Id = "art", Name = "ART sniper scope", Zoom = new[] { 3f, 6f, 9f }, Mount = GunSpec.Rail, Back = 0.056f, Line = 0.030f, Scope = true, Raise = 0.25f, Text = "The Army's sniper scope of the M21, three to nine times. For very long range." },
+            new GunPart { Slot = GunSlot.Sight, Id = "scope", Name = "Variable scope", Zoom = new[] { 1.5f, 2f, 3f, 4.5f, 6f }, Mount = GunSpec.Rail, Back = 0.084f, Line = 0.037f, Scope = true, Raise = 0.2f, Text = "Low zoom for close by, up to six times for medium range. A lit ring and dot." },
+            new GunPart { Slot = GunSlot.Sight, Id = "art", Name = "ART sniper scope", Zoom = new[] { 3f, 4.5f, 6f, 9f }, Mount = GunSpec.Rail, Back = 0.056f, Line = 0.030f, Scope = true, Raise = 0.25f, Text = "The Army's sniper scope of the M21, three to nine times. A plain cross with heavy posts." },
+            new GunPart { Slot = GunSlot.Sight, Id = "m3a", Name = "M3A 10× sniper scope", Zoom = new[] { 10f }, Mount = GunSpec.Rail, Back = 0.060f, Line = 0.036f, Scope = true, Raise = 0.2f, Text = "The Army's fixed scope of the M24. Always ten times, with dots to judge distance and drop. Light for its zoom." },
+            new GunPart { Slot = GunSlot.Sight, Id = "mk5", Name = "Mark 5HD long range scope", Zoom = new[] { 5f, 8f, 12f, 18f, 25f }, Mount = GunSpec.Rail, Back = 0.070f, Line = 0.040f, Scope = true, Raise = 0.35f, Text = "Five to 25 times. Numbered marks for drop and wind. Slow to raise." },
+            new GunPart { Slot = GunSlot.Sight, Id = "atacr", Name = "ATACR extreme range scope", Zoom = new[] { 7f, 12f, 20f, 28f, 35f }, Mount = GunSpec.Rail, Back = 0.074f, Line = 0.041f, Scope = true, Raise = 0.45f, Text = "Seven to 35 times, for the farthest shots there are. The heaviest sight, and hard to use up close." },
             new GunPart { Slot = GunSlot.Sight, Id = "m14irons", Name = "M14 iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.M14, Line = -0.007f, Raise = -0.1f, Text = "The rifle's own sights, without a scope mount in the way." },
 
             new GunPart { Slot = GunSlot.Muzzle, Id = "hider", Name = "Flash hider", Mount = GunSpec.Thread, Length = 0.042f, Text = "The standard muzzle." },

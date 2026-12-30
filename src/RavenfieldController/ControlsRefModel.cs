@@ -100,6 +100,7 @@ namespace RavenfieldController
                     l.Add(new KbRow("Next / previous weapon", "NextWeapon", "PreviousWeapon"));
                     l.Add(new KbRow("Weapon slots", "Weapon1", "Weapon2", "Weapon3", "Weapon4", "Weapon5"));
                     l.Add(new KbRow("Fire mode / launcher", "FireMode"));
+                    l.Add(new KbRow("Scope zoom (or the mouse wheel)", "NextScope", "PreviousScope"));
                     l.Add(new KbRow("Gun light (hold: gun wheel)", GunKey));
                     l.Add(new KbRow("Squad leader kit", "SquadLeaderKit"));
                     l.Add(new KbRow("Loadout", "OpenLoadout"));

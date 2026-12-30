@@ -143,6 +143,7 @@ namespace RavenfieldController
                 case Hint.Mortar: return foot && SquadMortar.Offered && !SquadMortar.Placed && SquadMortar.Why() == null;
                 case Hint.Launcher: return foot && me.activeWeapon != null && me.activeWeapon.alternativeWeapons != null && me.activeWeapon.alternativeWeapons.Count > 0;
                 case Hint.GunWheel: return foot && (GunKit.HasTorch || GunKit.HasLaser);
+                case Hint.ScopeZoom: return false;            // not in a quiet moment but while you look through one (DrawGui)
                 case Hint.Switch: return foot && SquadSwitch.Available;
                 default:
                     return foot && GameModeBase.activeGameMode is SpecOpsMode && Silencers.On && !Silencers.SquadOn && me.activeWeapon != null && Silencers.Fit(me.activeWeapon) == SilencerFit.Yes;
@@ -152,6 +153,7 @@ namespace RavenfieldController
         // ================================================================ the card (Plugin.OnGUI)
         internal static void DrawGui()
         {
+            if (!broken && on != null && on.Value && Scopes.CanZoom && !Plan.Seen(Hint.ScopeZoom)) { ImguiKit.HintCard(Spec(Hint.ScopeZoom), M.Text(Hint.ScopeZoom).Title, M.Text(Hint.ScopeZoom).Line(Glyphs.Device == PromptDevice.Keyboard), 1f); return; }
             if (broken || plan == null || plan.Up == null) return;
             var h = plan.Up.Value; var t = M.Text(h);
             string line = t.Line(Glyphs.Device == PromptDevice.Keyboard);
