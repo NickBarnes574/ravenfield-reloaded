@@ -59,6 +59,7 @@ namespace RavenfieldController
         public static bool Behind(Weapon w) { return Up && w != null && (w == view.W || w.parentWeapon == view.W); }
         public static void Add(ScopeView v) { views[v.W] = v; }
         static ScopeView Of(Weapon w) { ScopeView v; return views.Count > 0 && w != null && (views.TryGetValue(w, out v) || w.parentWeapon != null && views.TryGetValue(w.parentWeapon, out v)) ? v : null; }
+        public static bool Ours(Weapon w) { return Of(w) != null; }
         public static bool CanZoom { get { return Up && view.Zoom.Variable && !MenuNav.MenuMode && !Plugin.WheelOpen; } }
 
         static void Hide() { var was = view; bool wasUp = Up; Up = false; view = null; if (root != null && root.activeSelf) root.SetActive(false); if (wasUp && was.Changed != null) was.Changed(false); }

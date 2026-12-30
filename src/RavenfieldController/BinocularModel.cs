@@ -25,7 +25,7 @@ namespace RavenfieldController
         public const float Every = 0.12f;                              // seconds between two readings
 
         static readonly HoldPose Away = new HoldPose(0.06f, -0.46f, 0.20f, 42f, -12f, 14f), Chest = new HoldPose(0.015f, -0.118f, 0.305f, -27f, -5f, 4f),
-            Running = new HoldPose(0.05f, -0.215f, 0.27f, -6f, -16f, 10f), Eyes = new HoldPose(0f, -0.012f, 0.150f, 0f, 0f, 0f);
+            Running = new HoldPose(0.05f, -0.175f, 0.29f, -10f, -14f, 9f), Eyes = new HoldPose(0f, -0.012f, 0.150f, 0f, 0f, 0f);
 
         static float Smooth(float t) { t = Math.Max(0f, Math.Min(1f, t)); return t * t * (3f - 2f * t); }
         // out = taken out (0 to 1), aim = on the way to the eyes, run = sprinting.
@@ -35,25 +35,26 @@ namespace RavenfieldController
             return HoldPose.Between(Away, HoldPose.Between(low, Eyes, Smooth(aim)), Smooth(taken));
         }
 
-        static readonly float[] Black = { 0.012f, 0.012f, 0.014f }, Lit = { 1f, 0.56f, 0.14f };       // etched lines; the amber display of the rangefinder. Part of the thing, not interface colors
+        static readonly float[] Black = { 0.012f, 0.012f, 0.014f }, Lit = { 1f, 0.56f, 0.14f }, Pale = { 0.86f, 0.88f, 0.84f };       // etched lines; the amber display of the rangefinder. Part of the thing, not interface colors
 
         // The glass: a mil scale to both sides and down, and the four corners of the rangefinder's box in the middle.
         public static ScopePicture Marks(float fov, float soft)
         {
             var p = new ScopePicture { Soft = soft }; float m = ScopeModel.Mil(fov), w = Math.Max(0.0016f, soft * 0.35f);
             const float gap = 0.085f, side = 0.72f, low = 0.36f, box = 0.055f, corner = 0.020f;
+            const float glow = 0.0032f, faint = 0.30f;                    // a faint pale edge, so the black lines can be read before dark things
             foreach (float s in new[] { -1f, 1f })
             {
-                p.Line(s * gap, 0f, s * side, 0f, w, Black);
+                p.Line(s * gap, 0f, s * side, 0f, w + glow, Pale, faint); p.Line(s * gap, 0f, s * side, 0f, w, Black);
                 foreach (float u in new[] { -1f, 1f }) { p.Line(s * box, u * box, s * (box - corner), u * box, 0.0030f, Lit); p.Line(s * box, u * box, s * box, u * (box - corner), 0.0030f, Lit); }
             }
-            p.Line(0f, -gap, 0f, -low, w, Black); p.Dot(0f, 0f, 0.0045f, Lit);
+            p.Line(0f, -gap, 0f, -low, w + glow, Pale, faint); p.Line(0f, -gap, 0f, -low, w, Black); p.Dot(0f, 0f, 0.0045f, Lit);
             float fine = ScopeModel.Every(m, 0.03f), far = ScopeModel.Every(m, 0.13f);
             for (int i = 1; i * fine * m < side; i++)
             {
                 float mils = i * fine, at = mils * m; if (at <= gap) continue;
                 bool big = Math.Abs(mils / far - (float)Math.Round(mils / far)) < 0.01f; float h = big ? 0.024f : 0.011f;
-                foreach (float s in new[] { -1f, 1f }) { p.Line(s * at, 0f, s * at, h, w, Black); if (big && mils >= 1f) p.Number((int)Math.Round(mils), s * at, 0.050f, 0.028f, w * 0.9f, Black, 0.85f); }
+                foreach (float s in new[] { -1f, 1f }) { p.Line(s * at, 0f, s * at, h, w, Black); if (big && mils >= 1f) p.Number((int)Math.Round(mils), s * at, 0.050f, 0.028f, w * 0.9f + glow, Pale, faint); if (big && mils >= 1f) p.Number((int)Math.Round(mils), s * at, 0.050f, 0.028f, w * 0.9f, Black, 0.85f); }
                 if (at < low) p.Line(-h, -at, h, -at, w, Black);
             }
             return p;

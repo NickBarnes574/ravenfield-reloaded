@@ -115,7 +115,7 @@ Nick, 30 Dec 2026: "I want to create our own good looking binoculars that match 
 
 | File | What |
 | --- | --- |
-| `assets/weapons/binoculars.bin`, `assets/art/binoculars.png` | the model (our own shape, about 6,900 triangles) and its picture for the lists |
+| `assets/weapons/binoculars.bin`, `assets/art/binoculars.png` | the model (our own shape, about 6,700 triangles, and two gloves of 1,250) and its picture for the lists |
 | `Binoculars.cs` | model in place of the game's, both hands on them, rangefinder display |
 | `BinocularModel.cs` | marks, display, poses (pure, `tests/BinocularTests.cs`) |
 | `Scopes.cs` | the view and the zoom, shared with the scopes |
@@ -124,7 +124,8 @@ Nick, 30 Dec 2026: "I want to create our own good looking binoculars that match 
 - The kit is still the item underneath, so the slot, tagging (RT / left click), call-ins (hold LB) and the strike's laser are the same code as before. Its radio is hidden and its name in the lists is BINOCULARS. Saved choices and presets keep working because the item's real name does not change.
 - Zoom 4, 6, 8, 12 times, same controls as the scopes; it stays where you left it. While you look through them D-pad down zooms out; it puts them away again once you stop aiming.
 - The rangefinder reads ground, water, vehicles and soldiers up to 4,000 m (the game's stopped at 999 and looked through soldiers).
-- Hands: the game holds them in the right hand and a radio in the left. Ours: each hand has a place on the binoculars, the arms are bent to reach it every frame.
+- Hands: the game holds them in the right hand and a radio in the left. Ours: two leather gloves closed around the tubes are part of the model (source/gloves.py); the game's arms are bent every frame so that the sleeves end in the cuffs, and its own hands are shrunk into them. Up to .270 the game's hands were used and looked like two lumps on the tubes.
+- The game's "Change Scope" key hint does not show for anything with our view: it lay on the distance, and the zoom has its own hint.
 - Off with `Game.CustomGuns`, and in co-op, like our guns: then it is the game's kit.
 - Zoom steps, colors and the 4,000 m are our choices.
 

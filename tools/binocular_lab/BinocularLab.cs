@@ -59,7 +59,7 @@ public class BinocularLab : BaseUnityPlugin
         AccessTools.Method(slots, "ToggleBinoculars").Invoke(null, null);
         yield return new WaitForSeconds(.12f); yield return Shot("3-raising"); yield return new WaitForSeconds(1.2f); yield return Shot("4-in-hands");
         Check(me.activeWeapon == w, "taken out"); var body = w.GetComponentsInChildren<Transform>(true).First(x => x.name == "Binocs"); var mf = body.GetComponent<MeshFilter>(); Check(mf.sharedMesh != null && mf.sharedMesh.name.StartsWith("Reloaded"), "our model: " + (mf.sharedMesh != null ? mf.sharedMesh.name : "none"));
-        foreach (var s in new[] { "Hand.R", "Hand.L", "Arm.R", "Arm.L" }) { var b = w.GetComponentsInChildren<Transform>(true).First(x => x.name == s); W("  " + s + " at " + w.transform.InverseTransformPoint(b.position).ToString("F3")); }
+        Check(w.GetComponentsInChildren<Transform>(true).Count(x => x.name.StartsWith("Reloaded glove")) == 2, "our gloves"); foreach (var s in new[] { "Hand.R", "Hand.L", "Arm.R", "Arm.L" }) { var b = w.GetComponentsInChildren<Transform>(true).First(x => x.name == s); W("  " + s + " at " + w.transform.InverseTransformPoint(b.position).ToString("F3")); }
         W("  binoculars at " + w.transform.InverseTransformPoint(body.position).ToString("F3") + ", hands camera " + ctrl.fpViewModelCamera.fieldOfView);
         run = true; yield return new WaitForSeconds(.8f); yield return Shot("5-running"); run = false; yield return new WaitForSeconds(.6f);
         var camera = ctrl.fpCamera; float before = camera.fieldOfView; aim = true; yield return new WaitForSeconds(.07f); yield return Shot("6-to-the-eyes"); W("  view on the way " + camera.fieldOfView);
@@ -76,6 +76,7 @@ public class BinocularLab : BaseUnityPlugin
         // What others see.
         var cam = new GameObject("outside").AddComponent<Camera>(); cam.CopyFrom(camera); cam.cullingMask = ~(1 << 5 | 1 << 18); cam.fieldOfView = 40f; cam.depth = 50f; cam.nearClipPlane = .05f;
         foreach (var r in me.weaponImposterRenderers.ContainsKey(w) ? me.weaponImposterRenderers[w] : new Renderer[0]) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+        foreach (var r in me.GetComponentsInChildren<SkinnedMeshRenderer>(true)) if (!r.transform.IsChildOf(w.transform)) { r.enabled = true; r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On; }     // your own body is only a shadow to you
         var c0 = me.CenterPosition(); var f = Vector3.ProjectOnPlane(camera.transform.forward, Vector3.up).normalized; cam.transform.position = c0 + f * 1.5f + Vector3.Cross(Vector3.up, f) * -1f + Vector3.up * .5f; cam.transform.LookAt(c0 + Vector3.up * .2f); yield return null; yield return Shot("12-outside"); Destroy(cam.gameObject);
         float sum2 = 0f; for (int q = 0; q < 90; q++) { yield return null; sum2 += Time.unscaledDeltaTime; } W("frame " + (sum2 / 90f * 1000f).ToString("0.0") + " ms");
         AccessTools.Method(slots, "ToggleBinoculars").Invoke(null, null); yield return new WaitForSeconds(1.5f); Check(me.activeWeapon != w, "put away, holding " + me.activeWeapon.name); yield return Shot("13-rifle-again");

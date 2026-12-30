@@ -198,6 +198,7 @@ namespace RavenfieldController
             }
             catch { }
             Built(it, e);
+            if (Binoculars.Is(e)) { it.Damage = it.FireRate = it.Reload = null; it.Magazine = it.Spare = null; it.Auto = null; it.Sound = null; it.Zoom = BinocularModel.Zoom[BinocularModel.Zoom.Length - 1]; }      // nothing it fires
             return it;
         }
 
