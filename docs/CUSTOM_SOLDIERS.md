@@ -20,4 +20,4 @@ For screens: `SoldierKit.Mine`, `Keep(build)`, `Reset()`, `Team(team)`, `SetTeam
 
 Only looks: skeleton, hitboxes and the fallen body are the game's. First-person arms keep the game's shape, in the uniform's color.
 
-Status 0.85.20.190: Built, Automated-test verified. Untested in game. The cost of big battles is not measured.
+Status 0.85.20.191: Built, Automated-test verified. Untested in game. The cost of big battles is not measured.
