@@ -28,7 +28,8 @@ namespace RavenfieldController
                 new SoldierPart("olive", "Olive", "Olive drab."), new SoldierPart("tan", "Tan", "Desert tan."), new SoldierPart("orange", "Orange", "Soft orange."),
                 new SoldierPart("red", "Red", "Soft red."), new SoldierPart("blue", "Blue", "Soft blue."), new SoldierPart("gray", "Gray", "Light gray.") } },
             { SoldierSlot.Headgear, new[] {
-                new SoldierPart("pasgt", "Combat helmet", "Cloth cover, band and chin strap."),
+                new SoldierPart("pasgt", "ACH helmet", "Cloth cover, band and chin strap."),
+                new SoldierPart("fast", "FAST helmet", "High cut, with rails, a headset and a counterweight."),
                 new SoldierPart("steel", "Steel helmet", "Riveted, with a crest and a badge."),
                 new SoldierPart("cap", "Field cap", "A soft cap with a short bill."),
                 new SoldierPart("beret", "Beret", "With a badge on the side."),
@@ -45,9 +46,9 @@ namespace RavenfieldController
                 new SoldierPart("mask", "Gas mask", "Round goggles and two filters."),
                 new SoldierPart("goggles", "Orange goggles, pushed up", "Worn on a helmet or cap."),
                 new SoldierPart("fpv", "Video goggles", "The drone operator's, with two antennas."),
-                new SoldierPart("headset", "Headset", "Ear cups and a microphone.") } },
+                new SoldierPart("headset", "Peltor headset", "Hearing protection with a microphone.") } },
             { SoldierSlot.Vest, new[] {
-                new SoldierPart("plate", "Vest", "Plate vest with magazines, a radio and a torch."),
+                new SoldierPart("plate", "Vest", "Plate vest with magazines and a handheld radio."),
                 new SoldierPart("rig", "Chest rig and scarf", "Magazines on leather straps, a grenade and a scarf."),
                 new SoldierPart("coat", "Field coat", "Brass buttons, high collar, leather harness and gaiters.") } },
             { SoldierSlot.Pack, new[] {
@@ -93,8 +94,8 @@ namespace RavenfieldController
         {
             if (Find(s, key) == null) return false;
             string head = this[SoldierSlot.Headgear];
-            if (s == SoldierSlot.Eyewear && key == "goggles") return head == "pasgt" || head == "steel" || head == "cap";
-            if (s == SoldierSlot.Eyewear && key == "headset") return !head.StartsWith("hood");
+            if (s == SoldierSlot.Eyewear && key == "goggles") return head == "pasgt" || head == "fast" || head == "steel" || head == "cap";
+            if (s == SoldierSlot.Eyewear && key == "headset") return !head.StartsWith("hood") && head != "fast";      // that helmet has its own
             if (s == SoldierSlot.Pads && key == "pads") return this[SoldierSlot.Vest] != "coat";
             return true;
         }
@@ -160,13 +161,14 @@ namespace RavenfieldController
         {
             var b = Of(faction, color); bool raven = b.Faction == "raven", light = b.Faction == "irregulars";
             string head = b[SoldierSlot.Headgear], eyes = b[SoldierSlot.Eyewear], pack = b[SoldierSlot.Pack];
+            if (head == "pasgt" && (r == GearRole.Gunner || r == GearRole.DroneOperator || r == GearRole.Support || r == GearRole.Radio || r == GearRole.AntiTank)) head = "fast";
             switch (r)
             {
                 case GearRole.Gunner: pack = "ammo"; if (light) head = "beret"; break;
                 case GearRole.DroneOperator: pack = "drone"; eyes = "fpv"; break;
                 case GearRole.Marksman: pack = "ghillie"; head = raven ? "hood+" : "boonie+"; eyes = raven ? "lenses" : "none"; break;
                 case GearRole.Support: pack = "medic"; break;
-                case GearRole.Radio: pack = "radio"; if (light) head = "boonie"; if (!raven) eyes = "headset"; break;
+                case GearRole.Radio: pack = "radio"; if (light) head = "boonie"; if (light) eyes = "headset"; break;
                 case GearRole.AntiTank: pack = "rockets"; if (light) head = "beret"; break;
                 case GearRole.Engineer: pack = "tools"; eyes = "goggles"; break;
                 case GearRole.Mortarman: pack = "mortar"; if (light) head = "boonie"; break;
