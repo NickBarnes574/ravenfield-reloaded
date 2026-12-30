@@ -22,4 +22,4 @@ Only looks: skeleton, hitboxes and the fallen body are the game's. First-person 
 
 The colors in `soldiers.bin` are deeper than in the design pictures on purpose: the game's sun is about four times brighter and yellow, and washed the first set out.
 
-Status 0.85.20.194: Built, Automated-test verified. 0.85.20.190 to .193 ran in the separate copy on 29 Dec (`tools/soldier_lab`): all 18 skins load, no errors from the soldiers, up to 4 ms a frame slower with 21 soldiers close to the camera, no clear difference in a battle. The last fixes (.194: coat over a raised knee, straps, red) are untested in game.
+Status 0.85.20.194: Built, Automated-test verified, ran clean in the separate copy on 29 Dec (`tools/soldier_lab`, Dustbowl, in daylight): all 18 skins load, no errors, no clear difference in speed. Not played by Nick, other maps and night not looked at. Known: a few pixels of the thigh near the belt of a Raven coat at a raised knee.
