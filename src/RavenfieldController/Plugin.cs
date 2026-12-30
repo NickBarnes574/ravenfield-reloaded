@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.180";
+        public const string Version = "0.85.20.181";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -654,6 +654,9 @@ namespace RavenfieldController
                     HandleWheelButton(Btn.DUp, ref soldierHeldFor, dt, canWheel && SquadSwitch.Available, KB.FireMode, () => SquadSwitch.BuildWheel(wheel, "DUp"), FireMode.Toggle);
             }
             if (seated) soldierHeldFor = -1f;
+            // D-pad left on foot: tap = the gun's light (or laser), hold = the gun wheel.
+            if (seated) gunHeldFor = -1f;
+            else HandleWheelButton(Btn.DLeft, ref gunHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildGunWheel(wheel, "DLeft"), GunKit.Tap);
             // In aircraft, tapping LB spots: place/remove a marker (double-tap clears all). Hold still opens the squad wheel.
             Action lbTap = seated && Extras.InAircraft() && markersOn.Value ? (Action)MarkerTap : null;
             HandleWheelButton(Btn.LB, ref squadHeldFor, dt, canWheel, KB.Call, () => Wheels.BuildSquadWheel(wheel, "LB"), lbTap);
@@ -737,7 +740,7 @@ namespace RavenfieldController
         }
 
         // Keyboard: hold SquadSwitch.Key = the soldier wheel, the mouse points, release = switch. Runs without a pad too.
-        float soldierHeldFor = -1f;
+        float soldierHeldFor = -1f, gunHeldFor = -1f, gunKeyFor = -1f;
         bool soldierKey; Vector2 soldierAim; KeyCode soldierWith;
         internal static bool WheelOpen => Instance != null && Instance.wheel.IsOpen;
         internal static bool SoldierKeyWheel => Instance != null && Instance.soldierKey && Instance.wheel.IsOpen;
@@ -753,14 +756,24 @@ namespace RavenfieldController
                 if (Input.GetKeyUp(soldierWith)) { wheel.Confirm(); soldierKey = wheel.IsOpen; }   // it stays open on a sub-wheel: press again to choose
                 return;
             }
-            if (wheel.IsOpen || MenuNav.MenuMode || !Application.isFocused) return;
+            if (wheel.IsOpen || MenuNav.MenuMode || !Application.isFocused) { gunKeyFor = -1f; return; }
+            // The gun's key does both: a tap is the light, holding it the gun wheel.
+            var g = GunKit.TorchKey; bool gunWheel = false;
+            if (g != KeyCode.None)
+            {
+                if (Input.GetKeyDown(g)) gunKeyFor = 0f;
+                else if (gunKeyFor >= 0f && Input.GetKey(g)) { gunKeyFor += Time.unscaledDeltaTime; gunWheel = gunKeyFor >= wheelHoldTime.Value; }
+                else if (gunKeyFor >= 0f) { gunKeyFor = -1f; GunKit.Tap(); }
+                if (gunWheel) gunKeyFor = -1f;
+            }
             var k = SquadSwitch.Key;
             bool one = SquadTactics.SingleKey != KeyCode.None && Input.GetKeyDown(SquadTactics.SingleKey);      // the command wheel and single soldiers work the same way
             bool orders = one || SquadTactics.Key != KeyCode.None && Input.GetKeyDown(SquadTactics.Key);
-            if (orders) k = one ? SquadTactics.SingleKey : SquadTactics.Key; else if (k == KeyCode.None || !Input.GetKeyDown(k)) return;
+            if (gunWheel) k = g; else if (orders) k = one ? SquadTactics.SingleKey : SquadTactics.Key; else if (k == KeyCode.None || !Input.GetKeyDown(k)) return;
             var me = LocalPlayer.actor;
             if (!Wheels.CanOpen() || me == null) return;
-            if (one) { if (!SquadTactics.Available) return; Wheels.BuildSoldierWheel(wheel, ""); }
+            if (gunWheel) { if (me.IsSeated()) return; Wheels.BuildGunWheel(wheel, ""); }
+            else if (one) { if (!SquadTactics.Available) return; Wheels.BuildSoldierWheel(wheel, ""); }
             else if (orders) Wheels.BuildSquadWheel(wheel, "");
             else { if (!SquadSwitch.Available || me.IsSeated()) return; SquadSwitch.BuildWheel(wheel, ""); }
             soldierWith = k;
@@ -773,6 +786,7 @@ namespace RavenfieldController
         {
             if (b == Btn.Y || b == Btn.RB) weaponHeldFor = -1f;
             else if (b == Btn.LB) squadHeldFor = -1f;
+            else if (b == Btn.DLeft) gunHeldFor = -1f;
             else if (b == Btn.DUp) seatHeldFor = soldierHeldFor = -1f;
         }
 

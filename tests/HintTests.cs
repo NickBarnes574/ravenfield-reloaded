@@ -39,6 +39,7 @@ static class HintTests
         Eq("U", S(Hint.Silencers, PromptDevice.Keyboard), "silencers have their own key");
         Eq("Hold LB", S(Hint.Silencers, PromptDevice.Xbox), "and are on the wheel on a pad");
         Eq("DUp", S(Hint.Launcher, PromptDevice.Xbox), "launcher on a pad"); Eq("X", S(Hint.Launcher, PromptDevice.Keyboard), "and on the game's fire mode key");
+        Eq("DLeft", S(Hint.GunWheel, PromptDevice.Xbox), "gun wheel on a pad");
         Eq("null", S(Hint.Switch, PromptDevice.Keyboard, false, "None"), "no key bound: no hint");
         Eq("null", S(Hint.Switch, PromptDevice.Xbox, true), "legacy hold-map: D-pad up is deployment");
         Eq("Hold H", S(Hint.Switch, PromptDevice.Keyboard, true), "but the keyboard still has it");
@@ -103,7 +104,7 @@ static class HintTests
         Eq(2, p.Count, "two known from the file");
         var shown = new List<Hint>(); Hint? was = null; now = 0f;
         for (int i = 0; i < 10000; i++) { now += 0.1f; p.Step(now, true, false, h => h != Hint.Drones); if (p.Up != was && p.Up != null) shown.Add(p.Up.Value); was = p.Up; }
-        Eq("Revive BeaconBack SquadWheel Vehicles Beacon Support Mortar Launcher Silencers", string.Join(" ", shown.Select(h => h.ToString()).ToArray()), "each once");
+        Eq("Revive BeaconBack SquadWheel Vehicles Beacon Support Mortar Launcher GunWheel Silencers", string.Join(" ", shown.Select(h => h.ToString()).ToArray()), "each once");
         Eq(true, p.Lines.Contains("SomethingNewer"), "lines of another version are kept");
         Eq(M.All.Length - 1, p.Count, "all but the drones");
 

@@ -157,7 +157,7 @@ namespace RavenfieldController
                 Revive.AddItems(more);                              // send someone to a soldier who is down (Nick, 27 Dec)
                 SquadRoles.AddItems(more);                          // kits to recover, repairs (Nick, 26 Dec)
                 int now = more.Count(x => x.Enabled);
-                if (Silencers.On) more.Add(SilencerItem()); if (GunKit.HasTorch) more.Add(TorchItem()); more.Add(recruit);
+                if (Silencers.On) more.Add(SilencerItem()); more.Add(recruit);
                 AddMaps(more);
                 items.Add(new WheelItem("More", null, now > 0 ? "Someone to revive, a repair or something to recover, silencers, recruit, maps" : "Silencers, recruit, maps")
                     { Icon = IconId.Ellipsis, Badge = now > 0 ? now.ToString() : "", Children = WheelItem.Fold(more) });
@@ -167,10 +167,7 @@ namespace RavenfieldController
                 items.Add(recruit);
                 items.Add(FireItem());
                 items.Add(SquadVehicles.Item());
-                // the first ring stays at eight: with a flashlight on the gun, light and silencers share one place
-                if (Silencers.On && GunKit.HasTorch) items.Add(WheelItem.Group("Gun", IconId.Flashlight, "Silencers, flashlight", new List<WheelItem> { SilencerItem(), TorchItem() }));
-                else if (GunKit.HasTorch) items.Add(TorchItem());
-                else if (Silencers.On) items.Add(SilencerItem());
+                if (Silencers.On) items.Add(SilencerItem());
                 So03Drops.AddItems(items);                          // co-op Spec Ops: vehicle drops
                 So05Drones.AddItems(items, false, Vector3.zero);
                 AddMaps(items);
@@ -194,10 +191,20 @@ namespace RavenfieldController
             { Name = holding ? "Fire at will" : "Hold fire", Sub = "No squad", Enabled = HasSquad, Icon = TacticalArt.Art(holding ? TacticalArt.Attack : TacticalArt.Hold) };
         }
 
-        // The flashlight on your own gun, only while a gun that has one is in your hands (GunKit).
-        static WheelItem TorchItem()
+        // Everything on the gun in your hands (Nick, 29 Dec: "Should we make a radial menu for those?"). Four fixed places, on foot.
+        public static void BuildGunWheel(Wheel wheel, string button)
         {
-            return new WheelItem("Light", GunKit.ToggleTorch, GunKit.TorchOn ? "On. Turn the flashlight on your gun off" : "Off. Turn the flashlight on your gun on") { Name = "Flashlight", Current = GunKit.TorchOn, Icon = IconId.Flashlight };
+            var w = LocalPlayer.actor.activeWeapon; bool light = GunKit.HasTorch, laser = GunKit.HasLaser;
+            var items = new List<WheelItem>
+            {
+                new WheelItem("Light", GunKit.ToggleTorch, GunKit.TorchOn ? "On. Turn the flashlight on your gun off" : "Off. Turn the flashlight on your gun on") { Name = "Flashlight", Sub = "Not on this gun", Enabled = light, Current = light && GunKit.TorchOn, Icon = IconId.Flashlight },
+                new WheelItem("Laser", GunKit.ToggleLaser, GunKit.LaserOn ? "On. Turn the laser off" : "Off. Turn the laser on") { Sub = "Not on this gun", Enabled = laser, Current = laser && GunKit.LaserOn, Icon = IconId.Crosshair },
+                new WheelItem("Fire mode", FireMode.Toggle, "The next thing this gun shoots: full auto, semi-auto, its second weapon") { Sub = "Not a gun", Enabled = w != null && Silencers.IsGun(w), Icon = IconId.Flame },
+            };
+            var quiet = SilencerItem(); quiet.Enabled = Silencers.On; quiet.Sub = "Not in co-op"; items.Add(quiet);
+            wheel.StyleIcons();
+            wheel.Open("Gun", items, button);
+            ControlHints.Used(Hint.GunWheel);
         }
 
         // Nick, 26 Dec: one switch for you and the whole squad, not one per gun.

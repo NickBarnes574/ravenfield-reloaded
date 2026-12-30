@@ -10,7 +10,7 @@ using System.Linq;
 namespace RavenfieldController
 {
     // In order of urgency: the first one that can be used right now goes first. The names are what the file stores.
-    internal enum Hint { Revive, BeaconBack, SquadWheel, Vehicles, Beacon, Pda, Support, Drones, Mortar, Switch, Launcher, Silencers }
+    internal enum Hint { Revive, BeaconBack, SquadWheel, Vehicles, Beacon, Pda, Support, Drones, Mortar, Switch, Launcher, GunWheel, Silencers }
 
     internal sealed class HintText
     {
@@ -42,13 +42,14 @@ namespace RavenfieldController
                 case Hint.Mortar: return new HintText { Title = "Set up the mortar", Pad = "On the squad wheel under Support. Then stand next to it and press Use to aim" };
                 case Hint.Switch: return new HintText { Title = "Switch soldier", Pad = "Pick a squadmate and play on as them" };
                 case Hint.Launcher: return new HintText { Title = "Use the second weapon", Pad = "Press until its name shows: full auto, semi-auto, then the launcher", Keys = "Press again to go back to the rifle" };
+                case Hint.GunWheel: return new HintText { Title = "Light and laser", Pad = "Tap for the light, hold for the wheel with light, laser, fire mode and silencers" };
                 default: return new HintText { Title = "Silencers", Pad = "On the squad wheel, under More. For you and your whole squad", Keys = "For you and your whole squad. Press again to take them off" };
             }
         }
 
         // Prompt spec (PromptModel): "pad|key". The keys are the player's own bindings; "None" = no key, so no hint on a keyboard.
         // legacyHoldMap: hold D-pad up opens deployment there, so the pad has no soldier wheel.
-        public static string Spec(Hint h, bool legacyHoldMap, string use, string wheel, string pda, string binoculars, string soldiers, string silencers, string fireMode = "None")
+        public static string Spec(Hint h, bool legacyHoldMap, string use, string wheel, string pda, string binoculars, string soldiers, string silencers, string fireMode = "None", string gun = "None")
         {
             switch (h)
             {
@@ -58,6 +59,7 @@ namespace RavenfieldController
                 case Hint.Support: return "DDown|" + binoculars;
                 case Hint.Switch: return (legacyHoldMap ? "" : "hold:DUp") + "|hold:" + soldiers;
                 case Hint.Launcher: return "DUp|" + fireMode;
+                case Hint.GunWheel: return "DLeft|" + gun;
                 case Hint.Silencers: return "hold:LB|" + silencers;
                 default: return "hold:LB|hold:" + wheel;
             }

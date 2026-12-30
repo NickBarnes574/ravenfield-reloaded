@@ -60,7 +60,7 @@ namespace RavenfieldController
         {
             on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 and the SIGNAL DMR our own M21, with parts you choose. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
-            torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: the flashlight on your gun on or off. On a controller it is on the squad wheel.");
+            torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
 
         static bool Coop { get { return CoopBridge.Present && CoopBridge.Active; } }
@@ -555,14 +555,23 @@ namespace RavenfieldController
         public static bool HasTorch { get { var f = InHand; return f != null && f.Torch != null; } }
         public static bool TorchOn { get { return torchOn; } }
         public static KeyCode TorchKey { get { return torchKey.Value; } }
-        public static void ToggleTorch() { torchOn = !torchOn; }
+        public static void ToggleTorch() { torchOn = !torchOn; Toast.Show(torchOn ? "Flashlight on" : "Flashlight off"); ControlHints.Used(Hint.GunWheel); }
+        static bool laserOn = true;
+        public static bool HasLaser { get { var f = InHand; return f != null && f.Dot != null; } }
+        public static bool LaserOn { get { return laserOn; } }
+        public static void ToggleLaser() { laserOn = !laserOn; Toast.Show(laserOn ? "Laser on" : "Laser off"); ControlHints.Used(Hint.GunWheel); }
+        // A tap of the gun wheel's button: the light, or the laser of a gun without one.
+        public static void Tap()
+        {
+            if (!Wheels.CanOpen() || LocalPlayer.actor.IsSeated()) return;
+            if (HasTorch) ToggleTorch(); else if (HasLaser) ToggleLaser(); else Toast.Show("No light or laser on this gun");
+        }
 
         // ================================================================ every frame (Plugin.LateUpdate, after the animations)
         public static void Tick()
         {
             if (guns.Count == 0) return;
             if (guns.Keys.Any(w => w == null)) foreach (var w in guns.Keys.Where(w => w == null).ToList()) { Drop(guns[w]); guns.Remove(w); }
-            if (Input.GetKeyDown(torchKey.Value) && !MenuNav.MenuMode && Application.isFocused && !So05Drones.Piloting && HasTorch) ToggleTorch();
             var held = InHand; var main = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null;
             foreach (var f in guns.Values)
             {
@@ -592,7 +601,7 @@ namespace RavenfieldController
                     bool prone = w.user != null && w.user.stance == Actor.Stance.Prone;
                     if (prone != f.Prone) { f.Prone = prone; f.Up.SetActive(!prone); f.Down.SetActive(prone); if (f.UpOutside != null) { f.UpOutside.gameObject.SetActive(!prone); f.DownOutside.gameObject.SetActive(prone); } }
                 }
-                if (f.Dot != null) Laser(f, mine && !w.GetActiveSubWeapon().reloading && !LocalPlayer.controller.IsSprinting(), main);
+                if (f.Dot != null) Laser(f, laserOn && mine && !w.GetActiveSubWeapon().reloading && !LocalPlayer.controller.IsSprinting(), main);
                 if (f.Torch != null)
                 {
                     f.Torch.enabled = f == held && torchOn && main != null && !w.isHidden;
