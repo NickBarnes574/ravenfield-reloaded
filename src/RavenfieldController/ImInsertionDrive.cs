@@ -81,6 +81,7 @@ namespace RavenfieldController
                     if (flags.Any(f => Flat(f, s) < M.FlagClear) || goals.Any(g => Flat(g, s) < M.ObjectiveClear) || starts.Any(x => Flat(x, s) < M.StopsApart)) continue;
                     starts.Add(s);
                 }
+                if (starts.Count == 0 && asked == 0) last = "no clear road farther out where the vehicles can appear";
                 foreach (var s in starts.OrderByDescending(x => goals.Count > 0 ? goals.Min(g => Flat(g, x)) : 0f))
                 {
                     if (asked >= M.DrivePaths || clock.ElapsedMilliseconds > M.DriveSearchMs) break;
