@@ -92,6 +92,16 @@ static class GunKitTests
             check(wrong == 0, "gun kit: " + kv.Key + " has " + wrong + " triangles inside out");
         }
 
+        // Every gun has numbers of its own, and they mean what we say: soldiers have 100 health.
+        foreach (var g in GunSpec.All)
+        {
+            var o = g.Shots; check(o != null && o.Damage > 0f && o.Balance > 0f && o.Speed > 300f && o.Rpm > 0f && o.Rounds > 0 && o.Spare > 0 && o.Reload > 0f && o.Raise > 0f && o.Calm > 0f, "own numbers: " + g.Name);
+            check(o.Full < o.Far && o.Least > 0f && o.Least < 1f && o.At(0f) == 1f && o.At(o.Full) == 1f && o.At(o.Far) == o.Least && o.At(o.Far * 2f) == o.Least && o.MaxAim < o.MaxHip, "own numbers: falling with distance: " + g.Name);
+            check(o.Rounds == new GunBuild(g).Stats().Rounds || new GunBuild(g).Stats().Rounds == 0, "own numbers: the plain magazine: " + g.Name);
+        }
+        check(GunSpec.M4.Shots.Hits(100f, 100f) == 3f && GunSpec.M4.Shots.Hits(100f, 300f) == 4f && GunSpec.M21.Shots.Hits(100f, 300f) == 2f && GunSpec.M21.Shots.Hits(100f, 500f) == 2f && GunSpec.M21.Shots.Hits(100f, 900f) == 3f, "own numbers: hits to kill");
+        check(GunBuild.Parse("holo,hider,short").Stats().Speed < 1f && GunBuild.Parse("holo,hider,long").Stats().Speed > 1f, "a short barrel's bullets are slower");
+
         // One button: auto, semi, launcher, auto.
         check(FireModeModel.Next(-1, 1, true, true) == FireModeModel.Step.Semi && FireModeModel.Next(-1, 1, true, false) == FireModeModel.Step.NextWeapon && FireModeModel.Next(0, 1, true, false) == FireModeModel.Step.NextWeapon, "fire mode: a gun with a launcher");
         check(FireModeModel.Next(-1, 0, true, false) == FireModeModel.Step.Auto && FireModeModel.Next(-1, 0, false, false) == FireModeModel.Step.None && FireModeModel.Next(-1, 1, false, false) == FireModeModel.Step.NextWeapon, "fire mode: plain guns");

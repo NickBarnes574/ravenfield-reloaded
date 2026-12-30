@@ -10,7 +10,7 @@ namespace RavenfieldController
 {
     public class EquipItem
     {
-        public string Name = "", Pack = "Vanilla";
+        public string Name = "", Pack = "Vanilla", Shown = "";      // Shown: what the lists call it, if not Name
         public List<string> Tags = new List<string>();   // the game's weapon tags (category tabs)
         public bool Nothing;                              // the "leave the slot empty" card
         public bool Favorite, Equipped;
@@ -66,7 +66,7 @@ namespace RavenfieldController
         {
             if (string.IsNullOrEmpty(search) || string.IsNullOrEmpty(search.Trim())) return true;
             if (i.Nothing) return false;
-            string hay = (i.Name + " " + i.Pack + " " + string.Join(" ", i.Tags.ToArray())).ToLowerInvariant();
+            string hay = (i.Name + " " + i.Shown + " " + i.Pack + " " + string.Join(" ", i.Tags.ToArray())).ToLowerInvariant();
             foreach (var w in search.ToLowerInvariant().Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
                 if (!hay.Contains(w)) return false;
             return true;
@@ -192,12 +192,12 @@ namespace RavenfieldController
             switch (sort)
             {
                 case null: o = l.OrderBy(i => i.RecentRank); break;
-                case EquipSort.Name: o = l.OrderBy(i => i.Name, StringComparer.OrdinalIgnoreCase); break;
+                case EquipSort.Name: o = l.OrderBy(i => i.Shown.Length > 0 ? i.Shown : i.Name, StringComparer.OrdinalIgnoreCase); break;
                 case EquipSort.Damage: o = l.OrderBy(i => i.ShotDamage.HasValue ? 0 : 1).ThenByDescending(i => i.ShotDamage ?? 0f); break;
                 case EquipSort.FireRate: o = l.OrderBy(i => i.FireRate.HasValue ? 0 : 1).ThenByDescending(i => i.FireRate ?? 0f); break;
                 case EquipSort.Magazine: o = l.OrderBy(i => i.Magazine.HasValue ? 0 : 1).ThenByDescending(i => i.Magazine ?? 0); break;
                 case EquipSort.Reload: o = l.OrderBy(i => i.Reload.HasValue ? 0 : 1).ThenBy(i => i.Reload ?? 0f); break;
-                case EquipSort.Source: o = l.OrderBy(i => i.Pack, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Name, StringComparer.OrdinalIgnoreCase); break;
+                case EquipSort.Source: o = l.OrderBy(i => i.Pack, StringComparer.OrdinalIgnoreCase).ThenBy(i => i.Shown.Length > 0 ? i.Shown : i.Name, StringComparer.OrdinalIgnoreCase); break;
                 case EquipSort.Seats: o = l.OrderBy(i => i.Seats.HasValue ? 0 : 1).ThenByDescending(i => i.Seats ?? 0); break;
                 case EquipSort.Health: o = l.OrderBy(i => i.Health.HasValue ? 0 : 1).ThenByDescending(i => i.Health ?? 0f); break;
                 default: o = l.OrderBy(i => i.Order); break;

@@ -173,7 +173,7 @@ namespace RavenfieldController
 
         static EquipItem Item(Entry e, int order, string team, WeaponSelectionUi w)
         {
-            var it = new EquipItem { Name = e.name, Pack = SourceName(e), Order = order, Ref = e };
+            var it = new EquipItem { Name = e.name, Shown = GunKit.Called(e.name), Pack = SourceName(e), Order = order, Ref = e };
             if (Removed(w, e)) { it.Restricted = true; it.RestrictReason = team.Length > 0 ? "Not allowed for " + team : "Not allowed for this team"; }
             try
             {
@@ -188,7 +188,7 @@ namespace RavenfieldController
                     }
                     it.Pellets = Mathf.Max(1, c.projectilesPerShot);
                     if (c.cooldown > 0.001f) it.FireRate = 60f / c.cooldown;
-                    var own = GunKit.SpecOf(e); it.Auto = c.auto && (own == null || !own.Borrowed);      // our guns on borrowed hands are semi-auto (GunKit.Shoots)
+                    it.Auto = c.auto;
                     it.Sound = SilencerModel.EquipmentLine(Silencers.Fit(wp), Silencers.IsGun(wp));
                     if (c.ammo > 0) it.Magazine = c.ammo;
                     if (c.spareAmmo > 0) it.Spare = c.spareAmmo;
@@ -211,8 +211,10 @@ namespace RavenfieldController
         static void Built(EquipItem it, Entry e)
         {
             if (!GunKit.Fits(e)) return;
-            var s = GunKit.BuildOf(e).Stats(); var c = e.prefab.GetComponent<Weapon>().configuration;
-            it.Magazine = s.Rounds > 0 ? s.Rounds : c.ammo; it.Reload = c.reloadTime * s.Reload; it.Zoom = s.Zoom[s.Zoom.Length - 1];
+            var s = GunKit.BuildOf(e).Stats();
+            var g = GunKit.SpecOf(e).Shots;      // our gun's own numbers
+            it.Damage = g.Damage; it.Pellets = 1; it.FireRate = g.Rpm; it.Auto = g.Auto; it.Spare = g.Spare;
+            it.Magazine = s.Rounds > 0 ? s.Rounds : g.Rounds; it.Reload = g.Reload * s.Reload; it.Zoom = s.Zoom[s.Zoom.Length - 1];
             if (s.Quiet) it.Sound = "Silencer fitted";
         }
 

@@ -23,7 +23,7 @@ namespace RavenfieldController
         public float Back;                                                         // rail parts: from the rail's end back to the part's zero, metres. Sights: from the gun's sight point
         public GunSecond Second; public string SecondText; public float MuzzleDown, MuzzleFront;    // second weapons: the end of its barrel, below the rail and in front of its zero
         public GunSlot Slot; public string Id, Name, Text;
-        public float Recoil = 1f, Hip = 1f, Aim = 1f, Reload = 1f, Prone = 1f;    // times the gun's own
+        public float Recoil = 1f, Hip = 1f, Aim = 1f, Reload = 1f, Prone = 1f, Speed = 1f;    // times the gun's own; Speed: the bullet's
         public float Raise;                                                        // seconds added
         public int Rounds;                                                         // 0 = as the gun has
         public float[] Zoom;                                                       // sights: one or more steps
@@ -44,10 +44,9 @@ namespace RavenfieldController
         public const string Rail = "rail", FrontPost = "AR-15 front sight", M14 = "M14", Thread = "5.56 thread", Stanag = "STANAG magazine well", BufferTube = "buffer tube", M4Barrel = "M4 barrel";
         public string Id, Name, Model, Setting;                                    // Model: the pieces only this gun has
         public string Prefab, Carrier, SecondPrefab;                               // the game's gun it stands in for in the lists, the one whose hands and animations it borrows, and that one with a second weapon under it
-        public bool Borrows { get { return Prefab != Carrier; } }                  // then shots, sound and numbers still come from Prefab
+        public bool Borrows { get { return Prefab != Carrier; } }                  // then the sound still comes from Prefab
         public string[] Mounts; public string Plain;                               // Plain: the build it comes with
         public float Top, SightAt;                                                 // height of the top rail, and where a sight with Back = 0 sits
-        public bool Borrowed { get { return Prefab != Carrier; } }                 // a different rifle from the game's gun it stands in for, with that gun's shots
         public float SecondEnd;                                                    // second weapons keep one place on every barrel, where the game's hand reaches: as if the rail ended here
         // The game's gun under it: its moving pieces, where our zero lies on its body, and how high its bore is under the eye when aiming.
         public string Magazine, Pull; public float SeatY, SeatZ, BoreAtAim;
@@ -57,6 +56,7 @@ namespace RavenfieldController
         public string QuietMuzzle = "silencer";                                    // its silencer, for the squad's switch
         public string[] Painted = { "metal", "poly" };                             // the colors a paint covers
         public float Rear = 0.43f, SideDown, CamoFrom = -0.45f;                    // its rear end behind the receiver's front, side rails below the bore, where a camouflage starts
+        public GunShots Shots;                                                     // its own numbers
         public KeyValuePair<string, string>[] Ready;                               // builds that come with it
 
         public bool Takes(GunPart p) { return p != null && (p.Mount == null || Array.IndexOf(Mounts, p.Mount) >= 0); }
@@ -75,8 +75,14 @@ namespace RavenfieldController
                 { "carbine", new GunRails { UnderOut = 0.029f, SideOut = 0.029f, End = 0.178f } }, { "short", new GunRails { UnderOut = 0.029f, SideOut = 0.029f, End = 0.178f } },
                 { "long", new GunRails { UnderOut = 0.025f, SideOut = 0.022f, End = 0.330f } },
             },
+            Shots = new GunShots
+            {
+                Damage = 34f, Balance = 42f, Push = 70f, Speed = 910f, Full = 150f, Far = 500f, Least = 0.6f, Rpm = 800f, Auto = true, Reach = 500f,
+                Rounds = 30, Spare = 180, Resupply = 30, Reload = 2.6f, Raise = 0.8f, Kick = 0.17f, KickRandom = 0.03f, Snap = 0.03f, SnapTime = 0.18f, SnapSpeed = 8f,
+                Spread = 0.001f, Gain = 0.0015f, MaxHip = 0.02f, MaxAim = 0.005f, Stay = 0.13f, Calm = 0.3f,
+            },
         };
-        // Nick's favorite. On the PATRIOT's hands and animations, a little forward so its trigger lies under the finger; the shots are the SIGNAL DMR's.
+        // Nick's favorite. On the PATRIOT's hands and animations, a little forward so its trigger lies under the finger; the sound is the SIGNAL DMR's.
         public static readonly GunSpec M21 = new GunSpec
         {
             Id = "m21", Name = "M21", Model = "m21", Setting = "GunSignalDmr", Prefab = "DMR", Carrier = "AR-15", SecondPrefab = "AR-15 GL",
@@ -85,6 +91,12 @@ namespace RavenfieldController
             Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.163f, SeatZ = 0.016f, BoreAtAim = -0.0593f, FrontIron = new string[0],
             TopPiece = "top_rail", RailsPiece = "rails", QuietMuzzle = "m14silencer", Painted = new[] { "olive", "wood" }, Rear = 0.532f, SideDown = 0.024f, CamoFrom = -0.54f,
             Rails = new Dictionary<string, GunRails> { { "m21", new GunRails { UnderOut = 0.064f, SideOut = 0.032f, End = 0.290f } } },
+            Shots = new GunShots
+            {
+                Damage = 60f, Balance = 85f, Push = 120f, Speed = 853f, Full = 300f, Far = 900f, Least = 0.7f, Rpm = 400f, Auto = false, Reach = 900f,
+                Rounds = 20, Spare = 100, Resupply = 20, Reload = 2.9f, Raise = 1f, Kick = 0.7f, KickRandom = 0.04f, Snap = 0.06f, SnapTime = 0.3f, SnapSpeed = 9f,
+                Spread = 0.0003f, Gain = 0.003f, MaxHip = 0.03f, MaxAim = 0.004f, Stay = 0.2f, Calm = 0.45f,
+            },
             Ready = new[]
             {
                 Pair("Standard", "m21:art,m14hider,m21,none,none,m14,walnut,own,own"),
@@ -101,9 +113,23 @@ namespace RavenfieldController
     // One piece of a build: its name in the gun's or the shared model file, where it goes (metres), how far it is turned around the bore.
     internal struct GunPlace { public string Name; public float X, Y, Z, Turn; }
 
+    // A gun's own numbers (Nick, 30 Dec: our guns don't live off the game's). Real where the game allows it, tuned against its
+    // rifles where not (soldiers have 100 health). docs/CUSTOM_GUNS.md has the sources and the reasons.
+    internal class GunShots
+    {
+        public float Damage, Balance, Push;                                        // health and balance a hit takes, the shove it gives
+        public float Speed, Full, Far, Least;                                      // m/s; full damage up to Full metres, then falling to Least of it at Far
+        public float Rpm; public bool Auto; public float Reach;                    // Reach: how far the gun is meant to shoot, metres
+        public int Rounds, Spare, Resupply; public float Reload, Raise;            // seconds
+        public float Kick, KickRandom, Snap, SnapTime, SnapSpeed;                  // the push into the shoulder, and the view's jump
+        public float Spread, Gain, MaxHip, MaxAim, Stay, Calm;                     // how the shots scatter: the first, what each adds, the most, and how long until it settles
+        public float Hits(float health, float metres) { return (float)Math.Ceiling(health / (Damage * At(metres))); }
+        public float At(float metres) { return metres <= Full ? 1f : metres >= Far ? Least : 1f - (1f - Least) * (metres - Full) / (Far - Full); }
+    }
+
     internal struct GunStats
     {
-        public float Recoil, Hip, Aim, Reload, Prone, Raise; public int Rounds; public float[] Zoom; public bool Quiet, EverySecondReload;
+        public float Recoil, Hip, Aim, Reload, Prone, Raise; public int Rounds; public float Speed; public float[] Zoom; public bool Quiet, EverySecondReload;
     }
 
     internal static class GunKitModel
@@ -131,8 +157,8 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Muzzle, Id = "m14silencer", Name = "Long silencer", Mount = GunSpec.M14, Length = 0.280f, Quiet = true, Raise = 0.1f, Text = "The long tube the Army's snipers used in Vietnam. Your shots don't give you away. Bullets hit less hard past 40 meters." },
 
             new GunPart { Slot = GunSlot.Barrel, Id = "carbine", Name = "Standard barrel", Mount = GunSpec.M4Barrel, Length = 0.368f, Text = "The middle ground, with the classic front sight." },
-            new GunPart { Slot = GunSlot.Barrel, Id = "short", Name = "Short barrel", Mount = GunSpec.M4Barrel, Length = 0.262f, Raise = -0.15f, Aim = 1.25f, Hip = 0.9f, Text = "Quick to raise indoors. Less accurate far away." },
-            new GunPart { Slot = GunSlot.Barrel, Id = "long", Name = "Long barrel", Mount = GunSpec.M4Barrel, Length = 0.457f, Raise = 0.15f, Aim = 0.7f, Hip = 1.1f, Text = "A long rail and a heavy barrel for accurate shots." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "short", Name = "Short barrel", Mount = GunSpec.M4Barrel, Length = 0.262f, Speed = 0.88f, Raise = -0.15f, Aim = 1.25f, Hip = 0.9f, Text = "Quick to raise indoors. Less accurate far away." },
+            new GunPart { Slot = GunSlot.Barrel, Id = "long", Name = "Long barrel", Mount = GunSpec.M4Barrel, Length = 0.457f, Speed = 1.05f, Raise = 0.15f, Aim = 0.7f, Hip = 1.1f, Text = "A long rail and a heavy barrel for accurate shots." },
             new GunPart { Slot = GunSlot.Barrel, Id = "m21", Name = "M21 barrel", Mount = GunSpec.M14, Length = 0.532f, Text = "A selected barrel, bedded for accuracy." },
 
             new GunPart { Slot = GunSlot.Under, Id = None, Name = "Nothing", Text = "Leave the rail free." },
@@ -297,11 +323,11 @@ namespace RavenfieldController
 
         public GunStats Stats()
         {
-            var t = new GunStats { Recoil = 1f, Hip = 1f, Aim = 1f, Reload = 1f, Prone = 1f };
+            var t = new GunStats { Recoil = 1f, Hip = 1f, Aim = 1f, Reload = 1f, Prone = 1f, Speed = 1f };
             foreach (var s in GunKitModel.PartSlots)
             {
                 var p = Part(s);
-                t.Recoil *= p.Recoil; t.Hip *= p.Hip; t.Aim *= p.Aim; t.Reload *= p.Reload; t.Prone *= p.Prone; t.Raise += p.Raise; t.Quiet |= p.Quiet;
+                t.Recoil *= p.Recoil; t.Hip *= p.Hip; t.Aim *= p.Aim; t.Reload *= p.Reload; t.Prone *= p.Prone; t.Raise += p.Raise; t.Speed *= p.Speed; t.Quiet |= p.Quiet;
                 if (p.Rounds > 0) t.Rounds = p.Rounds;
                 if (p.Zoom != null) t.Zoom = p.Zoom;
                 t.EverySecondReload |= p.Id == "dual";
