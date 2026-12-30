@@ -10,9 +10,9 @@ namespace RavenfieldController
         public static string SquadTitle(int members) =>
             members <= 0 ? "No squad" : members == 1 ? "1 squad member" : members + " squad members";
 
-        // Callsign card (v0.67.7; one line since 0.85.20.66): "You are Viper-1  ·  6 squad members  ·  Ready".
+        // Callsign card (v0.67.7; one line since 0.85.20.66): "Viper-1  ·  6 squad members  ·  Ready".
         public static string CallsignLine(string callsign, int members, int down) =>
-            "You are " + RadioScript.Spoken(callsign) + "-1  ·  " + SquadSummary(members, down);
+            RadioScript.Spoken(callsign) + "-1  ·  " + SquadSummary(members, down);
 
         public static string SquadSummary(int members, int down) =>
             members <= 0 ? SquadLine(members, down) : SquadTitle(members) + "  ·  " + SquadLine(members, down);

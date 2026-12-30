@@ -54,8 +54,8 @@ static class RadioScriptTests
             Eq(true, RadioScript.Script[i + 1].Length > 0, "pool " + RadioScript.Script[i][0]);
             foreach (var l in RadioScript.Script[i + 1]) Eq(false, RadioScript.Known(l.Replace("{cs}", "Viper").Replace("{0}", "X").Replace("{1}", "Y")), "ours is not a game line: " + l);
         }
-        Eq("You are Viper-1  ·  3 squad members  ·  Ready", BriefingModel.CallsignLine("VIPER", 3, 0), "callsign line");
-        Eq("You are Talon-1  ·  You insert alone", BriefingModel.CallsignLine("TALON", 0, 0), "callsign alone");
+        Eq("Viper-1  ·  3 squad members  ·  Ready", BriefingModel.CallsignLine("VIPER", 3, 0), "callsign line");
+        Eq("Talon-1  ·  You insert alone", BriefingModel.CallsignLine("TALON", 0, 0), "callsign alone");
         Eq("3 squad members  ·  Ready", BriefingModel.SquadSummary(3, 0), "squad summary");
         Eq("You insert alone", BriefingModel.SquadSummary(0, 0), "squad alone");
         // COOP-04c co-op callsigns: each player's squad under their own callsign, never a duplicate name.

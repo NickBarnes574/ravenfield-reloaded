@@ -206,7 +206,7 @@ public class LoadoutLab : BaseUnityPlugin
         var spots = new HashSet<string>(); Func<int> blips = () => MinimapUi.instance.minimap.transform.Cast<Transform>().Count(t => t.name == "Scripted Blip" && t.gameObject.activeSelf); int marks = blips();
         foreach (int m in new[] { 0, 4, 1, 2, want })
         {
-            string why = (string)AccessTools.Method(I, "Problem").Invoke(null, new object[] { m }); bool ok = (bool)AccessTools.Method(I, "Choose").Invoke(null, new object[] { m, true }); yield return Wait(.9f); int now = (int)AccessTools.Property(I, "Method").GetValue(null, null);
+            string why = (string)AccessTools.Method(I, "Problem").Invoke(null, new object[] { m }); bool ok = (bool)AccessTools.Method(I, "Choose", new[] { typeof(int), typeof(bool) }).Invoke(null, new object[] { m, true }); yield return Wait(.9f); int now = (int)AccessTools.Property(I, "Method").GetValue(null, null);
             W("  way " + m + ": " + (why ?? "open") + ", start " + ((Vector3)at.GetValue(so)).ToString("0")); Check(ok == (why == null) && (!ok || now == m), "way " + m + (ok ? " chosen" : " refused")); Check(blips() == marks, "still " + marks + " marks on the map: " + blips()); spots.Add(((Vector3)at.GetValue(so)).ToString("0")); yield return Shot("60-infil-" + m);
         }
         Check(spots.Count > 1, spots.Count + " different start points");
