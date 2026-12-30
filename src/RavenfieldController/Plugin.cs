@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.331";
+        public const string Version = "0.85.20.340";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -601,7 +601,7 @@ namespace RavenfieldController
                 if (Pad.Pressed(Btn.DLeft)) SeatStep.Request(LocalPlayer.actor, -1);
             }
             else if (scoping) dDownHeldFor = -1f;
-            else if (ExtraSlots.HasBinoculars)
+            else if (ExtraSlots.HasBinoculars || LeaderGlass.Elsewhere)
             {
                 // D-pad down: tap = binoculars up/down, hold = prone.
                 if (Pad.Pressed(Btn.DDown)) dDownHeldFor = 0f;

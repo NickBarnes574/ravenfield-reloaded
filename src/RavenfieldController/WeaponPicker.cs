@@ -73,9 +73,9 @@ namespace RavenfieldController
         }
 
         // ---------- slots ----------
-        static ExtraSlots.Kind KindOf(int slot) => slot == LoadoutModel.Grenade ? ExtraSlots.Kind.Grenade : slot == LoadoutModel.Binoculars ? ExtraSlots.Kind.Binoculars : ExtraSlots.Kind.None;
+        static ExtraSlots.Kind KindOf(int slot) => slot == LoadoutModel.Grenade ? ExtraSlots.Kind.Grenade : slot == LoadoutModel.Binoculars ? ExtraSlots.Kind.Binoculars : slot == LoadoutModel.Back ? ExtraSlots.Kind.Back : ExtraSlots.Kind.None;
         internal static bool Large { get { var l = LoadoutDiag.Current(); return l != null && LoadoutRules.IsLarge(LoadoutDiag.KindOf(l.Gear2)); } }
-        internal static List<int> Slots() => LoadoutModel.Slots(Large, ExtraSlots.GrenadeOn, ExtraSlots.BinocularsOn);
+        internal static List<int> Slots() => ExtraSlots.Three ? LoadoutModel.Three(ExtraSlots.GrenadeOn, ExtraSlots.BinocularsOn) : LoadoutModel.Slots(Large, ExtraSlots.GrenadeOn, ExtraSlots.BinocularsOn);
 
         // What the slot holds, from the game's own loadout.
         internal static Entry InSlot(int slot)
@@ -88,7 +88,7 @@ namespace RavenfieldController
         internal static List<EquipItem> Items(int slot, out List<string> tagOrder)
         {
             var lo = LoadoutUi.instance; var kind = KindOf(slot);
-            var w = slot == LoadoutRules.Primary ? lo.primaryWeaponSelection : slot == LoadoutRules.Secondary ? lo.secondaryWeaponSelection : lo.gearWeaponSelection;
+            var w = slot == LoadoutRules.Primary || slot == LoadoutModel.Back ? lo.primaryWeaponSelection : slot == LoadoutRules.Secondary ? lo.secondaryWeaponSelection : lo.gearWeaponSelection;
             return BuildItems(w, e => ExtraSlots.Accepts(kind, e), InSlot(slot), true, out tagOrder);
         }
 

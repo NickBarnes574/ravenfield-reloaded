@@ -17,14 +17,14 @@ The enemy's drones are not affected. Recon drones can still look in from outside
 | Without C4: cut the cables, hold Use | 12 s | none |
 | Rockets, grenades, mortar, fire support | depends on the weapon | loud |
 
-**Demolition soldier.** Eighth specialist for seven places, so somebody stays at home. 4 charges per mission, no refill. The C4 is equipment: it
-lies by the body and can be picked up. He can also be sent to the air defense radar; planting that one yourself works as before and costs no C4.
+**Demolition soldier.** Eighth specialist for seven places, so somebody stays at home. 4 charges per mission, no refill. When he falls, his role
+can go to anyone (docs/role-switching, since 0.85.20.340). He can also be sent to the air defense radar; planting that one yourself works as before and costs no C4.
 The mortarman has a new icon (a burst), because the drawing of a charge now belongs to the C4.
 
 **Squad screens.** The header names the jammed objectives before you choose; the soldier page shows a weakness for each specialist.
 
 **Models.** More detail since 0.85.20.331 (Nick, 30 Dec: "Maybe a bit more detail"): JammerMesh.cs for the jammer and the planted C4, RoleGearModel.cs
-for the pack and the case. Our own soldiers wear the pack from soldiers.bin instead. A jammer has about 10,000 triangles in four objects and a lamp.
+for the pack. Our own soldiers wear the pack from soldiers.bin instead. A jammer has about 10,000 triangles in four objects and a lamp.
 Picture: preview.png, drawn from the real geometry but not taken in the game.
 
 ## Test run
@@ -34,7 +34,7 @@ Picture: preview.png, drawn from the real geometry but not taken in the game.
 4. Does the jammer look right up close, and does it fall over without its ropes when it blows up? Plant C4 yourself, send him for another, and in a mission without him cut the cables. Are the blast and the guards' reaction right?
 5. A rocket at a jammer: how many does it take? Rifles: nothing.
 6. Afterwards the drone flies there freely.
-7. Let him fall: "Recover the C4", pick it up, plant.
+7. Let him fall: give his role to someone else (squad wheel, More), plant.
 
 ## For our own maps
 `DroneJammers.Add(position, reach, name)` once the match runs, for maps without the game's own objectives (Mountain Base). It returns false when the

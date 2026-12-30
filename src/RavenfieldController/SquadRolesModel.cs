@@ -1,8 +1,9 @@
 // Spec Ops squad specialists, the pure part (Nick, 26 Dec; runtime in SquadRoles.cs, tests in tests/SquadRolesTests.cs).
-// The rule: equipment can be picked up, skills can't.
-//   - Drone operator, radio operator, anti-tank, mortarman, demolition soldier: the kit lies by the body and anyone in the squad can take it over.
-//   - Support soldier (medic and ammo bags), mechanic, machine gunner, marksman: when they die the job is gone for the mission.
-//   - The drone operator doubles as marksman: both hang back.
+// The rule since 30 Dec (Nick: "basically anyone can switch roles if someone dies"; it was "equipment can be picked up, skills can't"):
+//   - A fallen soldier's role is free, and anyone alive can get it from a menu, wherever they are. Medic and mechanic too.
+//   - It has a price: the change takes a few seconds, the soldier's old role is free from then on, and nothing is refilled.
+//   - Every role exists once, only the ones you brought, and a soldier has one. The marksman flies the drones: that is one role.
+//   - "Allow role switching" off: a role is only back when its soldier is revived.
 using System.Collections.Generic;
 
 namespace RavenfieldController
@@ -12,12 +13,11 @@ namespace RavenfieldController
 
     internal static class SquadRolesModel
     {
-        public const string KOn = "x:so01.roles";
+        public const string KOn = "x:so01.roles", KSwitch = "x:so01.roleswitch";
         public const int Count = 9;
 
-        public const float KitDelay = 1.2f;          // the body has mostly come to rest
-        public const float PickupRange = 2.5f, PickupHeight = 3f;
-        public const float MateWait = 5f;            // a squadmate standing there takes it after this long; you take it at once
+        public const float ChangeSeconds = 5f;       // a role change, standing still
+        public const float GlassReach = 12f;         // the radio operator hands you the binoculars from here
         public const float CareRange = 4.5f;         // bags are thrown from here
         public const float FollowRange = 40f, HoldRange = 18f;   // how far the support soldier leaves the squad on their own
         public const float Hurt = 80f;               // the game's own "needs health" line
@@ -36,8 +36,51 @@ namespace RavenfieldController
         // Marksman: marks enemies he has watched for a moment.
         public const float SpotRange = 400f, SpotAngle = 60f, SpotLife = 10f, SpotEvery = 0.5f;
 
-        // Equipment lies by the body; a skill dies with its owner.
-        public static bool Recoverable(SquadJob j) { return j == SquadJob.Drone || j == SquadJob.Radio || j == SquadJob.AntiTank || j == SquadJob.Mortar || j == SquadJob.Demolition; }
+        // What the squad misses most, 0 = a plain soldier. The command wheel suggests whoever has least to give up.
+        public static float Worth(ICollection<SquadJob> jobs) { float w = 0f; foreach (var j in jobs) w = System.Math.Max(w, Worth(j)); return w; }
+        public static float Worth(SquadJob j)
+        {
+            switch (j)
+            {
+                case SquadJob.Radio: return 80f;
+                case SquadJob.Support: return 60f;
+                case SquadJob.Drone: return 50f;
+                case SquadJob.AntiTank: return 45f;
+                case SquadJob.Gunner: return 40f;
+                case SquadJob.Marksman: return 40f;
+                case SquadJob.Mortar: return 35f;
+                default: return 30f;
+            }
+        }
+        // Index of whoever gives up least, -1 = nobody.
+        public static int Best(IList<float> worth)
+        {
+            int best = -1;
+            for (int i = 0; i < worth.Count; i++) if (best < 0 || worth[i] < worth[best]) best = i;
+            return best;
+        }
+
+        // Why this soldier can't have the role now, null = go ahead. has = already the one; heldBy, takenBy = the one who has it or is changing to it.
+        public static string WhyNot(bool switching, bool changing, bool has, bool brought, string heldBy, string takenBy, bool standing, bool drone, bool seated, bool awkward)
+        {
+            if (!switching) return "Role switching is off in this match";
+            if (changing) return "Already changing roles";
+            if (has) return "Already has this role";
+            if (!brought) return "Nobody brought this along";
+            if (heldBy != null) return heldBy + " has this role";
+            if (takenBy != null) return takenBy + " is taking this role";
+            if (standing) return "The mortar is set up, anyone can use it";
+            if (drone) return "Bring the drone back first";
+            if (seated) return "Has to get out of the vehicle first";
+            return awkward ? "Not possible right now" : null;
+        }
+
+        static string Lower(SquadJob j) { return Name(j).ToLowerInvariant(); }
+        // "TALON-4 becomes the radio operator, no longer anti-tank soldier". was = the role given up, null = none.
+        public static string Offer(string name, SquadJob j, string was) { return name + " becomes the " + Lower(j) + (was != null ? ", no longer " + was.ToLowerInvariant() : ""); }
+        public static string Begins(SquadJob j, bool you, string name) { return (you ? "You are" : name + " is") + " changing to " + Lower(j) + ", " + ChangeSeconds.ToString("0") + " seconds"; }
+        public static string Taken(SquadJob j, bool you, string name) { return (you ? "You are" : name + " is") + " the " + Lower(j) + " now"; }
+        public static string Plain(bool you, string name) { return (you ? "You are" : name + " is") + " a rifleman now"; }
 
         // The gun for the machine gunner: automatic with a belt or drum, as close to 100 rounds as there is. -1 = none.
         public static int PickGun(IList<bool> auto, IList<int> magazine)
@@ -117,7 +160,7 @@ namespace RavenfieldController
             return -1;
         }
 
-        // The job shown (gear and squad panel) for someone with several: skills first, they can't be replaced.
+        // The job shown (gear and squad panel) for someone with several.
         // The drone operator who is also the marksman looks like a drone operator.
         static readonly SquadJob[] shown = { SquadJob.Support, SquadJob.Engineer, SquadJob.Gunner, SquadJob.Drone, SquadJob.Marksman, SquadJob.Mortar, SquadJob.Radio, SquadJob.AntiTank, SquadJob.Demolition };
         public static SquadJob? Shown(ICollection<SquadJob> jobs)
@@ -182,70 +225,68 @@ namespace RavenfieldController
             return j == SquadJob.Drone && jobs.Contains(SquadJob.Marksman) ? "Marksman + drone" : Name(j.Value);
         }
 
-        public static string KitWord(SquadJob j) { return j == SquadJob.Drone ? "Controller" : j == SquadJob.Radio ? "Radio" : j == SquadJob.Mortar ? "Mortar" : j == SquadJob.Demolition ? "C4" : "Launcher"; }   // on the ring of the command wheel
-        public static string Kit(SquadJob j) { return j == SquadJob.Drone ? "drone kit" : j == SquadJob.Radio ? "radio" : j == SquadJob.Mortar ? "mortar" : j == SquadJob.Demolition ? "C4" : "launcher"; }
-
-        // marksman = the drone operator who falls was the marksman too: one message for both.
-        public static string Lost(SquadJob j, bool marksman)
+        public static string Short(SquadJob j)       // on the ring of the command wheel
         {
             switch (j)
             {
-                case SquadJob.Drone: return (marksman ? "Drone operator and marksman" : "Drone operator") + " down: no drones until the kit is picked up";
-                case SquadJob.Radio: return "Radio operator down: no drops or support until the radio is picked up";
-                case SquadJob.AntiTank: return "Anti-tank soldier down: the launcher is with the body";
-                case SquadJob.Mortar: return "Mortarman down: the mortar is with the body";
-                case SquadJob.Demolition: return "Demolition soldier down: the C4 is with the body";
-                case SquadJob.Support: return "Support soldier down: no more medic or ammo bags this mission";
-                case SquadJob.Gunner: return "Machine gunner down: no more covering fire this mission";
-                case SquadJob.Marksman: return "Marksman down: nobody marks enemies for you this mission";
-                default: return "Mechanic down: no more repairs this mission";
+                case SquadJob.Drone: return "Drones";
+                case SquadJob.Radio: return "Radio";
+                case SquadJob.Mortar: return "Mortar";
+                case SquadJob.Demolition: return "C4";
+                case SquadJob.Support: return "Medic";
+                case SquadJob.Engineer: return "Mechanic";
+                case SquadJob.Gunner: return "Gunner";
+                case SquadJob.Marksman: return "Marksman";
+                default: return "Anti-tank";
             }
         }
 
-        // As Lost, while he can still be revived (Nick 27 Dec): the job comes back with him.
-        public static string Down(SquadJob j, bool marksman)
+        static string Who(SquadJob j, bool marksman) { return j == SquadJob.Drone && marksman ? "Drone operator and marksman" : Name(j); }
+        static string Missing(SquadJob j)
         {
             switch (j)
             {
-                case SquadJob.Drone: return (marksman ? "Drone operator and marksman" : "Drone operator") + " down: revive the soldier or pick up the kit";
-                case SquadJob.Radio: return "Radio operator down: revive the soldier or pick up the radio";
-                case SquadJob.AntiTank: return "Anti-tank soldier down: revive the soldier or pick up the launcher";
-                case SquadJob.Mortar: return "Mortarman down: revive the soldier or pick up the mortar";
-                case SquadJob.Demolition: return "Demolition soldier down: revive the soldier or pick up the C4";
-                default: return Name(j) + " down: revive the soldier to keep the skill";
+                case SquadJob.Drone: return "no drones";
+                case SquadJob.Radio: return "no drops or support";
+                case SquadJob.Support: return "no medic or ammo bags";
+                case SquadJob.Engineer: return "no repairs";
+                case SquadJob.Gunner: return "no covering fire";
+                case SquadJob.Marksman: return "nobody marks enemies for you";
+                case SquadJob.Mortar: return "no mortar";
+                case SquadJob.Demolition: return "no C4";
+                default: return "no launcher";
             }
+        }
+
+        // marksman = the drone operator who falls was the marksman too: one message for both. switching = someone else may take the job.
+        public static string Lost(SquadJob j, bool marksman, bool switching)
+        {
+            return Who(j, marksman) + " down: " + Missing(j) + (switching ? " until somebody takes this role" : " this mission");
+        }
+
+        // As Lost, while he can still be revived (Nick 27 Dec): the job comes back with him.
+        public static string Down(SquadJob j, bool marksman, bool switching)
+        {
+            return Who(j, marksman) + " down: revive the soldier" + (switching ? " or give the role to somebody else" : " to get the job done again");
         }
         public static string DownRadio(SquadJob j, string name, bool marksman)
         {
             return name + " is down, our " + Name(j).ToLowerInvariant() + (marksman ? " and marksman" : "") + ". There is still a shot to bring them back.";
         }
 
-        public static string LostRadio(SquadJob j, string name, bool marksman)
+        public static string LostRadio(SquadJob j, string name, bool marksman, bool switching)
         {
-            return "We lost " + name + ", our " + Name(j).ToLowerInvariant() + (marksman ? " and marksman" : "") + ". " + (Recoverable(j) ? "The " + Kit(j) + " is still with the body." : "Nobody can fill in for that.");
+            return "We lost " + name + ", our " + Name(j).ToLowerInvariant() + (marksman ? " and marksman" : "") + ". " + (switching ? "Somebody has to take over." : "Nobody can fill in for that.");
         }
 
-        // By you: what it lets you do. By a squadmate: who has it now.
-        public static string Taken(SquadJob j, bool you, string name)
-        {
-            if (!you) return name + " has the " + Kit(j) + " now";
-            return j == SquadJob.Drone ? "You have the drone kit" : j == SquadJob.Radio ? "You have the radio" : j == SquadJob.Mortar ? "You have the mortar" : j == SquadJob.Demolition ? "You have the C4" : "You have the launcher";
-        }
-
-        // Why the kit's call-ins are unavailable (null = available). Shown under the wheel item.
-        public static string Block(SquadJob j, bool inPlay, bool held, bool holderSeated, bool holderDown)
+        // Why the role's call-ins are unavailable (null = available). Shown under the wheel item.
+        public static string Block(SquadJob j, bool inPlay, bool held, bool holderSeated, bool holderDown, bool switching)
         {
             if (!inPlay) return null;
-            if (!held) return "Pick up the " + Kit(j) + " first";
+            if (!held) return switching ? "Nobody is the " + Lower(j) + " now" : Name(j) + " is down";
             if (j != SquadJob.Drone) return null;
             if (holderSeated) return "Your operator is in a vehicle";
             return holderDown ? "Your operator is knocked over" : null;
-        }
-
-        // Picking it up: you right away, a squadmate only after standing by for a moment.
-        public static bool PicksUp(bool player, float distance, float height, float lying)
-        {
-            return distance <= PickupRange && height < PickupHeight && height > -PickupHeight && (player || lying >= MateWait);
         }
 
         // A vehicle worth repairing. driverOther = driven by a bot outside the squad.

@@ -30,6 +30,10 @@ static class SquadPlanTests
         var b = M.Parse(M.Lines(a), "n"); check(M.Lines(b).SequenceEqual(M.Lines(a)), "round trip"); check(M.Same(a, b) && b.Name == "Night raid" && b.Mates[3] == null, "same squad");
         check(b.Mates[0].Items[0].Name == "M249=x" && b.Mates[0].Items[0].WorkshopId == "123" && b.Yours.Stored[2] && b.Yours.Items[2] == null && !b.Yours.Stored[1], "items");
         b.Mates[0].Items[0] = null; check(!M.Same(a, b), "another weapon"); b = a.Clone(); check(M.Same(a, b)); b.Yours.Items[0].Name = "AK"; check(!M.Same(a, b) && a.Yours.Items[0].Name == "PATRIOT", "a clone is its own"); b.Yours = null; check(M.Same(a, b), "says nothing about you");
+        // three weapon slots since 0.85.20.340: gear from an older file counts for nothing, a missing weapon on the back is no difference
+        b = a.Clone(); b.Mates[0].Items[SquadSoldier.Gear] = new PresetItem { Name = "OLD" }; b.Yours.Stored[3] = true; b.Yours.Items[3] = new PresetItem { Name = "MEDKIT" }; check(M.Same(a, b), "old gear is ignored");
+        b = a.Clone(); b.Yours.Stored[Presets.Back] = true; b.Yours.Items[Presets.Back] = new PresetItem { Name = "SNIPER" }; check(M.Same(a, b), "an old squad says nothing about your back"); var b2 = b.Clone(); b2.Yours.Items[Presets.Back] = null; check(!M.Same(b, b2), "a new one does");
+        b = a.Clone(); b.Mates[0].Items[SquadSoldier.Back] = new PresetItem { Name = "SHOTGUN", Pack = "Vanilla" }; check(!M.Same(a, b) && M.Parse(M.Lines(b), "n").Mates[0].Items[SquadSoldier.Back].Name == "SHOTGUN", "a soldier's second weapon is saved");
         var odd = M.Parse(new[] { "junk", "=x", "0.soldier=Radio", "8.soldier=Radio", "2.soldier=Wizard", "2.main=x", "3.soldier=99", "1.soldier=radio", "4.soldier=Radio", "4.hat=x", "you.shoes=1", "name=" }, "odd");
         check(odd.Count == 2 && odd.Mates[0].Kind == SquadKind.Radio && odd.Mates[3].Kind == SquadKind.Rifleman && odd.Name == "odd" && odd.Yours == null, "an edited file");
 

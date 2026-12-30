@@ -227,6 +227,7 @@ Keyboard.SendSoldierKey
 Keyboard.SquadTacticsKey
 Keyboard.SwitchSoldierKey
 Keyboard.SilencerKey
+Loadout.BackWeapon
 Loadout.BinocularSlotWeapon
 Loadout.GrenadeSlotWeapon
 Look.AimAssist

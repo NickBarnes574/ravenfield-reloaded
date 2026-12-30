@@ -20,10 +20,14 @@ namespace RavenfieldController
     internal static class ExtraSlots
     {
         public const int GrenadeSlot = 5, BinocularSlot = 6, Count = 7;
-        public enum Kind { None, Grenade, Binoculars }
+        public enum Kind { None, Grenade, Binoculars, Back }
 
         static ConfigEntry<bool> grenadeOn, binocOn;
-        static ConfigEntry<string> grenadeWeapon, binocWeapon;
+        static ConfigEntry<string> grenadeWeapon, binocWeapon, backWeapon;
+        static ConfigEntry<string> WeaponOf(Kind k) { return k == Kind.Grenade ? grenadeWeapon : k == Kind.Back ? backWeapon : binocWeapon; }
+        // Spec Ops with specialists: a primary, a second weapon on your back (the game's third slot) and a handgun.
+        public const int BackSlot = 2;
+        public static bool Three { get { return SquadPlan.For(GameModeBase.activeGameMode); } }
         static ConfigEntry<KeyCode> grenadeKey, binocKey;
         public static bool GrenadeOn => grenadeOn != null && grenadeOn.Value;
         public static bool BinocularsOn => binocOn != null && binocOn.Value;
@@ -38,11 +42,12 @@ namespace RavenfieldController
             binocKey = c.Bind("Keyboard", "BinocularsKey", KeyCode.B, "Keyboard: raise or lower the binoculars.");
             grenadeWeapon = c.Bind("Loadout", "GrenadeSlotWeapon", "", "Weapon in the grenade slot. Empty = the first frag grenade found, NONE = nothing.");
             binocWeapon = c.Bind("Loadout", "BinocularSlotWeapon", "", "Weapon in the binoculars slot. Empty = the first binoculars found, NONE = nothing.");
+            backWeapon = c.Bind("Loadout", "BackWeapon", "", "Spec Ops: the secondary weapon on your back. Empty or NONE = nothing.");
             grenadeOn.SettingChanged += (s, e) => Screens.RestoreAll();
             binocOn.SettingChanged += (s, e) => Screens.RestoreAll();
         }
 
-        public static string Title(Kind k) => k == Kind.Grenade ? "GRENADE" : "BINOCULARS";
+        public static string Title(Kind k) => k == Kind.Grenade ? "GRENADE" : k == Kind.Back ? "SECONDARY" : "BINOCULARS";
 
         // ---------- entries ----------
         static bool IsGrenade(Entry e) => e != null && e.prefab != null && e.prefab.GetComponent<ThrowableWeapon>() != null;
@@ -66,15 +71,16 @@ namespace RavenfieldController
         {
             if (e == null) return true;
             if (k == Kind.Grenade) return IsGrenade(e);
+            if (k == Kind.Back) return e.slot == WeaponManager.WeaponSlot.Primary && e.type != Entry.LoadoutType.AntiArmor;
             if (k == Kind.Binoculars) return IsBinoculars(e) || (!AnyBinoculars() && e.slot >= WeaponManager.WeaponSlot.Gear);
             return true;
         }
 
         public static Entry EntryFor(Kind k)
         {
-            var cfg = k == Kind.Grenade ? grenadeWeapon : binocWeapon;
+            var cfg = WeaponOf(k);
             string v = cfg.Value ?? "";
-            if (v == "NONE") return null;
+            if (v == "NONE" || k == Kind.Back && v.Length == 0) return null;
             var all = WeaponManager.instance != null ? WeaponManager.instance.allWeapons : null;
             if (all == null) return null;
             if (v.Length > 0)
@@ -83,6 +89,7 @@ namespace RavenfieldController
                 var chosen = all.FirstOrDefault(x => x != null && x.prefab != null && x.name == v && Accepts(k, x) && CanUse(x));
                 if (chosen != null) return chosen;
             }
+            if (k == Kind.Back) return null;
             var c = all.Where(x => x != null && !x.hidden && x.prefab != null && (k == Kind.Grenade ? IsGrenade(x) : IsBinoculars(x)) && CanUse(x)).ToList();
             if (k == Kind.Grenade)
                 return c.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("frag")) ?? c.FirstOrDefault(x => x.name.ToLowerInvariant().Contains("grenade")) ?? c.FirstOrDefault();
@@ -104,7 +111,7 @@ namespace RavenfieldController
             for (int i = 0; i < 2; i++)
             {
                 var k = i == 0 ? Kind.Grenade : Kind.Binoculars;
-                bool enabled = k == Kind.Grenade ? GrenadeOn : BinocularsOn;
+                bool enabled = k == Kind.Grenade ? GrenadeOn : BinocularsOn && LeaderGlass.Yours;
                 var want = enabled ? EntryFor(k) : null;
                 var w = a.weapons[i == 0 ? GrenadeSlot : BinocularSlot];
                 var got = w != null ? w.weaponEntry : null;
@@ -114,7 +121,7 @@ namespace RavenfieldController
 
         static void Save(Kind k, Entry e)
         {
-            var cfg = k == Kind.Grenade ? grenadeWeapon : binocWeapon;
+            var cfg = WeaponOf(k);
             cfg.Value = e == null ? "NONE" : e.name;
             Plugin.Cfg?.Save();
         }
@@ -130,7 +137,14 @@ namespace RavenfieldController
             if (!IsPlayer(a)) return;
             if (a.weapons.Length < Count) { var w = a.weapons; Array.Resize(ref w, Count); a.weapons = w; }
             Fill(a, GrenadeSlot, GrenadeOn ? EntryFor(Kind.Grenade) : null);
-            Fill(a, BinocularSlot, BinocularsOn ? EntryFor(Kind.Binoculars) : null);
+            Fill(a, BinocularSlot, BinocularsOn && LeaderGlass.Yours ? EntryFor(Kind.Binoculars) : null);
+        }
+
+        // What you carry into a Spec Ops mission. A copy: your saved loadout keeps its gear for the battles.
+        internal static WeaponManager.LoadoutSet ForSpecOps(WeaponManager.LoadoutSet l)
+        {
+            var full = l ?? (LoadoutUi.instance != null ? LoadoutUi.instance.loadout : null);
+            return full == null ? null : new WeaponManager.LoadoutSet { primary = full.primary, secondary = full.secondary, gear1 = EntryFor(Kind.Back) };
         }
 
         static void Fill(Actor a, int slot, Entry e)
@@ -215,7 +229,7 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor;
             if (a == null || a.dead || a.IsSeated()) return;
-            if (!HasBinoculars) { Toast.Show("No binoculars"); return; }
+            if (!HasBinoculars && !LeaderGlass.Ask()) return;      // the radio operator hands them over when close, and they come up at once
             if (a.activeWeaponSlot == BinocularSlot) RequestSwitch(MainSlot(a));
             else RequestSwitch(BinocularSlot);
         }
@@ -274,6 +288,8 @@ namespace RavenfieldController
             var a = LocalPlayer.actor;
             if (a != null && !a.dead && a.weapons.Length >= Count && !a.IsSeated())
             {
+                if (k == Kind.Back) { if (Three) SquadRoles.ChangeBack(a, e); return; }
+                if (k == Kind.Binoculars && !LeaderGlass.Yours) return;
                 int slot = k == Kind.Grenade ? GrenadeSlot : BinocularSlot;
                 if (a.activeWeaponSlot == slot) ReturnToMain(a);
                 Fill(a, slot, e);

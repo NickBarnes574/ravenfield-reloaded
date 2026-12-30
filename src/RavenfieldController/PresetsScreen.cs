@@ -138,7 +138,7 @@ namespace RavenfieldController
                 var w = new PresetWeapon
                 {
                     Name = e.name ?? "", Pack = WeaponPicker.SourceName(e), WorkshopId = WorkshopId(e), Kind = (SlotKind)(int)e.slot,
-                    Grenade = ExtraSlots.Accepts(ExtraSlots.Kind.Grenade, e), Binoculars = ExtraSlots.Accepts(ExtraSlots.Kind.Binoculars, e), Ref = e,
+                    Launcher = e.type == Entry.LoadoutType.AntiArmor, Grenade = ExtraSlots.Accepts(ExtraSlots.Kind.Grenade, e), Binoculars = ExtraSlots.Accepts(ExtraSlots.Kind.Binoculars, e), Ref = e,
                 };
                 bool ok = true;
                 if (canUse != null && GameManager.instance != null) { try { ok = (bool)canUse.Invoke(null, new object[] { e }); } catch { } }
@@ -163,10 +163,12 @@ namespace RavenfieldController
             if (l != null) for (int i = 0; i < 5; i++) cur[i] = l.Get(i);
             cur[Presets.Grenade] = ExtraSlots.GrenadeOn ? ExtraSlots.EntryFor(ExtraSlots.Kind.Grenade) : null;
             cur[Presets.Binoculars] = ExtraSlots.BinocularsOn ? ExtraSlots.EntryFor(ExtraSlots.Kind.Binoculars) : null;
+            cur[Presets.Back] = ExtraSlots.EntryFor(ExtraSlots.Kind.Back);
             return cur;
         }
 
-        public static PresetCheck Check(LoadoutPreset p) => Presets.Check(p, Find, CurrentSlots(), ExtraSlots.GrenadeOn, ExtraSlots.BinocularsOn);
+        public static PresetCheck Check(LoadoutPreset p) => Presets.Check(p, Find, CurrentSlots(), ExtraSlots.GrenadeOn, ExtraSlots.BinocularsOn, ExtraSlots.Three);
+        internal static bool SlotOn(int slot) => Presets.SlotOn(slot, ExtraSlots.GrenadeOn, ExtraSlots.BinocularsOn, ExtraSlots.Three);
 
         // A new preset from what is equipped now (extra slots only when they are switched on).
         public static LoadoutPreset FromCurrent(string name, bool forArmy)
@@ -175,8 +177,7 @@ namespace RavenfieldController
             var cur = CurrentSlots();
             for (int i = 0; i < LoadoutPreset.SlotCount; i++)
             {
-                bool on = i == Presets.Grenade ? ExtraSlots.GrenadeOn : i == Presets.Binoculars ? ExtraSlots.BinocularsOn : true;
-                if (!on) continue;
+                if (!SlotOn(i)) continue;
                 p.Stored[i] = true;
                 p.Items[i] = ItemOf(cur[i] as Entry);
             }
@@ -190,7 +191,7 @@ namespace RavenfieldController
         public static void ReplaceWithCurrent(LoadoutPreset p)
         {
             var n = FromCurrent(p.Name, false);
-            for (int i = 0; i < LoadoutPreset.SlotCount; i++) { p.Items[i] = n.Items[i]; p.Stored[i] = n.Stored[i]; }
+            for (int i = 0; i < LoadoutPreset.SlotCount; i++) { if (!n.Stored[i]) continue; p.Items[i] = n.Items[i]; p.Stored[i] = true; }      // a slot you don't have now keeps what the preset says
             Save(p);
         }
 
@@ -215,12 +216,12 @@ namespace RavenfieldController
             lo.loadout.gear1 = plan.Gear1; lo.loadout.gear2 = plan.Gear2; lo.loadout.gear3 = plan.Gear3;
             lo.SaveCurrentLoadout();
             try { updateLoadout?.Invoke(lo, null); } catch (Exception e) { Plugin.Log.LogWarning("[Presets] UpdateLoadout: " + e.Message); }
-            foreach (var slot in new[] { Presets.Grenade, Presets.Binoculars })
+            foreach (var slot in new[] { Presets.Grenade, Presets.Binoculars, Presets.Back })
             {
                 var s = c.Slots[slot];
                 if (s.State == PresetSlotState.NotSaved) continue;
                 if (!s.Available) { kept.Add(slot); continue; }
-                ExtraSlots.Set(slot == Presets.Grenade ? ExtraSlots.Kind.Grenade : ExtraSlots.Kind.Binoculars, s.Weapon != null ? (Entry)s.Weapon.Ref : null);
+                ExtraSlots.Set(slot == Presets.Grenade ? ExtraSlots.Kind.Grenade : slot == Presets.Back ? ExtraSlots.Kind.Back : ExtraSlots.Kind.Binoculars, s.Weapon != null ? (Entry)s.Weapon.Ref : null);
             }
             Army(out string army, out _);
             if (army.Length > 0 && p.Id.Length > 0) { Memory.LastUsed[army] = p.Id; SaveMemory(); }
@@ -350,6 +351,7 @@ namespace RavenfieldController
             var svl = slots.AddComponent<VerticalLayoutGroup>();
             svl.spacing = 0; svl.childControlWidth = true; svl.childControlHeight = true; svl.childForceExpandHeight = false; svl.childForceExpandWidth = true;
             for (int i = 0; i < LoadoutPreset.SlotCount; i++) slotRows.Add(MakeSlotRow(slots.transform));
+            slotRows[Presets.Back].go.transform.SetSiblingIndex(1);      // under the primary
 
             pvSummary = Kit.Label(right.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(p, p + Tokens.Metrics.PrimaryButtonHeight + 8), new Vector2(-p, p + bottomH));
             pvSummary.horizontalOverflow = HorizontalWrapMode.Wrap;
@@ -509,11 +511,11 @@ namespace RavenfieldController
             for (int i = 0; i < slotRows.Count; i++)
             {
                 var r = slotRows[i]; var s = c.Slots[i]; var it = p.Items[i];
-                bool hide = s.State == PresetSlotState.NotSaved && !p.Stored[i] && i >= Presets.Grenade;
+                bool hide = s.State == PresetSlotState.NotSaved && (!p.Stored[i] && i >= Presets.Grenade || (i < Presets.Grenade || i == Presets.Back) && !PresetStore.SlotOn(i));
                 bool covered = i == Presets.Gear3 && large;   // large gear takes slots 4 and 5
                 bool show = !hide && !covered;
                 if (r.go.activeSelf != show) r.go.SetActive(show);
-                r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2);
+                r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2, ExtraSlots.Three);
                 r.name.text = !p.Stored[i] ? "Not saved (keeps the current item)" : it == null ? "Nothing" : GunKit.Called(it.Name);
                 r.name.color = s.Unavailable || s.State == PresetSlotState.NotSaved ? Theme.TextSecondary : Theme.TextPrimary;
                 // Unavailable: the reason takes the slot label's line.
@@ -544,11 +546,11 @@ namespace RavenfieldController
             for (int i = 0; i < slotRows.Count; i++)
             {
                 var r = slotRows[i];
-                bool on = i == Presets.Grenade ? ExtraSlots.GrenadeOn : i == Presets.Binoculars ? ExtraSlots.BinocularsOn : true;
+                bool on = PresetStore.SlotOn(i);
                 bool show = on && !(i == Presets.Gear3 && large);
                 if (r.go.activeSelf != show) r.go.SetActive(show);
                 var e = cur[i] as Entry;
-                r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2);
+                r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2, ExtraSlots.Three);
                 r.name.text = e != null ? GunKit.Called(e.name) : "Nothing"; r.name.color = Theme.TextPrimary;
                 r.note.text = ""; r.state.text = "";
                 Kit.SetPicture(r.pic, e != null ? WeaponPicker.SpriteOf(e) : WeaponPicker.NothingSprite);
@@ -597,7 +599,7 @@ namespace RavenfieldController
         static void ApplyConfirm(LoadoutPreset p, PresetCheck c, Action apply)
         {
             var cur = PresetStore.CurrentSlots();
-            var lines = Presets.UnavailableLines(p, c, i => cur[i] is Entry e ? GunKit.Called(e.name) : "nothing");
+            var lines = Presets.UnavailableLines(p, c, i => cur[i] is Entry e ? GunKit.Called(e.name) : "nothing", ExtraSlots.Three);
             int avail = c.Slots.Count(s => s.Available && s.State != PresetSlotState.Equipped);
             int n = c.UnavailableCount;
             string head = n + (n == 1 ? " item can't be applied" : " items can't be applied") + " here. " + (n == 1 ? "That slot keeps" : "Those slots keep") + " what you have now:";

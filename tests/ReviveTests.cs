@@ -49,9 +49,9 @@ static class ReviveTests
         Eq(false, M.WaitsForYou(true, false, 12f, 1, 25f), "too long ago");
 
         // The job is only lost with the soldier.
-        Eq(true, SquadRolesModel.Down(SquadJob.Support, false).Contains("revive"), "support can come back");
-        Eq(false, SquadRolesModel.Lost(SquadJob.Support, false).Contains("revive"), "or is lost");
-        Eq(true, SquadRolesModel.Down(SquadJob.Radio, false).Contains("pick up the radio"), "the radio can still be picked up");
+        Eq(true, SquadRolesModel.Down(SquadJob.Support, false, true).Contains("revive"), "support can come back");
+        Eq(false, SquadRolesModel.Lost(SquadJob.Support, false, true).Contains("revive"), "or is lost");
+        Eq(true, SquadRolesModel.Down(SquadJob.Radio, false, true).Contains("give the role to somebody else"), "or somebody takes over");
         Eq(true, M.Down("TALON-3", false).Contains("used up"), "no second time");
         Eq("TALON-2 got you back up", M.Back("TALON-1", "TALON-2", true, false), "you are back");
 

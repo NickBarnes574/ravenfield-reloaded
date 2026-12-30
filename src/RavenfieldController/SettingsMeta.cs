@@ -33,7 +33,7 @@ namespace RavenfieldController
         {
             "Game.DefaultConfiguration", "Game.SpecOpsCallsign", "Game.LastMapList", "Game.FavoriteMaps", "Game.RecentMaps",
             "Game.MapFilters", "Game.ModFilters", "Game.MutatorFilters", "Game.FavoriteWeapons", "Game.SquadSilencers", "Game.GunPatriot", "Game.SoldierGear", "Game.RecentWeapons", "Game.SpecOpsInfil", "Game.FavoriteVehicles", "Game.RecentVehicles",
-            "Loadout.GrenadeSlotWeapon", "Loadout.BinocularSlotWeapon",
+            "Loadout.GrenadeSlotWeapon", "Loadout.BinocularSlotWeapon", "Loadout.BackWeapon",
             "Camera.Migrated", "Camera.AdaptiveMigrated", "Camera.PreAdaptive", "Camera.TypesMigrated", "Profiles.Schema",   // migration markers/backup
         };
 

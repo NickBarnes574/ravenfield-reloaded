@@ -59,7 +59,7 @@ namespace RavenfieldController
         public static SquadSetup Snapshot()
         {
             var s = Now.Clone(); s.Yours = PresetStore.FromCurrent(s.Name, false); s.YourBuilds.Clear(); s.YourGear = SoldierKit.GearText;
-            foreach (var slot in new[] { 0, 1 }) { var e = WeaponPicker.InSlot(slot); if (GunKit.Fits(e)) s.YourBuilds.Add(GunKit.BuildOf(e).ToString()); }
+            foreach (var slot in new[] { 0, 1, LoadoutModel.Back }) { var e = WeaponPicker.InSlot(slot); if (GunKit.Fits(e)) s.YourBuilds.Add(GunKit.BuildOf(e).ToString()); }
             return s;
         }
         // Not what the saved squad says.
@@ -183,13 +183,16 @@ namespace RavenfieldController
         static void Arm(Actor a, WeaponManager.LoadoutSet l)
         {
             SquadSoldier s; if (l == null || !who.TryGetValue(a, out s)) return;
-            l.primary = Main(s) ?? l.primary; l.secondary = Chosen(s, SquadSoldier.Sidearm) ?? l.secondary; l.gear1 = Chosen(s, SquadSoldier.Gear) ?? l.gear1;
-            Func<Entry, bool> launcher = e => e != null && e.type == EntryType.AntiArmor;
-            if (s.Kind != SquadKind.AntiTank) { if (launcher(l.gear2)) l.gear2 = null; if (launcher(l.gear3)) l.gear3 = null; if (launcher(l.gear1) && s.Items[SquadSoldier.Gear] == null) l.gear1 = null; return; }
-            if (launcher(l.gear1) || launcher(l.gear2) || launcher(l.gear3)) return;
+            l.primary = Main(s) ?? l.primary; l.secondary = Chosen(s, SquadSoldier.Sidearm) ?? l.secondary;
+            // The game gave him gear in three slots. The first is his back now, the other two are for a launcher or the tools of his job (SquadRoles),
+            // and one grenade may stay in the last.
+            Func<Entry, bool> launcher = e => e != null && e.type == EntryType.AntiArmor; var had = new[] { l.gear1, l.gear2, l.gear3 };
+            l.gear1 = Chosen(s, SquadSoldier.Back); l.gear2 = s.Kind == SquadKind.AntiTank ? had.FirstOrDefault(launcher) : null;
+            l.gear3 = had.FirstOrDefault(e => e != null && e.prefab != null && e.type == EntryType.Normal && e.prefab.GetComponent<ThrowableWeapon>() != null);
+            if (s.Kind != SquadKind.AntiTank || l.gear2 != null) return;
             var ai = a.controller as AiActorController; if (ai == null) return;
             var was = ai.loadoutStrategy.type; ai.loadoutStrategy.type = EntryType.AntiArmor;
-            try { var e = WeaponManager.GetAiWeaponLargeGear(ai.loadoutStrategy, a.team); if (launcher(e)) { l.gear2 = e; l.gear3 = null; } } finally { ai.loadoutStrategy.type = was; }
+            try { var e = WeaponManager.GetAiWeaponLargeGear(ai.loadoutStrategy, a.team); if (launcher(e)) l.gear2 = e; } finally { ai.loadoutStrategy.type = was; }
         }
 
         [HarmonyPatch]
@@ -211,11 +214,11 @@ namespace RavenfieldController
             static void After() { spawning = false; }
 
             [HarmonyPatch(typeof(Actor), "SpawnAt"), HarmonyPrefix]
-            static void Spawn(Actor __instance, ref Vector3 __0, WeaponManager.LoadoutSet __2)
+            static void Spawn(Actor __instance, ref Vector3 __0, ref WeaponManager.LoadoutSet __2)
             {
                 if (!spawning) return;
                 try { if (__instance.aiControlled) __0 = Beside(__0, spread++); } catch (Exception e) { Plugin.Log.LogWarning("[Squad] place: " + e.Message); }
-                try { Arm(__instance, __2); } catch (Exception e) { Plugin.Log.LogWarning("[Squad] weapons: " + e.Message); }
+                try { if (__instance.aiControlled) Arm(__instance, __2); else __2 = ExtraSlots.ForSpecOps(__2) ?? __2; } catch (Exception e) { Plugin.Log.LogWarning("[Squad] weapons: " + e.Message); }
             }
         }
     }

@@ -129,19 +129,13 @@ namespace RavenfieldController
             worn[a] = w;
         }
 
-        // His equipment is taken off (it lies next to the body now, or someone else carries it).
+        // His equipment is taken off (someone else has the role now).
         public static void TakeOff(Actor a)
         {
             Worn w;
             if (a != null) SoldierKit.TakePack(a);
             if (a == null || !worn.TryGetValue(a, out w)) return;
             Strip(a, w); worn.Remove(a);
-        }
-
-        // An equipment case on the ground, same paint as the gear.
-        public static GameObject Kit(SquadJob job, Vector3 at, float yaw)
-        {
-            return Prop(RoleGearModel.BuildKit(job), "Reloaded kit " + job, at, Quaternion.Euler(0f, yaw, 0f));
         }
 
         // Any small object of ours lying in the world.

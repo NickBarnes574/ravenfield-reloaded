@@ -774,7 +774,28 @@ namespace RavenfieldController
                 IsOverridden = () => layered && rown() != null,
                 Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : null,
                 Differs = () => !ron(),
-                Sub = () => ron() ? "Drones, radio and launcher can be picked up when their carrier falls. Support, repairs, machine gun and marksman can't" : "Every soldier is the same, and call-ins always work",
+                Sub = () => ron() ? "Each soldier has a role. You carry a primary, a secondary and a handgun" : "Every soldier is the same, and call-ins always work",
+            });
+            // Role switching (Nick 30 Dec: "add a switch for allow role switching"). Default On, part of the specialists.
+            const string swk = SquadRolesModel.KSwitch;
+            Func<string> swown = () => s.FieldsMode == mode.name && s.Fields.TryGetValue(swk, out var v) ? v : null;
+            Func<bool> swon = () => (swown() ?? (bb.FieldsMode == mode.name && bb.Fields.TryGetValue(swk, out var v) ? v : null)) != "0";
+            Action<string> swset = v =>
+            {
+                if (s.FieldsMode != mode.name) { s.Fields.Clear(); s.FieldsMode = mode.name; }
+                if (v == null) s.Fields.Remove(swk); else s.Fields[swk] = v;
+                if (s.Fields.Count == 0) s.FieldsMode = null;
+            };
+            list.Add(new SettingDef
+            {
+                Label = "Allow role switching", IsToggle = true, More = true,
+                IsOn = swon, Value = () => swon() ? "On" : "Off",
+                Change = x => swset(swon() ? "0" : "1"),
+                Reset = () => swset(null),
+                IsOverridden = () => layered && swown() != null,
+                Locked = () => CoopBridge.Present && CoopBridge.Active ? "Single player only for now" : ron() ? null : "Turn on Squad specialists first",
+                Differs = () => !swon(),
+                Sub = () => swon() ? "Give a fallen soldier's role to anyone. It takes a few seconds and refills nothing" : "A fallen soldier's role is only back when you revive that soldier",
             });
             // Mortarman (Nick 27 Dec). Default On, part of the specialists.
             const string mok = MortarModel.KOn;

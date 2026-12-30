@@ -95,13 +95,6 @@ static class RoleGearTests
             True(vol > 0.001, role + ": faces point outward (" + vol + ")");
         }
 
-        foreach (var job in new[] { SquadJob.Drone, SquadJob.Radio, SquadJob.AntiTank, SquadJob.Mortar, SquadJob.Demolition })
-        {
-            var m = RoleGearModel.BuildKit(job); double vol = 0;
-            for (int i = 0; i < m.T.Count; i += 3) vol += V3.Dot(m.V[m.T[i]], V3.Cross(m.V[m.T[i + 1]], m.V[m.T[i + 2]])) / 6.0;
-            True(vol > 0.01 && m.V.All(p => p.Y > -0.01f), job + " kit: closed and on the ground (" + vol + ")");
-        }
-
         foreach (var m in new[] { RoleGearModel.BuildMortar(), RoleGearModel.BuildShell() })
         {
             double vol = 0;

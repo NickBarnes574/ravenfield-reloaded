@@ -98,6 +98,7 @@ namespace RavenfieldController
             var svl = slots.AddComponent<VerticalLayoutGroup>();
             svl.spacing = 0; svl.childControlWidth = true; svl.childControlHeight = true; svl.childForceExpandHeight = false; svl.childForceExpandWidth = true;
             for (int i = 0; i < LoadoutPreset.SlotCount; i++) slotRows.Add(MakeSlotRow(slots.transform));
+            slotRows[Presets.Back].go.transform.SetSiblingIndex(1);      // under the primary
             pvSummary = Kit.Label(right.transform, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(p, p), new Vector2(-p, p + 32));
             pvSummary.horizontalOverflow = HorizontalWrapMode.Wrap;
 
@@ -168,11 +169,11 @@ namespace RavenfieldController
             for (int i = 0; i < slotRows.Count; i++)
             {
                 var r = slotRows[i]; var s = c.Slots[i]; var it = equipment.Items[i];
-                bool show = equipment.Stored[i] && !(i == Presets.Gear3 && large);
+                bool show = equipment.Stored[i] && (i > Presets.Gear3 && i != Presets.Back || PresetStore.SlotOn(i)) && !(i == Presets.Gear3 && large);
                 if (r.go.activeSelf != show) r.go.SetActive(show);
                 if (!show) continue;
                 saved++;
-                r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2) + (s.Unavailable ? "  ·  " + s.Reason : "");
+                r.slot.text = Presets.SlotTitle(i, large && i == Presets.Gear2, ExtraSlots.Three) + (s.Unavailable ? "  ·  " + s.Reason : "");
                 r.slot.color = s.State == PresetSlotState.Missing ? Theme.Danger : s.Unavailable ? Theme.Warning : Theme.TextSecondary;
                 r.name.text = it == null ? "Nothing" : it.Name;
                 PresetsScreen.SetState(r.state, s.Unavailable ? s.State : it == null ? PresetSlotState.Empty : PresetSlotState.Ok);

@@ -20,6 +20,15 @@ namespace RavenfieldController
     internal static class LoadoutModel
     {
         public const int Grenade = 5, Binoculars = 6;      // after the game's five slots, as ExtraSlots has them
+        public const int Back = 7;                         // Spec Ops: the second long gun, on your back (Nick 30 Dec, "whatever MGS5 does")
+
+        // Spec Ops: a primary, a secondary on your back and a handgun. Launchers, bags and tools come with a soldier's job.
+        public static List<int> Three(bool grenade, bool binoculars)
+        {
+            var l = new List<int> { 0, Back, 1 };
+            if (grenade) l.Add(Grenade); if (binoculars) l.Add(Binoculars);
+            return l;
+        }
 
         // The slots you can fill now, in order. Large gear takes slots 4 and 5.
         public static List<int> Slots(bool large, bool grenade, bool binoculars)
@@ -51,10 +60,12 @@ namespace RavenfieldController
         }
 
         // The category's name over the list.
-        public static string CategoryName(int slot, bool large)
+        public static string CategoryName(int slot, bool large, bool three = false)
         {
+            if (three && slot == 1) return "Handgun";
             switch (slot)
             {
+                case Back: return "Secondary weapon";
                 case 0: return "Primary weapon"; case 1: return "Secondary weapon"; case Grenade: return "Grenade"; case Binoculars: return "Binoculars";
                 default: return large && slot == LoadoutRules.Gear2 ? "Gear 4 and 5" : "Gear " + (slot + 1);
             }

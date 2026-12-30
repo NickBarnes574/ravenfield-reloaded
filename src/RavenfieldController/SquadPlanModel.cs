@@ -13,14 +13,14 @@ namespace RavenfieldController
     // One soldier. A weapon that is null = his own pick: what the army and his job give him.
     internal sealed class SquadSoldier
     {
-        public const int Slots = 3, Main = 0, Sidearm = 1, Gear = 2;
+        public const int Slots = 4, Main = 0, Sidearm = 1, Gear = 2, Back = 3;      // Gear: from before 0.85.20.340, stays in the file and is not used
         public SquadKind Kind = SquadKind.Rifleman;
         public readonly PresetItem[] Items = new PresetItem[Slots];
         public string Build = "";                    // the parts on his main weapon, "" = its standard ones
         public SquadSoldier() { }
         public SquadSoldier(SquadKind k) { Kind = k; }
         public SquadSoldier Clone() { var s = new SquadSoldier(Kind) { Build = Build }; for (int i = 0; i < Slots; i++) s.Items[i] = Items[i] != null ? Items[i].Clone() : null; return s; }
-        public bool Plain { get { return Items.All(i => i == null) && Build.Length == 0; } }
+        public bool Plain { get { return Items[Main] == null && Items[Sidearm] == null && Items[Back] == null && Build.Length == 0; } }
     }
 
     // A squad: seven places next to you, null = nobody. Yours = your own weapons, parts and gear, null = leave them as they are.
@@ -156,7 +156,7 @@ namespace RavenfieldController
         static string Clean(string s) { return (s ?? "").Replace('\t', ' ').Replace('\n', ' ').Replace('\r', ' '); }
         static string Write(PresetItem i) { return i == null ? "" : Clean(i.Name) + Split + Clean(i.Pack) + Split + Clean(i.WorkshopId); }
         static PresetItem Item(string s) { var t = s.Split('\t'); return t[0].Trim().Length == 0 ? null : new PresetItem { Name = t[0].Trim(), Pack = t.Length > 1 ? t[1] : "", WorkshopId = t.Length > 2 ? t[2] : "" }; }
-        static readonly string[] ItemKeys = { "main", "sidearm", "gear" };
+        static readonly string[] ItemKeys = { "main", "sidearm", "gear", "back" };
 
         public static List<string> Lines(SquadSetup s)
         {
@@ -207,12 +207,17 @@ namespace RavenfieldController
             return s;
         }
 
-        // The same soldiers with the same things. A squad that says nothing about you fits whatever you carry.
+        // The same soldiers with the same things. A squad that says nothing about you fits whatever you carry, and gear doesn't count: only
+        // battles use it. A squad from before the weapon on your back says nothing about that one.
+        static readonly string[] battleOnly = { "you.gear1=", "you.gear2=", "you.gear3=" };
         public static bool Same(SquadSetup a, SquadSetup b)
         {
-            if (a == null || b == null) return false; Func<string, bool> mates = x => x.Length > 0 && char.IsDigit(x[0]);
-            if (!Lines(a).Where(mates).SequenceEqual(Lines(b).Where(mates))) return false;
-            return a.Yours == null || b.Yours == null || Lines(a).Where(x => x.StartsWith("you.")).SequenceEqual(Lines(b).Where(x => x.StartsWith("you.")));
+            if (a == null || b == null) return false; Func<string, bool> mates;
+            mates = x => x.Length > 1 && char.IsDigit(x[0]) && !x.Substring(1).StartsWith(".gear=");
+            if (!Lines(a).Where(mates).SequenceEqual(Lines(b).Where(mates))) return false; if (a.Yours == null || b.Yours == null) return true;
+            bool back = a.Yours.Stored[Presets.Back] && b.Yours.Stored[Presets.Back];
+            Func<string, bool> you = x => x.StartsWith("you.") && !battleOnly.Any(x.StartsWith) && (back || !x.StartsWith("you.back="));
+            return Lines(a).Where(you).SequenceEqual(Lines(b).Where(you));
         }
 
         // ---------- names ----------

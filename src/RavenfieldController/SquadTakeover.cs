@@ -186,6 +186,7 @@ namespace RavenfieldController
                 if (LoadoutUi.IsOpen()) LoadoutUi.Hide();
                 FpsActorController.ReleaseThirdPersonCameraControl();
                 taken.isInvulnerable = false;
+                LeaderGlass.BeforeTakeover(player, taken);
                 ActorManager.PlayerTakeOverBot(taken);        // logs its own exceptions instead of throwing
                 if (player.dead) { Stop("the game's takeover failed"); return false; }
 

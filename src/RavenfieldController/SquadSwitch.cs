@@ -188,10 +188,9 @@ namespace RavenfieldController
         }
 
         // ================================================================ trading places
-        class Gun1 { public WeaponManager.WeaponEntry Entry; public int[] Ammo, Spare; }
         class Body
         {
-            public Vector3 Pos, Facing; public Actor.Stance Stance; public Gun1[] Guns; public int Slot;
+            public Vector3 Pos, Facing; public Actor.Stance Stance; public CarriedGun[] Guns; public int Slot;
             public float Health, MaxHealth; public bool Resupply, Hero; public ActorSkin Skin; public string Name; public object Seen, Priority;
         }
 
@@ -199,17 +198,11 @@ namespace RavenfieldController
         {
             var b = new Body
             {
-                Pos = Feet(a), Facing = Facing(a), Stance = a.stance, Slot = a.activeWeaponSlot, Guns = new Gun1[Carried],
+                Pos = Feet(a), Facing = Facing(a), Stance = a.stance, Slot = a.activeWeaponSlot, Guns = new CarriedGun[Carried],
                 Health = a.health, MaxHealth = a.maxHealth, Resupply = a.needsResupply, Hero = a.hasHeroArmor, Skin = a.overrideActorSkin, Name = a.name,
                 Seen = highlighted.GetValue(a), Priority = highPriority.GetValue(a),
             };
-            for (int i = 0; i < Carried; i++)
-            {
-                var w = a.weapons[i];
-                if (w == null || w.weaponEntry == null) continue;
-                var parts = w.GetComponentsInChildren<Weapon>(true);     // the weapon itself first, then e.g. its grenade launcher
-                b.Guns[i] = new Gun1 { Entry = w.weaponEntry, Ammo = parts.Select(p => p.ammo).ToArray(), Spare = parts.Select(p => p.spareAmmo).ToArray() };
-            }
+            for (int i = 0; i < Carried; i++) b.Guns[i] = CarriedGun.Of(a.weapons[i]);
             return b;
         }
 
@@ -322,9 +315,7 @@ namespace RavenfieldController
                 var g = b.Guns[i];
                 if (g == null) continue;
                 var w = (Weapon)spawnWeapon.Invoke(a, new object[] { g.Entry, i });
-                if (w == null) continue;
-                var parts = w.GetComponentsInChildren<Weapon>(true);
-                for (int k = 0; k < parts.Length && k < g.Ammo.Length; k++) { parts[k].ammo = g.Ammo[k]; parts[k].spareAmmo = g.Spare[k]; }
+                g.Fill(w);
             }
             int slot = Usable(a, b.Slot) ? b.Slot : Enumerable.Range(0, Carried).Where(i => Usable(a, i)).DefaultIfEmpty(-1).First();
             if (slot >= 0) a.SwitchWeapon(slot);

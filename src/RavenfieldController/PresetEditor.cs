@@ -82,6 +82,7 @@ namespace RavenfieldController
                 r.state = Kit.Label(r.go.transform, "", TS.Secondary, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleRight, new Vector2(0.7f, 0), Vector2.one, Vector2.zero, new Vector2(-cp, 0));
                 rows.Add(r);
             }
+            rows[Presets.Back].go.transform.SetSiblingIndex(rows[Presets.Primary].go.transform.GetSiblingIndex() + 1);      // under the primary
 
             Kit.Button(ActionRow, "CANCEL", Kit.Style.Secondary, () => OnBack(), 200);
             Kit.Button(ActionRow, "SAVE", Kit.Style.Primary, () => Save(), 200);
@@ -112,12 +113,11 @@ namespace RavenfieldController
             foreach (var r in rows)
             {
                 int i = r.slot;
-                bool extraOn = i == Presets.Grenade ? ExtraSlots.GrenadeOn : i == Presets.Binoculars ? ExtraSlots.BinocularsOn : true;
-                bool show = (extraOn || draft.Stored[i]) && !(i == Presets.Gear3 && large);
+                bool show = (PresetStore.SlotOn(i) || draft.Stored[i] && (i == Presets.Grenade || i == Presets.Binoculars)) && !(i == Presets.Gear3 && large);
                 if (r.go.activeSelf != show) r.go.SetActive(show);
                 if (!show) continue;
                 var s = c.Slots[i]; var it = draft.Items[i];
-                r.label.text = Presets.SlotTitle(i, large && i == Presets.Gear2) + (s.Unavailable ? "  ·  " + s.Reason : "");
+                r.label.text = Presets.SlotTitle(i, large && i == Presets.Gear2, ExtraSlots.Three) + (s.Unavailable ? "  ·  " + s.Reason : "");
                 r.label.color = s.State == PresetSlotState.Missing ? Theme.Danger : s.Unavailable ? Theme.Warning : Theme.TextSecondary;
                 r.name.text = !draft.Stored[i] ? "Not saved (keeps the current item)" : it == null ? "Nothing" : GunKit.Called(it.Name);
                 r.name.color = draft.Stored[i] ? Theme.TextPrimary : Theme.TextSecondary;
@@ -140,7 +140,7 @@ namespace RavenfieldController
         {
             var lo = LoadoutUi.instance;
             if (lo == null) return;
-            WeaponSelectionUi w = slot == Presets.Primary ? lo.primaryWeaponSelection : slot == Presets.Secondary ? lo.secondaryWeaponSelection : lo.gearWeaponSelection;
+            WeaponSelectionUi w = slot == Presets.Primary || slot == Presets.Back ? lo.primaryWeaponSelection : slot == Presets.Secondary ? lo.secondaryWeaponSelection : lo.gearWeaponSelection;
             if (w == null) return;
             bool large = Gear2Large();
             var current = PresetStore.Find(draft.Items[slot]);
@@ -155,7 +155,7 @@ namespace RavenfieldController
             var items = WeaponPicker.BuildItems(w, accept, equipped, false, out var tagOrder);
             items[0].Equipped = draft.Stored[slot] && draft.Items[slot] == null;   // NOTHING only when the slot is empty, not missing
             string missing = draft.Items[slot] != null && current == null ? "  ·  saved: " + draft.Items[slot].Name + " (missing)" : "";
-            PresetSlotBrowser.Instance.Show(Presets.SlotTitle(slot, false), draft.Name + "  ·  in preset: " + (draft.Items[slot] != null ? draft.Items[slot].Name : "nothing") + missing,
+            PresetSlotBrowser.Instance.Show(Presets.SlotTitle(slot, false, ExtraSlots.Three), draft.Name + "  ·  in preset: " + (draft.Items[slot] != null ? draft.Items[slot].Name : "nothing") + missing,
                 items, tagOrder, it =>
                 {
                     var e = it.Ref as Entry;

@@ -132,7 +132,7 @@ namespace RavenfieldController
             string job = SquadRoles.JobName(a);
             if (job == null) Toast.Show(M.Down(a.name, shot), 4f);    // specialists have their own message (SquadRoles)
             // A drone kit, radio or launcher gets its own line at the same place.
-            if (shot && !SquadRoles.CarriesKit(a)) b.Line = ObjectiveUi.CreateObjective(M.Prompt(a.name), a.CenterPosition());
+            if (shot) b.Line = ObjectiveUi.CreateObjective(M.Prompt(a.name), a.CenterPosition());
         }
 
         static bool IsOfficer(Actor a)
@@ -155,13 +155,6 @@ namespace RavenfieldController
                 g[i] = new Gun { Entry = w.weaponEntry, Ammo = parts.Select(p => p.ammo).ToArray(), Spare = parts.Select(p => p.spareAmmo).ToArray() };
             }
             return g;
-        }
-
-        // Somebody picked up his kit: the place gets a line of its own.
-        internal static void KitTaken(Actor a)
-        {
-            var b = On ? Of(a) : null;
-            if (b != null && b.Line == null && a.dead && HasShot(a)) b.Line = ObjectiveUi.CreateObjective(M.Prompt(a.name), Center(a));
         }
 
         static void DropLine(Body b) { if (b.Line != null) b.Line.Remove(); b.Line = null; }
@@ -192,14 +185,15 @@ namespace RavenfieldController
             var at = Feet(a, by);
             foreach (var j in jobs.Where(x => x.Body == b).ToList()) End(j, "done");
 
-            bool noLauncher = !SquadRoles.HandBack(a);
+            var gone = SquadRoles.Gone(a);                            // what somebody else carries now
             var set = new WeaponManager.LoadoutSet();
             for (int i = 0; i < 5; i++)
             {
                 var g = b.Guns[i] as Gun;
-                if (g == null || noLauncher && g.Entry.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor) continue;
+                if (g == null || gone.Contains(g.Entry)) continue;
                 if (i == 0) set.primary = g.Entry; else if (i == 1) set.secondary = g.Entry; else if (i == 2) set.gear1 = g.Entry; else if (i == 3) set.gear2 = g.Entry; else set.gear3 = g.Entry;
             }
+            if (set.primary == null && gone.Count > 0) set.primary = SquadRoles.PlainGun(a);
             var followers = a.aiControlled ? null : SquadTakeover.Followers(match, a);
             reviving = true;
             try { a.SpawnAt(at, Quaternion.LookRotation(face.sqrMagnitude > 0.01f ? face : by.transform.forward), set); }
@@ -332,7 +326,7 @@ namespace RavenfieldController
             b.A = taken; b.GivenUp = false; b.Tries = 0;
             for (int i = 5; i < b.Guns.Length; i++) b.Guns[i] = null; // grenades and binoculars stay with you
             bodies.Add(b);
-            if (HasShot(taken) && !SquadRoles.CarriesKit(taken)) b.Line = ObjectiveUi.CreateObjective(M.Prompt(taken.name), Center(taken));
+            if (HasShot(taken)) b.Line = ObjectiveUi.CreateObjective(M.Prompt(taken.name), Center(taken));
         }
 
         static Vector3 Center(Actor a) { return a.ragdoll.IsRagdoll() ? a.ragdoll.Position() : a.CenterPosition(); }

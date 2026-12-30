@@ -22,7 +22,7 @@ namespace RavenfieldController
 
     internal sealed class LoadoutPreset
     {
-        public const int SlotCount = 7;
+        public const int SlotCount = 8;
         public string Id = "", Name = "", ArmyKey = "", ArmyLabel = "";
         // Cosmetic icon id from TacticalIcons ("loadout.recon"); "" = none stored (shows loadout.custom). Optional
         // "icon=" line: older builds ignore it, older files simply have none.
@@ -49,6 +49,7 @@ namespace RavenfieldController
         public bool Allowed = true;          // the player's team rules allow it
         public string NotAllowedReason = "";
         public bool Grenade, Binoculars;     // fits the mod's extra slots
+        public bool Launcher;                // anti-tank: comes with a job in Spec Ops, never as a second weapon
         public object Ref;
     }
 
@@ -89,15 +90,24 @@ namespace RavenfieldController
 
     internal static class Presets
     {
-        public const int Primary = 0, Secondary = 1, Gear1 = 2, Gear2 = 3, Gear3 = 4, Grenade = 5, Binoculars = 6;
-        public static readonly string[] SlotKeys = { "primary", "secondary", "gear1", "gear2", "gear3", "grenade", "binoculars" };
+        public const int Primary = 0, Secondary = 1, Gear1 = 2, Gear2 = 3, Gear3 = 4, Grenade = 5, Binoculars = 6, Back = 7;
+        public static readonly string[] SlotKeys = { "primary", "secondary", "gear1", "gear2", "gear3", "grenade", "binoculars", "back" };
+
+        // The slots you have now. three = Spec Ops: no gear, a second weapon on your back instead. What the others hold stays saved.
+        public static bool SlotOn(int slot, bool grenade, bool binoculars, bool three)
+        {
+            if (slot == Grenade) return grenade; if (slot == Binoculars) return binoculars;
+            return slot == Back ? three : !three || slot < Gear1;
+        }
         public const string NothingValue = "-";
         public const int MaxName = 32;
 
-        public static string SlotTitle(int slot, bool large)
+        public static string SlotTitle(int slot, bool large, bool three = false)
         {
+            if (three && slot == Secondary) return "HANDGUN";
             switch (slot)
             {
+                case Back: return "SECONDARY";
                 case Primary: return "PRIMARY";
                 case Secondary: return "SECONDARY";
                 case Gear1: return "GEAR 3";
@@ -131,8 +141,8 @@ namespace RavenfieldController
 
         // ---------- checking ----------
         // find: the installed weapon with exactly this name and Workshop ID (null if none). current: the
-        // items in the seven slots now (null = nothing), compared by reference.
-        public static PresetCheck Check(LoadoutPreset p, Func<PresetItem, PresetWeapon> find, object[] current, bool grenadeOn, bool binocularsOn)
+        // items in the slots now (null = nothing), compared by reference.
+        public static PresetCheck Check(LoadoutPreset p, Func<PresetItem, PresetWeapon> find, object[] current, bool grenadeOn, bool binocularsOn, bool three = false)
         {
             var c = new PresetCheck();
             for (int i = 0; i < LoadoutPreset.SlotCount; i++)
@@ -140,7 +150,7 @@ namespace RavenfieldController
                 var r = new ResolvedSlot();
                 c.Slots[i] = r;
                 object cur = current != null && i < current.Length ? current[i] : null;
-                bool slotOn = i == Grenade ? grenadeOn : i == Binoculars ? binocularsOn : true;
+                bool slotOn = SlotOn(i, grenadeOn, binocularsOn, three);
                 if (!p.Stored[i] || !slotOn) { r.State = PresetSlotState.NotSaved; r.Reason = p.Stored[i] ? "Slot switched off" : "Not saved"; continue; }
                 var it = p.Items[i];
                 if (it == null) { r.State = cur == null ? PresetSlotState.Equipped : PresetSlotState.Empty; continue; }
@@ -164,6 +174,7 @@ namespace RavenfieldController
         {
             if (slot == Grenade) return w.Grenade;
             if (slot == Binoculars) return w.Binoculars;
+            if (slot == Back) return w.Kind == SlotKind.Primary && !w.Launcher;
             if (slot == Gear1) return w.Kind == SlotKind.Gear;   // the game moves large gear out of gear 3
             return LoadoutRules.Eligible(slot, w.Kind);
         }
@@ -263,14 +274,14 @@ namespace RavenfieldController
         }
 
         // Confirm text: which slots keep the current item, and why.
-        public static List<string> UnavailableLines(LoadoutPreset p, PresetCheck c, Func<int, string> currentName)
+        public static List<string> UnavailableLines(LoadoutPreset p, PresetCheck c, Func<int, string> currentName, bool three = false)
         {
             var lines = new List<string>();
             for (int i = 0; i < LoadoutPreset.SlotCount; i++)
             {
                 var s = c.Slots[i];
                 if (!s.Unavailable) continue;
-                lines.Add(SlotTitle(i, false) + ": " + p.Items[i].Name + "  -  " + s.Reason + ". Keeps " + currentName(i) + ".");
+                lines.Add(SlotTitle(i, false, three) + ": " + p.Items[i].Name + "  -  " + s.Reason + ". Keeps " + currentName(i) + ".");
             }
             return lines;
         }
@@ -346,6 +357,7 @@ namespace RavenfieldController
             p.ArmyLabel = forArmy ? (armyLabel ?? "") : "";
             for (int i = 0; i < LoadoutPreset.SlotCount; i++)
             {
+                if (replace != null && equipment != null && !equipment.Stored[i]) continue;      // a slot you don't have now keeps what the preset says
                 p.Items[i] = equipment != null && equipment.Items[i] != null ? equipment.Items[i].Clone() : null;
                 p.Stored[i] = equipment != null && equipment.Stored[i];
             }

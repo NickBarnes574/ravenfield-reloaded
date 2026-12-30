@@ -53,9 +53,8 @@ static class JammerTests
         // C4 is the quick way, the hand the slow one.
         True(M.CutSeconds >= 4f * M.C4Seconds, "C4 is much faster"); True(D.Clear > SideOpsModel.BlastRange * 1.3f, "he gets out of the blast");
         Eq(null, D.Problem(null, true, true, 0f, 1), "you have it"); Eq(null, D.Problem(null, true, false, 20f, 1), "he is near"); Eq("Your demolition soldier is too far away", D.Problem(null, true, false, 80f, 1), "far");
-        Eq("No C4 left", D.Problem(null, true, true, 0f, 0), "used up"); Eq("Pick up the C4 first", D.Problem(SquadRolesModel.Block(SquadJob.Demolition, true, false, false, false), false, false, 0f, 3), "on the ground");
+        Eq("No C4 left", D.Problem(null, true, true, 0f, 0), "used up"); Eq("Nobody is the demolition soldier now", D.Problem(SquadRolesModel.Block(SquadJob.Demolition, true, false, false, false, true), false, false, 0f, 3), "his role is free");
         Eq(null, D.Sending(null, true, false, false, false, 2, 60f), "goes"); Eq("busy", D.Sending(null, true, false, true, false, 2, 60f), "busy"); Eq("in a vehicle", D.Sending(null, true, false, false, true, 2, 60f), "seated"); Eq("too far away", D.Sending(null, true, false, false, false, 2, 300f), "too far");
-        True(SquadRolesModel.Recoverable(SquadJob.Demolition), "C4 is equipment: it can be picked up");
 
         // The models: closed the right way round, small enough, inside the colliders' reach and the ground that was checked.
         foreach (var part in new[] { new KeyValuePair<string, GearMesh>("base", JammerMesh.Base()), new KeyValuePair<string, GearMesh>("mast", JammerMesh.Mast()), new KeyValuePair<string, GearMesh>("ropes", JammerMesh.Ropes()), new KeyValuePair<string, GearMesh>("charge", JammerMesh.Charge()) })

@@ -66,7 +66,7 @@ namespace RavenfieldController
                         if (want != got && !(want != null && want.prefab == null && got == null))
                             Mismatch("slot " + (i + 1) + ": loadout has " + Name(want) + ", spawned " + Name(got));
                     }
-                if (from != null && shown != null && !from.SameAs(shown))
+                if (from != null && shown != null && !ExtraSlots.Three && !from.SameAs(shown))      // Spec Ops: without the gear, see ExtraSlots.ForSpecOps
                     Mismatch("spawned from " + Describe(from) + " but the loadout screen shows " + Describe(shown));
                 ExtraSlots.CheckSpawn(a);
             }

@@ -47,6 +47,7 @@ namespace RavenfieldController
         public bool Revive = true;            // revive wounded soldiers, both sides (Nick 27 Dec): Native and Enhanced, default On
         public bool Roles = true;             // squad specialists (Nick 26 Dec): Native and Enhanced, default On
         public bool Mortar = true;            // mortarman and mortar (Nick 27 Dec): Native and Enhanced, default On, part of the specialists
+        public bool RoleSwitch = true;        // anyone can take over a fallen specialist's job (Nick 30 Dec): Native and Enhanced, default On
         public bool SquadSize = true;         // bigger squads get noticed sooner (Nick 30 Dec): Native and Enhanced, default On
         public bool Enhanced;                 // default Native (Nick D2)
         public int Density;                   // 0 Light (default), 1 Standard, 2 Heavy
@@ -85,6 +86,7 @@ namespace RavenfieldController
             if (f.TryGetValue(PdaModel.KOn, out v)) s.Pda = v != "0";
             if (f.TryGetValue(SquadRolesModel.KOn, out v)) s.Roles = v != "0";
             if (f.TryGetValue(MortarModel.KOn, out v)) s.Mortar = v != "0";
+            if (f.TryGetValue(SquadRolesModel.KSwitch, out v)) s.RoleSwitch = v != "0";
             if (f.TryGetValue(SquadStealthModel.KOn, out v)) s.SquadSize = v != "0";
             if (f.TryGetValue(KMission, out v)) s.Enhanced = v == "1";
             if (f.TryGetValue(KDensity, out v) && int.TryParse(v, NumberStyles.Integer, CultureInfo.InvariantCulture, out i)) s.Density = Math.Max(0, Math.Min(2, i));
@@ -129,12 +131,12 @@ namespace RavenfieldController
 
         public override string ToString()
         {
-            if (!Enhanced) return "Native" + (Takeover ? "" : ", squad takeover off") + (Roles ? "" : ", squad specialists off") + (Mortar ? "" : ", mortar off") + (Switch ? "" : ", squad switch off");
+            if (!Enhanced) return "Native" + (Takeover ? "" : ", squad takeover off") + (Roles ? "" : ", squad specialists off") + (RoleSwitch ? "" : ", role switching off") + (Mortar ? "" : ", mortar off") + (Switch ? "" : ", squad switch off");
             return "Enhanced " + Densities[Density] + " (main threats " + So11ThreatModel.LimitLabel(Density, ThreatLimit) + ", insertion " + ImInsertionModel.Methods[Insertion] + ", garrisons " + (Garrisons ? "on" : "off") + ", patrols " + (Patrols ? "on" : "off")
                 + ", marksmen " + (Marksmen ? "on" : "off") + ", observers " + (Observers ? "on" : "off") + ", attack heli " + (AttackHeli ? "on" : "off") + ", side objectives " + (SideObjectives ? "on" : "off")
                 + ", mines " + On(Mines) + ", road ambush " + On(Ambushes) + ", hunter-killer " + On(Hunters) + ", counterattack " + On(Counters) + ", mortar spotters " + On(Spotters) + ", exfil ambush " + On(ExfilAmbush)
                 + ", enemy drones obs " + On(DroneObs) + " bomb " + On(DroneBomb) + " FPV " + On(DroneFpv) + ", flares paras " + On(FlareParas) + " vehicles " + On(FlareVehicles) + " air " + On(FlareAir) + ", convoy " + On(Convoy) + ", downed pilot " + On(Pilot) + ", radar " + On(Radar) + ", dogs " + On(Dogs) + ", soldier tactics " + On(Tactics)
-                + ", style " + Style + ", rising alert " + On(Alert) + ", search " + On(Search) + ", moving exfil " + On(ExfilMoves) + ", unreliable intel " + On(Intel) + ", officer " + On(Officer) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")" + (Takeover ? "" : ", squad takeover off") + (Roles ? "" : ", squad specialists off") + (Mortar ? "" : ", mortar off") + (Switch ? "" : ", squad switch off");
+                + ", style " + Style + ", rising alert " + On(Alert) + ", search " + On(Search) + ", moving exfil " + On(ExfilMoves) + ", unreliable intel " + On(Intel) + ", officer " + On(Officer) + ", seed " + (Seed == 0 ? "random" : Seed.ToString(CultureInfo.InvariantCulture)) + ")" + (Takeover ? "" : ", squad takeover off") + (Roles ? "" : ", squad specialists off") + (RoleSwitch ? "" : ", role switching off") + (Mortar ? "" : ", mortar off") + (Switch ? "" : ", squad switch off");
         }
     }
 

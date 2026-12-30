@@ -52,7 +52,7 @@ public class LoadoutLab : BaseUnityPlugin
     IEnumerator Only(List<string> want)
     {
         var stand = AccessTools.TypeByName("RavenfieldController.LoadoutStand"); var turn = AccessTools.Method(stand, "Turn"); var done = new HashSet<string>();
-        for (int slot = 0; slot < 7; slot++)
+        for (int slot = 0; slot < 8; slot++)
         {
             Do("GoSlot", slot); yield return Wait(.3f); if ((int)Get("slot") != slot) continue;
             var raw = ((IList)Get("lines")).Cast<object>().Select(l => AccessTools.Field(l.GetType(), "Item").GetValue(l)).Where(i => i != null).Select(i => (string)AccessTools.Field(i.GetType(), "Name").GetValue(i)).ToList();
@@ -110,7 +110,7 @@ public class LoadoutLab : BaseUnityPlugin
         string only = Path.Combine(dir, "only.txt"); if (File.Exists(only)) { yield return Only(File.ReadAllLines(only).Select(l => l.Trim()).Where(l => l != "").ToList()); yield break; }
         // Every weapon in every category as a 3D model: which ones stay flat.
         bool all = File.Exists(Path.Combine(dir, "all.txt"));
-        for (int slot = 0; all && slot < 7; slot++)
+        for (int slot = 0; all && slot < 8; slot++)
         {
             Do("GoSlot", slot); yield return Wait(.3f); if ((int)Get("slot") != slot) { W("slot " + slot + " is not there now"); continue; }
             var raw = Items().Select(Name).ToList(); float worst = 0f; int seen = 0; var flat = new List<string>();
@@ -126,7 +126,7 @@ public class LoadoutLab : BaseUnityPlugin
         Dir(0, -1); yield return Wait(.6f); Dir(0, -1); yield return Wait(.8f); Check(Cur > from && Focus != null && Focus.name == "RF Row", "down goes on in the list, never onto a heading: " + from + " to " + Cur); yield return Shot("10-another-weapon");
         A(); yield return Wait(.6f); Check(InSlot(0) != had && Open, "A selects it: " + had + " to " + InSlot(0)); yield return Shot("11-selected");
         int was = Cur; Do("Jump", 1); yield return Wait(.9f); Check(Cur != was, "RT goes to the next type: line " + was + " to " + Cur); yield return Shot("12-next-type"); Do("Jump", -1); yield return Wait(.4f);
-        for (int i = 1; i < 7; i++) { Do("OnTab", 1); yield return Wait(1f); yield return Shot("13-category-" + Get("slot")); } Do("GoSlot", 0); yield return Wait(.5f);
+        for (int i = 1; i < 8; i++) { Do("OnTab", 1); yield return Wait(1f); yield return Shot("13-category-" + Get("slot")); } Do("GoSlot", 0); yield return Wait(.5f);
         Do("Find"); yield return Wait(.7f); yield return Shot("14-find"); var fp = AccessTools.TypeByName("RavenfieldController.SourcePicker"); AccessTools.Method(fp, "Close").Invoke(AccessTools.Field(fp, "Instance").GetValue(null), null); yield return Wait(.5f); Check(Focus != null && Focus.name == "RF Row", "back on the list after Find");
         Do("TourState", "empty"); yield return Wait(.6f); yield return Shot("15-nothing-found"); Do("GoSlot", 1); Do("GoSlot", 0); yield return Wait(.5f);
 

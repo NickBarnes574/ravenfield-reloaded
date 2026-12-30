@@ -1,4 +1,4 @@
-// Spec Ops squad specialists (SquadRolesModel.cs): who gets which job, what can be recovered, when kits are picked up.
+// Spec Ops squad specialists (SquadRolesModel.cs): who gets which job, who can take over a free role and what the player reads.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -30,22 +30,44 @@ static class SquadRolesTests
         Eq("0,1,2,0,1,2,1,0,-1", S(SquadRolesModel.Assign(3, 0, true, true, true)), "a small squad shares the mortar too");
         Eq("0,1,2,3,4,5,1,6,0", S(SquadRolesModel.Assign(7, 0, true, true, true, true)), "something to blow up: somebody takes the C4 as well");
 
-        var kits = Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Where(SquadRolesModel.Recoverable).ToArray();
-        Eq("AntiTank,Drone,Radio,Mortar,Demolition", string.Join(",", kits.Select(k => k.ToString()).ToArray()), "equipment can be picked up, skills can't");
         foreach (SquadJob j in Enum.GetValues(typeof(SquadJob)))
         {
-            Eq(SquadRolesModel.Recoverable(j), SquadRolesModel.LostRadio(j, "TALON-2", false).Contains("still with the body"), j + " radio line");
-            Eq(!SquadRolesModel.Recoverable(j), SquadRolesModel.Lost(j, false).Contains("this mission"), j + " message");
+            Eq(true, SquadRolesModel.LostRadio(j, "TALON-2", false, true).EndsWith("Somebody has to take over."), j + ": anyone can take over, medic and mechanic too");
+            Eq(true, SquadRolesModel.LostRadio(j, "TALON-2", false, false).EndsWith("Nobody can fill in for that."), j + ": not with role switching off");
+            Eq(true, SquadRolesModel.Lost(j, false, true).EndsWith("until somebody takes this role") && SquadRolesModel.Lost(j, false, false).EndsWith("this mission"), j + " message");
         }
+        Eq("Radio operator down: revive the soldier or give the role to somebody else", SquadRolesModel.Down(SquadJob.Radio, false, true), "while a revive is possible");
+        Eq("Radio operator down: revive the soldier to get the job done again", SquadRolesModel.Down(SquadJob.Radio, false, false), "role switching off");
+        Eq(9, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Short).Distinct().Count(), "a word each on the wheel");
+
+        // ---------- changing roles ----------
+        Func<bool, bool, bool, bool, string, string, bool, bool, bool, bool, string> why = SquadRolesModel.WhyNot;
+        Eq(null, why(true, false, false, true, null, null, false, false, false, false), "a free role: go ahead");
+        Eq("Role switching is off in this match", why(false, false, false, true, null, null, false, false, false, false), "the setting");
+        Eq("TALON-4 has this role", why(true, false, false, true, "TALON-4", null, false, false, false, false), "every role exists once");
+        Eq("TALON-3 is taking this role", why(true, false, false, true, null, "TALON-3", false, false, false, false), "somebody was quicker");
+        Eq("Nobody brought this along", why(true, false, false, false, null, null, false, false, false, false), "only what came along");
+        Eq("Already changing roles", why(true, true, false, true, null, null, false, false, false, false), "one change at a time");
+        Eq("Already has this role", why(true, false, true, true, "TALON-4", null, false, false, false, false), "own role");
+        Eq("Bring the drone back first", why(true, false, false, true, null, null, false, true, false, false), "drone up");
+        Eq("Has to get out of the vehicle first", why(true, false, false, true, null, null, false, false, true, false), "seated");
+        Eq("Not possible right now", why(true, false, false, true, null, null, false, false, false, true), "swimming, on a ladder, knocked over");
+        Eq(1, SquadRolesModel.Best(new[] { 80f, 0f, 45f }), "the plain soldier is suggested first");
+        Eq(-1, SquadRolesModel.Best(new float[0]), "nobody");
+        Eq(true, SquadRolesModel.Worth(new[] { SquadJob.Engineer, SquadJob.Radio }) == SquadRolesModel.Worth(SquadJob.Radio) && SquadRolesModel.Worth(new SquadJob[0]) == 0f, "the most important role counts");
+        Eq("TALON-4 becomes the radio operator, no longer anti-tank soldier", SquadRolesModel.Offer("TALON-4", SquadJob.Radio, "Anti-tank soldier"), "what it costs");
+        Eq("TALON-4 becomes the mechanic", SquadRolesModel.Offer("TALON-4", SquadJob.Engineer, null), "a plain soldier gives nothing up");
+        Eq("TALON-4 is changing to radio operator, 5 seconds", SquadRolesModel.Begins(SquadJob.Radio, false, "TALON-4"), "begins");
+        Eq("You are the radio operator now", SquadRolesModel.Taken(SquadJob.Radio, true, null), "done");
         Eq(9, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Icon).Distinct().Count(), "an icon each");
         Eq(9, Enum.GetValues(typeof(SquadJob)).Cast<SquadJob>().Select(SquadRolesModel.Gear).Distinct().Count(), "a look each");
 
-        Eq(null, SquadRolesModel.Block(SquadJob.Drone, false, false, false, false), "roles off: drones as before");
-        Eq(null, SquadRolesModel.Block(SquadJob.Drone, true, true, false, false), "operator alive");
-        Eq("Pick up the drone kit first", SquadRolesModel.Block(SquadJob.Drone, true, false, false, false), "operator dead");
-        Eq("Pick up the radio first", SquadRolesModel.Block(SquadJob.Radio, true, false, false, false), "radio operator dead");
-        Eq("Your operator is in a vehicle", SquadRolesModel.Block(SquadJob.Drone, true, true, true, false), "operator seated");
-        Eq(null, SquadRolesModel.Block(SquadJob.Radio, true, true, true, false), "the radio works from a vehicle");
+        Eq(null, SquadRolesModel.Block(SquadJob.Drone, false, false, false, false, true), "roles off: drones as before");
+        Eq(null, SquadRolesModel.Block(SquadJob.Drone, true, true, false, false, true), "operator alive");
+        Eq("Nobody is the drone operator now", SquadRolesModel.Block(SquadJob.Drone, true, false, false, false, true), "operator dead");
+        Eq("Radio operator is down", SquadRolesModel.Block(SquadJob.Radio, true, false, false, false, false), "radio operator dead, role switching off");
+        Eq("Your operator is in a vehicle", SquadRolesModel.Block(SquadJob.Drone, true, true, true, false, true), "operator seated");
+        Eq(null, SquadRolesModel.Block(SquadJob.Radio, true, true, true, false, true), "the radio works from a vehicle");
 
         Eq(4, SquadRolesModel.FreeSlot(new[] { true, true, true, true, false }, 4, 3, 2), "free slot");
         Eq(-1, SquadRolesModel.FreeSlot(new[] { true, true, true, true, true }, 4, 3, 2), "no free slot");
@@ -56,8 +78,8 @@ static class SquadRolesTests
         Eq("Marksman + drone", SquadRolesModel.Label(new[] { SquadJob.Drone, SquadJob.Marksman }), "one soldier, both jobs");
         Eq("Marksman", SquadRolesModel.Label(new[] { SquadJob.Marksman }), "marksman without a drone");
         Eq(null, SquadRolesModel.Label(new SquadJob[0]), "no label for a plain soldier");
-        Eq(true, SquadRolesModel.Lost(SquadJob.Drone, true).StartsWith("Drone operator and marksman down"), "one message for both");
-        Eq(true, SquadRolesModel.LostRadio(SquadJob.Drone, "TALON-2", true).Contains("drone operator and marksman."), "one radio line for both");
+        Eq(true, SquadRolesModel.Lost(SquadJob.Drone, true, true).StartsWith("Drone operator and marksman down"), "one message for both");
+        Eq(true, SquadRolesModel.LostRadio(SquadJob.Drone, "TALON-2", true, true).Contains("drone operator and marksman."), "one radio line for both");
 
         Eq(2, SquadRolesModel.PickGun(new[] { true, false, true, true }, new[] { 30, 100, 100, 200 }), "the belt-fed gun, not the rifle or the bolt action");
         Eq(3, SquadRolesModel.PickGun(new[] { true, true, true, true }, new[] { 30, 999, 45, 75 }), "a drum rather than a minigun");
@@ -73,12 +95,6 @@ static class SquadRolesTests
         Eq(false, Enumerable.Range(0, 12).Any(i => slow.Round(20f + i)), "a round a second pins nobody");
         Eq(true, SquadRolesModel.HeadDown(2.9f, 0) && !SquadRolesModel.HeadDown(3.1f, 0), "behind cover he looks up now and then");
         Eq(true, SquadRolesModel.SpotSeconds(50f) < 2f && SquadRolesModel.SpotSeconds(400f) >= 3.5f, "marking takes longer from far away");
-
-        Eq(true, SquadRolesModel.PicksUp(true, 2f, 0.5f, 0f), "you pick it up at once");
-        Eq(false, SquadRolesModel.PicksUp(false, 2f, 0.5f, 1f), "a squadmate not yet");
-        Eq(true, SquadRolesModel.PicksUp(false, 2f, 0.5f, 5f), "a squadmate after a moment");
-        Eq(false, SquadRolesModel.PicksUp(true, 2f, 6f, 9f), "not from the floor above");
-        Eq(false, SquadRolesModel.PicksUp(true, 4f, 0f, 9f), "too far");
 
         Eq(true, SquadRolesModel.Repairable(false, false, 500f, 1000f, 0f, false, false), "damaged and parked");
         Eq(false, SquadRolesModel.Repairable(false, false, 990f, 1000f, 0f, false, false), "a scratch");
@@ -110,6 +126,8 @@ static class SquadRolesTests
 
         Eq(true, So01Settings.From(null).Roles, "default on");
         Eq(false, So01Settings.From(new Dictionary<string, string> { { SquadRolesModel.KOn, "0" } }).Roles, "off");
+        Eq(true, So01Settings.From(null).RoleSwitch, "role switching: default on");
+        Eq(false, So01Settings.From(new Dictionary<string, string> { { SquadRolesModel.KSwitch, "0" } }).RoleSwitch, "and off");
 
         Console.WriteLine("SquadRolesTests: " + (run - failed) + "/" + run);
         return failed;
