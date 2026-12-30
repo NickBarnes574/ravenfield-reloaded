@@ -189,7 +189,7 @@ namespace RavenfieldController
             {
                 var c = cards[i]; bool on = i < l.Count; if (c.Go.activeSelf != on) c.Go.SetActive(on); if (!on) continue;
                 bool here = l[i] == slot; var s = Picture(who != null && l[i] == SquadSoldier.Main ? SquadPlan.Main(who) : InSlot(l[i]));
-                c.Art.sprite = s; c.Art.enabled = s != null; c.Art.color = Theme.White(here ? 1f : 0.55f); c.Empty.enabled = s == null; c.Bar.enabled = here;      // 0.55: the other categories step back
+                c.Art.sprite = s; c.Art.enabled = s != null; c.Art.color = Theme.White(here ? 1f : 0.55f); c.Empty.text = who != null ? "Standard" : "Empty"; c.Empty.enabled = s == null; c.Bar.enabled = here;      // 0.55: the other categories step back
             }
             TitleText.text = who == null ? "LOADOUT" : SquadPlanModel.Name(who.Kind).ToUpperInvariant(); SubText.text = who == null ? "Choose what you carry" : "Choose what this soldier carries";
         }
@@ -216,7 +216,7 @@ namespace RavenfieldController
                 foreach (var i in g.Value) lines.Add(new Line { Item = i, Name = i.Nothing ? who != null ? "Standard" : "Leave empty" : Plain(i.Name) });
             }
             tops = new float[lines.Count + 1]; for (int i = 0; i < lines.Count; i++) tops[i + 1] = tops[i] + (lines[i].Heading ? HeadH : RowH);
-            int n = list.Count(i => !i.Nothing); caption.text = search.Length > 0 ? "\"" + search.ToUpperInvariant() + "\"" : filter != null ? filter.Name.ToUpperInvariant() : LoadoutModel.CategoryName(slot, who == null && WeaponPicker.Large).ToUpperInvariant(); count.text = n.ToString(); empty.text = n == 0 ? LoadoutModel.Empty(filter, search) : "";
+            int n = list.Count(i => !i.Nothing); caption.text = search.Length > 0 ? "\"" + search.ToUpperInvariant() + "\"" : filter != null ? filter.Name.ToUpperInvariant() : who != null && slot == SquadSoldier.Gear ? "GEAR" : LoadoutModel.CategoryName(slot, who == null && WeaponPicker.Large).ToUpperInvariant(); count.text = n.ToString(); empty.text = n == 0 ? LoadoutModel.Empty(filter, search) : "";
             int to = lines.FindIndex(l => l.Item != null && (toEquipped ? l.Item.Equipped : l.Item == was)); if (to < 0) to = lines.FindIndex(l => l.Item != null && !l.Item.Nothing); cur = Mathf.Max(0, to >= 0 ? to : lines.FindIndex(l => l.Item != null));
             if (toEquipped) off = tops[cur] - rowsBox.rect.height * 0.4f; Rows(cur); dirty = true; Ask();
         }
@@ -233,7 +233,7 @@ namespace RavenfieldController
                 if (used == rows.Count) rows.Add(MakeRow()); var r = rows[used++]; var l = lines[i]; if (!r.Go.activeSelf) r.Go.SetActive(true);
                 Kit.Fill(r.Go, new Vector2(0, 1), Vector2.one, new Vector2(0, off - tops[i + 1] - 4f), new Vector2(0, off - tops[i] - 4f));
                 r.Head.enabled = l.Heading; if (r.Card.activeSelf == l.Heading) r.Card.SetActive(!l.Heading); if (l.Heading) { r.Head.text = l.Name; continue; }
-                at[r.Card] = i; var it = l.Item; string meta = it.Nothing ? "" : (it.Favorite ? "★  " : "") + (WeaponPicker.CanCustomize(it) ? LoadoutModel.BuildLine(BuildOf(it.Ref as Entry)) : it.Pack == "Vanilla" ? "" : Plain(it.Pack));
+                at[r.Card] = i; var it = l.Item; string meta = it.Nothing ? "" : (it.Favorite ? "★  " : "") + (WeaponPicker.CanCustomize(it) ? LoadoutModel.BuildLine(BuildOf(it.Ref as Entry), who == null) : it.Pack == "Vanilla" ? "" : Plain(it.Pack));
                 r.Art.sprite = it.Nothing ? null : Picture(it.Ref as Entry); r.Art.enabled = r.Art.sprite != null;
                 r.Title.rectTransform.anchorMin = new Vector2(0, meta.Length > 0 ? 0.46f : 0f); r.Title.alignment = meta.Length > 0 ? TextAnchor.LowerLeft : TextAnchor.MiddleLeft;
                 KitFitLabel.SetText(r.Title, l.Name); KitFitLabel.SetText(r.Meta, meta);
@@ -385,7 +385,8 @@ namespace RavenfieldController
 
         void Stage(EquipItem it, GunBuild build)
         {
-            var e = it != null && !it.Nothing ? it.Ref as Entry : null; bool model = build != null;
+            bool usual = who != null && slot == SquadSoldier.Main && it != null && it.Nothing; var e = it != null && !it.Nothing ? it.Ref as Entry : usual ? SquadPlan.Main(new SquadSoldier(who.Kind)) : null;      // "Standard" shows what that is
+            if (usual && GunKit.SpecOf(e) != null) build = new GunBuild(GunKit.SpecOf(e)); bool model = build != null;
             if (model)
             {
                 if (standUp) { LoadoutStand.Close(); standUp = false; }
@@ -396,7 +397,7 @@ namespace RavenfieldController
                 if (gunUp) { GunStage.Close(); gunUp = false; }
                 standUp = model = e != null && LoadoutStand.Show(e); if (!model) LoadoutStand.Close(); else view.color = Theme.White();
             }
-            view.enabled = model; flat.sprite = model ? null : WeaponPicker.SpriteOf(e); flat.enabled = flat.sprite != null; stageNote.text = e != null || it == null ? "" : who == null ? "This slot stays empty" : slot == SquadSoldier.Main ? "Takes the " + Plain(SquadPlan.Main(who) != null ? SquadPlan.Main(who).name : "army's own weapon") : "Takes what the army gives";
+            view.enabled = model; flat.sprite = model ? null : WeaponPicker.SpriteOf(e); flat.enabled = flat.sprite != null; stageNote.text = e != null || it == null ? "" : who == null ? "This slot stays empty" : "Takes what the army gives";
         }
 
         static string Shift(string was, string now, int better)

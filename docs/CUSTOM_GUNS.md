@@ -81,3 +81,64 @@ Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they ha
 Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
 The game looks once a frame whether the next shot is due and counts on from there, so every gun fires a little slower than its number. Ours count on from when the shot was due (`Patches.Shot`). A silencer takes damage past 40 m (`SilencerModel`); the workbench shows it as "Damage at 100 m".
+
+## Scopes
+
+Nick, 30 Dec 2026: "the sniper scope when you zoom in looks kind of trash and skips for a second, and there's no way to zoom in or out from what I can tell. It would also be awesome to have different types of long range scopes. Like fixed and variable length and then super long distance."
+
+| File | What |
+| --- | --- |
+| `ScopeModel.cs` | the picture in the lens, the marks, the zoom ring (pure, `tests/ScopeTests.cs`) |
+| `Scopes.cs` | puts it on the screen, reads the controls, sets the camera. Any weapon can use it: make a `ScopeView`, `Scopes.Add` it |
+| `tools/scope_preview.py` | pictures of every scope without the game |
+
+What was wrong: the game blacks out for 0.2 s when a scope comes up, moves the camera's angle only with the physics steps, starts from no zoom again at every change, and hangs the picture on the swaying gun. The controller had no zoom button at all, the keyboard only the game's own scope keys.
+
+Now: the view opens from its middle in 0.16 s, the zoom glides, and shots go exactly where the middle points. D-pad up and down zoom (hold to keep turning), or the mouse wheel, or the game's scope keys. A scope stays at the zoom you left it at until the game restarts. While you look through a variable scope, D-pad up is not fire mode or the soldier wheel and D-pad down not binoculars or prone.
+
+| Scope | Zoom | Marks |
+| --- | --- | --- |
+| ACOG | 4, fixed | red arrow |
+| M3A (Leupold Mark 4 of the M24) | 10, fixed | dots |
+| Variable | 1.5 to 6 | lit ring and dot |
+| ART | 3 to 9 | plain cross, heavy posts |
+| Mark 5HD | 5 to 25 | numbered marks, wind dots |
+| ATACR | 7 to 35 | the same, finer, lit middle |
+
+The marks are real mils at every zoom: 1 mil is 10 cm at 100 m and 1 m at 1000 m. The numbers count mils, and how many show follows the zoom. The scopes are models of our own from photos, no logos. Handling numbers (how much slower to raise) are our choices.
+
+Status 0.85.20.262: Built, Automated-test verified. Untested in game. `GUNLAB=17,18,19`.
+
+## Red dots, holographic sight, magnifier
+
+Nick, 30 Dec 2026: "Can you also give the same treatment you did to the sniper scopes to the other optics as well?"
+
+- Every sight of our guns now comes closer frame by frame with a soft start and end (`ScopeView.Open`), not in the steps of the game's physics.
+- The dot or ring is drawn for the size of your screen (`ScopeModel.Floating`), sharp at any resolution. It aims at a point some metres ahead of the gun, so it stays on the target when the gun sways, but lies on the glass: it shows over the front sight, never behind it. The dots are a little and the ring twice their real size, or a 720 line screen could not show them.
+- The glass has a light tint, a dark rim and a hint of sky on its coating (`ScopeModel.Glass`).
+- New: Micro T-2 (small red dot), EXPS3 with a 5× magnifier, SpecterDR (1.5× or 4×, one lever). The zoom controls are those of the scopes: while you aim over the EXPS3, zooming in swings the magnifier behind it, zooming out swings it away.
+- Iron sights keep their look, they only got the smooth zoom.
+
+Preview pictures: project files docs/weapons/optics-1. Status 0.85.20.310: Built, Automated-test verified. Untested in game. `GUNLAB=0,2,20,21,22,23`.
+
+## Our own binoculars
+
+Nick, 30 Dec 2026: "I want to create our own good looking binoculars that match the reloaded style instead of relying on the vanilla squad leader kit."
+
+| File | What |
+| --- | --- |
+| `assets/weapons/binoculars.bin`, `assets/art/binoculars.png` | the model (our own shape, about 6,700 triangles, and two gloves of 1,250) and its picture for the lists |
+| `Binoculars.cs` | model in place of the game's, both hands on them, rangefinder display |
+| `BinocularModel.cs` | marks, display, poses (pure, `tests/BinocularTests.cs`) |
+| `Scopes.cs` | the view and the zoom, shared with the scopes |
+| `tools/binocular_lab` | developer plugin: plays and photographs it |
+
+- The kit is still the item underneath, so the slot, tagging (RT / left click), call-ins (hold LB) and the strike's laser are the same code as before. Its radio is hidden and its name in the lists is BINOCULARS. Saved choices and presets keep working because the item's real name does not change.
+- Zoom 4, 6, 8, 12 times, same controls as the scopes; it stays where you left it. While you look through them D-pad down zooms out; it puts them away again once you stop aiming.
+- The rangefinder reads ground, water, vehicles and soldiers up to 4,000 m (the game's stopped at 999 and looked through soldiers).
+- Hands: the game holds them in the right hand and a radio in the left. Ours: two leather gloves closed around the tubes are part of the model (source/gloves.py); the game's arms are bent every frame so that the sleeves end in the cuffs, and its own hands are shrunk into them. Up to .270 the game's hands were used and looked like two lumps on the tubes.
+- The game's "Change Scope" key hint does not show for anything with our view: it lay on the distance, and the zoom has its own hint.
+- Off with `Game.CustomGuns`, and in co-op, like our guns: then it is the game's kit.
+- Zoom steps, colors and the 4,000 m are our choices.
+
+Status 0.85.20.270: Built, Automated-test verified. Untested in game.

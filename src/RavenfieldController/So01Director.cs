@@ -72,6 +72,8 @@ namespace RavenfieldController
         internal static bool PdaOn { get { var s = ForThisMatch(); return s == null || s.Pda; } }
         internal static bool SwitchOn { get { var s = ForThisMatch(); return s == null || s.Switch; } }   // SquadSwitch
         internal static bool ReviveOn { get { var s = ForThisMatch(); return s == null || s.Revive; } }   // Revive
+        internal static int EnhancedDensity { get { var s = ForThisMatch(); return s != null && s.Enhanced ? s.Density : 0; } }     // 0 = Relaxed, or a Native mission
+        internal static bool RadarPossible { get { var s = ForThisMatch(); return s != null && !Coop() && SideOpsModel.Problem(s, s.Radar, false, false) == null; } }
         internal static bool SupportPossible { get { var s = ForThisMatch(); return s != null && s.Enhanced && (s.SideObjectives || s.Convoy || s.Pilot || s.Radar) && !Coop(); } }
 
         // ---------- state of the current match ----------

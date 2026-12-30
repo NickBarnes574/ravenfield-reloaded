@@ -29,7 +29,7 @@ static class So05DroneTests
         Eq("7", s.Total.ToString(), "total");
         Eq("5", s.For(DroneType.Bomb).ToString(), "For(bomb)");
         True(So05Settings.Keys.All(k => k.StartsWith("x:so05.")), "player keys are Reloaded fields");
-        Eq("On (recon 0, bomb 5, FPV 2)", s.ToString(), "summary");
+        Eq("On (recon 0, bomb 5, FPV 2, jammers)", s.ToString(), "summary");
 
         // Enemy toggles (D8): default On in Enhanced, "0" = off; separate keys from the player's.
         var e = So01Settings.From(null);

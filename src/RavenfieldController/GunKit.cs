@@ -5,8 +5,10 @@
 // The game's rifle stays underneath: its hands, animations, sounds and scripts do the work, only its meshes are taken off
 // and ours hung on the same moving pieces (body, magazine, charging handle, launcher tube). So reloading works as before.
 //   - Aiming: the game's aim pose fits its own sight. Ours sit at other heights, so the whole gun moves by the difference.
-//   - Dot and ring: the game's own trick, a picture far ahead that only shows through a pane of glass.
-//   - Scopes: the game's way too, a black mask with a hole that replaces the gun while you look through it.
+//   - Dot and ring: the game's own trick, a picture that only shows through a pane of glass.
+//     What it shows is drawn for your screen (ScopeModel.Floating), and the glass has a look of its own (ScopeModel.Glass).
+//   - Magnifier: swings in behind the holographic sight, then it is a scope.
+//   - Scopes: the game hides the gun while you look through one, Scopes.cs draws the view and zooms.
 //   - Second weapons: the game's PATRIOT GL is taken instead, with the same model on it. The M203 moves as the game's own,
 //     the M320's barrel swings out instead, and the M26 is that launcher with a shotgun's numbers: its magazine follows the
 //     hand, and it aims with the rifle's sight.
@@ -29,7 +31,7 @@ namespace RavenfieldController
     {
         static readonly Quaternion SeatTurn = Quaternion.Euler(90f, 0f, 0f);     // our gun on the game's body: its axes are turned a quarter
         const float AimSeconds = 0.157f;                         // the game's own blend into that pose
-        const float ScopeAhead = 0.4f, ScopeHole = 0.19f, ScopeFar = 3f;        // the mask, as far away as the game's; farther when zoomed in
+        static readonly Dictionary<string, ScopeZoom> zooms = new Dictionary<string, ScopeZoom>();
 
         // Poses of the game's rifle body, from its animations: aiming, and aiming its launcher over the first mark.
         static readonly Vector3 AimPose = new Vector3(0f, -0.0753f, 0.2192f), LauncherPose = new Vector3(0.039f, -0.0725f, 0.1853f);
@@ -39,9 +41,10 @@ namespace RavenfieldController
 
         class Fitted
         {
-            public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform AltScope, UpOutside, DownOutside;
+            public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform UpOutside, DownOutside; public GameObject AltScope;
+            public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
-            public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public Transform Scope;
+            public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public GameObject Scope; public ScopeZoom Zoom; public ScopeView View; public float ZoomTo; public string ZoomName;
         }
 
         static ConfigEntry<bool> on;
@@ -52,13 +55,13 @@ namespace RavenfieldController
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
         static readonly Dictionary<Weapon, Fitted> guns = new Dictionary<Weapon, Fitted>(), mates = new Dictionary<Weapon, Fitted>();      // yours, your squadmates'
-        static Material dotReticle, black, amber, spot;
+        static Material dotReticle, spot, pane; static Mesh windowGlass, lensGlass;
         static Mesh disc;
         static readonly FieldInfo altSights = AccessTools.Field(typeof(Weapon), "hasAlternateSightModes"), smoothSights = AccessTools.Field(typeof(Weapon), "notifySmoothSightMode");
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 and the SIGNAL DMR our own M21, with parts you choose. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4 and the SIGNAL DMR our own M21, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -82,6 +85,7 @@ namespace RavenfieldController
         // The name in the lists: our guns go by their own.
         public static string Called(string name)
         {
+            if (Binoculars.Called(name)) return Binoculars.Name;
             if (On && WeaponManager.instance != null) foreach (var g in GunSpec.All) { var e = Of(g.Prefab); if (e != null && e.name == name) return g.Name; }
             return name;
         }
@@ -214,6 +218,19 @@ namespace RavenfieldController
             return meshes[key] = m;
         }
 
+        // A model that is not a part of a gun (Binoculars.cs), in its own colors.
+        internal static Mesh Loose(string file, string name, Func<Vector3, Vector3> turned)
+        {
+            var p = Model(file).Pieces[name]; var v = new Vector3[p.Count]; var n = new Vector3[p.Count]; var uv = new Vector2[p.Count];
+            for (int i = 0; i < p.Count; i++)
+            {
+                v[i] = turned(new Vector3(p.Pos[i * 3], p.Pos[i * 3 + 1], p.Pos[i * 3 + 2])); n[i] = turned(new Vector3(p.Normal[i * 3], p.Normal[i * 3 + 1], p.Normal[i * 3 + 2]).normalized);
+                uv[i] = new Vector2((p.Color[i] + 0.5f) * Cell / TexW, Strip * 0.5f / TexH);
+            }
+            var m = new Mesh { name = "Reloaded " + name, vertices = v, normals = n, uv = uv, triangles = p.Tris }; m.RecalculateBounds(); return m;
+        }
+        internal static Material PlainPaint { get { return Paint(GunSpec.M4, "black", false); } }       // "black" = as the model comes
+
         static GameObject Hang(string piece, GunBuild b, Transform on, int layer) { return Hang(new GunPlace { Name = piece }, b, on, layer); }
         static GameObject Hang(GunPlace at, GunBuild b, Transform on, int layer)
         {
@@ -278,7 +295,7 @@ namespace RavenfieldController
             var hold = Holder(gun, body, Vector3.zero, layer);
             if (b.Second == GunSecond.Shotgun) Bare(body, "Sight", "Sight Glass"); else Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
 
-            foreach (var p in b.Pieces(false)) { var g = Hang(p, b, hold, layer); if (p.Name == "under_bipodup") f.Up = g; }
+            foreach (var p in b.Pieces(false)) { var g = Hang(p, b, hold, layer); if (p.Name == "under_bipodup") f.Up = g; if (p.Name == GunBuild.Magnifier) f.Magnifier = g.transform; }
             if (f.Up != null) { f.Down = Hang(b.Pieces(true).First(p => p.Name == "under_bipod"), b, hold, layer); f.Down.SetActive(false); }
             var mag = Child(body, gun.Magazine); if (mag != null) Hang("mag_" + b[GunSlot.Magazine], b, Holder(gun, mag, rest(gun.Magazine), layer), layer);
             var pull = Child(body, gun.Pull); if (pull != null) Hang("handle", b, Holder(gun, pull, rest(gun.Pull), layer), layer);
@@ -421,7 +438,7 @@ namespace RavenfieldController
         static void HideForAlt(Fitted f)
         {
             var all = (List<Renderer>)hidden.GetValue(f.W); if (all == null) return;
-            var masks = f.AltScope.GetComponentsInChildren<Renderer>(true); all.RemoveAll(r => masks.Contains(r)); hidden.SetValue(f.Alt, new List<Renderer>(all));
+            hidden.SetValue(f.Alt, new List<Renderer>(all));
         }
 
         // A squadmate's gun (SquadPlan): only what others see of it, and its numbers. No second weapon under the barrel, the game's soldiers can't use one.
@@ -459,40 +476,53 @@ namespace RavenfieldController
         {
             var p = f.B.Part(GunSlot.Sight); var c = f.W.configuration; var g = f.B.Gun;
             var picture = Child(body, "Sight"); var glass = Child(body, "Sight Glass");
-            bool see = p.Id == "holo" || p.Id == "reddot";
             f.Shift = new Vector3(0f, -g.BoreAtAim - f.B.Line, 0f);
             if (picture != null && glass != null)
             {
+                bool window = p.Id == "holo" || p.Id == "holomag", see = window || p.Id == "reddot" || p.Id == "micro";
                 if (!see) { picture.GetComponent<MeshFilter>().sharedMesh = null; glass.GetComponent<MeshFilter>().sharedMesh = null; }
                 else
                 {
+                    // Where the pane sits, from the part's zero, and half its size: the window's opening, or the inside of the tube.
+                    float at = window ? -0.015f : p.Id == "micro" ? 0.020f : 0.030f, wide = window ? 0.0166f : p.Id == "micro" ? 0.0110f : 0.0143f, high = window ? 0.0150f : wide;
                     picture.localPosition = new Vector3(0f, picture.localPosition.y, g.SeatZ + f.B.Line);
-                    glass.localPosition = new Vector3(0f, g.SeatY - g.SightAt + p.Back + (p.Id == "holo" ? -0.015f : 0.030f), g.SeatZ + f.B.Line);
-                    glass.localScale = p.Id == "holo" ? new Vector3(0.0325f, 0.030f, 0.02f) : new Vector3(0.0286f, 0.0286f, 0.02f);
-                    if (p.Id == "reddot")
-                    {
-                        glass.GetComponent<MeshFilter>().sharedMesh = Disc();
-                        var r = picture.GetComponent<MeshRenderer>();
-                        if (dotReticle == null) dotReticle = new Material(r.sharedMaterial) { name = "Reloaded red dot", mainTexture = DotPicture() };
-                        r.sharedMaterial = dotReticle;
-                    }
+                    glass.localPosition = new Vector3(0f, g.SeatY - g.SightAt + p.Back + at, g.SeatZ + f.B.Line);
+                    glass.localScale = new Vector3(wide * 2f, high * 2f, 0.02f); if (!window) glass.GetComponent<MeshFilter>().sharedMesh = Disc();
+                    var r = picture.GetComponent<MeshRenderer>();
+                    if (dotReticle == null) dotReticle = new Material(r.sharedMaterial) { name = "Reloaded sight mark", mainTexture = LightPicture() };
+                    r.sharedMaterial = dotReticle; f.Mark = picture; f.MarkFar = picture.localPosition; f.MarkId = p.Id; f.Pane = glass; Mark(f, null);
+                    // What you see of the glass itself.
+                    if (windowGlass == null) windowGlass = Flat(ScopeModel.Glass(true), 1f); if (lensGlass == null) lensGlass = Flat(ScopeModel.Glass(false), 1f);
+                    if (pane == null) pane = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded sight glass" };
+                    var front = new GameObject("Reloaded sight glass") { layer = layer }.transform; front.SetParent(glass.parent, false); front.localPosition = glass.localPosition; front.localRotation = glass.localRotation; front.localScale = new Vector3(wide, high, 1f);
+                    front.gameObject.AddComponent<MeshFilter>().sharedMesh = window ? windowGlass : lensGlass;
+                    var look = front.gameObject.AddComponent<MeshRenderer>(); look.sharedMaterial = pane; look.shadowCastingMode = ShadowCastingMode.Off; look.receiveShadows = false;
                 }
             }
-            // Zoom, and the steps of the variable scope as the game's sight modes (Next/Previous scope).
             // The launcher keeps the game's own view, or its ladder sight runs off the screen under a scope's zoom.
             if (f.Alt != null) { f.Alt.useParentWeaponSightModes = false; f.Alt.configuration.aimFov = f.Kind == GunSecond.Shotgun ? M.Fov(p.Zoom[0]) : c.aimFov; }
-            c.aimFov = M.Fov(p.Zoom[0]);
-            bool steps = p.Zoom.Length > 1;
-            c.sightModes = steps ? p.Zoom.Select(z => new Weapon.SightMode { overrideFov = true, fov = M.Fov(z), name = M.ZoomText(new[] { z }) }).ToArray() : new Weapon.SightMode[0];
-            altSights.SetValue(f.W, steps); smoothSights.SetValue(f.W, false);          // the game's second mode tilts the gun, ours don't
-            if (p.Scope) { f.Scope = Mask(f, p.Id, layer); c.scopeAimObject = f.Scope.gameObject; }
+            c.aimFov = M.Fov(p.Zoom[0]); c.sightModes = new Weapon.SightMode[0]; altSights.SetValue(f.W, false); smoothSights.SetValue(f.W, false);          // the game's second mode tilts the gun, ours don't
+            string id = p.Id; bool tube = p.Scope || p.Magnifier;
+            if (tube)
+            {
+                if (!zooms.TryGetValue(p.Id, out f.Zoom)) zooms[p.Id] = f.Zoom = new ScopeZoom(p.Zoom, p.Clicks);      // it stays where you left it
+                f.Scope = Behind(f); c.scopeAimObject = f.Scope; f.Through = true;
+                c.sightModes = new Weapon.SightMode[1]; altSights.SetValue(f.W, true); Zoomed(f);
+            }
+            f.View = new ScopeView { W = f.W, Zoom = f.Zoom ?? new ScopeZoom(p.Zoom), Open = !p.Scope, Marks = (fov, soft) => ScopeModel.Marks(id, fov, soft) }; if (tube) f.View.Objects.Add(f.Scope); Scopes.Add(f.View);
             if (f.Kind != GunSecond.Shotgun || f.Alt == null) return;
             f.Alt.configuration.sightModes = new Weapon.SightMode[0]; altSights.SetValue(f.Alt, false); smoothSights.SetValue(f.Alt, false);       // no distance marks
-            if (p.Scope)
-            {
-                var back = Quaternion.Inverse(AltTurn); f.AltScope = Mask(f, p.Id, layer); f.Alt.configuration.scopeAimObject = f.AltScope.gameObject;
-                f.AltScope.localPosition = back * (new Vector3(0f, 0f, ScopeAhead) - AltShift(f)); f.AltScope.localRotation = back;
-            }
+            if (tube) { f.AltScope = Behind(f); f.Alt.configuration.scopeAimObject = f.AltScope; f.View.Objects.Add(f.AltScope); }
+        }
+
+        // The game switches this on when the eye is behind the scope, and hides the gun. The view itself: Scopes.
+        static GameObject Behind(Fitted f) { var go = new GameObject("Reloaded scope"); go.transform.SetParent(f.W.transform, false); go.SetActive(false); return go; }
+        // The zoom as the game knows it: how fast you turn, and the number on the HUD.
+        static void Zoomed(Fitted f)
+        {
+            if (f.ZoomTo != f.Zoom.To) { f.ZoomTo = f.Zoom.To; f.ZoomName = M.ZoomText(new[] { f.ZoomTo }); }
+            float fov = M.Fov(f.Zoom.At); var c = f.W.configuration;
+            c.sightModes[0] = new Weapon.SightMode { overrideFov = true, fov = fov, name = f.ZoomName }; if (f.AltScope != null) f.Alt.configuration.aimFov = fov;
         }
 
         static Mesh Disc()
@@ -504,63 +534,60 @@ namespace RavenfieldController
             disc.RecalculateNormals(); disc.RecalculateBounds(); return disc;
         }
 
-        static Texture2D DotPicture()
+        // A drawn picture as a flat mesh, facing the eye. unit: metres for one of the picture's.
+        static Mesh Flat(ScopePicture p, float unit)
         {
-            const int N = 256; var t = new Texture2D(N, N, TextureFormat.RGBA32, true) { name = "Reloaded red dot", wrapMode = TextureWrapMode.Clamp }; var px = new Color[N * N];
-            for (int y = 0; y < N; y++) for (int x = 0; x < N; x++)
-            {
-                float d = Mathf.Sqrt((x - 127.5f) * (x - 127.5f) + (y - 127.5f) * (y - 127.5f)), k = Mathf.Clamp01(6.5f - d) + 0.18f * Mathf.Clamp01(1f - d / 22f);
-                Color lit = Theme.Hex(0xFF140D) * k; lit.a = k; px[y * N + x] = lit;     // the light of the dot itself
-            }
-            t.SetPixels(px); t.Apply(true, true); return t;
+            var t = p.Triangles.ToArray(); var v = p.Points;
+            for (int i = 0; i < t.Length; i += 3) { var a = v[t[i]]; var b = v[t[i + 1]]; var c = v[t[i + 2]]; if ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X) > 0f) { int k = t[i + 1]; t[i + 1] = t[i + 2]; t[i + 2] = k; } }
+            var m = new Mesh { name = "Reloaded sight picture", vertices = v.Select(q => new Vector3(q.X * unit, q.Y * unit, 0f)).ToArray(), colors = v.Select(q => { Color c; c.r = q.R; c.g = q.G; c.b = q.B; c.a = q.A; return c; }).ToArray(), uv = v.Select(q => new Vector2(0.02f + 0.96f * q.A, 0.5f)).ToArray(), triangles = t };
+            m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
 
-        // The view through a scope: black all around a round hole, thin black lines, one amber mark.
-        static Transform Mask(Fitted f, string id, int layer)
+        // The dot or ring, drawn for the size of the screen. It belongs to a point some metres ahead of the gun, so it stays on the
+        // target when the gun sways. But it is light on the glass: you see it over everything behind the pane, the front sight too
+        // (Nick, 30 Dec 2026). So it is put just behind the pane, on the line from your eye to that point, at the size it has there.
+        static void Mark(Fitted f, Camera eye)
         {
-            if (black == null)
+            if (f.Mark == null) return;
+            if (f.MarkFor != Screen.height)
             {
-                black = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded scope", color = Color.black };      // the sniper's own scope material needs its picture, without one it draws nothing
-                amber = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded scope mark", color = Theme.Hex(0xE23A1E) };      // lit scope mark, part of the world
+                f.MarkFor = Screen.height; if (f.OwnMark != null) UnityEngine.Object.Destroy(f.OwnMark);
+                f.OwnMark = Flat(ScopeModel.Floating(f.MarkId, ScopeModel.Pixel(M.Fov(f.B.Part(GunSlot.Sight).Zoom[0]), Screen.height)), 1f);
+                f.OwnMark.colors = null;                         // the game's shader for this takes no colors from a mesh
+                f.Mark.GetComponent<MeshFilter>().sharedMesh = f.OwnMark;
             }
-            var root = new GameObject("Reloaded scope") { layer = layer }; root.transform.SetParent(f.W.transform, false);
-            root.transform.localPosition = new Vector3(0f, 0f, ScopeAhead) - f.Shift;
-            var v = new List<Vector3>(); var t = new List<int>(); const int N = 72; float R = ScopeHole;
-            for (int i = 0; i < N; i++)
+            Vector3 at = f.MarkFar; float size = Mathf.Max(1f, Mathf.Abs(f.MarkFar.y));
+            if (eye != null)
             {
-                float a = i * Mathf.PI * 2f / N; var d = new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0f); int k = v.Count, q = (i + 1) % N * 2;
-                v.Add(d * R); v.Add(d * 1.6f); t.AddRange(new[] { k, q, k + 1, k + 1, q, q + 1 });
+                var from = f.Mark.parent.InverseTransformPoint(eye.transform.position); float plane = f.Pane.localPosition.y + 0.004f * Mathf.Sign(f.MarkFar.y), part = (plane - from.y) / (f.MarkFar.y - from.y);
+                if (part > 0.002f && part < 1f) { at = Vector3.Lerp(from, f.MarkFar, part); size = Mathf.Abs(plane - from.y); }
             }
-            Action<float, float, float, float> line = (x0, x1, y0, y1) => { int k = v.Count; v.Add(new Vector3(x0, y0, 0)); v.Add(new Vector3(x0, y1, 0)); v.Add(new Vector3(x1, y1, 0)); v.Add(new Vector3(x1, y0, 0)); t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 3 }); };
-            float w = R * 0.0035f;
-            if (id == "combat")
-            {
-                line(-R, -R * .23f, -w, w); line(R * .23f, R, -w, w); line(-w, w, -R, -R * .2f);
-                for (int i = 0; i < 4; i++) { float half = R * (.105f - .02f * i), y = -R * (.2f + .145f * i); line(-half, half, y - w, y + w); }
-            }
-            else
-            {
-                float thick = R * .012f;
-                line(-R, -R * .5f, -thick, thick); line(R * .5f, R, -thick, thick); line(-thick, thick, -R, -R * .5f);
-                line(-R * .5f, -R * .03f, -w, w); line(R * .03f, R * .5f, -w, w); line(-w, w, -R * .5f, -R * .03f); line(-w, w, R * .03f, R * .4f);
-                for (int i = 1; i < 5; i++) { float at = R * .1f * i, h = R * .018f; line(at - w, at + w, -h, h); line(-at - w, -at + w, -h, h); line(-h, h, -at - w, -at + w); }
-            }
-            Plate("mask", v, t, black, root.transform, layer);
-            v = new List<Vector3>(); t = new List<int>();
-            if (id == "combat")
-                foreach (float s in new[] { -1f, 1f }) { int k = v.Count; float h = R * .085f, x = s * R * .038f, th = R * .013f; v.Add(new Vector3(0, 0, 0)); v.Add(new Vector3(x, -h, 0)); v.Add(new Vector3(x - s * th, -h, 0)); v.Add(new Vector3(0, -th * 2.4f, 0)); t.AddRange(new[] { k, k + 1, k + 2, k, k + 2, k + 1, k, k + 2, k + 3, k, k + 3, k + 2 }); }
-            else line(-R * .008f, R * .008f, -R * .008f, R * .008f);
-            Plate("mark", v, t, amber, root.transform, layer).transform.localPosition = new Vector3(0f, 0f, -0.002f);
-            root.SetActive(false);
-            return root.transform;
+            f.Mark.localPosition = at; f.Mark.localScale = Vector3.one * size;
         }
 
-        static GameObject Plate(string name, List<Vector3> v, List<int> t, Material m, Transform on, int layer)
+        // The light of the marks: nothing at the left, full at the right. A mesh picks its brightness across.
+        static Texture2D LightPicture()
         {
-            var go = new GameObject(name) { layer = layer }; go.transform.SetParent(on, false);
-            var mesh = new Mesh { name = "Reloaded scope " + name }; mesh.SetVertices(v); mesh.SetTriangles(t, 0); mesh.colors = v.Select(x => Color.white).ToArray(); mesh.RecalculateNormals(); mesh.RecalculateBounds();
-            go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = m;
-            return go;
+            const int N = 64; var t = new Texture2D(N, 1, TextureFormat.RGBA32, false) { name = "Reloaded sight mark", wrapMode = TextureWrapMode.Clamp }; var px = new Color[N];
+            for (int x = 0; x < N; x++) { float k = x / (N - 1f); Color lit = Theme.Hex(0xFF140D) * k; lit.a = k; px[x] = lit; }     // the light itself
+            t.SetPixels(px); t.Apply(false, true); return t;
+        }
+
+        // The magnifier swings in and out; once it is in, the game takes you behind it as with a scope.
+        static readonly FieldInfo shown = AccessTools.Field(typeof(Weapon), "showScopeObject"), aimed = AccessTools.Field(typeof(Weapon), "aimAmount");
+        static void Magnify(Fitted f)
+        {
+            bool inside = f.Zoom.To > f.Zoom.Least * 1.01f; f.In = Mathf.MoveTowards(f.In, inside ? 1f : 0f, Time.deltaTime / M.HingeSeconds);
+            f.Magnifier.localRotation = Quaternion.Euler(0f, 0f, M.HingeAngle * (1f - Mathf.SmoothStep(0f, 1f, f.In)));
+            bool through = inside && f.In >= 1f; if (through == f.Through) return; f.Through = through;
+            Behind(f.W, f.Scope, through, f.Aim); if (f.AltScope != null) Behind(f.Alt, f.AltScope, through, f.AltAim);
+        }
+        static void Behind(Weapon w, GameObject scope, bool on, float aim)
+        {
+            w.configuration.scopeAimObject = on ? scope : null;
+            if (on) { aimed.SetValue(w, aim >= 1f ? 1f : 0f); return; }
+            if ((bool)shown.GetValue(w)) { var all = (List<Renderer>)hidden.GetValue(w); if (all != null) foreach (var r in all) if (r != null) r.enabled = true; shown.SetValue(w, false); }
+            scope.SetActive(false);
         }
 
         // ================================================================ what the parts change
@@ -630,16 +657,10 @@ namespace RavenfieldController
                 Load(f);
                 if (w.animator != null && w.gameObject.activeInHierarchy) w.animator.speed = w.reloading && w.GetActiveSubWeapon() == w ? f.Pace : 1f;
 
-                // The hole fills the same part of the screen at every zoom: the eye sees less of the world, so the mask shrinks with it.
-                foreach (var scope in new[] { f.Scope, f.AltScope })
-                {
-                    if (scope == null || !scope.gameObject.activeInHierarchy || LocalPlayer.controller == null || LocalPlayer.controller.fpViewModelCamera == null) continue;
-                    // Zoomed in it moves away instead of shrinking: a line a tenth of a millimetre wide is lost to rounding far from the middle of the map (9x, 0.85.20.176).
-                    var eye = LocalPlayer.controller.fpViewModelCamera; float tan = Mathf.Tan(eye.fieldOfView * 0.5f * Mathf.Deg2Rad);
-                    float ahead = Mathf.Clamp(ScopeAhead * 0.5f / tan, ScopeAhead, Mathf.Max(ScopeAhead, Mathf.Min(ScopeFar, eye.farClipPlane * 0.8f))), k = ahead * tan * 0.92f / ScopeHole;
-                    if (scope == f.Scope) scope.localPosition = new Vector3(0f, 0f, ahead) - f.Shift; else scope.localPosition = Quaternion.Inverse(AltTurn) * (new Vector3(0f, 0f, ahead) - AltShift(f));
-                    scope.localScale = new Vector3(k, k, 1f);
-                }
+                if (f.View != null) f.View.Raised = Mathf.Max(f.Aim, f.AltAim);
+                if (f.Magnifier != null) Magnify(f);
+                if (f.Zoom != null && f == held) Zoomed(f);
+                if (f == held) Mark(f, main);
                 if (f.Up != null)
                 {
                     bool prone = w.user != null && w.user.stance == Actor.Stance.Prone;
@@ -670,6 +691,7 @@ namespace RavenfieldController
         {
             if (f.Dot != null) UnityEngine.Object.Destroy(f.Dot.gameObject);
             if (f.Torch != null) UnityEngine.Object.Destroy(f.Torch.gameObject);
+            if (f.OwnMark != null) UnityEngine.Object.Destroy(f.OwnMark);
         }
 
         // The silencer switch: our own silencer at the end of the barrel instead of the general tube, and a built-on one gives way

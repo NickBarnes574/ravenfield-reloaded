@@ -402,6 +402,7 @@ namespace RavenfieldController
         static bool Cycle(Actor a)
         {
             if (!ExtraSlots.IsPlayer(a) || a.IsSeated() || a.activeWeaponSlot < ExtraSlots.GrenadeSlot) return true;
+            if (Scopes.TakesWheel) return false;              // the binoculars zoom with it
             ExtraSlots.ReturnToMain(a);
             return false;
         }

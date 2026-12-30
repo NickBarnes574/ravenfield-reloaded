@@ -13,7 +13,7 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Support, Gunner, Engineer, Handler, Mortarman }
+    internal enum GearRole { None, DroneOperator, Observer, Marksman, Crew, Pilot, AntiTank, Radio, Support, Gunner, Engineer, Handler, Mortarman, Demolition }
 
     // Paint of the gear: one row of texels in RoleGear's palette texture, same order.
     internal enum GearPaint { Black, Dark, Metal, Olive, OliveDark, Tan, Brown, Glass, Shell, Signal, White, Green }
@@ -338,6 +338,7 @@ namespace RavenfieldController
                 case GearRole.Engineer: Engineer(m, f); break;
                 case GearRole.Handler: Handler(m, f); break;
                 case GearRole.Mortarman: Mortarman(m, f); break;
+                case GearRole.Demolition: Demolition(m, f); break;
             }
             return m;
         }
@@ -753,6 +754,27 @@ namespace RavenfieldController
             PackStraps(m, f, 0.38f, GearPaint.OliveDark);
         }
 
+        // A flat satchel with six blocks of C4 strapped on, wired to the clacker on top.
+        static void Block(GearMesh m, V3 c, float sx, float sy, float sz)
+        {
+            m.Box(c, sx, sy, sz, GearPaint.Tan);
+            m.Box(c, sx * 1.02f, sy * 0.22f, sz * 1.06f, GearPaint.Signal);
+        }
+        static void Demolition(GearMesh m, GearFit f)
+        {
+            m.On = GearFit.Chest;
+            int pack = m.V.Count; float back = PackBack(f);
+            m.Box(new V3(0f, 0.42f, back - 0.05f), 0.34f, 0.42f, 0.10f, GearPaint.OliveDark);
+            foreach (float x in new[] { -0.083f, 0.083f }) foreach (float y in new[] { 0.29f, 0.42f, 0.55f }) Block(m, new V3(x, y, back - 0.13f), 0.14f, 0.105f, 0.07f);
+            m.Box(new V3(0f, 0.42f, back - 0.15f), 0.03f, 0.43f, 0.055f, GearPaint.Black);
+            m.Box(new V3(0f, 0.655f, back - 0.07f), 0.13f, 0.05f, 0.08f, GearPaint.Dark);
+            m.Rod(new V3(0.04f, 0.68f, back - 0.07f), new V3(0.04f, 0.70f, back - 0.07f), 0.012f, 0.012f, 8, GearPaint.Signal);
+            m.Rod(new V3(-0.05f, 0.64f, back - 0.11f), new V3(-0.09f, 0.55f, back - 0.175f), 0.007f, 0.007f, 6, GearPaint.Signal);
+            m.Rod(new V3(0.05f, 0.64f, back - 0.11f), new V3(0.09f, 0.55f, back - 0.175f), 0.007f, 0.007f, 6, GearPaint.Signal);
+            HangPack(m, pack, back);
+            PackStraps(m, f, 0.38f, GearPaint.OliveDark);
+        }
+
         // Set up and ready: +z is where it fires, the origin is on the ground under the baseplate.
         public static readonly V3 MortarTilt = new V3(0f, 0.966f, 0.259f), MortarMuzzle = new V3(0f, 0.04f, -0.02f) + new V3(0f, 0.966f, 0.259f) * 1.18f;
         public static GearMesh BuildMortar()
@@ -964,6 +986,11 @@ namespace RavenfieldController
                 m.Box(new V3(0f, 0.34f, 0.132f), 0.36f, 0.12f, 0.006f, GearPaint.Dark);
                 foreach (float x in new[] { -0.1f, 0f, 0.1f }) m.Rod(new V3(x, 0.33f, 0.13f), new V3(x, 0.33f, 0.155f), 0.018f, 0.015f, 8, GearPaint.Metal);
                 m.Rod(new V3(-0.17f, 0.42f, -0.08f), new V3(-0.25f, 1.45f, -0.12f), 0.009f, 0.004f, 6, GearPaint.Black);
+            }
+            else if (job == SquadJob.Demolition)
+            {
+                foreach (float x in new[] { -0.19f, 0f, 0.19f }) foreach (float z in new[] { -0.09f, 0.09f }) Block(m, new V3(x, 0.29f, z), 0.16f, 0.07f, 0.13f);
+                m.Box(new V3(0.1f, 0.35f, 0f), 0.10f, 0.05f, 0.07f, GearPaint.Dark);
             }
             else if (job == SquadJob.Mortar)
             {

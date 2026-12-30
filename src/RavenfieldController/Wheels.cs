@@ -155,6 +155,7 @@ namespace RavenfieldController
                 items.Add(SquadVehicles.Item());                    // Nick, 27 Dec: in and out without aiming
                 var more = new List<WheelItem>();
                 Revive.AddItems(more);                              // send someone to a soldier who is down (Nick, 27 Dec)
+                Demolition.AddItems(more);                          // send the C4 to a jammer or radar (Nick, 30 Dec)
                 SquadRoles.AddItems(more);                          // kits to recover, repairs (Nick, 26 Dec)
                 int now = more.Count(x => x.Enabled);
                 if (Silencers.On) more.Add(SilencerItem()); more.Add(recruit);

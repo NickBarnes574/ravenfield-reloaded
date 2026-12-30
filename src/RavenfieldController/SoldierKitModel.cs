@@ -62,6 +62,7 @@ namespace RavenfieldController
                 new SoldierPart("rockets", "Rockets", "Three big rockets in a quiver."),
                 new SoldierPart("tools", "Tools", "Black tool box, big wrench and orange cable."),
                 new SoldierPart("mortar", "Mortar", "Tube, base plate and two shells."),
+                new SoldierPart("demolition", "Demolition charges", "Six blocks of C4, a reel of cord and the firing device."),
                 new SoldierPart("none", "Nothing", "No pack.") } },
             { SoldierSlot.Pads, new[] { new SoldierPart("none", "Nothing", "No pads."), new SoldierPart("pads", "Knee and elbow pads", "Hard pads on straps.") } },
         };
@@ -162,7 +163,7 @@ namespace RavenfieldController
         {
             var b = Of(faction, color); bool raven = b.Faction == "raven", light = b.Faction == "irregulars";
             string head = b[SoldierSlot.Headgear], eyes = b[SoldierSlot.Eyewear], pack = b[SoldierSlot.Pack];
-            if (head == "pasgt" && (r == GearRole.Gunner || r == GearRole.DroneOperator || r == GearRole.Support || r == GearRole.Radio || r == GearRole.AntiTank)) head = "fast";
+            if (head == "pasgt" && (r == GearRole.Gunner || r == GearRole.DroneOperator || r == GearRole.Support || r == GearRole.Radio || r == GearRole.AntiTank || r == GearRole.Demolition)) head = "fast";
             switch (r)
             {
                 case GearRole.Gunner: pack = "ammo"; if (light) head = "beret"; break;
@@ -175,6 +176,7 @@ namespace RavenfieldController
                 case GearRole.Mortarman: pack = "mortar"; if (light) head = "boonie"; break;
                 case GearRole.Crew: case GearRole.Pilot: pack = head = eyes = "none"; break;         // they bring their own helmets
                 case GearRole.Observer: case GearRole.Handler: pack = "none"; break;
+                case GearRole.Demolition: pack = "demolition"; break;
             }
             var k = (string[])b.keys.Clone();
             k[(int)SoldierSlot.Headgear] = head; k[(int)SoldierSlot.Eyewear] = eyes; k[(int)SoldierSlot.Pack] = pack;
@@ -199,7 +201,7 @@ namespace RavenfieldController
                 case "bedroll": l.Add("p:small"); break;
                 case "ammo": case "radio": l.Add("p:" + pack + "!" + vest); break;
                 case "medic": l.Add("p:medic#"); if (vest == "plate") l.Add("p:medic!plate"); break;
-                case "drone": case "tools": case "mortar": case "ghillie": l.Add("p:" + pack + "#"); break;
+                case "drone": case "tools": case "mortar": case "ghillie": case "demolition": l.Add("p:" + pack + "#"); break;
             }
             return l.Select(n => new KeyValuePair<string, float>(n, n[0] == 'p' && n[1] == ':' && n.IndexOf('!') < 0 && n.IndexOf('#') < 0 && vest != "plate" ? BackShift : 0f)).ToList();
         }

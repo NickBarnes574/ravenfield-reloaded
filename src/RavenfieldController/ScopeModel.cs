@@ -1,0 +1,273 @@
+// What you see through a scope, and its zoom (Nick, 30 Dec 2026: "the sniper scope when you zoom in looks kind of trash and
+// skips for a second, and there's no way to zoom in or out"). Unity-free (tests/ScopeTests.cs); Scopes.cs puts it on the screen.
+//   - One unit = the radius of the lens, y up, the middle at 0,0. Every edge has a soft border, so nothing is jagged.
+//   - The marks are real mils (1 mil = 10 cm at 100 m, 1 m at 1000 m) at the zoom you are at. Which ones show depends on the room.
+//   - Not colors of the interface: this is a thing in the world, like the gun.
+using System;
+using System.Collections.Generic;
+
+namespace RavenfieldController
+{
+    internal struct ScopePoint { public float X, Y, R, G, B, A; }
+
+    // Triangles with a color per corner, drawn in order.
+    internal sealed class ScopePicture
+    {
+        public readonly List<ScopePoint> Points = new List<ScopePoint>();
+        public readonly List<int> Triangles = new List<int>();
+        public float Soft = 0.003f;              // width of a soft border: about a pixel
+
+        int Put(float x, float y, float[] c, float a) { Points.Add(new ScopePoint { X = x, Y = y, R = c[0], G = c[1], B = c[2], A = a }); return Points.Count - 1; }
+        void Quad(int a, int b, int c, int d) { Triangles.Add(a); Triangles.Add(b); Triangles.Add(c); Triangles.Add(a); Triangles.Add(c); Triangles.Add(d); }
+
+        // Light around a dot: strongest in the middle, gone at r.
+        public void Glow(float x, float y, float r, float[] c, float a)
+        {
+            const int N = 20; int m = Put(x, y, c, a), first = Points.Count;
+            for (int i = 0; i < N; i++) { double t = i * Math.PI * 2 / N; Put(x + r * (float)Math.Cos(t), y + r * (float)Math.Sin(t), c, 0f); }
+            for (int i = 0; i < N; i++) { Triangles.Add(m); Triangles.Add(first + i); Triangles.Add(first + (i + 1) % N); }
+        }
+
+        // A pane of glass between two sizes of its outline: 1 = its edge. square: a window with round corners instead of a lens.
+        public void Pane(bool square, float r0, float r1, float[] c, float a0, float a1)
+        {
+            const int N = 48; int first = Points.Count;
+            for (int i = 0; i < N; i++)
+            {
+                double t = i * Math.PI * 2 / N; float x = (float)Math.Cos(t), y = (float)Math.Sin(t), e = square ? (float)Math.Pow(Math.Pow(Math.Abs(x), 8) + Math.Pow(Math.Abs(y), 8), -0.125) : 1f;
+                Put(x * e * r0, y * e * r0, c, a0); Put(x * e * r1, y * e * r1, c, a1);
+            }
+            for (int i = 0; i < N; i++) { int p = first + i * 2, q = first + (i + 1) % N * 2; Quad(p, p + 1, q + 1, q); }
+        }
+
+        // half = half the width.
+        public void Line(float x0, float y0, float x1, float y1, float half, float[] c, float a = 1f)
+        {
+            float dx = x1 - x0, dy = y1 - y0, l = (float)Math.Sqrt(dx * dx + dy * dy); if (l < 1e-6f) return;
+            float nx = -dy / l, ny = dx / l; int last0 = 0, last1 = 0;
+            var side = new[] { -half - Soft, -half, half, half + Soft };
+            for (int i = 0; i < 4; i++)
+            {
+                float k = i == 0 || i == 3 ? 0f : a;
+                int p = Put(x0 + nx * side[i], y0 + ny * side[i], c, k), q = Put(x1 + nx * side[i], y1 + ny * side[i], c, k);
+                if (i > 0) Quad(last0, p, q, last1);
+                last0 = p; last1 = q;
+            }
+        }
+
+        public void Dot(float x, float y, float r, float[] c, float a = 1f)
+        {
+            const int N = 14; int m = Put(x, y, c, a), first = Points.Count;
+            for (int i = 0; i < N; i++) { double t = i * Math.PI * 2 / N; float s = (float)Math.Cos(t), u = (float)Math.Sin(t); Put(x + s * r, y + u * r, c, a); Put(x + s * (r + Soft), y + u * (r + Soft), c, 0f); }
+            for (int i = 0; i < N; i++) { int p = first + i * 2, q = first + (i + 1) % N * 2; Triangles.Add(m); Triangles.Add(p); Triangles.Add(q); Quad(p, p + 1, q + 1, q); }
+        }
+
+        public void Arc(float r, float from, float to, float half, float[] c, float a = 1f)
+        {
+            int n = Math.Max(2, (int)(Math.Abs(to - from) / 0.12f)); float x = r * (float)Math.Cos(from), y = r * (float)Math.Sin(from);
+            for (int i = 1; i <= n; i++) { double t = from + (to - from) * i / n; float u = r * (float)Math.Cos(t), v = r * (float)Math.Sin(t); Line(x, y, u, v, half, c, a); x = u; y = v; }
+        }
+
+        // A band around the outline of the lens (or lenses): color and alpha at each edge, lit from above by "light" (0 = evenly).
+        public void Band(float apart, float r0, float r1, float g0, float g1, float a0, float a1, float light = 0f)
+        {
+            const int N = 128; int first = Points.Count;
+            for (int i = 0; i < N; i++)
+            {
+                double t = i * Math.PI * 2 / N; float c = (float)Math.Cos(t), s = (float)Math.Sin(t), e = ScopeModel.Edge(apart, c, s) - 1f, up = 1f + light * s;
+                Put(c * (r0 + e), s * (r0 + e), Cool(g0 * up), a0); Put(c * (r1 + e), s * (r1 + e), Cool(g1 * up), a1);
+            }
+            for (int i = 0; i < N; i++) { int p = first + i * 2, q = first + (i + 1) % N * 2; Quad(p, p + 1, q + 1, q); }
+        }
+        static float[] Cool(float g) { return new[] { g * 0.94f, g * 0.98f, g * 1.08f }; }
+
+        // Small numbers beside the marks, drawn as strokes. x = the middle.
+        static readonly string[] Strokes = { "abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgedc", "abc", "abcdefg", "abcdfg" };
+        public void Number(int n, float x, float y, float h, float half, float[] c, float a = 1f)
+        {
+            string t = n.ToString(); float w = h * 0.5f, step = w * 1.5f, x0 = x - (t.Length - 1) * step / 2f - w / 2f, m = h / 2f;
+            foreach (char d in t)
+            {
+                foreach (char s in Strokes[d - '0'])
+                    switch (s)
+                    {
+                        case 'a': Line(x0, y + m, x0 + w, y + m, half, c, a); break;
+                        case 'b': Line(x0 + w, y + m, x0 + w, y, half, c, a); break;
+                        case 'c': Line(x0 + w, y, x0 + w, y - m, half, c, a); break;
+                        case 'd': Line(x0, y - m, x0 + w, y - m, half, c, a); break;
+                        case 'e': Line(x0, y, x0, y - m, half, c, a); break;
+                        case 'f': Line(x0, y + m, x0, y, half, c, a); break;
+                        default: Line(x0, y, x0 + w, y, half, c, a); break;
+                    }
+                x0 += step;
+            }
+        }
+    }
+
+    // How far a scope is turned up. It moves smoothly, as evenly over 2 to 4 times as over 10 to 20.
+    internal sealed class ScopeZoom
+    {
+        public readonly float[] Steps;
+        public float At { get; private set; }
+        public float To { get; private set; }
+        readonly bool clicks;                    // only its steps: a lever or a hinge, not a ring
+        public ScopeZoom(float[] steps, bool clicks = false) { Steps = steps; this.clicks = clicks; At = To = steps[0]; }
+        public bool Variable { get { return Steps.Length > 1; } }
+        public float Least { get { return Steps[0]; } }
+        public float Most { get { return Steps[Steps.Length - 1]; } }
+
+        // The next mark on the ring. False = already at the end.
+        public bool Step(int way)
+        {
+            float to = To;
+            if (way > 0) { foreach (var s in Steps) if (s > To * 1.02f) { to = s; break; } }
+            else for (int i = Steps.Length - 1; i >= 0; i--) if (Steps[i] < To * 0.98f) { to = Steps[i]; break; }
+            bool moved = to != To; To = to; return moved;
+        }
+        // Held down: turns the ring without stopping, from end to end in about two seconds.
+        public void Turn(int way, float dt) { if (Variable && !clicks) To = Math.Max(Least, Math.Min(Most, To * (float)Math.Pow(Most / Least, way * dt / 2f))); }
+        // True while it moves.
+        public bool Tick(float dt)
+        {
+            if (At == To) return false;
+            float left = (float)Math.Log(To / At) * (float)Math.Exp(-dt * 16f);
+            At = Math.Abs(left) < 0.004f ? To : To * (float)Math.Exp(-left); return true;
+        }
+    }
+
+    internal static class ScopeModel
+    {
+        public const float LensHeight = 0.92f;                        // the lens takes this part of the screen's height
+        public const float Opens = 0.16f;                             // seconds until the eye is behind the scope
+        public const float HoldAfter = 0.28f;                         // a press this long turns the ring on and on
+        public const float Raised = 0.8f;                             // the view while the gun comes up, part of the normal angle
+        static readonly float[] Black = { 0.012f, 0.012f, 0.014f }, Lit = { 0.90f, 0.14f, 0.07f };
+
+        // The rim of one lens, or of the two circles of binoculars, "apart" from the middle: how far it is in this direction.
+        public static float Edge(float apart, float c, float s)
+        {
+            if (apart <= 0f) return 1f;
+            float x = Math.Abs(c) * apart, d = 1f - apart * apart * s * s; return d <= 0f ? 0f : x + (float)Math.Sqrt(d);
+        }
+
+        // One mil in lens radii, for the camera's upright angle in degrees.
+        public static float Mil(float fov) { return 0.001f / ((float)Math.Tan(fov * Math.PI / 360) * LensHeight); }
+
+        // The eyepiece around the picture, out to the corners of a 32:9 screen.
+        public static ScopePicture Housing(float apart = 0f)
+        {
+            var p = new ScopePicture();
+            p.Band(apart, 0.992f, 1f, 0.01f, 0.01f, 0f, 1f); p.Band(apart, 1f, 1.012f, 0.01f, 0.02f, 1f, 1f);
+            p.Band(apart, 1.012f, 1.020f, 0.02f, 0.17f, 1f, 1f, 0.75f); p.Band(apart, 1.020f, 1.034f, 0.17f, 0.12f, 1f, 1f, 0.75f); p.Band(apart, 1.034f, 1.042f, 0.12f, 0.025f, 1f, 1f, 0.6f);
+            p.Band(apart, 1.042f, 1.056f, 0.025f, 0.025f, 1f, 1f); p.Band(apart, 1.056f, 1.075f, 0.030f, 0.085f, 1f, 1f, 0.6f); p.Band(apart, 1.075f, 1.20f, 0.085f, 0.060f, 1f, 1f, 0.6f);
+            p.Band(apart, 1.20f, 1.55f, 0.060f, 0.018f, 1f, 1f, 0.5f); p.Band(apart, 1.55f, 5f, 0.018f, 0.010f, 1f, 1f);
+            return p;
+        }
+
+        // The dark edge of the picture. It moves a little when the gun does and opens up when the eye comes behind the scope.
+        public static ScopePicture Shadow(float apart = 0f)
+        {
+            var p = new ScopePicture();
+            p.Band(apart, 0.70f, 0.84f, 0f, 0f, 0f, 0.10f); p.Band(apart, 0.84f, 0.93f, 0f, 0f, 0.10f, 0.42f); p.Band(apart, 0.93f, 1f, 0f, 0f, 0.42f, 0.96f); p.Band(apart, 1f, 9f, 0f, 0f, 0.97f, 1f);
+            return p;
+        }
+
+        static readonly float[] Room = { 0.1f, 0.2f, 0.5f, 1f, 2f, 5f, 10f, 20f, 50f };
+        // The finest marks with at least this much room between them, in mils.
+        public static float Every(float mil, float room) { foreach (var r in Room) if (r * mil >= room) return r; return Room[Room.Length - 1]; }
+
+        // The marks in the glass. id = the sight of GunKitModel; soft = a pixel, in lens radii.
+        public static ScopePicture Marks(string id, float fov, float soft = 0.003f)
+        {
+            var p = new ScopePicture { Soft = soft }; float m = Mil(fov), w = Math.Max(0.0016f, soft * 0.35f), thick = 0.010f;
+            if (id == "combat") { Chevron(p, w); return p; }
+            if (id == "holomag") { Ring(p, m, 0f, 0f, soft); return p; }
+            if (id == "specter") { Specter(p, w); return p; }
+            bool tree = id == "mk5" || id == "atacr", dots = id == "m3a", ring = id == "scope";
+            float end = tree ? 0.62f : dots ? 0.52f : 0.55f, gap = ring ? 0.05f : tree ? 0.022f : 0f;
+            // Heavy posts from the rim, thin lines to the middle. The long range scopes leave the top open.
+            foreach (float s in new[] { -1f, 1f }) p.Line(s * end, 0f, s * 1.01f, 0f, thick, Black);
+            p.Line(0f, -(tree ? 0.80f : end), 0f, -1.01f, thick, Black); if (!tree) p.Line(0f, end, 0f, 1.01f, thick, Black);
+            foreach (float s in new[] { -1f, 1f }) p.Line(s * gap, 0f, s * end, 0f, w, Black);
+            p.Line(0f, -gap, 0f, -(tree ? 0.80f : end), w, Black); p.Line(0f, gap, 0f, tree ? 0.30f : end, w, Black);
+
+            float fine = Every(m, dots ? 0.055f : 0.026f), far = Every(m, 0.115f), low = tree ? 0.79f : end - 0.02f;
+            for (int i = 1; i * fine * m < 0.8f; i++)
+            {
+                float mils = i * fine, at = mils * m; bool big = Math.Abs(mils / far - (float)Math.Round(mils / far)) < 0.01f; float h = big ? 0.022f : 0.011f;
+                if (at <= gap) continue;
+                bool wide = at < end - 0.01f, up = at < (tree ? 0.30f : end - 0.01f), down = at < low;
+                if (dots)
+                {
+                    float r = big ? 0.0085f : 0.0060f;
+                    if (wide) { p.Dot(at, 0f, r, Black); p.Dot(-at, 0f, r, Black); } if (up) p.Dot(0f, at, r, Black); if (down) p.Dot(0f, -at, r, Black);
+                    continue;
+                }
+                if (wide) { p.Line(at, -h, at, h, w, Black); p.Line(-at, -h, -at, h, w, Black); }
+                if (up) p.Line(-h, at, h, at, w, Black);
+                if (down) p.Line(-h, -at, h, -at, w, Black);
+                if (!big) continue;
+                if (down && !ring) p.Number((int)Math.Round(mils), tree && id == "atacr" ? -0.055f : 0.05f, -at, 0.030f, w * 0.9f, Black, 0.92f);
+                if (tree && wide) p.Number((int)Math.Round(mils), at, 0.045f, 0.026f, w * 0.9f, Black, 0.85f);
+                // Wind marks beside every numbered line: a small dot for each step to the side, more of them further down.
+                if (tree && down) for (int k = 1; k <= 1 + (int)Math.Round(at / (far * m)) && k * far * m < 0.5f; k++) foreach (float s in new[] { -1f, 1f }) if (k > 1 || id == "atacr" || s < 0f) p.Dot(s * k * far * m, -at, 0.0042f, Black, 0.9f);
+            }
+            // The lit middle.
+            if (ring) { p.Dot(0f, 0f, 0.0075f, Lit); foreach (float s in new[] { 0.35f, 2.45f, 4.54f }) p.Arc(0.085f, s, s + 1.4f, 0.0045f, Lit); }
+            else if (id == "atacr") { p.Dot(0f, 0f, 0.0045f, Lit); foreach (float s in new[] { -1f, 1f }) { p.Line(s * gap, 0f, s * 0.11f, 0f, w * 1.3f, Lit); p.Line(0f, s * gap, 0f, s * 0.11f, w * 1.3f, Lit); } }
+            else if (id == "mk5") p.Dot(0f, 0f, 0.0050f, Lit);
+            return p;
+        }
+
+        // ---- sights without a tube before the eye: the dot or ring floats ahead of the gun, seen through a pane of glass
+
+        // A pixel at one metre, for the camera's upright angle.
+        public static float Pixel(float fov, int height) { return 2f * (float)Math.Tan(fov * Math.PI / 360) / Math.Max(1, height); }
+
+        // The lit mark of a sight, in metres at one metre away. The dots are a little and the ring twice their real size, or a
+        // screen can't show them (the real ring is 68 minutes of angle wide: 27 pixels at 720 lines).
+        public static ScopePicture Floating(string id, float pixel)
+        {
+            var p = new ScopePicture { Soft = pixel };
+            if (id == "holo" || id == "holomag") { Ring(p, 0.00212f, 0.0006f, 0.0010f, pixel); return p; }
+            float r = Math.Max(id == "micro" ? 0.0010f : 0.0014f, pixel * (id == "micro" ? 1.5f : 2f));
+            p.Glow(0f, 0f, r * 4.5f, Lit, 0.30f); p.Dot(0f, 0f, r, Lit); return p;
+        }
+
+        // The holographic sight: a ring with four marks and a small dot. mil: one mil, in the picture's units.
+        static void Ring(ScopePicture p, float mil, float least, float dot, float pixel)
+        {
+            float r = 9.9f * mil, w = Math.Max(Math.Max(least, 0.30f * mil), pixel * 0.55f);
+            p.Glow(0f, 0f, r * 0.45f, Lit, 0.12f); p.Dot(0f, 0f, Math.Max(Math.Max(dot, 0.32f * mil), pixel), Lit);
+            p.Arc(r, 0f, 2f * (float)Math.PI, w, Lit);
+            for (int i = 0; i < 4; i++) { float c = i == 0 ? 1f : i == 2 ? -1f : 0f, s = i == 1 ? 1f : i == 3 ? -1f : 0f; p.Line(c * (r + w), s * (r + w), c * r * 1.24f, s * r * 1.24f, w, Lit); }
+        }
+
+        // The glass itself, 1 = its edge: hardly a tint in the middle, darker to the rim, and the coating catches some sky.
+        public static ScopePicture Glass(bool square)
+        {
+            var p = new ScopePicture(); float[] tint = square ? new[] { 0.10f, 0.13f, 0.12f } : new[] { 0.08f, 0.13f, 0.16f }, sky = { 0.62f, 0.78f, 0.90f };
+            p.Pane(square, 0f, 0.74f, tint, 0.05f, 0.06f); p.Pane(square, 0.74f, 0.90f, tint, 0.06f, 0.20f); p.Pane(square, 0.90f, 1f, Black, 0.24f, 0.62f);
+            if (square) { p.Soft = 0.10f; p.Line(-0.80f, 0.30f, -0.30f, 0.80f, 0.03f, sky, 0.09f); p.Line(-0.80f, 0.02f, -0.02f, 0.80f, 0.01f, sky, 0.06f); }
+            else { p.Soft = 0.07f; p.Arc(0.80f, 1.9f, 2.9f, 0.02f, sky, 0.16f); p.Arc(0.82f, 5.2f, 5.8f, 0.01f, sky, 0.09f); }
+            return p;
+        }
+
+        // The SpecterDR: a thin cross open in the middle around a lit dot, heavy posts at the sides and below, short lines for drop.
+        static void Specter(ScopePicture p, float w)
+        {
+            foreach (float s in new[] { -1f, 1f }) { p.Line(s * 0.035f, 0f, s * 0.42f, 0f, w, Black); p.Line(s * 0.42f, 0f, s * 1.01f, 0f, 0.011f, Black); }
+            p.Line(0f, 0.035f, 0f, 0.20f, w, Black); p.Line(0f, -0.035f, 0f, -0.56f, w, Black); p.Line(0f, -0.56f, 0f, -1.01f, 0.011f, Black);
+            for (int i = 0; i < 4; i++) { float half = 0.060f - 0.010f * i, y = -0.11f - 0.10f * i; p.Line(-half, y, half, y, w, Black); }
+            p.Glow(0f, 0f, 0.030f, Lit, 0.22f); p.Dot(0f, 0f, 0.0080f, Lit);
+        }
+
+        // The ACOG: a red arrow, and shorter lines below it for shots further away.
+        static void Chevron(ScopePicture p, float w)
+        {
+            p.Line(-1.01f, 0f, -0.23f, 0f, w, Black); p.Line(0.23f, 0f, 1.01f, 0f, w, Black); p.Line(0f, -0.2f, 0f, -1.01f, w, Black);
+            for (int i = 0; i < 4; i++) { float half = 0.105f - 0.02f * i, y = -0.2f - 0.145f * i; p.Line(-half, y, half, y, w, Black); }
+            foreach (float s in new[] { -1f, 1f }) p.Line(0f, -0.004f, s * 0.040f, -0.085f, 0.0065f, Lit);
+        }
+    }
+}

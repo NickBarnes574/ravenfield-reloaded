@@ -23,7 +23,7 @@ namespace RavenfieldController
         // Reference pixels (1920x1080) of this screen's own layout.
         const float StripH = 56f, InfoH = 128f, TabW = 220f, GlyphW = 48f, HintW = 520f, NameH = 34f, GunH = 28f, Pad = 8f, RoleSize = 96f, InfoIcon = 56f, ArtW = 300f, GunW = 420f;
         readonly Place[] places = new Place[SquadStage.Places]; readonly List<SquadTab> tabs = new List<SquadTab>();
-        RectTransform strip; Text hint, name, text, gun, parts; Image icon, art; RawImage view; int cur = 1; bool dirty, wasTop, men; Entry pictured; string picturedParts = "";
+        RectTransform strip; Text hint, name, text, gun, parts; Image icon, art; RawImage view; GameObject edit, seen; int cur = 1; bool dirty, wasTop, men; Entry pictured; string picturedParts = "";
 
         public static void Show() { if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) return; if (!Instance.IsOpen) Instance.Open(); }
 
@@ -57,12 +57,13 @@ namespace RavenfieldController
             icon = Kit.Place(Kit.Child("Job", info), new Vector2(0, 0.5f), new Vector2(0, 0.5f), new Vector2(l, -InfoIcon / 2), new Vector2(l + InfoIcon, InfoIcon / 2)).AddComponent<Image>(); icon.raycastTarget = false; icon.preserveAspect = true; icon.color = Theme.TextPrimary;
             name = Kit.Label(info, "", TS.Heading, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(0, 0.5f), Vector2.one, new Vector2(x, 0), new Vector2(-right, 0)); TitleFont.Apply(name);
             text = Kit.Label(info, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, Vector2.zero, new Vector2(1, 0.5f), new Vector2(x, 0), new Vector2(-right, 0)); KitFitLabel.Attach(text);
-            art = Kit.Place(Kit.Child("Weapon", info), new Vector2(1, 0), Vector2.one, new Vector2(-(ArtW + GunW + l), s), new Vector2(-(GunW + l), -s)).AddComponent<Image>(); art.raycastTarget = false; art.preserveAspect = true;
+            var frame = Kit.Img(Kit.Place(Kit.Child("Weapon Frame", info), new Vector2(1, 0), Vector2.one, new Vector2(-(ArtW + GunW + l), s), new Vector2(-(GunW + l), -s)), Color.black, false); frame.raycastTarget = false;      // pure black, no token: the ground most weapon pictures bring themselves, so their edge doesn't show
+            art = Whole("Weapon", frame.transform).gameObject.AddComponent<Image>(); art.raycastTarget = false; art.preserveAspect = true;
             gun = Kit.Label(info, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.LowerLeft, new Vector2(1, 0.5f), Vector2.one, new Vector2(-GunW, 0), new Vector2(-l, 0)); KitFitLabel.Attach(gun);
             parts = Kit.Label(info, "", TS.Secondary, FontStyle.Normal, Theme.TextSecondary, TextAnchor.UpperLeft, new Vector2(1, 0), new Vector2(1, 0.5f), new Vector2(-GunW, 0), new Vector2(-l, 0)); KitFitLabel.Attach(parts);
 
             // For the mouse; on the controller they are X, Y and the Menu button.
-            Kit.Button(ActionRow, "SAVE", Kit.Style.Secondary, Save, 120); Kit.Button(ActionRow, "EDIT LOADOUT", Kit.Style.Secondary, Edit, 220); Kit.Button(ActionRow, "NEXT: DEPLOY", Kit.Style.Primary, () => OnPrimary(), 300);
+            Kit.Button(ActionRow, "SAVE", Kit.Style.Secondary, Save, 120); edit = Kit.Button(ActionRow, "EDIT LOADOUT", Kit.Style.Secondary, Edit, 220).gameObject; Kit.Button(ActionRow, "NEXT: DEPLOY", Kit.Style.Primary, () => OnPrimary(), 300);
             foreach (var b in ActionRow.GetComponentsInChildren<Button>().Concat(TabRow.GetComponentsInChildren<Button>())) b.gameObject.AddComponent<NoNavStop>();
         }
         static RectTransform Whole(string n, Transform on) { return (RectTransform)Kit.Place(Kit.Child(n, on), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).transform; }
@@ -117,7 +118,7 @@ namespace RavenfieldController
         // ---------------------------------------------------------------- the soldiers
         void Fill()
         {
-            TitleText.text = "SQUAD"; SubText.text = M.Size(Now.Count) + (men ? "" : ". Your team wears soldiers from another pack, so you see their jobs here"); Strip(); var team = men ? SoldierKit.Team(GameManager.PlayerTeam()) : null;
+            TitleText.text = "SQUAD"; string jam = DroneJammers.Brief; SubText.text = M.Size(Now.Count) + (jam.Length > 0 ? ". " + jam : "") + (men ? "" : ". To see your soldiers here, choose Eagle, Raven or Irregulars under You"); Strip(); var team = men ? SoldierKit.Team(GameManager.PlayerTeam()) : null;
             for (int i = 0; i < places.Length; i++)
             {
                 var p = places[i]; var s = At(i); bool you = i == 0, none = !you && s == null; var e = you ? SquadStage.Yours : s != null ? SquadPlan.Main(s) : null;
@@ -132,9 +133,9 @@ namespace RavenfieldController
         {
             var s = At(cur); bool you = cur == 0, none = !you && s == null; var e = you ? SquadStage.Yours : s != null ? SquadPlan.Main(s) : null; var b = e == null || !GunKit.Fits(e) ? null : you ? GunKit.BuildOf(e) : SquadPlan.Parts(s, e);
             icon.sprite = none ? Icons.Get("plus") : Icons.Get("tactical." + (you ? "role-squad-leader" : M.Icon(s.Kind))); icon.enabled = icon.sprite != null;
-            name.text = you ? "YOU" : none ? "EMPTY PLACE" : M.Name(s.Kind).ToUpperInvariant(); KitFitLabel.SetText(text, you ? "Your own weapons, parts and gear." : none ? "Nobody comes along here." : M.Text(s.Kind));
-            if (e != pictured || b + "" != picturedParts) { pictured = e; picturedParts = b + ""; art.sprite = e == null ? null : b != null ? GunStage.Picture(b) : WeaponPicker.SpriteOf(e); } art.enabled = art.sprite != null;
-            KitFitLabel.SetText(gun, e != null ? LoadoutScreen.Plain(e.name) : ""); KitFitLabel.SetText(parts, e == null ? "" : b != null ? LoadoutModel.BuildLine(b) : you || s.Items[SquadSoldier.Main] != null ? "Main weapon" : "Standard for the job");
+            edit.SetActive(!none); name.text = you ? "YOU" : none ? "EMPTY PLACE" : M.Name(s.Kind).ToUpperInvariant(); KitFitLabel.SetText(text, you ? "Your own weapons, parts and gear." : none ? "Nobody comes along here." : M.Text(s.Kind));
+            if (e != pictured || b + "" != picturedParts) { pictured = e; picturedParts = b + ""; art.sprite = e == null ? null : b != null ? GunStage.Picture(b) : WeaponPicker.SpriteOf(e); } art.enabled = art.transform.parent.GetComponent<Image>().enabled = art.sprite != null;
+            KitFitLabel.SetText(gun, e != null ? LoadoutScreen.Plain(e.name) : ""); KitFitLabel.SetText(parts, e == null ? "" : b != null ? LoadoutModel.BuildLine(b, you) : you || s.Items[SquadSoldier.Main] != null ? "Main weapon" : "Standard for the job");
         }
 
         void Focus() { if (Kit.Top == this) MenuNav.RequestFocus(places[cur].Card); }
@@ -163,7 +164,7 @@ namespace RavenfieldController
             if (!IsOpen) return;
             if (LoadoutUi.instance == null || !LoadoutUi.IsOpen() || !SquadPlan.Can) { Close(); return; }
             bool top = Kit.Top == this; if (top && !wasTop) { men = SoldierKit.Team(GameManager.PlayerTeam()) != null; Fill(); Focus(); } wasTop = top;
-            if (top) { var f = MenuNav.CurrentFocus; int i = Array.FindIndex(places, p => p.Card == f); if (i >= 0 && i != cur) { cur = i; dirty = true; } }      // the mouse moves the highlight too
+            if (top) { var f = MenuNav.CurrentFocus; int i = f == null ? -1 : Array.FindIndex(places, p => p.Card == f); if (f != seen) { seen = f; if (i >= 0 && i != cur) { cur = i; dirty = true; } } else if (i >= 0 && i != cur) Focus(); }      // the mouse moves the highlight too; a step that was not followed is asked for again
             if (men && top) SquadStage.Tick(view); else SquadStage.Rest(); view.enabled = men; if (!dirty && shownAt == cur) return; dirty = false; shownAt = cur; Read();
         }
         int shownAt = -1;
@@ -217,7 +218,7 @@ namespace RavenfieldController
         void Read(SquadKind? k)
         {
             var old = Here != null ? (SquadKind?)Here.Kind : null; var l = new List<KeyValuePair<string, string>>(); bool same = k == old, there = k.HasValue && k != SquadKind.Rifleman && Now.Has(k.Value);
-            title.text = k.HasValue ? M.Name(k.Value) : "Nobody"; text.text = k.HasValue ? M.Text(k.Value) : "This place stays empty.";
+            title.text = k.HasValue ? M.Name(k.Value) : "Nobody"; text.text = k.HasValue ? M.Text(k.Value) + (M.Weakness(k.Value).Length > 0 ? "\n\nWeakness: " + M.Weakness(k.Value) : "") : "This place stays empty.";
             var s = !k.HasValue ? null : there ? Now.Mates.First(x => x != null && x.Kind == k.Value) : same ? Here : new SquadSoldier(k.Value); var e = s != null ? SquadPlan.Main(s) : null; Action<string, string> fact = (n, v) => l.Add(new KeyValuePair<string, string>(n, v)); if (e != null) fact("Main weapon", LoadoutScreen.Plain(e.name)); facts.Set(l);
             note.text = same ? "" : there ? old.HasValue ? "Already in your squad: trades places with the " + M.Name(old.Value).ToLowerInvariant() + "." : "Already in your squad: moves to this place." : old.HasValue && old != SquadKind.Rifleman ? M.Without(old.Value) : "";
             if (!men) return; var team = SoldierKit.Team(GameManager.PlayerTeam()); view.enabled = s != null; if (s == null) { SoldierStage.Close(); return; }
