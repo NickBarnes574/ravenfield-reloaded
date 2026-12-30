@@ -553,7 +553,7 @@ namespace RavenfieldController
                 r.note.text = ""; r.state.text = "";
                 Kit.SetPicture(r.pic, e != null ? WeaponPicker.SpriteOf(e) : WeaponPicker.NothingSprite);
             }
-            pvSummary.text = "Save it as a preset to reuse it. Your loadout itself is changed on the deploy screen.";
+            pvSummary.text = "Save it as a preset to reuse it. The weapons themselves are chosen in the weapon list.";
             pvSummary.color = Theme.TextSecondary;
             ShowButtons(false);
         }

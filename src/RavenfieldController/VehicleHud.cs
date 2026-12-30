@@ -246,7 +246,7 @@ namespace RavenfieldController
             {
                 shownVehName = v.Name; vehDamage.Reset(); KitFitLabel.SetText(vehName, v.Name);
                 var ve = LocalPlayer.actor != null && LocalPlayer.actor.seat != null ? LocalPlayer.actor.seat.vehicle : null;
-                vehIcon.sprite = ve != null ? Icons.Get(Markers.ArtOf(ve)) : null; vehIcon.enabled = vehIcon.sprite != null;
+                vehIcon.sprite = ve != null ? Icons.Get(TacticalArt.Art(Markers.ArtOf(ve))) : null; vehIcon.enabled = vehIcon.sprite != null;
             }
             int hp = VehicleModel.HealthPercent(v);
             if (hp != shownVehHealth)
