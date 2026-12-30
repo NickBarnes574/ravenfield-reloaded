@@ -107,6 +107,10 @@ namespace RavenfieldController
         const float Bottom = 80f, Side = SpawnModel.Margin;   // screen margins (reference pixels, 1080 high): footer band, sides
         const float Body = 124f;                               // panels start under the header (title + match line)
         // Deployment refinement (13 Dec proposal: strip ~170-185, cards ~145-155 with label, picture and name).
+        // Weapons and presets have their own screen before this one (LoadoutScreen; Nick, 29 Dec 2026: "the deploy menu basically no longer has any of the
+        // weapon stuff"). The strip only shows when that screen is switched off (Interface.ModernWeaponPicker).
+        internal static bool LoadoutStrip { get { return !WeaponPicker.On; } }
+        static bool stripShown = true;
         const float StripH = 188f, StripGap = Tokens.Metrics.ColumnGap;             // loadout strip height above the footer, gap to the panels above
         const float StripCardH = 140f;                         // preset card and slot cards
         const float PanelPad = 16f, CapRowH = 34f;             // padding inside the map / list / strip panels, caption row
@@ -233,6 +237,7 @@ namespace RavenfieldController
         static void DeployReset()
         {
             DeployUnscale();
+            if (loadoutCol != null) loadoutCol.gameObject.SetActive(true);
             ZoomReset();
             ModeBanner.Hide("deploy", false);
             rows.Clear(); letters.Clear();
@@ -702,13 +707,13 @@ namespace RavenfieldController
         static void ApplyColumns()
         {
             float aspect = Screen.height > 0 ? (float)Screen.width / Screen.height : 16f / 9f;
-            if (Mathf.Abs(aspect - colAspect) < 0.01f) return;
-            colAspect = aspect;
+            bool strip = LoadoutStrip; if (Mathf.Abs(aspect - colAspect) < 0.01f && strip == stripShown) return;
+            colAspect = aspect; stripShown = strip; if (loadoutCol != null && loadoutCol.gameObject.activeSelf != strip) loadoutCol.gameObject.SetActive(strip);
             // 0.82.3: PRESETS | BATTLEFIELD | SPAWN POINTS across (Nick's review), YOUR LOADOUT below.
             float r = 1f - SpawnModel.ListShare(aspect);
             float l = 0f;   // 0.82.5: no presets column (the selector is in the strip)
             const float g = Tokens.Metrics.ColumnGap / 2f;   // half gutter: room for both housings
-            float panelsBottom = Bottom + StripH + StripGap;
+            float panelsBottom = Bottom + (strip ? StripH + StripGap : 0f);
             float mapLeft = l > 0f ? g : Side;
             if (loadoutCol != null) Stretch(loadoutCol, new Vector2(0, 0), new Vector2(1, 0), new Vector2(Side, Bottom), new Vector2(-Side, Bottom + StripH));
             if (mapPanel != null) Stretch((RectTransform)mapPanel.transform, new Vector2(l, 0), new Vector2(r, 1), new Vector2(mapLeft, panelsBottom), new Vector2(-g, -Body));

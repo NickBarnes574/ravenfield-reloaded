@@ -123,6 +123,7 @@ namespace RavenfieldController
             var avoid = new List<float[]>();
             try { avoid.AddRange(So02Side.StealStarts().Select(F)); } catch { }
             try { foreach (var sp in ActorManager.instance.spawnPoints) if (sp != null) foreach (var lz in sp.GetAllHelicopterLandingZones()) avoid.Add(F(lz.position)); } catch { }
+            avoid.AddRange(ImInsertion.Places(so).Select(F));      // you may still choose another way in
             var notes = new List<string>();
             float avoidR = Math.Max(So04EncounterModel.StealClear, So04EncounterModel.LzClear);
             var spots = So04EncounterModel.RoadSpots(car, F(so.attackerSpawnPosition), flagPos, avoid, avoidR, n, rng, notes, false, Width);

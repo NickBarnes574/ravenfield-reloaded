@@ -893,17 +893,6 @@ namespace RavenfieldController
                 Differs = () => cur().Density != 0,
                 Sub = () => So11ThreatModel.About(cur().Density, cur().ThreatLimit),
             }, So01Settings.KDensity);
-            // IM-05a (D5: on foot until the landings are proven).
-            finish(new SettingDef
-            {
-                Label = "Insertion method",
-                Choices = () => ImInsertionModel.Order.Select(i => ImInsertionModel.Methods[i]).ToArray(), ChoiceIndex = () => Array.IndexOf(ImInsertionModel.Order, cur().Insertion),
-                Value = () => ImInsertionModel.Methods[cur().Insertion],
-                Change = x => { int m = ImInsertionModel.Order[Wrap(Array.IndexOf(ImInsertionModel.Order, cur().Insertion) + x, ImInsertionModel.Order.Length)]; set(ImInsertionModel.Key, m == ImInsertionModel.OnFoot ? null : m.ToString(Inv)); },
-                Locked = needsEnhanced,
-                Differs = () => cur().Insertion != 0,
-                Sub = () => ImInsertionModel.About[cur().Insertion],
-            }, ImInsertionModel.Key);
             // SO-11 (Nick 27 Dec): the single switches sit behind this row. The difficulty never changes them.
             int first = list.Count + 1;
             Func<int> changed = () => list.Skip(first).TakeWhile(d => !d.Header).Count(d => d.Differs != null && d.Differs());

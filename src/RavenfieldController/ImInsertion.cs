@@ -1,5 +1,6 @@
 // IM-05a helicopter insertion (Nick 25 Dec 23:52) and IM-05b parachute (26 Dec 00:56). Single player, Mission = Enhanced.
 //
+//   The way in is chosen on the deploy menu (ImInsertionChoice.cs).
 //   1. SpecOpsMode.InitializeAttackerSpawn: the game's start position is replaced by a landing zone before the briefing,
 //      garrisons, mines and patrols read it, so every distance rule agrees. No zone = the game's own start, on foot.
 //   2. SpecOpsMode.PlayerSpawnSequence is replaced by Ride: the game creates the squad (SpawnAttackers), then everyone is
@@ -612,14 +613,6 @@ namespace RavenfieldController
             }
         }
 
-        static IEnumerator OnFoot(IEnumerator native)
-        {
-            foreach (var n in notes) Log(n);
-            Log("on foot: no " + (method == M.Vehicle ? "road in" : "safe landing zone") + " on this map");
-            while (native.MoveNext()) yield return native.Current;
-            Toast.Show(method == M.Vehicle ? "No road in on this map. You start on foot" : "No safe landing zone here. You start on foot", 5f);
-        }
-
         public static void DrawGui()
         {
             if (film && Riding && Time.time - startedAt >= M.SkipAfter)
@@ -648,44 +641,30 @@ namespace RavenfieldController
             [HarmonyPrefix]
             static void Before(SpecOpsMode __instance, ref Vector3 spawnPosition)
             {
-                match = __instance; wanted = planned = riding = inAir = film = false; notes.Clear(); cars.Clear(); lanes.Clear(); road = null; heli = null; pilot = null; crew = null;
+                MarksBefore();
+                if (choosing) { spawnPosition = zone; return; }       // from the deploy menu: everything is planned already
+                match = __instance; wanted = planned = riding = inAir = film = ready = false; method = M.OnFoot; notes.Clear(); cars.Clear(); lanes.Clear(); road = null; heli = null; pilot = null; crew = null;
                 try
                 {
-                    int setting = So01Director.Insertion;
-                    if (setting == M.OnFoot || GameManager.IsSpectating()) return;
-                    method = setting;
-                    wanted = true;
+                    if (!So01Director.InfilOn || GameManager.IsSpectating()) return;
                     var sw = System.Diagnostics.Stopwatch.StartNew();
-                    Vector3 p;
-                    if (So01Director.Bool(__instance, "tinyMap")) notes.Add("the flags of this map are too close together");
-                    else
-                    {
-                        // Every place is looked for only when the setting may use it.
-                        Vector3 stop = spawnPosition; p = spawnPosition;
-                        bool air = setting != M.Vehicle && Pick(__instance, spawnPosition, out p);
-                        bool byRoad = (setting == M.Vehicle || setting == M.Automatic) && PlanRoad(__instance, spawnPosition, out stop);
-                        method = M.Resolve(setting, air, So06Support.Plane() != null, byRoad, UnityEngine.Random.value, lastMethod);
-                        lastMethod = method;
-                        notes.Add("method " + M.Methods[method] + (setting == M.Automatic ? " (automatic)" : ""));
-                        planned = method == M.Vehicle ? byRoad : method != M.OnFoot && air;
-                        if (planned) spawnPosition = zone = method == M.Vehicle ? stop : p;
-                    }
+                    spawnPosition = PlanAll(__instance, spawnPosition);
                     notes.Add("search took " + sw.ElapsedMilliseconds + " ms");
                 }
-                catch (Exception e) { planned = false; notes.Add("landing zone search failed: " + e.Message); Plugin.Log.LogWarning("[IM05] " + e); }
+                catch (Exception e) { wanted = planned = ready = false; method = M.OnFoot; notes.Add("landing zone search failed: " + e.Message); Plugin.Log.LogWarning("[IM05] " + e); }
             }
 
             // The flight takes the place of the native intro film.
             [HarmonyPatch(typeof(SpecOpsMode), "InitializeAttackerSpawn")]
             [HarmonyPostfix]
-            static void After(SpecOpsMode __instance) { if (planned) AccessTools.Field(typeof(SpecOpsMode), "canPlayIntroCutscene").SetValue(__instance, false); }
+            static void After(SpecOpsMode __instance) { MarksAfter(); if (planned) AccessTools.Field(typeof(SpecOpsMode), "canPlayIntroCutscene").SetValue(__instance, false); }
 
             [HarmonyPatch(typeof(SpecOpsMode), "PlayerSpawnSequence")]
             [HarmonyPostfix]
             static void Sequence(SpecOpsMode __instance, ref IEnumerator __result)
             {
                 if (!wanted || __instance != match) return;
-                __result = planned ? (method == M.Parachute ? Jump(__instance) : method == M.Vehicle ? DriveIn(__instance) : Ride(__instance)) : OnFoot(__result);
+                __result = method == M.Parachute ? Jump(__instance) : method == M.Vehicle ? DriveIn(__instance) : Ride(__instance);
             }
         }
     }

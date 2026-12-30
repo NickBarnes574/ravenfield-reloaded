@@ -60,6 +60,7 @@ namespace RavenfieldController
         }
 
         // IM-05a: how this match starts, 0 = on foot (single player, Enhanced).
+        internal static bool InfilOn { get { var s = ForThisMatch(); return s != null && s.Enhanced && !Coop(); } }
         internal static int Insertion { get { var s = ForThisMatch(); return s != null && s.Enhanced && !Coop() ? s.Insertion : ImInsertionModel.OnFoot; } }
 
         // SquadTakeover's switch. A Spec Ops match not started from Reloaded's settings uses the default (On).
@@ -311,7 +312,7 @@ namespace RavenfieldController
             f.ContainerPoints = sp.spawnpointContainer != null ? sp.GetNSpawnPoints(sp.spawnpointContainer) : 0;
             f.NavmeshGap = NavGap(sp);
             f.LandToScenario = scenSpawns.Any(s => s == sp || SpawnPointNeighborManager.HasLandConnection(sp, s));
-            f.DistInsertion = Ground(sp.transform.position, so.attackerSpawnPosition);
+            f.DistInsertion = ImInsertion.Nearest(so, sp.transform.position);
             f.DistScenario = scenSpawns.Count == 0 ? 99999f : scenSpawns.Min(s => Ground(sp.transform.position, s.transform.position));
             foreach (var ts in sp.turretSpawners) { if (ts == null) continue; f.Turrets++; if (ActiveForTeam(ts, so.defendingTeam)) f.TurretsActive++; }
             try { f.Lzs = sp.GetAllHelicopterLandingZones().Count(); } catch { }
@@ -609,7 +610,7 @@ namespace RavenfieldController
                 for (int tries = 0; tries < 6 && !ok; tries++)
                 {
                     p = sp.RandomPatrolPosition();
-                    if (Ground(p, so.attackerSpawnPosition) < So01ProbeModel.InsertionClear) continue;
+                    if (ImInsertion.Nearest(so, p) < So01ProbeModel.InsertionClear) continue;
                     any = p; some = true;
                     float g = GapAt(p);
                     ok = g >= 0f && g <= So01ProbeModel.NavmeshTolerance;

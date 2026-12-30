@@ -97,7 +97,7 @@ namespace RavenfieldController
         // LB / RB: the previous / next preset, applied now. From a loadout that matches none: RB the first, LB the last.
         internal static bool PresetStep(int dir)
         {
-            if (!deployBuilt || presetCard == null || !LoadoutUi.IsOpen() || Kit.AnyOpen) return false;
+            if (!deployBuilt || !LoadoutStrip || presetCard == null || !LoadoutUi.IsOpen() || Kit.AnyOpen) return false;
             presetsReadAt = 0f; PresetSelectorTick();
             int next = Presets.StepIndex(presetList.Count, presetActive, dir);
             if (next < 0) { Toast.Show("No presets yet  ·  Save one with " + (UiInput.UsingPad ? "View" : "M")); return true; }

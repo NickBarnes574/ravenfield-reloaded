@@ -152,6 +152,7 @@ Game.MutatorFilters
 Game.RecentMaps
 Game.RecentVehicles
 Game.RecentWeapons
+Game.SpecOpsInfil
 Game.SpecOpsCallsign
 Hud.CoopMarkerDistance
 Hud.CoopMarkerShowDistance

@@ -64,6 +64,7 @@ namespace RavenfieldController
             vl.childControlWidth = vl.childControlHeight = true; vl.childForceExpandWidth = true; vl.childForceExpandHeight = false;
             briefRoot.AddComponent<LayoutElement>().flexibleHeight = 1f;
 
+            BuildInfil(font);
             var box = Make("List", briefRoot.transform, false);
             var ble = box.AddComponent<LayoutElement>(); ble.minHeight = BriefRowH; ble.preferredHeight = 0f; ble.flexibleHeight = 1f;
             box.AddComponent<RectMask2D>();
@@ -201,6 +202,7 @@ namespace RavenfieldController
                 briefReadAt = 0f;
             }
             if (!spec) { HideBriefMarks(); return; }
+            InfilTick();
             var so = GameModeBase.activeGameMode as SpecOpsMode;
             var me = LocalPlayer.actor;
             if (me != null && !me.dead) spawnedIn = so;
@@ -355,6 +357,7 @@ namespace RavenfieldController
         // Y on the pad (Screens.DeploySpawnFocus): the tracked objective, else the first one.
         static GameObject BriefFocus()
         {
+            var way = InfilFocus(); if (way != null) return way;
             var tr = Objectives.Tracker;
             foreach (var r in briefRows) if (r.Key >= 0 && r.Key == tr.TrackedKey && r.Btn.gameObject.activeInHierarchy) return r.Btn.gameObject;
             foreach (var r in briefRows) if (r.Key >= 0 && r.Btn.gameObject.activeInHierarchy) return r.Btn.gameObject;

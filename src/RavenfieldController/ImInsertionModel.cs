@@ -27,6 +27,12 @@ namespace RavenfieldController
             "Helicopter, parachute or vehicle, whatever the map allows. Without any of them you start on foot",
             "Your squad is driven in and gets out near the objectives. You can skip the drive. Without a road you start on foot",
         };
+        // One line each for the deploy menu, and why a way in is closed.
+        public static readonly string[] Short = { "Start on the ground, away from the enemy", "Your squad flies in and lands", "Jump and steer your own canopy", "", "Your squad is driven in by road" };
+        public static readonly int[] Offered = { OnFoot, Vehicle, Helicopter, Parachute };
+        public const float EnemyClear = 90f, MineClear = 35f;      // metres around the start point, checked again before you deploy
+        public const string EnemyNear = "Enemies are too close to it", MinesNear = "There are mines too close to it";
+        public static string NoWay(int method) { return method == Vehicle ? "No road in on this map" : "No safe landing zone here"; }
         public static int Read(string v) { int i; return int.TryParse(v, out i) && i >= 0 && i < Methods.Length ? i : OnFoot; }
         // What this mission uses. roll: 0 to 1.
         public static int Resolve(int setting, bool zone, bool plane, bool road, double roll, int last = OnFoot)

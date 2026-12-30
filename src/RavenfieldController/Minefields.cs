@@ -221,6 +221,8 @@ namespace RavenfieldController
         }
         static bool OnWheels(Vehicle v) { return v != null && !v.dead && !v.isTurret && !v.IsAircraft() && !(v is Boat) && !ImInsertion.Owns(v); }
 
+        internal static bool Near(Vector3 p, float metres) { foreach (var m in mines) if (!m.Gone && So01Director.Ground(m.Pos, p) < metres) return true; return false; }
+
         internal static Collider[] Hull(Vehicle v)
         {
             Collider[] c;

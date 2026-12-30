@@ -186,7 +186,7 @@ namespace RavenfieldController
             if (deployHere)
             {
                 // View: loadout presets (v0.50). Not while paused (View opens Settings there).
-                if (pad.Pressed(Btn.Back)) { PresetsScreen.Show(); return; }
+                if (pad.Pressed(Btn.Back) && Screens.LoadoutStrip) { PresetsScreen.Show(); return; }
                 // UX-04 D1: LT/RT (Q/E) cycle Spawn list / Loadout / Map; Y goes straight to the loadout strip.
                 // Not on the Battle Plan tab (its own controls).
                 if (!Screens.BattlePlanTab)
@@ -1007,6 +1007,7 @@ namespace RavenfieldController
                     items[0] = new KeyValuePair<string, string>("A", Screens.DeployAVerb());
                     if (Screens.BriefRowFocused) items[0] = new KeyValuePair<string, string>("A", "Track");   // Spec Ops briefing (v0.62.0)
                     if (Screens.CallsignFocused) items[0] = new KeyValuePair<string, string>("A", "Edit callsign");   // v0.67.7
+                    if (Screens.InfilFocused) items[0] = new KeyValuePair<string, string>("A", "Choose");
                     // 0.82.5 (Nick's concept): D-pad select spawn, X cycle, Y edit loadout, RS zoom, View presets, B back.
                     if (Screens.LoadoutRegionActive)
                     {
@@ -1017,14 +1018,13 @@ namespace RavenfieldController
                     else
                     {
                         // A deploys from the list (the deploy button shows it); only the briefing rows keep an A prompt.
-                        if (!Screens.BriefRowFocused && !Screens.CallsignFocused) items.RemoveAt(0);
-                        items.Insert(0, new KeyValuePair<string, string>("DAll|", "Select spawn"));
-                        items.Add(new KeyValuePair<string, string>("X|Tab", "Cycle spawn"));
-                        items.Add(new KeyValuePair<string, string>("Y|F", "Edit loadout"));
+                        if (!Screens.BriefRowFocused && !Screens.CallsignFocused && !Screens.InfilFocused) items.RemoveAt(0);
+                        if (!Screens.SpecOpsDeploy) { items.Insert(0, new KeyValuePair<string, string>("DAll|", "Select spawn")); items.Add(new KeyValuePair<string, string>("X|Tab", "Cycle spawn")); }
+                        items.Add(new KeyValuePair<string, string>("Y|F", Screens.LoadoutStrip ? "Edit loadout" : "Change loadout"));
                     }
                     items.Add(new KeyValuePair<string, string>("RS", "Zoom map"));
                     // 0.82.19: on the preset card A already says Manage presets; no second prompt for it.
-                    if (!Screens.PresetCardFocused) items.Add(new KeyValuePair<string, string>("View", "Manage presets"));
+                    if (Screens.LoadoutStrip && !Screens.PresetCardFocused) items.Add(new KeyValuePair<string, string>("View", "Manage presets"));
                     int bi = items.FindIndex(x => x.Key == "B");   // B last, as on the concept
                     if (bi >= 0) { var b = items[bi]; items.RemoveAt(bi); items.Add(b); }
                     ImguiKit.HintBar(items, Screens.FooterLeft, 48f);

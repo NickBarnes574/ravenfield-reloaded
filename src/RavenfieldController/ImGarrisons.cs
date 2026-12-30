@@ -153,7 +153,7 @@ namespace RavenfieldController
             for (int i = 0; i < 8; i++)
             {
                 var p = sp.RandomPatrolPosition();
-                if (So01Director.Ground(p, so.attackerSpawnPosition) < So01ProbeModel.InsertionClear || Near(p) < M.SpawnClear || Seen(p)) continue;
+                if (ImInsertion.Nearest(so, p) < So01ProbeModel.InsertionClear || Near(p) < M.SpawnClear || Seen(p)) continue;
                 at = p; some = true;
                 float gap = So01Director.GapAt(p);
                 if (gap >= 0f && gap <= So01ProbeModel.NavmeshTolerance) return true;

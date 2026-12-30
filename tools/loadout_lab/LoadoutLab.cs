@@ -1,4 +1,5 @@
-// Developer plugin, never shipped: plays the loadout screen by itself (weapons, parts, slots, filter, deploy), takes real
+// Developer plugin, never shipped: plays the loadout screen by itself (weapon list, workbench, deploy menu; with specops.txt a Spec Ops mission
+// and every way in, "1 Island" in it = go in by 1 on Island; with all.txt every weapon), takes real
 // screenshots and writes results.txt next to this DLL, then closes the game. For a separate copy of the game, not for a
 // player's own install. build.sh <game dir> [out dir]. Runs under the same lab.sh as tools/gun_lab.
 // With a file only.txt next to this DLL (one weapon name per line) it shows just those weapons, from both sides, logs how each is
@@ -44,30 +45,8 @@ public class LoadoutLab : BaseUnityPlugin
     GameObject Focus { get { return AccessTools.Property(Nav, "CurrentFocus").GetValue(null, null) as GameObject; } }
     // As A on the controller: a click on what has the highlight.
     void A() { var f = Focus; var b = f != null ? f.GetComponent<Button>() : null; if (b == null) { W("WRONG nothing to press"); failed++; } else b.onClick.Invoke(); }
-    string Area { get { return Get("area").ToString(); } }
     string InSlot(int s) { var e = AccessTools.Method(Picker, "InSlot").Invoke(null, new object[] { s }) as WeaponManager.WeaponEntry; return e != null ? e.name : "nothing"; }
     string Stand { get { return (bool)Get("gunUp") ? "gun with parts" : (bool)Get("standUp") ? "3D model" : "flat picture"; } }
-
-    // Through every part tile of a gun with the controller's moves, down to the saved builds and back up to the list.
-    IEnumerator Walk(string gun, int parts, bool barrel)
-    {
-        const int builds = 9; Do("TourWeapon", gun); yield return Wait(1f); Dir(1, 0); yield return Wait(.8f); Check(Area == "Tiles" && InSlot(0) == gun, gun + ": right goes to its parts"); if (Area != "Tiles") yield break;
-        var tiles = ((IList)Get("tiles")).Cast<object>().Select(t => (GameObject)AccessTools.Field(t.GetType(), "Go").GetValue(t)).ToList(); var caps = ((IList)Get("tiles")).Cast<object>().Select(t => ((Text)AccessTools.Field(t.GetType(), "Caption").GetValue(t)).text).ToList();
-        var up = Enumerable.Range(0, tiles.Count).Where(i => i != builds && tiles[i].activeInHierarchy).ToList(); Check(up.Count == parts, gun + ": " + up.Count + " part tiles: " + string.Join(", ", up.Select(i => caps[i]).ToArray())); Check(up.Any(i => caps[i] == "BARREL") == barrel, gun + (barrel ? ": has a Barrel tile" : ": no Barrel tile"));
-        Func<GameObject, Rect> at = g => { var c = new Vector3[4]; ((RectTransform)g.transform).GetWorldCorners(c); return new Rect(c[0], c[2] - c[0]); };
-        var wide = at(tiles[builds]); Check(tiles[builds].activeInHierarchy && up.All(i => at(tiles[i]).yMin >= wide.yMax) && wide.width > at(tiles[up[0]]).width * 2.5f, gun + ": SAVED BUILDS lies wide under them");
-        var seen = new List<int>(); bool lit = true, home = true; Func<int> now = () => (int)Get("tile"); yield return Shot("28-" + gun.Replace(' ', '_') + "-parts");
-        for (int row = 0; row < 6 && now() != builds; row++)
-        {
-            int first = now(), steps = 0; seen.Add(first); lit &= Focus == tiles[first];
-            for (; steps < 5; steps++) { int was = now(); Dir(1, 0); yield return Wait(.25f); if (now() == was) break; seen.Add(now()); lit &= Focus == tiles[now()]; }
-            for (; steps > 0; steps--) { Dir(-1, 0); yield return Wait(.2f); } home &= Area == "Tiles" && now() == first; Dir(0, -1); yield return Wait(.25f);
-        }
-        Check(seen.Count == up.Count && seen.OrderBy(i => i).SequenceEqual(up), gun + ": right and down reach every tile once: " + string.Join(", ", seen.Select(i => caps[i]).ToArray())); Check(home, gun + ": left goes back along each row");
-        Check(now() == builds && Area == "Tiles" && Focus == tiles[builds] && lit, gun + ": down ends on SAVED BUILDS, the highlight went along"); yield return Shot("28-" + gun.Replace(' ', '_') + "-builds");
-        int ups = 0; while (ups < 6 && now() != up[0]) { Dir(0, 1); yield return Wait(.25f); ups++; } Check(now() == up[0] && Focus == tiles[up[0]], gun + ": up goes back to the first tile, " + ups + " steps");
-        Dir(-1, 0); yield return Wait(.5f); Check(Area == "List" && InSlot(0) == gun && Focus != null && Focus.name == "RF Row", gun + ": left goes back to the weapons");
-    }
 
     // The short run: the weapons in only.txt.
     IEnumerator Only(List<string> want)
@@ -76,7 +55,7 @@ public class LoadoutLab : BaseUnityPlugin
         for (int slot = 0; slot < 7; slot++)
         {
             Do("GoSlot", slot); yield return Wait(.3f); if ((int)Get("slot") != slot) continue;
-            var raw = ((IList)Get("lines")).Cast<object>().Select(l => AccessTools.Field(l.GetType(), "Item").GetValue(l)).Select(i => (string)AccessTools.Field(i.GetType(), "Name").GetValue(i)).ToList();
+            var raw = ((IList)Get("lines")).Cast<object>().Select(l => AccessTools.Field(l.GetType(), "Item").GetValue(l)).Where(i => i != null).Select(i => (string)AccessTools.Field(i.GetType(), "Name").GetValue(i)).ToList();
             foreach (var n in raw)
             {
                 if (n == null || !want.Contains(n) || !done.Add(n)) continue;
@@ -113,57 +92,104 @@ public class LoadoutLab : BaseUnityPlugin
         T = AccessTools.TypeByName("RavenfieldController.LoadoutScreen"); Nav = AccessTools.TypeByName("RavenfieldController.MenuNav"); Picker = AccessTools.TypeByName("RavenfieldController.WeaponPicker"); S = AccessTools.Field(T, "Instance").GetValue(null);
         var glyphs = AccessTools.Field(AccessTools.TypeByName("RavenfieldController.Glyphs"), "ForceDevice"); glyphs.SetValue(null, Enum.ToObject(AccessTools.TypeByName("RavenfieldController.PromptDevice"), 0));
         var kit = AccessTools.TypeByName("RavenfieldController.GunKit"); AccessTools.Property(kit, "Build").SetValue(null, AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunBuild"), "Parse").Invoke(null, new object[] { "", null }), null);      // always from the plain gun
-        var p = GameModeParameters.GetDefault(); p.configuration.SetInt("countTeam0", 4); p.configuration.SetInt("countTeam1", 4);
-        W("starting Dustbowl, screen " + Screen.width + "x" + Screen.height); GameManager.StartLevel(MapEntryData.CreateBasicBuiltIn("Dustbowl"), p);
+        var p = GameModeParameters.GetDefault(); p.configuration.SetInt("countTeam0", 4); p.configuration.SetInt("countTeam1", 4); string map = "Dustbowl";
+        bool spec = File.Exists(Path.Combine(dir, "specops.txt"));
+        if (spec)
+        {
+            var words = File.ReadAllText(Path.Combine(dir, "specops.txt")).Trim().Split(' '); if (words.Length > 1) map = words[1];
+            var ms = AccessTools.TypeByName("RavenfieldController.MatchSettings"); var o = Activator.CreateInstance(ms); AccessTools.Field(ms, "Mode").SetValue(o, "Spec Ops"); AccessTools.Field(ms, "FieldsMode").SetValue(o, "Spec Ops"); AccessTools.Field(ms, "Fields").SetValue(o, new Dictionary<string, string> { { "x:so01.mission", "1" } });
+            p = (GameModeParameters)AccessTools.Method(ms, "Build").Invoke(o, new object[] { MapEntryData.CreateBasicBuiltIn(map) }); W("mode " + p.gameMode.name);
+        }
+        W("starting " + map + ", screen " + Screen.width + "x" + Screen.height); GameManager.StartLevel(MapEntryData.CreateBasicBuiltIn(map), p);
         float t0 = Time.realtimeSinceStartup; while (!GameManager.instance.ingame && Time.realtimeSinceStartup - t0 < 120f) yield return null;
         t0 = Time.realtimeSinceStartup; while (!LoadoutUi.IsOpen() && Time.realtimeSinceStartup - t0 < 60f) yield return null;
-        yield return Wait(6f); Check(LoadoutUi.IsOpen(), "deploy screen is up"); yield return Shot("00-deploy");
-
-        var sw = System.Diagnostics.Stopwatch.StartNew(); AccessTools.Method(T, "Show").Invoke(null, new object[] { 0 }); W("opened in " + sw.ElapsedMilliseconds + " ms"); yield return Wait(1.5f);
-        Check(Open, "the loadout screen is open"); Check(Focus != null && Focus.name == "RF Row", "the highlight is on a weapon"); yield return Shot("01-primary");
+        yield return Wait(6f); Check(LoadoutUi.IsOpen(), "deploy screen is up");
+        Check(Open, "the weapon list came first by itself"); if (!Open) { yield return Shot("00-not-offered"); AccessTools.Method(T, "Show").Invoke(null, new object[] { 0 }); yield return Wait(1.5f); }
+        Check(Focus != null && Focus.name == "RF Row", "the highlight is on a weapon"); yield return Shot("01-primary");
         string only = Path.Combine(dir, "only.txt"); if (File.Exists(only)) { yield return Only(File.ReadAllLines(only).Select(l => l.Trim()).Where(l => l != "").ToList()); yield break; }
-        // Every weapon in every slot as a 3D model: which ones stay flat.
-        for (int slot = 0; slot < 7; slot++)
+        // Every weapon in every category as a 3D model: which ones stay flat.
+        bool all = File.Exists(Path.Combine(dir, "all.txt"));
+        for (int slot = 0; all && slot < 7; slot++)
         {
             Do("GoSlot", slot); yield return Wait(.3f); if ((int)Get("slot") != slot) { W("slot " + slot + " is not there now"); continue; }
-            var lines = (IList)Get("lines"); var names = new List<string>(); foreach (var l in lines) names.Add((string)AccessTools.Field(l.GetType(), "Name").GetValue(l));
-            var raw = lines.Cast<object>().Select(l => AccessTools.Field(l.GetType(), "Item").GetValue(l)).Select(i => (string)AccessTools.Field(i.GetType(), "Name").GetValue(i)).ToList();
-            float worst = 0f; int seen = 0; var flat = new List<string>();
-            foreach (var n in raw.Skip(1))
+            var raw = Items().Select(Name).ToList(); float worst = 0f; int seen = 0; var flat = new List<string>();
+            foreach (var n in raw)
             {
                 Do("TourWeapon", n); t0 = Time.realtimeSinceStartup; while (Time.realtimeSinceStartup - t0 < .32f) { yield return null; worst = Mathf.Max(worst, Time.unscaledDeltaTime); }
                 if (Stand == "flat picture") flat.Add(n); if (seen++ < 120) yield return Shot("w" + slot + "-" + seen.ToString("00"));
             }
-            W("slot " + slot + ": " + names.Count + " lines, flat: " + string.Join(", ", flat.ToArray()) + ", slowest frame " + (worst * 1000f).ToString("0") + " ms");
+            W("slot " + slot + ": " + raw.Count + " weapons, flat: " + string.Join(", ", flat.ToArray()) + ", slowest frame " + (worst * 1000f).ToString("0") + " ms");
         }
-        // Pick another primary with A, then the M4 and its parts, as with the controller.
-        Do("GoSlot", 0); yield return Wait(.6f); string had = InSlot(0);
-        Dir(0, -1); yield return Wait(.6f); Dir(0, -1); yield return Wait(.6f); yield return Shot("10-other-compared"); A(); yield return Wait(.6f); Check(InSlot(0) != had, "A equips at once: " + had + " to " + InSlot(0)); yield return Shot("11-equipped");
-        Check(Area == "List" && Open, "still on the list after equipping");
-        var own = ((IList)Get("lines")).Cast<object>().Select(l => AccessTools.Field(l.GetType(), "Item").GetValue(l)).Where(i => (bool)AccessTools.Method(Picker, "CanCustomize").Invoke(null, new[] { i })).Select(i => (string)AccessTools.Field(i.GetType(), "Name").GetValue(i)).ToList();
-        W("guns with parts: " + string.Join(", ", own.ToArray())); string gunName = own.First(n => n.Contains("PATRIOT"));
-        foreach (var n in own.Where(n => n != gunName).Concat(new[] { gunName })) yield return Walk(n, n == gunName ? 9 : 8, n == gunName);      // the PATRIOT last: the rest goes on with it
-        Do("TourWeapon", gunName); yield return Wait(1.2f); yield return Shot("20-gun"); Dir(1, 0); yield return Wait(.8f); Check(Area == "Tiles" && InSlot(0) == gunName, "right: carries " + InSlot(0) + " and is on the parts"); yield return Shot("21-parts");
-        Check(Focus != null && Focus.name == "RF Slot", "the highlight is on a part slot");
-        A(); yield return Wait(.8f); Check(Area == "Options", "A opens the sights"); Dir(0, -1); yield return Wait(.6f); Dir(0, -1); yield return Wait(1f); yield return Shot("22-sights");
-        string before = Get("build").ToString(); A(); yield return Wait(.9f); Check(Get("build").ToString() != before && Area == "Tiles", "A fits it and goes back to the parts: " + Get("build")); yield return Shot("23-sight-fitted");
-        Dir(1, 0); yield return Wait(.3f); Dir(0, -1); yield return Wait(.5f); A(); yield return Wait(.6f); Dir(0, -1); yield return Wait(1f); yield return Shot("24-side"); Do("OnBack"); yield return Wait(.5f); Check(Area == "Tiles", "B goes back to the parts");
-        Do("OpenTile", 7); yield return Wait(.5f); Dir(0, -1); Dir(0, -1); yield return Wait(1f); yield return Shot("25-paint"); Do("OnBack"); yield return Wait(.4f);
-        Do("OpenTile", 8); yield return Wait(.5f); Dir(0, -1); Dir(0, -1); Dir(0, -1); yield return Wait(1f); yield return Shot("26-magazine-color"); Do("OnBack"); yield return Wait(.4f); Do("OpenTile", 9); yield return Wait(.5f); Dir(0, -1); Dir(0, -1); yield return Wait(1f); yield return Shot("27-builds"); Do("OnBack"); yield return Wait(.4f); Do("OnBack"); yield return Wait(.5f); Check(Area == "List" && Open, "B again goes to the weapons");
-        // Slots, filter, search.
-        Do("OnTab", 1); yield return Wait(1f); yield return Shot("30-secondary"); Check((int)Get("slot") == 1, "RB goes to the secondary weapon");
-        Do("OnTab", 1); yield return Wait(1f); yield return Shot("31-gear"); Do("GoSlot", 0); yield return Wait(.5f); Do("PickFilter"); yield return Wait(.7f); yield return Shot("32-filter");
-        var fp = AccessTools.TypeByName("RavenfieldController.SourcePicker"); AccessTools.Method(fp, "Close").Invoke(AccessTools.Field(fp, "Instance").GetValue(null), null); yield return Wait(.5f); Check(Focus != null && Focus.name == "RF Row", "back on the list after the filter");
-        Do("TourState", "empty"); yield return Wait(.6f); yield return Shot("33-nothing-found"); Do("GoSlot", 1); Do("GoSlot", 0); yield return Wait(.5f);
+        // The controller's way: down the list, the next type, select, the categories.
+        Do("GoSlot", 0); yield return Wait(.6f); string had = InSlot(0); int from = Cur;
+        Dir(0, -1); yield return Wait(.6f); Dir(0, -1); yield return Wait(.8f); Check(Cur > from && Focus != null && Focus.name == "RF Row", "down goes on in the list, never onto a heading: " + from + " to " + Cur); yield return Shot("10-another-weapon");
+        A(); yield return Wait(.6f); Check(InSlot(0) != had && Open, "A selects it: " + had + " to " + InSlot(0)); yield return Shot("11-selected");
+        int was = Cur; Do("Jump", 1); yield return Wait(.9f); Check(Cur != was, "RT goes to the next type: line " + was + " to " + Cur); yield return Shot("12-next-type"); Do("Jump", -1); yield return Wait(.4f);
+        for (int i = 1; i < 7; i++) { Do("OnTab", 1); yield return Wait(1f); yield return Shot("13-category-" + Get("slot")); } Do("GoSlot", 0); yield return Wait(.5f);
+        Do("Find"); yield return Wait(.7f); yield return Shot("14-find"); var fp = AccessTools.TypeByName("RavenfieldController.SourcePicker"); AccessTools.Method(fp, "Close").Invoke(AccessTools.Field(fp, "Instance").GetValue(null), null); yield return Wait(.5f); Check(Focus != null && Focus.name == "RF Row", "back on the list after Find");
+        Do("TourState", "empty"); yield return Wait(.6f); yield return Shot("15-nothing-found"); Do("GoSlot", 1); Do("GoSlot", 0); yield return Wait(.5f);
+
+        // The workbench, for every gun with parts.
+        var own = Items().Where(i => (bool)AccessTools.Method(Picker, "CanCustomize").Invoke(null, new[] { i })).Select(Name).ToList(); W("guns with parts: " + string.Join(", ", own.ToArray())); string gunName = own.First(n => n.Contains("PATRIOT"));
+        foreach (var n in own.OrderBy(x => x == gunName ? 1 : 0)) yield return Bench(n);
+
         glyphs.SetValue(null, Enum.ToObject(AccessTools.TypeByName("RavenfieldController.PromptDevice"), 2)); yield return Wait(.8f); yield return Shot("40-keyboard");
-        foreach (var size in new[] { new[] { 1280, 800 }, new[] { 1920, 1080 }, new[] { 1720, 720 } }) { Screen.SetResolution(size[0], size[1], false); yield return Wait(2f); Dir(1, 0); yield return Wait(.8f); yield return Shot("41-" + size[0] + "x" + size[1]); W("size " + Screen.width + "x" + Screen.height); Do("OnBack"); yield return Wait(.3f); }
-        Screen.SetResolution(1280, 720, false); yield return Wait(1.5f);
-        glyphs.SetValue(null, null);
-        // B to the map and in again, then deploy from inside the parts.
-        Do("OnBack"); yield return Wait(.8f); Check(!Open && LoadoutUi.IsOpen(), "B from the weapons goes to the map"); yield return Shot("50-map");
-        LoadoutUi.instance.GetType(); AccessTools.Method(typeof(LoadoutUi), "OpenWeaponSelector").Invoke(LoadoutUi.instance, new object[] { 1 }); yield return Wait(.8f); Check(Open && (int)Get("slot") == 1, "a slot on the map opens the same screen there");
-        Do("GoSlot", 0); yield return Wait(.5f); Dir(1, 0); yield return Wait(.5f); Do("OnPrimary"); yield return Wait(.2f); Check(!Open, "the Menu button leaves the screen");
-        t0 = Time.realtimeSinceStartup; while ((LocalPlayer.actor.dead || LocalPlayer.actor.activeWeapon == null) && Time.realtimeSinceStartup - t0 < 40f) yield return null; yield return Wait(3f);
-        var w = LocalPlayer.actor.activeWeapon; Check(!LocalPlayer.actor.dead && w != null && w.weaponEntry != null && w.weaponEntry.name == gunName, "deployed with " + (w != null && w.weaponEntry != null ? w.weaponEntry.name : "nothing")); yield return Shot("51-deployed");
+        foreach (var size in new[] { new[] { 1280, 800 }, new[] { 1920, 1080 }, new[] { 1720, 720 } })
+        {
+            Screen.SetResolution(size[0], size[1], false); yield return Wait(2f); yield return Shot("41-list-" + size[0] + "x" + size[1]); Do("Edit"); yield return Wait(1.2f); yield return Shot("42-workbench-" + size[0] + "x" + size[1]); BDo("OnBack"); yield return Wait(.6f);
+            Do("OnPrimary"); yield return Wait(.8f); yield return Shot("43-deploy-" + size[0] + "x" + size[1]); AccessTools.Method(T, "Show").Invoke(null, new object[] { 0 }); yield return Wait(1f);
+        }
+        Screen.SetResolution(1280, 720, false); yield return Wait(1.5f); glyphs.SetValue(null, null);
+        Do("OnPrimary"); yield return Wait(.9f); Check(!Open && LoadoutUi.IsOpen(), "the Menu button goes on to the deploy menu"); yield return Shot("50-deploy");
+        yield return Wait(1f); Check(!Open, "the list does not come back by itself");
+        if (spec) yield return Infil();
+        AccessTools.Method(AccessTools.TypeByName("RavenfieldController.Screens"), "DeployStart").Invoke(null, new object[] { true }); W("deployed");
+        t0 = Time.realtimeSinceStartup; float ride = spec ? 200f : 40f; bool shot = false; while ((LocalPlayer.actor.dead || LocalPlayer.actor.activeWeapon == null || spec && !(bool)AccessTools.Field(typeof(SpecOpsMode), "gameIsRunning").GetValue(GameModeBase.activeGameMode)) && Time.realtimeSinceStartup - t0 < ride) { if (!shot && Time.realtimeSinceStartup - t0 > 12f) { shot = true; yield return Shot("51-on-the-way"); } yield return null; }
+        yield return Wait(3f); W("in after " + (Time.realtimeSinceStartup - t0).ToString("0") + " s"); var w = LocalPlayer.actor.activeWeapon; Check(!LocalPlayer.actor.dead && w != null && w.weaponEntry != null && w.weaponEntry.name == gunName, "in with " + (w != null && w.weaponEntry != null ? w.weaponEntry.name : "nothing")); yield return Shot("52-in");
+        if (spec) yield break;
+        // After a death it is straight to the deploy menu.
+        LocalPlayer.actor.KillSilently(); t0 = Time.realtimeSinceStartup; while (!LoadoutUi.IsOpen() && Time.realtimeSinceStartup - t0 < 25f) { if (Time.realtimeSinceStartup - t0 > 8f) LoadoutUi.Show(false); yield return null; } yield return Wait(2f); Check(LoadoutUi.IsOpen() && !Open, "after a death: the deploy menu, not the list"); yield return Shot("53-after-death");
+    }
+
+    int Cur { get { return (int)Get("cur"); } }
+    static string Name(object item) { return (string)AccessTools.Field(item.GetType(), "Name").GetValue(item); }
+    List<object> Items() { return ((IList)Get("lines")).Cast<object>().Select(l => AccessTools.Field(l.GetType(), "Item").GetValue(l)).Where(i => i != null && !(bool)AccessTools.Field(i.GetType(), "Nothing").GetValue(i)).ToList(); }
+
+    Type BT { get { return AccessTools.TypeByName("RavenfieldController.WorkbenchScreen"); } }
+    object BS { get { return AccessTools.Field(BT, "Instance").GetValue(null); } }
+    object BGet(string f) { return AccessTools.Field(BT, f).GetValue(BS); }
+    object BDo(string m, params object[] a) { return AccessTools.Method(BT, m).Invoke(BS, a); }
+    bool BOpen { get { return (bool)AccessTools.Property(BT, "IsOpen").GetValue(BS, null); } }
+    string Kept(string gun) { var e = WeaponManager.instance.allWeapons.First(x => x.name == gun); return AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "BuildOf", new[] { typeof(WeaponManager.WeaponEntry) }).Invoke(null, new object[] { e }).ToString(); }
+    GameObject BRow(Func<object, bool> which) { foreach (DictionaryEntry kv in (IDictionary)BGet("rows")) if (which(kv.Value)) return (GameObject)kv.Key; return null; }
+    static object Of(object row, string f) { return AccessTools.Field(row.GetType(), f).GetValue(row); }
+
+    IEnumerator Bench(string gun)
+    {
+        string g = gun.Replace(' ', '_'); Do("TourWeapon", gun); yield return Wait(1f); yield return Shot("20-" + g + "-list"); string before = Kept(gun), carried = InSlot(0);
+        Do("Edit"); yield return Wait(1.3f); Check(BOpen, gun + ": X opens the workbench"); if (!BOpen) yield break; Check(Focus != null && Focus.name.StartsWith("RF Item"), gun + ": the highlight is on a part"); yield return Shot("21-" + g + "-parts");
+        W("  " + ((IDictionary)BGet("rows")).Count + " part rows");
+        A(); yield return Wait(1f); yield return Shot("22-" + g + "-choices"); var other = BRow(r => Of(r, "Part") != null && !BGet("build").ToString().Contains((string)Of(Of(r, "Part"), "Id"))); Check(other != null, gun + ": there is another part to fit"); if (other != null) { other.GetComponent<Button>().onClick.Invoke(); yield return Wait(1f); }
+        string now = BGet("build").ToString(); Check(now != before && Kept(gun) == before, gun + ": fitting a part changes the draft only: " + now); yield return Shot("23-" + g + "-fitted");
+        BDo("OnTab", 1); yield return Wait(1f); yield return Shot("24-" + g + "-paint"); BDo("OnTab", 1); yield return Wait(1f); yield return Shot("25-" + g + "-builds"); BDo("OnTab", 1); yield return Wait(.6f);
+        BDo("OnBack"); yield return Wait(.8f); yield return Shot("26-" + g + "-keep"); var am = AccessTools.TypeByName("RavenfieldController.ActionMenu"); var menu = AccessTools.Field(am, "Instance").GetValue(null); Check((bool)AccessTools.Property(am, "IsOpen").GetValue(menu, null), gun + ": B with changes asks first");
+        var leave = ((GameObject)AccessTools.Field(am, "Root").GetValue(menu)).GetComponentsInChildren<Button>().FirstOrDefault(b => b.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("Leave"))); Check(leave != null, "there is a way out without changes"); if (leave != null) leave.onClick.Invoke(); yield return Wait(1f);
+        Check(!BOpen && Open && Kept(gun) == before && InSlot(0) == carried, gun + ": left without changes, nothing kept"); Check(Focus != null && Focus.name == "RF Row", gun + ": the highlight is back on the list");
+        Do("Edit"); yield return Wait(1f); A(); yield return Wait(.6f); other = BRow(r => Of(r, "Part") != null && !BGet("build").ToString().Contains((string)Of(Of(r, "Part"), "Id"))); if (other != null) other.GetComponent<Button>().onClick.Invoke(); yield return Wait(.8f); now = BGet("build").ToString(); BDo("OnPrimary"); yield return Wait(1.2f);
+        Check(!BOpen && Open && Kept(gun) == now && InSlot(0) == gun, gun + ": confirmed, kept and carried"); yield return Shot("27-" + g + "-confirmed");
+    }
+
+    // Spec Ops: every way in, what the map says about it, then the one named in specops.txt.
+    IEnumerator Infil()
+    {
+        var I = AccessTools.TypeByName("RavenfieldController.ImInsertion"); var so = (SpecOpsMode)GameModeBase.activeGameMode; var at = AccessTools.Field(typeof(SpecOpsMode), "attackerSpawnPosition");
+        Check((bool)AccessTools.Property(I, "Choosable").GetValue(null, null), "the way in can be chosen"); int want = 1; int.TryParse(File.ReadAllText(Path.Combine(dir, "specops.txt")).Trim().Split(' ')[0], out want);
+        var spots = new HashSet<string>(); Func<int> blips = () => MinimapUi.instance.minimap.transform.Cast<Transform>().Count(t => t.name == "Scripted Blip" && t.gameObject.activeSelf); int marks = blips();
+        foreach (int m in new[] { 0, 4, 1, 2, want })
+        {
+            string why = (string)AccessTools.Method(I, "Problem").Invoke(null, new object[] { m }); bool ok = (bool)AccessTools.Method(I, "Choose").Invoke(null, new object[] { m, true }); yield return Wait(.9f); int now = (int)AccessTools.Property(I, "Method").GetValue(null, null);
+            W("  way " + m + ": " + (why ?? "open") + ", start " + ((Vector3)at.GetValue(so)).ToString("0")); Check(ok == (why == null) && (!ok || now == m), "way " + m + (ok ? " chosen" : " refused")); Check(blips() == marks, "still " + marks + " marks on the map: " + blips()); spots.Add(((Vector3)at.GetValue(so)).ToString("0")); yield return Shot("60-infil-" + m);
+        }
+        Check(spots.Count > 1, spots.Count + " different start points");
     }
 }
