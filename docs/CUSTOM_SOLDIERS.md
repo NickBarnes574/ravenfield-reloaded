@@ -22,4 +22,4 @@ Only looks: skeleton, hitboxes and the fallen body are the game's. First-person 
 
 The colors in `soldiers.bin` are deeper than in the design pictures on purpose: the game's sun is about four times brighter and yellow, and washed the first set out.
 
-Status 0.85.20.192: Built, Automated-test verified. 0.85.20.190 ran in the separate copy on 29 Dec (`tools/soldier_lab`): all 18 skins load, no errors, up to 4 ms a frame slower with 21 soldiers close to the camera, far version no slower than the game's. The fixes since then (far pads, coat with the legs, marksman, fewer rocket packs, colors) are untested in game.
+Status 0.85.20.193: Built, Automated-test verified. 0.85.20.190 and .192 ran in the separate copy on 29 Dec (`tools/soldier_lab`): all 18 skins load, no errors, up to 4 ms a frame slower with 21 soldiers close to the camera, no clear difference in a battle. .193 (coat front at a raised knee, pads in one piece, no shine, clearer colors) is untested in game.
