@@ -60,6 +60,9 @@ namespace RavenfieldController
         public static void Add(ScopeView v) { views[v.W] = v; }
         static ScopeView Of(Weapon w) { ScopeView v; return views.Count > 0 && w != null && (views.TryGetValue(w, out v) || w.parentWeapon != null && views.TryGetValue(w.parentWeapon, out v)) ? v : null; }
         public static bool Ours(Weapon w) { return Of(w) != null; }
+        // The game hands the wheel to its weapon keys a frame after Unity reports it (measured), so a turn counts for two more frames.
+        static int wheelAt = -10;
+        static bool WheelTurned { get { return Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f || Time.frameCount - wheelAt <= 2; } }
         public static bool CanZoom { get { return Up && view.Zoom.Variable && !MenuNav.MenuMode && !Plugin.WheelOpen; } }
 
         static void Hide() { var was = view; bool wasUp = Up; Up = false; view = null; if (root != null && root.activeSelf) root.SetActive(false); if (wasUp && was.Changed != null) was.Changed(false); }
@@ -87,7 +90,7 @@ namespace RavenfieldController
                 if (raised > 0f) { float part = Mathf.SmoothStep(0f, 1f, raised); ratio.SetValue(fp, part); cam.fieldOfView = Mathf.Lerp(normal, normal * M.Raised, part); }
                 return;
             }
-            if (CanZoom) { float turn = Input.mouseScrollDelta.y; if (Mathf.Abs(turn) > 0.01f) Step(turn > 0f ? 1 : -1); }
+            if (CanZoom) { float turn = Input.mouseScrollDelta.y; if (Mathf.Abs(turn) > 0.01f) { wheelAt = Time.frameCount; Step(turn > 0f ? 1 : -1); } }
             zoom.Tick(Time.deltaTime);
             float fov = GunKitModel.Fov(zoom.At);
             zoomFov.SetValue(fp, fov); ratio.SetValue(fp, 1f); cam.fieldOfView = fov;      // the game's own values too: it judges by them how well distant soldiers are drawn
@@ -150,7 +153,7 @@ namespace RavenfieldController
             static bool Next(Actor __instance) { return Takes(__instance); }
             [HarmonyPrefix, HarmonyPatch(typeof(Actor), "PreviousWeapon")]
             static bool Previous(Actor __instance) { return Takes(__instance); }
-            static bool Takes(Actor a) { return a.aiControlled || !CanZoom || Mathf.Abs(Input.mouseScrollDelta.y) < 0.01f; }
+            static bool Takes(Actor a) { return a.aiControlled || !CanZoom || !WheelTurned; }
 
             // The game's own keys for the next and previous scope setting.
             [HarmonyPrefix, HarmonyPatch(typeof(Weapon), "NextSightMode")]
@@ -160,7 +163,7 @@ namespace RavenfieldController
             static bool Key(Weapon w, int way, ref bool result)
             {
                 if (Of(w) == null) return true;
-                if (Behind(w) && CanZoom && Mathf.Abs(Input.mouseScrollDelta.y) < 0.01f) Step(way);
+                if (Behind(w) && CanZoom && !WheelTurned) Step(way);
                 result = false; return false;                      // nothing for the game to change
             }
 
