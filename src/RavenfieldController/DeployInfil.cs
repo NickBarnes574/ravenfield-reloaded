@@ -15,9 +15,9 @@ namespace RavenfieldController
         class InfilRow { public int Method; public GameObject Go; public Image Icon; public Text Name, Line; }
         static readonly List<InfilRow> infilRows = new List<InfilRow>();
         static GameObject infilRoot, infilGoals; static bool infilShown; static float infilAt;
-        const float InfilIconW = 30f, InfilTextX = 62f;      // the icon's column, one step wider than the objectives' small state marks
+        const float InfilIconW = 30f, InfilTextX = 62f, HeliExtra = 12f;      // the icon's column, one step wider than the objectives' small state marks; the helicopter is a wide, thin drawing and needs more
 
-        static string InfilIcon(int m) { return m == M.Vehicle ? "tactical.vehicle-jeep-large" : m == M.Helicopter ? "tactical.vehicle-transport-helicopter-large" : m == M.Parachute ? "plane" : "user"; }
+        static string InfilIcon(int m) { return m == M.Vehicle ? "car" : m == M.Helicopter ? "tactical.vehicle-transport-helicopter-large" : m == M.Parachute ? "plane" : "user"; }
 
         static void BuildInfil(Font font)
         {
@@ -30,7 +30,7 @@ namespace RavenfieldController
             {
                 int way = m; var r = new InfilRow { Method = m, Go = Make("Infil " + M.Methods[m], infilRoot.transform, false) }; FixedHeight(r.Go, BriefRowH);
                 Kit.MakeCard(r.Go, Tac.Card).onClick.AddListener(() => { if (ImInsertion.Choose(way)) infilAt = briefReadAt = 0f; });
-                r.Icon = Icons.Place(r.Go.transform, InfilIcon(m), new Vector2(0, 0.5f), new Vector2(Tokens.Space.L, 0), InfilIconW, Tac.TextSecondary);
+                r.Icon = Icons.Place(r.Go.transform, InfilIcon(m), new Vector2(0, 0.5f), new Vector2(Tokens.Space.L - (m == M.Helicopter ? HeliExtra / 2 : 0f), 0), InfilIconW + (m == M.Helicopter ? HeliExtra : 0f), Tac.TextSecondary);
                 r.Name = InfilText(r.Go, font, "Name", TS.Secondary, FontStyle.Bold, Tac.Text, new Vector2(0, 1), new Vector2(1, 1), new Vector2(InfilTextX, -32), new Vector2(-48, -6)); r.Name.text = M.Methods[m];
                 r.Line = InfilText(r.Go, font, "Line", TS.SmallStatus, FontStyle.Normal, Tac.TextSecondary, new Vector2(0, 0), new Vector2(1, 0), new Vector2(InfilTextX, 5), new Vector2(-48, 29)); KitFitLabel.Attach(r.Line);
                 infilRows.Add(r);
