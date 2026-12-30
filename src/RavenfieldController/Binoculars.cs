@@ -30,7 +30,7 @@ namespace RavenfieldController
         static readonly Quaternion[] Rest = { new Quaternion(-0.2304f, 0.0889f, 0.7730f, 0.5845f), new Quaternion(-0.7093f, 0.4244f, 0.3502f, 0.4406f), new Quaternion(-0.6592f, 0.4588f, 0.3038f, 0.5125f) };       // upper arm, forearm, wrist
 
         class Arm { public bool Left; public Transform Upper, Fore, Wrist, Hand; public float A, B; }
-        class Pair { public Weapon W; public Transform Glasses; public Arm[] Arms; public ScopeView View; public ScopeZoom Zoom; public float Aim, Taken, Run; }
+        class Pair { public Weapon W; public Transform Glasses, Outside; public Arm[] Arms; public ScopeView View; public ScopeZoom Zoom; public float Aim, Taken, Run; }
 
         static readonly List<Pair> pairs = new List<Pair>();
         static ScopeZoom zoom;                                       // stays where you left it
@@ -70,7 +70,6 @@ namespace RavenfieldController
                 string piece = i == 0 ? "glove_r" : "glove_l"; if (gloves[i] == null) gloves[i] = GunKit.Loose("binoculars", piece, Lying);
                 var go = new GameObject("Reloaded " + piece) { layer = p.Glasses.gameObject.layer }; go.transform.SetParent(p.Glasses, false);
                 go.AddComponent<MeshFilter>().sharedMesh = gloves[i]; go.AddComponent<MeshRenderer>().sharedMaterial = Paint;
-                p.Arms[i].Hand.localScale = Vector3.one * 0.001f;             // the game's hand goes into the cuff
             }
             p.W.FindRenderers(false);                                         // so hiding, showing and the view know them
         }
@@ -84,7 +83,8 @@ namespace RavenfieldController
             Renderer[] copy;
             if (a.weaponImposterRenderers != null && a.weaponImposterRenderers.TryGetValue(w, out copy)) foreach (var r in copy) if (r != null) Reskin(r.transform);
             if (a.aiControlled) return;
-            var p = new Pair { W = w, Glasses = Deep(w.transform, Body), Zoom = zoom ?? (zoom = new ScopeZoom(M.Zoom)) };
+            var outside = a.weaponImposterRenderers != null && a.weaponImposterRenderers.TryGetValue(w, out copy) ? copy.FirstOrDefault(r => r != null && r.name == Body) : null;
+            var p = new Pair { Outside = outside != null ? outside.transform : null, W = w, Glasses = Deep(w.transform, Body), Zoom = zoom ?? (zoom = new ScopeZoom(M.Zoom)) };
             var arms = new[] { Find(w.transform, false), Find(w.transform, true) };
             if (p.Glasses != null && arms.All(x => x != null)) { p.Arms = arms; Gloves(p); } else Plugin.Log.LogWarning("[Binoculars] these hands are not the game's: its own pose stays");
 
@@ -120,6 +120,15 @@ namespace RavenfieldController
             Func<int, Quaternion> rest = i => a.Left ? Mirror(Rest[i]) : Rest[i];
             var upper = Point(rest(0), elbow - from); var fore = Point(rest(1), hand - elbow); var wrist = fore * Quaternion.Inverse(rest(1)) * rest(2); var w = root.rotation;
             a.Upper.rotation = w * upper; a.Fore.rotation = w * fore; a.Wrist.rotation = w * wrist; a.Hand.position = root.TransformPoint(hand);
+            a.Hand.localScale = Vector3.one * 0.001f;                         // the game's hand goes into the cuff. Every frame: its animations set the size too (.271 showed both)
+        }
+        // Seen from outside: between the soldier's two hands, wherever their animation has them. The game hangs its kit on the right wrist.
+        static void Carry(Transform t, Actor a)
+        {
+            var an = a.animator; if (an == null || !an.isHuman) return;
+            var l = an.GetBoneTransform(HumanBodyBones.LeftHand); var r = an.GetBoneTransform(HumanBodyBones.RightHand); if (l == null || r == null) return;
+            var ahead = Vector3.ProjectOnPlane(a.controller.FacingDirection(), Vector3.up); if (ahead.sqrMagnitude < 0.01f) return; ahead.Normalize();
+            t.position = (l.position + r.position) * 0.5f + ahead * M.Before + Vector3.up * M.Above; t.rotation = Quaternion.LookRotation(ahead, Vector3.up) * Quaternion.Euler(8f, 0f, 0f) * MeshTurn;
         }
         static Quaternion Point(Quaternion rest, Vector3 to) { return Quaternion.FromToRotation(rest * Vector3.left, to) * rest; }      // a bone lies along its -x
 
@@ -133,10 +142,11 @@ namespace RavenfieldController
                 var w = p.W; bool held = a != null && !a.dead && a.activeWeapon == w && w.gameObject.activeInHierarchy;
                 if (!held) { p.Aim = p.Taken = p.Run = 0f; p.View.Raised = 0f; continue; }
                 any = true;
-                p.Taken = Mathf.MoveTowards(p.Taken, 1f, Time.deltaTime / Mathf.Clamp(w.configuration.unholsterTime, 0.25f, 0.6f));
+                p.Taken = Mathf.MoveTowards(p.Taken, 1f, Time.deltaTime / Mathf.Clamp(w.configuration.unholsterTime, 0.25f, 0.45f));
                 p.Aim = Mathf.MoveTowards(p.Aim, w.aiming ? 1f : 0f, Time.deltaTime * 6f);                 // as fast as the game brings the eye behind them
                 p.Run = Mathf.MoveTowards(p.Run, LocalPlayer.controller != null && LocalPlayer.controller.IsSprinting() ? 1f : 0f, Time.deltaTime * 4f);
                 p.View.Raised = p.Aim; Zoomed(p);
+                if (p.Outside != null) Carry(p.Outside, a);
                 if (p.Arms == null || p.Glasses == null) continue;
                 var h = M.Hold(p.Taken, p.Aim, p.Run); var at = new Vector3(h.X, h.Y, h.Z); var turn = Quaternion.Euler(h.Down, h.Turn, h.Tilt); var root = w.transform;
                 p.Glasses.position = root.TransformPoint(at); p.Glasses.rotation = root.rotation * turn * MeshTurn;
