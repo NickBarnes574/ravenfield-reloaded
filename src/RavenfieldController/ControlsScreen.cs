@@ -209,6 +209,7 @@ namespace RavenfieldController
         {
             bool alt;
             string name = ControlsRefModel.BindName(spec, out alt);
+            if (name == ControlsRefModel.GunKey) return GunKit.TorchKey == KeyCode.None ? null : GunKit.TorchKey.ToString();
             try
             {
                 var b = (SteelInput.KeyBinds)System.Enum.Parse(typeof(SteelInput.KeyBinds), name);

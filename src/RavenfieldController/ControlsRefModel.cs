@@ -79,6 +79,7 @@ namespace RavenfieldController
         static readonly string[] Seats = { "Seat1", "Seat2", "Seat3", "Seat4" };
 
         // Keyboard and mouse: the game's actions with the keys bound in its own Options.
+        public const string GunKey = "GunLight";      // our own key, not one of the game's
         public static List<KbRow> Keyboard(RefTab t)
         {
             var l = new List<KbRow>();
@@ -99,6 +100,7 @@ namespace RavenfieldController
                     l.Add(new KbRow("Next / previous weapon", "NextWeapon", "PreviousWeapon"));
                     l.Add(new KbRow("Weapon slots", "Weapon1", "Weapon2", "Weapon3", "Weapon4", "Weapon5"));
                     l.Add(new KbRow("Fire mode / launcher", "FireMode"));
+                    l.Add(new KbRow("Gun light (hold: gun wheel)", GunKey));
                     l.Add(new KbRow("Squad leader kit", "SquadLeaderKit"));
                     l.Add(new KbRow("Loadout", "OpenLoadout"));
                     l.Add(new KbRow("Map", "Map"));
