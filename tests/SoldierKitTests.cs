@@ -49,7 +49,7 @@ static class SoldierKitTests
         check(med.First(x => x.Key == "p:medic").Value < 0f && med.First(x => x.Key == "p:medic#").Value == 0f, "only the pack moves in");
         check(eagle.Pieces().All(x => x.Value == 0f), "nothing moves on the vest");
         // near and far
-        check(SoldierBuild.Near(10, 60, false) && !SoldierBuild.Near(40, 60, false) && SoldierBuild.Near(25, 60, true) && !SoldierBuild.Near(25, 60, false), "near and far with a gap");
+        check(SoldierBuild.Near(10, 60, false) && !SoldierBuild.Near(40, 60, false) && SoldierBuild.Near(18, 60, true) && !SoldierBuild.Near(18, 60, false), "near and far with a gap");
         check(SoldierBuild.Near(120, 8, false), "a scope brings the detail back");
         // the file
         check(f.Paints == 29 && f.Shades == 8 && SoldierBuild.All(SoldierSlot.Color).All(c => f.Colors.ContainsKey(c.Key)), "every color has its paints");

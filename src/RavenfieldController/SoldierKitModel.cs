@@ -205,7 +205,7 @@ namespace RavenfieldController
         }
 
         // Level of detail: size on screen counts, so a scope brings the detail back. The gap keeps a soldier from flickering between both.
-        public const float NearIn = 22f, NearOut = 28f;
+        public const float NearIn = 16f, NearOut = 20f;
         public static bool Near(float metres, float fovDegrees, bool wasNear)
         {
             double seen = metres * Math.Tan(Math.Max(1f, fovDegrees) * Math.PI / 360.0) / Math.Tan(30 * Math.PI / 180.0);

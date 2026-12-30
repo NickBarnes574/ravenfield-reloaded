@@ -185,27 +185,53 @@ namespace RavenfieldController
 
         // The mesh does not know its color, so one is shared by all colors.
         static string KeyOf(SoldierBuild b, bool far) { return (far ? "far " : "near ") + string.Join(" ", b.Pieces().Select(p => p.Key).ToArray()); }
-        static Mesh MeshOf(SoldierBuild b, bool far)
+        // The numbers of a mesh, put together away from the game's own thread: 60,000 corners would hold a frame up.
+        class Model { public Vector3[] V, N; public Vector2[] Uv; public BoneWeight[] W; public int[] Tris; public Bounds Box; public volatile bool Done; public volatile Exception Wrong; }
+        static readonly Dictionary<string, Model> making = new Dictionary<string, Model>();
+
+        static void Make(Model o, List<KeyValuePair<string, float>> pieces, int level)
         {
-            var key = KeyOf(b, far); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
-            var pieces = b.Pieces(); int count = pieces.Sum(p => file.Pieces[p.Key][far ? 1 : 0].Count), at = 0, ti = 0;
-            var v = new Vector3[count]; var n = new Vector3[count]; var uv = new Vector2[count]; var w = new BoneWeight[count];
-            var tris = new int[pieces.Sum(p => file.Pieces[p.Key][far ? 1 : 0].Tris.Length)];
+            int count = pieces.Sum(p => file.Pieces[p.Key][level].Count), at = 0, ti = 0;
+            var v = o.V = new Vector3[count]; var n = o.N = new Vector3[count]; var uv = o.Uv = new Vector2[count]; var w = o.W = new BoneWeight[count];
+            var tris = o.Tris = new int[pieces.Sum(p => file.Pieces[p.Key][level].Tris.Length)]; Vector3 lo = Vector3.one * 9f, hi = -lo;
             foreach (var p in pieces)
             {
-                var g = file.Pieces[p.Key][far ? 1 : 0];
+                var g = file.Pieces[p.Key][level];
                 foreach (var t in g.Tris) tris[ti++] = at + t;
                 for (int i = 0; i < g.Count; i++, at++)
                 {
-                    v[at] = At(g, i, p.Value); n[at] = Normal(g, i); uv[at] = Uv(g, i); int k = i * 4;
+                    v[at] = At(g, i, p.Value); n[at] = Normal(g, i); uv[at] = Uv(g, i); int k = i * 4; lo = Vector3.Min(lo, v[at]); hi = Vector3.Max(hi, v[at]);
                     w[at] = new BoneWeight { boneIndex0 = g.Bone[k], boneIndex1 = g.Bone[k + 1], boneIndex2 = g.Bone[k + 2], boneIndex3 = g.Bone[k + 3],
                         weight0 = g.Weight[k] / 255f, weight1 = g.Weight[k + 1] / 255f, weight2 = g.Weight[k + 2] / 255f, weight3 = g.Weight[k + 3] / 255f };
                 }
             }
-            m = new Mesh { name = "Reloaded soldier " + key, indexFormat = count > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16, vertices = v, normals = n, uv = uv, boneWeights = w, bindposes = bind, triangles = tris };
-            m.RecalculateBounds();
+            o.Box = new Bounds((lo + hi) * 0.5f, hi - lo);
+        }
+        static Mesh Finish(string key, Model o)
+        {
+            var m = new Mesh { name = "Reloaded soldier " + key, indexFormat = o.V.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16, vertices = o.V, normals = o.N, uv = o.Uv, boneWeights = o.W, bindposes = bind };
+            m.SetTriangles(o.Tris, 0, false); m.bounds = o.Box;
             UnityEngine.Object.DontDestroyOnLoad(m);
             return meshes[key] = m;
+        }
+        static Mesh MeshOf(SoldierBuild b, bool far)
+        {
+            var key = KeyOf(b, far); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
+            var o = new Model(); Make(o, b.Pieces(), far ? 1 : 0); return Finish(key, o);
+        }
+        // The same without waiting: null until it is there. He keeps what he wears so long.
+        static Mesh Later(SoldierBuild b, bool far, string key)
+        {
+            Model o;
+            if (!making.TryGetValue(key, out o))
+            {
+                o = making[key] = new Model(); var job = o; var pieces = b.Pieces(); int level = far ? 1 : 0;
+                System.Threading.ThreadPool.QueueUserWorkItem(x => { try { Make(job, pieces, level); } catch (Exception e) { job.Wrong = e; } job.Done = true; });
+                return null;
+            }
+            if (!o.Done || budget-- <= 0) return null;                                   // one new model at a time, the rest next time round
+            making.Remove(key); if (o.Wrong != null) throw o.Wrong;
+            return Finish(key, o);
         }
 
         // ================================================================ in the match
@@ -269,8 +295,8 @@ namespace RavenfieldController
             var key = KeyOf(b, !close);
             Mesh m; if (!meshes.TryGetValue(key, out m) || m == null)
             {
-                if (!now && budget-- <= 0) return;                                       // one new model at a time, the rest next time round
-                m = MeshOf(b, !close);
+                m = now ? MeshOf(b, !close) : Later(b, !close, key);
+                if (m == null) return;
             }
             if (a.skinnedRenderer.sharedMesh != m) a.skinnedRenderer.sharedMesh = m;
             if (a.skinnedRendererRagdoll != null && a.skinnedRendererRagdoll.sharedMesh != m) a.skinnedRendererRagdoll.sharedMesh = m;
