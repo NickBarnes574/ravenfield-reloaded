@@ -49,9 +49,9 @@ namespace RavenfieldController
         // ---------- drive-in (IM-05b) ----------
         public const int DriveStops = 6, DrivePaths = 24, DriveHeadings = 8, MaxCars = 3;
         public const long DriveSearchMs = 1500;
-        public static readonly float[] DriveRadii = { 350f, 250f, 450f };
+        public static readonly float[] DriveRadii = { 350f, 250f, 450f, 180f, 130f };      // the short ones for small maps (Island, Coastline)
         public const float RoadSnap = 40f, StopsApart = 45f, CarGap = 14f;
-        public const float RoadMin = 180f, RoadMax = 900f, PassFlag = 60f, PassObjective = 120f;
+        public const float RoadMin = 120f, RoadMax = 900f, PassFlag = 60f, PassObjective = 120f;
         public const float UnloadLimit = 9f, StandSpeed = 2f;
 
         // Which vehicle, and how many of it. passengers: seats without the driver's. The fewest vehicles, then the smallest fit. -1 = none.
