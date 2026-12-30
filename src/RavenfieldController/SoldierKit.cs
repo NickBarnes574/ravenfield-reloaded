@@ -175,7 +175,9 @@ namespace RavenfieldController
             tex.Apply(false, true);
             // a copy of the game's own soldier material: same shader, so night vision's glow keeps working
             m = new Material(ActorManager.instance.defaultActorSkin.characterSkin.materials[0]) { name = "Reloaded soldier " + color, color = Color.white, mainTexture = tex };
-            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0.12f);
+            if (m.HasProperty("_Glossiness")) m.SetFloat("_Glossiness", 0f);
+            // cloth has no shine: the game's sun laid a pale film over every color
+            m.SetFloat("_Metallic", 0f); m.SetFloat("_SpecularHighlights", 0f); m.EnableKeyword("_SPECULARHIGHLIGHTS_OFF"); m.SetFloat("_GlossyReflections", 0f); m.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
             return paints[color] = m;
         }
 
@@ -241,7 +243,7 @@ namespace RavenfieldController
                 if (w == null || w.weaponEntry == null) continue;
                 switch (w.weaponEntry.type)
                 {
-                    case LoadoutType.AntiArmor: return GearRole.AntiTank;
+                    case LoadoutType.AntiArmor: if (a.actorIndex % 3 == 0) return GearRole.AntiTank; break;   // the game hands launchers to nearly half of them; as many rocket packs look all the same
                     case LoadoutType.ResupplyHealth: return GearRole.Support;
                     case LoadoutType.ResupplyAmmo: return GearRole.Gunner;
                     case LoadoutType.Repair: return GearRole.Engineer;

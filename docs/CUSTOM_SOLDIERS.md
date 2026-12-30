@@ -12,7 +12,7 @@ Three factions (Eagle, Raven, Irregulars) in six colors are 18 more entries in t
 
 On a team of ours:
 
-- A soldier wears the gear of his job (`RoleGear.RoleOf`), or without a job that of what he carries: rockets, medic, ammo, tools. Observers, dog handlers and crews keep the add-on gear, over a soldier without a pack.
+- A soldier wears the gear of his job (`RoleGear.RoleOf`), or without a job that of what he carries: rockets (one carrier in three), medic, ammo, tools. Observers, dog handlers and crews keep the add-on gear, over a soldier without a pack.
 - You wear your own parts in your team's faction and color. Setting `Game.SoldierGear`, empty = the faction's own gear.
 - Far away (22 to 28 m, by size on screen, so a scope brings it back) a simpler model takes over.
 
@@ -20,4 +20,6 @@ For screens: `SoldierKit.Mine`, `Keep(build)`, `Reset()`, `Team(team)`, `SetTeam
 
 Only looks: skeleton, hitboxes and the fallen body are the game's. First-person arms keep the game's shape, in the uniform's color.
 
-Status 0.85.20.190: Built, Automated-test verified. Untested in game. The cost of big battles is not measured.
+The colors in `soldiers.bin` are deeper than in the design pictures on purpose: the game's sun is about four times brighter and yellow, and washed the first set out.
+
+Status 0.85.20.194: Built, Automated-test verified, ran clean in the separate copy on 29 Dec (`tools/soldier_lab`, Dustbowl, in daylight): all 18 skins load, no errors, no clear difference in speed. Not played by Nick, other maps and night not looked at. Known: a few pixels of the thigh near the belt of a Raven coat at a raised knee.
