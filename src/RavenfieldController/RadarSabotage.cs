@@ -35,7 +35,7 @@ namespace RavenfieldController
         public static void Reset()
         {
             if (radar != null) UnityEngine.Object.Destroy(radar);
-            ours.Clear();
+            ours.RemoveWhere(d => d == null);                  // the jammers register here too
             on = broken = down = guardsDone = letGo = atHand = false; rng = null; wanted = new List<int>(); guarded = new HashSet<int>(); flag = last = "";
             nextTry = held = nextGuards = 0f; fuseAt = -1f; radar = charge = null; dish = mast = null; lamp = chargeLamp = null; health = null; entry = null;
         }
