@@ -1729,9 +1729,11 @@ namespace RavenfieldController
                     var sp = feedCam.WorldToScreenPoint(new Vector3(imp[0], imp[1], imp[2]));
                     if (sp.z > 0f)
                     {
-                        float px = sp.x / scale, py = (Screen.height - sp.y) / scale, s = 26f;
-                        GUI.DrawTexture(new Rect(px - s / 2f, py - s / 2f, s, s), white, ScaleMode.StretchToFill, true, 0, Theme.Accent, 3f, s / 2f);
-                        Label(new Rect(px + s, py - 11f, 160f, 22f), secs.ToString("0.0") + " s", small, Theme.Accent);
+                        // 30 Dec (Nick: the yellow circle didn't fit the feed): a drone-app impact mark, white like the rest
+                        // of the HD feed: four corner brackets, a centre cross, and the fall time under it.
+                        float px = sp.x / scale, py = (Screen.height - sp.y) / scale;
+                        DropMark(new Vector2(px, py), 22f, 9f);
+                        HdTextCentre(new Rect(px - 80f, py + 26f, 160f, 22f), "IMPACT " + secs.ToString("0.0", Inv) + " s", small, Theme.TextPrimary);
                     }
                 }
             }
@@ -1961,6 +1963,25 @@ namespace RavenfieldController
             string warn = signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY, RETURN SOON" : signal < 0.6f ? "WEAK SIGNAL" : null;
             if (warn != null && blink) HdTextCentre(new Rect(cx - 300f, cy + h * 0.2f, 600f, 34f), warn, hdBig, Theme.Danger);
             GUI.color = oldC;
+        }
+
+        // Impact mark: corner brackets (half size h, arm length l) and a small centre cross, each with a dark edge.
+        static void DropMark(Vector2 c, float h, float l)
+        {
+            var bars = new List<Rect>();
+            foreach (float sx in new[] { -1f, 1f }) foreach (float sy in new[] { -1f, 1f })
+            {
+                float x = c.x + sx * h, y = c.y + sy * h;
+                bars.Add(new Rect(sx < 0 ? x : x - l, y - 1f, l, 2f));
+                bars.Add(new Rect(x - 1f, sy < 0 ? y : y - l, 2f, l));
+            }
+            bars.Add(new Rect(c.x - 5f, c.y - 1f, 10f, 2f)); bars.Add(new Rect(c.x - 1f, c.y - 5f, 2f, 10f));
+            var old = GUI.color;
+            GUI.color = Theme.Shadow(0.7f);
+            foreach (var r in bars) GUI.DrawTexture(new Rect(r.x - 1f, r.y - 1f, r.width + 2f, r.height + 2f), white);
+            GUI.color = Theme.TextPrimary;
+            foreach (var r in bars) GUI.DrawTexture(r, white);
+            GUI.color = old;
         }
 
         static void HdText(Rect r, string s, GUIStyle st, Color c) { var a = st.alignment; st.alignment = TextAnchor.MiddleLeft; Label(r, s, st, c); st.alignment = a; }

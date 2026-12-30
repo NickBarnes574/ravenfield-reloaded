@@ -21,7 +21,7 @@ below are offline previews, not game screenshots.** Previews: project files rave
 - **Feed screens:** the FPV keeps its analog racing look, now with a vignette, grain, heading, REC mark, sidebars and a
   battery bar. The bomb and recon drones get a clean digital HD feed: status bar (mode, REC timer, link bars,
   battery), compass ribbon with the home direction, gimbal pitch, focus brackets, zoom level and a telemetry row
-  (H, D, H.S, V.S, bombs). Deviation, documented: the feed is the drone's camera picture, so it uses its own
+  (H, D, H.S, V.S, bombs). The bomb drop point is a white impact mark (corner brackets, centre cross, "IMPACT n s") instead of the yellow circle (Nick, 30 Dec). Deviation, documented: the feed is the drone's camera picture, so it uses its own
   diegetic layout (token colours and type sizes only, no Kit panels).
 
 ### Check
