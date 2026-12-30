@@ -1783,10 +1783,7 @@ namespace RavenfieldController
             var oldC = GUI.color;
             // Analog look: vignette, faint scanlines, grain (render-to-texture low-res was dropped: it would misplace
             // every world marker).
-            Vignette(w, h, 0.75f);
-            GUI.color = Theme.Shadow(0.08f);
-            for (float y = 0f; y < h; y += 4f) GUI.DrawTexture(new Rect(0f, y, w, 1f), white);
-            Grain(w, h, 0.10f + (1f - signal) * 0.25f);
+            Crt(w, h, signal, true);
             if (signal < 1f || (Time.frameCount % 240) < 3) Glitch(w, h, signal);
             GUI.color = oldC;
 
@@ -1885,7 +1882,7 @@ namespace RavenfieldController
             float height = d.Pos.y - d.Ground;
             var hv = d.Vel; hv.y = 0f;
             bool blink = ((int)(t * 2f)) % 2 == 0;
-            Vignette(w, h, 0.35f);
+            Crt(w, h, signal, false);
             if (signal < 1f) Glitch(w, h, signal);
 
             // Status bar: a soft dark band along the top (fades down), mode left, recording centre, link and battery right.
@@ -2035,17 +2032,54 @@ namespace RavenfieldController
             GUI.color = old;
         }
 
-        // Analog grain: sparse light and dark specks, new every frame.
-        static void Grain(float w, float h, float amount)
+        // 30 Dec (Nick: a static / CRT filter with scan lines): a screen filter drawn over the feed. Analog (FPV): strong
+        // scanlines, a slow rolling band, animated static, a faint flicker and dark rounded corners like a tube.
+        // Digital (bomb, recon): fine light scanlines and a touch of sensor noise only. Static grows as the link fades.
+        static Texture2D scanTex, noiseTex;
+        static void Crt(float w, float h, float signal, bool analog)
         {
-            var rng = new System.Random(Time.frameCount * 7919);
-            for (int i = 0; i < 160; i++)
+            if (scanTex == null)
             {
-                float x = (float)rng.NextDouble() * w, y = (float)rng.NextDouble() * h, sz = 1f + (float)rng.NextDouble() * 2f;
-                GUI.color = rng.NextDouble() < 0.5 ? Theme.White(amount * (float)rng.NextDouble()) : Theme.Shadow(amount * (float)rng.NextDouble());
-                GUI.DrawTexture(new Rect(x, y, sz, sz), white);
+                scanTex = new Texture2D(1, 3, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point };
+                scanTex.SetPixel(0, 0, Theme.Shadow(1f)); scanTex.SetPixel(0, 1, Theme.Shadow(0.35f)); scanTex.SetPixel(0, 2, Theme.Shadow(0f));
+                scanTex.Apply();
+                const int n = 128;   // noise tile: drawn at random offsets each frame, so it never looks static
+                noiseTex = new Texture2D(n, n, TextureFormat.RGBA32, false) { wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Point };
+                var rng = new System.Random(11);
+                for (int y = 0; y < n; y++) for (int x = 0; x < n; x++) { float v = (float)rng.NextDouble(); noiseTex.SetPixel(x, y, v < 0.5f ? Theme.Shadow(1f - v * 2f) : Theme.White(v * 2f - 1f)); }
+                noiseTex.Apply();
             }
-            GUI.color = Color.white;
+            var old = GUI.color;
+            float t = Time.time, lost = 1f - Mathf.Clamp01(signal);
+            // Scanlines: one dark row every 3 (reference) pixels.
+            GUI.color = Theme.White(analog ? 0.22f : 0.07f);
+            GUI.DrawTextureWithTexCoords(new Rect(0f, 0f, w, h), scanTex, new Rect(0f, 0f, 1f, h / 3f));
+            // Static: the noise tile at a random offset, a little always, much more on a weak link.
+            float noise = (analog ? 0.07f : 0.025f) + lost * (analog ? 0.35f : 0.2f);
+            float ox = UnityEngine.Random.value, oy = UnityEngine.Random.value, tile = analog ? 2.5f : 1.5f;   // reference px per noise pixel
+            GUI.color = Theme.White(noise);
+            GUI.DrawTextureWithTexCoords(new Rect(0f, 0f, w, h), noiseTex, new Rect(ox, oy, w / (128f * tile), h / (128f * tile)));
+            if (analog)
+            {
+                // Rolling band: a soft brighter strip drifting down the picture every few seconds.
+                float by = Mathf.Repeat(t * 0.18f, 1.3f) * h - h * 0.15f, bh = h * 0.12f;
+                for (int i = 0; i < 6; i++) { GUI.color = Theme.White(0.012f); GUI.DrawTexture(new Rect(0f, by + i * bh / 12f, w, bh - i * bh / 6f), white); }
+                // Flicker: the whole picture dips a little, unevenly.
+                float f = 0.02f + 0.02f * Mathf.PerlinNoise(t * 9f, 0.3f);
+                GUI.color = Theme.Shadow(f); GUI.DrawTexture(new Rect(0f, 0f, w, h), white);
+            }
+            GUI.color = old;
+            Vignette(w, h, analog ? 0.85f : 0.35f);
+            if (analog) TubeCorners(w, h);
+        }
+
+        // Rounded dark corners of a tube screen: quarter discs drawn with the rounded-rect texture call.
+        static void TubeCorners(float w, float h)
+        {
+            float r = h * 0.09f;   // corner radius relative to the picture (a CRT, not a Kit panel radius)
+            var c = Theme.Shadow(0.9f);
+            // A frame wider than the screen with a large corner radius, drawn as a border: only the corners show.
+            GUI.DrawTexture(new Rect(-r, -r, w + 2f * r, h + 2f * r), white, ScaleMode.StretchToFill, true, 0, c, r, r * 2f);
         }
 
         // One OSD line: characters on a fixed grid with a dark outline. centred = x is the line's centre.
