@@ -1,5 +1,5 @@
-// The loadout screen's rules (Nick, 29 Dec 2026: "pick your weapons and attachments, then deploy"): which slots there are,
-// how the highlight moves over the part tiles, what the filter list offers and how two weapons compare. Pure and tested
+// The weapon list's rules (Nick, 29 Dec 2026): which categories there are, how the list is grouped by type and how the
+// highlight moves in it, and what the find list offers. Pure and tested
 // (tests/LoadoutScreenTests.cs); the screen is LoadoutScreen.cs.
 using System;
 using System.Collections.Generic;
@@ -17,13 +17,9 @@ namespace RavenfieldController
         public bool Any { get { return Collection == EquipmentQuery.AllTab && Tag == EquipmentQuery.AllTags && Pack == EquipmentQuery.AllPacks; } }
     }
 
-    // A fact with the equipped weapon's value beside it. Better: above 0 good, below 0 bad, 0 neither. Was null = nothing to compare.
-    internal struct LoadoutFact { public string Name, Now, Was; public int Better; }
-
     internal static class LoadoutModel
     {
         public const int Grenade = 5, Binoculars = 6;      // after the game's five slots, as ExtraSlots has them
-        public const int Columns = 3;                      // part tiles in a row
 
         // The slots you can fill now, in order. Large gear takes slots 4 and 5.
         public static List<int> Slots(bool large, bool grenade, bool binoculars)
@@ -56,18 +52,41 @@ namespace RavenfieldController
             return slot;
         }
 
-        public static int TileRows(int parts) { return (parts + Columns - 1) / Columns; }
-
-        // The tile next to tile i. There are as many part tiles as the gun has choices, and under them, in a row of its own, the wide
-        // one with number `parts`. -1 = out to the left (back to the list), i = stay.
-        public static int Tile(int i, int parts, int dx, int dy)
+        // The category's name over the list.
+        public static string CategoryName(int slot, bool large)
         {
-            if (i >= parts) return dx < 0 ? -1 : dy < 0 && parts > 0 ? (TileRows(parts) - 1) * Columns : parts;
-            if (dx < 0) return i % Columns == 0 ? -1 : i - 1;
-            if (dx > 0) return i % Columns == Columns - 1 || i + 1 >= parts ? i : i + 1;
-            int to = i + dy * Columns;
-            if (to < 0) return i;
-            return to < parts ? to : i / Columns < TileRows(parts) - 1 ? parts - 1 : parts;
+            switch (slot)
+            {
+                case 0: return "Primary weapon"; case 1: return "Secondary weapon"; case Grenade: return "Grenade"; case Binoculars: return "Binoculars";
+                default: return large && slot == LoadoutRules.Gear2 ? "Gear 4 and 5" : "Gear " + (slot + 1);
+            }
+        }
+
+        // The list by type, in the game's order of types: each weapon once, under the first type it has. Guns with parts come first in
+        // their type. An empty name = no heading ("leave empty", and everything when there is only one kind).
+        public static List<KeyValuePair<string, List<EquipItem>>> Groups(IList<EquipItem> items, IList<string> tagOrder, ICollection<string> types, Func<EquipItem, bool> parts)
+        {
+            var l = new List<KeyValuePair<string, List<EquipItem>>>(); var order = tagOrder.Distinct().Where(types.Contains).ToList(); var none = items.Where(i => i.Nothing).ToList();
+            var rest = items.Where(i => !i.Nothing).ToList(); if (none.Count > 0) l.Add(new KeyValuePair<string, List<EquipItem>>("", none));
+            var by = rest.GroupBy(i => order.FirstOrDefault(i.Tags.Contains) ?? "Other").OrderBy(g => { int n = order.IndexOf(g.Key); return n < 0 ? order.Count : n; }).ToList();
+            foreach (var g in by) l.Add(new KeyValuePair<string, List<EquipItem>>(by.Count == 1 ? "" : g.Key, g.OrderBy(i => parts(i) ? 0 : 1).ToList()));
+            return l;
+        }
+
+        // The next line that is no heading; the same when there is none.
+        public static int Next(int count, Func<int, bool> heading, int i, int dir) { for (int n = i + dir; n >= 0 && n < count; n += dir) if (!heading(n)) return n; return i; }
+
+        // The first weapon of the next type; back goes to the start of this type first, then to the one before.
+        public static int JumpGroup(int count, Func<int, bool> heading, int i, int dir)
+        {
+            for (int n = i + (dir > 0 ? 1 : -2); n >= 0 && n < count; n += dir) if (heading(n) && n + 1 < count) return n + 1;
+            return dir < 0 && count > 0 && !heading(0) ? 0 : i;
+        }
+
+        // How much of the gun is yours: the parts that differ from the plain gun.
+        public static string BuildLine(GunBuild b)
+        {
+            var plain = new GunBuild(b.Gun); int n = b.Gun.Slots().Count(s => b[s] != plain[s]); return n == 0 ? "Standard parts" : "Your build: " + n + (n == 1 ? " part" : " parts") + " changed";
         }
 
         // Everything, favorites, recent, the game's kinds, then the packs. Empty ones are left out.
@@ -87,42 +106,5 @@ namespace RavenfieldController
             string s = (search ?? "").Trim();
             return s.Length > 0 ? "Nothing matches \"" + s + "\"" : f != null && !f.Any ? "Nothing here with this filter" : "Nothing your team may carry here";
         }
-
-        // The weapon's own numbers; with the equipped one's beside them where both have the number and it differs.
-        public static List<LoadoutFact> Facts(EquipItem i, EquipItem equipped, bool compare)
-        {
-            var l = new List<LoadoutFact>(); if (i == null || i.Nothing) return l;
-            var e = compare && equipped != null && !equipped.Nothing && !ReferenceEquals(equipped, i) ? equipped : null;
-            var was = e == null ? new List<KeyValuePair<string, string>>() : EquipmentQuery.Facts(e);
-            foreach (var kv in EquipmentQuery.Facts(i))
-            {
-                string w = was.Where(k => k.Key == kv.Key).Select(k => k.Value).FirstOrDefault(); if (w == kv.Value || kv.Key == "Sound") w = null;      // the sound line is too long for two
-                l.Add(new LoadoutFact { Name = kv.Key, Now = kv.Value, Was = Short(w, kv.Value), Better = w == null ? 0 : Better(kv.Key, i, e) });
-            }
-            return l;
-        }
-
-        // "20 rounds" before "30 rounds" is just "20": the unit is said once.
-        static string Short(string was, string now)
-        {
-            if (was == null) return null;
-            int a = was.IndexOf(' '), b = now.IndexOf(' ');
-            return a > 0 && b > 0 && was.Substring(a) == now.Substring(b) ? was.Substring(0, a) : was;
-        }
-
-        static int Better(string fact, EquipItem a, EquipItem b)
-        {
-            switch (fact)
-            {
-                case "Damage": return Sign(a.ShotDamage, b.ShotDamage);
-                case "Fire rate": return Sign(a.FireRate, b.FireRate);
-                case "Magazine": return Sign(a.Magazine, b.Magazine);
-                case "Spare ammo": return Sign(a.Spare, b.Spare);
-                case "Reload": return -Sign(a.Reload, b.Reload);
-                case "Zoom": return Sign(a.Zoom, b.Zoom);
-                default: return 0;
-            }
-        }
-        static int Sign(float? a, float? b) { return a.HasValue && b.HasValue ? Math.Sign(a.Value - b.Value) : 0; }
     }
 }

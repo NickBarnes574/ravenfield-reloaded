@@ -59,7 +59,7 @@ namespace RavenfieldController
                     if (cg.alpha != 0f) { cg.alpha = 0f; cg.blocksRaycasts = false; cg.interactable = false; if (!hiddenAll.Contains(cg)) hiddenAll.Add(cg); }
                     if (open == null && LoadoutUi.IsOpen() && w.gameObject.activeInHierarchy) open = w;
                 }
-            if (open == null) return;
+            if (open == null) { LoadoutScreen.Offer(); return; }
             // Opened past LoadoutUi.OpenWeaponSelector (a map's script): the same slot on our screen.
             int slot = Mathf.Clamp(LoadoutDiag.TargetSlot(), 0, LoadoutRules.Gear3);
             lo.CancelWeaponSelection();
