@@ -388,12 +388,13 @@ namespace RavenfieldController
         // A gun with parts: every number a part can change, before and after.
         internal static void PartFacts(List<KeyValuePair<string, string>> l, Entry e, GunBuild was, GunBuild now)
         {
-            var c = e.prefab.GetComponent<Weapon>().configuration; var it = WeaponPicker.ToItem(e, 0); var a = was.Stats(); var b = now.Stats();
+            var c = now.Gun.Shots; var it = WeaponPicker.ToItem(e, 0); var a = was.Stats(); var b = now.Stats();
             Action<string, string> plain = (k, v) => l.Add(new KeyValuePair<string, string>(k, v));
             Action<string, string, string, float> row = (k, x, y, better) => plain(k, Shift(x == y ? null : x, y, better > 0f ? 1 : better < 0f ? -1 : 0));
-            Func<GunStats, int> rounds = s => s.Rounds > 0 ? s.Rounds : c.ammo; Func<GunStats, float> reload = s => c.reloadTime * s.Reload, raise = s => Mathf.Max(0.3f, c.unholsterTime + s.Raise);
+            Func<GunStats, int> rounds = s => s.Rounds > 0 ? s.Rounds : c.Rounds; Func<GunStats, float> reload = s => c.Reload * s.Reload, raise = s => Mathf.Max(0.3f, c.Raise + s.Raise), speed = s => Mathf.Round(c.Speed * s.Speed);
             Func<float, string, string> num = (v, unit) => v.ToString("0.0#", CultureInfo.InvariantCulture) + unit;
-            plain("Damage", EquipmentQuery.DamageText(it)); plain("Fire rate", EquipmentQuery.FireRateText(it));
+            plain("Damage", EquipmentQuery.DamageText(it)); plain("Full damage up to", c.Full.ToString("0", CultureInfo.InvariantCulture) + " m"); plain("Fire rate", EquipmentQuery.FireRateText(it));
+            row("Bullet speed", speed(a).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b).ToString("0", CultureInfo.InvariantCulture) + " m/s", speed(b) - speed(a));
             row("Magazine", rounds(a) + " rounds", rounds(b) + " rounds", rounds(b) - rounds(a));
             row("Reload", num(reload(a), " s"), num(reload(b), " s"), reload(a) - reload(b));
             row("Zoom", M.ZoomText(a.Zoom), M.ZoomText(b.Zoom), b.Zoom[b.Zoom.Length - 1] - a.Zoom[a.Zoom.Length - 1]);

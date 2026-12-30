@@ -268,7 +268,8 @@ namespace RavenfieldController
             if (body == null || original == null) throw new Exception("no body on " + e.prefab.name);
             Func<string, Vector3> rest = n => { var t = Child(original, n); return t != null ? t.localPosition : Vector3.zero; };
             var f = new Fitted { W = w, B = b, Body = body, Plain = w.configuration.reloadTime };      // how long its animation takes
-            if (gun.Borrows) Shoots(w, chosen, gun);
+            if (gun.Borrows) Sounds(w, chosen, gun);
+            Own(w, b);
             var hold = Holder(gun, body, Vector3.zero, layer);
             if (b.Second == GunSecond.Shotgun) Bare(body, "Sight", "Sight Glass"); else Bare(body, "Sight", "Sight Glass", "Grenade Shell", "Grenade Round", "Launcher Sight", "Launcher Sight Base");
 
@@ -341,17 +342,43 @@ namespace RavenfieldController
             }
             return (mine != null && mine.clip != null ? mine.clip.name : "none") + (bank != null ? " + bank" : "");
         }
-        // A gun on borrowed hands keeps the numbers of the game's gun it stands in for.
-        static void Shoots(Weapon w, Entry real, GunSpec gun)
+        // A gun on borrowed hands sounds like the game's gun it stands in for, and its round looks like that one's.
+        static void Sounds(Weapon w, Entry real, GunSpec gun)
         {
             var from = real.prefab.GetComponent<Weapon>(); var c = w.configuration; var s = from.configuration;
-            Shot(c, s); w.OnProjectilePrefabChanged(); c.auto = false;      // the real M21 is semi-auto; the game's SIGNAL DMR is not
-             c.cooldown = s.cooldown; c.loud = s.loud; c.effectiveRange = s.effectiveRange;
-            c.ammo = w.ammo = s.ammo; c.spareAmmo = w.spareAmmo = s.spareAmmo; c.resupplyNumber = s.resupplyNumber; c.reloadTime = s.reloadTime; c.unholsterTime = s.unholsterTime; c.forceAutoReload = s.forceAutoReload; c.autoReloadDelay = s.autoReloadDelay;
-            c.aimSensitivityMultiplier = s.aimSensitivityMultiplier; c.applyHeat = false; w.displayName = gun.Name;
-            string clip = Sound(w, from, "Reloaded " + gun.Name + " sound");
-            Plugin.Log.LogInfo("[Guns] " + gun.Name + ": shots of " + from.name + ", " + c.ammo + "/" + c.spareAmmo + " rounds, " + c.cooldown + " s between shots, " + (c.auto ? "full auto" : "semi-auto") + ", reload " + c.reloadTime + " s, sound " + clip);
+            Shot(c, s); c.loud = s.loud; c.forceAutoReload = s.forceAutoReload; c.autoReloadDelay = s.autoReloadDelay; c.aimSensitivityMultiplier = s.aimSensitivityMultiplier; c.applyHeat = false;
+            w.displayName = gun.Name; string clip = Sound(w, from, "Reloaded " + gun.Name + " sound");
+            Plugin.Log.LogInfo("[Guns] " + gun.Name + ": sound of " + from.name + " (" + clip + ")");
         }
+
+        // The gun's own numbers instead of the game's (GunSpec.Shots); the parts change them afterwards (Numbers).
+        static void Own(Weapon w, GunBuild b)
+        {
+            var g = b.Gun.Shots; var c = w.configuration; if (g == null) return;
+            c.projectilePrefab = Round(b, c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = 1;
+            c.auto = g.Auto; c.cooldown = 60f / g.Rpm; c.effectiveRange = g.Reach; c.ammo = w.ammo = g.Rounds; c.spareAmmo = w.spareAmmo = g.Spare; c.resupplyNumber = g.Resupply; c.reloadTime = g.Reload; c.unholsterTime = g.Raise;
+            c.kickback = g.Kick; c.randomKick = g.KickRandom; c.snapMagnitude = g.Snap; c.snapDuration = g.SnapTime; c.snapFrequency = g.SnapSpeed; c.rattleMagnitude = 0f;
+            c.spread = g.Spread; c.followupSpreadGain = g.Gain; c.followupMaxSpreadHip = g.MaxHip; c.followupMaxSpreadAim = g.MaxAim; c.followupSpreadStayTime = g.Stay; c.followupSpreadDissipateTime = g.Calm;
+            c.kickbackProneMultiplier = 0.6f; c.spreadProneMultiplier = 1f; c.followupSpreadProneMultiplier = 0.5f; c.snapProneMultiplier = 0.5f;
+            calm.SetValue(w, g.MaxHip / Mathf.Max(0.01f, g.Calm));      // the game works this out once, before us
+            var p = c.projectilePrefab.GetComponent<Projectile>().configuration;
+            Plugin.Log.LogInfo("[Guns] " + b.Gun.Name + ": own numbers, " + p.damage + " damage, " + p.speed + " m/s, " + Mathf.RoundToInt(60f / c.cooldown) + " rpm, " + (c.auto ? "full auto" : "semi-auto") + ", " + c.ammo + "/" + c.spareAmmo + " rounds, reload " + c.reloadTime + " s");
+        }
+
+        // The gun's own round: a copy of the game's, so no other gun's shots change. Kept, one for each speed.
+        static readonly Dictionary<string, GameObject> rounds = new Dictionary<string, GameObject>(); static Transform store;
+        static GameObject Round(GunBuild b, GameObject from)
+        {
+            var g = b.Gun.Shots; float speed = g.Speed * b.Stats().Speed; string key = b.Gun.Id + " " + speed + " " + from.GetInstanceID(); GameObject go;
+            if (rounds.TryGetValue(key, out go) && go != null) return go;
+            if (store == null) { var s = new GameObject("Reloaded rounds"); s.SetActive(false); UnityEngine.Object.DontDestroyOnLoad(s); store = s.transform; }      // off, so the copy itself never flies
+            go = UnityEngine.Object.Instantiate(from, store); go.name = from.name + " (" + b.Gun.Name + ")";
+            var c = go.GetComponent<Projectile>().configuration;
+            c.damage = g.Damage; c.balanceDamage = g.Balance; c.impactForce = g.Push; c.speed = speed; c.dropoffEnd = g.Far; c.lifetime = 6f;
+            c.damageDropOff = new AnimationCurve(Straight(0f, 1f, 0f, 0f), Straight(g.Full / g.Far, 1f, 0f, (g.Least - 1f) / (1f - g.Full / g.Far)), Straight(1f, g.Least, (g.Least - 1f) / (1f - g.Full / g.Far), 0f));
+            return rounds[key] = go;
+        }
+        static Keyframe Straight(float x, float y, float before, float after) { return new Keyframe(x, y, before, after); }
 
         // The M26 shoots like the game's own shotgun: its pellets, spread, kick and sound.
         static void Shotgun(Weapon w)

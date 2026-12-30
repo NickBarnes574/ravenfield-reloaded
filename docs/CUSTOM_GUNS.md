@@ -49,7 +49,7 @@ Status 0.85.20.172: Built, Automated-test verified, ran in the separate copy (29
 
 Nick's favorite rifle, as the second gun of our own (29 Dec 2026), modeled from photos of the real one, no other mod's files. In the lists it stands in for the SIGNAL DMR.
 
-- It borrows the PATRIOT's hands and animations (`GunSpec.Carrier`), 51 mm further forward so the trigger lies under the finger. That way every shared attachment works on it, second weapons too. `Shoots` gives it the SIGNAL DMR's rounds, damage, spread, kick, rate of fire, reload time and sound.
+- It borrows the PATRIOT's hands and animations (`GunSpec.Carrier`), 51 mm further forward so the trigger lies under the finger. That way every shared attachment works on it, second weapons too. `Sounds` gives it the SIGNAL DMR's sound. Its numbers are its own (below).
 - Its own parts have the mount `M14`: walnut and fiberglass stock, flash hider with the front sight, long silencer, 20 and 10 rounds, the rifle's own iron sights. The ART scope (3 to 9 times) is a rail sight, so the M4 takes it too. The M4's folding sights and carry handle need its front post (`FrontPost`) and don't fit.
 - Its rails are bolted on, so they only show with something on them (`TopPiece`, `RailsPiece`).
 - A paint covers the stock (`Painted`), not the metal. "As it comes" is walnut or olive.
@@ -59,3 +59,22 @@ Nick's favorite rifle, as the second gun of our own (29 Dec 2026), modeled from 
 Nick on the first pictures: "it looks kinda short". Side photos agreed: everything ahead of the receiver was 34 mm short and the butt as much too long. Fixed in 0.85.20.176, whole length 1,121 mm.
 
 Status 0.85.20.176: Built, Automated-test verified (parts, builds, model file). Untested in game. `GUNLAB=12,13,14,15,16`.
+
+## Our guns' own numbers
+
+Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. Only the player's gun has them; soldiers carry the game's own.
+
+| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) |
+|---|---|---|---|---|
+| Damage (soldiers have 100) | 34 | 32 | 60 | 38 |
+| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 |
+| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m |
+| Bullet speed | 910 m/s | 400 | 853 m/s | 450 |
+| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 |
+| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 |
+| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 |
+| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 |
+| Kick | 0.17 | 0.18 | 0.7 | 0.35 |
+| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 |
+
+Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
