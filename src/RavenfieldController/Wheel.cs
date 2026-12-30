@@ -419,10 +419,11 @@ namespace RavenfieldController
             disc = Circle(128);
             check = Skin.Check().texture;
             labelStyle = new GUIStyle(ImguiKit.Label) { alignment = TextAnchor.MiddleCenter, fontSize = TS.Body, fontStyle = FontStyle.Bold, wordWrap = false, clipping = TextClipping.Clip };
-            subStyle = new GUIStyle(labelStyle) { fontSize = TS.SmallStatus, fontStyle = FontStyle.Normal };
-            titleStyle = new GUIStyle(labelStyle) { fontSize = TS.SectionLabel };
+            labelStyle.clipping = TextClipping.Overflow;      // the width is fitted above; a 24 px line cut the tail of "Light"
+            subStyle = new GUIStyle(labelStyle) { clipping = TextClipping.Clip, fontSize = TS.SmallStatus, fontStyle = FontStyle.Normal };
+            titleStyle = new GUIStyle(labelStyle) { clipping = TextClipping.Clip, fontSize = TS.SectionLabel };
             titleStyle.normal.textColor = Theme.TextSecondary;
-            detailStyle = new GUIStyle(labelStyle) { fontSize = TS.Secondary, fontStyle = FontStyle.Normal };
+            detailStyle = new GUIStyle(labelStyle) { clipping = TextClipping.Clip, fontSize = TS.Secondary, fontStyle = FontStyle.Normal };
             detailStyle.normal.textColor = Theme.TextPrimary;
         }
 
