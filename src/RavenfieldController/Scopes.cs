@@ -38,6 +38,7 @@ namespace RavenfieldController
         public ScopeZoom Zoom;
         public List<GameObject> Objects = new List<GameObject>();                      // one of them is on = the eye is behind it
         public float Raised;                                                           // how far it is up, 0 to 1: the owner sets it every frame
+        public bool Open;                                                              // while none is on you look past or through the sight itself: the gun stays, the view only comes closer
         public float Apart;                                                            // two lenses, this far from the middle; 0 = one
         public Func<float, float, ScopePicture> Marks;                                 // the camera's angle, a pixel in lens radii
         public Action<bool> Changed;                                                   // the eye came behind it, or left
@@ -63,7 +64,7 @@ namespace RavenfieldController
         // The game hands the wheel to its weapon keys a frame after Unity reports it (measured), so a turn counts for two more frames.
         static int wheelAt = -10;
         static bool WheelTurned { get { return Mathf.Abs(Input.mouseScrollDelta.y) > 0.01f || Time.frameCount - wheelAt <= 2; } }
-        public static bool CanZoom { get { return Up && view.Zoom.Variable && !MenuNav.MenuMode && !Plugin.WheelOpen; } }
+        public static bool CanZoom { get { return view != null && (Up || view.Open && view.Raised > 0.9f) && view.Zoom.Variable && !MenuNav.MenuMode && !Plugin.WheelOpen; } }
 
         static void Hide() { var was = view; bool wasUp = Up; Up = false; view = null; if (root != null && root.activeSelf) root.SetActive(false); if (wasUp && was.Changed != null) was.Changed(false); if (wasUp) Unzoom(); }
 
@@ -91,14 +92,20 @@ namespace RavenfieldController
             if (came) { open = 0f; slip = Vector2.zero; lastTurn = cam.transform.rotation; Build(); if (view.Changed != null) view.Changed(true); }
             if (left && view.Changed != null) view.Changed(false);
             if (root != null && root.activeSelf != up) root.SetActive(up);
+            if (CanZoom) { float turn = Input.mouseScrollDelta.y; if (Mathf.Abs(turn) > 0.01f) { wheelAt = Time.frameCount; Step(turn > 0f ? 1 : -1); } }
+            zoom.Tick(Time.deltaTime);
             if (!up)
             {
+                if (now.Open)
+                {
+                    // Every frame and gently at both ends, where the game goes in the steps of its physics.
+                    if (raised > 0f) { float near = Mathf.Min(GunKitModel.Fov(zoom.Least), normal * 0.95f), part = Mathf.SmoothStep(0f, 1f, raised); zoomFov.SetValue(fp, near); ratio.SetValue(fp, part); cam.fieldOfView = Mathf.Lerp(normal, near, part); }
+                    return;
+                }
                 zoomFov.SetValue(fp, normal * M.Raised);
                 if (raised > 0f) { float part = Mathf.SmoothStep(0f, 1f, raised); ratio.SetValue(fp, part); cam.fieldOfView = Mathf.Lerp(normal, normal * M.Raised, part); }
                 return;
             }
-            if (CanZoom) { float turn = Input.mouseScrollDelta.y; if (Mathf.Abs(turn) > 0.01f) { wheelAt = Time.frameCount; Step(turn > 0f ? 1 : -1); } }
-            zoom.Tick(Time.deltaTime);
             float fov = GunKitModel.Fov(zoom.At);
             zoomFov.SetValue(fp, fov); ratio.SetValue(fp, 1f); cam.fieldOfView = fov;      // the game's own values too: it judges by them how well distant soldiers are drawn
 

@@ -20,6 +20,26 @@ namespace RavenfieldController
         int Put(float x, float y, float[] c, float a) { Points.Add(new ScopePoint { X = x, Y = y, R = c[0], G = c[1], B = c[2], A = a }); return Points.Count - 1; }
         void Quad(int a, int b, int c, int d) { Triangles.Add(a); Triangles.Add(b); Triangles.Add(c); Triangles.Add(a); Triangles.Add(c); Triangles.Add(d); }
 
+        // Light around a dot: strongest in the middle, gone at r.
+        public void Glow(float x, float y, float r, float[] c, float a)
+        {
+            const int N = 20; int m = Put(x, y, c, a), first = Points.Count;
+            for (int i = 0; i < N; i++) { double t = i * Math.PI * 2 / N; Put(x + r * (float)Math.Cos(t), y + r * (float)Math.Sin(t), c, 0f); }
+            for (int i = 0; i < N; i++) { Triangles.Add(m); Triangles.Add(first + i); Triangles.Add(first + (i + 1) % N); }
+        }
+
+        // A pane of glass between two sizes of its outline: 1 = its edge. square: a window with round corners instead of a lens.
+        public void Pane(bool square, float r0, float r1, float[] c, float a0, float a1)
+        {
+            const int N = 48; int first = Points.Count;
+            for (int i = 0; i < N; i++)
+            {
+                double t = i * Math.PI * 2 / N; float x = (float)Math.Cos(t), y = (float)Math.Sin(t), e = square ? (float)Math.Pow(Math.Pow(Math.Abs(x), 8) + Math.Pow(Math.Abs(y), 8), -0.125) : 1f;
+                Put(x * e * r0, y * e * r0, c, a0); Put(x * e * r1, y * e * r1, c, a1);
+            }
+            for (int i = 0; i < N; i++) { int p = first + i * 2, q = first + (i + 1) % N * 2; Quad(p, p + 1, q + 1, q); }
+        }
+
         // half = half the width.
         public void Line(float x0, float y0, float x1, float y1, float half, float[] c, float a = 1f)
         {
@@ -90,7 +110,8 @@ namespace RavenfieldController
         public readonly float[] Steps;
         public float At { get; private set; }
         public float To { get; private set; }
-        public ScopeZoom(float[] steps) { Steps = steps; At = To = steps[0]; }
+        readonly bool clicks;                    // only its steps: a lever or a hinge, not a ring
+        public ScopeZoom(float[] steps, bool clicks = false) { Steps = steps; this.clicks = clicks; At = To = steps[0]; }
         public bool Variable { get { return Steps.Length > 1; } }
         public float Least { get { return Steps[0]; } }
         public float Most { get { return Steps[Steps.Length - 1]; } }
@@ -104,7 +125,7 @@ namespace RavenfieldController
             bool moved = to != To; To = to; return moved;
         }
         // Held down: turns the ring without stopping, from end to end in about two seconds.
-        public void Turn(int way, float dt) { if (Variable) To = Math.Max(Least, Math.Min(Most, To * (float)Math.Pow(Most / Least, way * dt / 2f))); }
+        public void Turn(int way, float dt) { if (Variable && !clicks) To = Math.Max(Least, Math.Min(Most, To * (float)Math.Pow(Most / Least, way * dt / 2f))); }
         // True while it moves.
         public bool Tick(float dt)
         {
@@ -160,6 +181,8 @@ namespace RavenfieldController
         {
             var p = new ScopePicture { Soft = soft }; float m = Mil(fov), w = Math.Max(0.0016f, soft * 0.35f), thick = 0.010f;
             if (id == "combat") { Chevron(p, w); return p; }
+            if (id == "holomag") { Ring(p, m, 0f, 0f, soft); return p; }
+            if (id == "specter") { Specter(p, w); return p; }
             bool tree = id == "mk5" || id == "atacr", dots = id == "m3a", ring = id == "scope";
             float end = tree ? 0.62f : dots ? 0.52f : 0.55f, gap = ring ? 0.05f : tree ? 0.022f : 0f;
             // Heavy posts from the rim, thin lines to the middle. The long range scopes leave the top open.
@@ -194,6 +217,49 @@ namespace RavenfieldController
             else if (id == "atacr") { p.Dot(0f, 0f, 0.0045f, Lit); foreach (float s in new[] { -1f, 1f }) { p.Line(s * gap, 0f, s * 0.11f, 0f, w * 1.3f, Lit); p.Line(0f, s * gap, 0f, s * 0.11f, w * 1.3f, Lit); } }
             else if (id == "mk5") p.Dot(0f, 0f, 0.0050f, Lit);
             return p;
+        }
+
+        // ---- sights without a tube before the eye: the dot or ring floats ahead of the gun, seen through a pane of glass
+
+        // A pixel at one metre, for the camera's upright angle.
+        public static float Pixel(float fov, int height) { return 2f * (float)Math.Tan(fov * Math.PI / 360) / Math.Max(1, height); }
+
+        // The lit mark of a sight, in metres at one metre away. The dots are a little and the ring twice their real size, or a
+        // screen can't show them (the real ring is 68 minutes of angle wide: 27 pixels at 720 lines).
+        public static ScopePicture Floating(string id, float pixel)
+        {
+            var p = new ScopePicture { Soft = pixel };
+            if (id == "holo" || id == "holomag") { Ring(p, 0.00212f, 0.0006f, 0.0010f, pixel); return p; }
+            float r = Math.Max(id == "micro" ? 0.0010f : 0.0014f, pixel * (id == "micro" ? 1.5f : 2f));
+            p.Glow(0f, 0f, r * 4.5f, Lit, 0.30f); p.Dot(0f, 0f, r, Lit); return p;
+        }
+
+        // The holographic sight: a ring with four marks and a small dot. mil: one mil, in the picture's units.
+        static void Ring(ScopePicture p, float mil, float least, float dot, float pixel)
+        {
+            float r = 9.9f * mil, w = Math.Max(Math.Max(least, 0.30f * mil), pixel * 0.55f);
+            p.Glow(0f, 0f, r * 0.45f, Lit, 0.12f); p.Dot(0f, 0f, Math.Max(Math.Max(dot, 0.32f * mil), pixel), Lit);
+            p.Arc(r, 0f, 2f * (float)Math.PI, w, Lit);
+            for (int i = 0; i < 4; i++) { float c = i == 0 ? 1f : i == 2 ? -1f : 0f, s = i == 1 ? 1f : i == 3 ? -1f : 0f; p.Line(c * (r + w), s * (r + w), c * r * 1.24f, s * r * 1.24f, w, Lit); }
+        }
+
+        // The glass itself, 1 = its edge: hardly a tint in the middle, darker to the rim, and the coating catches some sky.
+        public static ScopePicture Glass(bool square)
+        {
+            var p = new ScopePicture(); float[] tint = square ? new[] { 0.10f, 0.13f, 0.12f } : new[] { 0.08f, 0.13f, 0.16f }, sky = { 0.62f, 0.78f, 0.90f };
+            p.Pane(square, 0f, 0.74f, tint, 0.05f, 0.06f); p.Pane(square, 0.74f, 0.90f, tint, 0.06f, 0.20f); p.Pane(square, 0.90f, 1f, Black, 0.24f, 0.62f);
+            if (square) { p.Soft = 0.10f; p.Line(-0.80f, 0.30f, -0.30f, 0.80f, 0.03f, sky, 0.09f); p.Line(-0.80f, 0.02f, -0.02f, 0.80f, 0.01f, sky, 0.06f); }
+            else { p.Soft = 0.07f; p.Arc(0.80f, 1.9f, 2.9f, 0.02f, sky, 0.16f); p.Arc(0.82f, 5.2f, 5.8f, 0.01f, sky, 0.09f); }
+            return p;
+        }
+
+        // The SpecterDR: a thin cross open in the middle around a lit dot, heavy posts at the sides and below, short lines for drop.
+        static void Specter(ScopePicture p, float w)
+        {
+            foreach (float s in new[] { -1f, 1f }) { p.Line(s * 0.035f, 0f, s * 0.42f, 0f, w, Black); p.Line(s * 0.42f, 0f, s * 1.01f, 0f, 0.011f, Black); }
+            p.Line(0f, 0.035f, 0f, 0.20f, w, Black); p.Line(0f, -0.035f, 0f, -0.56f, w, Black); p.Line(0f, -0.56f, 0f, -1.01f, 0.011f, Black);
+            for (int i = 0; i < 4; i++) { float half = 0.060f - 0.010f * i, y = -0.11f - 0.10f * i; p.Line(-half, y, half, y, w, Black); }
+            p.Glow(0f, 0f, 0.030f, Lit, 0.22f); p.Dot(0f, 0f, 0.0080f, Lit);
         }
 
         // The ACOG: a red arrow, and shorter lines below it for shots further away.

@@ -28,6 +28,8 @@ namespace RavenfieldController
         public int Rounds;                                                         // 0 = as the gun has
         public float[] Zoom;                                                       // sights: one or more steps
         public float Line;                                                         // sights: height of the line of sight over the top rail, metres
+        public bool Magnifier;                                                     // sights: a second tube that swings in behind it (GunKitModel.HingeX...), then you look through that
+        public bool Clicks;                                                        // sights: a lever, not a ring: only the steps
         public bool Scope;                                                         // sights: you look through a tube, the gun is hidden
         public float Length;                                                       // barrels and muzzle parts, metres
         public bool Quiet;
@@ -144,6 +146,9 @@ namespace RavenfieldController
         {
             new GunPart { Slot = GunSlot.Sight, Id = "holo", Name = "EXPS3 holographic sight", Zoom = new[] { 2f }, Mount = GunSpec.Rail, Back = 0.084f, Line = 0.037f, Text = "A wide window with a ring and a dot. Quick to find your target." },
             new GunPart { Slot = GunSlot.Sight, Id = "reddot", Name = "M68 CCO red dot", Zoom = new[] { 2f }, Mount = GunSpec.Rail, Back = 0.070f, Line = 0.036f, Raise = -0.05f, Text = "One small dot in a short tube. A little lighter." },
+            new GunPart { Slot = GunSlot.Sight, Id = "micro", Name = "Micro T-2 red dot", Zoom = new[] { 2f }, Mount = GunSpec.Rail, Back = 0.070f, Line = 0.036f, Raise = -0.08f, Text = "The smallest red dot. Hides the least of what is around it." },
+            new GunPart { Slot = GunSlot.Sight, Id = "holomag", Name = "EXPS3 with 5× magnifier", Zoom = new[] { 2f, 5f }, Magnifier = true, Clicks = true, Mount = GunSpec.Rail, Back = 0.034f, Line = 0.037f, Raise = 0.1f, Text = "The holographic sight, and a magnifier that swings in behind it when you zoom in." },
+            new GunPart { Slot = GunSlot.Sight, Id = "specter", Name = "SpecterDR combat scope", Zoom = new[] { 1.5f, 4f }, Clicks = true, Mount = GunSpec.Rail, Back = 0.092f, Line = 0.038f, Scope = true, Raise = 0.12f, Text = "One lever, two settings: close by and four times." },
             new GunPart { Slot = GunSlot.Sight, Id = "irons", Name = "Folding iron sights", Zoom = new[] { 1.5f }, Mount = GunSpec.FrontPost, Back = 0.172f, Line = 0.030f, Raise = -0.1f, Text = "A small folding rear sight. The lightest, with a clear view around it." },
             new GunPart { Slot = GunSlot.Sight, Id = "carry", Name = "Carry handle sight", Zoom = new[] { 1.5f }, Mount = GunSpec.FrontPost, Back = 0.014f, Line = 0.030f, Raise = -0.05f, Text = "The classic carry handle with its own rear sight." },
             new GunPart { Slot = GunSlot.Sight, Id = "combat", Name = "ACOG 4×32 scope", Zoom = new[] { 4f }, Mount = GunSpec.Rail, Back = 0.100f, Line = 0.034f, Scope = true, Raise = 0.1f, Text = "The RCO: fixed four times zoom for medium and long range. Slower to use up close." },
@@ -247,6 +252,9 @@ namespace RavenfieldController
         public static string WriteSaved(IEnumerable<KeyValuePair<string, string>> l) { return string.Concat(l.Select(k => k.Key.Replace('\t', ' ').Replace('\n', ' ') + "\t" + k.Value + "\n").ToArray()); }
         // "Build 1", "Build 2"...: the first that is free.
         public static string FreeName(IEnumerable<KeyValuePair<string, string>> l) { var used = new HashSet<string>(l.Select(k => k.Key)); int n = 1; while (used.Contains("Build " + n)) n++; return "Build " + n; }
+
+        // The magnifier's hinge, from its sight's zero, metres; how far it swings out of the way, degrees; and how long that takes.
+        public const float HingeX = 0.015f, HingeY = 0.003f, HingeZ = -0.086f, HingeAngle = -90f, HingeSeconds = 0.18f;
 
         // One line on the build: only what differs from the standard gun.
         public static string Describe(GunBuild b)
@@ -353,7 +361,7 @@ namespace RavenfieldController
             own("body"); own("grip"); own("barrel_" + this[GunSlot.Barrel]); own("stock_" + this[GunSlot.Stock]);
             string sight = this[GunSlot.Sight], under = this[GunSlot.Under], side = this[GunSlot.Side]; var r = Rails;
             var optic = Part(GunSlot.Sight); bool ownSight = optic.Mount == GunSpec.M14;       // those are part of the gun
-            if (!ownSight) { l.Add(new GunPlace { Name = "sight_" + sight, Y = Gun.Top, Z = Gun.SightAt - optic.Back }); if (Gun.TopPiece != null) own(Gun.TopPiece); }
+            if (!ownSight) { l.Add(new GunPlace { Name = "sight_" + sight, Y = Gun.Top, Z = Gun.SightAt - optic.Back }); if (optic.Magnifier) l.Add(new GunPlace { Name = Magnifier, X = GunKitModel.HingeX, Y = Gun.Top + GunKitModel.HingeY, Z = Gun.SightAt - optic.Back + GunKitModel.HingeZ }); if (Gun.TopPiece != null) own(Gun.TopPiece); }
             if (Gun.RailsPiece != null && (under != GunKitModel.None || side != GunKitModel.None)) own(Gun.RailsPiece);
             if ((sight == "irons" || sight == "carry") && Array.IndexOf(Gun.FrontIron, this[GunSlot.Barrel]) >= 0) own("front_iron");
             if (Launcher) l.Add(SecondPlace("under_"));
@@ -362,6 +370,7 @@ namespace RavenfieldController
             if (HasLight) { float s = side == "both" ? 1f : -1f; l.Add(new GunPlace { Name = "side_light", X = s * r.SideOut, Y = -Gun.SideDown, Z = r.End - GunKitModel.Find(GunSlot.Side, "light").Back, Turn = -s * 90f }); }
             return l;
         }
+        public const string Magnifier = "moving_magnifier";
         // "under_" = what stays still, "moving_" = its barrel or magazine.
         public GunPlace SecondPlace(string what) { return new GunPlace { Name = what + this[GunSlot.Under], Y = -Rails.UnderOut, Z = Gun.SecondEnd }; }
     }
