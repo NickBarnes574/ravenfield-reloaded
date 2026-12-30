@@ -28,7 +28,7 @@ namespace RavenfieldController
             "Your squad is driven in and gets out near the objectives. You can skip the drive. Without a road you start on foot",
         };
         // One line each for the deploy menu, and why a way in is closed.
-        public static readonly string[] Short = { "Start away from the enemy", "Your squad flies in and lands", "Jump and steer your canopy", "", "Your squad is driven in by road" };
+        public static readonly string[] Short = { "Start away from the enemy", "Your squad flies in and lands", "Jump and steer your canopy", "", "Your squad drives in by road" };
         public static readonly int[] Offered = { OnFoot, Vehicle, Helicopter, Parachute };
         public const float EnemyClear = 90f, MineClear = 35f;      // metres around the start point, checked again before you deploy
         public const string EnemyNear = "Enemies are too close to it", MinesNear = "There are mines too close to it";
