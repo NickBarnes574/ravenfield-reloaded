@@ -194,7 +194,7 @@ namespace RavenfieldController
             string blocked = Blocked(list, f);
             if (blocked != null) return blocked;
             if (f.SpecOps) return "Squad inserts at the mission start";
-            return f.ConfirmedId == null ? "Default spawn point (A on a row to choose)" : "Ready to deploy";
+            return f.ConfirmedId == null ? "Default spawn point, or choose one below" : "Ready to deploy";
         }
     }
     // Deployment refinement (13 Dec proposal): the shared tactical icon registry ids (art in assets/icons/loadout and

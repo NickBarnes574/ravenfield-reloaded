@@ -132,11 +132,15 @@ namespace RavenfieldController
                 bool on = i < n;
                 if (rows[i].activeSelf != on) rows[i].SetActive(on);
                 if (!on) continue;
+                ((RectTransform)rows[i].transform.Find("Divider")).offsetMax = new Vector2(0, Hair(rows[i]));
                 rows[i].transform.Find("Label").GetComponent<Text>().text = facts[i].Key;
                 rows[i].transform.Find("Value").GetComponent<Text>().text = facts[i].Value;
             }
             Root.gameObject.SetActive(n > 0);
         }
+
+        // One pixel of the screen at least: below 1080p a line of one reference pixel falls between two pixels and is gone.
+        static float Hair(GameObject row) { var c = row.GetComponentInParent<Canvas>(); return c != null && c.scaleFactor > 0.01f ? Mathf.Max(1f, 1f / c.scaleFactor) : 1f; }
 
         GameObject MakeRow()
         {

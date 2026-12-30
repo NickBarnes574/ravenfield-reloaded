@@ -67,7 +67,7 @@ static class DeployTests
         Eq("No spawn point available", DeployModel.Blocked(new List<DeployPoint>(), none), "no points blocks");
         Eq(null, DeployModel.Blocked(new List<DeployPoint>(), new DeployFacts { SpecOps = true }), "Spec Ops never blocked here");
         Eq("DEPLOY", DeployModel.PrimaryLabel(new List<DeployPoint>(), new DeployFacts { SpecOps = true }), "Spec Ops label");
-        Eq("Default spawn point (A on a row to choose)", DeployModel.Summary(list, new DeployFacts { DefaultId = list[0].Id }), "default summary");
+        Eq("Default spawn point, or choose one below", DeployModel.Summary(list, new DeployFacts { DefaultId = list[0].Id }), "default summary");
         Eq("Ready to deploy", DeployModel.Summary(list, new DeployFacts { ConfirmedId = list[0].Id }), "confirmed summary");
 
         // Initial focus: destination row, else first available, -1 for Spec Ops / empty.

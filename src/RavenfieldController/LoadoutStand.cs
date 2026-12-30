@@ -26,7 +26,7 @@ namespace RavenfieldController
             root = new GameObject("RF Weapon Stand"); root.transform.position = Home; shown = null; model = null; flat.Clear();      // a scene object: gone with the match
             holder = new GameObject("Weapon").transform; holder.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false); cam.enabled = false;
-            cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = Theme.Thumbnail; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 20f; cam.allowHDR = false; cam.allowMSAA = true;
+            cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = StageLight.Backdrop; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 20f; cam.allowHDR = false; cam.allowMSAA = true;
             cam.gameObject.AddComponent<StageLight>().Studio(0.62f);
         }
 

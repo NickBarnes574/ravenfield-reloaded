@@ -26,7 +26,7 @@ namespace RavenfieldController
         class Kept { public List<EquipItem> Items; public List<string> Tags; }
 
         // Reference pixels (1920x1080) of this screen's own layout; the list is wide enough for the long names of Workshop weapons.
-        const float ListW = 540f, FactsW = 380f, Cap = 40f, StripH = 60f, NameH = 48f, RowH = 76f, HeadH = 40f, ThumbW = 124f, ThumbH = 60f, CueW = 4f, GlyphW = 48f;
+        const float ListW = 540f, FactsW = 380f, FactsH = 4 * 40f + Tokens.Space.S, Cap = 40f, StripH = 60f, RowH = 76f, HeadH = 40f, ThumbW = 124f, ThumbH = 60f, CueW = 4f, GlyphW = 48f;
         const float CheckRoom = Tokens.Space.M + Tokens.Metrics.CheckIndicator + Tokens.Space.S;
         const float PreviewWait = 0.12f;                                         // seconds on a weapon before its model is built
 
@@ -34,7 +34,7 @@ namespace RavenfieldController
         readonly Dictionary<int, Kept> kept = new Dictionary<int, Kept>();
         LoadoutFilter filter; string search = "";
 
-        RectTransform strip, listPanel, rowsBox, viewBox; Text slotName, caption, count, empty, stageNote, detailName, detailText, detailNote; KitFacts facts; Button find, edit; Image cue, flat; RawImage view;
+        RectTransform strip, listPanel, rowsBox, viewBox; Text caption, count, empty, stageNote, detailName, detailText, detailNote; KitFacts facts; Button find, edit; Image cue, flat; RawImage view;
         readonly List<Card> cards = new List<Card>(); readonly List<RowView> rows = new List<RowView>(); readonly Dictionary<GameObject, int> at = new Dictionary<GameObject, int>();
 
         bool mouseDrives, dragging, wasTop, dirty; Vector3 lastMouse; GameObject asked, seen; float askedUntil, previewAt, lastMove; int streak;
@@ -61,7 +61,7 @@ namespace RavenfieldController
         // ---------------------------------------------------------------- building
         protected override void Build()
         {
-            float gap = Tokens.Metrics.ColumnGap, m = Tokens.Space.M, top = -(StripH + NameH);
+            float gap = Tokens.Metrics.ColumnGap, m = Tokens.Space.M, top = -(StripH + Tokens.Space.L);
             Kit.Tab(TabRow, "WEAPONS", true, null); Kit.Tab(TabRow, "DEPLOY", false, () => OnPrimary());
 
             strip = (RectTransform)Kit.Place(Kit.Child("RF Slots", Body), new Vector2(0, 1), new Vector2(0, 1), new Vector2(0, -StripH), new Vector2(ListW, 0)).transform;
@@ -69,7 +69,6 @@ namespace RavenfieldController
             SideGlyph("LB");
             for (int i = 0; i < 7; i++) { int n = i; cards.Add(SlotCard(() => { var l = WeaponPicker.Slots(); if (n < l.Count) GoSlot(l[n]); })); }
             SideGlyph("RB");
-            slotName = Kit.Label(Body, "", TS.ItemTitle, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 1), new Vector2(0, 1), new Vector2(Tokens.Space.L, top), new Vector2(ListW - Tokens.Space.L, -StripH)); KitFitLabel.Attach(slotName);
 
             var left = Kit.Place(Kit.Child("RF Loadout List", Body), Vector2.zero, new Vector2(0, 1), Vector2.zero, new Vector2(ListW, top)); KitHousing.Round(left); listPanel = (RectTransform)left.transform;
             caption = Kit.Label(left.transform, "", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 1), Vector2.one, new Vector2(Tokens.Space.L, -Cap), new Vector2(-240, 0)); KitFitLabel.Attach(caption);
@@ -80,20 +79,21 @@ namespace RavenfieldController
 
             // The weapon and its facts share one stage, so nothing stands between them.
             var mid = Kit.Place(Kit.Child("RF Loadout View", Body), Vector2.zero, Vector2.one, new Vector2(ListW + gap, 0), Vector2.zero); KitHousing.Round(mid);
-            float s = Tokens.Space.S; Kit.Img(Kit.Place(Kit.Child("Stage", mid.transform), Vector2.zero, Vector2.one, new Vector2(s, s), new Vector2(-s, -s)), Theme.Thumbnail, false).raycastTarget = false;
-            viewBox = (RectTransform)Kit.Place(Kit.Child("View", mid.transform), Vector2.zero, Vector2.one, new Vector2(s, s), new Vector2(-(FactsW + Tokens.Space.XL), -s)).transform;
+            float s = Tokens.Space.S; Kit.Img(Kit.Place(Kit.Child("Stage", mid.transform), Vector2.zero, Vector2.one, new Vector2(s, s), new Vector2(-s, -s)), StageLight.Backdrop, false).raycastTarget = false;
+            viewBox = (RectTransform)Kit.Place(Kit.Child("View", mid.transform), Vector2.zero, Vector2.one, new Vector2(s, s), new Vector2(-s, -(Tokens.Space.XL + FactsH))).transform;
             view = Kit.Place(Kit.Child("Model", viewBox), Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero).AddComponent<RawImage>(); view.raycastTarget = false;
             flat = Kit.Place(Kit.Child("Picture", viewBox), new Vector2(0.15f, 0.15f), new Vector2(0.85f, 0.85f), Vector2.zero, Vector2.zero).AddComponent<Image>(); flat.raycastTarget = false; flat.preserveAspect = true;
             stageNote = Kit.Label(viewBox, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
-            var colm = Kit.Place(Kit.Child("Column", mid.transform), new Vector2(1, 0), Vector2.one, new Vector2(-FactsW - Tokens.Space.XL, Tokens.Space.XL), new Vector2(-Tokens.Space.XL, -Tokens.Space.XL));
-            var v = colm.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.S; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false;
-            detailName = Para(colm, TS.Heading, FontStyle.Bold, Theme.TextPrimary); detailText = Para(colm, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
-            facts = KitControls.FactRows(colm.transform, 40); detailNote = Para(colm, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
+            // Above the weapon: what it is at the left, its numbers at the right. So the weapon has the whole width to itself.
+            float xl = Tokens.Space.XL;
+            var names = Column(mid, new Vector2(0, 1), Vector2.one, new Vector2(xl, -(xl + FactsH)), new Vector2(-(FactsW + 2 * xl), -xl)); var numbers = Column(mid, Vector2.one, Vector2.one, new Vector2(-(FactsW + xl), -(xl + FactsH)), new Vector2(-xl, -xl));
+            detailName = Para(names, TS.Heading, FontStyle.Bold, Theme.TextPrimary); detailText = Para(names, TS.Secondary, FontStyle.Normal, Theme.TextSecondary); detailNote = Para(names, TS.Secondary, FontStyle.Normal, Theme.TextSecondary);
+            facts = KitControls.FactRows(numbers.transform, 40);
 
             // For the mouse; on the controller they are Y, X, B and the Menu button.
-            find = Kit.Button(ActionRow, "FIND", Kit.Style.Secondary, Find, 130); edit = Kit.Button(ActionRow, "EDIT PARTS", Kit.Style.Secondary, Edit, 210);
+            edit = Kit.Button(ActionRow, "EDIT PARTS", Kit.Style.Secondary, Edit, 210); find = Kit.Button(ActionRow, "FIND", Kit.Style.Secondary, Find, 130);      // edit first: it comes and goes without moving the others
             Kit.Button(ActionRow, "NEXT: DEPLOY", Kit.Style.Primary, () => OnPrimary(), 300);
-            foreach (var b in ActionRow.GetComponentsInChildren<Button>()) b.gameObject.AddComponent<NoNavStop>();
+            foreach (var b in ActionRow.GetComponentsInChildren<Button>().Concat(TabRow.GetComponentsInChildren<Button>())) b.gameObject.AddComponent<NoNavStop>();      // the highlight stays in the list, also when it is empty
         }
 
         void SideGlyph(string key)
@@ -112,6 +112,11 @@ namespace RavenfieldController
             c.Empty = Kit.Label(c.Go.transform, "Empty", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
             c.Bar = Kit.Img(Kit.Place(Kit.Child("Current", c.Go.transform), Vector2.zero, new Vector2(1, 0), new Vector2(Tokens.Space.S, 0), new Vector2(-Tokens.Space.S, 4)), Kit.CurrentMark, false); c.Bar.raycastTarget = false;
             return c;
+        }
+
+        static GameObject Column(GameObject on, Vector2 min, Vector2 max, Vector2 from, Vector2 to)
+        {
+            var c = Kit.Place(Kit.Child("Column", on.transform), min, max, from, to); var v = c.AddComponent<VerticalLayoutGroup>(); v.spacing = Tokens.Space.S; v.childControlWidth = v.childControlHeight = true; v.childForceExpandWidth = true; v.childForceExpandHeight = false; return c;
         }
 
         static Text Para(GameObject on, int size, FontStyle style, Color c)
@@ -153,14 +158,14 @@ namespace RavenfieldController
 
         void Strip()
         {
-            var l = WeaponPicker.Slots(); bool large = WeaponPicker.Large;
+            var l = WeaponPicker.Slots();
             for (int i = 0; i < cards.Count; i++)
             {
                 var c = cards[i]; bool on = i < l.Count; if (c.Go.activeSelf != on) c.Go.SetActive(on); if (!on) continue;
                 bool here = l[i] == slot; var s = WeaponPicker.SpriteOf(WeaponPicker.InSlot(l[i]));
                 c.Art.sprite = s; c.Art.enabled = s != null; c.Art.color = Theme.White(here ? 1f : 0.55f); c.Empty.enabled = s == null; c.Bar.enabled = here;      // 0.55: the other categories step back
             }
-            TitleText.text = "LOADOUT"; SubText.text = "Choose what you carry"; KitFitLabel.SetText(slotName, LoadoutModel.CategoryName(slot, large));
+            TitleText.text = "LOADOUT"; SubText.text = "Choose what you carry";
         }
 
         Kept Items()
@@ -181,7 +186,7 @@ namespace RavenfieldController
                 foreach (var i in g.Value) lines.Add(new Line { Item = i, Name = i.Nothing ? "Leave empty" : Plain(i.Name) });
             }
             tops = new float[lines.Count + 1]; for (int i = 0; i < lines.Count; i++) tops[i + 1] = tops[i] + (lines[i].Heading ? HeadH : RowH);
-            int n = list.Count(i => !i.Nothing); caption.text = search.Length > 0 ? "\"" + search.ToUpperInvariant() + "\"" : filter != null ? filter.Name.ToUpperInvariant() : LoadoutModel.ListTitle(slot); count.text = n.ToString(); empty.text = n == 0 ? LoadoutModel.Empty(filter, search) : "";
+            int n = list.Count(i => !i.Nothing); caption.text = search.Length > 0 ? "\"" + search.ToUpperInvariant() + "\"" : filter != null ? filter.Name.ToUpperInvariant() : LoadoutModel.CategoryName(slot, WeaponPicker.Large).ToUpperInvariant(); count.text = n.ToString(); empty.text = n == 0 ? LoadoutModel.Empty(filter, search) : "";
             int to = lines.FindIndex(l => l.Item != null && (toEquipped ? l.Item.Equipped : l.Item == was)); if (to < 0) to = lines.FindIndex(l => l.Item != null && !l.Item.Nothing); cur = Mathf.Max(0, to >= 0 ? to : lines.FindIndex(l => l.Item != null));
             if (toEquipped) off = tops[cur] - rowsBox.rect.height * 0.4f; Rows(cur); dirty = true; Ask();
         }
@@ -190,7 +195,7 @@ namespace RavenfieldController
         void Rows(int keep)
         {
             float room = rowsBox.rect.height - 8f, all = tops[lines.Count];
-            if (keep >= 0 && keep < lines.Count) { int first = keep > 0 && lines[keep - 1].Heading ? keep - 1 : keep; off = Mathf.Max(Mathf.Min(off, tops[first]), tops[keep + 1] - room); }
+            if (keep >= 0 && keep < lines.Count) { off = Mathf.Max(Mathf.Min(off, tops[Mathf.Max(0, keep - 1)]), tops[Mathf.Min(lines.Count - 1, keep + 1) + 1] - room); }      // with its neighbors whole
             off = Mathf.Clamp(off, 0f, Mathf.Max(0f, all - room)); at.Clear(); int used = 0;
             for (int i = 0; i < lines.Count; i++)
             {
@@ -313,7 +318,7 @@ namespace RavenfieldController
                     if (dragging) Turn(Input.GetAxisRaw("Mouse X") * 6f, -Input.GetAxisRaw("Mouse Y") * 5f);
                     if (Mathf.Abs(wheel) > 0.01f) { if (over) Zoom(wheel * 0.12f); else if (Over(listPanel)) { off -= Mathf.Sign(wheel) * RowH * 2f; Rows(-1); mouseDrives = true; int i; if (MenuNav.CurrentFocus != null && at.TryGetValue(MenuNav.CurrentFocus, out i)) cur = i; } }
                 }
-                bool can = WeaponPicker.CanCustomize(Here); if (edit.interactable != can) edit.interactable = can;
+                bool can = WeaponPicker.CanCustomize(Here); if (edit.gameObject.activeSelf != can) edit.gameObject.SetActive(can);
             }
             Preview();
             if (gunUp) GunStage.Tick(view); else if (standUp) LoadoutStand.Tick(view);
@@ -372,7 +377,7 @@ namespace RavenfieldController
                 if (l.Any(f => Shown.Contains(f.Key))) l = l.Where(f => Shown.Contains(f.Key)).ToList(); else l = l.Take(Shown.Length).ToList();
                 note = it.Equipped ? "" : WeaponPicker.EffectLine(slot, it.Ref as Entry);
             }
-            detailName.text = it == null ? "" : it.Nothing ? "Nothing" : Plain(it.Name); detailText.text = it == null || it.Nothing ? "" : build != null ? M.Describe(build) : string.Join("  ·  ", it.Tags.Concat(new[] { it.Pack == "Vanilla" ? "" : Plain(it.Pack) }).Where(s => s.Length > 0).Distinct().ToArray());
+            detailName.text = it == null ? "" : it.Nothing ? "Nothing" : Plain(it.Name); detailText.text = it == null || it.Nothing ? "" : build != null ? M.Describe(build) : string.Join("  ·  ", it.Tags.ToArray()) + (it.Pack == "Vanilla" ? "" : "\n" + Plain(it.Pack));      // the pack on its own line: a long one would leave the dot behind
             facts.Set(l); detailNote.text = note; detailNote.color = Theme.Warning;
         }
 
