@@ -1,7 +1,7 @@
 // Your soldier, the step between the weapons and the deploy menu (Nick, 29 Dec 2026: "then you confirm your loadout, gear, color, etc.").
 // Laid out like the workbench: the choices at the left, the soldier with your gun in the middle, what a choice is at the right.
 // Faction and color belong to the whole team, the rest to your own soldier. Nothing is kept until you go on; Back leaves it as it
-// was. Parts: SoldierKitModel.cs. Model: SoldierKit.Stage. On a team with another skin the page first offers a faction.
+// was, and asks first. Parts: SoldierKitModel.cs. Model: SoldierKit.Stage. On a team with another skin the page starts with the factions.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,14 +17,14 @@ namespace RavenfieldController
         class Row { public SoldierSlot Slot; public SoldierPart Part; public bool Reset; }
         const float ListW = 440f, DetailsW = 480f, Cap = 40f, HeadH = 36f;      // as the workbench
 
-        SoldierBuild build; bool ours; SoldierSlot? open; bool dirty, dragging; Row shown;      // ours: the team wears our soldiers, or a faction was picked here
+        SoldierBuild build, before; bool ours, changed; SoldierSlot? open; bool dirty, dragging; Row shown;      // ours: the team wears our soldiers, or a faction was picked here
         readonly Dictionary<GameObject, Row> rows = new Dictionary<GameObject, Row>();
-        RectTransform list; ScrollRect scroll; Text caption, detailName, detailText, detailNote, stageNote; RawImage view;
+        RectTransform list; ScrollRect scroll; Text caption, detailName, detailText, detailNote; RawImage view;
 
         public override bool OwnsRightStick { get { return true; } }
 
         public static bool Can { get { return MatchPreviewRig.Usable && SoldierKit.Skin("eagle", "olive") != null; } }
-        public static void Show() { var s = Instance; s.build = SoldierKit.Mine; s.ours = SoldierKit.Team(GameManager.PlayerTeam()) != null; s.open = null; s.Open(); }
+        public static void Show() { var s = Instance; s.build = s.before = SoldierKit.Mine; s.ours = SoldierKit.Team(GameManager.PlayerTeam()) != null; s.changed = false; s.open = s.ours ? (SoldierSlot?)null : SoldierSlot.Faction; s.Open(); }      // another skin on the team: the factions first, each one shown
 
         protected override void Build()
         {
@@ -36,7 +36,6 @@ namespace RavenfieldController
 
             var mid = Kit.Place(Kit.Child("RF Soldier View", Body), Vector2.zero, Vector2.one, new Vector2(ListW + gap, 0), new Vector2(-(DetailsW + gap), 0)); KitHousing.Round(mid);
             view = Kit.Place(Kit.Child("Soldier", mid.transform), Vector2.zero, Vector2.one, new Vector2(s, s), new Vector2(-s, -s)).AddComponent<RawImage>(); view.raycastTarget = false;
-            stageNote = Kit.Label(mid.transform, "", TS.Body, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
 
             var right = Kit.Place(Kit.Child("RF Soldier Details", Body), new Vector2(1, 0), Vector2.one, new Vector2(-DetailsW, 0), Vector2.zero); KitHousing.Round(right);
             var col = Kit.Place(Kit.Child("Column", right.transform), Vector2.zero, Vector2.one, new Vector2(Tokens.Space.XL, Tokens.Space.XL), new Vector2(-Tokens.Space.XL, -Tokens.Space.L));
@@ -47,16 +46,15 @@ namespace RavenfieldController
             foreach (var b in ActionRow.GetComponentsInChildren<Button>()) b.gameObject.AddComponent<NoNavStop>();
         }
 
-        public override void OnShown() { Canvas.ForceUpdateCanvases(); if (ours) SoldierStage.Open(build); Rebuild(null); }
+        public override void OnShown() { Canvas.ForceUpdateCanvases(); SoldierStage.Open(build); Rebuild(null); }
         public override void OnHidden() { SoldierStage.Close(); }
 
         // ---------------------------------------------------------------- the list
         void Rebuild(Func<Row, bool> focus)
         {
-            TitleText.text = "SOLDIER"; string team = ""; try { team = GameManager.instance.GetTeamName(GameManager.PlayerTeam()); } catch { }
-            SubText.text = open.HasValue ? Name(open.Value) : "Faction and color of " + (team.Length > 0 ? team : "your team") + ", and your own gear";
+            TitleText.text = "SOLDIER";
+            SubText.text = !ours ? "Your team wears a soldier from another pack. Pick a faction, or go on as it is" : open.HasValue ? Name(open.Value) : "The look of your team, and your own gear";
             Kit.Clear(list); rows.Clear(); GameObject first = null, wanted = null, worn = null;
-            view.enabled = ours; stageNote.text = ours ? "" : "Your team wears a soldier from another pack.\nPick a faction to change it.";
             caption.text = open.HasValue ? Name(open.Value).ToUpperInvariant() : "YOUR TEAM";
             if (!open.HasValue)
             {
@@ -89,9 +87,9 @@ namespace RavenfieldController
 
         void Pick(Row r)
         {
-            if (r.Reset) { build = Plain; Toast.Show("The gear of the " + SoldierBuild.Name(SoldierSlot.Faction, build.Faction) + " faction"); Rebuild(null); return; }
+            if (r.Reset) { build = Plain; changed = true; Toast.Show("The gear of the " + SoldierBuild.Name(SoldierSlot.Faction, build.Faction) + " faction"); Rebuild(null); return; }
             if (r.Part == null) { open = r.Slot; Rebuild(null); return; }
-            if (!ours) { ours = true; build = SoldierBuild.Of(r.Part.Key, build.Color); SoldierStage.Open(build); } else build = build.With(r.Slot, r.Part.Key);
+            if (!ours) { ours = changed = true; build = SoldierBuild.Of(r.Part.Key, build.Color); } else { build = build.With(r.Slot, r.Part.Key); changed = SoldierKit.Team(GameManager.PlayerTeam()) == null || build.Write() != before.Write(); }
             CloseSlot();
         }
         void CloseSlot() { var s = open; open = null; Rebuild(x => s.HasValue && !x.Reset && x.Slot == s.Value); }
@@ -99,18 +97,33 @@ namespace RavenfieldController
         // ---------------------------------------------------------------- input
         Row Focused() { Row r; var f = MenuNav.CurrentFocus; return f != null && rows.TryGetValue(f, out r) ? r : null; }
 
-        public override bool OnBack() { if (open.HasValue) { CloseSlot(); return true; } Close(); LoadoutScreen.Show(0); return true; }
+        public override bool OnBack()
+        {
+            if (open.HasValue && ours) { CloseSlot(); return true; }
+            if (!changed) { Leave(); return true; }
+            ActionMenu.Show("Keep your changes?", new List<KeyValuePair<string, Action>>
+            {
+                new KeyValuePair<string, Action>("Keep them", () => { Save(); Leave(); }),
+                new KeyValuePair<string, Action>("Leave without changes", Leave),
+            });
+            return true;
+        }
+        void Leave() { Close(); LoadoutScreen.Show(0); }
 
         public override bool OnPrimary()
         {
             if (DeployTour.Refuse("confirm your soldier")) return true;
+            Save(); Close(); return true;
+        }
+
+        void Save()
+        {
             if (ours)
             {
                 int team = GameManager.PlayerTeam(); var now = SoldierKit.Team(team);
                 if (now == null || now.Faction != build.Faction || now.Color != build.Color) SoldierKit.SetTeam(team, build.Faction, build.Color);
                 if (build.Write() == Plain.Write()) SoldierKit.Reset(); else SoldierKit.Keep(build);
             }
-            Close(); return true;
         }
 
         public override bool OnInput(Gamepad pad, GameObject focus)
@@ -125,7 +138,7 @@ namespace RavenfieldController
         {
             if (!IsOpen) return;
             if (LoadoutUi.instance == null || !LoadoutUi.IsOpen()) { Close(); return; }
-            if (ours) SoldierStage.Tick(view);
+            SoldierStage.Tick(view);
             if (Kit.Top == this && !UiInput.Typing)
             {
                 bool over = RectTransformUtility.RectangleContainsScreenPoint(view.rectTransform, Input.mousePosition, null);
@@ -143,23 +156,23 @@ namespace RavenfieldController
             string key = r.Part != null ? r.Part.Key : build[r.Slot]; var now = r.Reset ? Plain : r.Part == null ? build : !ours ? SoldierBuild.Of(r.Part.Key, build.Color) : build.With(r.Slot, r.Part.Key);
             detailName.text = r.Reset ? "The faction's own gear" : !ours && r.Part == null ? "Faction" : SoldierBuild.Name(r.Slot, key); detailText.text = r.Reset ? "Takes off what you changed." : !ours && r.Part == null ? "Three factions, each in six colors." : SoldierBuild.Text(r.Slot, key);
             detailNote.text = r.Reset ? "" : r.Slot == SoldierSlot.Faction || r.Slot == SoldierSlot.Color ? "For everyone on your team." : "Only for you. It changes how you look, nothing else.";
-            if (ours) SoldierStage.Set(now, r.Reset ? (SoldierSlot?)null : r.Part != null ? r.Slot : (SoldierSlot?)null);
+            SoldierStage.Set(now, r.Reset || r.Part == null ? (SoldierSlot?)null : r.Slot);
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
         {
             var r = Focused(); if (r != null) p.Add(new KeyValuePair<string, string>("A", r.Reset ? "Take it" : r.Part == null ? "Change" : "Wear"));
-            p.Add(new KeyValuePair<string, string>("RS|Drag", "Turn")); p.Add(new KeyValuePair<string, string>("LT RT", "Zoom")); p.Add(new KeyValuePair<string, string>("Start", "Deploy menu")); p.Add(new KeyValuePair<string, string>("B", open.HasValue ? "Back" : "Weapons"));
+            p.Add(new KeyValuePair<string, string>("RS|Drag", "Turn")); p.Add(new KeyValuePair<string, string>("LT RT", "Zoom")); p.Add(new KeyValuePair<string, string>("Start", "Deploy menu")); p.Add(new KeyValuePair<string, string>("B", open.HasValue && ours ? "Back" : "Weapons"));
         }
     }
 
     // The soldier on a stage of his own far above the map, as GunStage.
     internal static class SoldierStage
     {
-        const int Layer = MatchPreviewRig.Layer; const float FieldOfView = 26f, Tall = 1.85f, Facing = 24f;      // meters, degrees off straight ahead
+        const int Layer = MatchPreviewRig.Layer; const float FieldOfView = 26f, Tall = 2.05f, Middle = 1.05f, Facing = 24f;      // meters with room for a radio's antenna, the middle of that, degrees off straight ahead
         static readonly Vector3 Home = new Vector3(1200f, 9000f, 0f);
         static GameObject root, soldier; static Transform turn; static Camera cam; static RenderTexture rt; static string worn = "";
-        static float yaw = Facing, yawWanted = Facing, zoom = 1f, height = 0.95f, heightWanted = 0.95f, far = 1f, farWanted = 1f;
+        static float yaw = Facing, yawWanted = Facing, zoom = 1f, height = Middle, heightWanted = Middle, far = 1f, farWanted = 1f;
 
         static void Ensure()
         {
@@ -167,7 +180,7 @@ namespace RavenfieldController
             root = new GameObject("RF Soldier Stage"); root.transform.position = Home; soldier = null; worn = "";      // a scene object: gone with the match
             turn = new GameObject("Turn").transform; turn.SetParent(root.transform, false);
             cam = new GameObject("Camera").AddComponent<Camera>(); cam.transform.SetParent(root.transform, false); cam.enabled = false; cam.cullingMask = 1 << Layer; cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = StageLight.Backdrop; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 30f; cam.allowHDR = false; cam.allowMSAA = true; cam.gameObject.AddComponent<StageLight>().Studio(0.62f);      // the light of LoadoutStand
+            cam.backgroundColor = StageLight.Backdrop; cam.fieldOfView = FieldOfView; cam.nearClipPlane = 0.05f; cam.farClipPlane = 30f; cam.allowHDR = false; cam.allowMSAA = true; cam.gameObject.AddComponent<StageLight>().Studio(0.34f);      // about the light of our own guns: more washes the painted colors out
         }
 
         public static void Open(SoldierBuild b) { Ensure(); yaw = yawWanted = Facing; zoom = 1f; worn = ""; Set(b, null); height = heightWanted; far = farWanted; cam.enabled = true; }
@@ -187,7 +200,7 @@ namespace RavenfieldController
                 foreach (var t in soldier.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = Layer;
                 var gun = soldier.transform.Find("Gun"); var carried = new[] { 0, 1 }.Select(WeaponPicker.InSlot).FirstOrDefault(GunKit.Fits); if (gun != null && carried != null) GunKit.Show(GunKit.BuildOf(carried), gun, Layer);      // only our own guns fit his hands
             }
-            bool head = slot == SoldierSlot.Headgear || slot == SoldierSlot.Eyewear; heightWanted = head ? 1.6f : slot == SoldierSlot.Vest || slot == SoldierSlot.Pack ? 1.2f : 0.95f; farWanted = head ? 0.42f : slot == SoldierSlot.Vest || slot == SoldierSlot.Pack ? 0.66f : 1f;
+            bool head = slot == SoldierSlot.Headgear || slot == SoldierSlot.Eyewear; heightWanted = head ? 1.52f : slot == SoldierSlot.Vest || slot == SoldierSlot.Pack ? 1.2f : Middle; farWanted = head ? 0.38f : slot == SoldierSlot.Vest || slot == SoldierSlot.Pack ? 0.62f : 1f;
             yawWanted = slot == SoldierSlot.Pack ? 180f + Facing : yawWanted > 150f ? Facing : yawWanted;
         }
         public static void Turn(float dx) { yawWanted += dx; }

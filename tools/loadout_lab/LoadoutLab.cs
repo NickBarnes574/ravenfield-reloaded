@@ -187,7 +187,7 @@ public class LoadoutLab : BaseUnityPlugin
     GameObject SRow(string slot, string key) { foreach (DictionaryEntry kv in (IDictionary)AccessTools.Field(ST, "rows").GetValue(SS)) { var p = Of(kv.Value, "Part"); if (Of(kv.Value, "Slot").ToString() == slot && !(bool)Of(kv.Value, "Reset") && (key == null ? p == null : p != null && (string)Of(p, "Key") == key)) return (GameObject)kv.Key; } return null; }
     IEnumerator Take(string slot, string key)
     {
-        var r = SRow(slot, null); Check(r != null, "soldier: " + slot + " is in the list"); if (r == null) yield break; r.GetComponent<Button>().onClick.Invoke(); yield return Wait(.9f); yield return Shot("46-soldier-" + slot);
+        var r = SRow(slot, null); if (SRow(slot, key) == null) { Check(r != null, "soldier: " + slot + " is in the list"); if (r == null) yield break; r.GetComponent<Button>().onClick.Invoke(); yield return Wait(.9f); } yield return Shot("46-soldier-" + slot);
         r = SRow(slot, key); Check(r != null, "soldier: " + slot + " has " + key); if (r == null) yield break; r.GetComponent<Button>().onClick.Invoke(); yield return Wait(1f); yield return Shot("47-soldier-" + slot + "-" + key.Replace('+', '_'));
     }
     // The soldier page: a faction, a color and gear, kept only when going on.
@@ -195,7 +195,9 @@ public class LoadoutLab : BaseUnityPlugin
     {
         Check(SOpen && !Open, "the Menu button goes on to the soldier"); if (!SOpen) yield break; yield return Shot("45-soldier");
         yield return Take("Faction", "raven"); yield return Take("Color", "tan"); yield return Take("Headgear", "hood"); yield return Take("Pack", "radio"); yield return Take("Vest", "plate"); yield return Take("Eyewear", "none"); W("  soldier " + AccessTools.Field(ST, "build").GetValue(SS));
-        SDo("OnBack"); yield return Wait(1f); Check(Open && !SOpen, "B goes back to the weapons"); Do("OnPrimary"); yield return Wait(1f); W("  after B " + AccessTools.Field(ST, "build").GetValue(SS)); yield return Take("Faction", "eagle"); yield return Take("Color", "blue"); yield return Take("Headgear", "beret");
+        SDo("OnBack"); yield return Wait(.8f); yield return Shot("48-soldier-keep"); var am = AccessTools.TypeByName("RavenfieldController.ActionMenu"); var menu = AccessTools.Field(am, "Instance").GetValue(null); Check((bool)AccessTools.Property(am, "IsOpen").GetValue(menu, null), "soldier: B with changes asks first");
+        var leave = ((GameObject)AccessTools.Field(am, "Root").GetValue(menu)).GetComponentsInChildren<Button>().FirstOrDefault(b => b.GetComponentsInChildren<Text>().Any(t => t.text.StartsWith("Leave"))); if (leave != null) leave.onClick.Invoke();
+        yield return Wait(1f); Check(Open && !SOpen, "B goes back to the weapons"); Do("OnPrimary"); yield return Wait(1f); W("  after B " + AccessTools.Field(ST, "build").GetValue(SS)); yield return Take("Faction", "eagle"); yield return Take("Color", "red"); yield return Take("Color", "olive"); yield return Take("Color", "blue"); yield return Take("Headgear", "beret");
     }
 
     // Spec Ops: every way in, what the map says about it, then the one named in specops.txt.
