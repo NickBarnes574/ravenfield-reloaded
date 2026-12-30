@@ -55,6 +55,9 @@ static class ImInsertionTests
         // Zones.
         True(M.ZoneProblem(Z(220f)) == null, "a good zone");
         True(M.ZoneProblem(Z(149f)) != null && M.ZoneProblem(Z(220f, 99f)) != null, "never beside an objective or a flag");
+        True(M.ZoneProblem(Z(220f, 66f), 150f, 65f) == null && M.ZoneProblem(Z(220f, 64f), 150f, 65f) != null, "small map: as close to a flag as the game's own start");
+        Eq("65,50,100", M.Relaxed(65f, 100f, 50f) + "," + M.Relaxed(20f, 100f, 50f) + "," + M.Relaxed(300f, 100f, 50f), "never closer than the floor, never stricter than the rule");
+        var slope = Z(220f); slope.Flat = false; True(M.ZoneProblem(slope) != null && M.ZoneProblem(slope, M.ObjectiveClear, M.FlagClear, true) == null, "a slope is fine for parachutes only");
         var z = Z(220f); z.Water = true; Eq("in water", M.ZoneProblem(z), "water");
         z = Z(220f); z.Clear = false; Eq("blocked from above", M.ZoneProblem(z), "trees or roofs");
         z = Z(220f); z.Walkable = false; True(M.ZoneProblem(z) != null, "an island is no start");

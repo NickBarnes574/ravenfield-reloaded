@@ -30,10 +30,10 @@ namespace RavenfieldController
         // One line each for the deploy menu, and why a way in is closed.
         public static readonly string[] Short = { "Start away from the enemy", "Your squad flies in and lands", "Jump and steer your canopy", "", "Your squad drives in by road" };
         public static readonly int[] Offered = { OnFoot, Vehicle, Helicopter, Parachute };
-        public const float EnemyClear = 90f, MineClear = 35f;      // metres around the start point, checked again before you deploy
+        public const float EnemyClear = 60f, MineClear = 35f;      // metres around the start point, checked again before you deploy
         public static string EnemyNear(int method) { return method == Vehicle ? "Enemies where you get out" : "Enemies at the landing zone"; }
         public static string MinesNear(int method) { return method == Vehicle ? "Mines where you get out" : "Mines at the landing zone"; }
-        public static string NoWay(int method) { return method == Vehicle ? "No road in from here" : "No safe landing zone here"; }
+        public static string NoWay(int method) { return method == Vehicle ? "No road in from here" : method == Parachute ? "No open place to jump to" : "No safe landing zone here"; }
         public static int Read(string v) { int i; return int.TryParse(v, out i) && i >= 0 && i < Methods.Length ? i : OnFoot; }
         // What this mission uses. roll: 0 to 1.
         public static int Resolve(int setting, bool zone, bool plane, bool road, double roll, int last = OnFoot)
@@ -71,7 +71,7 @@ namespace RavenfieldController
         public static List<int[]> Fill(int perCar, int people) { return Enumerable.Range(0, people).Select(i => new[] { i / perCar, i % perCar }).ToList(); }
 
         // null = a road worth driving: long enough to be a ride, not past anyone's front door.
-        public static string RoadProblem(IList<float[]> way, IList<float[]> flags, IList<float[]> objectives)
+        public static string RoadProblem(IList<float[]> way, IList<float[]> flags, IList<float[]> objectives, float passFlag = PassFlag, float passObjective = PassObjective)
         {
             if (way == null || way.Count < 2) return "no road";
             float l = So08ConvoyModel.Length(way);
@@ -80,7 +80,7 @@ namespace RavenfieldController
             for (float a = 0f; a <= l; a += 10f)
             {
                 float[] p, d; So08ConvoyModel.At(way, a, out p, out d);
-                if (flags.Any(f => Flat(f, p) < PassFlag) || objectives.Any(o => Flat(o, p) < PassObjective)) return "it passes a flag";
+                if (flags.Any(f => Flat(f, p) < passFlag) || objectives.Any(o => Flat(o, p) < passObjective)) return "it passes a flag";
             }
             return null;
         }
@@ -132,20 +132,25 @@ namespace RavenfieldController
         public const float FlagClear = 100f;        // other flags may have a garrison later
         public const float SearchRadius = 160f, SearchStep = 14f;   // our own search around the game's start when no known zone fits
 
+        // On small maps nothing keeps those distances, while the game itself starts you closer (65 m from a flag on Coastline). Then a
+        // way in may be as close as the game's own start, down to these.
+        public const float ObjectiveFloor = 90f, FlagFloor = 50f;
+        public static float Relaxed(float native, float rule, float floor) { return Math.Min(rule, Math.Max(floor, native)); }
+
         // The cheap checks first; the caller fills in the expensive ones only for zones that pass these.
-        public static string DistanceProblem(ImZone z)
+        public static string DistanceProblem(ImZone z, float goal = ObjectiveClear, float flag = FlagClear)
         {
-            if (z.Objective < ObjectiveClear) return "too close to an objective";
-            if (z.Flag < FlagClear) return "too close to a flag";
+            if (z.Objective < goal) return "too close to an objective";
+            if (z.Flag < flag) return "too close to a flag";
             return null;
         }
-        public static string ZoneProblem(ImZone z)
+        public static string ZoneProblem(ImZone z, float goal = ObjectiveClear, float flag = FlagClear, bool drop = false)      // drop: for parachutes a slope will do
         {
-            var d = DistanceProblem(z);
+            var d = DistanceProblem(z, goal, flag);
             if (d != null) return d;
             if (z.Water) return "in water";
             if (!z.Walkable) return "no way on foot from there";
-            if (!z.Flat) return "not flat";
+            if (!z.Flat && !drop) return "not flat";
             if (!z.Clear) return "blocked from above";
             return null;
         }

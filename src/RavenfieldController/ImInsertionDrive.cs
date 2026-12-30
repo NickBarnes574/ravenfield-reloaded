@@ -57,7 +57,7 @@ namespace RavenfieldController
             var goals = so.activeScenarios.Select(s => s.spawn.transform.position).ToList();
             uint foot = Area(Node(native));
             var clock = System.Diagnostics.Stopwatch.StartNew();
-            var stops = new List<Vector3>(); int asked = 0; string last = "no road near the game's own start";
+            var stops = new List<Vector3>(); int asked = 0; string last = "no road near the game's own start, or only beside a flag or an objective";
             foreach (var c in M.SearchPoints())
             {
                 if (stops.Count >= M.DriveStops || asked >= M.DrivePaths || clock.ElapsedMilliseconds > M.DriveSearchMs) break;
@@ -65,7 +65,7 @@ namespace RavenfieldController
                 if (!So08Road.Snap(from, out p, out net) || Flat(from, p) > M.RoadSnap || stops.Any(s => Flat(s, p) < M.StopsApart)) continue;
                 if (Down(p, 4f, 12f, out hit)) p = hit.point;
                 var z = new ImZone { Objective = goals.Count > 0 ? goals.Min(g => Flat(g, p)) : 250f, Flag = flags.Count > 0 ? flags.Min(f => Flat(f, p)) : 250f };
-                if (M.DistanceProblem(z) != null || WaterLevel.IsInWater(p)) continue;
+                if (M.DistanceProblem(z, goalClear, flagClear) != null || WaterLevel.IsInWater(p)) continue;
                 float gap = So01Director.GapAt(p);
                 if (gap < 0f || gap > M.OffWalkable || (foot != 0 && Area(Node(p)) != foot)) continue;
                 stops.Add(p);
@@ -78,7 +78,7 @@ namespace RavenfieldController
                     float a = turn + 2f * Mathf.PI * i / M.DriveHeadings, r = M.DriveRadii[i / M.DriveHeadings];
                     var q = p + new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)) * r; Vector3 s; uint other;
                     if (!So08Road.Snap(q, out s, out other) || other != net || Flat(q, s) > M.RoadSnap || WaterLevel.IsInWater(s)) continue;
-                    if (flags.Any(f => Flat(f, s) < M.FlagClear) || goals.Any(g => Flat(g, s) < M.ObjectiveClear) || starts.Any(x => Flat(x, s) < M.StopsApart)) continue;
+                    if (flags.Any(f => Flat(f, s) < flagClear) || goals.Any(g => Flat(g, s) < goalClear) || starts.Any(x => Flat(x, s) < M.StopsApart)) continue;
                     starts.Add(s);
                 }
                 if (starts.Count == 0 && asked == 0) last = "no clear road farther out where the vehicles can appear";
@@ -88,7 +88,7 @@ namespace RavenfieldController
                     asked++;
                     var found = So08Road.Now(s, p, net);
                     var way = found != null ? found.Select(F).ToList() : null;
-                    last = M.RoadProblem(way, flags.Select(F).ToList(), goals.Select(F).ToList());
+                    last = M.RoadProblem(way, flags.Select(F).ToList(), goals.Select(F).ToList(), Mathf.Min(M.PassFlag, flagClear), Mathf.Min(M.PassObjective, goalClear));
                     if (last != null) continue;
                     road = way; stop = p;
                     notes.Add("drive-in: " + N(Road.Length(way)) + " m by road to " + p.ToString("0") + ", " + N(z.Objective) + " m from the nearest objective, " + N(z.Flag) + " m from the nearest flag, " + N(Flat(native, p))
