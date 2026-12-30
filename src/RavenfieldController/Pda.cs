@@ -157,11 +157,12 @@ namespace RavenfieldController
         }
 
         static readonly System.Reflection.FieldInfo ikOf = AccessTools.Field(typeof(Actor), "ik");
+        internal static bool HandOut;      // your left hand holds something other than the gun
         internal static void Hand(Actor a, Transform to)
         {
             var ik = a != null && !a.IsSeated() ? ikOf.GetValue(a) as ActorIk : null;
             if (ik == null) return;
-            ik.handTargetL = to; ik.SetHandIkEnabled(to != null, false);
+            HandOut = to != null; ik.handTargetL = to; ik.SetHandIkEnabled(to != null, false);
         }
 
         // From over his right shoulder, around the side of his head, into the screen.

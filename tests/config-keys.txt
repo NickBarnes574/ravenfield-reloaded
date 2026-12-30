@@ -203,6 +203,7 @@ Interface.DeployMapLayout
 Interface.DeploySpawnPreview
 Interface.FasterModLoading
 Interface.RoleGear
+Interface.SoldierMotion
 Interface.IntroVideo
 Interface.LowPolyEffects
 Interface.MenuAnimations

@@ -42,7 +42,7 @@ static class SettingsLayoutTests
         "Reticles.AimReticle", "Reticles.GunReticle", "Reticles.ThirdPersonUnzoomed", "Reticles.LockMarkers", "Reticles.ReticleColor", "Reticles.ReticleSize", "Reticles.ReticleOpacity",
         "Reticles.ShowReloadProgress", "Reticles.ShowVehicleStatus", "Reticles.ShowRange", "Reticles.OnFootReticle", "Reticles.OnFootReticleWhenAiming",
         "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash",
-        "Interface.SplashSeconds", "Interface.IntroVideo", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.RoleGear", "Interface.LowPolyEffects", "Game.CustomGuns", "Interface.ReloadedStartup",
+        "Interface.SplashSeconds", "Interface.IntroVideo", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.RoleGear", "Interface.SoldierMotion", "Interface.LowPolyEffects", "Game.CustomGuns", "Interface.ReloadedStartup",
         "Interface.ModernMatchSetup", "Interface.MenuAnimations", "Interface.ReloadedFrontend", "Interface.MenuScale", "Interface.ModernWeaponPicker",
         "Interface.CustomMenuMusic", "Interface.MenuMusicVolume", "Interface.MenuSoundVolume", "MapLists.AutoAdvance", "MapLists.CountdownSeconds",
     };
