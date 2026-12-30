@@ -54,7 +54,7 @@ namespace RavenfieldController
 
     internal struct MotionInput
     {
-        public float Dt, Clip;        // Clip: metres per second the feet of the playing animation make
+        public float Dt, Turned, Clip;   // Turned: degrees to the right since the last frame; Clip: metres per second the feet of the playing animation make
         public V3 Speed, Aim;         // both in the soldier's own frame
         public bool Alert, Fighting, Sprint, Crouch, Reload; public int Shots;
         public float Weight;          // 0 = leave the game's pose alone
@@ -65,6 +65,7 @@ namespace RavenfieldController
     internal class MotionState
     {
         public float Time, Up, Low = 1f, Hold, Kick, KickSpeed, LeanF, LeanS, On; public V3 Speed, Lag, LagSpeed; public bool Began;
+        public readonly V3[] Slip = new V3[2], Clip = new V3[2]; public readonly float[] Floor = { 9f, 9f }, Down = new float[2]; public float Drop;       // the feet: how far each is from where the clip has it, where that was, how low it comes, how firmly it stands
         public MotionState(float start) { Time = start; }
     }
 
@@ -80,12 +81,15 @@ namespace RavenfieldController
         static V3 Mix(V3 a, V3 b, float t) { return a + (b - a) * t; }
 
         // ---------- the skeleton ----------
-        public static void Place(V3 hips, Q4[] r, V3[] arm, V3[] p) { p[0] = hips; for (int i = 1; i < Bones; i++) p[i] = p[Parent[i]] + r[Parent[i]] * arm[i]; }
-        static bool Below(int i, int root) { while (i >= 0) { if (i == root) return true; i = Parent[i]; } return false; }
-        static void TurnFrom(int root, Q4 q, Q4[] r) { for (int i = root; i < Bones; i++) if (Below(i, root)) r[i] = q * r[i]; }
+        public static void Place(V3 hips, Q4[] r, V3[] arm, V3[] p) { p[0] = hips; Follow(0, r, arm, p); }
+        // Where the bones that hang on this one are now. A bone always comes after the one it hangs on.
+        static void Follow(int root, Q4[] r, V3[] arm, V3[] p) { int end = End[root]; for (int i = root + 1; i < end; i++) { int k = Parent[i]; p[i] = p[k] + r[k] * arm[i]; } }
+        static readonly int[] End = Ends();       // the first bone that no longer hangs on this one
+        static int[] Ends() { var e = new int[Bones]; for (int i = 0; i < Bones; i++) { int j = i + 1; while (j < Bones && Parent[j] >= i) j++; e[i] = j; } return e; }
+        static void TurnFrom(int root, Q4 q, Q4[] r) { int end = End[root]; for (int i = root; i < end; i++) r[i] = q * r[i]; }
 
         // Bends elbow or knee so that the end of the limb reaches a place; the joint keeps to the side "way" points to.
-        static void Reach(int a, V3 to, V3 way, Q4[] r, V3[] arm, V3[] p)
+        public static void Reach(int a, V3 to, V3 way, Q4[] r, V3[] arm, V3[] p)
         {
             int b = a + 1, c = a + 2; float l1 = Length(arm[b]), l2 = Length(arm[c]); var line = to - p[a]; float d = Clamp(Length(line), Math.Abs(l1 - l2) + 0.01f, (l1 + l2) * 0.995f); var ahead = Unit(line);
             way = way - ahead * V3.Dot(way, ahead); way = Unit(way); float along = (l1 * l1 - l2 * l2 + d * d) / (2f * d), off = (float)Math.Sqrt(Math.Max(0f, l1 * l1 - along * along));
@@ -108,6 +112,24 @@ namespace RavenfieldController
         // Seen in a scope a far soldier is near: how far away he looks, in metres at a 60 degree view.
         public static float Looks(float distance, float fieldOfView) { return distance * (float)Math.Tan(Clamp(fieldOfView, 1f, 170f) * Math.PI / 360.0) / 0.57735f; }
 
+        static float TooHigh(V3 joint, V3 foot, float up, float leg) { float x = foot.X - joint.X, z = foot.Z - joint.Z; return Math.Max(0f, joint.Y + up - foot.Y - (float)Math.Sqrt(Math.Max(0.01f, leg * leg - x * x - z * z))); }
+
+        // A foot on the ground stays where it was put down while the body goes on; in the air it swings back to where the clip wants it.
+        static void Plant(MotionState s, int k, ref V3 foot, MotionInput m, float fast, V3 way, float dt, float on)
+        {
+            var was = s.Clip[k]; s.Clip[k] = foot; if (s.Floor[k] > 8f) { s.Floor[k] = foot.Y; return; }
+            s.Floor[k] = Math.Min(s.Floor[k] + 0.05f * dt, foot.Y); if (dt <= 0f) { foot = foot + s.Slip[k] * on; return; }
+            bool down = fast > 0.4f && foot.Y < s.Floor[k] + 0.05f && V3.Dot(foot - was, way) < 0f;     // low, and going back under him
+            s.Down[k] = Ease(s.Down[k], down || fast <= 0.4f ? 1f : 0f, 30f, dt);
+            if (down)
+            {
+                var stands = was + s.Slip[k]; stands = Q4.Turn(new V3(0f, 1f, 0f), -m.Turned) * stands - new V3(m.Speed.X, 0f, m.Speed.Z) * dt; var slip = stands - foot; slip.Y = 0f;
+                float far = Length(slip); if (far > 0.24f) slip = slip * (0.24f / far); s.Slip[k] = slip;
+            }
+            else s.Slip[k] = s.Slip[k] * (float)Math.Exp(-11f * dt);
+            foot = foot + s.Slip[k] * on;
+        }
+
         // ---------- everything, once a frame ----------
         public static void Apply(MotionState s, MotionInput m, ref V3 hips, Q4[] r, V3[] arm, V3[] p)
         {
@@ -123,7 +145,11 @@ namespace RavenfieldController
             var way = fast > 0.2f ? s.Speed * (1f / fast) : new V3(); var mid = new V3(p[0].X, 0f, p[0].Z);
             footR = footR + way * (V3.Dot(footR - mid, way) * (stride - 1f)); footL = footL + way * (V3.Dot(footL - mid, way) * (stride - 1f));
             if (fast < 0.4f) { footL.Z -= 0.08f * on; footR.Z += 0.06f * on; }                       // a stance less wide
-            s.Up = Ease(s.Up, m.Crouch ? 0f : m.Sprint ? 0.02f : 0.055f, 6f, dt); hips.Y += s.Up * on;
+            Plant(s, 0, ref footR, m, fast, way, dt, on); Plant(s, 1, ref footL, m, fast, way, dt, on);
+            s.Up = Ease(s.Up, m.Crouch ? 0f : m.Sprint ? 0.02f : 0.055f, 6f, dt);
+            // A foot that stands must be in reach: the hips give way, not the foot.
+            float leg = (Length(arm[FootR - 1]) + Length(arm[FootR])) * 0.985f; float drop = Math.Max(TooHigh(p[FootR - 2], footR, s.Up * on, leg) * s.Down[0], TooHigh(p[FootL - 2], footL, s.Up * on, leg) * s.Down[1]);
+            s.Drop = Ease(s.Drop, Math.Min(drop, 0.09f), drop > s.Drop ? 25f : 8f, dt); hips.Y += s.Up * on - s.Drop * on;
             float step = Clamp((footR.Z - footL.Z) * way.Z + (footR.X - footL.X) * way.X, -1f, 1f);                       // which foot is ahead
 
             // The back: leans into the way and into speeding up or stopping, turns against the legs, breathes.
@@ -150,7 +176,8 @@ namespace RavenfieldController
             if ((rifle || pistol) && s.Hold > 0.01f)
             {
                 var sway = new V3((float)(Math.Sin(t * 0.9f) + 0.6 * Math.Sin(t * 2.3f + 1f)) * 0.006f, (float)(Math.Sin(t * 1.3f + 2f) + 0.5 * Math.Sin(t * 3.1f)) * 0.006f + breath * 0.003f, 0f);
-                var aim = Unit(Unit(m.Aim) + sway * (1f + going) + new V3(-s.Lag.X, s.Lag.Y - step * step * 0.05f * going, 0f) * 0.8f);
+                var see = Unit(m.Aim); see.Y += (Clamp(see.Y, -0.14f, 0.25f) - see.Y) * s.Low;      // nobody there: he looks at the slope, the gun does not
+                var aim = Unit(see + sway * (1f + going) + new V3(-s.Lag.X, s.Lag.Y - step * step * 0.05f * going, 0f) * 0.8f);
                 // Not shooting: the barrel sinks, but the stock stays where it is.
                 var side = Unit(Cross(up, aim)); aim = Q4.Turn(side, s.Low * (pistol ? 26f : 20f) - s.Kick * 90f) * aim; side = Unit(Cross(up, aim));
                 var want = Q4.Look(aim, Unit(Q4.Turn(aim, rifle ? 5f : 0f) * up)); V3 hand;
@@ -162,16 +189,16 @@ namespace RavenfieldController
                 else hand = p[Neck] + side * 0.035f + aim * 0.44f + up * (0.0f - s.Low * 0.07f) - want * new V3(m.Gun.Muzzle.X, m.Gun.Muzzle.Y - 0.05f, 0f);
                 hand = hand + s.Lag * 0.5f - aim * s.Kick + up * (float)Math.Abs(step * 0.02f * going);
                 float w = s.Hold * on; hand = Mix(p[HandR], hand, w); gun = Q4.Blend(gun, want, w);
-                Reach(6, hand, Mix(p[7] - Mix(p[6], p[8], 0.5f), side * 0.55f - up * 0.8f - aim * 0.25f, w), r, arm, p); r[HandR] = gun * m.Gun.InHand.Back; Place(hips, r, arm, p);
+                Reach(6, hand, Mix(p[7] - Mix(p[6], p[8], 0.5f), side * 0.55f - up * 0.8f - aim * 0.25f, w), r, arm, p); r[HandR] = gun * m.Gun.InHand.Back;
 
                 // The head goes to the gun, not the gun to the face.
-                float cheek = w * (1f - s.Low * 0.7f); TurnFrom(Neck, Q4.Turn(aim, -(rifle ? 9f : 3f) * cheek) * Q4.Turn(side, 7f * cheek), r); Place(hips, r, arm, p);
+                float cheek = w * (1f - s.Low * 0.7f); TurnFrom(Neck, Q4.Turn(aim, -(rifle ? 9f : 3f) * cheek) * Q4.Turn(side, 7f * cheek), r);
             }
 
             // The left hand holds the gun wherever the right one has it.
             if ((rifle || pistol) && !m.Reload)
             {
-                var place = rifle ? new V3(m.Gun.Muzzle.X, m.Gun.Muzzle.Y - 0.045f, Clamp(m.Gun.Muzzle.Z - 0.30f, 0.16f, 0.36f)) : new V3(m.Gun.Muzzle.X - 0.02f, m.Gun.Muzzle.Y - 0.10f, 0.055f);
+                var place = rifle ? new V3(m.Gun.Muzzle.X, m.Gun.Muzzle.Y - 0.038f, Clamp(m.Gun.Muzzle.Z - 0.30f, 0.16f, 0.36f)) : new V3(m.Gun.Muzzle.X - 0.02f, m.Gun.Muzzle.Y - 0.10f, 0.055f);
                 var palm = Unit(rifle ? new V3(0.75f, 0.1f, 0.65f) : new V3(0.45f, 0.35f, 0.8f));                    // the way the hand points, seen from the gun
                 var origin = p[HandR] + gun * place; var fingers = gun * palm; var facing = gun * Unit(new V3(0.1f, 1f, -0.1f));
                 var hold = Q4.Look(fingers, facing) * LeftGrip; var wrist = origin - fingers * 0.085f - facing * 0.03f;

@@ -66,6 +66,28 @@ static class SoldierMotionTests
         var a = Go(still, 120, out rr); check((rr[8] * gun.InHand * new V3(0f, 0f, 1f)).Y < -.2f, "the barrel is low when nobody is there");
         var plain = new V3[19]; SoldierMotion.Place(new V3(0f, .72f, 0f), Stand(), arm, plain);
         check(Math.Abs(a[15].Y - plain[15].Y) < .02f && Math.Abs(a[18].Y - plain[18].Y) < .02f, "feet stay on the ground"); check(a[0].Y > plain[0].Y + .04f, "he stands up straighter");
+        // a clip whose feet go back slower than he walks: the foot on the ground stays put anyway, also while he turns
+        foreach (float v in new[] { 1.5f, 3.2f }) foreach (float turning in new[] { 0f, 60f }) foreach (float dt in new[] { 1f / 60f, 1f / 25f })
+        {
+            var s = new MotionState(0f); var last = new V3[2]; float slide = 0f, before = 0f; int n = 0; var m = new MotionInput { Dt = dt, Turned = turning * dt, Speed = new V3(0f, 0f, v), Clip = v * .75f, Aim = new V3(0f, 0f, 1f), Alert = true, Weight = 1f, Gun = gun };
+            for (int i = 0; i < (int)(4f / dt); i++)
+            {
+                var r0 = Stand(); var hip = new V3(0f, .80f, 0f); var q0 = new V3[19]; SoldierMotion.Place(hip, r0, arm, q0); var low = new bool[2];
+                for (int k = 0; k < 2; k++) { float ph = (i * dt / .7f + k * .5f) % 1f, reach = v * .75f * .35f / 2f; low[k] = ph > .06f && ph < .44f; float z = ph < .5f ? reach - ph * 4f * reach : -reach + (ph - .5f) * 4f * reach, y = .08f + (ph < .5f ? 0f : .14f * (float)Math.Sin((ph - .5f) * 2 * Math.PI)); SoldierMotion.Reach(13 + k * 3, new V3(k == 0 ? .1f : -.1f, y, z), new V3(0f, 0f, 1f), r0, arm, q0); }
+                var clip = new[] { q0[15], q0[18] }; SoldierMotion.Apply(s, m, ref hip, r0, arm, q0); SoldierMotion.Place(hip, r0, arm, q0);
+                for (int k = 0; k < 2; k++)
+                {
+                    var f = q0[15 + k * 3]; if (low[k] && i * dt > 1.5f) { var stays = Q4.Turn(new V3(0f, 1f, 0f), -m.Turned) * last[k] - m.Speed * dt; var d = f - stays; d.Y = 0f; slide += d.Length / dt; before += v * .25f; n++; }
+                    last[k] = f;
+                }
+            }
+            check(slide / n < .12f + v * .03f, "feet stand still at " + v + " m/s, turning " + turning + ", " + 1f / dt + " fps: " + slide / n + " m/s, clip alone " + before / n);
+        }
+        if (Environment.GetEnvironmentVariable("MOTION_COST") != null)
+        {
+            var s = new MotionState(0f); var p = new V3[19]; var r0 = Stand(); var c = new Q4[19]; var w = System.Diagnostics.Stopwatch.StartNew(); still.Fighting = true; still.Weight = 1f;
+            for (int i = 0; i < 20000; i++) { Array.Copy(r0, c, 19); var hip = new V3(0f, .72f, 0f); SoldierMotion.Apply(s, still, ref hip, c, arm, p); } Console.WriteLine("one soldier: " + w.Elapsed.TotalMilliseconds / 20.0 + " microseconds"); still.Fighting = false;
+        }
         // left alone
         still.Weight = 0f; var off = Go(still, 30, out rr); for (int i = 0; i < 19; i++) if (Gap(off[i], plain[i]) > 1e-4f) { check(false, "weight 0 leaves bone " + i); break; }
         // recoil comes and goes, also at a poor frame rate

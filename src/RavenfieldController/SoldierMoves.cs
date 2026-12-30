@@ -19,7 +19,7 @@ namespace RavenfieldController
         {
             public Transform Root; public Transform[] Bone; public V3[] Arm; public Animator Animator;
             public readonly MotionState State = new MotionState(UnityEngine.Random.value * 20f);
-            public Weapon Weapon; public GunHold Gun; public ActorIk Ik; public int Ammo; public float Shot = -9f; public Vector3 Aim; public bool Paced, Wrote; public Vector3 Hips; public Quaternion Chest; public int Seen;
+            public Weapon Weapon; public GunHold Gun; public int Ammo; public float Shot = -9f; public Vector3 Aim; public bool Paced, Wrote; public Vector3 Hips; public Quaternion Chest; public int Seen; public float Faces;
         }
         static readonly Dictionary<Actor, Body> bodies = new Dictionary<Actor, Body>(); static object match;
         static readonly Q4[] r = new Q4[SoldierMotion.Bones]; static readonly V3[] p = new V3[SoldierMotion.Bones];
@@ -66,9 +66,9 @@ namespace RavenfieldController
             if (b.Bone == null) return;
             // The animator skips soldiers nobody sees: then this is still our own pose, and changing it twice would twist him.
             if (b.Wrote && b.Bone[0].localPosition.Equals(b.Hips) && b.Bone[SoldierMotion.Chest].localRotation.Equals(b.Chest)) return;
-            if (Time.frameCount - b.Seen > 10) { b.State.Began = false; b.Aim = Vector3.zero; } b.Seen = Time.frameCount;
+            if (Time.frameCount - b.Seen > 10) { b.State.Began = false; b.Aim = Vector3.zero; } b.Seen = Time.frameCount; float faces = b.Root.eulerAngles.y, turned = b.State.Began ? Mathf.DeltaAngle(b.Faces, faces) : 0f; b.Faces = faces;
 
-            var ik = b.Ik; bool own = a.IsSeated() || a.IsOnLadder() || a.IsSwimming() || a.immersedInWater || a.parachuteDeployed || a.stance == Actor.Stance.Prone || !a.getupAction.TrueDone() || a.isFrozen || ik != null && ik.handTargetL != null;
+            bool own = a.IsSeated() || a.IsOnLadder() || a.IsSwimming() || a.immersedInWater || a.parachuteDeployed || a.stance == Actor.Stance.Prone || !a.getupAction.TrueDone() || a.isFrozen || Pda.HandOut && ReferenceEquals(a, LocalPlayer.actor);
             float looks = SoldierMotion.Looks(Vector3.Distance(eye, b.Root.position), fov); float weight = own || looks > Far ? 0f : 1f;
             if (weight == 0f && b.State.On < 0.02f) { Pace(b, 1f); b.State.On = 0f; b.Wrote = false; return; }
 
@@ -82,7 +82,7 @@ namespace RavenfieldController
             var aim = Vector3.RotateTowards(Vector3.forward, turn * b.Aim, 70f * Mathf.Deg2Rad, 0f);
             var m = new MotionInput
             {
-                Dt = Time.deltaTime, Speed = To(speed), Aim = To(aim), Alert = !idle, Sprint = sprint, Crouch = crouch, Shots = shots, Weight = weight, Gun = held ? b.Gun : null, Clip = SoldierMotion.ClipSpeed(To(speed), crouch, sprint),
+                Dt = Time.deltaTime, Turned = turned, Speed = To(speed), Aim = To(aim), Alert = !idle, Sprint = sprint, Crouch = crouch, Shots = shots, Weight = weight, Gun = held ? b.Gun : null, Clip = SoldierMotion.ClipSpeed(To(speed), crouch, sprint),
                 Fighting = Time.time - b.Shot < 2f || a.IsAiming() || a.controller.HasSpottedTarget(), Reload = w != null && w.reloading
             };
             Pace(b, own || m.Reload ? 1f : SoldierMotion.Pace(speed.magnitude, m.Clip));
@@ -105,7 +105,7 @@ namespace RavenfieldController
         // The skeleton under the animator is the game's own whatever skin he wears. If it ever is not, he keeps the game's movement.
         static Body Find(Actor a)
         {
-            var b = new Body { Animator = a.animator, Root = a.animator.transform, Ik = a.animator.GetComponent<ActorIk>() }; var bone = new Transform[order.Length]; var arm = new V3[order.Length]; string wrong = null;
+            var b = new Body { Animator = a.animator, Root = a.animator.transform }; var bone = new Transform[order.Length]; var arm = new V3[order.Length]; string wrong = null;
             for (int i = 0; i < bone.Length; i++)
             {
                 bone[i] = a.animator.GetBoneTransform(order[i]);
