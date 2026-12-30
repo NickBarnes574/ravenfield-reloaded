@@ -3,6 +3,32 @@
 Build: 0.85.20.21 = 0.85.20.20 + fixes from Nick's 24 Dec runs (everything in 0.85.20.19 and 0.85.20.20 is still there).
 Status: Built, Automated-test verified (all suites pass). **The 0.85.20.21 changes are untested in game.**
 
+## 0.85.20.300: detailed drone models, no camera clipping, new feed screens (30 Dec)
+
+On top of 0.85.20.293. Status: Built, Automated-test verified (all suites pass). **Untested in game; the pictures
+below are offline previews, not game screenshots.** Previews: project files ravenfield-mod/docs/so-05/so05e-preview/.
+
+- **Camera clipping (FPV):** the feed camera no longer draws your own drone (its props and warhead swept through the
+  picture). The drone is hidden only for the feed's own render, so others still see it.
+- **More detailed models** (still built in code, no assets; geometry in tools/drone_models/spec.py, written into
+  DroneMeshes.cs by emit.py, previews by render.py):
+  - FPV: separate arms, motor bells and stators, wiring, FC/ESC stack with LED, battery with straps, buckles and
+    lead, camera cage and lens hood, receiver whips, warhead with ogive nose, tail fins and ties.
+  - Bomb drone: two-plate hub, folding clamps, ESCs, motor lights, braced landing gear, small gimbal, and a rack with
+    all three bombs; each drop takes one off the rack.
+  - Recon drone: arm hinges, obstacle sensors front, rear and below, side vents, GPS bump, a 3-axis gimbal.
+  - Props are tapered (wide root, narrow tip).
+- **Feed screens:** the FPV keeps its analog racing look, now with a vignette, grain, heading, REC mark, sidebars and a
+  battery bar. The bomb and recon drones get a clean digital HD feed: status bar (mode, REC timer, link bars,
+  battery), compass ribbon with the home direction, gimbal pitch, focus brackets, zoom level and a telemetry row
+  (H, D, H.S, V.S, bombs). Deviation, documented: the feed is the drone's camera picture, so it uses its own
+  diegetic layout (token colours and type sizes only, no Kit panels).
+
+### Check
+1. Fly the FPV in flight mode and dive: no props or frame in the picture.
+2. Bomb drone: three bombs under it; drop one, then look at it from your soldier: two left.
+3. Bomb and recon feeds: the new HD layout; nothing overlaps the button hints at 16:9, 16:10 and 21:9.
+
 ## 3 bombs, and bring a drone back (27 Dec, rides in the next combined build)
 
 On top of 0.85.20.69. Status: Built, Automated-test verified (all suites pass). **Untested in game.**
