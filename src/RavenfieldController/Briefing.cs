@@ -259,6 +259,7 @@ namespace RavenfieldController
                     bool isDown = spawnedIn == so && a.dead;
                     members++; if (isDown) down++;
                 }
+            if (SquadPlan.Can) { members = SquadStore.Now.Count; down = 0; }      // before the start: the squad you chose, the game holds room for all
             string cs = Callsign.Effective(so);
             squadTitle.text = cs;
             KitFitLabel.SetText(callsignLine, BriefingModel.CallsignLine(cs, members, down));
