@@ -1746,13 +1746,24 @@ namespace RavenfieldController
                 if (imp != null)
                 {
                     var sp = feedCam.WorldToScreenPoint(new Vector3(imp[0], imp[1], imp[2]));
-                    if (sp.z > 0f)
+                    // 30 Dec (Nick: the yellow circle didn't fit the feed): a drone-app impact mark, white like the rest
+                    // of the HD feed: four corner brackets, a centre cross, and the fall time under it.
+                    // 31 Dec: with the camera less than straight down the point sits low in the picture, under the
+                    // telemetry row and the button hints (it vanished at 60 degrees). Inside the clear area it shows
+                    // as before; anywhere else an edge cue at the bottom of the clear area points down to it.
+                    float px = sp.x / scale, py = (Screen.height - sp.y) / scale;
+                    float bottom = HdTelemetryTop(h) - Tokens.Space.XXL * 1.6f, top = Tokens.Space.XXXL * 2.4f;
+                    string when = "IMPACT " + secs.ToString("0.0", Inv) + " s";
+                    if (sp.z > 0f && py >= top && py <= bottom && px >= 0f && px <= w)
                     {
-                        // 30 Dec (Nick: the yellow circle didn't fit the feed): a drone-app impact mark, white like the rest
-                        // of the HD feed: four corner brackets, a centre cross, and the fall time under it.
-                        float px = sp.x / scale, py = (Screen.height - sp.y) / scale;
                         DropMark(new Vector2(px, py), 22f, 9f);
-                        HdTextCentre(new Rect(px - 80f, py + 26f, 160f, 22f), "IMPACT " + secs.ToString("0.0", Inv) + " s", small, Theme.TextPrimary);
+                        HdTextCentre(new Rect(px - 80f, py + 26f, 160f, 22f), when, small, Theme.TextPrimary);
+                    }
+                    else
+                    {
+                        float ex = Mathf.Clamp(sp.z > 0f ? px : w - px, Tokens.Space.XXXL * 2f, w - Tokens.Space.XXXL * 2f);
+                        DropCue(new Vector2(ex, bottom), sp.z > 0f && py < top);
+                        HdTextCentre(new Rect(ex - 80f, bottom - 40f, 160f, 22f), when, small, Theme.TextPrimary);
                     }
                 }
             }
@@ -1966,7 +1977,7 @@ namespace RavenfieldController
             if (zoomed) HdTextCentre(new Rect(cx - 60f, cy + bh + Tokens.Space.M, 120f, 26f), (d.Spec.Fov / Mathf.Max(1f, feedCam.fieldOfView)).ToString("0.0", Inv) + "x", hdSmall, Theme.Accent);
 
             // Telemetry row along the bottom, above the button hints: H, D, H.S, V.S like a drone app; type info right.
-            float ty = h - Tokens.Space.XXXL * 2.4f;
+            float ty = HdTelemetryTop(h);
             for (int i = 0; i < 6; i++) { GUI.color = Theme.Shadow(0.06f); GUI.DrawTexture(new Rect(0f, ty - row * 0.5f + i * row * 0.35f, w, h - ty + row), white); }
             GUI.color = oldC;
             var cells = new[] { "H  " + height.ToString("0") + " m", "D  " + home.ToString("0") + " m", "H.S  " + hv.magnitude.ToString("0.0", Inv) + " m/s", "V.S  " + d.Vel.y.ToString("0.0", Inv) + " m/s" };
@@ -1979,6 +1990,26 @@ namespace RavenfieldController
             string warn = DroneJammers.Units(d.Pos) > So05DroneModel.SignalFull ? "JAMMER NEARBY, TURN BACK" : signal <= 0f ? "NO SIGNAL" : So05DroneModel.LowBattery(bat) ? "LOW BATTERY, RETURN SOON" : signal < 0.6f ? "WEAK SIGNAL" : null;
             if (warn != null && blink) HdTextCentre(new Rect(cx - 300f, cy + h * 0.2f, 600f, 34f), warn, hdBig, Theme.Danger);
             GUI.color = oldC;
+        }
+
+        static float HdTelemetryTop(float h) { return h - Tokens.Space.XXXL * 2.4f; }
+
+        // Off-picture impact: a small chevron (down, or up when the point is above the picture) at the edge of the clear area.
+        static void DropCue(Vector2 c, bool up)
+        {
+            var old = GUI.color;
+            for (int pass = 0; pass < 2; pass++)
+            {
+                GUI.color = pass == 0 ? Theme.Shadow(0.7f) : Theme.TextPrimary;
+                float e = pass == 0 ? 1f : 0f;
+                for (int i = 0; i < 7; i++)
+                {
+                    float y = up ? c.y - i * 2f : c.y + i * 2f, half = 12f - i * 1.7f;   // widest row first: V for down, ^ for up
+                    GUI.DrawTexture(new Rect(c.x - half - e, y - e, 4f + 2f * e, 2f + 2f * e), white);
+                    GUI.DrawTexture(new Rect(c.x + half - 4f - e, y - e, 4f + 2f * e, 2f + 2f * e), white);
+                }
+            }
+            GUI.color = old;
         }
 
         // Impact mark: corner brackets (half size h, arm length l) and a small centre cross, each with a dark edge.
