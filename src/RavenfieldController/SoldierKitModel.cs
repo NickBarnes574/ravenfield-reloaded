@@ -231,12 +231,16 @@ namespace RavenfieldController
             return l.Select(n => new KeyValuePair<string, float>(n, n[0] == 'p' && n[1] == ':' && n.IndexOf('!') < 0 && n.IndexOf('#') < 0 && vest != "plate" ? BackShift : 0f)).ToList();
         }
 
-        // Level of detail: size on screen counts, so a scope brings the detail back. The gap keeps a soldier from flickering between both.
-        public const float NearIn = 16f, NearOut = 20f;
-        public static bool Near(float metres, float fovDegrees, bool wasNear)
+        // Level of detail: 0 near, 1 middle, 2 far, 3 distant. Size on screen counts, so a scope brings the detail back and a picture of
+        // 1080 lines keeps it half as far again as one of 720. The gap keeps a soldier from flickering between two levels.
+        public const int Levels = 4;
+        static readonly float[] LevelEnds = { 8f, 16f, 45f };                        // meters at 720 lines and 60 degrees: a soldier of 140, 70 and 25 pixels
+        const float LevelGap = 1.2f;
+        public static int Level(float metres, float fovDegrees, int lines, int was)
         {
-            double seen = metres * Math.Tan(Math.Max(1f, fovDegrees) * Math.PI / 360.0) / Math.Tan(30 * Math.PI / 180.0);
-            return seen < (wasNear ? NearOut : NearIn);
+            double seen = metres * Math.Tan(Math.Max(1f, fovDegrees) * Math.PI / 360.0) / Math.Tan(30 * Math.PI / 180.0) * 720.0 / Math.Max(720, Math.Min(1080, lines));
+            int l = 0; while (l < LevelEnds.Length && seen >= LevelEnds[l] * (was >= 0 && was <= l ? LevelGap : 1f)) l++;
+            return l;
         }
     }
 
@@ -249,14 +253,14 @@ namespace RavenfieldController
         public readonly Dictionary<string, byte[]> Colors = new Dictionary<string, byte[]>();            // color -> rgb, shade by shade
         public readonly float[][] Pose = new float[19][];                                                // the preview pose: 3 x 4 per bone
         public readonly float[] Gun = new float[6];                                                      // where it holds a gun, and which way it points
-        public readonly Dictionary<string, SoldierPiece[]> Pieces = new Dictionary<string, SoldierPiece[]>();     // near, far
+        public readonly Dictionary<string, SoldierPiece[]> Pieces = new Dictionary<string, SoldierPiece[]>();     // near, middle, far, distant
 
         public static SoldierModelFile Read(byte[] data)
         {
             var g = new SoldierModelFile();
             using (var r = new BinaryReader(new MemoryStream(data)))
             {
-                if (new string(r.ReadChars(4)) != "RFSK" || r.ReadUInt16() != 2) throw new InvalidDataException("not a soldier model");
+                if (new string(r.ReadChars(4)) != "RFSK" || r.ReadUInt16() != 3) throw new InvalidDataException("not a soldier model");
                 g.Paints = r.ReadUInt16(); g.Shades = r.ReadUInt16(); int colors = r.ReadUInt16();
                 for (int i = 0; i < colors; i++) { var n = new string(r.ReadChars(r.ReadByte())); g.Colors[n] = r.ReadBytes(g.Paints * g.Shades * 3); }
                 for (int b = 0; b < 19; b++) { g.Pose[b] = new float[12]; for (int i = 0; i < 12; i++) g.Pose[b][i] = r.ReadSingle(); }
@@ -264,8 +268,8 @@ namespace RavenfieldController
                 int pieces = r.ReadUInt16();
                 for (int k = 0; k < pieces; k++)
                 {
-                    var name = new string(r.ReadChars(r.ReadByte())); var levels = new SoldierPiece[2];
-                    for (int l = 0; l < 2; l++)
+                    var name = new string(r.ReadChars(r.ReadByte())); var levels = new SoldierPiece[SoldierBuild.Levels];
+                    for (int l = 0; l < SoldierBuild.Levels; l++)
                     {
                         int n = r.ReadUInt16(), t = r.ReadInt32();
                         var p = levels[l] = new SoldierPiece { Count = n, Pos = new float[n * 3], Normal = new sbyte[n * 3], Color = new byte[n], Shade = new byte[n], Bone = new byte[n * 4], Weight = new byte[n * 4], Tris = new ushort[t] };
