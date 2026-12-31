@@ -21,7 +21,7 @@ namespace RavenfieldController
         static bool failed;
         static bool On { get { return LowPolyFx.On && !failed; } }
 
-        sealed class Gun { public GunFlash Kind, Plain; public bool Quiet, Ours; public int Shots; public float Last = -99f, Heat, Wisp; public Transform Muzzle; public bool Own; }
+        sealed class Gun { public GunFlash Kind, Plain; public bool Quiet, Ours; public float Blast; public int Shots; public float Last = -99f, Heat, Wisp; public Transform Muzzle; public bool Own; }
         static readonly Dictionary<Weapon, Gun> guns = new Dictionary<Weapon, Gun>();
 
         static readonly GasSim gas = new GasSim(MaxGas, 41);
@@ -115,6 +115,7 @@ namespace RavenfieldController
             {
                 var e = p as ExplodingProjectile; var entry = w.weaponEntry; var gr = p as GrenadeProjectile;
                 float blast = e != null && e.explosionConfiguration != null ? Mathf.Max(e.explosionConfiguration.damageRange, e.explosionConfiguration.balanceRange) : gr != null ? 5f : 0f;
+                n.Blast = blast;
                 bool rocket = p is Rocket || e != null && e.trailParticles != null && blast > 1f && !(w is MountedWeapon) && entry != null && entry.type == WeaponManager.WeaponEntry.LoadoutType.AntiArmor && p.configuration.speed < 260f;      // a grenade launcher counts as anti-armor too, but its grenade has no motor
                 n.Kind = GunFxModel.KindOf(quiet, w is MountedWeapon, rocket, blast, p.configuration.speed, p.configuration.damage, c.projectilesPerShot, c.auto, entry != null && entry.slot == WeaponManager.WeaponSlot.Secondary, c.ammo);
                 n.Plain = quiet ? GunFxModel.KindOf(false, w is MountedWeapon, rocket, blast, p.configuration.speed, p.configuration.damage, c.projectilesPerShot, c.auto, entry != null && entry.slot == WeaponManager.WeaponSlot.Secondary, c.ammo) : n.Kind;
@@ -123,7 +124,8 @@ namespace RavenfieldController
             return guns[w] = n;
         }
         // What kind of gun it is, silencer or not (the crosshair). False = a knife, a grenade, a tool.
-        public static bool Look(Weapon w, out GunFlash kind) { var g = Of(w); kind = g.Plain; return g.Ours; }
+        // blast: how far its round's explosion reaches, 0 = a bullet.
+        public static bool Look(Weapon w, out GunFlash kind, out float blast) { var g = Of(w); kind = g.Plain; blast = g.Blast; return g.Ours; }
         static readonly HashSet<string> named = new HashSet<string>();
 
         static void Shot(Weapon w, Gun g, Transform muzzle, Vector3 aim)

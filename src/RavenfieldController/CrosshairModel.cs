@@ -14,19 +14,20 @@ namespace RavenfieldController
     internal static class CrosshairModel
     {
         // Pixels at 1080p. The spotting indicators start at 186 from the middle of the screen (SpotModel): everything here stays inside Room.
-        public const float Room = 176f, Line = 3f, Dot = 4f, Edge = 1f, MostOff = 60f, MostOpen = 80f, WalkOpen = 7f, AirOpen = 12f, RingLeast = 16f;
+        public const float Room = 176f, Line = 3f, Dot = 4f, Edge = 1f, MostOff = 90f, MostOpen = 80f, WalkOpen = 7f, AirOpen = 12f, RingLeast = 16f;
         public const float RingSide = 0.49f, RingDepth = 0.87f;        // each quarter of the ring runs 29 degrees to both sides: its sine and cosine
         public const float OpenIn = 0.03f, CloseIn = 0.11f, Fade = 0.10f, Settle = 0.15f, AfterShot = 0.2f;     // seconds
 
         // gun = it fires bullets or rockets (false: knife, grenade, tool). flash = what the gun effects take it for, without its silencer.
-        public static CrosshairKind KindOf(bool gun, GunFlash flash, bool auto, bool shortRange)
+        // The effects call every hard-hitting single shot a sniper: with a warhead it is a launcher (Carl Gustav), without a scope a rifle (Garand).
+        public static CrosshairKind KindOf(bool gun, GunFlash flash, bool auto, bool shortRange, float blast, bool scoped)
         {
             if (!gun) return CrosshairKind.Dot;
             switch (flash)
             {
                 case GunFlash.Shotgun: return CrosshairKind.Shotgun;
                 case GunFlash.Launcher: case GunFlash.Rocket: case GunFlash.Cannon: return CrosshairKind.Launcher;
-                case GunFlash.Sniper: return CrosshairKind.Dot;
+                case GunFlash.Sniper: return blast > 1f ? CrosshairKind.Launcher : scoped ? CrosshairKind.Dot : CrosshairKind.Rifle;
                 case GunFlash.MachineGun: case GunFlash.Heavy: return CrosshairKind.MachineGun;
                 case GunFlash.Pistol: return CrosshairKind.Small;
                 default: return auto && shortRange ? CrosshairKind.Small : CrosshairKind.Rifle;
@@ -45,6 +46,9 @@ namespace RavenfieldController
         {
             return Math.Min(MostOpen, spread + sway + (grounded ? WalkOpen * Math.Min(1f, Math.Max(0f, speed - 0.3f) / 3f) : AirOpen));
         }
+
+        // The widest it may open at 1080p, so that it stays clear of the spotting indicators wherever it sits. The longest strokes reach 32 further.
+        public static float Widest(float off, float size) { return Math.Max(0f, Math.Min(MostOpen, (Room - off) / Math.Max(1f, size) - 32f)); }
 
         // Moves toward the goal: about two thirds of the way in `time` seconds, the same at any frame rate.
         public static float Ease(float at, float goal, float dt, float time) { return goal + (at - goal) * (float)Math.Exp(-Math.Max(0f, dt) / time); }

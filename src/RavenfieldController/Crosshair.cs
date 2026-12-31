@@ -13,7 +13,7 @@ namespace RavenfieldController
         const int Solid = ~(1 << 18 | 1 << 2);      // everything but your own hands and gun, as the gun laser
         static readonly List<CrosshairBox> boxes = new List<CrosshairBox>();
         static readonly HashSet<string> told = new HashSet<string>();
-        static Weapon gun; static CrosshairKind kind; static bool placed, failed;
+        static Weapon gun; static CrosshairKind kind; static bool placed, failed, shoots;
         static Vector2 off;                          // from the middle of the screen, 1080p pixels, y down
         static float open, alpha, steady; static int stepped = -1;
 
@@ -25,7 +25,7 @@ namespace RavenfieldController
                 if (stepped != Time.frameCount) { bool gap = Time.frameCount - stepped > 1; stepped = Time.frameCount; if (gap) alpha = 0f; Step(Time.deltaTime); }
                 if (alpha <= 0f) return;
                 float s = Screen.height / 1080f;
-                Render(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) + off * s, s, Reticles.FootStyle, kind, open, alpha);
+                Render(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) + off * s, s, Reticles.FootStyle, kind, Mathf.Min(open, M.Widest(off.magnitude, Reticles.Size)), alpha);
             }
             catch (Exception e) { failed = true; Plugin.Log.LogError("[Crosshair] switched off: " + e); }
         }
@@ -54,15 +54,15 @@ namespace RavenfieldController
             if (!on) return;                         // fades where it is, as wide as it is
             if (w != gun)
             {
-                gun = w; placed = false; steady = 0f; GunFlash flash; var e = held.weaponEntry;
-                bool shoots = GunFx.Look(w, out flash);
-                kind = M.KindOf(shoots, flash, w.configuration.auto, e != null && e.distance == WeaponManager.WeaponEntry.Distance.Short);
+                gun = w; placed = false; steady = 0f; GunFlash flash; float blast; var e = held.weaponEntry;
+                shoots = GunFx.Look(w, out flash, out blast); bool scoped = w.configuration.scopeAimObject != null || w.GetAimFov() < 25f;
+                kind = M.KindOf(shoots, flash, w.configuration.auto, e != null && e.distance == WeaponManager.WeaponEntry.Distance.Short, blast, scoped);
                 if (told.Add(w.name)) Plugin.Log.LogInfo("[Crosshair] " + w.name.Replace("(Clone)", "") + ": " + kind);
             }
             var cam = c.fpCamera; float sway = 0f; Vector2 at; float v = a.Velocity().magnitude;
             // Reloading and drawing swing the barrel about: the crosshair waits.
-            if (kind == CrosshairKind.Dot) off = Vector2.zero;
-            else if (held.unholstered && !held.reloading && !w.reloading && BarrelAt(w, cam, out at))
+            if (!shoots) off = Vector2.zero;
+            else if (held.unholstered && !held.reloading && !w.reloading && BarrelAt(w, c, cam, out at))
             {
                 float x = at.x, y = at.y; M.Keep(ref x, ref y); at = new Vector2(x, y);
                 if (!placed) { off = at; placed = true; }
@@ -78,10 +78,12 @@ namespace RavenfieldController
         }
 
         // Where a shot along the barrel would hit, seen from the middle of the screen.
-        static bool BarrelAt(Weapon w, Camera cam, out Vector2 at)
+        static bool BarrelAt(Weapon w, FpsActorController c, Camera cam, out Vector2 at)
         {
             at = Vector2.zero; var ms = w.configuration.muzzles; var m = ms != null && ms.Length > 0 ? ms[0] : null; if (m == null) return false;
-            var f = m.forward; if (Vector3.Dot(f, cam.transform.forward) < 0.8f) return false;       // some Workshop guns have a muzzle point that looks elsewhere
+            // Some launchers throw their round upward on purpose (Thumper 2 degrees, Hydra and Javelin more than 3): it comes down
+            // where the launcher itself is pointed, so for them the hold counts and not the tube.
+            var f = kind == CrosshairKind.Launcher && c.WeaponParent() != null ? c.WeaponParent().forward : m.forward; if (Vector3.Dot(f, cam.transform.forward) < 0.8f) return false;       // some Workshop guns have a muzzle point that looks elsewhere
             RaycastHit hit; float d = Physics.Raycast(m.position, f, out hit, 300f, Solid, QueryTriggerInteraction.Ignore) ? Mathf.Max(8f, hit.distance) : 300f;    // nearer than 8 m it would jump about
             var p = cam.WorldToViewportPoint(m.position + f * d); if (p.z <= 0f) return false;
             at = new Vector2((p.x - 0.5f) * 1080f * cam.aspect, (0.5f - p.y) * 1080f); return true;
@@ -95,7 +97,6 @@ namespace RavenfieldController
             s *= Reticles.Size; int t = M.Thick(M.Line, s), edge = M.Thick(M.Edge, s), dot = M.Thick(M.Dot, s); if ((dot & 1) != (t & 1)) dot++;
             float half = (t & 1) * 0.5f; c = new Vector2(Mathf.Floor(c.x) + half, Mathf.Floor(c.y) + half);
             var tint = Reticles.FootTint; tint.a *= a; var dark = Theme.Shadow(0.6f * tint.a);
-            opening = Mathf.Min(opening, M.Room / Mathf.Max(1f, Reticles.Size) - M.MostOff - 32f);     // big reticles stay inside the spotting indicators too
             M.Boxes(k, opening, s, boxes);
             foreach (var b in boxes) Fill(new Rect(c.x + b.X - edge, c.y + b.Y - edge, b.W + 2 * edge, b.H + 2 * edge), dark, 0f);
             float r = M.RingRadius(opening, s); bool ring = k == CrosshairKind.Shotgun;

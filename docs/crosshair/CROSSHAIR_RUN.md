@@ -1,11 +1,14 @@
-# On-foot crosshair (0.85.20.390)
+# On-foot crosshair (0.85.20.391)
 
 Nick 31 Dec 2026, on the pictures (`approved.jpg`): "Okay yeah that sounds good". Status: Built, Automated-test verified (rules), drawn by the real code outside the game (`built-m4.jpg`, `built-all.jpg`), UNTESTED IN GAME.
 
 Rifle four lines and a dot, SMG/pistol shorter, machine gun longer and wider, shotgun a ring as wide as its spread, launcher corners, sniper/knife/tools only the dot. Opens with spread, sway and steps; gone while sprinting, aiming, on ladders and in menus.
 Setting: HUD, "Crosshair on foot" (`Reticles.Crosshair`: Modern, fixed shapes, None). It replaces `Reticles.OnFootReticle`, so it is on for everybody. Color, size and opacity are the reticles'.
 
-Your bullets leave along the barrel, not through the middle of the screen. So the crosshair sits where the barrel points (smoothed, at most 60 px off the middle at 1080p) and the gun laser lies in it. This is a deviation from the pictures, which show it exactly in the middle.
+Your bullets leave along the barrel, not through the middle of the screen. So the crosshair sits where the barrel points (smoothed, at most 90 px off the middle at 1080p) and the gun laser lies in it. This is a deviation from the pictures, which show it exactly in the middle.
+
+Trial of 0.85.20.390 in the separate copy (31 Dec): hip shots of the M4 and M21 land 0 to 4 px from the crosshair at 10 and 50 m, laser within 1 px. Looking 30 degrees down the barrel points 59 px below the middle.
+Fixed in 0.85.20.391, not run yet: Thumper, Hydra and Javelin tilt their tube upward on purpose and pushed the crosshair 36 to 60 px up; launchers now count by how you hold them. The Garand gets lines (no scope), the Carl Gustav corners (warhead), snipers' dot follows the barrel, and the limit off the middle went from 60 to 90 px for looking steeply down.
 
 ## What to look at
 1. `[Crosshair]` lines in the log: the shape per weapon, and how far each barrel points from the middle at rest. A large number (over 30) needs a look.
