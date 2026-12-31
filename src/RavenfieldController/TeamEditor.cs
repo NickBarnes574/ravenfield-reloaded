@@ -316,7 +316,7 @@ namespace RavenfieldController
                 var go = Kit.Child("RF Skin", skinGrid);
                 Kit.MakeCard(go, Theme.Interactive).onClick.AddListener(() => PickSkin(skin));
                 var pic = Kit.Child("Pic", go.transform);
-                Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(6, 66), new Vector2(-6, -6));
+                Kit.Fill(pic, Vector2.zero, Vector2.one, new Vector2(6, 74), new Vector2(-6, -6));
                 var raw = pic.AddComponent<RawImage>(); raw.raycastTarget = false;
                 var wait = Kit.Label(pic.transform, "Rendering preview", TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleCenter, Vector2.zero, Vector2.one, Vector2.zero, Vector2.zero);
                 wait.name = "Wait";
@@ -324,9 +324,9 @@ namespace RavenfieldController
                 foreach (var k in known) { try { if (k != null && k.CastedEntry != null && k.CastedEntry.skin == s && k.CastedEntry.texture != null) { tex = k.CastedEntry.texture; break; } } catch { } }
                 if (tex == null) skinThumbs.TryGetValue(s ?? NullSkin, out tex);
                 if (tex != null) { raw.texture = tex; wait.gameObject.SetActive(false); } else { raw.color = Theme.Thumbnail; skinQueue.Enqueue(new KeyValuePair<RawImage, ActorSkin>(raw, s)); }
-                var t = Kit.Label(go.transform, s == null ? "DEFAULT" : s.name.ToUpperInvariant(), TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 30), new Vector2(-14, 64));
+                var t = Kit.Label(go.transform, s == null ? "DEFAULT" : s.name.ToUpperInvariant(), TS.SectionLabel, FontStyle.Bold, Theme.TextPrimary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 34), new Vector2(-14, 72));
                 t.horizontalOverflow = HorizontalWrapMode.Wrap; t.resizeTextForBestFit = true; t.resizeTextMinSize = TS.SmallStatus; t.resizeTextMaxSize = TS.Body;
-                Kit.Label(go.transform, SkinFind.Line(row), TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 32));
+                KitFitLabel.Attach(Kit.Label(go.transform, SkinFind.Line(row), TS.SmallStatus, FontStyle.Normal, Theme.TextSecondary, TextAnchor.MiddleLeft, new Vector2(0, 0), new Vector2(1, 0), new Vector2(14, 6), new Vector2(-14, 32)));      // long pack names end in dots inside the card
                 skinCards[go] = s;
             }
             // Toolbar, chips, count line.

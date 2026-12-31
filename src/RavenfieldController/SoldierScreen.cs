@@ -177,6 +177,7 @@ namespace RavenfieldController
             bool named = foeOurs || r.Part != null; string key = r.Part != null ? r.Part.Key : foe[r.Slot];
             detailName.text = named ? SoldierBuild.Name(r.Slot, key) : SoldierSides.Label(Enemy); detailText.text = named ? SoldierBuild.Text(r.Slot, key) : "The enemy wears this skin now. Pick a faction for our own soldiers.";
             detailNote.text = "For every enemy, in this match and the next ones.";
+            if (!named) { SoldierStage.Clear(); return; }      // another pack's soldier cannot stand here
             SoldierStage.Set(r.Part == null ? foe : foeOurs ? foe.With(r.Slot, r.Part.Key) : SoldierBuild.Of(r.Part.Key, foe.Color), null);
         }
 
@@ -206,6 +207,7 @@ namespace RavenfieldController
 
         public static void Open(SoldierBuild b, WeaponManager.WeaponEntry gun = null, GunBuild parts = null) { Ensure(); carried = gun; carriedParts = parts; yaw = yawWanted = Facing; zoom = 1f; worn = ""; Set(b, null); height = heightWanted; far = farWanted; cam.enabled = true; }
         public static void Close() { if (cam != null) cam.enabled = false; Drop(); }
+        public static void Clear() { Drop(); }      // the next Set fills it again
         static void Drop()
         {
             if (soldier == null) return; var f = soldier.GetComponent<MeshFilter>(); if (f != null) UnityEngine.Object.Destroy(f.sharedMesh);      // the mesh is his alone

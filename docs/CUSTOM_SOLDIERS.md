@@ -42,4 +42,4 @@ Nick, 31 Dec 2026: "I have no way of picking the enemy faction", the enemy wore 
 - Left alone: campaigns, and in co-op the armies the host sends.
 - The log says at every match start what each side wears (`[Soldiers] blue wears`).
 
-Status 0.85.20.370: Built, Automated-test verified (rules only). Untested in game.
+Status 0.85.20.390: Built, Automated-test verified, ran clean in the separate copy on 31 Dec (defaults over an old preset, match rows, soldier page in a running match, kept over restarts). Not tried: a real controller, the red side, co-op, campaigns. 0.85.20.395 (pack names cut inside the army editor's cards, an empty stage for another pack's enemy) is Built, Untested in game.
