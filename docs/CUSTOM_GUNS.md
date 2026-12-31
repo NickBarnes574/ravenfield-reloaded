@@ -46,7 +46,7 @@ Trial of 0.85.20.140 in the separate copy (29 Dec): M203, M320, bipod, PEQ-15 an
 
 Trial of 0.85.20.170 (29 Dec): the M26 is a shotgun and loads its magazine, all launchers load, the bipod folds outside, the flashlight leaves the gun alone. Aiming with the M26 was off center (the game marks the rifle as put away while its second weapon is out). Fixed in 0.85.20.172.
 
-Flashlight (0.85.20.396, my choice, not Nick's): a match starts with it on at night and off by day; D-pad left or L switches it as before. By day it was invisible but cost about 2 ms a frame. Built, Automated-test verified, UNTESTED IN GAME.
+Flashlight (0.85.20.397, my choice, not Nick's): a match starts with it on at night and off by day; D-pad left or L switches it as before. By day it was invisible but cost about 2 ms a frame. Built, Automated-test verified, UNTESTED IN GAME.
 
 Status 0.85.20.172: Built, Automated-test verified, ran in the separate copy (29 Dec): M26 aims through the EXPS3 and the ACOG, the laser stays on, 14 to 16 ms a frame. Not yet played by Nick. Not checked: the M26's sound, the flashlight at night.
 
