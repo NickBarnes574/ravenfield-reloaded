@@ -554,6 +554,33 @@ namespace RavenfieldController
                     Reset = () => s.Team = null,
                 });
             }
+            if (!layered && SoldierKit.Skin("raven", "red") != null)
+            {
+                // The enemy's soldiers (Nick 31 Dec: "I have no way of picking the enemy faction"). Kept by SoldierSides, not by the match.
+                Func<int> foe = () => (s.Team ?? bb.Team ?? 0) == 1 ? 0 : 1;
+                foreach (var slot in new[] { SoldierSlot.Faction, SoldierSlot.Color })
+                {
+                    var sl = slot; var parts = SoldierBuild.All(sl).ToArray();
+                    Func<SoldierBuild> now = () => SoldierKit.Team(foe());
+                    Func<int> cur = () => { var b2 = now(); return b2 == null ? parts.Length : Array.FindIndex(parts, p => p.Key == b2[sl]); };
+                    // another pack's skin is one more entry as long as it is worn: moving on from it picks one of ours
+                    Func<string[]> labels = () => parts.Select(p => p.Name).Concat(now() == null ? new[] { sl == SoldierSlot.Faction ? SoldierSides.Label(foe()) : "The skin's own" } : new string[0]).ToArray();
+                    list.Add(new SettingDef
+                    {
+                        Label = sl == SoldierSlot.Faction ? "Enemy faction" : "Enemy color",
+                        Choices = labels, ChoiceIndex = cur, Value = () => labels()[cur()],
+                        Locked = () => sl == SoldierSlot.Color && now() == null ? "Pick a faction first" : null,
+                        Change = d =>
+                        {
+                            int i = Wrap(cur() + d, labels().Length); if (i >= parts.Length) return;
+                            var b2 = now() ?? SoldierSides.DefaultOf(foe());
+                            SoldierKit.SetTeam(foe(), sl == SoldierSlot.Faction ? parts[i].Key : b2.Faction, sl == SoldierSlot.Color ? parts[i].Key : b2.Color);
+                            try { GamePreview.UpdatePreview(); } catch { }
+                        },
+                        Reset = () => SoldierSides.Reset(foe()),
+                    });
+                }
+            }
             if (cfg == null || cfg.showBotCountConfig)
             {
                 for (int team = 0; team < 2; team++)
