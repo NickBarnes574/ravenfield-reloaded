@@ -83,7 +83,7 @@ namespace RavenfieldController
             Kit.Glyph(TabRow, "RB");
             Kit.Clear(list); rows.Clear(); GameObject first = null, wanted = null, fitted = null;
             var made = new List<Row>();
-            if (page == Page.Parts && !open.HasValue) { caption.text = "PARTS"; foreach (var s in build.Gun.Slots().Where(s => s != GunSlot.Paint)) made.Add(new Row { Slot = s }); }
+            if (page == Page.Parts && !open.HasValue) { caption.text = "PARTS"; foreach (var s in build.Gun.Slots().Where(s => s != GunSlot.Paint && (s != GunSlot.Sides || build.HasLaser || build.HasLight))) made.Add(new Row { Slot = s }); }
             else if (page == Page.Builds)
             {
                 caption.text = "SAVED BUILDS"; made.Add(new Row { Save = true, Name = "Save this build" });

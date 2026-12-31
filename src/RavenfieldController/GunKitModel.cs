@@ -12,7 +12,7 @@ using System.Linq;
 
 namespace RavenfieldController
 {
-    internal enum GunSlot { Sight, Muzzle, Barrel, Under, Side, Magazine, Stock, Paint, MagazineColor }
+    internal enum GunSlot { Sight, Muzzle, Barrel, Under, Side, Magazine, Stock, Paint, MagazineColor, Sides }
 
     // What a part under the barrel shoots by itself.
     internal enum GunSecond { None, Grenades, Shotgun }
@@ -138,7 +138,7 @@ namespace RavenfieldController
     internal static class GunKitModel
     {
         public const string None = "none";
-        public static readonly string[] SlotNames = { "Sight", "Muzzle", "Barrel", "Under the barrel", "Side rail", "Magazine", "Stock", "Paint", "Magazine color" };
+        public static readonly string[] SlotNames = { "Sight", "Muzzle", "Barrel", "Under the barrel", "Side rail", "Magazine", "Stock", "Paint", "Magazine color", "Laser and light" };
         public static readonly GunSlot[] PartSlots = { GunSlot.Sight, GunSlot.Muzzle, GunSlot.Barrel, GunSlot.Under, GunSlot.Side, GunSlot.Magazine, GunSlot.Stock };
 
         // The first of each slot is what the plain gun carries.
@@ -174,14 +174,14 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Under, Id = "vgrip", Name = "Magpul RVG grip", Mount = GunSpec.Rail, Back = 0.090f, Recoil = 0.85f, Text = "A straight vertical grip. A firm hold that tames the recoil." },
             new GunPart { Slot = GunSlot.Under, Id = "agrip", Name = "Magpul AFG angled grip", Mount = GunSpec.Rail, Back = 0.086f, Raise = -0.1f, Hip = 0.95f, Text = "Quicker to raise and swing around." },
             new GunPart { Slot = GunSlot.Under, Id = "bipod", Name = "Harris bipod", Mount = GunSpec.Rail, Back = 0.040f, Prone = 0.35f, Raise = 0.1f, Text = "Its legs swing down when you lie down. Very steady there." },
-            new GunPart { Slot = GunSlot.Under, Id = "launcher", Name = "M203 grenade launcher", Mount = GunSpec.Rail, Second = GunSecond.Grenades, MuzzleDown = 0.020f, MuzzleFront = 0.096f, SecondText = "The M203 is the second fire mode.", Raise = 0.2f, Text = "The classic 40 mm launcher. Its barrel slides forward to load." },
+            new GunPart { Slot = GunSlot.Under, Id = "launcher", Name = "M203 grenade launcher", Mount = GunSpec.Rail, Back = -0.004f, Second = GunSecond.Grenades, MuzzleDown = 0.020f, MuzzleFront = 0.096f, SecondText = "The M203 is the second fire mode.", Raise = 0.2f, Text = "The classic 40 mm launcher. Its barrel slides forward to load." },
             new GunPart { Slot = GunSlot.Under, Id = "m320", Name = "M320 grenade launcher", Mount = GunSpec.Rail, Second = GunSecond.Grenades, MuzzleDown = 0.023f, MuzzleFront = 0.092f, SecondText = "The M320 is the second fire mode.", Raise = 0.2f, Text = "The newer 40 mm launcher, with a grip of its own. Its barrel swings out to the side to load." },
             new GunPart { Slot = GunSlot.Under, Id = "m26", Name = "M26 shotgun", Mount = GunSpec.Rail, Second = GunSecond.Shotgun, MuzzleDown = 0.026f, MuzzleFront = 0.102f, SecondText = "The M26 is the second fire mode. You aim it with the rifle's sight.", Raise = 0.2f, Text = "A small 12 gauge shotgun with a five round magazine, for rooms and corners." },
 
             new GunPart { Slot = GunSlot.Side, Id = None, Name = "Nothing", Text = "Leave the rail free." },
             new GunPart { Slot = GunSlot.Side, Id = "laser", Name = "PEQ-15 laser", Mount = GunSpec.Rail, Back = 0.060f, Hip = 0.65f, Text = "A red dot shows where you aim. Tighter shots from the hip." },
             new GunPart { Slot = GunSlot.Side, Id = "light", Name = "Surefire flashlight", Mount = GunSpec.Rail, Back = 0.070f, Text = "Lights up night maps and tunnels." },
-            new GunPart { Slot = GunSlot.Side, Id = "both", Name = "PEQ-15 and flashlight", Mount = GunSpec.Rail, Hip = 0.65f, Raise = 0.05f, Text = "The laser on the left, the flashlight on the right." },
+            new GunPart { Slot = GunSlot.Side, Id = "both", Name = "PEQ-15 and flashlight", Mount = GunSpec.Rail, Hip = 0.65f, Raise = 0.05f, Text = "One on each side of the rail." },
 
             new GunPart { Slot = GunSlot.Magazine, Id = "30", Name = "EPM, 30 rounds", Mount = GunSpec.Stanag, Text = "The Army's tan aluminum magazine." },
             new GunPart { Slot = GunSlot.Magazine, Id = "p30", Name = "PMAG, 30 rounds", Mount = GunSpec.Stanag, Text = "Ribbed polymer with a window. Works the same." },
@@ -209,6 +209,11 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.MagazineColor, Id = "black", Name = "Black" }, new GunPart { Slot = GunSlot.MagazineColor, Id = "gray", Name = "Gray" },
             new GunPart { Slot = GunSlot.MagazineColor, Id = "earth", Name = "Dark earth" }, new GunPart { Slot = GunSlot.MagazineColor, Id = "sand", Name = "Sand" },
             new GunPart { Slot = GunSlot.MagazineColor, Id = "olive", Name = "Olive" },
+
+            // Which side of the rail (Nick, 30 Dec 2026: parts make room by themselves, choosing a side is up to you).
+            new GunPart { Slot = GunSlot.Sides, Id = "auto", Name = "Automatic", Mount = GunSpec.Rail, Text = "On the left, or where there is room next to the other parts." },
+            new GunPart { Slot = GunSlot.Sides, Id = "left", Name = "Laser left, light right", Mount = GunSpec.Rail, Text = "A side without room is left out: then the part goes to the other one." },
+            new GunPart { Slot = GunSlot.Sides, Id = "right", Name = "Laser right, light left", Mount = GunSpec.Rail, Text = "A side without room is left out: then the part goes to the other one." },
         };
 
         public static List<GunPart> For(GunSlot s) { return Parts.Where(p => p.Slot == s).ToList(); }
@@ -286,11 +291,11 @@ namespace RavenfieldController
     internal class GunBuild
     {
         public readonly GunSpec Gun;
-        readonly string[] ids = new string[9];
+        readonly string[] ids = new string[10];
         public GunBuild(GunSpec gun = null)
         {
             Gun = gun ?? GunSpec.M4; var a = Gun.Plain.Split(',');
-            for (int i = 0; i < ids.Length; i++) ids[i] = a[i];
+            for (int i = 0; i < ids.Length; i++) ids[i] = i < a.Length ? a[i] : "auto";
         }
 
         public string this[GunSlot s] { get { return ids[(int)s]; } }
@@ -309,17 +314,23 @@ namespace RavenfieldController
             ids[(int)s] = id; return true;
         }
 
-        // What else fitting it would change, in words ("" = nothing). Since rails carry everything on every barrel, nothing does now.
+        // What else fitting it would change, in words ("" = nothing).
         public string Also(GunSlot s, string id)
         {
             var b = Copy(); b.Fit(s, id);
             for (int i = 0; i < ids.Length; i++) if (i != (int)s && b.ids[i] != ids[i]) return "Also changes: " + GunKitModel.SlotNames[i].ToLowerInvariant();
+            if (s == GunSlot.Sides && (HasLaser && id != "auto" && b.LaserLeft != (id == "left") || HasLight && id != "auto" && b.LightLeft != (id == "right"))) return "No room there: the launcher's sight needs that side";
+            if (s != GunSlot.Sides && s != GunSlot.Side)
+            {
+                if (HasLaser && b.LaserLeft != LaserLeft) return "The laser moves to the " + (b.LaserLeft ? "left" : "right") + (b.LaserLeft ? "" : ", the launcher's sight needs the left");
+                if (HasLight && b.LightLeft != LightLeft) return "The flashlight moves to the " + (b.LightLeft ? "left" : "right");
+            }
             return "";
         }
 
         public GunBuild Copy() { return Parse(ToString(), Gun); }
         // Builds of the first gun are written as they always were, the others with their gun in front: "m21:art,...".
-        public override string ToString() { return (Gun == GunSpec.M4 || Array.IndexOf(GunSpec.All, Gun) < 0 ? "" : Gun.Id + ":") + string.Join(",", ids); }
+        public override string ToString() { return (Gun == GunSpec.M4 || Array.IndexOf(GunSpec.All, Gun) < 0 ? "" : Gun.Id + ":") + string.Join(",", ids, 0, this[GunSlot.Sides] == "auto" ? ids.Length - 1 : ids.Length); }
         public static GunSpec GunOf(string s)
         {
             int i = (s ?? "").IndexOf(':'); if (i <= 0) return GunSpec.M4;
@@ -353,6 +364,24 @@ namespace RavenfieldController
         public float Line { get { return Gun.Top + Part(GunSlot.Sight).Line; } }
         GunRails Rails { get { return Gun.Rails[this[GunSlot.Barrel]]; } }
 
+        // ---- who sits on which side of the rail. The game's launcher sight, with the M203 and the M320, lies on the left:
+        // the PEQ-15 ran through it (Nick, 30 Dec 2026). The laser goes to the right then, the flashlight in front of the sight.
+        // The top rail is no way out: the box is 41 mm high, the lines of sight 30 to 37.
+        const float LaserRear = 0.062f, LightRear = 0.069f, LightFoot = 0.014f, GameSightEnd = 0.2068f;      // behind each part's zero; half the light's mount; the front end of the game's sight on its body
+        float SightEnd { get { return Second == GunSecond.Grenades ? Gun.SeatY + GameSightEnd + 0.002f : -1f; } }
+        float LaserAt { get { return Rails.End - GunKitModel.Find(GunSlot.Side, "laser").Back; } }
+        float LightAt { get { return Rails.End - GunKitModel.Find(GunSlot.Side, "light").Back; } }
+        public bool LaserLeft { get { return this[GunSlot.Sides] != "right" && LaserAt - LaserRear >= SightEnd; } }
+        public bool LightLeft
+        {
+            get
+            {
+                if (HasLaser) return !LaserLeft;
+                if (this[GunSlot.Sides] == "auto") return LightAt - LightRear >= SightEnd;
+                return this[GunSlot.Sides] == "right";
+            }
+        }
+
         // The pieces this build is made of and where they go (muzzle parts sit at the end of the barrel; magazines and the
         // moving part of a second weapon are hung by themselves). prone: the bipod is folded out.
         public List<GunPlace> Pieces(bool prone)
@@ -366,13 +395,13 @@ namespace RavenfieldController
             if ((sight == "irons" || sight == "carry") && Array.IndexOf(Gun.FrontIron, this[GunSlot.Barrel]) >= 0) own("front_iron");
             if (Launcher) l.Add(SecondPlace("under_"));
             else if (under != GunKitModel.None) l.Add(new GunPlace { Name = "under_" + under + (under == "bipod" && !prone ? "up" : ""), Y = -r.UnderOut, Z = r.End - Part(GunSlot.Under).Back });
-            if (HasLaser) l.Add(new GunPlace { Name = "side_laser", X = -r.SideOut, Y = -Gun.SideDown, Z = r.End - GunKitModel.Find(GunSlot.Side, "laser").Back, Turn = 90f });      // left
-            if (HasLight) { float s = side == "both" ? 1f : -1f; l.Add(new GunPlace { Name = "side_light", X = s * r.SideOut, Y = -Gun.SideDown, Z = r.End - GunKitModel.Find(GunSlot.Side, "light").Back, Turn = -s * 90f }); }
+            if (HasLaser) { float s = LaserLeft ? -1f : 1f; l.Add(new GunPlace { Name = "side_laser", X = s * r.SideOut, Y = -Gun.SideDown, Z = LaserAt, Turn = -s * 90f }); }
+            if (HasLight) { float s = LightLeft ? -1f : 1f; l.Add(new GunPlace { Name = "side_light", X = s * r.SideOut, Y = -Gun.SideDown, Z = LightLeft ? Math.Max(LightAt, Math.Min(r.End - LightFoot, SightEnd + LightRear)) : LightAt, Turn = -s * 90f }); }
             return l;
         }
         public const string Magnifier = "moving_magnifier";
         // "under_" = what stays still, "moving_" = its barrel or magazine.
-        public GunPlace SecondPlace(string what) { return new GunPlace { Name = what + this[GunSlot.Under], Y = -Rails.UnderOut, Z = Gun.SecondEnd }; }
+        public GunPlace SecondPlace(string what) { return new GunPlace { Name = what + this[GunSlot.Under], Y = -Rails.UnderOut, Z = Gun.SecondEnd - Part(GunSlot.Under).Back }; }
     }
 
     // How the moving part of a second weapon follows the game's loading animation. Pure numbers, metres and degrees.

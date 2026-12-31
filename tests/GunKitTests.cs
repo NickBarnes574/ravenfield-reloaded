@@ -22,10 +22,22 @@ static class GunKitTests
         check(r.Also(GunSlot.Barrel, "long") == "" && !r.Fit(GunSlot.Barrel, "nope"), "gun kit: nothing has to make room, unknown parts are refused");
         check(GunBuild.Parse("holo,hider,carbine,launcher,none,30,light,black").Second == GunSecond.Grenades, "gun kit: a launcher saved before there were two is the M203");
 
+        // Parts make room by themselves (Nick, 30 Dec 2026: the M203's sight ran through the PEQ-15).
+        Func<string, GunBuild> of = x => GunBuild.Parse(x); Func<GunBuild, string, float[]> at = (b, n) => { var p = b.Pieces(false).First(q => q.Name == n); return new[] { p.X, p.Z }; };
+        var alone = of("holo,hider,carbine,none,both,30,light,black"); check(alone.LaserLeft && !alone.LightLeft && at(alone, "side_laser")[0] < 0f && at(alone, "side_light")[0] > 0f, "sides: with room the laser is on the left");
+        foreach (var under in new[] { "launcher", "m320" })
+        {
+            var full = of("holo,hider,carbine," + under + ",both,30,light,black"); check(!full.LaserLeft && full.LightLeft && at(full, "side_light")[1] - 0.069f > 0.095f && at(full, "side_light")[1] < 0.178f, "sides: with the " + under + " the laser goes right, the light in front of the sight, still on the rail");
+            check(!of("holo,hider,short," + under + ",laser,30,light,black").LaserLeft && !of("holo,hider,short," + under + ",light,30,light,black").LightLeft && of("holo,hider,long," + under + ",both,30,light,black").LaserLeft, "sides: one part takes the free side, a long rail has room for all");
+        }
+        check(of("holo,hider,carbine,m26,laser,30,light,black").LaserLeft && of("holo,hider,carbine,none,laser,30,light,black").Also(GunSlot.Under, "launcher").Contains("right") && of("holo,hider,carbine,none,laser,30,light,black").Also(GunSlot.Under, "vgrip") == "", "sides: the shotgun has no sight of its own, and the screen says what moves");
+        var chosen = of("holo,hider,carbine,none,laser,30,light,black,own,right"); check(!chosen.LaserLeft && chosen.ToString().EndsWith(",right") && GunBuild.Parse(chosen.ToString()).ToString() == chosen.ToString() && !alone.ToString().EndsWith("auto"), "sides: your own choice is kept");
+        check(!of("holo,hider,carbine,launcher,laser,30,light,black,own,left").LaserLeft && of("holo,hider,carbine,launcher,laser,30,light,black").Also(GunSlot.Sides, "left").Length > 0, "sides: a side without room is not taken");
+
         // Rails: another gun takes the same attachments, and only what it has a mount for.
         var other = new GunSpec { Id = "test", Model = "m4", Mounts = new[] { GunSpec.Rail, GunSpec.M4Barrel, GunSpec.Stanag, GunSpec.BufferTube }, Plain = GunSpec.M4.Plain, Top = 0.05f, SightAt = 0.02f, SecondEnd = 0.2f, FrontIron = new string[0],
             Rails = GunSpec.M4.Rails.ToDictionary(k => k.Key, k => new GunRails { UnderOut = 0.04f, SideOut = 0.03f, End = 0.25f }) };
-        check(other.Parts(GunSlot.Under).Count == GunSpec.M4.Parts(GunSlot.Under).Count && other.Parts(GunSlot.Muzzle).Count == 0 && !other.Slots().Contains(GunSlot.Muzzle) && GunSpec.M4.Slots().Count == 9, "rails: a gun offers what its mounts take");
+        check(other.Parts(GunSlot.Under).Count == GunSpec.M4.Parts(GunSlot.Under).Count && other.Parts(GunSlot.Muzzle).Count == 0 && !other.Slots().Contains(GunSlot.Muzzle) && GunSpec.M4.Slots().Count == 10, "rails: a gun offers what its mounts take");
         var on = GunBuild.Parse("reddot,silencer,carbine,vgrip,both", other); var places = on.Pieces(false);
         check(on[GunSlot.Muzzle] == "hider" && Math.Abs(on.Line - 0.086f) < 1e-5f, "rails: no thread, no silencer; the sight sits on that gun's rail");
         var grip = places.First(k => k.Name == "under_vgrip"); var lamps = places.Where(k => k.Name.StartsWith("side_")).ToList();
