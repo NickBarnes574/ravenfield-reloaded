@@ -23,7 +23,7 @@ namespace RavenfieldController
         static readonly Dictionary<ActorSkin, SoldierBuild> plain = new Dictionary<ActorSkin, SoldierBuild>();   // our skins, and whose they are
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
-        static readonly Dictionary<Actor, bool> near = new Dictionary<Actor, bool>();
+        static readonly Dictionary<Actor, int> levels = new Dictionary<Actor, int>();
         static readonly HashSet<Actor> bare = new HashSet<Actor>();                    // someone took his pack
         static Matrix4x4[] bind;
         static GameModeBase match;
@@ -126,7 +126,7 @@ namespace RavenfieldController
                     var skin = new ActorSkin
                     {
                         name = f.Name + ", " + c.Name.ToLowerInvariant(), sourceMod = ModInformation.OfficialContent,
-                        characterSkin = new ActorSkin.MeshSkin(MeshOf(b, false), new[] { Material(c.Key) }, -1),
+                        characterSkin = new ActorSkin.MeshSkin(MeshOf(b, 0), new[] { Material(c.Key) }, -1),
                         armSkin = Sleeves(am.defaultActorSkin.armSkin, c.Key), kickLegSkin = Sleeves(am.defaultActorSkin.kickLegSkin, c.Key),
                         rigSettings = new ActorSkin.RigSettings { version = ActorSkin.RigSettings.RigVersion.Unity_2020 },
                     };
@@ -184,7 +184,8 @@ namespace RavenfieldController
         }
 
         // The mesh does not know its color, so one is shared by all colors.
-        static string KeyOf(SoldierBuild b, bool far) { return (far ? "far " : "near ") + string.Join(" ", b.Pieces().Select(p => p.Key).ToArray()); }
+        static readonly string[] LevelNames = { "near ", "middle ", "far ", "distant " };
+        static string KeyOf(SoldierBuild b, int level) { return LevelNames[level] + string.Join(" ", b.Pieces().Select(p => p.Key).ToArray()); }
         // The numbers of a mesh, put together away from the game's own thread: 60,000 corners would hold a frame up.
         class Model { public Vector3[] V, N; public Vector2[] Uv; public BoneWeight[] W; public int[] Tris; public Bounds Box; public volatile bool Done; public volatile Exception Wrong; }
         static readonly Dictionary<string, Model> making = new Dictionary<string, Model>();
@@ -212,20 +213,27 @@ namespace RavenfieldController
             var m = new Mesh { name = "Reloaded soldier " + key, indexFormat = o.V.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16, vertices = o.V, normals = o.N, uv = o.Uv, boneWeights = o.W, bindposes = bind };
             m.SetTriangles(o.Tris, 0, false); m.bounds = o.Box;
             UnityEngine.Object.DontDestroyOnLoad(m);
-            return meshes[key] = m;
+            keys[m] = key; return meshes[key] = m;
         }
-        static Mesh MeshOf(SoldierBuild b, bool far)
+        // The detailed model of the same soldier: add-on gear is measured on it, whatever level he wears. Any other mesh is its own.
+        static readonly Dictionary<Mesh, string> keys = new Dictionary<Mesh, string>();
+        public static Mesh Full(Mesh m)
         {
-            var key = KeyOf(b, far); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
-            var o = new Model(); Make(o, b.Pieces(), far ? 1 : 0); return Finish(key, o);
+            string k; Mesh near; if (m == null || !keys.TryGetValue(m, out k)) return m;
+            return meshes.TryGetValue(LevelNames[0] + k.Substring(k.IndexOf(' ') + 1), out near) && near != null ? near : m;
+        }
+        static Mesh MeshOf(SoldierBuild b, int level)
+        {
+            var key = KeyOf(b, level); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
+            var o = new Model(); Make(o, b.Pieces(), level); return Finish(key, o);
         }
         // The same without waiting: null until it is there. He keeps what he wears so long.
-        static Mesh Later(SoldierBuild b, bool far, string key)
+        static Mesh Later(SoldierBuild b, int level, string key)
         {
             Model o;
             if (!making.TryGetValue(key, out o))
             {
-                o = making[key] = new Model(); var job = o; var pieces = b.Pieces(); int level = far ? 1 : 0;
+                o = making[key] = new Model(); var job = o; var pieces = b.Pieces();
                 System.Threading.ThreadPool.QueueUserWorkItem(x => { try { Make(job, pieces, level); } catch (Exception e) { job.Wrong = e; } job.Done = true; });
                 return null;
             }
@@ -254,7 +262,7 @@ namespace RavenfieldController
             {
                 Register();
                 var now = GameModeBase.activeGameMode;
-                if (!ReferenceEquals(now, match)) { match = now; near.Clear(); bare.Clear(); }
+                if (!ReferenceEquals(now, match)) { match = now; levels.Clear(); bare.Clear(); }
                 if (match == null || file == null || ActorManager.instance == null || ActorManager.instance.actors == null) return;
                 budget = 1;
                 foreach (var a in ActorManager.instance.actors) if (a != null) Dress(a, false);
@@ -283,29 +291,43 @@ namespace RavenfieldController
         static void Dress(Actor a, bool now)
         {
             var team = Ours(a); if (team == null || a.skinnedRenderer == null) return;
-            if (a.dead && !now) { near.Remove(a); return; }                              // a body keeps what he wore
+            if (a.dead && !now) { levels.Remove(a); return; }                              // a body keeps what he wore
             if (!a.dead && !now && bare.Contains(a) && RoleGear.RoleOf(a) != GearRole.None) bare.Remove(a);   // a new life or a new job
             SoldierBuild b; GearRole role = GearRole.None;
             if (!a.aiControlled) b = Mine.InTeam(team.Faction, team.Color);
             else { role = Job(a); b = SoldierBuild.For(team.Faction, team.Color, role); }
             if (bare.Contains(a) || RoleGear.HasRadioPack(a)) b = b.NoPack();
 
-            bool was; near.TryGetValue(a, out was);
-            bool close = !SoldierBuild.Covers(role) || Close(a, was); near[a] = close;   // add-on gear is measured on the near model
-            var key = KeyOf(b, !close);
-            Mesh m; if (!meshes.TryGetValue(key, out m) || m == null)
+            int was; if (!levels.TryGetValue(a, out was)) was = -1;
+            int level = levels[a] = Level(a, was); Mesh m;
+            if (level > 0 && !SoldierBuild.Covers(role) && (!meshes.TryGetValue(KeyOf(b, 0), out m) || m == null)) level = 0;      // add-on gear is measured on the near model: that one first
+            var key = KeyOf(b, level);
+            if (!meshes.TryGetValue(key, out m) || m == null)
             {
-                m = now ? MeshOf(b, !close) : Later(b, !close, key);
+                m = now ? MeshOf(b, level) : Later(b, level, key);
                 if (m == null) return;
             }
             if (a.skinnedRenderer.sharedMesh != m) a.skinnedRenderer.sharedMesh = m;
             if (a.skinnedRendererRagdoll != null && a.skinnedRendererRagdoll.sharedMesh != m) a.skinnedRendererRagdoll.sharedMesh = m;
         }
 
-        static bool Close(Actor a, bool was)
+        // For the test labs: how many living soldiers of ours wear which level, and their triangles.
+        public static string Count()
+        {
+            var n = new int[SoldierBuild.Levels]; long tris = 0; int seen = 0;
+            foreach (var a in levels.Keys)
+            {
+                string k; var m = a != null && !a.dead && a.skinnedRenderer != null ? a.skinnedRenderer.sharedMesh : null; if (m == null || !keys.TryGetValue(m, out k)) continue;
+                for (int i = 0; i < n.Length; i++) if (k.StartsWith(LevelNames[i])) n[i]++;
+                if (a.skinnedRenderer.isVisible) { seen++; tris += m.GetIndexCount(0) / 3; }
+            }
+            return string.Join(", ", n.Select((x, i) => LevelNames[i] + x).ToArray()) + "; " + seen + " drawn, " + tris + " triangles";
+        }
+
+        static int Level(Actor a, int was)
         {
             var c = FpsActorController.instance != null ? FpsActorController.instance.GetActiveCamera() : null; if (c == null) c = Camera.main;
-            return c == null || SoldierBuild.Near(Vector3.Distance(c.transform.position, a.Position()), c.fieldOfView, was);
+            return c == null ? 0 : SoldierBuild.Level(Vector3.Distance(c.transform.position, a.Position()), c.fieldOfView, Screen.height, was);
         }
 
         public static class Patches

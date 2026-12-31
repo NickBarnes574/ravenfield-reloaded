@@ -6,7 +6,7 @@ Nick, 29 Dec 2026: the vanilla soldier types with more detail, plain colors, bla
 | --- | --- |
 | `SoldierKitModel.cs` | slots, parts, what fits together, the gear of each job, which pieces a choice is made of, near and far (pure, `tests/SoldierKitTests.cs`); reader of the model file |
 | `SoldierKit.cs` | the skins in the game's list, the gear on each soldier, the preview object |
-| `assets/soldiers/soldiers.bin` | the pieces, near and far version, the colors, the preview pose; written by `export6.py` (project files, `ravenfield-mod/docs/soldiers/source-2/`) from our own models |
+| `assets/soldiers/soldiers.bin` | the pieces in four levels, the colors, the preview pose; written by `export6.py` (project files, `ravenfield-mod/docs/soldiers/source-2/`) from our own models |
 
 Three factions (Eagle, Raven, Irregulars) in six colors are 18 more entries in the game's list of soldier skins. A team wears one like any other skin, and team files keep it by name. Other skins are not touched and keep the add-on role gear (`RoleGear.cs`).
 
@@ -14,7 +14,7 @@ On a team of ours:
 
 - A soldier wears the gear of his job (`RoleGear.RoleOf`), or without a job that of what he carries: rockets (one carrier in three), medic, ammo, tools. Observers, dog handlers and crews keep the add-on gear, over a soldier without a pack.
 - You wear your own parts in your team's faction and color. Setting `Game.SoldierGear`, empty = the faction's own gear.
-- Far away (16 to 20 m, by size on screen, so a scope brings it back) a simpler model takes over.
+- Four levels of detail by size on screen, so a scope brings the detail back: near, middle from 8 m, far from 16 m, distant from 45 m (at 720 lines and 60 degrees; half as far again at 1080). See "Cost" below.
 
 For screens: `SoldierKit.Mine`, `Keep(build)`, `Reset()`, `Team(team)`, `SetTeam(team, faction, color)`, `Rgb(color)`, `Stage(build)` (a posed soldier without game scripts, child "Gun" = where the gun lies); `SoldierBuild.Slots()`, `Parts(slot)`, `With(slot, key)`, `Fits(slot, key)`, `Name`, `Text`.
 
@@ -43,3 +43,21 @@ Nick, 31 Dec 2026: "I have no way of picking the enemy faction", the enemy wore 
 - The log says at every match start what each side wears (`[Soldiers] blue wears`).
 
 Status 0.85.20.390: Built, Automated-test verified, ran clean in the separate copy on 31 Dec (defaults over an old preset, match rows, soldier page in a running match, kept over restarts). Not tried: a real controller, the red side, co-op, campaigns. 0.85.20.395 (pack names cut inside the army editor's cards, an empty stage for another pack's enemy) is Built, Untested in game.
+
+## Cost (0.85.20.396)
+
+Measured in .395 by the weapons work: 30 Raven soldiers in view cost about 3 ms more than the game's own (1280x720). There were two levels, near up to 16 to 20 m and far. Both kept a corner for every facet, and soldiers with add-on gear (observers, dog handlers, crews) stayed on the near model at any distance.
+
+| Raven rifleman | near | middle | far | distant |
+| --- | --- | --- | --- | --- |
+| before, corners | 56,900 | | 13,600 (4,700 triangles) | |
+| now, corners | 56,900 | 13,200 | 6,100 | 2,300 |
+| now, triangles | 22,900 | 10,000 | 5,300 | 1,800 |
+
+- From the middle level on, corners are shared where the surface bends little (`soft()` in `export6.py`): a facet is smaller than a pixel or two there.
+- The coat's skirt is never simplified. Before, its slit gaped from 16 m on and showed the dark lining.
+- Soldiers with add-on gear change levels too; the gear is measured on the near model (`SoldierKit.Full`). Shadows use the level he wears.
+- The near model is unchanged. `lod.py` (project files, `ravenfield-mod/docs/soldiers/source-2/`) draws the levels as large as the screen shows them and compares them.
+- `SoldierKit.Count()` says how many soldiers wear which level and the triangles drawn, for a test lab.
+
+Status 0.85.20.396: Built, Automated-test verified. Untested in game, the gain is not measured yet.

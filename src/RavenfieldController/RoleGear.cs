@@ -104,7 +104,7 @@ namespace RavenfieldController
             known[a] = role;
             if (SoldierKit.Shows(a, role)) role = GearRole.None;                      // our own soldiers wear their job already
             if (a.accessoryRenderer.Count > 0) FitRadioPack(a);
-            if (w != null && w.Role == role && w.Skin == a.skinnedRenderer.sharedMesh) return;
+            if (w != null && w.Role == role && w.Skin == SoldierKit.Full(a.skinnedRenderer.sharedMesh)) return;
             if (w != null) { Strip(a, w); worn.Remove(a); }
             if (role != GearRole.None) Wear(a, role);
         }
@@ -116,7 +116,7 @@ namespace RavenfieldController
         // ---------- on and off ----------
         static void Wear(Actor a, GearRole role)
         {
-            var skin = a.skinnedRenderer.sharedMesh;
+            var skin = SoldierKit.Full(a.skinnedRenderer.sharedMesh);      // our soldiers change to simpler models far away, the gear stays
             var mesh = Gear(skin, role);
             var w = new Worn { Role = role, Skin = skin };
             if (mesh != null)
@@ -186,7 +186,7 @@ namespace RavenfieldController
             {
                 var s = r as SkinnedMeshRenderer;
                 if (s == null || s.sharedMesh != pack.mesh) continue;
-                var moved = MovedPack(a.skinnedRenderer.sharedMesh, pack.mesh);
+                var moved = MovedPack(SoldierKit.Full(a.skinnedRenderer.sharedMesh), pack.mesh);
                 if (moved != null) s.sharedMesh = moved;
             }
         }

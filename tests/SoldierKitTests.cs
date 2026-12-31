@@ -12,7 +12,7 @@ static class SoldierKitTests
     {
         var f = SoldierModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/soldiers/soldiers.bin")));
         // every choice there is has its pieces, survives writing and reading, and stays small enough for a mesh
-        int most = 0, mostFar = 0;
+        int most = 0, mostFar = 0; var many = new int[SoldierBuild.Levels];
         foreach (var fa in SoldierBuild.All(SoldierSlot.Faction)) foreach (var v in SoldierBuild.All(SoldierSlot.Vest)) foreach (var h in SoldierBuild.All(SoldierSlot.Headgear))
             foreach (var p in SoldierBuild.All(SoldierSlot.Pack)) foreach (var e in SoldierBuild.All(SoldierSlot.Eyewear)) foreach (var k in SoldierBuild.All(SoldierSlot.Pads))
             {
@@ -21,10 +21,10 @@ static class SoldierKitTests
                 if (miss.Length > 0) { check(false, b + " misses " + string.Join(" ", miss)); continue; }
                 if (SoldierBuild.Read(b.Write()).Write() != b.Write()) check(false, "round trip " + b);
                 if (b.Pieces().Select(x => x.Key).Distinct().Count() != b.Pieces().Count) check(false, "a piece twice in " + b);
-                most = Math.Max(most, b.Pieces().Sum(x => f.Pieces[x.Key][0].Count)); mostFar = Math.Max(mostFar, b.Pieces().Sum(x => f.Pieces[x.Key][1].Count));
+                most = Math.Max(most, b.Pieces().Sum(x => f.Pieces[x.Key][0].Count)); for (int l = 0; l < many.Length; l++) many[l] = Math.Max(many[l], b.Pieces().Sum(x => f.Pieces[x.Key][l].Count)); mostFar = many[2];
             }
         check(most > 0 && most < 80000, "most vertices near: " + most);
-        check(mostFar < 18000, "most vertices far: " + mostFar);
+        check(many[1] < 26000 && mostFar < 12000 && many[3] < 5000, "most vertices middle, far, distant: " + many[1] + " " + mostFar + " " + many[3]);
         // rules
         var eagle = SoldierBuild.Of("eagle", "olive"); var raven = SoldierBuild.Of("raven", "red");
         check(eagle.With(SoldierSlot.Vest, "coat")[SoldierSlot.Pads] == "none", "a coat takes the pads off");
@@ -53,11 +53,15 @@ static class SoldierKitTests
         check(med.First(x => x.Key == "p:medic").Value < 0f && med.First(x => x.Key == "p:medic#").Value == 0f, "only the pack moves in");
         check(eagle.Pieces().All(x => x.Value == 0f), "nothing moves on the vest");
         // near and far
-        check(SoldierBuild.Near(10, 60, false) && !SoldierBuild.Near(40, 60, false) && SoldierBuild.Near(18, 60, true) && !SoldierBuild.Near(18, 60, false), "near and far with a gap");
-        check(SoldierBuild.Near(120, 8, false), "a scope brings the detail back");
+        Func<float, int, int, int> at = (m, lines, was) => SoldierBuild.Level(m, 60, lines, was);
+        check(at(5, 720, -1) == 0 && at(12, 720, -1) == 1 && at(30, 720, -1) == 2 && at(100, 720, -1) == 3, "four levels");
+        check(at(9, 720, 0) == 0 && at(9, 720, 1) == 1 && at(18, 720, 1) == 1 && at(18, 720, 2) == 2 && at(50, 720, 2) == 2 && at(50, 720, 3) == 3, "a gap at every border");
+        check(at(200, 720, 0) == 3 && at(2, 720, 3) == 0, "jumps over levels");
+        check(at(11, 1080, -1) == 0 && at(11, 480, -1) == 1 && at(20, 4320, -1) == at(20, 1080, -1), "a larger picture keeps the detail longer, up to a point");
+        check(SoldierBuild.Level(50, 8, 720, 3) == 0, "a scope brings the detail back");
         // the file
         check(f.Paints == 29 && f.Shades == 8 && SoldierBuild.All(SoldierSlot.Color).All(c => f.Colors.ContainsKey(c.Key)), "every color has its paints");
-        foreach (var p in f.Pieces) for (int l = 0; l < 2; l++)
+        foreach (var p in f.Pieces) for (int l = 0; l < SoldierBuild.Levels; l++)
         {
             var g = p.Value[l]; bool weights = true, bones = true, tris = true, wind = true, paint = g.Color.All(c => c < f.Paints), size = g.Pos.All(x => Math.Abs(x) < 2.5f);
             for (int i = 0; i < g.Count; i++) { weights &= g.Weight[i * 4] + g.Weight[i * 4 + 1] + g.Weight[i * 4 + 2] + g.Weight[i * 4 + 3] == 255; for (int c = 0; c < 4; c++) bones &= g.Bone[i * 4 + c] < 19; }
