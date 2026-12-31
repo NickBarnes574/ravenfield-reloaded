@@ -192,15 +192,16 @@ namespace RavenfieldController
             { Name = holding ? "Fire at will" : "Hold fire", Sub = "No squad", Enabled = HasSquad, Icon = TacticalArt.Art(holding ? TacticalArt.Attack : TacticalArt.Hold) };
         }
 
-        // Everything on the gun in your hands (Nick, 29 Dec: "Should we make a radial menu for those?"). Four fixed places, on foot.
+        // Everything on the gun in your hands (Nick, 29 Dec: "Should we make a radial menu for those?"). Fixed places, on foot.
         public static void BuildGunWheel(Wheel wheel, string button)
         {
-            var w = LocalPlayer.actor.activeWeapon; bool light = GunKit.HasTorch, laser = GunKit.HasLaser;
+            var w = LocalPlayer.actor.activeWeapon; bool light = GunKit.HasTorch, laser = GunKit.HasLaser, second = FireMode.OnSecond;
             var items = new List<WheelItem>
             {
                 new WheelItem("Light", GunKit.ToggleTorch, GunKit.TorchOn ? "On. Turn the flashlight on your gun off" : "Off. Turn the flashlight on your gun on") { Name = "Flashlight", Sub = "Not on this gun", Enabled = light, Current = light && GunKit.TorchOn, Icon = IconId.Flashlight },
                 new WheelItem("Laser", GunKit.ToggleLaser, GunKit.LaserOn ? "On. Turn the laser off" : "Off. Turn the laser on") { Sub = "Not on this gun", Enabled = laser, Current = laser && GunKit.LaserOn, Icon = IconId.Crosshair },
-                new WheelItem("Fire mode", FireMode.Toggle, "The next thing this gun shoots: full auto, semi-auto, its second weapon") { Sub = "Not a gun", Enabled = w != null && Silencers.IsGun(w), Icon = IconId.Flame },
+                new WheelItem("Fire mode", FireMode.Mode, second ? "Back to the gun itself" : "Semi-auto or full auto") { Sub = "Not a gun", Enabled = w != null && Silencers.IsGun(w), Icon = IconId.Flame },
+                new WheelItem("Launcher", FireMode.SecondWeapon, second ? "In use. Back to the gun itself" : "Use the second weapon on this gun") { Name = FireMode.HasSecond ? w.alternativeWeapons[0].displayName : null, Sub = "Not on this gun", Enabled = FireMode.HasSecond, Current = second, Icon = IconId.Bomb },
             };
             var quiet = SilencerItem(); quiet.Enabled = Silencers.On; quiet.Sub = "Not in co-op"; items.Add(quiet);
             wheel.StyleIcons();

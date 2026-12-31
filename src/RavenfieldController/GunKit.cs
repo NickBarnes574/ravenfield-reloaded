@@ -373,12 +373,20 @@ namespace RavenfieldController
             Plugin.Log.LogInfo("[Guns] " + gun.Name + ": sound of " + from.name + " (" + clip + ")");
         }
 
+        // Automatic or not. An automatic's sound source plays its clip in a loop; the game sets both together (SetAutoFire), and so
+        // must we: the M21 on the PATRIOT kept the loop, and one shot sounded on like a machine gun (Nick, 30 Dec 2026).
+        static void Repeats(Weapon w, bool auto)
+        {
+            w.configuration.auto = auto; var audio = w.GetComponent<AudioSource>(); if (audio == null) return;
+            if (!auto) audio.Stop(); audio.loop = auto;
+        }
+
         // The gun's own numbers instead of the game's (GunSpec.Shots); the parts change them afterwards (Numbers).
         static void Own(Weapon w, GunBuild b)
         {
             var g = b.Gun.Shots; var c = w.configuration; if (g == null) return;
             c.projectilePrefab = Round(b, c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = 1; w.displayName = b.Gun.Name;
-            c.auto = g.Auto; c.cooldown = 60f / g.Rpm; c.effectiveRange = g.Reach; c.ammo = w.ammo = g.Rounds; c.spareAmmo = w.spareAmmo = g.Spare; c.resupplyNumber = g.Resupply; c.reloadTime = g.Reload; c.unholsterTime = g.Raise;
+            Repeats(w, g.Auto); c.cooldown = 60f / g.Rpm; c.effectiveRange = g.Reach; c.ammo = w.ammo = g.Rounds; c.spareAmmo = w.spareAmmo = g.Spare; c.resupplyNumber = g.Resupply; c.reloadTime = g.Reload; c.unholsterTime = g.Raise;
             c.kickback = g.Kick; c.randomKick = g.KickRandom; c.snapMagnitude = g.Snap; c.snapDuration = g.SnapTime; c.snapFrequency = g.SnapSpeed; c.rattleMagnitude = 0f;
             c.spread = g.Spread; c.followupSpreadGain = g.Gain; c.followupMaxSpreadHip = g.MaxHip; c.followupMaxSpreadAim = g.MaxAim; c.followupSpreadStayTime = g.Stay; c.followupSpreadDissipateTime = g.Calm;
             c.kickbackProneMultiplier = 0.6f; c.spreadProneMultiplier = 1f; c.followupSpreadProneMultiplier = 0.5f; c.snapProneMultiplier = 0.5f;
@@ -409,7 +417,7 @@ namespace RavenfieldController
             var from = all.FirstOrDefault(x => x.name.IndexOf("shotgun", StringComparison.OrdinalIgnoreCase) >= 0 || x.name.IndexOf("eagle", StringComparison.OrdinalIgnoreCase) >= 0) ?? all.FirstOrDefault();
             if (from == null) throw new Exception("no shotgun in the game to take the M26's shots from");
             var c = w.configuration; var s = from.configuration;
-            Shot(c, s); w.OnProjectilePrefabChanged(); c.auto = false; c.cooldown = Mathf.Max(0.6f, s.cooldown);     // the bolt is worked by hand
+            Shot(c, s); w.OnProjectilePrefabChanged(); Repeats(w, false); c.cooldown = Mathf.Max(0.6f, s.cooldown);     // the bolt is worked by hand
             c.loud = true; c.ammo = w.ammo = ShotRounds; c.spareAmmo = w.spareAmmo = ShotSpare; c.resupplyNumber = ShotRounds; c.forceAutoReload = false; c.autoReloadDelay = 0f;
             var clip = Sound(w, from, "Reloaded M26 sound");
             Plugin.Log.LogInfo("[Guns] M26: shots of " + from.name + ", " + c.projectilesPerShot + " pellets, " + c.cooldown + " s between shots, sound " + clip);
@@ -625,6 +633,8 @@ namespace RavenfieldController
         {
             get { var a = LocalPlayer.actor; Fitted f; return a != null && !a.dead && a.activeWeapon != null && guns.TryGetValue(a.activeWeapon, out f) ? f : null; }
         }
+        // One of ours in your hands: what hangs under its barrel is a weapon of its own, not another way to fire it.
+        public static bool Holding { get { return InHand != null; } }
         public static bool HasTorch { get { var f = InHand; return f != null && f.Torch != null; } }
         public static bool TorchOn { get { return torchOn; } }
         public static KeyCode TorchKey { get { return torchKey.Value; } }

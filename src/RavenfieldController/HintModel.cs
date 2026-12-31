@@ -41,7 +41,7 @@ namespace RavenfieldController
                 case Hint.Drones: return new HintText { Title = "Launch a drone", Pad = "Choose Drones on the squad wheel" };
                 case Hint.Mortar: return new HintText { Title = "Set up the mortar", Pad = "On the squad wheel under Support. Then stand next to it and press Use to aim" };
                 case Hint.Switch: return new HintText { Title = "Switch soldier", Pad = "Pick a squadmate and play on as them" };
-                case Hint.Launcher: return new HintText { Title = "Use the second weapon", Pad = "Press until its name shows: full auto, semi-auto, then the launcher", Keys = "Press again to go back to the rifle" };
+                case Hint.Launcher: return new HintText { Title = "Use the second weapon", Pad = "Tap twice quickly for the launcher, once to go back to the rifle", Keys = "Press again to go back to the rifle" };
                 case Hint.GunWheel: return new HintText { Title = "Light and laser", Pad = "Tap for the light, hold for the wheel with light, laser, fire mode and silencers" };
                 case Hint.ScopeZoom: return new HintText { Title = "Zoom in and out", Pad = "One step per press, hold to keep going", Keys = "Turn the mouse wheel while you look through the scope" };      // shows while you aim
                 default: return new HintText { Title = "Silencers", Pad = "On the squad wheel, under More. For you and your whole squad", Keys = "For you and your whole squad. Press again to take them off" };
