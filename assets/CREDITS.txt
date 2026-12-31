@@ -19,4 +19,5 @@ Title font: Barlow Condensed SemiBold, Copyright 2017 The Barlow Project Authors
 
 PDA casing (art/pda-frame.png): drawn for Ravenfield: Reloaded, part of this mod.
 HUD housings (art/hud-housing.png, hud-strip.png, hud-frame.png, hud-screw.png): drawn for Ravenfield: Reloaded, part of this mod.
+Spotting indicators (art/spot-*.png): drawn for Ravenfield: Reloaded, part of this mod.
 Menu music (menu-music.ogg, "Tactical Jazz"): made by Nick Barnes with Suno (2026) for Ravenfield: Reloaded.

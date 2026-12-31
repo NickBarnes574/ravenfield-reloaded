@@ -289,6 +289,7 @@ namespace RavenfieldController
                 if (m.actor != null || m.isFollow || veh != null && veh.ownerTeam != team)
                 {
                     if (veh != null && !drawn.Add(veh)) continue;
+                    if (SpotIndicators.Above(veh != null ? (object)veh : m.actor)) continue;     // noticing you: that mark stands there
                     var art = m.isFollow ? TacticalArt.Drone : veh != null ? ArtOf(veh) : TacticalArt.EnemySoldier;
                     var tint = m.isFollow ? Theme.Danger : veh != null ? VehicleColor(veh) : AlertColor(AlertOf(m.actor));
                     var at = veh != null ? VehicleCenter(veh) + Vector3.up * kinds[veh].Top : m.actor != null ? HeadOf(m.actor) : m.Position;
@@ -364,7 +365,8 @@ namespace RavenfieldController
             return AlertColor(s);
         }
 
-        static Vector3 HeadOf(Actor a)
+        internal static Vector3 RoofOf(Vehicle v) { ArtOf(v); return VehicleCenter(v) + Vector3.up * kinds[v].Top; }
+        internal static Vector3 HeadOf(Actor a)
         {
             var head = a.ragdoll != null ? a.ragdoll.HumanBoneTransformActive(HumanBodyBones.Head) : null;
             return head != null ? head.position + Vector3.up * 0.4f : a.CenterPosition() + Vector3.up * 1.1f;

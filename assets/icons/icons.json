@@ -81,6 +81,7 @@
     "flashlight": "flashlight",
     "rocket": "rocket",
     "flame": "flame",
-    "biohazard": "biohazard"
+    "biohazard": "biohazard",
+    "security-camera": "cctv"
   }
 }
