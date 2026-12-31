@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.362";
+        public const string Version = "0.85.20.370";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -300,6 +300,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(SquadMortar.Patches));    // Spec Ops: the seventh squadmate, Use aims the mortar
             harmony.PatchAll(typeof(DroneJammers.Patches));   // Spec Ops: Use plants C4 on a jammer; blasts far away don't reach it
             harmony.PatchAll(typeof(SquadStealth.Patches));   // Spec Ops: bigger squads get noticed sooner
+            harmony.PatchAll(typeof(SpotIndicators.Patches)); // who is noticing you: ours instead of the game's
             harmony.PatchAll(typeof(RadarSabotage.Patches));  // Spec Ops: Use plants a charge on the radar
             harmony.PatchAll(typeof(SquadPlan.Patches));      // Spec Ops: the squad you chose comes along
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
@@ -1005,12 +1006,14 @@ namespace RavenfieldController
                 // SO-05: flying a drone: the feed HUD replaces the soldier's overlays (markers stay: the recon drone tags).
                 So05Drones.DrawGui();
                 Markers.Draw(markerDistance.Value);
+                SpotIndicators.Draw();
             }
             else if (!MenuNav.MenuMode && Pda.Showing) Pda.DrawGui();
             else if (!MenuNav.MenuMode && SquadMortar.Showing) SquadMortar.DrawGui();
             else if (!MenuNav.MenuMode)
             {
                 Markers.Draw(markerDistance.Value);
+                SpotIndicators.Draw();
                 FireSupport.DrawGui();
                 Extras.DrawVehicleCrosshair();
                 Reticles.DrawTourCard();

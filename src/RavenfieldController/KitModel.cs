@@ -97,6 +97,6 @@ namespace RavenfieldController
         // Fire support types (Nick, 26 Dec).
         public const string Rocket = "rocket";
         public const string Flame = "flame";
-        public const string Biohazard = "biohazard";
+        public const string Biohazard = "biohazard", SecurityCamera = "security-camera";
     }
 }
