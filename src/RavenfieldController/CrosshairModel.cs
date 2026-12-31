@@ -16,7 +16,7 @@ namespace RavenfieldController
         // Pixels at 1080p. The spotting indicators start at 186 from the middle of the screen (SpotModel): everything here stays inside Room.
         public const float Room = 176f, Line = 3f, Dot = 4f, Edge = 1f, MostOff = 90f, MostOpen = 80f, WalkOpen = 7f, AirOpen = 12f, RingLeast = 16f;
         public const float RingSide = 0.49f, RingDepth = 0.87f;        // each quarter of the ring runs 29 degrees to both sides: its sine and cosine
-        public const float OpenIn = 0.03f, CloseIn = 0.11f, Fade = 0.10f, Settle = 0.15f, AfterShot = 0.2f;     // seconds
+        public const float OpenIn = 0.03f, CloseIn = 0.11f, Fade = 0.10f, Settle = 0.15f, LearnIn = 0.3f, AfterShot = 0.5f, AfterMove = 0.7f;     // seconds
 
         // gun = it fires bullets or rockets (false: knife, grenade, tool). flash = what the gun effects take it for, without its silencer.
         // The effects call every hard-hitting single shot a sniper: with a warhead it is a launcher (Carl Gustav), without a scope a rifle (Garand).
@@ -54,6 +54,9 @@ namespace RavenfieldController
         public static float Ease(float at, float goal, float dt, float time) { return goal + (at - goal) * (float)Math.Exp(-Math.Max(0f, dt) / time); }
         public static float Open(float at, float goal, float dt) { return Ease(at, goal, dt, goal > at ? OpenIn : CloseIn); }
         public static float Show(float alpha, bool on, float dt) { return Math.Max(0f, Math.Min(1f, alpha + (on ? dt : -dt) / Fade)); }
+
+        // Is the gun lying calmly, so that its rest can be read? Seconds since the last shot, and since it was last raised, reloaded, aimed or carried at a run.
+        public static bool Calm(float sinceShot, float sinceMoved) { return sinceShot > AfterShot && sinceMoved > AfterMove; }
 
         // The point the barrel looks at, kept near the middle of the screen.
         public static void Keep(ref float x, ref float y)

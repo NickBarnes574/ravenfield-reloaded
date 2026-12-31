@@ -31,6 +31,8 @@ static class CrosshairTests
         Eq(0f, M.Show(0.5f, false, 1f), "gone"); Eq(1f, M.Show(0.5f, true, 1f), "back");
         float x = 300f, y = 400f; M.Keep(ref x, ref y); Near(M.MostOff, (float)Math.Sqrt(x * x + y * y), 0.01f, "stays near the middle"); x = 3f; y = 4f; M.Keep(ref x, ref y); Eq(3f, x, "left alone near the middle");
 
+        // Nick 31 Dec: a shot while the gun still comes up must not become its rest.
+        True(!M.Calm(0.1f, 5f), "firing"); True(!M.Calm(9f, 0.3f), "just stopped sprinting"); True(!M.Calm(0.1f, 0.3f), "both"); True(M.Calm(9f, 1f), "calm");
         True(M.Widest(M.MostOff, 1f) > 50f, "the M4 can open fully looking steeply down"); True(M.Widest(0f, 2f) * 2f + 64f <= M.Room, "twice the size stays inside too");
         var l = new List<CrosshairBox>();
         foreach (K k in Enum.GetValues(typeof(K))) foreach (float s in new[] { 0.667f, 1f, 1.333f, 2f }) foreach (float off in new[] { 0f, 59f, 90f }) foreach (float open in new[] { 0f, 7.3f, M.Widest(off, 1f) })

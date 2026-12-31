@@ -15,7 +15,7 @@ namespace RavenfieldController
         static readonly HashSet<string> told = new HashSet<string>();
         static Weapon gun; static CrosshairKind kind; static bool placed, failed, shoots;
         static Vector2 off;                          // from the middle of the screen, 1080p pixels, y down
-        static float open, alpha, steady; static int stepped = -1;
+        static float open, alpha, steady, away, busyAt = -9f; static int stepped = -1;
 
         public static void Draw()
         {
@@ -51,7 +51,7 @@ namespace RavenfieldController
         {
             var a = LocalPlayer.actor; var c = LocalPlayer.controller; var held = a != null ? a.activeWeapon : null; var w = held != null ? held.GetActiveSubWeapon() ?? held : null;
             bool on = Wanted(a, c, w); alpha = M.Show(alpha, on, dt);
-            if (!on) return;                         // fades where it is, as wide as it is
+            if (!on) { busyAt = Time.time; if (alpha <= 0f) placed = false; return; }       // fades where it is, as wide as it is; comes back where it belongs
             if (w != gun)
             {
                 gun = w; placed = false; steady = 0f; GunFlash flash; float blast; var e = held.weaponEntry;
@@ -59,33 +59,57 @@ namespace RavenfieldController
                 kind = M.KindOf(shoots, flash, w.configuration.auto, e != null && e.distance == WeaponManager.WeaponEntry.Distance.Short, blast, scoped);
                 if (told.Add(w.name)) Plugin.Log.LogInfo("[Crosshair] " + w.name.Replace("(Clone)", "") + ": " + kind);
             }
-            var cam = c.fpCamera; float sway = 0f; Vector2 at; float v = a.Velocity().magnitude;
-            // Reloading and drawing swing the barrel about: the crosshair waits.
+            var cam = c.fpCamera; float sway = 0f; Vector2 at; float v = a.Velocity().magnitude; bool grounded = c.OnGround() || a.IsSeated();
             if (!shoots) off = Vector2.zero;
-            else if (held.unholstered && !held.reloading && !w.reloading && BarrelAt(w, c, cam, out at))
+            else
             {
-                float x = at.x, y = at.y; M.Keep(ref x, ref y); at = new Vector2(x, y);
-                if (!placed) { off = at; placed = true; }
-                bool firing = Reticles.SinceShot(w) < M.AfterShot;      // the kick opens it, but doesn't throw it about
-                if (!firing) { off.x = M.Ease(off.x, x, dt, M.Settle); off.y = M.Ease(off.y, y, dt, M.Settle); }
-                sway = (at - off).magnitude;
-                // One line per gun once you stand still with it: how far its barrel points from the middle, for tuning from the log.
-                steady = v < 0.1f && !firing && sway < 3f ? steady + dt : 0f;
-                if (steady > 1f && told.Add(w.name + " rest")) Plugin.Log.LogInfo("[Crosshair] " + w.name.Replace("(Clone)", "") + " at rest points " + off.x.ToString("0") + ", " + off.y.ToString("0") + " px off the middle, looking " + Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x).ToString("0") + " deg down, spread " + w.GetCurrentSpreadMagnitude().ToString("0.0000"));
+                // Where the gun points once it is calm. The crosshair only ever goes there: what the barrel does meanwhile (coming up
+                // after a sprint, kicking, reloading) opens it. It used to wait where it was while you fired, so a shot before the gun
+                // was up left it halfway (Nick, 31 Dec).
+                bool ready = held.unholstered && !held.reloading && !w.reloading; float shot = Reticles.SinceShot(w);
+                if (!ready || !grounded || a.stance == Actor.Stance.Prone && v > 0.3f) busyAt = Time.time;
+                Rest rest; if (!rests.TryGetValue(w.name, out rest)) rests[w.name] = rest = new Rest();
+                var m = Muzzle(w); var hold = cam.transform.rotation * (c.WeaponParent() != null ? c.WeaponParent().localRotation : Quaternion.identity);
+                if (m != null && M.Calm(shot, Time.time - busyAt)) rest.Learn(cam.transform.InverseTransformPoint(m.position), Quaternion.Inverse(hold) * m.forward, kind == CrosshairKind.Launcher, dt);
+                if (Hits(cam.transform.TransformPoint(rest.At), hold * rest.Way, cam, out at))
+                {
+                    float x = at.x, y = at.y; M.Keep(ref x, ref y);
+                    if (!placed) { off = new Vector2(x, y); placed = true; }
+                    off.x = M.Ease(off.x, x, dt, M.Settle); off.y = M.Ease(off.y, y, dt, M.Settle);
+                }
+                if (ready && m != null && kind != CrosshairKind.Launcher && Hits(m.position, m.forward, cam, out at)) sway = (at - off).magnitude;
+                // For tuning from the log, once per gun: its rest, and a barrel that stays away from it.
+                steady = v < 0.1f && shot > 1f && sway < 3f ? steady + dt : 0f; away = sway > 25f ? away + dt : 0f; string n = w.name.Replace("(Clone)", "");
+                if (steady > 1f && told.Add(w.name + " rest")) Plugin.Log.LogInfo("[Crosshair] " + n + " at rest points " + off.x.ToString("0") + ", " + off.y.ToString("0") + " px off the middle, looking " + Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x).ToString("0") + " deg down, spread " + w.GetCurrentSpreadMagnitude().ToString("0.0000"));
+                if (away > 1.5f && told.Add(w.name + " away")) Plugin.Log.LogInfo("[Crosshair] " + n + ": barrel " + sway.ToString("0") + " px from its rest for 1.5 s, last shot " + shot.ToString("0.0") + " s ago, speed " + v.ToString("0.0"));
             }
-            bool grounded = c.OnGround() || a.IsSeated();
             open = M.Open(open, M.OpenFor(M.SpreadPixels(w.GetCurrentSpreadMagnitude(), cam.fieldOfView), sway, a.IsSeated() ? 0f : v, grounded), dt);
         }
 
-        // Where a shot along the barrel would hit, seen from the middle of the screen.
-        static bool BarrelAt(Weapon w, FpsActorController c, Camera cam, out Vector2 at)
+        // How a gun is held when nothing moves it: its muzzle seen from the eye, and its barrel against the hold (the game's own
+        // rotation of the gun by a tenth of your look up or down). Learned while it is calm; straight ahead until then.
+        sealed class Rest
         {
-            at = Vector2.zero; var ms = w.configuration.muzzles; var m = ms != null && ms.Length > 0 ? ms[0] : null; if (m == null) return false;
-            // Some launchers throw their round upward on purpose (Thumper 2 degrees, Hydra and Javelin more than 3): it comes down
-            // where the launcher itself is pointed, so for them the hold counts and not the tube.
-            var f = kind == CrosshairKind.Launcher && c.WeaponParent() != null ? c.WeaponParent().forward : m.forward; if (Vector3.Dot(f, cam.transform.forward) < 0.8f) return false;       // some Workshop guns have a muzzle point that looks elsewhere
-            RaycastHit hit; float d = Physics.Raycast(m.position, f, out hit, 300f, Solid, QueryTriggerInteraction.Ignore) ? Mathf.Max(8f, hit.distance) : 300f;    // nearer than 8 m it would jump about
-            var p = cam.WorldToViewportPoint(m.position + f * d); if (p.z <= 0f) return false;
+            public Vector3 At = new Vector3(0.1f, -0.1f, 0.6f), Way = Vector3.forward; bool known;
+            // Some launchers throw their round upward on purpose (Thumper 2 degrees, Hydra and Javelin more than 3): it comes down where
+            // the launcher itself is pointed, so for them the hold counts and not the tube. Some Workshop guns have a muzzle that looks elsewhere.
+            public void Learn(Vector3 at, Vector3 way, bool straight, float dt)
+            {
+                if (straight || way.z < 0.95f) way = Vector3.forward;
+                float k = known ? 1f - M.Ease(1f, 0f, dt, M.LearnIn) : 1f; known = true;
+                At = Vector3.Lerp(At, at, k); Way = Vector3.Slerp(Way, way, k);
+            }
+        }
+        static readonly Dictionary<string, Rest> rests = new Dictionary<string, Rest>();
+
+        static Transform Muzzle(Weapon w) { var ms = w.configuration.muzzles; return ms != null && ms.Length > 0 ? ms[0] : null; }
+
+        // Where a shot from there would hit, seen from the middle of the screen.
+        static bool Hits(Vector3 from, Vector3 way, Camera cam, out Vector2 at)
+        {
+            at = Vector2.zero; if (Vector3.Dot(way, cam.transform.forward) < 0.8f) return false;
+            RaycastHit hit; float d = Physics.Raycast(from, way, out hit, 300f, Solid, QueryTriggerInteraction.Ignore) ? Mathf.Max(8f, hit.distance) : 300f;    // nearer than 8 m it would jump about
+            var p = cam.WorldToViewportPoint(from + way * d); if (p.z <= 0f) return false;
             at = new Vector2((p.x - 0.5f) * 1080f * cam.aspect, (0.5f - p.y) * 1080f); return true;
         }
 

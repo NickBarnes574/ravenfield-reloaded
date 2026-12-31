@@ -10,7 +10,10 @@ Your bullets leave along the barrel, not through the middle of the screen. So th
 Trial of 0.85.20.390 in the separate copy (31 Dec): hip shots of the M4 and M21 land 0 to 4 px from the crosshair at 10 and 50 m, laser within 1 px. Looking 30 degrees down the barrel points 59 px below the middle.
 Fixed in 0.85.20.391, not run yet: Thumper, Hydra and Javelin tilt their tube upward on purpose and pushed the crosshair 36 to 60 px up; launchers now count by how you hold them. The Garand gets lines (no scope), the Carl Gustav corners (warhead), snipers' dot follows the barrel, and the limit off the middle went from 60 to 90 px for looking steeply down.
 
+Nick on 0.85.20.397 (31 Dec): "the crosshair works good, but sometimes it will get stuck halfway if I'm running/walking and shoot before it has time to set". Cause: it waited in place while you fired, also when the gun was still coming up from a sprint. 0.85.20.399: it always sits at the gun's calm rest (learned per gun while nothing moves it), the barrel's movement only opens it. NOT RUN IN GAME.
+
 ## What to look at
+0. Sprint, stop and fire at once, hold the trigger until empty, let it reload; the same out of a walk and out of aiming. It must sit in its usual place the whole time and close again. A `[Crosshair] ...: barrel N px from its rest for 1.5 s` line means the gun itself stays off.
 1. `[Crosshair]` lines in the log: the shape per weapon, and how far each barrel points from the middle at rest. A large number (over 30) needs a look.
 2. Fire single shots from the hip at a wall at 10 m and at 50 m, level and looking 30 degrees down: do they land in the crosshair?
 3. Walk, turn, jump, hold the trigger, reload, switch weapons: it should open and close calmly and never wander.
