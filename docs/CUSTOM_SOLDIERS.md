@@ -6,7 +6,7 @@ Nick, 29 Dec 2026: the vanilla soldier types with more detail, plain colors, bla
 | --- | --- |
 | `SoldierKitModel.cs` | slots, parts, what fits together, the gear of each job, which pieces a choice is made of, near and far (pure, `tests/SoldierKitTests.cs`); reader of the model file |
 | `SoldierKit.cs` | the skins in the game's list, the gear on each soldier, the preview object |
-| `assets/soldiers/soldiers.bin` | the pieces, near and far version, the colors, the preview pose; written by `export.py` (project files, `ravenfield-mod/docs/soldiers/source/`) from our own models |
+| `assets/soldiers/soldiers.bin` | the pieces, near and far version, the colors, the preview pose; written by `export6.py` (project files, `ravenfield-mod/docs/soldiers/source-2/`) from our own models |
 
 Three factions (Eagle, Raven, Irregulars) in six colors are 18 more entries in the game's list of soldier skins. A team wears one like any other skin, and team files keep it by name. Other skins are not touched and keep the add-on role gear (`RoleGear.cs`).
 
@@ -14,13 +14,17 @@ On a team of ours:
 
 - A soldier wears the gear of his job (`RoleGear.RoleOf`), or without a job that of what he carries: rockets (one carrier in three), medic, ammo, tools. Observers, dog handlers and crews keep the add-on gear, over a soldier without a pack.
 - You wear your own parts in your team's faction and color. Setting `Game.SoldierGear`, empty = the faction's own gear.
-- Far away (22 to 28 m, by size on screen, so a scope brings it back) a simpler model takes over.
+- Far away (16 to 20 m, by size on screen, so a scope brings it back) a simpler model takes over.
 
 For screens: `SoldierKit.Mine`, `Keep(build)`, `Reset()`, `Team(team)`, `SetTeam(team, faction, color)`, `Rgb(color)`, `Stage(build)` (a posed soldier without game scripts, child "Gun" = where the gun lies); `SoldierBuild.Slots()`, `Parts(slot)`, `With(slot, key)`, `Fits(slot, key)`, `Name`, `Text`.
 
 Only looks: skeleton, hitboxes and the fallen body are the game's. First-person arms keep the game's shape, in the uniform's color.
 
 The colors in `soldiers.bin` are deeper than in the design pictures on purpose: the game's sun is about four times brighter and yellow, and washed the first set out.
+
+Since 0.85.20.280 (Nick, 30 Dec: the first set looked "like cheap army men"): new models. Every corner carries a paint and a shade (0 to 255), baked from how open the spot is, so creases are dark and edges light; a paint has 8 shades. Team paints follow the uniform's color, the rest (leather, brass, the role gear) are the same on every team, so a job shows by its own colors. Heads are closed balaclavas; eyewear got `visor`, `glasses`, `mask` and `fpv`; the marksman's strips are their own pack, `ghillie`. A near soldier has 40,000 to 68,000 vertices, a far one up to 18,000. Status 0.85.20.280: Built, Automated-test verified, untested in game.
+
+0.85.20.281 (Nick, 30 Dec: heads and helmets too small, pants too baggy, feet too small, soldiers a bit short): real proportions. `warp()` in `kit6.py` moves the body and all he wears together: head and headgear 14% wider and 10% higher, trousers and sleeves 12 to 24% slimmer, boots 12% longer; skeleton and hitboxes stay. A soldier is 1.82 m with boots and helmet (was 1.78). New: `h:fast` (high cut helmet with rails and its own headset), the ACH in place of the old helmet shape (key still `pasgt`), Peltor headset, handheld MBITR / Harris radio with talk switch on the plate vest. Status: Built, Automated-test verified, untested in game. 0.85.20.282: the video goggles (`e:fpv`) are one dark box with two antennas up and two down, like real FPV goggles. 0.85.20.283, after a look at .282 in the separate copy: boots of far soldiers are not simplified, a cap is worn backwards with the video goggles, the coat gives a raised thigh room. 0.85.20.284: a new model is put together on another thread (making one held a frame up for 22 to 47 ms on the laptop), and the simple model starts at 16 to 20 m instead of 22 to 28. 0.85.20.325: on top of the combined build .320, and the demolition soldier has his own pack (`demolition`: six C4 blocks, cord reel, firing device). Same status. Speed measured with .282 on the laptop: with 40 soldiers close by 49.1 ms a frame against 44.2 with the game's own soldiers, no clear difference with 20 or fewer.
 
 Status 0.85.20.194: Built, Automated-test verified, ran clean in the separate copy on 29 Dec (`tools/soldier_lab`, Dustbowl, in daylight): all 18 skins load, no errors, no clear difference in speed. Not played by Nick, other maps and night not looked at. Known: a few pixels of the thigh near the belt of a Raven coat at a raised knee.
 

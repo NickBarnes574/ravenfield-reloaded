@@ -23,8 +23,8 @@ static class SoldierKitTests
                 if (b.Pieces().Select(x => x.Key).Distinct().Count() != b.Pieces().Count) check(false, "a piece twice in " + b);
                 most = Math.Max(most, b.Pieces().Sum(x => f.Pieces[x.Key][0].Count)); mostFar = Math.Max(mostFar, b.Pieces().Sum(x => f.Pieces[x.Key][1].Count));
             }
-        check(most > 0 && most < 65536, "most vertices near: " + most);
-        check(mostFar < 12000, "most vertices far: " + mostFar);
+        check(most > 0 && most < 80000, "most vertices near: " + most);
+        check(mostFar < 18000, "most vertices far: " + mostFar);
         // rules
         var eagle = SoldierBuild.Of("eagle", "olive"); var raven = SoldierBuild.Of("raven", "red");
         check(eagle.With(SoldierSlot.Vest, "coat")[SoldierSlot.Pads] == "none", "a coat takes the pads off");
@@ -33,7 +33,7 @@ static class SoldierKitTests
         check(eagle.With(SoldierSlot.Eyewear, "goggles").With(SoldierSlot.Headgear, "beret")[SoldierSlot.Eyewear] == "none", "pushed-up goggles need a helmet or cap");
         check(eagle.With(SoldierSlot.Faction, "raven").Write() == SoldierBuild.Of("raven", "olive").Write(), "a faction brings its own gear, the color stays");
         check(eagle.With(SoldierSlot.Pack, "radio").With(SoldierSlot.Faction, "irregulars")[SoldierSlot.Pack] == "radio", "a pack you picked stays");
-        check(eagle.InTeam("raven", "gray").Write() == "raven,gray,pasgt,none,plate,small,pads", "your own parts in your team's color");
+        check(eagle.InTeam("raven", "gray").Write() == "raven,gray,pasgt,visor,plate,small,pads", "your own parts in your team's color");
         check(SoldierBuild.Read(null).Write() == eagle.Write() && SoldierBuild.Read("x,y,z").Write() == eagle.Write(), "nonsense reads as the plain soldier");
         check(SoldierBuild.Read("raven,red,bogus,goggles,coat,ammo,pads").Write() == "raven,red,steel,goggles,coat,ammo,none", "unknown parts fall back, misfits come off");
         // every job: pieces exist, covered jobs look different from a rifleman
@@ -49,13 +49,13 @@ static class SoldierKitTests
         check(med.First(x => x.Key == "p:medic").Value < 0f && med.First(x => x.Key == "p:medic#").Value == 0f, "only the pack moves in");
         check(eagle.Pieces().All(x => x.Value == 0f), "nothing moves on the vest");
         // near and far
-        check(SoldierBuild.Near(10, 60, false) && !SoldierBuild.Near(40, 60, false) && SoldierBuild.Near(25, 60, true) && !SoldierBuild.Near(25, 60, false), "near and far with a gap");
+        check(SoldierBuild.Near(10, 60, false) && !SoldierBuild.Near(40, 60, false) && SoldierBuild.Near(18, 60, true) && !SoldierBuild.Near(18, 60, false), "near and far with a gap");
         check(SoldierBuild.Near(120, 8, false), "a scope brings the detail back");
         // the file
-        check(f.Paints == 14 && SoldierBuild.All(SoldierSlot.Color).All(c => f.Colors.ContainsKey(c.Key)), "every color has its paints");
+        check(f.Paints == 29 && f.Shades == 8 && SoldierBuild.All(SoldierSlot.Color).All(c => f.Colors.ContainsKey(c.Key)), "every color has its paints");
         foreach (var p in f.Pieces) for (int l = 0; l < 2; l++)
         {
-            var g = p.Value[l]; bool weights = true, bones = true, tris = true, wind = true, paint = g.Color.All(c => c < f.Paints * SoldierModelFile.Shades), size = g.Pos.All(x => Math.Abs(x) < 2.5f);
+            var g = p.Value[l]; bool weights = true, bones = true, tris = true, wind = true, paint = g.Color.All(c => c < f.Paints), size = g.Pos.All(x => Math.Abs(x) < 2.5f);
             for (int i = 0; i < g.Count; i++) { weights &= g.Weight[i * 4] + g.Weight[i * 4 + 1] + g.Weight[i * 4 + 2] + g.Weight[i * 4 + 3] == 255; for (int c = 0; c < 4; c++) bones &= g.Bone[i * 4 + c] < 19; }
             for (int t = 0; t < g.Tris.Length; t += 3)
             {

@@ -93,7 +93,7 @@ namespace RavenfieldController
                 }
                 foreach (var t in g.Tris) tris.Add(first + t);
             }
-            var mesh = new Mesh { name = "Reloaded soldier preview" };
+            var mesh = new Mesh { name = "Reloaded soldier preview", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
             mesh.SetVertices(v); mesh.SetNormals(n); mesh.SetUVs(0, uv); mesh.SetTriangles(tris, 0); mesh.RecalculateBounds();
             var go = new GameObject("Reloaded soldier");
             go.AddComponent<MeshFilter>().sharedMesh = mesh; go.AddComponent<MeshRenderer>().sharedMaterial = Material(b.Color);
@@ -160,19 +160,20 @@ namespace RavenfieldController
         // ================================================================ models
         static Vector3 At(SoldierPiece g, int i, float back) { return new Vector3(g.Pos[i * 3], g.Pos[i * 3 + 1] + back, g.Pos[i * 3 + 2]); }
         static Vector3 Normal(SoldierPiece g, int i) { return new Vector3(g.Normal[i * 3], g.Normal[i * 3 + 1], g.Normal[i * 3 + 2]).normalized; }
-        static Vector2 Uv(SoldierPiece g, int i) { return new Vector2((g.Color[i] / SoldierModelFile.Shades + 0.5f) / file.Paints, (g.Color[i] % SoldierModelFile.Shades + 0.5f) / SoldierModelFile.Shades); }
+        // Across: the paint. Up: its shade, smooth from corner to corner (texel centers, so neither paints nor ends mix).
+        static Vector2 Uv(SoldierPiece g, int i) { return new Vector2((g.Color[i] + 0.5f) / file.Paints, (g.Shade[i] / 255f * (file.Shades - 1) + 0.5f) / file.Shades); }
         static Color Paint(string color, int paint)
         {
             byte[] c; if (!Ready() && file == null || !file.Colors.TryGetValue(color, out c)) return Color.gray;
-            int i = (SoldierModelFile.Shades / 2 * file.Paints + paint) * 3; return new Color32(c[i], c[i + 1], c[i + 2], 255);
+            int i = (file.Shades / 2 * file.Paints + paint) * 3; return new Color32(c[i], c[i + 1], c[i + 2], 255);
         }
 
         static Material Material(string color)
         {
             Material m; if (paints.TryGetValue(color, out m) && m != null) return m;
             var c = file.Colors[color];
-            var tex = new Texture2D(file.Paints, SoldierModelFile.Shades, TextureFormat.RGBA32, false) { name = "Reloaded soldier " + color, filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-            for (int y = 0; y < SoldierModelFile.Shades; y++) for (int x = 0; x < file.Paints; x++) { int i = (y * file.Paints + x) * 3; tex.SetPixel(x, y, new Color32(c[i], c[i + 1], c[i + 2], 255)); }
+            var tex = new Texture2D(file.Paints, file.Shades, TextureFormat.RGBA32, false) { name = "Reloaded soldier " + color, filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp };
+            for (int y = 0; y < file.Shades; y++) for (int x = 0; x < file.Paints; x++) { int i = (y * file.Paints + x) * 3; tex.SetPixel(x, y, new Color32(c[i], c[i + 1], c[i + 2], 255)); }
             tex.Apply(false, true);
             // a copy of the game's own soldier material: same shader, so night vision's glow keeps working
             m = new Material(ActorManager.instance.defaultActorSkin.characterSkin.materials[0]) { name = "Reloaded soldier " + color, color = Color.white, mainTexture = tex };
@@ -184,27 +185,53 @@ namespace RavenfieldController
 
         // The mesh does not know its color, so one is shared by all colors.
         static string KeyOf(SoldierBuild b, bool far) { return (far ? "far " : "near ") + string.Join(" ", b.Pieces().Select(p => p.Key).ToArray()); }
-        static Mesh MeshOf(SoldierBuild b, bool far)
+        // The numbers of a mesh, put together away from the game's own thread: 60,000 corners would hold a frame up.
+        class Model { public Vector3[] V, N; public Vector2[] Uv; public BoneWeight[] W; public int[] Tris; public Bounds Box; public volatile bool Done; public volatile Exception Wrong; }
+        static readonly Dictionary<string, Model> making = new Dictionary<string, Model>();
+
+        static void Make(Model o, List<KeyValuePair<string, float>> pieces, int level)
         {
-            var key = KeyOf(b, far); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
-            var pieces = b.Pieces(); int count = pieces.Sum(p => file.Pieces[p.Key][far ? 1 : 0].Count), at = 0, ti = 0;
-            var v = new Vector3[count]; var n = new Vector3[count]; var uv = new Vector2[count]; var w = new BoneWeight[count];
-            var tris = new int[pieces.Sum(p => file.Pieces[p.Key][far ? 1 : 0].Tris.Length)];
+            int count = pieces.Sum(p => file.Pieces[p.Key][level].Count), at = 0, ti = 0;
+            var v = o.V = new Vector3[count]; var n = o.N = new Vector3[count]; var uv = o.Uv = new Vector2[count]; var w = o.W = new BoneWeight[count];
+            var tris = o.Tris = new int[pieces.Sum(p => file.Pieces[p.Key][level].Tris.Length)]; Vector3 lo = Vector3.one * 9f, hi = -lo;
             foreach (var p in pieces)
             {
-                var g = file.Pieces[p.Key][far ? 1 : 0];
+                var g = file.Pieces[p.Key][level];
                 foreach (var t in g.Tris) tris[ti++] = at + t;
                 for (int i = 0; i < g.Count; i++, at++)
                 {
-                    v[at] = At(g, i, p.Value); n[at] = Normal(g, i); uv[at] = Uv(g, i); int k = i * 4;
+                    v[at] = At(g, i, p.Value); n[at] = Normal(g, i); uv[at] = Uv(g, i); int k = i * 4; lo = Vector3.Min(lo, v[at]); hi = Vector3.Max(hi, v[at]);
                     w[at] = new BoneWeight { boneIndex0 = g.Bone[k], boneIndex1 = g.Bone[k + 1], boneIndex2 = g.Bone[k + 2], boneIndex3 = g.Bone[k + 3],
                         weight0 = g.Weight[k] / 255f, weight1 = g.Weight[k + 1] / 255f, weight2 = g.Weight[k + 2] / 255f, weight3 = g.Weight[k + 3] / 255f };
                 }
             }
-            m = new Mesh { name = "Reloaded soldier " + key, vertices = v, normals = n, uv = uv, boneWeights = w, bindposes = bind, triangles = tris };
-            m.RecalculateBounds();
+            o.Box = new Bounds((lo + hi) * 0.5f, hi - lo);
+        }
+        static Mesh Finish(string key, Model o)
+        {
+            var m = new Mesh { name = "Reloaded soldier " + key, indexFormat = o.V.Length > 65535 ? UnityEngine.Rendering.IndexFormat.UInt32 : UnityEngine.Rendering.IndexFormat.UInt16, vertices = o.V, normals = o.N, uv = o.Uv, boneWeights = o.W, bindposes = bind };
+            m.SetTriangles(o.Tris, 0, false); m.bounds = o.Box;
             UnityEngine.Object.DontDestroyOnLoad(m);
             return meshes[key] = m;
+        }
+        static Mesh MeshOf(SoldierBuild b, bool far)
+        {
+            var key = KeyOf(b, far); Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
+            var o = new Model(); Make(o, b.Pieces(), far ? 1 : 0); return Finish(key, o);
+        }
+        // The same without waiting: null until it is there. He keeps what he wears so long.
+        static Mesh Later(SoldierBuild b, bool far, string key)
+        {
+            Model o;
+            if (!making.TryGetValue(key, out o))
+            {
+                o = making[key] = new Model(); var job = o; var pieces = b.Pieces(); int level = far ? 1 : 0;
+                System.Threading.ThreadPool.QueueUserWorkItem(x => { try { Make(job, pieces, level); } catch (Exception e) { job.Wrong = e; } job.Done = true; });
+                return null;
+            }
+            if (!o.Done || budget-- <= 0) return null;                                   // one new model at a time, the rest next time round
+            making.Remove(key); if (o.Wrong != null) throw o.Wrong;
+            return Finish(key, o);
         }
 
         // ================================================================ in the match
@@ -268,8 +295,8 @@ namespace RavenfieldController
             var key = KeyOf(b, !close);
             Mesh m; if (!meshes.TryGetValue(key, out m) || m == null)
             {
-                if (!now && budget-- <= 0) return;                                       // one new model at a time, the rest next time round
-                m = MeshOf(b, !close);
+                m = now ? MeshOf(b, !close) : Later(b, !close, key);
+                if (m == null) return;
             }
             if (a.skinnedRenderer.sharedMesh != m) a.skinnedRenderer.sharedMesh = m;
             if (a.skinnedRendererRagdoll != null && a.skinnedRendererRagdoll.sharedMesh != m) a.skinnedRendererRagdoll.sharedMesh = m;
