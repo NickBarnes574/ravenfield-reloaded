@@ -11,6 +11,9 @@ flashlight 1.9-2.1; all of Reloaded's Update 0.4-0.6; its LateUpdate 0.44; cross
 (those five one round only, the laser three). Without Update the 95th percentile falls from about 32 to 26.5 ms: cause unknown.
 Not measured: a real battle, battery against mains. Logs: laptop, Downloads/Ravenfield_Sounds/lowpoly-weapons/perf395.
 
+**0.85.20.397** (four levels of detail, same scene, on mains, flashlight on): .395 25.13 and 25.03 ms, .397 21.14 and 21.00. Raven red now costs
+about 0.75 ms more than the game's own skin, the flashlight 0.4. Logs: run397.
+
 ## What the code comparison says (reading only, no measurement)
 - Nothing new searches the scene or loads files every frame. New per frame: the crosshair (one ray, about 12 rectangles), spotting
   marks (only while somebody notices you), one more ray setup for the laser. Expected to be small.
