@@ -393,17 +393,21 @@ namespace RavenfieldController
         }
     }
 
-    // One button for everything a gun can shoot (Nick, 29 Dec 2026: no way on the controller to reach the launcher):
-    // full auto, semi-auto, then each second weapon on it, and back to the start.
+    // The fire mode button (Nick, 30 Dec 2026: from semi to full auto "it wanted to also toggle the grenade launcher").
+    // A tap goes between semi and full auto. Two quick taps take the second weapon, and one tap brings the gun back.
     internal static class FireModeModel
     {
+        public const float TwoTaps = 0.4f;
         public enum Step { None, Semi, Auto, NextWeapon }
-        // weapon: -1 = the gun itself, else the second weapon in use. canAuto: the gun came as an automatic.
-        public static Step Next(int weapon, int weapons, bool canAuto, bool auto)
+        // weapon: -1 = the gun itself, else the second weapon in use. canAuto: the gun came as an automatic. apart: its second
+        // weapon is known to be one (ours); some Workshop guns have their fire modes there, so without a choice a tap goes on to it.
+        public static Step Next(int weapon, int weapons, bool canAuto, bool auto, bool apart)
         {
-            if (weapon < 0 && canAuto && auto) return Step.Semi;
-            if (weapons > 0) return Step.NextWeapon;
-            return canAuto ? Step.Auto : Step.None;
+            if (weapon >= 0) return Step.NextWeapon;
+            if (canAuto) return auto ? Step.Semi : Step.Auto;
+            return weapons > 0 && !apart ? Step.NextWeapon : Step.None;
         }
+        // Is this tap the second of two, for the second weapon?
+        public static bool Second(int weapon, int weapons, float sinceTap, bool fromGun) { return weapon < 0 && weapons > 0 && fromGun && sinceTap >= 0f && sinceTap <= TwoTaps; }
     }
 }

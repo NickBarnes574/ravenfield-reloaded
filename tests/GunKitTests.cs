@@ -103,8 +103,9 @@ static class GunKitTests
         check(GunBuild.Parse("holo,hider,short").Stats().Speed < 1f && GunBuild.Parse("holo,hider,long").Stats().Speed > 1f, "a short barrel's bullets are slower");
 
         // One button: auto, semi, launcher, auto.
-        check(FireModeModel.Next(-1, 1, true, true) == FireModeModel.Step.Semi && FireModeModel.Next(-1, 1, true, false) == FireModeModel.Step.NextWeapon && FireModeModel.Next(0, 1, true, false) == FireModeModel.Step.NextWeapon, "fire mode: a gun with a launcher");
-        check(FireModeModel.Next(-1, 0, true, false) == FireModeModel.Step.Auto && FireModeModel.Next(-1, 0, false, false) == FireModeModel.Step.None && FireModeModel.Next(-1, 1, false, false) == FireModeModel.Step.NextWeapon, "fire mode: plain guns");
+        check(FireModeModel.Next(-1, 1, true, true, true) == FireModeModel.Step.Semi && FireModeModel.Next(-1, 1, true, false, true) == FireModeModel.Step.Auto && FireModeModel.Next(0, 1, true, false, true) == FireModeModel.Step.NextWeapon && FireModeModel.Next(-1, 1, false, false, true) == FireModeModel.Step.None, "fire mode: a tap leaves the launcher alone, and brings the gun back");
+        check(FireModeModel.Next(-1, 0, true, false, false) == FireModeModel.Step.Auto && FireModeModel.Next(-1, 0, false, false, false) == FireModeModel.Step.None && FireModeModel.Next(-1, 1, false, false, false) == FireModeModel.Step.NextWeapon, "fire mode: plain guns");
+        check(FireModeModel.Second(-1, 1, 0.2f, true) && !FireModeModel.Second(-1, 1, 0.6f, true) && !FireModeModel.Second(-1, 0, 0.2f, true) && !FireModeModel.Second(-1, 1, 0.2f, false) && !FireModeModel.Second(0, 1, 0.2f, true), "fire mode: two quick taps from the gun take the launcher");
         Console.WriteLine("GunKitTests: " + run + " checks, " + failed + " failed");
         return failed;
     }

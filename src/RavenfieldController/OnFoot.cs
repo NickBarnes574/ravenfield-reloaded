@@ -59,33 +59,68 @@ namespace RavenfieldController
 
         static readonly System.Reflection.MethodInfo switchWeapon = HarmonyLib.AccessTools.Method(typeof(Actor), "SwitchFireMode");
 
-        // The next thing the gun can shoot: full auto, semi-auto, its second weapon (a grenade launcher), full auto again.
+        // The button: a tap for semi or full auto, two quick ones for the second weapon (a grenade launcher), one to come back.
+        static Weapon tapped; static float tapAt = -9f; static bool tapFromGun, autoBefore;
         public static void Toggle()
         {
-            var a = LocalPlayer.actor;
-            if (a == null || a.dead || a.activeWeapon == null) return;
-            Weapon gun = a.activeWeapon;
-            if (gun is ThrowableWeapon) return;
-            int id = gun.GetInstanceID(), subs = gun.alternativeWeapons != null ? gun.alternativeWeapons.Count : 0;
-            if (!originalAuto.TryGetValue(id, out bool orig)) originalAuto[id] = orig = gun.configuration.auto;
+            Weapon gun; int subs; bool orig; if (!Ready(out gun, out subs, out orig)) return;
             try
             {
-                switch (FireModeModel.Next(gun.activeSubWeaponIndex, subs, orig, gun.configuration.auto))
+                if (gun == tapped && FireModeModel.Second(gun.activeSubWeaponIndex, subs, Time.unscaledTime - tapAt, tapFromGun))
                 {
-                    case FireModeModel.Step.None: Toast.Show("Semi-auto only"); return;
-                    case FireModeModel.Step.Semi: gun.SetSingleFire(); Toast.Show("Semi-auto"); break;
-                    case FireModeModel.Step.Auto: gun.SetAutoFire(); Toast.Show("Full auto"); break;
-                    case FireModeModel.Step.NextWeapon:
-                        int before = gun.activeSubWeaponIndex;
-                        switchWeapon.Invoke(a, null);                       // the game's own switch, as on the keyboard; it refuses while reloading
-                        if (gun.activeSubWeaponIndex == before) return;
-                        if (gun.activeSubWeaponIndex >= 0) Toast.Show(gun.GetActiveSubWeapon().displayName);
-                        else { if (orig && !gun.configuration.auto) gun.SetAutoFire(); Toast.Show(orig ? "Full auto" : gun.displayName); }
-                        break;
+                    tapAt = -9f; if (gun.configuration.auto != autoBefore) Set(gun, autoBefore);      // the first tap didn't mean the fire mode
+                    Second(gun); return;
                 }
-                Plugin.Rumble(0.1f, 0.25f, 40);
+                tapped = gun; tapAt = Time.unscaledTime; tapFromGun = gun.activeSubWeaponIndex < 0; autoBefore = gun.configuration.auto;
+                Step(gun, subs, orig);
             }
             catch (System.Exception e) { Plugin.Log.LogWarning("Fire mode switch failed: " + e.Message); }
+        }
+
+        // The gun wheel's places: the same without counting taps.
+        public static void Mode()
+        {
+            Weapon gun; int subs; bool orig; if (!Ready(out gun, out subs, out orig)) return;
+            try { Step(gun, subs, orig); } catch (System.Exception e) { Plugin.Log.LogWarning("Fire mode switch failed: " + e.Message); }
+        }
+        public static void SecondWeapon()
+        {
+            Weapon gun; int subs; bool orig; if (!Ready(out gun, out subs, out orig) || subs == 0) return;
+            try { Second(gun); } catch (System.Exception e) { Plugin.Log.LogWarning("Second weapon switch failed: " + e.Message); }
+        }
+        public static bool HasSecond { get { var a = LocalPlayer.actor; var w = a != null ? a.activeWeapon : null; return w != null && w.alternativeWeapons != null && w.alternativeWeapons.Count > 0; } }
+        public static bool OnSecond { get { return HasSecond && LocalPlayer.actor.activeWeapon.activeSubWeaponIndex >= 0; } }
+
+        static bool Ready(out Weapon gun, out int subs, out bool orig)
+        {
+            gun = null; subs = 0; orig = false; var a = LocalPlayer.actor;
+            if (a == null || a.dead || a.activeWeapon == null || a.activeWeapon is ThrowableWeapon) return false;
+            gun = a.activeWeapon; int id = gun.GetInstanceID(); subs = gun.alternativeWeapons != null ? gun.alternativeWeapons.Count : 0;
+            if (!originalAuto.TryGetValue(id, out orig)) originalAuto[id] = orig = gun.configuration.auto;
+            return true;
+        }
+
+        static void Set(Weapon gun, bool auto) { if (auto) gun.SetAutoFire(); else gun.SetSingleFire(); }
+
+        static void Step(Weapon gun, int subs, bool orig)
+        {
+            switch (FireModeModel.Next(gun.activeSubWeaponIndex, subs, orig, gun.configuration.auto, GunKit.Holding))
+            {
+                case FireModeModel.Step.None: Toast.Show("Semi-auto only"); return;
+                case FireModeModel.Step.Semi: Set(gun, false); Toast.Show("Semi-auto"); break;
+                case FireModeModel.Step.Auto: Set(gun, true); Toast.Show("Full auto"); break;
+                case FireModeModel.Step.NextWeapon: Second(gun); return;
+            }
+            Plugin.Rumble(0.1f, 0.25f, 40);
+        }
+
+        static void Second(Weapon gun)
+        {
+            int before = gun.activeSubWeaponIndex;
+            switchWeapon.Invoke(LocalPlayer.actor, null);               // the game's own switch, as on the keyboard; it refuses while reloading
+            if (gun.activeSubWeaponIndex == before) return;
+            Toast.Show(gun.activeSubWeaponIndex >= 0 ? gun.GetActiveSubWeapon().displayName : gun.configuration.auto ? "Full auto" : "Semi-auto");
+            Plugin.Rumble(0.1f, 0.25f, 40);
         }
     }
 
