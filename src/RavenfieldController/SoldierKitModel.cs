@@ -15,6 +15,31 @@ namespace RavenfieldController
         public SoldierPart(string key, string name, string text) { Key = key; Name = name; Text = text; }
     }
 
+    // Which soldiers a side wears, as kept in the config: one of ours, the game's own soldier, or another pack's skin.
+    // Nick, 31 Dec 2026: the blue side is "the green guys" and the red side "the new red uniformed guys" unless someone picks others.
+    internal class SideSoldiers
+    {
+        public string Faction, Color;                // ours, else null
+        public bool Game;                            // the game's own soldier, picked on purpose
+        public string Folder, Skin;      // another pack's
+        public bool Ours { get { return Faction != null; } }
+
+        public static SideSoldiers Of(string faction, string color) { return new SideSoldiers { Faction = faction, Color = color }; }
+        public static SideSoldiers Default(int team) { return team == 1 ? Of("raven", "red") : Of("eagle", "olive"); }
+        public string Write() { return Ours ? Faction + "," + Color : Game ? "game" : "skin|" + (Folder ?? "").Replace('|', ' ') + "|" + Skin; }
+        public static SideSoldiers Read(string s, int team)
+        {
+            s = (s ?? "").Trim(); if (s == "game") return new SideSoldiers { Game = true };
+            if (s.StartsWith("skin|"))
+            {
+                var p = s.Split(new[] { '|' }, 3);
+                return p.Length == 3 && p[2].Length > 0 ? new SideSoldiers { Folder = p[1], Skin = p[2] } : Default(team);
+            }
+            var k = s.Split(',');
+            return k.Length == 2 && SoldierBuild.Find(SoldierSlot.Faction, k[0]) != null && SoldierBuild.Find(SoldierSlot.Color, k[1]) != null ? Of(k[0], k[1]) : Default(team);
+        }
+    }
+
     // One choice per slot. Never changes: With() gives a new one.
     internal class SoldierBuild
     {

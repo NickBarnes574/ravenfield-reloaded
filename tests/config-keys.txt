@@ -328,3 +328,5 @@ Game.CustomGuns
 Game.GunPatriot
 Game.SoldierGear
 Keyboard.GunLightKey
+Game.BlueSoldiers
+Game.RedSoldiers

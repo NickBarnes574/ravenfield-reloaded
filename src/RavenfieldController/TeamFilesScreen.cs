@@ -205,6 +205,7 @@ namespace RavenfieldController
                         else CopyVehicles(info, cur);
                     }
                 }
+                if (!r.Builtin && (part == TeamPart.Whole || part == TeamPart.Skin)) SoldierSides.Remember(team);
                 try { GamePreview.UpdatePreview(); } catch { }
             }
             catch (Exception e) { Plugin.Log.LogWarning("Load team file: " + e.Message); Toast.Show("Couldn't load " + r.Name); return; }
@@ -219,7 +220,7 @@ namespace RavenfieldController
             var cur = GameManager.instance.gameInfo.team[team];
             if (part == TeamPart.Whole)
             {
-                cur.LoadDefault(team);
+                cur.LoadDefault(team); SoldierSides.Reset(team);
                 TeamConfigPanel.loadedConfigs[team] = "";
                 InstantActionConfigMenu.LoadedTeamConfig(team);
                 try { if (TeamConfigPanel.instance != null) TeamConfigPanel.instance.SetLoadedConfigLabel(team, ""); } catch { }
@@ -227,7 +228,7 @@ namespace RavenfieldController
             }
             // The game's LoadSkinOnly / LoadWeaponsOnly / LoadVehiclesOnly with the DEFAULT entry.
             InstantActionConfigMenu.SetTeamDirty(team, true);
-            if (part == TeamPart.Skin) cur.skin = null;
+            if (part == TeamPart.Skin) SoldierSides.Reset(team);
             else if (part == TeamPart.Weapons) { cur.ClearWeaponEntries(); cur.AddDefaultWeapons(); }
             else cur.AddOfficialVehicles();
         }

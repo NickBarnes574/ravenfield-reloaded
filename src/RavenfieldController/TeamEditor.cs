@@ -393,7 +393,7 @@ namespace RavenfieldController
 
         void PickSkin(ActorSkin s)
         {
-            Cur.skin = s;
+            Cur.skin = s; SoldierSides.Remember(team);
             Dirty(); RefreshSkins();
             Toast.Show("Skin: " + (s == null ? "Default" : s.name));
         }
@@ -414,7 +414,7 @@ namespace RavenfieldController
                         foreach (var v in (s.turret ? other.turretSlot[s.t] : other.vehicleSlot[s.v]).GetVehiclesInTier(tier).ToList())
                             if (s.turret) Cur.AddTurret(s.t, tier, v); else Cur.AddVehicle(s.v, tier, v);
             }
-            if (skin) Cur.skin = other.skin;
+            if (skin) { Cur.skin = other.skin; SoldierSides.Remember(team); }
             Dirty();
             Toast.Show("Copied from " + GameManager.instance.GetTeamName(1 - team));
             ShowTab(tab);
@@ -424,7 +424,7 @@ namespace RavenfieldController
         {
             Cur.ClearWeaponEntries(); Cur.AddDefaultWeapons();
             Cur.AddOfficialVehicles();
-            Cur.skin = null;
+            SoldierSides.Reset(team);
             Dirty();
             Toast.Show("Official army restored");
             ShowTab(tab);

@@ -31,3 +31,15 @@ Status 0.85.20.194: Built, Automated-test verified, ran clean in the separate co
 ## On the squad screen
 
 `SquadStage.cs` shows up to eight soldiers in a group (one camera without perspective; the highlighted one in front, two beside, the rest smaller and darker behind; `Front(place)` changes who stands in front) and puts a weapon in their hands (`SquadStage.Arm`, also used by `SoldierStage`): our own guns directly, any other gun the way the game holds it, measured from the PATRIOT. `SquadPlanModel.Gear(kind)` says which gear a job wears. A team with another pack's skin gets a line that says which factions can be shown. Used by the squad screen and the role menu (`SquadColumns.cs`).
+
+## Which soldiers a side wears (0.85.20.370, `SoldierSides.cs`)
+
+Nick, 31 Dec 2026: "I have no way of picking the enemy faction", the enemy wore another pack's uniform, and he wants blue to be "the green guys" and red "the new red uniformed guys". The game keeps a skin inside its army presets and loads the last preset at the start, so an old skin came back every time.
+
+- Defaults: blue = Eagle, olive; red = Raven, red. Kept in `Game.BlueSoldiers` and `Game.RedSoldiers`.
+- The last choice a player made wins over presets: the match setup (Enemy faction, Enemy color), the soldier page (The enemy), the army editor (another pack's skin or the game's own soldier too) and team files. Presets change weapons and vehicles only.
+- X on the match rows and "Reset to the official army" go back to the default. A pack that is gone: the default for that match, the choice stays.
+- Left alone: campaigns, and in co-op the armies the host sends.
+- The log says at every match start what each side wears (`[Soldiers] blue wears`).
+
+Status 0.85.20.370: Built, Automated-test verified (rules only). Untested in game.

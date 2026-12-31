@@ -36,6 +36,10 @@ static class SoldierKitTests
         check(eagle.InTeam("raven", "gray").Write() == "raven,gray,pasgt,visor,plate,small,pads", "your own parts in your team's color");
         check(SoldierBuild.Read(null).Write() == eagle.Write() && SoldierBuild.Read("x,y,z").Write() == eagle.Write(), "nonsense reads as the plain soldier");
         check(SoldierBuild.Read("raven,red,bogus,goggles,coat,ammo,pads").Write() == "raven,red,steel,goggles,coat,ammo,none", "unknown parts fall back, misfits come off");
+        // who wears what: the defaults, and what is kept
+        check(SideSoldiers.Default(0).Write() == "eagle,olive" && SideSoldiers.Default(1).Write() == "raven,red", "blue is green, red is red");
+        foreach (var w in new[] { "raven,gray", "irregulars,tan", "game", "skin|123456|Name, with | signs" }) check(SideSoldiers.Read(w, 1).Write() == w, "kept: " + w);
+        foreach (var w in new[] { null, "", "raven", "x,y", "raven,pink", "skin|x", "skin|1|" }) check(SideSoldiers.Read(w, 1).Write() == "raven,red" && SideSoldiers.Read(w, 0).Write() == "eagle,olive", "nonsense is the default: " + w);
         // every job: pieces exist, covered jobs look different from a rifleman
         foreach (GearRole r in Enum.GetValues(typeof(GearRole))) foreach (var fa in SoldierBuild.All(SoldierSlot.Faction))
         {

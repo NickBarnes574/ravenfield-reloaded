@@ -60,7 +60,7 @@ namespace RavenfieldController
         public static void SetTeam(int team, string faction, string color)
         {
             var s = Skin(faction, color); if (s == null || team < 0 || team > 1) return;
-            GameManager.instance.gameInfo.team[team].skin = s;
+            GameManager.instance.gameInfo.team[team].skin = s; SoldierSides.Remember(team);
             if (GameModeBase.activeGameMode != null && ActorManager.instance != null && ActorManager.instance.actorSkin != null) ActorManager.SetGlobalTeamSkin(team, s);
         }
         public static ActorSkin Skin(string faction, string color)

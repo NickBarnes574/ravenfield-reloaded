@@ -14,17 +14,20 @@ namespace RavenfieldController
     internal class SoldierScreen : KitScreen
     {
         public static readonly SoldierScreen Instance = new SoldierScreen();
-        class Row { public SoldierSlot Slot; public SoldierPart Part; public bool Reset; }
+        class Row { public SoldierSlot Slot; public SoldierPart Part; public bool Reset, Enemy; }
         const float ListW = 440f, DetailsW = 480f, Cap = 40f, HeadH = 36f;      // as the workbench
 
         SoldierBuild build, before; bool ours, changed; SoldierSlot? open; bool dirty, dragging; Row shown;      // ours: the team wears our soldiers, or a faction was picked here
+        SoldierBuild foe, foeBefore; bool foeOurs, openFoe;      // the enemy's faction and color (Nick, 31 Dec 2026: "I have no way of picking the enemy faction")
+        static int Enemy { get { return GameManager.PlayerTeam() == 1 ? 0 : 1; } }
+        bool FoeChanged { get { return foeOurs && (SoldierKit.Team(Enemy) == null || foe.Write() != foeBefore.Write()); } }
         readonly Dictionary<GameObject, Row> rows = new Dictionary<GameObject, Row>();
         RectTransform list; ScrollRect scroll; Text caption, detailName, detailText, detailNote; RawImage view; RectTransform steps; Text next; bool forSquad;      // forSquad: opened from the squad screen, and back to it
 
         public override bool OwnsRightStick { get { return true; } }
 
         public static bool Can { get { return MatchPreviewRig.Usable && SoldierKit.Skin("eagle", "olive") != null; } }
-        public static void Show() { var s = Instance; s.forSquad = SquadScreen.Instance.IsOpen; s.build = s.before = SoldierKit.Mine; s.ours = SoldierKit.Team(GameManager.PlayerTeam()) != null; s.changed = false; s.open = s.ours ? (SoldierSlot?)null : SoldierSlot.Faction; s.Open(); }      // another skin on the team: the factions first, each one shown
+        public static void Show() { var s = Instance; s.forSquad = SquadScreen.Instance.IsOpen; s.build = s.before = SoldierKit.Mine; s.ours = SoldierKit.Team(GameManager.PlayerTeam()) != null; s.changed = false; s.openFoe = false; s.foeOurs = SoldierKit.Team(Enemy) != null; s.foe = s.foeBefore = SoldierKit.Team(Enemy) ?? SoldierSides.DefaultOf(Enemy); s.open = s.ours ? (SoldierSlot?)null : SoldierSlot.Faction; s.Open(); }      // another skin on the team: the factions first, each one shown
 
         protected override void Build()
         {
@@ -53,31 +56,38 @@ namespace RavenfieldController
         void Rebuild(Func<Row, bool> focus)
         {
             TitleText.text = "SOLDIER";
-            SubText.text = !ours ? "Your team wears a soldier from another pack. Pick a faction, or go on as it is" : open.HasValue ? Name(open.Value) : "The look of your team, and your own gear";
+            SubText.text = !ours ? "Your team wears a soldier from another pack. Pick a faction, or go on as it is" : open.HasValue ? (openFoe ? "Enemy " + Name(open.Value).ToLowerInvariant() : Name(open.Value)) : "The look of your team and the enemy, and your own gear";
             Kit.Clear(list); rows.Clear(); GameObject first = null, wanted = null, worn = null;
-            caption.text = open.HasValue ? Name(open.Value).ToUpperInvariant() : "YOUR TEAM";
+            caption.text = open.HasValue ? (openFoe ? "ENEMY " : "") + Name(open.Value).ToUpperInvariant() : "YOUR TEAM";
             if (!open.HasValue)
             {
                 foreach (var s in new[] { SoldierSlot.Faction, SoldierSlot.Color }) if (ours || s == SoldierSlot.Faction) Add(new Row { Slot = s }, ref first, ref wanted, ref worn, focus);
                 if (ours)
                 {
-                    var head = Kit.Child("Heading", list); var le = head.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = HeadH;
-                    Kit.Label(head.transform, "YOUR SOLDIER", TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.XS, Tokens.Space.XS), Vector2.zero);
+                    Heading("THE ENEMY");
+                    foreach (var s in new[] { SoldierSlot.Faction, SoldierSlot.Color }) if (foeOurs || s == SoldierSlot.Faction) Add(new Row { Slot = s, Enemy = true }, ref first, ref wanted, ref worn, focus);
+                    Heading("YOUR SOLDIER");
                     foreach (var s in build.Slots()) if (s != SoldierSlot.Faction && s != SoldierSlot.Color) Add(new Row { Slot = s }, ref first, ref wanted, ref worn, focus);
                     if (build.Write() != Plain.Write()) Add(new Row { Reset = true }, ref first, ref wanted, ref worn, focus);
                 }
             }
-            else foreach (var p in build.Parts(open.Value)) Add(new Row { Slot = open.Value, Part = p }, ref first, ref wanted, ref worn, focus);
+            else foreach (var p in (openFoe ? foe : build).Parts(open.Value)) Add(new Row { Slot = open.Value, Part = p, Enemy = openFoe }, ref first, ref wanted, ref worn, focus);
             shown = null; dirty = true; Canvas.ForceUpdateCanvases();
             var f = wanted ?? worn ?? first; if (Kit.Top == this && f != null) { MenuNav.RequestFocus(f); Kit.ScrollTo(scroll, (RectTransform)f.transform); }
+        }
+        void Heading(string text)
+        {
+            var head = Kit.Child("Heading", list); var le = head.AddComponent<LayoutElement>(); le.minHeight = le.preferredHeight = HeadH;
+            Kit.Label(head.transform, text, TS.SectionLabel, FontStyle.Bold, Theme.TextSecondary, TextAnchor.LowerLeft, Vector2.zero, Vector2.one, new Vector2(Tokens.Space.XS, Tokens.Space.XS), Vector2.zero);
         }
         SoldierBuild Plain { get { return SoldierBuild.Of(build.Faction, build.Color); } }
         static string Name(SoldierSlot s) { return s == SoldierSlot.Pads ? "Pads" : s.ToString(); }
 
         void Add(Row r, ref GameObject first, ref GameObject wanted, ref GameObject worn, Func<Row, bool> focus)
         {
-            KitListItem it = r.Reset ? KitControls.ListItem(list, "The faction's own gear", null, "rotate-ccw") : r.Part != null ? KitControls.ListItem(list, r.Part.Name) : KitControls.ListItem(list, ours ? SoldierBuild.Name(r.Slot, build[r.Slot]) : "Not chosen", Name(r.Slot));
-            bool on = ours && r.Part != null && build[r.Slot] == r.Part.Key; var go = it.gameObject; string color = r.Slot != SoldierSlot.Color || r.Reset ? null : r.Part != null ? r.Part.Key : build.Color;
+            var b = r.Enemy ? foe : build; bool ours = r.Enemy ? foeOurs : this.ours;
+            KitListItem it = r.Reset ? KitControls.ListItem(list, "The faction's own gear", null, "rotate-ccw") : r.Part != null ? KitControls.ListItem(list, r.Part.Name) : KitControls.ListItem(list, ours ? SoldierBuild.Name(r.Slot, b[r.Slot]) : r.Enemy ? SoldierSides.Label(Enemy) : "Not chosen", Name(r.Slot));
+            bool on = ours && r.Part != null && b[r.Slot] == r.Part.Key; var go = it.gameObject; string color = r.Slot != SoldierSlot.Color || r.Reset ? null : r.Part != null ? r.Part.Key : b.Color;
             it.Title.rectTransform.offsetMax = new Vector2(color != null ? -100f : -56f, it.Title.rectTransform.offsetMax.y);
             if (color != null) { var s = Kit.Place(Kit.Child("Color", go.transform), new Vector2(1, 0.5f), new Vector2(1, 0.5f), new Vector2(-92, -14), new Vector2(-52, 14)); Kit.Img(s, SoldierKit.Rgb(color), true).raycastTarget = false; }      // the size of the workbench's swatch
             Selection.Mark(go, on, Theme.Interactive, new Vector2(1f, 0.5f), new Vector2(-Tokens.Space.L, 0f));
@@ -88,11 +98,12 @@ namespace RavenfieldController
         void Pick(Row r)
         {
             if (r.Reset) { build = Plain; changed = true; Toast.Show("The gear of the " + SoldierBuild.Name(SoldierSlot.Faction, build.Faction) + " faction"); Rebuild(null); return; }
-            if (r.Part == null) { open = r.Slot; Rebuild(null); return; }
+            if (r.Part == null) { open = r.Slot; openFoe = r.Enemy; Rebuild(null); return; }
+            if (r.Enemy) { foe = foeOurs ? foe.With(r.Slot, r.Part.Key) : SoldierBuild.Of(r.Part.Key, foe.Color); foeOurs = true; CloseSlot(); return; }
             if (!ours) { ours = changed = true; build = SoldierBuild.Of(r.Part.Key, build.Color); } else { build = build.With(r.Slot, r.Part.Key); changed = SoldierKit.Team(GameManager.PlayerTeam()) == null || build.Write() != before.Write(); }
             CloseSlot();
         }
-        void CloseSlot() { var s = open; open = null; Rebuild(x => s.HasValue && !x.Reset && x.Slot == s.Value); }
+        void CloseSlot() { var s = open; bool e = openFoe; open = null; openFoe = false; Rebuild(x => s.HasValue && !x.Reset && x.Slot == s.Value && x.Enemy == e); }
 
         // ---------------------------------------------------------------- input
         Row Focused() { Row r; var f = MenuNav.CurrentFocus; return f != null && rows.TryGetValue(f, out r) ? r : null; }
@@ -100,7 +111,7 @@ namespace RavenfieldController
         public override bool OnBack()
         {
             if (open.HasValue && ours) { CloseSlot(); return true; }
-            if (!changed) { Leave(); return true; }
+            if (!changed && !FoeChanged) { Leave(); return true; }
             ActionMenu.Show("Keep your changes?", new List<KeyValuePair<string, Action>>
             {
                 new KeyValuePair<string, Action>("Keep them", () => { Save(); Leave(); }),
@@ -118,6 +129,7 @@ namespace RavenfieldController
 
         void Save()
         {
+            if (FoeChanged) SoldierKit.SetTeam(Enemy, foe.Faction, foe.Color);
             if (ours)
             {
                 int team = GameManager.PlayerTeam(); var now = SoldierKit.Team(team);
@@ -153,10 +165,19 @@ namespace RavenfieldController
         // The highlighted choice, worn already on the soldier in the middle.
         void Detail(Row r)
         {
+            if (r.Enemy) { DetailFoe(r); return; }
             string key = r.Part != null ? r.Part.Key : build[r.Slot]; var now = r.Reset ? Plain : r.Part == null ? build : !ours ? SoldierBuild.Of(r.Part.Key, build.Color) : build.With(r.Slot, r.Part.Key);
             detailName.text = r.Reset ? "The faction's own gear" : !ours && r.Part == null ? "Faction" : SoldierBuild.Name(r.Slot, key); detailText.text = r.Reset ? "Takes off what you changed." : !ours && r.Part == null ? "Three factions, each in six colors." : SoldierBuild.Text(r.Slot, key);
             detailNote.text = r.Reset ? "" : r.Slot == SoldierSlot.Faction || r.Slot == SoldierSlot.Color ? "For everyone on your team." : "Only for you. It changes how you look, nothing else.";
             SoldierStage.Set(now, r.Reset || r.Part == null ? (SoldierSlot?)null : r.Slot);
+        }
+
+        void DetailFoe(Row r)
+        {
+            bool named = foeOurs || r.Part != null; string key = r.Part != null ? r.Part.Key : foe[r.Slot];
+            detailName.text = named ? SoldierBuild.Name(r.Slot, key) : SoldierSides.Label(Enemy); detailText.text = named ? SoldierBuild.Text(r.Slot, key) : "The enemy wears this skin now. Pick a faction for our own soldiers.";
+            detailNote.text = "For every enemy, in this match and the next ones.";
+            SoldierStage.Set(r.Part == null ? foe : foeOurs ? foe.With(r.Slot, r.Part.Key) : SoldierBuild.Of(r.Part.Key, foe.Color), null);
         }
 
         public override void Prompts(List<KeyValuePair<string, string>> p, GameObject focus)
