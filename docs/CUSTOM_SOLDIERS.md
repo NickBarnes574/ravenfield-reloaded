@@ -60,4 +60,4 @@ Measured in .395 by the weapons work: 30 Raven soldiers in view cost about 3 ms 
 - The near model is unchanged. `lod.py` (project files, `ravenfield-mod/docs/soldiers/source-2/`) draws the levels as large as the screen shows them and compares them.
 - `SoldierKit.Count()` says how many soldiers wear which level and the triangles drawn, for a test lab.
 
-Status 0.85.20.396: Built, Automated-test verified. Untested in game, the gain is not measured yet.
+Status 0.85.20.397: Built, Automated-test verified, measured in the separate copy on 31 Dec (Mountain Base, 30 Ravens in view, 1280x720): 25 ms a frame before, 21 ms now; Raven costs about 0.75 ms more than the game's own soldier, before about 3. No visible jump at the borders in still pictures, add-on gear sits right. Not tested: 1080 lines, the switch through a scope.
