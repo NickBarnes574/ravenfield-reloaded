@@ -152,7 +152,8 @@ namespace RavenfieldController
                 dirty = true;                                     // distances move: redraw at the read rate (Text skips equal strings)
             }
             markerMode = !hudShown || mapOpen ? MissionMarkers.Off : marker != null ? marker.Value : MissionMarkers.All;
-            if (!hudShown || root == null) { Show(PanelView.None, false); return; }
+            // The drone feed is the drone's own picture: no mission panel over it (31 Dec, seen over the FPV feed).
+            if (!hudShown || root == null || So05Drones.Piloting || So05Drones.FeedShowing) { Show(PanelView.None, false); return; }
 
             bool held = Held;
             // While a radio line shows on the left, the list waits: one line now, its 5 seconds after the message.
