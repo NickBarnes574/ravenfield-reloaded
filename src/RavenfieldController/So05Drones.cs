@@ -1737,7 +1737,7 @@ namespace RavenfieldController
             }
             // SO-05d feed screen: an FPV-style on-screen display (OSD), drawn live. Diegetic exception to the Kit styling
             // (it is the drone's camera picture): white monospace characters with a dark outline, no panels.
-            DrawOsd(d, w, h, dist, signal, t);
+            DrawOsd(d, w, h, home, signal, t);
             // Bomb drone: where the bomb would land now (the native BombCamera maths).
             if (d.Type == DroneType.Bomb && d.Bombs > 0 && feedCam != null)
             {
@@ -1787,13 +1787,13 @@ namespace RavenfieldController
         // scanlines, grain, vignette); the bomb and recon drones are digital HD feeds (clean thin text, status bar,
         // compass ribbon, gimbal and telemetry rows), like a commercial drone app. Both are the drone's own camera picture,
         // a documented diegetic exception to the Kit styling: no panels, token colours only.
-        static void DrawOsd(Drone d, float w, float h, float dist, float signal, float t)
+        static void DrawOsd(Drone d, float w, float h, float home, float signal, float t)
         {
-            if (d.Type == DroneType.Fpv) DrawFpvOsd(d, w, h, dist, signal, t);
-            else DrawHdOsd(d, w, h, dist, signal, t);
+            if (d.Type == DroneType.Fpv) DrawFpvOsd(d, w, h, home, signal, t);
+            else DrawHdOsd(d, w, h, home, signal, t);
         }
 
-        static void DrawFpvOsd(Drone d, float w, float h, float dist, float signal, float t)
+        static void DrawFpvOsd(Drone d, float w, float h, float home, float signal, float t)
         {
             if (osd == null)
             {
@@ -1824,7 +1824,7 @@ namespace RavenfieldController
 
             Osd(rx, h * 0.12f, "RSSI " + So05DroneModel.Rssi(signal).ToString("00"), cell, false);
             Osd(rx, h * 0.19f, "LQ " + So05DroneModel.Lq(signal), cell, false);
-            Osd(rx, h * 0.26f, "HOME " + (dist * So05DroneModel.RangeScale(d.Type)).ToString("0") + "M", cell, false);
+            Osd(rx, h * 0.26f, "HOME " + home.ToString("0") + "M", cell, false);
             if (d.Type == DroneType.Bomb) Osd(rx, h * 0.33f, "BOMB " + d.Bombs + "/" + So05DroneModel.BombsPerDrone, cell, false);
             else if (d.Type == DroneType.Recon) Osd(rx, h * 0.33f, "TAG AUTO", cell, false);
 
@@ -1887,7 +1887,7 @@ namespace RavenfieldController
         }
 
         static GUIStyle hd, hdSmall, hdBig;
-        static void DrawHdOsd(Drone d, float w, float h, float dist, float signal, float t)
+        static void DrawHdOsd(Drone d, float w, float h, float home, float signal, float t)
         {
             if (hd == null)
             {
@@ -1969,7 +1969,7 @@ namespace RavenfieldController
             float ty = h - Tokens.Space.XXXL * 2.4f;
             for (int i = 0; i < 6; i++) { GUI.color = Theme.Shadow(0.06f); GUI.DrawTexture(new Rect(0f, ty - row * 0.5f + i * row * 0.35f, w, h - ty + row), white); }
             GUI.color = oldC;
-            var cells = new[] { "H  " + height.ToString("0") + " m", "D  " + (dist * So05DroneModel.RangeScale(d.Type)).ToString("0") + " m", "H.S  " + hv.magnitude.ToString("0.0", Inv) + " m/s", "V.S  " + d.Vel.y.ToString("0.0", Inv) + " m/s" };
+            var cells = new[] { "H  " + height.ToString("0") + " m", "D  " + home.ToString("0") + " m", "H.S  " + hv.magnitude.ToString("0.0", Inv) + " m/s", "V.S  " + d.Vel.y.ToString("0.0", Inv) + " m/s" };
             float cw = 190f, x0 = cx - cw * cells.Length / 2f;
             for (int i = 0; i < cells.Length; i++) HdTextCentre(new Rect(x0 + i * cw, ty, cw, row), cells[i], hd, Theme.TextPrimary);
             string kit = d.Type == DroneType.Bomb ? "BOMBS  " + d.Bombs + " / " + So05DroneModel.BombsPerDrone : "AUTO TAG  ON";

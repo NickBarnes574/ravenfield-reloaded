@@ -543,7 +543,7 @@ namespace RavenfieldController
         // leaves, the housing closes down to the part that stays.
         static void LayoutLeft(HudFacts f, float quietA)
         {
-            bool here = f.OnFoot || f.Seated, body = here && Shown(HudElement.Health), squad = here && f.SquadCount > 0 && Shown(HudElement.Squad);
+            bool here = (f.OnFoot || f.Seated) && !So05Drones.Piloting, body = here && Shown(HudElement.Health), squad = here && f.SquadCount > 0 && Shown(HudElement.Squad);
             float bodyH = !body ? 0f : f.Seated ? VehicleH : HealthH, rowsH = HudModel.SquadRows(f) * HudCell.H;
             float room = squad ? HudFrameModel.PartRoom(quietA) : 0f;
             bool open = squad && room > 0.01f;
@@ -566,10 +566,11 @@ namespace RavenfieldController
         static CanvasGroup squadGroup, healthGroup, weaponGroup;
 
         // Bottom right: the vehicle's systems, the weapon, its slots. The map slides over it: then it steps aside.
+        // Both panels are away while you look through a drone: they would lie over its own readings.
         static void LayoutRight(HudFacts f)
         {
-            bool gun = !f.MapOpen && Shown(HudElement.Weapon) && (f.OnFoot || f.Seated && f.SeatWeapon), slots = gun && slotRowOn;
-            bool systems = !f.MapOpen && f.Seated && chipCount > 0 && Shown(HudElement.Extras);
+            bool on = !f.MapOpen && !So05Drones.Piloting, gun = on && Shown(HudElement.Weapon) && (f.OnFoot || f.Seated && f.SeatWeapon), slots = gun && slotRowOn;
+            bool systems = on && f.Seated && chipCount > 0 && Shown(HudElement.Extras);
             Active(right.Go, gun || systems);
             if (!gun && !systems) return;
             Size(right, HudElement.Weapon);
