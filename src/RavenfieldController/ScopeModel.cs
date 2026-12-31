@@ -224,6 +224,13 @@ namespace RavenfieldController
         // A pixel at one metre, for the camera's upright angle.
         public static float Pixel(float fov, int height) { return 2f * (float)Math.Tan(fov * Math.PI / 360) / Math.Max(1, height); }
 
+        // Is this place on the pane? 1 on it, 0 past the edge. x and y: 1 = half the pane's width and height, from its middle.
+        public static float OnGlass(bool square, float x, float y)
+        {
+            double d = square ? Math.Pow(Math.Pow(Math.Abs(x), 8) + Math.Pow(Math.Abs(y), 8), 0.125) : Math.Sqrt(x * x + y * y);
+            return (float)Math.Max(0, Math.Min(1, (1 - d) / 0.05));
+        }
+
         // The lit mark of a sight, in metres at one metre away. The dots are a little and the ring twice their real size, or a
         // screen can't show them (the real ring is 68 minutes of angle wide: 27 pixels at 720 lines).
         public static ScopePicture Floating(string id, float pixel)

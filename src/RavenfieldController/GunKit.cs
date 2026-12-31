@@ -42,7 +42,7 @@ namespace RavenfieldController
         class Fitted
         {
             public GunSecond Kind; public Weapon Alt; public float AltAim; public bool AltMoved; public Transform Tube, Shell, Moving; public Vector3 TubeRest, MovingRest; public Renderer[] ShellLooks; public Transform UpOutside, DownOutside; public GameObject AltScope;
-            public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
+            public Transform Mark, Pane, Magnifier; public Vector3 MarkFar; public string MarkId; public int MarkFor; public Mesh OwnMark; public Vector3[] MarkAt; public Color[] MarkLit; public Vector2 PaneHalf; public bool Window; public float In; public bool Through;      // the floating dot or ring; the swinging magnifier
             public Weapon W; public GunBuild B; public Transform Body; public Vector3 Shift; public float Aim, Reload, Plain, Pace = 1f;
             public GameObject Muzzle, MuzzleOutside, Up, Down; public bool Second, Prone; public Light Torch; public Renderer Dot; public bool Quiet; public GameObject Scope; public ScopeZoom Zoom; public ScopeView View; public float ZoomTo; public string ZoomName;
         }
@@ -489,8 +489,9 @@ namespace RavenfieldController
                     glass.localPosition = new Vector3(0f, g.SeatY - g.SightAt + p.Back + at, g.SeatZ + f.B.Line);
                     glass.localScale = new Vector3(wide * 2f, high * 2f, 0.02f); if (!window) glass.GetComponent<MeshFilter>().sharedMesh = Disc();
                     var r = picture.GetComponent<MeshRenderer>();
-                    if (dotReticle == null) dotReticle = new Material(r.sharedMaterial) { name = "Reloaded sight mark", mainTexture = LightPicture() };
-                    r.sharedMaterial = dotReticle; f.Mark = picture; f.MarkFar = picture.localPosition; f.MarkId = p.Id; f.Pane = glass; Mark(f, null);
+                    // The game's own material only adds light, so its red is gone before a bright sky. Ours covers what is behind it.
+                    if (dotReticle == null) dotReticle = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded sight mark", color = Theme.Hex(0xFF140D) };     // the light itself
+                    r.sharedMaterial = dotReticle; f.Mark = picture; f.MarkFar = picture.localPosition; f.MarkId = p.Id; f.Pane = glass; f.PaneHalf = new Vector2(wide, high); f.Window = window; Mark(f, null);
                     // What you see of the glass itself.
                     if (windowGlass == null) windowGlass = Flat(ScopeModel.Glass(true), 1f); if (lensGlass == null) lensGlass = Flat(ScopeModel.Glass(false), 1f);
                     if (pane == null) pane = new Material(Shader.Find("Sprites/Default")) { name = "Reloaded sight glass" };
@@ -539,7 +540,7 @@ namespace RavenfieldController
         {
             var t = p.Triangles.ToArray(); var v = p.Points;
             for (int i = 0; i < t.Length; i += 3) { var a = v[t[i]]; var b = v[t[i + 1]]; var c = v[t[i + 2]]; if ((b.X - a.X) * (c.Y - a.Y) - (b.Y - a.Y) * (c.X - a.X) > 0f) { int k = t[i + 1]; t[i + 1] = t[i + 2]; t[i + 2] = k; } }
-            var m = new Mesh { name = "Reloaded sight picture", vertices = v.Select(q => new Vector3(q.X * unit, q.Y * unit, 0f)).ToArray(), colors = v.Select(q => { Color c; c.r = q.R; c.g = q.G; c.b = q.B; c.a = q.A; return c; }).ToArray(), uv = v.Select(q => new Vector2(0.02f + 0.96f * q.A, 0.5f)).ToArray(), triangles = t };
+            var m = new Mesh { name = "Reloaded sight picture", vertices = v.Select(q => new Vector3(q.X * unit, q.Y * unit, 0f)).ToArray(), colors = v.Select(q => { Color c; c.r = q.R; c.g = q.G; c.b = q.B; c.a = q.A; return c; }).ToArray(), triangles = t };
             m.RecalculateNormals(); m.RecalculateBounds(); return m;
         }
 
@@ -553,24 +554,25 @@ namespace RavenfieldController
             {
                 f.MarkFor = Screen.height; if (f.OwnMark != null) UnityEngine.Object.Destroy(f.OwnMark);
                 f.OwnMark = Flat(ScopeModel.Floating(f.MarkId, ScopeModel.Pixel(M.Fov(f.B.Part(GunSlot.Sight).Zoom[0]), Screen.height)), 1f);
-                f.OwnMark.colors = null;                         // the game's shader for this takes no colors from a mesh
+                f.OwnMark.MarkDynamic(); f.MarkAt = f.OwnMark.vertices; f.MarkLit = f.OwnMark.colors;
                 f.Mark.GetComponent<MeshFilter>().sharedMesh = f.OwnMark;
             }
-            Vector3 at = f.MarkFar; float size = Mathf.Max(1f, Mathf.Abs(f.MarkFar.y));
+            Vector3 at = f.MarkFar; float size = Mathf.Max(1f, Mathf.Abs(f.MarkFar.y)); bool through = false;
             if (eye != null)
             {
                 var from = f.Mark.parent.InverseTransformPoint(eye.transform.position); float plane = f.Pane.localPosition.y + 0.004f * Mathf.Sign(f.MarkFar.y), part = (plane - from.y) / (f.MarkFar.y - from.y);
-                if (part > 0.002f && part < 1f) { at = Vector3.Lerp(from, f.MarkFar, part); size = Mathf.Abs(plane - from.y); }
+                if (part > 0.002f && part < 1f) { at = Vector3.Lerp(from, f.MarkFar, part); size = Mathf.Abs(plane - from.y); through = true; }
             }
             f.Mark.localPosition = at; f.Mark.localScale = Vector3.one * size;
-        }
-
-        // The light of the marks: nothing at the left, full at the right. A mesh picks its brightness across.
-        static Texture2D LightPicture()
-        {
-            const int N = 64; var t = new Texture2D(N, 1, TextureFormat.RGBA32, false) { name = "Reloaded sight mark", wrapMode = TextureWrapMode.Clamp }; var px = new Color[N];
-            for (int x = 0; x < N; x++) { float k = x / (N - 1f); Color lit = Theme.Hex(0xFF140D) * k; lit.a = k; px[x] = lit; }     // the light itself
-            t.SetPixels(px); t.Apply(false, true); return t;
+            // Only what lies on the glass is lit; the edge of the pane cuts the rest off.
+            var turn = f.Mark.localRotation; var mid = f.Pane.localPosition; var fresh = f.OwnMark.colors32; bool changed = false;
+            for (int i = 0; i < f.MarkAt.Length; i++)
+            {
+                float k = 0f;
+                if (through) { var q = at + turn * (f.MarkAt[i] * size); k = ScopeModel.OnGlass(f.Window, (q.x - mid.x) / f.PaneHalf.x, (q.z - mid.z) / f.PaneHalf.y); }
+                Color c = Color.white; c.a = f.MarkLit[i].a * k; Color32 n = c; if (n.a != fresh[i].a || n.g != fresh[i].g) changed = true; fresh[i] = n;
+            }
+            if (changed) f.OwnMark.colors32 = fresh;
         }
 
         // The magnifier swings in and out; once it is in, the game takes you behind it as with a scope.

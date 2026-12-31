@@ -249,7 +249,7 @@ namespace RavenfieldController
         public static void Tick()
         {
             if (failed || Time.unscaledTime < next && Time.unscaledTime > next - 5f) return;
-            next = Time.unscaledTime + TickSeconds;
+            next = Time.unscaledTime + (making.Count > 0 ? 0.05f : TickSeconds);          // some wait for their gear: look more often, still one model at a time
             try
             {
                 Register();

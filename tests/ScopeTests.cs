@@ -28,6 +28,8 @@ static class ScopeTests
         }
         foreach (var square in new[] { true, false }) { var g = ScopeModel.Glass(square); check(g.Points.All(v => Math.Abs(v.X) <= 1.001f && Math.Abs(v.Y) <= 1.001f) && g.Points.Where(v => Math.Abs(v.X) < 0.01f && Math.Abs(v.Y) < 0.01f).All(v => v.A < 0.1f), "sights: the glass is clear in the middle"); }
 
+        check(ScopeModel.OnGlass(false, 0f, 0.9f) == 1f && ScopeModel.OnGlass(false, 0.8f, 0.8f) == 0f && ScopeModel.OnGlass(true, 0.8f, 0.8f) == 1f && ScopeModel.OnGlass(true, 1.01f, 0f) == 0f, "sights: the mark ends where the glass does, round or square");
+
         check(Math.Abs(ScopeModel.Mil(2f * 180f / (float)Math.PI * (float)Math.Atan(0.01 / 0.92)) - 0.1f) < 1e-4f, "marks: a mil is a thousandth of the distance");
         check(ScopeModel.Edge(0f, 1f, 0f) == 1f && Math.Abs(ScopeModel.Edge(0.5f, 1f, 0f) - 1.5f) < 1e-5f, "lens: one circle, or two side by side");
         foreach (var s in GunKitModel.For(GunSlot.Sight).Where(s => s.Scope || s.Magnifier)) foreach (var x in s.Zoom)
