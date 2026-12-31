@@ -40,7 +40,7 @@ static class SettingsLayoutTests
         "Hud.RadioComms", "Hud.RadioScript", "Hud.CoopNameTags", "Hud.CoopMarkerDistance", "Hud.CoopMarkerShowDistance",
         "Hud.CoopMarkersThroughObstacles", "Hud.MapPlayerMarkers", "Hud.MapVehicleIcons", "Hud.DeathCard", "Hud.KillCamPicture",
         "Reticles.AimReticle", "Reticles.GunReticle", "Reticles.ThirdPersonUnzoomed", "Reticles.LockMarkers", "Reticles.ReticleColor", "Reticles.ReticleSize", "Reticles.ReticleOpacity",
-        "Reticles.ShowReloadProgress", "Reticles.ShowVehicleStatus", "Reticles.ShowRange", "Reticles.OnFootReticle", "Reticles.OnFootReticleWhenAiming",
+        "Reticles.ShowReloadProgress", "Reticles.ShowVehicleStatus", "Reticles.ShowRange", "Reticles.Crosshair", "Reticles.OnFootReticleWhenAiming",
         "Interface.ModernMenus", "Interface.MenuButtonPrompts", "Interface.RebuiltScreens", "Interface.DeployMapLayout", "Interface.DeploySpawnPreview", "Interface.ReloadedSplash",
         "Interface.SplashSeconds", "Interface.IntroVideo", "Interface.ReloadedLoading", "Interface.AfterActionReport", "Interface.StartupDetails", "Interface.FasterModLoading", "Interface.RoleGear", "Interface.SoldierMotion", "Interface.LowPolyEffects", "Game.CustomGuns", "Interface.ReloadedStartup",
         "Interface.ModernMatchSetup", "Interface.MenuAnimations", "Interface.ReloadedFrontend", "Interface.MenuScale", "Interface.ModernWeaponPicker",

@@ -1,0 +1,135 @@
+// The on-foot crosshair (CrosshairModel.cs). Your bullets leave along the barrel, not through the middle of the screen
+// (FpsActorController.UseMuzzleDirection), so the crosshair sits calmly where the barrel points and opens for whatever
+// the gun does around that point: its spread, its sway, your steps. IMGUI, from Plugin.OnGUI.
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using M = RavenfieldController.CrosshairModel;
+
+namespace RavenfieldController
+{
+    internal static class Crosshair
+    {
+        const int Solid = ~(1 << 18 | 1 << 2);      // everything but your own hands and gun, as the gun laser
+        static readonly List<CrosshairBox> boxes = new List<CrosshairBox>();
+        static readonly HashSet<string> told = new HashSet<string>();
+        static Weapon gun; static CrosshairKind kind; static bool placed, failed;
+        static Vector2 off;                          // from the middle of the screen, 1080p pixels, y down
+        static float open, alpha, steady; static int stepped = -1;
+
+        public static void Draw()
+        {
+            if (failed || Reticles.FootStyle == AimReticleStyle.None || Event.current.type != EventType.Repaint) return;
+            try
+            {
+                if (stepped != Time.frameCount) { bool gap = Time.frameCount - stepped > 1; stepped = Time.frameCount; if (gap) alpha = 0f; Step(Time.deltaTime); }
+                if (alpha <= 0f) return;
+                float s = Screen.height / 1080f;
+                Render(new Vector2(Screen.width * 0.5f, Screen.height * 0.5f) + off * s, s, Reticles.FootStyle, kind, open, alpha);
+            }
+            catch (Exception e) { failed = true; Plugin.Log.LogError("[Crosshair] switched off: " + e); }
+        }
+
+        // Where the crosshair is on the screen, for what has to agree with it (the gun laser). False = not shown.
+        public static bool Ray(Camera cam, out Ray ray)
+        {
+            bool on = !failed && alpha > 0f && Time.frameCount - stepped <= 1 && cam != null; ray = new Ray();
+            if (on) { float s = cam.pixelHeight / 1080f; ray = cam.ScreenPointToRay(new Vector3(cam.pixelWidth * 0.5f + off.x * s, cam.pixelHeight * 0.5f - off.y * s, 0f)); }
+            return on;
+        }
+
+        static bool Wanted(Actor a, FpsActorController c, Weapon w)
+        {
+            if (a == null || c == null || w == null || a.dead || a.fallenOver || a.IsOnLadder() || GameManager.gameOver || GameManager.IsSpectating()) return false;
+            if (a.IsSeated() && !a.seat.CanUsePersonalWeapons() || w is MountedWeapon) return false;
+            if (LoadoutUi.IsOpen() || IngameMenuUi.IsOpen() || StrategyUi.IsOpen()) return false;
+            if (c.GetActiveCamera() != c.fpCamera || c.IsSprinting()) return false;
+            return Reticles.FootWhenAiming || !(Plugin.AimHeld || a.IsAiming() || Scopes.Up);
+        }
+
+        static void Step(float dt)
+        {
+            var a = LocalPlayer.actor; var c = LocalPlayer.controller; var held = a != null ? a.activeWeapon : null; var w = held != null ? held.GetActiveSubWeapon() ?? held : null;
+            bool on = Wanted(a, c, w); alpha = M.Show(alpha, on, dt);
+            if (!on) return;                         // fades where it is, as wide as it is
+            if (w != gun)
+            {
+                gun = w; placed = false; steady = 0f; GunFlash flash; var e = held.weaponEntry;
+                bool shoots = GunFx.Look(w, out flash);
+                kind = M.KindOf(shoots, flash, w.configuration.auto, e != null && e.distance == WeaponManager.WeaponEntry.Distance.Short);
+                if (told.Add(w.name)) Plugin.Log.LogInfo("[Crosshair] " + w.name.Replace("(Clone)", "") + ": " + kind);
+            }
+            var cam = c.fpCamera; float sway = 0f; Vector2 at; float v = a.Velocity().magnitude;
+            // Reloading and drawing swing the barrel about: the crosshair waits.
+            if (kind == CrosshairKind.Dot) off = Vector2.zero;
+            else if (held.unholstered && !held.reloading && !w.reloading && BarrelAt(w, cam, out at))
+            {
+                float x = at.x, y = at.y; M.Keep(ref x, ref y); at = new Vector2(x, y);
+                if (!placed) { off = at; placed = true; }
+                bool firing = Reticles.SinceShot(w) < M.AfterShot;      // the kick opens it, but doesn't throw it about
+                if (!firing) { off.x = M.Ease(off.x, x, dt, M.Settle); off.y = M.Ease(off.y, y, dt, M.Settle); }
+                sway = (at - off).magnitude;
+                // One line per gun once you stand still with it: how far its barrel points from the middle, for tuning from the log.
+                steady = v < 0.1f && !firing && sway < 3f ? steady + dt : 0f;
+                if (steady > 1f && told.Add(w.name + " rest")) Plugin.Log.LogInfo("[Crosshair] " + w.name.Replace("(Clone)", "") + " at rest points " + off.x.ToString("0") + ", " + off.y.ToString("0") + " px off the middle, looking " + Mathf.DeltaAngle(0f, cam.transform.eulerAngles.x).ToString("0") + " deg down, spread " + w.GetCurrentSpreadMagnitude().ToString("0.0000"));
+            }
+            bool grounded = c.OnGround() || a.IsSeated();
+            open = M.Open(open, M.OpenFor(M.SpreadPixels(w.GetCurrentSpreadMagnitude(), cam.fieldOfView), sway, a.IsSeated() ? 0f : v, grounded), dt);
+        }
+
+        // Where a shot along the barrel would hit, seen from the middle of the screen.
+        static bool BarrelAt(Weapon w, Camera cam, out Vector2 at)
+        {
+            at = Vector2.zero; var ms = w.configuration.muzzles; var m = ms != null && ms.Length > 0 ? ms[0] : null; if (m == null) return false;
+            var f = m.forward; if (Vector3.Dot(f, cam.transform.forward) < 0.8f) return false;       // some Workshop guns have a muzzle point that looks elsewhere
+            RaycastHit hit; float d = Physics.Raycast(m.position, f, out hit, 300f, Solid, QueryTriggerInteraction.Ignore) ? Mathf.Max(8f, hit.distance) : 300f;    // nearer than 8 m it would jump about
+            var p = cam.WorldToViewportPoint(m.position + f * d); if (p.z <= 0f) return false;
+            at = new Vector2((p.x - 0.5f) * 1080f * cam.aspect, (0.5f - p.y) * 1080f); return true;
+        }
+
+        // ---------------------------------------------------------------- drawing
+        // c, s: screen pixels (or the settings preview's).
+        static void Render(Vector2 c, float s, AimReticleStyle style, CrosshairKind k, float opening, float a)
+        {
+            if (style != AimReticleStyle.Modern) { Reticles.DrawFixed(c, s, style, a); return; }
+            s *= Reticles.Size; int t = M.Thick(M.Line, s), edge = M.Thick(M.Edge, s), dot = M.Thick(M.Dot, s); if ((dot & 1) != (t & 1)) dot++;
+            float half = (t & 1) * 0.5f; c = new Vector2(Mathf.Floor(c.x) + half, Mathf.Floor(c.y) + half);
+            var tint = Reticles.FootTint; tint.a *= a; var dark = Theme.Shadow(0.6f * tint.a);
+            opening = Mathf.Min(opening, M.Room / Mathf.Max(1f, Reticles.Size) - M.MostOff - 32f);     // big reticles stay inside the spotting indicators too
+            M.Boxes(k, opening, s, boxes);
+            foreach (var b in boxes) Fill(new Rect(c.x + b.X - edge, c.y + b.Y - edge, b.W + 2 * edge, b.H + 2 * edge), dark, 0f);
+            float r = M.RingRadius(opening, s); bool ring = k == CrosshairKind.Shotgun;
+            if (ring) Ring(c, r, t, edge, dark);
+            Fill(new Rect(c.x - dot / 2f - edge, c.y - dot / 2f - edge, dot + 2 * edge, dot + 2 * edge), dark, dot / 2f + edge);
+            foreach (var b in boxes) Fill(new Rect(c.x + b.X, c.y + b.Y, b.W, b.H), tint, 0f);
+            if (ring) Ring(c, r, t, 0, tint);
+            Fill(new Rect(c.x - dot / 2f, c.y - dot / 2f, dot, dot), tint, dot / 2f);
+        }
+
+        static void Fill(Rect r, Color col, float radius) { GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, col, 0f, radius); }
+
+        // Four pieces of one ring, each seen through its own window.
+        static void Ring(Vector2 c, float r, float t, float edge, Color col)
+        {
+            float outer = r + t / 2f + edge, side = Mathf.Round(r * M.RingSide) + edge, inner = Mathf.Floor(r * M.RingDepth - t / 2f - edge);
+            float reach = Mathf.Ceil(outer) + 1f;
+            Piece(new Rect(c.x - side, c.y - reach, 2 * side, reach - inner), c, outer, t + 2 * edge, col); Piece(new Rect(c.x - side, c.y + inner, 2 * side, reach - inner), c, outer, t + 2 * edge, col);
+            Piece(new Rect(c.x - reach, c.y - side, reach - inner, 2 * side), c, outer, t + 2 * edge, col); Piece(new Rect(c.x + inner, c.y - side, reach - inner, 2 * side), c, outer, t + 2 * edge, col);
+        }
+        static void Piece(Rect window, Vector2 c, float outer, float width, Color col)
+        {
+            GUI.BeginClip(window);
+            GUI.DrawTexture(new Rect(c.x - window.x - outer, c.y - window.y - outer, 2 * outer, 2 * outer), Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0f, col, width, outer);
+            GUI.EndClip();
+        }
+
+        // Settings preview: every weapon type in turn, opening as if you walked and fired.
+        public static void DrawPreview(Rect r)
+        {
+            if (Reticles.FootStyle == AimReticleStyle.None) return;
+            float t = Time.unscaledTime; var k = (CrosshairKind)((int)(t / 2.4f) % 6); float p = Mathf.Repeat(t, 2.4f) / 2.4f;
+            float o = p < 0.35f ? 0f : p < 0.6f ? (p - 0.35f) / 0.25f : 1f - (p - 0.6f) / 0.4f;
+            Render(r.center, 1f, Reticles.FootStyle, k, (k == CrosshairKind.Shotgun ? 30f : 0f) + 19f * o, 1f);
+        }
+    }
+}

@@ -255,7 +255,7 @@ Playlists.CountdownSeconds
 Profiles.Schema
 Reticles.AimReticle
 Reticles.GunReticle
-Reticles.OnFootReticle
+Reticles.Crosshair
 Reticles.OnFootReticleWhenAiming
 Reticles.ReticleColor
 Reticles.ReticleOpacity

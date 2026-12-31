@@ -16,7 +16,7 @@ namespace RavenfieldController
     public class Plugin : BaseUnityPlugin
     {
         public const string Guid = "nick.ravenfield.controller";
-        public const string Version = "0.85.20.381";
+        public const string Version = "0.85.20.390";
 
         internal static Plugin Instance;
         internal static bool DebugOverlay => Instance != null && Instance.showOverlay != null && Instance.showOverlay.Value;
@@ -1018,7 +1018,7 @@ namespace RavenfieldController
                 FireSupport.DrawGui();
                 Extras.DrawVehicleCrosshair();
                 Reticles.DrawTourCard();
-                Reticles.DrawOnFoot();
+                Crosshair.Draw();
                 ImInsertion.DrawGui();
                 Revive.DrawGui();
                 RadarSabotage.DrawGui();

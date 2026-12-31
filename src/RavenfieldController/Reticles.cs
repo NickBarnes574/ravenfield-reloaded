@@ -34,8 +34,8 @@ namespace RavenfieldController
             reload = c.Bind("Reticles", "ShowReloadProgress", true, "The gun reticle dims and fills back up while the gun reloads.");
             status = c.Bind("Reticles", "ShowVehicleStatus", true, "Show your vehicle's health and the weapon's ammo next to the gun reticle.");
             range = c.Bind("Reticles", "ShowRange", true, "Show the distance to where you're aiming next to the aim reticle.");
-            footStyle = c.Bind("Reticles", "OnFootReticle", AimReticleStyle.None, "A crosshair in the middle of the screen while on foot (hip fire). None = the game's own (no crosshair). Uses the reticle color, size and opacity.");
-            footWhenAiming = c.Bind("Reticles", "OnFootReticleWhenAiming", false, "Keep the on-foot crosshair while aiming down sights.");
+            footStyle = c.Bind("Reticles", "Crosshair", AimReticleStyle.Modern, "The crosshair on foot, while you fire from the hip. Modern changes with your weapon, opens as you walk and fire, and shows where the barrel points. The others are one fixed shape. None hides it. Uses the reticle color, size and opacity.");
+            footWhenAiming = c.Bind("Reticles", "OnFootReticleWhenAiming", false, "Keep the crosshair on foot while aiming down sights.");
             unzoomed = c.Bind("Reticles", "ThirdPersonUnzoomed", true, "Show the vehicle weapon reticle in third person when you are not zoomed in. Off = it shows only while zooming (LT).");
             lockMarkers = c.Bind("Reticles", "LockMarkers", true, "Mark the target a lock-on weapon is locking (corner brackets) and has locked (filled), in third person.");
         }
@@ -230,18 +230,17 @@ namespace RavenfieldController
             }
         }
 
-        // On-foot crosshair at the centre of the screen.
-        public static void DrawOnFoot()
+        // On-foot crosshair (Crosshair.cs): Modern = its own shapes by weapon type, the other styles one of the drawn ones, always the same size.
+        public static AimReticleStyle FootStyle => footStyle != null ? footStyle.Value : AimReticleStyle.None;
+        public static bool FootWhenAiming => footWhenAiming != null && footWhenAiming.Value;
+        public static float Size => size.Value;
+        public static Color FootTint => Tint();
+        public static void DrawFixed(Vector2 c, float scale, AimReticleStyle style, float alpha)
         {
-            if (footStyle == null || footStyle.Value == AimReticleStyle.None) return;
-            var a = LocalPlayer.actor;
-            if (a == null || a.dead || a.IsSeated() || GameManager.gameOver) return;
-            if (LoadoutUi.IsOpen() || IngameMenuUi.IsOpen() || StrategyUi.IsOpen()) return;
-            if (!footWhenAiming.Value && (Plugin.AimHeld || a.IsAiming())) return;
-            var b = Get("aim" + footStyle.Value, () => AimShape(footStyle.Value));
+            var b = Get("aim" + style, () => AimShape(style));
             if (b == null) return;
-            float px = BaseSize * 0.5f * size.Value * (Screen.height / 1080f);
-            DrawBaked(b, new Vector2(Screen.width / 2f, Screen.height / 2f), px, Tint());
+            var tint = Tint(); tint.a *= alpha;
+            DrawBaked(b, c, BaseSize * 0.5f * size.Value * scale, tint);
         }
 
         // progress: 1 = ready to fire, below 1 = reloading (0..1).
@@ -388,6 +387,7 @@ namespace RavenfieldController
 
         // Reload state of a vehicle weapon: 1 = ready, otherwise 0..1 progress.
         static readonly System.Reflection.FieldInfo lastFired = HarmonyLib.AccessTools.Field(typeof(Weapon), "lastFiredTimestamp");
+        public static float SinceShot(Weapon w) { return lastFired != null ? Time.time - (float)lastFired.GetValue(w) : 99f; }
         public static float ReadyFraction(Weapon w)
         {
             try

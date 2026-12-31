@@ -110,7 +110,7 @@ namespace RavenfieldController
                 case "Rumble": return "Vibration";
                 case "Interface": return MusicKeys.Contains(k) ? "Menu music" : "Menus";
                 case "MapLists": return "Map lists";
-                case "Reticles": return k.EndsWith("Reticle") ? "Reticle style" : "Appearance";
+                case "Reticles": return k.EndsWith("Reticle") || k == "Crosshair" ? "Reticle style" : "Appearance";
                 case "Hud":
                     if (k == "ReloadedHud") return "HUD";
                     if (k.StartsWith("Mission") || k == "RadioComms" || k == "RadioScript") return "Spec Ops objectives";

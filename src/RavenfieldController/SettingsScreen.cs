@@ -360,7 +360,7 @@ namespace RavenfieldController
             try
             {
                 var box = new Rect(r.center.x - r.width / (2 * k), r.center.y - r.height / (2 * k), r.width / k, r.height / k);
-                if (hud) Hud.DrawPreview(box, s.focusedId.Substring(4)); else Reticles.DrawPreview(box);
+                if (hud) Hud.DrawPreview(box, s.focusedId.Substring(4)); else if (s.focusedId != null && (s.focusedId == "Reticles.Crosshair" || s.focusedId.StartsWith("Reticles.OnFoot"))) Crosshair.DrawPreview(box); else Reticles.DrawPreview(box);
             }
             finally { GUI.matrix = old; }
         }

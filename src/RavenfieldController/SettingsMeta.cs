@@ -47,7 +47,7 @@ namespace RavenfieldController
             "Vehicles.SmoothAircraftCamera", "Vehicles.SmoothLandCamera", "Vehicles.LandWarThunderCamera",
             "Vehicles.LandWarThunderAiming", "Vehicles.LandWarThunderDriving", "Vehicles.ThirdPersonCrosshair",
             "Vehicles.SmoothChaseCamera", "Vehicles.ChaseCameraLag", "Vehicles.CustomAircraftFOV", "Vehicles.AircraftFOV",
-            "Vehicles.AircraftZoomFOV", "Controls.LeanButtons",
+            "Vehicles.AircraftZoomFOV", "Controls.LeanButtons", "Reticles.OnFootReticle",
         };
 
         // Bound and read only to carry old values into their replacements (hidden rows).

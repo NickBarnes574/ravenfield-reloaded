@@ -689,8 +689,9 @@ namespace RavenfieldController
 
         static void Laser(Fitted f, bool lit, Camera main)
         {
-            RaycastHit hit; bool show = false;
-            if (lit && main != null && Physics.Raycast(main.transform.position + main.transform.forward * 0.6f, main.transform.forward, out hit, 250f, ~(1 << 18 | 1 << 2), QueryTriggerInteraction.Ignore))
+            RaycastHit hit; bool show = false; Ray eye;
+            if (!Crosshair.Ray(main, out eye) && main != null) eye = new Ray(main.transform.position, main.transform.forward);      // from the hip the laser lies in the crosshair
+            if (lit && main != null && Physics.Raycast(eye.origin + eye.direction * 0.6f, eye.direction, out hit, 250f, ~(1 << 18 | 1 << 2), QueryTriggerInteraction.Ignore))
             {
                 show = true;
                 float size = 0.012f + 0.0045f * hit.distance * main.fieldOfView / 60f; var t = f.Dot.transform;      // never smaller than you can see
