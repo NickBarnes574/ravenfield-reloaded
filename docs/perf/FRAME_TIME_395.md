@@ -1,7 +1,15 @@
-# Frame time: 0.85.20.361 against 0.85.20.395 (plan, NOT RUN)
+# Frame time: 0.85.20.361 against 0.85.20.395 (run 31 Dec 2026)
 
 Seen in trials of 31 Dec 2026, three minutes of a Spec Ops battle each, never the same battle: .361 17-19 ms, .390 18.4-20.2 ms,
 .395 21.9-23.6 ms a frame. Unknown so far: a real slowdown, a busier battle, or the test script's own work.
+
+## Result
+Same scene on Mountain Base 0.14.2, 30 enemies in view, nobody shooting, 1280x720, on mains, 60 s each: .361 23.47 and 23.35 ms, .395 23.47
+and 23.57, .390 23.48. **No slowdown.** The old numbers: .361 on mains, the others on battery and with more enemies.
+Costs inside .395: enemies in Raven red 23.4-23.9 against 20.4-20.7 in the game's own skin (410,000 against 78,000 triangles for 30 of them);
+flashlight 1.9-2.1; all of Reloaded's Update 0.4-0.6; its LateUpdate 0.44; crosshair 0.25; effects 0.18; laser, spotting, OnGUI within the noise
+(those five one round only, the laser three). Without Update the 95th percentile falls from about 32 to 26.5 ms: cause unknown.
+Not measured: a real battle, battery against mains. Logs: laptop, Downloads/Ravenfield_Sounds/lowpoly-weapons/perf395.
 
 ## What the code comparison says (reading only, no measurement)
 - Nothing new searches the scene or loads files every frame. New per frame: the crosshair (one ray, about 12 rectangles), spotting

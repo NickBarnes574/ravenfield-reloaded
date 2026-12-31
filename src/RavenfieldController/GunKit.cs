@@ -637,6 +637,14 @@ namespace RavenfieldController
         public static bool Holding { get { return InHand != null; } }
         public static bool HasTorch { get { var f = InHand; return f != null && f.Torch != null; } }
         public static bool TorchOn { get { return torchOn; } }
+        // Every match starts with the flashlight on at night and off by day, where it shows nothing but still costs about 2 ms a frame
+        // (Mountain Base, 31 Dec 2026): everything it reaches is drawn once more. After that the player's button counts.
+        static GameModeBase torchFor;
+        static void TorchForMatch()
+        {
+            var now = GameModeBase.activeGameMode; if (now == null || ReferenceEquals(now, torchFor)) return;
+            torchFor = now; var p = GameManager.GameParameters(); torchOn = p != null && p.nightMode;
+        }
         public static KeyCode TorchKey { get { return torchKey.Value; } }
         public static void ToggleTorch() { torchOn = !torchOn; Toast.Show(torchOn ? "Flashlight on" : "Flashlight off"); ControlHints.Used(Hint.GunWheel); }
         static bool laserOn = true;
@@ -653,7 +661,7 @@ namespace RavenfieldController
         // ================================================================ every frame (Plugin.LateUpdate, after the animations)
         public static void Tick()
         {
-            if (guns.Count == 0) return;
+            TorchForMatch(); if (guns.Count == 0) return;
             if (guns.Keys.Any(w => w == null)) foreach (var w in guns.Keys.Where(w => w == null).ToList()) { Drop(guns[w]); guns.Remove(w); }
             var held = InHand; var main = LocalPlayer.controller != null ? LocalPlayer.controller.fpCamera : null;
             foreach (var f in guns.Values)
