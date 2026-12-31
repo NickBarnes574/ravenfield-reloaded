@@ -302,7 +302,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(DroneJammers.Patches));   // Spec Ops: Use plants C4 on a jammer; blasts far away don't reach it
             harmony.PatchAll(typeof(SquadStealth.Patches));   // Spec Ops: bigger squads get noticed sooner
             harmony.PatchAll(typeof(SpotIndicators.Patches)); // who is noticing you: ours instead of the game's
-            harmony.PatchAll(typeof(GameFixes.Patches));      // mistakes of the game itself
+            harmony.PatchAll(typeof(VehiclePartEventPatch));   // the game: no error when a vehicle part breaks
             harmony.PatchAll(typeof(RadarSabotage.Patches));  // Spec Ops: Use plants a charge on the radar
             harmony.PatchAll(typeof(SquadPlan.Patches));      // Spec Ops: the squad you chose comes along
             harmony.PatchAll(typeof(SquadRoles.Patches));     // Spec Ops squad specialists: hand out jobs, one-soldier repairs
