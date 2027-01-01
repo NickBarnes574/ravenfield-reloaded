@@ -33,6 +33,7 @@ static class MountTests
         T(Near(Span(f.Pieces["gun"], 0)[1], m.GripX + .018f, .01f), m.Id + " grips where the hands go");
         T(Span(f.Pieces["gun"], 2)[0] > m.EyeZ + .05f, m.Id + " eye behind the gun");
         T(Near(Span(f.Pieces["cover"], 2)[1], 0f, .03f) && Span(f.Pieces["cover"], 2)[0] < -.2f, m.Id + " cover hinged in front");
+        T(Near(m.HingeZ + Span(f.Pieces["cover"], 2)[0], m.HingeZ + m.LatchZ, .04f), m.Id + " hand at the cover's latch"); float behind = Span(f.Pieces["can"], 2)[0] - m.BoxZ; T(behind > .04f && behind < .1f, m.Id + " hand behind the can");
         T(Span(f.Pieces["belt0"], 0)[0] < -.1f, m.Id + " fed from the left");
         // no triangle faces the wrong way
         int wrong = 0, all = 0;
@@ -51,7 +52,7 @@ static class MountTests
 
     static void Places()
     {
-        T(MountSpec.For(MountSlot.MachineGun, MountSide.Ours) == MountSpec.M2, "your side has the M2");
+        T(MountSpec.For(MountSlot.MachineGun, MountSide.Ours) == MountSpec.M2, "your side has the M2"); T(MountSpec.For(MountSlot.MachineGun, MountSide.Theirs) == MountSpec.Dshk, "the enemy has the DShK");
         var theirs = new MountSpec { Id = "x", Slot = MountSlot.MachineGun, Side = MountSide.Theirs }; var both = new[] { MountSpec.M2, theirs };
         T(MountSpec.For(new[] { MountSpec.M2 }, MountSlot.MachineGun, MountSide.Theirs) == MountSpec.M2, "the enemy borrows it until he has his own");
         T(MountSpec.For(both, MountSlot.MachineGun, MountSide.Theirs) == theirs && MountSpec.For(both, MountSlot.MachineGun, MountSide.Ours) == MountSpec.M2, "each side its own");
@@ -83,6 +84,6 @@ static class MountTests
         T(MountCrew.Useful(100f, 30f) && !MountCrew.Useful(100f, 120f) && !MountCrew.Useful(900f, 0f) && !MountCrew.Useful(5f, 0f), "only somebody it can turn to");
         T(MountCrew.Pick(new[] { 20f, 8f, 12f }, new[] { true, false, true }) == 2, "the nearest alert one"); T(MountCrew.Pick(new[] { 40f }, new[] { true }) == -1, "not from far away"); T(MountCrew.Pick(new float[0], new bool[0]) == -1, "nobody there");
         T(MountCrew.Stays(5f) && !MountCrew.Stays(30f), "leaves when it is quiet");
-        T(MountCrew.Arc < MountSpec.M2.Aside, "sent only where the gun reaches");
+        T(MountSpec.All.All(m => MountCrew.Arc < m.Aside), "sent only where the gun reaches");
     }
 }
