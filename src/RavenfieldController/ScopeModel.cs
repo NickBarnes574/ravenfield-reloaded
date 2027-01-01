@@ -205,7 +205,7 @@ namespace RavenfieldController
             p.Line(0f, -gap, 0f, -(tree ? 0.80f : end), w, Black); p.Line(0f, gap, 0f, tree ? 0.30f : end, w, Black);
 
             float fine = Every(m, dots ? 0.055f : 0.026f), far = Every(m, 0.115f), low = tree ? 0.79f : end - 0.02f;
-            for (int i = 1; i * fine * m < 0.8f; i++)
+            for (int i = 1; i * fine * m < 0.8f && id != "mp5scope"; i++)      // the MP5's: only the cross
             {
                 float mils = i * fine, at = mils * m; bool big = Math.Abs(mils / far - (float)Math.Round(mils / far)) < 0.01f; float h = big ? 0.022f : 0.011f;
                 if (at <= gap) continue;

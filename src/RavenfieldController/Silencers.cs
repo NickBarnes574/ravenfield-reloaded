@@ -91,7 +91,7 @@ namespace RavenfieldController
         // A silencer you built onto your gun is on by itself, until the switch takes it off with the squad's (Nick, 30 Dec:
         // "the squad's silencers got removed, but mine stayed on"). It comes back with the switch, a new build or the next match.
         static bool bare;
-        static bool Built(Weapon w) { return !bare && GunKit.OwnSilencer(w); }
+        static bool Built(Weapon w) { return GunKit.OwnSilencer(w) && (!bare || GunKit.SilencerStays(w)); }
         public static void NewBuild() { bare = false; }
         // What the switch shows: one of you has one on.
         public static bool AnyOn { get { var me = LocalPlayer.actor; return SquadOn || On && me != null && me.weapons != null && me.weapons.Any(w => w != null && Built(w)); } }

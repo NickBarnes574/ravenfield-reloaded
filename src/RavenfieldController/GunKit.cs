@@ -63,7 +63,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74 and the SL-DEFENDER our own Barrett M107, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, the RK-44 our own AK-74, the SL-DEFENDER our own Barrett M107 and the RIPCORD our own MP5, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -100,6 +100,8 @@ namespace RavenfieldController
 
         public static bool Dressed(Weapon w) { return w != null && (guns.ContainsKey(w) || mates.ContainsKey(w)); }
         // The build has a silencer of its own, whatever the squad's switch says.
+        // Its barrel is the silencer, as on the MP5SD: the switch can't take it off.
+        public static bool SilencerStays(Weapon w) { Fitted f; return w != null && (guns.TryGetValue(w, out f) || mates.TryGetValue(w, out f)) && f.B.Part(GunSlot.Barrel).Quiet; }
         public static bool OwnSilencer(Weapon w) { Fitted f; return w != null && (guns.TryGetValue(w, out f) || mates.TryGetValue(w, out f)) && f.B.Stats().Quiet; }
 
         // ================================================================ meshes and paint
@@ -335,7 +337,7 @@ namespace RavenfieldController
             Numbers(f);
             Extras(f, hold);
             Copy(f, e, a);
-            if (gun.LeftUp != 0f) f.Left = LeftArm(w.transform);
+            if (b.LeftUp != 0f || b.LeftBack != 0f) f.Left = LeftArm(w.transform);
             guns[w] = f;
             w.FindRenderers(false); if (f.AltScope != null) HideForAlt(f);                                                  // so hiding, showing and the scope know our pieces
             Plugin.Log.LogInfo("[Guns] " + e.name + ": " + b + ", " + hold.GetComponentsInChildren<MeshFilter>(true).Sum(x => x.sharedMesh != null ? x.sharedMesh.triangles.Length / 3 : 0) + " triangles on the body");
@@ -555,12 +557,12 @@ namespace RavenfieldController
             f.Shift = new Vector3(0f, -g.BoreAtAim - f.B.Line, 0f);
             if (picture != null && glass != null)
             {
-                bool small = p.Id == "pistoldot", kobra = p.Id == "kobra", window = small || kobra || p.Id == "holo" || p.Id == "holomag", see = window || p.Id == "reddot" || p.Id == "micro";
+                bool small = p.Id == "pistoldot", kobra = p.Id == "kobra", window = small || kobra || p.Id == "holo" || p.Id == "holomag", see = window || p.Id == "reddot" || p.Id == "micro" || p.Id == "mp5dot";
                 if (!see) { picture.GetComponent<MeshFilter>().sharedMesh = null; glass.GetComponent<MeshFilter>().sharedMesh = null; }
                 else
                 {
                     // Where the pane sits, from the part's zero, and half its size: the window's opening, or the inside of the tube.
-                    float at = small ? -0.0120f : kobra ? 0.004f : window ? -0.015f : p.Id == "micro" ? 0.020f : 0.030f, wide = small ? 0.0108f : kobra ? 0.0150f : window ? 0.0166f : p.Id == "micro" ? 0.0110f : 0.0143f, high = small ? 0.0106f : kobra ? 0.0140f : window ? 0.0150f : wide;
+                    float at = p.Id == "mp5dot" ? 0.040f : small ? -0.0120f : kobra ? 0.004f : window ? -0.015f : p.Id == "micro" ? 0.020f : 0.030f, wide = small ? 0.0108f : kobra ? 0.0150f : window ? 0.0166f : p.Id == "micro" ? 0.0110f : 0.0143f, high = small ? 0.0106f : kobra ? 0.0140f : window ? 0.0150f : wide;
                     picture.localPosition = new Vector3(0f, picture.localPosition.y, g.SeatZ + f.B.Line) - from;
                     glass.localPosition = new Vector3(0f, g.SeatY - g.SightAt + p.Back + at, g.SeatZ + f.B.Line) - from;
                     glass.localScale = new Vector3(wide * 2f, high * 2f, 0.02f); if (!window) glass.GetComponent<MeshFilter>().sharedMesh = Disc();
@@ -777,7 +779,7 @@ namespace RavenfieldController
         {
             f.Lift = Mathf.MoveTowards(f.Lift, away ? 0f : 1f, Time.deltaTime / LiftSeconds); var a = f.Left;
             if (f.Lift <= 0f || a.Upper.localRotation == f.LeftUpper && a.Fore.localRotation == f.LeftFore) return;      // the animation stood still since: already lifted
-            var turn = a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + f.Body.forward * (f.B.Gun.LeftUp * Mathf.SmoothStep(0f, 1f, f.Lift));      // the body's forward is the gun's up
+            var turn = a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + (f.Body.forward * f.B.LeftUp - f.Body.up * f.B.LeftBack) * Mathf.SmoothStep(0f, 1f, f.Lift);      // the body's forward is the gun's up, its up the gun's forward
             float upper = Vector3.Distance(shoulder, elbow), fore = Vector3.Distance(elbow, hand); var way = to - shoulder; float far = Mathf.Min(way.magnitude, (upper + fore) * 0.995f); way.Normalize();
             float along = (upper * upper - fore * fore + far * far) / (2f * far); var side = Vector3.ProjectOnPlane(elbow - shoulder, way).normalized;
             var bent = shoulder + way * along + side * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
@@ -821,7 +823,7 @@ namespace RavenfieldController
         // ================================================================ game hooks
         public static class Patches
         {
-            // What you may take: the army's list, and always our machine gun, AK and Javelin.
+            // What you may take: the army's list, and always our machine gun, AK, Barrett, MP5 and Javelin.
             [HarmonyPostfix, HarmonyPatch(typeof(LoadoutUi), "CanUseWeaponEntry")]
             static void May(Entry __0, ref bool __result) { if (!__result && AlwaysYours(__0)) __result = true; }
             [HarmonyPostfix, HarmonyPatch(typeof(WeaponSelectionUi), "ShouldRemovePlayerTeamWeapon")]

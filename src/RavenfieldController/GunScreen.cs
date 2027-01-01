@@ -44,7 +44,7 @@ namespace RavenfieldController
                 case GunSlot.Muzzle: lookWanted = new Vector3(0f, 0f, b.Reach - 0.08f); farWanted = 1.0f; yawWanted = -42f; pitchWanted = 6f; break;
                 case GunSlot.Barrel: lookWanted = new Vector3(0f, 0f, end * 0.6f); farWanted = 1.4f; yawWanted = -22f; pitchWanted = 6f; break;
                 case GunSlot.Under: lookWanted = new Vector3(0f, -0.06f, 0.16f); farWanted = 1.15f; yawWanted = -30f; pitchWanted = -6f; break;
-                case GunSlot.Side: case GunSlot.Sides: lookWanted = new Vector3(0f, 0f, 0.18f); farWanted = 0.95f; yawWanted = !b.HasLaser && !b.HasLight || (b.HasLaser ? b.LaserLeft : b.LightLeft) ? -140f : -40f; pitchWanted = 8f; break;      // from the side it is on
+                case GunSlot.Side: case GunSlot.Sides: lookWanted = new Vector3(0f, 0f, 0.18f); farWanted = 0.95f; yawWanted = !b.OnSides || (b.HasLaser ? b.LaserLeft : b.LightLeft) ? -140f : -40f; pitchWanted = 8f; break;      // from the side it is on
                 case GunSlot.Magazine: case GunSlot.MagazineColor: lookWanted = new Vector3(0f, -0.12f, -0.05f); farWanted = 1.15f; yawWanted = -25f; pitchWanted = 4f; break;
                 case GunSlot.Stock: lookWanted = new Vector3(0f, -0.04f - 0.4f * (b.Gun.Rear - 0.43f), -0.65f * b.Gun.Rear); farWanted = 1.1f + (b.Gun.Rear - 0.43f) * 2f; yawWanted = -18f; pitchWanted = 8f; break;
                 default: lookWanted = new Vector3(0f, -0.045f, (b.Reach - b.Gun.Rear) * 0.5f + 0.045f); farWanted = 1.42f + (b.Reach + b.Gun.Rear - 0.734f) * 1.62f; yawWanted = -28f; pitchWanted = 8f; break;
