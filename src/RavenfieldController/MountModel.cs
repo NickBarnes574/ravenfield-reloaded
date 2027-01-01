@@ -32,6 +32,7 @@ namespace RavenfieldController
         public float HeatShot, HeatLost;                           // what a shot adds and a second takes away; 1 = too hot to fire
         public MountReload Reload = new MountReload();
         public MountTube Tube;                                     // a missile launcher (MountTubes.cs): what only those have; null = a gun
+        public MountFlak Flak;                                     // an anti-air gun (MountFlak.cs): what only those have. Everything but the gun itself is then measured from the ground under it
 
         // The game's gunner: his wrists lie this far behind and outside of the grip, and he stands this far behind it (measured on the game's own gun).
         public const float WristBack = .14f, WristOut = .025f, StandBack = .11f;
@@ -82,7 +83,23 @@ namespace RavenfieldController
             Rocket = new GunRocket { Direct = 180f, Blast = 120f, BlastRange = 5f, Zero = 200f, Kill = 3f, End = 7f },
             Shots = new GunShots { Damage = 180f, Balance = 300f, Push = 350f, Speed = 230f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 350f, Auto = true, Reach = 600f, Rounds = 48, Spare = -2, Reload = 7f, Hard = true },
         };
-        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Tow, Kornet };
+        // Anti-air guns. Their shells burst beside an aircraft by themselves, as the game's (ProximityFuzeProjectile), but much nearer to it: 6 m instead of 20. More of them, each one weaker.
+        // The enemy's: two barrels that take turns, strong shells, but after 9 s both boxes are empty. The real one fires up to 2,000 a minute.
+        public static readonly MountSpec Zu23 = new MountSpec
+        {
+            Id = "zu23", Name = "ZU-23-2", Slot = MountSlot.AntiAir, Side = MountSide.Theirs, Model = "zu23.bin", Bore = 0f, Muzzle = 2.2f, SightY = 1.57f, EyeZ = -.21f, BeltSteps = 0, Kickback = .03f, Up = 85f, Down = 10f, Aside = 180f, AimFov = 45f,
+            Shots = new GunShots { Damage = 45f, Balance = 120f, Push = 120f, Speed = 970f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 690f, Auto = true, Reach = 600f, Rounds = 100, Spare = -2, Reload = 8f, Hard = true },
+            Flak = new MountFlak { Axis = .88f, AxisZ = .06f, Barrels = 2, Apart = .098f, SeatX = -.33f, SeatY = .69f, SeatZ = -.8f, SightX = -.33f, SightZ = -.56f, EyeY = .15f, Wheels = true, TurnX = -.25f, TurnY = 1.13f, TurnZ = -.47f, TipX = -.455f, TipY = 1.09f, TipZ = -.44f,
+                Boxes = true, BoxX = -.5f, BoxY = .14f, BoxZ = -.03f, GunW = .5f, BodyW = .8f, BodyTop = 1f, BodyBack = -.42f, BodyFront = .5f, Blast = 30f, BlastRange = 6f, Soldiers = .5f, Fuse = 6f, Ends = 650f, SoundFrom = FlakSound.Tank, SoundRpm = 857f },
+        };
+        // Yours: six barrels that turn, weaker shells but twice as many, and 300 of them. The real one fires 1,000 to 3,000 a minute.
+        public static readonly MountSpec M167 = new MountSpec
+        {
+            Id = "m167", Name = "M167 Vulcan", Slot = MountSlot.AntiAir, Side = MountSide.Ours, Model = "m167.bin", Bore = 0f, Muzzle = 1.65f, GripX = .15f, GripY = 1.56f, GripZ = -.215f, SightY = 1.92f, EyeZ = -.27f, BeltSteps = 0, Up = 80f, Down = 5f, Aside = 180f, AimFov = 45f,
+            Shots = new GunShots { Damage = 25f, Balance = 80f, Push = 80f, Speed = 1030f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 1200f, Auto = true, Reach = 600f, Rounds = 300, Spare = -2, Reload = 9f, Hard = true },
+            Flak = new MountFlak { Axis = 1.15f, AxisZ = .42f, Barrels = 1, Spin = 1200f, SeatY = 1.12f, SeatZ = -.62f, SightZ = -.33f, EyeY = .102f, GunW = .5f, BodyW = 1.3f, BodyTop = 1f, BodyBack = -.9f, BodyFront = .6f, Blast = 16f, BlastRange = 5f, Soldiers = .5f, Fuse = 6f, Ends = 650f, SoundFrom = FlakSound.Helicopter, SoundRpm = 1200f },
+        };
+        public static readonly MountSpec[] All = { M2, Dshk, Mk19, Tow, Kornet, Zu23, M167 };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.
@@ -131,6 +148,45 @@ namespace RavenfieldController
         public static float Off(float away) { return Ramp(away, .55f, 1f); }
     }
 
+    internal enum FlakSound { Tank, Helicopter }                   // whose loop it fires with: the machine gun beside a tank's gun, or the helicopter's fast one
+
+    // What an anti-air gun has beyond the others. Metres from the ground under the axis it turns about: x right, y up, z to the front. Its pieces: stand, head, far_stand, far_head (zero on the
+    // ground), gun, barrel, barrel2, can, can2, far (zero on the axis it tips about, which is the bore's height), sight (zero on its own axis), wheel_turn, wheel_tip (zero in their middle).
+    internal class MountFlak
+    {
+        public const float KnobR = .074f, KnobZ = -.05f, Gear = 10f;      // the knob of a handwheel, and how many times it goes round for one turn of the gun
+        public float Axis, AxisZ;                                  // the axis it tips about
+        public int Barrels = 1; public float Apart;                // the middle of each barrel beside the gun's; the piece has its own bore at x = 0
+        public float Spin;                                         // a bundle of barrels that turns: degrees a second while it fires
+        public float SeatX, SeatY, SeatZ;                          // top of the seat's cushion
+        public float SightX, SightZ, EyeY;                         // the sight's axis (its height is SightY) and the eye over it (EyeZ behind it)
+        public bool Wheels; public float TurnX, TurnY, TurnZ, TipX, TipY, TipZ;      // handwheels: turning with the right hand, tipping with the left. Without them: two fixed grips at GripX, GripY, GripZ
+        public bool Boxes; public float BoxX, BoxY, BoxZ;          // ammunition boxes that come off in the reload; the middle of the left one, from the axis it tips about
+        public float BoxAside = .25f, BoxDrop = .3f, BoxReach = .28f;      // its way out, and how far in front of its middle the wrist stays
+        public float GunW, BodyW, BodyTop, BodyBack, BodyFront;    // what a bullet hits
+        public float Blast, BlastRange, Soldiers;                  // the burst; Soldiers = its share for people
+        public float Fuse, Ends;                                   // bursts this near to an aircraft, or after this way
+        public FlakSound SoundFrom; public float SoundRpm;
+    }
+
+    internal struct FlakPose { public float Away, Hand; public bool Box; }      // the boxes 0 in their places, 1 gone; the left hand 0 at its wheel, 1 at the box
+
+    // Both empty boxes off to the sides and down, full ones up and in; the gunner helps with the left one. Shares of the whole time.
+    internal static class FlakReload
+    {
+        public const float Gone = .40f, Next = .50f;
+        static float Ramp(float t, float a, float b) { float x = Math.Max(0f, Math.Min(1f, (t - a) / (b - a))); return x * x * (3f - 2f * x); }
+        static float Bump(float t, float a, float b, float c, float d) { return Ramp(t, a, b) * (1f - Ramp(t, c, d)); }
+        public static FlakPose At(float t)
+        {
+            t = Math.Max(0f, Math.Min(1f, t)); bool next = t >= Next;
+            return new FlakPose { Box = t < Gone || next, Away = next ? 1f - Ramp(t, Next, .80f) : Ramp(t, .14f, Gone), Hand = next ? Bump(t, .64f, .74f, .84f, .94f) : Bump(t, .04f, .12f, .24f, .34f) };
+        }
+        // First straight out to the side, then down.
+        public static float Out(float away) { return Ramp(away, 0f, .6f); }
+        public static float Off(float away) { return Ramp(away, .45f, 1f); }
+    }
+
     // One moment of a reload.
     internal struct MountPose
     {
@@ -177,7 +233,13 @@ namespace RavenfieldController
         public static bool Useful(float metres, float angle) { return metres >= Closest && metres <= Farthest && Math.Abs(angle) <= Arc; }
         // A missile is for who sits in something that drives, not for a man on foot; the launcher turns all the way round.
         public const float TubeClosest = 30f, TubeFarthest = 600f;
-        public static bool Useful(MountSpec m, float metres, float angle, bool driving) { return m == null || m.Tube == null ? Useful(metres, angle) : driving && metres >= TubeClosest && metres <= TubeFarthest; }
+        // An anti-air gun is for aircraft, and for who drives nearer by; it turns all the way round too.
+        public const float FlakFarthest = 700f;
+        public static bool Useful(MountSpec m, float metres, float angle, bool driving, bool flying = false)
+        {
+            if (m != null && m.Flak != null) return metres >= Closest && (flying && metres <= FlakFarthest || driving && metres <= Farthest);
+            return m == null || m.Tube == null ? Useful(metres, angle) : driving && metres >= TubeClosest && metres <= TubeFarthest;
+        }
         // Which guard goes: the nearest alert one in reach, -1 = nobody.
         public static int Pick(IList<float> metres, IList<bool> alert)
         {

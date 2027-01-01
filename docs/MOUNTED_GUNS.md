@@ -1,19 +1,21 @@
 # Mounted guns
 
-Nick, 1 Jan 2027: "we need to add mounted turrets, machine guns, anti-air, etc." First the M2 Browning, then the DShK and the Mk 19. This page is also the recipe for the next ones (TOW and Kornet, ZU-23-2, M167).
+Nick, 1 Jan 2027: "we need to add mounted turrets, machine guns, anti-air, etc." First the M2 Browning, then the DShK and the Mk 19. Then the TOW and the Kornet, the ZU-23-2 and the M167. This page is also the recipe for the next ones.
 
 | File | What |
 | --- | --- |
 | `MountModel.cs` | which gun stands where, its numbers and measures, the reload as a timeline, when a guard goes to it (pure, `tests/MountTests.cs`) |
 | `Mounts.cs` | `Mounts`: copies the game's emplacement once and hangs our model and numbers on it. `MountedGun`: barrel, belt, reload and hands. `MountCrews`: sends guards to the guns |
 | `assets/weapons/m2.bin`, `dshk.bin`, `mk19.bin` | the models, each with its own list of colors. Written by `expm2.py` from `m2.py` and `expdshk.py` from `dshk.py`, `expmk19.py` from `mk19.py` (project files, docs/weapons/source), then `fixfaces.py` |
-| `tools/gun_lab` | `GUNLAB=mount-m2`, `GUNLAB=mount-dshk`, `GUNLAB=mount-tow`, `GUNLAB=mount-kornet`, `GUNLAB=mount-mk19` (`mount-<Id>` for the next ones) |
+| `MountTubes.cs`, `MountFlak.cs` | the missile launchers and the anti-air guns, which the game builds differently |
+| `assets/weapons/zu23.bin`, `m167.bin` | the anti-air guns, written by `expzu23.py` and `expm167.py` from `zu23.py`, `m167.py` and `aakit.py`, then `fixfaces.py` |
+| `tools/gun_lab` | `GUNLAB=mount-m2`, `GUNLAB=mount-dshk`, `GUNLAB=mount-tow`, `GUNLAB=mount-kornet`, `GUNLAB=mount-mk19`, `GUNLAB=mount-zu23`, `GUNLAB=mount-m167` (`mount-<Id>` for the next ones) |
 
 ## How it works
 
 - The game has three emplacements: machine gun, anti-tank, anti-air (`MountSlot`). A map asks `TurretSpawner.GetPrefab` for one; on our own maps, in single player with `Game.CustomGuns` on, a prefix answers with ours. Other maps and co-op keep the game's.
 - Everything the game knows about its emplacement stays: seat, turning, heat, sound, how soldiers use it. We only swap the model, move the points (muzzle, hands, eye, seat, hit box) and set numbers.
-- A place belongs to a side (`MountSide.Ours`, `Theirs`). A side without a gun of its own in that slot gets the other side's. So both sides' anti-air places will have whichever gun comes first, until the other side has its own.
+- A place belongs to a side (`MountSide.Ours`, `Theirs`). A side without a gun of its own in that slot gets the other side's.
 
 ## The M2
 
@@ -83,6 +85,31 @@ Two hits for a tank (4,000), one for everything lighter.
 - **Backblast:** `GunFx` lets it out of the rear end for our launchers, as for the shoulder ones.
 - Made by `atgm.py`, `expatgm.py` (`Tow` or `Kornet`), then `fixfaces.py`.
 
+## The ZU-23-2 and the M167 Vulcan
+
+The enemy's and your anti-air gun (`MountFlak.cs`, numbers in the class `MountFlak`), on the game's own anti-air emplacement. Its shell stays the game's kind: it bursts by itself beside an aircraft (`ProximityFuzeProjectile`).
+
+| | ZU-23-2 | M167 | the game's |
+| --- | --- | --- | --- |
+| Rate | 690 a minute, two barrels in turns | 1,200, six turning barrels | 240 |
+| Burst | 30, up to 6 m | 16, up to 5 m | 65, up to 10 m |
+| Bursts beside an aircraft at | 6 m | 6 m | 20 m |
+| Direct hit | 45 | 25 | 50 |
+| Ammunition | 100 in two boxes, 8 s reload | 300, 9 s reload | 30, 5 s |
+| Turning | all round, 85 up, 10 down | all round, 80 up, 5 down | all round, 85 up, 2 down |
+
+Both do about 330 a second if every shell bursts at the target; the game's does 260. They need better aim than the game's. Soldiers on foot take half of a burst, tanks nothing. All of it is our choice and meant to be tuned.
+
+- **Measures** are from the ground under the axis it turns about, not from the bore: `stand`, `head`, `far_stand` and `far_head` have their zero there. `gun`, `barrel`, `barrel2`, `can`, `can2` and `far` have it on the axis the gun tips about, `sight` on its own axis, the handwheels in their middle.
+- **The gunner sits** and turns with the gun. The sight tips with the gun but stays in front of his head, and the eye hangs on it, so the view stays at his seat when the gun points up.
+- **Hands:** on the ZU's two handwheels, which go round ten times as far as the gun turns and tips; on two fixed grips on the Vulcan.
+- **Barrels:** each ZU barrel has its own muzzle and flash and runs back 30 mm; the Vulcan's bundle turns while it fires.
+- **Reload** (`FlakReload`): the ZU's two boxes come off and full ones go on, the gunner's left hand helps. The Vulcan only waits.
+- **Sound:** the loop of the machine gun beside the tank's gun, slowed to the ZU's rate, and of the helicopter's minigun for the Vulcan.
+- **Guards** go to one for an aircraft up to 700 m away or somebody in a ground vehicle up to 450 m away, never for a man on foot. The helicopter that picks you up at the end can't be shot down (the game's rule), others can.
+- **Places:** the enemy's anti-air places on Mountain Base get the ZU. The Vulcan stands where your squad lands from map plugin 0.17.5.
+- No empty cases fall out: the game's emplacement has none.
+
 ## Adding the next gun
 
 1. **Model.** Copy `m2.py` and `expm2.py`. The M2's `stand`, `head` and `cradle` can be used again as they are for a gun on the same tripod. The scripts work in millimetres, the file in metres: x right, y up, z to the muzzle, bore on y = 0, z = 0 above the axis it tips about.
@@ -104,12 +131,9 @@ Two hits for a tank (4,000), one for everything lighter.
 
 What is not there yet:
 
-- **Anti-air places.** `Dress` measures the gunner against the game's machine gun (`GameGripZ`, the names `StandTarget`, `Camera Aim`), and the game's anti-air emplacement has not been measured. If it is another kind of weapon, build on the machine gun's prefab instead of `m.Slot`'s.
-- **Several barrels** (ZU-23-2, M167): one muzzle and one `barrel` piece so far.
-- **Guards at anti-air guns:** `MountCrews` only looks for people on foot and in vehicles near the ground, by distance and direction.
 - **Two guns in the same slot and side** (Mk 19 beside the M2): `MountSpec.For` takes the first in `All`, so keep the M2 before the Mk 19. A map that wants a certain one calls `Mounts.Named(id)`.
 - **On vehicles:** the game's jeep carries the same gun, so `Dress(..., stand: false)` is meant for it. Not used or tried yet.
 
 ## Status
 
-Implemented, built, and the pure parts automated-test verified. **All of them untested in the game.** What to look at first: hands on the grips and during the reload, the line of sight while aiming, whether the barrel glows, the gun level when nobody uses it, guards reaching it on Mountain Base, and the sound at 480 a minute. For the Mk 19 also: a shot's sound at 350 a minute, the size and way of the empty cases, where the rounds land at 200 m and with the lines further out, and whether it is too strong. For the TOW and the Kornet: whether the missile leaves the tube without touching the launcher, follows the sight and hits a driving vehicle, the picture through the sight, hands on the knobs, the gunner beside the tube, the container's way out, and the smoke at the rear.
+Implemented, built, and the pure parts automated-test verified. **All of them untested in the game.** What to look at first: hands on the grips and during the reload, the line of sight while aiming, whether the barrel glows, the gun level when nobody uses it, guards reaching it on Mountain Base, and the sound at 480 a minute. For the Mk 19 also: a shot's sound at 350 a minute, the size and way of the empty cases, where the rounds land at 200 m and with the lines further out, and whether it is too strong. For the TOW and the Kornet: whether the missile leaves the tube without touching the launcher, follows the sight and hits a driving vehicle, the picture through the sight, hands on the knobs, the gunner beside the tube, the container's way out, and the smoke at the rear. For the ZU-23-2 and the M167: the gunner on the seat with his hands on the wheels or grips, the picture through the sight level and raised, both ZU barrels firing in turns, the Vulcan's barrels turning, the sound, whether the bursts hit a helicopter and how fast it goes down, the frame time with 20 shells a second, and guards going to the ZU.

@@ -44,7 +44,7 @@ namespace RavenfieldController
                 var v = go.GetComponent<Vehicle>(); var w = go.GetComponentInChildren<MountedStabilizedTurret>(true); var seat = v != null && v.seats.Count > 0 ? v.seats[0] : null;
                 if (w == null || seat == null || w.bearingTransform == null || w.pitchTransform == null) throw new Exception("another kind of emplacement: " + from.name);
                 v.name = m.Name; if (m.Fires != "") w.name = "Reloaded " + m.Name + " " + m.Fires; w.displayName = m.Name; v.isTurret = true;
-                if (m.Tube != null) MountTubes.Make(m, v, w, seat); else { Dress(m, w, seat); Numbers(m, w); }
+                if (m.Tube != null) MountTubes.Make(m, v, w, seat); else if (m.Flak != null) MountFlaks.Make(m, v, w, seat); else { Dress(m, w, seat); Numbers(m, w); }
                 Plugin.Log.LogInfo("[Mounts] " + m.Name + " ready, " + go.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null && f.name.StartsWith("Reloaded") && !f.name.Contains("far")).Sum(f => f.sharedMesh.triangles.Length / 3) + " triangles near, "
                     + m.Shots.Damage + " damage, " + m.Shots.Rpm + " rpm, " + m.Shots.Rounds + " rounds, reload " + m.Shots.Reload + " s, heat " + m.HeatShot + " a shot");
                 return go;
@@ -270,7 +270,7 @@ namespace RavenfieldController
             {
                 if (a == null || a.dead || a.team == team || a.team < 0 || a.isIgnored) continue;
                 var to = a.Position() - gun.transform.position; float d = to.magnitude; to.y = 0f;
-                var on = a.IsSeated() ? a.seat.vehicle : null; if (MountCrew.Useful(p.M, d, Vector3.Angle(gun.transform.forward, to), on != null && !on.dead && !on.isTurret && !(on is Helicopter) && !(on is Airplane))) return true;
+                var on = a.IsSeated() ? a.seat.vehicle : null; bool rides = on != null && !on.dead && !on.isTurret, flies = on is Helicopter || on is Airplane; if (MountCrew.Useful(p.M, d, Vector3.Angle(gun.transform.forward, to), rides && !flies, rides && flies)) return true;
             }
             return false;
         }
