@@ -223,6 +223,15 @@ static class GunKitTests
         check(rifle.RestZ == 0f && rifle.RestY == 0f && GunBuild.Parse("ak:pso").RestZ > 0.04f && GunBuild.Parse("ak:pso").RestY < 0f && GunBuild.Parse("ak:kashtan").RestZ == 0f && new GunBuild(GunSpec.M107).RestZ == GunSpec.M107.RestZ, "AK: with the long PSO-1 the gun is held further away, others stay");
         // The enemy's: only ordinary rifles give way, and every build has all its pieces near, in the middle and far away.
         check(EnemyGunModel.Ordinary(true, true, false, true, 1, 30, true) && !EnemyGunModel.Ordinary(false, true, false, true, 1, 30, true) && !EnemyGunModel.Ordinary(true, false, false, true, 1, 30, true) && !EnemyGunModel.Ordinary(true, true, true, true, 1, 30, true) && !EnemyGunModel.Ordinary(true, true, false, false, 1, 20, true) && !EnemyGunModel.Ordinary(true, true, false, true, 8, 20, true) && !EnemyGunModel.Ordinary(true, true, false, true, 1, 100, true) && !EnemyGunModel.Ordinary(true, true, false, true, 1, 30, false), "enemy guns: only an ordinary rifle gives way");
+        Func<bool, bool, bool, int, int, bool, bool, bool> marksman = EnemyGunModel.Marksman;
+        check(marksman(true, true, true, 1, 10, true, false) && marksman(true, true, true, 1, 22, true, false) && !marksman(false, true, true, 1, 10, true, false) && !marksman(true, false, true, 1, 1, true, false) && !marksman(true, true, false, 1, 8, true, false) && !marksman(true, true, true, 9, 8, true, false) && !marksman(true, true, true, 1, 200, true, false) && !marksman(true, true, true, 1, 10, false, false) && !marksman(true, true, true, 1, 10, true, true), "enemy guns: only a loud gun for far away gives way to the Dragunov, no machine gun and nothing that explodes");
+        check(EnemyGunModel.Pause(0.2f, 0.14f) == 1.2f && EnemyGunModel.Pause(0.2f, 1.8f) == 1.8f && EnemyGunModel.Range(900f, 400f) == 400f && EnemyGunModel.Range(900f, 2000f) == 900f && Enumerable.Range(0, 5).Select(i => EnemyGunModel.PickMarksman(i).ToString()).Distinct().Count() == 3 && EnemyGunModel.PickMarksman(-1) != null, "enemy marksmen: how fast and how far they shoot, a mix");
+        foreach (var x in EnemyGunModel.MarksmanMix)
+        {
+            var b = GunBuild.Parse(x); check(b.ToString() == x && b.Gun == GunSpec.SVD, "enemy marksmen: a build as written: " + x); var size = new int[3];
+            for (int lv = 0; lv < EnemyGunModel.Levels; lv++) foreach (var p in EnemyGunModel.Pieces(b, lv)) { var file = svd.Pieces.ContainsKey(p.Name) ? svd : ak; if (!file.Pieces.ContainsKey(p.Name)) check(false, "enemy marksmen: piece " + p.Name); else size[lv] += file.Pieces[p.Name].Tris.Length / 3; }
+            check(size[0] < 10000 && size[1] < 3000 && size[2] < 400, "enemy marksmen: light enough far away: " + string.Join(", ", size));
+        }
         foreach (var x in EnemyGunModel.Mix)
         {
             var b = GunBuild.Parse(x); check(b.ToString() == x && b.Gun == GunSpec.AK, "enemy guns: a build as written: " + x); var size = new int[3];

@@ -19,7 +19,7 @@ namespace RavenfieldController
             if (a.IsSeated()) { var v = a.seat.vehicle; return v != null && v.IsAircraft() ? M.Viewer.Aircraft : M.Viewer.Crew; }
             if (ReferenceEquals(SquadRoles.Holder(SquadJob.Marksman), a)) return M.Viewer.Marksman;      // our M21 counts as a plain rifle for the game
             var w = a.weapons != null && a.weapons.Length > 0 ? a.weapons[0] : null;
-            return w != null && w.weaponEntry != null && w.weaponEntry.mainRole == Weapon.WeaponRole.Sniper ? M.Viewer.Marksman : M.Viewer.Soldier;
+            return w != null && w.weaponEntry != null && (w.weaponEntry.mainRole == Weapon.WeaponRole.Sniper || EnemyGuns.Marksman(a, w)) ? M.Viewer.Marksman : M.Viewer.Soldier;
         }
         static M.Seen What(Actor a)
         {

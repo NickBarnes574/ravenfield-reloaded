@@ -56,7 +56,7 @@ namespace RavenfieldController
         static readonly Dictionary<string, ConfigEntry<string>> saved = new Dictionary<string, ConfigEntry<string>>();
         static ConfigEntry<KeyCode> torchKey;
         static readonly Dictionary<string, GunModelFile> models = new Dictionary<string, GunModelFile>();
-        static bool failed, torchOn = true; static GunSpec swapped; static Entry chosen;
+        static bool failed, torchOn = true; static GunSpec swapped, enemys; static Entry chosen, had;      // enemys: what an enemy gets for the gun he had (EnemyGuns)
         static readonly Dictionary<string, Mesh> meshes = new Dictionary<string, Mesh>();
         static readonly Dictionary<string, Material> paints = new Dictionary<string, Material>();
         static readonly Dictionary<Weapon, Fitted> guns = new Dictionary<Weapon, Fitted>(), mates = new Dictionary<Weapon, Fitted>();      // yours, your squadmates'
@@ -563,7 +563,8 @@ namespace RavenfieldController
         // An enemy's gun (EnemyGuns): one mesh for each distance, and our numbers. Nothing on it ever changes, so nothing is kept of it.
         internal static void DressEnemy(Weapon w, GunBuild b)
         {
-            var held = w.thirdPersonTransform; if (held == null) return; Bare(held); float reach = w.configuration.effectiveRange; Own(w, b, false); w.configuration.effectiveRange = reach;      // he opens fire from as far as with the game's, no further
+            var held = w.thirdPersonTransform; if (held == null) return; if (b.Gun.Borrows) { var real = Heard(b.Gun); if (real != null) Sound(w, real.prefab.GetComponent<Weapon>(), null); }
+            Bare(held); float reach = w.configuration.effectiveRange; Own(w, b, false); w.configuration.effectiveRange = reach;      // he opens fire from as far as with the game's, no further
             var made = new GameObject("Reloaded gun") { layer = held.gameObject.layer }.transform; made.SetParent(held, false); made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
             var lods = new LOD[EnemyGunModel.Levels]; float near = Mathf.Max(0.1f, QualitySettings.lodBias);      // the game multiplies sizes with this; our distances shouldn't move with it
             for (int i = 0; i < lods.Length; i++)
@@ -1052,11 +1053,11 @@ namespace RavenfieldController
             [HarmonyPrefix, HarmonyPatch(typeof(Actor), "SpawnWeapon")]
             static void Take(Actor __instance, ref Entry entry)
             {
-                swapped = null;
+                swapped = null; enemys = null; had = null;
                 chosen = null;
                 try
                 {
-                    if (EnemyGuns.Takes(__instance, entry)) { entry = EntryOf(GunSpec.AK); return; }      // the enemy on our own maps
+                    enemys = EnemyGuns.For(__instance, entry); if (enemys != null) { had = entry; entry = Of(enemys.Carrier); return; }      // the enemy on our own maps
                     var g = SpecOf(entry); if (g == null || __instance.aiControlled && SquadPlan.BuildFor(__instance, entry, g) == null) return;
                     bool second = !__instance.aiControlled && BuildOf(g).Launcher; if (!second && !g.Borrows) return;
                     var other = Of(second ? g.SecondPrefab : g.Carrier); if (other != null) { chosen = entry; entry = other; swapped = g; }
@@ -1068,7 +1069,7 @@ namespace RavenfieldController
             static void Spawned(Actor __instance, Entry entry, Weapon __result)
             {
                 var ours = swapped ?? SpecOf(entry); swapped = null; var picked = chosen;
-                if (__result != null && ours == GunSpec.AK && EnemyGuns.Carries(__instance)) { EnemyGuns.Give(__instance, __result); return; }
+                var theirs = enemys; enemys = null; if (theirs != null) { if (__result != null) EnemyGuns.Give(__instance, __result, theirs, had); return; }
                 if (__result == null || ours == null) return; var his = __instance.aiControlled ? SquadPlan.BuildFor(__instance, picked ?? entry, ours) : null; if (__instance.aiControlled && his == null) return;
                 if (picked == null && ours.Borrows) return;                              // its hands are missing: the game's own gun
                 if (picked != null) __result.weaponEntry = picked;                       // the one you chose: its picture, and what you get again after a revive

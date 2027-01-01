@@ -911,11 +911,25 @@ namespace RavenfieldController
         static uint Hash(int a, int b) { unchecked { uint h = (uint)(a * 374761393 + b * 668265263); h = (h ^ h >> 13) * 1274126177; return h ^ h >> 16; } }
     }
 
-    // Who of the enemy carries our AK, and which one (Nick, 1 Jan 2027: they should stop carrying the game's own rifles on our maps).
+    // Who of the enemy carries our AK or our Dragunov, and which one (Nick, 1 Jan 2027: they should stop carrying the game's own rifles on our maps;
+    // and yes to "enemy marksmen on our maps to carry it").
     internal static class EnemyGunModel
     {
-        // Only an ordinary automatic rifle gives way. Snipers, machine gunners, shotguns, silenced guns and launchers stay what they are.
+        // An ordinary automatic rifle gives way to the AK, a marksman's (Marksman) to the Dragunov. Machine gunners, shotguns, silenced guns and launchers stay what they are.
         public static bool Ordinary(bool primary, bool normal, bool far, bool auto, int pellets, int rounds, bool loud) { return primary && normal && !far && auto && loud && pellets <= 1 && rounds > 0 && rounds <= 60; }
+        // A gun for far away: a sniper's or a marksman's rifle, whether it loads itself or not.
+        public static bool Marksman(bool primary, bool normal, bool far, int pellets, int rounds, bool loud, bool blast) { return primary && normal && far && loud && !blast && pellets <= 1 && rounds > 0 && rounds <= 30; }
+        // Theirs shoots slower than yours: an aimed shot about every 1.2 s, or as slow as the gun he had. Two of its bullets kill, and the game lets its soldiers fire as fast as a quick gun can.
+        public const float MarksmanPause = 1.2f;
+        public static float Pause(float ours, float his) { return Math.Max(MarksmanPause, Math.Max(ours, his)); }
+        // He opens fire from as far as with the gun he had, but never further than the Dragunov's reach.
+        public static float Range(float ours, float his) { return Math.Min(ours, his); }
+        // Out of five: three in wood, a black one and a folding one, all with the PSO-1 (lighter copies: docs/weapons/source/expsvd.py).
+        public static readonly string[] MarksmanMix =
+        {
+            "svd:pso,svdhider,svd,none,none,svd10,svdwood,black,own", "svd:pso,svdhider,svd,none,none,svd10,svdwood,black,own", "svd:pso,svdhider,svdblack,none,none,svd10,svdblack,black,own", "svd:pso,svdhider,svd,none,none,svd10,svdwood,black,own", "svd:pso,svdcone,svds,none,none,svd10,svdfold,black,own",
+        };
+        public static GunBuild PickMarksman(int seed) { return GunBuild.Parse(MarksmanMix[(int)((uint)seed % (uint)MarksmanMix.Length)]); }
         // Out of ten: two AK-74M and two more with a Kobra, three in wood, two AKS-74U and a black one. Only pieces with lighter copies (docs/weapons/source/expak.py).
         public static readonly string[] Mix =
         {

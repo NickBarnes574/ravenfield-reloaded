@@ -1,6 +1,7 @@
-// On our own maps the enemy carries our AK instead of the game's rifles (Nick, 1 Jan 2027: "an AK for the enemy, so they stop carrying
-// the game's own rifles"). A mix of the AK-74M, the wooden one and the AKS-74U; who gets one and which: EnemyGunModel in GunKitModel.cs.
-// Snipers, machine gunners and rocket soldiers keep theirs. Called from GunKit's patches on Actor.SpawnWeapon. Single player.
+// On our own maps the enemy carries our guns instead of the game's rifles (Nick, 1 Jan 2027: "an AK for the enemy, so they stop carrying
+// the game's own rifles"; his marksmen the Dragunov, Nick the same day). A mix of the AK-74M, the wooden one and the AKS-74U, and of three
+// Dragunovs; who gets one and which: EnemyGunModel in GunKitModel.cs. Machine gunners and rocket soldiers keep theirs.
+// Called from GunKit's patches on Actor.SpawnWeapon. Single player.
 using System;
 using UnityEngine;
 using Entry = WeaponManager.WeaponEntry;
@@ -9,23 +10,45 @@ namespace RavenfieldController
 {
     internal static class EnemyGuns
     {
-        static int given; static object match;
+        static int given, marksmen; static object match;
 
         static bool Enemy(Actor a) { int mine = GameManager.PlayerTeam(); return a != null && a.aiControlled && mine >= 0 && mine <= 1 && a.team == 1 - mine; }
         // An enemy on one of our maps, with our guns on.
         public static bool Carries(Actor a) { return GunKit.On && Enemy(a) && GameManager.instance != null && OwnMaps.Is(GameManager.instance.lastMapEntry); }
-        // His weapon is one of the rifles that give way.
-        public static bool Takes(Actor a, Entry e)
+        // Which of our guns he gets for it; null = he keeps his.
+        public static GunSpec For(Actor a, Entry e)
         {
-            if (e == null || e.prefab == null || !Carries(a) || GunKit.EntryOf(GunSpec.AK) == null) return false;
-            var w = e.prefab.GetComponent<Weapon>(); if (w == null || w.configuration == null) return false; var c = w.configuration;
-            return EnemyGunModel.Ordinary(e.slot == WeaponManager.WeaponSlot.Primary, e.type == Entry.LoadoutType.Normal, e.distance == Entry.Distance.Far || e.mainRole == Weapon.WeaponRole.Sniper, c.auto, c.projectilesPerShot, c.ammo, c.loud);
+            if (e == null || e.prefab == null || !Carries(a) || GunKit.EntryOf(GunSpec.AK) == null) return null;
+            var w = e.prefab.GetComponent<Weapon>(); if (w == null || w.configuration == null) return null; var c = w.configuration;
+            bool primary = e.slot == WeaponManager.WeaponSlot.Primary, normal = e.type == Entry.LoadoutType.Normal, far = e.distance == Entry.Distance.Far || e.mainRole == Weapon.WeaponRole.Sniper;
+            if (EnemyGunModel.Ordinary(primary, normal, far, c.auto, c.projectilesPerShot, c.ammo, c.loud)) return GunSpec.AK;
+            bool blast = c.projectilePrefab == null || c.projectilePrefab.GetComponent<ExplodingProjectile>() != null;
+            return GunKit.EntryOf(GunSpec.SVD) != null && EnemyGunModel.Marksman(primary, normal, far, c.projectilesPerShot, c.ammo, c.loud, blast) ? GunSpec.SVD : null;
         }
-        public static void Give(Actor a, Weapon w)
+        // An enemy with our Dragunov: the game itself doesn't count it as a sniper's rifle, so he would see less far than before (Sight).
+        public static bool Marksman(Actor a, Weapon w) { var e = w != null ? w.weaponEntry : null; return e != null && ReferenceEquals(e, GunKit.EntryOf(GunSpec.SVD)) && Carries(a); }
+        // had: the game's gun he would have carried.
+        public static void Give(Actor a, Weapon w, GunSpec gun, Entry had)
         {
-            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = 0; }
-            try { var b = EnemyGunModel.Pick(given); GunKit.DressEnemy(w, b); if (given++ < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + b); }
+            if (!ReferenceEquals(match, GameModeBase.activeGameMode)) { match = GameModeBase.activeGameMode; given = marksmen = 0; }
+            bool far = gun == GunSpec.SVD;
+            try
+            {
+                var b = far ? EnemyGunModel.PickMarksman(marksmen) : EnemyGunModel.Pick(given); GunKit.DressEnemy(w, b); if (far) Marksmans(w, had);
+                if ((far ? marksmen++ : given++) < 10) Plugin.Log.LogInfo("[Guns] enemy " + a.name + ": " + b + (far ? " for the " + had.name + ", fires from " + w.configuration.effectiveRange.ToString("0") + " m, a shot every " + w.configuration.cooldown.ToString("0.0") + " s" : ""));
+            }
             catch (Exception e) { Plugin.Log.LogWarning("[Guns] enemy " + a.name + " keeps the game's own look: " + e); }
+        }
+        // It sits on the AK's prefab, whose settings tell the game's soldiers to fight close up. So how he uses it comes from the gun he had, and what it
+        // is good against from the gun ours stands in for (he may have had one against vehicles).
+        static void Marksmans(Weapon w, Entry had)
+        {
+            var c = w.configuration; var his = had.prefab.GetComponent<Weapon>().configuration; var real = GunKit.EntryOf(GunSpec.SVD).prefab.GetComponent<Weapon>().configuration;
+            w.weaponEntry = GunKit.EntryOf(GunSpec.SVD);
+            c.effectiveRange = EnemyGunModel.Range(GunSpec.SVD.Shots.Reach, his.effectiveRange); c.cooldown = EnemyGunModel.Pause(c.cooldown, his.cooldown);
+            c.aiAllowedAimSpread = his.aiAllowedAimSpread; c.aiAimSwing = his.aiAimSwing; c.haltStrategy = his.haltStrategy;
+            c.diffInfantry = his.diffInfantry; c.diffInfantryGroup = his.diffInfantryGroup; c.diffGroundVehicles = his.diffGroundVehicles; c.diffAir = his.diffAir; c.diffAirFastMover = his.diffAirFastMover;
+            c.effInfantry = real.effInfantry; c.effInfantryGroup = real.effInfantryGroup; c.effUnarmored = real.effUnarmored; c.effArmored = real.effArmored; c.effAir = real.effAir; c.effAirFastMover = real.effAirFastMover;
         }
     }
 }
