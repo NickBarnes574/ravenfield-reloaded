@@ -206,6 +206,7 @@ Interface.RoleGear
 Interface.SoldierMotion
 Interface.IntroVideo
 Interface.EdgeSmoothing
+Interface.LongShadows
 Interface.LowPolyEffects
 Interface.MenuAnimations
 Interface.MenuButtonPrompts

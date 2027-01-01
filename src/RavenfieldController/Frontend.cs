@@ -423,7 +423,7 @@ namespace RavenfieldController
 
         void UpdateQuick(string map)
         {
-            string mode = null, resultMode = null; bool installed = false; string name = null; bool? night = null; Sprite art = null;
+            string mode = null, resultMode = null; bool installed = false; string name = null; bool? night = null; string time = null; Sprite art = null;
             try
             {
                 var last = MatchScreen.PeekLast(out map);
@@ -434,13 +434,13 @@ namespace RavenfieldController
                 bool own = installed && md.metaData.hasBuiltInGameMode;
                 mode = own ? "Map's own mode" : gm != null ? gm.name : last != null ? last.Mode : null;
                 resultMode = own ? null : mode;
-                if (last != null) night = last.Night;
+                if (last != null) { night = last.Night; time = last.TimeWord(OwnMaps.Is(md)); }
                 if (installed) art = md.GetOrLoadImage();
             }
             catch { }
             bool enabled;
             string reason = PlayModel.QuickPlay(MatchScreen.HasLast, name, installed, mode, CoopBridge.Active, out enabled);
-            KitFitLabel.SetText(quickLine, enabled ? PlayModel.QuickLine(name, mode, night) : reason);
+            KitFitLabel.SetText(quickLine, enabled ? PlayModel.QuickLine(name, mode, night, time) : reason);
             quickLine.color = enabled ? Theme.TextPrimary : Theme.TextSecondary;
             KitFitLabel.SetText(quickNote, enabled ? PlayModel.QuickNote : "");
             Kit.SetPicture(quickPic, art);

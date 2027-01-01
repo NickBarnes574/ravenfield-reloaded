@@ -200,6 +200,7 @@ namespace RavenfieldController
             GunKit.Bind(Config);
             LowPolyFx.Bind(Config);
             EdgeSmoothing.Bind(Config);
+            SkyLight.Bind(Config);
             ExtraSlots.Bind(Config);
             Layouts.Bind(Config);
             AimAssist.Bind(Config);
@@ -287,6 +288,7 @@ namespace RavenfieldController
             harmony.PatchAll(typeof(GunFx.Patches));          // muzzle gas, flames and tracers
             harmony.PatchAll(typeof(ShotPaths.Patches));       // scatter of mounted guns, twisting rockets and missiles
             harmony.PatchAll(typeof(Blasts.Patches));          // rockets, missiles, shells and bombs hurt soldiers further out
+            harmony.PatchAll(typeof(SkyLight.Patches));       // time of day, sky and clouds on our own maps
             harmony.PatchAll(typeof(LowPolyFx.Patches));      // low-poly explosions, smoke and fire
             harmony.PatchAll(typeof(SoldierKit.Patches));      // our own soldiers in the game's list of skins
             harmony.PatchAll(typeof(SoldierSides.Patches));    // which soldiers each side wears, kept over the game's presets
@@ -1000,6 +1002,7 @@ namespace RavenfieldController
             GunFx.Tick();          // before the explosions: it adds dust to them
             LowPolyFx.Tick();      // catches its own errors and stops for good after one
             EdgeSmoothing.Tick();  // the same
+            SkyLight.Tick();       // the same
             try { RadioComms.LateTick(); } catch (Exception e) { if (!radioErr) { radioErr = true; Logger.LogWarning("Radio comms: " + e); } }
         }
 

@@ -80,10 +80,10 @@ namespace RavenfieldController
             return string.IsNullOrEmpty(game) ? "Loading" : game.Trim();
         }
 
-        public static string ModeLine(string mode, bool night)
+        public static string ModeLine(string mode, bool night, string time = null)
         {
             string m = (mode ?? "").Trim();
-            string t = night ? "Night" : "Day";
+            string t = time ?? (night ? "Night" : "Day");
             return m.Length > 0 ? m + "  ·  " + t : t;
         }
 

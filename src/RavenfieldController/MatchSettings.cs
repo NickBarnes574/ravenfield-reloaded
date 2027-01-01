@@ -22,7 +22,7 @@ namespace RavenfieldController
         {
             var parts = new List<string>();
             if (Mode != null) parts.Add(Mode);
-            if (Night.HasValue) parts.Add(Night.Value ? "Night" : "Day");
+            if (Night.HasValue) parts.Add(TimeWord(true));
             if (Bots0.HasValue || Bots1.HasValue) parts.Add((Bots0.HasValue ? Bots0.Value.ToString() : "auto") + "/" + (Bots1.HasValue ? Bots1.Value.ToString() : "auto") + " bots");
             if (Respawn.HasValue) parts.Add(Mathf.RoundToInt(Respawn.Value) + " s respawn");
             if (Team.HasValue) { try { parts.Add(Team.Value < 0 ? "Spectate" : GameManager.instance.GetTeamName(Team.Value)); } catch { } }
@@ -88,6 +88,7 @@ namespace RavenfieldController
                 nightMode = Night ?? false,
                 configFlags = (Flags ?? false) && mode.canConfigureFlags,
             };
+            SkyLight.Chosen = Time;       // our own maps: morning, day, evening or night
             p.configuration = new ConfigurationData(mode.configuration);
             if (FieldsMode != null && string.Equals(FieldsMode, mode.name, StringComparison.OrdinalIgnoreCase))
                 foreach (var kv in Fields) ApplyField(p.configuration, kv.Key, kv.Value);

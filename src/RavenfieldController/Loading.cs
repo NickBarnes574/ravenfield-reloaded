@@ -167,7 +167,7 @@ namespace RavenfieldController
                 if (p != null) { night = p.nightMode; if (p.gameMode != null) mode = p.gameMode.name; }
             }
             catch { }
-            modeText.text = LoadingModel.ModeLine(mode, night);
+            modeText.text = LoadingModel.ModeLine(mode, night, SkyLight.Word(e, night));
             Teams();
             matchFacts.Set(MatchFacts(e, mode));
             string ln; int idx, cnt; string nm, nmo;

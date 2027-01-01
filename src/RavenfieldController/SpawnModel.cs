@@ -131,7 +131,7 @@ namespace RavenfieldController
             var p = new List<string>();
             if (!string.IsNullOrEmpty(f.Mode)) p.Add(f.Mode);
             if (!string.IsNullOrEmpty(f.Map)) p.Add(f.Map);
-            if (f.Night) p.Add("Night");
+            if (f.Night) p.Add("Night"); else if (f.Time != null) p.Add(f.Time);
             if (f.ListName != null)
                 p.Add(f.ListName + ", map " + (f.ListIndex + 1) + " of " + f.ListCount + ", " + (f.NextMap == null ? "last map" : "next: " + f.NextMap));
             return string.Join("  ·  ", p.ToArray());

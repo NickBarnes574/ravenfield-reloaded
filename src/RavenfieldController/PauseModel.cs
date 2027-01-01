@@ -17,6 +17,7 @@ namespace RavenfieldController
         public int ListIndex, ListCount;             // 0-based position, total
         public string NextMap, NextMode;             // null = last map
         public bool Night;
+        public string Time;      // "Morning" or "Evening" on our own maps
     }
 
     internal class PauseContext
@@ -86,7 +87,7 @@ namespace RavenfieldController
         {
             var r = new List<KeyValuePair<string, string>>();
             System.Action<string, string> Add = (k, v) => { if (!string.IsNullOrEmpty(v)) r.Add(new KeyValuePair<string, string>(k, v)); };
-            Add("Map", f.Map + (f.Night ? "  (night)" : ""));
+            Add("Map", f.Map + (f.Night ? "  (night)" : f.Time != null ? "  (" + f.Time.ToLowerInvariant() + ")" : ""));
             Add("Mode", f.Mode);
             if (f.Score != null && f.Score.Length == 2) Add("Score", f.Teams[0] + " " + f.Score[0] + "   ·   " + f.Teams[1] + " " + f.Score[1]);
             if (f.Flags != null && f.Flags.Length == 2 && f.Flags[0] + f.Flags[1] + f.Neutral > 0)

@@ -195,8 +195,8 @@ namespace RavenfieldController
         }
 
         // The strip's line: what will be played. night = null when the match leaves it to the map.
-        public static string QuickLine(string mapName, string mode, bool? night)
-            => mapName + (string.IsNullOrEmpty(mode) ? "" : "  ·  " + mode) + (night.HasValue ? "  ·  " + (night.Value ? "Night" : "Day") : "");
+        public static string QuickLine(string mapName, string mode, bool? night, string time = null)
+            => mapName + (string.IsNullOrEmpty(mode) ? "" : "  ·  " + mode) + (night.HasValue ? "  ·  " + (time ?? (night.Value ? "Night" : "Day")) : "");
 
         // The stored result only counts for the match Quick Play would repeat (same map, same mode); the map's own mode has no
         // name in the settings, so there only the map has to match.
