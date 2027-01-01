@@ -26,7 +26,7 @@ public class GunLab : BaseUnityPlugin
     static void ProneIs(ref bool __result) { if (on) __result = prone; }
     static void IsSprintingIs(ref bool __result) { if (on) __result = false; }
     void W(string s) { Logger.LogInfo(s); File.AppendAllText(Path.Combine(dir, "results.txt"), s + "\n"); }
-    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
+    void OnLog(string t, string st, LogType k) { if ((k == LogType.Exception || t.Contains("[Guns]") || t.Contains("[Mounts]") || t.Contains("[Silencer]") || t.Contains("Guns:")) && errors++ < 80) File.AppendAllText(Path.Combine(dir, "results.txt"), "  log: " + t + (k == LogType.Exception ? " | " + st.Replace("\n", " < ") : "") + "\n"); }
     void Update()
     {
         if (started || Time.frameCount % 30 != 0) return;
@@ -41,6 +41,38 @@ public class GunLab : BaseUnityPlugin
         W("== done"); yield return new WaitForSecondsRealtime(1f); Application.Quit();
     }
     IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".jpg"), t.EncodeToJPG(90)); Destroy(t); }
+
+    // A mounted gun of ours (GUNLAB=mount-m2; the next ones mount-<id>): from outside and far away, from the gunner's place, aiming, a burst at a jeep, the whole belt, the reload picture by picture, a soldier at it.
+    IEnumerator Mount(string id, Vector3 from)
+    {
+        aim = fire = prone = false; W("--- mounted " + id); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var specs = AccessTools.TypeByName("RavenfieldController.MountSpec"); var mounts = AccessTools.TypeByName("RavenfieldController.Mounts");
+        var spec = ((Array)AccessTools.Field(specs, "All").GetValue(null)).Cast<object>().First(x => (string)AccessTools.Field(specs, "Id").GetValue(x) == id); var prefab = (GameObject)AccessTools.Method(mounts, "Prefab").Invoke(null, new[] { spec }); if (prefab == null) { W("NO PREFAB"); yield break; }
+        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        var look = Quaternion.identity; var at = from; RaycastHit h; bool found = false;
+        foreach (float far in new[] { 120f, 90f, 60f }) for (int a = 0; a < 360 && !found; a += 5)
+        {
+            look = Quaternion.Euler(0f, a, 0f); var q = from + look * Vector3.forward * far; if (!Physics.Raycast(q + Vector3.up * 150f, Vector3.down, out h, 400f, 1) || h.normal.y < .95f) continue; at = h.point;
+            found = !Physics.Linecast(from + Vector3.up * 1.3f, at + Vector3.up * 1f, 1); if (found) W("jeep " + far + " m away");
+        }
+        var gun = Instantiate(prefab, from, look).GetComponent<Vehicle>(); gun.isTurret = true; var jeep = Instantiate(ActorManager.instance.defaultVehiclePrefabs[(int)VehicleSpawner.VehicleSpawnType.Jeep], at + Vector3.up * .5f, look * Quaternion.Euler(0f, 90f, 0f)).GetComponent<Vehicle>();
+        me.SpawnAt(from + look * new Vector3(0f, .3f, -2f), look, new WeaponManager.LoadoutSet()); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); } yield return new WaitForSeconds(1f);
+        var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f; o.enabled = false;
+        Func<Vector3, Vector3, string, IEnumerator> side = (p, to, n) => Side(o, from + look * p, from + look * to, id + n);
+        yield return side(new Vector3(-2.6f, 1.7f, 2.2f), new Vector3(0f, .8f, .1f), "-a-left"); yield return side(new Vector3(2.4f, 1.6f, -1.6f), new Vector3(0f, .9f, .1f), "-b-right"); yield return side(new Vector3(-14f, 2f, 24f), new Vector3(0f, .8f, 0f), "-c-28m"); yield return side(new Vector3(-25f, 3f, 45f), new Vector3(0f, .8f, 0f), "-d-51m");
+        W("player in: " + me.EnterSeat(gun.seats[0], false)); yield return new WaitForSeconds(1.5f); var w = gun.seats[0].activeWeapon as MountedStabilizedTurret; if (w == null) { W("no weapon"); yield break; } var c = w.configuration;
+        W(w.displayName + " / " + gun.name + ": ammo " + w.ammo + "/" + w.spareAmmo + ", every " + c.cooldown + " s, reload " + c.reloadTime + ", round " + c.projectilePrefab.name + ", " + c.projectilePrefab.GetComponent<Projectile>().armorDamage + ", sound " + (w.reloadAudio != null));
+        foreach (var r in gun.GetComponentsInChildren<MeshRenderer>(true)) if (r.enabled && !r.name.StartsWith("Reloaded")) { var f = r.GetComponent<MeshFilter>(); if (f != null && f.sharedMesh != null) W("  LEFT OF THE GAME'S: " + r.name); }
+        Action point = () => { var d = Quaternion.Inverse(gun.transform.rotation) * (jeep.transform.position + Vector3.up * .8f - c.muzzles[0].position); w.bearingTransform.localEulerAngles = new Vector3(0f, Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg, 0f); w.pitchTransform.localEulerAngles = new Vector3(-Mathf.Atan2(d.y, new Vector2(d.x, d.z).magnitude) * Mathf.Rad2Deg, 0f, 0f); };
+        point(); yield return null; yield return Shot(id + "-e-gunner"); aim = true; float t; for (t = 0f; t < 1.2f; t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-f-aiming");
+        float had = jeep.health; int first = w.ammo; fire = true; for (t = 0f; t < .5f; t += Time.deltaTime) { point(); yield return null; } yield return Shot(id + "-g-firing"); for (; t < 2.5f && !jeep.dead; t += Time.deltaTime) { point(); yield return null; } fire = false; W("jeep " + had + " to " + jeep.health + " after " + (first - w.ammo) + " rounds, dead " + jeep.dead);
+        aim = false; fire = true; yield return side(new Vector3(-1.9f, 1.9f, 1.5f), new Vector3(0f, 1.1f, 0f), "-h-firing-outside"); for (t = 0f; t < 16f && !w.reloading; t += Time.deltaTime) yield return null; fire = false; W("belt empty after " + t.ToString("0.0") + " s more, heat " + w.heat.ToString("0.00") + ", too hot " + w.isOverheating + ", reloading " + w.reloading);
+        int k = 0; t = 0f; foreach (float share in new[] { .05f, .13f, .22f, .3f, .38f, .47f, .56f, .66f, .73f, .87f, .97f }) { while (t < share * c.reloadTime) { yield return null; t += Time.deltaTime; } k++; yield return Shot(id + "-i-reload-" + k.ToString("00")); yield return side(new Vector3(-1.9f, 1.9f, 1.5f), new Vector3(0f, 1.1f, -.1f), "-j-reload-" + k.ToString("00")); }
+        for (; t < 12f && w.reloading; t += Time.deltaTime) yield return null; W("loaded after " + t.ToString("0.0") + " s, ammo " + w.ammo + "/" + w.spareAmmo); float sum = 0f; for (int q = 0; q < 90; q++) { yield return null; sum += Time.unscaledDeltaTime; } W("frame " + (sum / 90f * 1000f).ToString("0.0") + " ms"); me.LeaveSeat(false); yield return new WaitForSeconds(.5f);
+        var mate = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.aiControlled && !x.dead); if (mate == null) W("no soldier"); else { W(mate.name + " in: " + mate.EnterSeat(gun.seats[0], true)); yield return new WaitForSeconds(1.5f); yield return side(new Vector3(-2.2f, 1.7f, -1.9f), new Vector3(0f, 1f, -.3f), "-k-soldier-left"); yield return side(new Vector3(1.9f, 1.8f, -1.6f), new Vector3(0f, 1.1f, -.4f), "-l-soldier-right"); yield return side(new Vector3(0f, 2.2f, -2.4f), new Vector3(0f, 1.1f, -.2f), "-m-soldier-behind"); W("hands off the grips: " + Hands(mate, gun.seats[0])); }
+        Destroy(o.gameObject); Destroy(jeep.gameObject);
+    }
+    IEnumerator Side(Camera o, Vector3 p, Vector3 to, string n) { o.transform.position = p; o.transform.LookAt(to); o.enabled = true; yield return null; yield return Shot(n); o.enabled = false; }
+    static string Hands(Actor a, Seat s) { var an = a.animator; if (an == null || !an.isHuman) return "unknown"; return Vector3.Distance(an.GetBoneTransform(HumanBodyBones.LeftHand).position, s.handTargetL.position).ToString("0.00") + " and " + Vector3.Distance(an.GetBoneTransform(HumanBodyBones.RightHand).position, s.handTargetR.position).ToString("0.00") + " m"; }
 
     // The Javelin: carried, every view of its sight, the lock closing in, the shot, the flight from behind it, what is left of the tank, the next missile.
     IEnumerator Javelin(int nr, bool top, Vector3 from)
@@ -187,6 +219,7 @@ public class GunLab : BaseUnityPlugin
         var pistol = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "S-IND7");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
+        if (only != null) foreach (var x in only.Split(',')) if (x.StartsWith("mount-")) { guns.Value = true; yield return Mount(x.Substring(6), from); }
         for (int i = 0; i < builds.Length; i++)
         {
             if (only != null ? !only.Split(',').Contains((i + 1).ToString()) : i > 8) continue;

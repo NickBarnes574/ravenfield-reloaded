@@ -1,0 +1,109 @@
+// Our own mounted guns: what each one is, how it reloads and when a guard goes to it. No Unity in here (tests/MountTests.cs).
+// Mounts.cs puts them on the game's own emplacement. How to add the next one: docs/MOUNTED_GUNS.md.
+using System;
+using System.Collections.Generic;
+
+namespace RavenfieldController
+{
+    internal enum MountSlot { MachineGun, AntiTank, AntiAir }      // the game's three kinds of emplacement, in its order
+    internal enum MountSide { Ours, Theirs }                       // your army's gun or the enemy's
+
+    // All lengths in metres, in gun space: x right, y up, z to the muzzle, bore on y = 0, z = 0 over the axis it tips about.
+    internal class MountSpec
+    {
+        public string Id, Name; public MountSlot Slot; public MountSide Side; public string Model;
+        public float Bore = .09f;                                  // the bore over the axis
+        public float Muzzle;                                       // z of the end of the barrel
+        public float GripX, GripY, GripZ;                          // middle of the right grip, the left one mirrors it
+        public float SightY, EyeZ;                                 // line of sight, and where the eye sits behind it
+        public float HingeY, HingeZ;                               // the cover's hinge: its model has its zero there
+        public float Kickback;                                     // how far the barrel runs back at a shot
+        public float CaseX, CaseY, CaseZ;                          // where the empty ones fall out
+        public int BeltSteps = 3;                                  // pieces belt0, belt1...: the belt moved on by a part of a round
+        public float Up = 60f, Down = 25f, Aside = 85f;            // how far it tips and turns, degrees
+        public float AimFov = 42f;
+        public GunShots Shots;
+        public float HeatShot, HeatLost;                           // what a shot adds and a second takes away; 1 = too hot to fire
+        public MountReload Reload = new MountReload();
+
+        // The game's gunner: his wrists lie this far behind and outside of the grip, and he stands this far behind it (measured on the game's own gun).
+        public const float WristBack = .14f, WristOut = .025f, StandBack = .11f;
+        public const float GameGripZ = -.31f;                      // the grips of the game's own gun: everything that belongs to the gunner moves by the difference
+        public float GunnerBack { get { return GripZ - GameGripZ; } }
+
+        public static readonly MountSpec M2 = new MountSpec
+        {
+            Id = "m2", Name = "M2 Browning", Slot = MountSlot.MachineGun, Side = MountSide.Ours, Model = "m2.bin",
+            Muzzle = 1.125f, GripX = .063f, GripY = -.028f, GripZ = -.505f, SightY = .086f, EyeZ = -.62f, HingeY = .024f, HingeZ = .176f, Kickback = .028f,
+            CaseX = 0f, CaseY = -.15f, CaseZ = .03f, HeatShot = .0085f, HeatLost = .25f,
+            // Two hits for a soldier, the first throws him down; a jeep (1,000) after 15. The real one fires 450 to 600 a minute; 480 is close to what the game's sound was made for (461).
+            Shots = new GunShots { Damage = 70f, Balance = 200f, Push = 120f, Speed = 880f, Full = 700f, Far = 1800f, Least = .6f, Rpm = 480f, Auto = true, Reach = 700f, Rounds = 100, Spare = -2, Reload = 6f, Hard = true },
+        };
+        public static readonly MountSpec[] All = { M2 };
+
+        // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
+        // once there is any gun of that kind; null = the game's.
+        public static MountSpec For(MountSlot slot, MountSide side) { return For(All, slot, side); }
+        public static MountSpec For(IEnumerable<MountSpec> all, MountSlot slot, MountSide side)
+        {
+            MountSpec other = null;
+            foreach (var m in all) if (m.Slot == slot) { if (m.Side == side) return m; if (other == null) other = m; }
+            return other;
+        }
+    }
+
+    // One moment of a reload.
+    internal struct MountPose
+    {
+        public float Cover;                // 0 shut, 1 open
+        public bool Can, Belt;             // there at all
+        public float CanDown, CanOut;      // the can on its way, metres
+        public float Handle;               // cocking handle, 0 in front, 1 drawn back
+        public float Left, Right;          // how far each hand has gone from its grip to what it does, 0 to 1
+        public int LeftAt;                 // what the left hand goes to: 0 the cover's latch, 1 the can
+    }
+
+    // Cover up, empty can away, full one in, belt over, cover shut, handle back once. Shares of the whole time, so a slower gun only needs its own seconds.
+    internal class MountReload
+    {
+        public float CoverAngle = 82f, CanDrop = .45f, CanAside = .12f, Draw = .19f;      // degrees, metres
+
+        static float Ramp(float t, float a, float b) { float x = Math.Max(0f, Math.Min(1f, (t - a) / (b - a))); return x * x * (3f - 2f * x); }
+        static float Bump(float t, float a, float b, float c, float d) { return Ramp(t, a, b) * (1f - Ramp(t, c, d)); }
+
+        // t: 0 to 1 over the whole reload. had: there were rounds left, so the old belt lies there until the can goes.
+        public MountPose At(float t, bool had)
+        {
+            var p = new MountPose(); t = Math.Max(0f, Math.Min(1f, t));
+            p.Cover = Bump(t, .08f, .18f, .70f, .77f);
+            p.Can = t < .34f || t >= .42f; p.Belt = t < .20f ? had : t >= .58f;
+            float away = t < .38f ? Ramp(t, .22f, .34f) : 1f - Ramp(t, .42f, .55f);
+            p.CanDown = away * CanDrop; p.CanOut = away * CanAside;
+            p.Handle = Bump(t, .83f, .89f, .90f, .93f);
+            p.LeftAt = t >= .19f && t < .64f ? 1 : 0;
+            p.Left = p.LeftAt == 1 ? Bump(t, .19f, .24f, .58f, .64f) : t < .19f ? Bump(t, .0f, .07f, .15f, .19f) : Bump(t, .64f, .69f, .76f, .82f);
+            p.Right = Bump(t, .77f, .82f, .93f, .99f);
+            return p;
+        }
+        // Not reloading: everything in its place, the belt gone when the last round is.
+        public static MountPose Rest(int rounds) { return new MountPose { Can = true, Belt = rounds != 0 }; }
+    }
+
+    // Guards and the guns beside them on our maps (Nick, 16 Dec: one guard at a time goes to a mounted gun once they are alert).
+    internal static class MountCrew
+    {
+        public const float Near = 25f, Closest = 15f, Farthest = 450f, Arc = 80f, GiveUp = 25f, Again = 40f;
+
+        // Worth manning: somebody to shoot at where it can turn to. angle: between the gun's front and him.
+        public static bool Useful(float metres, float angle) { return metres >= Closest && metres <= Farthest && Math.Abs(angle) <= Arc; }
+        // Which guard goes: the nearest alert one in reach, -1 = nobody.
+        public static int Pick(IList<float> metres, IList<bool> alert)
+        {
+            int best = -1;
+            for (int i = 0; i < metres.Count; i++) if (alert[i] && metres[i] <= Near && (best < 0 || metres[i] < metres[best])) best = i;
+            return best;
+        }
+        // He stays while there was something to shoot at a short while ago.
+        public static bool Stays(float sinceUseful) { return sinceUseful < GiveUp; }
+    }
+}
