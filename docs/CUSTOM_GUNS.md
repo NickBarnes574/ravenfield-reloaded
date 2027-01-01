@@ -136,7 +136,7 @@ First of Nick's list, 1 Jan 2027: "MP5, Skorpion, Mossberg 590A1, AT4 rocket lau
 - `GunPart.Away`: parts that can't sit together. The one fitted last stays, the other goes back to the plain gun's, and the workbench says so beforehand. The SD and the snap-on silencer, the SD or K and the handguard with the light, that handguard and a grip, the K and the angled grip (it would reach past the muzzle).
 - `GunPart.Guard`: a side part that is a handguard itself. It has no sides to choose (`GunBuild.OnSides`).
 - The SD is silent by its barrel, so the silencer switch can't take it off (`GunKit.SilencerStays`).
-- Seat on the game's hand mesh: `SeatY` -0.112, `SeatZ` 0.031. The left hand lies under the wide handguard. On the K it would hang in front of the muzzle: `GunRails.HandBack` brings it 72 mm back and `HandUp` 25 mm down to the K's grip. `GunPart.HandUp` lowers it 16 mm for the deep handguard with the light. All go through the Barrett's `GunKit.Lift`, so the hand lets go for the reload.
+- Seat on the game's hand mesh: `SeatY` -0.112, `SeatZ` 0.031. The left hand lies under the wide handguard. On the K it would hang in front of the muzzle: `GunRails.HandBack` -0.072 and `HandUp` 25 mm down bring it to the K's grip. `GunPart.HandUp` lowers it 16 mm for the deep handguard with the light. All go through the Barrett's `GunKit.Lift`, so the hand lets go for the reload.
 - The reload is the PATRIOT's: the left hand does not slap the cocking handle.
 - Model: `mp5.py`, `expmp5.py`, then `fixfaces.py`. 6,400 to 15,500 triangles by build. No new colors.
 

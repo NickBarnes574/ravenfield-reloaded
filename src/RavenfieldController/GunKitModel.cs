@@ -292,7 +292,7 @@ namespace RavenfieldController
             Rails = new Dictionary<string, GunRails>
             {
                 { "mp5", Mp5Rails("mp5", "guard_mp5") }, { "mp5slim", Mp5Rails("mp5", "guard_mp5slim") }, { "mp5sd", Mp5Rails("mp5sd", "guard_mp5sd") },
-                { "mp5k", new GunRails { UnderOut = 0.033f, SideOut = 0.031f, End = 0.115f, UnderEnd = 0.135f, Guard = "guard_mp5k", Railed = "rails_mp5k", HandUp = -0.025f, HandBack = 0.072f } },      // the ends are not the rail's (0.068): so a grip, laser or light sits in its middle
+                { "mp5k", new GunRails { UnderOut = 0.033f, SideOut = 0.031f, End = 0.115f, UnderEnd = 0.135f, Guard = "guard_mp5k", Railed = "rails_mp5k", HandUp = -0.025f, HandBack = -0.072f } },      // the ends are not the rail's (0.068): so a grip, laser or light sits in its middle
             },
             Shots = new GunShots
             {
