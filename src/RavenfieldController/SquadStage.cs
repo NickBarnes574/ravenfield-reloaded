@@ -114,7 +114,7 @@ namespace RavenfieldController
         public static void Arm(GameObject man, Entry e, GunBuild parts, int layer)
         {
             var at = man != null ? man.transform.Find("Gun") : null; if (at == null || e == null || e.prefab == null) return;
-            if (GunKit.Fits(e)) { GunKit.Show(parts ?? GunKit.BuildOf(e), at, layer); return; }
+            if (GunKit.Fits(e)) { var made = GunKit.Show(parts ?? GunKit.BuildOf(e), at, layer, false); made.transform.localPosition = GunKit.InHandShift(GunKit.SpecOf(e)); return; }      // his hand on its own grip, bipod folded
             GameObject box = null;
             try
             {
