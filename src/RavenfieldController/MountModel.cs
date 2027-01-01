@@ -18,12 +18,17 @@ namespace RavenfieldController
         public float SightY, EyeZ;                                 // line of sight, and where the eye sits behind it
         public float HingeY, HingeZ;                               // the cover's hinge: its model has its zero there
         public float LatchZ = -.44f, BoxZ = -.05f;                 // where the left hand goes in the reload: the cover's latch, behind the hinge; the back of the can
+        public float LatchX = -.05f, LatchY = .02f;                // the same hand, beside and above the hinge
+        public float KnobX = .12f, KnobY = -.01f, KnobZ = -.33f;   // where the right wrist goes to draw the cocking handle
         public float Kickback;                                     // how far the barrel runs back at a shot
         public float CaseX, CaseY, CaseZ;                          // where the empty ones fall out
         public int BeltSteps = 3;                                  // pieces belt0, belt1...: the belt moved on by a part of a round
         public float Up = 60f, Down = 25f, Aside = 85f;            // how far it tips and turns, degrees
         public float AimFov = 42f;
         public GunShots Shots;
+        public GunRocket Rocket;                                   // a launcher: what its round does where it lands; null = a plain bullet. Its model is the piece "round"
+        public string RocketFrom;                                  // the game's launcher it has the round and the sound of a shot from, by prefab name
+        public string Fires = "";                                  // added to the gun's name in the game, where the explosions and flight paths read what it fires ("grenade")
         public float HeatShot, HeatLost;                           // what a shot adds and a second takes away; 1 = too hot to fire
         public MountReload Reload = new MountReload();
 
@@ -49,7 +54,18 @@ namespace RavenfieldController
             // The real one fires about 600 a minute; 540 stays nearer to what the game's sound was made for (461).
             Shots = new GunShots { Damage = 70f, Balance = 200f, Push = 120f, Speed = 850f, Full = 700f, Far = 1800f, Least = .6f, Rpm = 540f, Auto = true, Reach = 700f, Rounds = 50, Spare = -2, Reload = 5.5f, Hard = true },
         };
-        public static readonly MountSpec[] All = { M2, Dshk };
+        // Yours, for a place a map asks for by name: the M2 stays the first of your side. 40 mm grenades, slow enough to fall a good deal: the lines on its sight are for 200 to 600 m.
+        public static readonly MountSpec Mk19 = new MountSpec
+        {
+            Id = "mk19", Name = "Mk 19", Slot = MountSlot.MachineGun, Side = MountSide.Ours, Model = "mk19.bin", Bore = .115f,
+            Muzzle = .582f, GripX = .066f, GripY = .004f, GripZ = -.49f, SightY = .16f, EyeZ = -.62f, HingeY = .058f, HingeZ = .14f, LatchX = -.085f, LatchY = .035f, LatchZ = -.37f, BoxZ = -.11f,
+            KnobX = .115f, KnobY = .034f, KnobZ = -.30f, Kickback = .006f, CaseX = 0f, CaseY = -.13f, CaseZ = .03f, HeatShot = .012f, HeatLost = .2f, AimFov = 40f,
+            RocketFrom = "Thumper", Fires = "grenade",
+            // As the M32's grenade, with less blast for each one: six of them come every second. A jeep (1,000) after four hits. The real one fires 325 to 375 a minute, 230 to 240 m/s.
+            Rocket = new GunRocket { Direct = 180f, Blast = 120f, BlastRange = 5f, Zero = 200f, Kill = 3f, End = 7f },
+            Shots = new GunShots { Damage = 180f, Balance = 300f, Push = 350f, Speed = 230f, Full = 1000f, Far = 1001f, Least = 1f, Rpm = 350f, Auto = true, Reach = 600f, Rounds = 48, Spare = -2, Reload = 7f, Hard = true },
+        };
+        public static readonly MountSpec[] All = { M2, Dshk, Mk19 };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.

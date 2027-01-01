@@ -43,7 +43,7 @@ namespace RavenfieldController
             {
                 var v = go.GetComponent<Vehicle>(); var w = go.GetComponentInChildren<MountedStabilizedTurret>(true); var seat = v != null && v.seats.Count > 0 ? v.seats[0] : null;
                 if (w == null || seat == null || w.bearingTransform == null || w.pitchTransform == null) throw new Exception("another kind of emplacement: " + from.name);
-                v.name = m.Name; w.displayName = m.Name; v.isTurret = true;
+                v.name = m.Name; if (m.Fires != "") w.name = "Reloaded " + m.Name + " " + m.Fires; w.displayName = m.Name; v.isTurret = true;
                 Dress(m, w, seat); Numbers(m, w);
                 Plugin.Log.LogInfo("[Mounts] " + m.Name + " ready, " + go.GetComponentsInChildren<MeshFilter>(true).Where(f => f.sharedMesh != null && f.name.StartsWith("Reloaded") && !f.name.Contains("far")).Sum(f => f.sharedMesh.triangles.Length / 3) + " triangles near, "
                     + m.Shots.Damage + " damage, " + m.Shots.Rpm + " rpm, " + m.Shots.Rounds + " rounds, reload " + m.Shots.Reload + " s, heat " + m.HeatShot + " a shot");
@@ -114,14 +114,44 @@ namespace RavenfieldController
         // ---------- the numbers ----------
         static void Numbers(MountSpec m, Weapon w)
         {
+            var g = m.Shots; var c = w.configuration; if (m.Rocket != null) Launches(m, w); else Bullets(m, w);
+            c.auto = g.Auto; c.cooldown = 60f / g.Rpm; c.ammo = g.Rounds; c.spareAmmo = g.Spare; c.reloadTime = g.Reload; c.effectiveRange = g.Reach; c.aimFov = m.AimFov;
+            c.heatGainPerShot = m.HeatShot; c.heatDrainRate = m.HeatLost;
+            if (w.reloadAudio == null) Clatter(w);
+        }
+        static void Bullets(MountSpec m, Weapon w)
+        {
             var g = m.Shots; var c = w.configuration; var hand = GunKit.HandGun; var from = hand != null ? hand.prefab.GetComponent<Weapon>().configuration.projectilePrefab : c.projectilePrefab;      // a plain bullet: the game's mounted gun fires small shells that burst
             var round = GunKit.CopyRound(from, m.Name); var p = round.GetComponent<Projectile>(); var x = p.configuration;
             x.damage = g.Damage; x.balanceDamage = g.Balance; x.impactForce = g.Push; x.speed = g.Speed; x.dropoffEnd = g.Far; x.lifetime = 6f;
             if (g.Hard) { p.autoAssignArmorDamage = false; p.armorDamage = Vehicle.ArmorRating.HeavyArms; x.piercing = true; }
             x.damageDropOff = GunKit.Falling(g); c.projectilePrefab = round;
-            c.auto = g.Auto; c.cooldown = 60f / g.Rpm; c.ammo = g.Rounds; c.spareAmmo = g.Spare; c.reloadTime = g.Reload; c.effectiveRange = g.Reach; c.aimFov = m.AimFov;
-            c.heatGainPerShot = m.HeatShot; c.heatDrainRate = m.HeatLost;
-            if (w.reloadAudio == null) Clatter(w);
+        }
+        // The round of one of the game's launchers, with our model and numbers (as GunKit.Flying does for those you carry), and that launcher's sound, once for each shot:
+        // the emplacement's own is a loop of a machine gun.
+        static void Launches(MountSpec m, Weapon w)
+        {
+            var like = GunKit.Of(m.RocketFrom); if (like == null) throw new Exception("no " + m.RocketFrom + " to take the round from");
+            var theirs = like.prefab.GetComponent<Weapon>(); var g = m.Shots; var r = m.Rocket; var c = w.configuration; var paint = GunKit.LoosePaint(m.Model);
+            var round = GunKit.CopyRound(theirs.configuration.projectilePrefab, m.Name); var p = round.GetComponent<ExplodingProjectile>(); var f = round.GetComponent<MeshFilter>(); var look = round.GetComponent<MeshRenderer>();
+            if (p == null || f == null || look == null) throw new Exception("another kind of round: " + round.name);
+            f.sharedMesh = Piece(m, "round"); look.sharedMaterials = new[] { paint };
+            var x = p.configuration; x.damage = r.Direct > 0f ? r.Direct : g.Damage; x.balanceDamage = g.Balance; x.impactForce = g.Push; x.speed = g.Speed; x.dropoffEnd = g.Far; x.lifetime = 15f; x.damageDropOff = GunKit.Falling(g); x.gravityMultiplier = 1f;      // the lines of the sight are for this
+            p.explosionConfiguration.damage = r.Blast; p.explosionConfiguration.damageRange = r.BlastRange; c.projectilePrefab = round;
+
+            var shot = like.prefab.GetComponent<AudioSource>(); if (shot != null && shot.clip != null) { w.audioMode = Weapon.AudioMode.OneShot; w.fireClips = new[] { shot.clip }; } else Plugin.Log.LogWarning("[Mounts] " + m.Name + " sounds like a machine gun: " + m.RocketFrom + " has no sound");
+            var empty = Piece(m, "empty"); if (empty == null || c.casingParticles == null) return;
+            foreach (var q in c.casingParticles)
+            {
+                var pr = q != null ? q.GetComponent<ParticleSystemRenderer>() : null; if (pr == null) continue;
+                pr.renderMode = ParticleSystemRenderMode.Mesh; pr.mesh = empty; pr.sharedMaterial = paint; var main = q.main; main.startSize = 1f;      // our models are in metres
+            }
+        }
+        // How far soldiers are hurt around one of our launchers' rounds (Blasts).
+        internal static bool ReachOf(Weapon w, out BlastReach r)
+        {
+            var m = w is MountedStabilizedTurret ? SpecOf(w) : null; r = new BlastReach(); if (m == null || m.Rocket == null || m.Rocket.Kill <= 0f) return false;
+            r = new BlastReach(m.Rocket.Kill, m.Rocket.End); return true;
         }
         // The game's emplacement never reloads and has no sound for it: that of its belt-fed gun, heard only by who sits at ours.
         static void Clatter(Weapon w)
@@ -138,6 +168,16 @@ namespace RavenfieldController
             [HarmonyPatch(typeof(TurretSpawner), nameof(TurretSpawner.GetPrefab), new[] { typeof(int), typeof(TurretSpawner.TurretSpawnType), typeof(RarityTier) })]
             [HarmonyPrefix]
             static bool Ours(int team, TurretSpawner.TurretSpawnType type, ref GameObject __result) { var go = For(team, type); if (go == null) return true; __result = go; return false; }
+
+            // A launcher's round falls on its way, so yours leaves a little upward and comes down on the line of sight where the sights are set for. Soldiers reckon the fall in themselves.
+            [HarmonyPatch(typeof(Weapon), "SpawnProjectile")]
+            [HarmonyPrefix, HarmonyPriority(Priority.High)]
+            static void Arc(Weapon __instance, ref Vector3 direction)
+            {
+                if (!(__instance is MountedStabilizedTurret) || !__instance.UserIsPlayer()) return; var m = SpecOf(__instance); if (m == null || m.Rocket == null) return;
+                var c = __instance.configuration.projectilePrefab.GetComponent<Projectile>().configuration;
+                direction = Quaternion.AngleAxis(-GunRocket.Rise(c.speed, -Physics.gravity.y * c.gravityMultiplier, m.Rocket.Zero), ((MountedStabilizedTurret)__instance).pitchTransform.right) * direction;
+            }
         }
     }
 
@@ -172,7 +212,7 @@ namespace RavenfieldController
                 barrel.localPosition = new Vector3(0f, 0f, -back * m.Kickback); cover.localRotation = Quaternion.Euler(p.Cover * r.CoverAngle, 0f, 0f); handle.localPosition = new Vector3(0f, 0f, -p.Handle * r.Draw);
                 can.localPosition = new Vector3(-p.CanOut, -p.CanDown, 0f); if (can.gameObject.activeSelf != p.Can) can.gameObject.SetActive(p.Can);
                 for (int i = 0; i < belts.Length; i++) { bool on = p.Belt && i == step; if (belts[i].activeSelf != on) belts[i].SetActive(on); }
-                Vector3 latch = cover.localPosition + cover.localRotation * new Vector3(-.05f, .02f, m.LatchZ) - Vector3.forward * .12f, box = can.localPosition + new Vector3(-.2f, -.08f, m.BoxZ), knob = handle.localPosition + new Vector3(.12f, -.01f, -.33f);
+                Vector3 latch = cover.localPosition + cover.localRotation * new Vector3(m.LatchX, m.LatchY, m.LatchZ) - Vector3.forward * .12f, box = can.localPosition + new Vector3(-.2f, -.08f, m.BoxZ), knob = handle.localPosition + new Vector3(m.KnobX, m.KnobY, m.KnobZ);
                 if (left != null) left.position = hold.TransformPoint(Vector3.Lerp(leftRest, p.LeftAt == 1 ? box : latch, p.Left)); if (right != null) right.position = hold.TransformPoint(Vector3.Lerp(rightRest, knob, p.Right));
             }
             catch (Exception e) { Off(e); }

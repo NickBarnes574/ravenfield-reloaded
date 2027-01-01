@@ -100,7 +100,7 @@ namespace RavenfieldController
         public static Entry EntryOf(GunSpec g) { var e = On && WeaponManager.instance != null ? Of(g.Prefab) : null; return e != null && Of(g.Carrier) != null ? e : null; }
         // No army has the HMG by itself and the AK belongs to the enemy's, but ours are yours to take, and the Javelin with every army.
         static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Always || Javelin.Is(e)) && !e.hidden; }
-        static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
+        internal static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
 
         public static bool Dressed(Weapon w) { return w != null && (guns.ContainsKey(w) || mates.ContainsKey(w)); }
         // The build has a silencer of its own, whatever the squad's switch says.

@@ -1,13 +1,13 @@
 # Mounted guns
 
-Nick, 1 Jan 2027: "we need to add mounted turrets, machine guns, anti-air, etc." First the M2 Browning, then the DShK. This page is also the recipe for the next ones (Mk 19, TOW and Kornet, ZU-23-2, M167).
+Nick, 1 Jan 2027: "we need to add mounted turrets, machine guns, anti-air, etc." First the M2 Browning, then the DShK and the Mk 19. This page is also the recipe for the next ones (TOW and Kornet, ZU-23-2, M167).
 
 | File | What |
 | --- | --- |
 | `MountModel.cs` | which gun stands where, its numbers and measures, the reload as a timeline, when a guard goes to it (pure, `tests/MountTests.cs`) |
 | `Mounts.cs` | `Mounts`: copies the game's emplacement once and hangs our model and numbers on it. `MountedGun`: barrel, belt, reload and hands. `MountCrews`: sends guards to the guns |
-| `assets/weapons/m2.bin`, `dshk.bin` | the models, each with its own list of colors. Written by `expm2.py` from `m2.py` and `expdshk.py` from `dshk.py` (project files, docs/weapons/source), then `fixfaces.py` |
-| `tools/gun_lab` | `GUNLAB=mount-m2`, `GUNLAB=mount-dshk` (`mount-<Id>` for the next ones) |
+| `assets/weapons/m2.bin`, `dshk.bin`, `mk19.bin` | the models, each with its own list of colors. Written by `expm2.py` from `m2.py` and `expdshk.py` from `dshk.py`, `expmk19.py` from `mk19.py` (project files, docs/weapons/source), then `fixfaces.py` |
+| `tools/gun_lab` | `GUNLAB=mount-m2`, `GUNLAB=mount-dshk`, `GUNLAB=mount-mk19` (`mount-<Id>` for the next ones) |
 
 ## How it works
 
@@ -46,6 +46,22 @@ The enemy's, in the later DShKM form with the flat feed cover. Measured from a s
 
 So the enemy's gun fires a little faster but stops for a new belt after about 6 s, which is the moment to move. The links stay together on the real one: the empty belt hangs out on the right, as part of `belt0`..., and goes with the old can. Its barrel is fixed, so only the finned part jolts 10 mm.
 
+## The Mk 19
+
+Yours: an automatic launcher for 40 mm grenades, on the M2's stand with a cradle of its own. Measured from a side photo (1,090 mm in all). The M2 stays first in `All`, so a plain machine gun place still gets that; the Mk 19 stands where a map asks for `mk19` (Mountain Base 0.17.5 does, where your squad lands).
+
+| | |
+| --- | --- |
+| Round | M430, dual purpose: 180 for a direct hit, 120 for the blast, up to 5 m; soldiers die up to 3 m from it and are hurt up to 7 m. Less for each one than the M32's, because six come every second |
+| Rate | 350 a minute (the real one 325 to 375), a jeep after four hits |
+| Speed | 230 m/s, so it falls: 2.1 m at 150 m, 8.3 m at 300 m |
+| Ammunition | 48 in the can, endless cans, 7 s reload |
+
+- **Sight.** It is set for 200 m. The lines on both sides of the leaf are for 200 (level with the post's tip), 300, 400, 500 and 600 m: put the one for the distance on the target. Nearer than 200 m it hits up to 1 m high, so aim a little low. Your rounds leave upward by that angle (`Mounts.Patches.Arc`); soldiers reckon the fall in by themselves.
+- **Sound.** One shot of the game's `Thumper` for each round, instead of the machine gun's loop.
+- **Empty cases** are our 40 mm ones (piece `empty`).
+- Every number is our choice and meant to be tuned. Change the speed or the 200 m, and the lines on the leaf must be drawn again (`ladder()` in `mk19.py`; a test watches it).
+
 ## Adding the next gun
 
 1. **Model.** Copy `m2.py` and `expm2.py`. The M2's `stand`, `head` and `cradle` can be used again as they are for a gun on the same tripod. The scripts work in millimetres, the file in metres: x right, y up, z to the muzzle, bore on y = 0, z = 0 above the axis it tips about.
@@ -61,12 +77,13 @@ So the enemy's gun fires a little faster but stops for a new belt after about 6 
    | `handle` | drawn back in the reload | modeled where it rests |
    | `can`, `belt0`... | the can comes off in the reload, the belts take turns with each shot | `BeltSteps` = how many |
 3. **`MountSpec`.** Add one next to `M2`, and to `MountSpec.All`. `Name` must be unique: a gun finds its spec by it. The tests check every spec in `All`.
-4. **Reload.** `MountReload` is a timeline in shares of `Shots.Reload`; a slower gun only needs more seconds. The points the hands go to (latch, can, knob) are in `MountedGun.LateUpdate`; `LatchZ` and `BoxZ` in the spec move the left hand's two, the knob is where the M2 has it (`handle` of the DShK is modeled there). Another way of loading needs its own timeline and points.
-5. **Check** with `GUNLAB=mount-<Id>`.
+4. **Reload.** `MountReload` is a timeline in shares of `Shots.Reload`; a slower gun only needs more seconds. The points the hands go to (latch, can, knob) are in `MountedGun.LateUpdate`; `LatchX`, `LatchY`, `LatchZ` and `BoxZ` in the spec move the left hand's two, `KnobX`, `KnobY`, `KnobZ` the right wrist at the cocking handle. Another way of loading needs its own timeline and points.
+5. **Launchers.** Set `Rocket` (what the round does), `RocketFrom` (the game's launcher whose round and sound it takes, by prefab name) and `Fires` (a word for the explosions and flight paths: `FxRecipes.WeaponKind` and `ShotPathModel.KindOf` read it in the gun's name), and add the piece `round`, `empty` if it throws cases out. `Mounts.Launches` does the rest. It takes any `ExplodingProjectile`, homing and wire-guided ones too, but sets their gravity to 1 and the arc to `Zero`: a guided missile needs both left alone.
+6. **Check** with `GUNLAB=mount-<Id>`.
 
 What is not there yet:
 
-- **Launchers** (Mk 19, TOW, Kornet). `Numbers` always gives the gun a plain bullet. A launcher needs a branch that copies its own round: start from `defaultTurretPrefabs[(int)slot]`'s, or from our AT4 or M32 round.
+- **Guided missiles** (TOW, Kornet): see step 5; who steers them from an emplacement has not been looked at.
 - **Anti-air and anti-tank places.** `Make` needs a `MountedStabilizedTurret`, and `Dress` measures the gunner against the game's machine gun (`GameGripZ`, the names `StandTarget`, `Camera Aim`). The game's other two emplacements have not been measured. If one is another kind of weapon, build on the machine gun's prefab instead of `m.Slot`'s.
 - **Several barrels** (ZU-23-2, M167): one muzzle and one `barrel` piece so far.
 - **Guards at anti-air guns:** `MountCrews` only looks for people on foot and in vehicles near the ground, by distance and direction.
@@ -75,4 +92,4 @@ What is not there yet:
 
 ## Status
 
-Implemented, built, and the pure parts automated-test verified. **Both guns untested in the game.** What to look at first: hands on the grips and during the reload, the line of sight while aiming, whether the barrel glows, the gun level when nobody uses it, guards reaching it on Mountain Base, and the sound at 480 a minute.
+Implemented, built, and the pure parts automated-test verified. **All three guns untested in the game.** What to look at first: hands on the grips and during the reload, the line of sight while aiming, whether the barrel glows, the gun level when nobody uses it, guards reaching it on Mountain Base, and the sound at 480 a minute. For the Mk 19 also: a shot's sound at 350 a minute, the size and way of the empty cases, where the rounds land at 200 m and with the lines further out, and whether it is too strong.
