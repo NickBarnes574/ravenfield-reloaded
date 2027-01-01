@@ -744,8 +744,8 @@ namespace RavenfieldController
                 bool altAim = f.Kind == GunSecond.Shotgun && mine && f.Alt != null && f.Alt.aiming && !f.Alt.reloading && w.GetActiveSubWeapon() == f.Alt;
                 f.AltAim = Mathf.MoveTowards(f.AltAim, altAim ? 1f : 0f, Time.deltaTime / AimSeconds);
                 float turnTo = Mathf.SmoothStep(0f, 1f, f.AltAim);
-                float up = Mathf.SmoothStep(0f, 1f, f.Aim); var g = f.B.Gun;
-                w.transform.localPosition = f.Shift * up + new Vector3(g.RestX, g.RestY, g.RestZ) * (1f - up) + (turnTo > 0f ? AltShift(f) * turnTo : Vector3.zero);
+                float up = Mathf.SmoothStep(0f, 1f, f.Aim);
+                w.transform.localPosition = f.Shift * up + new Vector3(f.B.RestX, f.B.RestY, f.B.RestZ) * (1f - up) + (turnTo > 0f ? AltShift(f) * turnTo : Vector3.zero);
                 if (turnTo > 0f || f.AltMoved) { w.transform.localRotation = Quaternion.Slerp(Quaternion.identity, AltTurn, turnTo); f.AltMoved = turnTo > 0f; }
                 Load(f); if (f.Left != null && f == held) Lift(f, w.reloading);
                 if (w.animator != null && w.gameObject.activeInHierarchy) w.animator.speed = w.reloading && w.GetActiveSubWeapon() == w ? f.Pace : 1f;

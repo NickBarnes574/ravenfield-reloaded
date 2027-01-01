@@ -28,6 +28,7 @@ namespace RavenfieldController
         public int Rounds;                                                         // 0 = as the gun has
         public float[] Zoom;                                                       // sights: one or more steps
         public float Line;                                                         // sights: height of the line of sight over the top rail, metres
+        public float RestY, RestZ;                                                 // sights: a long tube would stand right before the eye, so the gun is held this much lower and further away while you don't aim, metres
         public bool Magnifier;                                                     // sights: a second tube that swings in behind it (GunKitModel.HingeX...), then you look through that
         public bool Clicks;                                                        // sights: a lever, not a ring: only the steps
         public bool Scope;                                                         // sights: you look through a tube, the gun is hidden
@@ -378,7 +379,7 @@ namespace RavenfieldController
             // The AK's own sit on the rail on its left side (Nick, 1 Jan 2027: "AK variants also have their own attachments, scopes and silencers. Picatinny works too, but they should probably have their own as the default").
             new GunPart { Slot = GunSlot.Sight, Id = "kobra", Name = "Kobra red dot", Zoom = new[] { 2f }, Mount = GunSpec.AkParts, Back = 0.060f, Line = 0.034f, Text = "The Russian red dot, on the side of the gun. A dot with a small roof under it." },
             new GunPart { Slot = GunSlot.Sight, Id = "kashtan", Name = "1P78 scope", Zoom = new[] { 2.8f }, Mount = GunSpec.AkParts, Back = 0.070f, Line = 0.038f, Scope = true, Raise = 0.08f, Text = "A short rifle scope, always 2.8 times. Arrows one below the other for shots further away." },
-            new GunPart { Slot = GunSlot.Sight, Id = "pso", Name = "PSO-1 sniper scope", Zoom = new[] { 4f }, Mount = GunSpec.AkParts, Back = 0.056f, Line = 0.040f, Scope = true, Raise = 0.15f, Aim = 0.9f, Text = "The Dragunov's scope, always four times. The curve at the lower left tells the distance: put a standing soldier between it and the line." },
+            new GunPart { Slot = GunSlot.Sight, Id = "pso", Name = "PSO-1 sniper scope", Zoom = new[] { 4f }, Mount = GunSpec.AkParts, Back = 0.056f, Line = 0.040f, Scope = true, RestY = -0.015f, RestZ = 0.050f, Raise = 0.15f, Aim = 0.9f, Text = "The Dragunov's scope, always four times. The curve at the lower left tells the distance: put a standing soldier between it and the line." },
             new GunPart { Slot = GunSlot.Sight, Id = "mp5irons", Name = "MP5 iron sights", Mount = GunSpec.Mp5Parts, Zoom = new[] { 1.5f }, BuiltIn = true, Line = 0.006f, Raise = -0.05f, Text = "A ring at the back, a post in a ring in front. Put one in the other." },
             new GunPart { Slot = GunSlot.Sight, Id = "mp5dot", Name = "Claw mount red dot", Mount = GunSpec.Mp5Parts, Zoom = new[] { 2f }, Line = 0.024f, Raise = 0.05f, Text = "The long tube red dot of the eighties, on the mount made for this gun." },
             new GunPart { Slot = GunSlot.Sight, Id = "mp5scope", Name = "Claw mount 4×24 scope", Mount = GunSpec.Mp5Parts, Zoom = new[] { 4f }, Line = 0.021f, Scope = true, Raise = 0.1f, Aim = 0.9f, Text = "The short scope made for this gun, always four times. A plain cross." },
@@ -690,6 +691,10 @@ namespace RavenfieldController
         bool Railed { get { return this[GunSlot.Under] != GunKitModel.None || this[GunSlot.Side] != GunKitModel.None && Part(GunSlot.Side).Guard == null; } }
         // How far the left hand moves up and back from where the borrowed animations have it, metres.
         public float LeftUp { get { return Gun.LeftUp + Part(GunSlot.Side).HandUp + (Railed && this[GunSlot.Under] == GunKitModel.None ? 0f : Rails.HandUp); } }
+        // Where the gun is held while you don't aim, from where the animation has it: right, up and forward, metres.
+        public float RestX { get { return Gun.RestX; } }
+        public float RestY { get { return Gun.RestY + Part(GunSlot.Sight).RestY; } }
+        public float RestZ { get { return Gun.RestZ + Part(GunSlot.Sight).RestZ; } }
         public float LeftBack { get { return Rails.HandBack; } }
         // How far its rear end lies behind the gun's zero, metres.
         public float Rear { get { return Part(GunSlot.Stock).Rear > 0f ? Part(GunSlot.Stock).Rear : Gun.Rear; } }
