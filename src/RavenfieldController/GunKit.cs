@@ -340,6 +340,7 @@ namespace RavenfieldController
             Extras(f, hold);
             Copy(f, e, a);
             if (b.LeftUp != 0f || b.LeftBack != 0f || gun.LoadFront != 0f) f.Left = Arm(w.transform, ".L");
+            if (b.Part(GunSlot.Stock).HandTilt != 0f) f.Right = Arm(w.transform, ".R");
             if (gun.LoadFront != 0f && mag != null && mag.parent == body) { f.Mag = mag; var still = Child(original, gun.Magazine); f.MagRest = still != null ? still.localRotation : mag.localRotation; }
             guns[w] = f;
             w.FindRenderers(false); if (f.AltScope != null) HideForAlt(f);                                                  // so hiding, showing and the scope know our pieces
@@ -762,7 +763,7 @@ namespace RavenfieldController
                 float up = Mathf.SmoothStep(0f, 1f, f.Aim);
                 w.transform.localPosition = f.Shift * up + new Vector3(f.B.RestX, f.B.RestY, f.B.RestZ) * (1f - up) + (turnTo > 0f ? AltShift(f) * turnTo : Vector3.zero);
                 if (turnTo > 0f || f.AltMoved) { w.transform.localRotation = Quaternion.Slerp(Quaternion.identity, AltTurn, turnTo); f.AltMoved = turnTo > 0f; }
-                Load(f); if (f.Left != null && f == held) Lift(f, w.reloading); if (f.Pull != null && f == held) Pumped(f, w.reloading);
+                Load(f); if (f.Left != null && f == held) Lift(f, w.reloading); if (f.Pull != null && f == held) Pumped(f, w.reloading); if (f.Right != null && f == held) Tilt(f);
                 if (w.animator != null && w.gameObject.activeInHierarchy) w.animator.speed = w.reloading && w.GetActiveSubWeapon() == w ? f.Pace : 1f;
 
                 if (f.View != null) f.View.Raised = Mathf.Max(f.Aim, f.AltAim);
@@ -796,19 +797,28 @@ namespace RavenfieldController
             f.Lift = Mathf.MoveTowards(f.Lift, away ? 0f : 1f, Time.deltaTime / LiftSeconds); var a = f.Left;
             var by = (f.Body.forward * f.B.LeftUp - f.Body.up * f.B.LeftBack) * Mathf.SmoothStep(0f, 1f, f.Lift);      // the body's forward is the gun's up, its up the gun's forward
             if (f.Mag != null && f.Lift < 1f) by += Loading(f, a.Hand.position) * Mathf.SmoothStep(0f, 1f, 1f - f.Lift);
-            Bring(a, by, ref f.LeftUpper, ref f.LeftFore);
+            Bring(a, by, Quaternion.identity, ref f.LeftUpper, ref f.LeftFore);
         }
-        // A hand of the borrowed animations, moved by so much. upper, fore: how the arm was left the last time.
-        static void Bring(Binoculars.Arm a, Vector3 by, ref Quaternion leftUpper, ref Quaternion leftFore)
+        // A hand of the borrowed animations, moved by so much and turned. upper, fore: how the arm was left the last time.
+        static void Bring(Binoculars.Arm a, Vector3 by, Quaternion turned, ref Quaternion leftUpper, ref Quaternion leftFore)
         {
             if (by == Vector3.zero || a.Upper.localRotation == leftUpper && a.Fore.localRotation == leftFore) return;      // the animation stood still since: already moved
-            var turn = a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + by;
+            var turn = turned * a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + by;
             float upper = Vector3.Distance(shoulder, elbow), fore = Vector3.Distance(elbow, hand); var way = to - shoulder; float far = Mathf.Min(way.magnitude, (upper + fore) * 0.995f); way.Normalize();
             float along = (upper * upper - fore * fore + far * far) / (2f * far); var side = Vector3.ProjectOnPlane(elbow - shoulder, way).normalized;
             var bent = shoulder + way * along + side * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
             a.Upper.rotation = Quaternion.FromToRotation(elbow - shoulder, bent - shoulder) * a.Upper.rotation;
             a.Fore.rotation = Quaternion.FromToRotation(a.Hand.position - a.Fore.position, to - a.Fore.position) * a.Fore.rotation;
             a.Hand.position = to; a.Hand.rotation = turn; leftUpper = a.Upper.localRotation; leftFore = a.Fore.localRotation;
+        }
+
+        // The Skorpion's folded-out stock runs right over the right hand, higher than the game's gun is there, and went through it (test of 0.85.20.478). So the hand
+        // turns around the trigger finger, its back end down: the finger stays on the trigger, the palm behind the grip, and the bars pass over hand and forearm.
+        static void Tilt(Fitted f)
+        {
+            float by = f.B.Part(GunSlot.Stock).HandTilt; if (by == 0f) return;
+            var turned = Quaternion.AngleAxis(-by, f.Body.right); var arm = f.Body.TransformPoint(new Vector3(0f, f.B.Gun.FingerBack, f.B.Gun.FingerUp)) - f.Right.Hand.position;      // the body's y runs back, its z up
+            Bring(f.Right, arm - turned * arm, turned, ref f.RightUpper, ref f.RightFore);
         }
 
         // A pump gun after the animations. The bolt follows the forend only as far as it goes. The game lays the first round of an empty gun into a port that lies
@@ -822,7 +832,7 @@ namespace RavenfieldController
             if (open && f.Right != null)
             {
                 float near = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(HandFar, HandNear, f.Body.InverseTransformPoint(f.Right.Hand.position).y)) * Mathf.InverseLerp(0.03f, 0.06f, back);
-                Bring(f.Right, -f.Body.forward * g.PortUp * near, ref f.RightUpper, ref f.RightFore);
+                Bring(f.Right, -f.Body.forward * g.PortUp * near, Quaternion.identity, ref f.RightUpper, ref f.RightFore);
             }
             if (f.ShellOurs == null) return;
             var at = f.ShellOf.localPosition; if (open) at.z -= g.PortUp * Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(RoundFar, RoundIn, at.z));
