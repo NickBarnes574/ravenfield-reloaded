@@ -26,6 +26,9 @@ namespace RavenfieldController
             return m != null ? Prefab(m) : null;
         }
 
+        // For a map that wants one certain gun, by the id of its MountSpec; null = there is none (yet). Called by the map plugin through reflection, so keep the name.
+        internal static GameObject Named(string id) { var m = MountSpec.All.FirstOrDefault(x => x.Id == id); return m != null && Here ? Prefab(m) : null; }
+
         internal static GameObject Prefab(MountSpec m)
         {
             GameObject go; if (failed.Contains(m.Id)) return null; if (made.TryGetValue(m.Id, out go) && go != null) return go;
@@ -209,7 +212,7 @@ namespace RavenfieldController
                     if (lost) { Free(p); p.Next = Time.time + MountCrew.Again; }
                     continue;
                 }
-                if (!useful || Time.time < p.Next || p.Gun.burning || p.Gun.seats[0].IsOccupied() || p.Gun.AllSeatsReserved()) continue;
+                if (!useful || Time.time < p.Next || p.Gun.burning || p.Gun.ownerTeam >= 0 && p.Gun.ownerTeam != team || p.Gun.seats[0].IsOccupied() || p.Gun.AllSeatsReserved()) continue;
                 var near = new List<AiActorController>();
                 foreach (var a in ActorManager.instance.actors)
                 {
