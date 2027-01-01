@@ -104,7 +104,7 @@ public class GunLab : BaseUnityPlugin
         var w = me.activeWeapon; if (w == null) { W("no weapon"); yield break; }
         var c = w.configuration; var hands = ctrl.fpViewModelCamera; W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo + ", reload " + c.reloadTime + ", round " + c.projectilePrefab.name + ", muzzle " + hands.transform.InverseTransformPoint(c.muzzles[0].position).ToString("F3"));
         foreach (var r in w.GetComponentsInChildren<Renderer>(true)) if (r.enabled && r.name.StartsWith("Reloaded") && !r.isVisible) W("  not seen: " + r.name);
-        yield return Shot(nr + "-b-hip"); float t = 0f;
+        yield return Shot(nr + "-b-hip"); LeftHand(w, "first"); float t = 0f;
         for (int n = 1; n <= (build.Contains("pg7,") ? 3 : 2); n++)
         {
             aim = true; for (t = 0f; t < 1.2f; t += Time.deltaTime) { Aim(ctrl, tank); yield return null; } W("aimed: gun shift " + w.transform.localPosition.ToString("F4") + ", main fov " + ctrl.fpCamera.fieldOfView); yield return Shot(nr + "-c" + n + "-aiming");
@@ -117,14 +117,20 @@ public class GunLab : BaseUnityPlugin
             }
             Destroy(cam.gameObject); W("flew " + flew.ToString("0.00") + " s, ended " + Vector3.Distance(from, last).ToString("0") + " m out, " + (tank != null ? (last - tank.targetLockPoint.position).ToString("F1") + " from the tank's middle; tank " + had + " to " + tank.health.ToString("0") + ", dead " + tank.dead : "tank gone"));
             if (!w.reloading && w.ammo == 0) w.Reload(); W("reloading " + w.reloading); float s = 0f; int k = 0;
-            foreach (float when in build.StartsWith("rpg7:") ? new[] { .1f, .3f, .55f, 1f, 1.4f, 1.9f, 2.2f, 2.6f, 2.9f, 3.15f, 3.4f, 3.7f, 4f, 4.3f } : new[] { .2f, .45f, .6f, .74f, .9f, 1.2f, 1.5f, 1.8f, 2.2f, 2.7f }) { while (s < when) { yield return null; s += Time.deltaTime; } yield return Shot(nr + "-f" + n + "-next-" + k++.ToString("00")); }
-            while ((w.reloading || w.ammo == 0) && s < 8f) { yield return null; s += Time.deltaTime; } W("next tube after " + s.ToString("0.00") + " s, ammo " + w.ammo + "/" + w.spareAmmo); yield return Shot(nr + "-g" + n + "-loaded"); if (tank == null || tank.dead) break;
+            foreach (float when in build.StartsWith("rpg7:") ? new[] { .1f, .3f, .55f, 1f, 1.4f, 1.9f, 2.2f, 2.6f, 2.9f, 3.15f, 3.4f, 3.7f, 4f, 4.3f } : new[] { .2f, .45f, .6f, .74f, .9f, 1.2f, 1.5f, 1.8f, 2.2f, 2.7f }) { while (s < when) { yield return null; s += Time.deltaTime; } yield return Shot(nr + "-f" + n + "-next-" + k++.ToString("00")); W("  " + s.ToString("0.00") + " s: gun " + hands.transform.InverseTransformPoint(w.GetComponentsInChildren<Transform>(true).First(x => x.name == "Hand.R").position).ToString("F2")); }
+            while ((w.reloading || w.ammo == 0) && s < 8f) { yield return null; s += Time.deltaTime; } W("next tube after " + s.ToString("0.00") + " s, ammo " + w.ammo + "/" + w.spareAmmo); yield return Shot(nr + "-g" + n + "-loaded"); LeftHand(w, "after change " + n); if (tank == null || tank.dead) break;
         }
         var drop = GameObject.Find("Reloaded empty tube"); W("empty tube: " + (drop != null ? drop.transform.position.ToString("F2") + ", player " + me.Position().ToString("F2") : "none"));
         var o = new GameObject("outside").AddComponent<Camera>(); o.CopyFrom(ctrl.fpCamera); o.cullingMask = ~(1 << 5 | 1 << 18); o.fieldOfView = 40f; o.depth = 50f; o.nearClipPlane = .05f;
         foreach (var r in me.weaponImposterRenderers.ContainsKey(w) ? me.weaponImposterRenderers[w] : new Renderer[0]) if (r != null) r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
         var at0 = me.CenterPosition(); foreach (var side in new[] { new Vector3(-2.2f, .6f, 1.5f), new Vector3(2.4f, .9f, 1.2f) }) { o.transform.position = at0 + look * side; o.transform.LookAt(at0 + Vector3.up * .1f); yield return null; yield return Shot(nr + "-h-outside-" + (side.x < 0f ? "left" : "right")); }
         Destroy(o.gameObject); float sum = 0f; for (int q = 0; q < 90; q++) { yield return null; sum += Time.unscaledDeltaTime; } W("frame " + (sum / 90f * 1000f).ToString("0.0") + " ms"); if (tank != null) Destroy(tank.gameObject);
+    }
+    // Where the left hand is beside the right one, and how far it is off its wrist: both have to be the same after every reload.
+    void LeftHand(Weapon w, string when)
+    {
+        var all = w.GetComponentsInChildren<Transform>(true); Transform l = all.FirstOrDefault(x => x.name == "Hand.L"), r = all.FirstOrDefault(x => x.name == "Hand.R"); if (l == null || r == null) { W("no hands"); return; }
+        W("left hand, " + when + ": " + w.transform.InverseTransformVector(l.position - r.position).ToString("F3") + ", off its wrist " + l.localPosition.ToString("F4") + ", turned " + l.localEulerAngles.ToString("F1"));
     }
     static void Aim(FpsActorController c, Vehicle v)
     {
