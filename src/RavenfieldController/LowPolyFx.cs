@@ -225,8 +225,11 @@ namespace RavenfieldController
         struct Boom { public Vector3 At, N; public float Size, T; public BlastKind Kind; }
         static readonly List<Boom> waiting = new List<Boom>(), recent = new List<Boom>();
         static Vector3 hitNormal = Vector3.up; static int hitFrame = -1; static bool skip; static BlastKind hitKind = BlastKind.Shell;
-        // What kind of round it is: rockets and missiles, charges (C4, Reloaded's mines are made of it), everything else a shell.
-        static BlastKind KindOf(ExplodingProjectile p) { return p is RemoteDetonatedProjectile ? BlastKind.Charge : p is Rocket ? BlastKind.Rocket : BlastKind.Shell; }
+        // What kind of round it is (charges: C4, Reloaded's mines are made of it). Mods have their own classes: go by the nearest of the game's.
+        static string TypeOf(ExplodingProjectile p) { return p is RemoteDetonatedProjectile ? "RemoteDetonatedProjectile" : p is TargetSeekingMissile ? "TargetSeekingMissile" : p is WireGuidedMissile ? "WireGuidedMissile" : p is Rocket ? "Rocket" : ""; }
+        static string NameOf(Weapon w) { return w != null ? w.name : ""; }
+        static BlastKind KindOf(ExplodingProjectile p) { return FxRecipes.WeaponKind(TypeOf(p), NameOf(p.sourceWeapon), p.explosionConfiguration != null ? p.explosionConfiguration.damageRange : 0f); }
+        static readonly HashSet<string> shown = new HashSet<string>();
 
         const int Ground = 1;       // layer 0: ground, buildings
         internal static void AddBlast(Vector3 at, float size) { bool round = Time.frameCount == hitFrame; AddBlast(at, round ? hitNormal : Vector3.up, size, round ? hitKind : BlastKind.Shell); }
@@ -453,7 +456,15 @@ namespace RavenfieldController
             static void Exploded(ExplosionInfo info)
             {
                 if (!On || !Hurts(info.configuration)) return;
-                try { AddBlast(info.point, FxRecipes.BlastSize(info.configuration.damageRange)); } catch { }
+                try
+                {
+                    float range = info.configuration.damageRange; bool round = Time.frameCount == hitFrame;
+                    var kind = round ? hitKind : FxRecipes.WeaponKind("", NameOf(info.sourceWeapon), range); float size = FxRecipes.SizeFor(kind, range);
+                    string what = NameOf(info.sourceWeapon) + ", range " + range.ToString("0.0");
+                    if (shown.Count < 40 && shown.Add(what)) Plugin.Log.LogInfo("[FX] explosion of " + what + ": " + kind + ", " + size.ToString("0.0") + " m");
+                    AddBlast(info.point, round ? hitNormal : Vector3.up, size, kind);
+                }
+                catch { }
             }
 
             [HarmonyPatch(typeof(ExplodingProjectile), "Explode")]
@@ -514,7 +525,7 @@ namespace RavenfieldController
                     Describe(__instance.gameObject, __instance.GetComponentsInChildren<ParticleSystem>(true));
                     HideAll(ps.gameObject);
                     float dmg = __instance.explosionConfiguration != null ? __instance.explosionConfiguration.damageRange : 4f;
-                    tracks.Add(new Track { Kind = K.Trail, Ps = ps, At = ps.transform, Owner = __instance, Last = ps.transform.position, Size = Mathf.Clamp(.10f + dmg * .015f, .13f, .4f), Until = Time.time + 60f });
+                    tracks.Add(new Track { Kind = K.Trail, Ps = ps, At = ps.transform, Owner = __instance, Last = ps.transform.position, Size = KindOf(__instance) == BlastKind.Missile ? .30f : Mathf.Clamp(.10f + dmg * .015f, .13f, .4f), Until = Time.time + 60f });
                 }
                 catch (Exception e) { Once(e); }
             }

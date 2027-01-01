@@ -33,6 +33,8 @@ static class Dump
                 {
                     case "grenade": if (t == 0f) FxRecipes.Blast(q, BlastKind.Frag, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(8f), true, false, false); break;
                     case "rocket": if (t == 0f) FxRecipes.Blast(q, BlastKind.Rocket, 0, 0, 0, -.94f, .34f, 0, FxRecipes.BlastSize(7f), true, false, false); break;
+                    case "hydra": if (t == 0f) FxRecipes.Blast(q, BlastKind.Rocket, -.3f, 2f, 0, -.94f, .34f, 0, FxRecipes.SizeFor(BlastKind.Rocket, 8f), true, false, false, 0f); break;      // both at the wall of a house
+                    case "missile": if (t == 0f) FxRecipes.Blast(q, BlastKind.Missile, -.3f, 2f, 0, -.94f, .34f, 0, FxRecipes.SizeFor(BlastKind.Missile, 5f), true, false, false, 0f); break;
                     case "shell": if (t == 0f) FxRecipes.Blast(q, BlastKind.Shell, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(12f), true, false, false); break;
                     case "charge": if (t == 0f) FxRecipes.Blast(q, BlastKind.Charge, 0, 0, 0, 0, 1, 0, FxRecipes.BlastSize(16f), true, false, false); break;
                     case "vehicle": if (t == 0f) FxRecipes.Blast(q, BlastKind.Fuel, 0, .9f, 0, 0, 1, 0, 4.6f, true, false, false, 0f); break;

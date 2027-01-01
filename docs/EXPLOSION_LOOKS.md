@@ -6,7 +6,8 @@ Code: `FxRecipes.Blast` and its `looks` table in FxModel.cs; which round is whic
 | Kind | Set off by | Character |
 |---|---|---|
 | Frag | grenades | a white star, grey jets low over the ground, a spray of glowing splinters, little fire, gone quickly |
-| Rocket | RPG, TOW, homing missiles | white-hot points, a fan of sparks and a tongue of fire back out of the hit, bright ring |
+| Missile | homing and wire-guided missiles (helicopters, TOW, Javelin), about 6 m | twice a rocket: a blinding flash, a large yellow fireball torn upwards, burning pieces that fly out with trails, a tall black crown, a wide bank of dust |
+| Rocket | RPG, a helicopter's small rockets | white-hot points, a fan of sparks and a tongue of fire back out of the hit, bright ring |
 | Shell | tank and artillery rounds, mortars, anything unknown | brown jets, soil shoots up and rains back, brown smoke |
 | Charge | C4, Reloaded's mines | the hardest punch: large white star, dozens of dark pieces, wide ring, black smoke with a little fire inside, a carpet of dust |
 | Fuel | vehicles, burning wreckage, fuel props | large torn orange fireball, black smoke still burning inside, burning pieces with their own trails |
@@ -67,3 +68,11 @@ be more"; damaged vehicles smoke "from larger smoke to smaller smoke ... should 
 - 0.85.20.121, after filming .120 in the game: the column still ended in a shrinking point with loose balls. The oldest lumps now stop climbing
   just before they shrink (`Puff.Sinks`), so full-grown ones cover them. Smoke size comes from the ground a vehicle covers (tank > jeep),
   a moving vehicle leaves more smoke, plain rifle and sniper rounds are a bit wider far away, the wisp after a burst is easier to see.
+
+## Missiles and rockets apart (1 Jan 2027, 0.85.20.420)
+Nick: "for missiles at least I was expecting to hit the house and see a huge explosion and debris flying up and out with force", "the missile
+and rocket explosions are pretty much the same". Cause: both were `Rocket`, sized by the game's damage range, which is smaller for the
+helicopter's missile (5 m) than for its rockets (8 m). Now `WeaponKind` decides, with the same rule as the breakable houses (BreakHouse.KindOf).
+- JAGM and Hellfire tests (kFGMBrCuyXI, BwZSsf-I3kA, 4yoDqMZ4Id8): a white-yellow ball wider than the truck it hits, burning bits thrown far, a dark
+  crown that rolls up out of it, a wide low bank of dust. Predator missile in Call of Duty (FojtzOuN1e0): a fireball that fills the yard.
+- Small 70 mm rockets (xsXdPjujUVc, iZk26QqHQ_s): a short flash, then a small grey-black puff. -> Rocket stays as it was

@@ -62,12 +62,18 @@ static class FxTests
         FxSim q;
         foreach (BlastKind kind in Enum.GetValues(typeof(BlastKind))) foreach (float s in new[] { 1.2f, 3f, 5f, 14f })
         {
+            if (kind == BlastKind.Missile && s < 5f) continue;      // never that small (SizeFor)
             bool cloud = FxRecipes.KindFor(kind, s) == BlastKind.Big;
             var g = Play((x, dt, t) => { if (t == 0f) FxRecipes.Blast(x, kind, 0, 0, 0, 0, 1, 0, s, true, false, false); }, 16f, out q);
             True(q.Count == 0, kind + " of " + s + " m is gone after 16 s"); True(g[0] > s * 1.1f && g[0] < s * 5.5f, kind + " height " + s + ": " + g[0]); True(g[1] < s * 5.5f, kind + " stays near " + s + ": " + g[1]);
             if (cloud) True(g[0] > s * 2.6f, "mushroom stands tall " + s + ": " + g[0]);
             FxSim now; Play((x, dt, t) => { if (t == 0f) FxRecipes.Blast(x, kind, 0, 0, 0, 0, 1, 0, s, true, false, false); }, 1f, out now); True(now.Count < 460, kind + " puffs " + now.Count);
         }
+        // Nick, 1 Jan: missile and rocket explosions looked the same. The game's numbers for a helicopter: missile 5 m, rocket 8 m.
+        True(FxRecipes.WeaponKind("TargetSeekingMissile", "Missile Weapon", 5f) == BlastKind.Missile && FxRecipes.WeaponKind("Rocket", "Rocket Weapon", 8f) == BlastKind.Rocket, "missile and rocket told apart");
+        True(FxRecipes.WeaponKind("WireGuidedMissile", "TOW", 6f) == BlastKind.Missile && FxRecipes.WeaponKind("Rocket", "Hellfire", 6f) == BlastKind.Missile && FxRecipes.WeaponKind("TargetSeekingMissile", "Micro missile", 1.5f) == BlastKind.Rocket, "other missiles");
+        True(FxRecipes.WeaponKind("GrenadeProjectile", "Frag(Clone)", 12f) == BlastKind.Frag && FxRecipes.WeaponKind("RemoteDetonatedProjectile", "C4", 16f) == BlastKind.Charge && FxRecipes.WeaponKind("", "Tank cannon", 9f) == BlastKind.Shell && FxRecipes.WeaponKind("TargetSeekingMissile", "Tomahawk", 30f) == BlastKind.Shell, "the rest");
+        True(FxRecipes.SizeFor(BlastKind.Missile, 5f) > 1.9f * FxRecipes.SizeFor(BlastKind.Rocket, 8f), "a missile is about twice a rocket"); True(FxRecipes.KindFor(BlastKind.Missile, 7f) == BlastKind.Missile, "a missile keeps its own look"); True(FxRecipes.KindFor(BlastKind.Missile, 9f) == BlastKind.Big, "unless it is a cruise missile");
         True(FxRecipes.KindFor(BlastKind.Shell, 14f) == BlastKind.Big && FxRecipes.KindFor(BlastKind.Fuel, 14f) == BlastKind.Fuel && FxRecipes.KindFor(BlastKind.Frag, 3f) == BlastKind.Frag, "only large blasts become mushrooms");
         foreach (var m in new[] { FxMesh.Streak(), FxMesh.Ring(), FxMesh.Spike() }) True(m.V.All(v => v.Length < 1.05f) && m.Down.Length == m.Faces, "streak and ring meshes");
         q = new FxSim(50, 1); q.Add(new Puff { Shape = FxShape.Shard, Y = 2f, Fall = 1f, Life = 5f, Size = .1f, Hold = 1f, Lands = true, Floor = .5f }); for (int i = 0; i < 100; i++) q.Step(.02f); True(q.P[0].Y == .5f, "pieces stay where they fall");

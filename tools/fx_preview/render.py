@@ -36,9 +36,10 @@ def box(c, s, col, r=0):
     bpy.ops.mesh.primitive_cube_add(size=1); o = bpy.context.object; o.scale = s; o.location = c; o.rotation_euler = (0, 0, r); o.data.materials.append(material('b', col))
 kind = name.split('@')[0]
 if kind in ('wreck', 'damage', 'critical', 'vehicle'): box((0, 0, .75), (4.4, 2.2, 1), (.05, .05, .05), .2); box((-.3, 0, 1.5), (2, 1.8, .7), (.04, .04, .04), .2)
+if kind in ('hydra', 'missile'): box((4, 0, 3), (8, 9, 6), (.33, .09, .08)); box((4, 0, 6.4), (9, 10, .8), (.30, .05, .04))      # a house to hit
 def man(x, y):     # 1.8 m, for scale
     c = (.05, .10, .28); box((x, y, .45), (.35, .25, .9), (.04, .05, .10)); box((x, y, 1.2), (.5, .3, .6), c); box((x, y, 1.66), (.25, .25, .28), (.03, .06, .2))
-w = {'grenade': 11, 'rocket': 13, 'shell': 17, 'charge': 20, 'vehicle': 18, 'bomb': 74, 'wreck': 24, 'signal': 118, 'air': 118, 'screen': 18, 'damage': 20, 'critical': 20, 'trail': 26}[kind]
+w = {'grenade': 11, 'rocket': 13, 'hydra': 27, 'missile': 27, 'shell': 17, 'charge': 20, 'vehicle': 18, 'bomb': 74, 'wreck': 24, 'signal': 118, 'air': 118, 'screen': 18, 'damage': 20, 'critical': 20, 'trail': 26}[kind]
 man(-w * .27, -w * .12); man(w * .3, w * .05)
 rng = np.random.default_rng(2)
 for i in range(60 if w < 100 else 400):

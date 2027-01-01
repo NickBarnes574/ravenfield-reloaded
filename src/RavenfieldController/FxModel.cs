@@ -17,7 +17,7 @@ namespace RavenfieldController
     internal enum Ramp { Blast, Flame, Soot, Grey, White, Dust, Yellow, Green, Purple, Orange, Red, Blue, Flash, Ember, Debris, Exhaust }
     internal enum FxShape { Puff, Shard, Streak, Ring, Spike }
     // What went off (Nick, 29 Dec: every explosion its own character). Big = a mushroom cloud.
-    internal enum BlastKind { Shell, Frag, Rocket, Charge, Fuel, Big }
+    internal enum BlastKind { Shell, Frag, Rocket, Charge, Fuel, Big, Missile }
 
     internal static class FxPaint
     {
@@ -279,6 +279,23 @@ namespace RavenfieldController
         // for grenades: between 1.1 m (autocannon rounds) and 14 m (the largest bombs).
         public static float BlastSize(float range) { return Math.Max(1.1f, Math.Min(14f, .65f + range * .30f)); }
 
+        // Which weapon is which: the same rule as the breakable houses of our maps (BreakHouse.KindOf in the map's BreakModel.cs),
+        // so that what breaks like a missile also looks like one. Change both together. type = the game's projectile class. The
+        // game's own numbers don't tell: a helicopter's missile reaches 5 m, its small rockets 8 m, a hand grenade 12 m.
+        static bool Named(string w, params string[] parts) { foreach (var p in parts) if (w.Contains(p) || w == p.Trim()) return true; return false; }
+        public static BlastKind WeaponKind(string type, string weapon, float range)
+        {
+            string w = (weapon ?? "").ToLowerInvariant(); type = type ?? "";
+            if (type == "RemoteDetonatedProjectile") return BlastKind.Charge;
+            if (Named(w, "bomb", "tomahawk", "cruise", "strike", "artillery", "bunker")) return BlastKind.Shell;      // by its size: a mushroom cloud if it is large
+            bool rocket = type == "Rocket" || type == "TargetSeekingMissile" || type == "WireGuidedMissile";
+            if (type == "TargetSeekingMissile" || type == "WireGuidedMissile" || Named(w, "missile", "hellfire", "javelin", "tow ")) return range < 2.5f ? BlastKind.Rocket : BlastKind.Missile;
+            if (type == "GrenadeProjectile" || Named(w, "frag", "grenade") && !rocket) return BlastKind.Frag;
+            return rocket || w.Contains("rocket") ? BlastKind.Rocket : BlastKind.Shell;
+        }
+        // A missile is twice a rocket whatever the game says about its range.
+        public static float SizeFor(BlastKind k, float range) { float s = BlastSize(range); return k == BlastKind.Missile ? Math.Max(s, Math.Min(7f, 5.4f + range * .12f)) : s; }
+
         static Puff Base(FxSim q, float x, float y, float z)
         {
             return new Puff { X = x, Y = y, Z = z, Turn = q.R(0, 360), Tilt = q.R(-12, 12), Spin = q.R(-25, 25), Hold = .55f, Grow = .2f, Life = 1f, Drag = 2f, Wind = 1f };
@@ -310,11 +327,12 @@ namespace RavenfieldController
             /* Charge */ new Look { Star = 9, Flash = 1.35f, Fire = .75f, FireSpeed = 1.2f, FireLong = .45f, Tongues = 7, Core = .8f, Smoke = 1.15f, SmokeHigh = .75f, Pockets = .08f, Skirt = 1.7f, SkirtFast = 1.35f, Haze = 1.7f, Spikes = 20, SpikeLow = .35f, Sparks = 14, Chunks = 54, Reach = 1.15f, Ring = 2.5f, RingRamp = Ramp.Dust },
             /* Fuel   */ new Look { Star = 0, Flash = .8f, Fire = 1.5f, FireSpeed = .95f, FireLong = 1.35f, Tongues = 8, Core = 1.3f, Smoke = 1.35f, SmokeHigh = 1.15f, SmokeLong = 1.2f, Pockets = .3f, Skirt = .5f, Sparks = 16, Chunks = 30, Burning = 7 },
             /* Big    */ new Look { Star = 10, Flash = 1.2f, Fire = .8f, FireSpeed = .85f, FireLong = .4f, Tongues = 8, Smoke = 0f, Skirt = 1.7f, SkirtFast = 1.3f, Haze = 2f, Spikes = 24, SpikeLow = .3f, Sparks = 14, Chunks = 48, Burning = 6, Reach = 1.2f, Ring = 2.8f, RingRamp = Ramp.Dust },
+            /* Missile*/ new Look { Star = 12, Flash = 1.45f, Fire = 1.45f, FireSpeed = 1.1f, FireLong = .8f, Tongues = 10, Core = 2.2f, Smoke = 1.3f, SmokeHigh = 1.12f, SmokeLong = 1.15f, Pockets = .24f, Skirt = 1.5f, SkirtFast = 1.35f, Haze = 1.6f, Spikes = 18, SpikeLow = .45f, Fan = .3f, Sparks = 46, Chunks = 64, Burning = 9, Reach = 1.35f, Earth = .5f, Jet = .8f, Ring = 2.7f, RingRamp = Ramp.Flash },
         };
 
         // Large explosions become a mushroom cloud whatever set them off, except burning fuel: a vehicle keeps its own look.
         public const float MushroomFrom = 6.5f;
-        public static BlastKind KindFor(BlastKind k, float s) { return k == BlastKind.Fuel ? k : s >= (k == BlastKind.Charge ? 8f : MushroomFrom) ? BlastKind.Big : k; }
+        public static BlastKind KindFor(BlastKind k, float s) { return k == BlastKind.Fuel ? k : s >= (k == BlastKind.Charge || k == BlastKind.Missile ? 8f : MushroomFrom) ? BlastKind.Big : k; }
 
         // far = true: a third of the puffs, for explosions a long way off. ground: a skirt of dust and thrown earth; wet: of water.
         // (nx, ny, nz): away from what was hit.
@@ -396,7 +414,7 @@ namespace RavenfieldController
                 q.Add(p);
             }
             if (kind == BlastKind.Big) Mushroom(q, x, y, z, s, far);
-            if ((ground || wet) && (ny > .3f || kind == BlastKind.Charge || kind == BlastKind.Big))
+            if ((ground || wet) && (ny > .3f || kind == BlastKind.Charge || kind == BlastKind.Missile || kind == BlastKind.Big))
             {
                 n = (int)(38 * half * k.Skirt);
                 for (int i = 0; i < n; i++)
