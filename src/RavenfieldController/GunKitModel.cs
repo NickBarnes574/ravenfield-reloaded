@@ -38,6 +38,7 @@ namespace RavenfieldController
         public bool Laser, Light;                                                  // side parts: what they have
         public string Guard;                                                       // side parts: a handguard with the thing built in; it takes the place of the gun's, nothing hangs on a rail
         public string[] Away = new string[0];                                      // parts of other slots it can't sit beside, whichever comes first: those go back to the plain gun's
+        public float HandFront, HandAside;                                         // magazines: how far forward and right the left hand moves for it while you load it, metres; needs GunSpec.LoadFront, as HandUp
         public float HandUp;                                                       // side parts: how far the left hand moves up for it, metres. Magazines: the same while you load it, on a gun with GunSpec.LoadFront
         public int Spare;                                                          // more spare rounds to carry
         public float HandTilt;                                                     // stocks: one that runs over the right hand turns it around the trigger finger, its back end down, degrees
@@ -445,7 +446,7 @@ namespace RavenfieldController
             Id = "m240", Name = "M240B", Model = "m240", Setting = "GunM240", Prefab = "L85 _SA80", Carrier = "AR-15", SecondPrefab = "AR-15 GL", SoundFrom = "Machine Gun",
             Mounts = new[] { Rail, M240Parts }, Not = new[] { "bipod", "launcher", "m320", "m26", "art", "m3a", "mk5", "atacr" }, Plain = "m240irons,m240hider,m240,none,none,soft100,m240,black,own",
             Top = 0.050f, SightAt = -0.086f, SecondEnd = 0.136f, Legs = true, Heavy = true, Always = true, OwnFirst = true, QuietMuzzle = "m240silencer",
-            Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.214f, SeatZ = 0.038f, BoreAtAim = -0.0373f, LeftUp = -0.038f, PushArm = true, FrontIron = new string[0],
+            Magazine = "AR-15 Magazine", Pull = "Charging Handle", SeatY = -0.214f, SeatZ = 0.038f, BoreAtAim = -0.0373f, LeftUp = -0.022f, LeftAside = -0.018f, LoadFront = 0.001f, PushArm = true, FrontIron = new string[0],
             RearUp = "rear_up", RearDown = "rear_down", Rear = 0.610f, SideDown = 0.038f, CamoFrom = -0.61f,
             Rails = new Dictionary<string, GunRails> { { "m240", M240Rails() }, { "m240short", M240Rails() } },
             Shots = new GunShots
@@ -695,7 +696,7 @@ namespace RavenfieldController
         static GunRails Mk18Rails(string guard) { return new GunRails { UnderOut = 0.029f, SideOut = 0.029f, End = 0.243f, Barrel = "mk18", Guard = guard }; }
         static GunRails M16Rails(string guard) { return new GunRails { UnderOut = 0.029f, SideOut = 0.029f, End = 0.315f, Barrel = "m16", Guard = guard, Railed = guard == "guard_bare" ? guard : "guard_ras" }; }
         // The same on both barrels. Below: a grip where the left hand is.
-        static GunRails M240Rails() { return new GunRails { UnderOut = 0.070f, SideOut = 0.037f, End = 0.298f, UnderEnd = 0.250f, HandBack = -0.175f }; }
+        static GunRails M240Rails() { return new GunRails { UnderOut = 0.070f, SideOut = 0.037f, End = 0.298f, UnderEnd = 0.290f, HandBack = -0.215f }; }
         static GunRails MossRails(string barrel, string guard) { return new GunRails { UnderOut = 0.060f, SideOut = 0.030f, End = 0.325f, Barrel = barrel, Guard = guard }; }      // the end is not the rail's (0.278): so a light or laser clears the hand behind it
         static GunRails Mp5Rails(string barrel, string guard) { return new GunRails { UnderOut = 0.033f, SideOut = 0.031f, End = 0.158f, Barrel = barrel, Guard = guard, Railed = "rails_mp5" }; }
         static GunRails AkRails(string barrel, string guard, bool small)
@@ -1120,7 +1121,7 @@ namespace RavenfieldController
             new GunPart { Slot = GunSlot.Magazine, Id = "m17mag", Name = "17 rounds", Mount = GunSpec.M17Parts, Rounds = 17, Text = "The standard magazine, level with the grip." },
             new GunPart { Slot = GunSlot.Magazine, Id = "m17long", Name = "21 rounds", Mount = GunSpec.M17Parts, Rounds = 21, Reload = 1.1f, Raise = 0.03f, Text = "Four more rounds. It sticks out below the grip." },
             new GunPart { Slot = GunSlot.Magazine, Id = "soft100", Name = "100 round pack", Mount = GunSpec.M240Parts, Rounds = 100, Text = "A soft pack that hangs under the belt's way in." },
-            new GunPart { Slot = GunSlot.Magazine, Id = "belt50", Name = "50 round belt", Mount = GunSpec.M240Parts, Rounds = 50, Reload = 0.75f, Raise = -0.2f, Text = "A loose belt, nothing around it. Quick to change, and soon empty." },
+            new GunPart { Slot = GunSlot.Magazine, Id = "belt50", Name = "50 round belt", Mount = GunSpec.M240Parts, Rounds = 50, HandUp = 0.075f, HandFront = 0.038f, HandAside = -0.038f, Reload = 0.75f, Raise = -0.2f, Text = "A loose belt, nothing around it. Quick to change, and soon empty." },
             new GunPart { Slot = GunSlot.Magazine, Id = "can200", Name = "200 round can", Mount = GunSpec.M240Parts, Rounds = 200, Reload = 1.2f, Raise = 0.25f, Text = "A steel ammunition can on the gun. You rarely reload, but you feel the weight." },
             new GunPart { Slot = GunSlot.Magazine, Id = "m107mag", Name = "10 rounds", Mount = GunSpec.M107Parts, Rounds = 10, Text = "The steel magazine, heavy when full." },
             new GunPart { Slot = GunSlot.Magazine, Id = "m107five", Name = "5 rounds", Mount = GunSpec.M107Parts, Rounds = 5, Reload = 0.85f, Raise = -0.1f, Text = "Half as long. Quicker to change." },

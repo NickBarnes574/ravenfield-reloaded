@@ -17,6 +17,7 @@ namespace RavenfieldController
         public float GripX, GripY, GripZ;                          // middle of the right grip, the left one mirrors it
         public float SightY, EyeZ;                                 // line of sight, and where the eye sits behind it
         public float HingeY, HingeZ;                               // the cover's hinge: its model has its zero there
+        public float LatchZ = -.44f, BoxZ = -.05f;                 // where the left hand goes in the reload: the cover's latch, behind the hinge; the back of the can
         public float Kickback;                                     // how far the barrel runs back at a shot
         public float CaseX, CaseY, CaseZ;                          // where the empty ones fall out
         public int BeltSteps = 3;                                  // pieces belt0, belt1...: the belt moved on by a part of a round
@@ -39,7 +40,16 @@ namespace RavenfieldController
             // Two hits for a soldier, the first throws him down; a jeep (1,000) after 15. The real one fires 450 to 600 a minute; 480 is close to what the game's sound was made for (461).
             Shots = new GunShots { Damage = 70f, Balance = 200f, Push = 120f, Speed = 880f, Full = 700f, Far = 1800f, Least = .6f, Rpm = 480f, Auto = true, Reach = 700f, Rounds = 100, Spare = -2, Reload = 6f, Hard = true },
         };
-        public static readonly MountSpec[] All = { M2 };
+        // The enemy's: as hard a round, a little faster, but half the belt, so he stops to reload twice as often.
+        public static readonly MountSpec Dshk = new MountSpec
+        {
+            Id = "dshk", Name = "DShK", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "dshk.bin",
+            Muzzle = 1.098f, GripX = .06f, GripY = .004f, GripZ = -.505f, SightY = .112f, EyeZ = -.62f, HingeY = .056f, HingeZ = .03f, LatchZ = -.23f, BoxZ = -.22f, Kickback = .01f,
+            CaseX = 0f, CaseY = -.12f, CaseZ = -.03f, HeatShot = .0085f, HeatLost = .25f,
+            // The real one fires about 600 a minute; 540 stays nearer to what the game's sound was made for (461).
+            Shots = new GunShots { Damage = 70f, Balance = 200f, Push = 120f, Speed = 850f, Full = 700f, Far = 1800f, Least = .6f, Rpm = 540f, Auto = true, Reach = 700f, Rounds = 50, Spare = -2, Reload = 5.5f, Hard = true },
+        };
+        public static readonly MountSpec[] All = { M2, Dshk };
 
         // Which of our guns stands in a place. A side without one of its own gets the other side's, so nothing of the game's own is left on our maps
         // once there is any gun of that kind; null = the game's.

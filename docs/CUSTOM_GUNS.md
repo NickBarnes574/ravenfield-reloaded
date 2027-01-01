@@ -250,7 +250,7 @@ Sixth of Nick's list, 1 Jan 2027, and: "The an/pas-13 thermal scope is used a lo
 
 - It stands in for the SUPERNOVA (prefab `L85 _SA80`), the game's long range automatic rifle: the game has no second machine gun. `GunSpec.SoundFrom`: it sounds like the HMG all the same, in your hands and a squadmate's.
 - The PATRIOT's hands, like the M249. Its trigger and grip lie 57 mm behind the M249's, so the seat is that much further forward (`SeatY` -0.214, `SeatZ` 0.038).
-- The left hand would then lie at the belt. `GunRails.HandBack` -0.175 brings it forward to the tray under the barrel and `LeftUp` -0.038 below its lower rail and the folded bipod. That may be too far for the arm, so `GunSpec.PushArm` lets the shoulder come along (`GunKit.Bring`), as with the Javelin. A grip hangs where that hand is (`UnderEnd`). WORKED OUT FROM THE M107'S AND THE M4'S NUMBERS, not seen on the game's hands.
+- The left hand would then lie at the belt. `GunRails.HandBack` -0.215, `LeftUp` -0.022 and `LeftAside` -0.018 bring it under the folded bipod, against the metal and hidden behind it. That is too far for the arm, so `GunSpec.PushArm` lets the shoulder come along (`GunKit.Bring`), as with the Javelin. A grip hangs where that hand is (`UnderEnd`). Set on the PATRIOT's own arms and clips outside the game (`hand240.py`, `eye240.py`).
 - Its own parts (mount `M240`): standard barrel and the M240L's short one, its flash hider and a 7.62 silencer (the shared ones are 5.56), fixed and sliding stock, a soft pack of 100, a loose belt of 50, a steel can of 200, iron sights, the M145 machine gun scope and the AN/PAS-13. From the shared ones the rail sights, grips, laser and light. No launchers, no Harris bipod (`Legs`), no long sniper scopes.
 - `Heavy`: nobody in a squad takes it by default. The gunner keeps the M249 unless you give him this one.
 - Against the M249: two hits instead of three, further, but slower fire, half the belt, more kick and slower to raise. Our choices.
@@ -259,7 +259,14 @@ The AN/PAS-13 (`GunPart.Heat`): wide 3.3 and narrow 10 times, a small 4 to 3 scr
 
 Model: `m240.py`, `exp240.py`, then `fixfaces.py`; `bin240.py` shows the finished file put together. 17,600 triangles as it comes. No new colors.
 
-Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=64,65,66,67`. To check there: nothing of the PATRIOT left over, the finger on the trigger, the left hand under the front tray and not through the folded bipod or a grip, no stretched arm, the left hand during the reload and coming back, post in the ring when aiming, how close the PAS-13 is to your eye from the hip, the heat picture really black and white (the log of 65 says so) and the color back afterwards, a soldier white by day and at night, the pack and the can beside the left arm, the bipod lying down, the HMG's sound, and the outside view. Also once through the Javelin (32): still green.
+First run (0.85.20.492): sights, belts, bipod and the black and white heat picture work, the color comes back, the Javelin stays green. Repaired after it:
+
+- An arm across the picture while the gun comes up, also on the M16A4 and the MP5K. One cause: the PATRIOT's raise clip takes the left hand off the handguard and pulls the charging handle right before your eye, and the M240B's and MP5K's hand shift came on top of that. Now the left arm stays where it holds the gun for as long as that clip runs, and the handle stays closed (`GunKit.Steadied`). It applies to EVERY gun with the PATRIOT's hands (`Carrier` AR-15): M4, M21, M249, M107, MP5, M240B, M16A4, Mk 18, M32. The AK's clip works its bolt with the right hand and leaves the left where it is, so the guns on its hands are as they were. Drawn from the clips with `rz.py` and `rz3.py`.
+- The hand under the receiver was the edge of the left palm, 13 mm below the bipod; see above.
+- The loose belt is shorter: it went through the forearm. In the reload the hand now takes it where it hangs (drawn with `load240.py`; `GunPart.HandUp`, `HandFront`, `HandAside`).
+- The PAS-13 by day: the ground at 0.46 instead of the Javelin's 0.28, and everything warm a quarter closer to white, so that a parked vehicle still stands out (`JavelinModel.WorldGray`, `Warm`). Night and the Javelin are as they were.
+
+Status: Implemented, Built, Automated-test verified. The gun RAN in 0.85.20.492; the four repairs are UNTESTED IN GAME. `GUNLAB=64,65,66,67`. To check there: raising it without an arm across it, no jump of the left hand when the raise ends, the hand under the bipod with and without a grip, the loose belt in the hand during the reload, and the heat picture by day with a soldier and a parked vehicle in it. Raising also on the other guns with the PATRIOT's hands, and once with a grenade launcher fitted: those hands come from another prefab (`AR-15 GL`).
 
 ## The M16A4
 
