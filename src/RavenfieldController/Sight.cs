@@ -24,14 +24,15 @@ namespace RavenfieldController
         static M.Seen What(Actor a)
         {
             var t = a.GetTargetType();
-            if (t == Actor.TargetType.Air || t == Actor.TargetType.AirFastMover) return M.Seen.Air;
+            // The type is refreshed once a frame, IsSeated at once: somebody who just left a helicopter is a person, not an aircraft.
+            if ((t == Actor.TargetType.Air || t == Actor.TargetType.AirFastMover) && (a.IsSeated() || a is ForcedAiTarget)) return M.Seen.Air;
             return a.IsSeated() && a.seat.vehicle != null && !a.seat.vehicle.isTurret ? M.Seen.Vehicle : M.Seen.Person;
         }
 
         // Once every two minutes, so a log shows what the limit did.
         static void Note()
         {
-            if (Time.time < nextLog && nextLog - Time.time <= LogEvery) return;       // a new match may start the clock again
+            if (Time.time < nextLog && nextLog - Time.time <= LogEvery + 1f) return;       // a new match may start the clock again
             string seen = ""; for (int i = 0; i < far.Length; i++) if (far[i] > 0f) seen += (seen == "" ? "" : ", ") + (M.Viewer)i + " " + far[i].ToString("0") + " m (" + how[i] + ")";
             if (held > 0 || seen != "") Plugin.Log.LogInfo("[Sight] farthest person seen: " + (seen == "" ? "nobody" : seen) + "; " + held + " looks held back, up to " + farthestHeld.ToString("0") + " m");
             nextLog = Time.time + LogEvery; held = 0; farthestHeld = 0f; Array.Clear(far, 0, far.Length);
