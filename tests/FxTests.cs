@@ -52,6 +52,13 @@ static class FxTests
             var edge = new float[2][]; for (int k = 0; k < 2; k++) { edge[k] = new float[20]; for (int i = 0; i < sm.Count; i++) { float r = FxSim.SizeAt(ref sm.P[i]); int h = (int)sm.P[i].Y; if (h >= 2 && h < 20) edge[k][h] = Math.Max(edge[k][h], sm.P[i].X + r); } for (float t = 0f; t < .5f; t += .02f) { FxRecipes.DamageSmoke(sm, 0, 0, 0, 2f, .5f, .02f, ref due); sm.Step(.02f); } }
             float moved = 0f; for (int h = 2; h < 20; h++) moved += Math.Abs(edge[0][h] - edge[1][h]) / 18f; Console.WriteLine("  smoke outline moves " + moved.ToString("0.00") + " m in half a second"); True(moved > .2f, "the outline billows");
         }
+        // Nick, 1 Jan: a burning vehicle lights up its surroundings at night.
+        {
+            float lo = 9f, hi = 0f; for (float t = 0f; t < 30f; t += .01f) { float f = FxRecipes.Flicker(t, 3f); lo = Math.Min(lo, f); hi = Math.Max(hi, f); } True(lo > .7f && hi < 1.3f && hi - lo > .25f, "the fire flickers, never goes dark: " + lo + " to " + hi);
+            for (float s = 1f; s < 5f; s += .5f) { True(FxRecipes.FirePower(s, true) > 2.5f * FxRecipes.FirePower(s, false), "brighter at night"); True(FxRecipes.FireReach(s + .5f) > FxRecipes.FireReach(s), "larger fire, wider light"); }
+            // On flat ground, as the game's point light falls off: brighter than the full moon (.58 * sin 36 = .34) at 5 m, gone by 20 m.
+            float r = FxRecipes.FireReach(2.6f), up = 2.6f * .7f + .8f; float[] on = new float[2]; for (int i = 0; i < 2; i++) { float d = new[] { 5f, 20f }[i], far2 = d * d + up * up; on[i] = FxRecipes.FirePower(2.6f, true) * up / (float)Math.Sqrt(far2) / (1f + 25f * far2 / (r * r)); } Console.WriteLine("  firelight on the ground at 5 and 20 m: " + on[0].ToString("0.00") + ", " + on[1].ToString("0.00")); True(on[0] > .5f && on[1] < .1f, "a pool of light around the fire");
+        }
         // Nick, 1 Jan: light grey for minor damage, darker with the damage, lighter as it drifts off, an engine fire near the end.
         {
             var lo = new float[4]; var hi = new float[4]; float before = 9f; bool darker = true, lighter = true;

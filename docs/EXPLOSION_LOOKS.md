@@ -101,3 +101,11 @@ Cause: every lump climbed at the same slow speed, hardly turned, and stopped at 
   they climb (`Climb`), so the top stays full and never settles. Lumps of the black 5 % smoke differ more in shade, so the rolling shows.
   An explosion's cloud swells while it spreads and has no stray lumps, so it holds together longer. When a jeep's fire moves between hood
   and back, its old flames and smoke go at once (`FxSim.Clear`), and the jump no longer counts as speed (flames flew ahead of the jeep).
+
+## Firelight (1 Jan 2027, 0.85.20.463)
+Nick: "a vehicle fire should have proper lighting effects at night where it casts light from the source".
+- Seen at a car on fire at night (Eumr4bZTL4I): an orange pool on the road about three car lengths wide, the truck beside it and the smoke above lit.
+- One flickering point light in each of the four nearest fires (engine fire, burning vehicle, wreck, burning debris of explosions), 2 to 4 m above
+  the ground, fading in and out with the fire. Reach 26 m and intensity 3.5 for a wreck at night, 1.3 otherwise (`FireReach`, `FirePower`, `Flicker`).
+- No shadows: the light stands inside its own flames and smoke, which would block it. So it also shines through walls.
+- `tools/fx_preview/night.py` draws it in the game's units and gamma colors.

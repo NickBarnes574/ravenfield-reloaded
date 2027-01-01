@@ -53,6 +53,12 @@ namespace RavenfieldController
                 var l = g.AddComponent<Light>(); l.type = LightType.Point; l.shadows = LightShadows.None; l.enabled = false;
                 l.color = Fire; Lights.Add(new Lamp { L = l });
             }
+            fires.Clear();
+            for (int i = 0; i < 4; i++)
+            {
+                var g = new GameObject("Firelight"); g.transform.SetParent(root.transform, false);
+                var l = g.AddComponent<Light>(); l.type = LightType.Point; l.shadows = LightShadows.None; l.renderMode = LightRenderMode.ForcePixel; l.enabled = false; l.color = Blaze; fires.Add(new FireLamp { L = l });
+            }
             if (material == null) material = Paint();
             puffs = List("Puffs", Enumerable.Range(1, 4).Select(i => Shape(FxMesh.Lump(i), "RL puff " + i)).ToArray());
             shards = List("Splinters", Enumerable.Range(4, 2).Select(i => Shape(FxMesh.Shard(i), "RL splinter " + i)).ToArray());
@@ -61,7 +67,7 @@ namespace RavenfieldController
             Plugin.Log.LogInfo("[FX] low-poly effects ready (" + material.shader.name + ", " + QualitySettings.activeColorSpace + ")");
             return true;
         }
-        static readonly Color Fire = Rgb(1f, .56f, .22f);
+        static readonly Color Fire = Rgb(1f, .56f, .22f), Blaze = Rgb(1f, .50f, .17f);
         static Color Rgb(float r, float g, float b) { Color c = Color.white; c.r = r; c.g = g; c.b = b; return c; }     // in-world colors, not UI
 
         internal static Mesh Shape(FxMesh m, string name)
@@ -146,7 +152,7 @@ namespace RavenfieldController
                 if (dt > 0f)
                 {
                     if (on.Value) { Vehicles(); Blasts(); } else watched.Clear();      // switched on again: every vehicle is looked at afresh
-                    Tracks(dt);
+                    Tracks(dt); Firelight(dt);
                     sim.Step(dt);
                     foreach (var l in Lights) l.Step(dt);
                 }
@@ -188,7 +194,7 @@ namespace RavenfieldController
         {
             told = false; sim.Count = 0; tracks.Clear(); waiting.Clear(); recent.Clear(); watched.Clear(); drewA = drewB = drewC = drewD = drewE = false; nextLook = 0f;
             foreach (var h in hidden) if (h != null) h.enabled = true;
-            hidden.Clear(); Lights.Clear();
+            hidden.Clear(); Lights.Clear(); fires.Clear();
             if (root != null) UnityEngine.Object.Destroy(root);
             root = null; puffs = shards = streaks = rings = spikes = null;
         }
@@ -204,6 +210,36 @@ namespace RavenfieldController
             }
         }
         static readonly List<Lamp> Lights = new List<Lamp>();
+
+        // Burning vehicles light up what is around them: the four nearest fires, each fading in and out. No shadows: the light stands inside its
+        // own flames and smoke, which would block it, and six more shadow pictures per fire cost too much.
+        sealed class FireLamp { public Light L; public Track For; public float On; public bool Drop; }
+        static readonly List<FireLamp> fires = new List<FireLamp>(); const float FireSeen = 350f;
+        static void Burns(Track t, Vector3 at, float size) { t.GlowAt = at; t.Glow = size; t.GlowFrame = Time.frameCount; }
+        static void Firelight(float dt)
+        {
+            int now = Time.frameCount; float zoom; var eye = Eye(out zoom); bool night = GameManager.GameParameters().nightMode;
+            Track want = null; float near = FireSeen;
+            foreach (var t in tracks)
+            {
+                if (t.GlowFrame != now) continue; bool has = false; foreach (var f in fires) has |= f.For == t; if (has) continue;
+                float d = Vector3.Distance(eye, t.GlowAt); if (d < near) { near = d; want = t; }
+            }
+            if (want != null)
+            {
+                FireLamp free = null, far = null; float most = near * 1.3f + 5f;
+                foreach (var f in fires) { if (f.For == null) { free = f; break; } float d = Vector3.Distance(eye, f.For.GlowAt); if (d > most) { most = d; far = f; } }
+                if (free != null) { free.For = want; free.On = 0f; free.Drop = false; } else if (far != null) far.Drop = true;      // a much nearer fire gets its lamp once it has faded
+            }
+            foreach (var f in fires)
+            {
+                if (f.For == null || f.L == null) continue; bool lit = f.For.GlowFrame == now && !f.Drop && Vector3.Distance(eye, f.For.GlowAt) < FireSeen * 1.1f;
+                f.On = Mathf.MoveTowards(f.On, lit ? 1f : 0f, dt * 2f); if (f.On <= 0f && !lit) { f.For = null; f.L.enabled = false; continue; }
+                float s = f.For.Glow, seed = f.L.GetInstanceID() % 97;
+                f.L.transform.position = f.For.GlowAt + Vector3.up * (s * .7f + .8f) + new Vector3(Mathf.Sin(Time.time * 7.3f + seed), 0f, Mathf.Cos(Time.time * 5.9f + seed)) * s * .08f;
+                f.L.range = FxRecipes.FireReach(s); f.L.intensity = FxRecipes.FirePower(s, night) * FxRecipes.Flicker(Time.time, seed) * f.On; f.L.enabled = true;
+            }
+        }
 
         // ---------------------------------------------------------------- the game's own effects: hidden, still running
         static readonly HashSet<Renderer> hidden = new HashSet<Renderer>();
@@ -323,7 +359,7 @@ namespace RavenfieldController
 
         // ---------------------------------------------------------------- things that go on
         enum K { Burn, Wreck, Damage, Cloud, Signal, Trail }
-        sealed class Track { public K Kind; public ParticleSystem Ps; public Transform At; public Component Owner; public float Size, C1, C2, Since, Until; public Ramp Ramp; public Vector3 Last, Hood, Spot; public int Front; public bool Off; }
+        sealed class Track { public K Kind; public ParticleSystem Ps; public Transform At; public Component Owner; public float Size, C1, C2, Since, Until; public Ramp Ramp; public Vector3 Last, Hood, Spot; public int Front; public bool Off; public Vector3 GlowAt; public float Glow; public int GlowFrame = -1; }
         static readonly List<Track> tracks = new List<Track>();
 
         static void Tracks(float dt)
@@ -347,11 +383,11 @@ namespace RavenfieldController
                         if ((a - t.Spot).sqrMagnitude > 1f && t.Front == 1 && t.Since > dt && fly.magnitude * dt < .5f) sim.Clear(t.Spot.x, t.Spot.y + t.Size * .4f, t.Spot.z, t.Size * 1.2f); t.Spot = a;
                         float go = Mathf.Min(2.5f, fly.magnitude / 7f), bad = Bad(hurt), fire = hurt != null && !hurt.burning && !hurt.dead ? FxRecipes.EngineFire(bad) : 0f;
                         FxRecipes.DamageSmoke(sim, a.x, a.y, a.z, t.Size, bad, dt * (1f + go), ref t.C1, fly.x, fly.y, fly.z);
-                        if (fire > 0f) FxRecipes.Flames(sim, a.x, a.y, a.z, t.Size * FxRecipes.FireSize(fire), dt * (1f + go * .6f), ref t.C2, fly.x, fly.y, fly.z);
+                        if (fire > 0f) { float s = t.Size * FxRecipes.FireSize(fire); FxRecipes.Flames(sim, a.x, a.y, a.z, s, dt * (1f + go * .6f), ref t.C2, fly.x, fly.y, fly.z); Burns(t, a, s); }
                         break;
                     case K.Burn:
                     case K.Wreck:
-                        FxRecipes.Flames(sim, a.x, a.y, a.z, t.Size * (t.Kind == K.Wreck ? 1f : .8f), dt, ref t.C1);
+                        FxRecipes.Flames(sim, a.x, a.y, a.z, t.Size * (t.Kind == K.Wreck ? 1f : .8f), dt, ref t.C1); Burns(t, a, t.Size * (t.Kind == K.Wreck ? 1f : .8f));
                         FxRecipes.FireSmoke(sim, a.x, a.y, a.z, t.Size, dt, ref t.C2); break;
                     case K.Cloud: FxRecipes.Screen(sim, t.Ramp, a.x, a.y, a.z, t.Size, dt, t.Since, ref t.C1); break;
                     case K.Signal: FxRecipes.Signal(sim, t.Ramp, a.x, a.y, a.z, t.Size, dt, ref t.C1); break;

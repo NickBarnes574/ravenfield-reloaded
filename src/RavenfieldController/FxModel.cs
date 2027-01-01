@@ -567,6 +567,15 @@ namespace RavenfieldController
                 q.Add(p);
             }
         }
+        // The light a fire throws (Nick, 1 Jan: "casts light from the source"). Seen at a car on fire at night (Eumr4bZTL4I): an orange pool on
+        // the road about three car lengths wide, the fire truck beside it lit too. s: size of the flames. By day it only warms what is close.
+        public static float FireReach(float s) { return Math.Min(40f, 7f * s + 8f); }                                // m, where it ends
+        public static float FirePower(float s, bool night) { return (night ? 3.5f : 1.3f) * Math.Min(1.25f, .45f + .22f * s); }      // in the sun's units: the full moon is .58, the sun 1.1; 5 burned out light walls close by
+        public static float Flicker(float t, float seed)      // .7 to 1.3: a slow swell and two quick trembles
+        {
+            return 1f + .11f * (float)Math.Sin(t * 2.3f + seed) + .10f * (float)Math.Sin(t * 9.1f + seed * 1.7f) + .07f * (float)Math.Sin(t * 14.7f + seed * 2.9f);
+        }
+
         // The engine burns when the vehicle has less than a sixth of its health left: 0 = no fire, 1 = about to blow up.
         public static float FireSize(float fire) { return fire <= 0f ? 0f : .62f + .38f * fire; }      // of the vehicle's smoke size
         public const float FireFrom = .67f;
