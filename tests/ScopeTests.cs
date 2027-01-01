@@ -20,7 +20,7 @@ static class ScopeTests
         var lever = new ScopeZoom(new[] { 2f, 5f }, true); lever.Turn(1, 1f); check(lever.To == 2f && lever.Step(1) && lever.To == 5f && !lever.Step(1), "zoom: a lever only has its settings");
 
         // Red dots and the holographic sight: drawn the same size on every screen, never thinner than it can show.
-        foreach (var id in new[] { "holo", "holomag", "reddot", "micro" }) foreach (var lines in new[] { 720, 1080, 2160 })
+        foreach (var id in new[] { "holo", "holomag", "reddot", "micro", "kobra" }) foreach (var lines in new[] { 720, 1080, 2160 })
         {
             float px = ScopeModel.Pixel(30f, lines); var p = ScopeModel.Floating(id, px); double most = p.Points.Max(v => Math.Sqrt(v.X * v.X + v.Y * v.Y));
             check(p.Triangles.All(t => t < p.Points.Count) && p.Points.All(v => v.A >= 0f && v.A <= 1f) && most < 0.035 && most > 4 * px, "sights: " + id + " at " + lines);
@@ -44,7 +44,7 @@ static class ScopeTests
         if (dir != null)
         {
             Dump(dir, "housing", ScopeModel.Housing()); Dump(dir, "shadow", ScopeModel.Shadow());
-            foreach (var id in new[] { "holo", "reddot", "micro" }) Dump(dir, "float-" + id, ScopeModel.Floating(id, ScopeModel.Pixel(30f, 720))); Dump(dir, "glass-square", ScopeModel.Glass(true)); Dump(dir, "glass-round", ScopeModel.Glass(false));
+            foreach (var id in new[] { "holo", "reddot", "micro", "kobra" }) Dump(dir, "float-" + id, ScopeModel.Floating(id, ScopeModel.Pixel(30f, 720))); Dump(dir, "glass-square", ScopeModel.Glass(true)); Dump(dir, "glass-round", ScopeModel.Glass(false));
             foreach (var s in GunKitModel.For(GunSlot.Sight).Where(s => s.Scope || s.Magnifier)) foreach (var x in s.Zoom) Dump(dir, s.Id + "-" + x.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture), ScopeModel.Marks(s.Id, GunKitModel.Fov(x), 1f / 500f));
         }
         Console.WriteLine("ScopeTests: " + run + " checks, " + failed + " failed");

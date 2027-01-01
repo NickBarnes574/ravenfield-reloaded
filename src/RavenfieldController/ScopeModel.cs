@@ -194,6 +194,8 @@ namespace RavenfieldController
             if (id == "combat") { Chevron(p, w); return p; }
             if (id == "holomag") { Ring(p, m, 0f, 0f, soft); return p; }
             if (id == "specter") { Specter(p, w); return p; }
+            if (id == "pso") { Pso(p, m, w); return p; }
+            if (id == "kashtan") { Kashtan(p, m, w); return p; }
             bool tree = id == "mk5" || id == "atacr", dots = id == "m3a", ring = id == "scope";
             float end = tree ? 0.62f : dots ? 0.52f : 0.55f, gap = ring ? 0.05f : tree ? 0.022f : 0f;
             // Heavy posts from the rim, thin lines to the middle. The long range scopes leave the top open.
@@ -248,6 +250,12 @@ namespace RavenfieldController
         {
             var p = new ScopePicture { Soft = pixel };
             if (id == "holo" || id == "holomag") { Ring(p, 0.00212f, 0.0006f, 0.0010f, pixel); return p; }
+            if (id == "kobra")
+            {
+                // A small dot with a roof under it, one of the real one's four marks.
+                float d = Math.Max(0.0009f, pixel * 1.4f), line = Math.Max(0.00035f, pixel * 0.6f);
+                p.Glow(0f, 0f, d * 4.5f, Lit, 0.28f); p.Dot(0f, 0f, d, Lit); foreach (float s in new[] { -1f, 1f }) p.Line(0f, -d * 3.2f, s * d * 3.4f, -d * 6.6f, line, Lit); return p;
+            }
             float r = Math.Max(id == "micro" ? 0.0010f : 0.0014f, pixel * (id == "micro" ? 1.5f : 2f));
             p.Glow(0f, 0f, r * 4.5f, Lit, 0.30f); p.Dot(0f, 0f, r, Lit); return p;
         }
@@ -278,6 +286,47 @@ namespace RavenfieldController
             p.Line(0f, 0.035f, 0f, 0.20f, w, Black); p.Line(0f, -0.035f, 0f, -0.56f, w, Black); p.Line(0f, -0.56f, 0f, -1.01f, 0.011f, Black);
             for (int i = 0; i < 4; i++) { float half = 0.060f - 0.010f * i, y = -0.11f - 0.10f * i; p.Line(-half, y, half, y, w, Black); }
             p.Glow(0f, 0f, 0.030f, Lit, 0.22f); p.Dot(0f, 0f, 0.0080f, Lit);
+        }
+
+        // An arrow pointing up at y.
+        static void Arrow(ScopePicture p, float y, float half, float drop, float w, float[] c) { foreach (float s in new[] { -1f, 1f }) p.Line(0f, y, s * half, y - drop, w, c); }
+
+        // The PSO-1: the lit arrow, ten wind marks to each side, three arrows for the longest shots. At the lower left the curve that tells
+        // the distance, in true mils: a soldier of 1.7 m fits between it and the line at so many hundred meters (one to six, the real one two to ten).
+        // The game's four times shows more than twice the view of the real scope (14 degrees, not 6), which would leave the arrow nine pixels wide;
+        // so the aiming marks keep the size they have to the eye in the real one, 2.2 times their mils.
+        const float ToTheEye = 2.2f;
+        static void Pso(ScopePicture p, float mil, float w)
+        {
+            float m = mil * ToTheEye;
+            foreach (float s in new[] { -1f, 1f })
+            {
+                p.Line(s * 1.6f * m, 0f, s * 10f * m, 0f, w, Black);
+                for (int i = 2; i <= 10; i++) { float h = (i % 5 == 0 ? 1.5f : 0.7f) * m; p.Line(s * i * m, 0f, s * i * m, -h, w, Black); }
+                p.Number(10, s * 10f * m, -0.055f, 0.030f, w * 0.9f, Black, 0.9f);
+            }
+            for (int i = 0; i < 3; i++) Arrow(p, -(4f + 3.2f * i) * m, 0.8f * m, 1.3f * m, w * 1.3f, Black);
+            p.Line(0f, -13f * m, 0f, -24f * m, w, Black);
+            Arrow(p, 0f, 1.1f * m, 1.8f * m, w * 1.8f, Lit);
+            float x0 = -0.60f, step = 0.072f, y0 = -0.46f, x = 0f, y = 0f;
+            p.Line(x0 - 0.02f, y0, x0 + 5 * step + 0.02f, y0, w, Black);
+            for (int i = 0; i <= 40; i++)
+            {
+                float d = 1f + i * 0.125f, u = x0 + (d - 1f) * step, v = y0 + Person / d * 10f * mil;      // d: hundreds of meters
+                if (i > 0) p.Line(x, y, u, v, w, Black); x = u; y = v;
+                if (i % 8 == 0) p.Number((int)d, u, v + 0.036f, 0.030f, w * 0.9f, Black, 0.9f);
+            }
+        }
+        public const float Person = 1.7f;
+
+        // The 1P78: arrows one below the other, each for a hundred meters more, a lit dot in the top one, and short lines at the sides.
+        static void Kashtan(ScopePicture p, float mil, float w)
+        {
+            float m = mil * ToTheEye;
+            p.Dot(0f, 0f, Math.Max(0.0060f, 0.25f * m), Lit); p.Glow(0f, 0f, 0.030f, Lit, 0.20f);
+            Arrow(p, 2.2f * m, 3.4f * m, 4.2f * m, w * 1.6f, Black);
+            for (int i = 0; i < 3; i++) Arrow(p, -(3.6f + 4.6f * i) * m, (2.5f - 0.4f * i) * m, (2.5f - 0.3f * i) * m, w * 1.3f, Black);
+            p.Line(0f, -17f * m, 0f, -1.01f, w, Black); foreach (float s in new[] { -1f, 1f }) { p.Line(s * 8f * m, 0f, s * 20f * m, 0f, w, Black); p.Line(s * 20f * m, 0f, s * 1.01f, 0f, 0.009f, Black); }
         }
 
         // The ACOG: a red arrow, and shorter lines below it for shots further away.

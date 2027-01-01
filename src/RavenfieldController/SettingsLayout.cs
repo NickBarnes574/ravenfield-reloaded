@@ -331,7 +331,7 @@ namespace RavenfieldController
                     S("Interface.EdgeSmoothing", "Smooth edges (MSAA)"),
                     S("Interface.LongShadows", "Long shadows on our own maps"),
                     S("Interface.LowPolyEffects", "Low-poly explosions and smoke"),
-                    S("Game.CustomGuns", "Our own M4A1, M21, M249 and M17 with parts you choose"),
+                    S("Game.CustomGuns", "Our own M4A1, M21, M249, M17 and AK-74 with parts you choose"),
                     X("detail", "Advanced rendering detail"),
                     A("detail", "game.dropdown.AntiAliasing", "Edge filter (anti-aliasing)"),
                     A("detail", "game.toggle.HDR", "HDR"),

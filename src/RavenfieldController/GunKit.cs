@@ -62,7 +62,7 @@ namespace RavenfieldController
 
         public static void Bind(ConfigFile c)
         {
-            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
+            on = c.Bind("Game", "CustomGuns", true, "The PATRIOT is our own low-poly M4, the SIGNAL DMR our own M21, the HMG our own M249 and the S-IND7 our own M17 and the RK-44 our own AK-74, with parts you choose, and the squad leader kit our own binoculars. Off = the game's rifles. Applies the next time you get the gun.");
             foreach (var g in GunSpec.All) saved[g.Id] = c.Bind("Game", g.Setting, g.Plain, "The parts on your " + g.Name + ": sight, muzzle, barrel, under the barrel, side rail, magazine, stock, paint, magazine color. Change it in the game, on the loadout screen.");
             torchKey = c.Bind("Keyboard", "GunLightKey", KeyCode.L, "Keyboard: tap for the flashlight on your gun (or its laser, if it has no light), hold for the gun wheel. On a controller: D-pad left.");
         }
@@ -93,8 +93,8 @@ namespace RavenfieldController
         public static bool Fits(Entry e) { return SpecOf(e) != null; }
         // The game's gun one of ours stands in for; null = ours are off, or it isn't there.
         public static Entry EntryOf(GunSpec g) { var e = On && WeaponManager.instance != null ? Of(g.Prefab) : null; return e != null && Of(g.Carrier) != null ? e : null; }
-        // No army has the HMG by itself, but our machine gun is yours to take, and the Javelin with every army.
-        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Heavy || Javelin.Is(e)) && !e.hidden; }
+        // No army has the HMG by itself and the AK belongs to the enemy's, but ours are yours to take, and the Javelin with every army.
+        static bool AlwaysYours(Entry e) { var g = SpecOf(e); return (g != null && g.Always || Javelin.Is(e)) && !e.hidden; }
         static Entry Of(string prefab) { return WeaponManager.instance.allWeapons.FirstOrDefault(e => e != null && e.prefab != null && e.prefab.name == prefab && Official(e)); }
 
         public static bool Dressed(Weapon w) { return w != null && (guns.ContainsKey(w) || mates.ContainsKey(w)); }
@@ -113,7 +113,7 @@ namespace RavenfieldController
             }
         }
 
-        const int TexW = 512, TexH = 256, Strip = 8, Cell = 10;         // the paint picture: a strip of plain colors, the camouflage above it
+        const int TexW = 512, TexH = 256, Strip = 8, Cell = 9;          // the paint picture: a strip of plain colors, the camouflage above it
         const float CamoZ = -0.45f, CamoY = -0.24f, CamoW = 0.95f, CamoH = 0.46f;    // the side of the gun it covers, metres
         static bool IsCamo(string paint) { return paint == "woodland" || paint == "desert" || paint == "snow" || paint == "night" || paint == "rust"; }
 
@@ -161,11 +161,11 @@ namespace RavenfieldController
         {
             if (id == "gun") return b[GunSlot.Paint] == "own" ? MagazineColors("own", b) : Colors(b[GunSlot.Paint]);
             string mag = b[GunSlot.Magazine]; var c = MagazineOf(id);
-            if (c == null && (mag == "box" || mag == "pouch" || b.Gun.Pistol)) { var g = Model(Shared); var rgb = g.Rgb[g.Colors[b.Gun.Pistol ? "sand" : mag == "box" ? "drab" : "tan"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) }; }
+            if (c == null && (mag == "box" || mag == "pouch" || mag == "akrust" || b.Gun.Pistol)) { var g = Model(Shared); var rgb = g.Rgb[g.Colors[b.Gun.Pistol ? "sand" : mag == "akrust" ? "bakelite" : mag == "box" ? "drab" : "tan"]]; return new Color[] { new Color32(rgb[0], rgb[1], rgb[2], 255) }; }
             return new[] { Theme.Hex((int)(c != null ? c[0] : mag == "30" || mag == "dual" ? 0x5E4F3Cu : 0x26282Cu)) };
         }
 
-        static readonly string[] MagazinePaint = { "metal", "poly", "tan2", "tan", "drab", "sand", "sand2" };
+        static readonly string[] MagazinePaint = { "metal", "poly", "tan2", "tan", "drab", "sand", "sand2", "bakelite" };
         // magazine: id is "own", a magazine color, or a paint of the gun; it covers the tan of the EPM, the M249's box and pouch and the floor of the M17's too.
         static Material Paint(GunSpec gun, string id, bool magazine)
         {
@@ -289,7 +289,7 @@ namespace RavenfieldController
         // How the M4 lies in a hand of the game's soldiers, for a soldier on a stage (SquadStage).
         internal static Entry HandGun { get { return Of("AR-15"); } }
         internal static Vector3 InHandSeat { get { return Seat(GunSpec.M4); } }
-        internal static Vector3 InHandShift(GunSpec g) { return g.Pistol ? new Vector3(0f, g.StageUp, 0f) : Quaternion.Inverse(SeatTurn) * (Seat(g) - Seat(GunSpec.M4)); }       // another gun in the same hand, along its own axes
+        internal static Vector3 InHandShift(GunSpec g) { return g.Carrier != GunSpec.M4.Carrier ? new Vector3(0f, g.StageUp, g.StageFront) : Quaternion.Inverse(SeatTurn) * (Seat(g) - Seat(GunSpec.M4)); }       // another gun in the same hand, along its own axes
         internal static Quaternion InHandTurn { get { return SeatTurn; } }
 
         static Vector3 Seat(GunSpec g) { return new Vector3(0f, g.SeatY, g.SeatZ); }
@@ -407,7 +407,7 @@ namespace RavenfieldController
         }
 
         // The gun's own numbers instead of the game's (GunSpec.Shots); the parts change them afterwards (Numbers).
-        static void Own(Weapon w, GunBuild b)
+        static void Own(Weapon w, GunBuild b, bool tell = true)
         {
             var g = b.Gun.Shots; var c = w.configuration; if (g == null) return;
             c.projectilePrefab = Round(b, c.projectilePrefab); w.OnProjectilePrefabChanged(); c.projectilesPerShot = 1; w.displayName = b.Gun.Name;
@@ -417,7 +417,7 @@ namespace RavenfieldController
             c.kickbackProneMultiplier = 0.6f; c.spreadProneMultiplier = 1f; c.followupSpreadProneMultiplier = 0.5f; c.snapProneMultiplier = 0.5f;
             c.kickbackProneMultiplier *= g.Prone; c.followupSpreadProneMultiplier *= g.Prone; c.snapProneMultiplier *= g.Prone;
             calm.SetValue(w, g.MaxHip / Mathf.Max(0.01f, g.Calm));      // the game works this out once, before us
-            var p = c.projectilePrefab.GetComponent<Projectile>().configuration;
+            if (!tell) return; var p = c.projectilePrefab.GetComponent<Projectile>().configuration;
             Plugin.Log.LogInfo("[Guns] " + b.Gun.Name + ": own numbers, " + p.damage + " damage, " + p.speed + " m/s, " + Mathf.RoundToInt(60f / c.cooldown) + " rpm, " + (c.auto ? "full auto" : "semi-auto") + ", " + c.ammo + "/" + c.spareAmmo + " rounds, reload " + c.reloadTime + " s");
         }
 
@@ -492,6 +492,29 @@ namespace RavenfieldController
             Plugin.Log.LogInfo("[Guns] " + (w.user != null ? w.user.name : "a squadmate") + ": " + b);
         }
 
+        // An enemy's gun (EnemyGuns): one mesh for each distance, and our numbers. Nothing on it ever changes, so nothing is kept of it.
+        internal static void DressEnemy(Weapon w, GunBuild b)
+        {
+            var held = w.thirdPersonTransform; if (held == null) return; Bare(held); float reach = w.configuration.effectiveRange; Own(w, b, false); w.configuration.effectiveRange = reach;      // he opens fire from as far as with the game's, no further
+            var made = new GameObject("Reloaded gun") { layer = held.gameObject.layer }.transform; made.SetParent(held, false); made.localPosition = Seat(b.Gun); made.localRotation = SeatTurn;
+            var lods = new LOD[EnemyGunModel.Levels]; float near = Mathf.Max(0.1f, QualitySettings.lodBias);      // the game multiplies sizes with this; our distances shouldn't move with it
+            for (int i = 0; i < lods.Length; i++)
+            {
+                var go = new GameObject("Reloaded gun " + i) { layer = held.gameObject.layer }; go.transform.SetParent(made, false); go.AddComponent<MeshFilter>().sharedMesh = Whole(b, i);
+                var r = go.AddComponent<MeshRenderer>(); r.sharedMaterial = PlainPaint; lods[i] = new LOD(i < EnemyGunModel.Ends.Length ? Mathf.Min(0.9f - 0.1f * i, EnemyGunModel.Ends[i] * near) : 0f, new Renderer[] { r });
+            }
+            var group = made.gameObject.AddComponent<LODGroup>(); group.SetLODs(lods); group.RecalculateBounds();      // works for each camera by itself, so a scope brings the detail back
+            var m = w.configuration.muzzles; if (m != null && m.Length > 0 && m[0] != null && m[0].IsChildOf(held)) m[0].position = made.TransformPoint(new Vector3(0f, 0f, b.Reach));
+            Numbers(new Fitted { W = w, B = b }); w.FindRenderers(true);
+        }
+        // All of a gun without shared parts, in its own colors, as one mesh.
+        static Mesh Whole(GunBuild b, int level)
+        {
+            string key = "whole " + level + " " + b; Mesh m; if (meshes.TryGetValue(key, out m) && m != null) return m;
+            var all = EnemyGunModel.Pieces(b, level).Select(p => new CombineInstance { mesh = Piece(b.Gun, p, false), transform = Matrix4x4.TRS(new Vector3(p.X, p.Y, p.Z), Quaternion.Euler(0f, 0f, p.Turn), Vector3.one) }).ToArray();
+            m = new Mesh { name = "Reloaded gun " + level }; m.CombineMeshes(all, true, true); m.RecalculateBounds(); return meshes[key] = m;
+        }
+
         // Your third-person copy: a shadow, and seen by the outside camera.
         static void Copy(Fitted f, Entry e, Actor a)
         {
@@ -516,23 +539,24 @@ namespace RavenfieldController
         {
             var p = f.B.Part(GunSlot.Sight); var c = f.W.configuration; var g = f.B.Gun;
             var picture = Child(body, "Sight"); var glass = Child(body, "Sight Glass"); var from = Vector3.zero;
-            if (g.Pistol && !p.BuiltIn && pull != null)
+            var carries = g.Pistol ? pull : body;
+            if (picture == null && !p.BuiltIn && carries != null)
             {
-                // The game's pistol has no sight to borrow these from. Same axes as on its rifle, the mark as far ahead.
-                from = rest;
-                picture = new GameObject("Reloaded sight mark") { layer = layer }.transform; picture.SetParent(pull, false); picture.localPosition = new Vector3(0f, MarkAhead, 0f); picture.localRotation = SeatTurn;
+                // The game's pistol and its RK-44 have no sight to borrow these from. Same axes as on its rifle, the mark as far ahead.
+                if (g.Pistol) from = rest;
+                picture = new GameObject("Reloaded sight mark") { layer = layer }.transform; picture.SetParent(carries, false); picture.localPosition = new Vector3(0f, MarkAhead, 0f); picture.localRotation = SeatTurn;
                 picture.gameObject.AddComponent<MeshFilter>(); var lit = picture.gameObject.AddComponent<MeshRenderer>(); lit.shadowCastingMode = ShadowCastingMode.Off; lit.receiveShadows = false;
-                glass = new GameObject("Reloaded sight pane") { layer = layer }.transform; glass.SetParent(pull, false); glass.localRotation = SeatTurn; glass.gameObject.AddComponent<MeshFilter>();      // only the place; what you see of it is made below
+                glass = new GameObject("Reloaded sight pane") { layer = layer }.transform; glass.SetParent(carries, false); glass.localRotation = SeatTurn; glass.gameObject.AddComponent<MeshFilter>();      // only the place; what you see of it is made below
             }
             f.Shift = new Vector3(0f, -g.BoreAtAim - f.B.Line, 0f);
             if (picture != null && glass != null)
             {
-                bool small = p.Id == "pistoldot", window = small || p.Id == "holo" || p.Id == "holomag", see = window || p.Id == "reddot" || p.Id == "micro";
+                bool small = p.Id == "pistoldot", kobra = p.Id == "kobra", window = small || kobra || p.Id == "holo" || p.Id == "holomag", see = window || p.Id == "reddot" || p.Id == "micro";
                 if (!see) { picture.GetComponent<MeshFilter>().sharedMesh = null; glass.GetComponent<MeshFilter>().sharedMesh = null; }
                 else
                 {
                     // Where the pane sits, from the part's zero, and half its size: the window's opening, or the inside of the tube.
-                    float at = small ? -0.0120f : window ? -0.015f : p.Id == "micro" ? 0.020f : 0.030f, wide = small ? 0.0108f : window ? 0.0166f : p.Id == "micro" ? 0.0110f : 0.0143f, high = small ? 0.0106f : window ? 0.0150f : wide;
+                    float at = small ? -0.0120f : kobra ? 0.004f : window ? -0.015f : p.Id == "micro" ? 0.020f : 0.030f, wide = small ? 0.0108f : kobra ? 0.0150f : window ? 0.0166f : p.Id == "micro" ? 0.0110f : 0.0143f, high = small ? 0.0106f : kobra ? 0.0140f : window ? 0.0150f : wide;
                     picture.localPosition = new Vector3(0f, picture.localPosition.y, g.SeatZ + f.B.Line) - from;
                     glass.localPosition = new Vector3(0f, g.SeatY - g.SightAt + p.Back + at, g.SeatZ + f.B.Line) - from;
                     glass.localScale = new Vector3(wide * 2f, high * 2f, 0.02f); if (!window) glass.GetComponent<MeshFilter>().sharedMesh = Disc();
@@ -771,7 +795,7 @@ namespace RavenfieldController
         // ================================================================ game hooks
         public static class Patches
         {
-            // What you may take: the army's list, and always our machine gun.
+            // What you may take: the army's list, and always our machine gun, AK and Javelin.
             [HarmonyPostfix, HarmonyPatch(typeof(LoadoutUi), "CanUseWeaponEntry")]
             static void May(Entry __0, ref bool __result) { if (!__result && AlwaysYours(__0)) __result = true; }
             [HarmonyPostfix, HarmonyPatch(typeof(WeaponSelectionUi), "ShouldRemovePlayerTeamWeapon")]
@@ -785,6 +809,7 @@ namespace RavenfieldController
                 chosen = null;
                 try
                 {
+                    if (EnemyGuns.Takes(__instance, entry)) { entry = EntryOf(GunSpec.AK); return; }      // the enemy on our own maps
                     var g = SpecOf(entry); if (g == null || __instance.aiControlled && SquadPlan.BuildFor(__instance, entry, g) == null) return;
                     bool second = !__instance.aiControlled && BuildOf(g).Launcher; if (!second && !g.Borrows) return;
                     var other = Of(second ? g.SecondPrefab : g.Carrier); if (other != null) { chosen = entry; entry = other; swapped = g; }
@@ -796,6 +821,7 @@ namespace RavenfieldController
             static void Spawned(Actor __instance, Entry entry, Weapon __result)
             {
                 var ours = swapped ?? SpecOf(entry); swapped = null; var picked = chosen;
+                if (__result != null && ours == GunSpec.AK && EnemyGuns.Carries(__instance)) { EnemyGuns.Give(__instance, __result); return; }
                 if (__result == null || ours == null) return; var his = __instance.aiControlled ? SquadPlan.BuildFor(__instance, picked ?? entry, ours) : null; if (__instance.aiControlled && his == null) return;
                 if (picked == null && ours.Borrows) return;                              // its hands are missing: the game's own gun
                 if (picked != null) __result.weaponEntry = picked;                       // the one you chose: its picture, and what you get again after a revive
@@ -819,7 +845,7 @@ namespace RavenfieldController
             static bool SightMode(Weapon __instance)
             {
                 Fitted f; if (guns.Count == 0) return true;
-                if (guns.TryGetValue(__instance, out f)) return __instance.activeSubWeaponIndex < 0;
+                if (guns.TryGetValue(__instance, out f)) return __instance.activeSubWeaponIndex < 0 && !f.B.Gun.NoSightSteps;
                 if (__instance.parentWeapon == null || !guns.TryGetValue(__instance.parentWeapon, out f) || f.Kind != GunSecond.Shotgun) return true;
                 __instance.animator.SetInteger(Weapon.SIGHT_MODE_PARAMETER_HASH, 0); return false;
             }

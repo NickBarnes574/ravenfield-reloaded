@@ -15,9 +15,9 @@ Nick, 29 Dec 2026: a base gun plus attachments, like Metal Gear Solid 5 and the 
 | `tools/gun_lab` | developer plugin: plays builds by itself, takes pictures, quits (separate game copy only) |
 | `tools/loadout_lab` | the same for the loadout screen |
 
-Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr` and `Game.GunHmg` (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
+Settings: `Game.CustomGuns` (on), `Game.GunPatriot`, `Game.GunSignalDmr`, `Game.GunHmg` and `Game.GunAk` (the builds), `Keyboard.GunLightKey` (L). Your saved builds: `BepInEx/config/RavenfieldReloaded.gun-builds.txt`.
 
-Only your own gun, single player only. Soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
+Your own gun, those of a squad you chose, and the AK of the enemy on our own maps ("The AK"); single player only. Other soldiers keep the game's rifle. Part strengths are our choices and meant to be tuned.
 
 Real things they are modeled after (Nick's list, 29 Dec): M4A1 with a rail handguard, M68 CCO (Aimpoint CompM4), ACOG TA31RCO, EOTech EXPS3, the carry handle sight, EPM, PMAG and PMAG D-60. Shapes from photos, no logos.
 
@@ -95,22 +95,36 @@ Nick, 1 Jan 2027: a pistol next, "I'm thinking M17", and "we'd also want to look
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=28,29,30,31`. To check there: both hands and the trigger finger, three dots and red dot in the middle when aiming, the slide on a shot and on the last round, both reloads with both magazines, no piece of the old pistol left over, light and laser, silencer and its sound, the outside view, and a squadmate who carries one.
 
+## The AK
+
+Nick, 1 Jan 2027: "an AK for the enemy, so they stop carrying the game's own rifles", then "an old school wood variant and then an ak47u variant", then "AK variants also have their own attachments, scopes and silencers. Picatinny works too, but they should probably have their own as the default".
+
+- One gun, three rifles: the barrel brings its own handguard (`GunRails.Guard` and the other names), so the black AK-74M, the wooden AK-74 and the AKS-74U (wood or black) are barrels and ready builds, not guns of their own.
+- It stands in for the game's RK-44 and uses that one's own hands, reload and sound. Seat measured from the finger bones in the game's animations: `SeatY` -0.095, `SeatZ` 0.004. Its animator knows no second sight setting, so `NoSightSteps` keeps the game from changing it; the prefab has no sight picture or glass, so `GunKit.Sight` makes them as for the M17.
+- Mount `AkParts`, and `OwnFirst` puts those at the top of each list: Kobra, 1P78, PSO-1 (they clamp to the rail on the left of the receiver), AK silencer, PBS-4, RK-1 grip, Klesh light, Perst laser. Rail parts still fit: a sight brings a rail over the cover, a grip, laser or light the metal handguard. No launchers, they run into the curved magazine.
+- The PSO-1's distance curve is in true mils, for a man of 1.7 m (Wikipedia, PSO-1), from 100 to 600 m instead of 200 to 1000. The aiming marks of both are 2.2 times their mils (`ScopeModel.ToTheEye`), because the game's four times shows a much wider view than the real scope and true marks would be a few pixels. The 1P78 is 2.8 times with arrows one below the other.
+- `Always`: you can take it whatever your army brings, like the M249.
+
+The enemy (`EnemyGuns.cs`, rules in `EnemyGunModel`): on our own maps only (`OwnMaps.Is`), single player. An AI soldier of the other team whose main weapon is an ordinary automatic rifle gets the AK instead; marksmen, gunners, shotguns, silenced guns and launchers keep theirs. They open fire from no further than with the game's AK (`effectiveRange` stays). Ten builds take turns: two AK-74M, two with a Kobra, three in wood, two AKS-74U, one black one. Each is one mesh per distance (about 8,000, 2,300 and 200 triangles; `mid_` and `far_` pieces in ak.bin), in a LODGroup, shared by all soldiers with that build.
+
+Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=34,35,36,37,38,39,40`. To check there: both hands on each, notch and post in line when aiming, the Kobra's dot inside its window, both scopes, the magazine and the bolt while reloading, nothing of the old rifle left over, silencers, light and laser. On our own map: enemies with the AK near, at 15 m and far, their shots and flash at the muzzle, a picked up or dropped one, the log's "[Guns] enemy" lines, and the frame time next to the build before.
+
 ## Our guns' own numbers
 
-Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); every other soldier carries the game's own.
+Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); the enemy on our own maps has the AK's. Every other soldier carries the game's own.
 
-| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 |
-|---|---|---|---|---|---|---|
-| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 |
-| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 |
-| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m |
-| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s |
-| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull |
-| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 |
-| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s |
-| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s |
-| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 |
-| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 |
+| | M4A1 | was (PATRIOT) | M21 | was (SIGNAL DMR) | M249 | M17 | AK-74 |
+|---|---|---|---|---|---|---|---|
+| Damage (soldiers have 100) | 34 | 32 | 60 | 38 | 34 | 28 | 34 |
+| Hits to kill | 3, from about 170 m 4 | 4 | 2, from about 630 m 3 | 3 | 3, from about 220 m 4 | 4, past 40 m 5 to 8 | 3, from about 170 m 4 |
+| Full damage up to | 150 m, 60% at 500 m | 200 m, 75% at 400 m | 300 m, 70% at 900 m | 150 m, 75% at 300 m | 200 m, 60% at 700 m | 25 m, 50% at 100 m | 150 m, 60% at 500 m |
+| Bullet speed | 910 m/s | 400 | 853 m/s | 450 | 915 m/s | 365 m/s | 900 m/s, AKS-74U 738 |
+| Rate of fire | 800 a minute | 571 | 400 at most, one per pull | 429 | 800 a minute | 450 at most, one per pull | 650 a minute |
+| Rounds | 30 + 180 | 30 + 210 | 20 + 100 | 22 + 154 | 200 + 400 | 17 + 51 | 30 + 180 |
+| Reload | 2.6 s | 3.0 | 2.9 s | 2.8 | 5.5 s | 1.7 s | 2.5 s |
+| Time to raise | 0.8 s | 1.0 | 1.0 s | 0.8 | 1.4 s | 0.35 s | 0.8 s |
+| Kick | 0.17 | 0.18 | 0.7 | 0.35 | 0.13, about a fifth of that lying down | 0.3 | 0.2 |
+| First shot's scatter | 0.001 | 0.002 | 0.0003 | 0.001 | 0.0015 | 0.003 | 0.0014 |
 
 Real ones (Wikipedia, 30 Dec 2026): M4 910 m/s with M855A1, 700 to 970 rounds a minute, 500 m on a point target, seven magazines carried (one in the gun). M21 853 m/s, 900 m with its scope, 20 rounds. M249 (1 Jan 2027) 915 m/s, 750 to 850 rounds a minute, belts of 200 or 100, 700 m on a point target. M17 (Wikipedia, 1 Jan 2027) 365 m/s, 17 or 21 rounds, effective to 25 m. Damage, kick, scatter and times are our choices, tuned against the game's rifles (AK 35, RFB 60, Garand 101 damage). A shorter or longer barrel changes the bullet's speed.
 
