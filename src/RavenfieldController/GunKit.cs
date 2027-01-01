@@ -842,6 +842,16 @@ namespace RavenfieldController
         {
             if (by == Vector3.zero && a.Pushed) { a.Upper.localPosition = a.From; a.Pushed = false; }
             if (by == Vector3.zero || a.Upper.localRotation == leftUpper && a.Fore.localRotation == leftFore) return;      // the animation stood still since: already moved
+            // The game's clips never move the hand off its wrist, and then the animator doesn't write that place again. Ours stayed in it: with each tube of the AT4 the
+            // hand was carried further out (test of 0.85.20.487). So whatever still is as we left it goes back first.
+            if (a.Brought)
+            {
+                if (a.Upper.localRotation.Equals(leftUpper)) a.Upper.localRotation = a.UpperWas;
+                if (a.Fore.localRotation.Equals(leftFore)) a.Fore.localRotation = a.ForeWas;
+                if (a.Hand.localPosition.Equals(a.HandAt)) a.Hand.localPosition = a.HandWas;
+                if (a.Hand.localRotation.Equals(a.HandTurn)) a.Hand.localRotation = a.HandTurnWas;
+            }
+            a.Brought = true; a.UpperWas = a.Upper.localRotation; a.ForeWas = a.Fore.localRotation; a.HandWas = a.Hand.localPosition; a.HandTurnWas = a.Hand.localRotation;
             if (a.Pushed) { a.Upper.localPosition = a.From; a.Pushed = false; }
             var turn = turned * a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + by;
             // Too far for the arm: the shoulder comes along, as with the Javelin; you don't see it.
@@ -852,7 +862,7 @@ namespace RavenfieldController
             var bent = shoulder + way * along + side * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
             a.Upper.rotation = Quaternion.FromToRotation(elbow - shoulder, bent - shoulder) * a.Upper.rotation;
             a.Fore.rotation = Quaternion.FromToRotation(a.Hand.position - a.Fore.position, to - a.Fore.position) * a.Fore.rotation;
-            a.Hand.position = to; a.Hand.rotation = turn; leftUpper = a.Upper.localRotation; leftFore = a.Fore.localRotation;
+            a.Hand.position = to; a.Hand.rotation = turn; leftUpper = a.Upper.localRotation; leftFore = a.Fore.localRotation; a.HandAt = a.Hand.localPosition; a.HandTurn = a.Hand.localRotation;
         }
 
         // The Skorpion's folded-out stock runs right over the right hand, higher than the game's gun is there, and went through it (test of 0.85.20.478). So the hand
@@ -900,7 +910,7 @@ namespace RavenfieldController
                 f.Swap += Time.deltaTime; w.transform.localPosition += new Vector3(TubeSwap.Right, -TubeSwap.Down, 0f) * TubeSwap.Away(f.Swap);
                 if (!f.NextUp && TubeSwap.NextUp(f.Swap))
                 {
-                    f.NextUp = true; f.Pace = TubeSwap.UpPace; w.animator.Play("Unholster", 0, 0f); if (w.unholsterAudio != null) w.unholsterAudio.Play();
+                    f.NextUp = true; f.Pace = TubeSwap.UpPace; w.animator.Play("Unholster", 0, 0f); w.animator.Update(0f); if (w.unholsterAudio != null) w.unholsterAudio.Play();      // Update: at once, or the old tube is back in the view for a picture
                     try { EmptyTubes.Drop(Show(f.B, null, 0, false), "Reloaded mag_" + f.B[GunSlot.Magazine], f.B.Gun.Rear, LocalPlayer.controller.fpCamera.transform); } catch (Exception e) { Plugin.Log.LogWarning("[Guns] empty tube: " + e.Message); }
                 }
             }

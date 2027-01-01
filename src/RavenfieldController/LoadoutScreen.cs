@@ -408,7 +408,7 @@ namespace RavenfieldController
             return was == null ? now : Theme.Rich(Tokens.Colors.TextSecondary) + was + "  ›  </color>" + Theme.Rich(better > 0 ? Tokens.Colors.Success : better < 0 ? Tokens.Colors.Warning : Tokens.Colors.TextPrimary) + now + "</color>";
         }
 
-        static readonly string[] Shown = { "Damage", "Fire rate", "Magazine", "Zoom" };
+        static readonly string[] Shown = { "Damage", "Fire rate", "Magazine", "Zoom" }, ShownRocket = { "Direct hit", "Rockets", "Next tube", "Reload", "Zoom" };      // a launcher has either the next tube or a reload (RocketFacts)
 
         // The four numbers that matter for choosing; the workbench has all of them.
         void Read(EquipItem it, GunBuild build)
@@ -417,7 +417,7 @@ namespace RavenfieldController
             if (it != null && !it.Nothing)
             {
                 if (build != null) PartFacts(l, it.Ref as Entry, build, build); else foreach (var f in EquipmentQuery.Facts(it)) l.Add(f);
-                if (l.Any(f => Shown.Contains(f.Key))) l = l.Where(f => Shown.Contains(f.Key)).ToList(); else l = l.Take(Shown.Length).ToList();
+                var keys = l.Any(f => f.Key == ShownRocket[0]) ? ShownRocket : Shown; if (l.Any(f => keys.Contains(f.Key))) l = l.Where(f => keys.Contains(f.Key)).ToList(); else l = l.Take(Shown.Length).ToList();
                 note = it.Equipped || who != null ? "" : WeaponPicker.EffectLine(slot, it.Ref as Entry);
             }
             detailName.text = it == null ? "" : it.Nothing ? who != null ? "Standard" : "Nothing" : Plain(it.Name); detailText.text = it == null || it.Nothing ? "" : build != null ? M.Describe(build) : string.Join("  ·  ", it.Tags.ToArray()) + (it.Pack == "Vanilla" ? "" : "\n" + Plain(it.Pack));      // the pack on its own line: a long one would leave the dot behind
