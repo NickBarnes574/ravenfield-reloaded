@@ -885,10 +885,17 @@ namespace RavenfieldController
             Bring(a, by, Quaternion.identity, ref f.LeftUpper, ref f.LeftFore);
         }
         static Vector3 Moved(Fitted f) { return f.Body.forward * f.B.LeftUp + f.Body.up * f.B.LeftBack + f.Body.right * f.B.Gun.LeftAside; }      // the body's forward is the gun's up, its up runs back along the gun
+        // The shoulder back from where Bring pushed it, but only if it still is there. The AK's clips move the shoulder too: put back to where it was from the hip, it
+        // stayed there while aiming and loading, and hand and forearm stood beside the iron sights (test of 0.85.20.497).
+        static void Unpush(Binoculars.Arm a)
+        {
+            if (a.Pushed && a.Upper.localPosition.Equals(a.PushedTo)) a.Upper.localPosition = a.From;
+            a.Pushed = false;
+        }
         // A hand of the borrowed animations, moved by so much and turned. upper, fore: how the arm was left the last time.
         static void Bring(Binoculars.Arm a, Vector3 by, Quaternion turned, ref Quaternion leftUpper, ref Quaternion leftFore)
         {
-            if (by == Vector3.zero && a.Pushed) { a.Upper.localPosition = a.From; a.Pushed = false; }
+            if (by == Vector3.zero) Unpush(a);
             if (by == Vector3.zero || a.Upper.localRotation == leftUpper && a.Fore.localRotation == leftFore) return;      // the animation stood still since: already moved
             // The game's clips never move the hand off its wrist, and then the animator doesn't write that place again. Ours stayed in it: with each tube of the AT4 the
             // hand was carried further out (test of 0.85.20.487). So whatever still is as we left it goes back first.
@@ -900,11 +907,11 @@ namespace RavenfieldController
                 if (a.Hand.localRotation.Equals(a.HandTurn)) a.Hand.localRotation = a.HandTurnWas;
             }
             a.Brought = true; a.UpperWas = a.Upper.localRotation; a.ForeWas = a.Fore.localRotation; a.HandWas = a.Hand.localPosition; a.HandTurnWas = a.Hand.localRotation;
-            if (a.Pushed) { a.Upper.localPosition = a.From; a.Pushed = false; }
+            Unpush(a);
             var turn = turned * a.Hand.rotation; Vector3 shoulder = a.Upper.position, elbow = a.Fore.position, hand = a.Hand.position, to = hand + by;
             // Too far for the arm: the shoulder comes along, as with the Javelin; you don't see it.
             float reach = (Vector3.Distance(shoulder, elbow) + Vector3.Distance(elbow, hand)) * JavelinModel.ArmPart, more = Vector3.Distance(shoulder, to) - reach;
-            if (a.Push && more > 0f) { a.From = a.Upper.localPosition; a.Pushed = true; var step = (to - shoulder).normalized * more; a.Upper.position += step; shoulder = a.Upper.position; elbow = a.Fore.position; }
+            if (a.Push && more > 0f) { a.From = a.Upper.localPosition; a.Pushed = true; var step = (to - shoulder).normalized * more; a.Upper.position += step; a.PushedTo = a.Upper.localPosition; shoulder = a.Upper.position; elbow = a.Fore.position; }
             float upper = Vector3.Distance(shoulder, elbow), fore = Vector3.Distance(elbow, hand); var way = to - shoulder; float far = Mathf.Min(way.magnitude, (upper + fore) * 0.995f); way.Normalize();
             float along = (upper * upper - fore * fore + far * far) / (2f * far); var side = Vector3.ProjectOnPlane(elbow - shoulder, way).normalized;
             var bent = shoulder + way * along + side * Mathf.Sqrt(Mathf.Max(0f, upper * upper - along * along));
@@ -945,8 +952,8 @@ namespace RavenfieldController
         const float LoadNear = 0.02f, LoadAway = 0.11f;                            // how far behind the body's zero the hand is on the gun, and on the magazine, metres
         static Vector3 Loading(Fitted f, Vector3 hand)
         {
-            float away = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LoadNear, LoadAway, f.Body.InverseTransformPoint(hand).y));
-            return f.Body.TransformDirection(f.Mag.localRotation * Quaternion.Inverse(f.MagRest) * new Vector3(0f, -f.B.Gun.LoadFront, f.B.Part(GunSlot.Magazine).HandUp)) * away;
+            var at = f.Body.InverseTransformPoint(hand); float away = Mathf.SmoothStep(0f, 1f, Mathf.InverseLerp(LoadNear, LoadAway, at.y)), up = f.B.Part(GunSlot.Magazine).HandUp * GunKitModel.AtMagazine(at.x);
+            return f.Body.TransformDirection(f.Mag.localRotation * Quaternion.Inverse(f.MagRest) * new Vector3(0f, -f.B.Gun.LoadFront, up)) * away;
         }
 
         // A launcher: loaded or empty to see, and the reload of one that is thrown away.
