@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
@@ -390,6 +391,18 @@ static class GunKitTests
         check(FireModeModel.Next(-1, 1, true, true, true) == FireModeModel.Step.Semi && FireModeModel.Next(-1, 1, true, false, true) == FireModeModel.Step.Auto && FireModeModel.Next(0, 1, true, false, true) == FireModeModel.Step.NextWeapon && FireModeModel.Next(-1, 1, false, false, true) == FireModeModel.Step.None, "fire mode: a tap leaves the launcher alone, and brings the gun back");
         check(FireModeModel.Next(-1, 0, true, false, false) == FireModeModel.Step.Auto && FireModeModel.Next(-1, 0, false, false, false) == FireModeModel.Step.None && FireModeModel.Next(-1, 1, false, false, false) == FireModeModel.Step.NextWeapon, "fire mode: plain guns");
         check(FireModeModel.Second(-1, 1, 0.2f, true) && !FireModeModel.Second(-1, 1, 0.6f, true) && !FireModeModel.Second(-1, 0, 0.2f, true) && !FireModeModel.Second(-1, 1, 0.2f, false) && !FireModeModel.Second(0, 1, 0.2f, true), "fire mode: two quick taps from the gun take the launcher");
+        // Empty cases: every gun that throws any has one of its own size, closed and facing outward.
+        foreach (var g in GunSpec.All)
+        {
+            var c = CaseModel.For(g.Id); check((c == null) == (g.Rocket != null), "empty cases: " + g.Name); if (c == null) continue;
+            List<float> pts, u; List<int> tr; CaseModel.Build(c, out pts, out u, out tr); double inside = 0;
+            for (int i = 0; i < tr.Count; i += 3)
+            {
+                int a = tr[i] * 3, b = tr[i + 1] * 3, d = tr[i + 2] * 3;
+                inside += (pts[a] * (pts[b + 1] * pts[d + 2] - pts[b + 2] * pts[d + 1]) - pts[a + 1] * (pts[b] * pts[d + 2] - pts[b + 2] * pts[d]) + pts[a + 2] * (pts[b] * pts[d + 1] - pts[b + 1] * pts[d])) / 6.0;
+            }
+            double full = Math.PI * c.Width * c.Width / 4.0 * c.Length; check(inside > 0.5 * full && inside < full && tr.Count / 3 < 80 && u.Count == pts.Count / 3, "empty cases: shape of the " + g.Name + "'s, " + inside / full);
+        }
         Console.WriteLine("GunKitTests: " + run + " checks, " + failed + " failed");
         return failed;
     }

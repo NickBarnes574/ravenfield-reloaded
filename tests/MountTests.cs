@@ -14,7 +14,7 @@ static class MountTests
     public static int Run(string src)
     {
         failed = n = 0;
-        foreach (var m in MountSpec.All) if (m.Tube == null) Gun(m, Path.Combine(src, "../../assets/weapons/" + m.Model)); else Launcher(m, Path.Combine(src, "../../assets/weapons/" + m.Model));
+        foreach (var m in MountSpec.All) if (m.Tube == null) Gun(m, Path.Combine(src, "../../assets/weapons/" + m.Model + ".bin")); else Launcher(m, Path.Combine(src, "../../assets/weapons/" + m.Model + ".bin"));
         TubeReloads(); Places(); Reloads(); Crews(); Launchers(src);
         Console.WriteLine("mounts: " + (n - failed) + "/" + n); return failed;
     }
@@ -114,7 +114,7 @@ static class MountTests
         foreach (var m in MountSpec.All)
         {
             if (m.Rocket == null) { T(m.RocketFrom == null && m.Fires == "", m.Id + " fires bullets"); continue; }
-            var f = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + m.Model))); T(f.Pieces.ContainsKey("round"), m.Id + " has a round to fly"); T(!string.IsNullOrEmpty(m.RocketFrom), m.Id + " takes the round from one of the game's launchers");
+            var f = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + m.Model + ".bin"))); T(f.Pieces.ContainsKey("round"), m.Id + " has a round to fly"); T(!string.IsNullOrEmpty(m.RocketFrom), m.Id + " takes the round from one of the game's launchers");
             T(m.Rocket.Blast > 0f && m.Rocket.BlastRange > 0f && m.Rocket.End > m.Rocket.Kill, m.Id + " bursts"); T(Near(m.Rocket.Direct, m.Shots.Damage, .1f), m.Id + " one number for a direct hit");
         }
         var g = MountSpec.Mk19; T(Array.IndexOf(MountSpec.All, MountSpec.M2) < Array.IndexOf(MountSpec.All, g), "the M2 stays your side's first");
@@ -122,7 +122,7 @@ static class MountTests
         // The lines of its sight (mk19.py, ladder) are drawn for 200 m level with the post and 600 m 10.8 mm lower, 290 mm from the eye.
         Func<float, float> low = d => (float)Math.Tan((GunRocket.Rise(g.Shots.Speed, 9.81f, d) - GunRocket.Rise(g.Shots.Speed, 9.81f, g.Rocket.Zero)) * Math.PI / 180.0) * 290f; T(Near(low(200f), 0f, .01f) && Near(low(600f), 10.9f, .2f), "sight lines fit the round: " + low(600f));
         // the whole case of an empty one is there, and a round fits the barrel
-        var p = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + g.Model))).Pieces; T(Near(Span(p["round"], 0)[1], .02f, .002f) && p.ContainsKey("empty"), "40 mm");
+        var p = GunModelFile.Read(File.ReadAllBytes(Path.Combine(src, "../../assets/weapons/" + g.Model + ".bin"))).Pieces; T(Near(Span(p["round"], 0)[1], .02f, .002f) && p.ContainsKey("empty"), "40 mm");
     }
 
     static void Crews()

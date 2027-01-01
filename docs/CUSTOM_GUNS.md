@@ -453,6 +453,10 @@ Model: `saiga.py`, `expsg.py`, then `fixfaces.py`; pictures `picssg.py`, `sheets
 
 Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME. `GUNLAB=107,108,109,110`. To check there: its place in the loadout's list and after a restart, nothing of the AK left over, the shot without a pump, one shot a pull, post in the notch (107), the Kobra and the drum in the left hand while loading, grip, light and laser (108), the long wooden one (109), the silencer and the EXPS3 on the built-in rail (110), the left hand on the magazine, the charging handle, how nine pellets scatter, and the outside view. The empties that fly out are still the AK's brass. On our own map: the log's "[Guns] enemy ... saiga:" lines, whether he comes close enough to shoot, and how hard he hits you.
 
+## Empty cases
+
+`CaseModel.cs` (pure, tested) says what each gun fires and builds the case in real size: brass, lacquered steel for the Russian ones, red plastic for the shotguns. `Cases.cs` hangs it on the game's particles. A new gun needs a line in `CaseModel` (the tests say so). Status: Implemented, Built, Automated-test verified. UNTESTED IN GAME.
+
 ## Our guns' own numbers
 
 Nick, 30 Dec 2026: our guns must not depend on the game's or a mod's, so they have their own stats. Sounds stay borrowed until Nick's sound library comes. `GunSpec.Shots` holds them, `GunKit.Own` puts them on the gun, the parts change them after that (`Numbers`). The round is a copy of the game's (`Round`), so no other gun's shots change. The weapon list and the workbench read the same numbers. The player's gun has them, and since 0.85.20.260 the guns of squadmates you chose on the squad screen (`GunKit.DressMate`, their looks too); the enemy on our own maps has the AK's. Every other soldier carries the game's own.

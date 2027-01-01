@@ -40,7 +40,7 @@ namespace RavenfieldController
 
         public static readonly MountSpec M2 = new MountSpec
         {
-            Id = "m2", Name = "M2 Browning", Slot = MountSlot.MachineGun, Side = MountSide.Ours, Model = "m2.bin",
+            Id = "m2", Name = "M2 Browning", Slot = MountSlot.MachineGun, Side = MountSide.Ours, Model = "m2",
             Muzzle = 1.125f, GripX = .063f, GripY = -.028f, GripZ = -.505f, SightY = .086f, EyeZ = -.62f, HingeY = .024f, HingeZ = .176f, Kickback = .028f,
             CaseX = 0f, CaseY = -.15f, CaseZ = .03f, HeatShot = .0085f, HeatLost = .25f,
             // Two hits for a soldier, the first throws him down; a jeep (1,000) after 15. The real one fires 450 to 600 a minute; 480 is close to what the game's sound was made for (461).
@@ -49,7 +49,7 @@ namespace RavenfieldController
         // The enemy's: as hard a round, a little faster, but half the belt, so he stops to reload twice as often.
         public static readonly MountSpec Dshk = new MountSpec
         {
-            Id = "dshk", Name = "DShK", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "dshk.bin",
+            Id = "dshk", Name = "DShK", Slot = MountSlot.MachineGun, Side = MountSide.Theirs, Model = "dshk",
             Muzzle = 1.098f, GripX = .06f, GripY = .004f, GripZ = -.505f, SightY = .112f, EyeZ = -.62f, HingeY = .056f, HingeZ = .03f, LatchZ = -.23f, BoxZ = -.22f, Kickback = .01f,
             CaseX = 0f, CaseY = -.12f, CaseZ = -.03f, HeatShot = .0085f, HeatLost = .25f,
             // The real one fires about 600 a minute; 540 stays nearer to what the game's sound was made for (461).
@@ -59,14 +59,14 @@ namespace RavenfieldController
         // The same hit for both sides; the enemy's takes a second longer to load.
         public static readonly MountSpec Tow = new MountSpec
         {
-            Id = "tow", Name = "TOW", Slot = MountSlot.AntiTank, Side = MountSide.Ours, Model = "tow.bin",
+            Id = "tow", Name = "TOW", Slot = MountSlot.AntiTank, Side = MountSide.Ours, Model = "tow",
             Bore = .15f, Muzzle = 1.33f, GripX = .225f, GripY = -.03f, GripZ = -.25f, SightY = .3f, EyeZ = -.33f, HingeY = .07f, HingeZ = -.062f, BeltSteps = 0, Up = 30f, Down = 20f, Aside = 180f, AimFov = 20f,
             Shots = new GunShots { Damage = 3000f, Balance = 400f, Push = 500f, Speed = 250f, Full = 1000f, Far = 2000f, Least = 1f, Rpm = 300f, Reach = 600f, Rounds = 1, Spare = -2, Reload = 5f },
             Tube = new MountTube { Axis = 1.019f, Apart = .075f, EyeX = .227f, EyeZ = 1.2f, SeatX = .33f, SeatZ = -.76f, Back = -.806f, Wide = .1f, Loader = -1, HoldX = .09f, HoldY = .02f, HoldZ = -.44f, Aside = -.12f, BoxY = .19f, BoxZ = -.02f, BoxW = .21f, BoxH = .44f, BoxL = .34f, Air = true },
         };
         public static readonly MountSpec Kornet = new MountSpec
         {
-            Id = "kornet", Name = "Kornet", Slot = MountSlot.AntiTank, Side = MountSide.Theirs, Model = "kornet.bin",
+            Id = "kornet", Name = "Kornet", Slot = MountSlot.AntiTank, Side = MountSide.Theirs, Model = "kornet",
             Bore = .27f, Muzzle = .69f, GripX = -.205f, GripY = -.33f, GripZ = -.21f, SightY = -.17f, EyeZ = -.33f, HingeY = 0f, HingeZ = .118f, BeltSteps = 0, Up = 25f, Down = 20f, Aside = 180f, AimFov = 20f,
             Shots = new GunShots { Damage = 3000f, Balance = 400f, Push = 500f, Speed = 250f, Full = 1000f, Far = 2000f, Least = 1f, Rpm = 300f, Reach = 600f, Rounds = 1, Spare = -2, Reload = 6f },
             Tube = new MountTube { Axis = 1.25f, Apart = .085f, EyeX = -.15f, EyeZ = .62f, SeatX = -.33f, SeatZ = -.72f, Back = -.606f, Wide = .105f, Loader = 1, HoldX = -.1f, HoldY = .02f, HoldZ = -.4f, ClampX = -.099f, Sideways = true, Aside = .12f, BoxY = -.205f, BoxZ = .025f, BoxW = .17f, BoxH = .17f, BoxL = .38f, Air = false },
@@ -74,7 +74,7 @@ namespace RavenfieldController
         // Yours, for a place a map asks for by name: the M2 stays the first of your side. 40 mm grenades, slow enough to fall a good deal: the lines on its sight are for 200 to 600 m.
         public static readonly MountSpec Mk19 = new MountSpec
         {
-            Id = "mk19", Name = "Mk 19", Slot = MountSlot.MachineGun, Side = MountSide.Ours, Model = "mk19.bin", Bore = .115f,
+            Id = "mk19", Name = "Mk 19", Slot = MountSlot.MachineGun, Side = MountSide.Ours, Model = "mk19", Bore = .115f,
             Muzzle = .582f, GripX = .066f, GripY = .004f, GripZ = -.49f, SightY = .16f, EyeZ = -.62f, HingeY = .058f, HingeZ = .14f, LatchX = -.085f, LatchY = .035f, LatchZ = -.37f, BoxZ = -.11f,
             KnobX = .115f, KnobY = .034f, KnobZ = -.30f, Kickback = .006f, CaseX = 0f, CaseY = -.13f, CaseZ = .03f, HeatShot = .012f, HeatLost = .2f, AimFov = 40f,
             RocketFrom = "Thumper", Fires = "grenade",
