@@ -42,6 +42,33 @@ public class GunLab : BaseUnityPlugin
     }
     IEnumerator Shot(string n) { yield return new WaitForEndOfFrame(); var t = ScreenCapture.CaptureScreenshotAsTexture(); File.WriteAllBytes(Path.Combine(dir, n + ".jpg"), t.EncodeToJPG(90)); Destroy(t); }
 
+    // Our hand grenades (GUNLAB=grenades): in the hand, the throw picture by picture, the flight, the blast on a soldier 5 and one 9 m from it, the next one. Then the enemy's in a soldier's hand.
+    IEnumerator Grenades(Vector3 from)
+    {
+        aim = fire = prone = false; W("--- grenades"); var me = LocalPlayer.actor; var ctrl = LocalPlayer.controller; var type = AccessTools.TypeByName("RavenfieldController.Grenades"); var look = Quaternion.Euler(0f, 40f, 0f);
+        var e = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "Frag"); W("entry " + e.name + ", ours " + AccessTools.Method(type, "Is").Invoke(null, new object[] { e }) + ", called " + AccessTools.Method(AccessTools.TypeByName("RavenfieldController.GunKit"), "Called").Invoke(null, new object[] { e.name }));
+        if (!me.dead) { me.KillSilently(); yield return new WaitForSeconds(1f); }
+        me.SpawnAt(from + Vector3.up * .3f, look, new WeaponManager.LoadoutSet { gear1 = e }); try { LoadoutUi.Hide(); } catch (Exception x) { W("hide: " + x.Message); }
+        yield return new WaitForSeconds(2.5f); var w = me.activeWeapon; if (w == null) { W("no weapon"); yield break; }
+        W(w.name + " / " + w.displayName + " ammo " + w.ammo + "/" + w.spareAmmo + ", " + w.configuration.projectilePrefab.name); foreach (var f in w.GetComponentsInChildren<MeshFilter>(true)) W("  " + f.name + ": " + (f.sharedMesh != null ? f.sharedMesh.name : "-"));
+        yield return Shot("gr-a-hand");
+        for (int n = 0; n < 2; n++)
+        {
+            fire = true; yield return new WaitForSeconds(.1f); fire = false; GrenadeProjectile p = null; float t = 0f; int k = 0;
+            while (t < 1.4f) { yield return new WaitForSeconds(.12f); t += .12f; if (n == 0) yield return Shot("gr-b-throw-" + (++k).ToString("00")); if (p == null) p = FindObjectsOfType<GrenadeProjectile>().FirstOrDefault(); }
+            if (p == null) { W("NOTHING THROWN"); continue; } W("thrown: " + p.name + ", mesh " + p.GetComponent<MeshFilter>().sharedMesh.name + ", fuse " + p.configuration.lifetime); W("levers " + FindObjectsOfType<MeshFilter>().Count(x => x.name.StartsWith("Reloaded") && x.name.EndsWith("_lever")));
+            while (p != null && p.enabled && p.configuration.lifetime - t > .8f) { yield return null; t += Time.deltaTime; }
+            var foes = ActorManager.instance.actors.Where(x => x != null && x != me && x.team != me.team).Take(1).ToArray(); var at = p.transform.position; float far = n == 0 ? 5f : 9f; W("lies " + Vector3.Distance(at, me.transform.position).ToString("0") + " m away");
+            foreach (var a in foes) { if (!a.dead) a.KillSilently(); a.SpawnAt(at + look * Vector3.back * far + Vector3.up * .3f, look); } yield return Shot("gr-c-lies-" + n);
+            while (p != null && p.enabled && t < 6f) { yield return null; t += Time.deltaTime; } yield return Shot("gr-d-blast-" + n); yield return new WaitForSeconds(.3f); foreach (var a in foes) W("soldier at " + Vector3.Distance(at, a.Position()).ToString("0.0") + " m: " + (a.dead ? "dead" : "health " + a.health.ToString("0")));
+            W("went off " + t.ToString("0.00") + " s after the button, left " + w.ammo + "/" + w.spareAmmo); yield return Shot("gr-e-next-" + n); yield return new WaitForSeconds(1f);
+        }
+        // What the enemy gets on our own maps, dressed by hand here: seen close from the side.
+        var foe = ActorManager.instance.actors.FirstOrDefault(x => x != null && x != me && x.team != me.team); if (foe == null) yield break; if (!foe.dead) foe.KillSilently(); yield return new WaitForSeconds(.5f);
+        foe.SpawnAt(me.transform.position + look * new Vector3(.3f, .2f, 2f), look * Quaternion.Euler(0f, 180f, 0f), new WeaponManager.LoadoutSet { gear1 = e }); yield return new WaitForSeconds(.2f); var his = foe.weapons.FirstOrDefault(x => x != null); if (his == null) { W("he has none"); yield break; }
+        AccessTools.Method(type, "Dress").Invoke(null, new object[] { his, foe, e, AccessTools.Field(AccessTools.TypeByName("RavenfieldController.GrenadeSpec"), "Rgd5").GetValue(null) }); W("his: " + his.displayName + ", " + his.configuration.projectilePrefab.name); yield return Shot("gr-f-enemy-1"); yield return new WaitForSeconds(.6f); yield return Shot("gr-f-enemy-2");
+    }
+
     // The Javelin: carried, every view of its sight, the lock closing in, the shot, the flight from behind it, what is left of the tank, the next missile.
     IEnumerator Javelin(int nr, bool top, Vector3 from)
     {
@@ -189,6 +216,7 @@ public class GunLab : BaseUnityPlugin
         var pistol = WeaponManager.instance.allWeapons.First(x => x.prefab != null && x.prefab.name == "S-IND7");
         var from = ActorManager.instance.spawnPoints[0].transform.position; RaycastHit h; if (Physics.Raycast(from + Vector3.up * 60f, Vector3.down, out h, 200f, 1)) from = h.point;
         on = true;
+        if (only != null && only.Split(',').Contains("grenades")) { guns.Value = true; yield return Grenades(from); }
         for (int i = 0; i < builds.Length; i++)
         {
             if (only != null ? !only.Split(',').Contains((i + 1).ToString()) : i > 8) continue;
