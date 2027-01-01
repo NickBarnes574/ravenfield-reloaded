@@ -224,7 +224,8 @@ namespace RavenfieldController
             if (id == "combat") { Chevron(p, w); return p; }
             if (id == "holomag") { Ring(p, m, 0f, 0f, soft); return p; }
             if (id == "specter") { Specter(p, w); return p; }
-            if (id == "pso") { Pso(p, m, w); return p; }
+            if (id == "pso") { Pso(p, m, w, ToTheEye); return p; }
+            if (id == "posp") { Pso(p, m, w, 1.5f); return p; }      // its picture is as wide as the real one's already, and at nine times larger marks would hide a soldier
             if (id == "pgo") { Pgo(p, m, w); return p; }
             if (id == "kashtan") { Kashtan(p, m, w); return p; }
             if (id == "mgo") { Mgo(p, m, w); return p; }
@@ -329,9 +330,9 @@ namespace RavenfieldController
         // The game's four times shows more than twice the view of the real scope (14 degrees, not 6), which would leave the arrow nine pixels wide;
         // so the aiming marks keep the size they have to the eye in the real one, 2.2 times their mils.
         const float ToTheEye = 2.2f;
-        static void Pso(ScopePicture p, float mil, float w)
+        static void Pso(ScopePicture p, float mil, float w, float larger)
         {
-            float m = mil * ToTheEye;
+            float m = mil * larger;
             foreach (float s in new[] { -1f, 1f })
             {
                 p.Line(s * 1.6f * m, 0f, s * 10f * m, 0f, w, Black);
